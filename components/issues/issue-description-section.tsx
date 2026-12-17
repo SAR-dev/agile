@@ -7,6 +7,7 @@ import { Suspense, useState } from "react";
 import { assistIssueDescriptionAction } from "@/app/actions/ai";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 
 const AiAssistDialog = dynamic(() => import("@/components/ai/ai-assist-dialog").then((module) => module.AiAssistDialog), {
@@ -60,6 +61,7 @@ export function IssueDescriptionSection({
   onReplaceAiDraft,
 }: IssueDescriptionSectionProps) {
   const t = useTranslations("issues");
+  const searchMembers = useMemberSearch(workspaceId);
   const [aiDialog, setAiDialog] = useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
 
   return (
@@ -113,6 +115,7 @@ export function IssueDescriptionSection({
             onReady={onReady}
             onChange={onChange}
             onUploadImage={onUploadImage}
+            onSearchMembers={searchMembers}
             ai={aiEnabled ? { enabled: true, onGenerate: (currentText) => setAiDialog({ open: true, currentText }) } : undefined}
           />
         </Suspense>

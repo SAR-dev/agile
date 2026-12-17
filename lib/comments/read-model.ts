@@ -6,6 +6,7 @@ import { listForComments } from "@/lib/attachments/list";
 import type { AttachmentView } from "@/lib/attachments/types";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
+import { avatarUrlFor } from "@/lib/profile/avatar";
 import { issueByKey } from "./shared";
 import type { CommentFocus } from "./types";
 
@@ -15,7 +16,7 @@ export type CommentNode = {
   id: string;
   issueId: string;
   parentId: string | null;
-  author: { id: string; name: string };
+  author: { id: string; name: string; avatarUrl?: string | null };
   body: string;
   bodyJson: Record<string, unknown>;
   createdAt: string;
@@ -84,6 +85,7 @@ const FIELDS = {
   createdAt: comments.createdAt,
   cursorAt: CURSOR_AT,
   authorName: users.name,
+  authorAvatarKey: users.avatarKey,
 };
 type ReactionMap = Map<string, Record<string, string[]>>;
 type Row = {
@@ -98,6 +100,7 @@ type Row = {
   createdAt: Date;
   cursorAt: string;
   authorName: string;
+  authorAvatarKey: string | null;
 };
 
 async function reactionsFor(ids: string[]): Promise<ReactionMap> {
@@ -120,7 +123,11 @@ function toNode(row: Row, reactions: ReactionMap, files: Map<string, AttachmentV
     id: row.id,
     issueId: row.issueId,
     parentId: row.parentCommentId,
-    author: { id: row.authorId, name: row.authorName || "Unknown" },
+    author: {
+      id: row.authorId,
+      name: row.authorName || "Unknown",
+      avatarUrl: avatarUrlFor({ id: row.authorId, avatarKey: row.authorAvatarKey }),
+    },
     body: deleted ? "" : row.bodyText,
     bodyJson: deleted ? {} : row.bodyJson,
     createdAt: row.createdAt.toISOString(),
@@ -184,6 +191,7 @@ type ThreadExtraRow = {
   reply_created_at: string | null;
   reply_cursor_at: string | null;
   reply_author_name: string | null;
+  reply_author_avatar_key: string | null;
 };
 
 type ThreadExtra = { count: number; previews: Row[]; loaded: Row[] };
@@ -205,6 +213,7 @@ function previewFrom(row: ThreadExtraRow): Row | null {
     createdAt: new Date(row.reply_created_at),
     cursorAt: row.reply_cursor_at,
     authorName: row.reply_author_name ?? "",
+    authorAvatarKey: row.reply_author_avatar_key,
   };
 }
 
@@ -230,7 +239,7 @@ async function threadExtras(rootIds: string[]): Promise<Map<string, ThreadExtra>
            to_char(p.deleted_at at time zone 'UTC', ${RAW_AT}) as reply_deleted_at,
            to_char(p.created_at at time zone 'UTC', ${RAW_AT}) as reply_created_at,
            to_char(p.created_at at time zone 'UTC', ${RAW_AT}) as reply_cursor_at,
-           u.name as reply_author_name
+           u.name as reply_author_name, u.avatar_key as reply_author_avatar_key
     from roots r
     cross join lateral (select count(*)::int as reply_count from comments x where x.parent_comment_id = r.id) cnt
     left join lateral (

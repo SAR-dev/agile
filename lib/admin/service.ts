@@ -31,6 +31,7 @@ import {
 } from "@/lib/images/policy";
 import { processImage } from "@/lib/images/process";
 import { type Ctx, isSystemAdmin } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import {
   invalidateVideoPolicyCache,
@@ -267,6 +268,7 @@ export async function listAdminUsers(ctx: Ctx) {
         id: users.id,
         name: users.name,
         email: users.email,
+        avatarKey: users.avatarKey,
         systemRole: users.systemRole,
         deactivatedAt: users.deactivatedAt,
         totpEnabled: users.totpEnabled,
@@ -275,7 +277,10 @@ export async function listAdminUsers(ctx: Ctx) {
       .orderBy(users.name),
     db.select({ userId: memberships.userId, n: count() }).from(memberships).groupBy(memberships.userId),
   ]);
-  return { users: rows, workspaceCounts: new Map(membershipCounts.map((item) => [item.userId, item.n])) };
+  return {
+    users: rows.map(({ avatarKey, ...row }) => ({ ...row, avatarUrl: avatarSrc(row.id, avatarKey) })),
+    workspaceCounts: new Map(membershipCounts.map((item) => [item.userId, item.n])),
+  };
 }
 
 /** Latest announcements for the admin announcements page. */

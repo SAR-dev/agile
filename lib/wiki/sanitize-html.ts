@@ -40,23 +40,35 @@ const ALLOWED_TAGS = new Set([
   "div",
   "details",
   "summary",
+  "mark",
 ]);
 
 const ALLOWED_ATTRS: Record<string, string[]> = {
   a: ["href", "title"],
   img: ["src", "alt", "title", "loading", "decoding"],
-  input: ["type", "disabled"],
+  input: ["type", "disabled", "checked"],
   ol: ["start"],
-  li: ["data-checked"],
+  ul: ["data-type"],
+  li: ["data-checked", "data-type"],
   th: ["colspan", "rowspan"],
   td: ["colspan", "rowspan"],
   div: ["data-panel", "class"],
   code: ["class"],
+  mark: ["data-color"],
 };
 
 /** Video players only ever point at an attachment download of this site. */
 const ATTACHMENT_DOWNLOAD_SRC = /^\/api\/attachments\/[0-9a-fA-F-]{36}\/download$/;
 const ATTACHMENT_ID = /^[0-9a-fA-F-]{36}$/;
+
+/** A CSS color as hex, for the hex and rgb() forms TipTap writes. */
+function cssColorToHex(value: string): string | null {
+  const trimmed = value.trim();
+  if (/^#[0-9a-fA-F]{3,8}$/.test(trimmed)) return trimmed;
+  const match = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(trimmed);
+  if (!match) return null;
+  return `#${[match[1], match[2], match[3]].map((part) => Math.min(255, Number(part)).toString(16).padStart(2, "0")).join("")}`;
+}
 
 /** Removes every attribute except the listed ones. */
 function keepOnlyAttributes(element: Element, allowed: readonly string[]): void {
@@ -66,7 +78,7 @@ function keepOnlyAttributes(element: Element, allowed: readonly string[]): void 
 }
 
 /** http(s), mailto, or same-site relative references only. */
-const SAFE_URL = /^(https?:|mailto:|\/|\.\/|\.\.\/|#|\?)/i;
+const SAFE_URL = /^(https?:|mailto:|tel:|\/|\.\/|\.\.\/|#|\?)/i;
 
 /** Protocol-relative `//host` matches the `/` branch above but leaves the site — reject it explicitly. */
 function isSafeUrl(value: string): boolean {
@@ -80,6 +92,31 @@ function isSafeUrl(value: string): boolean {
 
 function sanitizeElement(element: Element, document: Document): void {
   const tag = element.tagName.toLowerCase();
+  if (tag === "mark") {
+    // Highlight: keep one color, from data-color or the style, re-emitted as hex.
+    // TipTap writes rgb() plus `color: inherit`, which must not be trusted verbatim.
+    const fromStyle = /background-color\s*:\s*([^;]+)/i.exec(element.getAttribute("style") ?? "")?.[1] ?? "";
+    const color = cssColorToHex(element.getAttribute("data-color") ?? "") ?? cssColorToHex(fromStyle);
+    if (color) {
+      element.setAttribute("data-color", color);
+      element.setAttribute("style", `background-color: ${color}`);
+    } else {
+      element.removeAttribute("data-color");
+      element.removeAttribute("style");
+    }
+  }
+  if (tag === "span" && element.hasAttribute("data-mention")) {
+    // Mentions: keep the member reference (a UUID) and the visible @name text.
+    if (!ATTACHMENT_ID.test(element.getAttribute("data-user-id") ?? "")) {
+      sanitizeElementChildren(element, document);
+      element.replaceWith(...Array.from(element.childNodes));
+      return;
+    }
+    element.setAttribute("class", "mention");
+    keepOnlyAttributes(element, ["class", "data-mention", "data-user-id"]);
+    sanitizeElementChildren(element, document);
+    return;
+  }
   if (tag === "div") {
     if (element.hasAttribute("data-link-embed")) {
       // Link embed cards are the other allowed divs: keep only the validated
@@ -231,9 +268,33 @@ function sanitizeElement(element: Element, document: Document): void {
   for (const attr of Array.from(element.attributes)) {
     const name = attr.name.toLowerCase();
     const isUrl = name === "href" || name === "src";
+    if (name === "style") {
+      // Only what TipTap writes: alignment on text blocks, a hex background on highlights.
+      const align = /^\s*text-align\s*:\s*(left|center|right|justify)\s*;?\s*$/i.exec(attr.value)?.[1]?.toLowerCase();
+      const background = /^\s*background-color\s*:\s*(#[0-9a-fA-F]{3,8})\s*;?\s*$/i.exec(attr.value)?.[1];
+      if (align && /^(p|h[1-6])$/.test(tag)) element.setAttribute("style", `text-align: ${align}`);
+      else if (background && tag === "mark") element.setAttribute("style", `background-color: ${background}`);
+      else element.removeAttribute("style");
+      continue;
+    }
     if (!ALLOWED_ATTRS[tag]?.includes(name) || (isUrl && !isSafeUrl(attr.value))) {
       element.removeAttribute(attr.name);
     }
+  }
+  if (tag === "ul" && element.getAttribute("data-type") !== "taskList") element.removeAttribute("data-type");
+  if (tag === "li") {
+    if (element.getAttribute("data-type") !== "taskItem") element.removeAttribute("data-type");
+    if (!["true", "false"].includes(element.getAttribute("data-checked") ?? "")) element.removeAttribute("data-checked");
+  }
+  if (tag === "input") {
+    // A task-list checkbox only: its state is rendered, never toggled by the reader.
+    if (element.getAttribute("type") !== "checkbox") {
+      element.remove();
+      return;
+    }
+    element.setAttribute("type", "checkbox");
+    element.setAttribute("disabled", "");
+    if (element.hasAttribute("checked")) element.setAttribute("checked", "");
   }
   if (tag === "a") {
     element.setAttribute("rel", "noreferrer noopener");

@@ -33,11 +33,12 @@ export function InlineCommentMarker({ count = 1, active, className, ...props }: 
   );
 }
 
-export type CommentReply = { id: string; author: string; body: string; time: string };
+export type CommentReply = { id: string; author: string; authorAvatarUrl?: string | null; body: string; time: string };
 
 export type CommentThreadData = {
   id: string;
   author: string;
+  authorAvatarUrl?: string | null;
   body: string;
   time: string;
   quote?: string;
@@ -75,7 +76,7 @@ export function InlineCommentPopover({ thread, onResolve, className }: InlineCom
         <div className="flex flex-col gap-3">
           {thread.quote ? <p className="border-l-2 border-primary pl-2 text-xs text-muted-foreground italic">“{thread.quote}”</p> : null}
           <div className="flex gap-2">
-            <UserAvatar id={thread.author} name={thread.author} className="size-6" />
+            <UserAvatar id={thread.author} name={thread.author} src={thread.authorAvatarUrl} className="size-6" />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 text-xs font-medium">
                 {thread.author} <span className="font-normal text-muted-foreground">{thread.time}</span>
@@ -85,7 +86,7 @@ export function InlineCommentPopover({ thread, onResolve, className }: InlineCom
           </div>
           {replies.map((reply) => (
             <div key={reply.id} className="flex gap-2 border-t border-border pt-2">
-              <UserAvatar id={reply.author} name={reply.author} className="size-6" />
+              <UserAvatar id={reply.author} name={reply.author} src={reply.authorAvatarUrl} className="size-6" />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 text-xs font-medium">
                   {reply.author} <span className="font-normal text-muted-foreground">{reply.time}</span>

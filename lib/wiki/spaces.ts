@@ -7,6 +7,7 @@ import { one } from "@/lib/db/one";
 import { isUniqueViolation } from "@/lib/db/unique";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, effectiveSpaceAccess } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import type { CreateSpaceInput, UpdateSpaceInput } from "./schemas";
 import { spaceByKey, spaceResource, toSpaceView } from "./shared";
@@ -41,7 +42,7 @@ export async function getSpace(
     .from(pages)
     .where(eq(pages.spaceId, space.id));
   const memberRows = await db
-    .select({ userId: users.id, name: users.name, email: users.email, access: spaceMembers.access })
+    .select({ userId: users.id, name: users.name, email: users.email, avatarKey: users.avatarKey, access: spaceMembers.access })
     .from(spaceMembers)
     .innerJoin(users, eq(users.id, spaceMembers.userId))
     .where(and(eq(spaceMembers.spaceId, space.id), isNull(users.deactivatedAt)))
@@ -58,7 +59,13 @@ export async function getSpace(
       workspaceId,
       space: spaceResource(space, memberRows.find((row) => row.userId === ctx.userId)?.access ?? null),
     }),
-    members: memberRows.map((row) => ({ userId: row.userId, name: row.name, email: row.email, access: row.access })),
+    members: memberRows.map((row) => ({
+      userId: row.userId,
+      name: row.name,
+      email: row.email,
+      avatarUrl: avatarSrc(row.userId, row.avatarKey),
+      access: row.access,
+    })),
     archivedPages: archivedRows,
   };
 }

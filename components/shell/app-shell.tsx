@@ -28,7 +28,7 @@ export function Rail({
   /** Accessible name of the tile; Home is its own rail item, so the tile is named after the workspace. */
   workspaceName: string;
   items: RailItem[];
-  user: { id: string; name: string };
+  user: { id: string; name: string; avatarUrl?: string | null };
   accountHref?: string;
   accountActive?: boolean;
   workspaceHref?: string;
@@ -71,7 +71,7 @@ export function Rail({
           accountActive && "bg-card shadow-sm",
         )}
       >
-        <UserAvatar id={user.id} name={user.name} className="size-[26px]" />
+        <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} className="size-[26px]" />
       </Link>
     </nav>
   );

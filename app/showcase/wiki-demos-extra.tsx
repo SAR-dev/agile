@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ConflictBanner } from "@/components/wiki/conflict-banner";
 import { DiffViewer } from "@/components/wiki/diff-viewer";
 import { DraftSavedIndicator } from "@/components/wiki/draft-saved-indicator";
+import { PageEditor } from "@/components/wiki/editor/page-editor";
 import type { AccessRole, SpaceMember } from "@/components/wiki/space-access-table";
 import { SpaceAccessTable } from "@/components/wiki/space-access-table";
 import { TemplatePicker, type WikiTemplate } from "@/components/wiki/template-picker";
@@ -30,6 +31,20 @@ const MEMBERS: SpaceMember[] = [
   { id: "u1", name: "Rafi Sayed", email: "rafi@example.com", role: "admin" },
   { id: "u2", name: "Ana Novak", email: "ana@example.com", role: "edit" },
   { id: "u3", name: "Kenji Tanaka", email: "kenji@example.com", role: "view" },
+];
+
+const EDITOR_TOOLS_CONTENT = `<p style="text-align: center"><mark data-color="#fef08a" style="background-color: #fef08a">Centered and highlighted</mark></p><table><tbody><tr><th><p>Name</p></th><th><p>Value</p></th></tr><tr><td><p>Alpha</p></td><td><p>1</p></td></tr><tr><td><p>Beta</p></td><td><p>2</p></td></tr></tbody></table><p>Type <code>/</code> for commands, <code>@</code> to mention, <code>#</code> to link an issue, <code>:</code> for an emoji.</p>`;
+
+const DEMO_MEMBERS = [
+  { userId: "11111111-1111-4111-8111-111111111111", name: "Ana Novak" },
+  { userId: "22222222-2222-4222-8222-222222222222", name: "Kenji Tanaka" },
+  { userId: "33333333-3333-4333-8333-333333333333", name: "Rafi Sayed" },
+];
+
+const DEMO_ISSUES = [
+  { projectKey: "DEMO", number: 1, title: "Login page returns 500", status: "todo" },
+  { projectKey: "DEMO", number: 2, title: "Board columns overflow on mobile", status: "in_progress" },
+  { projectKey: "DEMO", number: 3, title: "Export sprint report as CSV", status: "done" },
 ];
 
 const BEFORE = [
@@ -106,6 +121,23 @@ export function WikiDemosExtra() {
           }}
           onInvite={() => toast.success(t("inviteLinkCopied"))}
         />
+      </Section>
+
+      <Section title={t("sectionEditorTools")} group="wiki">
+        <div className="flex max-w-2xl flex-col gap-2">
+          <p className="text-xs text-muted-foreground">{t("editorToolsCaption")}</p>
+          <PageEditor
+            content={EDITOR_TOOLS_CONTENT}
+            onChange={() => undefined}
+            onPickIssue={async () => DEMO_ISSUES[0] ?? null}
+            onSearchIssues={async (query) =>
+              DEMO_ISSUES.filter((issue) =>
+                `${issue.projectKey}-${issue.number} ${issue.title}`.toLowerCase().includes(query.toLowerCase()),
+              )
+            }
+            onSearchMembers={async (query) => DEMO_MEMBERS.filter((member) => member.name.toLowerCase().includes(query.toLowerCase()))}
+          />
+        </div>
       </Section>
 
       <MeetingsShowcase />

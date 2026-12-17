@@ -6,6 +6,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { attachmentIdFromDownloadUrl } from "@/lib/attachments/urls";
 import type { LinkEmbedData } from "@/lib/editor/link-embed";
+import { pruneEditorJson, stableStringify } from "@/lib/editor/plain-json";
 import type { EditorJson } from "@/lib/issues/description";
 import { isAudioFile, uploadAndInsertAudio } from "./audio-node";
 import { type DiagramStorage, DiagramStorageExtension } from "./diagram-node";
@@ -89,7 +90,8 @@ export function useWikiEditor({
           const insertText = () => current.chain().focus().deleteRange({ from, to }).insertContent(text).run();
           void fetchEmbed(text)
             .then((embed) => {
-              if (embed) {
+              // A post-redirect URL can outgrow the validator's cap; fall back to plain text then.
+              if (embed && embed.url.length <= 2048) {
                 current.chain().focus().deleteRange({ from, to }).insertContent({ type: "linkEmbed", attrs: embed }).run();
               } else {
                 // Documented fallback: paste the raw URL as text.
@@ -141,12 +143,14 @@ export function useWikiEditor({
 
   // Follow the stored document when it changes underneath us (a save, or another
   // editor's change) — but never while the user has unsaved text of their own.
-  const contentKey = typeof content === "string" ? content : JSON.stringify(content ?? null);
+  // Compared in the stored (pruned) form: extensions with optional attributes would otherwise
+  // make an unchanged document look different and trigger a needless setContent.
+  const contentKey = typeof content === "string" ? content : stableStringify(pruneEditorJson(content ?? null));
   const contentRef = React.useRef(content);
   contentRef.current = content;
   React.useEffect(() => {
     if (!editor) return;
-    if (JSON.stringify(editor.getJSON()) === contentKey) return;
+    if (stableStringify(pruneEditorJson(editor.getJSON())) === contentKey) return;
     editor.commands.setContent(contentRef.current ?? "", { emitUpdate: false });
   }, [editor, contentKey]);
 

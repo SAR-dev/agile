@@ -18,7 +18,7 @@ export type SpaceView = {
   updatedAt: string;
 };
 
-export type SpaceMemberView = { userId: string; name: string; email: string; access: SpaceAccess | null };
+export type SpaceMemberView = { userId: string; name: string; email: string; avatarUrl?: string | null; access: SpaceAccess | null };
 
 export type SpaceDetail = SpaceView & { members: SpaceMemberView[]; archivedPages: { id: string; title: string }[] };
 
@@ -29,7 +29,7 @@ export type PageNode = {
   rank: string | null;
   versionNumber: number | null;
   excerpt: string | null;
-  editor: { id: string; name: string } | null;
+  editor: { id: string; name: string; avatarUrl?: string | null } | null;
   updatedAt: string;
   archived: boolean;
   /** Verification freshness badge state (C1). */
@@ -55,7 +55,7 @@ export type PageView = {
   versionNumber: number | null;
   /** Id of the current published version; the base for draft conflict checks. */
   currentVersionId: string | null;
-  editor: { id: string; name: string } | null;
+  editor: { id: string; name: string; avatarUrl?: string | null } | null;
   updatedAt: string;
   archived: boolean;
   /** Accountable owner (C1); null when unassigned. */
@@ -85,6 +85,7 @@ export type PagePermissionView = {
   userId: string;
   name: string;
   email: string;
+  avatarUrl?: string | null;
   access: "view" | "edit";
 };
 
@@ -103,6 +104,7 @@ export type RecentPageView = {
   excerpt: string | null;
   editorId: string | null;
   editorName: string | null;
+  editorAvatarUrl?: string | null;
   updatedAt: string;
 };
 
@@ -137,6 +139,7 @@ export type PublishResult = {
 export type DraftListItem = {
   authorId: string;
   author: string;
+  authorAvatarUrl?: string | null;
   title: string | null;
   updatedAt: string;
   baseVersionId: string | null;
@@ -149,6 +152,7 @@ export type VersionView = {
   message: string | null;
   authorId: string;
   author: string;
+  authorAvatarUrl?: string | null;
   createdAt: string;
 };
 
@@ -170,6 +174,7 @@ export type PageCommentView = {
   parentCommentId: string | null;
   authorId: string;
   author: string;
+  authorAvatarUrl?: string | null;
   bodyText: string;
   bodyJson: Record<string, unknown>;
   anchor: { from: number; to: number; quote: string } | null;

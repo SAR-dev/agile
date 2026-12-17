@@ -2,7 +2,24 @@
 
 import { type Editor, EditorContent } from "@tiptap/react";
 import { FloatingMenu } from "@tiptap/react/menus";
-import { CircleDot, Info, ListCollapse, ListTodo, Minus, Music, Plus, SquareCode, Table2, Video } from "lucide-react";
+import {
+  CircleDot,
+  Heading1,
+  Heading2,
+  Heading3,
+  Info,
+  List,
+  ListCollapse,
+  ListOrdered,
+  ListTodo,
+  Minus,
+  Music,
+  Plus,
+  Quote,
+  SquareCode,
+  Table2,
+  Video,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
@@ -13,6 +30,8 @@ import { pickAndInsertAudio } from "./audio-node";
 import { EditorBubbleMenu } from "./bubble-menu";
 import { insertCollapsible } from "./collapsible-node";
 import type { IssueChipData } from "./issue-node";
+import { createIssueSuggestion, type SearchIssues } from "./issue-suggest";
+import { createMentionSuggestion, type SearchMembers } from "./mention-suggest";
 import { createSlashSuggestion } from "./slash-menu";
 import { ToolButton } from "./tool-button";
 import { type InsertCommand, InsertDropdown, WikiToolbar } from "./toolbar";
@@ -34,6 +53,10 @@ export type PageEditorProps = {
   onUploadImage?: (file: File) => Promise<string | null>;
   /** Opens the caller's issue picker; resolves with the picked issue or null on cancel. */
   onPickIssue?: () => Promise<IssueChipData | null>;
+  /** Issue search behind the `#` shortcut; the caller scopes it to the workspace. */
+  onSearchIssues?: SearchIssues;
+  /** Member search behind the `@` picker; the caller scopes it to the workspace. */
+  onSearchMembers?: SearchMembers;
   /** Fetches link-embed metadata for pasted bare URLs; null passes the URL through as text. */
   onFetchLinkEmbed?: (url: string) => Promise<LinkEmbedData | null>;
   onAiAssist?: (currentText: string) => void;
@@ -57,6 +80,8 @@ export function PageEditor({
   onReady,
   onUploadImage,
   onPickIssue,
+  onSearchIssues,
+  onSearchMembers,
   onFetchLinkEmbed,
   onAiAssist,
   aiLabel,
@@ -68,6 +93,42 @@ export function PageEditor({
   const [linkOpen, setLinkOpen] = React.useState(false);
 
   const insertCommands: InsertCommand[] = [
+    {
+      id: "heading1",
+      title: te("heading1"),
+      icon: Heading1,
+      run: (current) => current.chain().focus().toggleHeading({ level: 1 }).run(),
+    },
+    {
+      id: "heading2",
+      title: te("heading2"),
+      icon: Heading2,
+      run: (current) => current.chain().focus().toggleHeading({ level: 2 }).run(),
+    },
+    {
+      id: "heading3",
+      title: te("heading3"),
+      icon: Heading3,
+      run: (current) => current.chain().focus().toggleHeading({ level: 3 }).run(),
+    },
+    {
+      id: "bulletList",
+      title: te("bulletList"),
+      icon: List,
+      run: (current) => current.chain().focus().toggleBulletList().run(),
+    },
+    {
+      id: "orderedList",
+      title: te("numberedList"),
+      icon: ListOrdered,
+      run: (current) => current.chain().focus().toggleOrderedList().run(),
+    },
+    {
+      id: "blockquote",
+      title: te("quote"),
+      icon: Quote,
+      run: (current) => current.chain().focus().toggleBlockquote().run(),
+    },
     {
       id: "panel",
       title: te("insertPanel"),
@@ -105,7 +166,11 @@ export function PageEditor({
       id: "table",
       title: te("insertTable"),
       icon: Table2,
-      run: (current) => current.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run(),
+      run: (current) => {
+        // Tables do not nest: inside a cell this is a no-op.
+        if (current.isActive("table")) return;
+        current.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run();
+      },
     },
     ...(onPickIssue
       ? [
@@ -145,7 +210,18 @@ export function PageEditor({
   // (with current translations) through a ref.
   const commandsRef = React.useRef(insertCommands);
   commandsRef.current = insertCommands;
-  const slashExtension = React.useMemo(() => createSlashSuggestion(() => commandsRef.current), []);
+  const canUploadRef = React.useRef(Boolean(onUploadImage));
+  canUploadRef.current = Boolean(onUploadImage);
+  const slashExtension = React.useMemo(() => createSlashSuggestion(() => commandsRef.current, () => canUploadRef.current), []);
+  const searchIssuesRef = React.useRef(onSearchIssues);
+  searchIssuesRef.current = onSearchIssues;
+  const issueExtension = React.useMemo(() => createIssueSuggestion((query) => searchIssuesRef.current?.(query) ?? Promise.resolve([])), []);
+  const searchMembersRef = React.useRef(onSearchMembers);
+  searchMembersRef.current = onSearchMembers;
+  const mentionExtension = React.useMemo(
+    () => createMentionSuggestion((query) => searchMembersRef.current?.(query) ?? Promise.resolve([])),
+    [],
+  );
   const editor = useWikiEditor({
     editable,
     content,
@@ -154,7 +230,7 @@ export function PageEditor({
     onReady,
     onUploadImage,
     onPasteUrl: onFetchLinkEmbed,
-    extraExtensions: [slashExtension],
+    extraExtensions: [slashExtension, ...(onSearchIssues ? [issueExtension] : []), ...(onSearchMembers ? [mentionExtension] : [])],
   });
 
   if (!editor) {

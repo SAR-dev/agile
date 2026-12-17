@@ -168,7 +168,7 @@ export function IssuesTable({
                 <TableCell>
                   {issue.assignee ? (
                     <span className="flex items-center gap-1.5">
-                      <UserAvatar id={issue.assignee.id} name={issue.assignee.name} className="size-5" />
+                      <UserAvatar id={issue.assignee.id} name={issue.assignee.name} src={issue.assignee.avatarUrl} className="size-5" />
                       <span className="truncate">{issue.assignee.name}</span>
                     </span>
                   ) : (

@@ -413,7 +413,7 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArch
         ) : (
           meeting.attendees.map((person) => (
             <span key={person.id} className="flex items-center gap-1.5 text-sm">
-              <UserAvatar id={person.id} name={person.name} className="size-6" />
+              <UserAvatar id={person.id} name={person.name} src={person.avatarUrl} className="size-6" />
               {person.name}
             </span>
           ))
@@ -669,7 +669,7 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArch
                         <span className="min-w-0">{item.label}</span>
                         {item.assignee ? (
                           <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <UserAvatar id={item.assignee.id} name={item.assignee.name} className="size-5" />
+                            <UserAvatar id={item.assignee.id} name={item.assignee.name} src={item.assignee.avatarUrl} className="size-5" />
                             {item.assignee.name}
                           </span>
                         ) : null}

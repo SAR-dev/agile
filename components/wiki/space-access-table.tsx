@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 const ROLES = ["admin", "edit", "view"] as const;
 export type AccessRole = (typeof ROLES)[number];
 
-export type SpaceMember = { id: string; name: string; email?: string; role: AccessRole };
+export type SpaceMember = { id: string; name: string; email?: string; avatarUrl?: string | null; role: AccessRole };
 
 type SpaceAccessTableProps = {
   members: SpaceMember[];
@@ -117,7 +117,7 @@ export function SpaceAccessTable({ members, onChange, onRemove, onInvite, classN
             <TableRow key={member.id}>
               <TableCell>
                 <span className="flex items-center gap-2">
-                  <UserAvatar id={member.id} name={member.name} className="size-6" />
+                  <UserAvatar id={member.id} name={member.name} src={member.avatarUrl} className="size-6" />
                   <span>
                     <span className="block font-medium">{member.name}</span>
                     {member.email ? <span className="block text-xs text-muted-foreground">{member.email}</span> : null}

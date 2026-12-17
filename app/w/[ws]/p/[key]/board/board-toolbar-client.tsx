@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Input } from "@/components/ui/input";
 import { Toggle, ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-export type BoardPerson = { id: string; name: string };
+export type BoardPerson = { id: string; name: string; avatarUrl?: string | null };
 
 export type BoardFilters = {
   scope: "active" | "backlog" | "all";
@@ -69,7 +69,9 @@ export function BoardToolbar({ filters, people, labels, epics, currentUserId, on
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="secondary" size="sm">
-            {selectedPerson ? <UserAvatar id={selectedPerson.id} name={selectedPerson.name} className="size-4" /> : null}
+            {selectedPerson ? (
+              <UserAvatar id={selectedPerson.id} name={selectedPerson.name} src={selectedPerson.avatarUrl} className="size-4" />
+            ) : null}
             {t("assigneeWith", { name: selectedPerson?.name ?? t("any") })}
           </Button>
         </DropdownMenuTrigger>
@@ -80,7 +82,7 @@ export function BoardToolbar({ filters, people, labels, epics, currentUserId, on
           </DropdownMenuItem>
           {people.map((person) => (
             <DropdownMenuItem key={person.id} onSelect={() => onChange({ assigneeId: person.id })}>
-              <UserAvatar id={person.id} name={person.name} className="size-5" />
+              <UserAvatar id={person.id} name={person.name} src={person.avatarUrl} className="size-5" />
               {person.name}
               {filters.assigneeId === person.id ? <Check className="ml-auto size-4" /> : null}
             </DropdownMenuItem>

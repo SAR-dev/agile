@@ -78,9 +78,12 @@ const BASE_NODE_TYPES = new Set([
   "collapsible",
   "video",
   "audio",
+  "mention",
 ]);
 
-const MARK_TYPES = new Set(["bold", "italic", "code", "strike", "underline", "link"]);
+const MARK_TYPES = new Set(["bold", "italic", "code", "strike", "underline", "link", "highlight"]);
+
+const TEXT_ALIGNS = new Set(["left", "center", "right", "justify"]);
 
 /** Inline images only ever point at this workspace's attachment downloads. */
 const ATTACHMENT_SRC = /^\/api\/attachments\/[0-9a-fA-F-]{36}\/download$/;
@@ -101,6 +104,9 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
 }
 
 function checkAttrs(label: string, type: string, attrs: Record<string, unknown>): string | null {
+  if ((type === "heading" || type === "paragraph") && attrs.textAlign != null && !TEXT_ALIGNS.has(String(attrs.textAlign))) {
+    return `${label} contains an invalid text alignment`;
+  }
   if (type === "heading") {
     const level = attrs.level;
     if (typeof level !== "number" || !Number.isInteger(level) || level < 1 || level > 6) {
@@ -112,6 +118,18 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     if (kind !== undefined && kind !== null && !isPanelKind(kind)) {
       return `${label} contains an invalid panel kind`;
     }
+    return null;
+  }
+  if (type === "mention") {
+    for (const key of Object.keys(attrs)) {
+      if (key !== "userId" && key !== "name") return `${label} contains an invalid mention`;
+    }
+    const userId = attrs.userId;
+    if (typeof userId !== "string" || !/^[0-9a-fA-F-]{36}$/.test(userId)) return `${label} contains a mention that is not a member`;
+    const name = attrs.name;
+    if (typeof name !== "string" || name.trim() === "" || name.length > 120) return `${label} contains an invalid mention name`;
+    // Control and bidi characters have no place in a display name.
+    if (/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name)) return `${label} contains an invalid mention name`;
     return null;
   }
   if (type === "issue") {
@@ -193,6 +211,34 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     }
     return null;
   }
+  if (type === "tableCell" || type === "tableHeader") {
+    // Pasted tables carry column widths as an array of pixel numbers.
+    for (const [key, value] of Object.entries(attrs)) {
+      if (key === "colwidth") {
+        if (value === null || value === undefined) continue;
+        if (
+          !Array.isArray(value) ||
+          value.length === 0 ||
+          value.length > 100 ||
+          value.some((width) => typeof width !== "number" || !Number.isInteger(width) || width <= 0 || width > 100_000)
+        ) {
+          return `${label} contains an invalid column width`;
+        }
+        continue;
+      }
+      if (key === "colspan" || key === "rowspan") {
+        // Must be the number the schema stores: a string would concatenate in TableMap's width sum.
+        if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 1000) {
+          return `${label} contains an invalid cell span`;
+        }
+        continue;
+      }
+      if (value === null || value === undefined) continue;
+      if (typeof value === "number" || typeof value === "boolean" || typeof value === "string") continue;
+      return `${label} attribute "${key}" has an unsupported value`;
+    }
+    return null;
+  }
   if (type === "image") {
     const src = attrs.src;
     if (typeof src !== "string" || !ATTACHMENT_SRC.test(src)) return `${label} contains an image that is not an attachment`;
@@ -205,7 +251,8 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     return null;
   }
   for (const [key, value] of Object.entries(attrs)) {
-    if (value === null) continue;
+    // Unset optional attributes (TextAlign's undefined) carry no value.
+    if (value === null || value === undefined) continue;
     if (typeof value === "number" || typeof value === "boolean") continue;
     if (typeof value === "string") {
       if (value.length > MAX_ATTR_STRING) return `${label} attribute "${key}" is too long`;
@@ -217,6 +264,28 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
   return null;
 }
 
+/** TableMap allocates width × height entries, so bound the worst case the rows can produce. */
+const MAX_TABLE_MAP_ENTRIES = 1_000_000;
+
+function checkTableSize(label: string, content: unknown): string | null {
+  if (!Array.isArray(content)) return null;
+  let totalCols = 0;
+  let rows = 0;
+  let maxRowspan = 1;
+  for (const row of content) {
+    if (!isPlainObject(row) || row.type !== "tableRow") continue;
+    rows += 1;
+    const cells = Array.isArray(row.content) ? row.content : [];
+    for (const cell of cells) {
+      const attrs = isPlainObject(cell) && isPlainObject(cell.attrs) ? cell.attrs : {};
+      totalCols += typeof attrs.colspan === "number" ? attrs.colspan : 1;
+      if (typeof attrs.rowspan === "number") maxRowspan = Math.max(maxRowspan, attrs.rowspan);
+    }
+  }
+  // Width never exceeds every column ever occupied, height every row plus the tallest span.
+  return totalCols * (rows + maxRowspan) > MAX_TABLE_MAP_ENTRIES ? `${label} contains a table that is too large` : null;
+}
+
 function checkMarks(label: string, marks: unknown): string | null {
   if (!Array.isArray(marks)) return `${label} contains invalid formatting`;
   for (const mark of marks) {
@@ -226,6 +295,17 @@ function checkMarks(label: string, marks: unknown): string | null {
     }
     if (mark.attrs !== undefined) {
       if (!isPlainObject(mark.attrs)) return `${label} contains invalid formatting`;
+      if (mark.type === "highlight") {
+        for (const key of Object.keys(mark.attrs)) {
+          if (key !== "color") return `${label} contains invalid formatting`;
+        }
+        const color = mark.attrs.color;
+        // "" is what a bare <mark> parses to; treat it as no color.
+        if (color !== undefined && color !== null && color !== "" && (typeof color !== "string" || !/^#[0-9a-fA-F]{3,8}$/.test(color))) {
+          return `${label} contains an invalid highlight color`;
+        }
+        continue;
+      }
       const problem = checkAttrs(label, "mark", mark.attrs);
       if (problem) return problem;
     }
@@ -250,10 +330,27 @@ function checkNode(
   if ((type === "diagram" || type === "sketch") && !isPlainObject(value.attrs))
     return `${label} contains a ${type} that is not an attachment`;
   if ((type === "video" || type === "audio") && !isPlainObject(value.attrs)) return `${label} contains a ${type} that is not an attachment`;
+  // Marks are allowed (bolding a mention is normal) and checked separately by checkMarks.
+  if (type === "mention" && (!isPlainObject(value.attrs) || value.content !== undefined)) {
+    return `${label} contains an invalid mention`;
+  }
   if (value.attrs !== undefined) {
     if (!isPlainObject(value.attrs)) return `${label} contains invalid attributes`;
     const problem = checkAttrs(label, type, value.attrs);
     if (problem) return problem;
+  }
+  if (type === "table") {
+    // The schema only allows rows in a table (and cells in a row); anything else breaks the table UI.
+    if (Array.isArray(value.content) && value.content.some((child) => !isPlainObject(child) || child.type !== "tableRow")) {
+      return `${label} contains an invalid table`;
+    }
+    const problem = checkTableSize(label, value.content);
+    if (problem) return problem;
+  }
+  if (type === "tableRow" && Array.isArray(value.content)) {
+    if (value.content.some((child) => !isPlainObject(child) || (child.type !== "tableCell" && child.type !== "tableHeader"))) {
+      return `${label} contains an invalid table row`;
+    }
   }
   if (value.marks !== undefined) {
     const problem = checkMarks(label, value.marks);

@@ -39,7 +39,11 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
       iconKey: project.iconKey,
       archived: Boolean(project.archivedAt),
       starred: starredIds.includes(project.id),
-      lead: { id: project.leadId ?? "", name: members.find((member) => member.id === project.leadId)?.name ?? ti("unassigned") },
+      lead: {
+        id: project.leadId ?? "",
+        name: members.find((member) => member.id === project.leadId)?.name ?? ti("unassigned"),
+        avatarUrl: members.find((member) => member.id === project.leadId)?.avatarUrl ?? null,
+      },
       sprint: active ? { name: active.name, pointsCompleted: active.completedPoints, pointsCommitted: active.totalPoints } : null,
       openIssues: openCounts.get(project.key) ?? 0,
       lastUpdated: formatDate(project.createdAt.toISOString(), locale),

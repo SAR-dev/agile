@@ -4,6 +4,7 @@ import { users } from "@/db/schema/identity";
 import { issueEvents, worklogs } from "@/db/schema/issues";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { type Ctx, isOwnerIn } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import { issueByKey } from "./lookup";
 import type { AddWorklogInput } from "./schemas";
@@ -12,6 +13,7 @@ export type WorklogView = {
   id: string;
   userId: string;
   userName: string;
+  userAvatarUrl?: string | null;
   minutes: number;
   startedOn: string;
   comment: string;
@@ -20,13 +22,14 @@ export type WorklogView = {
   createdAt: string;
 };
 
-type Row = typeof worklogs.$inferSelect & { userName: string };
+type Row = typeof worklogs.$inferSelect & { userName: string; userAvatarKey: string | null };
 
 function toView(ctx: Ctx, workspaceId: string, row: Row): WorklogView {
   return {
     id: row.id,
     userId: row.userId,
     userName: row.userName,
+    userAvatarUrl: avatarSrc(row.userId, row.userAvatarKey),
     minutes: row.minutes,
     startedOn: row.startedOn,
     comment: row.comment,
@@ -46,6 +49,7 @@ const COLUMNS = {
   createdAt: worklogs.createdAt,
   updatedAt: worklogs.updatedAt,
   userName: users.name,
+  userAvatarKey: users.avatarKey,
 };
 
 /** Time logged on one issue, newest start date first. */
@@ -81,8 +85,8 @@ export async function addWorklog(ctx: Ctx, input: AddWorklogInput): Promise<Work
     });
     return created;
   });
-  const [named] = await db.select({ name: users.name }).from(users).where(eq(users.id, ctx.userId)).limit(1);
-  return toView(ctx, input.workspaceId, { ...row, userName: named?.name ?? "" });
+  const [named] = await db.select({ name: users.name, avatarKey: users.avatarKey }).from(users).where(eq(users.id, ctx.userId)).limit(1);
+  return toView(ctx, input.workspaceId, { ...row, userName: named?.name ?? "", userAvatarKey: named?.avatarKey ?? null });
 }
 
 /** Soft-deletes one entry. Only its author or a workspace owner may delete it. */

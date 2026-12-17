@@ -1,6 +1,7 @@
 import {
   Activity,
   ArrowLeft,
+  BarChart3,
   Bell,
   Building2,
   CalendarDays,
@@ -267,6 +268,7 @@ export function sidebarFor({ t, workspace, section, projectKey, spaceKey, accoun
     items: [
       { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" },
       { id: "dashboard", label: t("dashboard"), href: `${base}/dashboard`, icon: LayoutDashboard, active: section === "dashboard" },
+      { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
       { id: "projects", label: t("projects"), href: `${base}/projects`, icon: FolderKanban, active: section === "projects" },
     ],
   };

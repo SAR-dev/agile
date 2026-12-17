@@ -12,7 +12,7 @@ export type AttachmentView = {
   downloadUrl: string;
   /** Thumbnail URL for images (falls back to the original when no thumbnail exists). */
   previewUrl?: string;
-  uploadedBy: { id: string; name: string };
+  uploadedBy: { id: string; name: string; avatarUrl?: string | null };
   createdAt: string;
 };
 

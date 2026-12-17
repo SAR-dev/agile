@@ -19,7 +19,7 @@ function reactionsFrom(record: Record<string, string[]>, viewerId: string) {
 export function commentDataFrom(node: CommentNode, viewerId: string): CommentData {
   return {
     id: node.id,
-    author: { id: node.author.id, name: node.author.name },
+    author: { id: node.author.id, name: node.author.name, avatarUrl: node.author.avatarUrl ?? null },
     body: node.body,
     createdAt: asString(node.createdAt),
     editedAt: node.editedAt ? asString(node.editedAt) : null,

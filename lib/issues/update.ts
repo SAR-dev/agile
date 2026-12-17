@@ -7,6 +7,7 @@ import { issueTypes as IT, memberships as M, statuses as ST } from "@/db/schema/
 import { fireIssueUpdated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { notifyIssueMentions } from "@/lib/mentions";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { readCustomValues, validateCustomValues, writeCustomValues } from "@/lib/projects/fields";
@@ -57,6 +58,9 @@ export async function update(
   const targetType = input.type !== undefined ? await resolveType(workspaceId, input.type) : null;
   if (input.type !== undefined && !targetType) throw new ValidationError("Unknown issue type", { type: "invalid" });
   const effectiveType = targetType ?? currentType ?? { key: "task", name: "Task", parentRule: "epic_child" as const };
+  // Captured for the mention notifications, which run after the commit (the transaction's `changes` is scoped to it).
+  // A holder object, because TypeScript does not track assignments made inside the transaction callback.
+  const descriptionChange: { value: { oldContent: unknown; newContent: unknown } | null } = { value: null };
   const updatedKey = await db.transaction(async (tx) => {
     const type = effectiveType.key;
     const parentId = input.parentId === undefined ? issue.parentId : input.parentId;
@@ -242,6 +246,7 @@ export async function update(
       ) {
         changes.descriptionText = values.descriptionText;
         changes.descriptionJson = values.descriptionJson;
+        descriptionChange.value = { oldContent: issue.descriptionJson, newContent: values.descriptionJson };
         field("description", issue.descriptionText, values.descriptionText);
       }
     }
@@ -300,6 +305,18 @@ export async function update(
       }),
     ),
   );
+  if (descriptionChange.value) {
+    await notifyIssueMentions({
+      actorId: ctx.userId,
+      workspaceId,
+      issueId: issue.id,
+      projectId: issue.projectId,
+      issueKey: formatIssueKey(project.key, issue.number),
+      issueTitle: issue.title,
+      oldContent: descriptionChange.value.oldContent,
+      newContent: descriptionChange.value.newContent,
+    });
+  }
   const detail = await getByKey(ctx, workspaceId, updatedKey);
   const statusChanged = !!targetStatus && targetStatus.id !== issue.statusId;
   const assigned = input.assigneeId !== undefined && input.assigneeId !== issue.assigneeId && !!input.assigneeId;

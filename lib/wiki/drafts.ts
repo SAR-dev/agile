@@ -7,7 +7,9 @@ import { pageDrafts, pageIssueRefs, pages, pageVersions } from "@/db/schema/wiki
 import { firePagePublished } from "@/lib/automations/triggers";
 import type { EditorJson } from "@/lib/editor/validate-content";
 import { ValidationError } from "@/lib/errors";
+import { notifyPageMentions } from "@/lib/mentions";
 import type { Ctx } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import { type IssueRef, issueRefsFromJson, textFromJson } from "./content";
 import { mergeWikiDocs } from "./merge";
@@ -156,6 +158,11 @@ async function mergeAndCommit(
   let conflictBlocks = 0;
   let mergedDoc: EditorJson | null = null;
   let resolvedTitle = input.title;
+  // The content actually committed (after any merge), for the mention notifications below,
+  // and the version it replaces, so only newly mentioned people are notified.
+  const committedContent: { value: EditorJson } = { value: input.contentJson };
+  // Read under the page lock (below) so two concurrent publishes cannot both diff against the same version.
+  const previousContent: { value: unknown } = { value: null };
   const versionNumber = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${page.id}))`);
     const [fresh] = await tx
@@ -163,6 +170,14 @@ async function mergeAndCommit(
       .from(pages)
       .where(eq(pages.id, page.id))
       .limit(1);
+    if (fresh?.currentVersionId) {
+      const [previous] = await tx
+        .select({ contentJson: pageVersions.contentJson })
+        .from(pageVersions)
+        .where(eq(pageVersions.id, fresh.currentVersionId))
+        .limit(1);
+      previousContent.value = previous?.contentJson ?? null;
+    }
     let content = input.contentJson;
     if (fresh && !input.force) {
       const outcome = await mergeStalePublish(tx, page.id, fresh, input);
@@ -174,6 +189,7 @@ async function mergeAndCommit(
     } else if (fresh) {
       conflict = fresh.currentVersionId !== input.baseVersionId;
     }
+    committedContent.value = content;
     const committed = await commitVersion(tx, page.id, {
       title: resolvedTitle,
       contentJson: content,
@@ -205,12 +221,22 @@ async function mergeAndCommit(
   await firePagePublished(workspaceId, { pageId: page.id, spaceKey, title: resolvedTitle, versionNumber });
   const { s: space } = await loadSpace(ctx, workspaceId, spaceKey).catch(() => ({ s: null, memberAccess: null }));
   if (space) {
+    // Mentions first, so a mentioned watcher gets one notification, not two.
+    const mentioned = await notifyPageMentions({
+      actorId: ctx.userId,
+      workspaceId,
+      page: { id: page.id, title: resolvedTitle, spaceId: page.spaceId, inheritSpaceAccess: page.inheritSpaceAccess },
+      space,
+      oldContent: previousContent.value,
+      newContent: committedContent.value,
+    });
     await notifyPageWatchers({
       workspaceId,
       space,
       page: { ...page, title: resolvedTitle },
       actorId: ctx.userId,
       type: versionNumber === 1 ? "page_published" : "page_updated",
+      excludeUserIds: new Set(mentioned),
     });
   }
   return { versionNumber, conflict, conflictBlocks, mergedDoc };
@@ -250,6 +276,7 @@ export async function listDrafts(ctx: Ctx, workspaceId: string, spaceKey: string
     .select({
       authorId: pageDrafts.userId,
       author: users.name,
+      avatarKey: users.avatarKey,
       title: pageDrafts.title,
       updatedAt: pageDrafts.updatedAt,
       baseVersionId: pageDrafts.baseVersionId,
@@ -261,6 +288,7 @@ export async function listDrafts(ctx: Ctx, workspaceId: string, spaceKey: string
   return rows.map((row) => ({
     authorId: row.authorId,
     author: row.author,
+    authorAvatarUrl: avatarSrc(row.authorId, row.avatarKey),
     title: row.title,
     updatedAt: row.updatedAt.toISOString(),
     baseVersionId: row.baseVersionId,

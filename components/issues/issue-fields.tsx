@@ -110,7 +110,7 @@ export function IssueFieldsClient({
     setLocalWatchers((current) =>
       watching
         ? person && !current.some((watcher) => watcher.id === userId)
-          ? [...current, { id: person.id, name: person.name, avatarUrl: person.avatarUrl }]
+          ? [...current, { id: person.id, name: person.name, avatarUrl: person.avatarUrl ?? null }]
           : current
         : current.filter((watcher) => watcher.id !== userId),
     );
@@ -303,7 +303,7 @@ export function IssueFieldsClient({
       </div>
       <FieldRow label={t("reporter")} inset>
         <span className="flex min-w-0 items-center gap-1.5 text-sm">
-          <UserAvatar id={issue.reporter.id} name={issue.reporter.name} className="size-5" />
+          <UserAvatar id={issue.reporter.id} name={issue.reporter.name} src={issue.reporter.avatarUrl} className="size-5" />
           <span className="truncate">{issue.reporter.name}</span>
         </span>
       </FieldRow>

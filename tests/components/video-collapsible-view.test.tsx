@@ -6,6 +6,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VideoBlock } from "@/components/issues/video-block";
 import { EditorShell } from "@/components/wiki/editor-shell";
+import { plainEditorJson } from "@/lib/editor/plain-json";
 import en from "@/messages/en.json";
 
 const ID = "123e4567-e89b-12d3-a456-426614174000";
@@ -125,7 +126,8 @@ describe("collapsible section in the editor", () => {
     fireEvent.click(toggle);
     expect(screen.getByRole("button", { name: "Collapse section" }).getAttribute("aria-expanded")).toBe("true");
     expect(container.querySelector(".wiki-collapsible-body")?.hasAttribute("hidden")).toBe(false);
-    expect((editor as Editor | null)?.getJSON()).toEqual(collapsibleDoc);
+    // Stored documents go through plainEditorJson, which drops unset attributes (e.g. TextAlign's undefined).
+    expect(plainEditorJson(editor!)).toEqual(collapsibleDoc);
   });
 
   it("is open while editing and stores only an edited title", async () => {

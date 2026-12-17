@@ -1,7 +1,7 @@
 /** Serializable notification shape shared by the bell dropdown and the full list. */
 export type NotificationView = {
   id: string;
-  actor: { id: string; name: string };
+  actor: { id: string; name: string; src?: string | null };
   type:
     | "assigned"
     | "mentioned"

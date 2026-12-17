@@ -21,7 +21,16 @@ export type SpaceItem = {
   starred: boolean;
 };
 
-export type PageItem = { id: string; spaceKey: string; title: string; excerpt: string; author: string; authorId: string; updated: string };
+export type PageItem = {
+  id: string;
+  spaceKey: string;
+  title: string;
+  excerpt: string;
+  author: string;
+  authorId: string;
+  authorAvatarUrl?: string | null;
+  updated: string;
+};
 
 type WikiHomeActionsProps = {
   workspaceSlug: string;

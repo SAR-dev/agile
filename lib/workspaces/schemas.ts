@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const searchMembersSchema = z.object({ workspaceId: z.uuid(), query: z.string().max(100).default("") });
+
 export const roleSchema = z.enum(["owner", "member"]);
 
 export const workspaceSlugSchema = z

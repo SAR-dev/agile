@@ -5,6 +5,7 @@ import { issueChecklistItems as CI, issues as I, issueLinks as IK, issueLabels a
 import { labels as L, projects as P, projectComponents as PC, projectReleases as PR } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
+import { avatarUrlFor } from "@/lib/profile/avatar";
 import { formatIssueKey } from "@/lib/utils";
 import type { ParentRule } from "@/lib/workspaces/issue-types";
 import type { IssueSummary, Label, Person, Row } from "./types";
@@ -73,7 +74,7 @@ export async function contextFor(rows: Row[]): Promise<Context> {
     componentRows,
     checklistRows,
   ] = await Promise.all([
-    db.select({ id: U.id, name: U.name }).from(U).where(inArray(U.id, userIds)),
+    db.select({ id: U.id, name: U.name, avatarKey: U.avatarKey }).from(U).where(inArray(U.id, userIds)),
     db
       .select({ issueId: IL.issueId, id: L.id, name: L.name, color: L.color })
       .from(IL)
@@ -150,7 +151,7 @@ export async function contextFor(rows: Row[]): Promise<Context> {
     labelMap.set(row.issueId, list);
   }
   return {
-    people: new Map(people.map((row) => [row.id, { id: row.id, name: row.name }])),
+    people: new Map(people.map((row) => [row.id, { id: row.id, name: row.name, avatarUrl: avatarUrlFor(row) }])),
     labelMap,
     parents: new Map(parentRows.map((row) => [row.id, { title: row.title, parentId: row.parentId }])),
     keys: new Map(projectRows.map((row) => [row.id, row.key])),

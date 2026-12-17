@@ -7,6 +7,7 @@ import { pagePermissions, pages as WP, spaces as WS, spaceMembers as WSM } from 
 import { workspaces } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, isVisibleWorkspace, type Resource } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { pageAccessOf } from "@/lib/wiki/shared";
 import { extension } from "./filename";
 import { BLOCKED_EXTENSIONS, MAX_ATTACHMENT_BYTES, WORKSPACE_STORAGE_QUOTA_BYTES } from "./limits";
@@ -195,6 +196,7 @@ export function toView(row: {
   uploaderId: string;
   createdAt: Date;
   uploaderName?: string;
+  uploaderAvatarKey?: string | null;
 }): AttachmentView {
   return {
     id: row.id,
@@ -206,7 +208,7 @@ export function toView(row: {
     ...(row.processingStatus ? { processingStatus: row.processingStatus } : {}),
     downloadUrl: `/api/attachments/${row.id}/download`,
     ...(row.mimeType.startsWith("image/") ? { previewUrl: `/api/attachments/${row.id}/download?thumb=1` } : {}),
-    uploadedBy: { id: row.uploaderId, name: row.uploaderName ?? "" },
+    uploadedBy: { id: row.uploaderId, name: row.uploaderName ?? "", avatarUrl: avatarSrc(row.uploaderId, row.uploaderAvatarKey) },
     createdAt: row.createdAt.toISOString(),
   };
 }

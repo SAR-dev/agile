@@ -22,6 +22,10 @@ describe("sanitizeHtml", () => {
     expect(out).toContain('alt="pic"');
   });
 
+  it("keeps tel: links, which the validator accepts", () => {
+    expect(sanitizeHtml('<a href="tel:+15551234">call</a>')).toContain('href="tel:+15551234"');
+  });
+
   it("removes javascript: hrefs regardless of casing or padding", () => {
     for (const href of [
       "javascript:alert(1)",

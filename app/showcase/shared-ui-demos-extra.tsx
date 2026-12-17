@@ -13,6 +13,15 @@ import { IssueCard } from "@/components/issues/issue-card";
 import { WatchButton } from "@/components/issues/watch-button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { NotificationItem } from "@/components/notifications/notification-item";
+import { AgingList } from "@/components/reports/aging-list";
+import { CreatedResolvedChart } from "@/components/reports/created-resolved-chart";
+import { CycleTimeScatter } from "@/components/reports/cycle-time-scatter";
+import { EstimateVarianceTable } from "@/components/reports/estimate-variance-table";
+import { ReportFilterBar } from "@/components/reports/report-filter-bar";
+import { SprintCommitmentTable } from "@/components/reports/sprint-commitment-table";
+import { ThroughputChart } from "@/components/reports/throughput-chart";
+import { LongestWaitsList, TimeInStatusChart } from "@/components/reports/time-in-status-chart";
+import { WorkloadTable } from "@/components/reports/workload-table";
 import { MembersTable } from "@/components/settings/members-table";
 import { NoAccessPage } from "@/components/system/no-access-page";
 import { Button } from "@/components/ui/button";
@@ -215,6 +224,37 @@ export default function SharedUiExtensionsShowcase() {
               {t("showcase.extensions")}
             </Button>
           </span>
+        </div>
+
+        <div className="flex flex-col gap-4 border-t border-border pt-5">
+          <h3 className="text-base font-semibold">{t("showcase.analytics")}</h3>
+          <ReportFilterBar
+            workspaceSlug="demo"
+            projects={[
+              { value: "ENG", label: "Engineering" },
+              { value: "AUTH", label: "Auth" },
+            ]}
+            types={[
+              { value: "task", label: "Task" },
+              { value: "bug", label: "Bug" },
+              { value: "story", label: "Story" },
+            ]}
+            people={[
+              { value: "u-ana", label: "Ana Novak" },
+              { value: "u-rafi", label: "Rafi Sayed" },
+            ]}
+            initial={{ project: "", type: "", assignee: "", from: "2026-11-01", to: "2026-12-31" }}
+            onApply={() => undefined}
+          />
+          <AgingList />
+          <CycleTimeScatter />
+          <ThroughputChart />
+          <CreatedResolvedChart />
+          <TimeInStatusChart />
+          <LongestWaitsList waits={[]} />
+          <WorkloadTable />
+          <SprintCommitmentTable />
+          <EstimateVarianceTable />
         </div>
       </div>
     </Section>

@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 
 type Item = {
   id: string;
-  actor: { id: string; name: string };
+  actor: { id: string; name: string; src?: string | null };
   type: string;
   kind: string;
   issueKey: string;

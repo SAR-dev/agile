@@ -48,6 +48,7 @@ export default async function WikiHomePage({ params }: { params: Promise<{ ws: s
     excerpt: page.excerpt ?? "",
     author: page.editorName ?? tc("unknown"),
     authorId: page.editorId ?? "",
+    authorAvatarUrl: page.editorAvatarUrl ?? null,
     updated: formatDate(page.updatedAt, locale),
   }));
 

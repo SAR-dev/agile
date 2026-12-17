@@ -10,6 +10,7 @@ import { StatusLozenge } from "@/components/ui/lozenge";
 import { Spinner } from "@/components/ui/spinner";
 import type { LinkableIssue } from "@/lib/issues/types";
 import type { IssueChipData } from "./issue-node";
+import { chipStatusFromCategory } from "./issue-node-base";
 
 /** Search-and-pick dialog for inserting an issue chip into the page. */
 export function IssuePicker({
@@ -68,7 +69,7 @@ export function IssuePicker({
   }, [open, query, workspaceId, retryNonce, te]);
 
   const pick = (issue: LinkableIssue) => {
-    onPick({ projectKey: issue.projectKey, number: issue.number, title: issue.title, status: issue.status });
+    onPick({ projectKey: issue.projectKey, number: issue.number, title: issue.title, status: chipStatusFromCategory(issue.category) });
     onOpenChange(false);
   };
 

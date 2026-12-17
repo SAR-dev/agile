@@ -44,7 +44,7 @@ export type IssueRow = {
   statusName: IssueSummary["statusName"];
   category: IssueSummary["category"];
   priority: IssueSummary["priority"];
-  assignee: { id: string; name: string } | null;
+  assignee: { id: string; name: string; avatarUrl?: string | null } | null;
   reporter: { id: string; name: string };
   points: number | null;
   labels: { id: string; name: string; color?: string }[];

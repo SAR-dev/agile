@@ -5,6 +5,7 @@ import { pagePermissions, pages } from "@/db/schema/wiki";
 import { memberships } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import { loadSpace, pageInSpace, spaceResource } from "./shared";
 import type { PagePermissionView } from "./types";
@@ -60,12 +61,22 @@ export async function setPagePermissions(
 
   if (input.inheritSpaceAccess) return [];
   const rows = await db
-    .select({ userId: pagePermissions.userId, name: users.name, email: users.email, access: pagePermissions.access })
+    .select({
+      userId: pagePermissions.userId,
+      name: users.name,
+      email: users.email,
+      avatarKey: users.avatarKey,
+      access: pagePermissions.access,
+    })
     .from(pagePermissions)
     .innerJoin(users, eq(users.id, pagePermissions.userId))
     .where(eq(pagePermissions.pageId, page.id))
     .orderBy(users.name);
-  return rows.filter((row): row is PagePermissionView => row.access === "view" || row.access === "edit") as PagePermissionView[];
+  return rows.flatMap((row) =>
+    row.access === "view" || row.access === "edit"
+      ? [{ userId: row.userId, name: row.name, email: row.email, avatarUrl: avatarSrc(row.userId, row.avatarKey), access: row.access }]
+      : [],
+  );
 }
 
 export type { PagePermissionView };

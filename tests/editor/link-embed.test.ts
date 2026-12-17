@@ -11,6 +11,11 @@ const PAGE = `<!doctype html><html><head>
 </head><body>hi</body></html>`;
 
 describe("parseLinkEmbedHtml", () => {
+  it("drops an image URL over the validator's cap", () => {
+    const long = `https://example.com/${"a".repeat(2100)}.png`;
+    expect(parseLinkEmbedHtml(`<meta property="og:image" content="${long}">`, "https://example.com").image).toBeNull();
+  });
+
   it("reads Open Graph tags regardless of attribute order and decodes entities", () => {
     expect(parseLinkEmbedHtml(PAGE, "https://example.com/post/1")).toEqual({
       url: "https://example.com/post/1",

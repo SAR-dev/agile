@@ -295,7 +295,12 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
                       <p className="truncate text-sm">{page.title}</p>
                       <p className="truncate text-xs text-muted-foreground">{spaceNames.get(page.spaceKey) ?? page.spaceName}</p>
                     </div>
-                    <UserAvatar name={page.editorName ?? t("unknown")} id={page.editorId ?? ""} className="size-6" />
+                    <UserAvatar
+                      name={page.editorName ?? t("unknown")}
+                      id={page.editorId ?? ""}
+                      src={page.editorAvatarUrl}
+                      className="size-6"
+                    />
                     <span className="shrink-0 text-xs text-muted-foreground">{formatDate(page.updatedAt, locale)}</span>
                   </Link>
                 ))}

@@ -11,6 +11,7 @@ import {
   memberTargetSchema,
   reorderStatusesSchema,
   reorderTypesSchema,
+  searchMembersSchema,
   setTransitionsSchema,
   statusTargetSchema,
   typeTargetSchema,
@@ -34,6 +35,14 @@ export async function updateWorkspaceSettingsAction(input: unknown): Promise<Act
     const updated = await service.updateSettings(ctx, data.slug, { name: data.name, iconKey: data.iconKey });
     refreshWorkspacePages();
     return updated;
+  });
+}
+
+export async function searchMembersAction(input: unknown): Promise<ActionResult<{ id: string; name: string; avatarUrl: string | null }[]>> {
+  return runAction(async () => {
+    const data = searchMembersSchema.parse(input);
+    const ctx = await requireCtx();
+    return service.searchMembers(ctx, data.workspaceId, data.query);
   });
 }
 

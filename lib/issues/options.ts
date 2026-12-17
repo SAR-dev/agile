@@ -5,6 +5,7 @@ import { labels as L, projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { memberships as M } from "@/db/schema/workspaces";
 import { assertCan, type Ctx, can } from "@/lib/permissions/can";
+import { avatarUrlFor } from "@/lib/profile/avatar";
 import { listComponents } from "@/lib/projects/components";
 import { listFields } from "@/lib/projects/fields";
 import { listReleases } from "@/lib/projects/releases";
@@ -19,7 +20,12 @@ export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectK
   const scoped = projectKey ? and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey)) : null;
   const [projects, people, sprints, labels, epics, types, fields, releases, components, statuses] = await Promise.all([
     db.select({ id: P.id, key: P.key, name: P.name }).from(P).where(eq(P.workspaceId, workspaceId)).orderBy(P.key),
-    db.select({ id: U.id, name: U.name }).from(U).innerJoin(M, eq(M.userId, U.id)).where(eq(M.workspaceId, workspaceId)).orderBy(U.name),
+    db
+      .select({ id: U.id, name: U.name, avatarKey: U.avatarKey })
+      .from(U)
+      .innerJoin(M, eq(M.userId, U.id))
+      .where(eq(M.workspaceId, workspaceId))
+      .orderBy(U.name),
     scoped
       ? db
           .select({ id: S.id, name: S.name, state: S.state })
@@ -46,7 +52,7 @@ export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectK
       .filter((project) => can(ctx, "project:view", { workspaceId, projectId: project.id }))
       .map(({ key, name }) => ({ key, name })),
     statuses: statuses.map((row) => ({ key: row.key, name: row.name })),
-    people,
+    people: people.map((row) => ({ id: row.id, name: row.name, avatarUrl: avatarUrlFor(row) })),
     sprints,
     labels,
     types: types.map((row) => ({ id: row.id, key: row.key, name: row.name, color: row.color, parentRule: row.parentRule })),

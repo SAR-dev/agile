@@ -10,6 +10,7 @@ import { one } from "@/lib/db/one";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import type { Ctx, SpaceAccess, WorkspaceRole } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import type { PageCommentInput } from "./schemas";
 import { loadSpace, pageAccessOf, pageWithSpace, spaceByKey } from "./shared";
@@ -21,6 +22,7 @@ type PageCommentRow = {
   parentCommentId: string | null;
   authorId: string;
   name: string;
+  avatarKey: string | null;
   bodyText: string;
   bodyJson: Record<string, unknown>;
   anchorJson: Record<string, unknown> | null;
@@ -35,6 +37,7 @@ function commentRowFields() {
     parentCommentId: pageComments.parentCommentId,
     authorId: pageComments.authorId,
     name: users.name,
+    avatarKey: users.avatarKey,
     bodyText: pageComments.bodyText,
     bodyJson: pageComments.bodyJson,
     anchorJson: pageComments.anchorJson,
@@ -51,6 +54,7 @@ function toCommentView(row: PageCommentRow): PageCommentView {
     parentCommentId: row.parentCommentId,
     authorId: row.authorId,
     author: row.name,
+    authorAvatarUrl: avatarSrc(row.authorId, row.avatarKey),
     bodyText: row.bodyText,
     bodyJson: row.bodyJson,
     anchor:
@@ -244,7 +248,11 @@ export async function addPageComment(
     notified.add(written.parentAuthor);
     notices.push({ userId: written.parentAuthor, type: "replied" });
   }
-  if (page.createdBy !== ctx.userId && !notified.has(page.createdBy)) notices.push({ userId: page.createdBy, type: "page_commented" });
+  if (page.createdBy !== ctx.userId && !notified.has(page.createdBy)) {
+    // Marked first, or the watcher loop below queues the same notification again.
+    notified.add(page.createdBy);
+    notices.push({ userId: page.createdBy, type: "page_commented" });
+  }
   for (const userId of await pageWatcherIds(workspaceId, space, page)) {
     if (notified.has(userId)) continue;
     notified.add(userId);

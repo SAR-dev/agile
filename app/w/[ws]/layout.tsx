@@ -7,6 +7,7 @@ import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { findUserById } from "@/lib/auth/user";
 import { getCtx } from "@/lib/permissions/ctx";
+import { avatarSrc } from "@/lib/profile/avatar";
 import * as workspaceService from "@/lib/workspaces/service";
 
 /** The shell does request-specific work (session, workspace) on every navigation. */
@@ -48,7 +49,7 @@ async function WorkspaceShellLoader({ params, children }: { params: Promise<{ ws
           initials: workspace.name.slice(0, 2).toUpperCase(),
           role: workspace.role,
         }}
-        user={{ id: ctx.userId, name: user?.name ?? te("workspaceRole.member") }}
+        user={{ id: ctx.userId, name: user?.name ?? te("workspaceRole.member"), avatarUrl: avatarSrc(ctx.userId, user?.avatarKey) }}
       >
         {children}
       </WorkspaceShell>

@@ -8,6 +8,7 @@ export type MemberRow = {
   id: string;
   email: string;
   name: string;
+  avatarUrl?: string | null;
   role: WorkspaceRole;
   joinedAt: Date | null;
   deactivatedAt: Date | null;

@@ -5,6 +5,7 @@ import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { findUserById } from "@/lib/auth/user";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { requireAdminPage } from "./_guard";
 
 /** Admin pages are request-specific and render inside the same shell as the rest of the app. */
@@ -32,7 +33,7 @@ async function AdminShellLoader({ children }: { children: React.ReactNode }) {
     <NextIntlClientProvider locale={locale} messages={pickMessages(locale, APP_NAMESPACES)}>
       <WorkspaceShell
         workspace={{ slug: "", name: nav("systemAdmin"), initials: nav("systemAdminInitials") }}
-        user={{ id: ctx.userId, name: user?.name ?? nav("systemAdmin") }}
+        user={{ id: ctx.userId, name: user?.name ?? nav("systemAdmin"), avatarUrl: avatarSrc(ctx.userId, user?.avatarKey) }}
         signedIn
       >
         {children}

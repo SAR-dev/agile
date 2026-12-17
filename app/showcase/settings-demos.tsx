@@ -3,6 +3,7 @@
 import { Hash, MessagesSquare, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { AvatarUploader } from "@/components/auth/avatar-uploader";
 import { IconPresetGrid } from "@/components/projects/icon-preset-grid";
 import { ProjectIcon } from "@/components/projects/project-icon";
 import { InviteDialog } from "@/components/settings/invite-dialog";
@@ -72,6 +73,32 @@ function PresetPayloadPreview({ target }: { target: ChatTarget }) {
   );
 }
 
+const DEMO_PHOTO = `data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#0F766E"/><circle cx="32" cy="25" r="12" fill="#E6F2F0"/><rect x="9" y="41" width="46" height="23" rx="11" fill="#E6F2F0"/></svg>`,
+)}`;
+
+/** Local-only photo demo: crop/validation run for real, the bytes never leave the page. */
+function AvatarPhotoDemo({ initialSrc }: { initialSrc: string | null }) {
+  const [src, setSrc] = useState<string | null>(initialSrc);
+  return (
+    <AvatarUploader
+      user={{ id: "showcase-ana", name: "Ana Novak" }}
+      src={src}
+      onUpload={(file) => {
+        setSrc((old) => {
+          if (old?.startsWith("blob:")) URL.revokeObjectURL(old);
+          return URL.createObjectURL(file);
+        });
+        return { ok: true };
+      }}
+      onRemove={() => {
+        setSrc(null);
+        return { ok: true };
+      }}
+    />
+  );
+}
+
 /** Every Settings prototype component, with small illustrative examples. All state is local. */
 export default function SettingsShowcase() {
   const t = useTranslations("showcase.settings");
@@ -91,6 +118,14 @@ export default function SettingsShowcase() {
           <ProjectIcon projectId="demo-b" projectKey="AUTH" iconKey={null} className="size-10" />
         </div>
         <IconPresetGrid value={preset} onSelect={setPreset} />
+      </Section>
+
+      <Section title={t("sectionProfilePhoto")} nav={t("sectionProfilePhotoNav")} group="settings">
+        <div className="flex max-w-2xl flex-col gap-4">
+          <AvatarPhotoDemo initialSrc={null} />
+          <AvatarPhotoDemo initialSrc={DEMO_PHOTO} />
+          <p className="text-xs text-muted-foreground">{t("avatarPhotoHint")}</p>
+        </div>
       </Section>
 
       <Section title={t("sectionMembers")} group="settings">

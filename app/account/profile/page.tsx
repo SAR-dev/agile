@@ -5,6 +5,7 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { findUserById } from "@/lib/auth/user";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as preferencesService from "@/lib/preferences/service";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { ProfileForm } from "./profile-form";
 
 export const instant = false;
@@ -29,6 +30,7 @@ export default async function ProfilePage() {
           user={{ id: user.id, name: user.name, email: user.email }}
           initialTimezone={preferences.timezone}
           initialLocale={preferences.locale ?? locale}
+          initialAvatarSrc={avatarSrc(user.id, user.avatarKey)}
         />
       </div>
     </>

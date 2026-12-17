@@ -112,7 +112,7 @@ export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspace
         <ul className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
           {worklogs.map((entry) => (
             <li key={entry.id} className="flex items-center gap-2.5 border-b border-border px-3 py-2 last:border-b-0">
-              <UserAvatar id={entry.userId} name={entry.userName} className="size-6 shrink-0" />
+              <UserAvatar id={entry.userId} name={entry.userName} src={entry.userAvatarUrl} className="size-6 shrink-0" />
               <div className="min-w-0 flex-1">
                 <span className="text-sm font-medium">{entry.userName || tc("unknown")}</span>{" "}
                 <span className="text-xs text-muted-foreground">{formatDate(entry.startedOn, locale)}</span>

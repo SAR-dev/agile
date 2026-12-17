@@ -144,7 +144,9 @@ export default async function EpicsPage({ params }: Props) {
                   ))}
                 </EpicRow>
                 <div className="flex flex-wrap items-center gap-2 pl-9">
-                  {epic.owner ? <UserAvatar id={epic.owner.id} name={epic.owner.name} className="size-5" /> : null}
+                  {epic.owner ? (
+                    <UserAvatar id={epic.owner.id} name={epic.owner.name} src={epic.owner.avatarUrl} className="size-5" />
+                  ) : null}
                   <ListFilter className="size-4 text-muted-foreground" aria-hidden="true" />
                   <span className="text-xs text-muted-foreground">
                     {t("childrenDone", { done: epic.childDone, total: epic.childTotal })}
