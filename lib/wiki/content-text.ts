@@ -12,6 +12,10 @@ function inlineText(node: JsonNode): string {
     const name = node.attrs?.name;
     return typeof name === "string" ? `@${name}` : "";
   }
+  if (node.type === "issue") {
+    const { projectKey, number } = node.attrs ?? {};
+    return typeof projectKey === "string" && typeof number === "number" ? `${projectKey}-${number}` : "";
+  }
   return (node.content ?? []).map(inlineText).join("");
 }
 

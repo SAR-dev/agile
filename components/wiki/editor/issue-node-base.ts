@@ -72,6 +72,11 @@ export const IssueNodeBase = Node.create({
     ];
   },
 
+  renderText({ node }) {
+    const attrs = node.attrs as IssueChipData;
+    return `${attrs.projectKey}-${attrs.number}`;
+  },
+
   renderHTML({ node }) {
     const attrs = node.attrs as IssueChipData;
     const children: unknown[] = [["span", { class: "issue-chip-key" }, `${attrs.projectKey}-${attrs.number}`]];
