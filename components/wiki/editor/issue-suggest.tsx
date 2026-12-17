@@ -16,6 +16,7 @@ type IssueMenuProps = Pick<SuggestionProps<IssueChipData, IssueChipData>, "items
 
 const IssueMenuList = React.forwardRef<IssueMenuHandle, IssueMenuProps>(function IssueMenuList({ items, query, command }, ref) {
   const tc = useTranslations("common");
+  const te = useTranslations("editor");
   const [selected, setSelected] = React.useState(0);
   const [prevQuery, setPrevQuery] = React.useState(query);
   if (prevQuery !== query) {
@@ -55,7 +56,7 @@ const IssueMenuList = React.forwardRef<IssueMenuHandle, IssueMenuProps>(function
       }}
       className="w-80 overflow-hidden rounded-lg border border-border bg-popover shadow-md"
     >
-      <CommandList>
+      <CommandList aria-label={te("issueSuggestions")}>
         {items.length === 0 ? (
           <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
         ) : (

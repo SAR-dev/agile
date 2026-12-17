@@ -58,6 +58,7 @@ type EmojiMenuProps = Pick<SuggestionProps<EmojiItem, EmojiItem>, "items" | "que
 
 const EmojiMenuList = React.forwardRef<EmojiMenuHandle, EmojiMenuProps>(function EmojiMenuList({ items, query, command }, ref) {
   const tc = useTranslations("common");
+  const te = useTranslations("editor");
   const [selected, setSelected] = React.useState(0);
   const [prevQuery, setPrevQuery] = React.useState(query);
   if (prevQuery !== query) {
@@ -99,7 +100,7 @@ const EmojiMenuList = React.forwardRef<EmojiMenuHandle, EmojiMenuProps>(function
       }}
       className="w-56 overflow-hidden rounded-lg border border-border bg-popover shadow-md"
     >
-      <CommandList>
+      <CommandList aria-label={te("emojiSuggestions")}>
         {items.length === 0 ? (
           <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
         ) : (

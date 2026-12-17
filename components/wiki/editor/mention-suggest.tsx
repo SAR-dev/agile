@@ -16,6 +16,7 @@ type MentionMenuProps = Pick<SuggestionProps<MentionData, MentionData>, "items" 
 
 const MentionMenuList = React.forwardRef<MentionMenuHandle, MentionMenuProps>(function MentionMenuList({ items, query, command }, ref) {
   const tc = useTranslations("common");
+  const te = useTranslations("editor");
   const [selected, setSelected] = React.useState(0);
   const [prevQuery, setPrevQuery] = React.useState(query);
   if (prevQuery !== query) {
@@ -47,7 +48,7 @@ const MentionMenuList = React.forwardRef<MentionMenuHandle, MentionMenuProps>(fu
   );
   return (
     <Command shouldFilter={false} className="w-64 overflow-hidden rounded-lg border border-border bg-popover shadow-md">
-      <CommandList>
+      <CommandList aria-label={te("memberSuggestions")}>
         {items.length === 0 ? (
           <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
         ) : (
