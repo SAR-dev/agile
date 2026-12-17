@@ -72,6 +72,8 @@ const SlashMenuList = React.forwardRef<SlashMenuHandle, SlashMenuProps>(function
     ref,
     () => ({
       onKeyDown: ({ event }) => {
+        // With no items the caret must keep moving normally.
+        if (items.length === 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) return false;
         if (event.key === "ArrowDown") {
           setSelected((current) => (items.length > 0 ? (current + 1) % items.length : 0));
           return true;

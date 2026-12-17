@@ -71,6 +71,8 @@ const EmojiMenuList = React.forwardRef<EmojiMenuHandle, EmojiMenuProps>(function
       onKeyDown: ({ event }) => {
         // A bare ":" is a normal colon: Enter must insert a newline, not the first emoji.
         if (query.trim() === "") return false;
+        // With no items the caret must keep moving normally.
+        if (items.length === 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) return false;
         if (event.key === "ArrowDown") {
           setSelected((current) => (items.length > 0 ? (current + 1) % items.length : 0));
           return true;
