@@ -7,6 +7,7 @@ import { pageDrafts, pageIssueRefs, pages, pageVersions } from "@/db/schema/wiki
 import { firePagePublished } from "@/lib/automations/triggers";
 import type { EditorJson } from "@/lib/editor/validate-content";
 import { ValidationError } from "@/lib/errors";
+import { notifyPageMentions } from "@/lib/mentions";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { type IssueRef, issueRefsFromJson, textFromJson } from "./content";
@@ -156,6 +157,16 @@ async function mergeAndCommit(
   let conflictBlocks = 0;
   let mergedDoc: EditorJson | null = null;
   let resolvedTitle = input.title;
+  // The content actually committed (after any merge), for the mention notifications below,
+  // and the version it replaces, so only newly mentioned people are notified.
+  const committedContent: { value: EditorJson } = { value: input.contentJson };
+  const [previousVersion] = page.currentVersionId
+    ? await db
+        .select({ contentJson: pageVersions.contentJson })
+        .from(pageVersions)
+        .where(eq(pageVersions.id, page.currentVersionId))
+        .limit(1)
+    : [];
   const versionNumber = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${page.id}))`);
     const [fresh] = await tx
@@ -174,6 +185,7 @@ async function mergeAndCommit(
     } else if (fresh) {
       conflict = fresh.currentVersionId !== input.baseVersionId;
     }
+    committedContent.value = content;
     const committed = await commitVersion(tx, page.id, {
       title: resolvedTitle,
       contentJson: content,
@@ -211,6 +223,14 @@ async function mergeAndCommit(
       page: { ...page, title: resolvedTitle },
       actorId: ctx.userId,
       type: versionNumber === 1 ? "page_published" : "page_updated",
+    });
+    await notifyPageMentions({
+      actorId: ctx.userId,
+      workspaceId,
+      page: { id: page.id, title: resolvedTitle, spaceId: page.spaceId, inheritSpaceAccess: page.inheritSpaceAccess },
+      space,
+      oldContent: previousVersion?.contentJson ?? null,
+      newContent: committedContent.value,
     });
   }
   return { versionNumber, conflict, conflictBlocks, mergedDoc };

@@ -1,5 +1,6 @@
 "use client";
 
+import { PluginKey } from "@tiptap/pm/state";
 import { Extension, ReactRenderer } from "@tiptap/react";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
 import { GitBranch, PenTool } from "lucide-react";
@@ -126,6 +127,7 @@ export function createSlashSuggestion(getCommands: () => InsertCommand[]) {
       return [
         Suggestion<InsertCommand, InsertCommand>({
           editor: this.editor,
+          pluginKey: new PluginKey("slashSuggestion"),
           char: "/",
           startOfLine: true,
           items: ({ query }) => {

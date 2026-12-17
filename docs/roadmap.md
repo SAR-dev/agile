@@ -68,14 +68,14 @@ The toolbar, bubble menu, `/` menu, image paste and drop, and draw.io already ex
 
 | Feature                             | Priority | Effort | Shape                                                                                            |
 | ----------------------------------- | -------- | ------ | ------------------------------------------------------------------------------------------------ |
-| Table controls                      | P1       | S      | Add and delete rows and columns, merge and split cells, toggle the header row, delete the table. |
-| More `/` commands                   | P1       | S      | Headings, lists, checklists, tables, code blocks and panels, searchable and keyboard-driven.     |
-| @mentions in descriptions and pages | P1       | M      | Member search while typing; notify only newly mentioned people who can view the content.         |
-| `#` issue shortcut                  | P2       | M      | Search by key or title and insert a live issue chip.                                             |
+| ✅ Table controls                   | P1       | S      | Add and delete rows and columns, merge and split cells, toggle the header row, delete the table. |
+| ✅ More `/` commands                | P1       | S      | Headings, lists, checklists, tables, code blocks and panels, searchable and keyboard-driven.     |
+| ✅ @mentions in descriptions and pages | P1    | M      | Member search while typing; notify only newly mentioned people who can view the content.         |
+| ✅ `#` issue shortcut               | P2       | M      | Search by key or title and insert a live issue chip.                                             |
 | Table of contents                   | P2 (last) | M      | Built from headings, updates as they change, click to jump.                                      |
 | Drag handle                         | P2 (last) | M      | Move paragraphs, lists, tables and other blocks, with a visible drop position and undo.          |
-| Highlight and text alignment        | P3       | S      | A small set of highlight colors; left, center and right alignment.                               |
-| Emoji picker                        | P3       | S      | Type `:` and a name; choose by keyboard or mouse.                                                |
+| ✅ Highlight and text alignment     | P3       | S      | A small set of highlight colors; left, center and right alignment.                               |
+| ✅ Emoji picker                     | P3       | S      | Type `:` and a name; choose by keyboard or mouse.                                                |
 
 ### Profile and account
 
@@ -116,9 +116,7 @@ Semantic search phase 2 (vector embeddings) needs no UI.
 
 **Editor** — `wiki-demos-extra.tsx`
 
-- `TableControls`, expanded slash menu, `MentionMenu`.
-- `IssueSuggestMenu`, `TableOfContents`, `BlockDragHandle`.
-- Highlight and alignment buttons, `EmojiMenu`.
+- `TableOfContents`, `BlockDragHandle`.
 
 **Profile and account** — `settings-demos.tsx`
 

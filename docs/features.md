@@ -56,8 +56,12 @@ history, see the GitHub releases.
   text, code and images), and sketches (an Excalidraw drawing surface for
   shapes, arrows, freehand lines and text; each sketch is saved as an SVG
   attachment with the scene embedded, so it can be reopened and edited, and
-  it needs no external service). Videos, audio and sketches count against the
-  workspace storage quota.
+  it needs no external service), with table row/column/cell controls,
+  highlight colors and text alignment, `@` member mentions (newly mentioned
+  people who can view the content are notified), a `#` issue shortcut that
+  inserts a live issue chip, a `:` emoji picker, and the full `/` command list
+  (headings, lists, quote, table, code, panel, collapsible and more). Videos,
+  audio and sketches count against the workspace storage quota.
 - **Workflow rules and enforced blocking** — per-type status transition
   matrices with required-field validators (workspace settings); moving to a
   Done-category status is refused while blockers are open, with a lead-only

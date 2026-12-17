@@ -78,9 +78,12 @@ const BASE_NODE_TYPES = new Set([
   "collapsible",
   "video",
   "audio",
+  "mention",
 ]);
 
-const MARK_TYPES = new Set(["bold", "italic", "code", "strike", "underline", "link"]);
+const MARK_TYPES = new Set(["bold", "italic", "code", "strike", "underline", "link", "highlight"]);
+
+const TEXT_ALIGNS = new Set(["left", "center", "right", "justify"]);
 
 /** Inline images only ever point at this workspace's attachment downloads. */
 const ATTACHMENT_SRC = /^\/api\/attachments\/[0-9a-fA-F-]{36}\/download$/;
@@ -101,6 +104,9 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
 }
 
 function checkAttrs(label: string, type: string, attrs: Record<string, unknown>): string | null {
+  if ((type === "heading" || type === "paragraph") && attrs.textAlign !== undefined && !TEXT_ALIGNS.has(String(attrs.textAlign))) {
+    return `${label} contains an invalid text alignment`;
+  }
   if (type === "heading") {
     const level = attrs.level;
     if (typeof level !== "number" || !Number.isInteger(level) || level < 1 || level > 6) {
@@ -112,6 +118,16 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     if (kind !== undefined && kind !== null && !isPanelKind(kind)) {
       return `${label} contains an invalid panel kind`;
     }
+    return null;
+  }
+  if (type === "mention") {
+    for (const key of Object.keys(attrs)) {
+      if (key !== "userId" && key !== "name") return `${label} contains an invalid mention`;
+    }
+    const userId = attrs.userId;
+    if (typeof userId !== "string" || !/^[0-9a-fA-F-]{36}$/.test(userId)) return `${label} contains a mention that is not a member`;
+    const name = attrs.name;
+    if (typeof name !== "string" || name.trim() === "" || name.length > 120) return `${label} contains an invalid mention name`;
     return null;
   }
   if (type === "issue") {
@@ -226,6 +242,16 @@ function checkMarks(label: string, marks: unknown): string | null {
     }
     if (mark.attrs !== undefined) {
       if (!isPlainObject(mark.attrs)) return `${label} contains invalid formatting`;
+      if (mark.type === "highlight") {
+        for (const key of Object.keys(mark.attrs)) {
+          if (key !== "color") return `${label} contains invalid formatting`;
+        }
+        const color = mark.attrs.color;
+        if (color !== undefined && color !== null && (typeof color !== "string" || !/^#[0-9a-fA-F]{3,8}$/.test(color))) {
+          return `${label} contains an invalid highlight color`;
+        }
+        continue;
+      }
       const problem = checkAttrs(label, "mark", mark.attrs);
       if (problem) return problem;
     }

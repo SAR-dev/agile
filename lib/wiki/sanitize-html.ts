@@ -40,6 +40,7 @@ const ALLOWED_TAGS = new Set([
   "div",
   "details",
   "summary",
+  "mark",
 ]);
 
 const ALLOWED_ATTRS: Record<string, string[]> = {
@@ -52,6 +53,7 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
   td: ["colspan", "rowspan"],
   div: ["data-panel", "class"],
   code: ["class"],
+  mark: ["data-color"],
 };
 
 /** Video players only ever point at an attachment download of this site. */
@@ -80,6 +82,18 @@ function isSafeUrl(value: string): boolean {
 
 function sanitizeElement(element: Element, document: Document): void {
   const tag = element.tagName.toLowerCase();
+  if (element.hasAttribute("data-mention")) {
+    // Mentions: keep the member reference (a UUID) and the visible @name text.
+    if (!ATTACHMENT_ID.test(element.getAttribute("data-user-id") ?? "")) {
+      sanitizeElementChildren(element, document);
+      element.replaceWith(...Array.from(element.childNodes));
+      return;
+    }
+    element.setAttribute("class", "mention");
+    keepOnlyAttributes(element, ["class", "data-mention", "data-user-id"]);
+    sanitizeElementChildren(element, document);
+    return;
+  }
   if (tag === "div") {
     if (element.hasAttribute("data-link-embed")) {
       // Link embed cards are the other allowed divs: keep only the validated
@@ -231,9 +245,23 @@ function sanitizeElement(element: Element, document: Document): void {
   for (const attr of Array.from(element.attributes)) {
     const name = attr.name.toLowerCase();
     const isUrl = name === "href" || name === "src";
+    if (name === "style") {
+      // Only what TipTap writes: alignment on text blocks, a hex background on highlights.
+      const align = /^\s*text-align\s*:\s*(left|center|right|justify)\s*;?\s*$/i.exec(attr.value)?.[1]?.toLowerCase();
+      const background = /^\s*background-color\s*:\s*(#[0-9a-fA-F]{3,8})\s*;?\s*$/i.exec(attr.value)?.[1];
+      if (align && /^(p|h[1-6])$/.test(tag)) element.setAttribute("style", `text-align: ${align}`);
+      else if (background && tag === "mark") element.setAttribute("style", `background-color: ${background}`);
+      else element.removeAttribute("style");
+      continue;
+    }
     if (!ALLOWED_ATTRS[tag]?.includes(name) || (isUrl && !isSafeUrl(attr.value))) {
       element.removeAttribute(attr.name);
     }
+  }
+  if (tag === "mark") {
+    // Highlight color only: a hex value, or the attribute is dropped.
+    const color = element.getAttribute("data-color") ?? "";
+    if (!/^#[0-9a-fA-F]{3,8}$/.test(color)) element.removeAttribute("data-color");
   }
   if (tag === "a") {
     element.setAttribute("rel", "noreferrer noopener");

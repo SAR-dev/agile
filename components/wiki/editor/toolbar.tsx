@@ -4,11 +4,16 @@ import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import type { LucideIcon } from "lucide-react";
 import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
   Bold,
   Check,
   ChevronDown,
   Code2,
   GitBranch,
+  Highlighter,
   Image as ImageIcon,
   Italic,
   Link2,
@@ -46,8 +51,12 @@ import { AudioInsertButton } from "./audio-node";
 import { insertDiagramBlock } from "./diagram-node";
 import { insertSketchBlock } from "./sketch-node";
 import { setDiagramInsertLabel, setSketchInsertLabel } from "./slash-menu";
+import { TableControls } from "./table-controls";
 import { ToolButton, ToolSeparator } from "./tool-button";
 import { VideoInsertButton } from "./video-node";
+
+/** Toolbar highlight palette; the stored mark keeps the hex color. */
+const HIGHLIGHT_COLORS = ["#fef08a", "#bbf7d0", "#bfdbfe", "#fbcfe8", "#fecaca"] as const;
 
 /** One insertable block, shared by the "+ Insert" menu, the `+` floating menu and `/` commands. */
 export type InsertCommand = {
@@ -268,6 +277,31 @@ export function WikiToolbar({
             <Code2 className="size-4" /> {te("inlineCode")}
             {editor.isActive("code") ? <Check className="size-4 ml-auto" /> : null}
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          {(
+            [
+              ["left", AlignLeft, te("alignLeft")],
+              ["center", AlignCenter, te("alignCenter")],
+              ["right", AlignRight, te("alignRight")],
+              ["justify", AlignJustify, te("alignJustify")],
+            ] as const
+          ).map(([align, Icon, label]) => (
+            <DropdownMenuItem key={align} onSelect={() => editor.chain().focus().setTextAlign(align).run()}>
+              <Icon className="size-4" /> {label}
+              {editor.isActive({ textAlign: align }) ? <Check className="size-4 ml-auto" /> : null}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          {HIGHLIGHT_COLORS.map((color) => (
+            <DropdownMenuItem key={color} onSelect={() => editor.chain().focus().toggleHighlight({ color }).run()}>
+              <span aria-hidden="true" className="size-4 rounded-sm border border-border" style={{ backgroundColor: color }} />
+              {te("highlight")}
+              {editor.isActive("highlight", { color }) ? <Check className="size-4 ml-auto" /> : null}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuItem onSelect={() => editor.chain().focus().unsetHighlight().run()}>
+            <Highlighter className="size-4" /> {te("clearHighlight")}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -287,6 +321,7 @@ export function WikiToolbar({
           <Table2 className="size-4" />
         </ToolButton>
       </span>
+      {editor.isActive("table") ? <TableControls editor={editor} /> : null}
 
       <span className="md:hidden">
         <DropdownMenu>

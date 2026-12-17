@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+import { generateHTML, type JSONContent } from "@tiptap/core";
+import { describe, expect, it } from "vitest";
+import { contentExtensions } from "@/components/wiki/editor/content-extensions";
+import { EMOJIS } from "@/components/wiki/editor/emoji";
+import { checkContentJson } from "@/lib/editor/validate-content";
+import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
+
+const USER = "123e4567-e89b-12d3-a456-426614174000";
+const check = (content: unknown[]) => checkContentJson({ type: "doc", content }, { label: "Page" });
+const render = (content: JSONContent[]) => sanitizeHtml(generateHTML({ type: "doc", content }, contentExtensions));
+
+describe("mention node", () => {
+  it("accepts a member reference with a display name", () => {
+    expect(check([{ type: "paragraph", content: [{ type: "mention", attrs: { userId: USER, name: "Ana Novak" } }] }])).toBeNull();
+  });
+
+  it("rejects a missing id, a non-uuid id, an empty name and extra attributes", () => {
+    for (const attrs of [
+      {},
+      { userId: "nope", name: "Ana" },
+      { userId: USER, name: "" },
+      { userId: USER, name: "Ana", href: "https://evil.test" },
+    ]) {
+      expect(check([{ type: "paragraph", content: [{ type: "mention", attrs }] }])).not.toBeNull();
+    }
+  });
+
+  it("renders @name inside a member span, and drops a non-member span", () => {
+    const html = render([{ type: "paragraph", content: [{ type: "mention", attrs: { userId: USER, name: "Ana Novak" } }] }]);
+    expect(html).toContain(`data-user-id="${USER}"`);
+    expect(html).toContain("@Ana Novak");
+    expect(html).toContain('class="mention"');
+    const stripped = sanitizeHtml('<span data-mention data-user-id="not-a-uuid" onclick="x()">@Evil</span>');
+    expect(stripped).not.toContain("data-mention");
+    expect(stripped).not.toContain("onclick");
+  });
+});
+
+describe("highlight and alignment", () => {
+  it("accepts a hex highlight color and a known alignment", () => {
+    expect(
+      check([
+        {
+          type: "paragraph",
+          attrs: { textAlign: "center" },
+          content: [{ type: "text", text: "hi", marks: [{ type: "highlight", attrs: { color: "#fef08a" } }] }],
+        },
+      ]),
+    ).toBeNull();
+  });
+
+  it("rejects a non-hex color, extra mark attributes and an unknown alignment", () => {
+    expect(
+      check([{ type: "paragraph", content: [{ type: "text", text: "hi", marks: [{ type: "highlight", attrs: { color: "red" } }] }] }]),
+    ).not.toBeNull();
+    expect(
+      check([
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "hi", marks: [{ type: "highlight", attrs: { color: "#fff", style: "x" } }] }],
+        },
+      ]),
+    ).not.toBeNull();
+    expect(check([{ type: "paragraph", attrs: { textAlign: "middle" } }])).not.toBeNull();
+  });
+
+  it("keeps only safe alignment styles and hex highlight colors", () => {
+    expect(sanitizeHtml('<p style="text-align: center">hi</p>')).toContain('style="text-align: center"');
+    expect(sanitizeHtml('<p style="color: red; background: url(x)">hi</p>')).not.toContain("style=");
+    expect(sanitizeHtml('<p style="text-align: url(x)">hi</p>')).not.toContain("style=");
+    expect(sanitizeHtml('<mark data-color="#fef08a" style="background-color: #fef08a">hi</mark>')).toContain(
+      'style="background-color: #fef08a"',
+    );
+    expect(sanitizeHtml('<mark data-color="red" style="background-color: red">hi</mark>')).not.toContain("data-color");
+  });
+});
+
+describe("emoji picker data", () => {
+  it("has unique names and a glyph for every entry", () => {
+    expect(EMOJIS.length).toBeGreaterThan(0);
+    expect(new Set(EMOJIS.map((emoji) => emoji.name)).size).toBe(EMOJIS.length);
+    for (const emoji of EMOJIS) expect(emoji.char.length).toBeGreaterThan(0);
+  });
+});

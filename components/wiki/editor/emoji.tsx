@@ -1,0 +1,160 @@
+"use client";
+
+import { PluginKey } from "@tiptap/pm/state";
+import { Extension, ReactRenderer } from "@tiptap/react";
+import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
+
+/** Name → glyph for the picker. Short names, matched as a substring. */
+export const EMOJIS: { name: string; char: string }[] = [
+  { name: "smile", char: "😄" },
+  { name: "grin", char: "😁" },
+  { name: "joy", char: "😂" },
+  { name: "wink", char: "😉" },
+  { name: "thinking", char: "🤔" },
+  { name: "neutral", char: "😐" },
+  { name: "sad", char: "🙁" },
+  { name: "cry", char: "😢" },
+  { name: "angry", char: "😠" },
+  { name: "heart", char: "❤️" },
+  { name: "thumbsup", char: "👍" },
+  { name: "thumbsdown", char: "👎" },
+  { name: "clap", char: "👏" },
+  { name: "wave", char: "👋" },
+  { name: "pray", char: "🙏" },
+  { name: "muscle", char: "💪" },
+  { name: "eyes", char: "👀" },
+  { name: "fire", char: "🔥" },
+  { name: "sparkles", char: "✨" },
+  { name: "star", char: "⭐" },
+  { name: "check", char: "✅" },
+  { name: "x", char: "❌" },
+  { name: "warning", char: "⚠️" },
+  { name: "bug", char: "🐛" },
+  { name: "rocket", char: "🚀" },
+  { name: "tada", char: "🎉" },
+  { name: "100", char: "💯" },
+  { name: "bulb", char: "💡" },
+  { name: "wrench", char: "🔧" },
+  { name: "package", char: "📦" },
+  { name: "book", char: "📚" },
+  { name: "memo", char: "📝" },
+  { name: "calendar", char: "📅" },
+  { name: "clock", char: "🕒" },
+  { name: "link", char: "🔗" },
+  { name: "lock", char: "🔒" },
+  { name: "key", char: "🔑" },
+  { name: "mag", char: "🔍" },
+  { name: "pin", char: "📌" },
+  { name: "chart", char: "📈" },
+];
+
+export type EmojiItem = (typeof EMOJIS)[number];
+
+type EmojiMenuHandle = { onKeyDown: (props: { event: KeyboardEvent }) => boolean };
+type EmojiMenuProps = Pick<SuggestionProps<EmojiItem, EmojiItem>, "items" | "query" | "command">;
+
+const EmojiMenuList = React.forwardRef<EmojiMenuHandle, EmojiMenuProps>(function EmojiMenuList({ items, query, command }, ref) {
+  const tc = useTranslations("common");
+  const [selected, setSelected] = React.useState(0);
+  const [prevQuery, setPrevQuery] = React.useState(query);
+  if (prevQuery !== query) {
+    setPrevQuery(query);
+    setSelected(0);
+  }
+  React.useImperativeHandle(
+    ref,
+    () => ({
+      onKeyDown: ({ event }) => {
+        if (event.key === "ArrowDown") {
+          setSelected((current) => (items.length > 0 ? (current + 1) % items.length : 0));
+          return true;
+        }
+        if (event.key === "ArrowUp") {
+          setSelected((current) => (items.length > 0 ? (current - 1 + items.length) % items.length : 0));
+          return true;
+        }
+        if (event.key === "Enter") {
+          const item = items[selected] ?? items[0];
+          if (!item) return false;
+          command(item);
+          return true;
+        }
+        return false;
+      },
+    }),
+    [items, selected, command],
+  );
+  return (
+    <Command shouldFilter={false} className="w-56 overflow-hidden rounded-lg border border-border bg-popover shadow-md">
+      <CommandList>
+        {items.length === 0 ? (
+          <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
+        ) : (
+          <CommandGroup>
+            {items.map((item, index) => (
+              <CommandItem
+                key={item.name}
+                value={item.name}
+                data-selected={index === selected || undefined}
+                className={index === selected ? "bg-accent" : undefined}
+                onMouseEnter={() => setSelected(index)}
+                onMouseDown={(event) => event.preventDefault()}
+                onSelect={() => command(item)}
+              >
+                <span aria-hidden="true">{item.char}</span> :{item.name}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+      </CommandList>
+    </Command>
+  );
+});
+
+/** `:` followed by a name opens the picker; choosing inserts the glyph as text. */
+export function createEmojiSuggestion() {
+  return Extension.create({
+    name: "emojiSuggestion",
+
+    addProseMirrorPlugins() {
+      return [
+        Suggestion<EmojiItem, EmojiItem>({
+          editor: this.editor,
+          pluginKey: new PluginKey("emojiSuggestion"),
+          char: ":",
+          allowedPrefixes: [" ", "\n"],
+          allow: ({ editor }) => !editor.isActive("codeBlock") && !editor.isActive("code"),
+          items: ({ query }) => {
+            const q = query.trim().toLowerCase();
+            if (!q) return EMOJIS.slice(0, 8);
+            return EMOJIS.filter((emoji) => emoji.name.includes(q)).slice(0, 8);
+          },
+          command: ({ editor, range, props: item }) => {
+            editor.chain().focus().deleteRange(range).insertContent(item.char).run();
+          },
+          render: () => {
+            let renderer: ReactRenderer<EmojiMenuHandle, EmojiMenuProps> | null = null;
+            let unmount: (() => void) | null = null;
+            return {
+              onStart: (props) => {
+                renderer = new ReactRenderer(EmojiMenuList, { props, editor: props.editor });
+                unmount = props.mount(renderer.element);
+              },
+              onUpdate: (props) => renderer?.updateProps(props),
+              onKeyDown: (props) => renderer?.ref?.onKeyDown(props) ?? false,
+              onExit: () => {
+                unmount?.();
+                renderer?.destroy();
+                renderer = null;
+                unmount = null;
+              },
+            };
+          },
+        }),
+      ];
+    },
+  });
+}

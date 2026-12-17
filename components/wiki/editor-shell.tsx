@@ -31,6 +31,7 @@ import { AudioInsertButton } from "@/components/wiki/editor/audio-node";
 import { EditorBubbleMenu } from "@/components/wiki/editor/bubble-menu";
 import { insertCollapsible } from "@/components/wiki/editor/collapsible-node";
 import { insertDiagramBlock } from "@/components/wiki/editor/diagram-node";
+import { createMentionSuggestion, type SearchMembers } from "@/components/wiki/editor/mention-suggest";
 import { insertSketchBlock } from "@/components/wiki/editor/sketch-node";
 import { setDiagramInsertLabel, setSketchInsertLabel } from "@/components/wiki/editor/slash-menu";
 import { ToolButton } from "@/components/wiki/editor/tool-button";
@@ -57,6 +58,8 @@ export type EditorShellProps = {
    * skip the insertion.
    */
   onUploadImage?: (file: File) => Promise<string | null>;
+  /** Member search behind the `@` picker; the caller scopes it to the workspace. */
+  onSearchMembers?: SearchMembers;
   /** Shows an AI draft button in the toolbar and hands the editor text to the caller. */
   ai?: { enabled: boolean; label?: string; onGenerate: (currentText: string) => void };
   className?: string;
@@ -70,13 +73,29 @@ export function EditorShell({
   onReady,
   onSave,
   onUploadImage,
+  onSearchMembers,
   ai,
   className,
 }: EditorShellProps) {
   const t = useTranslations("ai");
   const te = useTranslations("editor");
   const imageInputRef = React.useRef<HTMLInputElement>(null);
-  const editor = useWikiEditor({ content, placeholder, editable, onChange, onReady, onSave, onUploadImage });
+  const searchMembersRef = React.useRef(onSearchMembers);
+  searchMembersRef.current = onSearchMembers;
+  const mentionExtension = React.useMemo(
+    () => createMentionSuggestion((query) => searchMembersRef.current?.(query) ?? Promise.resolve([])),
+    [],
+  );
+  const editor = useWikiEditor({
+    content,
+    placeholder,
+    editable,
+    onChange,
+    onReady,
+    onSave,
+    onUploadImage,
+    extraExtensions: [mentionExtension],
+  });
   // Re-render on every transaction so toolbar `isActive` states stay current.
   useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber });
   const [showLink, setShowLink] = React.useState(false);

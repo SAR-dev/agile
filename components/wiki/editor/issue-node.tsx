@@ -1,6 +1,6 @@
 "use client";
 
-import { type NodeViewProps, ReactNodeViewRenderer } from "@tiptap/react";
+import { type NodeViewProps, NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
 import { chipStatus, type IssueChipData, IssueNodeBase } from "./issue-node-base";
 
 export { chipStatus, type IssueChipData };
@@ -9,7 +9,8 @@ export { chipStatus, type IssueChipData };
 function IssueChipView({ node }: NodeViewProps) {
   const attrs = node.attrs as IssueChipData;
   return (
-    <span
+    <NodeViewWrapper
+      as="span"
       className="issue-chip"
       data-issue=""
       data-project-key={attrs.projectKey}
@@ -21,7 +22,7 @@ function IssueChipView({ node }: NodeViewProps) {
         {attrs.projectKey}-{attrs.number}
       </span>
       {attrs.title ? <span className="issue-chip-title">{attrs.title}</span> : null}
-    </span>
+    </NodeViewWrapper>
   );
 }
 

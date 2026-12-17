@@ -103,6 +103,23 @@ export async function listMembers(ctx: Ctx, slug: string): Promise<MemberRow[]> 
     .orderBy(users.name);
 }
 
+/** Active members matching a name or email substring, for the editor's `@` picker. */
+export async function searchMembers(ctx: Ctx, workspaceId: string, query: string): Promise<{ id: string; name: string }[]> {
+  assertCan(ctx, "workspace:view", { workspaceId });
+  const q = query.trim().toLowerCase();
+  const rows = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(and(eq(memberships.workspaceId, workspaceId), isNull(users.deactivatedAt)))
+    .orderBy(users.name)
+    .limit(50);
+  return rows
+    .filter((row) => !q || row.name.toLowerCase().includes(q) || row.email.toLowerCase().includes(q))
+    .slice(0, 10)
+    .map((row) => ({ id: row.id, name: row.name }));
+}
+
 type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 async function loadMembership(workspaceId: string, userId: string, executor: Executor = db) {
