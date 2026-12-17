@@ -94,7 +94,7 @@ export function EditorShell({
     onReady,
     onSave,
     onUploadImage,
-    extraExtensions: [mentionExtension],
+    extraExtensions: onSearchMembers ? [mentionExtension] : [],
   });
   // Re-render on every transaction so toolbar `isActive` states stay current.
   useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber });

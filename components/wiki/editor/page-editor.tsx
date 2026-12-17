@@ -224,7 +224,7 @@ export function PageEditor({
     onReady,
     onUploadImage,
     onPasteUrl: onFetchLinkEmbed,
-    extraExtensions: [slashExtension, issueExtension, mentionExtension],
+    extraExtensions: [slashExtension, ...(onSearchIssues ? [issueExtension] : []), ...(onSearchMembers ? [mentionExtension] : [])],
   });
 
   if (!editor) {
