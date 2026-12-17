@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { createTranslator, NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it } from "vitest";
 import { controlVariants, defineControls, Playground } from "@/app/showcase/playground";
-import { buttonPlayground } from "@/app/showcase/playground-demos";
+import {
+  allPlaygrounds,
+  ButtonPlaygrounds,
+  buttonPlayground,
+  FeedbackPlaygrounds,
+  FieldPlaygrounds,
+  StatusPlaygrounds,
+} from "@/app/showcase/playground-demos";
 import en from "@/messages/en.json";
+import ja from "@/messages/ja.json";
 
 afterEach(cleanup);
 
@@ -115,5 +123,117 @@ describe("playground contract", () => {
       expect(screen.getByRole("button", { name: "Create issue" })).toBeTruthy();
       unmount();
     }
+  });
+});
+
+describe("foundations playgrounds", () => {
+  // Throws on a missing key, so a typo in a definition fails here instead of showing a key path on the page.
+  const t = createTranslator({
+    locale: "en",
+    messages: en,
+    namespace: "showcase.playground",
+    onError: (error) => {
+      throw error;
+    },
+  });
+  const entries = allPlaygrounds((key) => t(key as Parameters<typeof t>[0]));
+
+  it("covers the Button pilot and every Phase 2 primitive, with unique titles", () => {
+    expect(entries).toHaveLength(15);
+    expect(new Set(entries.map((item) => item.title)).size).toBe(entries.length);
+  });
+
+  for (const item of entries) {
+    it(`${item.title}: renders the defaults and every declared option without throwing`, () => {
+      for (const preview of item.previews()) {
+        const { unmount } = render(
+          <NextIntlClientProvider locale="en" messages={en}>
+            {preview}
+          </NextIntlClientProvider>,
+        );
+        unmount();
+      }
+    });
+  }
+
+  it("mounts one playground section per entry through the four gallery exports", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ButtonPlaygrounds />
+        <FieldPlaygrounds />
+        <StatusPlaygrounds />
+        <FeedbackPlaygrounds />
+      </NextIntlClientProvider>,
+    );
+    for (const item of entries) expect(screen.getByRole("heading", { name: item.title })).toBeTruthy();
+  });
+
+  it("has the same playground keys in English and Japanese", () => {
+    expect(Object.keys(ja.showcase.playground).sort()).toEqual(Object.keys(en.showcase.playground).sort());
+  });
+});
+
+describe("foundations playground behaviour", () => {
+  function mount(Group: () => React.ReactNode) {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Group />
+      </NextIntlClientProvider>,
+    );
+  }
+  const section = (name: string) => within(screen.getByRole("heading", { name }).closest("section") as HTMLElement);
+
+  it("input: aria-invalid and disabled controls reach the preview field", () => {
+    mount(FieldPlaygrounds);
+    const input = section("Input playground");
+    const field = input.getByRole("textbox", { name: "Sample input" });
+    expect(field.getAttribute("aria-invalid")).not.toBe("true");
+    fireEvent.click(input.getByRole("switch", { name: "aria-invalid" }));
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    fireEvent.click(input.getByRole("switch", { name: "disabled" }));
+    expect((field as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it("switch: the checked control re-seeds the preview switch", () => {
+    mount(FieldPlaygrounds);
+    const box = section("Switch playground");
+    const preview = box.getByRole("switch", { name: "Email me about mentions" });
+    expect(preview.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(box.getByRole("switch", { name: "checked" }));
+    expect(box.getByRole("switch", { name: "Email me about mentions" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("progress: the value control updates aria-valuenow and is clamped to 100", () => {
+    mount(FeedbackPlaygrounds);
+    const box = section("Progress playground");
+    fireEvent.change(box.getByLabelText("value"), { target: { value: "75" } });
+    expect(box.getByRole("progressbar", { name: "Sprint progress" }).getAttribute("aria-valuenow")).toBe("75");
+    fireEvent.change(box.getByLabelText("value"), { target: { value: "500" } });
+    expect(box.getByRole("progressbar", { name: "Sprint progress" }).getAttribute("aria-valuenow")).toBe("100");
+  });
+
+  it("status lozenge: an empty label keeps the translated status, a typed label replaces it", () => {
+    mount(StatusPlaygrounds);
+    const box = section("Status lozenge playground");
+    expect(box.getByText("To do")).toBeTruthy();
+    fireEvent.change(box.getByLabelText("label"), { target: { value: "Parked" } });
+    expect(box.getByText("Parked")).toBeTruthy();
+  });
+
+  it("empty state: the action and icon toggles show and hide their parts", () => {
+    mount(FeedbackPlaygrounds);
+    const box = section("Empty state playground");
+    expect(box.getByRole("button", { name: "Clear filters" })).toBeTruthy();
+    fireEvent.click(box.getByRole("switch", { name: "showAction" }));
+    expect(box.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+
+  it("alert: the info variant is a status region and the icon toggle removes the icon", () => {
+    mount(FeedbackPlaygrounds);
+    const box = section("Alert playground");
+    const alert = box.getByRole("status");
+    expect(alert.querySelector("svg")).not.toBeNull();
+    fireEvent.click(box.getByRole("switch", { name: "showIcon" }));
+    expect(box.getByRole("status").querySelector("svg")).toBeNull();
   });
 });

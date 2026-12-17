@@ -30,14 +30,17 @@ server call). To add one for a component:
    `app/showcase/playground.tsx`. Literal unions become `select` controls
    (TypeScript rejects an option the component does not accept), `boolean`,
    `string` and `number` props become switch, text and number controls.
-2. Render it with `<Playground title=... nav=... definition=... />` inside the
-   default export of that file.
-3. Put the title, nav label and any sample text under `showcase.playground` in
-   both `messages/en.json` and `messages/ja.json`. Control labels and option
-   values are prop identifiers and stay untranslated.
-4. Add the definition to the contract test in
-   `tests/components/playground.test.tsx` (`controlVariants` renders every
-   declared option) and run `pnpm biome check --write .`, `pnpm tsc --noEmit`
+2. Add `entry(title, definition)` to the function for the gallery it belongs to
+   (`buttonPlaygrounds`, `fieldPlaygrounds`, `statusPlaygrounds`,
+   `feedbackPlaygrounds`). It is mounted under that gallery in
+   `showcase-client.tsx`; add a new exported group and a `dynamic()` line there
+   only for a new gallery.
+3. Put the title and any sample text under `showcase.playground` in both
+   `messages/en.json` and `messages/ja.json`. Control labels and option values
+   are prop identifiers and stay untranslated.
+4. The contract test in `tests/components/playground.test.tsx` renders every
+   entry's defaults and every declared option automatically; bump the expected
+   entry count there. Then run `pnpm biome check --write .`, `pnpm tsc --noEmit`
    and the tests.
 
 ## Before you open a PR
