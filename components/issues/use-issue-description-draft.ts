@@ -171,7 +171,10 @@ export function useIssueDescriptionDraft({
     if (!editor) return;
     if (draftTimerRef.current !== null) window.clearTimeout(draftTimerRef.current);
     const base = baseUpdatedAtRef.current;
-    draftTimerRef.current = window.setTimeout(() => saveDescriptionDraft(issue.id, pruneEditorJson(editor.getJSON()) as Record<string, unknown>, base), 400);
+    draftTimerRef.current = window.setTimeout(
+      () => saveDescriptionDraft(issue.id, pruneEditorJson(editor.getJSON()) as Record<string, unknown>, base),
+      400,
+    );
   };
 
   const uploadDescriptionImage = (file: File) =>

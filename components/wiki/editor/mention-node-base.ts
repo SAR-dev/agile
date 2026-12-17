@@ -6,7 +6,7 @@ export type MentionData = { userId: string; name: string };
 export function normalizeMentionName(value: string): string {
   return value
     .replace(/^@/, "")
-    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "")
+    .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, "")
     .trim()
     .slice(0, 120);
 }

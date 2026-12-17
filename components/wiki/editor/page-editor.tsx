@@ -212,7 +212,14 @@ export function PageEditor({
   commandsRef.current = insertCommands;
   const canUploadRef = React.useRef(Boolean(onUploadImage));
   canUploadRef.current = Boolean(onUploadImage);
-  const slashExtension = React.useMemo(() => createSlashSuggestion(() => commandsRef.current, () => canUploadRef.current), []);
+  const slashExtension = React.useMemo(
+    () =>
+      createSlashSuggestion(
+        () => commandsRef.current,
+        () => canUploadRef.current,
+      ),
+    [],
+  );
   const searchIssuesRef = React.useRef(onSearchIssues);
   searchIssuesRef.current = onSearchIssues;
   const issueExtension = React.useMemo(() => createIssueSuggestion((query) => searchIssuesRef.current?.(query) ?? Promise.resolve([])), []);

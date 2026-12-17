@@ -47,8 +47,8 @@ Descriptions and wiki pages share one editor, so editor blocks work in both.
 
 Burndown, velocity, cumulative flow and the dashboard already exist. Most of these reports can use data already stored. "In progress" and "Done" mean status categories.
 
-| Feature                 | Priority | Effort | Shape                                                                                                          |
-| ----------------------- | -------- | ------ | -------------------------------------------------------------------------------------------------------------- |
+| Feature                    | Priority | Effort | Shape                                                                                                          |
+| -------------------------- | -------- | ------ | -------------------------------------------------------------------------------------------------------------- |
 | ✅ Aging work in progress  | P1       | S      | Open tickets ordered by time since work started, grouped by status; highlight those older than a set limit.    |
 | ✅ Cycle and lead time     | P1       | M      | Scatter chart with median and 85th percentile. Cycle: first "In progress" to "Done". Lead: creation to "Done". |
 | ✅ Throughput              | P1       | S      | Tickets finished per week, split by type, over a chosen date range.                                            |

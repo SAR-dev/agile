@@ -127,7 +127,9 @@ describe("collapsible section in the editor", () => {
     expect(screen.getByRole("button", { name: "Collapse section" }).getAttribute("aria-expanded")).toBe("true");
     expect(container.querySelector(".wiki-collapsible-body")?.hasAttribute("hidden")).toBe(false);
     // Stored documents go through plainEditorJson, which drops unset attributes (e.g. TextAlign's undefined).
-    expect(plainEditorJson(editor!)).toEqual(collapsibleDoc);
+    const ready = editor as Editor | null;
+    if (!ready) throw new Error("editor was not ready");
+    expect(plainEditorJson(ready)).toEqual(collapsibleDoc);
   });
 
   it("is open while editing and stores only an edited title", async () => {
