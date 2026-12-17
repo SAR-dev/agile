@@ -49,8 +49,9 @@ export function TableControls({ editor }: { editor: Editor }) {
     return null;
   })();
   const selectionRect = tableStart === null ? null : selectedRect(editor.state, tableStart);
-  const oneRow = selectionRect !== null && tableMap !== null && selectionRect.height >= tableMap.height;
-  const oneColumn = selectionRect !== null && tableMap !== null && selectionRect.width >= tableMap.width;
+  const oneRow = selectionRect !== null && tableMap !== null && selectionRect.bottom - selectionRect.top >= tableMap.height;
+  const oneColumn =
+    selectionRect !== null && tableMap !== null && selectionRect.right - selectionRect.left >= tableMap.width;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
