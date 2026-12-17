@@ -104,7 +104,8 @@ export function createIssueSuggestion(search: SearchIssues) {
           items: async ({ query }) => {
             const term = query.trim();
             if (!term) return [];
-            return search(term).catch(() => []);
+            // The search action rejects terms over 100 characters; cap instead of showing nothing.
+            return search(term.slice(0, 100)).catch(() => []);
           },
           command: ({ editor, range, props: chip }) => {
             editor.chain().focus().deleteRange(range).insertContent({ type: "issue", attrs: chip }).run();
