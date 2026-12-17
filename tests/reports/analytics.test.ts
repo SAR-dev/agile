@@ -5,7 +5,7 @@ import { issueEvents, issues, worklogs } from "@/db/schema/issues";
 import { sprintIssueHistory, sprints } from "@/db/schema/sprints";
 import type { Ctx } from "@/lib/permissions/can";
 import { type AnalyticsFilters, getAnalytics } from "@/lib/reports/analytics";
-import { median, percentile, weekStartOf } from "@/lib/reports/timeline";
+import { buildTimeline, categoryForKey, median, percentile, weekStartOf } from "@/lib/reports/timeline";
 import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -152,6 +152,26 @@ describe("timeline helpers", () => {
   it("buckets weeks on UTC Mondays", () => {
     expect(weekStartOf(new Date("2026-12-17T12:00:00Z"))).toBe("2026-12-14"); // Thursday → Monday
     expect(weekStartOf(new Date("2026-12-14T00:00:00Z"))).toBe("2026-12-14");
+  });
+
+  it("prefers the workspace status category over the legacy key map", () => {
+    const byKey = new Map<string, "todo" | "doing" | "done">([["in_progress", "todo"]]);
+    expect(categoryForKey("in_progress", undefined, byKey)).toBe("todo");
+    expect(categoryForKey("in_progress", "done", byKey)).toBe("done"); // payload wins
+    expect(categoryForKey("done", undefined, new Map())).toBe("done"); // legacy fallback
+    expect(categoryForKey(undefined, undefined, byKey)).toBe("todo");
+  });
+
+  it("ignores status events without a destination instead of closing the open segment", () => {
+    const segments = buildTimeline({
+      createdAt: new Date("2026-01-01T00:00:00Z"),
+      currentKey: "todo",
+      currentCategory: "todo",
+      categoryByKey: new Map(),
+      events: [{ at: new Date("2026-01-05T00:00:00Z") }],
+    });
+    expect(segments).toHaveLength(1);
+    expect(segments[0].to).toBeNull();
   });
 });
 

@@ -1009,6 +1009,7 @@
     "workloadTitle": "担当者別作業負荷",
     "workloadDesc": "担当者ごとの未完了作業です。負荷の平準化を目的とし、人員の順位付けではありません。",
     "workloadEmpty": "この条件に一致する未完了の作業はありません。",
+    "unassignedLabel": "未割り当て",
     "personColumn": "担当者",
     "openColumn": "未完了",
     "pointsColumn": "ポイント",

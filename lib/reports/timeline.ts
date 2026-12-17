@@ -37,8 +37,10 @@ export function categoryForKey(
   categoryByKey: Map<string, StatusCategory>,
 ): StatusCategory {
   if (payloadCategory) return payloadCategory;
-  if (key && LEGACY_CATEGORY[key]) return LEGACY_CATEGORY[key];
-  return (key ? categoryByKey.get(key) : undefined) ?? "todo";
+  if (!key) return "todo";
+  // The workspace's own status wins over the legacy key map: a custom status
+  // may reuse a legacy key (e.g. `in_progress`) with a different category.
+  return categoryByKey.get(key) ?? LEGACY_CATEGORY[key] ?? "todo";
 }
 
 /** Fold one issue's status events into contiguous segments starting at creation. */
@@ -50,7 +52,9 @@ export function buildTimeline(input: {
   categoryByKey: Map<string, StatusCategory>;
 }): Segment[] {
   const events = input.events
-    .filter((event) => event.at.getTime() >= input.createdAt.getTime())
+    // An event with no destination status is not a transition: using it would
+    // close the open segment and leave the rest of the timeline without one.
+    .filter((event) => event.toKey && event.at.getTime() >= input.createdAt.getTime())
     .sort((a, b) => a.at.getTime() - b.at.getTime());
   const first = events[0];
   const initialKey = first?.fromKey ?? input.currentKey;
@@ -66,9 +70,8 @@ export function buildTimeline(input: {
     const current = segments.at(-1);
     if (!current) break;
     current.to = event.at;
-    if (!event.toKey) continue;
     segments.push({
-      statusKey: event.toKey,
+      statusKey: event.toKey as string,
       category: categoryForKey(event.toKey, event.toCategory, input.categoryByKey),
       from: event.at,
       to: null,

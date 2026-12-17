@@ -210,7 +210,13 @@ export default async function ReportsPage({
             <CsvButton
               filename={csvFilename(["workload"])}
               headers={["person", "open", "points", "overdue", "dueSoon"]}
-              rows={data.workload.map((row) => [row.name, row.open, row.points, row.overdue, row.dueSoon])}
+              rows={data.workload.map((row) => [
+                row.userId ? row.name : t("unassignedLabel"),
+                row.open,
+                row.points,
+                row.overdue,
+                row.dueSoon,
+              ])}
             />
           }
         >

@@ -70,6 +70,7 @@ export type TimeInStatusRow = {
   totalDays: number;
   medianDays: number | null;
   issues: number;
+  archived?: boolean;
 };
 
 export type LongestWait = IssueRef & { statusName: string; days: number; assigneeName: string | null };
@@ -176,18 +177,21 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
 
   const [statusRows, typeRows, projectRows] = await Promise.all([
     db
-      .select({ id: ST.id, key: ST.key, name: ST.name, category: ST.category, rank: ST.rank })
+      .select({ id: ST.id, key: ST.key, name: ST.name, category: ST.category, rank: ST.rank, archivedAt: ST.archivedAt })
       .from(ST)
-      .where(and(eq(ST.workspaceId, workspaceId), isNull(ST.archivedAt)))
+      .where(eq(ST.workspaceId, workspaceId))
       .orderBy(asc(ST.rank)),
     db
-      .select({ id: IT.id, key: IT.key, name: IT.name })
+      .select({ id: IT.id, key: IT.key, name: IT.name, archivedAt: IT.archivedAt })
       .from(IT)
-      .where(and(eq(IT.workspaceId, workspaceId), isNull(IT.archivedAt)))
+      .where(eq(IT.workspaceId, workspaceId))
       .orderBy(asc(IT.name)),
     db.select({ id: P.id, key: P.key, name: P.name }).from(P).where(eq(P.workspaceId, workspaceId)).orderBy(asc(P.key)),
   ]);
 
+  // Archived statuses and types are loaded too: existing issues and history
+  // still reference them, and dropping them would misread those issues as
+  // "To do" / "Task". They are hidden from filter options and empty rows below.
   const allVisibleProjects = projectRows.filter((project) => can(ctx, "project:view", { workspaceId, projectId: project.id }));
   const canView = filters.projectKey ? allVisibleProjects.filter((project) => project.key === filters.projectKey) : allVisibleProjects;
   const statusById = new Map(statusRows.map((row) => [row.id, row]));
@@ -350,10 +354,13 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
       const category = categoryAt(timelines.get(row.id) ?? [], filters.from);
       if (category && category !== "done") openAtStart += 1;
     }
-    const createdWeek = weekIndex.get(weekStartOf(row.createdAt));
+    // Weeks are whole Mondays, so the first/last week can reach outside the
+    // window: only count instants that are inside it.
+    const inWindow = (at: Date) => at >= filters.from && at < filters.to;
+    const createdWeek = inWindow(row.createdAt) ? weekIndex.get(weekStartOf(row.createdAt)) : undefined;
     if (createdWeek !== undefined) createdResolved[createdWeek].created += 1;
     const doneAt = firstDoneAt(row);
-    if (doneAt) {
+    if (doneAt && inWindow(doneAt)) {
       const doneWeek = weekIndex.get(weekStartOf(doneAt));
       if (doneWeek !== undefined) {
         createdResolved[doneWeek].resolved += 1;
@@ -370,11 +377,14 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
   }
 
   // Time in status (window-clamped) + longest current waits.
+  // The window end may be in the future (the page passes end-of-today), but an
+  // open segment has only lasted until now.
+  const timeWindowEnd = filters.to.getTime() > now.getTime() ? now : filters.to;
   const timeInStatus: TimeInStatusRow[] = statusRows.map((status) => {
     const perIssue: number[] = [];
     let total = 0;
     for (const row of issues) {
-      const days = daysInStatus(timelines.get(row.id) ?? [], status.key, filters.from, filters.to);
+      const days = daysInStatus(timelines.get(row.id) ?? [], status.key, filters.from, timeWindowEnd);
       if (days > 0) {
         perIssue.push(days);
         total += days;
@@ -387,6 +397,7 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
       totalDays: Math.round(total * 100) / 100,
       medianDays: median(perIssue),
       issues: perIssue.length,
+      archived: status.archivedAt !== null,
     };
   });
   const longestWaits: LongestWait[] = openIssues
@@ -433,17 +444,25 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
   });
 
   // Sprint commitment across recent sprints.
-  const sprintRows = await db
-    .select({ id: S.id, projectId: S.projectId, name: S.name, state: S.state, startDate: S.startDate, startedAt: S.startedAt })
-    .from(S)
-    .where(
-      inArray(
-        S.projectId,
-        canView.map((p) => p.id),
-      ),
-    )
-    .orderBy(desc(S.startedAt), desc(S.createdAt))
-    .limit(12);
+  // Only started sprints carry commitment data. Planned ones have a null
+  // `started_at`, which sorts first under DESC and would fill the 12 slots.
+  const sprintRows =
+    canView.length === 0
+      ? []
+      : await db
+          .select({ id: S.id, projectId: S.projectId, name: S.name, state: S.state, startDate: S.startDate, startedAt: S.startedAt })
+          .from(S)
+          .where(
+            and(
+              inArray(
+                S.projectId,
+                canView.map((p) => p.id),
+              ),
+              inArray(S.state, ["active", "completed"]),
+            ),
+          )
+          .orderBy(sql`${S.startedAt} desc nulls last`, desc(S.createdAt))
+          .limit(12);
   let sprintCommitment: SprintCommitmentRow[] = [];
   if (sprintRows.length > 0) {
     const historyRows = await db
@@ -575,14 +594,14 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
       points: throughputPoints,
     },
     createdResolved,
-    timeInStatus,
+    timeInStatus: timeInStatus.filter((row) => !row.archived || row.issues > 0),
     longestWaits,
     workload,
     sprintCommitment,
     estimateVariance,
     options: {
       projects: allVisibleProjects.map((p) => ({ key: p.key, name: p.name })),
-      types: typeRows.map((row) => ({ key: row.key, name: row.name })),
+      types: typeRows.filter((row) => !row.archivedAt).map((row) => ({ key: row.key, name: row.name })),
       people: peopleRows.map((row) => ({ id: row.id, name: row.name })),
     },
   };

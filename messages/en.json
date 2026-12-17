@@ -1009,6 +1009,7 @@
     "workloadTitle": "Workload by assignee",
     "workloadDesc": "Open work per person, for balancing load — not for ranking people.",
     "workloadEmpty": "No open work in this selection.",
+    "unassignedLabel": "Unassigned",
     "personColumn": "Person",
     "openColumn": "Open",
     "pointsColumn": "Points",

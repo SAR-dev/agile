@@ -43,7 +43,7 @@ function WorkloadTable({ rows = SAMPLE }: { rows?: WorkloadRow[] }) {
                     —
                   </span>
                 )}
-                <span className="font-medium">{row.name}</span>
+                <span className="font-medium">{row.userId ? row.name : t("unassignedLabel")}</span>
               </span>
             </TableCell>
             <TableCell className="text-right tabular-nums">{row.open}</TableCell>
