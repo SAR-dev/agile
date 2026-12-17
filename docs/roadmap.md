@@ -49,14 +49,14 @@ Burndown, velocity, cumulative flow and the dashboard already exist. Most of the
 
 | Feature                 | Priority | Effort | Shape                                                                                                          |
 | ----------------------- | -------- | ------ | -------------------------------------------------------------------------------------------------------------- |
-| Aging work in progress  | P1       | S      | Open tickets ordered by time since work started, grouped by status; highlight those older than a set limit.    |
-| Cycle and lead time     | P1       | M      | Scatter chart with median and 85th percentile. Cycle: first "In progress" to "Done". Lead: creation to "Done". |
-| Throughput              | P1       | S      | Tickets finished per week, split by type, over a chosen date range.                                            |
-| Time in status          | P2       | M      | Total and median time per status; list of the longest waits.                                                   |
-| Workload by assignee    | P2       | S      | Open tickets, estimates, due and overdue counts per person, including unassigned work.                         |
-| Created vs resolved     | P2       | S      | Both counts per week on one chart, with a running open total.                                                  |
-| Sprint commitment       | P2       | M      | Planned, completed, added, removed and carried-over work, compared across recent sprints.                      |
-| Estimate vs logged time | P3       | M      | Difference per ticket and by type; missing values listed separately. Needs comparable units.                   |
+| ✅ Aging work in progress  | P1       | S      | Open tickets ordered by time since work started, grouped by status; highlight those older than a set limit.    |
+| ✅ Cycle and lead time     | P1       | M      | Scatter chart with median and 85th percentile. Cycle: first "In progress" to "Done". Lead: creation to "Done". |
+| ✅ Throughput              | P1       | S      | Tickets finished per week, split by type, over a chosen date range.                                            |
+| ✅ Time in status          | P2       | M      | Total and median time per status; list of the longest waits.                                                   |
+| ✅ Workload by assignee    | P2       | S      | Open tickets, estimates, due and overdue counts per person, including unassigned work.                         |
+| ✅ Created vs resolved     | P2       | S      | Both counts per week on one chart, with a running open total.                                                  |
+| ✅ Sprint commitment       | P2       | M      | Planned, completed, added, removed and carried-over work, compared across recent sprints.                      |
+| ✅ Estimate vs logged time | P3       | M      | Difference per ticket and by type; missing values listed separately. Needs comparable units.                   |
 
 - All reports: filters by project, type, assignee and date range; click through to the tickets; CSV export.
 - Time metrics show median and 85th percentile.

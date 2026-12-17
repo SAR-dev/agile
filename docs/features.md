@@ -103,8 +103,13 @@ history, see the GitHub releases.
 - **Baselines** — snapshots of filtered issue sets with added/removed/changed diffs.
 - **Triage queue** — API/integration-created issues wait here until a human
   accepts, declines (archive), merges as a duplicate, or snoozes them (FIFO).
-- **Reports** — velocity (completed points per finished sprint) and cumulative
-  flow (issues per status category per day) derived from issue history events.
+- **Reports** (`/w/<ws>/reports`) — aging work in progress, cycle/lead time
+  (median + 85th percentile), throughput by type, created vs resolved with the
+  running open total, time in status, workload by assignee, sprint commitment
+  across recent sprints, and estimate vs logged time; all filterable by
+  project/type/assignee/date range with CSV export. Velocity (completed points
+  per finished sprint) and cumulative flow (issues per status category per day)
+  remain on the sprints pages, derived from the same issue history events.
 - **Workspace dashboard** — my open issues, active sprint progress, recent
   activity, and saved views.
 
