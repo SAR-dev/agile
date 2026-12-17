@@ -54,7 +54,17 @@ export const LinkEmbedNodeBase = Node.create({
   },
 
   parseHTML() {
-    return [{ tag: "div[data-link-embed]" }];
+    return [
+      {
+        tag: "div[data-link-embed]",
+        // Malformed markup stays plain text instead of an atom that fails validation on save.
+        getAttrs: (element) => {
+          const url = element.getAttribute("data-url") ?? "";
+          if (!/^https?:\/\/[^/]+/i.test(url) || /:\/\/(?:[^/?#]*@)/.test(url)) return false;
+          return { url };
+        },
+      },
+    ];
   },
 
   renderHTML({ node }) {

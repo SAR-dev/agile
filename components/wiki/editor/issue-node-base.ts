@@ -52,7 +52,18 @@ export const IssueNodeBase = Node.create({
   },
 
   parseHTML() {
-    return [{ tag: "span[data-issue]" }];
+    return [
+      {
+        tag: "span[data-issue]",
+        // Malformed markup stays plain text instead of an atom that fails validation on save.
+        getAttrs: (element) => {
+          const projectKey = (element.getAttribute("data-project-key") ?? "").toUpperCase();
+          const number = Number.parseInt(element.getAttribute("data-number") ?? "", 10);
+          if (!/^[A-Za-z][A-Za-z0-9]{0,9}$/.test(projectKey) || !Number.isInteger(number) || number < 1) return false;
+          return { projectKey, number };
+        },
+      },
+    ];
   },
 
   renderHTML({ node }) {
