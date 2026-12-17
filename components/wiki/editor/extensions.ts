@@ -16,7 +16,7 @@ import { IssueNode } from "./issue-node";
 import { LinkEmbedNode } from "./link-embed-node";
 import { MentionNodeBase } from "./mention-node-base";
 import { Panel } from "./panel";
-import { SafeTableCell, SafeTableHeader } from "./safe-table";
+import { SafeTableCell, SafeTableHeader, TablePasteGuard } from "./safe-table";
 import { SketchNode } from "./sketch-node";
 import { VideoNode } from "./video-node";
 
@@ -37,6 +37,7 @@ export const contentExtensions: Extensions = [
   TableKit.configure({ tableCell: false, tableHeader: false }),
   SafeTableCell,
   SafeTableHeader,
+  TablePasteGuard,
   Image,
   SafeHighlight,
   TextAlign.configure({ types: ["heading", "paragraph"], defaultAlignment: undefined }),

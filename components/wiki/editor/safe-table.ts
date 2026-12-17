@@ -1,4 +1,7 @@
+import { Extension } from "@tiptap/core";
 import { TableCell, TableHeader } from "@tiptap/extension-table";
+import { Fragment, type Node as PMNode, type Schema, Slice } from "@tiptap/pm/model";
+import { Plugin } from "@tiptap/pm/state";
 
 /**
  * Upper bound on a cell's colspan/rowspan. TableMap allocates width × height
@@ -38,5 +41,52 @@ export const SafeTableCell = TableCell.extend({
 export const SafeTableHeader = TableHeader.extend({
   addAttributes() {
     return { ...this.parent?.(), ...spanAttributes };
+  },
+});
+
+/** Mirrors lib/editor/validate-content.ts: TableMap allocates width × height entries. */
+const MAX_TABLE_MAP_ENTRIES = 1_000_000;
+
+/** Upper bound on TableMap's width × height for one table node. */
+export function tableMapUpperBound(table: PMNode): number {
+  let totalCols = 0;
+  let rows = 0;
+  let maxRowspan = 1;
+  table.forEach((row) => {
+    rows += 1;
+    row.forEach((cell) => {
+      totalCols += Number(cell.attrs.colspan) || 1;
+      maxRowspan = Math.max(maxRowspan, Number(cell.attrs.rowspan) || 1);
+    });
+  });
+  return totalCols * (rows + maxRowspan);
+}
+
+/** Replaces tables too large to lay out with their plain text, so TableMap never allocates them. */
+function stripOversizedTables(fragment: Fragment, schema: Schema): Fragment {
+  const nodes: PMNode[] = [];
+  fragment.forEach((node) => {
+    if (node.type.name === "table" && tableMapUpperBound(node) > MAX_TABLE_MAP_ENTRIES) {
+      const text = node.textContent;
+      if (text) nodes.push(schema.text(text));
+      return;
+    }
+    nodes.push(node.content.size > 0 ? node.copy(stripOversizedTables(node.content, schema)) : node);
+  });
+  return Fragment.fromArray(nodes);
+}
+
+/** Drops pasted tables whose grid would be too large, before prosemirror-tables builds a TableMap. */
+export const TablePasteGuard = Extension.create({
+  name: "tablePasteGuard",
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          transformPasted: (slice, view) =>
+            new Slice(stripOversizedTables(slice.content, view.state.schema), slice.openStart, slice.openEnd),
+        },
+      }),
+    ];
   },
 });

@@ -4,6 +4,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 import { contentExtensions } from "@/components/wiki/editor/content-extensions";
 import { createEmojiSuggestion, EMOJIS } from "@/components/wiki/editor/emoji";
+import { TablePasteGuard } from "@/components/wiki/editor/safe-table";
 import { checkContentJson } from "@/lib/editor/validate-content";
 import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
 
@@ -151,6 +152,29 @@ describe("highlight and alignment", () => {
     expect(real).toContain('data-color="#fef08a"');
     expect(sanitizeHtml(real)).toContain('style="background-color: #fef08a"');
     expect(sanitizeHtml('<mark style="background-color: rgb(187, 247, 208)">hi</mark>')).toContain('data-color="#bbf7d0"');
+  });
+});
+
+describe("table paste guard", () => {
+  const paste = (html: string) => {
+    const editor = new Editor({ extensions: [...contentExtensions, TablePasteGuard], content: "<p>x</p>" });
+    // jsdom has no ClipboardEvent; the paste hooks only read clipboardData, which is optional.
+    editor.view.pasteHTML(html, {} as ClipboardEvent);
+    const json = editor.getJSON();
+    editor.destroy();
+    return json;
+  };
+
+  it("strips a pasted table whose grid is too large, keeping its text", () => {
+    const cell = '<td colspan="1000" rowspan="10">y</td>';
+    const html = `<table><tbody>${`<tr>${cell.repeat(10)}</tr>`.repeat(10)}</tbody></table>`;
+    const json = paste(html);
+    expect(json.content?.some((node) => node.type === "table")).toBe(false);
+    expect(JSON.stringify(json)).toContain("y");
+  });
+
+  it("keeps a normal pasted table", () => {
+    expect(paste("<table><tbody><tr><td>a</td></tr></tbody></table>").content?.some((node) => node.type === "table")).toBe(true);
   });
 });
 
