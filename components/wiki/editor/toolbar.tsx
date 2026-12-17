@@ -317,9 +317,11 @@ export function WikiToolbar({
             </ToolButton>
           );
         })}
-        <ToolButton label={te("insertTable")} onClick={insertTable}>
-          <Table2 className="size-4" />
-        </ToolButton>
+        {editor.isActive("table") ? null : (
+          <ToolButton label={te("insertTable")} onClick={insertTable}>
+            <Table2 className="size-4" />
+          </ToolButton>
+        )}
       </span>
       {editor.isActive("table") ? <TableControls editor={editor} /> : null}
 
@@ -340,9 +342,11 @@ export function WikiToolbar({
                 </DropdownMenuItem>
               );
             })}
-            <DropdownMenuItem onSelect={insertTable}>
-              <Table2 className="size-4" /> {te("insertTable")}
-            </DropdownMenuItem>
+            {editor.isActive("table") ? null : (
+              <DropdownMenuItem onSelect={insertTable}>
+                <Table2 className="size-4" /> {te("insertTable")}
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </span>
