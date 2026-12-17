@@ -70,7 +70,8 @@ export async function notifyPageMentions(input: {
   space: { defaultAccess: SpaceAccess };
   oldContent: unknown;
   newContent: unknown;
-}): Promise<void> {
+}): Promise<string[]> {
+  const notified: string[] = [];
   for (const userId of newlyMentionedUserIds(input.oldContent, input.newContent)) {
     if (userId === input.actorId) continue;
     const userCtx = await loadCtxForUser(userId).catch(() => null);
@@ -90,5 +91,7 @@ export async function notifyPageMentions(input: {
       pageId: input.page.id,
       payload: { pageTitle: input.page.title },
     });
+    notified.push(userId);
   }
+  return notified;
 }

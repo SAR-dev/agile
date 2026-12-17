@@ -217,20 +217,22 @@ async function mergeAndCommit(
   await firePagePublished(workspaceId, { pageId: page.id, spaceKey, title: resolvedTitle, versionNumber });
   const { s: space } = await loadSpace(ctx, workspaceId, spaceKey).catch(() => ({ s: null, memberAccess: null }));
   if (space) {
-    await notifyPageWatchers({
-      workspaceId,
-      space,
-      page: { ...page, title: resolvedTitle },
-      actorId: ctx.userId,
-      type: versionNumber === 1 ? "page_published" : "page_updated",
-    });
-    await notifyPageMentions({
+    // Mentions first, so a mentioned watcher gets one notification, not two.
+    const mentioned = await notifyPageMentions({
       actorId: ctx.userId,
       workspaceId,
       page: { id: page.id, title: resolvedTitle, spaceId: page.spaceId, inheritSpaceAccess: page.inheritSpaceAccess },
       space,
       oldContent: previousVersion?.contentJson ?? null,
       newContent: committedContent.value,
+    });
+    await notifyPageWatchers({
+      workspaceId,
+      space,
+      page: { ...page, title: resolvedTitle },
+      actorId: ctx.userId,
+      type: versionNumber === 1 ? "page_published" : "page_updated",
+      excludeUserIds: new Set(mentioned),
     });
   }
   return { versionNumber, conflict, conflictBlocks, mergedDoc };
