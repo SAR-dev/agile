@@ -35,6 +35,7 @@ import { Label } from "@/components/ui/label";
 import { ConflictBanner } from "@/components/wiki/conflict-banner";
 import { DraftSavedIndicator, type DraftSaveState } from "@/components/wiki/draft-saved-indicator";
 import type { IssueChipData } from "@/components/wiki/editor/issue-node";
+import { chipStatusFromCategory } from "@/components/wiki/editor/issue-node-base";
 import { IssuePicker } from "@/components/wiki/editor/issue-picker";
 import { PageEditor } from "@/components/wiki/editor/page-editor";
 import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
@@ -105,7 +106,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
         projectKey: issue.projectKey,
         number: issue.number,
         title: issue.title,
-        status: issue.category === "done" ? "done" : issue.category === "doing" ? "in_progress" : "todo",
+        status: chipStatusFromCategory(issue.category),
       }));
     },
     [workspaceId],

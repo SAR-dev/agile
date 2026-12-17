@@ -13,6 +13,11 @@ export function chipStatus(value: unknown): string {
   return typeof value === "string" && (STATUSES as readonly string[]).includes(value) ? value : "todo";
 }
 
+/** A workspace status category (todo/doing/done) as the chip's three states. */
+export function chipStatusFromCategory(category: string): "todo" | "in_progress" | "done" {
+  return category === "done" ? "done" : category === "doing" ? "in_progress" : "todo";
+}
+
 /**
  * Server-safe base definition of the inline issue chip (no React node
  * view): used by generateHTML on the server (lib/wiki/render-html.ts).
