@@ -473,7 +473,18 @@
     "noWorkspaceAccess": "No workspace access",
     "noWorkspaceAccessDescription": "You're not a member of any workspace. Ask an owner for an invite.",
     "signOut": "Sign out",
-    "signingYouIn": "Signing you in…"
+    "signingYouIn": "Signing you in…",
+    "demoBadge": "Demo mode",
+    "demoBadgeHint": "This is a demo instance. Sign-in codes are filled in for you and the data is reset on a schedule.",
+    "demoRolesLabel": "Try a demo role",
+    "demoRolesHint": "Pick a role to fill in its email, then press Continue.",
+    "demoRoleSystemAdmin": "System admin",
+    "demoRoleSystemAdminHint": "Manages the whole instance",
+    "demoRoleProjectAdmin": "Project admin",
+    "demoRoleProjectAdminHint": "Leads every project in the workspace",
+    "demoRoleProjectMember": "Project member",
+    "demoRoleProjectMemberHint": "Works on issues and pages",
+    "demoCodeFilled": "Demo code filled in. Press Sign in to continue."
   },
   "system": {
     "noAccessTitle": "You don't have access",
@@ -3206,8 +3217,6 @@
   "showcase": {
     "title": "Component showcase",
     "subtitle": "Warm Paper design system. Review here before building pages.",
-    "groupLabel": "Showcase groups",
-    "groupAll": "All",
     "groupFoundations": "Foundations",
     "groupIssues": "Issues",
     "groupBoard": "Board & planning",
@@ -3390,7 +3399,9 @@
       "daysAgo": "{count, plural, one {# day ago} other {# days ago}}",
       "serverRejectedImage": "The server rejected this image.",
       "sectionCodeNav": "Code page",
-      "sectionTwoFactorNav": "Two-factor wizard"
+      "sectionTwoFactorNav": "Two-factor wizard",
+      "sectionDemo": "Auth: demo mode (badge and role buttons)",
+      "sectionDemoNav": "Demo mode"
     },
     "notifications": {
       "actionMentioned": "mentioned you in",
@@ -3679,6 +3690,8 @@
     },
     "onThisPage": "On this page",
     "jumpToSection": "Jump to section",
+    "searchSections": "Search sections",
+    "noSectionMatches": "No sections match.",
     "lozengesNav": "Lozenges & meta",
     "ganttTitle": "Gantt roadmap",
     "ganttNav": "Gantt",

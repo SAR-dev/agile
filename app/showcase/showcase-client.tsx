@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import { toast } from "sonner";
 import { IssueCard } from "@/components/issues/issue-card";
 import { SiteNavbar } from "@/components/shell/site-navbar";
@@ -29,8 +29,6 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { GroupChips } from "./group-chips";
-import { type ShowcaseGroupChoice, ShowcaseGroupContext } from "./groups";
 import { Section } from "./section";
 import { ShowcaseLayout } from "./section-nav";
 
@@ -81,14 +79,12 @@ const PRIORITIES: Priority[] = ["highest", "high", "medium", "low"];
 export function Showcase({ signedIn }: { signedIn: boolean }) {
   const t = useTranslations("showcase");
   const te = useTranslations("enums");
-  const [group, setGroup] = useState<ShowcaseGroupChoice>("all");
   return (
-    <ShowcaseGroupContext.Provider value={group}>
+    <>
       <SiteNavbar languageSwitcher={!signedIn} />
       <ShowcaseLayout>
         <h1 className="text-2xl font-semibold text-balance">{t("title")}</h1>
         <p className="text-muted-foreground">{t("subtitle")}</p>
-        <GroupChips value={group} onChange={setGroup} />
 
         <Section title={t("buttons")} group="foundations">
           <div className="flex flex-wrap items-center gap-2">
@@ -321,6 +317,6 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
         <SystemShowcase />
         <AuthShowcase />
       </ShowcaseLayout>
-    </ShowcaseGroupContext.Provider>
+    </>
   );
 }

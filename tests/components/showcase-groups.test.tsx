@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { GroupChips } from "@/app/showcase/group-chips";
-import { type ShowcaseGroupChoice, ShowcaseGroupContext } from "@/app/showcase/groups";
 import { Section } from "@/app/showcase/section";
+import { ShowcaseLayout } from "@/app/showcase/section-nav";
 import { Showcase } from "@/app/showcase/showcase-client";
 import en from "@/messages/en.json";
 
@@ -25,6 +23,7 @@ beforeAll(() => {
       return [];
     }
   } as unknown as typeof IntersectionObserver;
+  Element.prototype.scrollIntoView = vi.fn();
 });
 
 function wrap(node: React.ReactNode) {
@@ -35,63 +34,86 @@ function wrap(node: React.ReactNode) {
   );
 }
 
-/** Stateful wrapper so a click updates the controlled chips; picks are recorded for assertions. */
-function ChipHarness({ onPick }: { onPick: (next: ShowcaseGroupChoice) => void }) {
-  const [value, setValue] = useState<ShowcaseGroupChoice>("all");
+/** The desktop sidebar (`aside nav`); the mobile jump select is a separate element. */
+const sideNav = (container: HTMLElement) => container.querySelector("aside nav") as HTMLElement;
+
+function Fixture() {
   return (
-    <GroupChips
-      value={value}
-      onChange={(next) => {
-        onPick(next);
-        setValue(next);
-      }}
-    />
+    <ShowcaseLayout>
+      <Section title="Buttons" group="foundations">
+        <p>buttons body</p>
+      </Section>
+      <Section title="Versions and diff" group="wiki">
+        <p>wiki body</p>
+      </Section>
+      <Section title="Page tree" group="wiki">
+        <p>tree body</p>
+      </Section>
+      <Section title="Issue card" group="issues">
+        <p>issue body</p>
+      </Section>
+    </ShowcaseLayout>
   );
 }
 
-describe("showcase group filter", () => {
-  it("sections render for 'all' and their own group, nothing for another group", () => {
-    const { container, unmount } = wrap(
-      <ShowcaseGroupContext.Provider value="all">
-        <Section title="Wiki one" group="wiki">
-          <p>wiki body</p>
-        </Section>
-        <Section title="Issue one" group="issues">
-          <p>issue body</p>
-        </Section>
-      </ShowcaseGroupContext.Provider>,
-    );
-    expect(container.querySelectorAll("[data-showcase-section]")).toHaveLength(2);
-    unmount();
-
-    const { container: wikiOnly } = wrap(
-      <ShowcaseGroupContext.Provider value="wiki">
-        <Section title="Wiki one" group="wiki">
-          <p>wiki body</p>
-        </Section>
-        <Section title="Issue one" group="issues">
-          <p>issue body</p>
-        </Section>
-      </ShowcaseGroupContext.Provider>,
-    );
-    const visible = wikiOnly.querySelectorAll("[data-showcase-section]");
-    expect(visible).toHaveLength(1);
-    expect(visible[0]?.querySelector("h2")?.textContent).toBe("Wiki one");
+describe("showcase side nav groups and search", () => {
+  it("renders every section and tags it with its group", () => {
+    const { container } = wrap(<Fixture />);
+    const sections = container.querySelectorAll("[data-showcase-section]");
+    expect(sections).toHaveLength(4);
+    expect(sections[1]?.getAttribute("data-showcase-group")).toBe("wiki");
   });
 
-  it("chip row lists All + every group, marks the active chip, and reports picks", () => {
-    const picks: string[] = [];
-    wrap(<ChipHarness onPick={(next) => picks.push(next)} />);
-    const buttons = screen.getAllByRole("button");
-    expect(buttons).toHaveLength(10);
-    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Board & planning" }));
-    expect(picks).toEqual(["board"]);
-    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
-    expect(screen.getByRole("button", { name: "Board & planning" }).getAttribute("aria-pressed")).toBe("true");
+  it("lists sections under group headings in group order", async () => {
+    const { container } = wrap(<Fixture />);
+    await waitFor(() => expect(sideNav(container)).toBeTruthy());
+    const nav = sideNav(container);
+    const headings = [...nav.querySelectorAll("p")].map((p) => p.textContent);
+    expect(headings).toEqual(["Foundations", "Issues", "Wiki"]);
+    const wiki = nav.querySelector("ul[aria-labelledby='showcase-nav-wiki']");
+    expect([...(wiki?.querySelectorAll("a") ?? [])].map((a) => a.textContent)).toEqual(["Versions and diff", "Page tree"]);
   });
 
-  it("page: default shows every section, picking a group scopes content and nav", async () => {
+  it("search narrows the nav by section title, keeps the page content, and Escape clears it", async () => {
+    const { container } = wrap(<Fixture />);
+    await waitFor(() => expect(sideNav(container)).toBeTruthy());
+    const input = screen.getAllByRole("searchbox", { name: "Search sections" })[0] as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: "tree" } });
+    expect(sideNav(container).textContent).toContain("Page tree");
+    expect(sideNav(container).textContent).not.toContain("Buttons");
+    expect(sideNav(container).textContent).not.toContain("Versions and diff");
+    // The page itself is never filtered.
+    expect(container.querySelectorAll("[data-showcase-section]")).toHaveLength(4);
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input.value).toBe("");
+    expect(sideNav(container).textContent).toContain("Buttons");
+  });
+
+  it("a group name matches all of its sections; no match shows a message", async () => {
+    const { container } = wrap(<Fixture />);
+    await waitFor(() => expect(sideNav(container)).toBeTruthy());
+    const input = screen.getAllByRole("searchbox", { name: "Search sections" })[0] as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: "wiki" } });
+    expect(sideNav(container).querySelectorAll("a")).toHaveLength(2);
+
+    fireEvent.change(input, { target: { value: "zzzz" } });
+    expect(sideNav(container).querySelectorAll("a")).toHaveLength(0);
+    expect(within(sideNav(container)).getByRole("status").textContent).toBe("No sections match.");
+  });
+
+  it("Enter jumps to the first match", async () => {
+    const { container } = wrap(<Fixture />);
+    await waitFor(() => expect(sideNav(container)).toBeTruthy());
+    const input = screen.getAllByRole("searchbox", { name: "Search sections" })[0] as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "issue" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it("page: no chip bar, nav is grouped, search finds a lazy-loaded section", async () => {
     const { container } = wrap(<Showcase signedIn={false} />);
     await waitFor(
       () => {
@@ -99,34 +121,20 @@ describe("showcase group filter", () => {
       },
       { timeout: 10_000 },
     );
+    expect(screen.queryByRole("group", { name: "Showcase groups" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Buttons", level: 2 })).toBeTruthy();
 
-    // Scope to the chip bar: demo sections elsewhere on the page have their own "All" chips.
-    const chips = within(screen.getByRole("group", { name: "Showcase groups" }));
-    fireEvent.click(chips.getByRole("button", { name: "Wiki" }));
+    const nav = sideNav(container);
+    expect(nav.textContent).toContain("Foundations");
+    // Wiki demos mount later inside Suspense; the nav picks them up from the DOM.
+    await waitFor(() => expect(nav.textContent).toContain("Versions and diff"), { timeout: 10_000 });
+    expect(nav.textContent).toContain("Wiki");
 
-    await waitFor(
-      () => {
-        const sections = container.querySelectorAll("[data-showcase-section]");
-        expect(sections.length).toBeGreaterThan(0);
-        expect(sections.length).toBeLessThan(50);
-        // Wiki sections only: a wiki heading survives, a foundations one does not.
-        expect(screen.getByRole("heading", { name: "Versions and diff" })).toBeTruthy();
-        expect(screen.queryByRole("heading", { name: "Buttons" })).toBeNull();
-        // The DOM-discovered side nav is scoped to the same group.
-        const nav = container.querySelector("aside nav");
-        expect(nav?.textContent).toContain("Versions and diff");
-        expect(nav?.textContent).not.toContain("Buttons");
-      },
-      { timeout: 10_000 },
-    );
-
-    fireEvent.click(chips.getByRole("button", { name: "All" }));
-    await waitFor(
-      () => {
-        expect(container.querySelectorAll("[data-showcase-section]").length).toBeGreaterThan(50);
-        expect(screen.queryByRole("heading", { name: "Buttons" })).toBeTruthy();
-      },
-      { timeout: 10_000 },
-    );
+    const input = screen.getAllByRole("searchbox", { name: "Search sections" })[0] as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "Versions and diff" } });
+    expect(nav.textContent).toContain("Versions and diff");
+    expect(nav.textContent).not.toContain("Buttons");
+    // Every section stays on the page.
+    expect(screen.getByRole("heading", { name: "Buttons", level: 2 })).toBeTruthy();
   }, 30_000);
 });

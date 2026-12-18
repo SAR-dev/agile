@@ -1,6 +1,8 @@
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
+import { DemoBadge } from "@/components/auth/demo-badge";
+import { isDemoMode } from "@/lib/auth/demo";
 import { safeNext } from "@/lib/auth/redirect";
 import { CodeForm } from "./code-form";
 
@@ -24,9 +26,11 @@ export default async function LoginCodePage({
   const { email, next } = await searchParams;
   const address = safeEmail(email);
   const t = await getTranslations("auth");
+  const demo = isDemoMode();
 
   return (
     <AuthLayout>
+      {demo ? <DemoBadge className="self-center" /> : null}
       <AuthCard
         appName={t("appName")}
         title={t("checkEmail")}
@@ -36,7 +40,7 @@ export default async function LoginCodePage({
         })}
         footer={t("inviteOnly")}
       >
-        <CodeForm email={address} next={safeNext(next)} />
+        <CodeForm email={address} next={safeNext(next)} demo={demo} />
       </AuthCard>
     </AuthLayout>
   );

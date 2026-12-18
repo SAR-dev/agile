@@ -30,7 +30,7 @@ import {
   users,
   workspaces,
 } from "./schema";
-import { SEED_IDS } from "./seed-ids";
+import { SEED_EMAILS, SEED_IDS } from "./seed-ids";
 
 export { SEED_IDS };
 
@@ -85,10 +85,10 @@ export async function seed(): Promise<void> {
   await db
     .insert(users)
     .values([
-      { id: ids.owner, email: "owner@example.test", name: "Demo Owner" },
-      { id: ids.member, email: "member@example.test", name: "Demo Member" },
-      { id: ids.viewer, email: "viewer@example.test", name: "Demo Viewer" },
-      { id: ids.admin, email: "admin@example.test", name: "Demo Admin", systemRole: "admin" },
+      { id: ids.owner, email: SEED_EMAILS.owner, name: "Demo Owner" },
+      { id: ids.member, email: SEED_EMAILS.member, name: "Demo Member" },
+      { id: ids.viewer, email: SEED_EMAILS.viewer, name: "Demo Viewer" },
+      { id: ids.admin, email: SEED_EMAILS.admin, name: "Demo Admin", systemRole: "admin" },
     ])
     .onConflictDoNothing();
 

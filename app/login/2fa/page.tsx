@@ -1,5 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
+import { DemoBadge } from "@/components/auth/demo-badge";
+import { isDemoMode } from "@/lib/auth/demo";
 import { safeNext } from "@/lib/auth/redirect";
 import { getSession } from "@/lib/auth/session";
 import { findUserById } from "@/lib/auth/user";
@@ -21,6 +23,7 @@ export default async function TwoFactorPage({ searchParams }: { searchParams: Pr
 
   return (
     <AuthLayout>
+      {isDemoMode() ? <DemoBadge className="self-center" /> : null}
       <AuthCard appName={t("appName")} title={t("twoFactorTitle")} description={t("twoFactorDescription")} footer={t("inviteOnly")}>
         <TwoFactorForm homeHref={homeHref} />
       </AuthCard>
