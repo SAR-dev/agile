@@ -3,11 +3,15 @@
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
+import { searchLinkableIssuesAction } from "@/app/actions/issues";
+import { fetchLinkEmbedAction } from "@/app/actions/wiki-pages";
 import { Input } from "@/components/ui/input";
 import type { Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { IssueChipData } from "@/components/wiki/editor/issue-node";
+import { chipStatusFromCategory } from "@/components/wiki/editor/issue-node-base";
 import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
 import { namedCopy, screenshotFileName } from "@/lib/attachments/upload-client";
 import { CustomFieldInput } from "./custom-field-input";
@@ -169,6 +173,17 @@ export function CreateIssueExtraFields(props: {
 
 export function CreateIssueFields(props: CreateIssueFieldsProps) {
   const searchMembers = useMemberSearch(props.workspaceId ?? "");
+  const searchIssues = async (query: string): Promise<IssueChipData[]> => {
+    if (!props.workspaceId) return [];
+    const result = await searchLinkableIssuesAction({ workspaceId: props.workspaceId, query });
+    if (!result.ok) return [];
+    return result.data.map((issue) => ({
+      projectKey: issue.projectKey,
+      number: issue.number,
+      title: issue.title,
+      status: chipStatusFromCategory(issue.category),
+    }));
+  };
   const t = useTranslations("issues");
   const te = useTranslations("enums");
   const {
@@ -310,6 +325,11 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
           }}
           onChange={onDescriptionChange}
           onSearchMembers={props.workspaceId ? searchMembers : undefined}
+          onSearchIssues={props.workspaceId ? searchIssues : undefined}
+          onFetchLinkEmbed={async (url) => {
+            const result = await fetchLinkEmbedAction({ url });
+            return result.ok ? result.data : null;
+          }}
           onUploadImage={async (file) => {
             // No issue yet to upload to: the image becomes a staged attachment.
             onAddFiles([namedCopy(file, screenshotFileName(new Date()))]);

@@ -5,10 +5,15 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { EditorBubbleMenu } from "@/components/wiki/editor/bubble-menu";
-import { type EditorCapabilities, resolveCapabilities } from "@/components/wiki/editor/capabilities";
+import { can, type EditorCapabilities, resolveCapabilities } from "@/components/wiki/editor/capabilities";
+import { insertCommandsFor } from "@/components/wiki/editor/insert-commands";
+import type { IssueChipData } from "@/components/wiki/editor/issue-node";
+import { createIssueSuggestion, type SearchIssues } from "@/components/wiki/editor/issue-suggest";
 import { createMentionSuggestion, type SearchMembers } from "@/components/wiki/editor/mention-suggest";
+import { createSlashSuggestion } from "@/components/wiki/editor/slash-menu";
 import { EditorToolbar } from "@/components/wiki/editor/toolbar";
 import { useWikiEditor } from "@/components/wiki/editor/use-wiki-editor";
+import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import type { EditorJson } from "@/lib/issues/description";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +37,12 @@ export type EditorShellProps = {
   onUploadImage?: (file: File) => Promise<string | null>;
   /** Member search behind the `@` picker; the caller scopes it to the workspace. */
   onSearchMembers?: SearchMembers;
+  /** Issue search behind the `#` shortcut; the caller scopes it to the workspace. */
+  onSearchIssues?: SearchIssues;
+  /** Opens the caller's issue picker for the toolbar's issue-chip control. */
+  onPickIssue?: () => Promise<IssueChipData | null>;
+  /** Fetches link-embed metadata for pasted bare URLs; null passes the URL through as text. */
+  onFetchLinkEmbed?: (url: string) => Promise<LinkEmbedData | null>;
   /** Shows an AI draft button in the toolbar and hands the editor text to the caller. */
   ai?: { enabled: boolean; label?: string; onGenerate: (currentText: string) => void };
   className?: string;
@@ -52,6 +63,9 @@ export function EditorShell({
   onSave,
   onUploadImage,
   onSearchMembers,
+  onSearchIssues,
+  onPickIssue,
+  onFetchLinkEmbed,
   ai,
   className,
   capabilities,
@@ -61,13 +75,31 @@ export function EditorShell({
   const resolved = resolveCapabilities({
     ...capabilities,
     upload: capabilities?.upload ?? Boolean(onUploadImage),
+    searchIssues: capabilities?.searchIssues ?? Boolean(onSearchIssues),
     searchMembers: capabilities?.searchMembers ?? Boolean(onSearchMembers),
+    fetchLinkEmbed: capabilities?.fetchLinkEmbed ?? Boolean(onFetchLinkEmbed),
     ai: capabilities?.ai ?? Boolean(ai?.enabled),
   });
   const searchMembersRef = React.useRef(onSearchMembers);
   searchMembersRef.current = onSearchMembers;
   const mentionExtension = React.useMemo(
     () => createMentionSuggestion((query) => searchMembersRef.current?.(query) ?? Promise.resolve([])),
+    [],
+  );
+  const searchIssuesRef = React.useRef(onSearchIssues);
+  searchIssuesRef.current = onSearchIssues;
+  const issueExtension = React.useMemo(() => createIssueSuggestion((query) => searchIssuesRef.current?.(query) ?? Promise.resolve([])), []);
+  const insertCommands = insertCommandsFor({ capabilities: resolved, t: te, onUploadImage, onPickIssue });
+  const commandsRef = React.useRef(insertCommands);
+  commandsRef.current = insertCommands;
+  const canUploadRef = React.useRef(Boolean(onUploadImage));
+  canUploadRef.current = Boolean(onUploadImage);
+  const slashExtension = React.useMemo(
+    () =>
+      createSlashSuggestion(
+        () => commandsRef.current,
+        () => canUploadRef.current,
+      ),
     [],
   );
   const editor = useWikiEditor({
@@ -78,7 +110,12 @@ export function EditorShell({
     onReady,
     onSave,
     onUploadImage,
-    extraExtensions: onSearchMembers ? [mentionExtension] : [],
+    onPasteUrl: can(resolved, "fetchLinkEmbed") ? onFetchLinkEmbed : undefined,
+    extraExtensions: [
+      slashExtension,
+      ...(can(resolved, "searchIssues") ? [issueExtension] : []),
+      ...(can(resolved, "searchMembers") ? [mentionExtension] : []),
+    ],
     capabilities: resolved,
   });
   // Re-render on every transaction so toolbar `isActive` states stay current.
@@ -102,7 +139,9 @@ export function EditorShell({
         <EditorToolbar
           editor={editor}
           capabilities={resolved}
+          insertCommands={insertCommands}
           onUploadImage={onUploadImage}
+          onPickIssue={onPickIssue}
           onAiAssist={ai?.enabled ? ai.onGenerate : undefined}
           aiLabel={ai?.label ?? t("draft.button")}
           linkOpen={showLink}
