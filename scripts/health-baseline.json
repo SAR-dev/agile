@@ -75,9 +75,7 @@
     "lib/wiki/read-model.ts": 321,
     "lib/wiki/sanitize-html.ts": 318
   },
-  "consoleCalls": {
-    "lib/import/cli.ts": 7
-  },
+  "consoleCalls": {},
   "rawHex": {
     "app/global-error.tsx": 7,
     "app/manifest.ts": 1,

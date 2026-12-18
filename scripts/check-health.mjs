@@ -16,8 +16,16 @@ import path from "node:path";
 
 const ROOTS = ["app", "components", "lib", "db"];
 const SOURCE = /\.(ts|tsx)$/;
-// Long on purpose: migrations, seed data, mock fixtures, type declarations.
-const EXCLUDE = [/(^|\/)node_modules\//, /^db\/migrations\//, /^db\/seed-demo\.ts$/, /^lib\/mock\/data\//, /\.d\.ts$/];
+// Long on purpose: migrations, seed data, mock fixtures, type declarations, and the
+// importer CLI, whose plain-text stdout IS its interface (the pino logger would wrap it in JSON).
+const EXCLUDE = [
+  /(^|\/)node_modules\//,
+  /^db\/migrations\//,
+  /^db\/seed-demo\.ts$/,
+  /^lib\/mock\/data\//,
+  /^lib\/import\/cli\.ts$/,
+  /\.d\.ts$/,
+];
 const MAX_LINES = 300;
 const BASELINE_FILE = "scripts/health-baseline.json";
 
