@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "playwright/test";
 import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
 
@@ -123,4 +125,130 @@ test("comment: a comment that is only an issue chip posts", async ({ page }) => 
 
   await expect(page.getByText(/comment is empty/i)).toHaveCount(0);
   await expect(page.locator("main [data-issue]").filter({ hasText: "DEMO-2" }).first()).toBeVisible();
+});
+
+test("create-issue dialog: slash inserts and the # chip work, and the result persists", async ({ page }) => {
+  await gotoReady(page, "/w/demo/p/DEMO/board");
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: /New issue in/ });
+  await dialog.waitFor({ state: "visible" });
+  await dialog.getByLabel("Summary").fill(`Dialog editor ${Date.now()}`);
+
+  const editor = dialog.locator('[data-slot="editor-shell"] .ProseMirror');
+  await editor.click();
+  await page.keyboard.type("/pan");
+  await expect(page.getByRole("option", { name: "Panel" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(editor.locator('[data-panel="info"]')).toBeVisible();
+  await page.keyboard.type("Dialog panel text");
+
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await pickIssueWithHash(page);
+  await expect(editor.locator("[data-issue]")).toContainText("DEMO-2");
+
+  await dialog.getByRole("button", { name: "Create issue" }).click();
+  await expect(dialog).toBeHidden();
+  const toast = page.getByText(/DEMO-\d+ created/);
+  await expect(toast).toBeVisible();
+  const key = /DEMO-\d+/.exec((await toast.textContent()) ?? "")?.[0];
+  expect(key).toBeTruthy();
+
+  await gotoReady(page, `/w/demo/issues/${key}`);
+  const stored = page.locator(DESCRIPTION_EDITOR);
+  await expect(stored.locator('[data-panel="info"]')).toContainText("Dialog panel text");
+  await expect(stored.locator("[data-issue]")).toContainText("DEMO-2");
+});
+
+test("template editor: hides upload and issue inserts, embeds a pasted URL, saves table and panel", async ({ page }) => {
+  const name = `Template ${Date.now()}`;
+  await gotoReady(page, "/w/demo/wiki/DOCS/settings");
+  await page.locator("#template-name").fill(name);
+  await page.getByRole("button", { name: "Create template" }).click();
+  await page.locator("li").filter({ hasText: name }).getByRole("link", { name: "Edit", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/templates\/[0-9a-f-]+\/edit$/, { timeout: 15_000 });
+
+  const editor = page.locator('[data-slot="page-editor"] .ProseMirror');
+  const toolbar = page.locator('[data-slot="wiki-toolbar"]');
+  // No attachment parent and no issue picker: those controls are not offered.
+  for (const label of ["Insert image", "Diagram", "Sketch", "Insert video", "Insert audio", "Issue"]) {
+    await expect(toolbar.getByRole("button", { name: label, exact: true })).toHaveCount(0);
+  }
+
+  // The slash menu follows the same capabilities.
+  await editor.click();
+  await page.keyboard.type("/");
+  await expect(page.getByRole("option", { name: "Table" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Panel" })).toBeVisible();
+  for (const label of ["Video", "Audio", "Issue", "Diagram", "Sketch"]) {
+    await expect(page.getByRole("option", { name: label, exact: true })).toHaveCount(0);
+  }
+  await page.keyboard.press("Escape");
+
+  // URL paste still becomes an embed card: it needs no attachment parent.
+  const ogServer = createServer((_req, res) => {
+    res.writeHead(200, { "content-type": "text/html" });
+    res.end(
+      `<!doctype html><html><head><title>Fallback</title>` +
+        `<meta property="og:title" content="Template embed">` +
+        `<meta property="og:description" content="Embedded in a template">` +
+        `</head><body>x</body></html>`,
+    );
+  });
+  await new Promise<void>((resolve) => ogServer.listen(0, "127.0.0.1", resolve));
+  const ogUrl = `http://127.0.0.1:${(ogServer.address() as AddressInfo).port}/page`;
+  try {
+    await editor.click();
+    await page.evaluate((url) => {
+      const transfer = new DataTransfer();
+      transfer.setData("text/plain", url);
+      document
+        .querySelector(".ProseMirror")
+        ?.dispatchEvent(new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }));
+    }, ogUrl);
+    const embed = editor.locator("[data-link-embed]");
+    await expect(embed).toBeVisible({ timeout: 15_000 });
+    await expect(embed).toContainText("Template embed");
+  } finally {
+    ogServer.close();
+  }
+
+  // Panel and table save and come back after a reload.
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/pan");
+  await page.keyboard.press("Enter");
+  await expect(editor.locator('[data-panel="info"]')).toBeVisible();
+  await page.keyboard.type("Template panel text");
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/tab");
+  await page.keyboard.press("Enter");
+  await expect(editor.locator("table")).toBeVisible();
+
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Template saved")).toBeVisible();
+  await page.reload();
+  const reloaded = page.locator('[data-slot="page-editor"] .ProseMirror');
+  await expect(reloaded.locator('[data-panel="info"]')).toContainText("Template panel text");
+  await expect(reloaded.locator("table")).toBeVisible();
+  await expect(reloaded.locator("[data-link-embed]")).toBeVisible();
+});
+
+test("issue description: a video inserts from the toolbar and survives save and reload", async ({ page }) => {
+  const key = await createIssueWithKeyboard(page, `Video description ${Date.now()}`);
+  await gotoReady(page, `/w/demo/issues/${key}`);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const editor = page.locator(DESCRIPTION_EDITOR);
+  await editor.click();
+  await page
+    .locator('[data-slot="editor-shell"] input[type="file"][accept="video/*"]')
+    .first()
+    .setInputFiles("public/showcase/sample-video.webm");
+  await expect(editor.locator("[data-video-node]")).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Description saved")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(DESCRIPTION_EDITOR).locator("[data-video-node]")).toBeVisible();
 });
