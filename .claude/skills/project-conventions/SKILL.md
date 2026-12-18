@@ -36,6 +36,7 @@ Dependencies point downwards: `app` → `components` → `lib` → `db`. `lib/` 
 - **Server action:** a mutation triggered by a form or button in the UI.
 - **Route handler:** streaming (SSE), file endpoints (presigned URLs, downloads), health check, and anything called by something other than our own UI.
 - Every action and handler follows the same order: parse input with Zod, get the session, authorize with `can()`, do the work in a transaction if it writes more than one row, revalidate, return a typed result.
+- Prefer `defineAction` from `app/actions/_define.ts` for new actions: it keeps that order in one place and gives unexpected failures the action name, user and workspace in the log.
 
 ```ts
 type ActionResult<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string; fields?: Record<string, string> } };
