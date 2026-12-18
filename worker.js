@@ -75,6 +75,19 @@ const logger = pino({
   redact: { paths: ["email", "to", "token", "code", "password", "secret"], remove: true },
 });
 
+/** Logs a job failure with the queue name and job ids, then rethrows so pg-boss still retries. */
+function traced(name, handler) {
+  return async (jobs) => {
+    try {
+      return await handler(jobs);
+    } catch (error) {
+      const list = Array.isArray(jobs) ? jobs : [jobs];
+      logger.error({ err: error, job: name, jobIds: list.map((job) => job?.id) }, "job failed");
+      throw error;
+    }
+  };
+}
+
 const databaseUrl = process.env.DATABASE_URL || "postgres://postgres:dev@localhost:55432/app";
 const from = process.env.SMTP_FROM || "Agile <no-reply@example.test>";
 const smtpPort = Number(process.env.SMTP_PORT || 11025);
@@ -549,7 +562,7 @@ async function startVideoWorkers() {
   await boss.createQueue("video.process", { name: "video.process", policy: "stately" });
   // pg-boss 10 runs one batch per worker, so concurrency is the number of workers.
   for (let slot = 0; slot < video.MAX_CONCURRENT_ENCODES; slot += 1) {
-    await boss.work("video.process", { batchSize: 1, includeMetadata: true }, video.handleVideoJobs);
+    await boss.work("video.process", { batchSize: 1, includeMetadata: true }, traced("video.process", video.handleVideoJobs));
   }
 }
 
@@ -614,16 +627,16 @@ async function main() {
   await boss.createQueue("sprint.cycles");
   await boss.createQueue("meeting.reminders");
   await ensureBucket();
-  await boss.work("email.send", handleEmail);
-  await boss.work("email.catchup", handleEmailCatchup);
-  await boss.work("cleanup.expired", handleCleanup);
-  await boss.work("cleanup.attachments", handleOrphanAttachments);
-  await boss.work("notification.digest", handleDigest);
-  await boss.work("webhook.deliver", handleWebhookDeliver);
-  await boss.work("automation.due_scan", handleAutomationDue);
-  await boss.work("automation.schedule", handleAutomationSchedule);
-  await boss.work("sprint.cycles", handleSprintCycles);
-  await boss.work("meeting.reminders", handleMeetingReminders);
+  await boss.work("email.send", traced("email.send", handleEmail));
+  await boss.work("email.catchup", traced("email.catchup", handleEmailCatchup));
+  await boss.work("cleanup.expired", traced("cleanup.expired", handleCleanup));
+  await boss.work("cleanup.attachments", traced("cleanup.attachments", handleOrphanAttachments));
+  await boss.work("notification.digest", traced("notification.digest", handleDigest));
+  await boss.work("webhook.deliver", traced("webhook.deliver", handleWebhookDeliver));
+  await boss.work("automation.due_scan", traced("automation.due_scan", handleAutomationDue));
+  await boss.work("automation.schedule", traced("automation.schedule", handleAutomationSchedule));
+  await boss.work("sprint.cycles", traced("sprint.cycles", handleSprintCycles));
+  await boss.work("meeting.reminders", traced("meeting.reminders", handleMeetingReminders));
   await startVideoWorkers();
   await boss.schedule("cleanup.expired", "17 3 * * *", {}, { tz: "UTC" });
   await boss.schedule("cleanup.attachments", "7 * * * *", {}, { tz: "UTC" });
