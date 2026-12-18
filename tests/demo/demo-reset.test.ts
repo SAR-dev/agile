@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DemoResetRefusedError, describeTarget, resetDemo } from "@/db/demo-reset";
 import { db, pool } from "@/db/index";
@@ -30,7 +30,7 @@ describe("demo reset", () => {
   });
 
   it("refuses when DEMO_MODE is off and leaves the data alone", async () => {
-    await seed();
+    await seed("base");
     env.DEMO_MODE = false;
     await expect(resetDemo()).rejects.toBeInstanceOf(DemoResetRefusedError);
     expect(await db.select({ id: workspaces.id }).from(workspaces)).toHaveLength(1);
@@ -42,8 +42,18 @@ describe("demo reset", () => {
     expect(await db.select({ id: users.id }).from(users).where(eq(users.id, user.id))).toHaveLength(1);
   });
 
+  it("restores the rich demo profile by default after visitor edits", async () => {
+    await seed("demo");
+    await db.update(issues).set({ title: "Edited by a visitor" }).where(eq(issues.id, SEED_IDS.story));
+    await resetDemo();
+    const [story] = await db.select({ title: issues.title }).from(issues).where(eq(issues.id, SEED_IDS.story));
+    expect(story?.title).toBe("Set up the demo workspace");
+    const projectKeys = (await db.execute<{ key: string }>(sql`select key from projects order by key`)).rows.map((row) => row.key);
+    expect(projectKeys).toEqual(["ACME", "DEMO", "MOB"]);
+  });
+
   it("restores the seeded state and removes everything visitors added", async () => {
-    await seed();
+    await seed("base");
 
     // What a demo day leaves behind: an edited issue, a deleted comment, a renamed user, another
     // workspace with its own user, a session, a pending login code and a rate-limit counter.
@@ -61,7 +71,7 @@ describe("demo reset", () => {
     });
     await db.insert(rateLimits).values({ key: "login:ip:test", count: 3, windowStart: new Date() });
 
-    await resetDemo();
+    await resetDemo("base");
 
     const ws = await db.select({ id: workspaces.id }).from(workspaces);
     expect(ws.map((row) => row.id)).toEqual([SEED_IDS.workspace]);
@@ -79,8 +89,8 @@ describe("demo reset", () => {
   });
 
   it("can be run twice in a row and refills an empty database", async () => {
-    await resetDemo(); // empty database: nothing to protect, so it just seeds
-    await resetDemo();
+    await resetDemo("base"); // empty database: nothing to protect, so it just seeds
+    await resetDemo("base");
     expect(await db.select({ id: users.id }).from(users)).toHaveLength(4);
   });
 });

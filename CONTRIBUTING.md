@@ -19,39 +19,25 @@ pnpm dev
 The app runs at http://localhost:4000. The component review page is
 `/showcase`.
 
-## Adding a showcase playground
+## Adding a component to the showcase
 
-`/showcase` is public, so a playground uses demo data only and its controls
-only change what the preview renders (never real workspace data, never a
-server call). To add one for a component:
+`/showcase` is public, so every demo uses demo data only and never calls the
+server. The foundation components are shown as static variant galleries: no
+controls, just every variant, size and state side by side.
 
-1. In `app/showcase/playground-demos.tsx`, describe the props with
-   `defineControls<Props>({ controls, defaults, render })` from
-   `app/showcase/playground.tsx`. Literal unions become `select` controls
-   (TypeScript rejects an option the component does not accept), `boolean`,
-   `string` and `number` props become switch, text and number controls.
-2. Add `entry(title, definition)` to the function for the gallery it belongs to
-   (`buttonPlaygrounds`, `fieldPlaygrounds`, `statusPlaygrounds`,
-   `feedbackPlaygrounds`, `compositePlaygrounds`, `issueCardPlaygrounds`,
-   `overlayPlaygrounds`). It is mounted under that gallery in
-   `showcase-client.tsx`; add a new exported group and a `dynamic()` line there
-   only for a new gallery. Pass `{ group }` to `entry` when the section does not
-   belong to Foundations.
-   Props that are arrays or objects are not editable: expose a count (`steps`),
-   a named preset (`title: "short" | "long"`) or a boolean that shows or hides
-   a part, built from demo data. An overlay (Dialog, Sheet, Popover, Select)
-   takes an `open` boolean and writes it back with the second argument of
-   `render`, `set({ open: next })`, so closing it from inside flips the switch;
-   pass `{ extraVariants: [{ open: true }] }` to `entry` so the contract test
-   renders its content, and use `keepOpenForControls` on a non-modal overlay's
-   `onInteractOutside` so the switch can close it.
-3. Put the title and any sample text under `showcase.playground` in both
-   `messages/en.json` and `messages/ja.json`. Control labels and option values
-   are prop identifiers and stay untranslated.
-4. The contract test in `tests/components/playground.test.tsx` renders every
-   entry's defaults and every declared option automatically; bump the expected
-   entry count there. Then run `pnpm biome check --write .`, `pnpm tsc --noEmit`
-   and the tests.
+1. In `app/showcase/variant-demos.tsx`, add the component to the gallery it
+   belongs to (or a new exported `...Variants` section). Use `Row` for one
+   component and `Cell` for one variant; the caption is the prop value
+   (`invalid`, `disabled`, `size-8`), which is code and stays untranslated.
+2. Add the component's name to `VARIANT_INDEX` (in page order) so it appears in
+   the jump chips at the top; a `Row` labelled with that name becomes the
+   anchor, and `tests/components/variant-index.test.tsx` fails if one is missing.
+3. Render each meaningful variant once. Do not add the same component to
+   another showcase file; extend the existing row instead.
+4. Put sample text under `showcase.variants` in both `messages/en.json` and
+   `messages/ja.json`.
+5. Mount a new section in `app/showcase/showcase-client.tsx`, then run
+   `pnpm biome check --write .`, `pnpm tsc --noEmit` and the tests.
 
 ## Before you open a PR
 

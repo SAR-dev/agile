@@ -1,0 +1,254 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { expect, type Page, test } from "playwright/test";
+import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
+
+/**
+ * One spec per surface for the shared editor features: issue description,
+ * comment thread, and the page editor's capability presets. Needs the dev
+ * stack and the seeded demo workspace (DEMO-2 is "Set up the demo workspace").
+ */
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await signIn(context, baseURL ?? "http://localhost:4000");
+});
+
+const DESCRIPTION_EDITOR = '[data-slot="editor-shell"] .ProseMirror';
+
+/** Type `#DEMO-2` in the focused editor and pick the first suggestion. */
+async function pickIssueWithHash(page: Page) {
+  await page.keyboard.type("#DEMO-2");
+  const suggestions = page.getByRole("listbox").getByRole("option").first();
+  await expect(suggestions).toBeVisible({ timeout: 10_000 });
+  await suggestions.click();
+}
+
+test("issue description: table, panel and issue chip survive save and reload", async ({ page }) => {
+  const key = await createIssueWithKeyboard(page, `Editor parity ${Date.now()}`);
+  await gotoReady(page, `/w/demo/issues/${key}`);
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const editor = page.locator(DESCRIPTION_EDITOR);
+  await editor.click();
+
+  // Slash menu: panel, then table, each on its own empty line.
+  await page.keyboard.type("/pan");
+  await expect(page.getByRole("option", { name: "Panel" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(editor.locator('[data-panel="info"]')).toBeVisible();
+  await page.keyboard.type("Careful text");
+  // Leave the panel: ArrowDown at the end may not exit, so use the document end.
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+
+  await page.keyboard.type("/tab");
+  await expect(page.getByRole("option", { name: "Table" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(editor.locator("table")).toBeVisible();
+
+  // The `/` rule: mid-line text such as a path must not open the menu.
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("see src/foo");
+  await expect(page.getByRole("option", { name: "Panel" })).toHaveCount(0);
+  await page.keyboard.press("Enter");
+
+  // `#` shortcut inserts an issue chip.
+  await pickIssueWithHash(page);
+  await expect(editor.locator("[data-issue]")).toContainText("DEMO-2");
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Description saved")).toBeVisible();
+  await expect(page.getByText("Invalid input")).toHaveCount(0);
+
+  await page.reload();
+  const reloaded = page.locator(DESCRIPTION_EDITOR);
+  await expect(reloaded.locator('[data-panel="info"]')).toContainText("Careful text");
+  await expect(reloaded.locator("table")).toBeVisible();
+  await expect(reloaded.locator("[data-issue]")).toContainText("DEMO-2");
+  await expect(reloaded).toContainText("src/foo");
+});
+
+test("comment: a # chip and an emoji post, show in the thread and a reply, and survive an edit", async ({ page }) => {
+  const key = await createIssueWithKeyboard(page, `Comment chip ${Date.now()}`);
+  await gotoReady(page, `/w/demo/issues/${key}`);
+
+  const stamp = Date.now();
+  const composer = page.getByRole("textbox", { name: "Write a comment" }).first();
+  await composer.click();
+  await page.keyboard.type(`see ${stamp} `);
+  await pickIssueWithHash(page);
+  await page.keyboard.type(" thanks :smile");
+  const emoji = page.getByRole("option", { name: /:smile/ }).first();
+  await expect(emoji).toBeVisible();
+  await emoji.click();
+  await page.getByRole("button", { name: "Comment", exact: true }).click();
+
+  // The chip stays visible after posting; it used to vanish from the thread.
+  const thread = page.locator("main");
+  const posted = thread.locator("[data-issue]").filter({ hasText: "DEMO-2" });
+  await expect(posted.first()).toBeVisible();
+  await expect(thread.getByText(`see ${stamp}`)).toBeVisible();
+  await expect(thread.getByText("😄").first()).toBeVisible();
+
+  // A reply can hold a chip too.
+  await thread.getByRole("button", { name: "Reply to comment" }).first().click();
+  const reply = page.getByRole("textbox", { name: "Write a comment" }).last();
+  await reply.click();
+  await page.keyboard.type(`reply ${stamp} `);
+  await pickIssueWithHash(page);
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(thread.getByText(`reply ${stamp}`)).toBeVisible();
+  await expect(thread.locator("[data-issue]").filter({ hasText: "DEMO-2" })).toHaveCount(2);
+
+  // After editing the comment the chip is still there.
+  await thread.getByRole("button", { name: "Edit comment" }).first().click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" edited");
+  await thread.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(thread.getByText("edited").first()).toBeVisible();
+  await expect(thread.locator("[data-issue]").filter({ hasText: "DEMO-2" }).first()).toBeVisible();
+
+  // Reload: the stored comment still renders the chip.
+  await page.reload();
+  await expect(page.locator("main [data-issue]").filter({ hasText: "DEMO-2" }).first()).toBeVisible();
+});
+
+test("comment: a comment that is only an issue chip posts", async ({ page }) => {
+  const key = await createIssueWithKeyboard(page, `Chip only ${Date.now()}`);
+  await gotoReady(page, `/w/demo/issues/${key}`);
+
+  const composer = page.getByRole("textbox", { name: "Write a comment" }).first();
+  await composer.click();
+  await pickIssueWithHash(page);
+  await page.getByRole("button", { name: "Comment", exact: true }).click();
+
+  await expect(page.getByText(/comment is empty/i)).toHaveCount(0);
+  await expect(page.locator("main [data-issue]").filter({ hasText: "DEMO-2" }).first()).toBeVisible();
+});
+
+test("create-issue dialog: slash inserts and the # chip work, and the result persists", async ({ page }) => {
+  await gotoReady(page, "/w/demo/p/DEMO/board");
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: /New issue in/ });
+  await dialog.waitFor({ state: "visible" });
+  await dialog.getByLabel("Summary").fill(`Dialog editor ${Date.now()}`);
+
+  const editor = dialog.locator('[data-slot="editor-shell"] .ProseMirror');
+  await editor.click();
+  await page.keyboard.type("/pan");
+  await expect(page.getByRole("option", { name: "Panel" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(editor.locator('[data-panel="info"]')).toBeVisible();
+  await page.keyboard.type("Dialog panel text");
+
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await pickIssueWithHash(page);
+  await expect(editor.locator("[data-issue]")).toContainText("DEMO-2");
+
+  await dialog.getByRole("button", { name: "Create issue" }).click();
+  await expect(dialog).toBeHidden();
+  const toast = page.getByText(/DEMO-\d+ created/);
+  await expect(toast).toBeVisible();
+  const key = /DEMO-\d+/.exec((await toast.textContent()) ?? "")?.[0];
+  expect(key).toBeTruthy();
+
+  await gotoReady(page, `/w/demo/issues/${key}`);
+  const stored = page.locator(DESCRIPTION_EDITOR);
+  await expect(stored.locator('[data-panel="info"]')).toContainText("Dialog panel text");
+  await expect(stored.locator("[data-issue]")).toContainText("DEMO-2");
+});
+
+test("template editor: hides upload and issue inserts, embeds a pasted URL, saves table and panel", async ({ page }) => {
+  const name = `Template ${Date.now()}`;
+  await gotoReady(page, "/w/demo/wiki/DOCS/settings");
+  await page.locator("#template-name").fill(name);
+  await page.getByRole("button", { name: "Create template" }).click();
+  await page.locator("li").filter({ hasText: name }).getByRole("link", { name: "Edit", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/templates\/[0-9a-f-]+\/edit$/, { timeout: 15_000 });
+
+  const editor = page.locator('[data-slot="page-editor"] .ProseMirror');
+  const toolbar = page.locator('[data-slot="wiki-toolbar"]');
+  // No attachment parent and no issue picker: those controls are not offered.
+  for (const label of ["Insert image", "Diagram", "Sketch", "Insert video", "Insert audio", "Issue"]) {
+    await expect(toolbar.getByRole("button", { name: label, exact: true })).toHaveCount(0);
+  }
+
+  // The slash menu follows the same capabilities.
+  await editor.click();
+  await page.keyboard.type("/");
+  await expect(page.getByRole("option", { name: "Table" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Panel" })).toBeVisible();
+  for (const label of ["Video", "Audio", "Issue", "Diagram", "Sketch"]) {
+    await expect(page.getByRole("option", { name: label, exact: true })).toHaveCount(0);
+  }
+  await page.keyboard.press("Escape");
+
+  // URL paste still becomes an embed card: it needs no attachment parent.
+  const ogServer = createServer((_req, res) => {
+    res.writeHead(200, { "content-type": "text/html" });
+    res.end(
+      `<!doctype html><html><head><title>Fallback</title>` +
+        `<meta property="og:title" content="Template embed">` +
+        `<meta property="og:description" content="Embedded in a template">` +
+        `</head><body>x</body></html>`,
+    );
+  });
+  await new Promise<void>((resolve) => ogServer.listen(0, "127.0.0.1", resolve));
+  const ogUrl = `http://127.0.0.1:${(ogServer.address() as AddressInfo).port}/page`;
+  try {
+    await editor.click();
+    await page.evaluate((url) => {
+      const transfer = new DataTransfer();
+      transfer.setData("text/plain", url);
+      document
+        .querySelector(".ProseMirror")
+        ?.dispatchEvent(new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }));
+    }, ogUrl);
+    const embed = editor.locator("[data-link-embed]");
+    await expect(embed).toBeVisible({ timeout: 15_000 });
+    await expect(embed).toContainText("Template embed");
+  } finally {
+    ogServer.close();
+  }
+
+  // Panel and table save and come back after a reload.
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/pan");
+  await page.keyboard.press("Enter");
+  await expect(editor.locator('[data-panel="info"]')).toBeVisible();
+  await page.keyboard.type("Template panel text");
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/tab");
+  await page.keyboard.press("Enter");
+  await expect(editor.locator("table")).toBeVisible();
+
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Template saved")).toBeVisible();
+  await page.reload();
+  const reloaded = page.locator('[data-slot="page-editor"] .ProseMirror');
+  await expect(reloaded.locator('[data-panel="info"]')).toContainText("Template panel text");
+  await expect(reloaded.locator("table")).toBeVisible();
+  await expect(reloaded.locator("[data-link-embed]")).toBeVisible();
+});
+
+test("issue description: a video inserts from the toolbar and survives save and reload", async ({ page }) => {
+  const key = await createIssueWithKeyboard(page, `Video description ${Date.now()}`);
+  await gotoReady(page, `/w/demo/issues/${key}`);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const editor = page.locator(DESCRIPTION_EDITOR);
+  await editor.click();
+  await page
+    .locator('[data-slot="editor-shell"] input[type="file"][accept="video/*"]')
+    .first()
+    .setInputFiles("public/showcase/sample-video.webm");
+  await expect(editor.locator("[data-video-node]")).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Description saved")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(DESCRIPTION_EDITOR).locator("[data-video-node]")).toBeVisible();
+});

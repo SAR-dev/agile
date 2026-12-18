@@ -17,8 +17,8 @@ import { SnoozeMenu } from "@/components/ui/snooze-menu";
 import type { ScheduleValue } from "@/lib/schedule";
 import { Section } from "./section";
 
-/** Shared UI kit demos, part 1: secrets/logs/counts, watchers/labels, options/schedule/capacity, tones, results/snooze. */
-export default function SharedUiShowcase() {
+/** Miscellaneous shared UI: secrets/logs/counts, watchers/labels, options/schedule/capacity, row tones, results/snooze. */
+export default function MiscShowcase() {
   const t = useTranslations("sharedUi");
   const [labelColor, setLabelColor] = React.useState<LabelColor>("teal");
   const [schedule, setSchedule] = React.useState<ScheduleValue>(() => ({

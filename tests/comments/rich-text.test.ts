@@ -85,3 +85,33 @@ describe("hasCommentContent / inlineImageAttachmentIds / commentDocFromText", ()
     expect(hasCommentContent(commentDocFromText(""))).toBe(false);
   });
 });
+
+describe("issue chips in comments", () => {
+  const chip = (attrs: Record<string, unknown>) => ({ type: "issue", attrs });
+  const valid = { projectKey: "AGL", number: 12, title: "Fix the toolbar", status: "in_progress" };
+
+  it("accepts a chip and counts it as content", () => {
+    const value = doc([{ type: "paragraph", content: [chip(valid)] }]);
+    expect(checkCommentJson(value)).toBeNull();
+    expect(hasCommentContent(value)).toBe(true);
+  });
+
+  it("rejects a chip with a malformed reference", () => {
+    expect(checkCommentJson(doc([{ type: "paragraph", content: [chip({ ...valid, number: "12; DROP" })] }]))).toBeTruthy();
+    expect(checkCommentJson(doc([{ type: "paragraph", content: [chip({ ...valid, projectKey: "x y" })] }]))).toBeTruthy();
+  });
+
+  it("keeps the issue key in the derived plain text", () => {
+    const value = doc([{ type: "paragraph", content: [{ type: "text", text: "see " }, chip(valid), { type: "text", text: " please" }] }]);
+    expect(plainTextFromCommentJson(value)).toBe("see AGL-12 please");
+    expect(plainTextFromCommentJson(doc([{ type: "paragraph", content: [chip(valid)] }]))).toBe("AGL-12");
+  });
+
+  it("upper-cases the key like the chip node does when it parses", () => {
+    expect(plainTextFromCommentJson(doc([{ type: "paragraph", content: [chip({ ...valid, projectKey: "agl" })] }]))).toBe("AGL-12");
+  });
+
+  it("ignores a chip whose attributes are not a valid key", () => {
+    expect(plainTextFromCommentJson(doc([{ type: "paragraph", content: [chip({ projectKey: "x y", number: 1 })] }]))).toBe("");
+  });
+});

@@ -9,7 +9,7 @@
 # Safe to re-run: migrations are idempotent and the first workspace is created once.
 #
 # QUICKSTART_EMAIL overrides the owner address (Mailpit accepts any address). The default
-# differs from the demo-data users (owner@example.test) so `pnpm seed` can still run later.
+# differs from the demo-data users (owner@example.test) so `pnpm seed` (the demo profile) can still run later.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

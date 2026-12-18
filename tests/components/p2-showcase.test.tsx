@@ -6,7 +6,7 @@ import GenericShowcase from "@/app/showcase/generic-demos";
 import { IssuesShowcaseExtra } from "@/app/showcase/issues-demos-extra";
 import { MeetingsShowcase } from "@/app/showcase/meetings-demos";
 import SettingsShowcase from "@/app/showcase/settings-demos";
-import SharedUiShowcase2 from "@/app/showcase/shared-ui-demos-2";
+import WorkflowShowcase from "@/app/showcase/workflow-demos";
 import en from "@/messages/en.json";
 
 afterEach(() => cleanup());
@@ -57,7 +57,7 @@ describe("P2/P3 showcase demos", () => {
   });
 
   it("calendar: toolbar filters, span chip, and the +N more popover", () => {
-    const { container } = wrap(<SharedUiShowcase2 />);
+    const { container } = wrap(<WorkflowShowcase />);
     expect(screen.getByRole("button", { name: /previous month/i })).toBeTruthy();
     // Day with 3 issues over maxChipsPerDay=2 exposes the overflow trigger.
     const overflow = screen.getByRole("button", { name: "1 more" });

@@ -30,6 +30,7 @@ import {
   users,
   workspaces,
 } from "./schema";
+import { seedDemoData } from "./seed-demo";
 import { SEED_EMAILS, SEED_IDS } from "./seed-ids";
 
 export { SEED_IDS };
@@ -41,7 +42,7 @@ const ids = SEED_IDS;
  * alive. Set SEED_NOW_ISO (e.g. 2026-12-13T09:00:00Z) to freeze the clock
  * for reproducible demo data/screenshots.
  */
-function seedNow(): Date {
+export function seedNow(): Date {
   const frozen = process.env.SEED_NOW_ISO;
   if (!frozen) return new Date();
   const parsed = new Date(frozen);
@@ -49,24 +50,24 @@ function seedNow(): Date {
   return parsed;
 }
 
-function daysAgo(days: number): Date {
+export function daysAgo(days: number): Date {
   const date = seedNow();
   date.setUTCDate(date.getUTCDate() - days);
   return date;
 }
 
-function dayString(offsetDays: number): string {
+export function dayString(offsetDays: number): string {
   const date = seedNow();
   date.setUTCDate(date.getUTCDate() + offsetDays);
   return date.toISOString().slice(0, 10);
 }
 
-function doc(text: string): Record<string, unknown> {
+export function doc(text: string): Record<string, unknown> {
   return { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] };
 }
 
-/** Idempotent demo data. All identities are fictional and use example.test addresses. */
-export async function seed(): Promise<void> {
+/** Idempotent base demo data. All identities are fictional and use example.test addresses. */
+export async function seedBase(): Promise<void> {
   // Remove e2e leftovers from previous runs against this demo database
   // (spec-created issues such as "Digest mention <epoch-ms>"), which would
   // otherwise accumulate in project numbering and dominate screenshots.
@@ -416,11 +417,38 @@ export async function seed(): Promise<void> {
     })
     .onConflictDoNothing();
 
-  logger.info("Seed complete");
+  logger.info("Seed complete (base)");
+}
+
+export type SeedProfile = "base" | "demo";
+
+const SEED_PROFILES: readonly SeedProfile[] = ["base", "demo"];
+
+/** Validates a profile name from the CLI flag or SEED_PROFILE; the message lists the valid ones. */
+export function parseSeedProfile(value: string | undefined): SeedProfile {
+  if (value === undefined || value === "") return "demo";
+  if ((SEED_PROFILES as readonly string[]).includes(value)) return value as SeedProfile;
+  throw new Error(`Unknown seed profile "${value}". Use one of: ${SEED_PROFILES.join(", ")}.`);
+}
+
+/** The rich demo: the base workspace plus extra projects, sprints and wiki content. Strictly additive. */
+export async function seedDemo(): Promise<void> {
+  await seedBase();
+  await seedDemoData();
+}
+
+/**
+ * Seeds one profile. The programmatic default stays `base` so every existing caller
+ * (tests, screenshots, reset) keeps today's data; only the CLI defaults to `demo`.
+ */
+export async function seed(profile: SeedProfile = "base"): Promise<void> {
+  if (profile === "base") await seedBase();
+  else await seedDemo();
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  seed()
+  const flag = process.argv.find((value) => value.startsWith("--profile="))?.slice("--profile=".length);
+  seed(parseSeedProfile(flag ?? process.env.SEED_PROFILE))
     .catch((error: unknown) => {
       logger.error({ err: error }, "Seed failed");
       process.exitCode = 1;

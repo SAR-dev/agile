@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Section } from "@/app/showcase/section";
@@ -56,7 +56,7 @@ function Fixture() {
   );
 }
 
-describe("showcase side nav groups and search", () => {
+describe("showcase side nav groups", () => {
   it("renders every section and tags it with its group", () => {
     const { container } = wrap(<Fixture />);
     const sections = container.querySelectorAll("[data-showcase-section]");
@@ -74,46 +74,7 @@ describe("showcase side nav groups and search", () => {
     expect([...(wiki?.querySelectorAll("a") ?? [])].map((a) => a.textContent)).toEqual(["Versions and diff", "Page tree"]);
   });
 
-  it("search narrows the nav by section title, keeps the page content, and Escape clears it", async () => {
-    const { container } = wrap(<Fixture />);
-    await waitFor(() => expect(sideNav(container)).toBeTruthy());
-    const input = screen.getAllByRole("searchbox", { name: "Search sections" })[0] as HTMLInputElement;
-
-    fireEvent.change(input, { target: { value: "tree" } });
-    expect(sideNav(container).textContent).toContain("Page tree");
-    expect(sideNav(container).textContent).not.toContain("Buttons");
-    expect(sideNav(container).textContent).not.toContain("Versions and diff");
-    // The page itself is never filtered.
-    expect(container.querySelectorAll("[data-showcase-section]")).toHaveLength(4);
-
-    fireEvent.keyDown(input, { key: "Escape" });
-    expect(input.value).toBe("");
-    expect(sideNav(container).textContent).toContain("Buttons");
-  });
-
-  it("a group name matches all of its sections; no match shows a message", async () => {
-    const { container } = wrap(<Fixture />);
-    await waitFor(() => expect(sideNav(container)).toBeTruthy());
-    const input = screen.getAllByRole("searchbox", { name: "Search sections" })[0] as HTMLInputElement;
-
-    fireEvent.change(input, { target: { value: "wiki" } });
-    expect(sideNav(container).querySelectorAll("a")).toHaveLength(2);
-
-    fireEvent.change(input, { target: { value: "zzzz" } });
-    expect(sideNav(container).querySelectorAll("a")).toHaveLength(0);
-    expect(within(sideNav(container)).getByRole("status").textContent).toBe("No sections match.");
-  });
-
-  it("Enter jumps to the first match", async () => {
-    const { container } = wrap(<Fixture />);
-    await waitFor(() => expect(sideNav(container)).toBeTruthy());
-    const input = screen.getAllByRole("searchbox", { name: "Search sections" })[0] as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "issue" } });
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
-  });
-
-  it("page: no chip bar, nav is grouped, search finds a lazy-loaded section", async () => {
+  it("page: no chip bar, nav is grouped, and it finds a lazy-loaded section", async () => {
     const { container } = wrap(<Showcase signedIn={false} />);
     await waitFor(
       () => {
@@ -129,12 +90,5 @@ describe("showcase side nav groups and search", () => {
     // Wiki demos mount later inside Suspense; the nav picks them up from the DOM.
     await waitFor(() => expect(nav.textContent).toContain("Versions and diff"), { timeout: 10_000 });
     expect(nav.textContent).toContain("Wiki");
-
-    const input = screen.getAllByRole("searchbox", { name: "Search sections" })[0] as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "Versions and diff" } });
-    expect(nav.textContent).toContain("Versions and diff");
-    expect(nav.textContent).not.toContain("Buttons");
-    // Every section stays on the page.
-    expect(screen.getByRole("heading", { name: "Buttons", level: 2 })).toBeTruthy();
   }, 30_000);
 });

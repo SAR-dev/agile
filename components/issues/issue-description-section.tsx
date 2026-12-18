@@ -5,8 +5,10 @@ import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { Suspense, useState } from "react";
 import { assistIssueDescriptionAction } from "@/app/actions/ai";
+import { fetchLinkEmbedAction } from "@/app/actions/wiki-pages";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
 import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 
@@ -62,6 +64,7 @@ export function IssueDescriptionSection({
 }: IssueDescriptionSectionProps) {
   const t = useTranslations("issues");
   const searchMembers = useMemberSearch(workspaceId);
+  const searchIssues = useIssueSearch(workspaceId);
   const [aiDialog, setAiDialog] = useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
 
   return (
@@ -116,6 +119,11 @@ export function IssueDescriptionSection({
             onChange={onChange}
             onUploadImage={onUploadImage}
             onSearchMembers={searchMembers}
+            onSearchIssues={searchIssues}
+            onFetchLinkEmbed={async (url) => {
+              const result = await fetchLinkEmbedAction({ url });
+              return result.ok ? result.data : null;
+            }}
             ai={aiEnabled ? { enabled: true, onGenerate: (currentText) => setAiDialog({ open: true, currentText }) } : undefined}
           />
         </Suspense>

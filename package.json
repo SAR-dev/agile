@@ -15,6 +15,7 @@
     "video:build": "esbuild lib/videos/job.ts --bundle --platform=node --format=cjs --target=node22 --outfile=video-job.js --external:pg-native --external:ffmpeg-static --alias:server-only=./tests/stubs/server-only.ts",
     "cli": "node cli.js",
     "seed": "node --conditions=react-server --import tsx db/seed.ts",
+    "seed:base": "node --conditions=react-server --import tsx db/seed.ts --profile=base",
     "demo:reset": "node --conditions=react-server --import tsx db/demo-reset.ts",
     "storage:ensure": "node --conditions=react-server --import tsx scripts/ensure-bucket.ts",
     "email:test": "node cli.js test-email --to \"${EMAIL_TEST_TO:-}\"",

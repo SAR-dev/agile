@@ -1,14 +1,39 @@
 "use client";
 
 import { Fragment, type Key, type ReactNode } from "react";
+import { chipStatus } from "@/components/wiki/editor/issue-node-base";
+import { issueChipKey } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";
 import { isPlainObject } from "@/lib/editor/validate-content";
 import { cn } from "@/lib/utils";
 
 const SAFE_HREF = /^(https?:\/\/|mailto:|tel:|\/|#)/i;
 
+/** Read-only issue chip, same markup and classes as the editor and the published wiki page. */
+function renderIssueChip(node: EditorJson, key: Key): ReactNode {
+  const chipKey = issueChipKey(node);
+  if (!chipKey) return null;
+  const attrs = isPlainObject(node.attrs) ? node.attrs : {};
+  const title = typeof attrs.title === "string" ? attrs.title : "";
+  const [projectKey = "", number = ""] = chipKey.split(/-(?=\d+$)/);
+  return (
+    <span
+      key={key}
+      className="issue-chip"
+      data-issue=""
+      data-project-key={projectKey}
+      data-number={number}
+      data-status={chipStatus(attrs.status)}
+    >
+      <span className="issue-chip-key">{chipKey}</span>
+      {title ? <span className="issue-chip-title">{title}</span> : null}
+    </span>
+  );
+}
+
 /** Wraps inline content in its marks (innermost first). Links re-check the href defensively. */
 function renderInline(node: EditorJson, key: Key): ReactNode {
+  if (node.type === "issue") return renderIssueChip(node, key);
   let content: ReactNode = node.type === "text" ? node.text : null;
   if (Array.isArray(node.content)) content = node.content.map((child, index) => renderInline(child, index));
   if (node.type === "hardBreak") content = <br />;
