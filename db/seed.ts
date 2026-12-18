@@ -42,7 +42,7 @@ const ids = SEED_IDS;
  * alive. Set SEED_NOW_ISO (e.g. 2026-12-13T09:00:00Z) to freeze the clock
  * for reproducible demo data/screenshots.
  */
-function seedNow(): Date {
+export function seedNow(): Date {
   const frozen = process.env.SEED_NOW_ISO;
   if (!frozen) return new Date();
   const parsed = new Date(frozen);
@@ -50,19 +50,19 @@ function seedNow(): Date {
   return parsed;
 }
 
-function daysAgo(days: number): Date {
+export function daysAgo(days: number): Date {
   const date = seedNow();
   date.setUTCDate(date.getUTCDate() - days);
   return date;
 }
 
-function dayString(offsetDays: number): string {
+export function dayString(offsetDays: number): string {
   const date = seedNow();
   date.setUTCDate(date.getUTCDate() + offsetDays);
   return date.toISOString().slice(0, 10);
 }
 
-function doc(text: string): Record<string, unknown> {
+export function doc(text: string): Record<string, unknown> {
   return { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] };
 }
 
