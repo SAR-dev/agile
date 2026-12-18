@@ -66,8 +66,10 @@ test("A6: a magic link signs in once and cannot be reused", async ({ context, pa
 
   await clearRateLimits("verify:ip:");
   await gotoReady(page, `/auth/magic/${token}`);
-  await page.waitForURL("**/w");
-  await expect(page.getByText("Demo Workspace")).toBeVisible();
+  // One workspace means the picker auto-skips to it (D4); accept both shapes so the
+  // assertion does not depend on other specs having added memberships.
+  await page.waitForURL(/\/w(\/demo)?$/);
+  await expect(page.getByText("Demo Workspace").first()).toBeVisible();
 
   const fresh = await context.browser()?.newContext({ baseURL: url });
   try {
