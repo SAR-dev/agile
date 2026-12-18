@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { notificationBellAction, notificationCountsAction } from "@/app/actions/notifications";
-import { projectNavAction, starredNavAction } from "@/app/actions/project-nav";
+import { homeNavAction, projectNavAction, starredNavAction } from "@/app/actions/project-nav";
 import { NotificationBell, type NotificationBellData } from "@/components/notifications/notification-bell";
 import { useNotificationStream } from "@/components/notifications/use-notification-stream";
 import { ProjectIcon } from "@/components/projects/project-icon";
@@ -22,7 +22,8 @@ import {
   settingsNavFromPath,
   spaceKeyFromPath,
 } from "@/components/shell/shell-nav";
-import { SignOutButton } from "@/components/shell/sign-out-button";
+import { UserMenu } from "@/components/shell/user-menu";
+import { type HomeViewCounts, homeViewFromParam, reportViewFromParam } from "@/lib/nav/views";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
 import { PROJECT_ICONS_CHANGED, PROJECT_NAV_CHANGED, type ProjectIconData } from "@/lib/projects/icons";
 import { openCreate, openPalette } from "@/lib/shortcuts";
@@ -69,7 +70,7 @@ export function WorkspaceShell({
   signedIn = Boolean(workspace.slug),
 }: {
   workspace: ShellWorkspace;
-  user: { id: string; name: string; avatarUrl?: string | null };
+  user: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
   children: React.ReactNode;
   /** Slug-less shells (admin, account) pass this explicitly; signed-out guests hide sign-out. */
   signedIn?: boolean;
@@ -85,6 +86,11 @@ export function WorkspaceShell({
   const adminPage = adminPageFromPath(pathname);
   const onNotifications = section === "notifications";
   const notificationFilter = notificationFilterFromParam(searchParams.get("filter"));
+  const onHome = section === "home" || section === "dashboard";
+  const homeView = homeViewFromParam(searchParams.get("view"));
+  const reportView = reportViewFromParam(searchParams.get("view"));
+  // Report filters survive switching report; `view` itself is replaced by the sidebar link.
+  const reportQuery = new URLSearchParams([...searchParams.entries()].filter(([key]) => key !== "view")).toString();
 
   const [breadcrumb, setBreadcrumbState] = React.useState<string[]>([workspace.name]);
   const [starred, setStarred] = React.useState<SidebarItem[]>([]);
@@ -93,6 +99,7 @@ export function WorkspaceShell({
   const [bell, setBell] = React.useState<NotificationBellData | null>(null);
   const [projectNav, setProjectNav] = React.useState<ProjectNavData | null>(null);
   const [notificationCounts, setNotificationCounts] = React.useState<{ unread: number; mentions: number; snoozed: number } | undefined>();
+  const [homeCounts, setHomeCounts] = React.useState<HomeViewCounts | undefined>();
 
   const setBreadcrumb = React.useCallback((items: string[]) => {
     setBreadcrumbState((prev) => (prev.join("\u0000") === items.join("\u0000") ? prev : items));
@@ -150,6 +157,20 @@ export function WorkspaceShell({
 
   const liveState = useNotificationStream(loadBell, Boolean(workspace.slug));
 
+  // Home view badges load after first paint, like the bell and project counts.
+  React.useEffect(() => {
+    if (!workspace.slug || !onHome) return;
+    let cancelled = false;
+    void homeNavAction({ ws: workspace.slug })
+      .then((result) => {
+        if (!cancelled && result.ok) setHomeCounts(result.data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [workspace.slug, onHome]);
+
   // Triage is only a sidebar destination when the project enables it. Cached per project, so
   // returning to one is instant; the settings form fires PROJECT_NAV_CHANGED to force a reload.
   React.useEffect(() => {
@@ -197,6 +218,10 @@ export function WorkspaceShell({
     adminPage,
     notificationFilter,
     notificationCounts,
+    homeView,
+    homeCounts,
+    reportView,
+    reportQuery,
   });
   const unread = (bell?.unreadCount ?? 0) > 0;
   const currentProject = icons.find((icon) => icon.projectKey === projectKey);
@@ -217,12 +242,11 @@ export function WorkspaceShell({
       <AppShell
         rail={
           <Rail
+            workspaceId={workspace.id}
             workspaceInitials={workspace.initials}
             workspaceIconKey={workspace.iconKey}
             workspaceName={workspace.name}
             items={railItems(t, workspace, section, unread, signedIn)}
-            user={user}
-            accountActive={section === "account"}
             workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
           />
         }
@@ -251,7 +275,7 @@ export function WorkspaceShell({
                   data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
                   live={workspace.slug ? liveState : undefined}
                 />
-                {signedIn ? <SignOutButton /> : null}
+                {signedIn ? <UserMenu user={user} /> : null}
               </>
             }
           />

@@ -35,7 +35,7 @@ const SECTIONS: FrameSection[] = [
 ];
 
 /** Areas with no sidebar of their own: the page gets the full width (sections 4 and 7 of sidenav-rework.md). */
-const NO_SIDEBAR: FrameSection[] = ["home", "dashboard", "reports", "projects", "search"];
+const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search"];
 const WITH_SIDEBAR = SECTIONS.filter((section) => !NO_SIDEBAR.includes(section));
 
 /** Throws on a missing key, so a typo or a catalog gap fails the test instead of rendering the key. */
@@ -277,7 +277,26 @@ describe("sidebarFor", () => {
     expect(reports?.href).toBe("/w/acme/reports?project=ENG");
   });
 
-  it("has no sidebar for Home, Dashboard, Reports, Projects and Search (no shared fallback list)", () => {
+  it("lists Home views and grouped Reports with one active item each", () => {
+    const home = sidebar("home");
+    expect(home.items.map((item) => item.id)).toEqual([
+      "assigned",
+      "watching",
+      "mentions",
+      "sprints",
+      "recent",
+      "starred",
+      "activity",
+      "saved",
+    ]);
+    expect(home.items.filter((item) => item.active).map((item) => item.id)).toEqual(["assigned"]);
+
+    const reports = sidebar("reports");
+    expect(reports.items.filter((item) => item.active).map((item) => item.id)).toEqual(["report:aging"]);
+    expect([...new Set(reports.items.map((item) => item.group))]).toEqual(["flow", "team", "plan"]);
+  });
+
+  it("has no sidebar for Dashboard, Projects and Search (no shared fallback list)", () => {
     for (const section of NO_SIDEBAR) expect(sidebarOrNull(section), section).toBeNull();
     for (const section of WITH_SIDEBAR) expect(sidebarOrNull(section), section).not.toBeNull();
   });

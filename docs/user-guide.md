@@ -81,11 +81,15 @@ still reachable from the **Switch workspace** icon at the bottom of the rail to 
 ## Finding your way around
 
 The left rail holds the global areas: Home, Projects, Reports, Wiki,
-Notifications, Search and Settings. At the bottom are the **Switch workspace**
-icon (opens the workspace list) and your avatar (account). Admins also reach **System admin**. Exactly one
+Notifications, Search and Settings. At the bottom is the **Switch workspace**
+icon (opens the workspace list). Admins also reach **System admin**. Exactly one
 rail item is highlighted for the page you are on. The second sidebar is
-specific to the area. Home, Reports, Projects and Search have no sidebar yet (the
-page uses the full width); Notifications lists its filters (All, Unread, Mentions,
+specific to the area. Home lists its views (Assigned to me, Watching, Mentions
+and replies, Active sprints, Recent, Starred, Activity, Saved views) with counts,
+and Reports lists the reports grouped Flow / Team / Plan; each page shows one
+view at a time, chosen in the sidebar and kept in the URL (`?view=`), so every
+view is linkable. Projects and Search have no sidebar yet (the page uses the full
+width); Notifications lists its filters (All, Unread, Mentions,
 Snoozed, Archived) with counts, and the chosen filter is in the URL
 (`?filter=mentions`). Inside a
 project it starts with **Overview**, then **Work** (Board, Backlog, Issues,
@@ -101,7 +105,8 @@ Every sidebar entry has an icon, also when the sidebar is collapsed to icons
 (768 to 1279px). The rail, the sidebar and the top bar stay fixed while the page
 scrolls; a long sidebar scrolls inside itself. The top bar has breadcrumbs (they
 start at the project or page, because the rail tile already names the workspace),
-search (`⌘K`), **+ Create**, the notification bell and **Sign out**. In a project the
+search (`⌘K`), **+ Create**, the notification bell and the account menu (your
+avatar: Profile, Account settings, Log out). In a project the
 sidebar heading is the project name; to switch project use **Projects** in the
 rail, the Starred list or `⌘K`. The rail also has **Reports** between Projects
 and Wiki.

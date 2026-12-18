@@ -35,7 +35,7 @@ async function AccountShellLoader({ children }: { children: React.ReactNode }) {
   ]);
   const first = workspaces[0];
   const workspace = first
-    ? { slug: first.slug, name: first.name, initials: first.name.slice(0, 2).toUpperCase(), iconKey: first.iconKey }
+    ? { id: first.id, slug: first.slug, name: first.name, initials: first.name.slice(0, 2).toUpperCase(), iconKey: first.iconKey }
     : { slug: "", name: nav("account"), initials: user?.name.slice(0, 2).toUpperCase() ?? "··" };
 
   return (
@@ -45,6 +45,7 @@ async function AccountShellLoader({ children }: { children: React.ReactNode }) {
         user={{
           id: ctx?.userId ?? "guest",
           name: user?.name ?? nav("guest"),
+          email: user?.email,
           avatarUrl: avatarSrc(ctx?.userId ?? "guest", user?.avatarKey),
         }}
         signedIn={Boolean(ctx)}

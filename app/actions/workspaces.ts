@@ -2,17 +2,21 @@
 
 import type { ActionResult } from "@/lib/action-result";
 import { assertCan } from "@/lib/permissions/can";
+import { confirmWorkspaceIconUpload, requestWorkspaceIconUpload, setWorkspaceIcon } from "@/lib/workspaces/icon-service";
 import { archiveType, createType, type IssueTypeView, reorderTypes, restoreType, updateType } from "@/lib/workspaces/issue-types";
 import {
   changeRoleSchema,
+  confirmWorkspaceIconUploadSchema,
   createStatusSchema,
   createTypeSchema,
   leaveWorkspaceSchema,
   memberTargetSchema,
   reorderStatusesSchema,
   reorderTypesSchema,
+  requestWorkspaceIconUploadSchema,
   searchMembersSchema,
   setTransitionsSchema,
+  setWorkspaceIconSchema,
   statusTargetSchema,
   typeTargetSchema,
   updateStatusSchema,
@@ -199,5 +203,36 @@ export async function reorderStatusesAction(input: unknown): Promise<ActionResul
     const reordered = await reorderStatuses(ctx, workspace.id, data.orderedIds);
     refreshWorkspacePages();
     return reordered;
+  });
+}
+
+/** Owner-only workspace icon: a preset glyph, initials (null) or an uploaded image. */
+export async function setWorkspaceIconAction(input: unknown): Promise<ActionResult<{ iconKey: string | null }>> {
+  return runAction(async () => {
+    const data = setWorkspaceIconSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await setWorkspaceIcon(ctx, data.workspaceId, data.preset);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+export async function requestWorkspaceIconUploadAction(
+  input: unknown,
+): Promise<ActionResult<{ storageKey: string; uploadUrl: string; contentType: string }>> {
+  return runAction(async () => {
+    const data = requestWorkspaceIconUploadSchema.parse(input);
+    const ctx = await requireCtx();
+    return requestWorkspaceIconUpload(ctx, data.workspaceId, { mimeType: data.mimeType, sizeBytes: data.sizeBytes });
+  });
+}
+
+export async function confirmWorkspaceIconUploadAction(input: unknown): Promise<ActionResult<{ iconKey: string }>> {
+  return runAction(async () => {
+    const data = confirmWorkspaceIconUploadSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await confirmWorkspaceIconUpload(ctx, data.workspaceId, data.storageKey);
+    refreshWorkspacePages();
+    return result;
   });
 }

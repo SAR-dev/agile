@@ -8,7 +8,6 @@ import { Fragment } from "react";
 import { ProjectIcon } from "@/components/projects/project-icon";
 import { PROJECT_GROUP_LABEL_KEYS, type RailItem, type SidebarItem } from "@/components/shell/nav-items";
 import { NavProgress } from "@/components/shell/nav-progress";
-import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { WorkspaceIcon } from "@/components/workspaces/workspace-icon";
 import type { ProjectIconData } from "@/lib/projects/icons";
@@ -16,26 +15,22 @@ import { cn } from "@/lib/utils";
 
 export type { RailItem, SidebarItem } from "@/components/shell/nav-items";
 
-/** 52px light rail: workspace tile on top, areas, then the workspace switcher and account at the bottom. */
+/** 52px light rail: workspace tile on top, areas, then the workspace switcher at the bottom. */
 export function Rail({
+  workspaceId,
   workspaceInitials,
   workspaceIconKey,
   workspaceName,
   items,
-  user,
-  accountHref = "/account/profile",
-  accountActive = false,
   workspaceHref = "/",
 }: {
+  workspaceId?: string;
   workspaceInitials: string;
   /** `workspaces.icon_key`: a preset glyph, or null for the workspace's initials. */
   workspaceIconKey?: string | null;
   /** Accessible name of the tile; Home is its own rail item, so the tile is named after the workspace. */
   workspaceName: string;
   items: RailItem[];
-  user: { id: string; name: string; avatarUrl?: string | null };
-  accountHref?: string;
-  accountActive?: boolean;
   workspaceHref?: string;
 }) {
   const t = useTranslations("nav");
@@ -62,22 +57,11 @@ export function Rail({
       className="flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5"
     >
       <Link href={workspaceHref} aria-label={workspaceName} title={workspaceName} className="mb-2.5 rounded-lg">
-        <WorkspaceIcon initials={workspaceInitials} iconKey={workspaceIconKey} />
+        <WorkspaceIcon workspaceId={workspaceId} initials={workspaceInitials} iconKey={workspaceIconKey} />
       </Link>
       {items.filter((item) => !item.bottom).map(railLink)}
       <div className="flex-1" />
       {items.filter((item) => item.bottom).map(railLink)}
-      <Link
-        href={accountHref}
-        aria-label={t("accountNamed", { name: user.name })}
-        aria-current={accountActive ? "page" : undefined}
-        className={cn(
-          "flex size-[34px] items-center justify-center rounded-lg transition-colors hover:bg-card/70",
-          accountActive && "bg-card shadow-sm",
-        )}
-      >
-        <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} className="size-[26px]" />
-      </Link>
     </nav>
   );
 }
@@ -127,6 +111,7 @@ export function Sidebar({
             {item.badge}
           </span>
         ) : null}
+        {item.dot ? <span className="ml-auto size-1.5 rounded-full bg-priority-high max-xl:hidden" /> : null}
         <NavProgress />
       </Link>
     );

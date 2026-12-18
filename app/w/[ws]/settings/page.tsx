@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
+import { getUploadLimits } from "@/lib/images/policy";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
 import { WorkspaceSettingsForm } from "./workspace-settings-form";
@@ -14,7 +15,7 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
-  const [t, nav] = await Promise.all([getTranslations("workspace"), getTranslations("nav")]);
+  const [t, nav, iconLimits] = await Promise.all([getTranslations("workspace"), getTranslations("nav"), getUploadLimits("project_icon")]);
 
   return (
     <>
@@ -25,9 +26,11 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
 
         <section className="rounded-lg border border-border bg-card p-4">
           <WorkspaceSettingsForm
+            workspaceId={workspace.id}
             slug={workspace.slug}
             name={workspace.name}
             iconKey={workspace.iconKey}
+            maxIconBytes={iconLimits.maxFileSizeBytes}
             readOnly={workspace.role !== "owner"}
           />
         </section>

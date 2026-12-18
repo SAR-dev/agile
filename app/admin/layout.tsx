@@ -33,7 +33,12 @@ async function AdminShellLoader({ children }: { children: React.ReactNode }) {
     <NextIntlClientProvider locale={locale} messages={pickMessages(locale, APP_NAMESPACES)}>
       <WorkspaceShell
         workspace={{ slug: "", name: nav("systemAdmin"), initials: nav("systemAdminInitials") }}
-        user={{ id: ctx.userId, name: user?.name ?? nav("systemAdmin"), avatarUrl: avatarSrc(ctx.userId, user?.avatarKey) }}
+        user={{
+          id: ctx.userId,
+          name: user?.name ?? nav("systemAdmin"),
+          email: user?.email,
+          avatarUrl: avatarSrc(ctx.userId, user?.avatarKey),
+        }}
         signedIn
       >
         {children}

@@ -8,33 +8,26 @@ import {
   Folder,
   FolderKanban,
   Gauge,
-  HardDrive,
   HeartPulse,
   Home,
   Image as ImageIcon,
-  KeyRound,
   LayoutGrid,
-  ListChecks,
   type LucideIcon,
-  Mail,
   Megaphone,
   MonitorPlay,
   ScrollText,
   Search,
   Settings,
-  Shapes,
   ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
   User,
   UserCog,
-  Users,
-  Webhook,
-  Workflow,
 } from "lucide-react";
 import { notificationSidebarItems } from "@/components/shell/notification-nav-items";
 import { projectSidebarItems } from "@/components/shell/project-nav-items";
+import { settingsSidebarItems } from "@/components/shell/settings-nav-items";
 import type { AdminPage, FrameSection, NotificationFilter } from "@/components/shell/shell-nav";
+import { type HomeViewCounts, homeSidebar, reportsSidebar } from "@/components/shell/view-nav-items";
+import type { HomeView, ReportView } from "@/lib/nav/views";
 import type { ProjectIconData } from "@/lib/projects/icons";
 /**
  * One place that owns every rail and sidebar entry: label key, icon and active rule live on the
@@ -44,7 +37,15 @@ import type { ProjectIconData } from "@/lib/projects/icons";
 
 export type NavT = (key: string) => string;
 
-export type ShellWorkspace = { slug: string; name: string; initials: string; iconKey?: string | null; role?: "owner" | "member" };
+export type ShellWorkspace = {
+  /** Set when a real workspace is in scope (needed for uploaded icons); absent in admin shells. */
+  id?: string;
+  slug: string;
+  name: string;
+  initials: string;
+  iconKey?: string | null;
+  role?: "owner" | "member";
+};
 
 export type RailItem = {
   id: string;
@@ -56,8 +57,8 @@ export type RailItem = {
   bottom?: boolean;
 };
 
-/** Sidebar grouping for project navigation: daily work, planning, team, insights. Overview has no group. */
-export type ProjectNavGroup = "work" | "plan" | "team" | "insights";
+/** Sidebar grouping: project areas plus the Flow group Reports uses. */
+export type ProjectNavGroup = "work" | "plan" | "team" | "insights" | "flow";
 
 /** Message key for each group header, shared by the desktop sidebar and the mobile strip. */
 export const PROJECT_GROUP_LABEL_KEYS: Record<ProjectNavGroup, string> = {
@@ -65,6 +66,7 @@ export const PROJECT_GROUP_LABEL_KEYS: Record<ProjectNavGroup, string> = {
   plan: "groupPlan",
   team: "groupTeam",
   insights: "groupInsights",
+  flow: "groupFlow",
 };
 
 export type SidebarItem = {
@@ -79,6 +81,8 @@ export type SidebarItem = {
   group?: ProjectNavGroup;
   /** Small count pill (for example open triage items). */
   badge?: number;
+  /** Small attention dot instead of a count (unread mentions). */
+  dot?: boolean;
   /** Pinned to the bottom of the sidebar behind a divider (project sidebar: Project settings). */
   footer?: boolean;
 };
@@ -168,6 +172,14 @@ export type SidebarInput = {
   notificationFilter?: NotificationFilter;
   /** Counts shown on the Notifications filters; absent until the shell has loaded them. */
   notificationCounts?: { unread: number; mentions: number; snoozed: number };
+  /** Active Home view (`?view=`), defaulting to Assigned. */
+  homeView?: HomeView;
+  /** Counts shown on the Home views; absent until the shell has loaded them. */
+  homeCounts?: HomeViewCounts;
+  /** Active Reports view (`?view=`), defaulting to Aging WIP. */
+  reportView?: ReportView;
+  /** Current Reports filter query (without `view`), kept when switching report. */
+  reportQuery?: string;
 };
 
 /**
@@ -187,6 +199,10 @@ export function sidebarFor({
   adminPage,
   notificationFilter = "all",
   notificationCounts,
+  homeView,
+  homeCounts,
+  reportView,
+  reportQuery,
 }: SidebarInput): {
   title: string;
   titleKey?: string;
@@ -240,6 +256,8 @@ export function sidebarFor({
       items: notificationSidebarItems({ t, workspaceSlug: workspace.slug, filter: notificationFilter, counts: notificationCounts }),
     };
   }
+  if (section === "home") return homeSidebar(t, workspace.slug, homeView, homeCounts);
+  if (section === "reports") return reportsSidebar(t, workspace.slug, reportView, reportQuery);
   if (section === "account") {
     return {
       title: t("account"),
@@ -258,30 +276,9 @@ export function sidebarFor({
     };
   }
   if (section === "settings") {
-    const item = (id: string, label: string, href: string, icon: LucideIcon): SidebarItem => ({
-      id,
-      label,
-      href,
-      icon,
-      active: settingsItem === id,
-    });
-    return {
-      title: t("settings"),
-      items: [
-        item("general", t("general"), `${base}/settings`, SlidersHorizontal),
-        item("members", t("members"), `${base}/settings/members`, Users),
-        item("invites", t("invites"), `${base}/settings/invites`, Mail),
-        item("statuses", t("statuses"), `${base}/settings/statuses`, ListChecks),
-        item("types", t("types"), `${base}/settings/types`, Shapes),
-        item("tokens", t("tokens"), `${base}/settings/tokens`, KeyRound),
-        item("webhooks", t("webhooks"), `${base}/settings/webhooks`, Webhook),
-        item("automations", t("automations"), `${base}/settings/automations`, Workflow),
-        item("storage", t("storage"), `${base}/settings/storage`, HardDrive),
-        item("ai", t("ai"), `${base}/settings/ai`, Sparkles),
-      ],
-    };
+    return { title: t("settings"), items: settingsSidebarItems({ t, workspaceSlug: workspace.slug, settingsItem }) };
   }
-  // Home, Dashboard, Reports, Projects and Search have no sidebar of their own yet (sections 4 and 7 of
-  // sidenav-rework.md): the page uses the full width and the rail is the way around.
+  // Projects and Search have no sidebar of their own yet (sections 4 and 7 of sidenav-rework.md):
+  // those pages use the full width and the rail is the way around.
   return null;
 }
