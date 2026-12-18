@@ -7,12 +7,10 @@ import * as React from "react";
 import { toast } from "sonner";
 import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
 import { createCommentAction } from "@/app/actions/comments";
-import { searchLinkableIssuesAction } from "@/app/actions/issues";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
-import type { IssueChipData } from "@/components/wiki/editor/issue-node";
-import { chipStatusFromCategory } from "@/components/wiki/editor/issue-node-base";
+import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import type { CommentNode } from "@/lib/comments/read-model";
 import { hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";
@@ -93,17 +91,7 @@ function CommentComposer({
   const editorRef = React.useRef<Editor | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  const searchIssues = async (query: string): Promise<IssueChipData[]> => {
-    if (!workspaceId) return [];
-    const result = await searchLinkableIssuesAction({ workspaceId, query });
-    if (!result.ok) return [];
-    return result.data.map((issue) => ({
-      projectKey: issue.projectKey,
-      number: issue.number,
-      title: issue.title,
-      status: chipStatusFromCategory(issue.category),
-    }));
-  };
+  const searchIssues = useIssueSearch(workspaceId ?? "");
   const insertMention = (member: MentionMember) => {
     // The backend resolves mention tokens by member email (or a single-word name).
     const value = `@${member.email ?? member.name.replace(/\s+/g, ".")} `;
