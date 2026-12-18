@@ -107,7 +107,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 function Cell({ caption, children, className }: { caption: string; children: React.ReactNode; className?: string }) {
   return (
     <figure className={`m-0 grid min-w-0 gap-1.5 ${className ?? ""}`}>
-      <div className="flex min-h-8 items-center">{children}</div>
+      <div className="flex min-h-8 min-w-0 items-center">{children}</div>
       <figcaption translate="no" className="font-mono text-[11px] text-muted-foreground">
         {caption}
       </figcaption>
@@ -378,7 +378,8 @@ export function IssueCardVariants() {
       <div id={anchorId("IssueCard")} className={`grid gap-4 sm:grid-cols-2 xl:grid-cols-3 ${ANCHOR_OFFSET}`}>
         {cards.map(({ caption, card }) => (
           <Cell key={caption} caption={caption} className="max-w-xs">
-            <div className="w-full">{card}</div>
+            {/* min-w-0: the card's intrinsic width is wider than a 3-column cell at 1440px. */}
+            <div className="w-full min-w-0">{card}</div>
           </Cell>
         ))}
       </div>
