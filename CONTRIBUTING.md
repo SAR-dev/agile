@@ -47,6 +47,7 @@ Run the same checks CI runs:
 pnpm biome check --write .
 pnpm exec next typegen
 pnpm tsc --noEmit
+node scripts/check-health.mjs
 pnpm test
 pnpm build
 pnpm e2e   # with the dev stack running and seeded
