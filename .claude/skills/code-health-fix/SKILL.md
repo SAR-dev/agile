@@ -68,7 +68,7 @@ Templates live in `references/` next to this file. They were tested against this
    - `console.log/debug` → the pino `logger` (or delete the stray call).
    - raw hex colours → the matching design token (see `design-system`; no raw hex in components).
    - `any` → `unknown` and narrow it, or the real type.
-   - a file over the size limit → split along an existing seam (extract a helper, move a block to its own module). If a split is not obviously behaviour-preserving, leave it and list it in the report as a `code-health` candidate instead of forcing it.
+   - a file over the size limit → split it along an existing seam (extract a helper, move one section to its own module, keep the original file as the public barrel so no caller changes). This is normal work, not a last resort: one file per commit, run that file's tests after each split, and only leave a file unsplit when it has no safe seam (say which file and why in the report).
      After each category: `pnpm biome ci .`, `pnpm tsc --noEmit`, the relevant tests, commit, then `node scripts/check-health.mjs --update` and commit the lowered baseline with it.
 8. Report the counts fixed per category and anything left.
 
