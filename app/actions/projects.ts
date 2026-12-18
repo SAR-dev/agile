@@ -40,9 +40,8 @@ import {
   updateReleaseSchema,
 } from "@/lib/projects/schemas";
 import * as service from "@/lib/projects/service";
-import { applyRolePreset } from "@/lib/projects/service";
+import { applyRolePreset, getScoped } from "@/lib/projects/service";
 import { createProjectTemplate, deleteProjectTemplate, type ProjectTemplateView } from "@/lib/projects/templates";
-import * as workspaceService from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 export async function createProjectAction(input: unknown): Promise<ActionResult<service.ProjectRow>> {
