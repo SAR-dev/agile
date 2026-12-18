@@ -1,12 +1,12 @@
 ---
 
 name: code-health-fix
-description: Manually run, installs and applies the standing code-health improvements for the lightweight Jira + wiki project (guardrails, helpers, docs) on a branch, one commit per upgrade, then hands back a patch file. Use this skill when the user asks to apply, install, set up or run the code-health fixes or upgrades, add guardrails or ratchets, enforce the conventions automatically, make the code easier to debug or maintain at the project level, or "give me a patch" for such changes. For auditing and refactoring one area of the code, use `code-health` instead. Never run on a schedule; only when the user asks.
+description: Manually run, installs and applies the standing code-health improvements for the lightweight Jira + wiki project (guardrails, helpers, docs) on a branch, one commit per upgrade. Use this skill when the user asks to apply, install, set up or run the code-health fixes or upgrades, add guardrails or ratchets, enforce the conventions automatically, or make the code easier to debug or maintain at the project level. For auditing and refactoring one area of the code, use `code-health` instead. Never run on a schedule; only when the user asks.
 ---
 
 # Code health fix
 
-`code-health` audits and tidies one area of the code. This skill installs the **standing improvements** around it: checks that keep debt from growing, helpers that remove repeated boilerplate, and docs that make problems easier to trace. It works on a branch, commits each upgrade separately, and ends by producing a patch the user can review and apply.
+`code-health` audits and tidies one area of the code. This skill installs the **standing improvements** around it: checks that keep debt from growing, helpers that remove repeated boilerplate, and docs that make problems easier to trace. It works on a branch and commits each upgrade separately, so the user reviews commits, not a generated patch.
 
 Read `project-conventions` and the golden rules in `CLAUDE.md` first. Next.js here differs from older versions: before changing anything that touches `"use server"` files, check `node_modules/next/dist/docs/`.
 
@@ -15,12 +15,12 @@ Templates live in `references/` next to this file. They were tested against this
 ## Ground rules
 
 1. **Manual only.** Run when the user asks. Do not add schedules, bots that open issues, or anything that runs this skill by itself.
-2. **One upgrade per commit,** conventional commits, so the user can drop any one of them from the patch.
+2. **One upgrade per commit,** conventional commits, so the user can drop any one of them from the branch.
 3. **Idempotent.** Every upgrade has a precheck. If it is already done, say so and skip it; never apply it twice.
 4. **Behaviour does not change** for users. These upgrades add checks, helpers, logging context and docs.
 5. **Ask before** adding a dependency, changing the schema, converting more than the proof-of-concept actions file, or touching `db/migrations/`. Items in "Propose only" are never implemented here.
 6. **Verify each upgrade** before committing. If its verification fails and the cause is not obvious, undo that upgrade (restore tracked files, delete files you added), record it as skipped with the reason, and move on.
-7. **Never edit the patch's inputs by hand afterwards.** The patch is generated from commits, so what the user reviews is what was tested.
+7. **Never rewrite the commits by hand afterwards.** What the user reviews on the branch is what was tested.
 
 ## Run procedure
 
@@ -37,7 +37,7 @@ Templates live in `references/` next to this file. They were tested against this
    If the test database is not available, say so now. Upgrades are then reported as "tests not run", never as verified.
 4. **Choose upgrades.** Show the table below and ask which to apply. If the user said "all" or "the recommended set", use U1 to U7. Run each upgrade's precheck first.
 5. **Apply, verify, commit,** one upgrade at a time, in ID order.
-6. **Final check,** then **produce the patch** (see "Finish").
+6. **Final check,** then hand the branch back (see "Finish").
 
 ## Upgrades
 
@@ -238,22 +238,8 @@ Already in place, so not upgrades: Vitest coverage thresholds in `vitest.config.
 ## Finish
 
 1. Re-run the full baseline: `pnpm biome ci .`, `pnpm exec next typegen && pnpm tsc --noEmit`, `pnpm vitest run`, `node scripts/check-health.mjs` (if U1 was applied).
-2. Make the patch from commits, never from the working tree:
-
-   ```bash
-   OUT=/mnt/user-data/outputs; [ -d "$OUT" ] || OUT=..      # outputs folder if there is one, else next to the repo
-   git diff --binary "$BASE"..HEAD > "$OUT/code-health-fix.patch"
-   git format-patch "$BASE"..HEAD -o "$OUT/code-health-fix-patches"   # optional: one file per commit, for `git am`
-   ```
-
-   Do not commit the patch files.
-3. Prove it applies to a clean checkout:
-
-   ```bash
-   git worktree add /tmp/chf-verify "$BASE" && (cd /tmp/chf-verify && git apply --check "$OUT/code-health-fix.patch") && echo APPLIES
-   git worktree remove --force /tmp/chf-verify
-   ```
-4. Tell the user how to apply it: `git apply code-health-fix.patch`, or `git am code-health-fix-patches/*.patch` to keep the commits.
+2. Leave the branch ready for review: clean working tree, one commit per upgrade, nothing generated or committed outside the upgrades. Do not produce patch files.
+3. Push the branch only when the user asks (`git push -u origin <branch>`), then report it.
 
 ## Report format
 
@@ -265,7 +251,7 @@ Skipped:   U8 (user declined); U5 (already done)
 Verified:  per upgrade, what you ran and what it showed
 Needs a human: actions whose authorization could not be confirmed (list), hook is shared config, baseline numbers
 Propose only: items from the list above that are worth doing next
-Patch: code-health-fix.patch (applies cleanly to <base>)
+Branch ready: chore/code-health-fix-2026-12-18 (one commit per upgrade, not pushed)
 ```
 
 ## Keeping this skill current
