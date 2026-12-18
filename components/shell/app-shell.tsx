@@ -149,9 +149,7 @@ export function Sidebar({
           <Fragment key={item.id}>
             {startsGroup && group ? (
               <>
-                <div className="hidden px-2.5 pt-3 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase xl:block">
-                  {t(PROJECT_GROUP_LABEL_KEYS[group])}
-                </div>
+                <div className="hidden px-2.5 pt-3 pb-1 text-xs text-muted-foreground xl:block">{t(PROJECT_GROUP_LABEL_KEYS[group])}</div>
                 <div aria-hidden="true" className="my-1 w-6 border-t border-border xl:hidden" />
               </>
             ) : null}
