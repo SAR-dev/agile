@@ -41,6 +41,25 @@ test("the Releases page lists releases with ship progress", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "Releases", level: 1 })).toBeVisible();
 });
 
+test("the Docs page says how to link a space and keeps the sidebar location", async ({ page }) => {
+  await gotoReady(page, `${OVERVIEW}/docs`);
+  await expect(page.getByRole("heading", { name: "Docs", level: 1 })).toBeVisible();
+  await expect(page.getByText("No docs linked yet")).toBeVisible();
+  // Nothing is linked in the demo data, yet the sidebar still shows where you are.
+  await expect(page.locator("aside").getByRole("link", { name: "Docs" })).toHaveAttribute("aria-current", "page");
+});
+
+test("the project sidebar is grouped Work, Plan, Team and Insights with Project settings last", async ({ page }) => {
+  await gotoReady(page, OVERVIEW);
+  const aside = page.locator("aside");
+  for (const group of ["Work", "Plan", "Team", "Insights"]) await expect(aside.getByText(group, { exact: true })).toBeVisible();
+  await expect(aside.getByRole("link", { name: "Project settings" })).toBeVisible();
+  // Epics belongs to Plan and Meetings to Team, so they come after their headers.
+  const text = (await aside.textContent()) ?? "";
+  expect(text.indexOf("Plan")).toBeLessThan(text.indexOf("Epics"));
+  expect(text.indexOf("Team")).toBeLessThan(text.indexOf("Meetings"));
+});
+
 test("the Board landing preference redirects the project root and can be restored", async ({ page }) => {
   try {
     await setLanding(page, "Board");

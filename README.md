@@ -193,8 +193,8 @@ because they need a system-admin session. Override the port with
 `pnpm exec playwright install chromium`.
 
 The same command runs in the `screenshots` job of the CI workflow. `pnpm e2e`
-needs the running dev stack (`DATABASE_URL`, optional `MAILPIT_URL`); CI
-starts its own Postgres, RustFS, Mailpit, app and worker for that job.
+needs the running dev stack (`DATABASE_URL`, optional `MAILPIT_URL`); the
+Playwright suite is local-only and is not part of CI.
 
 ## CI and releases
 

@@ -5,6 +5,8 @@ import { NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx, effectiveSpaceAccess } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { spaceResource } from "@/lib/wiki/shared";
+import { listSpaces } from "@/lib/wiki/spaces";
+import type { SpaceView } from "@/lib/wiki/types";
 import * as projectService from "./service";
 
 /**
@@ -26,6 +28,18 @@ export async function listProjectSpaces(ctx: Ctx, workspaceId: string, projectId
   return rows
     .filter((row) => effectiveSpaceAccess(ctx, { workspaceId, space: spaceResource(row.space, row.memberAccess) }) !== "none")
     .map((row) => ({ id: row.space.id, key: row.space.key, name: row.space.name }));
+}
+
+/**
+ * Linked spaces with the details the project Docs page shows (description, page count, last update).
+ * Narrowed twice on purpose: `listProjectSpaces` decides which spaces are linked and open to the
+ * caller, `listSpaces` supplies the counts, so a private space never appears just because it is linked.
+ */
+export async function listProjectSpaceDetails(ctx: Ctx, workspaceId: string, projectId: string): Promise<SpaceView[]> {
+  const linked = await listProjectSpaces(ctx, workspaceId, projectId);
+  if (linked.length === 0) return [];
+  const ids = new Set(linked.map((space) => space.id));
+  return (await listSpaces(ctx, workspaceId)).filter((space) => ids.has(space.id));
 }
 
 /**

@@ -107,9 +107,10 @@
     "calendar": "カレンダー",
     "meetings": "会議",
     "groupWork": "作業",
-    "groupPlanning": "計画",
+    "groupPlan": "計画",
+    "groupTeam": "チーム",
     "groupInsights": "分析",
-    "groupDocs": "ドキュメント",
+    "docs": "ドキュメント",
     "dashboard": "ダッシュボード",
     "reports": "レポート",
     "tokens": "APIトークン",
@@ -2362,7 +2363,10 @@
     "searchPlaceholder": "ワークスペースを検索",
     "noMatch": "この検索に一致するワークスペースはありません。",
     "clearSearch": "検索をクリア",
-    "showMore": "{count}件をさらに表示"
+    "showMore": "{count}件をさらに表示",
+    "projectCount": "{count} プロジェクト",
+    "memberCount": "{count} メンバー",
+    "activeSprintCount": "アクティブなスプリント {count}"
   },
   "home": {
     "forYou": "あなた向け",
@@ -4515,5 +4519,14 @@
     "noDate": "日付なし",
     "progress": "進捗",
     "viewIssues": "課題を見る"
+  },
+  "projectDocs": {
+    "title": "ドキュメント",
+    "meta": "リンク済みスペース {count} 件",
+    "manage": "設定で管理",
+    "empty": "ドキュメントはまだリンクされていません。プロジェクト設定から Wiki スペースをリンクできます。",
+    "pages": "{count} ページ",
+    "updated": "{date} 更新",
+    "recent": "最近更新されたページ"
   }
 }

@@ -122,9 +122,10 @@
     "baselines": "Baselines",
     "meetings": "Meetings",
     "groupWork": "Work",
-    "groupPlanning": "Planning",
+    "groupPlan": "Plan",
+    "groupTeam": "Team",
     "groupInsights": "Insights",
-    "groupDocs": "Docs"
+    "docs": "Docs"
   },
   "shell": {
     "newIssue": "New issue",
@@ -2362,7 +2363,10 @@
     "searchPlaceholder": "Search workspaces",
     "noMatch": "No workspaces match this search.",
     "clearSearch": "Clear search",
-    "showMore": "Show {count, plural, one {#} other {#}} more"
+    "showMore": "Show {count, plural, one {#} other {#}} more",
+    "projectCount": "{count, plural, one {# project} other {# projects}}",
+    "memberCount": "{count, plural, one {# member} other {# members}}",
+    "activeSprintCount": "{count, plural, one {# active sprint} other {# active sprints}}"
   },
   "home": {
     "forYou": "For you",
@@ -4515,5 +4519,14 @@
     "noDate": "No date",
     "progress": "Progress",
     "viewIssues": "View issues"
+  },
+  "projectDocs": {
+    "title": "Docs",
+    "meta": "{count, plural, one {# linked space} other {# linked spaces}}",
+    "manage": "Manage in settings",
+    "empty": "No docs linked yet. Link a wiki space in project settings.",
+    "pages": "{count, plural, one {# page} other {# pages}}",
+    "updated": "Updated {date}",
+    "recent": "Recently updated pages"
   }
 }

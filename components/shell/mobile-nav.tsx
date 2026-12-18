@@ -36,8 +36,10 @@ export function MobileNav({ title, items, starred = [] }: { title: string; items
       {all.map((item, index) => {
         const group = item.group;
         const startsGroup = group !== undefined && group !== all[index - 1]?.group;
+        const startsFooter = Boolean(item.footer) && !all[index - 1]?.footer;
         return (
           <React.Fragment key={item.id}>
+            {startsFooter ? <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" /> : null}
             {startsGroup && group ? (
               <>
                 <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" />

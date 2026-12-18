@@ -11,5 +11,5 @@ import { useLinkStatus } from "next/link";
 export function NavProgress() {
   const { pending } = useLinkStatus();
   if (!pending) return null;
-  return <span aria-hidden="true" className="fixed inset-x-0 top-0 z-[60] h-0.5 bg-primary" />;
+  return <span aria-hidden="true" className="fixed inset-x-0 top-0 z-[60] h-0.5 bg-primary shadow-[0_1px_4px_var(--primary)]" />;
 }

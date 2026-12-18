@@ -85,11 +85,12 @@ Notifications, Search and Settings, plus your
 avatar at the bottom (account). Admins also reach **System admin**. Exactly one
 rail item is highlighted for the page you are on. The second sidebar is
 specific to the area: Home, Reports and Projects for the workspace; inside a
-project it is grouped into **Work** (Board, Backlog, Issues, Triage, Epics),
-**Planning** (Sprints, Roadmap, Calendar, Meetings) and **Insights** (Reports,
-Baselines), plus Settings. Triage only appears when the project enables it,
-with a count of queued items, and Reports opens the workspace reports already
-filtered to the project. The wiki sidebar shows All spaces and the current
+project it starts with **Overview**, then **Work** (Board, Backlog, Issues,
+Triage), **Plan** (Epics, Sprints, Roadmap, Releases, Calendar), **Team**
+(Meetings, Docs) and **Insights** (Reports, Baselines), with Project settings
+pinned at the bottom. Triage only appears when the project enables it, with a
+count of queued items, Docs only when a wiki space is linked to the project,
+and Reports opens the workspace reports already filtered to the project. The wiki sidebar shows All spaces and the current
 space; the settings, account and admin pages have their own groups. Starred
 projects and spaces appear under it (and as tabs on phones), and the entry for
 the page you are on is highlighted.
@@ -286,9 +287,11 @@ Workspaces and projects adapt without code changes:
   Board if you prefer landing on the board.
 - **Project Releases** (project sidebar): every release with its state, date
   and done/total issue progress, linking to the filtered issues list.
-- **Project Docs** (project sidebar): wiki spaces linked to the project in
-  **Project settings → Linked wiki spaces**. Their recent pages also appear on
-  the Overview.
+- **Project Docs** (project sidebar, under Team): the wiki spaces linked to the
+  project in **Project settings → Linked wiki spaces**, each with its page count
+  and last update, plus the most recently updated pages across them. The item
+  appears once at least one linked space is open to you. Recent pages also
+  appear on the Overview.
 
 ## API, webhooks and automations
 

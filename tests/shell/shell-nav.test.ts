@@ -48,4 +48,8 @@ describe("sectionFromPath (project pages)", () => {
     expect(sectionFromPath("/w/acme/p/ENG")).toBe("overview");
     expect(sectionFromPath("/w/acme/p/ENG/releases")).toBe("releases");
   });
+
+  it("maps the project Docs page to its own section", () => {
+    expect(sectionFromPath("/w/acme/p/ENG/docs")).toBe("docs");
+  });
 });

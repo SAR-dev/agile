@@ -42,7 +42,8 @@ export function projectSidebarItems({
   const project = `${base}/p/${projectKey ?? ""}`;
   const triageCount = triage?.enabled ? triage.count : 0;
   return [
-    { id: "overview", label: t("overview"), href: project, icon: Gauge, active: section === "overview", group: "work" },
+    // Overview is the project's home: it sits above the groups, with no header of its own.
+    { id: "overview", label: t("overview"), href: project, icon: Gauge, active: section === "overview" },
     { id: "board", label: t("board"), href: `${project}/board`, icon: Columns3, active: section === "board", group: "work" },
     { id: "backlog", label: t("backlog"), href: `${project}/backlog`, icon: ListTodo, active: section === "backlog", group: "work" },
     {
@@ -68,31 +69,24 @@ export function projectSidebarItems({
           },
         ]
       : []),
-    { id: "epics", label: t("epics"), href: `${project}/epics`, icon: Zap, active: section === "epics", group: "work" },
+    { id: "epics", label: t("epics"), href: `${project}/epics`, icon: Zap, active: section === "epics", group: "plan" },
     {
       id: "sprints",
       label: t("sprints"),
       href: `${project}/sprints`,
       icon: Timer,
       active: section === "sprints" || section === "sprint-report",
-      group: "planning",
+      group: "plan",
     },
-    { id: "roadmap", label: t("roadmap"), href: `${project}/roadmap`, icon: Route, active: section === "roadmap", group: "planning" },
-    {
-      id: "releases",
-      label: t("releases"),
-      href: `${project}/releases`,
-      icon: Rocket,
-      active: section === "releases",
-      group: "planning",
-    },
+    { id: "roadmap", label: t("roadmap"), href: `${project}/roadmap`, icon: Route, active: section === "roadmap", group: "plan" },
+    { id: "releases", label: t("releases"), href: `${project}/releases`, icon: Rocket, active: section === "releases", group: "plan" },
     {
       id: "calendar",
       label: t("calendar"),
       href: `${project}/calendar`,
       icon: CalendarDays,
       active: section === "calendar",
-      group: "planning",
+      group: "plan",
     },
     {
       id: "meetings",
@@ -100,8 +94,15 @@ export function projectSidebarItems({
       href: `${project}/meetings`,
       icon: Users,
       active: section === "meetings",
-      group: "planning",
+      group: "team",
     },
+    // One Docs entry that opens the project's Docs page (D1: wiki spaces linked to this project).
+    // It appears when at least one linked space is open to the caller, and always while the
+    // Docs page itself is open (an old link to an empty page still shows where you are). The
+    // space pages themselves use the wiki shell.
+    ...((docs && docs.length > 0) || section === "docs"
+      ? [{ id: "docs", label: t("docs"), href: `${project}/docs`, icon: FileText, active: section === "docs", group: "team" as const }]
+      : []),
     // Workspace Reports already filters by ?project=; it keeps the project context on that page.
     {
       id: "reports",
@@ -118,21 +119,13 @@ export function projectSidebarItems({
       active: section === "baselines",
       group: "insights",
     },
-    // Linked wiki spaces (D1) sit in their own Docs group; the space pages themselves use
-    // the wiki shell, so these entries are never the active one.
-    ...(docs ?? []).map((space) => ({
-      id: `space:${space.key}`,
-      label: space.name,
-      href: `${base}/wiki/${space.key}`,
-      icon: FileText,
-      group: "docs" as const,
-    })),
     {
       id: "project-settings",
       label: t("projectSettings"),
       href: `${project}/settings`,
       icon: Settings,
       active: section === "project-settings",
+      footer: true,
     },
   ];
 }

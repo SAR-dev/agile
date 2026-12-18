@@ -47,15 +47,15 @@ export type ShellWorkspace = { slug: string; name: string; initials: string; rol
 
 export type RailItem = { id: string; label: string; href: string; icon: LucideIcon; active?: boolean; dot?: boolean };
 
-/** Sidebar grouping for project navigation: daily work, planning, insights (and docs in Phase 3). */
-export type ProjectNavGroup = "work" | "planning" | "insights" | "docs";
+/** Sidebar grouping for project navigation: daily work, planning, team, insights. Overview has no group. */
+export type ProjectNavGroup = "work" | "plan" | "team" | "insights";
 
 /** Message key for each group header, shared by the desktop sidebar and the mobile strip. */
 export const PROJECT_GROUP_LABEL_KEYS: Record<ProjectNavGroup, string> = {
   work: "groupWork",
-  planning: "groupPlanning",
+  plan: "groupPlan",
+  team: "groupTeam",
   insights: "groupInsights",
-  docs: "groupDocs",
 };
 
 export type SidebarItem = {
@@ -70,6 +70,8 @@ export type SidebarItem = {
   group?: ProjectNavGroup;
   /** Small count pill (for example open triage items). */
   badge?: number;
+  /** Pinned to the bottom of the sidebar behind a divider (project sidebar: Project settings). */
+  footer?: boolean;
 };
 
 /** Sections that live under one project (they share the project sidebar and the Projects rail item). */
@@ -84,6 +86,7 @@ export const PROJECT_SECTIONS: readonly FrameSection[] = [
   "sprint-report",
   "roadmap",
   "releases",
+  "docs",
   "calendar",
   "meetings",
   "baselines",
