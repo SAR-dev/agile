@@ -1,6 +1,8 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { ProjectIcon } from "@/components/projects/project-icon";
@@ -9,65 +11,115 @@ import { NavProgress } from "@/components/shell/nav-progress";
 import { cn } from "@/lib/utils";
 
 /**
- * Phone-only section tabs. The 220px sidebar is hidden under md, so its items (and the starred
- * projects/spaces) scroll horizontally under the top bar instead of becoming unreachable.
- * Group boundaries become dividers with a screen-reader label.
+ * Phone-only section menu. The 220px sidebar is hidden under md, so its items (and the starred
+ * projects/spaces) live in a dropdown panel under the top bar: the bar shows the current page,
+ * and the panel lists the same grouped entries as the desktop sidebar (ungrouped Overview first,
+ * then Work / Plan / Team / Insights, with the footer item pinned below a divider).
  */
 export function MobileNav({ title, items, starred = [] }: { title: string; items: SidebarItem[]; starred?: SidebarItem[] }) {
   const t = useTranslations("nav");
-  const all = [...items, ...starred];
-  const listRef = React.useRef<HTMLElement>(null);
+  const pathname = usePathname();
+  const [open, setOpen] = React.useState(false);
+  const panelId = React.useId();
 
-  // Keep the current page's tab visible when the strip is wider than the screen.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run when the active item changes
+  const body = items.filter((item) => !item.footer);
+  const footer = items.filter((item) => item.footer);
+  const current = [...items, ...starred].find((item) => item.active);
+
+  // Close after any navigation, and on Escape.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run when the route changes
   React.useEffect(() => {
-    const active = listRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!active || !listRef.current) return;
-    const list = listRef.current;
-    list.scrollLeft = active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2;
-  }, [all.find((item) => item.active)?.id]);
+    setOpen(false);
+  }, [pathname]);
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const icon = (item: SidebarItem) =>
+    item.project ? (
+      <ProjectIcon {...item.project} className="size-4 shrink-0" />
+    ) : item.icon ? (
+      <item.icon aria-hidden="true" className="size-4 shrink-0" />
+    ) : null;
+
+  const link = (item: SidebarItem) => (
+    <Link
+      key={item.id}
+      href={item.href}
+      aria-current={item.active ? "page" : undefined}
+      onClick={() => setOpen(false)}
+      className={cn(
+        "flex h-10 items-center gap-3 rounded-md px-2.5 text-sm transition-colors hover:bg-accent",
+        item.active && "bg-primary-subtle font-semibold text-primary-strong hover:bg-primary-subtle",
+      )}
+    >
+      {icon(item)}
+      <span className="truncate">{item.label}</span>
+      {item.badge ? (
+        <span className="ml-auto rounded-full bg-primary-subtle px-1.5 text-[10px] font-semibold text-primary-strong">{item.badge}</span>
+      ) : null}
+      <NavProgress />
+    </Link>
+  );
+
+  const groupLabel = (label: string) => <div className="px-2.5 pt-3 pb-1 text-xs text-muted-foreground">{label}</div>;
 
   return (
-    <nav
-      ref={listRef}
-      aria-label={title}
-      className="relative flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-sidebar px-3 md:hidden"
-    >
-      {all.map((item, index) => {
-        const group = item.group;
-        const startsGroup = group !== undefined && group !== all[index - 1]?.group;
-        const startsFooter = Boolean(item.footer) && !all[index - 1]?.footer;
-        return (
-          <React.Fragment key={item.id}>
-            {startsFooter ? <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" /> : null}
-            {startsGroup && group ? (
+    <div className="relative shrink-0 border-b border-border bg-sidebar md:hidden">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={title}
+        onClick={() => setOpen((value) => !value)}
+        className="flex h-10 w-full items-center gap-2 px-4 text-sm font-medium"
+      >
+        {current ? icon(current) : null}
+        <span className="truncate">{current?.label ?? title}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("ml-auto size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
+        />
+      </button>
+      {open ? (
+        <>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
+            className="fixed inset-0 z-20 cursor-default bg-transparent"
+            onClick={() => setOpen(false)}
+          />
+          <nav
+            id={panelId}
+            aria-label={title}
+            className="absolute inset-x-2 top-full z-30 mt-1 flex max-h-[75vh] flex-col gap-0.5 overflow-y-auto rounded-xl border border-border bg-sidebar p-2 shadow-lg"
+          >
+            {body.map((item, index) => {
+              const group = item.group;
+              const startsGroup = group !== undefined && group !== body[index - 1]?.group;
+              return (
+                <React.Fragment key={item.id}>
+                  {startsGroup && group ? groupLabel(t(PROJECT_GROUP_LABEL_KEYS[group])) : null}
+                  {link(item)}
+                </React.Fragment>
+              );
+            })}
+            {starred.length ? (
               <>
-                <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" />
-                <span className="sr-only">{t(PROJECT_GROUP_LABEL_KEYS[group])}</span>
+                {groupLabel(t("starred"))}
+                {starred.map(link)}
               </>
             ) : null}
-            <Link
-              href={item.href}
-              aria-current={item.active ? "page" : undefined}
-              className={cn(
-                "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent",
-                item.active && "bg-primary-subtle font-semibold text-primary-strong hover:bg-primary-subtle",
-              )}
-            >
-              {item.project ? (
-                <ProjectIcon {...item.project} className="size-4 shrink-0" />
-              ) : item.icon ? (
-                <item.icon aria-hidden="true" className="size-4 shrink-0" />
-              ) : null}
-              {item.label}
-              {item.badge ? (
-                <span className="rounded-full bg-primary-subtle px-1.5 text-[10px] font-semibold text-primary-strong">{item.badge}</span>
-              ) : null}
-              <NavProgress />
-            </Link>
-          </React.Fragment>
-        );
-      })}
-    </nav>
+            {footer.length ? <div className="mt-2 flex flex-col gap-0.5 border-t border-border pt-2">{footer.map(link)}</div> : null}
+          </nav>
+        </>
+      ) : null}
+    </div>
   );
 }
