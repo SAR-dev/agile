@@ -35,8 +35,9 @@ A task is finished only when biome, tsc and the relevant tests all pass.
 
 ## Project skills (in `.claude/skills/`)
 
-`project-conventions`, `testing`, `deploy-selfhost`, `db-schema-drizzle`, `auth-and-sessions`, `permissions`, `sprints-and-ranking`, `design-system`, `better-icons`.
+`project-conventions`, `testing`, `deploy-selfhost`, `db-schema-drizzle`, `auth-and-sessions`, `permissions`, `sprints-and-ranking`, `design-system`, `better-icons`, `code-health-fix`.
 Use `better-icons` to find icons (search 200+ Iconify libraries via the `better-icons` CLI); implementation stays on `lucide-react` and design tokens.
+Use `code-health-fix` only when the user asks to install or apply the standing code-health improvements (ratchet, import rules, `defineAction`, hooks, docs); it works on a branch and ends with a patch.
 Use `design-system` (Warm Paper tokens, components, patterns) for every UI change, including the marketing page and `/admin/*` screens. Auth and admin changes also need `auth-and-sessions`, `permissions` and `testing`, plus manual security review.
 
 ## Documentation map
