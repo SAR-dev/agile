@@ -12,6 +12,8 @@ import { defineConfig } from "playwright/test";
  * (`scripts/dev-up.sh` / docker compose): the app on localhost:4000 and
  * Mailpit on 11125 (override with MAILPIT_URL), with the seeded demo workspace.
  * CI starts its own Postgres, RustFS, Mailpit, app and worker for the e2e job.
+ * e2e/demo-mode.spec.ts has two halves: "off" runs by default; start the app with DEMO_MODE=1 and set
+ * E2E_DEMO_MODE=1 to run the "on" half instead.
  * Set E2E_WEBKIT=1 to also run the three cross-browser smoke specs in WebKit.
  * WebKit rejects the Secure __Host-session cookie on plain http://localhost,
  * so WebKit runs need an HTTPS base URL (CI: Chromium per-commit, Firefox weekly, WebKit manual).

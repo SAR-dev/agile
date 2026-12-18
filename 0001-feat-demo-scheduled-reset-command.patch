@@ -1,0 +1,252 @@
+From 7c9ec7c3e0c4469971471fcc0b897b89b8832d36 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 18 Dec 2026 03:25:11 +0000
+Subject: [PATCH] feat(demo): scheduled reset command
+
+pnpm demo:reset empties every public table in one transaction and runs the seed
+again. It refuses unless DEMO_MODE=1 and the database looks like a seeded demo
+database. docs/docker.md (A6) documents it with a nightly cron line.
+---
+ db/demo-reset.ts              | 79 +++++++++++++++++++++++++++++
+ docs/docker.md                | 18 ++++++-
+ package.json                  |  1 +
+ tests/demo/demo-reset.test.ts | 93 +++++++++++++++++++++++++++++++++++
+ 4 files changed, 189 insertions(+), 2 deletions(-)
+ create mode 100644 db/demo-reset.ts
+ create mode 100644 tests/demo/demo-reset.test.ts
+
+diff --git a/db/demo-reset.ts b/db/demo-reset.ts
+new file mode 100644
+index 0000000..242caf6
+--- /dev/null
++++ b/db/demo-reset.ts
+@@ -0,0 +1,79 @@
++import { fileURLToPath } from "node:url";
++import { eq, inArray, sql } from "drizzle-orm";
++import { env } from "../lib/env";
++import { logger } from "../lib/logger";
++import { db, pool } from "./index";
++import { users, workspaces } from "./schema";
++import { seed } from "./seed";
++import { SEED_IDS } from "./seed-ids";
++
++/**
++ * Restores a demo instance to its pristine state: empties every application table, then runs the
++ * regular seed again. Run it from the host like `pnpm seed`, for example from cron (docs/docker.md, A6).
++ *
++ * Deleting the demo workspace row would not be enough. It cascades through the workspace's own data, but
++ * users, their sessions, login codes, rate limits and settings survive it, and visitors change those too
++ * (renamed demo users, 2FA, invited users, workspaces created in /admin). So the whole `public` schema is
++ * emptied in one transaction, as the test helper `resetTestDatabase` does. pg-boss and the migration
++ * journal live in other schemas and are left alone. Files uploaded to object storage are not removed.
++ *
++ * Destructive, so it refuses unless DEMO_MODE=1 and the database looks like a seeded demo database.
++ */
++export class DemoResetRefusedError extends Error {
++  constructor(message: string) {
++    super(message);
++    this.name = "DemoResetRefusedError";
++  }
++}
++
++/** Host, port and database name only: safe to log (no credentials). */
++export function describeTarget(connectionString: string): string {
++  const url = new URL(connectionString);
++  return `${url.hostname}:${url.port || "5432"}${url.pathname}`;
++}
++
++/** A seeded demo database has the demo workspace or one of the four demo users; a database with no users at all is also safe to refill. */
++async function isDemoDatabase(): Promise<boolean> {
++  const [workspace] = await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, SEED_IDS.workspace)).limit(1);
++  if (workspace) return true;
++  const seedUserIds = [SEED_IDS.owner, SEED_IDS.member, SEED_IDS.viewer, SEED_IDS.admin];
++  const [seedUser] = await db.select({ id: users.id }).from(users).where(inArray(users.id, seedUserIds)).limit(1);
++  if (seedUser) return true;
++  const [anyUser] = await db.select({ id: users.id }).from(users).limit(1);
++  return !anyUser;
++}
++
++export async function resetDemo(): Promise<void> {
++  if (!env.DEMO_MODE) {
++    throw new DemoResetRefusedError(
++      "Refusing to reset: DEMO_MODE is not 1. This command wipes the database and is only for demo instances.",
++    );
++  }
++  if (!(await isDemoDatabase())) {
++    throw new DemoResetRefusedError(
++      "Refusing to reset: this database has users but none of the seeded demo accounts, so it does not look like a demo database.",
++    );
++  }
++
++  await db.transaction(async (tx) => {
++    const { rows } = await tx.execute<{ tablename: string }>(sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`);
++    if (rows.length === 0) throw new DemoResetRefusedError("Refusing to reset: no tables found. Run `pnpm migrate` first.");
++    const names = rows.map((row) => `"public"."${row.tablename.replaceAll('"', '""')}"`).join(", ");
++    await tx.execute(sql.raw(`TRUNCATE TABLE ${names} RESTART IDENTITY CASCADE`));
++  });
++  await seed();
++}
++
++if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
++  logger.info({ target: describeTarget(env.DATABASE_URL) }, "Resetting demo data");
++  resetDemo()
++    .then(() => logger.info("Demo reset complete"))
++    .catch((error: unknown) => {
++      if (error instanceof DemoResetRefusedError) logger.error(error.message);
++      else logger.error({ err: error }, "Demo reset failed");
++      process.exitCode = 1;
++    })
++    .finally(() => {
++      void pool.end();
++    });
++}
+diff --git a/docs/docker.md b/docs/docker.md
+index b9de0e0..ddc3abc 100644
+--- a/docs/docker.md
++++ b/docs/docker.md
+@@ -85,7 +85,7 @@ System admins can also be created or removed out-of-band with `pnpm cli promote-
+ 
+ ````
+ 
+-This works because Part A publishes Postgres on `localhost:55432`, which is also the default `DATABASE_URL` in `lib/env.ts` — no env editing needed. The seed is **idempotent**: re-running it leaves existing demo rows untouched, so it is safe to run again after pulling new code. (Resetting to a pristine demo needs `down -v` first, see A4.)
++This works because Part A publishes Postgres on `localhost:55432`, which is also the default `DATABASE_URL` in `lib/env.ts` — no env editing needed. The seed is **idempotent**: re-running it leaves existing demo rows untouched, so it is safe to run again after pulling new code. (Resetting to a pristine demo needs `down -v` first, see A4. A demo instance can use `pnpm demo:reset` instead, see A6.)
+ 
+ Sign in at <http://localhost:4000/login> with `owner@example.test` and read the six-digit code from Mailpit at <http://localhost:11125>.
+ 
+@@ -135,7 +135,21 @@ The "Project admin" is the workspace owner, who leads every project; the "Projec
+ 
+ > **Warning: never enable `DEMO_MODE` on a real or public deployment.** While it is on, anyone who can reach the login endpoint can sign in as those three accounts without access to a mailbox, and their sign-in rate limits are skipped. Nothing else is guarded: all visitors share one workspace, so they see each other's edits and can invite people, create API tokens or change the accounts. Turn it off by removing the line and running `$COMPOSE up -d app` again.
+ 
+-A demo user who turns on 2FA still gets the code filled in, but sign-in then asks for the authenticator code, which the demo cannot fill. To restore a pristine demo, follow A4 (`down -v`, then A1 and A3); `pnpm seed` alone only adds missing rows and does not undo edits.
++A demo user who turns on 2FA still gets the code filled in, but sign-in then asks for the authenticator code, which the demo cannot fill. **Resetting the demo.** Everyone shares one workspace, so reset it on a schedule. `pnpm seed` alone only adds missing rows and cannot undo edits; `pnpm demo:reset` can. Run it on the host, from the checkout, like `pnpm seed` (same default database, `localhost:55432/app`, or set `DATABASE_URL`):
++
++```bash
++DEMO_MODE=1 pnpm demo:reset
++```
++
++It empties every table in the app's `public` schema in one transaction and then runs the seed again, so the demo returns to the state of A3. Emptying only the demo workspace would not be enough: the users, sessions, sign-in codes and settings survive that, and visitors change them too (renamed demo users, 2FA, invited users, extra workspaces). Everyone is signed out. What it does not touch: files uploaded to object storage (RustFS) and the pg-boss job queue. For safety it refuses to run unless `DEMO_MODE=1` is set in its own environment, and unless the database looks like a seeded demo database (it has the demo workspace or one of the four demo accounts, or no users at all). It logs the host and database it is about to wipe, never the credentials. Run it when nobody is using the demo: for a second or so the tables are empty.
++
++A nightly reset from cron, for example at 03:00:
++
++```cron
++0 3 * * * cd /srv/agile && DEMO_MODE=1 pnpm demo:reset >> /var/log/demo-reset.log 2>&1
++```
++
++The host's time zone decides what 03:00 means (check it with `date`, and set `CRON_TZ=` if your cron supports it). **Everything visitors changed since the previous run is lost at that time**, so tell people who use the demo. The reset is not a job inside the app because the seed is deliberately not shipped in the app image.
+ 
+ To run the demo-mode e2e spec, start the app with `DEMO_MODE=1` and run `E2E_DEMO_MODE=1 pnpm e2e e2e/demo-mode.spec.ts`. Without that variable the spec checks that a normal stack shows no badge and no role buttons.
+ 
+diff --git a/package.json b/package.json
+index 4e15c2b..9683995 100644
+--- a/package.json
++++ b/package.json
+@@ -15,6 +15,7 @@
+     "video:build": "esbuild lib/videos/job.ts --bundle --platform=node --format=cjs --target=node22 --outfile=video-job.js --external:pg-native --external:ffmpeg-static --alias:server-only=./tests/stubs/server-only.ts",
+     "cli": "node cli.js",
+     "seed": "node --conditions=react-server --import tsx db/seed.ts",
++    "demo:reset": "node --conditions=react-server --import tsx db/demo-reset.ts",
+     "storage:ensure": "node --conditions=react-server --import tsx scripts/ensure-bucket.ts",
+     "email:test": "node cli.js test-email --to \"${EMAIL_TEST_TO:-}\"",
+     "import:fixtures": "node --conditions=react-server --import tsx scripts/import-fixtures/generate.ts",
+diff --git a/tests/demo/demo-reset.test.ts b/tests/demo/demo-reset.test.ts
+new file mode 100644
+index 0000000..5c99e28
+--- /dev/null
++++ b/tests/demo/demo-reset.test.ts
+@@ -0,0 +1,93 @@
++import { eq } from "drizzle-orm";
++import { afterEach, beforeEach, describe, expect, it } from "vitest";
++import { DemoResetRefusedError, describeTarget, resetDemo } from "@/db/demo-reset";
++import { db, pool } from "@/db/index";
++import { comments } from "@/db/schema/comments";
++import { loginCodes, rateLimits, sessions, users } from "@/db/schema/identity";
++import { issues } from "@/db/schema/issues";
++import { memberships, workspaces } from "@/db/schema/workspaces";
++import { seed } from "@/db/seed";
++import { SEED_IDS } from "@/db/seed-ids";
++import { newSessionValues } from "@/lib/auth/session";
++import { env } from "@/lib/env";
++import { createActiveUser, resetAuthDb } from "../auth/helpers";
++import { resetTestDatabase } from "../factories/database";
++
++const SEED_USER_IDS = [SEED_IDS.owner, SEED_IDS.member, SEED_IDS.viewer, SEED_IDS.admin].sort();
++
++async function emptyDatabase() {
++  await resetAuthDb(); // refuses anything but the test database
++  await resetTestDatabase(pool);
++}
++
++describe("demo reset", () => {
++  beforeEach(async () => {
++    env.DEMO_MODE = true;
++    await emptyDatabase();
++  });
++  afterEach(() => {
++    env.DEMO_MODE = false;
++  });
++
++  it("refuses when DEMO_MODE is off and leaves the data alone", async () => {
++    await seed();
++    env.DEMO_MODE = false;
++    await expect(resetDemo()).rejects.toBeInstanceOf(DemoResetRefusedError);
++    expect(await db.select({ id: workspaces.id }).from(workspaces)).toHaveLength(1);
++  });
++
++  it("refuses a database that has users but none of the demo accounts", async () => {
++    const { user } = await createActiveUser();
++    await expect(resetDemo()).rejects.toBeInstanceOf(DemoResetRefusedError);
++    expect(await db.select({ id: users.id }).from(users).where(eq(users.id, user.id))).toHaveLength(1);
++  });
++
++  it("restores the seeded state and removes everything visitors added", async () => {
++    await seed();
++
++    // What a demo day leaves behind: an edited issue, a deleted comment, a renamed user, another
++    // workspace with its own user, a session, a pending login code and a rate-limit counter.
++    await db.update(issues).set({ title: "Edited by a visitor" }).where(eq(issues.id, SEED_IDS.story));
++    await db.delete(comments).where(eq(comments.id, SEED_IDS.reply));
++    await db.delete(comments).where(eq(comments.id, SEED_IDS.comment));
++    await db.update(users).set({ name: "Renamed" }).where(eq(users.id, SEED_IDS.owner));
++    const visitor = await createActiveUser();
++    await db.insert(sessions).values(newSessionValues(SEED_IDS.owner).values);
++    await db.insert(loginCodes).values({
++      email: "owner@example.test",
++      codeHash: "x",
++      tokenHash: "y",
++      expiresAt: new Date(Date.now() + 60_000),
++    });
++    await db.insert(rateLimits).values({ key: "login:ip:test", count: 3, windowStart: new Date() });
++
++    await resetDemo();
++
++    const ws = await db.select({ id: workspaces.id }).from(workspaces);
++    expect(ws.map((row) => row.id)).toEqual([SEED_IDS.workspace]);
++    const userRows = await db.select({ id: users.id, name: users.name }).from(users);
++    expect(userRows.map((row) => row.id).sort()).toEqual(SEED_USER_IDS);
++    expect(userRows.find((row) => row.id === SEED_IDS.owner)?.name).toBe("Demo Owner");
++    expect(userRows.some((row) => row.id === visitor.user.id)).toBe(false);
++    const [story] = await db.select({ title: issues.title }).from(issues).where(eq(issues.id, SEED_IDS.story));
++    expect(story?.title).toBe("Set up the demo workspace");
++    expect(await db.select({ id: comments.id }).from(comments)).toHaveLength(2);
++    expect(await db.select({ id: memberships.userId }).from(memberships)).toHaveLength(3);
++    expect(await db.select().from(sessions)).toHaveLength(0);
++    expect(await db.select().from(loginCodes)).toHaveLength(0);
++    expect(await db.select().from(rateLimits)).toHaveLength(0);
++  });
++
++  it("can be run twice in a row and refills an empty database", async () => {
++    await resetDemo(); // empty database: nothing to protect, so it just seeds
++    await resetDemo();
++    expect(await db.select({ id: users.id }).from(users)).toHaveLength(4);
++  });
++});
++
++describe("describeTarget", () => {
++  it("keeps host, port and database, and drops credentials", () => {
++    expect(describeTarget("postgres://postgres:secret@db.internal:55432/app")).toBe("db.internal:55432/app");
++    expect(describeTarget("postgres://u:p@localhost/app")).toBe("localhost:5432/app");
++  });
++});
+-- 
+2.43.0
+
