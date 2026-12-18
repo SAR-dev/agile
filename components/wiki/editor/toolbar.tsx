@@ -11,17 +11,21 @@ import {
   Bold,
   Check,
   ChevronDown,
+  CircleDot,
   Code2,
   GitBranch,
   Highlighter,
   Image as ImageIcon,
+  Info,
   Italic,
   Link2,
   List,
+  ListCollapse,
   ListOrdered,
   ListTodo,
   Maximize2,
   Minimize2,
+  Minus,
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
@@ -48,7 +52,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AudioInsertButton } from "./audio-node";
+import { type EditorCapabilities, type EditorFeature, featureEnabled } from "./capabilities";
+import { insertCollapsible } from "./collapsible-node";
 import { insertDiagramBlock } from "./diagram-node";
+import type { IssueChipData } from "./issue-node";
 import { insertSketchBlock } from "./sketch-node";
 import { setDiagramInsertLabel, setSketchInsertLabel } from "./slash-menu";
 import { TableControls } from "./table-controls";
@@ -90,15 +97,20 @@ export function InsertDropdown({ editor, commands, children }: { editor: Editor;
   );
 }
 
-export type WikiToolbarProps = {
+export type EditorToolbarProps = {
   editor: Editor;
-  insertCommands: InsertCommand[];
+  /** What this surface can do; every control below is shown only when its feature is enabled. */
+  capabilities: EditorCapabilities;
+  /** Insertable blocks for the "+ Insert" menu. Omitted when the surface has no menu. */
+  insertCommands?: InsertCommand[];
   onUploadImage?: (file: File) => Promise<string | null>;
+  /** Opens the caller's issue picker for the `#` chip control. */
+  onPickIssue?: () => Promise<IssueChipData | null>;
   /** AI assist button; `onAiAssist` receives a snapshot of the editor text. */
   onAiAssist?: (currentText: string) => void;
   aiLabel?: string;
-  fullWidth: boolean;
-  onToggleFullWidth: () => void;
+  fullWidth?: boolean;
+  onToggleFullWidth?: () => void;
   treeOpen?: boolean;
   onToggleTree?: () => void;
   linkOpen: boolean;
@@ -106,22 +118,32 @@ export type WikiToolbarProps = {
   rightSlot?: React.ReactNode;
 };
 
-export function WikiToolbar({
+/**
+ * The one editor toolbar, used by wiki pages and issue descriptions alike.
+ * Capability-gated: a host that cannot upload, search issues or draft with AI
+ * simply does not see those controls, and narrow widths fall back to the
+ * overflow menus.
+ */
+export function EditorToolbar({
   editor,
-  insertCommands,
+  capabilities,
+  insertCommands = [],
   onUploadImage,
+  onPickIssue,
   onAiAssist,
   aiLabel,
-  fullWidth,
+  fullWidth = false,
   onToggleFullWidth,
   treeOpen,
   onToggleTree,
   linkOpen,
   onLinkOpenChange,
   rightSlot,
-}: WikiToolbarProps) {
+}: EditorToolbarProps) {
   const te = useTranslations("editor");
   const tc = useTranslations("common");
+  const enabled = (feature: EditorFeature) => featureEnabled(capabilities, feature);
+  const upload = enabled("image") ? onUploadImage : undefined;
   // Re-render on every transaction so `isActive` states stay current.
   useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber });
 
@@ -173,12 +195,16 @@ export function WikiToolbar({
       active: editor.isActive("orderedList"),
       onClick: () => editor.chain().focus().toggleOrderedList().run(),
     },
-    {
-      label: te("taskList"),
-      icon: ListTodo,
-      active: editor.isActive("taskList"),
-      onClick: () => editor.chain().focus().toggleTaskList().run(),
-    },
+    ...(enabled("taskList")
+      ? [
+          {
+            label: te("taskList"),
+            icon: ListTodo,
+            active: editor.isActive("taskList"),
+            onClick: () => editor.chain().focus().toggleTaskList().run(),
+          },
+        ]
+      : []),
   ];
 
   const insertTable = () => editor.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run();
@@ -229,15 +255,17 @@ export function WikiToolbar({
           >
             {te("normalText")}
           </DropdownMenuCheckboxItem>
-          <DropdownMenuCheckboxItem checked={isHeading(1)} onCheckedChange={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>
-            {te("heading1")}
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuCheckboxItem checked={isHeading(2)} onCheckedChange={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
-            {te("heading2")}
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuCheckboxItem checked={isHeading(3)} onCheckedChange={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>
-            {te("heading3")}
-          </DropdownMenuCheckboxItem>
+          {enabled("headings")
+            ? ([1, 2, 3] as const).map((level) => (
+                <DropdownMenuCheckboxItem
+                  key={level}
+                  checked={isHeading(level)}
+                  onCheckedChange={() => editor.chain().focus().toggleHeading({ level }).run()}
+                >
+                  {te(level === 1 ? "heading1" : level === 2 ? "heading2" : "heading3")}
+                </DropdownMenuCheckboxItem>
+              ))
+            : null}
           <DropdownMenuSeparator />
           <DropdownMenuCheckboxItem
             checked={editor.isActive("blockquote")}
@@ -262,13 +290,15 @@ export function WikiToolbar({
       <ToolButton label={te("italic")} active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
         <Italic className="size-4" />
       </ToolButton>
-      <ToolButton
-        label={te("underline")}
-        active={editor.isActive("underline")}
-        onClick={() => editor.chain().focus().toggleUnderline().run()}
-      >
-        <Underline className="size-4" />
-      </ToolButton>
+      {enabled("underline") ? (
+        <ToolButton
+          label={te("underline")}
+          active={editor.isActive("underline")}
+          onClick={() => editor.chain().focus().toggleUnderline().run()}
+        >
+          <Underline className="size-4" />
+        </ToolButton>
+      ) : null}
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -285,31 +315,39 @@ export function WikiToolbar({
             <Code2 className="size-4" /> {te("inlineCode")}
             {editor.isActive("code") ? <Check className="size-4 ml-auto" /> : null}
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          {(
-            [
-              ["left", AlignLeft, te("alignLeft")],
-              ["center", AlignCenter, te("alignCenter")],
-              ["right", AlignRight, te("alignRight")],
-              ["justify", AlignJustify, te("alignJustify")],
-            ] as const
-          ).map(([align, Icon, label]) => (
-            <DropdownMenuItem key={align} onSelect={() => editor.chain().focus().setTextAlign(align).run()}>
-              <Icon className="size-4" /> {label}
-              {currentAlign === align ? <Check className="size-4 ml-auto" /> : null}
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-          {HIGHLIGHT_COLORS.map(({ color, label }) => (
-            <DropdownMenuItem key={color} onSelect={() => editor.chain().focus().toggleHighlight({ color }).run()}>
-              <span aria-hidden="true" className="size-4 rounded-sm border border-border" style={{ backgroundColor: color }} />
-              {te(label)}
-              {editor.isActive("highlight", { color }) ? <Check className="size-4 ml-auto" /> : null}
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuItem onSelect={() => editor.chain().focus().unsetHighlight().run()}>
-            <Highlighter className="size-4" /> {te("clearHighlight")}
-          </DropdownMenuItem>
+          {enabled("alignment") ? (
+            <>
+              <DropdownMenuSeparator />
+              {(
+                [
+                  ["left", AlignLeft, te("alignLeft")],
+                  ["center", AlignCenter, te("alignCenter")],
+                  ["right", AlignRight, te("alignRight")],
+                  ["justify", AlignJustify, te("alignJustify")],
+                ] as const
+              ).map(([align, Icon, label]) => (
+                <DropdownMenuItem key={align} onSelect={() => editor.chain().focus().setTextAlign(align).run()}>
+                  <Icon className="size-4" /> {label}
+                  {currentAlign === align ? <Check className="size-4 ml-auto" /> : null}
+                </DropdownMenuItem>
+              ))}
+            </>
+          ) : null}
+          {enabled("highlight") ? (
+            <>
+              <DropdownMenuSeparator />
+              {HIGHLIGHT_COLORS.map(({ color, label }) => (
+                <DropdownMenuItem key={color} onSelect={() => editor.chain().focus().toggleHighlight({ color }).run()}>
+                  <span aria-hidden="true" className="size-4 rounded-sm border border-border" style={{ backgroundColor: color }} />
+                  {te(label)}
+                  {editor.isActive("highlight", { color }) ? <Check className="size-4 ml-auto" /> : null}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuItem onSelect={() => editor.chain().focus().unsetHighlight().run()}>
+                <Highlighter className="size-4" /> {te("clearHighlight")}
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -325,11 +363,47 @@ export function WikiToolbar({
             </ToolButton>
           );
         })}
-        {editor.isActive("table") ? null : (
+        {enabled("table") && !editor.isActive("table") ? (
           <ToolButton label={te("insertTable")} onClick={insertTable}>
             <Table2 className="size-4" />
           </ToolButton>
-        )}
+        ) : null}
+        {enabled("divider") ? (
+          <ToolButton label={te("insertDivider")} onClick={() => editor.chain().focus().setHorizontalRule().run()}>
+            <Minus className="size-4" />
+          </ToolButton>
+        ) : null}
+        {enabled("panel") ? (
+          <ToolButton
+            label={te("insertPanel")}
+            onClick={() =>
+              editor
+                .chain()
+                .focus()
+                .insertContent({ type: "panel", attrs: { kind: "info" }, content: [{ type: "paragraph" }] })
+                .run()
+            }
+          >
+            <Info className="size-4" />
+          </ToolButton>
+        ) : null}
+        {enabled("collapsible") ? (
+          <ToolButton label={te("insertCollapsible")} onClick={() => insertCollapsible(editor)}>
+            <ListCollapse className="size-4" />
+          </ToolButton>
+        ) : null}
+        {enabled("issueChip") && onPickIssue ? (
+          <ToolButton
+            label={te("insertIssue")}
+            onClick={() =>
+              void onPickIssue().then((chip) => {
+                if (chip) editor.chain().focus().insertContent({ type: "issue", attrs: chip }).run();
+              })
+            }
+          >
+            <CircleDot className="size-4" />
+          </ToolButton>
+        ) : null}
       </span>
       {editor.isActive("table") ? <TableControls editor={editor} /> : null}
 
@@ -350,11 +424,11 @@ export function WikiToolbar({
                 </DropdownMenuItem>
               );
             })}
-            {editor.isActive("table") ? null : (
+            {enabled("table") && !editor.isActive("table") ? (
               <DropdownMenuItem onSelect={insertTable}>
                 <Table2 className="size-4" /> {te("insertTable")}
               </DropdownMenuItem>
-            )}
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       </span>
@@ -404,14 +478,18 @@ export function WikiToolbar({
         </PopoverContent>
       </Popover>
 
-      {onUploadImage ? (
+      {upload ? (
         <>
-          <ToolButton label={te("diagramInsert")} onClick={() => void insertDiagram()}>
-            <GitBranch className="size-4" />
-          </ToolButton>
-          <ToolButton label={te("sketchInsert")} onClick={() => insertSketchBlock(editor)}>
-            <PenTool className="size-4" />
-          </ToolButton>
+          {enabled("diagram") ? (
+            <ToolButton label={te("diagramInsert")} onClick={() => void insertDiagram()}>
+              <GitBranch className="size-4" />
+            </ToolButton>
+          ) : null}
+          {enabled("sketch") ? (
+            <ToolButton label={te("sketchInsert")} onClick={() => insertSketchBlock(editor)}>
+              <PenTool className="size-4" />
+            </ToolButton>
+          ) : null}
           <ToolButton label={te("insertImage")} onClick={() => imageInputRef.current?.click()}>
             <ImageIcon className="size-4" />
           </ToolButton>
@@ -428,26 +506,30 @@ export function WikiToolbar({
               event.target.value = "";
             }}
           />
-          <VideoInsertButton editor={editor} upload={onUploadImage} />
-          <AudioInsertButton editor={editor} upload={onUploadImage} />
+          {enabled("video") ? <VideoInsertButton editor={editor} upload={upload} /> : null}
+          {enabled("audio") ? <AudioInsertButton editor={editor} upload={upload} /> : null}
         </>
       ) : null}
 
-      <InsertDropdown editor={editor} commands={insertCommands}>
-        <Button type="button" size="sm" variant="subtle" className="ml-1 h-7 gap-1">
-          <Plus className="size-4" /> {te("insert")} <ChevronDown className="size-4" />
-        </Button>
-      </InsertDropdown>
+      {insertCommands.length > 0 ? (
+        <InsertDropdown editor={editor} commands={insertCommands}>
+          <Button type="button" size="sm" variant="subtle" className="ml-1 h-7 gap-1">
+            <Plus className="size-4" /> {te("insert")} <ChevronDown className="size-4" />
+          </Button>
+        </InsertDropdown>
+      ) : null}
 
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-        {onAiAssist ? (
+        {enabled("aiDraft") && onAiAssist ? (
           <ToolButton label={aiLabel ?? te("toolbar")} onClick={() => onAiAssist(editor.getText())}>
             <Sparkles className="size-4" />
           </ToolButton>
         ) : null}
-        <ToolButton label={te("fullWidth")} active={fullWidth} onClick={onToggleFullWidth} aria-pressed={fullWidth}>
-          {fullWidth ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-        </ToolButton>
+        {onToggleFullWidth ? (
+          <ToolButton label={te("fullWidth")} active={fullWidth} onClick={onToggleFullWidth} aria-pressed={fullWidth}>
+            {fullWidth ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          </ToolButton>
+        ) : null}
         {rightSlot}
       </div>
     </div>

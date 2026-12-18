@@ -35,7 +35,7 @@ import { createIssueSuggestion, type SearchIssues } from "./issue-suggest";
 import { createMentionSuggestion, type SearchMembers } from "./mention-suggest";
 import { createSlashSuggestion } from "./slash-menu";
 import { ToolButton } from "./tool-button";
-import { type InsertCommand, InsertDropdown, WikiToolbar } from "./toolbar";
+import { EditorToolbar, type InsertCommand, InsertDropdown } from "./toolbar";
 import { type UseWikiEditorOptions, useWikiEditor } from "./use-wiki-editor";
 import { pickAndInsertVideos } from "./video-node";
 
@@ -274,10 +274,12 @@ export function PageEditor({
 
   return (
     <div data-slot="page-editor" className={cn("flex min-w-0 flex-col", className)}>
-      <WikiToolbar
+      <EditorToolbar
         editor={editor}
+        capabilities={resolved}
         insertCommands={insertCommands}
         onUploadImage={onUploadImage}
+        onPickIssue={onPickIssue}
         onAiAssist={onAiAssist}
         aiLabel={aiLabel}
         fullWidth={fullWidth}
