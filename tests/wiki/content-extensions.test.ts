@@ -2,6 +2,7 @@ import { getSchema } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 import { contentExtensions } from "@/components/wiki/editor/content-extensions";
 import { commentExtensions, editorExtensions } from "@/components/wiki/editor/extensions";
+import { COMMENT_MARK_TYPES, COMMENT_NODE_TYPES } from "@/lib/comments/rich-text";
 
 /**
  * The server rendering list and the editor list must describe the same
@@ -31,5 +32,11 @@ describe("contentExtensions vs editorExtensions schema parity", () => {
     for (const kept of ["image", "codeBlock", "issue", "blockquote"]) {
       expect(comment.nodes[kept], kept).toBeDefined();
     }
+  });
+
+  it("matches the server's comment allow-list exactly, so the editor never offers what a save would reject", () => {
+    const comment = getSchema(commentExtensions(""));
+    expect(Object.keys(comment.nodes).sort()).toEqual([...COMMENT_NODE_TYPES].sort());
+    expect(Object.keys(comment.marks).sort()).toEqual([...COMMENT_MARK_TYPES].sort());
   });
 });

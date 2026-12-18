@@ -63,6 +63,15 @@ export function checkCommentJson(value: unknown): string | null {
   return checkContentJson(value, { label: "Comment" }) ?? checkSubset(value);
 }
 
+/** `PROJ-12` for a well-formed issue chip node (key upper-cased, as the chip node does on parse), otherwise an empty string. */
+export function issueChipKey(node: Record<string, unknown>): string {
+  const attrs = isPlainObject(node.attrs) ? node.attrs : {};
+  const { projectKey, number } = attrs;
+  if (typeof projectKey !== "string" || !/^[A-Za-z][A-Za-z0-9]{0,9}$/.test(projectKey)) return "";
+  if (typeof number !== "number" || !Number.isInteger(number) || number < 1) return "";
+  return `${projectKey.toUpperCase()}-${number}`;
+}
+
 /** Whether a document has any visible content (text, an inline image or an issue chip). */
 export function hasCommentContent(doc: unknown): boolean {
   if (!isPlainObject(doc) || !Array.isArray(doc.content)) return false;
@@ -87,6 +96,9 @@ export function plainTextFromCommentJson(doc: unknown): string {
     if (node.type === "text" && typeof node.text === "string") return node.text;
     if (node.type === "hardBreak") return "\n";
     if (node.type === "image") return "";
+    // An issue chip is an atom with no text child; keep its key so the stored
+    // text (search, notifications, emails) still says which issue was linked.
+    if (node.type === "issue") return issueChipKey(node);
     return Array.isArray(node.content) ? node.content.map(inlineText).join("") : "";
   };
   const walkBlock = (node: unknown): void => {
