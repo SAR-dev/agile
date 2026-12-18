@@ -3217,8 +3217,6 @@
   "showcase": {
     "title": "Component showcase",
     "subtitle": "Warm Paper design system. Review here before building pages.",
-    "groupLabel": "Showcase groups",
-    "groupAll": "All",
     "groupFoundations": "Foundations",
     "groupIssues": "Issues",
     "groupBoard": "Board & planning",
@@ -3692,6 +3690,8 @@
     },
     "onThisPage": "On this page",
     "jumpToSection": "Jump to section",
+    "searchSections": "Search sections",
+    "noSectionMatches": "No sections match.",
     "lozengesNav": "Lozenges & meta",
     "ganttTitle": "Gantt roadmap",
     "ganttNav": "Gantt",

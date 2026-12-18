@@ -3217,8 +3217,6 @@
   "showcase": {
     "title": "コンポーネントショーケース",
     "subtitle": "Warm Paperデザインシステム。ページを作る前にここで確認してください。",
-    "groupLabel": "ショーケースのグループ",
-    "groupAll": "すべて",
     "groupFoundations": "基盤",
     "groupIssues": "課題",
     "groupBoard": "ボードと計画",
@@ -3692,6 +3690,8 @@
     },
     "onThisPage": "このページの内容",
     "jumpToSection": "セクションへ移動",
+    "searchSections": "セクションを検索",
+    "noSectionMatches": "一致するセクションがありません。",
     "lozengesNav": "ロゼンジとメタ",
     "ganttTitle": "ガントロードマップ",
     "ganttNav": "ガント",

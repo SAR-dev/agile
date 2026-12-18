@@ -91,7 +91,7 @@ Per `docs/architecture.md`, UI changes start in the `/showcase` catalogue (`app/
 
 - Add strings to both `messages/en.json` and `messages/ja.json`, and make sure the namespace is in `SHOWCASE_NAMESPACES`.
 - Use the `Section` wrapper with a short `nav` label so the side nav stays readable.
-- Declare a `group` (one of the nine ids in `app/showcase/groups.ts`) so the chip bar can filter the page: sections outside the active group render nothing, and the DOM-discovered nav and jump-to select scope themselves automatically.
+- Declare a `group` (one of the nine ids in `app/showcase/groups.ts`) so the side nav lists the section under that group's heading (groups in the order of `SHOWCASE_GROUPS`). The nav's search box narrows the list by section or group name, and the mobile jump-to select is grouped the same way; the page itself always shows every section.
 - Pass the no-horizontal-overflow check at 390px and 1280px (see `e2e/showcase-overflow.spec.ts`; wide content scrolls inside its own container).
 - Where a component has adjustable props, add a playground next to its gallery (`app/showcase/playground-demos.tsx`, built with `defineControls` from `app/showcase/playground.tsx`). Playgrounds are optional per component and never replace the static gallery. The page is public: demo data only, and text controls only change the preview.
 
