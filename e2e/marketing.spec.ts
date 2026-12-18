@@ -103,13 +103,13 @@ test("the top-bar sign-out button ends the session", async ({ context, page, bas
   await expect(page).toHaveURL(/\/login/);
 });
 
-test("the workspace shell icon and workspace name link back to the root page", async ({ context, page, baseURL }) => {
+test("the workspace shell icon and workspace name link back to the workspace home", async ({ context, page, baseURL }) => {
   await signInAs(context, baseURL ?? "http://localhost:4000", "owner@example.test");
   await page.goto("/w/demo");
-  // Top bar: the first breadcrumb segment (workspace name) links to root.
-  await expect(page.getByRole("banner").getByRole("link").first()).toHaveAttribute("href", "/");
-  // Rail tile (top-left icon) links to root too.
-  expect(await page.locator('a[href="/"]').count()).toBeGreaterThanOrEqual(2);
+  // Top bar: the first breadcrumb segment (workspace name) links to the workspace home.
+  await expect(page.getByRole("banner").getByRole("link").first()).toHaveAttribute("href", "/w/demo");
+  // Rail tile (top-left icon) links to the workspace home too.
+  expect(await page.locator('a[href="/w/demo"]').count()).toBeGreaterThanOrEqual(2);
   await page.getByRole("banner").getByRole("link").first().click();
-  await expect(page).toHaveURL(/\/w(\/|$)/);
+  await expect(page).toHaveURL(/\/w\/demo(\/|$)/);
 });

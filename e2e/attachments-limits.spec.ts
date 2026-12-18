@@ -15,7 +15,7 @@ test("E7: files over 25 MB are rejected before upload", async ({ page }) => {
     mimeType: "application/octet-stream",
     buffer: Buffer.alloc(26 * 1024 * 1024, 1),
   });
-  await expect(page.getByRole("alert").filter({ hasText: /over the 25 MB limit/ })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: /25 MB or smaller/ })).toBeVisible();
   await expect(page.getByText("Uploaded", { exact: true })).toHaveCount(0);
 });
 

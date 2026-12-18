@@ -54,7 +54,11 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
     const issueKey = asText(notification.issueKey);
     return {
       id: notification.id,
-      actor: { id: asText(notification.actor?.id), name: asText(notification.actor?.name) || t("someone") },
+      actor: {
+        id: asText(notification.actor?.id),
+        name: asText(notification.actor?.name) || t("someone"),
+        src: typeof notification.actor?.src === "string" ? notification.actor.src : null,
+      },
       type: asText(notification.type),
       kind: asText(notification.kind),
       issueKey,

@@ -37,24 +37,37 @@ export const LinkEmbedNodeBase = Node.create({
       },
       title: {
         default: "",
-        parseHTML: (element) => element.querySelector(".wiki-link-embed-title")?.textContent ?? "",
+        parseHTML: (element) => (element.querySelector(".wiki-link-embed-title")?.textContent ?? "").slice(0, 300),
         renderHTML: () => ({}),
       },
       description: {
         default: "",
-        parseHTML: (element) => element.querySelector(".wiki-link-embed-desc")?.textContent ?? "",
+        parseHTML: (element) => (element.querySelector(".wiki-link-embed-desc")?.textContent ?? "").slice(0, 1000),
         renderHTML: () => ({}),
       },
       image: {
         default: null,
-        parseHTML: (element) => element.querySelector("img")?.getAttribute("src") ?? null,
+        parseHTML: (element) => {
+          const src = element.querySelector("img")?.getAttribute("src") ?? "";
+          return /^https?:\/\//i.test(src) && src.length <= 2048 ? src : null;
+        },
         renderHTML: () => ({}),
       },
     };
   },
 
   parseHTML() {
-    return [{ tag: "div[data-link-embed]" }];
+    return [
+      {
+        tag: "div[data-link-embed]",
+        // Malformed markup stays plain text instead of an atom that fails validation on save.
+        getAttrs: (element) => {
+          const url = element.getAttribute("data-url") ?? "";
+          if (url.length > 2048 || !/^https?:\/\/[^/]+/i.test(url) || /:\/\/(?:[^/?#]*@)/.test(url)) return false;
+          return { url };
+        },
+      },
+    ];
   },
 
   renderHTML({ node }) {

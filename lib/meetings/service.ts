@@ -13,6 +13,7 @@ import { validateRefs } from "@/lib/issues/validate";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan, can, isProjectLead } from "@/lib/permissions/can";
+import { avatarUrlFor } from "@/lib/profile/avatar";
 import * as projectService from "@/lib/projects/service";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
@@ -93,7 +94,7 @@ async function loadAttendees(workspaceId: string, meetingIds: readonly string[])
   if (meetingIds.length === 0) return out;
   // Re-validated on read: attendees who left the workspace (or were deactivated) drop out.
   const rows = await db
-    .select({ meetingId: meetingAttendees.meetingId, id: U.id, name: U.name })
+    .select({ meetingId: meetingAttendees.meetingId, id: U.id, name: U.name, avatarKey: U.avatarKey })
     .from(meetingAttendees)
     .innerJoin(U, and(eq(meetingAttendees.userId, U.id), isNull(U.deactivatedAt)))
     .innerJoin(meetings, eq(meetingAttendees.meetingId, meetings.id))
@@ -103,7 +104,7 @@ async function loadAttendees(workspaceId: string, meetingIds: readonly string[])
     .orderBy(asc(U.name));
   for (const row of rows) {
     const list = out.get(row.meetingId) ?? [];
-    list.push({ id: row.id, name: row.name });
+    list.push({ id: row.id, name: row.name, avatarUrl: avatarUrlFor(row) });
     out.set(row.meetingId, list);
   }
   return out;
@@ -408,6 +409,7 @@ export async function getMeeting(
       label: meetingActionItems.label,
       assigneeId: meetingActionItems.assigneeId,
       assigneeName: U.name,
+      assigneeAvatarKey: U.avatarKey,
       dueDate: meetingActionItems.dueDate,
       rank: meetingActionItems.rank,
       issueId: meetingActionItems.issueId,
@@ -432,7 +434,14 @@ export async function getMeeting(
     actionItems: itemRows.map((item) => ({
       id: item.id,
       label: item.label,
-      assignee: item.assigneeId && item.assigneeName ? { id: item.assigneeId, name: item.assigneeName } : null,
+      assignee:
+        item.assigneeId && item.assigneeName
+          ? {
+              id: item.assigneeId,
+              name: item.assigneeName,
+              avatarUrl: avatarUrlFor({ id: item.assigneeId, avatarKey: item.assigneeAvatarKey }),
+            }
+          : null,
       dueDate: item.dueDate,
       rank: item.rank,
       issue:

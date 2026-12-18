@@ -99,7 +99,7 @@ test("a posted comment appears at the top without a reload", async ({ page }) =>
   await page.goto("/w/demo/issues/DEMO-2");
   await page.waitForLoadState("networkidle");
   const body = `paging-posted-${Date.now()}`;
-  await page.getByPlaceholder("Leave a comment…").fill(body);
+  await page.getByLabel("Write a comment").fill(body);
   await page.getByRole("button", { name: "Comment", exact: true }).click();
   await expect(page.getByText(body)).toBeVisible();
 });

@@ -73,7 +73,7 @@ export function WikiPageCommentThread({
 
   return (
     <div className={cn("flex gap-2", depth > 0 && "ml-8")}>
-      <UserAvatar id={comment.authorId} name={comment.author} className="size-6" />
+      <UserAvatar id={comment.authorId} name={comment.author} src={comment.authorAvatarUrl} className="size-6" />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-xs font-medium">
           {comment.author}

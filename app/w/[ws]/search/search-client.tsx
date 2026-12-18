@@ -49,7 +49,7 @@ type IssueResult = {
   status: string;
   statusName: string;
   category: StatusCategory;
-  assignee: { id: string; name: string } | null;
+  assignee: { id: string; name: string; avatarUrl?: string | null } | null;
   projectName: string;
 };
 type PageResult = {
@@ -133,7 +133,7 @@ function IssueResults({ results, base }: { results: IssueResult[]; base: string 
           </div>
           <StatusLozenge category={result.category} label={result.statusName} />
           {result.assignee ? (
-            <UserAvatar name={result.assignee.name} id={result.assignee.id} className="size-6" />
+            <UserAvatar name={result.assignee.name} id={result.assignee.id} src={result.assignee.avatarUrl} className="size-6" />
           ) : (
             <span className="w-6 text-center text-xs text-muted-foreground">—</span>
           )}

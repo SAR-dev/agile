@@ -32,6 +32,7 @@ test("D15: an owner-minted read token lists projects, cannot write, and dies on 
 
   const row = page.locator("div").filter({ hasText: tokenName }).last();
   await row.getByRole("button", { name: "Revoke" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
   await expect(page.getByText("Token revoked")).toBeVisible();
 
   const after = await page.request.get("/api/v1/workspaces/demo/projects", { headers });

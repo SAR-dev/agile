@@ -40,6 +40,7 @@ export default async function WikiPageHistory({
     savedAt: formatDateTime(version.createdAt, locale),
     authorId: version.authorId,
     author: version.author,
+    authorAvatarUrl: version.authorAvatarUrl ?? null,
     summary: version.message ?? undefined,
     current: index === 0,
   }));

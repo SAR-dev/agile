@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { assistPageSummaryAction } from "@/app/actions/ai";
+import { searchLinkableIssuesAction } from "@/app/actions/issues";
 import {
   createTemplateFromPageAction,
   discardDraftAction,
@@ -34,8 +35,10 @@ import { Label } from "@/components/ui/label";
 import { ConflictBanner } from "@/components/wiki/conflict-banner";
 import { DraftSavedIndicator, type DraftSaveState } from "@/components/wiki/draft-saved-indicator";
 import type { IssueChipData } from "@/components/wiki/editor/issue-node";
+import { chipStatusFromCategory } from "@/components/wiki/editor/issue-node-base";
 import { IssuePicker } from "@/components/wiki/editor/issue-picker";
 import { PageEditor } from "@/components/wiki/editor/page-editor";
+import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
 import type { TreePage } from "@/components/wiki/space-tree-client";
 import { SpaceTreeClient } from "@/components/wiki/space-tree-client";
 import { TemplatePicker, type WikiTemplate } from "@/components/wiki/template-picker";
@@ -93,6 +96,20 @@ export function PageEditorClient(props: PageEditorClientProps) {
         setIssuePickerOpen(true);
       }),
     [],
+  );
+  const searchMembers = useMemberSearch(workspaceId);
+  const searchIssues = React.useCallback(
+    async (query: string): Promise<IssueChipData[]> => {
+      const result = await searchLinkableIssuesAction({ workspaceId, query });
+      if (!result.ok) return [];
+      return result.data.map((issue) => ({
+        projectKey: issue.projectKey,
+        number: issue.number,
+        title: issue.title,
+        status: chipStatusFromCategory(issue.category),
+      }));
+    },
+    [workspaceId],
   );
   const settleIssuePicker = (chip: IssueChipData | null) => {
     issuePickerResolve.current?.(chip);
@@ -322,6 +339,8 @@ export function PageEditorClient(props: PageEditorClientProps) {
           }
         }}
         onPickIssue={pickIssue}
+        onSearchIssues={searchIssues}
+        onSearchMembers={searchMembers}
         onFetchLinkEmbed={async (url) => {
           const result = await fetchLinkEmbedAction({ url });
           if (!result.ok) {

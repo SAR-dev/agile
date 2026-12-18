@@ -87,9 +87,14 @@ test("H6: profile name and timezone persist, avatar input validates type and siz
     await page.getByLabel("Choose a profile photo").setInputFiles({
       name: "ok.png",
       mimeType: "image/png",
-      buffer: Buffer.from("89504e470d0a1a0a", "hex"),
+      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWmjNAAAAABJRU5ErkJggg==", "base64"),
     });
-    await expect(page.getByText("Photo updated in this prototype")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Crop photo" })).toBeVisible();
+    await page.getByRole("button", { name: "Use photo" }).click();
+    await expect(page.getByText("Photo updated", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByAltText(`${renamed} profile photo`)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Remove/ })).toBeVisible();
   } finally {
     await user.context.close();
   }
@@ -114,6 +119,7 @@ test("H7: sessions table marks the current device and revoking another session s
       .filter({ has: page.getByRole("button", { name: /^Revoke session on / }) })
       .first();
     await otherRow.getByRole("button", { name: /^Revoke session on / }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
     await expect(page.getByText("Session revoked")).toBeVisible();
     await expect(table.getByRole("button", { name: /^Revoke session on / })).toHaveCount(0);
 

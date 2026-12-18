@@ -11,6 +11,7 @@ import { ValidationError } from "@/lib/errors";
 import { ms } from "@/lib/issues/cursor-sql";
 import { cursorFromRow, decodeIssueCursor, encodeIssueCursor, type IssueSort, parseIssueSort } from "@/lib/issues/pagination";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { formatIssueKey } from "@/lib/utils";
 import { buildPagePaths } from "@/lib/wiki/paths";
 import { verificationStateFor } from "@/lib/wiki/verification-state";
@@ -60,7 +61,7 @@ export type IssueHit = {
   type: string;
   typeName: string;
   typeColor: string;
-  assignee: { id: string; name: string } | null;
+  assignee: { id: string; name: string; avatarUrl?: string | null } | null;
   projectName: string;
   snippet: string;
   /** Highlight segmentation of `snippet` for the query's free-text terms (plain text parts). */
@@ -318,6 +319,7 @@ export async function globalSearch(
         projectKey: P.key,
         projectName: P.name,
         assigneeName: U.name,
+        assigneeAvatarKey: U.avatarKey,
       })
       .from(I)
       .innerJoin(P, eq(I.projectId, P.id))
@@ -436,7 +438,10 @@ export async function globalSearch(
         type: row.type,
         typeName: row.typeName,
         typeColor: row.typeColor,
-        assignee: row.assigneeId && row.assigneeName ? { id: row.assigneeId, name: row.assigneeName } : null,
+        assignee:
+          row.assigneeId && row.assigneeName
+            ? { id: row.assigneeId, name: row.assigneeName, avatarUrl: avatarSrc(row.assigneeId, row.assigneeAvatarKey) }
+            : null,
         projectName: row.projectName,
         snippet,
         snippetParts: snippetPartsOf(snippet, terms),

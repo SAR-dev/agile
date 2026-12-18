@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageEditor } from "@/components/wiki/editor/page-editor";
+import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
 import { plainEditorJson } from "@/lib/editor/plain-json";
 import type { EditorJson } from "@/lib/issues/description";
 
@@ -23,6 +24,7 @@ type TemplateEditorClientProps = {
 
 /** Author a workspace template with the page editor and save it explicitly. */
 export function TemplateEditorClient({ workspaceId, backHref, template }: TemplateEditorClientProps) {
+  const searchMembers = useMemberSearch(workspaceId);
   const router = useRouter();
   const t = useTranslations("spaceSettings");
   const tc = useTranslations("common");
@@ -113,6 +115,7 @@ export function TemplateEditorClient({ workspaceId, backHref, template }: Templa
         </div>
       </div>
       <PageEditor
+        onSearchMembers={searchMembers}
         editable={!saving}
         content={(template.contentJson ?? undefined) as EditorJson | undefined}
         onReady={(current) => {

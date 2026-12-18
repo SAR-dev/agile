@@ -14,7 +14,7 @@ import {
   type VideoContext,
   type VideoProcessingSettings,
   videoPresetSchema,
-} from "@/lib/videos/policy";
+} from "@/lib/videos/context";
 import { useAdminAction } from "../../use-admin-action";
 
 type Contexts = Record<VideoContext, ContextVideoPolicy>;

@@ -59,9 +59,9 @@ test("E1/E2/E3: primary lead grants the lead role only on restricted projects, t
 
   // With a second lead in place the demotion succeeds and clears the pointer.
   await setRole(page, "Demo Viewer", "Lead");
-  await expect(page.getByText("Project member updated")).toBeVisible();
+  await expect(page.getByText("Project member updated").first()).toBeVisible();
   await setRole(page, "Demo Member", "Member");
-  await expect(page.getByText("Project member updated")).toBeVisible();
+  await expect(page.getByText("Project member updated").first()).toBeVisible();
   await expect(roleSelect(page, "Demo Member")).toContainText("Member");
   await expect(page.getByText("Primary lead", { exact: true })).toHaveCount(0);
   await expect(page.locator("li", { hasText: "Demo Member" }).first()).toContainText("Lead → Member");

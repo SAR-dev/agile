@@ -3,13 +3,17 @@ import { Image } from "@tiptap/extension-image";
 import { TableKit } from "@tiptap/extension-table";
 import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
+import { TextAlign } from "@tiptap/extension-text-align";
 import StarterKit from "@tiptap/starter-kit";
 import { AudioNodeBase } from "./audio-node-base";
 import { CollapsibleNodeBase } from "./collapsible-node-base";
 import { DiagramNodeBase } from "./diagram-node-base";
+import { SafeHighlight } from "./highlight";
 import { IssueNodeBase } from "./issue-node-base";
 import { LinkEmbedNodeBase } from "./link-embed-node-base";
+import { MentionNodeBase } from "./mention-node-base";
 import { Panel } from "./panel";
+import { SafeTableCell, SafeTableHeader } from "./safe-table";
 import { SketchNodeBase } from "./sketch-node-base";
 import { VideoNodeBase } from "./video-node-base";
 
@@ -24,10 +28,15 @@ export const contentExtensions: Extensions = [
   StarterKit,
   TaskList,
   TaskItem.configure({ nested: true }),
-  TableKit,
+  TableKit.configure({ tableCell: false, tableHeader: false }),
+  SafeTableCell,
+  SafeTableHeader,
+  SafeHighlight,
+  TextAlign.configure({ types: ["heading", "paragraph"], defaultAlignment: undefined }),
   Image,
   Panel,
   IssueNodeBase,
+  MentionNodeBase,
   LinkEmbedNodeBase,
   DiagramNodeBase,
   SketchNodeBase,

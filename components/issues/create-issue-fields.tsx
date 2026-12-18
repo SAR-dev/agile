@@ -8,6 +8,7 @@ import type { Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
 import { namedCopy, screenshotFileName } from "@/lib/attachments/upload-client";
 import { CustomFieldInput } from "./custom-field-input";
 import { AssigneePicker, ParentPicker, SprintPicker } from "./pickers/entity-pickers";
@@ -27,6 +28,7 @@ const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell")
 
 export type CreateIssueFieldsProps = {
   id: string;
+  workspaceId?: string;
   projectKey: string;
   onKeyChange: (value: string) => void;
   type: string;
@@ -166,6 +168,7 @@ export function CreateIssueExtraFields(props: {
 }
 
 export function CreateIssueFields(props: CreateIssueFieldsProps) {
+  const searchMembers = useMemberSearch(props.workspaceId ?? "");
   const t = useTranslations("issues");
   const te = useTranslations("enums");
   const {
@@ -306,6 +309,7 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
             editorRef.current = editor;
           }}
           onChange={onDescriptionChange}
+          onSearchMembers={props.workspaceId ? searchMembers : undefined}
           onUploadImage={async (file) => {
             // No issue yet to upload to: the image becomes a staged attachment.
             onAddFiles([namedCopy(file, screenshotFileName(new Date()))]);

@@ -32,6 +32,7 @@ export default async function SpaceSettingsPage({ params }: { params: Promise<{ 
     id: member.userId,
     name: member.name,
     email: member.email,
+    avatarUrl: member.avatarUrl ?? null,
     role: memberRole(member.access),
   }));
 

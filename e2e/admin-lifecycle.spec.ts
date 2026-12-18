@@ -72,6 +72,7 @@ test("I3: deactivating a user revokes sessions and blocks login; reactivating re
       const adminPage = await adminContext.newPage();
       const row = await searchUser(adminPage, email);
       await row.getByRole("button", { name: "Deactivate", exact: true }).click();
+      await adminPage.getByRole("alertdialog").getByRole("button", { name: "Deactivate" }).click();
       await expect(row.getByText("Deactivated")).toBeVisible();
 
       await targetPage.goto("/w/demo");
@@ -306,6 +307,7 @@ test("I3b: a deactivated user cannot sign in by code or magic link and their API
     const adminPage = await adminContext.newPage();
     const row = await searchUser(adminPage, email);
     await row.getByRole("button", { name: "Deactivate", exact: true }).click();
+    await adminPage.getByRole("alertdialog").getByRole("button", { name: "Deactivate" }).click();
     await expect(row.getByText("Deactivated")).toBeVisible();
 
     // Email-code sign-in is refused (no user found) and sets no session cookie.

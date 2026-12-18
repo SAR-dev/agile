@@ -60,6 +60,7 @@ test("C1: setting a page owner and marking verified shows badges; clearing resto
   await expect(badge(page)).toContainText(/Checked/);
 
   await moreAction(page, "Clear verification");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Clear verification" }).click();
   await expect(page.getByText("Verification cleared")).toBeVisible();
   await expect(badge(page)).toContainText("Unverified");
   await expect(badge(page)).toContainText("Owner: Demo Member");

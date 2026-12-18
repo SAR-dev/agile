@@ -166,6 +166,7 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
                 excerpt={page.excerpt}
                 author={page.author}
                 authorId={page.authorId}
+                authorAvatarUrl={page.authorAvatarUrl}
                 updatedAt={page.updated}
                 onOpen={() => openPage(page.id)}
               />

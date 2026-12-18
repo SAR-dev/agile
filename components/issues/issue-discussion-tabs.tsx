@@ -44,6 +44,9 @@ export function IssueDiscussionTabs({
       </TabsList>
       <TabsContent value="comments" className="pt-3">
         <CommentThread
+          // Local thread state (posted roots, paging cursor) belongs to one issue:
+          // remount when navigation reuses this route for a different issue.
+          key={issueId}
           comments={comments}
           workspaceId={workspaceId}
           issueKey={issueKey}

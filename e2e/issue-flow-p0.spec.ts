@@ -6,8 +6,11 @@ test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
 });
 
+/** The issue description editor; the comment composer also renders a .ProseMirror. */
+const descriptionEditor = (page: Page) => page.locator('[data-slot="editor-shell"] .ProseMirror');
+
 async function pasteHtml(page: Page, html: string): Promise<void> {
-  await page.locator(".ProseMirror").evaluate((element, markup) => {
+  await descriptionEditor(page).evaluate((element, markup) => {
     const data = new DataTransfer();
     data.setData("text/html", markup);
     data.setData("text/plain", markup);
@@ -133,9 +136,9 @@ test("E3: a stale description edit conflicts without overwriting the newer text"
 
     const first = `first-writer-${Date.now()}`;
     const stale = `stale-writer-${Date.now()}`;
-    await page.locator(".ProseMirror").click();
+    await descriptionEditor(page).click();
     await page.keyboard.type(first);
-    await otherPage.locator(".ProseMirror").click();
+    await descriptionEditor(otherPage).click();
     await otherPage.keyboard.type(stale);
 
     await page.getByRole("button", { name: "Save", exact: true }).first().click();
@@ -144,7 +147,7 @@ test("E3: a stale description edit conflicts without overwriting the newer text"
     await otherPage.getByRole("button", { name: "Save", exact: true }).first().click();
     await expect(otherPage.getByText(/This issue changed while you were editing/)).toBeVisible();
     // The conflict keeps the second writer's text on screen, but does not persist it.
-    await expect(otherPage.locator(".ProseMirror")).toContainText(stale);
+    await expect(descriptionEditor(otherPage)).toContainText(stale);
 
     // The stale text is not persisted; the conflict kept it only in the local draft.
     await expect.poll(() => issueDescriptionText(key)).toContain(first);
@@ -172,8 +175,8 @@ test("E13: pasted scripts and javascript links never execute on the issue view",
   await page.reload();
   await page.waitForLoadState("networkidle");
 
-  await expect(page.locator(".ProseMirror script")).toHaveCount(0);
-  await expect(page.locator(".ProseMirror img[onerror]")).toHaveCount(0);
-  await expect(page.locator('.ProseMirror a[href^="javascript:"]')).toHaveCount(0);
+  await expect(descriptionEditor(page).locator("script")).toHaveCount(0);
+  await expect(descriptionEditor(page).locator("img[onerror]")).toHaveCount(0);
+  await expect(descriptionEditor(page).locator('a[href^="javascript:"]')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __xssHit: boolean }).__xssHit)).toBe(false);
 });

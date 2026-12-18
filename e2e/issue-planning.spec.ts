@@ -31,10 +31,10 @@ test("B11: checklist add, toggle, move, edit and remove persist across reload", 
   const stepTwo = `Step two ${stamp}`;
   await addInput.fill(stepOne);
   await addInput.press("Enter");
-  await expect(page.getByText("Checklist item added")).toBeVisible();
+  await expect(page.getByText("Checklist item added").first()).toBeVisible();
   await addInput.fill(stepTwo);
   await addInput.press("Enter");
-  await expect(page.getByText("Checklist item added")).toBeVisible();
+  await expect(page.getByText("Checklist item added").first()).toBeVisible();
   await expect(section).toContainText("0 of 2 done");
 
   await section.getByRole("checkbox", { name: stepOne }).click();
@@ -93,7 +93,9 @@ test("A12a: clone resets status, skips comments and links back; archived issues 
   await expect(page.getByRole("button", { name: /^Status:/ }).first()).toContainText("To do");
   // Comments are not copied; the comments block must be loaded for this to mean anything.
   await expect(page.getByLabel("Write a comment").first()).toBeVisible();
-  await expect(page.getByText(`source-only-${stamp}`)).toHaveCount(0);
+  // Scope to the rendered thread: the previous page's RSC payload stays in the
+  // document as script text, so a bare getByText would still match it.
+  await expect(page.getByRole("tabpanel", { name: "Comments" }).getByText(`source-only-${stamp}`)).toHaveCount(0);
   const linked = page.locator('[data-slot="linked-issues"]').first();
   await expect(linked).toContainText(key);
 

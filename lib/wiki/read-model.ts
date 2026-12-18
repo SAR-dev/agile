@@ -9,6 +9,7 @@ import { statuses as ST } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx, can, isOwnerIn, type Resource } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { issueRefsFromJson } from "./content";
 import { pageReactionCounts } from "./reactions";
 import { pageAccessOf, resolvePageAccess, spaceResource } from "./shared";
@@ -29,6 +30,7 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
         contentJson: pageVersions.contentJson,
         authorId: pageVersions.authorId,
         authorName: users.name,
+        authorAvatarKey: users.avatarKey,
         ownerName: PageOwner.name,
         verifierName: PageVerifier.name,
       })
@@ -64,13 +66,21 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
   let pagePermissionsList: PagePermissionView[] = [];
   if (can(ctx, "space:access", resource)) {
     const grants = await db
-      .select({ userId: pagePermissions.userId, name: users.name, email: users.email, access: pagePermissions.access })
+      .select({
+        userId: pagePermissions.userId,
+        name: users.name,
+        email: users.email,
+        avatarKey: users.avatarKey,
+        access: pagePermissions.access,
+      })
       .from(pagePermissions)
       .innerJoin(users, eq(users.id, pagePermissions.userId))
       .where(eq(pagePermissions.pageId, row.p.id))
       .orderBy(users.name);
-    pagePermissionsList = grants.filter(
-      (g): g is PagePermissionView & { access: "view" | "edit" } => g.access === "view" || g.access === "edit",
+    pagePermissionsList = grants.flatMap((g) =>
+      g.access === "view" || g.access === "edit"
+        ? [{ userId: g.userId, name: g.name, email: g.email, avatarUrl: avatarSrc(g.userId, g.avatarKey), access: g.access }]
+        : [],
     );
   }
 
@@ -158,7 +168,7 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
     contentText: row.p.contentText,
     versionNumber: row.versionNumber,
     currentVersionId: row.p.currentVersionId,
-    editor: row.authorId ? { id: row.authorId, name: row.authorName ?? "" } : null,
+    editor: row.authorId ? { id: row.authorId, name: row.authorName ?? "", avatarUrl: avatarSrc(row.authorId, row.authorAvatarKey) } : null,
     updatedAt: row.p.updatedAt.toISOString(),
     archived: row.p.archivedAt !== null,
     owner: row.p.ownerId ? { id: row.p.ownerId, name: row.ownerName ?? "" } : null,
@@ -194,6 +204,7 @@ export async function recentPages(ctx: Ctx, workspaceId: string, limit = 8): Pro
       excerpt: sql<string | null>`left(${pages.contentText}, 140)`,
       editorId: users.id,
       editorName: users.name,
+      editorAvatarKey: users.avatarKey,
       updatedAt: pages.updatedAt,
       defaultAccess: spaces.defaultAccess,
       memberAccess: spaceMembers.access,
@@ -228,6 +239,7 @@ export async function recentPages(ctx: Ctx, workspaceId: string, limit = 8): Pro
       excerpt: row.excerpt,
       editorId: row.editorId ?? null,
       editorName: row.editorName ?? null,
+      editorAvatarUrl: row.editorId ? avatarSrc(row.editorId, row.editorAvatarKey) : null,
       updatedAt: row.updatedAt.toISOString(),
     }));
 }

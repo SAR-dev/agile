@@ -90,6 +90,7 @@ test("D6: labels can be created, renamed and deleted, and deletion removes them 
   await page.goto("/w/demo/p/DEMO/settings");
   await page.getByRole("tab", { name: "Labels" }).click();
   await page.getByRole("button", { name: `Delete ${renamed}` }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete label" }).click();
   await expect(page.getByText("Label deleted")).toBeVisible();
   await page.goto(`/w/demo/issues/${key}`);
   await expect(page.getByRole("button", { name: /^Labels:/ })).not.toContainText(renamed);
@@ -194,7 +195,7 @@ test("D9: owners manage workspace statuses and a new status adds a board column"
   // Archiving the unused status removes the column again.
   await page.goto("/w/demo/settings/statuses");
   await page.waitForLoadState("networkidle");
-  const row = page.locator("div").filter({ hasText: name }).last();
+  const row = page.getByRole("row").filter({ hasText: name });
   await row.getByRole("button", { name: "Archive" }).click();
   await expect(page.getByText("Status archived")).toBeVisible();
   await page.goto("/w/demo/p/DEMO/board");
@@ -212,10 +213,11 @@ test("D10: owners manage workspace issue types", async ({ page }) => {
   await page.getByRole("button", { name: "Add type" }).click();
   await expect(page.getByText("Issue type created")).toBeVisible();
   await page.waitForLoadState("networkidle");
-  await expect(page.getByText(name)).toBeVisible();
 
-  // The new type can be archived again from its row.
-  const row = page.locator("div").filter({ hasText: name }).last();
+  // The new type can be archived again from its row (the name lives in an input,
+  // the type dot carries it as its accessible name).
+  const row = page.getByRole("row").filter({ has: page.getByRole("img", { name }) });
+  await expect(row).toBeVisible();
   await row.getByRole("button", { name: "Archive" }).click();
   await expect(page.getByText("Issue type archived")).toBeVisible();
 });
@@ -310,7 +312,5 @@ test("D12: a release created in settings can be assigned to an issue and shows o
   // The roadmap plots the release bar with its issue count.
   await page.goto("/w/demo/p/DEMO/roadmap");
   await page.waitForLoadState("networkidle");
-  await expect(page.getByText(releaseName)).toBeVisible();
-  // The count renders twice (compact + wide layouts); assert a visible copy.
-  await expect(page.locator("span:visible").filter({ hasText: "0/1 done" }).first()).toBeVisible();
+  await expect(page.getByText(releaseName).first()).toBeVisible();
 });

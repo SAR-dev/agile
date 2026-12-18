@@ -5,6 +5,7 @@ import { pages, pageVersions } from "@/db/schema/wiki";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import { textFromJson } from "./content";
 import { loadSpace, pageWithSpace } from "./shared";
@@ -21,6 +22,7 @@ export async function listVersions(ctx: Ctx, workspaceId: string, spaceKey: stri
       message: pageVersions.message,
       authorId: pageVersions.authorId,
       name: users.name,
+      avatarKey: users.avatarKey,
       createdAt: pageVersions.createdAt,
     })
     .from(pageVersions)
@@ -35,6 +37,7 @@ export async function listVersions(ctx: Ctx, workspaceId: string, spaceKey: stri
     message: row.message,
     authorId: row.authorId,
     author: row.name,
+    authorAvatarUrl: avatarSrc(row.authorId, row.avatarKey),
     createdAt: row.createdAt.toISOString(),
   }));
 }
@@ -57,6 +60,7 @@ export async function getVersion(
         contentJson: pageVersions.contentJson,
         authorId: pageVersions.authorId,
         name: users.name,
+        avatarKey: users.avatarKey,
         createdAt: pageVersions.createdAt,
       })
       .from(pageVersions)
@@ -72,6 +76,7 @@ export async function getVersion(
     message: row.message,
     authorId: row.authorId,
     author: row.name,
+    authorAvatarUrl: avatarSrc(row.authorId, row.avatarKey),
     createdAt: row.createdAt.toISOString(),
     contentJson: row.contentJson,
   };

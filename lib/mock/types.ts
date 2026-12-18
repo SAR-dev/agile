@@ -10,6 +10,8 @@ export interface Person {
   id: string;
   name: string;
   email: string;
+  /** Mock fixtures have no uploads, so this is null; the real API serves `/api/users/<id>/avatar`. */
+  avatarUrl?: string | null;
   systemRole?: SystemRole;
 }
 

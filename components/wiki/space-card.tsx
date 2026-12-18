@@ -11,7 +11,7 @@ export type SpaceCardProps = {
   description?: string;
   pageCount?: number;
   updatedAt?: string;
-  members?: { id: string; name: string }[];
+  members?: { id: string; name: string; avatarUrl?: string | null }[];
   onOpen?: () => void;
   className?: string;
 };
@@ -55,7 +55,7 @@ export function SpaceCard({ name, spaceKey, description, pageCount, updatedAt, m
         </span>
         <div className="flex items-center gap-2">
           {members?.slice(0, 3).map((member) => (
-            <UserAvatar key={member.id} id={member.id} name={member.name} className="size-5" />
+            <UserAvatar key={member.id} id={member.id} name={member.name} src={member.avatarUrl} className="size-5" />
           ))}
           <span>{t("updated", { time: updatedAt ?? t("justNow") })}</span>
         </div>

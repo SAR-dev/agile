@@ -421,6 +421,7 @@ function CreateIssueDialog({
             ) : null}
             <CreateIssueFields
               id={id}
+              workspaceId={workspaceId}
               projectKey={key}
               onKeyChange={setKey}
               type={type}

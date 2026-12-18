@@ -13,6 +13,11 @@ export function chipStatus(value: unknown): string {
   return typeof value === "string" && (STATUSES as readonly string[]).includes(value) ? value : "todo";
 }
 
+/** A workspace status category (todo/doing/done) as the chip's three states. */
+export function chipStatusFromCategory(category: string): "todo" | "in_progress" | "done" {
+  return category === "done" ? "done" : category === "doing" ? "in_progress" : "todo";
+}
+
 /**
  * Server-safe base definition of the inline issue chip (no React node
  * view): used by generateHTML on the server (lib/wiki/render-html.ts).
@@ -40,7 +45,7 @@ export const IssueNodeBase = Node.create({
       },
       title: {
         default: "",
-        parseHTML: (element) => element.querySelector(".issue-chip-title")?.textContent ?? "",
+        parseHTML: (element) => (element.querySelector(".issue-chip-title")?.textContent ?? "").slice(0, 255),
         renderHTML: () => ({}),
       },
       status: {
@@ -52,7 +57,24 @@ export const IssueNodeBase = Node.create({
   },
 
   parseHTML() {
-    return [{ tag: "span[data-issue]" }];
+    return [
+      {
+        tag: "span[data-issue]",
+        // Malformed markup stays plain text instead of an atom that fails validation on save.
+        getAttrs: (element) => {
+          const projectKey = (element.getAttribute("data-project-key") ?? "").toUpperCase();
+          const number = Number.parseInt(element.getAttribute("data-number") ?? "", 10);
+          if (!/^[A-Za-z][A-Za-z0-9]{0,9}$/.test(projectKey) || !Number.isInteger(number) || number < 1 || number > 999_999_999)
+            return false;
+          return { projectKey, number };
+        },
+      },
+    ];
+  },
+
+  renderText({ node }) {
+    const attrs = node.attrs as IssueChipData;
+    return `${attrs.projectKey}-${attrs.number}`;
   },
 
   renderHTML({ node }) {

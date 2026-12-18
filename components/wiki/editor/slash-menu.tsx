@@ -1,5 +1,6 @@
 "use client";
 
+import { PluginKey } from "@tiptap/pm/state";
 import { Extension, ReactRenderer } from "@tiptap/react";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
 import { GitBranch, PenTool } from "lucide-react";
@@ -8,6 +9,7 @@ import * as React from "react";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { insertDiagramBlock } from "./diagram-node";
 import { insertSketchBlock } from "./sketch-node";
+import { isComposingKey } from "./suggestion-keys";
 import type { InsertCommand } from "./toolbar";
 
 /**
@@ -52,8 +54,17 @@ type SlashMenuProps = Pick<SuggestionProps<InsertCommand, InsertCommand>, "items
 
 const SlashMenuList = React.forwardRef<SlashMenuHandle, SlashMenuProps>(function SlashMenuList({ items, query, command }, ref) {
   const tc = useTranslations("common");
+  const te = useTranslations("editor");
   const [selected, setSelected] = React.useState(0);
+  const listRef = React.useRef<HTMLDivElement>(null);
   const [prevQuery, setPrevQuery] = React.useState(query);
+  // cmdk does not scroll on a controlled value change, so keep the highlighted item visible.
+  React.useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      listRef.current?.querySelectorAll("[cmdk-item]")[selected]?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selected]);
   if (prevQuery !== query) {
     setPrevQuery(query);
     setSelected(0);
@@ -63,6 +74,9 @@ const SlashMenuList = React.forwardRef<SlashMenuHandle, SlashMenuProps>(function
     ref,
     () => ({
       onKeyDown: ({ event }) => {
+        if (isComposingKey(event)) return false;
+        // With no items the caret must keep moving normally.
+        if (items.length === 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) return false;
         if (event.key === "ArrowDown") {
           setSelected((current) => (items.length > 0 ? (current + 1) % items.length : 0));
           return true;
@@ -84,8 +98,16 @@ const SlashMenuList = React.forwardRef<SlashMenuHandle, SlashMenuProps>(function
   );
 
   return (
-    <Command shouldFilter={false} className="w-64 overflow-hidden rounded-lg border border-border bg-popover shadow-md">
-      <CommandList>
+    <Command
+      shouldFilter={false}
+      value={items[selected]?.id ?? ""}
+      onValueChange={(value) => {
+        const index = items.findIndex((item) => item.id === value);
+        if (index >= 0) setSelected(index);
+      }}
+      className="w-64 overflow-hidden rounded-lg border border-border bg-popover shadow-md"
+    >
+      <CommandList ref={listRef} label={te("slashCommands")}>
         {items.length === 0 ? (
           <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
         ) : (
@@ -96,8 +118,6 @@ const SlashMenuList = React.forwardRef<SlashMenuHandle, SlashMenuProps>(function
                 <CommandItem
                   key={item.id}
                   value={item.id}
-                  data-selected={index === selected || undefined}
-                  className={index === selected ? "bg-accent" : undefined}
                   onMouseEnter={() => setSelected(index)}
                   onMouseDown={(event) => event.preventDefault()}
                   onSelect={() => command(item)}
@@ -118,7 +138,7 @@ const SlashMenuList = React.forwardRef<SlashMenuHandle, SlashMenuProps>(function
  * with the "+ Insert" dropdown and the `+` floating menu. Positioning uses the
  * suggestion plugin's managed Floating UI mount (no extra dependency).
  */
-export function createSlashSuggestion(getCommands: () => InsertCommand[]) {
+export function createSlashSuggestion(getCommands: () => InsertCommand[], canUploadMedia: () => boolean = () => true) {
   return Extension.create({
     name: "slashSuggestion",
 
@@ -126,10 +146,13 @@ export function createSlashSuggestion(getCommands: () => InsertCommand[]) {
       return [
         Suggestion<InsertCommand, InsertCommand>({
           editor: this.editor,
+          pluginKey: new PluginKey("slashSuggestion"),
           char: "/",
           startOfLine: true,
+          allow: ({ editor }) => !editor.isActive("codeBlock") && !editor.isActive("code"),
           items: ({ query }) => {
-            const all = [...getCommands(), diagramInsertCommand, sketchInsertCommand];
+            // Diagram and sketch need an uploader; other surfaces (e.g. templates) have none.
+            const all = [...getCommands(), ...(canUploadMedia() ? [diagramInsertCommand, sketchInsertCommand] : [])];
             const q = query.trim().toLowerCase();
             return q ? all.filter((command) => command.title.toLowerCase().includes(q)) : all;
           },

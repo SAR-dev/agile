@@ -155,7 +155,7 @@ export function MeetingsClient({
                 </span>
                 <span className="flex shrink-0 items-center gap-1" title={t("attendees")}>
                   {meeting.attendees.slice(0, 4).map((person) => (
-                    <UserAvatar key={person.id} id={person.id} name={person.name} className="size-6" />
+                    <UserAvatar key={person.id} id={person.id} name={person.name} src={person.avatarUrl} className="size-6" />
                   ))}
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground">

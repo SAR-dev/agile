@@ -570,11 +570,24 @@ export async function createAttachment(slug: string, uploaderEmail: string, file
     const uploaderId = owner.rows[0]?.id;
     const workspaceId = workspace.rows[0]?.id;
     if (!uploaderId || !workspaceId) throw new Error(`Cannot create attachment fixture for ${slug}`);
+    // Every attachment needs exactly one parent (attachments_single_parent_check);
+    // a wiki page in a shared space keeps the download authorization meaningful.
+    const space = await client.query<{ id: string }>(
+      `INSERT INTO spaces (workspace_id, key, name, created_by) VALUES ($1, 'E2EFIX', 'E2E fixtures', $2)
+       ON CONFLICT (workspace_id, key) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
+      [workspaceId, uploaderId],
+    );
+    const page = await client.query<{ id: string }>(
+      `INSERT INTO pages (space_id, title, created_by, rank) VALUES ($1, 'E2E attachment fixture', $2, 'a0') RETURNING id`,
+      [space.rows[0]?.id, uploaderId],
+    );
+    const pageId = page.rows[0]?.id;
+    if (!pageId) throw new Error("Attachment fixture page failed");
     const storageKey = `fixtures/${Date.now()}-${Math.floor(Math.random() * 100000)}`;
     const row = await client.query<{ id: string }>(
-      `INSERT INTO attachments (workspace_id, uploader_id, filename, mime_type, size_bytes, storage_key, status)
-       VALUES ($1, $2, $3, 'text/plain', 12, $4, 'ready') RETURNING id`,
-      [workspaceId, uploaderId, filename, storageKey],
+      `INSERT INTO attachments (workspace_id, uploader_id, page_id, filename, mime_type, size_bytes, storage_key, status)
+       VALUES ($1, $2, $3, $4, 'text/plain', 12, $5, 'ready') RETURNING id`,
+      [workspaceId, uploaderId, pageId, filename, storageKey],
     );
     const id = row.rows[0]?.id;
     if (!id) throw new Error("Attachment fixture failed");

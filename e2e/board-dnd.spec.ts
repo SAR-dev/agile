@@ -1,5 +1,6 @@
 import { Client } from "pg";
 import { expect, type Locator, test } from "playwright/test";
+import { SEED_IDS } from "@/db/seed-ids";
 import { TEST_DATABASE_URL } from "./db-guard";
 import { clearActiveSprints, createIssueWithKeyboard, signIn } from "./helpers";
 
@@ -88,7 +89,8 @@ test("F4: a project cannot have two active sprints", async ({ page }) => {
     await client.connect();
     try {
       const active = await client.query<{ total: string }>(
-        "SELECT count(*)::text AS total FROM sprints WHERE project_id = SEED_IDS.project AND state = 'active'",
+        "SELECT count(*)::text AS total FROM sprints WHERE project_id = $1 AND state = 'active'",
+        [SEED_IDS.project],
       );
       expect(Number(active.rows[0]?.total)).toBe(1);
     } finally {

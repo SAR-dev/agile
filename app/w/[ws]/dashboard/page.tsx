@@ -132,7 +132,12 @@ export default async function DashboardPage({ params }: Props) {
                   const verb = t((ACTIVITY_KEYS[activity.type] ?? "actEvent") as "actCreated");
                   return (
                     <li key={activity.id} className="flex items-center gap-2 py-1.5 text-sm">
-                      <UserAvatar id={activity.actorId} name={activity.actorName} className="size-5 shrink-0" />
+                      <UserAvatar
+                        id={activity.actorId}
+                        name={activity.actorName}
+                        src={activity.actorAvatarUrl}
+                        className="size-5 shrink-0"
+                      />
                       <span className="min-w-0 flex-1 truncate">
                         <span className="font-medium">{activity.actorName}</span> {verb}{" "}
                         <Link href={`${base}/issues/${key}`} className="font-medium hover:text-primary hover:underline">

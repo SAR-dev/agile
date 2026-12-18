@@ -143,6 +143,7 @@ test("E4: presets in settings rewrite member rows (Stakeholders â†’ Core team â†
   const roleSelect = (person: string) => page.getByLabel(`Project members: ${person}`);
   await expect(roleSelect("Demo Member")).toContainText("Not listed");
 
+  const presetApplied = /Preset applied \(\d+ changes?\)/;
   const applyPreset = async (label: string, toast: RegExp) => {
     await page.getByLabel("Role preset").click();
     await page.getByRole("option", { name: label }).click();
@@ -150,17 +151,17 @@ test("E4: presets in settings rewrite member rows (Stakeholders â†’ Core team â†
     await expect(page.getByText(toast)).toBeVisible();
   };
 
-  await applyPreset("Stakeholders", /Preset applied \(\d+ changes\)/);
+  await applyPreset("Stakeholders", presetApplied);
   await gotoReady(page, `/w/demo/p/${key}/settings`);
   await expect(roleSelect("Demo Member")).toContainText("Lead");
   await expect(roleSelect("Demo Viewer")).toContainText("Viewer");
 
-  await applyPreset("Core team", /Preset applied \(\d+ changes\)/);
+  await applyPreset("Core team", presetApplied);
   await gotoReady(page, `/w/demo/p/${key}/settings`);
   await expect(roleSelect("Demo Member")).toContainText("Lead");
   await expect(roleSelect("Demo Viewer")).toContainText("Not listed");
 
-  await applyPreset("Open", /Preset applied \(\d+ changes\)/);
+  await applyPreset("Open", presetApplied);
   await gotoReady(page, `/w/demo/p/${key}/settings`);
   await expect(roleSelect("Demo Member")).toContainText("Not listed");
   await expect(roleSelect("Demo Viewer")).toContainText("Not listed");

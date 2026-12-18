@@ -73,9 +73,13 @@ test("A6: a magic link signs in once and cannot be reused", async ({ context, pa
   try {
     if (!fresh) throw new Error("No browser context");
     await clearRateLimits("verify:ip:");
+    // A bare GET never consumes the token; it only forwards to the confirmation page.
     const response = await fresh.request.get(`${url}/api/auth/magic?token=${token}`, { maxRedirects: 0 });
     expect([302, 307]).toContain(response.status());
-    expect(response.headers().location).toMatch(/\/auth\/magic\/expired$/);
+    expect(response.headers().location).toBe(new URL(`/auth/magic/${encodeURIComponent(token)}`, url).toString());
+    // The token is single use: exchanging it again fails.
+    const reused = await fresh.request.post(`${url}/api/auth/magic`, { data: { token }, headers: { Origin: url } });
+    expect(reused.status()).toBe(401);
   } finally {
     await fresh?.close();
   }
@@ -138,8 +142,9 @@ test("B6: a system admin without 2FA can finish login by code or magic link", as
   await context.clearCookies();
   const token = await insertMagicToken(email);
   await clearRateLimits("verify:ip:");
-  const magic = await context.request.get(`${url}/api/auth/magic?token=${token}`, { maxRedirects: 0 });
-  expect(magic.headers().location).toMatch(/\/w$/);
+  const magic = await context.request.post(`${url}/api/auth/magic`, { data: { token }, headers: { Origin: url } });
+  expect(magic.status()).toBe(200);
+  expect(await magic.json()).toMatchObject({ ok: true, data: { mfaPending: false, homePath: "/admin" } });
   expect((await context.cookies()).find((item) => item.name === "__Host-session")).toBeTruthy();
 });
 

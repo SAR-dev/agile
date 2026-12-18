@@ -40,7 +40,9 @@ test("saves per-context upload limits and they survive a reload", async ({ page 
   await page.waitForLoadState("networkidle");
 
   const issueSection = page.locator("section", { has: page.getByRole("heading", { name: /Issues \(descriptions/ }) });
-  await issueSection.getByLabel("Max file size (MB)").fill("5");
+  const previousSize = await issueSection.getByLabel("Images (MB)").inputValue();
+  const previousFiles = await issueSection.getByLabel("Max files per target").inputValue();
+  await issueSection.getByLabel("Images (MB)").fill("5");
   await issueSection.getByLabel("Max files per target").fill("1");
   await page.getByRole("button", { name: "Save image settings" }).click();
   await expect(page.getByText("Image processing settings saved")).toBeVisible();
@@ -48,8 +50,14 @@ test("saves per-context upload limits and they survive a reload", async ({ page 
   await page.reload();
   await page.waitForLoadState("networkidle");
   const reloaded = page.locator("section", { has: page.getByRole("heading", { name: /Issues \(descriptions/ }) });
-  await expect(reloaded.getByLabel("Max file size (MB)")).toHaveValue("5");
+  await expect(reloaded.getByLabel("Images (MB)")).toHaveValue("5");
   await expect(reloaded.getByLabel("Max files per target")).toHaveValue("1");
+
+  // Shared database: later upload specs must see the limits this test found.
+  await reloaded.getByLabel("Images (MB)").fill(previousSize);
+  await reloaded.getByLabel("Max files per target").fill(previousFiles);
+  await page.getByRole("button", { name: "Save image settings" }).click();
+  await expect(page.getByText("Image processing settings saved")).toBeVisible();
 });
 
 test("virus scanning section saves admin toggles", async ({ page }) => {
@@ -58,7 +66,23 @@ test("virus scanning section saves admin toggles", async ({ page }) => {
 
   const section = page.locator("section", { has: page.getByRole("heading", { name: "Virus scanning" }) });
   await expect(section).toBeVisible();
-  await section.getByLabel("Scan uploads").click();
+  const toggle = section.getByLabel("Scan uploads");
+  const wasEnabled = (await toggle.getAttribute("aria-checked")) === "true";
+  await toggle.click();
   await section.getByRole("button", { name: "Save virus scanning settings" }).click();
   await expect(page.getByText("Virus scanning settings saved")).toBeVisible();
+
+  // Every e2e spec shares this database, and the upload specs run after this
+  // one: leave scanning exactly as it was found or their uploads get refused
+  // (there is no ClamAV service in the e2e job).
+  if (!wasEnabled) {
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    const reloadedSection = page.locator("section", { has: page.getByRole("heading", { name: "Virus scanning" }) });
+    const reloadedToggle = reloadedSection.getByLabel("Scan uploads");
+    await expect(reloadedToggle).toHaveAttribute("aria-checked", "true");
+    await reloadedToggle.click();
+    await reloadedSection.getByRole("button", { name: "Save virus scanning settings" }).click();
+    await expect(page.getByText("Virus scanning settings saved")).toBeVisible();
+  }
 });

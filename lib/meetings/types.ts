@@ -1,4 +1,4 @@
-export type MeetingAttendeeView = { id: string; name: string };
+export type MeetingAttendeeView = { id: string; name: string; avatarUrl?: string | null };
 
 /** Meeting kind (idea F): a closed Zod enum over a plain text column. */
 export type MeetingKind = "standup" | "planning" | "retro" | "review" | "other";
@@ -7,7 +7,7 @@ export type MeetingActionItemView = {
   id: string;
   label: string;
   /** Assignee carried onto the created issue (idea E), once set. */
-  assignee: { id: string; name: string } | null;
+  assignee: { id: string; name: string; avatarUrl?: string | null } | null;
   dueDate: string | null;
   rank: string;
   /** The issue created from this item, once converted. */

@@ -44,7 +44,7 @@ type ProjectRow = {
   iconKey: string | null;
   archived: boolean;
   starred: boolean;
-  lead: { id: string; name: string };
+  lead: { id: string; name: string; avatarUrl?: string | null };
   sprint: { name: string; pointsCompleted: number; pointsCommitted: number } | null;
   openIssues: number;
   lastUpdated: string;
@@ -373,7 +373,7 @@ export function ProjectsClient({
                     </TableCell>
                     <TableCell>
                       <span className="flex items-center gap-2">
-                        <UserAvatar name={row.lead.name} id={row.lead.id} className="size-6" />
+                        <UserAvatar name={row.lead.name} id={row.lead.id} src={row.lead.avatarUrl} className="size-6" />
                         <span>{row.lead.name}</span>
                       </span>
                     </TableCell>

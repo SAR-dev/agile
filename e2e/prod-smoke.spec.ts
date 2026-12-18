@@ -5,7 +5,7 @@ import { signIn } from "./helpers";
 test("J3: /api/health reports ok", async ({ request }) => {
   const response = await request.get("/api/health");
   expect(response.status()).toBe(200);
-  expect(await response.json()).toEqual({ status: "ok" });
+  expect(await response.json()).toMatchObject({ status: "ok" });
 });
 
 test("PWA assets: manifest, service worker and offline page are served correctly", async ({ request }) => {

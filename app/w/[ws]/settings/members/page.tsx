@@ -24,6 +24,7 @@ export default async function MembersSettingsPage({ params }: { params: Promise<
     id: member.id,
     name: member.name,
     email: member.email,
+    avatarUrl: member.avatarUrl ?? null,
     role: member.role,
   }));
   const isOwner = workspace.role === "owner";

@@ -18,6 +18,7 @@ export type PageAttachment = {
   downloadUrl: string;
   uploader: string;
   uploaderId: string;
+  uploaderAvatarUrl?: string | null;
   processingStatus?: AttachmentView["processingStatus"];
 };
 
@@ -79,7 +80,7 @@ export function PageAttachments({
               <span className="min-w-0 flex-1 truncate font-medium">{file.name}</span>
               <ProcessingStatus status={file.processingStatus} />
               <span className="text-xs text-muted-foreground">{formatBytes(file.sizeBytes)}</span>
-              <UserAvatar id={file.uploaderId} name={file.uploader} className="size-5" />
+              <UserAvatar id={file.uploaderId} name={file.uploader} src={file.uploaderAvatarUrl} className="size-5" />
               <a
                 href={file.downloadUrl}
                 aria-label={ti("downloadNamed", { name: file.name })}

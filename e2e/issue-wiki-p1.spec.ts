@@ -77,6 +77,14 @@ test("E11: the epics page lists a child of an epic", async ({ page }) => {
     .first()
     .click();
   await page.getByRole("menuitemradio", { name: /Epic/ }).click();
+  // The picker is optimistic but its fieldset is disabled while the write is
+  // pending: wait for it to re-enable before reloading, or the child dialog
+  // validates against the old parent type.
+  const typeField = page
+    .locator('[data-slot="field-row"]')
+    .filter({ has: page.getByRole("button", { name: /^Type:/ }) })
+    .first();
+  await expect(typeField.getByRole("button", { name: /^Type: Epic/ })).toBeEnabled();
 
   // A persisted create draft could carry a subtask type; start clean.
   await page.evaluate(() => localStorage.clear());
@@ -120,7 +128,8 @@ test("E12: archiving an issue removes it from board, list and search but keeps a
   await expect(page.getByText("Issue archived")).toBeVisible();
 
   await page.goto("/w/demo/p/DEMO/board");
-  await expect(page.locator('[data-slot="issue-card"]').filter({ hasText: key })).toHaveCount(0);
+  // Match the card's link exactly: hasText would also hit DEMO-50x once the suite has many issues.
+  await expect(page.locator(`[data-slot="issue-card"][href$="/issues/${key}"]`)).toHaveCount(0);
   await page.goto("/w/demo/p/DEMO/issues");
   await expect(page.getByText(summary)).toHaveCount(0);
   await page.goto(`/w/demo/search?q=${encodeURIComponent(summary)}`);

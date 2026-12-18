@@ -42,6 +42,7 @@ test("inbound endpoints: create shows the secret once, rotate replaces it, disab
   // Rotate: a different secret is revealed for the same row.
   const row = page.locator("div").filter({ hasText: name }).filter({ hasText: "github" }).last();
   await row.getByRole("button", { name: "Rotate secret" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Rotate secret" }).click();
   await expect.poll(async () => revealedSecret(page), { timeout: 15_000 }).not.toBe(secret);
 
   // Disable persists across reload. (Radix checkbox: click + wait for the
@@ -54,6 +55,7 @@ test("inbound endpoints: create shows the secret once, rotate replaces it, disab
 
   // Delete removes the row (and keeps shared-workspace signature checks cheap).
   await reloadRow.getByRole("button", { name: "Delete" }).first().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText(name, { exact: true })).toHaveCount(0);
 });
 

@@ -6,6 +6,7 @@ import { meetingActionItems, meetings as meetingsTable } from "@/db/schema/meeti
 import { projects as P } from "@/db/schema/projects";
 import { NotFoundError } from "@/lib/errors";
 import { type Ctx, roleIn } from "@/lib/permissions/can";
+import { avatarUrlFor } from "@/lib/profile/avatar";
 import { readCustomValues } from "@/lib/projects/fields";
 import { formatIssueKey } from "@/lib/utils";
 import { issueByKey } from "./lookup";
@@ -19,7 +20,15 @@ async function eventsFor(issueId: string): Promise<IssueEvent[]> {
   // Newest-first activity window: very long-lived issues keep growing
   // history, and the detail view only renders the recent tail.
   const rows = await db
-    .select({ id: IE.id, actorId: IE.actorId, name: U.name, type: IE.type, payload: IE.payload, createdAt: IE.createdAt })
+    .select({
+      id: IE.id,
+      actorId: IE.actorId,
+      name: U.name,
+      avatarKey: U.avatarKey,
+      type: IE.type,
+      payload: IE.payload,
+      createdAt: IE.createdAt,
+    })
     .from(IE)
     .innerJoin(U, eq(IE.actorId, U.id))
     .where(eq(IE.issueId, issueId))
@@ -27,7 +36,7 @@ async function eventsFor(issueId: string): Promise<IssueEvent[]> {
     .limit(200);
   return rows.map((row) => ({
     id: String(row.id),
-    actor: { id: row.actorId, name: row.name },
+    actor: { id: row.actorId, name: row.name, avatarUrl: avatarUrlFor({ id: row.actorId, avatarKey: row.avatarKey }) },
     type: row.type === "field_changed" && row.payload.field === "deleted" ? "deleted" : row.type,
     payload: row.payload,
     createdAt: row.createdAt.toISOString(),
@@ -71,7 +80,11 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
     : [];
   const [summaries, watchers, watching, parents, checklist] = await Promise.all([
     toSummaries([issue, ...children, ...linkedRows]),
-    db.select({ id: U.id, name: U.name, reason: IW.reason }).from(IW).innerJoin(U, eq(IW.userId, U.id)).where(eq(IW.issueId, issue.id)),
+    db
+      .select({ id: U.id, name: U.name, avatarKey: U.avatarKey, reason: IW.reason })
+      .from(IW)
+      .innerJoin(U, eq(IW.userId, U.id))
+      .where(eq(IW.issueId, issue.id)),
     db
       .select({ userId: IW.userId })
       .from(IW)
@@ -107,7 +120,7 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
     startDate: issue.startDate,
     meeting: fromMeeting ? { id: fromMeeting.id, title: fromMeeting.title, archived: fromMeeting.archivedAt !== null } : null,
     parentKey: parents[0] ? formatIssueKey(parents[0].key, parents[0].number) : null,
-    watchers: watchers.map((row) => ({ id: row.id, name: row.name, reason: row.reason })),
+    watchers: watchers.map((row) => ({ id: row.id, name: row.name, avatarUrl: avatarUrlFor(row), reason: row.reason })),
     watching: watching.length > 0,
     checklist: checklist.map((row) => ({ id: row.id, label: row.label, done: row.done })),
     events: await eventsFor(issue.id),

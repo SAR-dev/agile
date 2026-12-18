@@ -21,6 +21,7 @@ test("log time on an issue, see the total, and delete the entry", async ({ page 
   await expect(page.getByText("Spent 1h 30m")).toBeVisible();
 
   await page.getByRole("button", { name: "Delete time entry" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete time entry" }).click();
   await expect(page.getByText("pairing session")).toBeHidden();
 
   await page.reload();

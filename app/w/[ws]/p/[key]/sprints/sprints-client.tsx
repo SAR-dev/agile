@@ -68,13 +68,15 @@ export function SprintRowActions({ workspaceId, projectKey, sprint }: { workspac
   const run = async (
     promise: Promise<{ ok: boolean; error?: { message: string; fields?: Record<string, string> } }>,
     success: string,
+    /** Field errors are usually shown inline; row actions without a form must toast them. */
+    options?: { toastFields?: boolean },
   ): Promise<{ ok: boolean; fields?: Record<string, string> }> => {
     if (busy) return { ok: false };
     setBusy(true);
     try {
       const result = await promise;
       if (!result.ok) {
-        if (!result.error?.fields) toast.error(result.error?.message ?? terr("internal"));
+        if (options?.toastFields || !result.error?.fields) toast.error(result.error?.message ?? terr("internal"));
         return { ok: false, fields: result.error?.fields };
       }
       toast.success(success);
@@ -98,7 +100,11 @@ export function SprintRowActions({ workspaceId, projectKey, sprint }: { workspac
         variant="secondary"
         size="sm"
         disabled={busy}
-        onClick={() => void run(startSprintAction({ workspaceId, projectKey, sprintId: sprint.id }), t("started", { name: sprint.name }))}
+        onClick={() =>
+          void run(startSprintAction({ workspaceId, projectKey, sprintId: sprint.id }), t("started", { name: sprint.name }), {
+            toastFields: true,
+          })
+        }
       >
         {t("start")}
       </Button>

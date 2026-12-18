@@ -7,6 +7,8 @@ import { localeCookie } from "@/i18n/config";
 import type { ActionResult } from "@/lib/action-result";
 import { rotateFeedToken } from "@/lib/feeds/service";
 import * as service from "@/lib/preferences/service";
+import { confirmAvatarUpload, removeAvatar, requestAvatarUpload } from "@/lib/profile/avatar-service";
+import { confirmAvatarUploadSchema, requestAvatarUploadSchema } from "@/lib/profile/schemas";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 const preferenceSchema = z.object({
@@ -32,6 +34,35 @@ export async function updateProfileAction(input: unknown): Promise<ActionResult<
     await service.updateProfile(ctx, data);
     refreshWorkspacePages();
     return { name: data.name, timezone: data.timezone };
+  });
+}
+
+export async function requestAvatarUploadAction(
+  input: unknown,
+): Promise<ActionResult<{ storageKey: string; uploadUrl: string; contentType: string }>> {
+  return runAction(async () => {
+    const data = requestAvatarUploadSchema.parse(input);
+    const ctx = await requireCtx();
+    return requestAvatarUpload(ctx, data);
+  });
+}
+
+export async function confirmAvatarUploadAction(input: unknown): Promise<ActionResult<{ avatarKey: string; avatarUrl: string | null }>> {
+  return runAction(async () => {
+    const data = confirmAvatarUploadSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await confirmAvatarUpload(ctx, data.storageKey);
+    revalidatePath("/", "layout");
+    return result;
+  });
+}
+
+export async function removeAvatarAction(): Promise<ActionResult<{ avatarKey: null; avatarUrl: null }>> {
+  return runAction(async () => {
+    const ctx = await requireCtx();
+    const result = await removeAvatar(ctx);
+    revalidatePath("/", "layout");
+    return result;
   });
 }
 

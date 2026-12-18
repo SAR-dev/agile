@@ -45,19 +45,22 @@ test("saves a description that contains a pasted image", async ({ page }) => {
   await openIssuePage(page, `Image description ${Date.now()}`);
 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.locator(".ProseMirror").click();
+  // The description editor; the comment composer also renders a .ProseMirror.
+  const descriptionEditor = page.locator('[data-slot="editor-shell"] .ProseMirror');
+  await descriptionEditor.click();
   const marker = `withimage${Date.now()}`;
   await page.keyboard.type(marker);
-  await pasteImage(page.locator(".ProseMirror"));
-  await expect(page.locator(".ProseMirror img")).toBeVisible();
+  await pasteImage(descriptionEditor);
+  await expect(descriptionEditor.locator("img")).toBeVisible();
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Description saved")).toBeVisible();
   await expect(page.getByText("Invalid input")).toHaveCount(0);
 
   await page.reload();
-  await expect(page.locator(".ProseMirror img")).toBeVisible();
-  await expect(page.locator(".ProseMirror", { hasText: marker })).toBeVisible();
+  const reloadedEditor = page.locator('[data-slot="editor-shell"] .ProseMirror');
+  await expect(reloadedEditor.locator("img")).toBeVisible();
+  await expect(reloadedEditor.filter({ hasText: marker })).toBeVisible();
 });
 
 test("the side sheet reflects a comment, an upload and repeated saves without a reload", async ({ page }) => {
@@ -85,7 +88,7 @@ test("the side sheet reflects a comment, an upload and repeated saves without a 
   const edit = sheet.getByRole("button", { name: "Edit", exact: true });
   for (const word of ["first", "second"]) {
     await edit.click();
-    await sheet.locator(".ProseMirror").click();
+    await sheet.locator('[data-slot="editor-shell"] .ProseMirror').click();
     await page.keyboard.type(` ${word}`);
     await sheet.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Description saved").last()).toBeVisible();

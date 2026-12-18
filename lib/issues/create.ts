@@ -6,6 +6,7 @@ import { projects as P } from "@/db/schema/projects";
 import { fireIssueCreated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { notifyIssueMentions } from "@/lib/mentions";
 import type { Ctx } from "@/lib/permissions/can";
 import { validateCustomValues, writeCustomValues } from "@/lib/projects/fields";
 import { rankBetween } from "@/lib/rank";
@@ -206,6 +207,20 @@ export async function finishCreate(ctx: Ctx, workspaceId: string, staged: Staged
     }
   }
   const detail = await getByKey(ctx, workspaceId, key);
+  // Mentions typed in the create dialog notify here; later edits diff against this content.
+  const [createdRow] = await db.select({ projectId: I.projectId }).from(I).where(eq(I.id, detail.id)).limit(1);
+  if (createdRow) {
+    await notifyIssueMentions({
+      actorId: ctx.userId,
+      workspaceId,
+      issueId: detail.id,
+      projectId: createdRow.projectId,
+      issueKey: key,
+      issueTitle: detail.title,
+      oldContent: null,
+      newContent: detail.descriptionJson,
+    });
+  }
   const rulesChanged = await fireIssueCreated(workspaceId, detail);
   if (subtaskFailures > 0) {
     throw new ValidationError(`Created ${key}, but ${subtaskFailures} template subtask(s) could not be created`, {
