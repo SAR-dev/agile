@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { FolderKanban } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -9,7 +9,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Lozenge } from "@/components/ui/lozenge";
 
-type PickerWorkspace = { id: string; slug: string; name: string; role: "owner" | "member" };
+type PickerWorkspace = {
+  id: string;
+  slug: string;
+  name: string;
+  role: "owner" | "member";
+  stats: { projects: number; members: number; activeSprints: number };
+};
 
 /** Show a search box once the list is longer than this. */
 const SEARCH_THRESHOLD = 8;
@@ -26,6 +32,7 @@ function initials(name: string) {
 }
 
 function Row({ workspace, label }: { workspace: PickerWorkspace; label: string }) {
+  const t = useTranslations("workspaces");
   return (
     <Link
       href={`/w/${workspace.slug}`}
@@ -39,10 +46,22 @@ function Row({ workspace, label }: { workspace: PickerWorkspace; label: string }
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{workspace.name}</span>
-        <span className="block truncate font-mono text-xs text-muted-foreground">{workspace.slug}</span>
+        <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <span className="font-mono">{workspace.slug}</span>
+          <span aria-hidden="true">·</span>
+          <span>{t("projectCount", { count: workspace.stats.projects })}</span>
+          <span aria-hidden="true">·</span>
+          <span>{t("memberCount", { count: workspace.stats.members })}</span>
+          {workspace.stats.activeSprints > 0 ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="text-primary-strong">{t("activeSprintCount", { count: workspace.stats.activeSprints })}</span>
+            </>
+          ) : null}
+        </span>
       </span>
       <Lozenge tone="neutral">{label}</Lozenge>
-      <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <FolderKanban className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
     </Link>
   );
 }

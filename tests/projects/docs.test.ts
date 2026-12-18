@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
-import { listProjectSpaces, recentProjectDocs, setSpaceProject } from "@/lib/projects/docs";
+import { listProjectSpaceDetails, listProjectSpaces, recentProjectDocs, setSpaceProject } from "@/lib/projects/docs";
 import { createPage } from "@/lib/wiki/pages";
 import { archiveSpace, createSpace, updateSpace } from "@/lib/wiki/spaces";
 import { resetTestDb } from "../factories/test-db";
@@ -80,5 +80,28 @@ describe("project docs", () => {
 
     await archiveSpace(s.ownerCtx, s.workspace.id, "PRIVATE");
     expect(await listProjectSpaces(s.ownerCtx, s.workspace.id, s.project.id)).toEqual([]);
+  });
+
+  it("lists linked spaces with page counts for the Docs page, and nothing else", async () => {
+    const s = await setup();
+    const linked = await createSpace(s.ownerCtx, s.workspace.id, { key: "DOCS", name: "Docs" });
+    await createSpace(s.ownerCtx, s.workspace.id, { key: "OTHER", name: "Not linked" });
+    await createPage(s.ownerCtx, s.workspace.id, "DOCS", { title: "Getting started", parentId: null });
+    await createPage(s.ownerCtx, s.workspace.id, "DOCS", { title: "Deploying", parentId: null });
+    expect(await listProjectSpaceDetails(s.memberCtx, s.workspace.id, s.project.id)).toEqual([]);
+
+    await setSpaceProject(s.ownerCtx, s.workspace.id, "ENG", linked.id, true);
+    const details = await listProjectSpaceDetails(s.memberCtx, s.workspace.id, s.project.id);
+    expect(details).toHaveLength(1);
+    expect(details[0]).toMatchObject({ key: "DOCS", name: "Docs", pageCount: 2 });
+  });
+
+  it("keeps a private linked space out of the Docs page for members without access", async () => {
+    const s = await setup();
+    const space = await createSpace(s.ownerCtx, s.workspace.id, { key: "PRIVATE", name: "Private" });
+    await updateSpace(s.ownerCtx, s.workspace.id, "PRIVATE", { defaultAccess: "none" });
+    await setSpaceProject(s.ownerCtx, s.workspace.id, "ENG", space.id, true);
+    expect(await listProjectSpaceDetails(s.ownerCtx, s.workspace.id, s.project.id)).toHaveLength(1);
+    expect(await listProjectSpaceDetails(s.memberCtx, s.workspace.id, s.project.id)).toEqual([]);
   });
 });

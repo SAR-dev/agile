@@ -96,6 +96,9 @@ export function Sidebar({
   starred?: SidebarItem[];
 }) {
   const t = useTranslations("nav");
+  // Footer items (Project settings) are pinned to the bottom, below any starred entries.
+  const body = items.filter((item) => !item.footer);
+  const footer = items.filter((item) => item.footer);
   const link = (item: SidebarItem) => {
     const Icon = item.icon;
     return (
@@ -139,9 +142,9 @@ export function Sidebar({
           </>
         )}
       </div>
-      {items.map((item, index) => {
+      {body.map((item, index) => {
         const group = item.group;
-        const startsGroup = group !== undefined && group !== items[index - 1]?.group;
+        const startsGroup = group !== undefined && group !== body[index - 1]?.group;
         return (
           <Fragment key={item.id}>
             {startsGroup && group ? (
@@ -164,6 +167,9 @@ export function Sidebar({
           <div aria-hidden="true" className="my-1.5 w-6 border-t border-border xl:hidden" />
           {starred.map(link)}
         </>
+      ) : null}
+      {footer.length ? (
+        <div className="mt-auto flex flex-col gap-0.5 border-t border-border pt-2 max-xl:items-center">{footer.map(link)}</div>
       ) : null}
     </aside>
   );

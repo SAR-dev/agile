@@ -67,7 +67,7 @@ pnpm vitest run path/to/file.test.ts
 pnpm e2e                            # e2e against a running, seeded dev stack
 ```
 
-E2E requires the app on `localhost:4000`, seeded data and Mailpit; `DATABASE_URL` and `MAILPIT_URL` can override defaults. CI (`.github/workflows/ci.yml`) starts its own Postgres, RustFS, Mailpit, app and worker for the e2e job.
+E2E requires the app on `localhost:4000`, seeded data and Mailpit; `DATABASE_URL` and `MAILPIT_URL` can override defaults. The Playwright suite is local-only and is not part of CI.
 
 ## Reporting
 

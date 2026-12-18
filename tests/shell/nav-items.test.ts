@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isProjectSection, railItems, type SidebarInput, sidebarFor } from "@/components/shell/nav-items";
+import { isProjectSection, PROJECT_GROUP_LABEL_KEYS, railItems, type SidebarInput, sidebarFor } from "@/components/shell/nav-items";
 import type { AdminPage, FrameSection } from "@/components/shell/shell-nav";
 import en from "@/messages/en.json";
 import ja from "@/messages/ja.json";
@@ -20,6 +20,7 @@ const SECTIONS: FrameSection[] = [
   "sprint-report",
   "roadmap",
   "releases",
+  "docs",
   "calendar",
   "meetings",
   "baselines",
@@ -170,24 +171,56 @@ describe("sidebarFor", () => {
     ]);
   });
 
-  it("groups project navigation as work, planning, insights, then settings", () => {
+  it("groups project navigation as Overview, Work, Plan, Team, Insights, then a pinned settings entry", () => {
     const items = sidebar("board").items;
     expect(items.map((item) => item.group ?? "none")).toEqual([
-      "work",
-      "work",
-      "work",
-      "work",
-      "work",
-      "work",
-      "planning",
-      "planning",
-      "planning",
-      "planning",
-      "planning",
-      "insights",
-      "insights",
-      "none",
+      "none", // overview: above the groups, no header
+      "work", // board
+      "work", // backlog
+      "work", // issues
+      "work", // triage
+      "plan", // epics
+      "plan", // sprints
+      "plan", // roadmap
+      "plan", // releases
+      "plan", // calendar
+      "team", // meetings
+      "insights", // reports
+      "insights", // baselines
+      "none", // project settings
     ]);
+    expect(items.filter((item) => item.footer).map((item) => item.id)).toEqual(["project-settings"]);
+    expect(items.at(-1)?.id).toBe("project-settings");
+  });
+
+  it("has a header label in both catalogs for every project group", () => {
+    for (const messages of [en, ja]) {
+      for (const key of Object.values(PROJECT_GROUP_LABEL_KEYS)) expect(messages.nav[key as keyof typeof messages.nav], key).toBeTruthy();
+    }
+  });
+
+  it("shows one Docs entry under Team only when a linked space is open to the caller", () => {
+    const ids = (docs?: { key: string; name: string }[]) => sidebar("board", { docs }).items.map((item) => item.id);
+    expect(ids()).not.toContain("docs");
+    expect(ids([])).not.toContain("docs");
+    const one = sidebar("board", { docs: [{ key: "DOCS", name: "Handbook" }] }).items;
+    const several = sidebar("board", {
+      docs: [
+        { key: "DOCS", name: "Handbook" },
+        { key: "OPS", name: "Runbooks" },
+      ],
+    }).items;
+    for (const items of [one, several]) {
+      expect(items.filter((item) => item.id === "docs")).toHaveLength(1);
+      const docs = items.find((item) => item.id === "docs");
+      expect(docs).toMatchObject({ href: "/w/acme/p/ENG/docs", group: "team", active: false });
+      // Never one entry per space.
+      expect(items.some((item) => item.id.startsWith("space:"))).toBe(false);
+    }
+    expect(sidebar("docs", { docs: [{ key: "DOCS", name: "Handbook" }] }).items.find((item) => item.id === "docs")?.active).toBe(true);
+    // An old link to the page with nothing linked still shows where you are.
+    expect(sidebar("docs").items.find((item) => item.id === "docs")?.active).toBe(true);
+    expect(isProjectSection("docs")).toBe(true);
   });
 
   it("hides Triage when the project disables it and badges it with the open count", () => {

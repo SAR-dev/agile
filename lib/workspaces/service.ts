@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { and, count, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
+import { projects } from "@/db/schema/projects";
+import { sprints } from "@/db/schema/sprints";
 import { memberships, workspaces } from "@/db/schema/workspaces";
 import { revokeAllExcept } from "@/lib/auth/session";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -55,6 +57,52 @@ export async function ownerCounts(ctx: Ctx, workspaceIds: string[]): Promise<Rec
   for (const id of ids) counts[id] = 0;
   for (const row of rows) counts[row.workspaceId] = Number(row.total);
   return counts;
+}
+
+export type WorkspacePickerStats = { projects: number; members: number; activeSprints: number };
+
+/**
+ * The summary line under each workspace on the picker: project, member and
+ * active-sprint counts, in three grouped queries regardless of how many
+ * workspaces are listed. Only workspaces the caller belongs to are counted.
+ */
+export async function pickerStats(ctx: Ctx, workspaceIds: string[]): Promise<Record<string, WorkspacePickerStats>> {
+  const ids = workspaceIds.filter((id) => ctx.memberships.has(id));
+  const stats: Record<string, WorkspacePickerStats> = {};
+  for (const id of ids) stats[id] = { projects: 0, members: 0, activeSprints: 0 };
+  if (ids.length === 0) return stats;
+
+  const [projectRows, memberRows, sprintRows] = await Promise.all([
+    db
+      .select({ workspaceId: projects.workspaceId, total: count() })
+      .from(projects)
+      .where(and(inArray(projects.workspaceId, ids), isNull(projects.archivedAt)))
+      .groupBy(projects.workspaceId),
+    db
+      .select({ workspaceId: memberships.workspaceId, total: count() })
+      .from(memberships)
+      .where(inArray(memberships.workspaceId, ids))
+      .groupBy(memberships.workspaceId),
+    db
+      .select({ workspaceId: projects.workspaceId, total: count() })
+      .from(sprints)
+      .innerJoin(projects, eq(projects.id, sprints.projectId))
+      .where(and(inArray(projects.workspaceId, ids), eq(sprints.state, "active"), isNull(projects.archivedAt)))
+      .groupBy(projects.workspaceId),
+  ]);
+  for (const row of projectRows) {
+    const entry = stats[row.workspaceId];
+    if (entry) entry.projects = Number(row.total);
+  }
+  for (const row of memberRows) {
+    const entry = stats[row.workspaceId];
+    if (entry) entry.members = Number(row.total);
+  }
+  for (const row of sprintRows) {
+    const entry = stats[row.workspaceId];
+    if (entry) entry.activeSprints = Number(row.total);
+  }
+  return stats;
 }
 
 /** Same rule as `getBySlugScoped`, for callers that already hold the id (the issue sheet). */

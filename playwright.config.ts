@@ -11,14 +11,14 @@ import { defineConfig } from "playwright/test";
  * End-to-end tests run against the running local dev stack
  * (`scripts/dev-up.sh` / docker compose): the app on localhost:4000 and
  * Mailpit on 11125 (override with MAILPIT_URL), with the seeded demo workspace.
- * CI starts its own Postgres, RustFS, Mailpit, app and worker for the e2e job.
+ * The suite is local-only: it is not part of the CI workflow.
  * e2e/demo-mode.spec.ts has two halves: "off" runs by default; start the app with DEMO_MODE=1 and set
  * E2E_DEMO_MODE=1 to run the "on" half instead.
  * The specs were written against the base seed profile: seed a fresh database with `pnpm seed:base`
  * (the global setup refuses a database that has the demo profile's ACME project).
  * Set E2E_WEBKIT=1 to also run the three cross-browser smoke specs in WebKit.
  * WebKit rejects the Secure __Host-session cookie on plain http://localhost,
- * so WebKit runs need an HTTPS base URL (CI: Chromium per-commit, Firefox weekly, WebKit manual).
+ * so WebKit runs need an HTTPS base URL (Chromium by default, Firefox with E2E_FIREFOX=1, WebKit with E2E_WEBKIT=1).
  */
 const withWebkit = process.env.E2E_WEBKIT === "1";
 const withFirefox = process.env.E2E_FIREFOX === "1";
