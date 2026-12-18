@@ -166,7 +166,7 @@ export function ScreenRecordButton({ onAttach, failedMessage }: { onAttach: (fil
           >
             <Monitor className="size-4" aria-hidden="true" />
           </Button>
-          <Label className="gap-1 text-xs font-normal text-muted-foreground">
+          <Label className="flex items-center gap-1 text-xs font-normal text-muted-foreground">
             <Switch checked={withMic} onCheckedChange={setWithMic} aria-label={t("screenRecordMic")} />
             {t("screenRecordMic")}
           </Label>

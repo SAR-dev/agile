@@ -145,14 +145,17 @@ export function AdminVideoSettingsClient({ initial }: { initial: VideoProcessing
               </div>
             </div>
 
-            <Label className="w-fit gap-2 text-xs font-normal">
+            <div className="flex items-center gap-2">
               <Checkbox
+                id={`video-${context}-keepIfSmaller`}
                 checked={policy.keepIfSmaller}
                 disabled={pending || policy.runAt === "off"}
                 onCheckedChange={(checked) => patch(context, { keepIfSmaller: checked === true })}
               />
-              {t("keepIfSmaller")}
-            </Label>
+              <Label htmlFor={`video-${context}-keepIfSmaller`} className="text-xs font-normal">
+                {t("keepIfSmaller")}
+              </Label>
+            </div>
           </section>
         );
       })}
