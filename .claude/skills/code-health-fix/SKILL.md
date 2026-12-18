@@ -1,7 +1,7 @@
 ---
 
 name: code-health-fix
-description: Manually run, installs and applies the standing code-health improvements for the lightweight Jira + wiki project (guardrails, helpers, docs) on a branch, one commit per upgrade. Use this skill when the user asks to apply, install, set up or run the code-health fixes or upgrades, add guardrails or ratchets, enforce the conventions automatically, or make the code easier to debug or maintain at the project level. For auditing and refactoring one area of the code, use `code-health` instead. Never run on a schedule; only when the user asks.
+description: Manually run, installs and applies the standing code-health improvements for the lightweight Jira + wiki project (guardrails, helpers, docs), and fixes the debt those checks detect, on a branch, one commit per upgrade. Use this skill when the user asks to apply, install, set up or run the code-health fixes or upgrades, add guardrails or ratchets, enforce the conventions automatically, or make the code easier to debug or maintain at the project level. For auditing and refactoring one area of the code, use `code-health` instead. Never run on a schedule; only when the user asks.
 ---
 
 # Code health fix
@@ -43,7 +43,7 @@ Templates live in `references/` next to this file. They were tested against this
 
 | ID  | Upgrade                                                                                                  | Risk   | Ask first?                                         |
 | --- | -------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------- |
-| U1  | Health ratchet (file size, `console.log`, raw hex, `any`)                                                | low    | no                                                 |
+| U1  | Health ratchet (file size, `console.log`, raw hex, `any`) and a fix pass over its findings               | low    | no                                                 |
 | U2  | Import-direction rules in Biome (`lib` never imports `app`/`components`; client code never imports `db`) | low    | no                                                 |
 | U3  | `defineAction` helper, log context for failed actions, convert `app/actions/comments.ts`                 | medium | no for the helper and one file; yes for more files |
 | U4  | Claude Code hook that formats and lints every edited file                                                | low    | tell the user it is shared project config          |
@@ -64,14 +64,21 @@ Templates live in `references/` next to this file. They were tested against this
 4. In `.github/workflows/ci.yml`, in the `static` job, add a step after the migration manifest check: `name: Check code health ratchet`, `run: node scripts/check-health.mjs`. Add no new actions.
 5. Add `node scripts/check-health.mjs` to the checks list in `CONTRIBUTING.md` ("Before you open a PR").
 6. `pnpm biome check --write scripts .github` (the baseline JSON and script are linted by CI).
+7. **Fix what it reports.** Run `node scripts/check-health.mjs` and clear the findings it lists, one category at a time, in behaviour-preserving commits:
+   - `console.log/debug` → the pino `logger` (or delete the stray call).
+   - raw hex colours → the matching design token (see `design-system`; no raw hex in components).
+   - `any` → `unknown` and narrow it, or the real type.
+   - a file over the size limit → split along an existing seam (extract a helper, move a block to its own module). If a split is not obviously behaviour-preserving, leave it and list it in the report as a `code-health` candidate instead of forcing it.
+     After each category: `pnpm biome ci .`, `pnpm tsc --noEmit`, the relevant tests, commit, then `node scripts/check-health.mjs --update` and commit the lowered baseline with it.
+8. Report the counts fixed per category and anything left.
 
 **Verify**
 
-- `node scripts/check-health.mjs` passes.
+- `node scripts/check-health.mjs` passes, and its baseline is lower than the first one after the fix pass.
 - Append `console.log("x");` to any `lib/` file: it must fail naming that file. Revert.
 - `pnpm biome ci .` passes.
 
-**Commit:** `chore(health): add a ratchet for file size, console.log, raw hex and any`
+**Commits:** `chore(health): add a ratchet for file size, console.log, raw hex and any`, then one `fix(health): ...` per category fixed (or one combined `fix(health): clear the ratchet findings` when they are tiny).
 
 After any later cleanup pass that reduces debt, run `node scripts/check-health.mjs --update` and commit the lower baseline. `--update` refuses to raise numbers unless `--allow-increase` is passed, and then a human must read the baseline diff.
 
@@ -247,6 +254,7 @@ Already in place, so not upgrades: Vitest coverage thresholds in `vitest.config.
 Branch: chore/code-health-fix-2026-12-18 (base abc1234)
 Baseline: biome ok, tsc ok, 289 test files ok   (or: tests not run, no database)
 Applied:   U1 ratchet, U2 import rules, U3 defineAction + comments.ts, U4 hook, U5 job logging, U6 PR template, U7 runbook
+Fixed:     U1 findings - 3 console.log, 2 raw hex, 1 any, 1 file split; left for code-health: <files>
 Skipped:   U8 (user declined); U5 (already done)
 Verified:  per upgrade, what you ran and what it showed
 Needs a human: actions whose authorization could not be confirmed (list), hook is shared config, baseline numbers
