@@ -1,0 +1,225 @@
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { db } from "@/db/index";
+import { meetingActionItems, meetingAttendees, meetingReminders, meetings } from "@/db/schema/meetings";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { createWithin, finishCreate, type StagedIssue } from "@/lib/issues/create";
+import { validateRefs } from "@/lib/issues/validate";
+import { logger } from "@/lib/logger";
+import type { Ctx } from "@/lib/permissions/can";
+import { now } from "@/lib/time";
+import {
+  assertCanArchiveMeeting,
+  assertCanEditMeeting,
+  assertNotArchived,
+  type MeetingRow,
+  meetingById,
+  resolveMeetingDate,
+  validateAttendees,
+} from "./access";
+import { syncAgendaPage } from "./meeting-pages";
+import { notifyMeetingUsers } from "./notify";
+import { getMeeting } from "./read";
+import type { UpdateMeetingInput } from "./schemas";
+import type { MeetingConversionResult, MeetingDetailView, MeetingUpdateResult } from "./types";
+
+export async function updateMeeting(
+  ctx: Ctx,
+  workspaceId: string,
+  input: Omit<UpdateMeetingInput, "workspaceId">,
+  opts: { timeZone?: string } = {},
+): Promise<MeetingUpdateResult> {
+  const { meeting, projectKey } = await meetingById(ctx, workspaceId, input.meetingId);
+  assertCanEditMeeting(ctx, workspaceId, meeting);
+  assertNotArchived(meeting);
+  const attendeeIds = input.attendeeIds !== undefined ? await validateAttendees(workspaceId, input.attendeeIds) : null;
+  const expected = input.expectedUpdatedAt ? new Date(input.expectedUpdatedAt) : null;
+  // A day-only change on a timed meeting would leave the instant on the old day. Callers must send the new
+  // start too (or `startsAt: null` to make it all-day); the UI always does, so this guards direct API use.
+  if (input.startsAt === undefined && input.meetingDate !== undefined && meeting.startsAt && input.meetingDate !== meeting.meetingDate) {
+    throw new ValidationError({ key: "meetings.dateNeedsStart" }, { startsAt: "required" });
+  }
+  const nextDate = resolveMeetingDate(input, opts.timeZone ?? "UTC");
+  const rescheduled =
+    (nextDate !== undefined && nextDate !== meeting.meetingDate) ||
+    (input.startsAt !== undefined &&
+      (input.startsAt ? new Date(input.startsAt).getTime() : null) !== (meeting.startsAt?.getTime() ?? null));
+  let addedAttendees: string[] = [];
+  await db.transaction(async (tx) => {
+    // Lock the row so the marker check and the write are one step: two editors cannot both pass it.
+    const [locked] = await tx
+      .select({ updatedAt: meetings.updatedAt })
+      .from(meetings)
+      .where(eq(meetings.id, meeting.id))
+      .limit(1)
+      .for("update");
+    if (!locked) throw new NotFoundError({ key: "meetings.notFound" });
+    // Millisecond precision: the marker round-trips through a JS Date.
+    if (expected && locked.updatedAt.getTime() !== expected.getTime()) {
+      throw new ConflictError({ key: "meetings.conflict" });
+    }
+    const patch: Partial<MeetingRow> = {};
+    if (input.title !== undefined) patch.title = input.title.trim();
+    if (input.startsAt !== undefined) patch.startsAt = input.startsAt ? new Date(input.startsAt) : null;
+    if (input.durationMinutes !== undefined) patch.durationMinutes = input.durationMinutes;
+    if (input.location !== undefined) patch.location = input.location?.trim() ? input.location.trim() : null;
+    if (input.videoUrl !== undefined) patch.videoUrl = input.videoUrl;
+    if (input.kind !== undefined) patch.kind = input.kind;
+    if (nextDate !== undefined) patch.meetingDate = nextDate;
+    if (input.outcomes !== undefined) patch.outcomes = input.outcomes?.trim() ? input.outcomes : null;
+    let attendeesChanged = false;
+    if (attendeeIds !== null) {
+      // Apply the difference rather than delete-and-reinsert everyone.
+      const current = (
+        await tx.select({ userId: meetingAttendees.userId }).from(meetingAttendees).where(eq(meetingAttendees.meetingId, meeting.id))
+      ).map((r) => r.userId);
+      const added = attendeeIds.filter((id) => !current.includes(id));
+      const removed = current.filter((id) => !attendeeIds.includes(id));
+      if (removed.length > 0) {
+        await tx.delete(meetingAttendees).where(and(eq(meetingAttendees.meetingId, meeting.id), inArray(meetingAttendees.userId, removed)));
+      }
+      if (added.length > 0) {
+        await tx
+          .insert(meetingAttendees)
+          .values(added.map((userId) => ({ meetingId: meeting.id, userId })))
+          .onConflictDoNothing();
+      }
+      attendeesChanged = added.length > 0 || removed.length > 0;
+      addedAttendees = added;
+    }
+    // An attendee-only change never touches the meetings row, so bump the marker explicitly.
+    if (Object.keys(patch).length > 0 || attendeesChanged) {
+      await tx
+        .update(meetings)
+        .set({ ...patch, updatedAt: sql`now()` })
+        .where(eq(meetings.id, meeting.id));
+    }
+    // A new time deserves a new day-of reminder: forget the ones already sent for the old slot.
+    if (rescheduled) await tx.delete(meetingReminders).where(eq(meetingReminders.meetingId, meeting.id));
+  });
+  const agendaSynced =
+    input.title !== undefined || nextDate !== undefined
+      ? await syncAgendaPage(ctx, workspaceId, meeting, { title: input.title?.trim(), meetingDate: nextDate })
+      : true;
+  const fresh = await getMeeting(ctx, workspaceId, meeting.id);
+  if (addedAttendees.length > 0) {
+    await notifyMeetingUsers({
+      workspaceId,
+      actorId: ctx.userId,
+      projectKey,
+      meeting: {
+        id: fresh.id,
+        projectId: meeting.projectId,
+        title: fresh.title,
+        meetingDate: fresh.meetingDate,
+        startsAt: fresh.startsAt ? new Date(fresh.startsAt) : null,
+        createdBy: meeting.createdBy,
+      },
+      userIds: addedAttendees,
+      type: "meeting_invited",
+    }).catch((error) => logger.warn({ err: error, meetingId: meeting.id }, "meetings: invite notify failed"));
+  }
+  if (rescheduled) {
+    await notifyMeetingUsers({
+      workspaceId,
+      actorId: ctx.userId,
+      projectKey,
+      meeting: {
+        id: fresh.id,
+        projectId: meeting.projectId,
+        title: fresh.title,
+        meetingDate: fresh.meetingDate,
+        startsAt: fresh.startsAt ? new Date(fresh.startsAt) : null,
+        createdBy: meeting.createdBy,
+      },
+      // Newly invited attendees already got the invite with the new time.
+      userIds: fresh.attendees.map((a) => a.id).filter((id) => !addedAttendees.includes(id)),
+      type: "meeting_rescheduled",
+    }).catch((error) => logger.warn({ err: error, meetingId: meeting.id }, "meetings: reschedule notify failed"));
+  }
+  return { ...fresh, agendaSynced };
+}
+
+export async function archiveMeeting(ctx: Ctx, workspaceId: string, input: { meetingId: string }): Promise<MeetingDetailView> {
+  const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
+  assertCanArchiveMeeting(ctx, workspaceId, meeting);
+  if (!meeting.archivedAt) {
+    await db.update(meetings).set({ archivedAt: now(), archivedBy: ctx.userId }).where(eq(meetings.id, meeting.id));
+  }
+  return getMeeting(ctx, workspaceId, meeting.id);
+}
+
+/** Restore an archived meeting (idea I). Same gate as archive. */
+export async function restoreMeeting(ctx: Ctx, workspaceId: string, input: { meetingId: string }): Promise<MeetingDetailView> {
+  const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
+  assertCanArchiveMeeting(ctx, workspaceId, meeting);
+  if (meeting.archivedAt) {
+    await db.update(meetings).set({ archivedAt: null, archivedBy: null }).where(eq(meetings.id, meeting.id));
+  }
+  return getMeeting(ctx, workspaceId, meeting.id);
+}
+
+/**
+ * One-click conversion: create the issue in the meeting's project and stamp
+ * the item. The item row is locked (SELECT ... FOR UPDATE) and the issue is
+ * inserted inside that same transaction, so the issue and the stamp commit
+ * together or not at all: a crash or a failed stamp can no longer leave an
+ * unlinked issue behind (and a retry can no longer create a second one).
+ * Concurrent double-submits serialize on the row lock: the second caller
+ * unblocks only after the first stamps issueId and returns the same issue.
+ * Template subtasks, the read-back and automations need the committed row, so
+ * they run after the commit; their failure never un-does the conversion.
+ * The item's assignee/due date carry onto the issue (idea E); an assignee who
+ * is no longer eligible converts unassigned and is reported via `assigneeDropped`.
+ */
+export async function createIssueFromActionItem(
+  ctx: Ctx,
+  workspaceId: string,
+  input: { meetingId: string; actionItemId: string },
+): Promise<MeetingConversionResult> {
+  const { meeting, projectKey } = await meetingById(ctx, workspaceId, input.meetingId);
+  assertNotArchived(meeting);
+  const staged: { issue?: StagedIssue; assigneeDropped?: boolean } = {};
+  await db.transaction(async (tx) => {
+    const [item] = await tx
+      .select()
+      .from(meetingActionItems)
+      .where(and(eq(meetingActionItems.id, input.actionItemId), eq(meetingActionItems.meetingId, meeting.id)))
+      .limit(1)
+      .for("update");
+    if (!item) throw new NotFoundError({ key: "meetings.actionItemNotFound" });
+    if (item.issueId) return;
+    let assigneeId = item.assigneeId;
+    if (assigneeId) {
+      try {
+        await validateRefs(tx, { assigneeId }, meeting.projectId, workspaceId);
+      } catch (error) {
+        if (!(error instanceof ValidationError)) throw error;
+        assigneeId = null;
+        staged.assigneeDropped = true;
+      }
+    }
+    staged.issue = await createWithin(
+      tx,
+      ctx,
+      workspaceId,
+      {
+        projectKey,
+        title: item.label,
+        ...(assigneeId ? { assigneeId } : {}),
+        ...(item.dueDate ? { dueDate: item.dueDate } : {}),
+      },
+      { createdFromMeeting: meeting.id },
+    );
+    await tx.update(meetingActionItems).set({ issueId: staged.issue.id }).where(eq(meetingActionItems.id, item.id));
+  });
+  if (staged.issue) {
+    try {
+      await finishCreate(ctx, workspaceId, staged.issue);
+    } catch (error) {
+      // The issue exists and is linked; a failing automation must not make the conversion look failed.
+      logger.warn({ err: error, meetingId: meeting.id }, "meetings: post-create steps failed after conversion");
+    }
+  }
+  const detail = await getMeeting(ctx, workspaceId, meeting.id);
+  return staged.assigneeDropped ? { ...detail, assigneeDropped: true } : detail;
+}
