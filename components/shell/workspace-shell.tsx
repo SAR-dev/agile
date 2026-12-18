@@ -13,7 +13,6 @@ import { AppShell, Rail, Sidebar, Topbar } from "@/components/shell/app-shell";
 import { CommandCenter } from "@/components/shell/command-center";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import { railItems, type ShellWorkspace, type SidebarItem, sidebarFor } from "@/components/shell/nav-items";
-import { ProjectSwitcher, type SwitcherProject } from "@/components/shell/project-switcher";
 import {
   accountPageFromPath,
   adminPageFromPath,
@@ -85,7 +84,7 @@ export function WorkspaceShell({
   const [breadcrumb, setBreadcrumbState] = React.useState<string[]>([workspace.name]);
   const [starred, setStarred] = React.useState<SidebarItem[]>([]);
   const [icons, setIcons] = React.useState<ProjectIconData[]>([]);
-  const [switcherProjects, setSwitcherProjects] = React.useState<SwitcherProject[]>([]);
+  const [projectNames, setProjectNames] = React.useState<Record<string, string>>({});
   const [bell, setBell] = React.useState<NotificationBellData | null>(null);
   const [projectNav, setProjectNav] = React.useState<ProjectNavData | null>(null);
 
@@ -120,7 +119,7 @@ export function WorkspaceShell({
             result.data.items.map((item) => ({ id: item.id, label: item.label, href: item.href, project: item.project, active: false })),
           );
           setIcons(result.data.icons);
-          setSwitcherProjects(result.data.projects);
+          setProjectNames(result.data.names);
         })
         .catch(() => undefined);
     loadNav();
@@ -193,6 +192,9 @@ export function WorkspaceShell({
       : Boolean(spaceKey) && item.href === `/w/${workspace.slug}/wiki/${spaceKey}`,
   }));
 
+  // The workspace is already named by the rail tile, so the top bar starts at the project (or page).
+  const trail = workspace.slug && breadcrumb[0] === workspace.name ? breadcrumb.slice(1) : breadcrumb;
+
   return (
     <ShellContext.Provider value={store}>
       <AppShell
@@ -208,14 +210,9 @@ export function WorkspaceShell({
         }
         sidebar={
           <Sidebar
-            title={sidebar.title}
+            title={sidebar.titleKey ? (projectNames[sidebar.titleKey] ?? sidebar.titleKey) : sidebar.title}
             titleKey={sidebar.titleKey}
-            titleIcon={sidebar.titleKey && currentProject ? <ProjectIcon {...currentProject} /> : null}
-            titleMenu={
-              projectKey && switcherProjects.length ? (
-                <ProjectSwitcher workspaceSlug={workspace.slug} currentKey={projectKey} projects={switcherProjects} />
-              ) : undefined
-            }
+            titleIcon={sidebar.titleKey && currentProject ? <ProjectIcon {...currentProject} className="size-4 shrink-0" /> : null}
             items={sidebar.items}
             starred={starredItems}
           />
@@ -223,9 +220,9 @@ export function WorkspaceShell({
         mobileNav={<MobileNav title={sidebar.title} items={sidebar.items} starred={starredItems} />}
         topbar={
           <Topbar
-            breadcrumb={breadcrumb}
+            breadcrumb={trail}
             breadcrumbProject={currentProject}
-            homeHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
+            homeHref={workspace.slug ? undefined : "/"}
             onSearch={workspace.slug ? openPalette : undefined}
             onCreate={workspace.slug ? openCreate : undefined}
             actions={

@@ -103,13 +103,16 @@ test("the top-bar sign-out button ends the session", async ({ context, page, bas
   await expect(page).toHaveURL(/\/login/);
 });
 
-test("the workspace shell icon and workspace name link back to the workspace home", async ({ context, page, baseURL }) => {
+test("the workspace shell icon links back to the workspace home and the top bar does not repeat the workspace", async ({
+  context,
+  page,
+  baseURL,
+}) => {
   await signInAs(context, baseURL ?? "http://localhost:4000", "owner@example.test");
-  await page.goto("/w/demo");
-  // Top bar: the first breadcrumb segment (workspace name) links to the workspace home.
-  await expect(page.getByRole("banner").getByRole("link").first()).toHaveAttribute("href", "/w/demo");
-  // Rail tile (top-left icon) links to the workspace home too.
-  expect(await page.locator('a[href="/w/demo"]').count()).toBeGreaterThanOrEqual(2);
-  await page.getByRole("banner").getByRole("link").first().click();
+  await page.goto("/w/demo/projects");
+  // The top bar starts at the page: no workspace crumb linking home.
+  await expect(page.getByRole("banner").locator('a[href="/w/demo"]')).toHaveCount(0);
+  // Rail tile (top-left icon) is the way home.
+  await page.getByRole("navigation", { name: "Areas" }).getByRole("link").first().click();
   await expect(page).toHaveURL(/\/w\/demo(\/|$)/);
 });

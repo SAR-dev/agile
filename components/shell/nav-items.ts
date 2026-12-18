@@ -1,6 +1,6 @@
 import {
   Activity,
-  ArrowLeft,
+  ArrowLeftRight,
   BarChart3,
   Bell,
   Building2,
@@ -45,7 +45,15 @@ export type NavT = (key: string) => string;
 
 export type ShellWorkspace = { slug: string; name: string; initials: string; role?: "owner" | "member" };
 
-export type RailItem = { id: string; label: string; href: string; icon: LucideIcon; active?: boolean; dot?: boolean };
+export type RailItem = {
+  id: string;
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  active?: boolean;
+  dot?: boolean /** Rendered in the bottom group of the rail, above the account avatar. */;
+  bottom?: boolean;
+};
 
 /** Sidebar grouping for project navigation: daily work, planning, team, insights. Overview has no group. */
 export type ProjectNavGroup = "work" | "plan" | "team" | "insights";
@@ -103,20 +111,21 @@ export function isProjectSection(section: FrameSection): boolean {
  * (dashboard → Home, settings → Settings), so the user is never left without a "you are here".
  * With no workspace slug (guests, users without a workspace) no `/w//…` links are produced.
  */
+/** Switcher at the bottom of the rail: opens the workspace list (`/w`). */
+function workspaceSwitcher(t: NavT): RailItem {
+  return { id: "workspaces", label: t("switchWorkspace"), href: "/w", icon: ArrowLeftRight, active: false, bottom: true };
+}
+
 export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, unread: boolean, signedIn = true): RailItem[] {
   // System admin pages are instance-wide: the rail points back to the workspace list, not one workspace.
   if (section === "admin") {
-    return [
-      { id: "workspaces", label: t("yourWorkspaces"), href: "/w", icon: Building2, active: false },
-      { id: "admin", label: t("systemAdmin"), href: "/admin", icon: ShieldCheck, active: true },
-    ];
+    return [workspaceSwitcher(t), { id: "admin", label: t("systemAdmin"), href: "/admin", icon: ShieldCheck, active: true }];
   }
   if (!workspace.slug) {
-    return signedIn ? [{ id: "workspaces", label: t("workspaces"), href: "/w", icon: Building2, active: false }] : [];
+    return signedIn ? [workspaceSwitcher(t)] : [];
   }
   const base = `/w/${workspace.slug}`;
   return [
-    { id: "workspaces", label: t("workspaces"), href: "/w", icon: Building2, active: false },
     { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" || section === "dashboard" },
     {
       id: "projects",
@@ -125,6 +134,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
       icon: FolderKanban,
       active: isProjectSection(section) || section === "projects",
     },
+    { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
     { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
     {
       id: "notifications",
@@ -136,6 +146,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
     },
     { id: "search", label: t("search"), href: `${base}/search`, icon: Search, active: section === "search" },
     { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings" },
+    workspaceSwitcher(t),
   ];
 }
 
@@ -241,7 +252,6 @@ export function sidebarFor({
     return {
       title: t("settings"),
       items: [
-        item("workspace", t("backToWorkspace"), base, ArrowLeft),
         item("general", t("general"), `${base}/settings`, SlidersHorizontal),
         item("members", t("members"), `${base}/settings/members`, Users),
         item("invites", t("invites"), `${base}/settings/invites`, Mail),

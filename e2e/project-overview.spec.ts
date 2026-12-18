@@ -25,14 +25,14 @@ test("the project root renders the Overview with its sections, not a board redir
   await expect(page.getByText(/No active sprint|Committed/)).toBeVisible();
 });
 
-test("the sidebar title switches projects", async ({ page }) => {
+test("the sidebar header is the project name, not a project switcher", async ({ page }) => {
   await gotoReady(page, OVERVIEW);
-  await page.getByRole("button", { name: "Switch project" }).click();
-  const menu = page.getByRole("menu");
-  const firstProject = menu.getByRole("menuitem").first();
-  await expect(firstProject).toBeVisible();
-  // Every entry opens the project root, which honors the landing preference.
-  expect(await firstProject.getAttribute("href")).toMatch(/^\/w\/demo\/p\/[A-Z0-9]+$/);
+  const aside = page.locator("aside");
+  await expect(aside.getByRole("button", { name: "Switch project" })).toHaveCount(0);
+  // Static row: the project key is not repeated next to the name.
+  await expect(aside.getByText("DEMO", { exact: true })).toHaveCount(0);
+  // Switching still works through the Projects rail item.
+  await expect(page.getByRole("link", { name: "Projects", exact: true }).first()).toHaveAttribute("href", "/w/demo/projects");
 });
 
 test("the Releases page lists releases with ship progress", async ({ page }) => {

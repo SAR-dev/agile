@@ -29,8 +29,8 @@ export async function starredNavAction(input: unknown): Promise<
     items: { id: string; label: string; href: string; kind: "project" | "space"; project?: ProjectIconData }[];
     /** Every visible project, for the sidebar title and breadcrumb icons. */
     icons: ProjectIconData[];
-    /** Open projects the caller can view, for the sidebar's project switcher. */
-    projects: { id: string; key: string; name: string; iconKey: string | null; starred: boolean }[];
+    /** Project name by key for every project the caller can view, for the project sidebar header. */
+    names: Record<string, string>;
   }>
 > {
   return runAction(async () => {
@@ -39,7 +39,6 @@ export async function starredNavAction(input: unknown): Promise<
     const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
     const { projects, spaces } = await starredNavRows(ctx.userId, workspace.id);
     const visibleProjects = projects.filter((project) => can(ctx, "project:view", { workspaceId: workspace.id, projectId: project.id }));
-    const starredIds = new Set(visibleProjects.map((project) => project.id));
     const accessibleSpaceIds = new Set(
       (await listSpaces(ctx, workspace.id)).filter((space) => space.access !== "none").map((space) => space.id),
     );
@@ -50,18 +49,14 @@ export async function starredNavAction(input: unknown): Promise<
       projectKey: project.key,
       iconKey: project.iconKey,
     }));
-    const switcherProjects = allProjects
-      .filter((project) => !project.archivedAt && can(ctx, "project:view", { workspaceId: workspace.id, projectId: project.id }))
-      .map((project) => ({
-        id: project.id,
-        key: project.key,
-        name: project.name,
-        iconKey: project.iconKey,
-        starred: starredIds.has(project.id),
-      }));
+    const names = Object.fromEntries(
+      allProjects
+        .filter((project) => can(ctx, "project:view", { workspaceId: workspace.id, projectId: project.id }))
+        .map((project) => [project.key, project.name]),
+    );
     return {
       icons,
-      projects: switcherProjects,
+      names,
       items: [
         ...visibleProjects.map((project) => ({
           id: `project:${project.id}`,

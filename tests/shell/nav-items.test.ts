@@ -92,6 +92,27 @@ describe("railItems", () => {
     expect(railItems(t, empty, "account", false, true).map((item) => item.id)).toEqual(["workspaces"]);
   });
 
+  it("puts the workspace switcher last, flagged for the bottom of the rail, linking to the workspace list", () => {
+    for (const section of SECTIONS.filter((s) => s !== "admin")) {
+      const items = railItems(t, workspace, section, false);
+      const bottom = items.filter((item) => item.bottom);
+      expect(
+        bottom.map((item) => item.id),
+        section,
+      ).toEqual(["workspaces"]);
+      expect(items.at(-1)?.id, section).toBe("workspaces");
+      expect(bottom[0]?.href).toBe("/w");
+      expect(bottom[0]?.label).toBe("Switch workspace");
+    }
+  });
+
+  it("puts Reports between Projects and Wiki, active only on the reports section", () => {
+    const ids = railItems(t, workspace, "home", false).map((item) => item.id);
+    expect(ids.indexOf("reports")).toBe(ids.indexOf("projects") + 1);
+    expect(ids.indexOf("wiki")).toBe(ids.indexOf("reports") + 1);
+    expect(railItems(t, workspace, "reports", false).find((item) => item.active)?.id).toBe("reports");
+  });
+
   it("shows the unread dot only on notifications", () => {
     const dots = railItems(t, workspace, "home", true).filter((item) => item.dot);
     expect(dots.map((item) => item.id)).toEqual(["notifications"]);
@@ -135,8 +156,8 @@ describe("sidebarFor", () => {
     }
   });
 
-  it("keeps the back arrow out of the translated label", () => {
-    for (const messages of [en, ja]) expect(messages.nav.backToWorkspace).not.toMatch(/[←→]/);
+  it("has no back-to-workspace entry in the settings sidebar", () => {
+    expect(sidebar("settings").items.some((item) => item.id === "workspace")).toBe(false);
   });
 
   it("lists the full project and settings navigation", () => {
@@ -157,7 +178,6 @@ describe("sidebarFor", () => {
       "project-settings",
     ]);
     expect(sidebar("settings").items.map((item) => item.id)).toEqual([
-      "workspace",
       "general",
       "members",
       "invites",

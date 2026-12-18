@@ -413,6 +413,8 @@ describe("starredNavAction", () => {
       },
       { id: `space:${space.id}`, label: "Engineering space", href: `/w/${workspace.slug}/wiki/ENG`, kind: "space" },
     ]);
+    // The project sidebar header reads the name from here (the project switcher is gone).
+    expect(result.data.names).toEqual({ ENG: "Engineering" });
 
     // A non-member gets not_found rather than someone else's nav.
     await login(outsider);

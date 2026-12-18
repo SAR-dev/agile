@@ -40,7 +40,7 @@
     "components/meetings/meetings-client.tsx": 305,
     "components/projects/gantt/gantt-model.ts": 337,
     "components/projects/gantt/gantt-timeline.tsx": 424,
-    "components/shell/command-center.tsx": 487,
+    "components/shell/command-center.tsx": 377,
     "components/ui/month-calendar.tsx": 358,
     "components/wiki/editor/toolbar.tsx": 537,
     "components/wiki/page-actions-client.tsx": 560,

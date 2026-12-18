@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 export type { RailItem, SidebarItem } from "@/components/shell/nav-items";
 
-/** 52px light rail: workspace switcher on top, areas, account at the bottom. */
+/** 52px light rail: workspace tile on top, areas, then the workspace switcher and account at the bottom. */
 export function Rail({
   workspaceInitials,
   workspaceName,
@@ -35,8 +35,28 @@ export function Rail({
   workspaceHref?: string;
 }) {
   const t = useTranslations("nav");
+  const railLink = (item: RailItem) => (
+    <Link
+      key={item.id}
+      href={item.href}
+      aria-label={item.label}
+      title={item.label}
+      aria-current={item.active ? "page" : undefined}
+      className={cn(
+        "relative flex size-[34px] items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 [&_svg]:size-4",
+        item.active && "bg-card text-primary shadow-sm",
+      )}
+    >
+      <NavProgress />
+      <item.icon aria-hidden="true" strokeWidth={1.5} />
+      {item.dot ? <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-priority-high ring-2 ring-rail" /> : null}
+    </Link>
+  );
   return (
-    <nav aria-label={t("areas")} className="flex w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5">
+    <nav
+      aria-label={t("areas")}
+      className="flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5"
+    >
       <Link
         href={workspaceHref}
         aria-label={workspaceName}
@@ -45,24 +65,9 @@ export function Rail({
       >
         {workspaceInitials}
       </Link>
-      {items.map((item) => (
-        <Link
-          key={item.id}
-          href={item.href}
-          aria-label={item.label}
-          title={item.label}
-          aria-current={item.active ? "page" : undefined}
-          className={cn(
-            "relative flex size-[34px] items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 [&_svg]:size-4",
-            item.active && "bg-card text-primary shadow-sm",
-          )}
-        >
-          <NavProgress />
-          <item.icon aria-hidden="true" strokeWidth={1.5} />
-          {item.dot ? <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-priority-high ring-2 ring-rail" /> : null}
-        </Link>
-      ))}
+      {items.filter((item) => !item.bottom).map(railLink)}
       <div className="flex-1" />
+      {items.filter((item) => item.bottom).map(railLink)}
       <Link
         href={accountHref}
         aria-label={t("accountNamed", { name: user.name })}
@@ -83,15 +88,14 @@ export function Sidebar({
   title,
   titleKey,
   titleIcon,
-  titleMenu,
   items,
   starred,
 }: {
+  /** Heading of the area; for a project it is the project name. */
   title: string;
+  /** Set in project areas: switches the heading to the static project row (the key itself is not shown). */
   titleKey?: string;
   titleIcon?: React.ReactNode;
-  /** Replaces the plain title row (project switcher); the aside keeps `title` as its name. */
-  titleMenu?: React.ReactNode;
   items: SidebarItem[];
   starred?: SidebarItem[];
 }) {
@@ -131,17 +135,17 @@ export function Sidebar({
   return (
     <aside
       aria-label={title}
-      className="flex w-[52px] shrink-0 flex-col items-center gap-0.5 border-r border-border bg-sidebar px-2 py-3.5 xl:w-[220px] xl:items-stretch xl:px-2.5"
+      className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 xl:w-[220px] xl:items-stretch xl:px-2.5"
     >
-      <div className="hidden px-2 pb-2.5 text-base font-semibold xl:block">
-        {titleMenu ?? (
-          <>
-            {titleIcon ? <span className="mr-2 inline-flex align-middle">{titleIcon}</span> : null}
-            {title}
-            {titleKey ? <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">{titleKey}</span> : null}
-          </>
-        )}
-      </div>
+      {titleKey ? (
+        // Project header: static, same row metrics as the nav items below. Not a link, not a button.
+        <div className="hidden h-[30px] items-center gap-2 px-2.5 pb-0.5 text-sm font-semibold xl:flex">
+          {titleIcon ?? <span aria-hidden="true" className="size-4 shrink-0" />}
+          <span className="truncate">{title}</span>
+        </div>
+      ) : (
+        <div className="hidden px-2 pb-2.5 text-base font-semibold xl:block">{title}</div>
+      )}
       {body.map((item, index) => {
         const group = item.group;
         const startsGroup = group !== undefined && group !== body[index - 1]?.group;
@@ -185,7 +189,7 @@ export function Topbar({
   breadcrumb: string[];
   /** Its icon is drawn before the breadcrumb part that equals the project key. */
   breadcrumbProject?: ProjectIconData;
-  /** Target of the first crumb (workspace name). Defaults to the workspace list. */
+  /** When set, the first crumb links here (account and admin shells). Workspace pages leave it out: the rail tile is the way home. */
   homeHref?: string;
   onSearch?: () => void;
   onCreate?: () => void;
@@ -194,19 +198,17 @@ export function Topbar({
   const t = useTranslations("nav");
   const last = breadcrumb.length - 1;
   return (
-    <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3 md:gap-3 md:px-5">
+    <header className="sticky top-0 z-30 flex h-11 shrink-0 items-center gap-2 border-b border-border bg-background px-3 md:gap-3 md:px-5">
       <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
         {breadcrumb.map((part, i) => (
           <span
             key={breadcrumb.slice(0, i + 1).join("/")}
             className={cn("flex min-w-0 items-center gap-1.5", i === last ? "font-semibold text-foreground" : "max-sm:sr-only")}
           >
-            {i > 0 && breadcrumbProject && part === breadcrumbProject.projectKey ? (
-              <ProjectIcon {...breadcrumbProject} className="size-4" />
-            ) : null}
-            {i === 0 ? (
+            {breadcrumbProject && part === breadcrumbProject.projectKey ? <ProjectIcon {...breadcrumbProject} className="size-4" /> : null}
+            {i === 0 && homeHref ? (
               <Link
-                href={homeHref ?? "/"}
+                href={homeHref}
                 title={t("home")}
                 className={cn("truncate rounded-sm hover:text-primary hover:underline", i < last && "max-w-48")}
               >
@@ -274,8 +276,8 @@ export function AppShell({
       >
         {t("skipToContent")}
       </a>
-      {rail}
-      <div className="hidden md:flex">{sidebar}</div>
+      <div className="sticky top-0 h-dvh shrink-0 self-start">{rail}</div>
+      <div className="sticky top-0 hidden h-dvh self-start md:flex">{sidebar}</div>
       <div className="flex min-w-0 flex-1 flex-col">
         {topbar}
         {mobileNav}
