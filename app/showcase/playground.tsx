@@ -1,5 +1,6 @@
 "use client";
 
+import { Eye, SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -235,29 +236,58 @@ export function Playground<P extends PlaygroundProps>({
   const set = React.useCallback<SetPlaygroundProps<P>>((patch) => setValues((current) => ({ ...current, ...patch })), []);
   return (
     <Section title={title} nav={nav} group={group}>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
-        <section
-          aria-label={t("preview")}
-          className="flex min-h-40 min-w-0 flex-wrap items-center justify-center gap-2 overflow-x-auto rounded-lg border border-border bg-card p-6"
-        >
-          {definition.render(values, set)}
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)]">
+        {/* The component under test: a dotted canvas, so it reads as the stage rather than as a form. */}
+        <section aria-label={t("preview")} className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card">
+          <PaneHeader icon={<Eye />} label={t("preview")} />
+          <div className="flex min-h-40 flex-1 flex-wrap items-center justify-center gap-2 overflow-x-auto bg-background bg-[radial-gradient(var(--border-strong)_1px,transparent_1px)] bg-[size:14px_14px] p-6">
+            {definition.render(values, set)}
+          </div>
         </section>
-        <fieldset data-playground-controls="" className="m-0 grid min-w-0 content-start gap-3 rounded-lg border border-border bg-card p-3">
+        {/* The tool panel: a tinted surface with its own header, so nothing in it can be mistaken for the preview. */}
+        <fieldset
+          data-playground-controls=""
+          className="m-0 flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-muted p-0"
+        >
           <legend className="sr-only">{t("controls")}</legend>
-          {entries(definition).map(([name, control]) => (
-            <ControlField
-              key={name}
-              name={name}
-              control={control}
-              value={values[name] as PlaygroundValue}
-              onChange={(next) => setValues((current) => ({ ...current, [name]: next }))}
-            />
-          ))}
-          <Button variant="secondary" size="sm" className="justify-self-start" onClick={() => setValues(definition.defaults)}>
-            {t("reset")}
-          </Button>
+          <PaneHeader
+            icon={<SlidersHorizontal />}
+            label={t("controls")}
+            action={
+              <Button variant="secondary" size="sm" onClick={() => setValues(definition.defaults)}>
+                {t("reset")}
+              </Button>
+            }
+          />
+          <div className="grid content-start gap-3 p-3">
+            {entries(definition).map(([name, control]) => (
+              <ControlField
+                key={name}
+                name={name}
+                control={control}
+                value={values[name] as PlaygroundValue}
+                onChange={(next) => setValues((current) => ({ ...current, [name]: next }))}
+              />
+            ))}
+          </div>
         </fieldset>
       </div>
     </Section>
+  );
+}
+
+/** Visible caption of one pane. Both panes are already named for assistive tech (`aria-label`, `legend`), so the caption text is hidden from it. */
+function PaneHeader({ icon, label, action }: { icon: React.ReactNode; label: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex min-h-9 items-center justify-between gap-2 border-b border-border bg-card px-3 py-1">
+      <span
+        aria-hidden
+        className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground [&_svg]:size-3.5"
+      >
+        {icon}
+        {label}
+      </span>
+      {action}
+    </div>
   );
 }
