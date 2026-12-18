@@ -1,15 +1,23 @@
 "use client";
 
-import { Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { Suspense } from "react";
 import { toast } from "sonner";
-import { IssueCard } from "@/components/issues/issue-card";
 import { SiteNavbar } from "@/components/shell/site-navbar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -18,19 +26,24 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Input, Textarea } from "@/components/ui/input";
-import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
-import { Label } from "@/components/ui/label";
-import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
+import { IssueKey } from "@/components/ui/issue-meta";
+import { StatusLozenge } from "@/components/ui/lozenge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Section } from "./section";
 import { ShowcaseLayout } from "./section-nav";
+import {
+  ButtonVariants,
+  CompositeVariants,
+  FeedbackVariants,
+  FieldVariants,
+  IssueCardVariants,
+  StatusVariants,
+  VariantIndex,
+} from "./variant-demos";
 
 // Each demo section (recharts, both editors, ...) loads as its own chunk
 // instead of one static bundle for the whole catalogue.
@@ -40,144 +53,31 @@ const BoardShowcase = dynamic(() => import("./board-demos"), { ssr: false, loadi
 const GanttShowcase = dynamic(() => import("./gantt-demos").then((m) => m.GanttShowcase), { ssr: false, loading: demoLoading });
 const GenericShowcase = dynamic(() => import("./generic-demos"), { ssr: false, loading: demoLoading });
 const IssuesShowcase = dynamic(() => import("./issues-demos"), { ssr: false, loading: demoLoading });
-// Playgrounds share one chunk; each export mounts under the gallery it belongs to.
-const ButtonPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.ButtonPlaygrounds), {
-  ssr: false,
-  loading: demoLoading,
-});
-const FieldPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.FieldPlaygrounds), { ssr: false, loading: demoLoading });
-const StatusPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.StatusPlaygrounds), {
-  ssr: false,
-  loading: demoLoading,
-});
-const FeedbackPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.FeedbackPlaygrounds), {
-  ssr: false,
-  loading: demoLoading,
-});
-const CompositePlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.CompositePlaygrounds), {
-  ssr: false,
-  loading: demoLoading,
-});
-const IssueCardPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.IssueCardPlaygrounds), {
-  ssr: false,
-  loading: demoLoading,
-});
-const OverlayPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.OverlayPlaygrounds), {
-  ssr: false,
-  loading: demoLoading,
-});
 const NotificationsHomeShowcase = dynamic(() => import("./notifications-home-demos"), { ssr: false, loading: demoLoading });
 const SettingsShowcase = dynamic(() => import("./settings-demos"), { ssr: false, loading: demoLoading });
 const SystemShowcase = dynamic(() => import("./system-demos"), { ssr: false, loading: demoLoading });
-const SharedUiShowcase = dynamic(() => import("./shared-ui-demos"), { ssr: false, loading: demoLoading });
-const SharedUiShowcase2 = dynamic(() => import("./shared-ui-demos-2"), { ssr: false, loading: demoLoading });
-const SharedUiExtensionsShowcase = dynamic(() => import("./shared-ui-demos-extra"), { ssr: false, loading: demoLoading });
+const MiscShowcase = dynamic(() => import("./misc-demos"), { ssr: false, loading: demoLoading });
+const WorkflowShowcase = dynamic(() => import("./workflow-demos"), { ssr: false, loading: demoLoading });
+const ExtensionsShowcase = dynamic(() => import("./extensions-demos"), { ssr: false, loading: demoLoading });
 const WikiShowcase = dynamic(() => import("./wiki-demos"), { ssr: false, loading: demoLoading });
-
-const PRIORITIES: Priority[] = ["highest", "high", "medium", "low"];
 
 export function Showcase({ signedIn }: { signedIn: boolean }) {
   const t = useTranslations("showcase");
-  const te = useTranslations("enums");
+  const tg = useTranslations("showcase.generic");
   return (
     <>
       <SiteNavbar languageSwitcher={!signedIn} />
       <ShowcaseLayout>
         <h1 className="text-2xl font-semibold text-balance">{t("title")}</h1>
         <p className="text-muted-foreground">{t("subtitle")}</p>
+        <VariantIndex />
 
-        <Section title={t("buttons")} group="foundations">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button>{t("create")}</Button>
-            <Button variant="secondary">{t("secondary")}</Button>
-            <Button variant="subtle">{t("subtle")}</Button>
-            <Button variant="ghost">{t("ghost")}</Button>
-            <Button variant="destructive">{t("delete")}</Button>
-            <Button variant="link">{t("link")}</Button>
-            <Button size="sm">{t("small")}</Button>
-            <Button size="icon" variant="secondary" aria-label={t("add")}>
-              <Plus />
-            </Button>
-            <Button disabled>{t("disabled")}</Button>
-          </div>
-        </Section>
-
-        <ButtonPlaygrounds />
-
-        <Section title={t("fields")} group="foundations">
-          <div className="grid max-w-md gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="name">{t("name")}</Label>
-              <Input id="name" placeholder={t("yourName")} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="bad">{t("emailInvalid")}</Label>
-              <Input id="bad" aria-invalid defaultValue="ana@" />
-            </div>
-            <Select defaultValue="in_progress">
-              <SelectTrigger aria-label={t("status")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todo">{te("issueStatus.todo")}</SelectItem>
-                <SelectItem value="in_progress">{te("issueStatus.in_progress")}</SelectItem>
-                <SelectItem value="done">{te("issueStatus.done")}</SelectItem>
-              </SelectContent>
-            </Select>
-            <Textarea placeholder={t("description")} />
-            <div className="flex items-center gap-2">
-              <Checkbox id="c1" defaultChecked />
-              <Label htmlFor="c1">{t("emailMentions")}</Label>
-            </div>
-          </div>
-        </Section>
-
-        <FieldPlaygrounds />
-
-        <Section title={t("lozenges")} nav={t("lozengesNav")} group="foundations">
-          <div className="flex flex-wrap items-center gap-3">
-            <StatusLozenge category="todo" />
-            <StatusLozenge category="doing" />
-            <StatusLozenge category="done" />
-            <Lozenge>{t("authLabel")}</Lozenge>
-            <Lozenge tone="danger">{t("blocked")}</Lozenge>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {PRIORITIES.map((p) => (
-              <span key={p} className="flex items-center gap-1 text-xs">
-                <PriorityIcon priority={p} />
-                {te(`priority.${p}`)}
-              </span>
-            ))}
-            <TypeDot type="story" />
-            <TypeDot type="bug" />
-            <TypeDot type="task" />
-            <TypeDot type="epic" />
-            <IssueKey projectKey="ENG" number={42} />
-            <UserAvatar name="Rafi Sayed" />
-            <UserAvatar name="Ana Novak" />
-            <UserAvatar name="Kenji Tanaka" />
-          </div>
-        </Section>
-
-        <StatusPlaygrounds />
-
-        <Section title={t("issueCard")} group="issues">
-          <div className="max-w-xs">
-            <IssueCard
-              projectKey="ENG"
-              number={38}
-              title={t("sampleIssueTitle")}
-              type="story"
-              priority="high"
-              points={5}
-              epic={t("authLabel")}
-              assignee={{ id: "u1", name: "Rafi Sayed" }}
-            />
-          </div>
-        </Section>
-
-        <IssueCardPlaygrounds />
+        <ButtonVariants />
+        <FieldVariants />
+        <StatusVariants />
+        <FeedbackVariants />
+        <CompositeVariants />
+        <IssueCardVariants />
 
         <Section title={t("table")} group="foundations">
           <Table containerClassName="rounded-lg border border-border bg-card px-1">
@@ -278,6 +178,21 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
               </PopoverTrigger>
               <PopoverContent>{t("popoverContent")}</PopoverContent>
             </Popover>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="secondary">{tg("removeMember")}</Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{tg("removeMemberTitle")}</AlertDialogTitle>
+                  <AlertDialogDescription>{tg("removeMemberDescription")}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{tg("cancel")}</AlertDialogCancel>
+                  <AlertDialogAction>{tg("remove")}</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
             <Button variant="ghost">{t("tooltip")}</Button>
             <Button
               variant="secondary"
@@ -288,21 +203,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
-        <OverlayPlaygrounds />
-
-        <Section title={t("emptyAndLoading")} group="foundations">
-          <EmptyState title={t("noIssuesMatch")} action={<Button variant="secondary">{t("clearFilters")}</Button>} />
-          <div className="grid grid-cols-1 gap-2">
-            <Skeleton className="h-8" />
-            <Skeleton className="h-8" />
-            <Skeleton className="h-8 w-2/3" />
-          </div>
-        </Section>
-
-        <FeedbackPlaygrounds />
-
         <GenericShowcase />
-        <CompositePlaygrounds />
         <IssuesShowcase />
         <BoardShowcase />
         <GanttShowcase />
@@ -310,9 +211,9 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           <WikiShowcase />
         </Suspense>
         <NotificationsHomeShowcase />
-        <SharedUiShowcase />
-        <SharedUiShowcase2 />
-        <SharedUiExtensionsShowcase />
+        <MiscShowcase />
+        <WorkflowShowcase />
+        <ExtensionsShowcase />
         <SettingsShowcase />
         <SystemShowcase />
         <AuthShowcase />

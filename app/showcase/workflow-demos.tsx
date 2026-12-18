@@ -112,8 +112,8 @@ function CalendarIssueChip({ issue, spanLabel }: { issue: CalendarSpanIssue; spa
   );
 }
 
-/** Shared UI kit demos, part 2: checklist/mapping, transitions/conditions, diff/verification/dev. */
-export default function SharedUiShowcase2() {
+/** Workflow screens: checklist mapping, transitions and conditions, blocked transitions, workflow rules, calendar, diff/verification/dev. */
+export default function WorkflowShowcase() {
   const t = useTranslations("sharedUi");
   const te = useTranslations("enums");
   const ti = useTranslations("issues");

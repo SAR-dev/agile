@@ -15,8 +15,8 @@ Effort: **S** ≤ 1 day, **M** 2–3 days, **L** ~1 week, **XL** multi-week/spik
 
 Descriptions and wiki pages share one editor, so editor blocks work in both.
 
-| Feature     | Priority  | Effort | Shape                                                                                                             |
-| ----------- | --------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| Feature     | Priority  | Effort | Shape                                                                                                               |
+| ----------- | --------- | ------ | ------------------------------------------------------------------------------------------------------------------- |
 | Figma embed | P2 (last) | M      | Paste a frame link to preview it and open it in Figma; plain link card if it cannot load. Figma access rules apply. |
 
 - Every new editor block passes the content validator and sanitizer.
@@ -42,7 +42,7 @@ Per `docs/architecture.md`, UI changes start in the `/showcase` catalogue (`app/
 - Use the `Section` wrapper with a short `nav` label so the side nav stays readable.
 - Declare a `group` (one of the nine ids in `app/showcase/groups.ts`) so the side nav lists the section under that group's heading (groups in the order of `SHOWCASE_GROUPS`). The nav's search box narrows the list by section or group name, and the mobile jump-to select is grouped the same way; the page itself always shows every section.
 - Pass the no-horizontal-overflow check at 390px and 1280px (see `e2e/showcase-overflow.spec.ts`; wide content scrolls inside its own container).
-- Where a component has adjustable props, add a playground next to its gallery (`app/showcase/playground-demos.tsx`, built with `defineControls` from `app/showcase/playground.tsx`). Playgrounds are optional per component and never replace the static gallery. The page is public: demo data only, and text controls only change the preview.
+- Show each component once, as static variants (`app/showcase/variant-demos.tsx`): every variant, size and state side by side, no controls. The page is public: demo data only.
 
 **Richer tickets** — `issues-demos-extra.tsx`
 

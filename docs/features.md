@@ -279,9 +279,9 @@ history, see the GitHub releases.
 - **Keyboard-first** — command palette (`⌘K`), quick-create (`C`), and
   `G`-chord navigation.
 - **Warm Paper design system** — light-only dense UI, token-based styling.
-  The `/showcase` catalogue lists every component with a grouped side nav and,
-  where props are adjustable, an interactive playground (live prop controls
-  next to the preview; the page is public, so it uses demo data only).
+  The `/showcase` catalogue lists every component with a grouped side nav and
+  static variant galleries (every variant, size and state side by side; the
+  page is public, so it uses demo data only).
 - **Public pages** — marketing landing page at `/` (the same page in dev and
   Docker builds), `/docs/docker` deployment guide,
   `/showcase`; signed-out visitors never see a signup path.

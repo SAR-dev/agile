@@ -29,8 +29,8 @@ import { Outline } from "@/components/wiki/outline";
 import { TemplatePicker } from "@/components/wiki/template-picker";
 import { Section } from "./section";
 
-/** Shared UI demos for the in-place extensions to existing components. */
-export default function SharedUiExtensionsShowcase() {
+/** In-place extensions to existing components (extra props and states). */
+export default function ExtensionsShowcase() {
   const t = useTranslations("sharedUi");
   const te = useTranslations("enums");
   const [watchingPage, setWatchingPage] = React.useState(true);
