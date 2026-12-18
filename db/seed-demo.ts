@@ -6,6 +6,7 @@ import {
   commentReactions,
   comments,
   issueChecklistItems,
+  issueEvents,
   issueLabels,
   issueLinks,
   issues,
@@ -14,6 +15,7 @@ import {
   meetingActionItems,
   meetingAttendees,
   meetings,
+  notifications,
   pageComments,
   pageIssueRefs,
   pages,
@@ -343,7 +345,7 @@ async function seedWorklogs(
 }
 
 /** The ACME storefront: two epics, an active sprint with history, completed sprints and activity. */
-async function seedAcme(): Promise<void> {
+async function seedAcme(): Promise<string[]> {
   const key = "ACME";
   const project: DemoProject = {
     key,
@@ -789,10 +791,11 @@ async function seedAcme(): Promise<void> {
     .onConflictDoNothing();
 
   logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
+  return inserted.map((row) => row.id);
 }
 
 /** The mobile app: one epic with children, an active sprint, a completed one and a couple of bug reports. */
-async function seedMob(): Promise<void> {
+async function seedMob(): Promise<string[]> {
   const key = "MOB";
   const project: DemoProject = {
     key,
@@ -1034,6 +1037,7 @@ async function seedMob(): Promise<void> {
   ]);
 
   logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
+  return inserted.map((row) => row.id);
 }
 
 /**
@@ -1155,10 +1159,91 @@ async function seedAcmeMeeting(): Promise<void> {
     .onConflictDoNothing();
 }
 
+/**
+ * Activity on the demo projects. Events have generated ids, so they are written only
+ * for issues this run inserted - a second seed adds none and the feed never doubles.
+ * Payloads copy the shapes the app writes (lib/issues/update.ts, worklogs.ts).
+ */
+async function seedActivity(insertedIssueIds: string[]): Promise<void> {
+  const fresh = new Set(insertedIssueIds);
+  const events = [
+    {
+      issueId: issueId("ACME", 6),
+      actorId: owner,
+      type: "status_changed" as const,
+      payload: { field: "status", from: "todo", to: "in_progress", fromCategory: "todo", toCategory: "doing" },
+      createdAt: daysAgo(6),
+    },
+    {
+      issueId: issueId("ACME", 3),
+      actorId: member,
+      type: "status_changed" as const,
+      payload: { field: "status", from: "in_progress", to: "todo", fromCategory: "doing", toCategory: "todo" },
+      createdAt: daysAgo(4),
+    },
+    {
+      issueId: issueId("ACME", 13),
+      actorId: owner,
+      type: "field_changed" as const,
+      payload: { field: "assigneeId", from: null, to: member },
+      createdAt: daysAgo(3),
+    },
+    {
+      issueId: issueId("ACME", 6),
+      actorId: owner,
+      type: "worklog_added" as const,
+      payload: { worklogId: seedId("ACME:worklog:6:2"), minutes: 90, startedOn: dayString(-1) },
+      createdAt: daysAgo(1),
+    },
+    {
+      issueId: issueId("MOB", 4),
+      actorId: owner,
+      type: "status_changed" as const,
+      payload: { field: "status", from: "todo", to: "in_progress", fromCategory: "todo", toCategory: "doing" },
+      createdAt: daysAgo(2),
+    },
+  ].filter((event) => fresh.has(event.issueId));
+  if (events.length > 0) await db.insert(issueEvents).values(events);
+
+  await db
+    .insert(notifications)
+    .values([
+      {
+        id: seedId("notification:ACME:assigned"),
+        userId: member,
+        actorId: owner,
+        workspaceId: workspace,
+        type: "assigned",
+        issueId: issueId("ACME", 6),
+        payload: { issueKey: "ACME-6" },
+      },
+      {
+        id: seedId("notification:ACME:mentioned"),
+        userId: owner,
+        actorId: member,
+        workspaceId: workspace,
+        type: "mentioned",
+        issueId: issueId("ACME", 3),
+        payload: { issueKey: "ACME-3" },
+      },
+      {
+        id: seedId("notification:MOB:commented"),
+        userId: member,
+        actorId: owner,
+        workspaceId: workspace,
+        type: "commented",
+        issueId: issueId("MOB", 4),
+        payload: { issueKey: "MOB-4" },
+      },
+    ])
+    .onConflictDoNothing();
+}
+
 export async function seedDemoData(): Promise<void> {
-  await seedAcme();
-  await seedMob();
+  const acme = await seedAcme();
+  const mob = await seedMob();
   await seedEngWiki();
   await seedAcmeMeeting();
+  await seedActivity([...acme, ...mob]);
   logger.info("Seed complete (demo)");
 }
