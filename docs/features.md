@@ -214,6 +214,15 @@ history, see the GitHub releases.
   linked SSO, sessions), notification preferences, your workspaces.
 - **Deactivation** — deactivated users are signed out everywhere and their
   API tokens die with the account (system-admin action, audited).
+- **Demo mode (internal demos only)** — opt-in `DEMO_MODE` for demo
+  instances: the login page offers the seeded admin, owner and member roles,
+  and for those three accounts the six-digit code is filled in for the visitor
+  (no email is sent and their sign-in rate limits are skipped), with a "Demo
+  mode" badge on the login pages and in the app shell. `pnpm demo:reset`
+  restores a pristine seeded database (it refuses unless `DEMO_MODE=1` and the
+  database looks like a demo one). Off by default; never enable it on a real
+  deployment, since anyone who can reach the login endpoint can sign in as
+  those accounts.
 
 ## System admin (`/admin`, system role only, CLI-granted)
 
@@ -269,8 +278,10 @@ history, see the GitHub releases.
   desktop/mobile; online-only by design (no page/API caching of workspace data).
 - **Keyboard-first** — command palette (`⌘K`), quick-create (`C`), and
   `G`-chord navigation.
-- **Warm Paper design system** — light-only dense UI (`/showcase` catalogue),
-  token-based styling.
+- **Warm Paper design system** — light-only dense UI, token-based styling.
+  The `/showcase` catalogue lists every component with a grouped side nav and,
+  where props are adjustable, an interactive playground (live prop controls
+  next to the preview; the page is public, so it uses demo data only).
 - **Public pages** — marketing landing page at `/` (the same page in dev and
   Docker builds), `/docs/docker` deployment guide,
   `/showcase`; signed-out visitors never see a signup path.
