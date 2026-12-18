@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { notificationBellAction } from "@/app/actions/notifications";
 import { starredNavAction } from "@/app/actions/projects";
+import { DemoBadge } from "@/components/auth/demo-badge";
 import { NotificationBell, type NotificationBellData } from "@/components/notifications/notification-bell";
 import { useNotificationStream } from "@/components/notifications/use-notification-stream";
 import { ProjectIcon } from "@/components/projects/project-icon";
@@ -61,12 +62,15 @@ export function WorkspaceShell({
   user,
   children,
   signedIn = Boolean(workspace.slug),
+  demo = false,
 }: {
   workspace: ShellWorkspace;
   user: { id: string; name: string; avatarUrl?: string | null };
   children: React.ReactNode;
   /** Slug-less shells (admin, account) pass this explicitly; signed-out guests hide sign-out. */
   signedIn?: boolean;
+  /** Demo mode (`isDemoMode()` read by the layout): shows the fixed "Demo mode" badge in the top bar. */
+  demo?: boolean;
 }) {
   const pathname = usePathname();
   const t = useTranslations("nav");
@@ -172,6 +176,7 @@ export function WorkspaceShell({
             onCreate={workspace.slug ? openCreate : undefined}
             actions={
               <>
+                {demo ? <DemoBadge /> : null}
                 <NotificationBell
                   data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
                   live={workspace.slug ? liveState : undefined}
