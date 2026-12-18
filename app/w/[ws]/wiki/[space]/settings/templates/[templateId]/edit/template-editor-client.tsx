@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { updateTemplateAction } from "@/app/actions/wiki-pages";
+import { fetchLinkEmbedAction, updateTemplateAction } from "@/app/actions/wiki-pages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -116,6 +116,10 @@ export function TemplateEditorClient({ workspaceId, backHref, template }: Templa
       </div>
       <PageEditor
         onSearchMembers={searchMembers}
+        onFetchLinkEmbed={async (url) => {
+          const result = await fetchLinkEmbedAction({ url });
+          return result.ok ? result.data : null;
+        }}
         editable={!saving}
         content={(template.contentJson ?? undefined) as EditorJson | undefined}
         onReady={(current) => {
