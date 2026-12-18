@@ -149,6 +149,17 @@ curl -s -o /dev/null -w '%{http_code}\n' https://<domain>/api/jobs/cleanup   # e
 
 Then open `https://<domain>`, sign in with the emailed code (this verifies Gmail SMTP end-to-end), and smoke-test: create an issue, attach a file (exercises R2 presigned PUT + CORS), download it back.
 
+### B8. Demo mode (optional)
+
+A click-through demo needs no worker and no email: with `DEMO_MODE=1` the login page offers the three demo roles and `/api/auth/login-code` returns their six-digit codes, so the `sweep` job mode changes nothing for sign-in.
+
+1. **Use a dedicated Neon database.** Demo mode seeds known accounts (`owner@`, `member@`, `admin@example.test` - the admin is a system admin), so it must never share a database with real data.
+2. **Load the demo data from a checkout** with the Neon URL: `DATABASE_URL=<neon-url> pnpm seed` (the rich demo workspace; `pnpm seed:base` is the minimal fixture).
+3. **Set `DEMO_MODE=1`** in Vercel's env and redeploy.
+4. **Reset periodically.** There is no reset endpoint and no cron for it: run `DEMO_MODE=1 DATABASE_URL=<neon-url> pnpm demo:reset` from a checkout (it refuses without `DEMO_MODE=1` and a demo-looking database). It empties every table in the `public` schema and reseeds; uploaded files in R2 are not removed.
+
+> **Warning:** anyone who can reach the deployment can sign in as those three accounts, including the system admin. Keep it a dedicated demo instance and turn `DEMO_MODE` off before it holds anything real.
+
 ## After the first launch
 
 1. Enter the code from your inbox. If no code arrives, check the Vercel function logs for SMTP errors: app-password rejection, Google blocking datacenter sign-ins, or the 500/day quota all fail **silently** for users.
