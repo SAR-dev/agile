@@ -178,8 +178,8 @@ describe("demo mode", () => {
       expect(response.status).toBe(200);
       const body = await response.json();
       expect(body.data.demoCode).toMatch(/^\d{6}$/);
-      // The nested copy is what the client's postJson hands back.
-      expect(body.data.data.demoCode).toBe(body.data.demoCode);
+      // One flat payload: no second copy of it under `data.data`.
+      expect(body.data).not.toHaveProperty("data");
       expect(sent.calls).toHaveLength(0);
     });
 

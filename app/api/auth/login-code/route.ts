@@ -28,6 +28,5 @@ export async function POST(request: Request) {
       logger.error({ err: error }, "login code request failed");
     }
   }
-  const data = demoCode ? { message: GENERIC_CODE_MESSAGE, demoCode } : { message: GENERIC_CODE_MESSAGE };
-  return jsonOk({ ...data, data }, 200);
+  return jsonOk(demoCode ? { message: GENERIC_CODE_MESSAGE, demoCode } : { message: GENERIC_CODE_MESSAGE }, 200);
 }
