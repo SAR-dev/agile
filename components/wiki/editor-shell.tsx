@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { AudioInsertButton } from "@/components/wiki/editor/audio-node";
 import { EditorBubbleMenu } from "@/components/wiki/editor/bubble-menu";
+import type { EditorCapabilities } from "@/components/wiki/editor/capabilities";
 import { insertCollapsible } from "@/components/wiki/editor/collapsible-node";
 import { insertDiagramBlock } from "@/components/wiki/editor/diagram-node";
 import { createMentionSuggestion, type SearchMembers } from "@/components/wiki/editor/mention-suggest";
@@ -64,6 +65,12 @@ export type EditorShellProps = {
   /** Shows an AI draft button in the toolbar and hands the editor text to the caller. */
   ai?: { enabled: boolean; label?: string; onGenerate: (currentText: string) => void };
   className?: string;
+  /**
+   * What this surface can do (see `capabilities.ts`). Omitted entries are
+   * derived from the callbacks above, so existing call sites keep their
+   * behaviour while the toolbar and menus read one shared answer.
+   */
+  capabilities?: Partial<EditorCapabilities>;
 };
 
 export function EditorShell({
@@ -77,6 +84,7 @@ export function EditorShell({
   onSearchMembers,
   ai,
   className,
+  capabilities,
 }: EditorShellProps) {
   const t = useTranslations("ai");
   const te = useTranslations("editor");
@@ -96,6 +104,11 @@ export function EditorShell({
     onSave,
     onUploadImage,
     extraExtensions: onSearchMembers ? [mentionExtension] : [],
+    capabilities: {
+      ...capabilities,
+      searchMembers: capabilities?.searchMembers ?? Boolean(onSearchMembers),
+      ai: capabilities?.ai ?? Boolean(ai?.enabled),
+    },
   });
   // Re-render on every transaction so toolbar `isActive` states stay current.
   useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber });

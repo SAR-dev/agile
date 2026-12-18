@@ -28,6 +28,7 @@ import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import { cn } from "@/lib/utils";
 import { pickAndInsertAudio } from "./audio-node";
 import { EditorBubbleMenu } from "./bubble-menu";
+import { can, type EditorCapabilities, resolveCapabilities } from "./capabilities";
 import { insertCollapsible } from "./collapsible-node";
 import type { IssueChipData } from "./issue-node";
 import { createIssueSuggestion, type SearchIssues } from "./issue-suggest";
@@ -62,6 +63,12 @@ export type PageEditorProps = {
   onAiAssist?: (currentText: string) => void;
   aiLabel?: string;
   className?: string;
+  /**
+   * What this surface can do (see `capabilities.ts`). Omitted entries are
+   * derived from the callbacks above; the toolbar, slash menu and bubble menu
+   * read the same object instead of testing callbacks one by one.
+   */
+  capabilities?: Partial<EditorCapabilities>;
 };
 
 /**
@@ -86,8 +93,17 @@ export function PageEditor({
   onAiAssist,
   aiLabel,
   className,
+  capabilities,
 }: PageEditorProps) {
   const te = useTranslations("editor");
+  const resolved = resolveCapabilities({
+    ...capabilities,
+    upload: capabilities?.upload ?? Boolean(onUploadImage),
+    searchIssues: capabilities?.searchIssues ?? Boolean(onSearchIssues),
+    searchMembers: capabilities?.searchMembers ?? Boolean(onSearchMembers),
+    fetchLinkEmbed: capabilities?.fetchLinkEmbed ?? Boolean(onFetchLinkEmbed),
+    ai: capabilities?.ai ?? Boolean(onAiAssist),
+  });
   const [fullWidth, setFullWidth] = React.useState(false);
   const [treeOpen, setTreeOpen] = React.useState(false);
   const [linkOpen, setLinkOpen] = React.useState(false);
@@ -236,8 +252,13 @@ export function PageEditor({
     onChange,
     onReady,
     onUploadImage,
-    onPasteUrl: onFetchLinkEmbed,
-    extraExtensions: [slashExtension, ...(onSearchIssues ? [issueExtension] : []), ...(onSearchMembers ? [mentionExtension] : [])],
+    onPasteUrl: can(resolved, "fetchLinkEmbed") ? onFetchLinkEmbed : undefined,
+    extraExtensions: [
+      slashExtension,
+      ...(can(resolved, "searchIssues") ? [issueExtension] : []),
+      ...(can(resolved, "searchMembers") ? [mentionExtension] : []),
+    ],
+    capabilities: resolved,
   });
 
   if (!editor) {

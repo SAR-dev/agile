@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { can, type EditorCapabilities, featureEnabled, resolveCapabilities } from "@/components/wiki/editor/capabilities";
+
+describe("resolveCapabilities", () => {
+  it("defaults everything off, so a surface never inherits a capability by accident", () => {
+    expect(resolveCapabilities()).toEqual({
+      preset: "full",
+      upload: false,
+      searchIssues: false,
+      searchMembers: false,
+      fetchLinkEmbed: false,
+      ai: false,
+    });
+  });
+
+  it("keeps the preset and every explicitly stated capability", () => {
+    expect(resolveCapabilities({ preset: "comment", upload: true, searchIssues: true })).toMatchObject({
+      preset: "comment",
+      upload: true,
+      searchIssues: true,
+      searchMembers: false,
+    });
+  });
+
+  it("lets an explicit false override a callback-derived default", () => {
+    expect(resolveCapabilities({ upload: false, fetchLinkEmbed: true })).toMatchObject({ upload: false, fetchLinkEmbed: true });
+  });
+});
+
+describe("can", () => {
+  it("reads one capability from the resolved object", () => {
+    const capabilities = resolveCapabilities({ upload: true });
+    expect(can(capabilities, "upload")).toBe(true);
+    expect(can(capabilities, "ai")).toBe(false);
+  });
+});
+
+describe("featureEnabled", () => {
+  const host = (overrides: Partial<EditorCapabilities> = {}) =>
+    resolveCapabilities({ upload: true, searchIssues: true, searchMembers: true, fetchLinkEmbed: true, ai: true, ...overrides });
+
+  it("offers the full set on the full preset when the host supports it", () => {
+    for (const feature of [
+      "headings",
+      "taskList",
+      "table",
+      "panel",
+      "collapsible",
+      "highlight",
+      "alignment",
+      "divider",
+      "slashMenu",
+      "linkEmbed",
+    ] as const) {
+      expect(featureEnabled(host(), feature), feature).toBe(true);
+    }
+  });
+
+  it("keeps comments light by preset, not by capability", () => {
+    const comment = host({ preset: "comment" });
+    for (const feature of [
+      "headings",
+      "taskList",
+      "table",
+      "panel",
+      "collapsible",
+      "highlight",
+      "alignment",
+      "divider",
+      "slashMenu",
+      "linkEmbed",
+    ] as const) {
+      expect(featureEnabled(comment, feature), feature).toBe(false);
+    }
+    for (const feature of [
+      "bold",
+      "italic",
+      "strike",
+      "code",
+      "bulletList",
+      "orderedList",
+      "quote",
+      "codeBlock",
+      "link",
+      "bubbleMenu",
+      "emoji",
+    ] as const) {
+      expect(featureEnabled(comment, feature), feature).toBe(true);
+    }
+  });
+
+  it("gates upload-dependent blocks on the upload capability", () => {
+    const noUpload = host({ upload: false });
+    for (const feature of ["image", "video", "audio", "diagram", "sketch"] as const) {
+      expect(featureEnabled(noUpload, feature), feature).toBe(false);
+      expect(featureEnabled(host(), feature), feature).toBe(true);
+    }
+  });
+
+  it("gates issue chips, mentions, link embeds and the AI draft on their capabilities", () => {
+    expect(featureEnabled(host({ searchIssues: false }), "issueChip")).toBe(false);
+    expect(featureEnabled(host({ searchMembers: false }), "mention")).toBe(false);
+    expect(featureEnabled(host({ fetchLinkEmbed: false }), "linkEmbed")).toBe(false);
+    expect(featureEnabled(host({ ai: false }), "aiDraft")).toBe(false);
+    expect(featureEnabled(host(), "issueChip")).toBe(true);
+    expect(featureEnabled(host(), "mention")).toBe(true);
+  });
+
+  it("never gates a plain formatting control on a capability", () => {
+    for (const feature of ["bold", "italic", "underline", "strike", "code", "quote", "codeBlock", "link"] as const) {
+      expect(featureEnabled(resolveCapabilities(), feature), feature).toBe(true);
+    }
+  });
+});
