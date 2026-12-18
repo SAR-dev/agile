@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DemoResetRefusedError, describeTarget, resetDemo } from "@/db/demo-reset";
 import { db, pool } from "@/db/index";
@@ -40,6 +40,16 @@ describe("demo reset", () => {
     const { user } = await createActiveUser();
     await expect(resetDemo()).rejects.toBeInstanceOf(DemoResetRefusedError);
     expect(await db.select({ id: users.id }).from(users).where(eq(users.id, user.id))).toHaveLength(1);
+  });
+
+  it("restores the rich demo profile by default after visitor edits", async () => {
+    await seed("demo");
+    await db.update(issues).set({ title: "Edited by a visitor" }).where(eq(issues.id, SEED_IDS.story));
+    await resetDemo();
+    const [story] = await db.select({ title: issues.title }).from(issues).where(eq(issues.id, SEED_IDS.story));
+    expect(story?.title).toBe("Set up the demo workspace");
+    const projectKeys = (await db.execute<{ key: string }>(sql`select key from projects order by key`)).rows.map((row) => row.key);
+    expect(projectKeys).toEqual(["ACME", "DEMO", "MOB"]);
   });
 
   it("restores the seeded state and removes everything visitors added", async () => {
