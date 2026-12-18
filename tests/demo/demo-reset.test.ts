@@ -30,7 +30,7 @@ describe("demo reset", () => {
   });
 
   it("refuses when DEMO_MODE is off and leaves the data alone", async () => {
-    await seed();
+    await seed("base");
     env.DEMO_MODE = false;
     await expect(resetDemo()).rejects.toBeInstanceOf(DemoResetRefusedError);
     expect(await db.select({ id: workspaces.id }).from(workspaces)).toHaveLength(1);
@@ -43,7 +43,7 @@ describe("demo reset", () => {
   });
 
   it("restores the seeded state and removes everything visitors added", async () => {
-    await seed();
+    await seed("base");
 
     // What a demo day leaves behind: an edited issue, a deleted comment, a renamed user, another
     // workspace with its own user, a session, a pending login code and a rate-limit counter.
@@ -61,7 +61,7 @@ describe("demo reset", () => {
     });
     await db.insert(rateLimits).values({ key: "login:ip:test", count: 3, windowStart: new Date() });
 
-    await resetDemo();
+    await resetDemo("base");
 
     const ws = await db.select({ id: workspaces.id }).from(workspaces);
     expect(ws.map((row) => row.id)).toEqual([SEED_IDS.workspace]);
@@ -79,8 +79,8 @@ describe("demo reset", () => {
   });
 
   it("can be run twice in a row and refills an empty database", async () => {
-    await resetDemo(); // empty database: nothing to protect, so it just seeds
-    await resetDemo();
+    await resetDemo("base"); // empty database: nothing to protect, so it just seeds
+    await resetDemo("base");
     expect(await db.select({ id: users.id }).from(users)).toHaveLength(4);
   });
 });

@@ -4,7 +4,7 @@ import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { db, pool } from "./index";
 import { users, workspaces } from "./schema";
-import { seed } from "./seed";
+import { type SeedProfile, seed } from "./seed";
 import { SEED_IDS } from "./seed-ids";
 
 /**
@@ -43,7 +43,8 @@ async function isDemoDatabase(): Promise<boolean> {
   return !anyUser;
 }
 
-export async function resetDemo(): Promise<void> {
+/** `profile` defaults to the rich demo; tests pass `base` for their exact-count assertions. */
+export async function resetDemo(profile: SeedProfile = "demo"): Promise<void> {
   if (!env.DEMO_MODE) {
     throw new DemoResetRefusedError(
       "Refusing to reset: DEMO_MODE is not 1. This command wipes the database and is only for demo instances.",
@@ -61,7 +62,7 @@ export async function resetDemo(): Promise<void> {
     const names = rows.map((row) => `"public"."${row.tablename.replaceAll('"', '""')}"`).join(", ");
     await tx.execute(sql.raw(`TRUNCATE TABLE ${names} RESTART IDENTITY CASCADE`));
   });
-  await seed();
+  await seed(profile);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
