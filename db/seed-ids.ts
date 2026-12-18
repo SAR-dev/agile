@@ -38,4 +38,12 @@ export const SEED_IDS = {
   statusDone: "00000000-0000-4000-8000-0000000000a2",
 } as const;
 
+/** Sign-in addresses of the fixed demo users above (db/seed.ts inserts them; lib/auth/demo.ts offers three of them). */
+export const SEED_EMAILS = {
+  owner: "owner@example.test",
+  member: "member@example.test",
+  viewer: "viewer@example.test",
+  admin: "admin@example.test",
+} as const;
+
 export type SeedIdKey = keyof typeof SEED_IDS;
