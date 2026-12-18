@@ -14,6 +14,8 @@ import { defineConfig } from "playwright/test";
  * CI starts its own Postgres, RustFS, Mailpit, app and worker for the e2e job.
  * e2e/demo-mode.spec.ts has two halves: "off" runs by default; start the app with DEMO_MODE=1 and set
  * E2E_DEMO_MODE=1 to run the "on" half instead.
+ * The specs were written against the base seed profile: seed a fresh database with `pnpm seed:base`
+ * (the global setup refuses a database that has the demo profile's ACME project).
  * Set E2E_WEBKIT=1 to also run the three cross-browser smoke specs in WebKit.
  * WebKit rejects the Secure __Host-session cookie on plain http://localhost,
  * so WebKit runs need an HTTPS base URL (CI: Chromium per-commit, Firefox weekly, WebKit manual).

@@ -72,14 +72,17 @@ curl -fsS http://127.0.0.1:4000/api/health
 A fresh stack starts with an empty database — no workspace, no users (and migrations are not applied automatically). Load the demo data from the host; it creates one fictional workspace you can explore and break safely:
 
 - workspace `demo` with project `DEMO` (an epic with a story and subtask, a sprint, labels, comments and notifications)
-- wiki space `DOCS` with a published “Welcome” page and a comment
+- two more realistic projects, `ACME` (storefront) and `MOB` (mobile app): tickets with rich descriptions, comments and reactions, checklists, worklogs, issue links, an **active** sprint each plus planned and completed ones, and a meeting
+- wiki spaces `DOCS` with a published “Welcome” page and a comment, and `ENG` with a small handbook tree
 - four users: `owner@example.test` (workspace owner), `member@example.test` and `viewer@example.test` (ordinary members; “viewer” is only a name), plus `admin@example.test` — a system admin with no workspace membership; it signs in like anyone else (email code) and lands on `/admin` after sign-in
 
 ```bash
 pnpm install   # once, on a fresh checkout
 pnpm migrate   # applies db/migrations to the Compose database
-pnpm seed      # inserts the demo data above, including the system admin
+pnpm seed      # inserts the rich demo data above, including the system admin
 ```
+
+`pnpm seed` loads the **demo** profile. The e2e specs were written against the smaller fixture, so use `pnpm seed:base` on a fresh database before running `pnpm e2e` (the e2e setup refuses a demo-profile database). `SEED_PROFILE=base|demo` or `--profile=` overrides the CLI default.
 
 System admins can also be created or removed out-of-band with `pnpm cli promote-admin --email <email>` / `pnpm cli demote-admin --email <email>` (both idempotent).
 
@@ -266,7 +269,7 @@ The stack being up is not the finish line — nobody can use an empty install un
 
 1. Open <http://localhost:4000> and choose **Sign in**.
 2. Enter `owner@example.test`, then read the six-digit code from Mailpit at <http://localhost:11125> and enter it. You land in the `demo` workspace.
-3. Look around: **Issues** shows project `DEMO` (board, backlog, an epic with a story and subtask, a sprint), **Wiki** shows space `DOCS` with the published “Welcome” page.
+3. Look around: **Projects** shows `DEMO` plus the realistic `ACME` and `MOB` projects (each with a board, backlog, an active sprint and reports), **Wiki** shows spaces `DOCS` (the published “Welcome” page) and `ENG` (the engineering handbook), and **Meetings** has a checkout weekly.
 4. Smoke-test freely — it is throwaway data: create an issue with **+ Create** (or press `C`), add a comment, attach a file, and edit + publish the wiki page. Reset everything any time with A4 (`down -v`, then A1 + A3 again).
 5. To try other roles, sign out (avatar menu) and sign in as `member@example.test` or `viewer@example.test`, fetching each code from Mailpit the same way.
 

@@ -97,7 +97,7 @@ const EXPECTED_ERRORS: Record<string, number> = { "/500": 500 };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function prepareFixtures() {
-  await seed();
+  await seed("base");
   const [owner] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   if (!owner) throw new Error(`Seed user ${email} is missing`);
 

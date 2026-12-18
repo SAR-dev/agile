@@ -55,7 +55,7 @@ a running app is the local Docker stack (step-by-step in
 ```bash
 bash scripts/dev-up.sh   # Postgres, RustFS, Mailpit and the app, via Docker
 pnpm install             # once, for host-side tooling (migrate/seed/tests)
-pnpm migrate && pnpm seed  # load the demo data (see docs/docker.md A3)
+pnpm migrate && pnpm seed  # load the rich demo workspace (see docs/docker.md A3)
 ```
 
 Open http://localhost:4000 and sign in as `owner@example.test` — the
@@ -69,7 +69,7 @@ Other commands:
 ```bash
 pnpm tsc --noEmit     # type check
 pnpm test             # unit + integration tests (needs local Postgres and app_test)
-pnpm e2e              # Playwright specs (needs a running app with seeded data)
+pnpm e2e              # Playwright specs (needs a running app seeded with `pnpm seed:base`)
 pnpm build            # production build
 pnpm start            # serve the production build
 ```
@@ -145,11 +145,19 @@ smoke tests — there is no separate mock-server process.
 # /api/mock/announcements
 ```
 
-Once seeded (`pnpm seed`, see above), the local workspace is `demo`, project
-`DEMO`, with three demo users: `owner@example.test` (workspace owner), and
+Once seeded (`pnpm seed`, see above), the local workspace is `demo`: project
+`DEMO` plus two realistic projects (`ACME` and `MOB`) with tickets, active and
+completed sprints and activity, wiki spaces `DOCS` and `ENG`, and three demo
+users: `owner@example.test` (workspace owner), and
 `member@example.test` and `viewer@example.test` (both ordinary members;
 "viewer" is only a name, not a separate role). Login is invitation-only with
 a six-digit email code; the local Mailpit catcher holds those emails.
+
+The e2e specs were written against the minimal fixture, not the rich demo:
+seed a fresh database with `pnpm seed:base` before `pnpm e2e` (the e2e global
+setup refuses a database that has the demo projects). `SEED_PROFILE=demo` (or
+`--profile=`) selects a profile for `pnpm seed`; the CLI defaults to `demo`,
+while programmatic callers default to `base`.
 
 ## Local services
 
@@ -177,7 +185,7 @@ Capture the documented member/account/auth/sprint/wiki routes (desktop,
 pnpm screenshots
 ```
 
-The script seeds demo data, starts a temporary dev server on port 3100, logs
+The script seeds the base profile (the documented routes are pinned to it), starts a temporary dev server on port 3100, logs
 in with a generated one-time code, writes PNGs plus `report.json` to
 `screenshots/` (gitignored). Admin pages are not currently screenshotted
 because they need a system-admin session. Override the port with

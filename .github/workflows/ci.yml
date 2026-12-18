@@ -378,7 +378,7 @@ jobs:
         run: pnpm migrate
 
       - name: Seed demo workspace
-        run: pnpm seed
+        run: pnpm seed:base
 
       - name: Ensure attachment bucket
         run: pnpm storage:ensure
@@ -500,7 +500,7 @@ jobs:
       - name: Apply migrations
         run: pnpm migrate
       - name: Seed demo workspace
-        run: pnpm seed
+        run: pnpm seed:base
       - name: Ensure attachment bucket
         run: pnpm storage:ensure
       - name: Production build
