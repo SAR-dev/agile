@@ -3,18 +3,18 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActiveSprintMiniCard } from "@/components/home/active-sprint-mini-card";
+import { RecentWikiCard, WorkspaceFeedCards } from "@/components/home/home-feed";
 import { HomeSectionCard } from "@/components/home/home-section-card";
 import { type IssueListRow, RecentRows } from "@/components/home/recent-starred-rows";
 import { NotificationItem } from "@/components/notifications/notification-item";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
-import { UserAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { ResultCount } from "@/components/ui/result-count";
 import { findUserById } from "@/lib/auth/user";
-import { formatDate, formatDateTime } from "@/lib/format/date";
+import { formatDate } from "@/lib/format/date";
 import { countIssues, listIssues } from "@/lib/issues/read-model";
 import * as notificationService from "@/lib/notifications/service";
 import { notificationVerbKey } from "@/lib/notifications/types";
@@ -29,21 +29,6 @@ import * as workspaceService from "@/lib/workspaces/service";
 
 const PRIORITY_ORDER: Record<Priority, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
 
-/** Event type → dashboard verb key; unknown events read as a generic event. */
-const ACTIVITY_KEYS: Record<string, string> = {
-  created: "actCreated",
-  status_changed: "actStatusChanged",
-  assigned: "actAssigned",
-  field_changed: "actFieldChanged",
-  sprint_changed: "actSprintChanged",
-  label_added: "actLabelAdded",
-  label_removed: "actLabelRemoved",
-  link_added: "actLinkAdded",
-  link_removed: "actLinkRemoved",
-  comment_added: "actCommented",
-  attachment_added: "actAttachmentAdded",
-};
-
 export const instant = false;
 
 export default async function WorkspaceHomePage({ params }: { params: Promise<{ ws: string }> }) {
@@ -51,13 +36,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
-  const [te, t, td, nav, locale] = await Promise.all([
-    getTranslations("enums"),
-    getTranslations("home"),
-    getTranslations("dashboard"),
-    getTranslations("nav"),
-    getLocale(),
-  ]);
+  const [te, t, nav, locale] = await Promise.all([getTranslations("enums"), getTranslations("home"), getTranslations("nav"), getLocale()]);
 
   const [
     user,
@@ -304,87 +283,9 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
             )}
           </HomeSectionCard>
 
-          <HomeSectionCard title={t("recentWikiUpdates")}>
-            {wikiUpdates.length === 0 ? (
-              <EmptyState title={t("noRecentWiki")} />
-            ) : (
-              <div className="divide-y divide-border">
-                {wikiUpdates.map((page) => (
-                  <Link
-                    key={page.id}
-                    href={`${base}/wiki/${page.spaceKey}/${page.id}`}
-                    className="flex items-center gap-2 px-2 py-1.5 transition-colors hover:bg-accent/60"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm">{page.title}</p>
-                      <p className="truncate text-xs text-muted-foreground">{spaceNames.get(page.spaceKey) ?? page.spaceName}</p>
-                    </div>
-                    <UserAvatar
-                      name={page.editorName ?? t("unknown")}
-                      id={page.editorId ?? ""}
-                      src={page.editorAvatarUrl}
-                      className="size-6"
-                    />
-                    <span className="shrink-0 text-xs text-muted-foreground">{formatDate(page.updatedAt, locale)}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </HomeSectionCard>
+          <RecentWikiCard updates={wikiUpdates} spaceNames={spaceNames} base={base} locale={locale} />
 
-          <HomeSectionCard title={td("activityTitle")}>
-            {feed.recentActivity.length === 0 ? (
-              <p className="px-2 py-3 text-xs text-muted-foreground">{td("activityEmpty")}</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {feed.recentActivity.map((activity) => {
-                  const key = formatIssueKey(activity.projectKey, activity.number);
-                  return (
-                    <li key={activity.id} className="flex items-center gap-2 py-1.5 text-sm">
-                      <UserAvatar
-                        id={activity.actorId}
-                        name={activity.actorName}
-                        src={activity.actorAvatarUrl}
-                        className="size-5 shrink-0"
-                      />
-                      <span className="min-w-0 flex-1 truncate">
-                        <span className="font-medium">{activity.actorName}</span>{" "}
-                        {td((ACTIVITY_KEYS[activity.type] ?? "actEvent") as "actCreated")}{" "}
-                        <Link href={`${base}/issues/${key}`} className="font-medium hover:text-primary hover:underline">
-                          <IssueKey projectKey={activity.projectKey} number={activity.number} />
-                        </Link>{" "}
-                        <span className="text-muted-foreground">{activity.title}</span>
-                      </span>
-                      <span className="shrink-0 text-xs text-muted-foreground">{formatDateTime(activity.createdAt, locale)}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </HomeSectionCard>
-
-          <HomeSectionCard title={td("savedTitle")}>
-            {feed.savedViews.length === 0 ? (
-              <p className="px-2 py-3 text-xs text-muted-foreground">{td("savedEmpty")}</p>
-            ) : (
-              <div className="divide-y divide-border">
-                {feed.savedViews.map((view) => {
-                  const qs = new URLSearchParams(view.params).toString();
-                  return (
-                    <Link
-                      key={view.id}
-                      href={`${base}/p/${view.projectKey}/issues${qs ? `?${qs}` : ""}`}
-                      className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
-                    >
-                      <span className="font-mono text-xs text-muted-foreground">{view.projectKey}</span>
-                      <span className="min-w-0 flex-1 truncate text-sm">{view.label}</span>
-                      {view.shared ? <span className="text-xs text-muted-foreground">({td("savedShared")})</span> : null}
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </HomeSectionCard>
+          <WorkspaceFeedCards feed={feed} base={base} locale={locale} />
         </div>
       </div>
     </>

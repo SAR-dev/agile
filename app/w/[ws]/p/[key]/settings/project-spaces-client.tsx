@@ -3,7 +3,7 @@
 import { Unlink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { setProjectSpaceAction } from "@/app/actions/projects";
+import { setProjectSpaceAction } from "@/app/actions/project-nav";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useActionFeedback } from "@/lib/client/use-action-feedback";

@@ -398,7 +398,7 @@ describe("starredNavAction", () => {
       { userId: owner.id, targetType: "space", targetId: space.id },
     ]);
 
-    const { starredNavAction } = await import("@/app/actions/projects");
+    const { starredNavAction } = await import("@/app/actions/project-nav");
     await login(owner);
     const result = await starredNavAction({ ws: workspace.slug });
     expect(result.ok).toBe(true);
@@ -422,7 +422,7 @@ describe("starredNavAction", () => {
 
   it("rejects an unauthenticated caller", async () => {
     const { workspace } = await setup();
-    const { starredNavAction } = await import("@/app/actions/projects");
+    const { starredNavAction } = await import("@/app/actions/project-nav");
     const result = await starredNavAction({ ws: workspace.slug });
     expect(result).toMatchObject({ ok: false, error: { code: "unauthorized" } });
   });
@@ -431,7 +431,7 @@ describe("starredNavAction", () => {
 describe("projectNavAction", () => {
   it("reports triage availability and the open count for this project only", async () => {
     const { owner, outsider, workspace, project } = await setup();
-    const { projectNavAction } = await import("@/app/actions/projects");
+    const { projectNavAction } = await import("@/app/actions/project-nav");
     await login(owner);
 
     const off = await projectNavAction({ ws: workspace.slug, projectKey: project.key });
@@ -451,7 +451,7 @@ describe("projectNavAction", () => {
 
   it("rejects invalid input and an unauthenticated caller", async () => {
     const { owner, workspace, project } = await setup();
-    const { projectNavAction } = await import("@/app/actions/projects");
+    const { projectNavAction } = await import("@/app/actions/project-nav");
     const anonymous = await projectNavAction({ ws: workspace.slug, projectKey: project.key });
     expect(anonymous).toMatchObject({ ok: false, error: { code: "unauthorized" } });
 

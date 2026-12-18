@@ -21,6 +21,7 @@ import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, Co
 import { isInDialog, isTypingTarget } from "@/lib/client/is-typing-target";
 import type { PaletteData } from "@/lib/search/service";
 import { goChordForKey, onOpenCreate, onOpenPalette, requestEdit } from "@/lib/shortcuts";
+import { runGoChord } from "./go-chords";
 
 type Props = {
   ws: string;
@@ -185,39 +186,11 @@ export function CommandCenter({ ws }: Props) {
         const chord = goChordForKey(event.key);
         if (chord) {
           event.preventDefault();
-          switch (chord) {
-            case "overview":
-              void goProject("");
-              break;
-            case "board":
-              void goProject("board");
-              break;
-            case "issues":
-              void goProject("issues");
-              break;
-            case "epics":
-              void goProject("epics");
-              break;
-            case "sprints":
-              void goProject("sprints");
-              break;
-            case "roadmap":
-              void goProject("roadmap");
-              break;
-            case "wiki":
-              router.push(`${base}/wiki`);
-              break;
-            case "home":
-              router.push(base);
-              break;
-            case "dashboard":
-              // The dashboard was folded into Home; G D stays as an alias.
-              router.push(base);
-              break;
-            case "notifications":
-              router.push(`${base}/notifications`);
-              break;
-          }
+          runGoChord(chord, {
+            base,
+            go: (path) => router.push(path),
+            goProject: (suffix) => void goProject(suffix),
+          });
           return;
         }
         // Unknown second key: fall through so single-key shortcuts still work.

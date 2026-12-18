@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { notificationBellAction } from "@/app/actions/notifications";
-import { projectNavAction, starredNavAction } from "@/app/actions/projects";
+import { projectNavAction, starredNavAction } from "@/app/actions/project-nav";
 import { NotificationBell, type NotificationBellData } from "@/components/notifications/notification-bell";
 import { useNotificationStream } from "@/components/notifications/use-notification-stream";
 import { ProjectIcon } from "@/components/projects/project-icon";
