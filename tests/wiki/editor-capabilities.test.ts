@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { can, type EditorCapabilities, featureEnabled, resolveCapabilities } from "@/components/wiki/editor/capabilities";
+import { insertCommandsFor } from "@/components/wiki/editor/insert-commands";
 
 describe("resolveCapabilities", () => {
   it("defaults everything off, so a surface never inherits a capability by accident", () => {
@@ -109,6 +110,34 @@ describe("featureEnabled", () => {
   it("never gates a plain formatting control on a capability", () => {
     for (const feature of ["bold", "italic", "underline", "strike", "code", "quote", "codeBlock", "link"] as const) {
       expect(featureEnabled(resolveCapabilities(), feature), feature).toBe(true);
+    }
+  });
+});
+
+describe("insertCommandsFor", () => {
+  const t = (key: string) => key;
+  const ids = (input: Parameters<typeof insertCommandsFor>[0]) => insertCommandsFor(input).map((command) => command.id);
+
+  it("leaves out attachment and issue inserts a host cannot support (the template editor)", () => {
+    const listed = ids({ capabilities: resolveCapabilities({ searchMembers: true }), t });
+    expect(listed).toEqual(expect.arrayContaining(["table", "panel", "codeBlock"]));
+    for (const missing of ["video", "audio", "issue"]) expect(listed, missing).not.toContain(missing);
+  });
+
+  it("adds them back when upload and issue search exist", () => {
+    const listed = ids({
+      capabilities: resolveCapabilities({ upload: true, searchIssues: true }),
+      t,
+      onUploadImage: async () => null,
+      onPickIssue: async () => null,
+    });
+    expect(listed).toEqual(expect.arrayContaining(["video", "audio", "issue"]));
+  });
+
+  it("keeps the comment preset free of full-only blocks", () => {
+    const listed = ids({ capabilities: resolveCapabilities({ preset: "comment" }), t });
+    for (const fullOnly of ["heading1", "heading2", "heading3", "divider", "taskList", "panel", "collapsible"]) {
+      expect(listed, fullOnly).not.toContain(fullOnly);
     }
   });
 });
