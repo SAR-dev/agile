@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { rankBetween } from "../lib/rank";
 import { db } from "./index";
@@ -10,14 +11,23 @@ import {
   issues,
   issueWatchers,
   labels,
+  meetingActionItems,
+  meetingAttendees,
+  meetings,
+  pageComments,
+  pageIssueRefs,
+  pages,
+  pageVersions,
   projectComponents,
   projectReleases,
   projects,
+  spaceMembers,
+  spaces,
   sprintIssueHistory,
   sprints,
   worklogs,
 } from "./schema";
-import { dayString, daysAgo, doc } from "./seed";
+import { dayString, daysAgo, doc, seedNow } from "./seed";
 import { SEED_IDS, seedId } from "./seed-ids";
 
 const owner = SEED_IDS.owner;
@@ -1026,8 +1036,129 @@ async function seedMob(): Promise<void> {
   logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
 }
 
+/**
+ * The ENG wiki space: a small page tree, one page with two versions and a
+ * page-level comment, and a reference back to an ACME ticket.
+ */
+async function seedEngWiki(): Promise<void> {
+  const spaceId = seedId("space:ENG");
+  await db
+    .insert(spaces)
+    .values({
+      id: spaceId,
+      workspaceId: workspace,
+      key: "ENG",
+      name: "Engineering Handbook",
+      description: "How we build and run the storefront.",
+      createdBy: owner,
+    })
+    .onConflictDoNothing();
+  await db.insert(spaceMembers).values({ spaceId, userId: member, access: "edit" }).onConflictDoNothing();
+
+  const rootTitle = "Engineering handbook";
+  const tree = [
+    { title: rootTitle, parent: null as string | null, text: "Start here: conventions, runbooks and on-call notes." },
+    { title: "Conventions", parent: rootTitle, text: "Branches are short, commits are conventional, docs change with the code." },
+    { title: "Runbooks", parent: rootTitle, text: "Checkout on-call: read the dashboard, then the payment runbook." },
+    { title: "Weekly sync agenda", parent: rootTitle, text: "Standing agenda for the checkout weekly." },
+  ];
+  const childRanks = ranks(tree.length - 1);
+  for (const [index, item] of tree.entries()) {
+    const id = seedId(`page:ENG:${item.title}`);
+    await db
+      .insert(pages)
+      .values({
+        id,
+        spaceId,
+        parentId: item.parent ? seedId(`page:ENG:${item.parent}`) : null,
+        title: item.title,
+        rank: item.parent ? childRanks[index - 1] : rankBetween(null, null),
+        contentText: item.text,
+        createdBy: owner,
+      })
+      .onConflictDoNothing();
+  }
+
+  // Two versions on the handbook root; the page points at the latest one.
+  const rootId = seedId(`page:ENG:${rootTitle}`);
+  const versions = [
+    { number: 1, text: "Start here: conventions and runbooks." },
+    { number: 2, text: "Start here: conventions, runbooks and on-call notes." },
+  ];
+  for (const version of versions) {
+    await db
+      .insert(pageVersions)
+      .values({
+        id: seedId(`page-version:ENG:${version.number}`),
+        pageId: rootId,
+        versionNumber: version.number,
+        title: rootTitle,
+        contentJson: doc(version.text),
+        authorId: version.number === 1 ? owner : member,
+        createdAt: daysAgo(30 - version.number * 10),
+      })
+      .onConflictDoNothing();
+  }
+  const latestVersionId = seedId(`page-version:ENG:${versions.length}`);
+  await db
+    .update(pages)
+    .set({ currentVersionId: latestVersionId, contentText: versions[versions.length - 1]?.text ?? "" })
+    .where(eq(pages.id, rootId));
+
+  await db
+    .insert(pageComments)
+    .values({
+      id: seedId("page-comment:ENG:root"),
+      pageId: rootId,
+      authorId: member,
+      bodyJson: doc("Worth adding the incident channel here."),
+      bodyText: "Worth adding the incident channel here.",
+    })
+    .onConflictDoNothing();
+
+  await db
+    .insert(pageIssueRefs)
+    .values({ pageId: rootId, issueId: issueId("ACME", 3) })
+    .onConflictDoNothing();
+}
+
+/** The ACME weekly: an agenda page from the handbook, two attendees and two action items. */
+async function seedAcmeMeeting(): Promise<void> {
+  const meetingId = seedId("meeting:ACME:weekly");
+  const agendaPageId = seedId("page:ENG:Weekly sync agenda");
+  await db
+    .insert(meetings)
+    .values({
+      id: meetingId,
+      projectId: seedId("project:ACME"),
+      agendaPageId,
+      title: "Checkout weekly",
+      meetingDate: seedNow().toISOString().slice(0, 10),
+      outcomes: "One-page checkout stays in the sprint; the rounding bug blocks it.",
+      createdBy: owner,
+    })
+    .onConflictDoNothing();
+  await db
+    .insert(meetingAttendees)
+    .values([
+      { meetingId, userId: owner },
+      { meetingId, userId: member },
+    ])
+    .onConflictDoNothing();
+  const itemRanks = ranks(2);
+  await db
+    .insert(meetingActionItems)
+    .values([
+      { id: seedId("meeting-item:ACME:1"), meetingId, label: "Fix the cart rounding bug", rank: itemRanks[0], assigneeId: owner },
+      { id: seedId("meeting-item:ACME:2"), meetingId, label: "Write v2.4 release notes", rank: itemRanks[1], assigneeId: viewer },
+    ])
+    .onConflictDoNothing();
+}
+
 export async function seedDemoData(): Promise<void> {
   await seedAcme();
   await seedMob();
+  await seedEngWiki();
+  await seedAcmeMeeting();
   logger.info("Seed complete (demo)");
 }
