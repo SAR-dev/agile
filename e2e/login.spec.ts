@@ -65,8 +65,8 @@ test("sign in with an email code", async ({ page }) => {
   await box.click();
   await page.keyboard.type(code as string, { delay: 30 });
   // OtpInput auto-submits when the last digit lands; do not click "Continue".
-  // One workspace auto-skips the picker (D4); accept both shapes.
-  await page.waitForURL(/\/w(\/demo)?$/, { timeout: 15_000 });
+  // One workspace auto-skips the picker (D4); check the URL without waiting for `load`.
+  await expect(page).toHaveURL(/\/w(\/demo)?$/, { timeout: 15_000 });
   await expect(page.getByText("Demo Workspace").first()).toBeVisible();
 });
 

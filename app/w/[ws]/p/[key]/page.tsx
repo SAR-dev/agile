@@ -61,7 +61,12 @@ export default async function ProjectOverviewPage({ params }: Props) {
 
   const base = `/w/${workspace.slug}/p/${project.key}`;
   const today = new Date().toISOString().slice(0, 10);
-  const [t, nav, locale] = await Promise.all([getTranslations("overview"), getTranslations("nav"), getLocale()]);
+  const [t, te, nav, locale] = await Promise.all([
+    getTranslations("overview"),
+    getTranslations("enums"),
+    getTranslations("nav"),
+    getLocale(),
+  ]);
 
   const [sprint, myIssues, triageCount, blockedCount, unassignedCount, releases, releaseCounts, meetings, docs, activity, velocity] =
     await Promise.all([
@@ -168,7 +173,7 @@ export default async function ProjectOverviewPage({ params }: Props) {
                 <div className="flex items-center gap-2">
                   <Rocket aria-hidden="true" className="size-4 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{nextRelease.name}</span>
-                  <Lozenge tone={RELEASE_TONES[nextRelease.state]}>{t(`releaseState_${nextRelease.state}`)}</Lozenge>
+                  <Lozenge tone={RELEASE_TONES[nextRelease.state]}>{te(`releaseState.${nextRelease.state}`)}</Lozenge>
                 </div>
                 {nextRelease.releaseDate ? (
                   <p className="text-xs text-muted-foreground">{t("releasesOn", { date: formatDate(nextRelease.releaseDate, locale) })}</p>
