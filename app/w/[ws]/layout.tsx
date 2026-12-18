@@ -5,7 +5,6 @@ import * as React from "react";
 import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
-import { isDemoMode } from "@/lib/auth/demo";
 import { findUserById } from "@/lib/auth/user";
 import { getCtx } from "@/lib/permissions/ctx";
 import { avatarSrc } from "@/lib/profile/avatar";
@@ -43,7 +42,6 @@ async function WorkspaceShellLoader({ params, children }: { params: Promise<{ ws
   return (
     <NextIntlClientProvider locale={locale} messages={pickMessages(locale, APP_NAMESPACES)}>
       <WorkspaceShell
-        demo={isDemoMode()}
         key={workspace.id}
         workspace={{
           slug: workspace.slug,

@@ -4,7 +4,6 @@ import * as React from "react";
 import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
-import { isDemoMode } from "@/lib/auth/demo";
 import { findUserById } from "@/lib/auth/user";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { requireAdminPage } from "./_guard";
@@ -33,7 +32,6 @@ async function AdminShellLoader({ children }: { children: React.ReactNode }) {
   return (
     <NextIntlClientProvider locale={locale} messages={pickMessages(locale, APP_NAMESPACES)}>
       <WorkspaceShell
-        demo={isDemoMode()}
         workspace={{ slug: "", name: nav("systemAdmin"), initials: nav("systemAdminInitials") }}
         user={{ id: ctx.userId, name: user?.name ?? nav("systemAdmin"), avatarUrl: avatarSrc(ctx.userId, user?.avatarKey) }}
         signedIn

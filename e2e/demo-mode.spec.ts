@@ -46,15 +46,15 @@ test.describe("demo mode on", () => {
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
       await page.waitForURL(role.home, { timeout: 15_000 });
-      if (role.shell) {
-        // /admin renders inside the app shell: the badge sits in its top bar.
-        await expect(page.locator(`header ${BADGE}`)).toBeVisible();
-      } else {
+      // One strip in the root layout covers every page: exactly one badge, and never inside the shell's top bar.
+      await expect(visibleBadge(page)).toHaveCount(1);
+      await expect(page.locator(`header ${BADGE}`)).toHaveCount(0);
+      if (!role.shell) {
         // /w is the workspace picker (site navbar); the workspace itself is the app shell.
-        await expect(visibleBadge(page)).toBeVisible();
         await page.locator('a[href="/w/demo"]').click();
         await page.waitForURL(/\/w\/demo/);
-        await expect(page.locator(`header ${BADGE}`)).toBeVisible();
+        await expect(visibleBadge(page)).toHaveCount(1);
+        await expect(page.locator(`header ${BADGE}`)).toHaveCount(0);
       }
     });
   }
@@ -75,6 +75,7 @@ test.describe("demo mode off", () => {
     await expect(page.locator("#login-email")).toBeVisible();
     await expect(page.locator('[data-slot="demo-roles"]')).toHaveCount(0);
     await expect(page.locator(BADGE)).toHaveCount(0);
+    await expect(page.locator('[data-slot="demo-banner"]')).toHaveCount(0);
 
     await gotoReady(page, `/login/code?email=${encodeURIComponent(SEED_EMAILS.owner)}`);
     await expect(page.locator('[data-slot="otp-box"]').first()).toBeVisible();

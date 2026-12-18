@@ -781,3 +781,9 @@
   --media-focus-ring-color: var(--primary);
   --media-border-radius: 0;
 }
+
+/* Demo mode strip (components/auth/demo-banner.tsx, h-7): the root layout renders it above every page, so
+   full-height pages shrink by its height instead of gaining page scroll. */
+body[data-demo] .min-h-screen {
+  min-height: calc(100vh - 1.75rem);
+}
