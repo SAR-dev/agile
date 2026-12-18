@@ -791,7 +791,7 @@ async function seedAcme(): Promise<string[]> {
     .onConflictDoNothing();
 
   logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
-  return inserted.map((row) => row.id);
+  return inserted;
 }
 
 /** The mobile app: one epic with children, an active sprint, a completed one and a couple of bug reports. */
@@ -1037,7 +1037,7 @@ async function seedMob(): Promise<string[]> {
   ]);
 
   logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
-  return inserted.map((row) => row.id);
+  return inserted;
 }
 
 /**
