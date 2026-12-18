@@ -2,7 +2,7 @@
 
 import type { Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { Bold, ImageUp, Italic, Link2, Underline } from "lucide-react";
+import { Bold, Code, ImageUp, Italic, Link2, Strikethrough, Underline } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { AnnotateDialog } from "./annotate-dialog";
@@ -20,7 +20,7 @@ export function EditorBubbleMenu({
   onLink,
 }: {
   editor: Editor;
-  labels: { bold: string; italic: string; link: string; underline?: string };
+  labels: { bold: string; italic: string; link: string; underline?: string; strike?: string; code?: string };
   onLink: () => void;
 }) {
   const te = useTranslations("editor");
@@ -41,6 +41,16 @@ export function EditorBubbleMenu({
             onClick={() => editor.chain().focus().toggleUnderline().run()}
           >
             <Underline className="size-4" />
+          </ToolButton>
+        ) : null}
+        {labels.strike ? (
+          <ToolButton label={labels.strike} active={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()}>
+            <Strikethrough className="size-4" />
+          </ToolButton>
+        ) : null}
+        {labels.code ? (
+          <ToolButton label={labels.code} active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>
+            <Code className="size-4" />
           </ToolButton>
         ) : null}
         <ToolButton label={labels.link} active={editor.isActive("link")} onClick={onLink}>

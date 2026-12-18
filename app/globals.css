@@ -665,6 +665,15 @@
   }
 }
 
+/* TipTap mounts its suggestion popups (slash, issue, mention, emoji) in a positioned
+   `.react-renderer` wrapper with no z-index of its own, so they would paint under a modal
+   dialog (z-50). Radix also sets `pointer-events: none` on the body while a modal is open,
+   which the wrapper must opt back into or its options cannot be clicked. */
+.react-renderer {
+  z-index: 60;
+  pointer-events: auto;
+}
+
 /* Motion: the design system keeps transitions to color and transform only, and the
    OS preference wins over all of them (dialogs, popovers, tabs, switch, skeletons).
    Unlayered on purpose: it outranks Tailwind's utility layer without `!important`. */

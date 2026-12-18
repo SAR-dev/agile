@@ -192,6 +192,18 @@ export default function WikiShowcase() {
             className="w-full resize-none bg-transparent text-2xl font-semibold outline-none placeholder:text-muted-foreground/60"
           />
         </PageEditor>
+        {/* Template variant: no attachment parent and no issue picker, so those inserts are hidden. */}
+        <PageEditor
+          content="<p>The same editor for a wiki template: no attachment parent, so image, video, audio, diagram, sketch and issue inserts are not offered.</p>"
+          onChange={() => undefined}
+        >
+          <textarea
+            aria-label={t("pageTitleAria")}
+            defaultValue="Announcement template"
+            rows={1}
+            className="w-full resize-none bg-transparent text-2xl font-semibold outline-none placeholder:text-muted-foreground/60"
+          />
+        </PageEditor>
       </Section>
 
       <Section title={t("sectionPanels")} group="wiki">

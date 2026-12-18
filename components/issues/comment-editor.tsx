@@ -1,14 +1,14 @@
 "use client";
 
-import { Image as ImageExtension } from "@tiptap/extension-image";
-import { Placeholder } from "@tiptap/extension-placeholder";
 import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
 import { Bold, Code, Italic, Link2, List, ListOrdered, SquareCode, Strikethrough, TextQuote, Unlink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { EditorBubbleMenu } from "@/components/wiki/editor/bubble-menu";
+import { commentExtensions } from "@/components/wiki/editor/extensions";
+import { createIssueSuggestion, type SearchIssues } from "@/components/wiki/editor/issue-suggest";
 import { ToolButton } from "@/components/wiki/editor/tool-button";
 import { plainEditorJson } from "@/lib/editor/plain-json";
 import type { EditorJson } from "@/lib/editor/validate-content";
@@ -32,6 +32,8 @@ type CommentEditorProps = {
   onSubmitShortcut: () => void;
   /** Upload a pasted/dropped image file; return its download URL to insert inline. */
   onUploadImage?: (file: File) => Promise<string | null>;
+  /** Issue search behind the `#` shortcut; the caller scopes it to the workspace. */
+  onSearchIssues?: SearchIssues;
 };
 
 const MENTION_RE = /(^|\s)@([^\s]*)$/;
@@ -53,6 +55,7 @@ export function CommentEditor({
   onReady,
   onSubmitShortcut,
   onUploadImage,
+  onSearchIssues,
 }: CommentEditorProps) {
   const t = useTranslations("issues");
   const [linkOpen, setLinkOpen] = React.useState(false);
@@ -67,6 +70,9 @@ export function CommentEditor({
   uploadRef.current = onUploadImage;
   const lastMentionRef = React.useRef<string | null>(null);
   const editorRef = React.useRef<Editor | null>(null);
+  const searchIssuesRef = React.useRef(onSearchIssues);
+  searchIssuesRef.current = onSearchIssues;
+  const issueExtension = React.useMemo(() => createIssueSuggestion((query) => searchIssuesRef.current?.(query) ?? Promise.resolve([])), []);
 
   const detectMention = React.useCallback((editor: Editor) => {
     const { from } = editor.state.selection;
@@ -88,11 +94,9 @@ export function CommentEditor({
       editable: !disabled,
       immediatelyRender: false,
       autofocus: autoFocus ? "end" : false,
-      extensions: [
-        StarterKit.configure({ heading: false, underline: false, horizontalRule: false }),
-        ImageExtension.configure({ inline: false, allowBase64: false }),
-        Placeholder.configure({ placeholder }),
-      ],
+      // The shared comment preset: same nodes as the full editor minus what a
+      // comment cannot hold, so pasted blocks render the same everywhere.
+      extensions: [...commentExtensions(placeholder), ...(onSearchIssues ? [issueExtension] : [])],
       content: initialDoc ?? { type: "doc", content: [{ type: "paragraph" }] },
       editorProps: {
         attributes: {
@@ -194,6 +198,17 @@ export function CommentEditor({
         editor={editor}
         disabled={disabled}
         onLinkToggle={() => (editor.isActive("link") ? editor.chain().focus().unsetLink().run() : setLinkOpen(true))}
+      />
+      <EditorBubbleMenu
+        editor={editor}
+        labels={{
+          bold: t("formatBold"),
+          italic: t("formatItalic"),
+          strike: t("formatStrike"),
+          code: t("formatCode"),
+          link: t("addLink"),
+        }}
+        onLink={() => setLinkOpen(true)}
       />
     </div>
   );

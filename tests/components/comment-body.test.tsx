@@ -31,6 +31,34 @@ const richDoc = {
 };
 
 describe("CommentBody", () => {
+  it("renders an issue chip with its key and title", () => {
+    const chipDoc = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "blocked by " },
+            { type: "issue", attrs: { projectKey: "AGL", number: 12, title: "Fix the toolbar", status: "done" } },
+          ],
+        },
+      ],
+    };
+    const { container } = render(<CommentBody doc={chipDoc} text="blocked by AGL-12" />);
+    const chip = container.querySelector("[data-issue]");
+    expect(chip?.getAttribute("data-project-key")).toBe("AGL");
+    expect(chip?.getAttribute("data-number")).toBe("12");
+    expect(chip?.getAttribute("data-status")).toBe("done");
+    expect(screen.getByText("AGL-12")).toBeTruthy();
+    expect(screen.getByText("Fix the toolbar")).toBeTruthy();
+  });
+
+  it("renders nothing for a chip with an invalid key", () => {
+    const badDoc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "issue", attrs: { projectKey: "<b>", number: 1 } }] }] };
+    const { container } = render(<CommentBody doc={badDoc} text="" />);
+    expect(container.querySelector("[data-issue]")).toBeNull();
+  });
+
   it("renders marks, lists and links from the document", () => {
     render(<CommentBody doc={richDoc} text="fallback" />);
     expect(screen.getByText("bold").tagName).toBe("STRONG");

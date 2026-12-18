@@ -9,6 +9,7 @@ import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import { pruneEditorJson, stableStringify } from "@/lib/editor/plain-json";
 import type { EditorJson } from "@/lib/issues/description";
 import { isAudioFile, uploadAndInsertAudio } from "./audio-node";
+import { can, type EditorCapabilities, resolveCapabilities } from "./capabilities";
 import { type DiagramStorage, DiagramStorageExtension } from "./diagram-node";
 import { editorExtensions } from "./extensions";
 import { isVideoFile, uploadAndInsertVideos } from "./video-node";
@@ -37,6 +38,13 @@ export type UseWikiEditorOptions = {
   onPasteUrl?: (url: string) => Promise<LinkEmbedData | null>;
   /** Extra extensions appended after the shared set (e.g. slash commands). */
   extraExtensions?: Extensions;
+  /**
+   * What this surface can do (see `capabilities.ts`). Omitted entries are
+   * derived from the callbacks above so existing call sites keep their
+   * behaviour; toolbars and menus should resolve the same object through
+   * `resolveCapabilities` + `featureEnabled` instead of testing callbacks.
+   */
+  capabilities?: Partial<EditorCapabilities>;
 };
 
 /**
@@ -54,6 +62,7 @@ export function useWikiEditor({
   onUploadImage,
   onPasteUrl,
   extraExtensions,
+  capabilities,
 }: UseWikiEditorOptions): Editor | null {
   const te = useTranslations("editor");
   const onChangeRef = React.useRef(onChange);
@@ -67,6 +76,13 @@ export function useWikiEditor({
   const editorRef = React.useRef<Editor | null>(null);
   const extraExtensionsRef = React.useRef(extraExtensions);
   extraExtensionsRef.current = extraExtensions;
+  const capabilitiesRef = React.useRef<EditorCapabilities>(resolveCapabilities());
+  // A callback that exists is a capability the host has, unless it said otherwise.
+  capabilitiesRef.current = resolveCapabilities({
+    ...capabilities,
+    upload: capabilities?.upload ?? Boolean(onUploadImage),
+    fetchLinkEmbed: capabilities?.fetchLinkEmbed ?? Boolean(onPasteUrl),
+  });
 
   const editor: Editor | null = useEditor(
     {
@@ -81,7 +97,7 @@ export function useWikiEditor({
           if (takeMedia(event.clipboardData?.files, event)) return true;
           const fetchEmbed = pasteUrlRef.current;
           const current = editorRef.current;
-          if (!fetchEmbed || !current?.isEditable) return false;
+          if (!fetchEmbed || !can(capabilitiesRef.current, "fetchLinkEmbed") || !current?.isEditable) return false;
           const { from, to } = current.state.selection;
           if (from !== to) return false;
           const text = event.clipboardData?.getData("text/plain")?.trim() ?? "";

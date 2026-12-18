@@ -57,3 +57,43 @@ export const editorExtensions = (placeholder: string): Extensions => [
   createEmojiSuggestion(),
   Placeholder.configure({ placeholder }),
 ];
+
+/**
+ * Blocks a comment can never hold. The server validator
+ * (`lib/comments/rich-text.ts`, COMMENT_NODE_TYPES) enforces the same subset,
+ * so the editor cannot offer something a comment would refuse to save.
+ */
+const COMMENT_EXCLUDED = new Set([
+  // TableKit is the wrapper that brings table, tableRow, tableCell and tableHeader.
+  "tableKit",
+  "tableCell",
+  "tableHeader",
+  "tablePasteGuard",
+  "panel",
+  "mention",
+  "linkEmbed",
+  "diagram",
+  "sketch",
+  "video",
+  "audio",
+  "collapsible",
+  "highlight",
+  "textAlign",
+  "taskList",
+  "taskItem",
+]);
+
+/**
+ * The comment preset: the shared node list minus the blocks a comment cannot
+ * hold, with StarterKit's heading, rule and underline turned off. StarterKit is
+ * one bundled extension, so it is replaced by a reconfigured copy rather than
+ * filtered; every other node is taken from the shared list unchanged.
+ */
+export function commentExtensions(placeholder: string): Extensions {
+  return [
+    ...contentExtensions.filter((extension) => extension.name !== "starterKit" && !COMMENT_EXCLUDED.has(extension.name)),
+    StarterKit.configure({ codeBlock: false, heading: false, underline: false, horizontalRule: false }),
+    createEmojiSuggestion(),
+    Placeholder.configure({ placeholder }),
+  ];
+}
