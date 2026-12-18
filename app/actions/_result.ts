@@ -90,7 +90,10 @@ async function zodFailure(error: ZodError): Promise<ActionResult<never>> {
   return fail("validation", t ? t("invalidInput") : "Invalid input", fields, key);
 }
 
-export async function runAction<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
+/** Who and what an action was doing, filled in as it runs, so an unexpected failure can be traced. */
+export type ActionMeta = { action: string; userId?: string; workspaceId?: string };
+
+export async function runAction<T>(fn: () => Promise<T>, meta?: ActionMeta): Promise<ActionResult<T>> {
   try {
     return ok(await fn());
   } catch (error) {
@@ -102,7 +105,7 @@ export async function runAction<T>(fn: () => Promise<T>): Promise<ActionResult<T
     if (error instanceof RateLimitError) return fail(error.code, await translateError(error), undefined, error.key);
     if (error instanceof UpstreamError) return fail(error.code, await translateError(error), undefined, error.key);
     if (error instanceof ZodError) return zodFailure(error);
-    logger.error({ err: error }, "Unexpected server action failure");
+    logger.error({ err: error, ...meta }, "Unexpected server action failure");
     return fail("internal", await translateError({ key: "internal", message: "Something went wrong" }));
   }
 }

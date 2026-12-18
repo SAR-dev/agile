@@ -1,6 +1,8 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
+import { issues } from "@/db/schema/issues";
 import { projectReleases } from "@/db/schema/projects";
+import { statuses } from "@/db/schema/workspaces";
 import { isUniqueViolation } from "@/lib/db/unique";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
@@ -78,6 +80,29 @@ export async function listReleases(ctx: Ctx, workspaceId: string, projectKey: st
     .where(eq(projectReleases.projectId, project.id))
     .orderBy(sql`${projectReleases.startDate} ASC NULLS LAST`, asc(projectReleases.releaseDate), asc(projectReleases.createdAt));
   return rows.map(toView);
+}
+
+export type ReleaseProgress = { total: number; done: number };
+
+/**
+ * Issue totals per release for one project in a single grouped query (done means a
+ * done-category status). Releases without issues are absent; callers default to zero.
+ */
+export async function releaseIssueCounts(ctx: Ctx, workspaceId: string, projectKey: string): Promise<Map<string, ReleaseProgress>> {
+  const project = await projectService.getScoped(ctx, workspaceId, projectKey);
+  const rows = await db
+    .select({
+      releaseId: issues.releaseId,
+      total: sql<number>`count(*)`.mapWith(Number),
+      done: sql<number>`count(*) filter (where ${statuses.category} = 'done')`.mapWith(Number),
+    })
+    .from(issues)
+    .leftJoin(statuses, eq(statuses.id, issues.statusId))
+    .where(and(eq(issues.projectId, project.id), isNull(issues.deletedAt), sql`${issues.releaseId} is not null`))
+    .groupBy(issues.releaseId);
+  const counts = new Map<string, ReleaseProgress>();
+  for (const row of rows) if (row.releaseId) counts.set(row.releaseId, { total: row.total, done: row.done });
+  return counts;
 }
 
 export async function createRelease(

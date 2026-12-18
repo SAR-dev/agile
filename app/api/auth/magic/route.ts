@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { verifyMagicToken } from "@/lib/auth/codes";
 import { clientIp, jsonFail, jsonOk, originGuard, parseBody } from "@/lib/auth/http";
-import { defaultHomePath } from "@/lib/auth/redirect";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
 import { findUserById } from "@/lib/auth/user";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { homePathForUser } from "@/lib/navigation/last-visited";
 
 const schema = z.object({ token: z.string().min(1) });
 
@@ -31,7 +31,10 @@ async function exchange(token: string, ip: string) {
   const { token: sessionToken } = await createSession(result.userId, { ip, mfaPending: result.mfaPending });
   await setSessionCookie(sessionToken);
   const user = await findUserById(result.userId);
-  return { mfaPending: result.mfaPending, homePath: defaultHomePath(user?.systemRole === "admin") };
+  return {
+    mfaPending: result.mfaPending,
+    homePath: await homePathForUser(result.userId, user?.systemRole === "admin" ? "admin" : "user"),
+  };
 }
 
 /** Exchanges a magic token for a session. Origin-checked; the token is single-use. */

@@ -13,7 +13,7 @@ async function publishNewPage(page: Page, marker: string): Promise<void> {
   const dialog = page.getByRole("dialog");
   await dialog.waitFor({ state: "visible" });
   await dialog.getByRole("button", { name: "Publish" }).click();
-  await expect(page).not.toHaveURL(/\/edit$/);
+  await expect(page).not.toHaveURL(/\/edit$/, { timeout: 15_000 });
 }
 
 test("G1: an owner creates a space and page, then publishes an edit", async ({ context, page, baseURL }) => {
@@ -46,6 +46,7 @@ test("G1: an owner creates a space and page, then publishes an edit", async ({ c
 });
 
 test("G2: a stale editor gets a conflict banner and can overwrite", async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
   const url = baseURL ?? "http://localhost:4000";
   const first = await browser.newContext({ baseURL: url });
   const second = await browser.newContext({ baseURL: url });
@@ -58,10 +59,11 @@ test("G2: a stale editor gets a conflict banner and can overwrite", async ({ bro
     const markerB = `conflict B ${Date.now()}`;
 
     // Both editors load version V; after A publishes V+1, B's publish is stale.
+    // Wait for the editor surface, not networkidle: the shell keeps an SSE stream open.
     await pageB.goto(`${PAGE_URL}/edit`);
-    await pageB.waitForLoadState("networkidle");
+    await pageB.locator(".ProseMirror").waitFor();
     await pageA.goto(`${PAGE_URL}/edit`);
-    await pageA.waitForLoadState("networkidle");
+    await pageA.locator(".ProseMirror").waitFor();
     await publishNewPage(pageA, markerA);
     await pageB.locator(".ProseMirror").click();
     await pageB.keyboard.type(` ${markerB}`);

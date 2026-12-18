@@ -1,8 +1,6 @@
 "use server";
 
-import type { ActionResult } from "@/lib/action-result";
 import { create, remove, toggleReaction, update } from "@/lib/comments/mutations";
-import type { CommentNode } from "@/lib/comments/read-model";
 import { listForIssuePage, listRepliesPage } from "@/lib/comments/read-model";
 import {
   createCommentSchema,
@@ -14,58 +12,51 @@ import {
 } from "@/lib/comments/schemas";
 import { commentDataFrom } from "@/lib/comments/to-data";
 import { assertCan } from "@/lib/permissions/can";
-import { requireCtx, runAction } from "./_result";
+import { defineAction } from "./_define";
 
 /**
  * Comment writes return the touched node and never revalidate workspace pages:
  * the thread patches its local state (created/edited/deleted/reaction), so a
  * whole `getIssueViewData` reload per comment would be wasted work.
  */
-export async function createCommentAction(input: unknown): Promise<ActionResult<CommentNode>> {
-  return runAction(async () => {
-    const data = createCommentSchema.parse(input);
-    const ctx = await requireCtx();
-    assertCan(ctx, "issue:comment", { workspaceId: data.workspaceId });
-    const created = await create(ctx, data.workspaceId, data.key, data);
-    return created;
-  });
-}
+export const createCommentAction = defineAction({
+  name: "comments.create",
+  schema: createCommentSchema,
+  workspaceId: (data) => data.workspaceId,
+  authorize: (ctx, data) => assertCan(ctx, "issue:comment", { workspaceId: data.workspaceId }),
+  run: (ctx, data) => create(ctx, data.workspaceId, data.key, data),
+});
 
-export async function updateCommentAction(input: unknown): Promise<ActionResult<CommentNode>> {
-  return runAction(async () => {
-    const data = updateCommentSchema.parse(input);
-    const ctx = await requireCtx();
-    assertCan(ctx, "issue:comment", { workspaceId: data.workspaceId });
-    const updated = await update(ctx, data.workspaceId, data.key, data.commentId, data);
-    return updated;
-  });
-}
+export const updateCommentAction = defineAction({
+  name: "comments.update",
+  schema: updateCommentSchema,
+  workspaceId: (data) => data.workspaceId,
+  authorize: (ctx, data) => assertCan(ctx, "issue:comment", { workspaceId: data.workspaceId }),
+  run: (ctx, data) => update(ctx, data.workspaceId, data.key, data.commentId, data),
+});
 
-export async function deleteCommentAction(input: unknown): Promise<ActionResult<{ id: string }>> {
-  return runAction(async () => {
-    const data = deleteCommentSchema.parse(input);
-    const ctx = await requireCtx();
-    assertCan(ctx, "issue:comment", { workspaceId: data.workspaceId });
-    const removed = await remove(ctx, data.workspaceId, data.key, data.commentId);
-    return removed;
-  });
-}
+export const deleteCommentAction = defineAction({
+  name: "comments.delete",
+  schema: deleteCommentSchema,
+  workspaceId: (data) => data.workspaceId,
+  authorize: (ctx, data) => assertCan(ctx, "issue:comment", { workspaceId: data.workspaceId }),
+  run: (ctx, data) => remove(ctx, data.workspaceId, data.key, data.commentId),
+});
 
-export async function toggleReactionAction(input: unknown): Promise<ActionResult<CommentNode>> {
-  return runAction(async () => {
-    const data = reactionSchema.parse(input);
-    const ctx = await requireCtx();
-    assertCan(ctx, "issue:comment", { workspaceId: data.workspaceId });
-    const updated = await toggleReaction(ctx, data.workspaceId, data.key, data.commentId, data.emoji);
-    return updated;
-  });
-}
+export const toggleReactionAction = defineAction({
+  name: "comments.reaction",
+  schema: reactionSchema,
+  workspaceId: (data) => data.workspaceId,
+  authorize: (ctx, data) => assertCan(ctx, "issue:comment", { workspaceId: data.workspaceId }),
+  run: (ctx, data) => toggleReaction(ctx, data.workspaceId, data.key, data.commentId, data.emoji),
+});
 
-export async function listCommentsPageAction(input: unknown) {
-  return runAction(async () => {
-    const data = listCommentsPageSchema.parse(input);
-    const ctx = await requireCtx();
-    assertCan(ctx, "issue:view", { workspaceId: data.workspaceId });
+export const listCommentsPageAction = defineAction({
+  name: "comments.list",
+  schema: listCommentsPageSchema,
+  workspaceId: (data) => data.workspaceId,
+  authorize: (ctx, data) => assertCan(ctx, "issue:view", { workspaceId: data.workspaceId }),
+  run: async (ctx, data) => {
     const page = await listForIssuePage(ctx, data.workspaceId, data.key, { cursor: data.cursor });
     return {
       roots: page.roots.map((node) => commentDataFrom(node, ctx.userId)),
@@ -73,19 +64,20 @@ export async function listCommentsPageAction(input: unknown) {
       hasMore: page.hasMore,
       focus: page.focus,
     };
-  });
-}
+  },
+});
 
-export async function listRepliesPageAction(input: unknown) {
-  return runAction(async () => {
-    const data = listRepliesPageSchema.parse(input);
-    const ctx = await requireCtx();
-    assertCan(ctx, "issue:view", { workspaceId: data.workspaceId });
+export const listRepliesPageAction = defineAction({
+  name: "comments.listReplies",
+  schema: listRepliesPageSchema,
+  workspaceId: (data) => data.workspaceId,
+  authorize: (ctx, data) => assertCan(ctx, "issue:view", { workspaceId: data.workspaceId }),
+  run: async (ctx, data) => {
     const page = await listRepliesPage(ctx, data.workspaceId, data.key, data.rootId, { cursor: data.cursor });
     return {
       replies: page.replies.map((node) => commentDataFrom(node, ctx.userId)),
       nextCursor: page.nextCursor,
       hasMore: page.hasMore,
     };
-  });
-}
+  },
+});

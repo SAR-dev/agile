@@ -45,7 +45,7 @@ async function newestMessageMatches(needle: string): Promise<boolean> {
   return (msg.To ?? []).some((t) => String(t.Address).includes(needle));
 }
 
-test("sign in with an email code and land on the workspace list", async ({ page }) => {
+test("sign in with an email code", async ({ page }) => {
   const startedAt = Date.now();
 
   await page.goto("/login");
@@ -65,8 +65,9 @@ test("sign in with an email code and land on the workspace list", async ({ page 
   await box.click();
   await page.keyboard.type(code as string, { delay: 30 });
   // OtpInput auto-submits when the last digit lands; do not click "Continue".
-  await page.waitForURL("**/w", { timeout: 15_000 });
-  await expect(page.getByText("Demo Workspace")).toBeVisible();
+  // One workspace auto-skips the picker (D4); check the URL without waiting for `load`.
+  await expect(page).toHaveURL(/\/w(\/demo)?$/, { timeout: 15_000 });
+  await expect(page.getByText("Demo Workspace").first()).toBeVisible();
 });
 
 test("an unknown email reaches the same code page and sends no email", async ({ page }) => {

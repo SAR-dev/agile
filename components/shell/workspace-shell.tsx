@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { notificationBellAction } from "@/app/actions/notifications";
-import { starredNavAction } from "@/app/actions/projects";
+import { projectNavAction, starredNavAction } from "@/app/actions/project-nav";
 import { NotificationBell, type NotificationBellData } from "@/components/notifications/notification-bell";
 import { useNotificationStream } from "@/components/notifications/use-notification-stream";
 import { ProjectIcon } from "@/components/projects/project-icon";
@@ -13,6 +13,7 @@ import { AppShell, Rail, Sidebar, Topbar } from "@/components/shell/app-shell";
 import { CommandCenter } from "@/components/shell/command-center";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import { railItems, type ShellWorkspace, type SidebarItem, sidebarFor } from "@/components/shell/nav-items";
+import { ProjectSwitcher, type SwitcherProject } from "@/components/shell/project-switcher";
 import {
   accountPageFromPath,
   adminPageFromPath,
@@ -22,7 +23,7 @@ import {
   spaceKeyFromPath,
 } from "@/components/shell/shell-nav";
 import { SignOutButton } from "@/components/shell/sign-out-button";
-import { PROJECT_ICONS_CHANGED, type ProjectIconData } from "@/lib/projects/icons";
+import { PROJECT_ICONS_CHANGED, PROJECT_NAV_CHANGED, type ProjectIconData } from "@/lib/projects/icons";
 import { openCreate, openPalette } from "@/lib/shortcuts";
 
 export type { ShellWorkspace } from "@/components/shell/nav-items";
@@ -30,6 +31,10 @@ export type { ShellWorkspace } from "@/components/shell/nav-items";
 type ShellStore = { breadcrumb: string[]; setBreadcrumb: (items: string[]) => void };
 
 const ShellContext = React.createContext<ShellStore | null>(null);
+
+/** Per-project shell data, kept across client navigations so the sidebar does not re-fetch or flicker. */
+type ProjectNavData = { triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[] };
+const projectNavCache = new Map<string, ProjectNavData>();
 
 // `useLayoutEffect` warns during SSR; the browser-only pick keeps the breadcrumb in
 // the first painted frame without a server warning.
@@ -80,7 +85,9 @@ export function WorkspaceShell({
   const [breadcrumb, setBreadcrumbState] = React.useState<string[]>([workspace.name]);
   const [starred, setStarred] = React.useState<SidebarItem[]>([]);
   const [icons, setIcons] = React.useState<ProjectIconData[]>([]);
+  const [switcherProjects, setSwitcherProjects] = React.useState<SwitcherProject[]>([]);
   const [bell, setBell] = React.useState<NotificationBellData | null>(null);
+  const [projectNav, setProjectNav] = React.useState<ProjectNavData | null>(null);
 
   const setBreadcrumb = React.useCallback((items: string[]) => {
     setBreadcrumbState((prev) => (prev.join("\u0000") === items.join("\u0000") ? prev : items));
@@ -113,6 +120,7 @@ export function WorkspaceShell({
             result.data.items.map((item) => ({ id: item.id, label: item.label, href: item.href, project: item.project, active: false })),
           );
           setIcons(result.data.icons);
+          setSwitcherProjects(result.data.projects);
         })
         .catch(() => undefined);
     loadNav();
@@ -128,7 +136,52 @@ export function WorkspaceShell({
 
   const liveState = useNotificationStream(loadBell, Boolean(workspace.slug));
 
-  const sidebar = sidebarFor({ t, workspace, section, projectKey, spaceKey, accountPage, settingsItem, adminPage });
+  // Triage is only a sidebar destination when the project enables it. Cached per project, so
+  // returning to one is instant; the settings form fires PROJECT_NAV_CHANGED to force a reload.
+  React.useEffect(() => {
+    if (!workspace.slug || !projectKey) {
+      setProjectNav(null);
+      return;
+    }
+    const cacheKey = `${workspace.slug}:${projectKey}`;
+    let cancelled = false;
+    const load = (force = false) => {
+      if (force) projectNavCache.delete(cacheKey);
+      const cached = projectNavCache.get(cacheKey);
+      if (cached) {
+        setProjectNav(cached);
+        return;
+      }
+      setProjectNav(null);
+      void projectNavAction({ ws: workspace.slug, projectKey })
+        .then((result) => {
+          if (cancelled || !result.ok) return;
+          projectNavCache.set(cacheKey, result.data);
+          setProjectNav(result.data);
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const onChanged = () => load(true);
+    window.addEventListener(PROJECT_NAV_CHANGED, onChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(PROJECT_NAV_CHANGED, onChanged);
+    };
+  }, [workspace.slug, projectKey]);
+
+  const sidebar = sidebarFor({
+    t,
+    workspace,
+    section,
+    projectKey,
+    triage: projectNav ? { enabled: projectNav.triageEnabled, count: projectNav.triageCount } : undefined,
+    docs: projectNav?.spaces,
+    spaceKey,
+    accountPage,
+    settingsItem,
+    adminPage,
+  });
   const unread = (bell?.unreadCount ?? 0) > 0;
   const currentProject = icons.find((icon) => icon.projectKey === projectKey);
   // Starred entries follow the URL like every other item, and spaces get a folder icon (they used to show a letter).
@@ -158,6 +211,11 @@ export function WorkspaceShell({
             title={sidebar.title}
             titleKey={sidebar.titleKey}
             titleIcon={sidebar.titleKey && currentProject ? <ProjectIcon {...currentProject} /> : null}
+            titleMenu={
+              projectKey && switcherProjects.length ? (
+                <ProjectSwitcher workspaceSlug={workspace.slug} currentKey={projectKey} projects={switcherProjects} />
+              ) : undefined
+            }
             items={sidebar.items}
             starred={starredItems}
           />

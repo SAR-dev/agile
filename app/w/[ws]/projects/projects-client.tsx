@@ -47,7 +47,7 @@ type ProjectRow = {
   lead: { id: string; name: string; avatarUrl?: string | null };
   sprint: { name: string; pointsCompleted: number; pointsCommitted: number } | null;
   openIssues: number;
-  lastUpdated: string;
+  created: string;
 };
 
 function progress(completed: number, total: number) {
@@ -341,7 +341,7 @@ export function ProjectsClient({
                 <TableHead>{t("leadColumn")}</TableHead>
                 <TableHead>{t("activeSprintColumn")}</TableHead>
                 <TableHead className="w-20">{t("openIssuesColumn")}</TableHead>
-                <TableHead className="w-24">{t("lastUpdatedColumn")}</TableHead>
+                <TableHead className="w-24">{t("createdColumn")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -400,7 +400,7 @@ export function ProjectsClient({
                       )}
                     </TableCell>
                     <TableCell className="font-mono text-xs">{row.openIssues}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{row.lastUpdated}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{row.created}</TableCell>
                   </TableRow>
                 );
               })}

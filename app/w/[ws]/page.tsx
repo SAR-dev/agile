@@ -3,12 +3,12 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActiveSprintMiniCard } from "@/components/home/active-sprint-mini-card";
+import { RecentWikiCard, WorkspaceFeedCards } from "@/components/home/home-feed";
 import { HomeSectionCard } from "@/components/home/home-section-card";
 import { type IssueListRow, RecentRows } from "@/components/home/recent-starred-rows";
 import { NotificationItem } from "@/components/notifications/notification-item";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
-import { UserAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
@@ -20,6 +20,7 @@ import * as notificationService from "@/lib/notifications/service";
 import { notificationVerbKey } from "@/lib/notifications/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
+import { getWorkspaceFeed } from "@/lib/reports/dashboard";
 import { listActiveForWorkspace } from "@/lib/sprints/queries";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import { recentPages as loadRecentPages, starredSpaceIds as loadStarredSpaceIds } from "@/lib/wiki/read-model";
@@ -51,6 +52,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
     starredProjectIds,
     starredSpaceIds,
     activeSprints,
+    feed,
   ] = await Promise.all([
     findUserById(ctx.userId),
     projectService.listForWorkspace(ctx, workspace.id),
@@ -65,6 +67,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
     projectService.starredProjectIds(ctx, workspace.id),
     loadStarredSpaceIds(ctx, workspace.id),
     listActiveForWorkspace(ctx, workspace.id),
+    getWorkspaceFeed(ctx, workspace.id),
   ]);
 
   const base = `/w/${workspace.slug}`;
@@ -257,7 +260,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
                 {starredProjectRows.map((project) => (
                   <Link
                     key={project.id}
-                    href={`${base}/p/${project.key}/board`}
+                    href={`${base}/p/${project.key}`}
                     className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
                   >
                     <Star className="size-4 shrink-0 fill-current text-primary" aria-hidden="true" />
@@ -280,33 +283,9 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
             )}
           </HomeSectionCard>
 
-          <HomeSectionCard title={t("recentWikiUpdates")}>
-            {wikiUpdates.length === 0 ? (
-              <EmptyState title={t("noRecentWiki")} />
-            ) : (
-              <div className="divide-y divide-border">
-                {wikiUpdates.map((page) => (
-                  <Link
-                    key={page.id}
-                    href={`${base}/wiki/${page.spaceKey}/${page.id}`}
-                    className="flex items-center gap-2 px-2 py-1.5 transition-colors hover:bg-accent/60"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm">{page.title}</p>
-                      <p className="truncate text-xs text-muted-foreground">{spaceNames.get(page.spaceKey) ?? page.spaceName}</p>
-                    </div>
-                    <UserAvatar
-                      name={page.editorName ?? t("unknown")}
-                      id={page.editorId ?? ""}
-                      src={page.editorAvatarUrl}
-                      className="size-6"
-                    />
-                    <span className="shrink-0 text-xs text-muted-foreground">{formatDate(page.updatedAt, locale)}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </HomeSectionCard>
+          <RecentWikiCard updates={wikiUpdates} spaceNames={spaceNames} base={base} locale={locale} />
+
+          <WorkspaceFeedCards feed={feed} base={base} locale={locale} />
         </div>
       </div>
     </>

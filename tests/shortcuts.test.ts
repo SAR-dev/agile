@@ -3,6 +3,7 @@ import { goChordForKey } from "@/lib/shortcuts";
 
 describe("goChordForKey (B10a)", () => {
   it("maps every documented G chord", () => {
+    expect(goChordForKey("o")).toBe("overview");
     expect(goChordForKey("b")).toBe("board");
     expect(goChordForKey("I")).toBe("issues");
     expect(goChordForKey("w")).toBe("wiki");

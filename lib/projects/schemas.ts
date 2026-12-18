@@ -62,6 +62,13 @@ export const setReactionEmojisSchema = projectScope.extend({
 
 export const archiveProjectSchema = projectScope;
 
+export const setProjectSpaceSchema = z.object({
+  workspaceId: z.uuid(),
+  projectKey: projectKeySchema,
+  spaceId: z.uuid(),
+  linked: z.boolean(),
+});
+
 export const setProjectIconSchema = projectScope.extend({ preset: z.enum(PROJECT_ICON_PRESETS).nullable() });
 
 export const requestIconUploadSchema = projectScope.extend({

@@ -1,13 +1,11 @@
 "use server";
 
-import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
-import { assertCan, can } from "@/lib/permissions/can";
+import { assertCan } from "@/lib/permissions/can";
 import { type AccessRequestView, decideAccessRequest, requestProjectAccess } from "@/lib/projects/access-requests";
 import { type ComponentView, createComponent, deleteComponent, updateComponent } from "@/lib/projects/components";
 import { archiveField, createField, type ProjectFieldView, reorderFields, restoreField, updateField } from "@/lib/projects/fields";
 import { confirmIconUpload, requestIconUpload, setProjectIcon } from "@/lib/projects/icon-service";
-import type { ProjectIconData } from "@/lib/projects/icons";
 import { type BulkMemberResult, bulkSetProjectMembers, copyProjectTeam, setProjectMember } from "@/lib/projects/members";
 import { setProjectReactionEmojis } from "@/lib/projects/reaction-emojis-service";
 import { createRelease, type ReleaseView, updateRelease } from "@/lib/projects/releases";
@@ -42,13 +40,9 @@ import {
   updateReleaseSchema,
 } from "@/lib/projects/schemas";
 import * as service from "@/lib/projects/service";
-import { applyRolePreset, getScoped, starredNavRows } from "@/lib/projects/service";
+import { applyRolePreset, getScoped } from "@/lib/projects/service";
 import { createProjectTemplate, deleteProjectTemplate, type ProjectTemplateView } from "@/lib/projects/templates";
-import { listSpaces } from "@/lib/wiki/spaces";
-import * as workspaceService from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
-
-const starredNavSchema = z.object({ ws: z.string().min(1).max(64) });
 
 export async function createProjectAction(input: unknown): Promise<ActionResult<service.ProjectRow>> {
   return runAction(async () => {
@@ -356,49 +350,5 @@ export async function toggleStarAction(input: unknown): Promise<ActionResult<{ s
     const result = await service.toggleStar(ctx, data.workspaceId, data.targetType, data.targetId);
     refreshWorkspacePages();
     return result;
-  });
-}
-
-/** Starred projects and spaces for the sidebar's STARRED section, scoped to the caller's workspace. */
-export async function starredNavAction(input: unknown): Promise<
-  ActionResult<{
-    items: { id: string; label: string; href: string; kind: "project" | "space"; project?: ProjectIconData }[];
-    /** Every visible project, for the sidebar title and breadcrumb icons. */
-    icons: ProjectIconData[];
-  }>
-> {
-  return runAction(async () => {
-    const data = starredNavSchema.parse(input);
-    const ctx = await requireCtx();
-    const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
-    const { projects, spaces } = await starredNavRows(ctx.userId, workspace.id);
-    const visibleProjects = projects.filter((project) => can(ctx, "project:view", { workspaceId: workspace.id, projectId: project.id }));
-    const accessibleSpaceIds = new Set(
-      (await listSpaces(ctx, workspace.id)).filter((space) => space.access !== "none").map((space) => space.id),
-    );
-    const visibleSpaces = spaces.filter((space) => accessibleSpaceIds.has(space.id));
-    const icons = (await service.listForWorkspace(ctx, workspace.id)).map((project) => ({
-      projectId: project.id,
-      projectKey: project.key,
-      iconKey: project.iconKey,
-    }));
-    return {
-      icons,
-      items: [
-        ...visibleProjects.map((project) => ({
-          id: `project:${project.id}`,
-          label: project.name,
-          href: `/w/${workspace.slug}/p/${project.key}/board`,
-          kind: "project" as const,
-          project: { projectId: project.id, projectKey: project.key, iconKey: project.iconKey },
-        })),
-        ...visibleSpaces.map((space) => ({
-          id: `space:${space.id}`,
-          label: space.name,
-          href: `/w/${workspace.slug}/wiki/${space.key}`,
-          kind: "space" as const,
-        })),
-      ],
-    };
   });
 }

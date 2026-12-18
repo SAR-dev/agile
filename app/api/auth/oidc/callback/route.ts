@@ -6,9 +6,10 @@ import { safeEqualHex, sha256Hex } from "@/lib/auth/crypto";
 import { clientIp, sessionFor, userAgent } from "@/lib/auth/http";
 import { completeOidcLogin, OidcError, oidcConfig } from "@/lib/auth/oidc";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
-import { defaultHomePath, oidcRedirect, safeNext } from "@/lib/auth/redirect";
+import { oidcRedirect, safeNext } from "@/lib/auth/redirect";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
 import { RateLimitError } from "@/lib/errors";
+import { homePathForUser } from "@/lib/navigation/last-visited";
 
 const FAILURE = "/login?error=oidc_failed";
 const LINK_FAILURE = "/account/security?error=oidc_failed";
@@ -86,5 +87,6 @@ export async function GET(request: Request) {
     mfaPending: user.totpEnabled,
   });
   await setSessionCookie(token);
-  return oidcRedirect(user.totpEnabled ? "/login/2fa" : (next ?? defaultHomePath(user.systemRole === "admin")));
+  if (user.totpEnabled) return oidcRedirect("/login/2fa");
+  return oidcRedirect(next ?? (await homePathForUser(user.id, user.systemRole)));
 }

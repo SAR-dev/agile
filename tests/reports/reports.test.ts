@@ -4,7 +4,7 @@ import { saveSavedFilter } from "@/lib/issues/saved-filters";
 import { update } from "@/lib/issues/update";
 import type { Ctx } from "@/lib/permissions/can";
 import { cumulativeFlow, getCumulativeFlow } from "@/lib/reports/cumulative-flow";
-import { getDashboardData } from "@/lib/reports/dashboard";
+import { getWorkspaceFeed } from "@/lib/reports/dashboard";
 import { getVelocity } from "@/lib/reports/velocity";
 import { completeSprint, createSprint, startSprint } from "@/lib/sprints/lifecycle";
 import { createIssue } from "../factories/issues";
@@ -100,31 +100,10 @@ describe("cumulative flow loader", () => {
   });
 });
 
-describe("dashboard data", () => {
-  it("collects my open issues, active sprint progress, activity and saved views", async () => {
+describe("workspace feed", () => {
+  it("collects recent activity and saved views for Home", async () => {
     const s = await setup();
-    const sprint = await createSprint(s.ownerCtx, s.workspace.id, "ENG", { name: "Live sprint" });
-    await startSprint(s.ownerCtx, s.workspace.id, "ENG", sprint.id);
-
-    const mine = await create(s.ownerCtx, s.workspace.id, {
-      title: "My task",
-      projectKey: "ENG",
-      type: "task",
-      assigneeId: s.owner.id,
-      sprintId: sprint.id,
-      estimate: 4,
-    });
-    await create(s.ownerCtx, s.workspace.id, { title: "Their task", projectKey: "ENG", type: "task", assigneeId: s.member.id });
-    const done = await create(s.ownerCtx, s.workspace.id, {
-      title: "Finished task",
-      projectKey: "ENG",
-      type: "task",
-      assigneeId: s.owner.id,
-      sprintId: sprint.id,
-      estimate: 2,
-    });
-    await update(s.ownerCtx, s.workspace.id, done.key, { status: "done" });
-    void mine;
+    await create(s.ownerCtx, s.workspace.id, { title: "My task", projectKey: "ENG", type: "task", assigneeId: s.owner.id });
 
     await saveSavedFilter(s.ownerCtx, {
       workspaceId: s.workspace.id,
@@ -134,15 +113,11 @@ describe("dashboard data", () => {
       shared: true,
     });
 
-    const data = await getDashboardData(s.ownerCtx, s.workspace.id);
-    expect(data.myOpenIssues.map((issue) => issue.title)).toEqual(["My task"]);
-    expect(data.sprints).toHaveLength(1);
-    expect(data.sprints[0]).toMatchObject({ name: "Live sprint", projectKey: "ENG", pointsCommitted: 6, pointsCompleted: 2 });
-    expect(data.recentActivity.some((row) => row.title === "My task" && typeof row.actorName === "string")).toBe(true);
-    expect(data.savedViews[0]).toMatchObject({ label: "Shared bugs", shared: true, mine: true, params: { type: "bug" } });
+    const feed = await getWorkspaceFeed(s.ownerCtx, s.workspace.id);
+    expect(feed.recentActivity.some((row) => row.title === "My task" && typeof row.actorName === "string")).toBe(true);
+    expect(feed.savedViews[0]).toMatchObject({ label: "Shared bugs", shared: true, mine: true, params: { type: "bug" } });
 
-    const memberData = await getDashboardData(s.memberCtx, s.workspace.id);
-    expect(memberData.myOpenIssues.map((issue) => issue.title)).toEqual(["Their task"]);
-    expect(memberData.savedViews[0]).toMatchObject({ label: "Shared bugs", mine: false });
+    const memberFeed = await getWorkspaceFeed(s.memberCtx, s.workspace.id);
+    expect(memberFeed.savedViews[0]).toMatchObject({ label: "Shared bugs", mine: false });
   });
 });

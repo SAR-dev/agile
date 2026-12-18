@@ -16,6 +16,9 @@ async function enableTriage(page: Page): Promise<void> {
   if (!(await toggle.isChecked())) await toggle.click();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Project settings saved")).toBeVisible();
+  // The project sidebar only shows Triage while the project enables it.
+  await gotoReady(page, "/w/demo/p/DEMO/board");
+  await expect(page.locator("aside").getByRole("link", { name: /Triage/ })).toBeVisible();
 }
 
 async function restoreTriage(page: Page): Promise<void> {
@@ -27,6 +30,8 @@ async function restoreTriage(page: Page): Promise<void> {
       await page.getByRole("button", { name: "Save changes" }).click();
       await expect(page.getByText("Project settings saved")).toBeVisible();
     }
+    await gotoReady(page, "/w/demo/p/DEMO/board");
+    await expect(page.locator("aside").getByRole("link", { name: /Triage/ })).toHaveCount(0);
   } catch {
     // Best-effort restore: the toggle state is read back on the next run's setup.
   }

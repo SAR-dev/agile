@@ -1,16 +1,10 @@
 "use client";
 
-import { AlertTriangle, ChevronDown, Plus, Trash2, X } from "lucide-react";
+import { ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-  archiveProjectAction,
-  createLabelAction,
-  deleteLabelAction,
-  renameLabelAction,
-  updateProjectSettingsAction,
-} from "@/app/actions/projects";
+import { createLabelAction, deleteLabelAction, renameLabelAction, updateProjectSettingsAction } from "@/app/actions/projects";
 import { LabelChip, LabelColorPicker } from "@/components/issues/label-color-picker";
 import { Section } from "@/components/system/section";
 import {
@@ -22,7 +16,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -32,6 +25,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DEFAULT_LABEL_COLOR, type LabelColor, resolveLabelColor } from "@/lib/projects/constants";
+import { PROJECT_NAV_CHANGED } from "@/lib/projects/icons";
+import { ArchiveProjectSection } from "./archive-project-section";
 
 /** Plain view types for this screen — the settings form never needs the mock models. */
 type PersonOption = { id: string; name: string; email: string };
@@ -103,6 +98,8 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
       }
       setNameError(null);
       toast.success(t("saved"));
+      // The shell's project sidebar (Triage availability/count) reads settings separately.
+      window.dispatchEvent(new Event(PROJECT_NAV_CHANGED));
     } finally {
       setPending(false);
     }
@@ -167,18 +164,6 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
       setDeletingLabel(null);
       setLabels((prev) => prev.filter((label) => label.id !== id));
       toast.success(t("labelDeleted"));
-    } finally {
-      setPending(false);
-    }
-  };
-
-  const archive = async () => {
-    if (pending) return;
-    setPending(true);
-    try {
-      const result = await archiveProjectAction({ workspaceId, key: project.key });
-      if (!result.ok) toast.error(result.error.message);
-      else toast.success(t("projectArchived"));
     } finally {
       setPending(false);
     }
@@ -401,39 +386,7 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
             </Section>
           </TabsContent>
           <TabsContent value="danger">
-            <section className="flex max-w-2xl flex-col gap-2 rounded-lg border border-destructive/40 bg-card p-4">
-              <h2 className="flex items-center gap-2 text-base font-semibold">
-                <AlertTriangle className="size-4 text-destructive" /> {t("dangerZone")}
-              </h2>
-              <p className="text-xs text-muted-foreground">{t("archiveDescription")}</p>
-              {canArchive ? (
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button type="button" variant="destructive" className="w-fit">
-                      {t("archiveProject")}
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>{t("archiveTitle", { name: project.name })}</AlertDialogTitle>
-                      <AlertDialogDescription>{t("archiveBody")}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel disabled={pending}>{t("cancel")}</AlertDialogCancel>
-                      <AlertDialogAction
-                        disabled={pending}
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                        onClick={archive}
-                      >
-                        {t("archive")}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              ) : (
-                <p className="text-xs text-muted-foreground">{t("onlyOwnersArchive")}</p>
-              )}
-            </section>
+            <ArchiveProjectSection workspaceId={workspaceId} projectKey={project.key} projectName={project.name} canArchive={canArchive} />
           </TabsContent>
         </Tabs>
       </fieldset>

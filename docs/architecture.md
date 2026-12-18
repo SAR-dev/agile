@@ -62,6 +62,7 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 - Optional TOTP 2FA: encrypted secret, replay protection by time step, one-time recovery codes. Session ids rotate when 2FA is disabled; verification of TOTP/recovery codes clears `mfa_pending` but does not rotate the session.
 - **System-admin 2FA is optional.** `cli.js setup-admin-2fa` can pre-enroll an admin (stores the encrypted secret and recovery codes, prints the OTP URI once), and admins can also enroll in Account → Security like other users. Sign-in is gated by `mfa_pending` only when TOTP is actually enabled, for admins and members alike.
 - Ordinary users need at least one workspace membership to log in; system admins do not.
+- Returning users land where they left off: `user_settings.last_workspace_id` / `last_project_id` are updated as the shell loads, and the sign-in exchanges resolve them through `lib/navigation/last-visited.ts` (membership and `can("project:view")` re-checked; stale ids fall back to `/w`). A user with one workspace never sees the picker.
 
 ## Who can do what
 

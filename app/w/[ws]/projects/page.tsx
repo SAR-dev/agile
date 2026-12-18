@@ -46,7 +46,7 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
       },
       sprint: active ? { name: active.name, pointsCompleted: active.completedPoints, pointsCommitted: active.totalPoints } : null,
       openIssues: openCounts.get(project.key) ?? 0,
-      lastUpdated: formatDate(project.createdAt.toISOString(), locale),
+      created: formatDate(project.createdAt.toISOString(), locale),
     };
   });
   // Deactivated users cannot be project leads (assertLead rejects them), so

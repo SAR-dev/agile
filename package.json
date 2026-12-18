@@ -11,6 +11,7 @@
     "e2e": "node --conditions=react-server ./node_modules/playwright/cli.js test",
     "screenshots": "node --conditions=react-server --import tsx --env-file-if-exists=.env scripts/screenshots.ts",
     "migrate": "node migrate.js",
+    "health": "node scripts/check-health.mjs",
     "worker": "pnpm video:build && node worker.js",
     "video:build": "esbuild lib/videos/job.ts --bundle --platform=node --format=cjs --target=node22 --outfile=video-job.js --external:pg-native --external:ffmpeg-static --alias:server-only=./tests/stubs/server-only.ts",
     "cli": "node cli.js",

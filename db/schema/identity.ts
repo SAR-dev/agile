@@ -14,7 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { citext } from "./citext";
-import { digestFrequency, notificationType, systemRole } from "./enums";
+import { digestFrequency, notificationType, projectLanding as projectLandingEnum, systemRole } from "./enums";
 
 export const users = pgTable(
   "users",
@@ -53,6 +53,15 @@ export const userSettings = pgTable("user_settings", {
   emailDigest: digestFrequency("email_digest").notNull().default("off"),
   /** SHA-256 of the personal iCalendar feed token (D7); the plaintext is shown once at rotation. */
   feedTokenHash: text("feed_token_hash").unique(),
+  /**
+   * Where to send a returning user after sign-in (D3). Plain uuids on purpose: referencing
+   * workspaces/projects here would make the identity schema import them back, and the read path
+   * already has to tolerate stale ids, so it validates membership instead.
+   */
+  lastWorkspaceId: uuid("last_workspace_id"),
+  lastProjectId: uuid("last_project_id"),
+  /** Where `/p/KEY` lands for this user (D2): Overview by default, Board for board-first users. */
+  projectLanding: projectLandingEnum("project_landing").notNull().default("overview"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

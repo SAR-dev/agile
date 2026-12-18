@@ -201,6 +201,26 @@ Set `APP_IMAGE` back to the previous tag and `docker compose --env-file .env.pro
 - Image processing: per-context policies (issues, comments, wiki, project icons) are set at `/admin/settings/images` and stored in the `instance_settings` table; every context defaults to off with the historical thumbnail settings, so uploads are stored byte-for-byte until an admin enables server-side compression. When a policy runs, quota is charged on the final stored size and `original_size_bytes` records the uploaded size. Changes are audit-logged (`settings:image-processing`); a 30-second in-process cache means edits apply without a restart.
 - Video processing: ffmpeg runs in the worker container as `video.process` jobs (at most half the cores, 1 to 4 at once). The worker needs the same database, storage and app secrets as the app, and a `pnpm video:build` bundle (`pnpm worker` and the image build it). Videos are streamed through a temporary file in the worker's temp directory (`os.tmpdir()`, `/tmp` in the container) and are never held in memory, so memory use stays flat whatever the file size. Keep free space there for about twice the largest allowed video (source and output together); the temp files are removed after every encode, including failures.
 
+## Debugging
+
+- **Logs** are JSON on stdout (pino). The level is `debug` in development and `info` in production; secrets and tokens are redacted. Stream the app and worker logs with the same Compose files the rest of this runbook uses:
+
+  ```bash
+  docker compose --env-file .env.production -f docker/docker-compose.yml logs -f app worker
+  ```
+
+- **Unexpected server action failures** log `Unexpected server action failure` with the `action` name, `userId` and `workspaceId`.
+- **Tracing one job:** the worker sends the pg-boss job id as `x-request-id` to `/api/jobs/*`; those routes log it as `requestId` and echo it in the response header. Search the app and worker logs for the same id.
+- **Failed jobs** stay in Postgres; pg-boss keeps its own `pgboss` schema:
+
+  ```sql
+  select name, state, retry_count, created_on, completed_on, output
+  from pgboss.job where state in ('failed', 'retry') order by created_on desc limit 20;
+  ```
+
+- **Slow queries** (development or a scratch copy only): `ALTER DATABASE app SET log_min_duration_statement = '200ms';` applies to new connections, and Postgres then logs `duration: ... statement:`. Statements are logged with bound values unless you also set `log_parameter_max_length = 0`, so never enable this on production data. Undo with `ALTER DATABASE app RESET log_min_duration_statement;`.
+- **Reproducing:** `bash scripts/dev-up.sh`, `pnpm migrate`, `pnpm seed`, then `pnpm dev`. The read-only mock API is listed in `README.md`; run a single test file with `pnpm vitest run tests/<path>`.
+
 ## Production verification
 
 Run on an isolated Compose project built from the release image, with Caddy terminating TLS:

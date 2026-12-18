@@ -101,10 +101,10 @@ test("two-plane: a system admin who is a workspace member gets member rights onl
   await addMember(email, "Member Admin", "demo", "member");
   await signInAsAdmin(context, url, email, secret);
 
-  // Workspace picker lists the membership; the admin plane stays available.
+  // One workspace: the picker auto-skips (D4) and lands in that workspace's shell.
   await page.goto("/w");
-  await expect(page.getByRole("link", { name: /Demo Workspace/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /System admin overview/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/w\/demo$/);
+  await expect(page.getByRole("link", { name: "Demo Workspace" }).first()).toBeVisible();
 
   // Tenant access is exactly a member's: workspace settings are read-only...
   await page.goto("/w/demo/settings/members");

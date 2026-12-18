@@ -73,23 +73,32 @@ then accept the invite from the link.
 Unknown email addresses get the same response as known ones — the app
 deliberately does not reveal who has an account.
 
+After signing in you return to where you left off: the last project you
+opened, or else the last workspace you visited. If you belong to exactly one
+workspace, the workspace picker (`/w`) is skipped entirely. The picker is
+still reachable from the **Workspaces** rail item to switch somewhere else.
+
 ## Finding your way around
 
-The left rail holds the global areas: Workspaces, Home (which includes the
-Dashboard), Projects, Wiki, Notifications, Search and Settings, plus your
+The left rail holds the global areas: Workspaces, Home, Projects, Wiki,
+Notifications, Search and Settings, plus your
 avatar at the bottom (account). Admins also reach **System admin**. Exactly one
 rail item is highlighted for the page you are on. The second sidebar is
-specific to the area: Home, Dashboard and Projects for the workspace; Board,
-Backlog, Issues, Triage, Epics, Sprints, Roadmap, Calendar, Meetings, Baselines and Settings inside a
-project; All spaces and the current space in the wiki; the settings, account
-and admin pages in those areas. Starred projects and spaces appear under it
-(and as tabs on phones), and the entry for the page you are on is highlighted.
+specific to the area: Home, Reports and Projects for the workspace; inside a
+project it is grouped into **Work** (Board, Backlog, Issues, Triage, Epics),
+**Planning** (Sprints, Roadmap, Calendar, Meetings) and **Insights** (Reports,
+Baselines), plus Settings. Triage only appears when the project enables it,
+with a count of queued items, and Reports opens the workspace reports already
+filtered to the project. The wiki sidebar shows All spaces and the current
+space; the settings, account and admin pages have their own groups. Starred
+projects and spaces appear under it (and as tabs on phones), and the entry for
+the page you are on is highlighted.
 Every sidebar entry has an icon, also when the sidebar is collapsed to icons
 (768 to 1279px). The top bar has breadcrumbs, search (`⌘K`), **+ Create**, the
 notification bell and **Sign out**.
 
-Useful keys: `C` create an issue, `/` or `⌘K` search, `G B` board, `G I`
-issues, `G W` wiki, `G H` home, `G D` dashboard, `G E` epics, `G S` sprints,
+Useful keys: `C` create an issue, `/` or `⌘K` search, `G O` overview, `G B` board, `G I`
+issues, `G W` wiki, `G H` home, `G D` home (dashboard alias), `G E` epics, `G S` sprints,
 `G R` roadmap, `G N` notifications, `E` edit the description, `?` list
 shortcuts, `Esc` close a dialog or panel. Shortcuts are ignored while you are
 typing in a text field or editor — inside the wiki editor, `/` opens the block
@@ -264,9 +273,22 @@ Workspaces and projects adapt without code changes:
   stays so you can reload and retry. If you rename or reschedule a meeting but
   cannot edit its agenda page, the meeting still saves and you are told the
   page wasn't updated.
-- **Dashboard** (workspace sidebar): your open assigned issues, active sprint
-  progress per project, recent activity across the workspace, and your saved
-  views (including ones teammates shared).
+- **Home** (workspace sidebar): your assigned issues, watching list, mentions
+  and replies, active sprints per project, recently viewed items, starred
+  projects and spaces, recent wiki updates, workspace activity and saved views
+  (including ones teammates shared). The old Dashboard URL redirects here.
+- **Project Overview** (project sidebar, the project's landing page): the
+  active sprint with goal, days left, burndown, committed vs completed points
+  and velocity; your work in the project ordered by priority with blocked
+  flags; counts for triage, blocked and unassigned issues; the next release
+  with progress; upcoming meetings; recent activity; and recent pages from
+  linked wiki spaces. Set **Account → Profile → Project default page** to
+  Board if you prefer landing on the board.
+- **Project Releases** (project sidebar): every release with its state, date
+  and done/total issue progress, linking to the filtered issues list.
+- **Project Docs** (project sidebar): wiki spaces linked to the project in
+  **Project settings → Linked wiki spaces**. Their recent pages also appear on
+  the Overview.
 
 ## API, webhooks and automations
 

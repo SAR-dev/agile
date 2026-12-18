@@ -18,6 +18,7 @@ import {
 import { spaceAccess } from "./enums";
 import { users } from "./identity";
 import { issues } from "./issues";
+import { projects } from "./projects";
 import { rankText } from "./rank";
 import { workspaces } from "./workspaces";
 
@@ -33,6 +34,8 @@ export const spaces = pgTable(
     description: text("description"),
     icon: text("icon"),
     defaultAccess: spaceAccess("default_access").notNull().default("edit"),
+    /** Optional project this space documents (D1); one space belongs to at most one project. */
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdBy: uuid("created_by")
       .notNull()
@@ -40,7 +43,11 @@ export const spaces = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [unique("spaces_workspace_key_uq").on(t.workspaceId, t.key), index("spaces_workspace_idx").on(t.workspaceId)],
+  (t) => [
+    unique("spaces_workspace_key_uq").on(t.workspaceId, t.key),
+    index("spaces_workspace_idx").on(t.workspaceId),
+    index("spaces_project_idx").on(t.projectId),
+  ],
 );
 
 export const spaceMembers = pgTable(

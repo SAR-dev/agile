@@ -18,6 +18,7 @@ const preferenceSchema = z.object({
 });
 const digestSchema = z.object({ digest: z.enum(["off", "daily"]) });
 const localeSchema = z.object({ locale: z.enum(["en", "ja"]).nullable() });
+const projectLandingSchema = z.object({ landing: z.enum(["overview", "board"]) });
 const profileSchema = z.object({
   name: z.string().trim().min(1).max(80),
   timezone: z
@@ -90,6 +91,17 @@ export async function updateNotificationPreferenceAction(input: unknown): Promis
     await service.updatePreference(ctx, data.type, data.channel, data.enabled);
     revalidatePath("/account/notifications");
     return null;
+  });
+}
+
+/** What `/p/KEY` opens for the caller (D2): Overview, or the Board for board-first users. */
+export async function updateProjectLandingAction(input: unknown): Promise<ActionResult<{ landing: "overview" | "board" }>> {
+  return runAction(async () => {
+    const data = projectLandingSchema.parse(input);
+    const ctx = await requireCtx();
+    await service.updateProjectLanding(ctx, data.landing);
+    refreshWorkspacePages();
+    return { landing: data.landing };
   });
 }
 
