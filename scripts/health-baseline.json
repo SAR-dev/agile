@@ -67,7 +67,6 @@
     "lib/notifications/bus.ts": 369,
     "lib/projects/fields.ts": 316,
     "lib/projects/service.ts": 448,
-    "lib/reports/analytics.ts": 653,
     "lib/search/service.ts": 484,
     "lib/wiki/drafts.ts": 348,
     "lib/wiki/page-comments.ts": 354,
