@@ -50,7 +50,7 @@ test("H3: the bell and inbox show unread notifications and mark them read", asyn
 
     await page.goto("/w/demo/notifications");
     await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
-    await page.getByRole("tab", { name: "Unread", exact: true }).click();
+    await page.getByRole("link", { name: /^Unread/ }).click();
     await expect(page.getByText("You're all caught up").or(page.getByText("No notifications"))).toBeVisible();
   } finally {
     await recipient.close();
@@ -97,35 +97,35 @@ test("inbox: snooze and archive persist across reload; Mentions tab filters", as
     await gotoReady(page, `/w/demo/notifications?fresh=${stamp}`);
     await expect(page.getByText(marker).first()).toBeVisible({ timeout: 15_000 });
 
-    // Mentions tab shows the mention; All tab is the default view.
-    await page.getByRole("tab", { name: "Mentions" }).click();
+    // The Mentions filter (sidebar) shows the mention; All is the default view.
+    await page.getByRole("link", { name: /^Mentions/ }).click();
     await expect(page.getByText(marker).first()).toBeVisible();
-    await page.getByRole("tab", { name: "All" }).click();
+    await page.getByRole("link", { name: "All", exact: true }).click();
     await expect(page.getByText(marker).first()).toBeVisible();
 
     // Snooze until tomorrow: leaves All, appears under Snoozed, survives reload.
     await page.getByRole("button", { name: "Snooze" }).first().click();
     await page.getByRole("button", { name: "Tomorrow" }).click();
     await expect(page.getByText(marker).first()).toBeHidden();
-    await page.getByRole("tab", { name: "Snoozed" }).click();
+    await page.getByRole("link", { name: /^Snoozed/ }).click();
     await expect(page.getByText(marker).first()).toBeVisible();
     await expect(page.getByText(/Snoozed until/)).toBeVisible();
     await gotoReady(page, `/w/demo/notifications?fresh=${stamp + 1}`);
-    await page.getByRole("tab", { name: "Snoozed" }).click();
+    await page.getByRole("link", { name: /^Snoozed/ }).click();
     await expect(page.getByText(marker).first()).toBeVisible();
 
     // Archive: leaves Snoozed, appears under Archived, survives reload.
     await page.getByRole("button", { name: "Archive" }).first().click();
     await expect(page.getByText(marker).first()).toBeHidden();
-    await page.getByRole("tab", { name: "Archived" }).click();
+    await page.getByRole("link", { name: "Archived", exact: true }).click();
     await expect(page.getByText(marker).first()).toBeVisible();
     await gotoReady(page, `/w/demo/notifications?fresh=${stamp + 2}`);
-    await page.getByRole("tab", { name: "Archived" }).click();
+    await page.getByRole("link", { name: "Archived", exact: true }).click();
     await expect(page.getByText(marker).first()).toBeVisible();
 
     // Unarchive returns it to All.
     await page.getByRole("button", { name: "Unarchive" }).first().click();
-    await page.getByRole("tab", { name: "All" }).click();
+    await page.getByRole("link", { name: "All", exact: true }).click();
     await expect(page.getByText(marker).first()).toBeVisible();
   } finally {
     // DEMO must return to its unrestricted seeded state (no project rows).

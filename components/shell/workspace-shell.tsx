@@ -1,10 +1,10 @@
 "use client";
 
 import { Folder } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { notificationBellAction } from "@/app/actions/notifications";
+import { notificationBellAction, notificationCountsAction } from "@/app/actions/notifications";
 import { projectNavAction, starredNavAction } from "@/app/actions/project-nav";
 import { NotificationBell, type NotificationBellData } from "@/components/notifications/notification-bell";
 import { useNotificationStream } from "@/components/notifications/use-notification-stream";
@@ -16,12 +16,14 @@ import { railItems, type ShellWorkspace, type SidebarItem, sidebarFor } from "@/
 import {
   accountPageFromPath,
   adminPageFromPath,
+  notificationFilterFromParam,
   projectKeyFromPath,
   sectionFromPath,
   settingsNavFromPath,
   spaceKeyFromPath,
 } from "@/components/shell/shell-nav";
 import { SignOutButton } from "@/components/shell/sign-out-button";
+import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
 import { PROJECT_ICONS_CHANGED, PROJECT_NAV_CHANGED, type ProjectIconData } from "@/lib/projects/icons";
 import { openCreate, openPalette } from "@/lib/shortcuts";
 
@@ -73,6 +75,7 @@ export function WorkspaceShell({
   signedIn?: boolean;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const t = useTranslations("nav");
   const section = sectionFromPath(pathname);
   const projectKey = projectKeyFromPath(pathname);
@@ -80,6 +83,8 @@ export function WorkspaceShell({
   const accountPage = accountPageFromPath(pathname);
   const settingsItem = settingsNavFromPath(pathname);
   const adminPage = adminPageFromPath(pathname);
+  const onNotifications = section === "notifications";
+  const notificationFilter = notificationFilterFromParam(searchParams.get("filter"));
 
   const [breadcrumb, setBreadcrumbState] = React.useState<string[]>([workspace.name]);
   const [starred, setStarred] = React.useState<SidebarItem[]>([]);
@@ -87,6 +92,7 @@ export function WorkspaceShell({
   const [projectNames, setProjectNames] = React.useState<Record<string, string>>({});
   const [bell, setBell] = React.useState<NotificationBellData | null>(null);
   const [projectNav, setProjectNav] = React.useState<ProjectNavData | null>(null);
+  const [notificationCounts, setNotificationCounts] = React.useState<{ unread: number; mentions: number; snoozed: number } | undefined>();
 
   const setBreadcrumb = React.useCallback((items: string[]) => {
     setBreadcrumbState((prev) => (prev.join("\u0000") === items.join("\u0000") ? prev : items));
@@ -103,7 +109,14 @@ export function WorkspaceShell({
         if (result.ok) setBell(result.data);
       })
       .catch(() => undefined);
-  }, [workspace.slug]);
+    // The Notifications filters show counts, so they refresh with the bell (SSE push or poll).
+    if (!onNotifications) return;
+    void notificationCountsAction({ ws: workspace.slug })
+      .then((result) => {
+        if (result.ok) setNotificationCounts(result.data);
+      })
+      .catch(() => undefined);
+  }, [workspace.slug, onNotifications]);
 
   // Sidebar STARRED section and the top-bar bell load after the shell paints so a slow
   // action never delays first render. Empty slug = signed-out account page: no queries.
@@ -125,10 +138,12 @@ export function WorkspaceShell({
     loadNav();
     window.addEventListener(PROJECT_ICONS_CHANGED, loadNav);
     loadBell();
+    window.addEventListener(NOTIFICATIONS_CHANGED, loadBell);
     const poll = window.setInterval(loadBell, 60_000);
     return () => {
       cancelled = true;
       window.clearInterval(poll);
+      window.removeEventListener(NOTIFICATIONS_CHANGED, loadBell);
       window.removeEventListener(PROJECT_ICONS_CHANGED, loadNav);
     };
   }, [workspace.slug, loadBell]);
@@ -180,6 +195,8 @@ export function WorkspaceShell({
     accountPage,
     settingsItem,
     adminPage,
+    notificationFilter,
+    notificationCounts,
   });
   const unread = (bell?.unreadCount ?? 0) > 0;
   const currentProject = icons.find((icon) => icon.projectKey === projectKey);
@@ -201,6 +218,7 @@ export function WorkspaceShell({
         rail={
           <Rail
             workspaceInitials={workspace.initials}
+            workspaceIconKey={workspace.iconKey}
             workspaceName={workspace.name}
             items={railItems(t, workspace, section, unread, signedIn)}
             user={user}
@@ -209,15 +227,17 @@ export function WorkspaceShell({
           />
         }
         sidebar={
-          <Sidebar
-            title={sidebar.titleKey ? (projectNames[sidebar.titleKey] ?? sidebar.titleKey) : sidebar.title}
-            titleKey={sidebar.titleKey}
-            titleIcon={sidebar.titleKey && currentProject ? <ProjectIcon {...currentProject} className="size-4 shrink-0" /> : null}
-            items={sidebar.items}
-            starred={starredItems}
-          />
+          sidebar ? (
+            <Sidebar
+              title={sidebar.titleKey ? (projectNames[sidebar.titleKey] ?? sidebar.titleKey) : sidebar.title}
+              titleKey={sidebar.titleKey}
+              titleIcon={sidebar.titleKey && currentProject ? <ProjectIcon {...currentProject} className="size-4 shrink-0" /> : null}
+              items={sidebar.items}
+              starred={starredItems}
+            />
+          ) : null
         }
-        mobileNav={<MobileNav title={sidebar.title} items={sidebar.items} starred={starredItems} />}
+        mobileNav={sidebar ? <MobileNav title={sidebar.title} items={sidebar.items} starred={starredItems} /> : null}
         topbar={
           <Topbar
             breadcrumb={trail}

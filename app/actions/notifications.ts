@@ -26,6 +26,18 @@ export async function notificationBellAction(input: unknown): Promise<ActionResu
   });
 }
 
+/** Sidebar counts for the Notifications filters (unread, mentions, snoozed). */
+export async function notificationCountsAction(
+  input: unknown,
+): Promise<ActionResult<{ unread: number; mentions: number; snoozed: number }>> {
+  return runAction(async () => {
+    const data = bellSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
+    return service.filterCounts(ctx, workspace.id);
+  });
+}
+
 export async function markNotificationReadAction(input: unknown): Promise<ActionResult<NotificationView>> {
   return runAction(async () => {
     const data = markSchema.parse(input);

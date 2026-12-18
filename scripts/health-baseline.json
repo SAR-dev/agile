@@ -12,7 +12,7 @@
     "app/showcase/variant-demos.tsx": 547,
     "app/showcase/wiki-demos.tsx": 393,
     "app/showcase/workflow-demos.tsx": 529,
-    "app/w/[ws]/notifications/notifications-client.tsx": 489,
+    "app/w/[ws]/notifications/notifications-client.tsx": 485,
     "app/w/[ws]/p/[key]/board/board-client.tsx": 567,
     "app/w/[ws]/p/[key]/issues/issues-client.tsx": 541,
     "app/w/[ws]/p/[key]/settings/issue-templates-client.tsx": 537,

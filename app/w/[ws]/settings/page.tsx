@@ -24,16 +24,12 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
         {workspace.role === "member" ? <ReadOnlyNotice /> : null}
 
         <section className="rounded-lg border border-border bg-card p-4">
-          <div className="mb-4 flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-base font-semibold text-primary-foreground">
-              {workspace.name.slice(0, 2).toUpperCase()}
-            </span>
-            <span className="flex flex-col gap-0.5">
-              <span className="font-semibold">{t("workspaceIcon")}</span>
-              <span className="text-xs text-muted-foreground">{t("workspaceIconHint")}</span>
-            </span>
-          </div>
-          <WorkspaceSettingsForm slug={workspace.slug} name={workspace.name} readOnly={workspace.role !== "owner"} />
+          <WorkspaceSettingsForm
+            slug={workspace.slug}
+            name={workspace.name}
+            iconKey={workspace.iconKey}
+            readOnly={workspace.role !== "owner"}
+          />
         </section>
 
         <section className="rounded-lg border border-border bg-card p-4">

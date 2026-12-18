@@ -114,6 +114,11 @@
     "tokens": "APIトークン",
     "webhooks": "Webhook",
     "automations": "自動化",
+    "filterAll": "すべて",
+    "filterUnread": "未読",
+    "filterMentions": "メンション",
+    "filterSnoozed": "スヌーズ中",
+    "filterArchived": "アーカイブ",
     "switchWorkspace": "ワークスペースを切り替え",
     "areas": "エリア",
     "accountNamed": "アカウント: {name}",
@@ -614,8 +619,9 @@
     "virusScanUnavailable": "ウイルススキャナに接続できません — アップロードを拒否しました。後でもう一度お試しください。"
   },
   "workspace": {
+    "iconUseInitials": "イニシャルを使う",
     "workspaceIcon": "ワークスペースのアイコン",
-    "workspaceIconHint": "ワークスペース切り替えと招待に表示されます。",
+    "workspaceIconHint": "ナビゲーションレールの先頭に表示されます。",
     "lifecycle": "ワークスペースのライフサイクル",
     "lifecycleDescription": "ワークスペースの作成と削除はサーバー管理者が行います。名前の変更、移動、削除については管理者に依頼してください。",
     "settingsSaved": "ワークスペース設定を保存しました",

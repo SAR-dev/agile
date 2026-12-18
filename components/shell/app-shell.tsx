@@ -10,6 +10,7 @@ import { PROJECT_GROUP_LABEL_KEYS, type RailItem, type SidebarItem } from "@/com
 import { NavProgress } from "@/components/shell/nav-progress";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { WorkspaceIcon } from "@/components/workspaces/workspace-icon";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +19,7 @@ export type { RailItem, SidebarItem } from "@/components/shell/nav-items";
 /** 52px light rail: workspace tile on top, areas, then the workspace switcher and account at the bottom. */
 export function Rail({
   workspaceInitials,
+  workspaceIconKey,
   workspaceName,
   items,
   user,
@@ -26,6 +28,8 @@ export function Rail({
   workspaceHref = "/",
 }: {
   workspaceInitials: string;
+  /** `workspaces.icon_key`: a preset glyph, or null for the workspace's initials. */
+  workspaceIconKey?: string | null;
   /** Accessible name of the tile; Home is its own rail item, so the tile is named after the workspace. */
   workspaceName: string;
   items: RailItem[];
@@ -57,13 +61,8 @@ export function Rail({
       aria-label={t("areas")}
       className="flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5"
     >
-      <Link
-        href={workspaceHref}
-        aria-label={workspaceName}
-        title={workspaceName}
-        className="mb-2.5 flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground"
-      >
-        {workspaceInitials}
+      <Link href={workspaceHref} aria-label={workspaceName} title={workspaceName} className="mb-2.5 rounded-lg">
+        <WorkspaceIcon initials={workspaceInitials} iconKey={workspaceIconKey} />
       </Link>
       {items.filter((item) => !item.bottom).map(railLink)}
       <div className="flex-1" />
@@ -277,7 +276,7 @@ export function AppShell({
         {t("skipToContent")}
       </a>
       <div className="sticky top-0 h-dvh shrink-0 self-start">{rail}</div>
-      <div className="sticky top-0 hidden h-dvh self-start md:flex">{sidebar}</div>
+      {sidebar ? <div className="sticky top-0 hidden h-dvh self-start md:flex">{sidebar}</div> : null}
       <div className="flex min-w-0 flex-1 flex-col">
         {topbar}
         {mobileNav}

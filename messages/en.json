@@ -108,6 +108,11 @@
     "tokens": "API tokens",
     "webhooks": "Webhooks",
     "automations": "Automations",
+    "filterAll": "All",
+    "filterUnread": "Unread",
+    "filterMentions": "Mentions",
+    "filterSnoozed": "Snoozed",
+    "filterArchived": "Archived",
     "switchWorkspace": "Switch workspace",
     "areas": "Areas",
     "accountNamed": "Account: {name}",
@@ -614,8 +619,9 @@
     "virusScanUnavailable": "Virus scanner unavailable — upload refused. Try again later."
   },
   "workspace": {
+    "iconUseInitials": "Use initials",
     "workspaceIcon": "Workspace icon",
-    "workspaceIconHint": "Shown in the workspace switcher and on invites.",
+    "workspaceIconHint": "Shown at the top of the navigation rail.",
     "lifecycle": "Workspace lifecycle",
     "lifecycleDescription": "Workspaces are created and deleted by the server admin. Ask an admin to rename, move or remove this workspace.",
     "settingsSaved": "Workspace settings saved",

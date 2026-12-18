@@ -32,8 +32,9 @@ import {
   Webhook,
   Workflow,
 } from "lucide-react";
+import { notificationSidebarItems } from "@/components/shell/notification-nav-items";
 import { projectSidebarItems } from "@/components/shell/project-nav-items";
-import type { AdminPage, FrameSection } from "@/components/shell/shell-nav";
+import type { AdminPage, FrameSection, NotificationFilter } from "@/components/shell/shell-nav";
 import type { ProjectIconData } from "@/lib/projects/icons";
 /**
  * One place that owns every rail and sidebar entry: label key, icon and active rule live on the
@@ -43,7 +44,7 @@ import type { ProjectIconData } from "@/lib/projects/icons";
 
 export type NavT = (key: string) => string;
 
-export type ShellWorkspace = { slug: string; name: string; initials: string; role?: "owner" | "member" };
+export type ShellWorkspace = { slug: string; name: string; initials: string; iconKey?: string | null; role?: "owner" | "member" };
 
 export type RailItem = {
   id: string;
@@ -163,9 +164,16 @@ export type SidebarInput = {
   accountPage?: string;
   settingsItem: string;
   adminPage: AdminPage;
+  /** Active Notifications filter (`?filter=`). */
+  notificationFilter?: NotificationFilter;
+  /** Counts shown on the Notifications filters; absent until the shell has loaded them. */
+  notificationCounts?: { unread: number; mentions: number; snoozed: number };
 };
 
-/** Context sidebar: only entries that belong to the current area; global destinations stay in the rail and top bar. */
+/**
+ * Context sidebar: only entries that belong to the current area; global destinations stay in the rail and top bar.
+ * `null` means the area has no sidebar (Home, Reports, Projects, Search for now), so the page gets the full width.
+ */
 export function sidebarFor({
   t,
   workspace,
@@ -177,11 +185,13 @@ export function sidebarFor({
   accountPage,
   settingsItem,
   adminPage,
+  notificationFilter = "all",
+  notificationCounts,
 }: SidebarInput): {
   title: string;
   titleKey?: string;
   items: SidebarItem[];
-} {
+} | null {
   const base = `/w/${workspace.slug}`;
   if (section === "admin") {
     const item = (id: AdminPage, label: string, href: string, icon: LucideIcon): SidebarItem => ({
@@ -222,6 +232,12 @@ export function sidebarFor({
           ? [{ id: "space", label: spaceKey, href: `${base}/wiki/${spaceKey}`, icon: Folder, active: section === "wiki-space" }]
           : []),
       ],
+    };
+  }
+  if (section === "notifications") {
+    return {
+      title: t("notifications"),
+      items: notificationSidebarItems({ t, workspaceSlug: workspace.slug, filter: notificationFilter, counts: notificationCounts }),
     };
   }
   if (section === "account") {
@@ -265,14 +281,7 @@ export function sidebarFor({
       ],
     };
   }
-  // Workspace area (home, dashboard, projects, search, notifications). Settings, Search and
-  // Notifications are rail/top-bar destinations and are not repeated here.
-  return {
-    title: workspace.name,
-    items: [
-      { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" },
-      { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
-      { id: "projects", label: t("projects"), href: `${base}/projects`, icon: FolderKanban, active: section === "projects" },
-    ],
-  };
+  // Home, Dashboard, Reports, Projects and Search have no sidebar of their own yet (sections 4 and 7 of
+  // sidenav-rework.md): the page uses the full width and the rail is the way around.
+  return null;
 }

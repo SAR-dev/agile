@@ -2,7 +2,7 @@
 
 import { Archive, Bell, Check, FileText, RotateCcw } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -16,11 +16,12 @@ import { DayGroupHeader } from "@/components/notifications/day-group-header";
 import { NotificationItem } from "@/components/notifications/notification-item";
 import { useNotificationStream } from "@/components/notifications/use-notification-stream";
 import { PageHeader } from "@/components/shell/page-header";
+import { type NotificationFilter, notificationFilterFromParam } from "@/components/shell/shell-nav";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Lozenge } from "@/components/ui/lozenge";
 import { SnoozeMenu } from "@/components/ui/snooze-menu";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { announceNotificationsChanged } from "@/lib/notifications/client-events";
 import { computeSnoozeUntil, type SnoozeChoice } from "@/lib/notifications/snooze";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +45,6 @@ type Item = {
   priority: string;
   targetHref: string;
 };
-type Tab = "all" | "unread" | "mentions" | "snoozed" | "archived";
 
 const VERB_KEYS: Record<
   string,
@@ -257,7 +257,8 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
   const t = useTranslations("notifications");
   const terr = useTranslations("errors");
   const _tc = useTranslations("common");
-  const [tab, setTab] = useState<Tab>("all");
+  // The filter lives in the URL (`?filter=`) and is chosen in the sidebar, so it is linkable and back/forward works.
+  const tab: NotificationFilter = notificationFilterFromParam(useSearchParams().get("filter"));
   const [readIds, setReadIds] = useState<Set<string>>(() => new Set(items.filter((item) => item.read).map((item) => item.id)));
   const [snoozeOverrides, setSnoozeOverrides] = useState<Map<string, string | null>>(() => new Map());
   const [archiveOverrides, setArchiveOverrides] = useState<Map<string, boolean>>(() => new Map());
@@ -296,6 +297,7 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
       return;
     }
     router.refresh();
+    announceNotificationsChanged();
   }
 
   async function markAllRead() {
@@ -312,6 +314,7 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
       }
       toast.success(t("allMarkedRead"));
       router.refresh();
+      announceNotificationsChanged();
     } catch {
       setReadIds(previous);
       toast.error(terr("unexpected"));
@@ -344,6 +347,7 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
       return;
     }
     router.refresh();
+    announceNotificationsChanged();
   }
 
   async function toggleArchive(item: Item) {
@@ -381,6 +385,7 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
       return;
     }
     router.refresh();
+    announceNotificationsChanged();
   }
 
   const visible = items.filter((item) => {
@@ -450,15 +455,6 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
           </>
         }
       />
-      <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-        <TabsList>
-          <TabsTrigger value="all">{t("tabAll")}</TabsTrigger>
-          <TabsTrigger value="unread">{t("unread")}</TabsTrigger>
-          <TabsTrigger value="mentions">{t("tabMentions")}</TabsTrigger>
-          <TabsTrigger value="snoozed">{t("tabSnoozed")}</TabsTrigger>
-          <TabsTrigger value="archived">{t("tabArchived")}</TabsTrigger>
-        </TabsList>
-      </Tabs>
       {visible.length === 0 ? (
         <EmptyState
           icon={<Bell />}

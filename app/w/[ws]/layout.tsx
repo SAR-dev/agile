@@ -49,6 +49,7 @@ async function WorkspaceShellLoader({ params, children }: { params: Promise<{ ws
           slug: workspace.slug,
           name: workspace.name,
           initials: workspace.name.slice(0, 2).toUpperCase(),
+          iconKey: workspace.iconKey,
           role: workspace.role,
         }}
         user={{ id: ctx.userId, name: user?.name ?? te("workspaceRole.member"), avatarUrl: avatarSrc(ctx.userId, user?.avatarKey) }}

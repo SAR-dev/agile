@@ -147,3 +147,10 @@ export function adminPageFromPath(pathname: string): AdminPage {
     ? page
     : "overview";
 }
+
+export type NotificationFilter = "all" | "unread" | "mentions" | "snoozed" | "archived";
+
+/** `?filter=mentions` → which Notifications sidebar item is active; anything else is All. */
+export function notificationFilterFromParam(value: string | null | undefined): NotificationFilter {
+  return value === "unread" || value === "mentions" || value === "snoozed" || value === "archived" ? value : "all";
+}

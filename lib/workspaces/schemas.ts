@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { presetOf } from "@/lib/projects/icons";
 
 export const searchMembersSchema = z.object({ workspaceId: z.uuid(), query: z.string().max(100).default("") });
 
@@ -13,7 +14,13 @@ export const workspaceSlugSchema = z
 export const updateWorkspaceSchema = z.object({
   slug: workspaceSlugSchema,
   name: z.string().min(1).max(80),
-  iconKey: z.string().max(200).nullable().optional(),
+  /** `preset:<name>` from the shared icon presets, or null for the initials tile. */
+  iconKey: z
+    .string()
+    .max(200)
+    .refine((key) => presetOf(key) !== null)
+    .nullable()
+    .optional(),
 });
 
 export const memberTargetSchema = z.object({

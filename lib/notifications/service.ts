@@ -166,6 +166,33 @@ export async function unreadCount(ctx: Ctx, workspaceId: string): Promise<number
   return rows[0]?.count ?? 0;
 }
 
+/** Inbox filter counts for the sidebar: one aggregate over the caller's visible notifications. */
+export async function filterCounts(ctx: Ctx, workspaceId: string): Promise<{ unread: number; mentions: number; snoozed: number }> {
+  assertCan(ctx, "workspace:view", { workspaceId });
+  const stamp = now();
+  const conditions: SQL[] = [
+    eq(notifications.userId, ctx.userId),
+    eq(notifications.workspaceId, workspaceId),
+    isNull(notifications.archivedAt),
+  ];
+  if (!isOwnerIn(ctx, workspaceId)) {
+    conditions.push(
+      sql`(${notifications.issueId} is null or not exists (select 1 from "issues" i join "project_members" r on r.project_id = i.project_id where i.id = ${notifications.issueId}) or exists (select 1 from "issues" i join "project_members" pm on pm.project_id = i.project_id where i.id = ${notifications.issueId} and pm.user_id = ${ctx.userId}))`,
+    );
+  }
+  // Same visibility rules as the lists: snoozed items leave Unread and Mentions until they wake up.
+  const awake = sql`(${notifications.snoozedUntil} is null or ${notifications.snoozedUntil} <= ${stamp})`;
+  const [row] = await db
+    .select({
+      unread: sql<number>`count(*) filter (where ${notifications.readAt} is null and ${awake})::int`,
+      mentions: sql<number>`count(*) filter (where ${notifications.type} = 'mentioned' and ${awake})::int`,
+      snoozed: sql<number>`count(*) filter (where ${notifications.snoozedUntil} > ${stamp})::int`,
+    })
+    .from(notifications)
+    .where(and(...conditions));
+  return { unread: row?.unread ?? 0, mentions: row?.mentions ?? 0, snoozed: row?.snoozed ?? 0 };
+}
+
 async function fetchView(ctx: Ctx, workspaceId: string, id: string): Promise<NotificationView> {
   const [view] = (await query(ctx, workspaceId, "any", undefined, eq(notifications.id, id))).map(toView);
   if (!view) throw new NotFoundError("Notification not found");
