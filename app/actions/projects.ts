@@ -1,6 +1,5 @@
 "use server";
 
-import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { assertCan } from "@/lib/permissions/can";
 import { type AccessRequestView, decideAccessRequest, requestProjectAccess } from "@/lib/projects/access-requests";
@@ -41,7 +40,7 @@ import {
   updateReleaseSchema,
 } from "@/lib/projects/schemas";
 import * as service from "@/lib/projects/service";
-import { applyRolePreset, getScoped } from "@/lib/projects/service";
+import { applyRolePreset } from "@/lib/projects/service";
 import { createProjectTemplate, deleteProjectTemplate, type ProjectTemplateView } from "@/lib/projects/templates";
 import * as workspaceService from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
