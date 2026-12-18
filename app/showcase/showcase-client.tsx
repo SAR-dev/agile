@@ -42,6 +42,32 @@ const BoardShowcase = dynamic(() => import("./board-demos"), { ssr: false, loadi
 const GanttShowcase = dynamic(() => import("./gantt-demos").then((m) => m.GanttShowcase), { ssr: false, loading: demoLoading });
 const GenericShowcase = dynamic(() => import("./generic-demos"), { ssr: false, loading: demoLoading });
 const IssuesShowcase = dynamic(() => import("./issues-demos"), { ssr: false, loading: demoLoading });
+// Playgrounds share one chunk; each export mounts under the gallery it belongs to.
+const ButtonPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.ButtonPlaygrounds), {
+  ssr: false,
+  loading: demoLoading,
+});
+const FieldPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.FieldPlaygrounds), { ssr: false, loading: demoLoading });
+const StatusPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.StatusPlaygrounds), {
+  ssr: false,
+  loading: demoLoading,
+});
+const FeedbackPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.FeedbackPlaygrounds), {
+  ssr: false,
+  loading: demoLoading,
+});
+const CompositePlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.CompositePlaygrounds), {
+  ssr: false,
+  loading: demoLoading,
+});
+const IssueCardPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.IssueCardPlaygrounds), {
+  ssr: false,
+  loading: demoLoading,
+});
+const OverlayPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.OverlayPlaygrounds), {
+  ssr: false,
+  loading: demoLoading,
+});
 const NotificationsHomeShowcase = dynamic(() => import("./notifications-home-demos"), { ssr: false, loading: demoLoading });
 const SettingsShowcase = dynamic(() => import("./settings-demos"), { ssr: false, loading: demoLoading });
 const SystemShowcase = dynamic(() => import("./system-demos"), { ssr: false, loading: demoLoading });
@@ -80,6 +106,8 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
+        <ButtonPlaygrounds />
+
         <Section title={t("fields")} group="foundations">
           <div className="grid max-w-md gap-3">
             <div className="grid gap-1.5">
@@ -108,6 +136,8 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
+        <FieldPlaygrounds />
+
         <Section title={t("lozenges")} nav={t("lozengesNav")} group="foundations">
           <div className="flex flex-wrap items-center gap-3">
             <StatusLozenge category="todo" />
@@ -134,6 +164,8 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
+        <StatusPlaygrounds />
+
         <Section title={t("issueCard")} group="issues">
           <div className="max-w-xs">
             <IssueCard
@@ -148,6 +180,8 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
             />
           </div>
         </Section>
+
+        <IssueCardPlaygrounds />
 
         <Section title={t("table")} group="foundations">
           <Table containerClassName="rounded-lg border border-border bg-card px-1">
@@ -258,6 +292,8 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
+        <OverlayPlaygrounds />
+
         <Section title={t("emptyAndLoading")} group="foundations">
           <EmptyState title={t("noIssuesMatch")} action={<Button variant="secondary">{t("clearFilters")}</Button>} />
           <div className="grid grid-cols-1 gap-2">
@@ -267,7 +303,10 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
+        <FeedbackPlaygrounds />
+
         <GenericShowcase />
+        <CompositePlaygrounds />
         <IssuesShowcase />
         <BoardShowcase />
         <GanttShowcase />
