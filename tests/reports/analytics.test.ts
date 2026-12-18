@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { issueEvents, issues, worklogs } from "@/db/schema/issues";
 import { sprintIssueHistory, sprints } from "@/db/schema/sprints";
@@ -138,7 +138,15 @@ async function setup() {
 }
 
 beforeEach(async () => {
+  // Pin "today" (a Wednesday) so the relative days below always land in the
+  // same ISO weeks: on a Friday, daysAgo(4) and daysAgo(1) share one bucket.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-16T12:00:00Z"));
   await resetTestDb();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("timeline helpers", () => {
