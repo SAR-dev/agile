@@ -1,6 +1,5 @@
 import { getTranslations } from "next-intl/server";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
-import { DemoBadge } from "@/components/auth/demo-badge";
 import { Button } from "@/components/ui/button";
 import { DEMO_ACCOUNTS, isDemoMode } from "@/lib/auth/demo";
 import { oidcConfig } from "@/lib/auth/oidc";
@@ -22,7 +21,6 @@ export default async function LoginPage({
 
   return (
     <AuthLayout>
-      {demo ? <DemoBadge className="self-center" /> : null}
       <AuthCard appName={t("appName")} title={t("signIn")} footer={t("inviteOnly")}>
         <LoginForm notice={notice} next={safe} demoRoles={demo ? DEMO_ACCOUNTS : undefined} />
         {oidcConfig() ? (

@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DemoBadge } from "@/components/auth/demo-badge";
+import { DemoBanner } from "@/components/auth/demo-banner";
 import { type DemoRoleOption, DemoRoles } from "@/components/auth/demo-roles";
 import { SEED_EMAILS } from "@/db/seed-ids";
 import { stashDemoCode, takeDemoCode } from "@/lib/client/demo-login-code";
@@ -47,10 +47,12 @@ describe("demo message keys", () => {
   });
 });
 
-describe("DemoBadge", () => {
-  it("shows the fixed badge text", () => {
-    wrap(<DemoBadge />);
-    expect(screen.getByText(en.auth.demoBadge)).toBeTruthy();
+describe("DemoBanner", () => {
+  it("shows the badge text and the explanation in one strip", () => {
+    const { container } = wrap(<DemoBanner />);
+    expect(container.querySelectorAll('[data-slot="demo-banner"]')).toHaveLength(1);
+    expect(screen.getByText(en.auth.demoBadge).getAttribute("data-slot")).toBe("demo-badge");
+    expect(screen.getByText(en.auth.demoBadgeHint)).toBeTruthy();
   });
 });
 

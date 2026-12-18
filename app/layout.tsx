@@ -11,12 +11,14 @@ import "@fontsource/ibm-plex-mono/500.css";
 import mono500Url from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2";
 import sans400Url from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2";
 import sans600Url from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2";
+import { DemoBanner } from "@/components/auth/demo-banner";
 import { ActionErrorGuard } from "@/components/system/action-error-guard";
 import { AnnouncementBanner } from "@/components/system/announcement-banner";
 import { BrandingProvider } from "@/components/system/branding";
 import { ServiceWorkerRegister } from "@/components/system/service-worker-register";
 import { Toaster } from "@/components/ui/sonner";
 import { BASE_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
+import { isDemoMode } from "@/lib/auth/demo";
 import { brandColorCss, brandDescription, brandTitle, DEFAULT_PRIMARY_COLOR, getBranding } from "@/lib/branding";
 import "./globals.css";
 
@@ -48,6 +50,7 @@ export async function generateViewport(): Promise<Viewport> {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
   const { logoUrl, primaryColor } = getBranding();
+  const demo = isDemoMode();
   return (
     <html lang={locale} className="h-full">
       <head>
@@ -58,11 +61,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {/* Safe to inline: lib/env.ts only accepts #rrggbb. */}
         {primaryColor ? <style>{brandColorCss(primaryColor)}</style> : null}
       </head>
-      <body className="min-h-full">
+      <body className="min-h-full" data-demo={demo ? "" : undefined}>
         {/* Base slice only: segment layouts and public pages add their own
             namespaces via nested providers (see i18n/pick-messages.ts). */}
         <NextIntlClientProvider locale={locale} messages={pickMessages(locale, BASE_NAMESPACES)}>
           <BrandingProvider logoUrl={logoUrl}>
+            {demo ? <DemoBanner /> : null}
             <AnnouncementBanner />
             {children}
             <Toaster />

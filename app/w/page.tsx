@@ -2,13 +2,11 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
-import { DemoBadge } from "@/components/auth/demo-badge";
 import { PageHeader } from "@/components/shell/page-header";
 import { SiteNavbar } from "@/components/shell/site-navbar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PICKER_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
-import { isDemoMode } from "@/lib/auth/demo";
 import { isSystemAdmin } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -29,7 +27,6 @@ export default async function WorkspacePickerPage() {
       <div className="flex min-h-screen flex-col bg-background">
         <SiteNavbar signedIn={Boolean(ctx)} />
         <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 p-5">
-          {isDemoMode() ? <DemoBadge className="self-start" /> : null}
           <PageHeader title={nav("yourWorkspaces")} meta={admin ? t("pickerMetaAdmin") : t("pickerMetaChoose")} />
           {admin ? (
             <Button asChild variant="secondary">

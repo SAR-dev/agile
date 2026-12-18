@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { AuthCard } from "@/components/auth/auth-card";
-import { DemoBadge } from "@/components/auth/demo-badge";
+import { DemoBanner } from "@/components/auth/demo-banner";
 import { type DemoRoleOption, DemoRoles } from "@/components/auth/demo-roles";
 import { QrCodeBox } from "@/components/auth/qr-code-box";
 import { RecoveryCodes } from "@/components/auth/recovery-codes";
@@ -123,7 +123,7 @@ function DemoModeDemo() {
   return (
     <div className="flex justify-center rounded-lg border border-dashed border-border-strong bg-background p-6">
       <div className="flex w-full max-w-[380px] flex-col gap-4">
-        <DemoBadge className="self-center" />
+        <DemoBanner />
         <AuthCard appName={ta("appName")} title={ta("signIn")} footer={ta("inviteOnly")}>
           <div className="flex flex-col gap-5">
             <DemoRoles roles={DEMO_ROLE_OPTIONS} selectedEmail={email} onSelect={setEmail} />
