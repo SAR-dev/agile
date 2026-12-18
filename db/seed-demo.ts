@@ -1,11 +1,787 @@
 import { logger } from "../lib/logger";
+import { rankBetween } from "../lib/rank";
+import { db } from "./index";
+import {
+  commentReactions,
+  comments,
+  issueChecklistItems,
+  issueLabels,
+  issueLinks,
+  issues,
+  issueWatchers,
+  labels,
+  projectComponents,
+  projectReleases,
+  projects,
+  sprintIssueHistory,
+  sprints,
+  worklogs,
+} from "./schema";
+import { dayString, daysAgo, doc } from "./seed";
+import { SEED_IDS, seedId } from "./seed-ids";
+
+const owner = SEED_IDS.owner;
+const member = SEED_IDS.member;
+const viewer = SEED_IDS.viewer;
+const workspace = SEED_IDS.workspace;
+const todo = SEED_IDS.statusTodo;
+const doing = SEED_IDS.statusInProgress;
+const done = SEED_IDS.statusDone;
+const epicType = SEED_IDS.typeEpic;
+const storyType = SEED_IDS.typeStory;
+const taskType = SEED_IDS.typeTask;
+const bugType = SEED_IDS.typeBug;
+const subtaskType = SEED_IDS.typeSubtask;
+
+type Priority = "highest" | "high" | "medium" | "low" | "lowest";
+
+/** Sequential fractional ranks for one scope (a0, a1, ...): the app's own ranking, never hand-typed. */
+function ranks(count: number): string[] {
+  const out: string[] = [];
+  let previous: string | null = null;
+  for (let index = 0; index < count; index += 1) {
+    previous = rankBetween(previous, null);
+    out.push(previous);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rich text builders: the seeded descriptions are user content (English) and must pass
+// lib/editor/validate-content.ts, which the seed-profile test checks for every stored document.
+// ---------------------------------------------------------------------------------------------
+
+const text = (value: string) => ({ type: "text", text: value });
+const para = (value?: string) => ({ type: "paragraph", ...(value ? { content: [text(value)] } : {}) });
+const richDoc = (...content: unknown[]) => ({ type: "doc", content });
+const panel = (kind: "info" | "note" | "success" | "warning" | "error", value: string) => ({
+  type: "panel",
+  attrs: { kind },
+  content: [para(value)],
+});
+const taskList = (items: [string, boolean][]) => ({
+  type: "taskList",
+  content: items.map(([label, checked]) => ({ type: "taskItem", attrs: { checked }, content: [para(label)] })),
+});
+const table = (rows: string[][]) => ({
+  type: "table",
+  content: rows.map((cells, rowIndex) => ({
+    type: "tableRow",
+    content: cells.map((cell) => ({
+      type: rowIndex === 0 ? "tableHeader" : "tableCell",
+      attrs: { colspan: 1, rowspan: 1, colwidth: null },
+      content: [para(cell)],
+    })),
+  })),
+});
+const linkEmbed = (url: string, title: string, description: string) => ({
+  type: "linkEmbed",
+  attrs: { url, title, description, image: null },
+});
+
+// ---------------------------------------------------------------------------------------------
+
+type DemoIssue = {
+  number: number;
+  title: string;
+  typeId: string;
+  statusId: string;
+  priority?: Priority;
+  assigneeId?: string | null;
+  reporterId?: string;
+  estimate?: string | null;
+  parentNumber?: number | null;
+  sprintKey?: string | null;
+  description?: Record<string, unknown>;
+  labels?: string[];
+  createdDaysAgo: number;
+  updatedDaysAgo?: number;
+  startDaysAgo?: number | null;
+  dueInDays?: number | null;
+};
+
+type DemoProject = {
+  key: string;
+  name: string;
+  description: string;
+  leadId: string;
+  labels: { name: string; color: string }[];
+  releases: { name: string; state: "planned" | "active" | "released"; startDays: number | null; releaseDays: number }[];
+  components: { name: string; leadId: string | null }[];
+  issues: DemoIssue[];
+};
+
+/** Id of one demo issue, shared by every row that points at it. */
+const issueKey = (projectKey: string, number: number) => `${projectKey}-${number}`;
+const issueId = (projectKey: string, number: number) => seedId(issueKey(projectKey, number));
 
 /**
- * Rich demo content on top of the base workspace in `db/seed.ts`: two realistic
- * projects with tickets, ongoing sprints, a second wiki space and activity.
- * Strictly additive and idempotent (deterministic ids + `onConflictDoNothing`),
- * so running it on a `base` database upgrades it in place.
+ * Inserts one project and everything that hangs off it: releases, components, labels,
+ * issues with their ranks, labels, checklists and watchers. Returns the newly inserted
+ * issue ids so activity rows can be added only once (they have generated ids).
  */
+async function seedProjectShell(project: DemoProject): Promise<void> {
+  const projectId = seedId(`project:${project.key}`);
+  const nextIssueNumber = project.issues.reduce((max, issue) => Math.max(max, issue.number), 0) + 1;
+  await db
+    .insert(projects)
+    .values({
+      id: projectId,
+      workspaceId: workspace,
+      key: project.key,
+      name: project.name,
+      description: project.description,
+      leadId: project.leadId,
+      nextIssueNumber,
+    })
+    .onConflictDoNothing();
+
+  for (const release of project.releases) {
+    await db
+      .insert(projectReleases)
+      .values({
+        id: seedId(`${project.key}:release:${release.name}`),
+        projectId,
+        name: release.name,
+        state: release.state,
+        startDate: release.startDays === null ? null : dayString(release.startDays),
+        releaseDate: dayString(release.releaseDays),
+      })
+      .onConflictDoNothing();
+  }
+  for (const component of project.components) {
+    await db
+      .insert(projectComponents)
+      .values({ id: seedId(`${project.key}:component:${component.name}`), projectId, name: component.name, leadId: component.leadId })
+      .onConflictDoNothing();
+  }
+  for (const label of project.labels) {
+    await db
+      .insert(labels)
+      .values({ id: seedId(`${project.key}:label:${label.name}`), projectId, name: label.name, color: label.color })
+      .onConflictDoNothing();
+  }
+}
+
+/** Issues go in after the shell and the sprint rows: they reference both. */
+async function seedProjectIssues(project: DemoProject): Promise<string[]> {
+  const projectId = seedId(`project:${project.key}`);
+  const issueRanks = ranks(project.issues.length);
+  // One rank list per project: the backlog and the board both order by it.
+  const inserted = await db
+    .insert(issues)
+    .values(
+      project.issues.map((issue, index) => ({
+        id: issueId(project.key, issue.number),
+        projectId,
+        number: issue.number,
+        typeId: issue.typeId,
+        title: issue.title,
+        descriptionJson: issue.description ?? doc(issue.title),
+        descriptionText: issue.title,
+        statusId: issue.statusId,
+        priority: issue.priority ?? "medium",
+        reporterId: issue.reporterId ?? owner,
+        assigneeId: issue.assigneeId ?? null,
+        parentId: issue.parentNumber ? issueId(project.key, issue.parentNumber) : null,
+        sprintId: issue.sprintKey ? seedId(`${project.key}:sprint:${issue.sprintKey}`) : null,
+        estimate: issue.estimate ?? null,
+        rank: issueRanks[index],
+        startDate: issue.startDaysAgo === null || issue.startDaysAgo === undefined ? null : dayString(-issue.startDaysAgo),
+        dueDate: issue.dueInDays === null || issue.dueInDays === undefined ? null : dayString(issue.dueInDays),
+        createdAt: daysAgo(issue.createdDaysAgo),
+        updatedAt: daysAgo(issue.updatedDaysAgo ?? Math.min(issue.createdDaysAgo, 1)),
+      })),
+    )
+    .onConflictDoNothing()
+    .returning({ id: issues.id });
+
+  for (const issue of project.issues) {
+    for (const labelName of issue.labels ?? []) {
+      await db
+        .insert(issueLabels)
+        .values({ issueId: issueId(project.key, issue.number), labelId: seedId(`${project.key}:label:${labelName}`) })
+        .onConflictDoNothing();
+    }
+  }
+  return inserted.map((row) => row.id);
+}
+
+type DemoSprint = {
+  name: string;
+  goal: string;
+  state: "planned" | "active" | "completed";
+  startDays: number;
+  endDays: number;
+  startedDaysAgo?: number;
+  completedDaysAgo?: number;
+  issues: { number: number; outcome?: "completed" | "incomplete_to_backlog" | "incomplete_to_sprint" | "removed" }[];
+};
+
+/** Sprint rows first: issues reference their sprint, so these run before the issues are inserted. */
+async function seedSprintRows(projectKey: string, list: DemoSprint[]) {
+  for (const sprint of list) {
+    await db
+      .insert(sprints)
+      .values({
+        id: seedId(`${projectKey}:sprint:${sprint.name}`),
+        projectId: seedId(`project:${projectKey}`),
+        name: sprint.name,
+        goal: sprint.goal,
+        state: sprint.state,
+        startDate: dayString(sprint.startDays),
+        endDate: dayString(sprint.endDays),
+        startedAt: sprint.startedDaysAgo === undefined ? null : daysAgo(sprint.startedDaysAgo),
+        completedAt: sprint.completedDaysAgo === undefined ? null : daysAgo(sprint.completedDaysAgo),
+      })
+      .onConflictDoNothing();
+  }
+}
+
+/** One history row per issue and sprint: open for issues still in a sprint, closed with an outcome once it completes. */
+async function seedSprintHistory(projectKey: string, list: DemoSprint[]) {
+  for (const sprint of list) {
+    const open = sprint.state !== "completed";
+    for (const issue of sprint.issues) {
+      await db
+        .insert(sprintIssueHistory)
+        .values({
+          id: seedId(`${projectKey}:sprint-history:${sprint.name}:${issue.number}`),
+          sprintId: seedId(`${projectKey}:sprint:${sprint.name}`),
+          issueId: issueId(projectKey, issue.number),
+          addedAt: daysAgo(sprint.startedDaysAgo ?? Math.max(sprint.startDays, 1)),
+          removedAt: open ? null : daysAgo(sprint.completedDaysAgo ?? 1),
+          outcome: open ? null : (issue.outcome ?? "completed"),
+        })
+        .onConflictDoNothing();
+    }
+  }
+}
+
+/** A thread (root + reply) on one issue, with reactions, paged like a real comment. */
+async function seedCommentThreads(
+  projectKey: string,
+  threads: { number: number; root: string; reply?: string; rootAuthorId?: string; replyAuthorId?: string; reaction?: string }[],
+) {
+  for (const [index, thread] of threads.entries()) {
+    const rootId = seedId(`${projectKey}:comment:${thread.number}:${index}`);
+    await db
+      .insert(comments)
+      .values({
+        id: rootId,
+        issueId: issueId(projectKey, thread.number),
+        authorId: thread.rootAuthorId ?? member,
+        bodyJson: doc(thread.root),
+        bodyText: thread.root,
+        createdAt: daysAgo(2),
+      })
+      .onConflictDoNothing();
+    if (thread.reaction) {
+      await db.insert(commentReactions).values({ commentId: rootId, userId: owner, emoji: thread.reaction }).onConflictDoNothing();
+    }
+    if (!thread.reply) continue;
+    await db
+      .insert(comments)
+      .values({
+        id: seedId(`${projectKey}:comment:${thread.number}:${index}:reply`),
+        issueId: issueId(projectKey, thread.number),
+        parentCommentId: rootId,
+        authorId: thread.replyAuthorId ?? owner,
+        bodyJson: doc(thread.reply),
+        bodyText: thread.reply,
+        createdAt: daysAgo(1),
+      })
+      .onConflictDoNothing();
+  }
+}
+
+async function seedChecklists(projectKey: string, lists: { number: number; items: [string, boolean][] }[]) {
+  for (const list of lists) {
+    const itemRanks = ranks(list.items.length);
+    for (const [index, [label, checked]] of list.items.entries()) {
+      await db
+        .insert(issueChecklistItems)
+        .values({
+          id: seedId(`${projectKey}:checklist:${list.number}:${index}`),
+          issueId: issueId(projectKey, list.number),
+          label,
+          done: checked,
+          rank: itemRanks[index],
+        })
+        .onConflictDoNothing();
+    }
+  }
+}
+
+async function seedWorklogs(
+  projectKey: string,
+  entries: { number: number; userId: string; minutes: number; daysAgo: number; comment: string }[],
+) {
+  for (const [index, entry] of entries.entries()) {
+    await db
+      .insert(worklogs)
+      .values({
+        id: seedId(`${projectKey}:worklog:${entry.number}:${index}`),
+        issueId: issueId(projectKey, entry.number),
+        userId: entry.userId,
+        minutes: entry.minutes,
+        startedOn: dayString(-entry.daysAgo),
+        comment: entry.comment,
+      })
+      .onConflictDoNothing();
+  }
+}
+
+/** The ACME storefront: two epics, an active sprint with history, completed sprints and activity. */
+async function seedAcme(): Promise<void> {
+  const key = "ACME";
+  const project: DemoProject = {
+    key,
+    name: "Acme Storefront",
+    description: "Customer-facing storefront: catalog, cart and checkout.",
+    leadId: member,
+    labels: [
+      { name: "frontend", color: "blue" },
+      { name: "payment", color: "green" },
+      { name: "regression", color: "red" },
+      { name: "needs-design", color: "purple" },
+    ],
+    releases: [
+      { name: "v2.4 Checkout", state: "active", startDays: -21, releaseDays: 14 },
+      { name: "v2.5 Holiday", state: "planned", startDays: 14, releaseDays: 45 },
+    ],
+    components: [
+      { name: "Checkout", leadId: member },
+      { name: "Catalog", leadId: owner },
+    ],
+    issues: [
+      {
+        number: 1,
+        title: "Checkout redesign",
+        typeId: epicType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: member,
+        estimate: "21.0",
+        createdDaysAgo: 40,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("success", "Goal: one-page checkout with saved cards and clearer totals."),
+          para("Tracks the checkout work for the v2.4 release."),
+        ),
+      },
+      {
+        number: 2,
+        title: "Catalog performance",
+        typeId: epicType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: owner,
+        createdDaysAgo: 35,
+        updatedDaysAgo: 3,
+      },
+      {
+        number: 3,
+        title: "One-page checkout",
+        typeId: storyType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: member,
+        parentNumber: 1,
+        estimate: "5.0",
+        sprintKey: "Checkout hardening",
+        labels: ["frontend"],
+        createdDaysAgo: 18,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("info", "Merge the address, shipping and payment steps into one page."),
+          table([
+            ["Step", "Today", "After"],
+            ["Address", "Separate page", "Inline"],
+            ["Payment", "Separate page", "Inline"],
+          ]),
+          taskList([
+            ["Keep the existing validation messages", true],
+            ["Mobile layout at 390px", false],
+            ["Update the e2e checkout flow", false],
+          ]),
+        ),
+      },
+      {
+        number: 4,
+        title: "Saved cards in checkout",
+        typeId: storyType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: member,
+        parentNumber: 1,
+        estimate: "3.0",
+        sprintKey: "Checkout hardening",
+        labels: ["payment"],
+        createdDaysAgo: 15,
+        updatedDaysAgo: 2,
+      },
+      {
+        number: 5,
+        title: "Checkout address validation",
+        typeId: taskType,
+        statusId: done,
+        priority: "medium",
+        assigneeId: member,
+        parentNumber: 1,
+        estimate: "2.0",
+        sprintKey: "Checkout hardening",
+        createdDaysAgo: 14,
+        updatedDaysAgo: 4,
+      },
+      {
+        number: 6,
+        title: "Cart totals off by a cent",
+        typeId: bugType,
+        statusId: doing,
+        priority: "highest",
+        assigneeId: owner,
+        estimate: "1.0",
+        sprintKey: "Checkout hardening",
+        labels: ["regression", "payment"],
+        dueInDays: -2,
+        createdDaysAgo: 12,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("warning", "Rounding happens per line item, so the tax total drifts by one cent."),
+          para("Repro: add two items priced 0.99 and one at 1.01, then open the cart."),
+          linkEmbed("https://example.com/acme/rounding", "Money rounding notes", "How the storefront rounds line totals and tax."),
+        ),
+      },
+      {
+        number: 7,
+        title: "Order confirmation email",
+        typeId: storyType,
+        statusId: todo,
+        priority: "high",
+        assigneeId: viewer,
+        estimate: "2.0",
+        sprintKey: "Checkout hardening",
+        labels: ["frontend"],
+        createdDaysAgo: 11,
+        updatedDaysAgo: 2,
+      },
+      {
+        number: 8,
+        title: "Guest checkout",
+        typeId: storyType,
+        statusId: todo,
+        priority: "high",
+        assigneeId: member,
+        estimate: "8.0",
+        sprintKey: "Catalog polish",
+        createdDaysAgo: 30,
+        updatedDaysAgo: 3,
+      },
+      {
+        number: 9,
+        title: "Apple Pay button",
+        typeId: taskType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: owner,
+        estimate: "3.0",
+        sprintKey: "Catalog polish",
+        labels: ["payment"],
+        createdDaysAgo: 28,
+        updatedDaysAgo: 5,
+      },
+      {
+        number: 10,
+        title: "Coupon codes",
+        typeId: storyType,
+        statusId: done,
+        priority: "medium",
+        assigneeId: member,
+        estimate: "3.0",
+        createdDaysAgo: 33,
+        updatedDaysAgo: 19,
+        sprintKey: "Checkout foundations",
+      },
+      {
+        number: 11,
+        title: "Shipping estimate widget",
+        typeId: taskType,
+        statusId: done,
+        priority: "low",
+        assigneeId: viewer,
+        estimate: "2.0",
+        createdDaysAgo: 32,
+        updatedDaysAgo: 20,
+        sprintKey: "Checkout foundations",
+      },
+      {
+        number: 12,
+        title: "Tax rounding on refunds",
+        typeId: bugType,
+        statusId: done,
+        priority: "high",
+        assigneeId: owner,
+        estimate: "2.0",
+        createdDaysAgo: 48,
+        updatedDaysAgo: 45,
+        sprintKey: "Storefront alpha",
+      },
+      {
+        number: 13,
+        title: "Search filters slow on large catalogs",
+        typeId: bugType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: member,
+        parentNumber: 2,
+        estimate: "3.0",
+        sprintKey: "Checkout hardening",
+        dueInDays: 3,
+        createdDaysAgo: 20,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("note", "The facet query scans the whole catalog table; measured 1.8s on 200k rows."),
+          table([
+            ["Rows", "Before", "Target"],
+            ["50k", "420ms", "< 100ms"],
+            ["200k", "1.8s", "< 200ms"],
+          ]),
+        ),
+      },
+      {
+        number: 14,
+        title: "Product images lazy-load",
+        typeId: taskType,
+        statusId: todo,
+        priority: "low",
+        assigneeId: owner,
+        parentNumber: 2,
+        estimate: "1.0",
+        createdDaysAgo: 16,
+        updatedDaysAgo: 6,
+      },
+      {
+        number: 15,
+        title: "Catalog pagination",
+        typeId: storyType,
+        statusId: done,
+        priority: "medium",
+        assigneeId: member,
+        parentNumber: 2,
+        estimate: "2.0",
+        createdDaysAgo: 46,
+        updatedDaysAgo: 45,
+        sprintKey: "Storefront alpha",
+      },
+      {
+        number: 16,
+        title: "Facet counts",
+        typeId: storyType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: viewer,
+        parentNumber: 2,
+        estimate: "3.0",
+        sprintKey: "Catalog polish",
+        createdDaysAgo: 25,
+        updatedDaysAgo: 4,
+      },
+      {
+        number: 17,
+        title: "Inventory sync job",
+        typeId: taskType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: member,
+        estimate: "5.0",
+        startDaysAgo: 6,
+        dueInDays: 5,
+        createdDaysAgo: 21,
+        updatedDaysAgo: 1,
+      },
+      {
+        number: 18,
+        title: "Duplicate SKU validation",
+        typeId: bugType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: owner,
+        createdDaysAgo: 9,
+        updatedDaysAgo: 2,
+      },
+      {
+        number: 19,
+        title: "Write release notes v2.4",
+        typeId: taskType,
+        statusId: todo,
+        priority: "low",
+        assigneeId: viewer,
+        estimate: "1.0",
+        createdDaysAgo: 7,
+        updatedDaysAgo: 7,
+      },
+      {
+        number: 20,
+        title: "Checkout telemetry",
+        typeId: taskType,
+        statusId: done,
+        priority: "medium",
+        assigneeId: owner,
+        estimate: "2.0",
+        createdDaysAgo: 26,
+        updatedDaysAgo: 10,
+      },
+      {
+        number: 21,
+        title: "Mobile cart drawer",
+        typeId: storyType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: member,
+        estimate: "3.0",
+        labels: ["frontend", "needs-design"],
+        createdDaysAgo: 5,
+        updatedDaysAgo: 5,
+      },
+      {
+        number: 22,
+        title: "Extract payment step",
+        typeId: subtaskType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: member,
+        parentNumber: 3,
+        estimate: "1.0",
+        createdDaysAgo: 10,
+        updatedDaysAgo: 3,
+      },
+    ],
+  };
+
+  const sprintDefs: DemoSprint[] = [
+    {
+      name: "Storefront alpha",
+      goal: "First shippable storefront",
+      state: "completed",
+      startDays: -61,
+      endDays: -47,
+      startedDaysAgo: 61,
+      completedDaysAgo: 47,
+      issues: [
+        { number: 12, outcome: "completed" },
+        { number: 15, outcome: "completed" },
+      ],
+    },
+    {
+      name: "Checkout foundations",
+      goal: "Payment and totals building blocks",
+      state: "completed",
+      startDays: -47,
+      endDays: -33,
+      startedDaysAgo: 47,
+      completedDaysAgo: 33,
+      issues: [
+        { number: 10, outcome: "completed" },
+        { number: 11, outcome: "completed" },
+        { number: 7, outcome: "incomplete_to_backlog" },
+      ],
+    },
+    {
+      name: "Checkout hardening",
+      goal: "Make the checkout flow trustworthy",
+      state: "active",
+      startDays: -5,
+      endDays: 9,
+      startedDaysAgo: 5,
+      issues: [{ number: 3 }, { number: 4 }, { number: 5 }, { number: 6 }, { number: 7 }, { number: 13 }],
+    },
+    {
+      name: "Catalog polish",
+      goal: "Faster catalog browsing",
+      state: "planned",
+      startDays: 9,
+      endDays: 23,
+      issues: [{ number: 8 }, { number: 9 }, { number: 16 }],
+    },
+  ];
+  // Issues reference their sprint, so sprint rows go in first; history needs the issues.
+  await seedProjectShell(project);
+  await seedSprintRows(key, sprintDefs);
+  const inserted = await seedProjectIssues(project);
+  await seedSprintHistory(key, sprintDefs);
+
+  await seedCommentThreads(key, [
+    {
+      number: 6,
+      root: "I can reproduce this on the cart page - the tax line rounds down.",
+      reply: "Nice catch. The fix is in the totals helper, I'll take it.",
+      reaction: "👀",
+    },
+    { number: 3, root: "The mobile layout is still two columns at 390px.", rootAuthorId: viewer, reaction: "👍" },
+    { number: 13, root: "Profiled it: the facet query is the bottleneck.", reply: "Index on (catalog_id, facet) should fix it." },
+  ]);
+
+  await seedChecklists(key, [
+    {
+      number: 3,
+      items: [
+        ["Address and payment on one page", true],
+        ["Keyboard order is sensible", false],
+        ["Error messages keep the field", true],
+      ],
+    },
+    {
+      number: 6,
+      items: [
+        ["Add a failing cart fixture", true],
+        ["Round once, at the end", false],
+      ],
+    },
+  ]);
+
+  await seedWorklogs(key, [
+    { number: 3, userId: member, minutes: 300, daysAgo: 2, comment: "Checkout layout" },
+    { number: 3, userId: member, minutes: 120, daysAgo: 1, comment: "Review fixes" },
+    { number: 6, userId: owner, minutes: 90, daysAgo: 1, comment: "Reproduced and traced the rounding" },
+    { number: 13, userId: member, minutes: 240, daysAgo: 3, comment: "Profiling the facet query" },
+    { number: 17, userId: member, minutes: 180, daysAgo: 1, comment: "Inventory sync retries" },
+  ]);
+
+  await db
+    .insert(issueLinks)
+    .values([
+      {
+        id: seedId(`${key}:link:6-blocks-3`),
+        sourceIssueId: issueId(key, 6),
+        targetIssueId: issueId(key, 3),
+        type: "blocks",
+        createdBy: owner,
+      },
+      {
+        // `relates` is stored in canonical order: source id before target id.
+        id: seedId(`${key}:link:2-relates-13`),
+        sourceIssueId: issueId(key, 2),
+        targetIssueId: issueId(key, 13),
+        type: "relates",
+        createdBy: member,
+      },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(issueWatchers)
+    .values([
+      { issueId: issueId(key, 6), userId: member, reason: "manual" },
+      { issueId: issueId(key, 6), userId: viewer, reason: "mentioned" },
+      { issueId: issueId(key, 3), userId: owner, reason: "assignee" },
+    ])
+    .onConflictDoNothing();
+
+  logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
+}
+
 export async function seedDemoData(): Promise<void> {
+  await seedAcme();
   logger.info("Seed complete (demo)");
 }
