@@ -85,7 +85,7 @@ System admins can also be created or removed out-of-band with `pnpm cli promote-
 
 ````
 
-This works because Part A publishes Postgres on `localhost:55432`, which is also the default `DATABASE_URL` in `lib/env.ts` — no env editing needed. The seed is **idempotent**: re-running it leaves existing demo rows untouched, so it is safe to run again after pulling new code. (Resetting to a pristine demo needs `down -v` first, see A4.)
+This works because Part A publishes Postgres on `localhost:55432`, which is also the default `DATABASE_URL` in `lib/env.ts` — no env editing needed. The seed is **idempotent**: re-running it leaves existing demo rows untouched, so it is safe to run again after pulling new code. (Resetting to a pristine demo needs `down -v` first, see A4. A demo instance can use `pnpm demo:reset` instead, see A6.)
 
 Sign in at <http://localhost:4000/login> with `owner@example.test` and read the six-digit code from Mailpit at <http://localhost:11125>.
 
@@ -110,6 +110,48 @@ pnpm dev               # http://localhost:4000, code changes reload instantly
 ```
 
 Useful for debugging: `$COMPOSE logs -f app` (stack mode) or the terminal in host mode.
+
+**A6. Demo mode (internal demos only)**
+
+Demo mode turns the local stack into a click-through demo: people pick a role on the login page, the email and the six-digit code are filled in for them, and they only press the buttons. It needs the demo data from A3.
+
+```bash
+echo 'DEMO_MODE=1' >> .env.production
+$COMPOSE up -d app     # recreates the app container with the new setting
+```
+
+With `DEMO_MODE=1`:
+
+- The login page shows three buttons above the email form. A yellow **Demo mode** badge is visible on the login page, the code page, the workspace picker and the top bar of the app.
+- Picking a role fills in its email. **Continue** requests the code as usual; for the three demo accounts the response also carries the code, and the code page fills it in. Press **Sign in**. The normal email form still works for every other account.
+
+| Button         | Account               | Lands on |
+| -------------- | --------------------- | -------- |
+| System admin   | `admin@example.test`  | `/admin` |
+| Project admin  | `owner@example.test`  | `/w`     |
+| Project member | `member@example.test` | `/w`     |
+
+The "Project admin" is the workspace owner, who leads every project; the "Project member" is an ordinary workspace member. `viewer@example.test` stays in the data but has no button.
+
+> **Warning: never enable `DEMO_MODE` on a real or public deployment.** While it is on, anyone who can reach the login endpoint can sign in as those three accounts without access to a mailbox, and their sign-in rate limits are skipped. Nothing else is guarded: all visitors share one workspace, so they see each other's edits and can invite people, create API tokens or change the accounts. Turn it off by removing the line and running `$COMPOSE up -d app` again.
+
+A demo user who turns on 2FA still gets the code filled in, but sign-in then asks for the authenticator code, which the demo cannot fill. **Resetting the demo.** Everyone shares one workspace, so reset it on a schedule. `pnpm seed` alone only adds missing rows and cannot undo edits; `pnpm demo:reset` can. Run it on the host, from the checkout, like `pnpm seed` (same default database, `localhost:55432/app`, or set `DATABASE_URL`):
+
+```bash
+DEMO_MODE=1 pnpm demo:reset
+```
+
+It empties every table in the app's `public` schema in one transaction and then runs the seed again, so the demo returns to the state of A3. Emptying only the demo workspace would not be enough: the users, sessions, sign-in codes and settings survive that, and visitors change them too (renamed demo users, 2FA, invited users, extra workspaces). Everyone is signed out. What it does not touch: files uploaded to object storage (RustFS) and the pg-boss job queue. For safety it refuses to run unless `DEMO_MODE=1` is set in its own environment, and unless the database looks like a seeded demo database (it has the demo workspace or one of the four demo accounts, or no users at all). It logs the host and database it is about to wipe, never the credentials. Run it when nobody is using the demo: for a second or so the tables are empty.
+
+A nightly reset from cron, for example at 03:00:
+
+```cron
+0 3 * * * cd /srv/agile && DEMO_MODE=1 pnpm demo:reset >> /var/log/demo-reset.log 2>&1
+```
+
+The host's time zone decides what 03:00 means (check it with `date`, and set `CRON_TZ=` if your cron supports it). **Everything visitors changed since the previous run is lost at that time**, so tell people who use the demo. The reset is not a job inside the app because the seed is deliberately not shipped in the app image.
+
+To run the demo-mode e2e spec, start the app with `DEMO_MODE=1` and run `E2E_DEMO_MODE=1 pnpm e2e e2e/demo-mode.spec.ts`. Without that variable the spec checks that a normal stack shows no badge and no role buttons.
 
 ## Part B — Server deployment
 

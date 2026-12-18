@@ -13,6 +13,8 @@ type SectionProps = {
   showcase?: boolean;
   /** Short label for the showcase side nav, when the full heading is too long for the 200px sidebar. */
   navLabel?: string;
+  /** Showcase group id; the side nav lists the section under that group's heading. */
+  group?: string;
 };
 
 /**
@@ -20,7 +22,7 @@ type SectionProps = {
  * heading (+ optional description), then content. Visual variants are
  * passed in via className/titleClassName by the caller.
  */
-function Section({ id, title, description, children, className, titleClassName, showcase, navLabel }: SectionProps) {
+function Section({ id, title, description, children, className, titleClassName, showcase, navLabel, group }: SectionProps) {
   const autoId = React.useId();
   const sectionId = id ?? autoId;
   const titleId = id ? `${id}-title` : undefined;
@@ -29,6 +31,7 @@ function Section({ id, title, description, children, className, titleClassName, 
       id={sectionId}
       {...(showcase ? { "data-showcase-section": true } : {})}
       {...(navLabel ? { "data-showcase-nav": navLabel } : {})}
+      {...(showcase && group ? { "data-showcase-group": group } : {})}
       {...(titleId ? { "aria-labelledby": titleId } : {})}
       className={cn("flex min-w-0 flex-col", className)}
     >

@@ -473,7 +473,18 @@
     "noWorkspaceAccess": "ワークスペースへのアクセスがありません",
     "noWorkspaceAccessDescription": "どのワークスペースにも属していません。オーナーに招待を依頼してください。",
     "signOut": "サインアウト",
-    "signingYouIn": "サインインしています…"
+    "signingYouIn": "サインインしています…",
+    "demoBadge": "デモモード",
+    "demoBadgeHint": "これはデモ用のインスタンスです。サインインコードは自動で入力され、データは定期的にリセットされます。",
+    "demoRolesLabel": "デモのロールを試す",
+    "demoRolesHint": "ロールを選ぶとメールアドレスが入力されます。続けて「続ける」を押してください。",
+    "demoRoleSystemAdmin": "システム管理者",
+    "demoRoleSystemAdminHint": "インスタンス全体を管理します",
+    "demoRoleProjectAdmin": "プロジェクト管理者",
+    "demoRoleProjectAdminHint": "ワークスペースのすべてのプロジェクトを統括します",
+    "demoRoleProjectMember": "プロジェクトメンバー",
+    "demoRoleProjectMemberHint": "課題やページで作業します",
+    "demoCodeFilled": "デモ用のコードが入力されました。「サインイン」を押して続けてください。"
   },
   "system": {
     "noAccessTitle": "アクセス権がありません",
@@ -3206,8 +3217,6 @@
   "showcase": {
     "title": "コンポーネントショーケース",
     "subtitle": "Warm Paperデザインシステム。ページを作る前にここで確認してください。",
-    "groupLabel": "ショーケースのグループ",
-    "groupAll": "すべて",
     "groupFoundations": "基盤",
     "groupIssues": "課題",
     "groupBoard": "ボードと計画",
@@ -3390,7 +3399,9 @@
       "daysAgo": "{count}日前",
       "serverRejectedImage": "サーバーがこの画像を拒否しました。",
       "sectionCodeNav": "コードページ",
-      "sectionTwoFactorNav": "二段階ウィザード"
+      "sectionTwoFactorNav": "二段階ウィザード",
+      "sectionDemo": "認証: デモモード(バッジとロールボタン)",
+      "sectionDemoNav": "デモモード"
     },
     "notifications": {
       "actionMentioned": "であなたをメンションしました",
@@ -3679,6 +3690,8 @@
     },
     "onThisPage": "このページの内容",
     "jumpToSection": "セクションへ移動",
+    "searchSections": "セクションを検索",
+    "noSectionMatches": "一致するセクションがありません。",
     "lozengesNav": "ロゼンジとメタ",
     "ganttTitle": "ガントロードマップ",
     "ganttNav": "ガント",

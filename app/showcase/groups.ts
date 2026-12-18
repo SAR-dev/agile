@@ -1,10 +1,7 @@
-import { createContext, useContext } from "react";
-
 /**
- * Showcase groups: the chip bar on `/showcase` filters the page to one group at a time.
- * `"all"` (the default) shows every section — the original flat catalogue. Section → group
- * assignment lives on each `<Section group=...>` call, so moving a section between groups
- * is a one-prop change.
+ * Showcase groups: the side nav on `/showcase` lists sections under these headings, in this order.
+ * Section → group assignment lives on each `<Section group=...>` call, so moving a section between
+ * groups is a one-prop change.
  */
 export const SHOWCASE_GROUPS = [
   { id: "foundations", labelKey: "groupFoundations" },
@@ -19,11 +16,7 @@ export const SHOWCASE_GROUPS = [
 ] as const;
 
 export type ShowcaseGroupId = (typeof SHOWCASE_GROUPS)[number]["id"];
-export type ShowcaseGroupChoice = "all" | ShowcaseGroupId;
 
-/** Active group for the page; defaults to `"all"` so direct renders (tests, lazy chunks) show everything. */
-export const ShowcaseGroupContext = createContext<ShowcaseGroupChoice>("all");
-
-export function useShowcaseGroup(): ShowcaseGroupChoice {
-  return useContext(ShowcaseGroupContext);
+export function isShowcaseGroupId(value: string | undefined): value is ShowcaseGroupId {
+  return SHOWCASE_GROUPS.some((group) => group.id === value);
 }
