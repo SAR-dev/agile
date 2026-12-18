@@ -781,7 +781,253 @@ async function seedAcme(): Promise<void> {
   logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
 }
 
+/** The mobile app: one epic with children, an active sprint, a completed one and a couple of bug reports. */
+async function seedMob(): Promise<void> {
+  const key = "MOB";
+  const project: DemoProject = {
+    key,
+    name: "Mobile App",
+    description: "iOS and Android client for the storefront.",
+    leadId: owner,
+    labels: [
+      { name: "ios", color: "blue" },
+      { name: "android", color: "green" },
+    ],
+    releases: [{ name: "v3.0 Store", state: "active", startDays: -14, releaseDays: 21 }],
+    components: [{ name: "Sync", leadId: member }],
+    issues: [
+      {
+        number: 1,
+        title: "Mobile 3.0",
+        typeId: epicType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: owner,
+        estimate: "13.0",
+        createdDaysAgo: 30,
+        updatedDaysAgo: 1,
+      },
+      {
+        number: 2,
+        title: "Offline issue list",
+        typeId: storyType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: member,
+        parentNumber: 1,
+        estimate: "5.0",
+        sprintKey: "Mobile 3.0",
+        labels: ["ios", "android"],
+        createdDaysAgo: 16,
+        updatedDaysAgo: 1,
+      },
+      {
+        number: 3,
+        title: "Push notification deep links",
+        typeId: storyType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: member,
+        parentNumber: 1,
+        estimate: "3.0",
+        sprintKey: "Mobile 3.0",
+        labels: ["android"],
+        createdDaysAgo: 14,
+        updatedDaysAgo: 2,
+      },
+      {
+        number: 4,
+        title: "Crash on cold start",
+        typeId: bugType,
+        statusId: doing,
+        priority: "highest",
+        assigneeId: owner,
+        parentNumber: 1,
+        estimate: "2.0",
+        sprintKey: "Mobile 3.0",
+        labels: ["ios"],
+        dueInDays: -1,
+        createdDaysAgo: 10,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("error", "Crash on launch when the last workspace was archived."),
+          para("Stack trace points at the workspace cache read."),
+        ),
+      },
+      {
+        number: 5,
+        title: "Biometric sign-in",
+        typeId: taskType,
+        statusId: done,
+        priority: "medium",
+        assigneeId: member,
+        estimate: "2.0",
+        sprintKey: "Mobile 3.0",
+        createdDaysAgo: 12,
+        updatedDaysAgo: 4,
+      },
+      {
+        number: 6,
+        title: "Compact issue list",
+        typeId: storyType,
+        statusId: todo,
+        priority: "low",
+        assigneeId: viewer,
+        estimate: "3.0",
+        sprintKey: "Mobile 3.1",
+        createdDaysAgo: 9,
+        updatedDaysAgo: 3,
+      },
+      {
+        number: 7,
+        title: "Tablet layout",
+        typeId: taskType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: member,
+        estimate: "2.0",
+        sprintKey: "Mobile 3.1",
+        createdDaysAgo: 8,
+        updatedDaysAgo: 2,
+      },
+      {
+        number: 8,
+        title: "Attachment preview",
+        typeId: storyType,
+        statusId: done,
+        priority: "medium",
+        assigneeId: member,
+        estimate: "3.0",
+        sprintKey: "Mobile 2.9",
+        createdDaysAgo: 38,
+        updatedDaysAgo: 20,
+      },
+      {
+        number: 9,
+        title: "Swipe actions on the board",
+        typeId: taskType,
+        statusId: done,
+        priority: "low",
+        assigneeId: owner,
+        estimate: "1.0",
+        sprintKey: "Mobile 2.9",
+        createdDaysAgo: 36,
+        updatedDaysAgo: 21,
+      },
+      {
+        number: 10,
+        title: "Calendar widget",
+        typeId: storyType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: owner,
+        createdDaysAgo: 7,
+        updatedDaysAgo: 1,
+      },
+      {
+        number: 11,
+        title: "Japanese keyboard fixes",
+        typeId: bugType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: member,
+        dueInDays: 4,
+        createdDaysAgo: 6,
+        updatedDaysAgo: 1,
+      },
+      {
+        number: 12,
+        title: "Reduce app size",
+        typeId: taskType,
+        statusId: doing,
+        priority: "low",
+        assigneeId: member,
+        estimate: "3.0",
+        startDaysAgo: 3,
+        createdDaysAgo: 5,
+        updatedDaysAgo: 1,
+      },
+      {
+        number: 13,
+        title: "Settings page rewrite",
+        typeId: storyType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: viewer,
+        estimate: "5.0",
+        createdDaysAgo: 4,
+        updatedDaysAgo: 4,
+      },
+      {
+        number: 14,
+        title: "Validate email input",
+        typeId: subtaskType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: member,
+        parentNumber: 4,
+        estimate: "0.5",
+        createdDaysAgo: 3,
+        updatedDaysAgo: 3,
+      },
+    ],
+  };
+  const sprintDefs: DemoSprint[] = [
+    {
+      name: "Mobile 2.9",
+      goal: "Store release",
+      state: "completed",
+      startDays: -49,
+      endDays: -35,
+      startedDaysAgo: 49,
+      completedDaysAgo: 35,
+      issues: [
+        { number: 8, outcome: "completed" },
+        { number: 9, outcome: "completed" },
+      ],
+    },
+    {
+      name: "Mobile 3.0",
+      goal: "Offline first",
+      state: "active",
+      startDays: -4,
+      endDays: 10,
+      startedDaysAgo: 4,
+      issues: [{ number: 2 }, { number: 3 }, { number: 4 }, { number: 5 }],
+    },
+    {
+      name: "Mobile 3.1",
+      goal: "Tablet and polish",
+      state: "planned",
+      startDays: 10,
+      endDays: 24,
+      issues: [{ number: 6 }, { number: 7 }],
+    },
+  ];
+  await seedProjectShell(project);
+  await seedSprintRows(key, sprintDefs);
+  const inserted = await seedProjectIssues(project);
+  await seedSprintHistory(key, sprintDefs);
+
+  await seedCommentThreads(key, [
+    {
+      number: 4,
+      root: "Also happens on Android 14 when the cache is empty.",
+      reply: "Reproduced, fixing in the cache loader.",
+      reaction: "🚀",
+    },
+    { number: 2, root: "Should this queue writes while offline?", rootAuthorId: viewer },
+  ]);
+  await seedWorklogs(key, [
+    { number: 2, userId: member, minutes: 240, daysAgo: 1, comment: "Offline queue" },
+    { number: 4, userId: owner, minutes: 60, daysAgo: 1, comment: "Stack trace" },
+  ]);
+
+  logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
+}
+
 export async function seedDemoData(): Promise<void> {
   await seedAcme();
+  await seedMob();
   logger.info("Seed complete (demo)");
 }
