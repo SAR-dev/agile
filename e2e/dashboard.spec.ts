@@ -6,13 +6,13 @@ test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
 });
 
-test("D14: dashboard widgets and sprint reports render", async ({ page }) => {
+test("D14: the dashboard URL redirects to Home, which carries its widgets, and sprint reports render", async ({ page }) => {
   await page.goto("/w/demo/dashboard");
   await page.waitForLoadState("networkidle");
-  await expect(page.getByRole("heading", { name: "My open issues" })).toBeVisible();
-  // The seeded epic is assigned to the demo owner and still open.
-  await expect(page.getByText("Demo launch")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sprint progress" })).toBeVisible();
+  await expect(page).toHaveURL(/\/w\/demo$/);
+  // Home already owns assigned issues and active sprints; the dashboard's feed and saved views moved here.
+  await expect(page.getByRole("heading", { name: "Assigned to me" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Active sprints" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Recent activity" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Saved views" })).toBeVisible();
 

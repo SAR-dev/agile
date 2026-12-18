@@ -32,6 +32,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DEFAULT_LABEL_COLOR, type LabelColor, resolveLabelColor } from "@/lib/projects/constants";
+import { PROJECT_NAV_CHANGED } from "@/lib/projects/icons";
 
 /** Plain view types for this screen — the settings form never needs the mock models. */
 type PersonOption = { id: string; name: string; email: string };
@@ -103,6 +104,8 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
       }
       setNameError(null);
       toast.success(t("saved"));
+      // The shell's project sidebar (Triage availability/count) reads settings separately.
+      window.dispatchEvent(new Event(PROJECT_NAV_CHANGED));
     } finally {
       setPending(false);
     }

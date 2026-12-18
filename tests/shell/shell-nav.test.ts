@@ -43,4 +43,9 @@ describe("sectionFromPath (project pages)", () => {
     expect(sectionFromPath("/w/acme/p/ENG/calendar")).toBe("calendar");
     expect(sectionFromPath("/w/acme/p/ENG/meetings")).toBe("meetings");
   });
+
+  it("maps the project root to Overview and releases to their own section", () => {
+    expect(sectionFromPath("/w/acme/p/ENG")).toBe("overview");
+    expect(sectionFromPath("/w/acme/p/ENG/releases")).toBe("releases");
+  });
 });

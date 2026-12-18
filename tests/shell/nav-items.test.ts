@@ -10,6 +10,7 @@ const SECTIONS: FrameSection[] = [
   "projects",
   "search",
   "notifications",
+  "overview",
   "board",
   "backlog",
   "issues",
@@ -18,6 +19,7 @@ const SECTIONS: FrameSection[] = [
   "sprints",
   "sprint-report",
   "roadmap",
+  "releases",
   "calendar",
   "meetings",
   "baselines",
@@ -46,6 +48,7 @@ function sidebar(section: FrameSection, extra: Partial<SidebarInput> = {}) {
     workspace,
     section,
     projectKey: "ENG",
+    triage: { enabled: true, count: 0 },
     spaceKey: "DOCS",
     accountPage: "profile",
     settingsItem: "general",
@@ -137,6 +140,7 @@ describe("sidebarFor", () => {
 
   it("lists the full project and settings navigation", () => {
     expect(sidebar("board").items.map((item) => item.id)).toEqual([
+      "overview",
       "board",
       "backlog",
       "issues",
@@ -144,8 +148,10 @@ describe("sidebarFor", () => {
       "epics",
       "sprints",
       "roadmap",
+      "releases",
       "calendar",
       "meetings",
+      "reports",
       "baselines",
       "project-settings",
     ]);
@@ -164,9 +170,43 @@ describe("sidebarFor", () => {
     ]);
   });
 
+  it("groups project navigation as work, planning, insights, then settings", () => {
+    const items = sidebar("board").items;
+    expect(items.map((item) => item.group ?? "none")).toEqual([
+      "work",
+      "work",
+      "work",
+      "work",
+      "work",
+      "work",
+      "planning",
+      "planning",
+      "planning",
+      "planning",
+      "planning",
+      "insights",
+      "insights",
+      "none",
+    ]);
+  });
+
+  it("hides Triage when the project disables it and badges it with the open count", () => {
+    const off = sidebar("board", { triage: { enabled: false, count: 0 } }).items;
+    expect(off.map((item) => item.id)).not.toContain("triage");
+    const on = sidebar("board", { triage: { enabled: true, count: 3 } }).items;
+    expect(on.find((item) => item.id === "triage")?.badge).toBe(3);
+    const empty = sidebar("board", { triage: { enabled: true, count: 0 } }).items;
+    expect(empty.find((item) => item.id === "triage")?.badge).toBeUndefined();
+  });
+
+  it("links Reports with the project filter", () => {
+    const reports = sidebar("board").items.find((item) => item.id === "reports");
+    expect(reports?.href).toBe("/w/acme/reports?project=ENG");
+  });
+
   it("does not repeat search, notifications or settings in the workspace sidebar", () => {
     const ids = sidebar("home").items.map((item) => item.id);
-    expect(ids).toEqual(["home", "dashboard", "reports", "projects"]);
+    expect(ids).toEqual(["home", "reports", "projects"]);
   });
 
   it("does not add a wiki search link that points at the global search page", () => {

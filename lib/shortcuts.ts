@@ -1,9 +1,10 @@
 /** Shared client-side events for global shortcuts. */
 
 /** Destinations reachable with a `G` chord (B10a): press `G`, then the letter. */
-export type GoChord = "board" | "issues" | "wiki" | "home" | "dashboard" | "epics" | "sprints" | "roadmap" | "notifications";
+export type GoChord = "overview" | "board" | "issues" | "wiki" | "home" | "dashboard" | "epics" | "sprints" | "roadmap" | "notifications";
 
 const GO_CHORDS: Record<string, GoChord> = {
+  o: "overview",
   b: "board",
   i: "issues",
   w: "wiki",

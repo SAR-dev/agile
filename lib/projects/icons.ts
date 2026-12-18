@@ -42,6 +42,9 @@ export type ProjectIconMime = keyof typeof PROJECT_ICON_TYPES;
 /** Window event: something changed a project icon, so the shell should reload its copy. */
 export const PROJECT_ICONS_CHANGED = "project-icons-changed";
 
+/** Window event: project settings that the shell's sidebar shows (triage) were saved. */
+export const PROJECT_NAV_CHANGED = "project-nav-changed";
+
 /** What any view needs to draw one project's icon. */
 export type ProjectIconData = { projectId: string; projectKey: string; iconKey: string | null };
 

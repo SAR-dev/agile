@@ -18,7 +18,6 @@ import {
   Image as ImageIcon,
   Inbox,
   KeyRound,
-  LayoutDashboard,
   LayoutGrid,
   ListChecks,
   ListTodo,
@@ -26,6 +25,7 @@ import {
   Mail,
   Megaphone,
   MonitorPlay,
+  Rocket,
   Route,
   ScrollText,
   Search,
@@ -57,6 +57,17 @@ export type ShellWorkspace = { slug: string; name: string; initials: string; rol
 
 export type RailItem = { id: string; label: string; href: string; icon: LucideIcon; active?: boolean; dot?: boolean };
 
+/** Sidebar grouping for project navigation: daily work, planning, insights (and docs in Phase 3). */
+export type ProjectNavGroup = "work" | "planning" | "insights" | "docs";
+
+/** Message key for each group header, shared by the desktop sidebar and the mobile strip. */
+export const PROJECT_GROUP_LABEL_KEYS: Record<ProjectNavGroup, string> = {
+  work: "groupWork",
+  planning: "groupPlanning",
+  insights: "groupInsights",
+  docs: "groupDocs",
+};
+
 export type SidebarItem = {
   id: string;
   label: string;
@@ -65,10 +76,15 @@ export type SidebarItem = {
   /** Required for fixed entries; starred projects use `project` instead. */
   icon?: LucideIcon;
   project?: ProjectIconData;
+  /** Renders a group header before this item (project sidebar only). */
+  group?: ProjectNavGroup;
+  /** Small count pill (for example open triage items). */
+  badge?: number;
 };
 
 /** Sections that live under one project (they share the project sidebar and the Projects rail item). */
 export const PROJECT_SECTIONS: readonly FrameSection[] = [
+  "overview",
   "board",
   "backlog",
   "issues",
@@ -77,6 +93,7 @@ export const PROJECT_SECTIONS: readonly FrameSection[] = [
   "sprints",
   "sprint-report",
   "roadmap",
+  "releases",
   "calendar",
   "meetings",
   "baselines",
@@ -134,6 +151,10 @@ export type SidebarInput = {
   workspace: ShellWorkspace;
   section: FrameSection;
   projectKey?: string;
+  /** Triage availability and open count for the current project; absent hides the Triage item. */
+  triage?: { enabled: boolean; count: number };
+  /** Wiki spaces linked to the current project (D1); shown as the Docs group. */
+  docs?: { key: string; name: string }[];
   spaceKey?: string;
   accountPage?: string;
   settingsItem: string;
@@ -141,7 +162,18 @@ export type SidebarInput = {
 };
 
 /** Context sidebar: only entries that belong to the current area; global destinations stay in the rail and top bar. */
-export function sidebarFor({ t, workspace, section, projectKey, spaceKey, accountPage, settingsItem, adminPage }: SidebarInput): {
+export function sidebarFor({
+  t,
+  workspace,
+  section,
+  projectKey,
+  triage,
+  docs,
+  spaceKey,
+  accountPage,
+  settingsItem,
+  adminPage,
+}: SidebarInput): {
   title: string;
   titleKey?: string;
   items: SidebarItem[];
@@ -172,32 +204,96 @@ export function sidebarFor({ t, workspace, section, projectKey, spaceKey, accoun
   }
   if (isProjectSection(section)) {
     const project = `${base}/p/${projectKey ?? ""}`;
+    const triageCount = triage?.enabled ? triage.count : 0;
     return {
       title: t("project"),
       titleKey: projectKey,
       items: [
-        { id: "board", label: t("board"), href: `${project}/board`, icon: Columns3, active: section === "board" },
-        { id: "backlog", label: t("backlog"), href: `${project}/backlog`, icon: ListTodo, active: section === "backlog" },
+        { id: "overview", label: t("overview"), href: project, icon: Gauge, active: section === "overview", group: "work" },
+        { id: "board", label: t("board"), href: `${project}/board`, icon: Columns3, active: section === "board", group: "work" },
+        { id: "backlog", label: t("backlog"), href: `${project}/backlog`, icon: ListTodo, active: section === "backlog", group: "work" },
         {
           id: "issues",
           label: t("issues"),
           href: `${project}/issues`,
           icon: CircleDot,
           active: section === "issues" || section === "issue",
+          group: "work",
         },
-        { id: "triage", label: t("triage"), href: `${project}/triage`, icon: Inbox, active: section === "triage" },
-        { id: "epics", label: t("epics"), href: `${project}/epics`, icon: Zap, active: section === "epics" },
+        // Triage is only a destination when the project enables it; the page itself still
+        // explains that when reached from an old link.
+        ...(triage?.enabled
+          ? [
+              {
+                id: "triage",
+                label: t("triage"),
+                href: `${project}/triage`,
+                icon: Inbox,
+                active: section === "triage",
+                group: "work" as const,
+                badge: triageCount > 0 ? triageCount : undefined,
+              },
+            ]
+          : []),
+        { id: "epics", label: t("epics"), href: `${project}/epics`, icon: Zap, active: section === "epics", group: "work" },
         {
           id: "sprints",
           label: t("sprints"),
           href: `${project}/sprints`,
           icon: Timer,
           active: section === "sprints" || section === "sprint-report",
+          group: "planning",
         },
-        { id: "roadmap", label: t("roadmap"), href: `${project}/roadmap`, icon: Route, active: section === "roadmap" },
-        { id: "calendar", label: t("calendar"), href: `${project}/calendar`, icon: CalendarDays, active: section === "calendar" },
-        { id: "meetings", label: t("meetings"), href: `${project}/meetings`, icon: Users, active: section === "meetings" },
-        { id: "baselines", label: t("baselines"), href: `${project}/baselines`, icon: GitCompareArrows, active: section === "baselines" },
+        { id: "roadmap", label: t("roadmap"), href: `${project}/roadmap`, icon: Route, active: section === "roadmap", group: "planning" },
+        {
+          id: "releases",
+          label: t("releases"),
+          href: `${project}/releases`,
+          icon: Rocket,
+          active: section === "releases",
+          group: "planning",
+        },
+        {
+          id: "calendar",
+          label: t("calendar"),
+          href: `${project}/calendar`,
+          icon: CalendarDays,
+          active: section === "calendar",
+          group: "planning",
+        },
+        {
+          id: "meetings",
+          label: t("meetings"),
+          href: `${project}/meetings`,
+          icon: Users,
+          active: section === "meetings",
+          group: "planning",
+        },
+        // Workspace Reports already filters by ?project=; it keeps the project context on that page.
+        {
+          id: "reports",
+          label: t("reports"),
+          href: `${base}/reports?project=${projectKey ?? ""}`,
+          icon: BarChart3,
+          group: "insights",
+        },
+        {
+          id: "baselines",
+          label: t("baselines"),
+          href: `${project}/baselines`,
+          icon: GitCompareArrows,
+          active: section === "baselines",
+          group: "insights",
+        },
+        // Linked wiki spaces (D1) sit in their own Docs group; the space pages themselves use
+        // the wiki shell, so these entries are never the active one.
+        ...(docs ?? []).map((space) => ({
+          id: `space:${space.key}`,
+          label: space.name,
+          href: `${base}/wiki/${space.key}`,
+          icon: FileText,
+          group: "docs" as const,
+        })),
         {
           id: "project-settings",
           label: t("projectSettings"),
@@ -267,7 +363,6 @@ export function sidebarFor({ t, workspace, section, projectKey, spaceKey, accoun
     title: workspace.name,
     items: [
       { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" },
-      { id: "dashboard", label: t("dashboard"), href: `${base}/dashboard`, icon: LayoutDashboard, active: section === "dashboard" },
       { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
       { id: "projects", label: t("projects"), href: `${base}/projects`, icon: FolderKanban, active: section === "projects" },
     ],

@@ -30,6 +30,7 @@ export default async function ProfilePage() {
           user={{ id: user.id, name: user.name, email: user.email }}
           initialTimezone={preferences.timezone}
           initialLocale={preferences.locale ?? locale}
+          initialProjectLanding={preferences.projectLanding}
           initialAvatarSrc={avatarSrc(user.id, user.avatarKey)}
         />
       </div>

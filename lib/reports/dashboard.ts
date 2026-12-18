@@ -1,24 +1,11 @@
-import { and, desc, eq, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueEvents as IE, savedFilters as SF } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
-import { listIssuesPage } from "@/lib/issues/read-model";
 import { storedToParams } from "@/lib/issues/saved-filters";
-import type { IssueSummary } from "@/lib/issues/types";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
-import { listActiveForWorkspace } from "@/lib/sprints/queries";
-
-export type DashboardSprint = {
-  id: string;
-  name: string;
-  projectKey: string;
-  projectName: string;
-  pointsCommitted: number;
-  pointsCompleted: number;
-  daysLeft: number | null;
-};
 
 export type DashboardActivity = {
   id: string;
@@ -42,41 +29,67 @@ export type DashboardSavedView = {
   params: Record<string, string>;
 };
 
-export type DashboardData = {
-  myOpenIssues: IssueSummary[];
-  sprints: DashboardSprint[];
+/** Columns every activity feed selects, so the dashboard and project feeds share a shape. */
+const activityColumns = {
+  id: IE.id,
+  actorId: IE.actorId,
+  actorName: U.name,
+  actorAvatarKey: U.avatarKey,
+  type: IE.type,
+  payload: IE.payload,
+  createdAt: IE.createdAt,
+  projectKey: P.key,
+  number: I.number,
+  title: I.title,
+};
+
+type ActivityRow = {
+  id: number;
+  actorId: string;
+  actorName: string;
+  actorAvatarKey: string | null;
+  type: string;
+  payload: unknown;
+  createdAt: Date;
+  projectKey: string;
+  number: number;
+  title: string;
+};
+
+function toActivity(row: ActivityRow): DashboardActivity {
+  return {
+    id: String(row.id),
+    actorId: row.actorId,
+    actorName: row.actorName,
+    actorAvatarUrl: avatarSrc(row.actorId, row.actorAvatarKey),
+    type: row.type,
+    payload: row.payload as Record<string, unknown>,
+    createdAt: row.createdAt.toISOString(),
+    projectKey: row.projectKey,
+    number: row.number,
+    title: row.title,
+  };
+}
+
+/** Restricts rows to projects the caller can see; owners see every project. */
+function visibleProjectCondition(ctx: Ctx, workspaceId: string): SQL | undefined {
+  if (isOwnerIn(ctx, workspaceId)) return undefined;
+  return sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`;
+}
+
+export type WorkspaceFeed = {
   recentActivity: DashboardActivity[];
   savedViews: DashboardSavedView[];
 };
 
-/** Everything the workspace dashboard widgets need, in four bounded queries. */
-export async function getDashboardData(ctx: Ctx, workspaceId: string): Promise<DashboardData> {
+/** Home's activity and saved-view widgets (folded in from the retired dashboard), in two bounded queries. */
+export async function getWorkspaceFeed(ctx: Ctx, workspaceId: string): Promise<WorkspaceFeed> {
   assertCan(ctx, "issue:view", { workspaceId });
-  const activityConditions: SQL[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
-  if (!isOwnerIn(ctx, workspaceId)) {
-    activityConditions.push(
-      sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`,
-    );
-  }
+  const activityConditions = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt), visibleProjectCondition(ctx, workspaceId)];
 
-  const [minePage, activeSprints, activityRows, savedRows, projectRows] = await Promise.all([
-    // Top 8 by updated_at in SQL (was: a 50-row rank window re-sorted in JS,
-    // which could miss the real most-recent eight).
-    listIssuesPage(ctx, workspaceId, undefined, { assigneeId: ctx.userId, openOnly: true, sort: "updated", limit: 8 }),
-    listActiveForWorkspace(ctx, workspaceId),
+  const [activityRows, savedRows] = await Promise.all([
     db
-      .select({
-        id: IE.id,
-        actorId: IE.actorId,
-        actorName: U.name,
-        actorAvatarKey: U.avatarKey,
-        type: IE.type,
-        payload: IE.payload,
-        createdAt: IE.createdAt,
-        projectKey: P.key,
-        number: I.number,
-        title: I.title,
-      })
+      .select(activityColumns)
       .from(IE)
       .innerJoin(I, eq(I.id, IE.issueId))
       .innerJoin(P, eq(P.id, I.projectId))
@@ -91,7 +104,7 @@ export async function getDashboardData(ctx: Ctx, workspaceId: string): Promise<D
       .where(
         and(
           eq(SF.workspaceId, workspaceId),
-          or(eq(SF.userId, ctx.userId), eq(SF.shared, true)),
+          sql`(${SF.userId} = ${ctx.userId} or ${SF.shared})`,
           isOwnerIn(ctx, workspaceId)
             ? undefined
             : sql`(not exists (select 1 from "project_members" r where r.project_id = ${P.id}) or exists (select 1 from "project_members" pm where pm.project_id = ${P.id} and pm.user_id = ${ctx.userId}))`,
@@ -99,34 +112,10 @@ export async function getDashboardData(ctx: Ctx, workspaceId: string): Promise<D
       )
       .orderBy(desc(SF.updatedAt))
       .limit(8),
-    db.select({ id: P.id, key: P.key, name: P.name }).from(P).where(eq(P.workspaceId, workspaceId)),
   ]);
 
-  const projectById = new Map(projectRows.map((row) => [row.id, row]));
-
   return {
-    myOpenIssues: minePage.items,
-    sprints: activeSprints.map((sprint) => ({
-      id: sprint.id,
-      name: sprint.name,
-      projectKey: projectById.get(sprint.projectId)?.key ?? "",
-      projectName: projectById.get(sprint.projectId)?.name ?? "",
-      pointsCommitted: sprint.pointsCommitted,
-      pointsCompleted: sprint.pointsCompleted,
-      daysLeft: sprint.daysLeft,
-    })),
-    recentActivity: activityRows.map((row) => ({
-      id: String(row.id),
-      actorId: row.actorId,
-      actorName: row.actorName,
-      actorAvatarUrl: avatarSrc(row.actorId, row.actorAvatarKey),
-      type: row.type,
-      payload: row.payload as Record<string, unknown>,
-      createdAt: row.createdAt.toISOString(),
-      projectKey: row.projectKey,
-      number: row.number,
-      title: row.title,
-    })),
+    recentActivity: activityRows.map(toActivity),
     savedViews: savedRows.map((row) => ({
       id: row.id,
       label: row.name,
@@ -136,4 +125,19 @@ export async function getDashboardData(ctx: Ctx, workspaceId: string): Promise<D
       params: storedToParams(row.query),
     })),
   };
+}
+
+/** Recent activity inside one project, in the same shape as the dashboard feed. */
+export async function recentProjectActivity(ctx: Ctx, workspaceId: string, projectKey: string, limit = 6): Promise<DashboardActivity[]> {
+  assertCan(ctx, "issue:view", { workspaceId });
+  const rows = await db
+    .select(activityColumns)
+    .from(IE)
+    .innerJoin(I, eq(I.id, IE.issueId))
+    .innerJoin(P, eq(P.id, I.projectId))
+    .innerJoin(U, eq(U.id, IE.actorId))
+    .where(and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey), isNull(I.deletedAt), visibleProjectCondition(ctx, workspaceId)))
+    .orderBy(desc(IE.id))
+    .limit(limit);
+  return rows.map(toActivity);
 }

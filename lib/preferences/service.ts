@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
-import { notificationType } from "@/db/schema/enums";
+import { notificationType, projectLanding } from "@/db/schema/enums";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
 import { isLocale, type Locale } from "@/i18n/config";
 import { ValidationError } from "@/lib/errors";
@@ -11,7 +11,15 @@ import { now } from "@/lib/time";
 export type Digest = "off" | "daily";
 export type Channel = "inApp" | "email";
 export type PreferenceChannel = { inApp: boolean; email: boolean };
-export type PreferencesView = { timezone: string; locale: Locale | null; emailDigest: Digest; types: Record<string, PreferenceChannel> };
+/** What `/p/KEY` opens for this user (D2); derived from the pgEnum so schema and UI stay in step. */
+export type ProjectLanding = (typeof projectLanding.enumValues)[number];
+export type PreferencesView = {
+  timezone: string;
+  locale: Locale | null;
+  emailDigest: Digest;
+  projectLanding: ProjectLanding;
+  types: Record<string, PreferenceChannel>;
+};
 
 /**
  * Every notification type the user can toggle. Derived from the pgEnum so
@@ -39,7 +47,12 @@ export async function updateProfile(ctx: Ctx, input: { name: string; timezone: s
 /** Preferences are keyed by the session user, never by a client-supplied user id. */
 export async function listPreferences(ctx: Ctx): Promise<PreferencesView> {
   const [settings] = await db
-    .select({ timezone: userSettings.timezone, locale: userSettings.locale, emailDigest: userSettings.emailDigest })
+    .select({
+      timezone: userSettings.timezone,
+      locale: userSettings.locale,
+      emailDigest: userSettings.emailDigest,
+      projectLanding: userSettings.projectLanding,
+    })
     .from(userSettings)
     .where(eq(userSettings.userId, ctx.userId))
     .limit(1);
@@ -54,8 +67,28 @@ export async function listPreferences(ctx: Ctx): Promise<PreferencesView> {
     timezone: settings?.timezone ?? "UTC",
     locale: isLocale(settings?.locale) ? settings.locale : null,
     emailDigest: settings?.emailDigest ?? "off",
+    projectLanding: settings?.projectLanding ?? "overview",
     types,
   };
+}
+
+/** Stores what `/p/KEY` opens for the session user (D2). */
+export async function updateProjectLanding(ctx: Ctx, landing: ProjectLanding): Promise<void> {
+  if (!projectLanding.enumValues.includes(landing)) throw new ValidationError("Invalid landing page", { landing: "invalid" });
+  await db
+    .insert(userSettings)
+    .values({ userId: ctx.userId, projectLanding: landing })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { projectLanding: landing } });
+}
+
+/** What `/p/KEY` opens for the session user; Overview unless they opted into the Board. */
+export async function getProjectLanding(ctx: Ctx): Promise<ProjectLanding> {
+  const [row] = await db
+    .select({ projectLanding: userSettings.projectLanding })
+    .from(userSettings)
+    .where(eq(userSettings.userId, ctx.userId))
+    .limit(1);
+  return row?.projectLanding ?? "overview";
 }
 
 /** Stores the UI language for the session user (null means "follow the browser"). */

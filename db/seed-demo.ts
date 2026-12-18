@@ -104,6 +104,8 @@ type DemoIssue = {
   estimate?: string | null;
   parentNumber?: number | null;
   sprintKey?: string | null;
+  /** Release name from DemoProject.releases; omitted issues are unreleased. */
+  releaseName?: string | null;
   description?: Record<string, unknown>;
   labels?: string[];
   createdDaysAgo: number;
@@ -197,6 +199,7 @@ async function seedProjectIssues(project: DemoProject): Promise<string[]> {
         assigneeId: issue.assigneeId ?? null,
         parentId: issue.parentNumber ? issueId(project.key, issue.parentNumber) : null,
         sprintId: issue.sprintKey ? seedId(`${project.key}:sprint:${issue.sprintKey}`) : null,
+        releaseId: issue.releaseName ? seedId(`${project.key}:release:${issue.releaseName}`) : null,
         estimate: issue.estimate ?? null,
         rank: issueRanks[index],
         startDate: issue.startDaysAgo === null || issue.startDaysAgo === undefined ? null : dayString(-issue.startDaysAgo),
@@ -370,6 +373,7 @@ async function seedAcme(): Promise<string[]> {
       {
         number: 1,
         title: "Checkout redesign",
+        releaseName: "v2.4 Checkout",
         typeId: epicType,
         statusId: doing,
         priority: "high",
@@ -395,6 +399,7 @@ async function seedAcme(): Promise<string[]> {
       {
         number: 3,
         title: "One-page checkout",
+        releaseName: "v2.4 Checkout",
         typeId: storyType,
         statusId: doing,
         priority: "high",
@@ -636,6 +641,7 @@ async function seedAcme(): Promise<string[]> {
       {
         number: 20,
         title: "Checkout telemetry",
+        releaseName: "v2.4 Checkout",
         typeId: taskType,
         statusId: done,
         priority: "medium",
@@ -1051,6 +1057,8 @@ async function seedEngWiki(): Promise<void> {
     .values({
       id: spaceId,
       workspaceId: workspace,
+      // The handbook documents ACME, so it shows up in that project's Docs group.
+      projectId: seedId("project:ACME"),
       key: "ENG",
       name: "Engineering Handbook",
       description: "How we build and run the storefront.",

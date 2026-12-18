@@ -10,6 +10,7 @@ import {
   requestAvatarUploadAction,
   updateLocaleAction,
   updateProfileAction,
+  updateProjectLandingAction,
 } from "@/app/actions/preferences";
 import { AvatarUploader } from "@/components/auth/avatar-uploader";
 import { Button } from "@/components/ui/button";
@@ -27,11 +28,13 @@ function ProfileForm({
   user,
   initialTimezone,
   initialLocale,
+  initialProjectLanding,
   initialAvatarSrc,
 }: {
   user: ProfileUser;
   initialTimezone: string;
   initialLocale: string;
+  initialProjectLanding: "overview" | "board";
   initialAvatarSrc: string | null;
 }) {
   const router = useRouter();
@@ -45,6 +48,8 @@ function ProfileForm({
   const [pending, setPending] = React.useState(false);
   const [avatarSrc, setAvatarSrc] = React.useState<string | null>(initialAvatarSrc);
   const [localePending, setLocalePending] = React.useState(false);
+  const [landing, setLanding] = React.useState<"overview" | "board">(initialProjectLanding);
+  const [landingPending, setLandingPending] = React.useState(false);
   const nameRef = React.useRef<HTMLInputElement>(null);
 
   const changeLocale = async (value: string) => {
@@ -63,6 +68,25 @@ function ProfileForm({
       toast.success(t("languageSaved"));
     } finally {
       setLocalePending(false);
+    }
+  };
+
+  const changeLanding = async (value: string) => {
+    if (landingPending || pending || (value !== "overview" && value !== "board")) return;
+    const previous = landing;
+    setLanding(value);
+    setLandingPending(true);
+    try {
+      const result = await updateProjectLandingAction({ landing: value });
+      if (!result.ok) {
+        setLanding(previous);
+        toast.error(result.error.message);
+        return;
+      }
+      router.refresh();
+      toast.success(t("landingSaved"));
+    } finally {
+      setLandingPending(false);
     }
   };
 
@@ -175,6 +199,19 @@ function ProfileForm({
                 <SelectItem value="ja">{tc("languages.ja")}</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+          <div className="grid max-w-xs gap-1.5">
+            <Label htmlFor="profile-landing">{t("projectLanding")}</Label>
+            <Select value={landing} disabled={landingPending || pending} onValueChange={changeLanding}>
+              <SelectTrigger id="profile-landing">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="overview">{t("landingOverview")}</SelectItem>
+                <SelectItem value="board">{t("landingBoard")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">{t("projectLandingHint")}</p>
           </div>
           <div className="grid max-w-xs gap-1.5">
             <Label htmlFor="profile-timezone">{t("timezone")}</Label>

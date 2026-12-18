@@ -15,6 +15,8 @@ export const linkType = pgEnum("link_type", ["blocks", "relates", "duplicates"])
 export const sprintState = pgEnum("sprint_state", ["planned", "active", "completed"]);
 /** Release lifecycle (roadmap Phase 3): planned → active → released, archived from anywhere. */
 export const releaseState = pgEnum("release_state", ["planned", "active", "released", "archived"]);
+/** What `/p/KEY` opens: the new Overview (default) or the Board for board-first users (D2). */
+export const projectLanding = pgEnum("project_landing", ["overview", "board"]);
 export const sprintOutcome = pgEnum("sprint_outcome", ["completed", "incomplete_to_backlog", "incomplete_to_sprint", "removed"]);
 export const issueEventType = pgEnum("issue_event_type", [
   "created",

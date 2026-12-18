@@ -10,11 +10,13 @@ import { isProjectLead, isSystemAdmin } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listAccessRequests } from "@/lib/projects/access-requests";
 import { listComponents } from "@/lib/projects/components";
+import { listProjectSpaces } from "@/lib/projects/docs";
 import { listAllFields } from "@/lib/projects/fields";
 import { listMemberChanges, listProjectMembers } from "@/lib/projects/members";
 import { normalizeReactionEmojis } from "@/lib/projects/reaction-emojis";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
+import { listSpaces } from "@/lib/wiki/spaces";
 import { listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { ComponentsClient } from "./components-client";
@@ -23,6 +25,7 @@ import { ProjectIconSection } from "./icon-section-client";
 import { IssueTemplatesClient } from "./issue-templates-client";
 import { ProjectMembersClient } from "./members-client";
 import { ProjectSettingsContent } from "./project-settings-client";
+import { ProjectSpacesClient } from "./project-spaces-client";
 import { ProjectReactionEmojisClient } from "./reaction-emojis-client";
 import { ReleasesClient } from "./releases-client";
 
@@ -51,6 +54,11 @@ export default async function ProjectSettingsPage({ params }: Props) {
       listTypes(ctx, workspace.id).catch(() => []),
     ]);
   const workspaceProjects = await projectService.listForWorkspace(ctx, workspace.id).catch(() => []);
+  const [linkedSpaces, allSpaces] = await Promise.all([listProjectSpaces(ctx, workspace.id, project.id), listSpaces(ctx, workspace.id)]);
+  const linkedIds = new Set(linkedSpaces.map((space) => space.id));
+  const unlinkedSpaces = allSpaces
+    .filter((space) => space.access !== "none" && !linkedIds.has(space.id))
+    .map((space) => ({ id: space.id, key: space.key, name: space.name }));
   const canManageProject = workspace.role === "owner" || isProjectLead(ctx, workspace.id, project.id);
   const recurringRules = workspace.role === "owner" ? await listRecurringRules(ctx, workspace.id, key).catch(() => []) : [];
 
@@ -111,6 +119,13 @@ export default async function ProjectSettingsPage({ params }: Props) {
         />
         <ProjectFieldsClient workspaceId={workspace.id} projectKey={project.key} initial={fields} canManage={canManageProject} />
         <ReleasesClient workspaceId={workspace.id} projectKey={project.key} initial={releases} canManage={canManageProject} />
+        <ProjectSpacesClient
+          workspaceId={workspace.id}
+          projectKey={project.key}
+          initialLinked={linkedSpaces}
+          available={unlinkedSpaces}
+          canManage={canManageProject}
+        />
         <ComponentsClient
           workspaceId={workspace.id}
           projectKey={project.key}

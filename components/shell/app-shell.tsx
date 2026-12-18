@@ -4,8 +4,9 @@ import { Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
+import { Fragment } from "react";
 import { ProjectIcon } from "@/components/projects/project-icon";
-import type { RailItem, SidebarItem } from "@/components/shell/nav-items";
+import { PROJECT_GROUP_LABEL_KEYS, type RailItem, type SidebarItem } from "@/components/shell/nav-items";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -82,12 +83,15 @@ export function Sidebar({
   title,
   titleKey,
   titleIcon,
+  titleMenu,
   items,
   starred,
 }: {
   title: string;
   titleKey?: string;
   titleIcon?: React.ReactNode;
+  /** Replaces the plain title row (project switcher); the aside keeps `title` as its name. */
+  titleMenu?: React.ReactNode;
   items: SidebarItem[];
   starred?: SidebarItem[];
 }) {
@@ -112,6 +116,11 @@ export function Sidebar({
           <Icon aria-hidden="true" className="size-4 shrink-0" />
         ) : null}
         <span className="truncate max-xl:sr-only">{item.label}</span>
+        {item.badge ? (
+          <span className="ml-auto rounded-full bg-primary-subtle px-1.5 text-[10px] font-semibold text-primary-strong max-xl:hidden">
+            {item.badge}
+          </span>
+        ) : null}
         <NavProgress />
       </Link>
     );
@@ -122,11 +131,31 @@ export function Sidebar({
       className="flex w-[52px] shrink-0 flex-col items-center gap-0.5 border-r border-border bg-sidebar px-2 py-3.5 xl:w-[220px] xl:items-stretch xl:px-2.5"
     >
       <div className="hidden px-2 pb-2.5 text-base font-semibold xl:block">
-        {titleIcon ? <span className="mr-2 inline-flex align-middle">{titleIcon}</span> : null}
-        {title}
-        {titleKey ? <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">{titleKey}</span> : null}
+        {titleMenu ?? (
+          <>
+            {titleIcon ? <span className="mr-2 inline-flex align-middle">{titleIcon}</span> : null}
+            {title}
+            {titleKey ? <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">{titleKey}</span> : null}
+          </>
+        )}
       </div>
-      {items.map(link)}
+      {items.map((item, index) => {
+        const group = item.group;
+        const startsGroup = group !== undefined && group !== items[index - 1]?.group;
+        return (
+          <Fragment key={item.id}>
+            {startsGroup && group ? (
+              <>
+                <div className="hidden px-2.5 pt-3 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase xl:block">
+                  {t(PROJECT_GROUP_LABEL_KEYS[group])}
+                </div>
+                <div aria-hidden="true" className="my-1 w-6 border-t border-border xl:hidden" />
+              </>
+            ) : null}
+            {link(item)}
+          </Fragment>
+        );
+      })}
       {starred?.length ? (
         <>
           <div className="hidden px-2.5 pt-[18px] pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground xl:block">

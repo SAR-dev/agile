@@ -5,7 +5,7 @@ import { getByKey, listIssues } from "@/lib/issues/read-model";
 import { update } from "@/lib/issues/update";
 import type { Ctx } from "@/lib/permissions/can";
 import { createComponent, deleteComponent, listComponents, updateComponent } from "@/lib/projects/components";
-import { createRelease, listReleases, updateRelease } from "@/lib/projects/releases";
+import { createRelease, listReleases, releaseIssueCounts, updateRelease } from "@/lib/projects/releases";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -141,6 +141,20 @@ describe("project components", () => {
   it("restricts management to owners", async () => {
     const s = await setup();
     await expect(createComponent(s.memberCtx, s.workspace.id, "ENG", { name: "Nope" })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("counts done and total issues per release in one grouped query", async () => {
+    const s = await setup();
+    const release = await createRelease(s.ownerCtx, s.workspace.id, "ENG", { name: "v1.0" });
+    const empty = await createRelease(s.ownerCtx, s.workspace.id, "ENG", { name: "v2.0" });
+    await create(s.ownerCtx, s.workspace.id, { title: "Done one", projectKey: "ENG", type: "task", releaseId: release.id, status: "done" });
+    await create(s.ownerCtx, s.workspace.id, { title: "Open one", projectKey: "ENG", type: "task", releaseId: release.id });
+    await create(s.ownerCtx, s.workspace.id, { title: "Untracked", projectKey: "ENG", type: "task" });
+
+    const counts = await releaseIssueCounts(s.memberCtx, s.workspace.id, "ENG");
+    expect(counts.get(release.id)).toEqual({ total: 2, done: 1 });
+    // Releases with no issues are absent; the page defaults them to zero.
+    expect(counts.has(empty.id)).toBe(false);
   });
 });
 

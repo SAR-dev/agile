@@ -133,7 +133,7 @@ export function CommandCenter({ ws }: Props) {
       try {
         const current = projectFromPath();
         if (current) {
-          router.push(`${base}/p/${current}/${suffix}`);
+          router.push(suffix ? `${base}/p/${current}/${suffix}` : `${base}/p/${current}`);
           return;
         }
         let key = data?.firstProjectKey ?? null;
@@ -145,7 +145,7 @@ export function CommandCenter({ ws }: Props) {
           }
           key = result.data.firstProjectKey;
         }
-        if (key) router.push(`${base}/p/${key}/${suffix}`);
+        if (key) router.push(suffix ? `${base}/p/${key}/${suffix}` : `${base}/p/${key}`);
         else router.push(`${base}/projects`);
       } catch {
         toast.error(terr("unexpected"));
@@ -186,6 +186,9 @@ export function CommandCenter({ ws }: Props) {
         if (chord) {
           event.preventDefault();
           switch (chord) {
+            case "overview":
+              void goProject("");
+              break;
             case "board":
               void goProject("board");
               break;
@@ -208,7 +211,8 @@ export function CommandCenter({ ws }: Props) {
               router.push(base);
               break;
             case "dashboard":
-              router.push(`${base}/dashboard`);
+              // The dashboard was folded into Home; G D stays as an alias.
+              router.push(base);
               break;
             case "notifications":
               router.push(`${base}/notifications`);

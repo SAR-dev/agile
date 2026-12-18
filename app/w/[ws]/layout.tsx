@@ -6,6 +6,7 @@ import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { findUserById } from "@/lib/auth/user";
+import { rememberWorkspace } from "@/lib/navigation/last-visited";
 import { getCtx } from "@/lib/permissions/ctx";
 import { avatarSrc } from "@/lib/profile/avatar";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -38,7 +39,8 @@ async function WorkspaceShellLoader({ params, children }: { params: Promise<{ ws
     getTranslations("enums"),
   ]);
 
-  const locale = await getLocale();
+  // Remember where the user is for the next sign-in (D3); the upsert is a no-op when unchanged.
+  const [locale] = await Promise.all([getLocale(), rememberWorkspace(ctx.userId, workspace.id)]);
   return (
     <NextIntlClientProvider locale={locale} messages={pickMessages(locale, APP_NAMESPACES)}>
       <WorkspaceShell

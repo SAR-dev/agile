@@ -1,11 +1,246 @@
-import { redirect } from "next/navigation";
+import { CalendarDays, Rocket } from "lucide-react";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
+import { HomeSectionCard } from "@/components/home/home-section-card";
+import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { UserAvatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
+import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
+import { Progress } from "@/components/ui/progress";
+import { StatTile } from "@/components/ui/stat-tile";
+import { formatDate } from "@/lib/format/date";
+import { countIssues, listIssues } from "@/lib/issues/read-model";
+import { listMeetings } from "@/lib/meetings/read";
+import { getCtx } from "@/lib/permissions/ctx";
+import { getProjectLanding } from "@/lib/preferences/service";
+import { recentProjectDocs } from "@/lib/projects/docs";
+import { listReleases, releaseIssueCounts } from "@/lib/projects/releases";
+import * as projectService from "@/lib/projects/service";
+import { recentProjectActivity } from "@/lib/reports/dashboard";
+import { getRecentVelocityAverage } from "@/lib/reports/velocity";
+import { sprintBurndown } from "@/lib/sprints/burndown";
+import { getActiveSprint } from "@/lib/sprints/queries";
+import { formatIssueKey } from "@/lib/utils";
+import * as workspaceService from "@/lib/workspaces/service";
+import { SprintCard } from "./overview/sprint-card";
 
 type Props = { params: Promise<{ ws: string; key: string }> };
 
-/** The project root opens the board; there is no separate project home page. */
+const PRIORITY_ORDER = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 } as const;
+
+/** Event type → one short verb; unknown events read as "updated". */
+const ACTIVITY_KEYS: Record<string, string> = {
+  created: "activityCreated",
+  status_changed: "activityStatus",
+  assigned: "activityAssigned",
+  comment_added: "activityComment",
+  sprint_changed: "activitySprint",
+};
+
+const RELEASE_TONES = { planned: "neutral", active: "progress", released: "done", archived: "neutral" } as const;
+
 export const instant = false;
 
-export default async function ProjectRootPage({ params }: Props) {
+/**
+ * Project Overview: the project's home. Answers "what now" (my work, attention),
+ * "are we on track" (active sprint burndown, velocity) and "what ships next"
+ * (next release) in one screen, before a user has to pick a board or backlog.
+ */
+export default async function ProjectOverviewPage({ params }: Props) {
   const { ws, key } = await params;
-  redirect(`/w/${ws}/p/${key}/board`);
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
+  const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
+  // D2: board-first users keep their habit; every link to /p/KEY honors this preference.
+  if ((await getProjectLanding(ctx)) === "board") redirect(`/w/${workspace.slug}/p/${project.key}/board`);
+
+  const base = `/w/${workspace.slug}/p/${project.key}`;
+  const today = new Date().toISOString().slice(0, 10);
+  const [t, nav, locale] = await Promise.all([getTranslations("overview"), getTranslations("nav"), getLocale()]);
+
+  const [sprint, myIssues, triageCount, blockedCount, unassignedCount, releases, releaseCounts, meetings, docs, activity, velocity] =
+    await Promise.all([
+      getActiveSprint(ctx, workspace.id, project.key),
+      listIssues(ctx, workspace.id, project.key, { assigneeId: ctx.userId, openOnly: true }),
+      project.triageEnabled ? countIssues(ctx, workspace.id, project.key, { inTriage: true }) : Promise.resolve(0),
+      countIssues(ctx, workspace.id, project.key, { blockedOnly: true, openOnly: true }),
+      countIssues(ctx, workspace.id, project.key, { unassigned: true, openOnly: true }),
+      listReleases(ctx, workspace.id, project.key),
+      releaseIssueCounts(ctx, workspace.id, project.key),
+      listMeetings(ctx, workspace.id, project.key, { scope: "upcoming", today, limit: 3 }),
+      recentProjectDocs(ctx, workspace.id, project.id, 5),
+      recentProjectActivity(ctx, workspace.id, project.key, 6),
+      getRecentVelocityAverage(ctx, workspace.id, project.key),
+    ]);
+
+  // One dependent query: the burndown needs the active sprint's id.
+  const burndown = sprint ? await sprintBurndown(ctx, workspace.id, project.key, sprint.id, locale) : [];
+  const myWork = [...myIssues].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]).slice(0, 6);
+  const nextRelease =
+    releases.find((release) => release.state === "active") ?? releases.find((release) => release.state === "planned") ?? null;
+  const nextProgress = nextRelease ? (releaseCounts.get(nextRelease.id) ?? { total: 0, done: 0 }) : null;
+
+  return (
+    <>
+      <ShellBreadcrumb items={[workspace.name, project.key, nav("overview")]} />
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+        <PageHeader
+          title={project.name}
+          meta={project.key}
+          actions={
+            <>
+              <Button asChild variant="secondary" size="sm">
+                <Link href={`${base}/board`}>{nav("board")}</Link>
+              </Button>
+              <Button asChild variant="secondary" size="sm">
+                <Link href={`/w/${workspace.slug}/reports?project=${project.key}`}>{nav("reports")}</Link>
+              </Button>
+            </>
+          }
+        />
+
+        <div className="grid gap-4 lg:grid-cols-3">
+          {sprint ? (
+            <SprintCard sprint={sprint} burndown={burndown} velocity={velocity} locale={locale} />
+          ) : (
+            <HomeSectionCard title={t("sprint")} className="lg:col-span-2">
+              <EmptyState
+                title={t("noSprint")}
+                action={
+                  <Button asChild variant="secondary" size="sm">
+                    <Link href={`${base}/sprints`}>{t("planSprint")}</Link>
+                  </Button>
+                }
+              />
+            </HomeSectionCard>
+          )}
+
+          <HomeSectionCard title={t("needsAttention")}>
+            <div className="flex flex-col gap-2">
+              {project.triageEnabled ? (
+                <Link href={`${base}/triage`} className="rounded-lg transition-colors hover:bg-accent/60">
+                  <StatTile label={t("triage")} value={triageCount} />
+                </Link>
+              ) : null}
+              <StatTile label={t("blocked")} value={blockedCount} />
+              <StatTile label={t("unassigned")} value={unassignedCount} />
+            </div>
+          </HomeSectionCard>
+
+          <HomeSectionCard title={t("myWork")} meta={t("myWorkMeta", { count: myIssues.length })} className="lg:col-span-2">
+            {myWork.length === 0 ? (
+              <p className="px-2 py-3 text-xs text-muted-foreground">{t("nothingAssigned")}</p>
+            ) : (
+              <div className="divide-y divide-border">
+                {myWork.map((issue) => (
+                  <Link
+                    key={issue.id}
+                    href={`/w/${workspace.slug}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
+                    className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
+                  >
+                    <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
+                    <IssueKey projectKey={issue.projectKey} number={issue.number} />
+                    <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
+                    {issue.blocked ? <Lozenge tone="danger">{t("blockedFlag")}</Lozenge> : null}
+                    <PriorityIcon priority={issue.priority} />
+                    <StatusLozenge category={issue.category} label={issue.statusName} />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </HomeSectionCard>
+
+          <HomeSectionCard
+            title={t("nextRelease")}
+            actions={
+              <Button asChild variant="ghost" size="sm">
+                <Link href={`${base}/releases`}>{t("allReleases")}</Link>
+              </Button>
+            }
+          >
+            {nextRelease && nextProgress ? (
+              <div className="flex flex-col gap-3 px-1 py-1">
+                <div className="flex items-center gap-2">
+                  <Rocket aria-hidden="true" className="size-4 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{nextRelease.name}</span>
+                  <Lozenge tone={RELEASE_TONES[nextRelease.state]}>{t(`releaseState_${nextRelease.state}`)}</Lozenge>
+                </div>
+                {nextRelease.releaseDate ? (
+                  <p className="text-xs text-muted-foreground">{t("releasesOn", { date: formatDate(nextRelease.releaseDate, locale) })}</p>
+                ) : null}
+                <Progress value={nextProgress.done} max={Math.max(nextProgress.total, 1)} aria-label={t("releaseProgress")} />
+                <p className="text-xs text-muted-foreground">{t("releaseDone", { done: nextProgress.done, total: nextProgress.total })}</p>
+              </div>
+            ) : (
+              <p className="px-2 py-3 text-xs text-muted-foreground">{t("noRelease")}</p>
+            )}
+          </HomeSectionCard>
+
+          <HomeSectionCard
+            title={t("upcomingMeetings")}
+            actions={<CalendarDays aria-hidden="true" className="size-4 text-muted-foreground" />}
+          >
+            {meetings.items.length === 0 ? (
+              <p className="px-2 py-3 text-xs text-muted-foreground">{t("noMeetings")}</p>
+            ) : (
+              <div className="divide-y divide-border">
+                {meetings.items.map((meeting) => (
+                  <Link
+                    key={meeting.id}
+                    href={`${base}/meetings/${meeting.id}`}
+                    className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
+                  >
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground">{formatDate(meeting.meetingDate, locale)}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm">{meeting.title}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </HomeSectionCard>
+
+          {docs.length ? (
+            <HomeSectionCard title={t("docsTitle")} className="lg:col-span-2">
+              <div className="divide-y divide-border">
+                {docs.map((doc) => (
+                  <Link
+                    key={doc.id}
+                    href={`/w/${workspace.slug}/wiki/${doc.spaceKey}/${doc.id}`}
+                    className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
+                  >
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground">{doc.spaceKey}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm">{doc.title}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{formatDate(doc.updatedAt, locale)}</span>
+                  </Link>
+                ))}
+              </div>
+            </HomeSectionCard>
+          ) : null}
+
+          <HomeSectionCard title={t("recentActivity")} className="lg:col-span-2">
+            {activity.length === 0 ? (
+              <p className="px-2 py-3 text-xs text-muted-foreground">{t("noActivity")}</p>
+            ) : (
+              <div className="divide-y divide-border">
+                {activity.map((event) => (
+                  <div key={event.id} className="flex h-8 items-center gap-2 px-2 text-sm">
+                    <UserAvatar id={event.actorId} name={event.actorName} src={event.actorAvatarUrl} className="size-4" />
+                    <span className="shrink-0 text-muted-foreground">{event.actorName}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{t(ACTIVITY_KEYS[event.type] ?? "activityUpdated")}</span>
+                    <IssueKey projectKey={event.projectKey} number={event.number} />
+                    <span className="min-w-0 flex-1 truncate">{event.title}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{formatDate(event.createdAt, locale)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </HomeSectionCard>
+        </div>
+      </div>
+    </>
+  );
 }

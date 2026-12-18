@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { paletteSearchAction } from "@/app/actions/search";
 import { db } from "@/db/index";
 import { issues } from "@/db/schema/issues";
-import { stars } from "@/db/schema/projects";
+import { projects, stars } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import type { Ctx } from "@/lib/permissions/can";
@@ -407,7 +407,7 @@ describe("starredNavAction", () => {
       {
         id: `project:${project.id}`,
         label: "Engineering",
-        href: `/w/${workspace.slug}/p/ENG/board`,
+        href: `/w/${workspace.slug}/p/ENG`,
         kind: "project",
         project: { projectId: project.id, projectKey: "ENG", iconKey: null },
       },
@@ -425,5 +425,38 @@ describe("starredNavAction", () => {
     const { starredNavAction } = await import("@/app/actions/projects");
     const result = await starredNavAction({ ws: workspace.slug });
     expect(result).toMatchObject({ ok: false, error: { code: "unauthorized" } });
+  });
+});
+
+describe("projectNavAction", () => {
+  it("reports triage availability and the open count for this project only", async () => {
+    const { owner, outsider, workspace, project } = await setup();
+    const { projectNavAction } = await import("@/app/actions/projects");
+    await login(owner);
+
+    const off = await projectNavAction({ ws: workspace.slug, projectKey: project.key });
+    expect(off).toMatchObject({ ok: true, data: { triageEnabled: false, triageCount: 0 } });
+
+    await db.update(projects).set({ triageEnabled: true }).where(eq(projects.id, project.id));
+    const queued = await createIssue({ projectId: project.id });
+    await db.update(issues).set({ inTriage: true }).where(eq(issues.id, queued.id));
+    const on = await projectNavAction({ ws: workspace.slug, projectKey: project.key });
+    expect(on).toMatchObject({ ok: true, data: { triageEnabled: true, triageCount: 1 } });
+
+    // A non-member gets not_found rather than the project's badge data.
+    await login(outsider);
+    const denied = await projectNavAction({ ws: workspace.slug, projectKey: project.key });
+    expect(denied).toMatchObject({ ok: false, error: { code: "not_found" } });
+  });
+
+  it("rejects invalid input and an unauthenticated caller", async () => {
+    const { owner, workspace, project } = await setup();
+    const { projectNavAction } = await import("@/app/actions/projects");
+    const anonymous = await projectNavAction({ ws: workspace.slug, projectKey: project.key });
+    expect(anonymous).toMatchObject({ ok: false, error: { code: "unauthorized" } });
+
+    await login(owner);
+    const invalid = await projectNavAction({ ws: workspace.slug });
+    expect(invalid.ok).toBe(false);
   });
 });

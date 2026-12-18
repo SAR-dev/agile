@@ -324,6 +324,7 @@ export async function seedBase(): Promise<void> {
     .values({
       id: ids.space,
       workspaceId: ids.workspace,
+      projectId: ids.project,
       key: "DOCS",
       name: "Documentation",
       description: "Demo docs",

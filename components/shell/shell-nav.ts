@@ -11,6 +11,7 @@ export type FrameSection =
   | "projects"
   | "search"
   | "notifications"
+  | "overview"
   | "board"
   | "backlog"
   | "issues"
@@ -19,6 +20,7 @@ export type FrameSection =
   | "sprints"
   | "sprint-report"
   | "roadmap"
+  | "releases"
   | "calendar"
   | "meetings"
   | "baselines"
@@ -52,6 +54,7 @@ export function sectionFromPath(pathname: string): FrameSection {
   if (area === "settings") return "settings";
   if (area === "wiki") return parts.length === 3 ? "wiki" : "wiki-space";
   if (area === "p" && second) {
+    if (!third) return "overview";
     if (third === "board") return "board";
     if (third === "backlog") return "backlog";
     if (third === "issues") return "issues";
@@ -59,6 +62,7 @@ export function sectionFromPath(pathname: string): FrameSection {
     if (third === "epics") return "epics";
     if (third === "sprints") return parts[5] ? "sprint-report" : "sprints";
     if (third === "roadmap") return "roadmap";
+    if (third === "releases") return "releases";
     if (third === "calendar") return "calendar";
     if (third === "meetings") return "meetings";
     if (third === "baselines") return "baselines";
