@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/react";
 import {
   CircleDot,
   FileText,
+  FolderTree,
   Heading1,
   Heading2,
   Heading3,
@@ -10,6 +11,7 @@ import {
   ListCollapse,
   ListOrdered,
   ListTodo,
+  ListTree,
   Minus,
   Music,
   Quote,
@@ -127,6 +129,22 @@ export function insertCommandsFor({
         });
       },
     });
+  }
+  if (enabled("macros")) {
+    commands.push(
+      {
+        id: "toc",
+        title: t("insertToc"),
+        icon: ListTree,
+        run: (current: Editor) => current.chain().focus().insertContent({ type: "tocMacro" }).run(),
+      },
+      {
+        id: "childPages",
+        title: t("insertChildPages"),
+        icon: FolderTree,
+        run: (current: Editor) => current.chain().focus().insertContent({ type: "childPagesMacro" }).run(),
+      },
+    );
   }
   commands.push({
     id: "codeBlock",

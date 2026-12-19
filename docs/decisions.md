@@ -122,8 +122,10 @@ Decided for Phase 1a of `docs/wiki-redesign-plan.md`. Based on reading `componen
 - **Page labels are not copied by Duplicate.** Labels describe the original page; a copy starts unlabeled. Reopen if users expect Confluence behaviour. The 20-label cap is enforced in the service under a row lock, not by a database constraint, so no schema design beyond the plan was added.
 - **Ctrl/Cmd+K belongs to the editor while it has focus.** The global command palette keeps the shortcut everywhere else; the palette listener now ignores an event the editor already handled (`defaultPrevented`). The picker is also reachable through `[[` and the insert menu.
 
-## Wiki redesign: starred pages
+## Wiki redesign: Phase 3 decisions
 
+- **Macros store nothing.** `tocMacro` and `childPagesMacro` are atoms with no attributes; everything they show is derived at render time, so a macro can never carry a stale or unauthorised page title in saved content. The TOC is built from the rendered headings after assigning their ids with `headingIdsForTitles` (the same slug rules as the client outline, so deep links and TOC links match); child pages list direct children only, ordered by rank, ACL-filtered, one query per render. The editor TOC is computed live from the ProseMirror document; child pages are a placeholder there because the list is a server read.
+- **Page labels: see above.** Labels are per-space browseable and ACL-filtered; a label that only exists on restricted pages is not listed at all.
 - **One `stars` table, a new target.** Starred pages are `stars` rows with `target_type = 'page'`; the migration adding the enum value is its own commit because Postgres cannot use a new enum value in the transaction that adds it.
 - **No foreign key on `target_id`, so reads never trust it.** Lists join `stars` through `pages` and `spaces`, filter the workspace and live rows, then apply the page ACL; a hard-deleted page leaves an orphan row that no read returns. The toggle re-checks access to the page (a restricted page cannot be starred without a grant) and a page star is per user, like project and space stars.
 

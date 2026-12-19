@@ -50,6 +50,10 @@ function renderBlock(node: JsonNode, lines: string[]): void {
     case "horizontalRule":
       lines.push("---");
       return;
+    case "tocMacro":
+    case "childPagesMacro":
+      // Macros carry no text of their own: nothing to index or diff.
+      return;
     default:
       // paragraph, heading, blockquote, codeBlock, and anything unknown
       lines.push(inlineText(node));

@@ -8,8 +8,8 @@ import { labelProblem, normalizeLabel } from "./label-format";
  * the same structural checks as issue descriptions before they are stored.
  */
 export const wikiContentJsonSchema = z.record(z.string(), z.unknown()).superRefine((value, ctx) => {
-  // `pageLink` is wiki-only: issue descriptions and comments never allow it.
-  const problem = checkContentJson(value, { label: "Page", extraNodeTypes: ["pageLink"] });
+  // `pageLink` and the macros are wiki-only: issue descriptions and comments never allow them.
+  const problem = checkContentJson(value, { label: "Page", extraNodeTypes: ["pageLink", "tocMacro", "childPagesMacro"] });
   if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["contentJson"] });
 });
 

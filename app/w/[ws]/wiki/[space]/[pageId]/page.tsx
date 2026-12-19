@@ -10,6 +10,7 @@ import { pageLinkIdsFromJson } from "@/lib/wiki/content";
 import { listPageLabels } from "@/lib/wiki/labels";
 import { listPageComments } from "@/lib/wiki/page-comments";
 import { listPageBacklinks, resolvePageLinks } from "@/lib/wiki/page-links";
+import { listChildPages } from "@/lib/wiki/macros";
 import { getPage } from "@/lib/wiki/read-model";
 import { pageLinkRenderMap, renderWikiHtml } from "@/lib/wiki/render-html";
 import { getSpace } from "@/lib/wiki/spaces";
@@ -33,7 +34,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => [] as PageCommentView[]),
     workspaceService.listMembers(ctx, ws).catch(() => []),
   ]);
-  const [nav, tc, t, locale, watch, linkTargets, backlinks, labels, starred] = await Promise.all([
+  const [nav, tc, t, locale, watch, linkTargets, backlinks, labels, starred, childPages] = await Promise.all([
     getTranslations("nav"),
     getTranslations("common"),
     getTranslations("wikiPage"),
@@ -44,6 +45,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     listPageBacklinks(ctx, workspace.id, space.key, page.id).catch(() => []),
     listPageLabels(ctx, workspace.id, space.key, page.id).catch(() => [] as string[]),
     pageStarred(ctx, workspace.id, page.id).catch(() => false),
+    listChildPages(ctx, workspace.id, space.key, page.id).catch(() => []),
   ]);
   const pageLinks = pageLinkRenderMap(linkTargets, {
     workspaceSlug: ws,
@@ -73,7 +75,12 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         pageId={page.id}
         breadcrumb={breadcrumb}
         title={page.title}
-        initialHtml={renderWikiHtml(page.contentJson, pageLinks)}
+        initialHtml={renderWikiHtml(page.contentJson, {
+          pageLinks,
+          tocLabel: t("tocLabel"),
+          childPagesLabel: t("childPagesLabel"),
+          childPages: childPages.map((child) => ({ ...child, href: `${base}/${child.id}` })),
+        })}
         version={page.versionNumber ?? 0}
         editor={page.editor?.name || tc("unknown")}
         updated={formatDate(page.updatedAt, locale)}

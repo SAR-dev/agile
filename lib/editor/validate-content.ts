@@ -163,6 +163,11 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     }
     return null;
   }
+  if (type === "tocMacro" || type === "childPagesMacro") {
+    // Macros carry no attributes: everything they show is derived at render time.
+    if (Object.keys(attrs).length > 0) return `${label} contains an invalid macro`;
+    return null;
+  }
   if (type === "linkEmbed") {
     const url = attrs.url;
     if (typeof url !== "string" || url.length > 2048 || !/^https?:\/\/[^/]+/i.test(url) || /:\/\/(?:[^/?#]*@)/.test(url)) {

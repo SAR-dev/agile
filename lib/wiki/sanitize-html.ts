@@ -49,7 +49,7 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
   input: ["type", "disabled", "checked"],
   ol: ["start"],
   ul: ["data-type"],
-  li: ["data-checked", "data-type"],
+  li: ["data-checked", "data-type", "data-level"],
   th: ["colspan", "rowspan"],
   td: ["colspan", "rowspan"],
   div: ["data-panel", "class"],
@@ -177,6 +177,20 @@ function sanitizeElement(element: Element, document: Document): void {
       sanitizeElementChildren(element, document);
       return;
     }
+    if (element.hasAttribute("data-toc-macro")) {
+      // Table of contents: a plain list of in-page anchors, nothing else.
+      element.setAttribute("class", "wiki-toc");
+      keepOnlyAttributes(element, ["class", "data-toc-macro"]);
+      sanitizeElementChildren(element, document);
+      return;
+    }
+    if (element.hasAttribute("data-child-pages-macro")) {
+      // Child pages: a plain list of same-site page links.
+      element.setAttribute("class", "wiki-child-pages");
+      keepOnlyAttributes(element, ["class", "data-child-pages-macro"]);
+      sanitizeElementChildren(element, document);
+      return;
+    }
     if (element.parentElement?.tagName.toLowerCase() === "details" && element.getAttribute("class") === "wiki-collapsible-body") {
       // The body of a collapsible section, the only other div allowed.
       keepOnlyAttributes(element, ["class"]);
@@ -284,6 +298,8 @@ function sanitizeElement(element: Element, document: Document): void {
   for (const attr of Array.from(element.attributes)) {
     const name = attr.name.toLowerCase();
     const isUrl = name === "href" || name === "src";
+    // Heading anchor ids are assigned by the renderer (slug of the text); keep only that shape.
+    if (name === "id" && /^h[1-6]$/.test(tag) && /^[\p{L}\p{N}-]{1,200}$/u.test(attr.value)) continue;
     if (name === "style") {
       // Only what TipTap writes: alignment on text blocks, a hex background on highlights.
       const align = /^\s*text-align\s*:\s*(left|center|right|justify)\s*;?\s*$/i.exec(attr.value)?.[1]?.toLowerCase();
