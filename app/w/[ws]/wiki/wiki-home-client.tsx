@@ -1,6 +1,6 @@
 "use client";
 
-import { Star } from "lucide-react";
+import { FileText, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -21,13 +21,24 @@ type WikiHomeClientProps = {
   spaces: SpaceItem[];
   pages: PageItem[];
   drafts: DraftItem[];
+  /** Pages the caller starred (already ACL-filtered by the server). */
+  starredPages: { id: string; title: string; spaceKey: string }[];
   currentUserName: string;
   isOwner: boolean;
 };
 
 const SECTION_TITLE = "text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
 
-export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, drafts, currentUserName, isOwner }: WikiHomeClientProps) {
+export function WikiHomeClient({
+  workspaceSlug,
+  workspaceId,
+  spaces,
+  pages,
+  drafts,
+  starredPages,
+  currentUserName,
+  isOwner,
+}: WikiHomeClientProps) {
   const router = useRouter();
   const t = useTranslations("wikiHome");
   const nav = useTranslations("nav");
@@ -115,7 +126,7 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="flex flex-col gap-2">
           <h2 className={SECTION_TITLE}>{t("starred")}</h2>
-          {starredSpaces.length ? (
+          {starredSpaces.length || starredPages.length ? (
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-2">
               {starredSpaces.map((space) => (
                 <button
@@ -127,6 +138,18 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
                   <Star className="size-4 text-primary" />
                   <span className="font-medium">{space.name}</span>
                   <span className="ml-auto font-mono text-xs text-muted-foreground">{space.key}</span>
+                </button>
+              ))}
+              {starredPages.map((page) => (
+                <button
+                  key={page.id}
+                  type="button"
+                  onClick={() => router.push(`/w/${workspaceSlug}/wiki/${page.spaceKey}/${page.id}`)}
+                  className="flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
+                >
+                  <FileText className="size-4 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{page.title}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{page.spaceKey}</span>
                 </button>
               ))}
             </div>

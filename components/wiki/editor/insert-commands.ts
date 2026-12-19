@@ -1,6 +1,8 @@
 import type { Editor } from "@tiptap/react";
 import {
   CircleDot,
+  FileText,
+  FolderTree,
   Heading1,
   Heading2,
   Heading3,
@@ -9,6 +11,7 @@ import {
   ListCollapse,
   ListOrdered,
   ListTodo,
+  ListTree,
   Minus,
   Music,
   Quote,
@@ -20,6 +23,7 @@ import { pickAndInsertAudio } from "./audio-node";
 import { type EditorCapabilities, type EditorFeature, featureEnabled } from "./capabilities";
 import { insertCollapsible } from "./collapsible-node";
 import type { IssueChipData } from "./issue-node";
+import { insertPageLink } from "./page-link-node";
 import type { InsertCommand } from "./toolbar";
 import { pickAndInsertVideos } from "./video-node";
 
@@ -34,12 +38,14 @@ export function insertCommandsFor({
   t,
   onUploadImage,
   onPickIssue,
+  onPickPage,
 }: {
   capabilities: EditorCapabilities;
   /** Translator for the `editor` namespace. */
   t: (key: string) => string;
   onUploadImage?: (file: File) => Promise<string | null>;
   onPickIssue?: () => Promise<IssueChipData | null>;
+  onPickPage?: () => Promise<{ id: string } | null>;
 }): InsertCommand[] {
   const enabled = (feature: EditorFeature) => featureEnabled(capabilities, feature);
   const upload = enabled("image") ? onUploadImage : undefined;
@@ -111,6 +117,34 @@ export function insertCommandsFor({
         });
       },
     });
+  }
+  if (enabled("pageLink") && onPickPage) {
+    commands.push({
+      id: "pageLink",
+      title: t("insertPageLink"),
+      icon: FileText,
+      run: (current: Editor) => {
+        void onPickPage().then((page) => {
+          if (page) insertPageLink(current, page);
+        });
+      },
+    });
+  }
+  if (enabled("macros")) {
+    commands.push(
+      {
+        id: "toc",
+        title: t("insertToc"),
+        icon: ListTree,
+        run: (current: Editor) => current.chain().focus().insertContent({ type: "tocMacro" }).run(),
+      },
+      {
+        id: "childPages",
+        title: t("insertChildPages"),
+        icon: FolderTree,
+        run: (current: Editor) => current.chain().focus().insertContent({ type: "childPagesMacro" }).run(),
+      },
+    );
   }
   commands.push({
     id: "codeBlock",

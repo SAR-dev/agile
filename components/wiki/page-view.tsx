@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquareText } from "lucide-react";
+import { CircleDot, FileText, MessageSquareText, Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,33 +12,23 @@ import { restorePageAction } from "@/app/actions/wiki-pages";
 import { Lightbox, type LightboxItem, toLightboxItem } from "@/components/issues/lightbox";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Textarea } from "@/components/ui/input";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { IssueChip } from "@/components/wiki/editor-nodes";
 import { Outline } from "@/components/wiki/outline";
 import { type PageAttachment, PageAttachments } from "@/components/wiki/page-attachments";
+import { PageBreadcrumb, type PageCrumb } from "@/components/wiki/page-breadcrumb";
 import { WikiPageCommentsSection } from "@/components/wiki/page-comments";
+import { WikiPageFrame } from "@/components/wiki/page-frame";
+import { PageLabels } from "@/components/wiki/page-labels";
 import { PageReactions } from "@/components/wiki/page-reactions";
-import { ReadingColumn } from "@/components/wiki/reading-column";
-import { SpaceTreeClient, type TreePage } from "@/components/wiki/space-tree-client";
 import { useWikiPageContent } from "@/components/wiki/use-wiki-page-content";
 import { VerificationBadge } from "@/components/wiki/verification-badge";
 import { uploadFile } from "@/lib/attachments/upload-client";
 import type { PageCommentView, PagePermissionView, PageReactionView, RelatedIssue } from "@/lib/wiki/types";
 import type { VerificationState } from "@/lib/wiki/verification-state";
-
-type Crumb = { label: string; href?: string };
 
 // Page management dialogs (move/archive/permissions) are only needed by
 // editors; keep their chunk off the reading path.
@@ -52,7 +42,7 @@ type PageViewClientProps = {
   spaceKey: string;
   spaceName: string;
   pageId: string;
-  breadcrumb: Crumb[];
+  breadcrumb: PageCrumb[];
   title: string;
   /** Server-rendered + sanitized HTML for the published content. */
   initialHtml?: string;
@@ -71,16 +61,20 @@ type PageViewClientProps = {
   /** Page watch subscription state (C3/F9). */
   watching: boolean;
   watchCount: number;
+  /** The caller starred this page (Phase 3). */
+  starred: boolean;
   inheritSpaceAccess: boolean;
   pagePermissions: PagePermissionView[];
   viewCount: number;
   reactions: PageReactionView[];
   members: { id: string; name: string; email: string }[];
   hasDraft: boolean;
-  pages: TreePage[];
   relatedIssues: RelatedIssue[];
+  /** Pages linking to this one (already ACL-filtered server-side). */
+  backlinks: { id: string; title: string; spaceKey: string }[];
+  /** Labels on this page, alphabetical. */
+  labels: string[];
   attachments: PageAttachment[];
-  parents: { id: string; title: string }[];
   comments: PageCommentView[];
   currentUserId: string;
 };
@@ -108,22 +102,22 @@ export function PageViewClient(props: PageViewClientProps) {
     canClearVerification,
     watching,
     watchCount,
+    starred,
     inheritSpaceAccess,
     pagePermissions,
     viewCount,
     reactions,
     members,
     hasDraft,
-    pages,
     relatedIssues,
+    backlinks,
+    labels,
     attachments,
-    parents,
     comments,
     currentUserId,
   } = props;
   const router = useRouter();
   const t = useTranslations("wikiPage");
-  const tw = useTranslations("wiki");
   const ti = useTranslations("issues");
   const terr = useTranslations("errors");
   const [commentDraft, setCommentDraft] = React.useState("");
@@ -257,39 +251,16 @@ export function PageViewClient(props: PageViewClientProps) {
     router.refresh();
   };
 
-  return (
-    <div className="flex gap-5 p-5">
-      <aside className="hidden w-48 shrink-0 lg:block">
-        <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{tw("pageTreeAria")}</p>
-        <SpaceTreeClient
-          workspaceSlug={workspaceSlug}
-          workspaceId={workspaceId}
-          spaceKey={spaceKey}
-          pages={pages}
-          canEdit={canEdit}
-          className="mt-2"
-        />
-      </aside>
+  const outlineRail = outline.length ? (
+    <Outline variant="sidebar" items={outline} activeId={activeHeading} onSelect={selectHeading} />
+  ) : (
+    <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("outline")}</p>
+  );
 
-      <div className="min-w-0 flex-1">
-        <Breadcrumb className="mb-3">
-          <BreadcrumbList>
-            {breadcrumb.map((crumb, index) => (
-              <React.Fragment key={`${crumb.href ?? "page"}-${crumb.label}`}>
-                <BreadcrumbItem>
-                  {crumb.href ? (
-                    <BreadcrumbLink asChild>
-                      <Link href={crumb.href}>{crumb.label}</Link>
-                    </BreadcrumbLink>
-                  ) : (
-                    <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
-                  )}
-                </BreadcrumbItem>
-                {index < breadcrumb.length - 1 ? <BreadcrumbSeparator /> : null}
-              </React.Fragment>
-            ))}
-          </BreadcrumbList>
-        </Breadcrumb>
+  return (
+    <WikiPageFrame rail={outlineRail}>
+      <div className="min-w-0">
+        <PageBreadcrumb items={breadcrumb} />
 
         <PageHeader
           title={title}
@@ -317,11 +288,11 @@ export function PageViewClient(props: PageViewClientProps) {
               canClearVerification={canClearVerification}
               watching={watching}
               watchCount={watchCount}
+              starred={starred}
               inheritSpaceAccess={inheritSpaceAccess}
               pagePermissions={pagePermissions}
               members={members}
               spaceName={spaceName}
-              parents={parents}
             />
           }
         />
@@ -343,7 +314,7 @@ export function PageViewClient(props: PageViewClientProps) {
           </Alert>
         ) : null}
 
-        <ReadingColumn className="flex flex-col gap-6 px-0">
+        <div className="mt-6 flex flex-col gap-6">
           {outline.length >= 3 ? (
             <div className="xl:hidden">
               <Outline variant="sidebar" items={outline} activeId={activeHeading} onSelect={selectHeading} />
@@ -372,9 +343,18 @@ export function PageViewClient(props: PageViewClientProps) {
             ) : null}
           </section>
 
-          <section className="flex flex-col gap-2">
-            <h2 className="text-base font-semibold">{t("relatedIssues")}</h2>
-            {relatedIssues.length ? (
+          <PageLabels
+            workspaceId={workspaceId}
+            spaceKey={spaceKey}
+            pageId={pageId}
+            base={`/w/${workspaceSlug}/wiki/${spaceKey}`}
+            labels={labels}
+            canEdit={canEdit && !archived}
+          />
+
+          {relatedIssues.length ? (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-base font-semibold">{t("relatedIssues")}</h2>
               <ul className="flex flex-col gap-2">
                 {relatedIssues.map((issue) => (
                   <li key={issue.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
@@ -384,10 +364,45 @@ export function PageViewClient(props: PageViewClientProps) {
                   </li>
                 ))}
               </ul>
-            ) : (
-              <EmptyState title={t("noRelatedIssues")} />
-            )}
-          </section>
+            </section>
+          ) : (
+            // Empty: one line, so Comments stay near the top. Issues are linked by chips in the content, so Add opens the editor.
+            <div className="flex h-8 items-center gap-2 text-sm text-muted-foreground">
+              <CircleDot aria-hidden="true" className="size-4" />
+              <h2 className="font-medium text-foreground">{t("relatedIssues")}</h2>
+              <span className="min-w-0 flex-1 truncate">{t("noRelatedIssues")}</span>
+              {canEdit && !archived ? (
+                <Button asChild size="sm" variant="ghost">
+                  <Link href={`/w/${workspaceSlug}/wiki/${spaceKey}/${pageId}/edit`}>
+                    <Plus className="size-4" /> {t("addRelatedIssue")}
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+          )}
+
+          {backlinks.length ? (
+            <section className="flex flex-col gap-2" aria-labelledby="page-linked-from">
+              <h2 id="page-linked-from" className="flex items-center gap-2 text-base font-semibold">
+                {t("linkedFrom")}
+                <span className="text-xs font-normal text-muted-foreground">{backlinks.length}</span>
+              </h2>
+              <ul className="flex flex-col gap-2">
+                {backlinks.map((backlink) => (
+                  <li key={backlink.id}>
+                    <Link
+                      href={`/w/${workspaceSlug}/wiki/${backlink.spaceKey}/${backlink.id}`}
+                      className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm hover:bg-accent"
+                    >
+                      <FileText className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate">{backlink.title}</span>
+                      <span className="text-xs text-muted-foreground">{backlink.spaceKey}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           <PageAttachments attachments={attachments} canEdit={canEdit} uploading={uploading} onAddFile={addAttachment} />
           {lightbox ? (
@@ -414,16 +429,8 @@ export function PageViewClient(props: PageViewClientProps) {
             onSubmit={addComment}
             posting={posting}
           />
-        </ReadingColumn>
+        </div>
       </div>
-
-      <aside className="hidden w-52 shrink-0 xl:block">
-        {outline.length ? (
-          <Outline variant="sidebar" items={outline} activeId={activeHeading} onSelect={selectHeading} />
-        ) : (
-          <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("outline")}</p>
-        )}
-      </aside>
 
       <Dialog
         open={anchorOpen}
@@ -460,6 +467,6 @@ export function PageViewClient(props: PageViewClientProps) {
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </WikiPageFrame>
   );
 }

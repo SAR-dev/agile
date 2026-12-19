@@ -6,12 +6,16 @@ import { listForPage } from "@/lib/attachments/list";
 import type { AttachmentView } from "@/lib/attachments/types";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
+import { pageLinkIdsFromJson } from "@/lib/wiki/content";
+import { listPageLabels } from "@/lib/wiki/labels";
+import { listChildPages } from "@/lib/wiki/macros";
 import { listPageComments } from "@/lib/wiki/page-comments";
-import { listTree } from "@/lib/wiki/pages";
+import { listPageBacklinks, resolvePageLinks } from "@/lib/wiki/page-links";
 import { getPage } from "@/lib/wiki/read-model";
-import { renderWikiHtml } from "@/lib/wiki/render-html";
+import { pageLinkRenderMap, renderWikiHtml } from "@/lib/wiki/render-html";
 import { getSpace } from "@/lib/wiki/spaces";
-import type { PageCommentView, PageNode } from "@/lib/wiki/types";
+import { pageStarred } from "@/lib/wiki/stars";
+import type { PageCommentView } from "@/lib/wiki/types";
 import { pageWatchState } from "@/lib/wiki/watch";
 import * as workspaceService from "@/lib/workspaces/service";
 
@@ -23,20 +27,35 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const [space, page, tree, attachments, comments, members] = await Promise.all([
+  const [space, page, attachments, comments, members] = await Promise.all([
     getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
     getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
-    listTree(ctx, workspace.id, spaceParam).catch(() => [] as PageNode[]),
     listForPage(ctx, pageId).catch(() => [] as AttachmentView[]),
     listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => [] as PageCommentView[]),
     workspaceService.listMembers(ctx, ws).catch(() => []),
   ]);
-  const [nav, tc, locale, watch] = await Promise.all([
+  const [nav, tc, t, locale, watch, linkTargets, backlinks, labels, starred, childPages] = await Promise.all([
     getTranslations("nav"),
     getTranslations("common"),
+    getTranslations("wikiPage"),
     getLocale(),
     pageWatchState(ctx, workspace.id, space.key, page.id).catch(() => ({ watching: false, count: 0 })),
+    // Page links resolve in one batched, ACL-filtered query; backlinks are already filtered too.
+    resolvePageLinks(ctx, workspace.id, pageLinkIdsFromJson(page.contentJson)),
+    listPageBacklinks(ctx, workspace.id, space.key, page.id).catch(() => []),
+    listPageLabels(ctx, workspace.id, space.key, page.id).catch(() => [] as string[]),
+    pageStarred(ctx, workspace.id, page.id).catch(() => false),
+    listChildPages(ctx, workspace.id, space.key, page.id).catch(() => []),
   ]);
+  const pageLinks = pageLinkRenderMap(linkTargets, {
+    workspaceSlug: ws,
+    labels: {
+      restricted: t("pageLinkRestricted"),
+      deleted: t("pageLinkDeleted"),
+      missing: t("pageLinkMissing"),
+      archived: (title) => t("pageLinkArchived", { title }),
+    },
+  });
 
   const base = `/w/${ws}/wiki/${space.key}`;
   const breadcrumb = [
@@ -56,7 +75,12 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         pageId={page.id}
         breadcrumb={breadcrumb}
         title={page.title}
-        initialHtml={renderWikiHtml(page.contentJson)}
+        initialHtml={renderWikiHtml(page.contentJson, {
+          pageLinks,
+          tocLabel: t("tocLabel"),
+          childPagesLabel: t("childPagesLabel"),
+          childPages: childPages.map((child) => ({ ...child, href: `${base}/${child.id}` })),
+        })}
         version={page.versionNumber ?? 0}
         editor={page.editor?.name || tc("unknown")}
         updated={formatDate(page.updatedAt, locale)}
@@ -70,20 +94,16 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         canClearVerification={page.owner?.id === ctx.userId || space.access === "admin"}
         watching={watch.watching}
         watchCount={watch.count}
+        starred={starred}
         inheritSpaceAccess={page.inheritSpaceAccess}
         pagePermissions={page.pagePermissions}
         viewCount={page.viewCount}
         reactions={page.reactions}
         members={members.map((member) => ({ id: member.id, name: member.name, email: member.email }))}
         hasDraft={page.hasDraft}
-        pages={tree.map((node) => ({
-          id: node.id,
-          title: node.title,
-          parentId: node.parentId ?? undefined,
-          archived: node.archived,
-          verificationState: node.verificationState,
-        }))}
         relatedIssues={page.issues}
+        backlinks={backlinks}
+        labels={labels}
         attachments={attachments.map((file) => ({
           id: file.id,
           name: file.name,
@@ -95,7 +115,6 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
           uploaderAvatarUrl: file.uploadedBy.avatarUrl ?? null,
           processingStatus: file.processingStatus,
         }))}
-        parents={tree.filter((node) => node.id !== page.id && !node.archived).map((node) => ({ id: node.id, title: node.title }))}
         comments={comments}
         currentUserId={ctx.userId}
       />

@@ -1,28 +1,38 @@
 "use client";
 
-import { Trash2, X } from "lucide-react";
+import { MoreHorizontal, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { DraftSavedIndicator, type DraftSaveState } from "@/components/wiki/draft-saved-indicator";
 
 type EditorToolbarProps = {
   saveState: DraftSaveState;
   version: number;
   canSaveTemplate: boolean;
-  /** Navigate away; the caller decides whether a confirm is needed. */
-  onClose: () => void;
+  /** Leave the editor for the published page; the caller decides whether a confirm is needed. */
+  onDone: () => void;
   onInsertTemplate: () => void;
   onSaveTemplate: () => void;
   onDiscard: () => void;
   onPublish: () => void;
 };
 
-/** The editor's right-hand toolbar actions. */
+/**
+ * The editor's right-hand actions, kept to one short row: saved state, version, a "..." menu
+ * (Insert template, Save as template, Discard draft), Done and the primary Publish.
+ */
 export function EditorToolbar({
   saveState,
   version,
   canSaveTemplate,
-  onClose,
+  onDone,
   onInsertTemplate,
   onSaveTemplate,
   onDiscard,
@@ -30,24 +40,27 @@ export function EditorToolbar({
 }: EditorToolbarProps) {
   const t = useTranslations("wikiPage");
   const tw = useTranslations("wiki");
-  const tc = useTranslations("common");
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={onInsertTemplate}>
-        {t("insertTemplate")}
-      </Button>
-      {canSaveTemplate ? (
-        <Button variant="ghost" size="sm" onClick={onSaveTemplate}>
-          {t("saveAsTemplate")}
-        </Button>
-      ) : null}
       <DraftSavedIndicator state={saveState} savedAt={tw("justNow")} />
-      <span className="text-xs text-muted-foreground">{t("versionShort", { version })}</span>
-      <Button variant="secondary" size="sm" onClick={onDiscard}>
-        <Trash2 className="size-4" /> {t("discardDraft")}
-      </Button>
-      <Button variant="ghost" size="sm" onClick={onClose}>
-        <X className="size-4" /> {tc("close")}
+      <span className="text-xs whitespace-nowrap text-muted-foreground">{t("versionShort", { version })}</span>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label={t("moreEditorActions")}>
+            <MoreHorizontal className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={onInsertTemplate}>{t("insertTemplate")}</DropdownMenuItem>
+          {canSaveTemplate ? <DropdownMenuItem onSelect={onSaveTemplate}>{t("saveAsTemplate")}</DropdownMenuItem> : null}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={onDiscard}>
+            <Trash2 className="size-4" /> {t("discardDraft")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Button variant="ghost" size="sm" onClick={onDone}>
+        {t("done")}
       </Button>
       <Button size="sm" onClick={onPublish}>
         {t("publish")}

@@ -8,6 +8,7 @@ import type { Ctx } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import { textFromJson } from "./content";
+import { syncPageBacklinks } from "./page-links";
 import { loadSpace, pageWithSpace } from "./shared";
 import type { PublishResult, VersionDetail, VersionView } from "./types";
 import { notifyPageWatchers } from "./watch";
@@ -124,6 +125,7 @@ export async function restoreVersion(
       .update(pages)
       .set({ title: old.title, currentVersionId: version.id, contentText: textFromJson(old.contentJson), updatedAt: now() })
       .where(eq(pages.id, page.id));
+    await syncPageBacklinks(tx, workspaceId, page.id, old.contentJson);
     return versionNumberNext;
   });
   const { s: space } = await loadSpace(ctx, workspaceId, spaceKey).catch(() => ({ s: null, memberAccess: null }));

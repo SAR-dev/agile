@@ -4,9 +4,22 @@ import type { ActionResult } from "@/lib/action-result";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { fetchLinkEmbed, type LinkEmbedData } from "@/lib/editor/link-embed";
 import { discardDraft, getDraft, listDrafts, publish, publishDraft, saveDraft } from "@/lib/wiki/drafts";
+import { addPageLabel, removePageLabel } from "@/lib/wiki/labels";
 import type { PagePermissionView } from "@/lib/wiki/page-acl";
 import { setPagePermissions } from "@/lib/wiki/page-acl";
-import { archivePage, createPage, duplicatePage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
+import { type LinkablePage, type PageLinkTarget, resolvePageLinks, searchPagesForLink } from "@/lib/wiki/page-links";
+import {
+  archivePage,
+  createPage,
+  duplicatePage,
+  listMoveTargets,
+  listTree,
+  listTreeNavBranch,
+  listTreeNavChildren,
+  movePage,
+  renamePage,
+  restorePage,
+} from "@/lib/wiki/pages";
 import { togglePageReaction } from "@/lib/wiki/reactions";
 import { issueBacklinks } from "@/lib/wiki/read-model";
 import * as schemas from "@/lib/wiki/schemas";
@@ -15,6 +28,7 @@ import { createTemplate, createTemplateFromPage, deleteTemplate, listTemplates, 
 import type {
   DraftView,
   PageBacklinkView,
+  PageNavNode,
   PageNode,
   PageReactionView,
   PublishResult,
@@ -34,6 +48,33 @@ export async function listTreeAction(input: unknown): Promise<ActionResult<PageN
     const data = schemas.spaceScope.parse(input);
     const ctx = await requireCtx();
     return listTree(ctx, data.workspaceId, data.spaceKey);
+  });
+}
+
+/** Lazy page tree: the children of one page, fetched when a large space's tree expands it. */
+export async function treeChildrenAction(input: unknown): Promise<ActionResult<PageNavNode[]>> {
+  return runAction(async () => {
+    const data = schemas.treeChildrenSchema.parse(input);
+    const ctx = await requireCtx();
+    return listTreeNavChildren(ctx, data.workspaceId, data.spaceKey, data.parentId);
+  });
+}
+
+/** Lazy page tree: the children of every ancestor of a page, so a deep current page is reachable. */
+export async function treeBranchAction(input: unknown): Promise<ActionResult<PageNavNode[]>> {
+  return runAction(async () => {
+    const data = schemas.treeBranchSchema.parse(input);
+    const ctx = await requireCtx();
+    return listTreeNavBranch(ctx, data.workspaceId, data.spaceKey, data.pageId);
+  });
+}
+
+/** Candidate parents for the Move dialog; loaded when it opens instead of with every page view. */
+export async function moveTargetsAction(input: unknown): Promise<ActionResult<{ id: string; title: string }[]>> {
+  return runAction(async () => {
+    const data = schemas.moveTargetsSchema.parse(input);
+    const ctx = await requireCtx();
+    return listMoveTargets(ctx, data.workspaceId, data.spaceKey, data.pageId);
   });
 }
 
@@ -176,6 +217,26 @@ export async function publishDraftAction(input: unknown): Promise<ActionResult<P
     const result = await publishDraft(ctx, data.workspaceId, data.spaceKey, data.pageId, data.authorId);
     refreshWorkspacePages();
     return result;
+  });
+}
+
+/* --------------------------------- page links --------------------------------- */
+
+/** Search pages the caller can link to (id, title and space key only). */
+export async function pageLinkSearchAction(input: unknown): Promise<ActionResult<LinkablePage[]>> {
+  return runAction(async () => {
+    const data = schemas.pageLinkSearchSchema.parse(input);
+    const ctx = await requireCtx();
+    return searchPagesForLink(ctx, data.workspaceId, data.query);
+  });
+}
+
+/** Resolve the page links of one document in a single batched, ACL-filtered query. */
+export async function pageLinkResolveAction(input: unknown): Promise<ActionResult<PageLinkTarget[]>> {
+  return runAction(async () => {
+    const data = schemas.pageLinkResolveSchema.parse(input);
+    const ctx = await requireCtx();
+    return [...(await resolvePageLinks(ctx, data.workspaceId, data.ids)).values()];
   });
 }
 
@@ -333,5 +394,27 @@ export async function togglePageReactionAction(input: unknown): Promise<ActionRe
     const data = schemas.togglePageReactionSchema.parse(input);
     const ctx = await requireCtx();
     return togglePageReaction(ctx, data.workspaceId, data.spaceKey, data.pageId, data.emoji);
+  });
+}
+
+/** Add a label to a page (edit access). Returns the page's labels. */
+export async function addPageLabelAction(input: unknown): Promise<ActionResult<string[]>> {
+  return runAction(async () => {
+    const data = schemas.addPageLabelSchema.parse(input);
+    const ctx = await requireCtx();
+    const labels = await addPageLabel(ctx, data.workspaceId, data.spaceKey, data.pageId, data.label);
+    refreshWorkspacePages();
+    return labels;
+  });
+}
+
+/** Remove a label from a page (edit access). Returns the page's labels. */
+export async function removePageLabelAction(input: unknown): Promise<ActionResult<string[]>> {
+  return runAction(async () => {
+    const data = schemas.removePageLabelSchema.parse(input);
+    const ctx = await requireCtx();
+    const labels = await removePageLabel(ctx, data.workspaceId, data.spaceKey, data.pageId, data.label);
+    refreshWorkspacePages();
+    return labels;
   });
 }

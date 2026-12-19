@@ -43,6 +43,10 @@ function inlineText(children: JsonNode[]): string {
       text += typeof attrs?.projectKey === "string" && typeof attrs?.number === "number" ? `${attrs.projectKey}-${attrs.number}` : "";
       continue;
     }
+    if (n.type === "pageLink") {
+      // A page link is an id only; its title is resolved at render time and never indexed.
+      continue;
+    }
     text += Array.isArray(n.content) ? inlineText(n.content) : n.type === "hardBreak" ? "\n" : "";
   }
   return text;
@@ -56,6 +60,33 @@ export function textFromJson(json: unknown): string {
 }
 
 export type IssueRef = { projectKey: string; number: number };
+
+/** A page reference is a UUID; anything else is not a link this app can resolve. */
+export const PAGE_LINK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Target ids of every `pageLink` node in a document, in order, deduplicated.
+ * Ids are shape-checked here; whether the target exists and is readable is
+ * decided by the workspace-scoped resolver, never by the stored id.
+ */
+export function pageLinkIdsFromJson(json: unknown): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const walk = (node: JsonNode | null) => {
+    const n = asNode(node);
+    if (!n) return;
+    if (n.type === "pageLink") {
+      const pageId = (n.attrs as { pageId?: unknown } | undefined)?.pageId;
+      if (typeof pageId === "string" && PAGE_LINK_ID.test(pageId) && !seen.has(pageId)) {
+        seen.add(pageId);
+        ids.push(pageId);
+      }
+    }
+    for (const child of n.content ?? []) walk(child);
+  };
+  walk(asNode(json));
+  return ids;
+}
 
 const ISSUE_LINK = /^\/issues\/([A-Z][A-Z0-9]{0,9})-(\d+)$/;
 

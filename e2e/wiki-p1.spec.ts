@@ -70,7 +70,8 @@ test("G9: a wiki draft autosaves, survives reload and can be discarded", async (
   await expect(page.getByText("You resumed an unsaved draft")).toBeVisible();
   await expect(page.getByLabel("Page title")).toHaveValue(title);
 
-  await page.getByRole("button", { name: "Discard draft" }).first().click();
+  await page.getByRole("button", { name: "More editor actions" }).click();
+  await page.getByRole("menuitem", { name: "Discard draft" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Discard draft" }).click();
   await expect(page.getByText("Draft discarded")).toBeVisible();
   await gotoReady(page, `${PAGE_URL}/edit?fresh=${Date.now()}`);
@@ -102,7 +103,7 @@ test("G7: pages can be moved, archived and restored, and a space can be archived
   const pageId = /\/wiki\/[A-Z0-9]+\/([0-9a-f-]+)\/edit/.exec(page.url())?.[1] ?? "";
 
   await gotoReady(page, spaceUrl);
-  await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Child page", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("treeitem", { name: "Child page", exact: true })).toBeVisible();
 
   // Page actions live on the page view, not the overview.
   await gotoReady(page, `${spaceUrl}/${pageId}`);

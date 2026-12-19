@@ -6,18 +6,15 @@ import type * as React from "react";
 import { toast } from "sonner";
 import { fetchLinkEmbedAction } from "@/app/actions/wiki-pages";
 import { PageEditor } from "@/components/wiki/editor/page-editor";
-import type { TreePage } from "@/components/wiki/space-tree-client";
-import { SpaceTreeClient } from "@/components/wiki/space-tree-client";
+import { PageBreadcrumb, type PageCrumb } from "@/components/wiki/page-breadcrumb";
 import { uploadFile } from "@/lib/attachments/upload-client";
 import type { EditorJson } from "@/lib/issues/description";
 import type { EditorRef } from "./editor-ref";
 
 type PageEditorPaneProps = {
-  workspaceSlug: string;
-  workspaceId: string;
-  spaceKey: string;
   pageId: string;
-  pages: TreePage[];
+  /** Space and ancestors, as above the title in the published view. */
+  breadcrumb: PageCrumb[];
   initialContentJson: Record<string, unknown> | null;
   editorRef: EditorRef;
   editable: boolean;
@@ -26,6 +23,10 @@ type PageEditorPaneProps = {
   onPickIssue: React.ComponentProps<typeof PageEditor>["onPickIssue"];
   onSearchIssues: React.ComponentProps<typeof PageEditor>["onSearchIssues"];
   onSearchMembers: React.ComponentProps<typeof PageEditor>["onSearchMembers"];
+  onPickPage?: React.ComponentProps<typeof PageEditor>["onPickPage"];
+  onSearchPages?: React.ComponentProps<typeof PageEditor>["onSearchPages"];
+  onResolvePages?: React.ComponentProps<typeof PageEditor>["onResolvePages"];
+  initialPageLinks?: React.ComponentProps<typeof PageEditor>["initialPageLinks"];
   onAiAssist?: React.ComponentProps<typeof PageEditor>["onAiAssist"];
   aiLabel?: React.ComponentProps<typeof PageEditor>["aiLabel"];
   title: string;
@@ -33,19 +34,14 @@ type PageEditorPaneProps = {
   growTitle: (el: HTMLTextAreaElement | null) => void;
   titleLabel: string;
   titlePlaceholder: string;
-  /** Heading above the page tree in the sidebar. */
-  sidebarLabel: string;
   toolbarRight: React.ReactNode;
   children: React.ReactNode;
 };
 
-/** The TipTap editor plus its title field, page-tree sidebar and toolbar. */
+/** The TipTap editor plus its breadcrumb, title field and toolbar. The page tree is in the shell sidebar. */
 export function PageEditorPane({
-  workspaceSlug,
-  workspaceId,
-  spaceKey,
   pageId,
-  pages,
+  breadcrumb,
   initialContentJson,
   editorRef,
   editable,
@@ -54,6 +50,10 @@ export function PageEditorPane({
   onPickIssue,
   onSearchIssues,
   onSearchMembers,
+  onPickPage,
+  onSearchPages,
+  onResolvePages,
+  initialPageLinks,
   onAiAssist,
   aiLabel,
   title,
@@ -61,7 +61,6 @@ export function PageEditorPane({
   growTitle,
   titleLabel,
   titlePlaceholder,
-  sidebarLabel,
   toolbarRight,
   children,
 }: PageEditorPaneProps) {
@@ -85,6 +84,10 @@ export function PageEditorPane({
       onPickIssue={onPickIssue}
       onSearchIssues={onSearchIssues}
       onSearchMembers={onSearchMembers}
+      onPickPage={onPickPage}
+      onSearchPages={onSearchPages}
+      onResolvePages={onResolvePages}
+      initialPageLinks={initialPageLinks}
       onFetchLinkEmbed={async (url) => {
         const result = await fetchLinkEmbedAction({ url });
         if (!result.ok) {
@@ -96,21 +99,9 @@ export function PageEditorPane({
       editable={editable}
       onAiAssist={onAiAssist}
       aiLabel={aiLabel}
-      sidebar={
-        <>
-          <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{sidebarLabel}</p>
-          <SpaceTreeClient
-            workspaceSlug={workspaceSlug}
-            workspaceId={workspaceId}
-            spaceKey={spaceKey}
-            pages={pages}
-            canEdit
-            className="mt-2"
-          />
-        </>
-      }
       toolbarRight={toolbarRight}
     >
+      <PageBreadcrumb items={breadcrumb} />
       {children}
       <TitleField
         title={title}

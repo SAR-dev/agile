@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
@@ -9,9 +9,10 @@ import { avatarSrc } from "@/lib/profile/avatar";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
 import { textFromJson } from "./content";
+import { syncPageBacklinks } from "./page-links";
 import type { CreatePageInput, MovePageInput } from "./schemas";
-import { loadSpace, pageAccessOf, pageWithSpace, spaceByKey, spaceResource } from "./shared";
-import type { PageNode } from "./types";
+import { loadSpace, pageAccessOf, pageInSpace, pageWithSpace, spaceByKey, spaceResource } from "./shared";
+import type { PageNavNode, PageNavTree, PageNode } from "./types";
 import { verificationStateFor } from "./verification-state";
 
 const PageOwner = alias(users, "page_owner");
@@ -70,6 +71,137 @@ export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string):
       verificationState: verificationStateFor({ verifiedAt: row.verifiedAt, reviewDueOn: row.reviewDueOn, updatedAt: row.updatedAt }),
       ownerName: row.ownerName ?? null,
     }));
+}
+
+/** Above this many pages the nav tree loads two levels and fetches deeper children on expand. */
+export const TREE_NAV_LAZY_THRESHOLD = 300;
+
+type NavSpace = Awaited<ReturnType<typeof loadSpace>>["s"];
+
+const hasChildrenSql = sql<boolean>`exists (select 1 from ${pages} child_page where child_page.parent_id = ${pages.id} and child_page.deleted_at is null)`;
+
+/**
+ * One slim select over `pages` shared by the nav-tree queries. `where` narrows the rows;
+ * the same page ACL as `listTree` runs afterwards, so a restricted title never leaves the server.
+ */
+async function selectNavNodes(
+  ctx: Ctx,
+  workspaceId: string,
+  space: NavSpace,
+  memberAccess: Awaited<ReturnType<typeof loadSpace>>["memberAccess"],
+  where: SQL | undefined,
+  limit?: number,
+): Promise<{ nodes: PageNavNode[]; total: number }> {
+  const query = db
+    .select({
+      id: pages.id,
+      parentId: pages.parentId,
+      title: pages.title,
+      rank: pages.rank,
+      archived: sql<boolean>`${pages.archivedAt} is not null`,
+      inheritSpaceAccess: pages.inheritSpaceAccess,
+      grantAccess: pagePermissions.access,
+      hasChildren: hasChildrenSql,
+      total: sql<number>`count(*) over ()`.mapWith(Number),
+    })
+    .from(pages)
+    .leftJoin(pagePermissions, and(eq(pagePermissions.pageId, pages.id), eq(pagePermissions.userId, ctx.userId)))
+    .where(and(eq(pages.spaceId, space.id), isNull(pages.deletedAt), where))
+    .orderBy(sql`${pages.parentId} ASC NULLS FIRST, ${pages.rank} ASC`);
+  const rows = await (limit ? query.limit(limit) : query);
+  const nodes = rows
+    .filter(
+      (row) =>
+        pageAccessOf(ctx, workspaceId, {
+          space,
+          memberAccess,
+          inheritSpaceAccess: row.inheritSpaceAccess,
+          grantAccess: row.grantAccess,
+        }) !== "none",
+    )
+    .map((row) => ({
+      id: row.id,
+      parentId: row.parentId,
+      title: row.title,
+      rank: row.rank,
+      archived: row.archived,
+      restricted: !row.inheritSpaceAccess,
+      hasChildren: row.hasChildren,
+    }));
+  return { nodes, total: rows[0]?.total ?? 0 };
+}
+
+/**
+ * Slim tree for the shell sidebar: `id, parentId, title, rank, archived, restricted,
+ * hasChildren`, filtered by the same page ACL as `listTree` (stays for pages that need rich
+ * fields). A space with up to `TREE_NAV_LAZY_THRESHOLD` pages comes back whole in one query;
+ * a larger one comes back as its first two levels (`lazy: true`) and the client fetches the
+ * rest through `listTreeNavChildren` / `listTreeNavBranch`.
+ */
+export async function listTreeNav(ctx: Ctx, workspaceId: string, spaceKey: string): Promise<PageNavTree> {
+  const { s: space, memberAccess } = await loadSpace(ctx, workspaceId, spaceKey);
+  assertCan(ctx, "page:view", { workspaceId, space: spaceResource(space, memberAccess) });
+  // The window `count(*)` tells a small space from a large one without a second round trip.
+  const whole = await selectNavNodes(ctx, workspaceId, space, memberAccess, undefined, TREE_NAV_LAZY_THRESHOLD + 1);
+  if (whole.total <= TREE_NAV_LAZY_THRESHOLD) {
+    const parents = new Set(whole.nodes.map((node) => node.parentId).filter((id): id is string => id !== null));
+    return { nodes: whole.nodes.map((node) => ({ ...node, hasChildren: parents.has(node.id) })), lazy: false };
+  }
+  const topTwo = await selectNavNodes(
+    ctx,
+    workspaceId,
+    space,
+    memberAccess,
+    sql`(${pages.parentId} is null or ${pages.parentId} in (select root_page.id from ${pages} root_page where root_page.space_id = ${space.id} and root_page.parent_id is null and root_page.deleted_at is null))`,
+  );
+  return { nodes: topTwo.nodes, lazy: true };
+}
+
+/**
+ * Pages a page can be moved under: every visible, non-archived page of the space, ACL-filtered.
+ * Fetched when the Move dialog opens, so the view and edit routes no longer load the whole tree.
+ */
+export async function listMoveTargets(
+  ctx: Ctx,
+  workspaceId: string,
+  spaceKey: string,
+  excludeId: string,
+): Promise<{ id: string; title: string }[]> {
+  const { s: space, memberAccess } = await loadSpace(ctx, workspaceId, spaceKey);
+  assertCan(ctx, "page:edit", { workspaceId, space: spaceResource(space, memberAccess) });
+  const { nodes } = await selectNavNodes(ctx, workspaceId, space, memberAccess, undefined);
+  return nodes.filter((node) => node.id !== excludeId && !node.archived).map((node) => ({ id: node.id, title: node.title }));
+}
+
+/** Children of one page for a lazy tree; ACL-filtered like `listTreeNav`. */
+export async function listTreeNavChildren(ctx: Ctx, workspaceId: string, spaceKey: string, parentId: string): Promise<PageNavNode[]> {
+  const { s: space, memberAccess } = await loadSpace(ctx, workspaceId, spaceKey);
+  assertCan(ctx, "page:view", { workspaceId, space: spaceResource(space, memberAccess) });
+  // Rejects an id from another space or workspace before any children are read.
+  const parent = await pageInSpace(space.id, parentId);
+  return (await selectNavNodes(ctx, workspaceId, space, memberAccess, eq(pages.parentId, parent.id))).nodes;
+}
+
+/**
+ * Everything a lazy tree needs to show one page in context: the children of each ancestor and
+ * of the page itself. Deeper than the first two levels this is what makes the current page
+ * reachable without loading the whole space.
+ */
+export async function listTreeNavBranch(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<PageNavNode[]> {
+  const { s: space, memberAccess } = await loadSpace(ctx, workspaceId, spaceKey);
+  assertCan(ctx, "page:view", { workspaceId, space: spaceResource(space, memberAccess) });
+  const page = await pageInSpace(space.id, pageId);
+  const chain = await db.execute<{ id: string }>(sql`
+    WITH RECURSIVE chain AS (
+      SELECT id, parent_id FROM ${pages} WHERE id = ${page.id}
+      UNION ALL
+      SELECT p.id, p.parent_id FROM ${pages} p JOIN chain c ON p.id = c.parent_id
+    )
+    SELECT id FROM chain
+  `);
+  const ids = chain.rows.map((row) => row.id);
+  if (ids.length === 0) return [];
+  return (await selectNavNodes(ctx, workspaceId, space, memberAccess, inArray(pages.parentId, ids))).nodes;
 }
 
 export async function createPage(
@@ -265,6 +397,7 @@ export async function duplicatePage(
             .update(pages)
             .set({ currentVersionId: version.id, contentText: textFromJson(current.contentJson) })
             .where(eq(pages.id, inserted.id));
+          await syncPageBacklinks(tx, workspaceId, inserted.id, current.contentJson);
         }
       }
     }

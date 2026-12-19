@@ -171,6 +171,8 @@ export function CommandCenter({ ws }: Props) {
     let chordTimer: number | undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!ws) return;
+      // The editor may have handled it already (Mod-k links a page while editing).
+      if (event.defaultPrevented) return;
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setPaletteOpen(!paletteOpen);

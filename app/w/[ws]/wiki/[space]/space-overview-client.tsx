@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -13,10 +14,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageCard } from "@/components/wiki/page-card";
-import { SpaceTreeClient, type TreePage } from "@/components/wiki/space-tree-client";
 import { TemplatePicker, type WikiTemplate } from "@/components/wiki/template-picker";
 
-export type OverviewPage = TreePage & {
+export type OverviewPage = {
+  id: string;
+  title: string;
+  parentId?: string;
+  archived: boolean;
   excerpt: string;
   author: string;
   authorId: string;
@@ -72,8 +76,9 @@ export function SpaceOverviewClient({
   const pageNameRef = React.useRef<HTMLInputElement>(null);
 
   const visible = pages.filter((page) => !page.archived);
-  const topLevel = visible.filter((page) => !page.parentId);
-  const recent = [...visible].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3);
+  // One list, newest first: the page tree in the sidebar already shows the hierarchy, so a second
+  // "top-level pages" list only repeated the same cards.
+  const recent = [...visible].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 6);
 
   const createPage = async () => {
     if (creating) return;
@@ -122,18 +127,7 @@ export function SpaceOverviewClient({
   );
 
   return (
-    <div className="flex gap-5 p-5">
-      <aside className="hidden w-48 shrink-0 lg:block">
-        <p className={SECTION_TITLE}>{tw("pageTreeAria")}</p>
-        <SpaceTreeClient
-          workspaceSlug={workspaceSlug}
-          workspaceId={workspaceId}
-          spaceKey={spaceKey}
-          pages={pages}
-          canEdit={canEdit}
-          className="mt-2"
-        />
-      </aside>
+    <div className="mx-auto flex w-full max-w-[984px] p-5">
       <div className="flex min-w-0 flex-1 flex-col gap-6">
         <PageHeader
           title={spaceName}
@@ -168,6 +162,9 @@ export function SpaceOverviewClient({
                     .finally(() => setWatchBusy(false));
                 }}
               />
+              <Button asChild variant="secondary">
+                <Link href={`${base}/labels`}>{t("labels")}</Link>
+              </Button>
               {canManage ? (
                 <>
                   <Button variant="secondary" onClick={() => router.push(`${base}/review`)}>
@@ -232,9 +229,9 @@ export function SpaceOverviewClient({
         <p className="max-w-[760px] text-sm text-muted-foreground">{description || tw("noDescription")}</p>
 
         <section className="flex flex-col gap-3">
-          <h2 className={SECTION_TITLE}>{t("topLevelPages")}</h2>
-          {topLevel.length ? (
-            <div className="grid gap-3 sm:grid-cols-2">{topLevel.map(card)}</div>
+          <h2 className={SECTION_TITLE}>{t("recentlyUpdated")}</h2>
+          {recent.length ? (
+            <div className="grid gap-3 sm:grid-cols-2">{recent.map(card)}</div>
           ) : (
             <EmptyState
               title={t("noPages")}
@@ -247,11 +244,6 @@ export function SpaceOverviewClient({
               }
             />
           )}
-        </section>
-
-        <section className="flex flex-col gap-3">
-          <h2 className={SECTION_TITLE}>{t("recentlyUpdated")}</h2>
-          {recent.length ? <div className="grid gap-3 sm:grid-cols-2">{recent.map(card)}</div> : <EmptyState title={t("recentHint")} />}
         </section>
       </div>
     </div>

@@ -26,6 +26,7 @@ import { rankBetween } from "@/lib/rank";
 import { deleteObject, putObject } from "@/lib/storage/s3";
 import { now } from "@/lib/time";
 import { issueRefsFromJson, textFromJson } from "@/lib/wiki/content";
+import { syncPageBacklinks } from "@/lib/wiki/page-links";
 import type { ImportContext, ImportOutcome } from "./import-jira";
 import type { ImportAuthor, NormalizedPage, NormalizedSpace } from "./normalized";
 
@@ -206,6 +207,7 @@ export async function importConfluence(
             updatedAt: latest?.createdAt ?? now(),
           })
           .where(eq(P.id, pageId));
+        if (latest) await syncPageBacklinks(tx, context.workspace.id, pageId, latest.contentJson);
 
         for (const file of uploaded) {
           await tx.insert(A).values({

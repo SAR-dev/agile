@@ -22,6 +22,7 @@ import {
   settingsNavFromPath,
   spaceKeyFromPath,
 } from "@/components/shell/shell-nav";
+import { PageTreeSkeleton } from "@/components/wiki/page-tree-skeleton";
 import { type HomeViewCounts, homeViewFromParam, reportViewFromParam } from "@/lib/nav/views";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
 import { PROJECT_ICONS_CHANGED, PROJECT_NAV_CHANGED, type ProjectIconData } from "@/lib/projects/icons";
@@ -29,7 +30,15 @@ import { openCreate, openPalette } from "@/lib/shortcuts";
 
 export type { ShellWorkspace } from "@/components/shell/nav-items";
 
-type ShellStore = { breadcrumb: string[]; setBreadcrumb: (items: string[]) => void };
+/** What a wiki space layout registers for the sidebar: the page tree, tagged with the space it belongs to. */
+export type ShellPageTree = { spaceKey: string; node: React.ReactNode };
+
+type ShellStore = {
+  breadcrumb: string[];
+  setBreadcrumb: (items: string[]) => void;
+  pageTree: ShellPageTree | null;
+  setPageTree: (tree: ShellPageTree | null) => void;
+};
 
 const ShellContext = React.createContext<ShellStore | null>(null);
 
@@ -54,6 +63,22 @@ export function ShellBreadcrumb({ items }: { items: string[] }) {
   useIsoLayoutEffect(() => {
     store?.setBreadcrumb(itemsRef.current);
   }, [store, key]);
+  return null;
+}
+
+/**
+ * Hands the shell a page tree to draw in the sidebar. Rendered by `wiki/[space]/layout.tsx`
+ * (which loads the tree once per space visit) and cleared again when the user leaves the space.
+ * Same pattern as `ShellBreadcrumb`: the shell cannot receive props from a nested layout,
+ * so the layout registers through context.
+ */
+export function ShellPageTreeSlot({ spaceKey, children }: { spaceKey: string; children: React.ReactNode }) {
+  const store = React.useContext(ShellContext);
+  const setPageTree = store?.setPageTree;
+  useIsoLayoutEffect(() => {
+    setPageTree?.({ spaceKey, node: children });
+  }, [setPageTree, spaceKey, children]);
+  useIsoLayoutEffect(() => () => setPageTree?.(null), [setPageTree]);
   return null;
 }
 
@@ -103,7 +128,8 @@ export function WorkspaceShell({
   const setBreadcrumb = React.useCallback((items: string[]) => {
     setBreadcrumbState((prev) => (prev.join("\u0000") === items.join("\u0000") ? prev : items));
   }, []);
-  const store = React.useMemo(() => ({ breadcrumb, setBreadcrumb }), [breadcrumb, setBreadcrumb]);
+  const [pageTree, setPageTree] = React.useState<ShellPageTree | null>(null);
+  const store = React.useMemo(() => ({ breadcrumb, setBreadcrumb, pageTree, setPageTree }), [breadcrumb, setBreadcrumb, pageTree]);
 
   const loadBell = React.useCallback(() => {
     if (!workspace.slug) return;
@@ -233,6 +259,17 @@ export function WorkspaceShell({
       : Boolean(spaceKey) && item.href === `/w/${workspace.slug}/wiki/${spaceKey}`,
   }));
 
+  // The wiki page tree shows on every route of a space. Until that space's layout has registered it
+  // (it does after hydration) a skeleton holds the place, so the sidebar does not jump.
+  const onSpaceRoute = section === "wiki-space" && Boolean(spaceKey);
+  const treeSlot = onSpaceRoute ? (
+    pageTree && pageTree.spaceKey.toLowerCase() === spaceKey?.toLowerCase() ? (
+      pageTree.node
+    ) : (
+      <PageTreeSkeleton />
+    )
+  ) : undefined;
+
   // The workspace is already named by the rail tile, so the top bar starts at the project (or page).
   const trail = workspace.slug && breadcrumb[0] === workspace.name ? breadcrumb.slice(1) : breadcrumb;
 
@@ -259,6 +296,7 @@ export function WorkspaceShell({
               titleIcon={sidebar.titleKey && currentProject ? <ProjectIcon {...currentProject} className="size-4 shrink-0" /> : null}
               items={sidebar.items}
               starred={starredItems}
+              tree={treeSlot}
             />
           ) : null
         }

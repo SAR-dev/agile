@@ -42,6 +42,7 @@ import {
 import * as service from "@/lib/projects/service";
 import { applyRolePreset, getScoped } from "@/lib/projects/service";
 import { createProjectTemplate, deleteProjectTemplate, type ProjectTemplateView } from "@/lib/projects/templates";
+import { togglePageStar } from "@/lib/wiki/stars";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 export async function createProjectAction(input: unknown): Promise<ActionResult<service.ProjectRow>> {
@@ -346,6 +347,12 @@ export async function toggleStarAction(input: unknown): Promise<ActionResult<{ s
   return runAction(async () => {
     const data = toggleStarSchema.parse(input);
     const ctx = await requireCtx();
+    if (data.targetType === "page") {
+      // Page stars authorize against the page ACL, not the project one.
+      const result = await togglePageStar(ctx, data.workspaceId, data.targetId);
+      refreshWorkspacePages();
+      return result;
+    }
     assertCan(ctx, "project:view", { workspaceId: data.workspaceId });
     const result = await service.toggleStar(ctx, data.workspaceId, data.targetType, data.targetId);
     refreshWorkspacePages();

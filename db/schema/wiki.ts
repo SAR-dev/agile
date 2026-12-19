@@ -15,6 +15,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import { citext } from "./citext";
 import { spaceAccess } from "./enums";
 import { users } from "./identity";
 import { issues } from "./issues";
@@ -271,3 +272,36 @@ export const pageTemplates = pgTable(
 // The plan calls these page_issue_refs / page_templates; these aliases match the agreed export contract.
 export const pageLinks = pageIssueRefs;
 export const templates = pageTemplates;
+
+/** One row per page-to-page link found in a published version; rewritten with every new version. */
+export const pageBacklinks = pgTable(
+  "page_backlinks",
+  {
+    sourcePageId: uuid("source_page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    targetPageId: uuid("target_page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.sourcePageId, t.targetPageId] }), index("page_backlinks_target_idx").on(t.targetPageId)],
+);
+
+/**
+ * Free-form labels on a wiki page (Phase 3). Lowercased, case-insensitive and
+ * unique per page. Separate from the project-scoped issue `labels` table.
+ * Workspace ownership is reached through `pages.space_id`, so every query joins
+ * pages and spaces and filters by workspace.
+ */
+export const pageLabels = pgTable(
+  "page_labels",
+  {
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    label: citext("label").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("page_labels_page_label_uq").on(t.pageId, t.label), index("page_labels_label_idx").on(t.label)],
+);

@@ -151,6 +151,23 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     }
     return null;
   }
+  if (type === "pageLink") {
+    // Only the target id is stored; its title is resolved at render time.
+    for (const key of Object.keys(attrs)) {
+      if (key !== "pageId") return `${label} contains an invalid page link`;
+    }
+    const pageId = attrs.pageId;
+    // Strict UUID shape: the loose `[0-9a-f-]{36}` form would accept 36 dashes.
+    if (typeof pageId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pageId)) {
+      return `${label} contains an invalid page link`;
+    }
+    return null;
+  }
+  if (type === "tocMacro" || type === "childPagesMacro") {
+    // Macros carry no attributes: everything they show is derived at render time.
+    if (Object.keys(attrs).length > 0) return `${label} contains an invalid macro`;
+    return null;
+  }
   if (type === "linkEmbed") {
     const url = attrs.url;
     if (typeof url !== "string" || url.length > 2048 || !/^https?:\/\/[^/]+/i.test(url) || /:\/\/(?:[^/?#]*@)/.test(url)) {
@@ -330,6 +347,8 @@ function checkNode(
   if ((type === "diagram" || type === "sketch") && !isPlainObject(value.attrs))
     return `${label} contains a ${type} that is not an attachment`;
   if ((type === "video" || type === "audio") && !isPlainObject(value.attrs)) return `${label} contains a ${type} that is not an attachment`;
+  // A page link without attrs has no target at all.
+  if (type === "pageLink" && !isPlainObject(value.attrs)) return `${label} contains an invalid page link`;
   // Marks are allowed (bolding a mention is normal) and checked separately by checkMarks.
   if (type === "mention" && (!isPlainObject(value.attrs) || value.content !== undefined)) {
     return `${label} contains an invalid mention`;

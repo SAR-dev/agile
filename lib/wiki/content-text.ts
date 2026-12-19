@@ -16,6 +16,8 @@ function inlineText(node: JsonNode): string {
     const { projectKey, number } = node.attrs ?? {};
     return typeof projectKey === "string" && typeof number === "number" ? `${projectKey}-${number}` : "";
   }
+  // A page link stores only an id; its title is resolved at render time and is not diffed.
+  if (node.type === "pageLink") return "";
   return (node.content ?? []).map(inlineText).join("");
 }
 
@@ -47,6 +49,10 @@ function renderBlock(node: JsonNode, lines: string[]): void {
       return;
     case "horizontalRule":
       lines.push("---");
+      return;
+    case "tocMacro":
+    case "childPagesMacro":
+      // Macros carry no text of their own: nothing to index or diff.
       return;
     default:
       // paragraph, heading, blockquote, codeBlock, and anything unknown

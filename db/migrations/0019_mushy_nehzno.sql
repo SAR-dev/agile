@@ -1,0 +1,1 @@
+ALTER TYPE "public"."star_target" ADD VALUE 'page';

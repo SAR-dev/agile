@@ -49,7 +49,7 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
   input: ["type", "disabled", "checked"],
   ol: ["start"],
   ul: ["data-type"],
-  li: ["data-checked", "data-type"],
+  li: ["data-checked", "data-type", "data-level"],
   th: ["colspan", "rowspan"],
   td: ["colspan", "rowspan"],
   div: ["data-panel", "class"],
@@ -92,6 +92,22 @@ function isSafeUrl(value: string): boolean {
 
 function sanitizeElement(element: Element, document: Document): void {
   const tag = element.tagName.toLowerCase();
+  if (tag === "a" && element.hasAttribute("data-page-link")) {
+    // Page links: only a well-formed target id survives, and the href the resolver
+    // wrote must stay a same-site wiki path. The visible label is plain text.
+    if (!ATTACHMENT_ID.test(element.getAttribute("data-page-id") ?? "")) {
+      sanitizeElementChildren(element, document);
+      element.replaceWith(...Array.from(element.childNodes));
+      return;
+    }
+    element.setAttribute("class", "wiki-page-link");
+    if (!/^\/w\/[^/]+\/wiki\/[^/]+\/[0-9a-fA-F-]{36}$/.test(element.getAttribute("href") ?? "")) element.removeAttribute("href");
+    const state = element.getAttribute("data-state");
+    if (!["ok", "archived", "restricted", "deleted", "missing"].includes(state ?? "")) element.removeAttribute("data-state");
+    keepOnlyAttributes(element, ["class", "data-page-link", "data-page-id", "data-state", "href"]);
+    sanitizeElementChildren(element, document);
+    return;
+  }
   if (tag === "mark") {
     // Highlight: keep one color, from data-color or the style, re-emitted as hex.
     // TipTap writes rgb() plus `color: inherit`, which must not be trusted verbatim.
@@ -158,6 +174,20 @@ function sanitizeElement(element: Element, document: Document): void {
       }
       element.setAttribute("class", "wiki-video");
       keepOnlyAttributes(element, ["class", "data-video", "data-attachment-id"]);
+      sanitizeElementChildren(element, document);
+      return;
+    }
+    if (element.hasAttribute("data-toc-macro")) {
+      // Table of contents: a plain list of in-page anchors, nothing else.
+      element.setAttribute("class", "wiki-toc");
+      keepOnlyAttributes(element, ["class", "data-toc-macro"]);
+      sanitizeElementChildren(element, document);
+      return;
+    }
+    if (element.hasAttribute("data-child-pages-macro")) {
+      // Child pages: a plain list of same-site page links.
+      element.setAttribute("class", "wiki-child-pages");
+      keepOnlyAttributes(element, ["class", "data-child-pages-macro"]);
       sanitizeElementChildren(element, document);
       return;
     }
@@ -268,6 +298,8 @@ function sanitizeElement(element: Element, document: Document): void {
   for (const attr of Array.from(element.attributes)) {
     const name = attr.name.toLowerCase();
     const isUrl = name === "href" || name === "src";
+    // Heading anchor ids are assigned by the renderer (slug of the text); keep only that shape.
+    if (name === "id" && /^h[1-6]$/.test(tag) && /^[\p{L}\p{N}-]{1,200}$/u.test(attr.value)) continue;
     if (name === "style") {
       // Only what TipTap writes: alignment on text blocks, a hex background on highlights.
       const align = /^\s*text-align\s*:\s*(left|center|right|justify)\s*;?\s*$/i.exec(attr.value)?.[1]?.toLowerCase();

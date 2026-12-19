@@ -6,6 +6,7 @@ import {
   Copy,
   History,
   Link2,
+  Link as LinkIcon,
   Lock,
   MessageSquare,
   MoreHorizontal,
@@ -13,6 +14,7 @@ import {
   Printer,
   RotateCcw,
   ShieldOff,
+  Star,
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
@@ -20,11 +22,13 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { toggleStarAction } from "@/app/actions/projects";
 import {
   archivePageAction,
   clearPageVerificationAction,
   duplicatePageAction,
   movePageAction,
+  moveTargetsAction,
   restorePageAction,
   setPageOwnerAction,
   setPagePermissionsAction,
@@ -44,7 +48,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -72,10 +75,11 @@ type PageActionsClientProps = {
   /** Page watch subscription (C3/F9). */
   watching: boolean;
   watchCount: number;
+  /** Starred pages (Phase 3). */
+  starred: boolean;
   inheritSpaceAccess: boolean;
   pagePermissions: PagePermissionView[];
   members: { id: string; name: string; email: string }[];
-  parents: { id: string; title: string }[];
 };
 
 export function PageActionsClient({
@@ -92,15 +96,16 @@ export function PageActionsClient({
   canClearVerification,
   watching: initialWatching,
   watchCount: initialWatchCount,
+  starred: initialStarred,
   inheritSpaceAccess,
   pagePermissions,
   members,
-  parents,
 }: PageActionsClientProps) {
   const router = useRouter();
   const t = useTranslations("wikiPage");
   const ts = useTranslations("wikiSpace");
   const terr = useTranslations("errors");
+  const tc = useTranslations("common");
   const [moveOpen, setMoveOpen] = React.useState(false);
   const [restrictOpen, setRestrictOpen] = React.useState(false);
   const [inherit, setInherit] = React.useState(inheritSpaceAccess);
@@ -115,10 +120,52 @@ export function PageActionsClient({
   const [watchBusy, setWatchBusy] = React.useState(false);
   const [watching, setWatching] = React.useState(initialWatching);
   const [watchCount, setWatchCount] = React.useState(initialWatchCount);
+  const [starred, setStarred] = React.useState(initialStarred);
+  const [starBusy, setStarBusy] = React.useState(false);
   const [targetParent, setTargetParent] = React.useState("none");
+  // Candidate parents load when the dialog opens: the page route no longer ships the whole tree for it.
+  const [parents, setParents] = React.useState<{ id: string; title: string }[] | null>(null);
   const [moving, setMoving] = React.useState(false);
   const [archiving, setArchiving] = React.useState(false);
   const base = `/w/${workspaceSlug}/wiki/${spaceKey}`;
+
+  const openMove = () => {
+    setMoveOpen(true);
+    if (parents) return;
+    void moveTargetsAction({ workspaceId, spaceKey, pageId }).then((result) => {
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        setMoveOpen(false);
+        return;
+      }
+      setParents(result.data);
+    });
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${base}/${pageId}`);
+      toast.success(tc("copied"));
+    } catch {
+      toast.error(tc("copyFailed"));
+    }
+  };
+
+  const toggleStar = async () => {
+    if (starBusy) return;
+    setStarBusy(true);
+    try {
+      const result = await toggleStarAction({ workspaceId, targetType: "page", targetId: pageId });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      setStarred(result.data.starred);
+      toast.success(result.data.starred ? t("pageStarred") : t("pageUnstarred"));
+    } finally {
+      setStarBusy(false);
+    }
+  };
 
   const movePage = async () => {
     setMoving(true);
@@ -287,28 +334,13 @@ export function PageActionsClient({
       />
       <Button
         variant="secondary"
-        onClick={() =>
-          document.getElementById("comments")?.scrollIntoView({
-            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-            block: "start",
-          })
-        }
-      >
-        <MessageSquare className="size-4" /> {t("comment")}
-      </Button>
-      <CopyButton value={`${base}/${pageId}`} label={t("copyPageLink")} iconOnly />
-      <Button
-        variant="secondary"
         size="icon"
-        aria-label={t("printPage")}
-        onClick={() => window.open(`${base}/${pageId}/print`, "_blank", "noopener")}
+        aria-label={starred ? t("unstarPage") : t("starPage")}
+        aria-pressed={starred}
+        disabled={starBusy}
+        onClick={() => void toggleStar()}
       >
-        <Printer className="size-4" />
-      </Button>
-      <Button asChild variant="secondary">
-        <Link href={`${base}/${pageId}/history`}>
-          <History className="size-4" /> {t("history")}
-        </Link>
+        <Star className={starred ? "size-4 fill-current text-primary" : "size-4"} />
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -317,8 +349,28 @@ export function PageActionsClient({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            onSelect={() =>
+              document.getElementById("comments")?.scrollIntoView({
+                behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+                block: "start",
+              })
+            }
+          >
+            <MessageSquare className="size-4" /> {t("comment")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => router.push(`${base}/${pageId}/history`)}>
+            <History className="size-4" /> {t("history")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => window.open(`${base}/${pageId}/print`, "_blank", "noopener")}>
+            <Printer className="size-4" /> {t("printPage")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void copyLink()}>
+            <LinkIcon className="size-4" /> {t("copyPageLink")}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           {canEdit ? (
-            <DropdownMenuItem onSelect={() => setMoveOpen(true)}>
+            <DropdownMenuItem onSelect={openMove}>
               <Link2 className="size-4" /> {t("movePageEllipsis")}
             </DropdownMenuItem>
           ) : null}
@@ -376,13 +428,13 @@ export function PageActionsClient({
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium">{t("parent")}</span>
-            <Select value={targetParent} disabled={moving} onValueChange={setTargetParent}>
+            <Select value={targetParent} disabled={moving || parents === null} onValueChange={setTargetParent}>
               <SelectTrigger aria-label={t("targetParentPage")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">{t("noParentTopLevel")}</SelectItem>
-                {parents.map((parent) => (
+                {(parents ?? []).map((parent) => (
                   <SelectItem key={parent.id} value={parent.id}>
                     {parent.title}
                   </SelectItem>
