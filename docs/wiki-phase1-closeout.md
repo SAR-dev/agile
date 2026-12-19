@@ -3,7 +3,7 @@
 Branch: `feat/wiki-space-shell` (from `wiki`). Plan: `docs/wiki-redesign-plan.md`, section 3, Phase 1.
 
 **Verified in this patch:** `pnpm biome ci .`, `pnpm tsc --noEmit` and `scripts/check-i18n.ts` pass.
-**Not run:** `pnpm vitest run`, `pnpm e2e`, screenshots, any browser check. Nothing below was exercised against a running app.
+**Verified in the closeout:** the full `pnpm vitest run` passes (233 files, 1802 tests, including the nav-tree unit/DB tests below), and the wiki e2e specs pass except two failures that also fail on the base commit in a dev-mode stack: the link-embed test (the app cannot fetch the test's loopback OG page) and `wiki-lifecycle` G2 (timing-flaky with two contexts). `SCREENSHOT_ONLY=/wiki pnpm screenshots` captured all 8 wiki routes at 200 for desktop and mobile; the `/edit` SSR fallback was fixed (media player blocks are dynamic imports) so the dev "1 Issue" badge is gone.
 
 ## Implemented (plan item -> where)
 
