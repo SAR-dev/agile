@@ -16,10 +16,13 @@ import {
   meetingAttendees,
   meetings,
   notifications,
+  pageBacklinks,
   pageComments,
   pageIssueRefs,
+  pageLabels,
   pages,
   pageVersions,
+  pagePermissions,
   projectComponents,
   projectReleases,
   projects,
@@ -1047,8 +1050,9 @@ async function seedMob(): Promise<string[]> {
 }
 
 /**
- * The ENG wiki space: a small page tree, one page with two versions and a
- * page-level comment, and a reference back to an ACME ticket.
+ * The ENG wiki space: a small page tree where every page has a version, one
+ * restricted page, labels, page links with their backlinks, and macros in the
+ * root content - the shape the redesigned wiki renders.
  */
 async function seedEngWiki(): Promise<void> {
   const spaceId = seedId("space:ENG");
@@ -1069,33 +1073,64 @@ async function seedEngWiki(): Promise<void> {
 
   const rootTitle = "Engineering handbook";
   const tree = [
-    { title: rootTitle, parent: null as string | null, text: "Start here: conventions, runbooks and on-call notes." },
-    { title: "Conventions", parent: rootTitle, text: "Branches are short, commits are conventional, docs change with the code." },
-    { title: "Runbooks", parent: rootTitle, text: "Checkout on-call: read the dashboard, then the payment runbook." },
-    { title: "Weekly sync agenda", parent: rootTitle, text: "Standing agenda for the checkout weekly." },
+    { title: rootTitle, parent: null as string | null, text: "Start here: conventions, runbooks and on-call notes.", labels: ["handbook", "onboarding"] },
+    { title: "Conventions", parent: rootTitle, text: "Branches are short, commits are conventional, docs change with the code.", labels: ["conventions"] },
+    { title: "Runbooks", parent: rootTitle, text: "Checkout on-call: read the dashboard, then the payment runbook.", labels: ["on-call"] },
+    { title: "Weekly sync agenda", parent: rootTitle, text: "Standing agenda for the checkout weekly.", labels: [] },
+    { title: "On-call rotation", parent: rootTitle, text: "Restricted to the on-call members.", labels: [], restricted: true },
   ];
+  const pageIdOf = (title: string) => seedId(`page:ENG:${title}`);
   const childRanks = ranks(tree.length - 1);
   for (const [index, item] of tree.entries()) {
-    const id = seedId(`page:ENG:${item.title}`);
+    const id = pageIdOf(item.title);
     await db
       .insert(pages)
       .values({
         id,
         spaceId,
-        parentId: item.parent ? seedId(`page:ENG:${item.parent}`) : null,
+        parentId: item.parent ? pageIdOf(item.parent) : null,
         title: item.title,
         rank: item.parent ? childRanks[index - 1] : rankBetween(null, null),
         contentText: item.text,
+        inheritSpaceAccess: !item.restricted,
         createdBy: owner,
       })
       .onConflictDoNothing();
+    if (item.labels.length > 0) {
+      await db
+        .insert(pageLabels)
+        .values(item.labels.map((label) => ({ pageId: id, label })))
+        .onConflictDoNothing();
+    }
+    if (item.restricted) {
+      await db.insert(pagePermissions).values({ pageId: id, userId: member, access: "view" }).onConflictDoNothing();
+    }
   }
 
-  // Two versions on the handbook root; the page points at the latest one.
-  const rootId = seedId(`page:ENG:${rootTitle}`);
+  // The root has two versions; every other page gets its first, so none opens empty.
+  const rootId = pageIdOf(rootTitle);
+  const rootContent = {
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "Start here: conventions, runbooks and on-call notes." }] },
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Conventions" }] },
+      { type: "paragraph", content: [{ type: "text", text: "Branches are short, commits are conventional, docs change with the code." }] },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "See also " },
+          { type: "pageLink", attrs: { pageId: pageIdOf("Conventions") } },
+          { type: "text", text: " for the details." },
+        ],
+      },
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "On this page" }] },
+      { type: "tocMacro" },
+      { type: "childPagesMacro" },
+    ],
+  };
   const versions = [
-    { number: 1, text: "Start here: conventions and runbooks." },
-    { number: 2, text: "Start here: conventions, runbooks and on-call notes." },
+    { number: 1, contentJson: doc("Start here: conventions and runbooks.") },
+    { number: 2, contentJson: rootContent },
   ];
   for (const version of versions) {
     await db
@@ -1105,7 +1140,7 @@ async function seedEngWiki(): Promise<void> {
         pageId: rootId,
         versionNumber: version.number,
         title: rootTitle,
-        contentJson: doc(version.text),
+        contentJson: version.contentJson,
         authorId: version.number === 1 ? owner : member,
         createdAt: daysAgo(30 - version.number * 10),
       })
@@ -1114,8 +1149,21 @@ async function seedEngWiki(): Promise<void> {
   const latestVersionId = seedId(`page-version:ENG:${versions.length}`);
   await db
     .update(pages)
-    .set({ currentVersionId: latestVersionId, contentText: versions[versions.length - 1]?.text ?? "" })
+    .set({ currentVersionId: latestVersionId, contentText: "Start here: conventions, runbooks and on-call notes." })
     .where(eq(pages.id, rootId));
+
+  // The root's page link makes Conventions list it under Linked from.
+  await db.insert(pageBacklinks).values({ sourcePageId: rootId, targetPageId: pageIdOf("Conventions") }).onConflictDoNothing();
+
+  for (const item of tree.filter((entry) => entry.parent !== null)) {
+    const id = pageIdOf(item.title);
+    const versionId = seedId(`page-version:ENG:${item.title}:1`);
+    await db
+      .insert(pageVersions)
+      .values({ id: versionId, pageId: id, versionNumber: 1, title: item.title, contentJson: doc(item.text), authorId: owner })
+      .onConflictDoNothing();
+    await db.update(pages).set({ currentVersionId: versionId }).where(eq(pages.id, id));
+  }
 
   await db
     .insert(pageComments)

@@ -8,6 +8,7 @@ import { pageComments, pageTemplates, pageVersions } from "@/db/schema/wiki";
 import { seed } from "@/db/seed";
 import { SEED_IDS, seedId } from "@/db/seed-ids";
 import { checkContentJson } from "@/lib/editor/validate-content";
+import { wikiContentJsonSchema } from "@/lib/wiki/schemas";
 import { resetTestDatabase } from "../factories/database";
 
 /**
@@ -150,15 +151,21 @@ describe("seed profiles", () => {
 
   it("every seeded rich-text document passes the content validator", async () => {
     await seed("demo");
-    const docs = [
+    const plainDocs = [
       ...(await db.select({ json: issues.descriptionJson }).from(issues)),
       ...(await db.select({ json: comments.bodyJson }).from(comments)),
-      ...(await db.select({ json: pageVersions.contentJson }).from(pageVersions)),
       ...(await db.select({ json: pageComments.bodyJson }).from(pageComments)),
+    ].filter((row) => row.json !== null && row.json !== undefined);
+    for (const [index, row] of plainDocs.entries()) {
+      expect(checkContentJson(row.json, { label: `doc ${index}` }), `doc ${index}`).toBeNull();
+    }
+    // Wiki documents additionally allow page links and macros.
+    const wikiDocs = [
+      ...(await db.select({ json: pageVersions.contentJson }).from(pageVersions)),
       ...(await db.select({ json: pageTemplates.contentJson }).from(pageTemplates)),
     ].filter((row) => row.json !== null && row.json !== undefined);
-    for (const [index, row] of docs.entries()) {
-      expect(checkContentJson(row.json, { label: `doc ${index}` }), `doc ${index}`).toBeNull();
+    for (const [index, row] of wikiDocs.entries()) {
+      expect(wikiContentJsonSchema.safeParse(row.json).success, `wiki doc ${index}`).toBe(true);
     }
   });
 });
