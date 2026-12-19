@@ -185,7 +185,7 @@ function ProfileForm({
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="profile-email">{t("email")}</Label>
-            <Input id="profile-email" value={user.email} readOnly />
+            <Input id="profile-email" value={user.email} disabled />
             <p className="text-xs text-muted-foreground">{t("emailReadOnly")}</p>
           </div>
           <div className="grid max-w-xs gap-1.5">
@@ -242,7 +242,7 @@ function ProfileForm({
               {timezoneError ?? ""}
             </p>
           </div>
-          <div className="flex justify-end">
+          <div className="flex justify-start">
             <Button type="submit" disabled={pending}>
               {t("saveProfile")}
             </Button>

@@ -8,6 +8,7 @@ import { Fragment } from "react";
 import { ProjectIcon } from "@/components/projects/project-icon";
 import { PROJECT_GROUP_LABEL_KEYS, type RailItem, type SidebarItem } from "@/components/shell/nav-items";
 import { NavProgress } from "@/components/shell/nav-progress";
+import { UserMenu } from "@/components/shell/user-menu";
 import { Button } from "@/components/ui/button";
 import { WorkspaceIcon } from "@/components/workspaces/workspace-icon";
 import type { ProjectIconData } from "@/lib/projects/icons";
@@ -15,13 +16,15 @@ import { cn } from "@/lib/utils";
 
 export type { RailItem, SidebarItem } from "@/components/shell/nav-items";
 
-/** 52px light rail: workspace tile on top, areas, then the workspace switcher at the bottom. */
+/** 52px light rail: workspace tile and account menu on top, areas, then the workspace switcher at the bottom. */
 export function Rail({
   workspaceId,
   workspaceInitials,
   workspaceIconKey,
   workspaceName,
   items,
+  user,
+  signedIn = true,
   workspaceHref = "/",
 }: {
   workspaceId?: string;
@@ -31,6 +34,9 @@ export function Rail({
   /** Accessible name of the tile; Home is its own rail item, so the tile is named after the workspace. */
   workspaceName: string;
   items: RailItem[];
+  /** Account menu, directly under the workspace tile; omitted in signed-out shells. */
+  user?: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
+  signedIn?: boolean;
   workspaceHref?: string;
 }) {
   const t = useTranslations("nav");
@@ -59,6 +65,7 @@ export function Rail({
       <Link href={workspaceHref} aria-label={workspaceName} title={workspaceName} className="mb-2.5 rounded-lg">
         <WorkspaceIcon workspaceId={workspaceId} initials={workspaceInitials} iconKey={workspaceIconKey} />
       </Link>
+      {signedIn && user ? <UserMenu user={user} /> : null}
       {items.filter((item) => !item.bottom).map(railLink)}
       <div className="flex-1" />
       {items.filter((item) => item.bottom).map(railLink)}
@@ -226,7 +233,7 @@ export function Topbar({
         </button>
       ) : null}
       {onCreate ? (
-        <Button size="default" onClick={onCreate} aria-label={t("createIssue")}>
+        <Button size="default" onClick={onCreate} aria-label={t("createIssue")} className="max-sm:size-8 max-sm:px-0">
           <Plus className="size-4" aria-hidden="true" />
           <span className="max-sm:sr-only">{t("createIssue")}</span>
         </Button>

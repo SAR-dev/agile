@@ -22,7 +22,6 @@ import {
   settingsNavFromPath,
   spaceKeyFromPath,
 } from "@/components/shell/shell-nav";
-import { UserMenu } from "@/components/shell/user-menu";
 import { type HomeViewCounts, homeViewFromParam, reportViewFromParam } from "@/lib/nav/views";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
 import { PROJECT_ICONS_CHANGED, PROJECT_NAV_CHANGED, type ProjectIconData } from "@/lib/projects/icons";
@@ -247,6 +246,8 @@ export function WorkspaceShell({
             workspaceIconKey={workspace.iconKey}
             workspaceName={workspace.name}
             items={railItems(t, workspace, section, unread, signedIn)}
+            user={user}
+            signedIn={signedIn}
             workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
           />
         }
@@ -270,13 +271,10 @@ export function WorkspaceShell({
             onSearch={workspace.slug ? openPalette : undefined}
             onCreate={workspace.slug ? openCreate : undefined}
             actions={
-              <>
-                <NotificationBell
-                  data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
-                  live={workspace.slug ? liveState : undefined}
-                />
-                {signedIn ? <UserMenu user={user} /> : null}
-              </>
+              <NotificationBell
+                data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
+                live={workspace.slug ? liveState : undefined}
+              />
             }
           />
         }
