@@ -2,16 +2,20 @@
 
 import { type Editor, type NodeViewProps, NodeViewWrapper, ReactNodeViewRenderer, useEditorState } from "@tiptap/react";
 import { Video } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { ScreenRecordButton } from "@/components/issues/screen-recorder";
-import { VideoBlock } from "@/components/issues/video-block";
 import { attachmentDownloadUrl, attachmentIdFromDownloadUrl, forceDownloadUrl } from "@/lib/attachments/urls";
 import { ToolButton } from "./tool-button";
 import { type VideoAttrs, VideoNodeBase } from "./video-node-base";
 
 export type { VideoAttrs };
+
+// Vidstack touches `window` while its module evaluates, which throws during SSR of the
+// editor route (the "1 Issue" dev badge); the player only ever renders in the browser.
+const VideoBlock = dynamic(() => import("@/components/issues/video-block").then((module) => module.VideoBlock), { ssr: false });
 
 /** Any `video/*` file is taken: formats the browser cannot play still upload and fall back to a download link. */
 export function isVideoFile(file: File): boolean {

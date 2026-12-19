@@ -87,6 +87,8 @@ export function useWikiEditor({
   const editor: Editor | null = useEditor(
     {
       editable,
+      // Already the default under Next.js (the editor is created after hydration); explicit so the dev console stays quiet.
+      immediatelyRender: false,
       extensions: [...editorExtensions(placeholder ?? te("placeholder")), DiagramStorageExtension, ...(extraExtensionsRef.current ?? [])],
       content: content ?? "",
       editorProps: {

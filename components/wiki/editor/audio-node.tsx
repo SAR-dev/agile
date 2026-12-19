@@ -2,16 +2,20 @@
 
 import { type Editor, type NodeViewProps, NodeViewWrapper, ReactNodeViewRenderer, useEditorState } from "@tiptap/react";
 import { Music } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { AudioBlock } from "@/components/issues/audio-block";
 import { AudioRecordButton } from "@/components/issues/audio-recorder";
 import { attachmentDownloadUrl, attachmentIdFromDownloadUrl, forceDownloadUrl } from "@/lib/attachments/urls";
 import { type AudioAttrs, AudioNodeBase } from "./audio-node-base";
 import { ToolButton } from "./tool-button";
 
 export type { AudioAttrs };
+
+// Vidstack touches `window` while its module evaluates, which throws during SSR of the
+// editor route (the "1 Issue" dev badge); the player only ever renders in the browser.
+const AudioBlock = dynamic(() => import("@/components/issues/audio-block").then((module) => module.AudioBlock), { ssr: false });
 
 /** Any `audio/*` file is taken: formats the browser cannot play still upload and fall back to a download link. */
 export function isAudioFile(file: File): boolean {
