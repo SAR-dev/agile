@@ -87,7 +87,7 @@ const PageMenuList = React.forwardRef<PageMenuHandle, PageMenuProps>(function Pa
 });
 
 /** `[[` followed by a title opens page search; choosing inserts a page link. */
-export function createPageLinkSuggestion(search: SearchPages) {
+export function createPageLinkSuggestion(search: SearchPages, onInsert?: (page: LinkablePage) => void) {
   return Extension.create({
     name: "pageLinkSuggestion",
 
@@ -100,11 +100,11 @@ export function createPageLinkSuggestion(search: SearchPages) {
           allowedPrefixes: [" ", "\n"],
           allow: ({ editor }) => !editor.isActive("codeBlock") && !editor.isActive("code"),
           items: async ({ query }) => {
-            const term = query.trim();
-            if (!term) return [];
-            return search(term).catch(() => []);
+            // A bare `[[` lists recently updated pages; typing narrows them.
+            return search(query.trim()).catch(() => []);
           },
           command: ({ editor, range, props: page }) => {
+            onInsert?.(page);
             editor
               .chain()
               .focus()

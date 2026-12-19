@@ -157,7 +157,10 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
       if (key !== "pageId") return `${label} contains an invalid page link`;
     }
     const pageId = attrs.pageId;
-    if (typeof pageId !== "string" || !/^[0-9a-fA-F-]{36}$/.test(pageId)) return `${label} contains an invalid page link`;
+    // Strict UUID shape: the loose `[0-9a-f-]{36}` form would accept 36 dashes.
+    if (typeof pageId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pageId)) {
+      return `${label} contains an invalid page link`;
+    }
     return null;
   }
   if (type === "linkEmbed") {

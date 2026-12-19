@@ -28,6 +28,23 @@ export function PagePicker({
   const [loading, setLoading] = React.useState(false);
   const [searchError, setSearchError] = React.useState<string | null>(null);
   const [retryNonce, setRetryNonce] = React.useState(0);
+  const listRef = React.useRef<HTMLDivElement>(null);
+
+  // Start fresh each time the dialog opens.
+  React.useEffect(() => {
+    if (!open) {
+      setQuery("");
+      setResults([]);
+    }
+  }, [open]);
+
+  const moveFocus = (from: Element | null, step: 1 | -1) => {
+    const items = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>("button[data-page-option]") ?? []);
+    const index = from ? items.indexOf(from as HTMLButtonElement) : -1;
+    const next = items[index + step];
+    if (next) next.focus();
+    else if (step === -1) (document.querySelector("[data-page-picker-input]") as HTMLElement | null)?.focus();
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: retryNonce is an intentional re-run trigger for the Retry button
   React.useEffect(() => {
@@ -70,11 +87,37 @@ export function PagePicker({
           autoFocus
           aria-label={te("pageLinkSearchPlaceholder")}
           placeholder={te("pageLinkSearchPlaceholder")}
+          data-page-picker-input=""
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === "Enter") {
+              const first = results[0];
+              if (first && !loading) {
+                event.preventDefault();
+                onPick(first);
+              }
+            } else if (event.key === "ArrowDown") {
+              event.preventDefault();
+              moveFocus(null, 1);
+            }
+          }}
         />
-        <div className="flex max-h-72 flex-col gap-1 overflow-y-auto" aria-busy={loading || undefined}>
-          {loading ? (
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: arrow keys move focus between the result buttons */}
+        <div
+          ref={listRef}
+          className="flex max-h-72 flex-col gap-1 overflow-y-auto"
+          aria-busy={loading || undefined}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              moveFocus(document.activeElement, event.key === "ArrowDown" ? 1 : -1);
+            }
+          }}
+        >
+          {/* Keep the previous results on screen while a new search runs, so the list does not flicker. */}
+          {loading && results.length === 0 ? (
             <span className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
               <Spinner /> {tc("loading")}
             </span>
@@ -97,8 +140,9 @@ export function PagePicker({
             <button
               key={page.id}
               type="button"
+              data-page-option=""
               onClick={() => onPick(page)}
-              className="flex h-9 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
+              className="flex h-9 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
             >
               <FileText className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{page.title}</span>

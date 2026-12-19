@@ -81,7 +81,7 @@ export function PageEditor({
   onSearchIssues,
   onSearchMembers,
   onSearchPages,
-  onPickPage,
+  onPickPage: onPickPageProp,
   onResolvePages,
   initialPageLinks,
   onFetchLinkEmbed,
@@ -105,6 +105,26 @@ export function PageEditor({
   // Resolved page links: the server sends the saved ones, inserts resolve through onResolvePages.
   const [pageTargets, setPageTargets] = React.useState<ReadonlyMap<string, PageLinkTarget>>(
     () => new Map(Object.entries(initialPageLinks ?? {})),
+  );
+  // A page picked from the picker or `[[` already has its title: show it at once instead of a placeholder until the batched resolve returns.
+  const rememberPage = React.useCallback((page: LinkablePage) => {
+    setPageTargets((previous) => {
+      if (previous.has(page.id)) return previous;
+      const next = new Map(previous);
+      next.set(page.id, { pageId: page.id, state: "ok", title: page.title, spaceKey: page.spaceKey, archived: false });
+      return next;
+    });
+  }, []);
+  const onPickPage = React.useMemo(
+    () =>
+      onPickPageProp
+        ? async () => {
+            const page = await onPickPageProp();
+            if (page) rememberPage(page);
+            return page;
+          }
+        : undefined,
+    [onPickPageProp, rememberPage],
   );
   const pageTargetsRef = React.useRef(pageTargets);
   pageTargetsRef.current = pageTargets;
@@ -166,8 +186,8 @@ export function PageEditor({
     [],
   );
   const pageLinkExtension = React.useMemo(
-    () => createPageLinkSuggestion((query) => searchPagesRef.current?.(query) ?? Promise.resolve([])),
-    [],
+    () => createPageLinkSuggestion((query) => searchPagesRef.current?.(query) ?? Promise.resolve([]), rememberPage),
+    [rememberPage],
   );
   const editor = useWikiEditor({
     editable,

@@ -608,6 +608,17 @@
         text-decoration-color: currentColor;
       }
 
+      &:focus-visible,
+      &.ProseMirror-selectednode {
+        outline: 2px solid var(--ring);
+        outline-offset: 1px;
+      }
+
+      /* No href (restricted, deleted, missing, or inside the editor): not clickable. */
+      &:not([href]) {
+        cursor: default;
+      }
+
       &[data-state="archived"] {
         color: var(--muted-foreground);
         font-style: italic;

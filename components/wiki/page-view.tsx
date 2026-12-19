@@ -365,8 +365,11 @@ export function PageViewClient(props: PageViewClientProps) {
           )}
 
           {backlinks.length ? (
-            <section className="flex flex-col gap-2">
-              <h2 className="text-base font-semibold">{t("linkedFrom")}</h2>
+            <section className="flex flex-col gap-2" aria-labelledby="page-linked-from">
+              <h2 id="page-linked-from" className="flex items-center gap-2 text-base font-semibold">
+                {t("linkedFrom")}
+                <span className="text-xs font-normal text-muted-foreground">{backlinks.length}</span>
+              </h2>
               <ul className="flex flex-col gap-2">
                 {backlinks.map((backlink) => (
                   <li key={backlink.id}>

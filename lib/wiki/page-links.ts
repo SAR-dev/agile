@@ -107,8 +107,15 @@ export async function resolvePageLinks(ctx: Ctx, workspaceId: string, ids: reado
 export type LinkablePage = { id: string; title: string; spaceKey: string };
 
 /** Rows considered before the ACL filter, and results returned after it. */
-const SEARCH_SCAN_LIMIT = 50;
+// The ACL runs after the query, so the scan window must be wide enough that
+// restricted pages cannot crowd every readable match out of the first rows.
+const SEARCH_SCAN_LIMIT = 200;
 const SEARCH_RESULT_LIMIT = 20;
+
+/** Escape LIKE wildcards so a title search for "100%" or "a_b" matches literally. */
+function likePattern(term: string): string {
+  return `%${term.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
 
 /**
  * Pages the caller may link to: live, non-archived pages of the workspace whose
@@ -130,7 +137,7 @@ export async function searchPagesForLink(ctx: Ctx, workspaceId: string, query: s
         eq(spaces.workspaceId, workspaceId),
         isNull(pages.deletedAt),
         isNull(pages.archivedAt),
-        term ? ilike(pages.title, `%${term}%`) : undefined,
+        term ? ilike(pages.title, likePattern(term)) : undefined,
       ),
     )
     .orderBy(desc(pages.updatedAt))
@@ -150,6 +157,18 @@ export async function listPageBacklinks(ctx: Ctx, workspaceId: string, spaceKey:
   assertCan(ctx, "page:view", { workspaceId, space: spaceResource(space, memberAccess) });
 
   const { spaceMembersJoin, pagePermissionsJoin } = accessJoins(ctx);
+  // The target must be a live page of this space that the caller may read, so a
+  // restricted page (or one from another space) never reveals who links to it.
+  const [target] = await db
+    .select({ ...accessColumns })
+    .from(pages)
+    .innerJoin(spaces, eq(spaces.id, pages.spaceId))
+    .leftJoin(spaceMembers, spaceMembersJoin)
+    .leftJoin(pagePermissions, pagePermissionsJoin)
+    .where(and(eq(pages.id, pageId), eq(pages.spaceId, space.id), eq(spaces.workspaceId, workspaceId)))
+    .limit(1);
+  if (!target || target.deletedAt || !canRead(ctx, workspaceId, target)) return [];
+
   const rows = await db
     .select({ ...accessColumns, spaceKey: spaces.key, createdAt: pageBacklinks.createdAt })
     .from(pageBacklinks)
