@@ -121,12 +121,7 @@ function fillToc(doc: Document, root: Element, entries: { id: string; title: str
   }
 }
 
-function fillChildPages(
-  doc: Document,
-  root: Element,
-  children: { id: string; title: string; href: string }[],
-  label?: string,
-): void {
+function fillChildPages(doc: Document, root: Element, children: { id: string; title: string; href: string }[], label?: string): void {
   for (const macro of Array.from(root.querySelectorAll("[data-child-pages-macro]"))) {
     macro.replaceChildren();
     if (label) {

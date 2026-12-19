@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkCommentJson } from "@/lib/comments/rich-text";
-import { type EditorJson } from "@/lib/editor/validate-content";
+import type { EditorJson } from "@/lib/editor/validate-content";
 import { pageLinkIdsFromJson, textFromJson } from "@/lib/wiki/content";
 import { jsonToPlainText } from "@/lib/wiki/content-text";
 import { mergeWikiDocs } from "@/lib/wiki/merge";

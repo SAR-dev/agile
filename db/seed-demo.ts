@@ -20,9 +20,9 @@ import {
   pageComments,
   pageIssueRefs,
   pageLabels,
+  pagePermissions,
   pages,
   pageVersions,
-  pagePermissions,
   projectComponents,
   projectReleases,
   projects,
@@ -1074,8 +1074,18 @@ async function seedEngWiki(): Promise<void> {
 
   const rootTitle = "Engineering handbook";
   const tree = [
-    { title: rootTitle, parent: null as string | null, text: "Start here: conventions, runbooks and on-call notes.", labels: ["handbook", "onboarding"] },
-    { title: "Conventions", parent: rootTitle, text: "Branches are short, commits are conventional, docs change with the code.", labels: ["conventions"] },
+    {
+      title: rootTitle,
+      parent: null as string | null,
+      text: "Start here: conventions, runbooks and on-call notes.",
+      labels: ["handbook", "onboarding"],
+    },
+    {
+      title: "Conventions",
+      parent: rootTitle,
+      text: "Branches are short, commits are conventional, docs change with the code.",
+      labels: ["conventions"],
+    },
     { title: "Runbooks", parent: rootTitle, text: "Checkout on-call: read the dashboard, then the payment runbook.", labels: ["on-call"] },
     { title: "Weekly sync agenda", parent: rootTitle, text: "Standing agenda for the checkout weekly.", labels: [] },
     { title: "On-call rotation", parent: rootTitle, text: "Restricted to the on-call members.", labels: [], restricted: true },
@@ -1156,7 +1166,10 @@ async function seedEngWiki(): Promise<void> {
   await db.insert(stars).values({ userId: owner, targetType: "page", targetId: rootId }).onConflictDoNothing();
 
   // The root's page link makes Conventions list it under Linked from.
-  await db.insert(pageBacklinks).values({ sourcePageId: rootId, targetPageId: pageIdOf("Conventions") }).onConflictDoNothing();
+  await db
+    .insert(pageBacklinks)
+    .values({ sourcePageId: rootId, targetPageId: pageIdOf("Conventions") })
+    .onConflictDoNothing();
 
   for (const item of tree.filter((entry) => entry.parent !== null)) {
     const id = pageIdOf(item.title);

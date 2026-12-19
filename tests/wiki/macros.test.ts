@@ -3,17 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { pages as pageTable } from "@/db/schema/wiki";
 import { checkCommentJson } from "@/lib/comments/rich-text";
-import { NotFoundError, ForbiddenError } from "@/lib/errors";
+import type { EditorJson } from "@/lib/editor/validate-content";
+import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
-import { type EditorJson } from "@/lib/editor/validate-content";
 import { jsonToPlainText } from "@/lib/wiki/content-text";
 import { listChildPages } from "@/lib/wiki/macros";
 import { mergeWikiDocs } from "@/lib/wiki/merge";
+import { setPagePermissions } from "@/lib/wiki/page-acl";
+import { createPage } from "@/lib/wiki/pages";
 import { renderWikiHtml } from "@/lib/wiki/render-html";
 import { wikiContentJsonSchema } from "@/lib/wiki/schemas";
-import { createPage } from "@/lib/wiki/pages";
 import { createSpace, setSpaceMember, updateSpace } from "@/lib/wiki/spaces";
-import { setPagePermissions } from "@/lib/wiki/page-acl";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -41,27 +41,29 @@ describe("macros in content", () => {
   });
 
   it("index no text and add no empty diff lines", () => {
-    expect(jsonToPlainText(doc({ type: "paragraph", content: [{ type: "text", text: "A" }] }, toc, childPages, { type: "paragraph", content: [{ type: "text", text: "B" }] }))).toBe(
-      "A\nB",
-    );
+    expect(
+      jsonToPlainText(
+        doc({ type: "paragraph", content: [{ type: "text", text: "A" }] }, toc, childPages, {
+          type: "paragraph",
+          content: [{ type: "text", text: "B" }],
+        }),
+      ),
+    ).toBe("A\nB");
   });
 
   it("keep the macro when both sides edit around it", () => {
-    const base = doc(
-      { type: "paragraph", content: [{ type: "text", text: "Intro" }] },
-      toc,
-      { type: "paragraph", content: [{ type: "text", text: "Outro" }] },
-    );
-    const current = doc(
-      { type: "paragraph", content: [{ type: "text", text: "Intro edited by them" }] },
-      toc,
-      { type: "paragraph", content: [{ type: "text", text: "Outro" }] },
-    );
-    const yours = doc(
-      { type: "paragraph", content: [{ type: "text", text: "Intro" }] },
-      toc,
-      { type: "paragraph", content: [{ type: "text", text: "Outro edited by me" }] },
-    );
+    const base = doc({ type: "paragraph", content: [{ type: "text", text: "Intro" }] }, toc, {
+      type: "paragraph",
+      content: [{ type: "text", text: "Outro" }],
+    });
+    const current = doc({ type: "paragraph", content: [{ type: "text", text: "Intro edited by them" }] }, toc, {
+      type: "paragraph",
+      content: [{ type: "text", text: "Outro" }],
+    });
+    const yours = doc({ type: "paragraph", content: [{ type: "text", text: "Intro" }] }, toc, {
+      type: "paragraph",
+      content: [{ type: "text", text: "Outro edited by me" }],
+    });
     const merged = mergeWikiDocs(base, current, yours);
     expect(merged.conflictBlocks).toBe(0);
     expect((merged.doc.content ?? []).some((node) => node.type === "tocMacro")).toBe(true);
@@ -94,7 +96,9 @@ describe("server-side rendering of the macros", () => {
   it("fills child pages with the provided list and nothing else", () => {
     const html = renderWikiHtml(content, {
       childPagesLabel: "Child pages",
-      childPages: [{ id: "5f0c6f0e-8a4a-4d3e-9c1b-2f7a9d8e4b10", title: "Child A", href: "/w/acme/wiki/ENG/5f0c6f0e-8a4a-4d3e-9c1b-2f7a9d8e4b10" }],
+      childPages: [
+        { id: "5f0c6f0e-8a4a-4d3e-9c1b-2f7a9d8e4b10", title: "Child A", href: "/w/acme/wiki/ENG/5f0c6f0e-8a4a-4d3e-9c1b-2f7a9d8e4b10" },
+      ],
     });
     expect(html).toContain('data-child-pages-macro=""');
     expect(html).toContain('href="/w/acme/wiki/ENG/5f0c6f0e-8a4a-4d3e-9c1b-2f7a9d8e4b10"');

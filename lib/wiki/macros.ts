@@ -18,12 +18,7 @@ export type ChildPage = { id: string; title: string };
  * Direct children of one page, ordered by rank, ACL-filtered. One workspace-
  * scoped query; the caller must already be able to read the parent.
  */
-export async function listChildPages(
-  ctx: Ctx,
-  workspaceId: string,
-  spaceKey: string,
-  pageId: string,
-): Promise<ChildPage[]> {
+export async function listChildPages(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<ChildPage[]> {
   const { s: space, memberAccess } = await loadSpace(ctx, workspaceId, spaceKey);
   assertCan(ctx, "page:view", { workspaceId, space: spaceResource(space, memberAccess) });
   // Rejects an id from another space or workspace before any child is read.
@@ -38,7 +33,5 @@ export async function listChildPages(
     .leftJoin(pagePermissions, pagePermissionsJoin)
     .where(and(eq(spaces.workspaceId, workspaceId), eq(pages.parentId, parent.id), isNull(pages.deletedAt)))
     .orderBy(asc(pages.rank));
-  return rows
-    .filter((row) => !row.archivedAt && canRead(ctx, workspaceId, row))
-    .map((row) => ({ id: row.id, title: row.title }));
+  return rows.filter((row) => !row.archivedAt && canRead(ctx, workspaceId, row)).map((row) => ({ id: row.id, title: row.title }));
 }
