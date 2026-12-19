@@ -19,6 +19,7 @@ function ReportFilterBar({
   types,
   people,
   initial,
+  view,
   onApply,
 }: {
   workspaceSlug: string;
@@ -26,6 +27,8 @@ function ReportFilterBar({
   types: Option[];
   people: Option[];
   initial: { project: string; type: string; assignee: string; from: string; to: string };
+  /** Current report view, kept in the URL when filters are applied. */
+  view?: string;
   /** Showcase-only: intercept the submit instead of navigating. */
   onApply?: (next: typeof initial) => void;
 }) {
@@ -51,6 +54,8 @@ function ReportFilterBar({
       return;
     }
     const params = new URLSearchParams();
+    // Keep the selected report: applying filters should not bounce back to the default view.
+    if (view) params.set("view", view);
     if (next.project) params.set("project", next.project);
     if (next.type) params.set("type", next.type);
     if (next.assignee) params.set("assignee", next.assignee);

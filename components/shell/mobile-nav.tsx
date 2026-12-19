@@ -63,6 +63,7 @@ export function MobileNav({ title, items, starred = [] }: { title: string; items
       {item.badge ? (
         <span className="ml-auto rounded-full bg-primary-subtle px-1.5 text-[10px] font-semibold text-primary-strong">{item.badge}</span>
       ) : null}
+      {item.dot ? <span className="ml-auto size-1.5 rounded-full bg-priority-high" /> : null}
       <NavProgress />
     </Link>
   );

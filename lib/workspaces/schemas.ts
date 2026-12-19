@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_PROJECT_ICON_UPLOAD_BYTES, PROJECT_ICON_PRESETS, presetOf } from "@/lib/projects/icons";
 
 export const searchMembersSchema = z.object({ workspaceId: z.uuid(), query: z.string().max(100).default("") });
 
@@ -13,13 +14,31 @@ export const workspaceSlugSchema = z
 export const updateWorkspaceSchema = z.object({
   slug: workspaceSlugSchema,
   name: z.string().min(1).max(80),
-  iconKey: z.string().max(200).nullable().optional(),
+  /** `preset:<name>` from the shared icon presets, or null for the initials tile. */
+  iconKey: z
+    .string()
+    .max(200)
+    .refine((key) => presetOf(key) !== null)
+    .nullable()
+    .optional(),
 });
 
 export const memberTargetSchema = z.object({
   slug: workspaceSlugSchema,
   userId: z.uuid(),
 });
+
+/** Workspace icon management (owner-only in the service): preset, upload request and confirm. */
+export const workspaceIconTargetSchema = z.object({ workspaceId: z.uuid() });
+
+export const setWorkspaceIconSchema = workspaceIconTargetSchema.extend({ preset: z.enum(PROJECT_ICON_PRESETS).nullable() });
+
+export const requestWorkspaceIconUploadSchema = workspaceIconTargetSchema.extend({
+  mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]),
+  sizeBytes: z.number().int().positive().max(MAX_PROJECT_ICON_UPLOAD_BYTES),
+});
+
+export const confirmWorkspaceIconUploadSchema = workspaceIconTargetSchema.extend({ storageKey: z.string().min(1).max(200) });
 
 export const changeRoleSchema = memberTargetSchema.extend({ role: roleSchema });
 

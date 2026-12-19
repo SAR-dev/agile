@@ -19,23 +19,26 @@ export function ShellSkeleton() {
   return (
     <div aria-busy="true" aria-live="polite" className="flex min-h-screen bg-background">
       <span className="sr-only">{t("loading")}</span>
-      <div
-        aria-hidden="true"
-        data-slot="shell-skeleton-rail"
-        className="flex w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5"
-      >
-        <Skeleton className="mb-2.5 size-8 rounded-lg" />
-        {RAIL_ITEMS.map((id) => (
-          <Skeleton key={id} className="size-[34px] rounded-lg" />
-        ))}
-        <div className="flex-1" />
-        <Skeleton className="size-[26px] rounded-full" />
+      <div className="sticky top-0 h-dvh shrink-0 self-start">
+        <div
+          aria-hidden="true"
+          data-slot="shell-skeleton-rail"
+          className="flex h-full w-[52px] flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5"
+        >
+          <Skeleton className="mb-2.5 size-8 rounded-lg" />
+          {RAIL_ITEMS.map((id) => (
+            <Skeleton key={id} className="size-[34px] rounded-lg" />
+          ))}
+          <div className="flex-1" />
+          <Skeleton className="size-[34px] rounded-lg" />
+          <Skeleton className="size-[26px] rounded-full" />
+        </div>
       </div>
-      <div className="hidden md:flex">
+      <div className="sticky top-0 hidden h-dvh self-start md:flex">
         <div
           aria-hidden="true"
           data-slot="shell-skeleton-sidebar"
-          className="flex w-[52px] shrink-0 flex-col items-center gap-0.5 border-r border-border bg-sidebar px-2 py-3.5 xl:w-[220px] xl:items-stretch xl:px-2.5"
+          className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 xl:w-[220px] xl:items-stretch xl:px-2.5"
         >
           <Skeleton className="mx-2 mb-2.5 hidden h-4 w-28 xl:block" />
           {SIDEBAR_ITEMS.map((id) => (
@@ -47,7 +50,7 @@ export function ShellSkeleton() {
         <div
           aria-hidden="true"
           data-slot="shell-skeleton-topbar"
-          className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3 md:gap-3 md:px-5"
+          className="sticky top-0 z-30 flex h-11 shrink-0 items-center gap-2 border-b border-border bg-background px-3 md:gap-3 md:px-5"
         >
           <Skeleton className="h-3 w-40" />
           <div className="flex-1" />

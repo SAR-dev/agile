@@ -22,12 +22,11 @@ import { isInDialog, isTypingTarget } from "@/lib/client/is-typing-target";
 import type { PaletteData } from "@/lib/search/service";
 import { goChordForKey, onOpenCreate, onOpenPalette, requestEdit } from "@/lib/shortcuts";
 import { runGoChord } from "./go-chords";
+import { buildPaletteActions } from "./palette-actions";
 
 type Props = {
   ws: string;
 };
-
-type PaletteAction = { id: string; label: string; hint?: string; run: () => void };
 
 const DEBOUNCE_MS = 150;
 const CHORD_TIMEOUT_MS = 1200;
@@ -225,123 +224,14 @@ export function CommandCenter({ ws }: Props) {
   }, [base, editRequest, goProject, paletteOpen, router, ws]);
 
   const needle = query.trim().toLowerCase();
-  const actions: PaletteAction[] = [
-    {
-      id: "new-issue",
-      label: t("newIssue"),
-      hint: "C",
-      run: () => {
-        setPaletteOpen(false);
-        setCreateOpen(true);
-      },
-    },
-    {
-      id: "board",
-      label: t("goToBoard"),
-      hint: "G B",
-      run: () => {
-        setPaletteOpen(false);
-        void goProject("board");
-      },
-    },
-    {
-      id: "backlog",
-      label: t("goToBacklog"),
-      run: () => {
-        setPaletteOpen(false);
-        void goProject("backlog");
-      },
-    },
-    {
-      id: "issues",
-      label: t("goToIssues"),
-      hint: "G I",
-      run: () => {
-        setPaletteOpen(false);
-        void goProject("issues");
-      },
-    },
-    {
-      id: "epics",
-      label: t("goToEpics"),
-      hint: "G E",
-      run: () => {
-        setPaletteOpen(false);
-        void goProject("epics");
-      },
-    },
-    {
-      id: "sprints",
-      label: t("goToSprints"),
-      hint: "G S",
-      run: () => {
-        setPaletteOpen(false);
-        void goProject("sprints");
-      },
-    },
-    {
-      id: "roadmap",
-      label: t("goToRoadmap"),
-      hint: "G R",
-      run: () => {
-        setPaletteOpen(false);
-        void goProject("roadmap");
-      },
-    },
-    {
-      id: "wiki",
-      label: t("goToWiki"),
-      hint: "G W",
-      run: () => {
-        setPaletteOpen(false);
-        router.push(`${base}/wiki`);
-      },
-    },
-    {
-      id: "search",
-      label: t("goToSearch"),
-      hint: "/",
-      run: () => {
-        setPaletteOpen(false);
-        router.push(`${base}/search`);
-      },
-    },
-    {
-      id: "dashboard",
-      label: t("goToDashboard"),
-      hint: "G D",
-      run: () => {
-        setPaletteOpen(false);
-        router.push(`${base}/dashboard`);
-      },
-    },
-    {
-      id: "notifications",
-      label: t("goToNotifications"),
-      hint: "G N",
-      run: () => {
-        setPaletteOpen(false);
-        router.push(`${base}/notifications`);
-      },
-    },
-    {
-      id: "projects",
-      label: t("goToProjects"),
-      run: () => {
-        setPaletteOpen(false);
-        router.push(`${base}/projects`);
-      },
-    },
-    {
-      id: "home",
-      label: t("goToHome"),
-      hint: "G H",
-      run: () => {
-        setPaletteOpen(false);
-        router.push(base);
-      },
-    },
-  ];
+  const actions = buildPaletteActions({
+    t,
+    base,
+    goProject: (suffix) => void goProject(suffix),
+    go: (path) => router.push(path),
+    closePalette: () => setPaletteOpen(false),
+    openCreate: () => setCreateOpen(true),
+  });
   const visibleActions = needle ? actions.filter((action) => action.label.toLowerCase().includes(needle)) : actions;
 
   return (

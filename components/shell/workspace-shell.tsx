@@ -1,11 +1,11 @@
 "use client";
 
 import { Folder } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { notificationBellAction } from "@/app/actions/notifications";
-import { projectNavAction, starredNavAction } from "@/app/actions/project-nav";
+import { notificationBellAction, notificationCountsAction } from "@/app/actions/notifications";
+import { homeNavAction, projectNavAction, starredNavAction } from "@/app/actions/project-nav";
 import { NotificationBell, type NotificationBellData } from "@/components/notifications/notification-bell";
 import { useNotificationStream } from "@/components/notifications/use-notification-stream";
 import { ProjectIcon } from "@/components/projects/project-icon";
@@ -13,16 +13,18 @@ import { AppShell, Rail, Sidebar, Topbar } from "@/components/shell/app-shell";
 import { CommandCenter } from "@/components/shell/command-center";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import { railItems, type ShellWorkspace, type SidebarItem, sidebarFor } from "@/components/shell/nav-items";
-import { ProjectSwitcher, type SwitcherProject } from "@/components/shell/project-switcher";
 import {
   accountPageFromPath,
   adminPageFromPath,
+  notificationFilterFromParam,
   projectKeyFromPath,
   sectionFromPath,
   settingsNavFromPath,
   spaceKeyFromPath,
 } from "@/components/shell/shell-nav";
-import { SignOutButton } from "@/components/shell/sign-out-button";
+import { UserMenu } from "@/components/shell/user-menu";
+import { type HomeViewCounts, homeViewFromParam, reportViewFromParam } from "@/lib/nav/views";
+import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
 import { PROJECT_ICONS_CHANGED, PROJECT_NAV_CHANGED, type ProjectIconData } from "@/lib/projects/icons";
 import { openCreate, openPalette } from "@/lib/shortcuts";
 
@@ -68,12 +70,13 @@ export function WorkspaceShell({
   signedIn = Boolean(workspace.slug),
 }: {
   workspace: ShellWorkspace;
-  user: { id: string; name: string; avatarUrl?: string | null };
+  user: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
   children: React.ReactNode;
   /** Slug-less shells (admin, account) pass this explicitly; signed-out guests hide sign-out. */
   signedIn?: boolean;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const t = useTranslations("nav");
   const section = sectionFromPath(pathname);
   const projectKey = projectKeyFromPath(pathname);
@@ -81,13 +84,22 @@ export function WorkspaceShell({
   const accountPage = accountPageFromPath(pathname);
   const settingsItem = settingsNavFromPath(pathname);
   const adminPage = adminPageFromPath(pathname);
+  const onNotifications = section === "notifications";
+  const notificationFilter = notificationFilterFromParam(searchParams.get("filter"));
+  const onHome = section === "home" || section === "dashboard";
+  const homeView = homeViewFromParam(searchParams.get("view"));
+  const reportView = reportViewFromParam(searchParams.get("view"));
+  // Report filters survive switching report; `view` itself is replaced by the sidebar link.
+  const reportQuery = new URLSearchParams([...searchParams.entries()].filter(([key]) => key !== "view")).toString();
 
   const [breadcrumb, setBreadcrumbState] = React.useState<string[]>([workspace.name]);
   const [starred, setStarred] = React.useState<SidebarItem[]>([]);
   const [icons, setIcons] = React.useState<ProjectIconData[]>([]);
-  const [switcherProjects, setSwitcherProjects] = React.useState<SwitcherProject[]>([]);
+  const [projectNames, setProjectNames] = React.useState<Record<string, string>>({});
   const [bell, setBell] = React.useState<NotificationBellData | null>(null);
   const [projectNav, setProjectNav] = React.useState<ProjectNavData | null>(null);
+  const [notificationCounts, setNotificationCounts] = React.useState<{ unread: number; mentions: number; snoozed: number } | undefined>();
+  const [homeCounts, setHomeCounts] = React.useState<HomeViewCounts | undefined>();
 
   const setBreadcrumb = React.useCallback((items: string[]) => {
     setBreadcrumbState((prev) => (prev.join("\u0000") === items.join("\u0000") ? prev : items));
@@ -104,7 +116,14 @@ export function WorkspaceShell({
         if (result.ok) setBell(result.data);
       })
       .catch(() => undefined);
-  }, [workspace.slug]);
+    // The Notifications filters show counts, so they refresh with the bell (SSE push or poll).
+    if (!onNotifications) return;
+    void notificationCountsAction({ ws: workspace.slug })
+      .then((result) => {
+        if (result.ok) setNotificationCounts(result.data);
+      })
+      .catch(() => undefined);
+  }, [workspace.slug, onNotifications]);
 
   // Sidebar STARRED section and the top-bar bell load after the shell paints so a slow
   // action never delays first render. Empty slug = signed-out account page: no queries.
@@ -120,21 +139,37 @@ export function WorkspaceShell({
             result.data.items.map((item) => ({ id: item.id, label: item.label, href: item.href, project: item.project, active: false })),
           );
           setIcons(result.data.icons);
-          setSwitcherProjects(result.data.projects);
+          setProjectNames(result.data.names);
         })
         .catch(() => undefined);
     loadNav();
     window.addEventListener(PROJECT_ICONS_CHANGED, loadNav);
     loadBell();
+    window.addEventListener(NOTIFICATIONS_CHANGED, loadBell);
     const poll = window.setInterval(loadBell, 60_000);
     return () => {
       cancelled = true;
       window.clearInterval(poll);
+      window.removeEventListener(NOTIFICATIONS_CHANGED, loadBell);
       window.removeEventListener(PROJECT_ICONS_CHANGED, loadNav);
     };
   }, [workspace.slug, loadBell]);
 
   const liveState = useNotificationStream(loadBell, Boolean(workspace.slug));
+
+  // Home view badges load after first paint, like the bell and project counts.
+  React.useEffect(() => {
+    if (!workspace.slug || !onHome) return;
+    let cancelled = false;
+    void homeNavAction({ ws: workspace.slug })
+      .then((result) => {
+        if (!cancelled && result.ok) setHomeCounts(result.data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [workspace.slug, onHome]);
 
   // Triage is only a sidebar destination when the project enables it. Cached per project, so
   // returning to one is instant; the settings form fires PROJECT_NAV_CHANGED to force a reload.
@@ -181,6 +216,12 @@ export function WorkspaceShell({
     accountPage,
     settingsItem,
     adminPage,
+    notificationFilter,
+    notificationCounts,
+    homeView,
+    homeCounts,
+    reportView,
+    reportQuery,
   });
   const unread = (bell?.unreadCount ?? 0) > 0;
   const currentProject = icons.find((icon) => icon.projectKey === projectKey);
@@ -193,39 +234,39 @@ export function WorkspaceShell({
       : Boolean(spaceKey) && item.href === `/w/${workspace.slug}/wiki/${spaceKey}`,
   }));
 
+  // The workspace is already named by the rail tile, so the top bar starts at the project (or page).
+  const trail = workspace.slug && breadcrumb[0] === workspace.name ? breadcrumb.slice(1) : breadcrumb;
+
   return (
     <ShellContext.Provider value={store}>
       <AppShell
         rail={
           <Rail
+            workspaceId={workspace.id}
             workspaceInitials={workspace.initials}
+            workspaceIconKey={workspace.iconKey}
             workspaceName={workspace.name}
             items={railItems(t, workspace, section, unread, signedIn)}
-            user={user}
-            accountActive={section === "account"}
             workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
           />
         }
         sidebar={
-          <Sidebar
-            title={sidebar.title}
-            titleKey={sidebar.titleKey}
-            titleIcon={sidebar.titleKey && currentProject ? <ProjectIcon {...currentProject} /> : null}
-            titleMenu={
-              projectKey && switcherProjects.length ? (
-                <ProjectSwitcher workspaceSlug={workspace.slug} currentKey={projectKey} projects={switcherProjects} />
-              ) : undefined
-            }
-            items={sidebar.items}
-            starred={starredItems}
-          />
+          sidebar ? (
+            <Sidebar
+              title={sidebar.titleKey ? (projectNames[sidebar.titleKey] ?? sidebar.titleKey) : sidebar.title}
+              titleKey={sidebar.titleKey}
+              titleIcon={sidebar.titleKey && currentProject ? <ProjectIcon {...currentProject} className="size-4 shrink-0" /> : null}
+              items={sidebar.items}
+              starred={starredItems}
+            />
+          ) : null
         }
-        mobileNav={<MobileNav title={sidebar.title} items={sidebar.items} starred={starredItems} />}
+        mobileNav={sidebar ? <MobileNav title={sidebar.title} items={sidebar.items} starred={starredItems} /> : null}
         topbar={
           <Topbar
-            breadcrumb={breadcrumb}
+            breadcrumb={trail}
             breadcrumbProject={currentProject}
-            homeHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
+            homeHref={workspace.slug ? undefined : "/"}
             onSearch={workspace.slug ? openPalette : undefined}
             onCreate={workspace.slug ? openCreate : undefined}
             actions={
@@ -234,7 +275,7 @@ export function WorkspaceShell({
                   data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
                   live={workspace.slug ? liveState : undefined}
                 />
-                {signedIn ? <SignOutButton /> : null}
+                {signedIn ? <UserMenu user={user} /> : null}
               </>
             }
           />

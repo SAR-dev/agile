@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
+import * as React from "react";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import * as notificationService from "@/lib/notifications/service";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -82,7 +83,9 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, t("title")]} />
-      <NotificationsClient items={items} workspaceId={workspace.id} />
+      <React.Suspense fallback={null}>
+        <NotificationsClient items={items} workspaceId={workspace.id} />
+      </React.Suspense>
     </>
   );
 }

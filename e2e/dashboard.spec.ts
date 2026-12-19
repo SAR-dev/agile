@@ -10,11 +10,17 @@ test("D14: the dashboard URL redirects to Home, which carries its widgets, and s
   await page.goto("/w/demo/dashboard");
   await page.waitForLoadState("networkidle");
   await expect(page).toHaveURL(/\/w\/demo$/);
-  // Home already owns assigned issues and active sprints; the dashboard's feed and saved views moved here.
+  // Home shows one view at a time; the sidebar picks it. Assigned is the default.
+  const aside = page.locator("aside");
   await expect(page.getByRole("heading", { name: "Assigned to me" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Active sprints" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Recent activity" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Saved views" })).toBeVisible();
+  for (const [entry, heading] of [
+    ["Active sprints", "Active sprints"],
+    ["Activity", "Recent activity"],
+    ["Saved views", "Saved views"],
+  ] as const) {
+    await aside.getByRole("link", { name: entry }).click();
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+  }
 
   await page.goto("/w/demo/p/DEMO/sprints");
   await page.waitForLoadState("networkidle");
@@ -49,7 +55,10 @@ test("home widgets show assigned, watching and mentioned issues", async ({ page,
 
   await gotoReady(page, `/w/demo?fresh=${stamp}`);
   const section = (title: string) => page.locator('[data-slot="home-section-card"]', { has: page.getByRole("heading", { name: title }) });
+  const aside = page.locator("aside");
   await expect(section("Assigned to me")).toContainText(assignedTitle);
+  await aside.getByRole("link", { name: "Watching" }).click();
   await expect(section("Watching")).toContainText(watchingTitle);
+  await aside.getByRole("link", { name: "Mentions and replies" }).click();
   await expect(section("Mentions and replies")).toContainText(mentionedTitle);
 });

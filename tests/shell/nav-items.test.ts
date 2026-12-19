@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { isProjectSection, PROJECT_GROUP_LABEL_KEYS, railItems, type SidebarInput, sidebarFor } from "@/components/shell/nav-items";
-import type { AdminPage, FrameSection } from "@/components/shell/shell-nav";
+import { type AdminPage, type FrameSection, notificationFilterFromParam } from "@/components/shell/shell-nav";
 import en from "@/messages/en.json";
 import ja from "@/messages/ja.json";
 
 const SECTIONS: FrameSection[] = [
   "home",
   "dashboard",
+  "reports",
   "projects",
   "search",
   "notifications",
@@ -33,6 +34,10 @@ const SECTIONS: FrameSection[] = [
   "admin",
 ];
 
+/** Areas with no sidebar of their own: the page gets the full width (sections 4 and 7 of sidenav-rework.md). */
+const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search"];
+const WITH_SIDEBAR = SECTIONS.filter((section) => !NO_SIDEBAR.includes(section));
+
 /** Throws on a missing key, so a typo or a catalog gap fails the test instead of rendering the key. */
 const tFor = (messages: { nav: Record<string, string> }) => (key: string) => {
   const value = messages.nav[key];
@@ -43,7 +48,7 @@ const t = tFor(en);
 
 const workspace = { slug: "acme", name: "Acme", initials: "AC" };
 
-function sidebar(section: FrameSection, extra: Partial<SidebarInput> = {}) {
+function sidebarOrNull(section: FrameSection, extra: Partial<SidebarInput> = {}) {
   return sidebarFor({
     t,
     workspace,
@@ -56,6 +61,12 @@ function sidebar(section: FrameSection, extra: Partial<SidebarInput> = {}) {
     adminPage: "overview" as AdminPage,
     ...extra,
   });
+}
+
+function sidebar(section: FrameSection, extra: Partial<SidebarInput> = {}) {
+  const result = sidebarOrNull(section, extra);
+  if (!result) throw new Error(`${section} has no sidebar`);
+  return result;
 }
 
 describe("railItems", () => {
@@ -92,6 +103,27 @@ describe("railItems", () => {
     expect(railItems(t, empty, "account", false, true).map((item) => item.id)).toEqual(["workspaces"]);
   });
 
+  it("puts the workspace switcher last, flagged for the bottom of the rail, linking to the workspace list", () => {
+    for (const section of SECTIONS.filter((s) => s !== "admin")) {
+      const items = railItems(t, workspace, section, false);
+      const bottom = items.filter((item) => item.bottom);
+      expect(
+        bottom.map((item) => item.id),
+        section,
+      ).toEqual(["workspaces"]);
+      expect(items.at(-1)?.id, section).toBe("workspaces");
+      expect(bottom[0]?.href).toBe("/w");
+      expect(bottom[0]?.label).toBe("Switch workspace");
+    }
+  });
+
+  it("puts Reports between Projects and Wiki, active only on the reports section", () => {
+    const ids = railItems(t, workspace, "home", false).map((item) => item.id);
+    expect(ids.indexOf("reports")).toBe(ids.indexOf("projects") + 1);
+    expect(ids.indexOf("wiki")).toBe(ids.indexOf("reports") + 1);
+    expect(railItems(t, workspace, "reports", false).find((item) => item.active)?.id).toBe("reports");
+  });
+
   it("shows the unread dot only on notifications", () => {
     const dots = railItems(t, workspace, "home", true).filter((item) => item.dot);
     expect(dots.map((item) => item.id)).toEqual(["notifications"]);
@@ -104,9 +136,18 @@ describe("railItems", () => {
   });
 });
 
+describe("notificationFilterFromParam", () => {
+  it("accepts the known filters and falls back to all", () => {
+    expect(notificationFilterFromParam("unread")).toBe("unread");
+    expect(notificationFilterFromParam("archived")).toBe("archived");
+    expect(notificationFilterFromParam("nope")).toBe("all");
+    expect(notificationFilterFromParam(null)).toBe("all");
+  });
+});
+
 describe("sidebarFor", () => {
   it("gives every item an icon (no first-letter fallback) and a unique id", () => {
-    for (const section of SECTIONS) {
+    for (const section of WITH_SIDEBAR) {
       const { items } = sidebar(section);
       expect(items.length, section).toBeGreaterThan(0);
       for (const item of items) expect(item.icon, `${section}/${item.id}`).toBeDefined();
@@ -115,7 +156,7 @@ describe("sidebarFor", () => {
   });
 
   it("never reuses one icon for two entries of the same sidebar", () => {
-    for (const section of SECTIONS) {
+    for (const section of WITH_SIDEBAR) {
       const icons = sidebar(section).items.map((item) => item.icon);
       expect(new Set(icons).size, section).toBe(icons.length);
     }
@@ -135,8 +176,8 @@ describe("sidebarFor", () => {
     }
   });
 
-  it("keeps the back arrow out of the translated label", () => {
-    for (const messages of [en, ja]) expect(messages.nav.backToWorkspace).not.toMatch(/[←→]/);
+  it("has no back-to-workspace entry in the settings sidebar", () => {
+    expect(sidebar("settings").items.some((item) => item.id === "workspace")).toBe(false);
   });
 
   it("lists the full project and settings navigation", () => {
@@ -157,7 +198,6 @@ describe("sidebarFor", () => {
       "project-settings",
     ]);
     expect(sidebar("settings").items.map((item) => item.id)).toEqual([
-      "workspace",
       "general",
       "members",
       "invites",
@@ -237,9 +277,56 @@ describe("sidebarFor", () => {
     expect(reports?.href).toBe("/w/acme/reports?project=ENG");
   });
 
-  it("does not repeat search, notifications or settings in the workspace sidebar", () => {
-    const ids = sidebar("home").items.map((item) => item.id);
-    expect(ids).toEqual(["home", "reports", "projects"]);
+  it("lists Home views and grouped Reports with one active item each", () => {
+    const home = sidebar("home");
+    expect(home.items.map((item) => item.id)).toEqual([
+      "assigned",
+      "watching",
+      "mentions",
+      "sprints",
+      "recent",
+      "starred",
+      "activity",
+      "saved",
+    ]);
+    expect(home.items.filter((item) => item.active).map((item) => item.id)).toEqual(["assigned"]);
+
+    const reports = sidebar("reports");
+    expect(reports.items.filter((item) => item.active).map((item) => item.id)).toEqual(["report:aging"]);
+    expect([...new Set(reports.items.map((item) => item.group))]).toEqual(["flow", "team", "plan"]);
+  });
+
+  it("has no sidebar for Dashboard, Projects and Search (no shared fallback list)", () => {
+    for (const section of NO_SIDEBAR) expect(sidebarOrNull(section), section).toBeNull();
+    for (const section of WITH_SIDEBAR) expect(sidebarOrNull(section), section).not.toBeNull();
+  });
+
+  it("lists the Notifications filters, linkable and with one active item", () => {
+    const items = sidebar("notifications").items;
+    expect(items.map((item) => item.id)).toEqual(["all", "unread", "mentions", "snoozed", "archived"]);
+    expect(items.map((item) => item.href)).toEqual([
+      "/w/acme/notifications",
+      "/w/acme/notifications?filter=unread",
+      "/w/acme/notifications?filter=mentions",
+      "/w/acme/notifications?filter=snoozed",
+      "/w/acme/notifications?filter=archived",
+    ]);
+    expect(items.filter((item) => item.active).map((item) => item.id)).toEqual(["all"]);
+    expect(
+      sidebar("notifications", { notificationFilter: "mentions" })
+        .items.filter((item) => item.active)
+        .map((item) => item.id),
+    ).toEqual(["mentions"]);
+  });
+
+  it("badges the Notifications filters with counts and hides zero counts", () => {
+    const items = sidebar("notifications", { notificationCounts: { unread: 4, mentions: 0, snoozed: 2 } }).items;
+    const badge = (id: string) => items.find((item) => item.id === id)?.badge;
+    expect(badge("unread")).toBe(4);
+    expect(badge("mentions")).toBe(0);
+    expect(badge("snoozed")).toBe(2);
+    expect(badge("all")).toBeUndefined();
+    expect(badge("archived")).toBeUndefined();
   });
 
   it("does not add a wiki search link that points at the global search page", () => {

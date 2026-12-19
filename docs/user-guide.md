@@ -76,15 +76,22 @@ deliberately does not reveal who has an account.
 After signing in you return to where you left off: the last project you
 opened, or else the last workspace you visited. If you belong to exactly one
 workspace, the workspace picker (`/w`) is skipped entirely. The picker is
-still reachable from the **Workspaces** rail item to switch somewhere else.
+still reachable from the **Switch workspace** icon at the bottom of the rail to switch somewhere else.
 
 ## Finding your way around
 
-The left rail holds the global areas: Workspaces, Home, Projects, Wiki,
-Notifications, Search and Settings, plus your
-avatar at the bottom (account). Admins also reach **System admin**. Exactly one
+The left rail holds the global areas: Home, Projects, Reports, Wiki,
+Notifications, Search and Settings. At the bottom is the **Switch workspace**
+icon (opens the workspace list). Admins also reach **System admin**. Exactly one
 rail item is highlighted for the page you are on. The second sidebar is
-specific to the area: Home, Reports and Projects for the workspace; inside a
+specific to the area. Home lists its views (Assigned to me, Watching, Mentions
+and replies, Active sprints, Recent, Starred, Activity, Saved views) with counts,
+and Reports lists the reports grouped Flow / Team / Plan; each page shows one
+view at a time, chosen in the sidebar and kept in the URL (`?view=`), so every
+view is linkable. Projects and Search have no sidebar yet (the page uses the full
+width); Notifications lists its filters (All, Unread, Mentions,
+Snoozed, Archived) with counts, and the chosen filter is in the URL
+(`?filter=mentions`). Inside a
 project it starts with **Overview**, then **Work** (Board, Backlog, Issues,
 Triage), **Plan** (Epics, Sprints, Roadmap, Releases, Calendar), **Team**
 (Meetings, Docs) and **Insights** (Reports, Baselines), with Project settings
@@ -95,8 +102,14 @@ space; the settings, account and admin pages have their own groups. Starred
 projects and spaces appear under it (and as tabs on phones), and the entry for
 the page you are on is highlighted.
 Every sidebar entry has an icon, also when the sidebar is collapsed to icons
-(768 to 1279px). The top bar has breadcrumbs, search (`⌘K`), **+ Create**, the
-notification bell and **Sign out**.
+(768 to 1279px). The rail, the sidebar and the top bar stay fixed while the page
+scrolls; a long sidebar scrolls inside itself. The top bar has breadcrumbs (they
+start at the project or page, because the rail tile already names the workspace),
+search (`⌘K`), **+ Create**, the notification bell and the account menu (your
+avatar: Profile, Account settings, Log out). In a project the
+sidebar heading is the project name; to switch project use **Projects** in the
+rail, the Starred list or `⌘K`. The rail also has **Reports** between Projects
+and Wiki.
 
 Useful keys: `C` create an issue, `/` or `⌘K` search, `G O` overview, `G B` board, `G I`
 issues, `G W` wiki, `G H` home, `G D` home (dashboard alias), `G E` epics, `G S` sprints,
@@ -376,8 +389,9 @@ The bell shows unread notifications and links to the inbox; mentions,
 assignments, replies and status changes generate notifications. Under
 **Account → Notifications** you choose which events arrive in-app and by
 email, set a daily digest (batched once a day at 08:00 in your timezone).
-Under **Settings** (owners only) you rename the workspace and manage members,
-invites and storage; other members see the workspace name but cannot edit it.
+Under **Settings** (owners only) you rename the workspace, pick its icon (one of the
+preset glyphs, or **Use initials**; it is the tile at the top of the rail) and manage members,
+invites and storage; other members see the workspace name and icon but cannot edit them.
 **Account → Profile** holds your name and avatar. See
 [`notifications.md`](notifications.md) for exactly what triggers a
 notification and how the bell stays up to date.

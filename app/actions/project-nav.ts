@@ -3,12 +3,16 @@
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { countIssues } from "@/lib/issues/read-model";
+import { listSavedFilters } from "@/lib/issues/saved-filters";
+import type { HomeViewCounts } from "@/lib/nav/views";
+import { filterCounts } from "@/lib/notifications/service";
 import { can } from "@/lib/permissions/can";
 import { listProjectSpaces, setSpaceProject } from "@/lib/projects/docs";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { setProjectSpaceSchema } from "@/lib/projects/schemas";
 import * as service from "@/lib/projects/service";
 import { getScoped, starredNavRows } from "@/lib/projects/service";
+import { listActiveForWorkspace } from "@/lib/sprints/queries";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
@@ -29,8 +33,8 @@ export async function starredNavAction(input: unknown): Promise<
     items: { id: string; label: string; href: string; kind: "project" | "space"; project?: ProjectIconData }[];
     /** Every visible project, for the sidebar title and breadcrumb icons. */
     icons: ProjectIconData[];
-    /** Open projects the caller can view, for the sidebar's project switcher. */
-    projects: { id: string; key: string; name: string; iconKey: string | null; starred: boolean }[];
+    /** Project name by key for every project the caller can view, for the project sidebar header. */
+    names: Record<string, string>;
   }>
 > {
   return runAction(async () => {
@@ -39,7 +43,6 @@ export async function starredNavAction(input: unknown): Promise<
     const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
     const { projects, spaces } = await starredNavRows(ctx.userId, workspace.id);
     const visibleProjects = projects.filter((project) => can(ctx, "project:view", { workspaceId: workspace.id, projectId: project.id }));
-    const starredIds = new Set(visibleProjects.map((project) => project.id));
     const accessibleSpaceIds = new Set(
       (await listSpaces(ctx, workspace.id)).filter((space) => space.access !== "none").map((space) => space.id),
     );
@@ -50,18 +53,14 @@ export async function starredNavAction(input: unknown): Promise<
       projectKey: project.key,
       iconKey: project.iconKey,
     }));
-    const switcherProjects = allProjects
-      .filter((project) => !project.archivedAt && can(ctx, "project:view", { workspaceId: workspace.id, projectId: project.id }))
-      .map((project) => ({
-        id: project.id,
-        key: project.key,
-        name: project.name,
-        iconKey: project.iconKey,
-        starred: starredIds.has(project.id),
-      }));
+    const names = Object.fromEntries(
+      allProjects
+        .filter((project) => can(ctx, "project:view", { workspaceId: workspace.id, projectId: project.id }))
+        .map((project) => [project.key, project.name]),
+    );
     return {
       icons,
-      projects: switcherProjects,
+      names,
       items: [
         ...visibleProjects.map((project) => ({
           id: `project:${project.id}`,
@@ -113,5 +112,32 @@ export async function setProjectSpaceAction(input: unknown): Promise<ActionResul
     const space = await setSpaceProject(ctx, data.workspaceId, data.projectKey, data.spaceId, data.linked);
     refreshWorkspacePages();
     return space;
+  });
+}
+
+/**
+ * Counts for the Home view list (section 7). Loaded by the shell after first
+ * paint, like the notification and project counts; one call covers every badge.
+ */
+export async function homeNavAction(input: unknown): Promise<ActionResult<HomeViewCounts>> {
+  return runAction(async () => {
+    const data = starredNavSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
+    const [assigned, watching, notifications, activeSprints, savedViews] = await Promise.all([
+      countIssues(ctx, workspace.id, undefined, { assigneeId: ctx.userId, openOnly: true }),
+      countIssues(ctx, workspace.id, undefined, { watchingUserId: ctx.userId, openOnly: true }),
+      filterCounts(ctx, workspace.id),
+      listActiveForWorkspace(ctx, workspace.id),
+      listSavedFilters(ctx, workspace.id),
+    ]);
+    return {
+      assigned,
+      watching,
+      mentions: notifications.mentions,
+      mentionsUnread: notifications.mentions > 0,
+      sprints: activeSprints.length,
+      saved: savedViews.length,
+    };
   });
 }

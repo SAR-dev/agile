@@ -24,63 +24,67 @@ const ACTIVITY_KEYS: Record<string, string> = {
 };
 
 /**
- * The two Home widgets folded in from the retired dashboard: workspace activity
- * and saved views. Split out of the Home page to keep that file under the size
- * ratchet; it owns its own catalog lookups.
+ * The Home widgets folded in from the retired dashboard: workspace activity and
+ * saved views, as separate views for the Home sidebar (section 7). Split out of
+ * the Home page to keep that file under the size ratchet; it owns its catalog
+ * lookups.
  */
-export async function WorkspaceFeedCards({ feed, base, locale }: { feed: WorkspaceFeedData; base: string; locale: string }) {
+export async function ActivityCard({ feed, base, locale }: { feed: WorkspaceFeedData; base: string; locale: string }) {
   const td = await getTranslations("dashboard");
   return (
-    <>
-      <HomeSectionCard title={td("activityTitle")}>
-        {feed.recentActivity.length === 0 ? (
-          <p className="px-2 py-3 text-xs text-muted-foreground">{td("activityEmpty")}</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {feed.recentActivity.map((activity) => {
-              const key = formatIssueKey(activity.projectKey, activity.number);
-              return (
-                <li key={activity.id} className="flex items-center gap-2 py-1.5 text-sm">
-                  <UserAvatar id={activity.actorId} name={activity.actorName} src={activity.actorAvatarUrl} className="size-5 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="font-medium">{activity.actorName}</span>{" "}
-                    {td((ACTIVITY_KEYS[activity.type] ?? "actEvent") as "actCreated")}{" "}
-                    <Link href={`${base}/issues/${key}`} className="font-medium hover:text-primary hover:underline">
-                      <IssueKey projectKey={activity.projectKey} number={activity.number} />
-                    </Link>{" "}
-                    <span className="text-muted-foreground">{activity.title}</span>
-                  </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{formatDateTime(activity.createdAt, locale)}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </HomeSectionCard>
+    <HomeSectionCard title={td("activityTitle")}>
+      {feed.recentActivity.length === 0 ? (
+        <p className="px-2 py-3 text-xs text-muted-foreground">{td("activityEmpty")}</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {feed.recentActivity.map((activity) => {
+            const key = formatIssueKey(activity.projectKey, activity.number);
+            return (
+              <li key={activity.id} className="flex items-center gap-2 py-1.5 text-sm">
+                <UserAvatar id={activity.actorId} name={activity.actorName} src={activity.actorAvatarUrl} className="size-5 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-medium">{activity.actorName}</span>{" "}
+                  {td((ACTIVITY_KEYS[activity.type] ?? "actEvent") as "actCreated")}{" "}
+                  <Link href={`${base}/issues/${key}`} className="font-medium hover:text-primary hover:underline">
+                    <IssueKey projectKey={activity.projectKey} number={activity.number} />
+                  </Link>{" "}
+                  <span className="text-muted-foreground">{activity.title}</span>
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">{formatDateTime(activity.createdAt, locale)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </HomeSectionCard>
+  );
+}
 
-      <HomeSectionCard title={td("savedTitle")}>
-        {feed.savedViews.length === 0 ? (
-          <p className="px-2 py-3 text-xs text-muted-foreground">{td("savedEmpty")}</p>
-        ) : (
-          <div className="divide-y divide-border">
-            {feed.savedViews.map((view) => {
-              const qs = new URLSearchParams(view.params).toString();
-              return (
-                <Link
-                  key={view.id}
-                  href={`${base}/p/${view.projectKey}/issues${qs ? `?${qs}` : ""}`}
-                  className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
-                >
-                  <span className="font-mono text-xs text-muted-foreground">{view.projectKey}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm">{view.label}</span>
-                  {view.shared ? <span className="text-xs text-muted-foreground">({td("savedShared")})</span> : null}
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </HomeSectionCard>
-    </>
+export async function SavedViewsCard({ feed, base }: { feed: WorkspaceFeedData; base: string }) {
+  const td = await getTranslations("dashboard");
+  return (
+    <HomeSectionCard title={td("savedTitle")}>
+      {feed.savedViews.length === 0 ? (
+        <p className="px-2 py-3 text-xs text-muted-foreground">{td("savedEmpty")}</p>
+      ) : (
+        <div className="divide-y divide-border">
+          {feed.savedViews.map((view) => {
+            const qs = new URLSearchParams(view.params).toString();
+            return (
+              <Link
+                key={view.id}
+                href={`${base}/p/${view.projectKey}/issues${qs ? `?${qs}` : ""}`}
+                className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
+              >
+                <span className="font-mono text-xs text-muted-foreground">{view.projectKey}</span>
+                <span className="min-w-0 flex-1 truncate text-sm">{view.label}</span>
+                {view.shared ? <span className="text-xs text-muted-foreground">({td("savedShared")})</span> : null}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </HomeSectionCard>
   );
 }
 

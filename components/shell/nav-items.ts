@@ -1,6 +1,6 @@
 import {
   Activity,
-  ArrowLeft,
+  ArrowLeftRight,
   BarChart3,
   Bell,
   Building2,
@@ -8,32 +8,26 @@ import {
   Folder,
   FolderKanban,
   Gauge,
-  HardDrive,
   HeartPulse,
   Home,
   Image as ImageIcon,
-  KeyRound,
   LayoutGrid,
-  ListChecks,
   type LucideIcon,
-  Mail,
   Megaphone,
   MonitorPlay,
   ScrollText,
   Search,
   Settings,
-  Shapes,
   ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
   User,
   UserCog,
-  Users,
-  Webhook,
-  Workflow,
 } from "lucide-react";
+import { notificationSidebarItems } from "@/components/shell/notification-nav-items";
 import { projectSidebarItems } from "@/components/shell/project-nav-items";
-import type { AdminPage, FrameSection } from "@/components/shell/shell-nav";
+import { settingsSidebarItems } from "@/components/shell/settings-nav-items";
+import type { AdminPage, FrameSection, NotificationFilter } from "@/components/shell/shell-nav";
+import { type HomeViewCounts, homeSidebar, reportsSidebar } from "@/components/shell/view-nav-items";
+import type { HomeView, ReportView } from "@/lib/nav/views";
 import type { ProjectIconData } from "@/lib/projects/icons";
 /**
  * One place that owns every rail and sidebar entry: label key, icon and active rule live on the
@@ -43,12 +37,28 @@ import type { ProjectIconData } from "@/lib/projects/icons";
 
 export type NavT = (key: string) => string;
 
-export type ShellWorkspace = { slug: string; name: string; initials: string; role?: "owner" | "member" };
+export type ShellWorkspace = {
+  /** Set when a real workspace is in scope (needed for uploaded icons); absent in admin shells. */
+  id?: string;
+  slug: string;
+  name: string;
+  initials: string;
+  iconKey?: string | null;
+  role?: "owner" | "member";
+};
 
-export type RailItem = { id: string; label: string; href: string; icon: LucideIcon; active?: boolean; dot?: boolean };
+export type RailItem = {
+  id: string;
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  active?: boolean;
+  dot?: boolean /** Rendered in the bottom group of the rail, above the account avatar. */;
+  bottom?: boolean;
+};
 
-/** Sidebar grouping for project navigation: daily work, planning, team, insights. Overview has no group. */
-export type ProjectNavGroup = "work" | "plan" | "team" | "insights";
+/** Sidebar grouping: project areas plus the Flow group Reports uses. */
+export type ProjectNavGroup = "work" | "plan" | "team" | "insights" | "flow";
 
 /** Message key for each group header, shared by the desktop sidebar and the mobile strip. */
 export const PROJECT_GROUP_LABEL_KEYS: Record<ProjectNavGroup, string> = {
@@ -56,6 +66,7 @@ export const PROJECT_GROUP_LABEL_KEYS: Record<ProjectNavGroup, string> = {
   plan: "groupPlan",
   team: "groupTeam",
   insights: "groupInsights",
+  flow: "groupFlow",
 };
 
 export type SidebarItem = {
@@ -70,6 +81,8 @@ export type SidebarItem = {
   group?: ProjectNavGroup;
   /** Small count pill (for example open triage items). */
   badge?: number;
+  /** Small attention dot instead of a count (unread mentions). */
+  dot?: boolean;
   /** Pinned to the bottom of the sidebar behind a divider (project sidebar: Project settings). */
   footer?: boolean;
 };
@@ -103,20 +116,21 @@ export function isProjectSection(section: FrameSection): boolean {
  * (dashboard → Home, settings → Settings), so the user is never left without a "you are here".
  * With no workspace slug (guests, users without a workspace) no `/w//…` links are produced.
  */
+/** Switcher at the bottom of the rail: opens the workspace list (`/w`). */
+function workspaceSwitcher(t: NavT): RailItem {
+  return { id: "workspaces", label: t("switchWorkspace"), href: "/w", icon: ArrowLeftRight, active: false, bottom: true };
+}
+
 export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, unread: boolean, signedIn = true): RailItem[] {
   // System admin pages are instance-wide: the rail points back to the workspace list, not one workspace.
   if (section === "admin") {
-    return [
-      { id: "workspaces", label: t("yourWorkspaces"), href: "/w", icon: Building2, active: false },
-      { id: "admin", label: t("systemAdmin"), href: "/admin", icon: ShieldCheck, active: true },
-    ];
+    return [workspaceSwitcher(t), { id: "admin", label: t("systemAdmin"), href: "/admin", icon: ShieldCheck, active: true }];
   }
   if (!workspace.slug) {
-    return signedIn ? [{ id: "workspaces", label: t("workspaces"), href: "/w", icon: Building2, active: false }] : [];
+    return signedIn ? [workspaceSwitcher(t)] : [];
   }
   const base = `/w/${workspace.slug}`;
   return [
-    { id: "workspaces", label: t("workspaces"), href: "/w", icon: Building2, active: false },
     { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" || section === "dashboard" },
     {
       id: "projects",
@@ -125,6 +139,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
       icon: FolderKanban,
       active: isProjectSection(section) || section === "projects",
     },
+    { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
     { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
     {
       id: "notifications",
@@ -136,6 +151,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
     },
     { id: "search", label: t("search"), href: `${base}/search`, icon: Search, active: section === "search" },
     { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings" },
+    workspaceSwitcher(t),
   ];
 }
 
@@ -152,9 +168,24 @@ export type SidebarInput = {
   accountPage?: string;
   settingsItem: string;
   adminPage: AdminPage;
+  /** Active Notifications filter (`?filter=`). */
+  notificationFilter?: NotificationFilter;
+  /** Counts shown on the Notifications filters; absent until the shell has loaded them. */
+  notificationCounts?: { unread: number; mentions: number; snoozed: number };
+  /** Active Home view (`?view=`), defaulting to Assigned. */
+  homeView?: HomeView;
+  /** Counts shown on the Home views; absent until the shell has loaded them. */
+  homeCounts?: HomeViewCounts;
+  /** Active Reports view (`?view=`), defaulting to Aging WIP. */
+  reportView?: ReportView;
+  /** Current Reports filter query (without `view`), kept when switching report. */
+  reportQuery?: string;
 };
 
-/** Context sidebar: only entries that belong to the current area; global destinations stay in the rail and top bar. */
+/**
+ * Context sidebar: only entries that belong to the current area; global destinations stay in the rail and top bar.
+ * `null` means the area has no sidebar (Home, Reports, Projects, Search for now), so the page gets the full width.
+ */
 export function sidebarFor({
   t,
   workspace,
@@ -166,11 +197,17 @@ export function sidebarFor({
   accountPage,
   settingsItem,
   adminPage,
+  notificationFilter = "all",
+  notificationCounts,
+  homeView,
+  homeCounts,
+  reportView,
+  reportQuery,
 }: SidebarInput): {
   title: string;
   titleKey?: string;
   items: SidebarItem[];
-} {
+} | null {
   const base = `/w/${workspace.slug}`;
   if (section === "admin") {
     const item = (id: AdminPage, label: string, href: string, icon: LucideIcon): SidebarItem => ({
@@ -213,6 +250,14 @@ export function sidebarFor({
       ],
     };
   }
+  if (section === "notifications") {
+    return {
+      title: t("notifications"),
+      items: notificationSidebarItems({ t, workspaceSlug: workspace.slug, filter: notificationFilter, counts: notificationCounts }),
+    };
+  }
+  if (section === "home") return homeSidebar(t, workspace.slug, homeView, homeCounts);
+  if (section === "reports") return reportsSidebar(t, workspace.slug, reportView, reportQuery);
   if (section === "account") {
     return {
       title: t("account"),
@@ -231,38 +276,9 @@ export function sidebarFor({
     };
   }
   if (section === "settings") {
-    const item = (id: string, label: string, href: string, icon: LucideIcon): SidebarItem => ({
-      id,
-      label,
-      href,
-      icon,
-      active: settingsItem === id,
-    });
-    return {
-      title: t("settings"),
-      items: [
-        item("workspace", t("backToWorkspace"), base, ArrowLeft),
-        item("general", t("general"), `${base}/settings`, SlidersHorizontal),
-        item("members", t("members"), `${base}/settings/members`, Users),
-        item("invites", t("invites"), `${base}/settings/invites`, Mail),
-        item("statuses", t("statuses"), `${base}/settings/statuses`, ListChecks),
-        item("types", t("types"), `${base}/settings/types`, Shapes),
-        item("tokens", t("tokens"), `${base}/settings/tokens`, KeyRound),
-        item("webhooks", t("webhooks"), `${base}/settings/webhooks`, Webhook),
-        item("automations", t("automations"), `${base}/settings/automations`, Workflow),
-        item("storage", t("storage"), `${base}/settings/storage`, HardDrive),
-        item("ai", t("ai"), `${base}/settings/ai`, Sparkles),
-      ],
-    };
+    return { title: t("settings"), items: settingsSidebarItems({ t, workspaceSlug: workspace.slug, settingsItem }) };
   }
-  // Workspace area (home, dashboard, projects, search, notifications). Settings, Search and
-  // Notifications are rail/top-bar destinations and are not repeated here.
-  return {
-    title: workspace.name,
-    items: [
-      { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" },
-      { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
-      { id: "projects", label: t("projects"), href: `${base}/projects`, icon: FolderKanban, active: section === "projects" },
-    ],
-  };
+  // Projects and Search have no sidebar of their own yet (sections 4 and 7 of sidenav-rework.md):
+  // those pages use the full width and the rail is the way around.
+  return null;
 }

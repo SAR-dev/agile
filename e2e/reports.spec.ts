@@ -10,21 +10,30 @@ test("reports page renders every analytics section with filters and CSV export",
     await page.goto("/w/demo/reports");
 
     await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Aging work in progress" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Cycle and lead time" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Throughput" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Created vs resolved" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Time in status" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Workload by assignee" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Sprint commitment" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Estimate vs logged time" })).toBeVisible();
+    // One report at a time: the sidebar picks it and the heading proves it rendered.
+    const aside = page.locator("aside");
+    for (const [entry, heading] of [
+      ["Aging WIP", "Aging work in progress"],
+      ["Cycle and lead time", "Cycle and lead time"],
+      ["Throughput", "Throughput"],
+      ["Created vs resolved", "Created vs resolved"],
+      ["Time in status", "Time in status"],
+      ["Workload", "Workload by assignee"],
+      ["Sprint commitment", "Sprint commitment"],
+      ["Estimate accuracy", "Estimate vs logged time"],
+    ] as const) {
+      await aside.getByRole("link", { name: entry }).click();
+      await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    }
     await expect(page.getByRole("button", { name: "CSV" }).first()).toBeVisible();
 
-    // Filters round-trip through the URL.
+    // Filters round-trip through the URL and keep the selected report.
+    await aside.getByRole("link", { name: "Throughput" }).click();
     await page.getByRole("combobox", { name: "Project", exact: true }).click();
     await page.getByRole("option", { name: /DEMO/ }).click();
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/project=DEMO/);
+    await expect(page).toHaveURL(/view=throughput/);
     await expect(page.getByRole("heading", { name: "Throughput" })).toBeVisible();
   } finally {
     await context.close();

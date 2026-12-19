@@ -413,6 +413,8 @@ describe("starredNavAction", () => {
       },
       { id: `space:${space.id}`, label: "Engineering space", href: `/w/${workspace.slug}/wiki/ENG`, kind: "space" },
     ]);
+    // The project sidebar header reads the name from here (the project switcher is gone).
+    expect(result.data.names).toEqual({ ENG: "Engineering" });
 
     // A non-member gets not_found rather than someone else's nav.
     await login(outsider);
@@ -458,5 +460,24 @@ describe("projectNavAction", () => {
     await login(owner);
     const invalid = await projectNavAction({ ws: workspace.slug });
     expect(invalid.ok).toBe(false);
+  });
+});
+
+describe("homeNavAction", () => {
+  it("returns the caller's Home counts for this workspace only", async () => {
+    const { owner, outsider, workspace, project } = await setup();
+    await createIssue({ projectId: project.id, assigneeId: owner.id });
+    const { homeNavAction } = await import("@/app/actions/project-nav");
+    await login(owner);
+    const result = await homeNavAction({ ws: workspace.slug });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.assigned).toBe(1);
+    expect(typeof result.data.watching).toBe("number");
+    expect(typeof result.data.saved).toBe("number");
+
+    // A non-member gets not_found rather than the workspace's counts.
+    await login(outsider);
+    expect(await homeNavAction({ ws: workspace.slug })).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 });
