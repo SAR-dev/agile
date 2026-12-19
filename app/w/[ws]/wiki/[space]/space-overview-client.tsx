@@ -122,7 +122,7 @@ export function SpaceOverviewClient({
       authorId={page.authorId}
       authorAvatarUrl={page.authorAvatarUrl}
       updatedAt={page.updated}
-      onOpen={() => router.push(`${base}/${page.id}`)}
+      href={`${base}/${page.id}`}
     />
   );
 

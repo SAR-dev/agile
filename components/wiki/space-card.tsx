@@ -1,7 +1,9 @@
 "use client";
 
 import { ArrowUpRight, FileText } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { NavProgress } from "@/components/shell/nav-progress";
 import { UserAvatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
@@ -12,11 +14,13 @@ export type SpaceCardProps = {
   pageCount?: number;
   updatedAt?: string;
   members?: { id: string; name: string; avatarUrl?: string | null }[];
+  /** Real link for the open arrow (prefetch, new tab, top progress bar). */
+  href?: string;
   onOpen?: () => void;
   className?: string;
 };
 
-export function SpaceCard({ name, spaceKey, description, pageCount, updatedAt, members, onOpen, className }: SpaceCardProps) {
+export function SpaceCard({ name, spaceKey, description, pageCount, updatedAt, members, href, onOpen, className }: SpaceCardProps) {
   const t = useTranslations("wiki");
   return (
     <div
@@ -39,14 +43,25 @@ export function SpaceCard({ name, spaceKey, description, pageCount, updatedAt, m
             <p className="font-mono text-xs text-muted-foreground">{spaceKey}</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onOpen}
-          aria-label={t("openSpace", { name })}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          <ArrowUpRight className="size-4" />
-        </button>
+        {href ? (
+          <Link
+            href={href}
+            aria-label={t("openSpace", { name })}
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <NavProgress />
+            <ArrowUpRight className="size-4" />
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={t("openSpace", { name })}
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <ArrowUpRight className="size-4" />
+          </button>
+        )}
       </div>
       <p className="line-clamp-2 text-sm text-muted-foreground">{description ?? t("noDescription")}</p>
       <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">

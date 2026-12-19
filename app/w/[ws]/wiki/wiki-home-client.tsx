@@ -1,6 +1,7 @@
 "use client";
 
 import { FileText, Star } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -71,12 +72,6 @@ export function WikiHomeClient({
     }
   };
 
-  const openSpace = (spaceKey: string) => router.push(`/w/${workspaceSlug}/wiki/${spaceKey}`);
-  const openPage = (pageId: string) => {
-    const page = pages.find((item) => item.id === pageId);
-    if (page) router.push(`/w/${workspaceSlug}/wiki/${page.spaceKey}/${pageId}`);
-  };
-
   const starredSpaces = spaces.filter((space) => stars.has(space.id));
   const recentPages = [...pages].sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 4);
 
@@ -102,7 +97,7 @@ export function WikiHomeClient({
                   description={space.description}
                   pageCount={space.pageCount}
                   updatedAt={space.updated}
-                  onOpen={() => openSpace(space.key)}
+                  href={`/w/${workspaceSlug}/wiki/${space.key}`}
                 />
                 <button
                   type="button"
@@ -129,28 +124,26 @@ export function WikiHomeClient({
           {starredSpaces.length || starredPages.length ? (
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-2">
               {starredSpaces.map((space) => (
-                <button
+                <Link
                   key={space.id}
-                  type="button"
-                  onClick={() => openSpace(space.key)}
+                  href={`/w/${workspaceSlug}/wiki/${space.key}`}
                   className="flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
                 >
                   <Star className="size-4 text-primary" />
                   <span className="font-medium">{space.name}</span>
                   <span className="ml-auto font-mono text-xs text-muted-foreground">{space.key}</span>
-                </button>
+                </Link>
               ))}
               {starredPages.map((page) => (
-                <button
+                <Link
                   key={page.id}
-                  type="button"
-                  onClick={() => router.push(`/w/${workspaceSlug}/wiki/${page.spaceKey}/${page.id}`)}
+                  href={`/w/${workspaceSlug}/wiki/${page.spaceKey}/${page.id}`}
                   className="flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
                 >
                   <FileText className="size-4 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate">{page.title}</span>
                   <span className="font-mono text-xs text-muted-foreground">{page.spaceKey}</span>
-                </button>
+                </Link>
               ))}
             </div>
           ) : (
@@ -168,7 +161,7 @@ export function WikiHomeClient({
                   author={currentUserName}
                   updatedAt={draft.updated}
                   draft
-                  onOpen={() => router.push(`/w/${workspaceSlug}/wiki/${draft.spaceKey}/${draft.pageId}/edit`)}
+                  href={`/w/${workspaceSlug}/wiki/${draft.spaceKey}/${draft.pageId}/edit`}
                 />
               ))}
             </div>
@@ -191,7 +184,7 @@ export function WikiHomeClient({
                 authorId={page.authorId}
                 authorAvatarUrl={page.authorAvatarUrl}
                 updatedAt={page.updated}
-                onOpen={() => openPage(page.id)}
+                href={`/w/${workspaceSlug}/wiki/${page.spaceKey}/${page.id}`}
               />
             ))}
           </div>
