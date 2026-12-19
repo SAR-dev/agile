@@ -5,27 +5,42 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getUserTimeZone } from "@/lib/auth/user";
 import { todayISO } from "@/lib/format/date";
-import { listIssues } from "@/lib/issues/read-model";
+import { countIssues, listIssues } from "@/lib/issues/read-model";
 import { listMeetingsInRange } from "@/lib/meetings/service";
 import { getCtx } from "@/lib/permissions/ctx";
-import { type CalendarSpanIssue, expandCalendarDays, filterCalendarDays } from "@/lib/projects/calendar-model";
+import {
+  type CalendarSpanIssue,
+  calendarViewFromParam,
+  entriesByDay,
+  expandCalendarDays,
+  filterCalendarDays,
+  filterEntriesByDay,
+} from "@/lib/projects/calendar-model";
 import * as projectService from "@/lib/projects/service";
-import { monthGrid, toISODate } from "@/lib/schedule";
+import { monthGrid, toISODate, weekGrid } from "@/lib/schedule";
+import { listForProject } from "@/lib/sprints/queries";
+import { listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
 
 type Props = {
   params: Promise<{ ws: string; key: string }>;
-  searchParams: Promise<{ month?: string | string[]; category?: string | string[]; meetings?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 export const instant = false;
 
 const MONTH_RE = /^(\d{4})-(\d{2})$/;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CATEGORIES: readonly CalendarCategoryFilter[] = ["all", "todo", "doing", "done"];
+/** A month of dated issues is bounded; the cap keeps one view from loading an unbounded list. */
+const MAX_ISSUES = 500;
+
+const single = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 /** Parse `?month=YYYY-MM`; anything invalid falls back to the viewer's current month. */
 function parseMonth(raw: string | string[] | undefined, fallbackIso: string): Date {
-  const value = Array.isArray(raw) ? raw[0] : raw;
+  const value = single(raw);
   const match = value ? MONTH_RE.exec(value) : null;
   if (match) {
     const year = Number(match[1]);
@@ -39,15 +54,18 @@ function parseMonth(raw: string | string[] | undefined, fallbackIso: string): Da
 }
 
 function parseCategory(raw: string | string[] | undefined): CalendarCategoryFilter {
-  const value = Array.isArray(raw) ? raw[0] : raw;
+  const value = single(raw);
   return value && (CATEGORIES as readonly string[]).includes(value) ? (value as CalendarCategoryFilter) : "all";
 }
 
-/** Project calendar: dated issues by start/due date over a month grid. */
+/**
+ * Project calendar: dated issues and meetings over a month, week or agenda view.
+ * Issues are queried by the visible date window (never the first N rows of the
+ * project), filtered by assignee/type/sprint, and rendered as spans.
+ */
 export default async function CalendarPage({ params, searchParams }: Props) {
   const { ws, key } = await params;
-  const { month: monthParam, category: categoryParam, meetings: meetingsParam } = await searchParams;
-  const showMeetings = (Array.isArray(meetingsParam) ? meetingsParam[0] : meetingsParam) !== "0";
+  const query = await searchParams;
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
@@ -55,14 +73,40 @@ export default async function CalendarPage({ params, searchParams }: Props) {
   const [t, nav] = await Promise.all([getTranslations("calendarView"), getTranslations("nav")]);
 
   const timeZone = await getUserTimeZone(ctx.userId);
-  const month = parseMonth(monthParam, todayISO(timeZone));
-  const category = parseCategory(categoryParam);
-  const issues = await listIssues(ctx, workspace.id, project.key, { limit: 200 });
+  const today = todayISO(timeZone);
+  const view = calendarViewFromParam(single(query.view));
+  const month = parseMonth(query.month, today);
+  const monthStart = toISODate(month);
+  const day = (() => {
+    const value = single(query.day);
+    return value && DAY_RE.test(value) ? value : monthStart;
+  })();
+  const category = parseCategory(query.category);
+  const showMeetings = single(query.meetings) !== "0";
+  const assignee = single(query.assignee);
+  const type = single(query.type);
+  const sprint = single(query.sprint);
 
-  const grid = monthGrid(month);
-  const bounds = { from: toISODate(grid[0]?.[0] as Date), to: toISODate(grid[5]?.[6] as Date) };
-  const meetingRows = showMeetings ? await listMeetingsInRange(ctx, workspace.id, project.key, bounds.from, bounds.to) : [];
-  const spanIssues: CalendarSpanIssue[] = issues.flatMap((issue) => {
+  const grid = view === "week" ? weekGrid(new Date(`${day}T00:00:00Z`)) : monthGrid(month);
+  const flatGrid = grid.flat();
+  const bounds = { from: toISODate(flatGrid[0] as Date), to: toISODate(flatGrid[flatGrid.length - 1] as Date) };
+
+  const issueFilters = {
+    overlappingDates: bounds,
+    assigneeId: assignee && UUID_RE.test(assignee) ? assignee : undefined,
+    type: type || undefined,
+    sprintId: sprint && UUID_RE.test(sprint) ? sprint : undefined,
+  };
+  const [issues, overdueCount, meetingRows, members, types, sprints] = await Promise.all([
+    listIssues(ctx, workspace.id, project.key, { ...issueFilters, limit: MAX_ISSUES }),
+    countIssues(ctx, workspace.id, project.key, { ...issueFilters, dueBefore: today, openOnly: true }),
+    showMeetings ? listMeetingsInRange(ctx, workspace.id, project.key, bounds.from, bounds.to) : Promise.resolve([]),
+    workspaceService.listMembers(ctx, ws),
+    listTypes(ctx, workspace.id).catch(() => []),
+    listForProject(ctx, workspace.id, project.key).catch(() => []),
+  ]);
+
+  const issueEntries: CalendarSpanIssue[] = issues.flatMap((issue) => {
     const start = issue.startDate ?? issue.dueDate;
     if (!start) return [];
     return [
@@ -75,34 +119,29 @@ export default async function CalendarPage({ params, searchParams }: Props) {
         statusName: issue.statusName,
         startDate: start,
         endDate: issue.dueDate ?? undefined,
+        priority: issue.priority,
+        blocked: issue.blocked,
+        assignee: issue.assignee ? { id: issue.assignee.id, name: issue.assignee.name, avatarUrl: issue.assignee.avatarUrl } : null,
+        overdue: Boolean(issue.dueDate && issue.dueDate < today && issue.category !== "done"),
       },
     ];
   });
+  const meetingEntries: CalendarSpanIssue[] = meetingRows.map((meeting) => ({
+    id: `meeting:${meeting.id}`,
+    label: meeting.title,
+    kind: "meeting" as const,
+    category: "doing" as const,
+    timeLabel: meeting.startsAt
+      ? new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(meeting.startsAt)
+      : undefined,
+    startDate: meeting.meetingDate,
+    endDate: meeting.meetingDate,
+  }));
+  const allEntries = [...issueEntries, ...meetingEntries];
 
-  const issueDays = filterCalendarDays(expandCalendarDays(spanIssues, bounds), category === "all" ? null : category);
-  const byDate = new Map(issueDays.map((d) => [d.date, [...(d.entries ?? [])]]));
-  if (showMeetings) {
-    const meetingDays = expandCalendarDays(
-      meetingRows.map((meeting) => ({
-        id: `meeting:${meeting.id}`,
-        label: meeting.title,
-        kind: "meeting" as const,
-        category: "doing" as const,
-        timeLabel: meeting.startsAt
-          ? new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(meeting.startsAt)
-          : undefined,
-        startDate: meeting.meetingDate,
-        endDate: meeting.meetingDate,
-      })),
-      bounds,
-    );
-    for (const day of meetingDays) {
-      const list = byDate.get(day.date) ?? [];
-      list.push(...(day.entries ?? []));
-      byDate.set(day.date, list);
-    }
-  }
-  const days = [...byDate.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([date, entries]) => ({ date, entries }));
+  const monthDays = filterCalendarDays(expandCalendarDays(allEntries, bounds), category === "all" ? null : category);
+  const weekMap = filterEntriesByDay(entriesByDay(allEntries, bounds), category === "all" ? null : category);
+  const windowDays = flatGrid.map((date) => ({ date: toISODate(date), entries: weekMap.get(toISODate(date)) ?? [] }));
 
   return (
     <>
@@ -115,10 +154,21 @@ export default async function CalendarPage({ params, searchParams }: Props) {
             <CalendarClient
               ws={workspace.slug}
               projectKey={project.key}
+              today={today}
               month={month}
-              days={days}
+              day={day}
+              view={view}
+              days={monthDays}
+              windowDays={windowDays}
               category={category}
               showMeetings={showMeetings}
+              overdueCount={overdueCount}
+              filters={{ assignee: assignee ?? "", type: type ?? "", sprint: sprint ?? "" }}
+              options={{
+                assignees: members.filter((member) => !member.deactivatedAt).map((member) => ({ value: member.id, label: member.name })),
+                types: types.map((entry) => ({ value: entry.key, label: entry.name })),
+                sprints: sprints.map((entry) => ({ value: entry.id, label: entry.name })),
+              }}
             />
           </div>
         </div>

@@ -86,6 +86,8 @@ export type IssueFilters = {
   /** Due strictly before this ISO date (overdue windows). */
   dueBefore?: string;
   noDueDate?: boolean;
+  /** Keep issues whose start/due span overlaps `[from, to]` (calendar windows). */
+  overlappingDates?: { from: string; to: string };
   /** Custom-field equality checks (typed values, compared as jsonb). */
   customEquals?: { fieldId: string; value: unknown }[];
   search?: string;

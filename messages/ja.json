@@ -2836,7 +2836,18 @@
     "hint": "開始日と期日で表示します。日付のない課題は表示されません。",
     "filterAll": "すべて",
     "filterLabel": "ステータスで絞り込み",
-    "toggleMeetings": "会議"
+    "toggleMeetings": "会議",
+    "viewLabel": "カレンダー表示",
+    "viewMonth": "月",
+    "viewWeek": "週",
+    "viewAgenda": "予定",
+    "today": "今日",
+    "filterAssignee": "担当者",
+    "filterType": "タイプ",
+    "filterSprint": "スプリント",
+    "overdue": "期限切れ {count}",
+    "empty": "この期間に予定はありません。",
+    "blocked": "ブロック中"
   },
   "meetings": {
     "new": "新しい会議",

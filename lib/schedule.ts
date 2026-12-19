@@ -58,6 +58,14 @@ export function monthGrid(anchor: Date): Date[][] {
   return Array.from({ length: 6 }, (_, week) => Array.from({ length: 7 }, (_, weekday) => addDays(start, week * 7 + weekday)));
 }
 
+/** The Monday-based week containing `anchor`, as seven dates. */
+export function weekGrid(anchor: Date): Date[] {
+  const day = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), anchor.getUTCDate()));
+  const mondayOffset = (day.getUTCDay() + 6) % 7;
+  const start = addDays(day, -mondayOffset);
+  return Array.from({ length: 7 }, (_, index) => addDays(start, index));
+}
+
 export function toISODate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }

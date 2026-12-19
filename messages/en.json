@@ -2836,7 +2836,18 @@
     "hint": "Issues by start and due date. Undated issues are not shown.",
     "filterAll": "All",
     "filterLabel": "Filter by status",
-    "toggleMeetings": "Meetings"
+    "toggleMeetings": "Meetings",
+    "viewLabel": "Calendar view",
+    "viewMonth": "Month",
+    "viewWeek": "Week",
+    "viewAgenda": "Agenda",
+    "today": "Today",
+    "filterAssignee": "Assignee",
+    "filterType": "Type",
+    "filterSprint": "Sprint",
+    "overdue": "{count, plural, one {# overdue} other {# overdue}}",
+    "empty": "Nothing scheduled in this window.",
+    "blocked": "Blocked"
   },
   "meetings": {
     "new": "New meeting",

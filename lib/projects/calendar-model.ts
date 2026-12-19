@@ -1,7 +1,7 @@
 import type { StatusCategory } from "@/components/ui/lozenge";
 import type { MonthCalendarDay, MonthCalendarEntry } from "@/components/ui/month-calendar";
 
-/** One issue placed on the calendar by its start/due dates (promoted from the `/showcase` calendar demo). */
+/** One issue or meeting placed on the calendar by its start/due dates. */
 export type CalendarSpanIssue = {
   id: string;
   label: string;
@@ -16,6 +16,26 @@ export type CalendarSpanIssue = {
   startDate: string;
   /** Due date; omitted means a single-day entry on `startDate`. */
   endDate?: string;
+  priority?: "highest" | "high" | "medium" | "low" | "lowest";
+  blocked?: boolean;
+  assignee?: { id: string; name: string; avatarUrl?: string | null } | null;
+  /** Due date already passed while the issue is still open. */
+  overdue?: boolean;
+};
+
+/** What the project calendar can show; the selected one lives in the URL. */
+export const CALENDAR_VIEWS = ["month", "week", "agenda"] as const;
+export type CalendarView = (typeof CALENDAR_VIEWS)[number];
+
+export function calendarViewFromParam(value: string | null | undefined): CalendarView {
+  return CALENDAR_VIEWS.find((view) => view === value) ?? "month";
+}
+
+/** An entry on one concrete day, with whether the span continues past that day. */
+export type CalendarDayEntry = CalendarSpanIssue & {
+  date: string;
+  continuesBefore: boolean;
+  continuesAfter: boolean;
 };
 
 /** Next ISO date after `iso` (UTC arithmetic only — calendar dates have no timezone). */
@@ -26,37 +46,54 @@ export function nextISODate(iso: string): string {
 }
 
 /**
- * Expand start-to-due spans into per-day entries for `MonthCalendar`, clamped to
- * `[from, to]` so a span crossing the boundary only fills the visible days.
- * The first day carries the full chip; later days render as continuation bars.
+ * Expand start-to-due spans into per-day entries clamped to `[from, to]`, with
+ * continuation flags so a week/agenda view can draw one span instead of
+ * pretending every day is a fresh chip.
  */
-export function expandCalendarDays(issues: readonly CalendarSpanIssue[], bounds: { from: string; to: string }): MonthCalendarDay[] {
-  const byDate = new Map<string, MonthCalendarEntry[]>();
-  for (const issue of issues) {
-    const start = issue.startDate.localeCompare(bounds.from) > 0 ? issue.startDate : bounds.from;
-    const endUnclamped = issue.endDate ?? issue.startDate;
+export function entriesByDay(entries: readonly CalendarSpanIssue[], bounds: { from: string; to: string }): Map<string, CalendarDayEntry[]> {
+  const byDate = new Map<string, CalendarDayEntry[]>();
+  for (const entry of entries) {
+    const start = entry.startDate.localeCompare(bounds.from) > 0 ? entry.startDate : bounds.from;
+    const endUnclamped = entry.endDate ?? entry.startDate;
     const end = endUnclamped.localeCompare(bounds.to) < 0 ? endUnclamped : bounds.to;
     if (end < start) continue;
     for (let date = start; ; date = nextISODate(date)) {
-      const entry: MonthCalendarEntry = {
-        id: issue.id,
-        label: issue.label,
-        projectKey: issue.projectKey,
-        number: issue.number,
-        category: issue.category,
-        statusName: issue.statusName,
-        startDate: issue.startDate,
-        endDate: issue.endDate,
-        kind: issue.kind ?? "issue",
-        timeLabel: issue.timeLabel,
+      const dayEntry: CalendarDayEntry = {
+        ...entry,
+        date,
+        continuesBefore: date > entry.startDate,
+        continuesAfter: date < endUnclamped,
       };
       const list = byDate.get(date);
-      if (list) list.push(entry);
-      else byDate.set(date, [entry]);
+      if (list) list.push(dayEntry);
+      else byDate.set(date, [dayEntry]);
       if (date >= end) break;
     }
   }
-  return [...byDate.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([date, entries]) => ({ date, entries }));
+  return byDate;
+}
+
+/** Per-day chips for `MonthCalendar` (the month view). */
+export function expandCalendarDays(issues: readonly CalendarSpanIssue[], bounds: { from: string; to: string }): MonthCalendarDay[] {
+  return [...entriesByDay(issues, bounds).entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([date, entries]) => ({
+      date,
+      entries: entries.map(
+        (entry): MonthCalendarEntry => ({
+          id: entry.id,
+          label: entry.label,
+          projectKey: entry.projectKey,
+          number: entry.number,
+          category: entry.category,
+          statusName: entry.statusName,
+          startDate: entry.startDate,
+          endDate: entry.endDate,
+          kind: entry.kind ?? "issue",
+          timeLabel: entry.timeLabel,
+        }),
+      ),
+    }));
 }
 
 /** Keep only entries in `category` (null keeps all); days left empty are dropped. */
@@ -66,4 +103,18 @@ export function filterCalendarDays(days: readonly MonthCalendarDay[], category: 
     const entries = (d.entries ?? []).filter((e) => e.category === category);
     return entries.length > 0 ? [{ date: d.date, entries }] : [];
   });
+}
+
+/** Same category filter for the richer day entries used by the week and agenda views. */
+export function filterEntriesByDay(
+  days: ReadonlyMap<string, CalendarDayEntry[]>,
+  category: StatusCategory | null,
+): Map<string, CalendarDayEntry[]> {
+  if (!category) return new Map(days);
+  const filtered = new Map<string, CalendarDayEntry[]>();
+  for (const [date, entries] of days) {
+    const kept = entries.filter((entry) => entry.category === category);
+    if (kept.length > 0) filtered.set(date, kept);
+  }
+  return filtered;
 }

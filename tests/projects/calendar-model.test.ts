@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { type CalendarSpanIssue, expandCalendarDays, filterCalendarDays, nextISODate } from "@/lib/projects/calendar-model";
+import {
+  type CalendarSpanIssue,
+  calendarViewFromParam,
+  entriesByDay,
+  expandCalendarDays,
+  filterCalendarDays,
+  filterEntriesByDay,
+  nextISODate,
+} from "@/lib/projects/calendar-model";
 
 function issue(overrides: Partial<CalendarSpanIssue>): CalendarSpanIssue {
   return {
@@ -56,5 +64,36 @@ describe("calendar model", () => {
     expect(filterCalendarDays(days, null)).toHaveLength(2);
     expect(filterCalendarDays(days, "done").map((d) => d.date)).toEqual(["2026-01-06"]);
     expect(filterCalendarDays(days, "doing")).toEqual([]);
+  });
+
+  it("marks continuation days for a span inside the window", () => {
+    const byDay = entriesByDay([issue({ startDate: "2026-01-05", endDate: "2026-01-07" })], { from: "2026-01-01", to: "2026-01-31" });
+    expect(byDay.get("2026-01-05")?.[0]).toMatchObject({ continuesBefore: false, continuesAfter: true });
+    expect(byDay.get("2026-01-06")?.[0]).toMatchObject({ continuesBefore: true, continuesAfter: true });
+    expect(byDay.get("2026-01-07")?.[0]).toMatchObject({ continuesBefore: true, continuesAfter: false });
+  });
+
+  it("marks a clamped span as continuing past the window edges", () => {
+    const byDay = entriesByDay([issue({ startDate: "2025-12-30", endDate: "2026-01-02" })], { from: "2026-01-01", to: "2026-01-02" });
+    expect(byDay.get("2026-01-01")?.[0]).toMatchObject({ continuesBefore: true, continuesAfter: true });
+    expect(byDay.get("2026-01-02")?.[0]).toMatchObject({ continuesBefore: true, continuesAfter: false });
+  });
+
+  it("filters richer day entries by category", () => {
+    const byDay = entriesByDay([issue({}), issue({ id: "DEMO-2", number: 2, category: "done", startDate: "2026-01-06" })], {
+      from: "2026-01-01",
+      to: "2026-01-31",
+    });
+    expect([...filterEntriesByDay(byDay, null).keys()]).toEqual(["2026-01-05", "2026-01-06"]);
+    expect([...filterEntriesByDay(byDay, "done").keys()]).toEqual(["2026-01-06"]);
+    expect([...filterEntriesByDay(byDay, "doing").keys()]).toEqual([]);
+  });
+
+  it("parses the view parameter with a month default", () => {
+    expect(calendarViewFromParam("week")).toBe("week");
+    expect(calendarViewFromParam("agenda")).toBe("agenda");
+    expect(calendarViewFromParam("month")).toBe("month");
+    expect(calendarViewFromParam("nope")).toBe("month");
+    expect(calendarViewFromParam(undefined)).toBe("month");
   });
 });
