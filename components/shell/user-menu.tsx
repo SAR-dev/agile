@@ -47,15 +47,15 @@ export function UserMenu({ user }: { user: { id: string; name: string; email?: s
           type="button"
           aria-label={nav("accountNamed", { name: user.name })}
           aria-haspopup="menu"
-          className="flex size-8 items-center justify-center rounded-full transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
+          className="flex size-[34px] items-center justify-center rounded-lg transition-colors hover:bg-card/70 focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
         >
-          <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} className="size-7" />
+          <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} className="size-[26px]" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="flex flex-col gap-0.5">
+      <DropdownMenuContent align="start" side="right" className="w-56">
+        <DropdownMenuLabel className="flex flex-col gap-0.5 normal-case">
           <span className="truncate text-sm font-medium text-foreground">{user.name}</span>
-          {user.email ? <span className="truncate text-xs font-normal text-muted-foreground">{user.email}</span> : null}
+          {user.email ? <span className="truncate text-xs font-normal text-muted-foreground lowercase">{user.email}</span> : null}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
