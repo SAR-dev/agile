@@ -2900,7 +2900,11 @@
     "startTime": "Start time",
     "durationMinutes": "Duration (minutes)",
     "location": "Location",
-    "videoUrl": "Video link",
+    "videoUrl": "Live meeting link",
+    "providerZoom": "Zoom",
+    "providerGoogleMeet": "Google Meet",
+    "providerTeams": "Microsoft Teams",
+    "providerOther": "Meeting link",
     "kind": {
       "label": "Type",
       "standup": "Standup",
