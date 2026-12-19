@@ -1428,6 +1428,11 @@
     "virusScanSave": "Save virus scanning settings"
   },
   "wiki": {
+    "pagesHeading": "Pages",
+    "pagesButton": "Pages",
+    "pagesDrawerDescription": "Page tree of {space}",
+    "treeLoading": "Loading pages",
+    "restrictedPage": "Restricted page",
     "saved": "Saved",
     "saving": "Saving…",
     "unsavedChanges": "Unsaved changes",
@@ -3130,6 +3135,9 @@
     "stoppedWatchingSpace": "Stopped watching this space"
   },
   "wikiPage": {
+    "done": "Done",
+    "moreEditorActions": "More editor actions",
+    "addRelatedIssue": "Add",
     "versionLabel": "Version {number}",
     "history": "History",
     "pageRestored": "Page restored",

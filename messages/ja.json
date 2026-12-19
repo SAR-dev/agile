@@ -1428,6 +1428,11 @@
     "virusScanSave": "ウイルススキャン設定を保存"
   },
   "wiki": {
+    "pagesHeading": "ページ",
+    "pagesButton": "ページ",
+    "pagesDrawerDescription": "{space} のページツリー",
+    "treeLoading": "ページを読み込み中",
+    "restrictedPage": "アクセス制限付きページ",
     "saved": "保存しました",
     "saving": "保存中…",
     "unsavedChanges": "未保存の変更",
@@ -3130,6 +3135,9 @@
     "stoppedWatchingSpace": "このスペースの見守りを停止しました"
   },
   "wikiPage": {
+    "done": "完了",
+    "moreEditorActions": "エディターのその他の操作",
+    "addRelatedIssue": "追加",
     "versionLabel": "バージョン{number}",
     "history": "履歴",
     "pageRestored": "ページを復元しました",

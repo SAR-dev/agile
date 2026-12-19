@@ -6,7 +6,7 @@ import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
-import { ReadingColumn } from "@/components/wiki/reading-column";
+import { WikiPageFrame } from "@/components/wiki/page-frame";
 import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import { cn } from "@/lib/utils";
 import { EditorBubbleMenu } from "./bubble-menu";
@@ -26,8 +26,6 @@ export type PageEditorProps = {
   placeholder?: string;
   /** Title block (rendered above the body, inside the reading column). */
   children?: React.ReactNode;
-  /** Page tree shown beside the column when expanded (collapsed by default). */
-  sidebar?: React.ReactNode;
   /** Actions at the right end of the toolbar (saved state, Discard, Close, Publish). */
   toolbarRight?: React.ReactNode;
   onChange?: (html: string) => void;
@@ -53,16 +51,15 @@ export type PageEditorProps = {
 };
 
 /**
- * The Confluence-style wiki page editor: one sticky toolbar, the title and
- * body in the same 760px reading column as the published view, block
- * insertion through "+ Insert" or the `+` on empty lines.
+ * The wiki page editor: one sticky single-row toolbar, the title and body in the
+ * same page frame (760px column) as the published view, block insertion through
+ * "+ Insert" or the `+` on empty lines. The page tree lives in the shell sidebar.
  */
 export function PageEditor({
   editable = true,
   content,
   placeholder,
   children,
-  sidebar,
   toolbarRight,
   onChange,
   onReady,
@@ -86,7 +83,6 @@ export function PageEditor({
     ai: capabilities?.ai ?? Boolean(onAiAssist),
   });
   const [fullWidth, setFullWidth] = React.useState(false);
-  const [treeOpen, setTreeOpen] = React.useState(false);
   const [linkOpen, setLinkOpen] = React.useState(false);
 
   const insertCommands = insertCommandsFor({
@@ -158,23 +154,16 @@ export function PageEditor({
         aiLabel={aiLabel}
         fullWidth={fullWidth}
         onToggleFullWidth={() => setFullWidth((open) => !open)}
-        treeOpen={sidebar ? treeOpen : undefined}
-        onToggleTree={sidebar ? () => setTreeOpen((open) => !open) : undefined}
         linkOpen={linkOpen}
         onLinkOpenChange={setLinkOpen}
         rightSlot={toolbarRight}
       />
 
-      <div className="flex min-w-0 gap-5">
-        {sidebar && treeOpen ? <aside className="hidden w-48 shrink-0 pt-6 lg:block">{sidebar}</aside> : null}
-
-        <div className="min-w-0 flex-1">
-          <ReadingColumn className={fullWidth ? "max-w-none" : undefined}>
-            {children}
-            <EditorContent editor={editor} aria-label={te("contentAria")} className="wiki-prose mt-2" />
-          </ReadingColumn>
-        </div>
-      </div>
+      {/* Same frame as the published view, so the title and text start at the same x-position. */}
+      <WikiPageFrame fullWidth={fullWidth}>
+        {children}
+        <EditorContent editor={editor} aria-label={te("contentAria")} className="wiki-prose mt-2" />
+      </WikiPageFrame>
 
       <EditorBubbleMenu
         editor={editor}

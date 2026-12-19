@@ -12,7 +12,7 @@ import type { IssueChipData } from "@/components/wiki/editor/issue-node";
 import { IssuePicker } from "@/components/wiki/editor/issue-picker";
 import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
 import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
-import type { TreePage } from "@/components/wiki/space-tree-client";
+import type { PageCrumb } from "@/components/wiki/page-breadcrumb";
 import type { WikiTemplate } from "@/components/wiki/template-picker";
 import type { EditorJson } from "@/lib/issues/description";
 import { AiAssistSection } from "./ai-assist-section";
@@ -38,7 +38,7 @@ type PageEditorClientProps = {
   editor: string;
   updated: string;
   hasDraft: boolean;
-  pages: TreePage[];
+  breadcrumb: PageCrumb[];
   aiEnabled: boolean;
   /** Workspace templates offered by Insert template (A7). */
   templates: {
@@ -56,7 +56,6 @@ export function PageEditorClient(props: PageEditorClientProps) {
   const { workspaceSlug, workspaceId, spaceKey, pageId } = props;
   const router = useRouter();
   const t = useTranslations("wikiPage");
-  const tw = useTranslations("wiki");
   const tai = useTranslations("ai");
   const tc = useTranslations("common");
   const searchMembers = useMemberSearch(workspaceId);
@@ -135,11 +134,8 @@ export function PageEditorClient(props: PageEditorClientProps) {
   return (
     <div className="flex flex-col">
       <PageEditorPane
-        workspaceSlug={workspaceSlug}
-        workspaceId={workspaceId}
-        spaceKey={spaceKey}
         pageId={pageId}
-        pages={props.pages}
+        breadcrumb={props.breadcrumb}
         initialContentJson={props.initialContentJson}
         editorRef={editorRef}
         editable={!discarding}
@@ -158,7 +154,6 @@ export function PageEditorClient(props: PageEditorClientProps) {
         growTitle={growTitle}
         titleLabel={t("pageTitle")}
         titlePlaceholder={t("giveTitle")}
-        sidebarLabel={tw("pageTreeAria")}
         toolbarRight={
           <EditorToolbar
             saveState={saveState}
@@ -168,7 +163,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
             onSaveTemplate={() => setSaveTemplateOpen(true)}
             onDiscard={() => setDiscardOpen(true)}
             onPublish={() => setPublishOpen(true)}
-            onClose={() => {
+            onDone={() => {
               if (saveState === "saved") {
                 router.push(`${base}/${pageId}`);
               } else {

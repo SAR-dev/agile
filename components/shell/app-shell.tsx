@@ -80,6 +80,7 @@ export function Sidebar({
   titleIcon,
   items,
   starred,
+  tree,
 }: {
   /** Heading of the area; for a project it is the project name. */
   title: string;
@@ -88,8 +89,11 @@ export function Sidebar({
   titleIcon?: React.ReactNode;
   items: SidebarItem[];
   starred?: SidebarItem[];
+  /** Wiki spaces: the page tree. Drawn only in the 220px sidebar; below `xl` the content area opens it as a drawer. */
+  tree?: React.ReactNode;
 }) {
   const t = useTranslations("nav");
+  const tw = useTranslations("wiki");
   // Footer items (Project settings) are pinned to the bottom, below any starred entries.
   const body = items.filter((item) => !item.footer);
   const footer = items.filter((item) => item.footer);
@@ -152,6 +156,12 @@ export function Sidebar({
           </Fragment>
         );
       })}
+      {tree ? (
+        <div className="mt-3 hidden min-h-0 flex-col gap-1 border-t border-border pt-3 xl:flex">
+          <div className="px-2.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{tw("pagesHeading")}</div>
+          {tree}
+        </div>
+      ) : null}
       {starred?.length ? (
         <>
           <div className="hidden px-2.5 pt-[18px] pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground xl:block">

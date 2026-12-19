@@ -6,7 +6,18 @@ import { fetchLinkEmbed, type LinkEmbedData } from "@/lib/editor/link-embed";
 import { discardDraft, getDraft, listDrafts, publish, publishDraft, saveDraft } from "@/lib/wiki/drafts";
 import type { PagePermissionView } from "@/lib/wiki/page-acl";
 import { setPagePermissions } from "@/lib/wiki/page-acl";
-import { archivePage, createPage, duplicatePage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
+import {
+  archivePage,
+  createPage,
+  duplicatePage,
+  listMoveTargets,
+  listTree,
+  listTreeNavBranch,
+  listTreeNavChildren,
+  movePage,
+  renamePage,
+  restorePage,
+} from "@/lib/wiki/pages";
 import { togglePageReaction } from "@/lib/wiki/reactions";
 import { issueBacklinks } from "@/lib/wiki/read-model";
 import * as schemas from "@/lib/wiki/schemas";
@@ -15,6 +26,7 @@ import { createTemplate, createTemplateFromPage, deleteTemplate, listTemplates, 
 import type {
   DraftView,
   PageBacklinkView,
+  PageNavNode,
   PageNode,
   PageReactionView,
   PublishResult,
@@ -34,6 +46,33 @@ export async function listTreeAction(input: unknown): Promise<ActionResult<PageN
     const data = schemas.spaceScope.parse(input);
     const ctx = await requireCtx();
     return listTree(ctx, data.workspaceId, data.spaceKey);
+  });
+}
+
+/** Lazy page tree: the children of one page, fetched when a large space's tree expands it. */
+export async function treeChildrenAction(input: unknown): Promise<ActionResult<PageNavNode[]>> {
+  return runAction(async () => {
+    const data = schemas.treeChildrenSchema.parse(input);
+    const ctx = await requireCtx();
+    return listTreeNavChildren(ctx, data.workspaceId, data.spaceKey, data.parentId);
+  });
+}
+
+/** Lazy page tree: the children of every ancestor of a page, so a deep current page is reachable. */
+export async function treeBranchAction(input: unknown): Promise<ActionResult<PageNavNode[]>> {
+  return runAction(async () => {
+    const data = schemas.treeBranchSchema.parse(input);
+    const ctx = await requireCtx();
+    return listTreeNavBranch(ctx, data.workspaceId, data.spaceKey, data.pageId);
+  });
+}
+
+/** Candidate parents for the Move dialog; loaded when it opens instead of with every page view. */
+export async function moveTargetsAction(input: unknown): Promise<ActionResult<{ id: string; title: string }[]>> {
+  return runAction(async () => {
+    const data = schemas.moveTargetsSchema.parse(input);
+    const ctx = await requireCtx();
+    return listMoveTargets(ctx, data.workspaceId, data.spaceKey, data.pageId);
   });
 }
 

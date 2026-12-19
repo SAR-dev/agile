@@ -7,11 +7,10 @@ import type { AttachmentView } from "@/lib/attachments/types";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listPageComments } from "@/lib/wiki/page-comments";
-import { listTree } from "@/lib/wiki/pages";
 import { getPage } from "@/lib/wiki/read-model";
 import { renderWikiHtml } from "@/lib/wiki/render-html";
 import { getSpace } from "@/lib/wiki/spaces";
-import type { PageCommentView, PageNode } from "@/lib/wiki/types";
+import type { PageCommentView } from "@/lib/wiki/types";
 import { pageWatchState } from "@/lib/wiki/watch";
 import * as workspaceService from "@/lib/workspaces/service";
 
@@ -23,10 +22,9 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const [space, page, tree, attachments, comments, members] = await Promise.all([
+  const [space, page, attachments, comments, members] = await Promise.all([
     getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
     getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
-    listTree(ctx, workspace.id, spaceParam).catch(() => [] as PageNode[]),
     listForPage(ctx, pageId).catch(() => [] as AttachmentView[]),
     listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => [] as PageCommentView[]),
     workspaceService.listMembers(ctx, ws).catch(() => []),
@@ -76,13 +74,6 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         reactions={page.reactions}
         members={members.map((member) => ({ id: member.id, name: member.name, email: member.email }))}
         hasDraft={page.hasDraft}
-        pages={tree.map((node) => ({
-          id: node.id,
-          title: node.title,
-          parentId: node.parentId ?? undefined,
-          archived: node.archived,
-          verificationState: node.verificationState,
-        }))}
         relatedIssues={page.issues}
         attachments={attachments.map((file) => ({
           id: file.id,
@@ -95,7 +86,6 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
           uploaderAvatarUrl: file.uploadedBy.avatarUrl ?? null,
           processingStatus: file.processingStatus,
         }))}
-        parents={tree.filter((node) => node.id !== page.id && !node.archived).map((node) => ({ id: node.id, title: node.title }))}
         comments={comments}
         currentUserId={ctx.userId}
       />

@@ -27,8 +27,6 @@ import {
   Minimize2,
   Minus,
   MoreHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
   PenTool,
   Plus,
   Sparkles,
@@ -111,8 +109,6 @@ export type EditorToolbarProps = {
   aiLabel?: string;
   fullWidth?: boolean;
   onToggleFullWidth?: () => void;
-  treeOpen?: boolean;
-  onToggleTree?: () => void;
   linkOpen: boolean;
   onLinkOpenChange: (open: boolean) => void;
   rightSlot?: React.ReactNode;
@@ -134,8 +130,6 @@ export function EditorToolbar({
   aiLabel,
   fullWidth = false,
   onToggleFullWidth,
-  treeOpen,
-  onToggleTree,
   linkOpen,
   onLinkOpenChange,
   rightSlot,
@@ -230,296 +224,291 @@ export function EditorToolbar({
       role="toolbar"
       aria-label={te("toolbar")}
       data-slot="wiki-toolbar"
-      className="sticky top-0 z-20 flex flex-wrap items-center gap-0.5 border-b border-border bg-background px-2 py-1.5"
+      className="sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-background px-2 py-1.5"
     >
-      {onToggleTree ? (
-        <span className="hidden lg:inline-flex">
-          <ToolButton label={treeOpen ? te("collapseTree") : te("expandTree")} active={treeOpen} onClick={onToggleTree}>
-            {treeOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
-          </ToolButton>
-        </span>
-      ) : null}
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-sm font-normal">
-            {styleLabel} <ChevronDown className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <DropdownMenuCheckboxItem
-            checked={editor.isActive("paragraph") && !isHeading(1) && !isHeading(2) && !isHeading(3)}
-            onCheckedChange={(checked) => {
-              if (checked) editor.chain().focus().setParagraph().run();
-            }}
-          >
-            {te("normalText")}
-          </DropdownMenuCheckboxItem>
-          {enabled("headings")
-            ? ([1, 2, 3] as const).map((level) => (
-                <DropdownMenuCheckboxItem
-                  key={level}
-                  checked={isHeading(level)}
-                  onCheckedChange={() => editor.chain().focus().toggleHeading({ level }).run()}
-                >
-                  {te(level === 1 ? "heading1" : level === 2 ? "heading2" : "heading3")}
-                </DropdownMenuCheckboxItem>
-              ))
-            : null}
-          <DropdownMenuSeparator />
-          <DropdownMenuCheckboxItem
-            checked={editor.isActive("blockquote")}
-            onCheckedChange={() => editor.chain().focus().toggleBlockquote().run()}
-          >
-            {te("quote")}
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuCheckboxItem
-            checked={editor.isActive("codeBlock")}
-            onCheckedChange={() => editor.chain().focus().toggleCodeBlock().run()}
-          >
-            {te("codeBlock")}
-          </DropdownMenuCheckboxItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <ToolSeparator />
-
-      <ToolButton label={te("bold")} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
-        <Bold className="size-4" />
-      </ToolButton>
-      <ToolButton label={te("italic")} active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
-        <Italic className="size-4" />
-      </ToolButton>
-      {enabled("underline") ? (
-        <ToolButton
-          label={te("underline")}
-          active={editor.isActive("underline")}
-          onClick={() => editor.chain().focus().toggleUnderline().run()}
-        >
-          <Underline className="size-4" />
-        </ToolButton>
-      ) : null}
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <ToolButton label={te("moreFormatting")}>
-            <MoreHorizontal className="size-4" />
-          </ToolButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <DropdownMenuItem onSelect={() => editor.chain().focus().toggleStrike().run()}>
-            <Strikethrough className="size-4" /> {te("strikethrough")}
-            {editor.isActive("strike") ? <Check className="size-4 ml-auto" /> : null}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => editor.chain().focus().toggleCode().run()}>
-            <Code2 className="size-4" /> {te("inlineCode")}
-            {editor.isActive("code") ? <Check className="size-4 ml-auto" /> : null}
-          </DropdownMenuItem>
-          {enabled("alignment") ? (
-            <>
-              <DropdownMenuSeparator />
-              {(
-                [
-                  ["left", AlignLeft, te("alignLeft")],
-                  ["center", AlignCenter, te("alignCenter")],
-                  ["right", AlignRight, te("alignRight")],
-                  ["justify", AlignJustify, te("alignJustify")],
-                ] as const
-              ).map(([align, Icon, label]) => (
-                <DropdownMenuItem key={align} onSelect={() => editor.chain().focus().setTextAlign(align).run()}>
-                  <Icon className="size-4" /> {label}
-                  {currentAlign === align ? <Check className="size-4 ml-auto" /> : null}
-                </DropdownMenuItem>
-              ))}
-            </>
-          ) : null}
-          {enabled("highlight") ? (
-            <>
-              <DropdownMenuSeparator />
-              {HIGHLIGHT_COLORS.map(({ color, label }) => (
-                <DropdownMenuItem key={color} onSelect={() => editor.chain().focus().toggleHighlight({ color }).run()}>
-                  <span aria-hidden="true" className="size-4 rounded-sm border border-border" style={{ backgroundColor: color }} />
-                  {te(label)}
-                  {editor.isActive("highlight", { color }) ? <Check className="size-4 ml-auto" /> : null}
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuItem onSelect={() => editor.chain().focus().unsetHighlight().run()}>
-                <Highlighter className="size-4" /> {te("clearHighlight")}
-              </DropdownMenuItem>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <ToolSeparator />
-
-      {/* Lists and table collapse into the overflow menu on narrow screens. */}
-      <span className="hidden items-center gap-0.5 md:flex">
-        {listTools.map((tool) => {
-          const Icon = tool.icon;
-          return (
-            <ToolButton key={tool.label} label={tool.label} active={tool.active} onClick={tool.onClick}>
-              <Icon className="size-4" />
-            </ToolButton>
-          );
-        })}
-        {enabled("table") && !editor.isActive("table") ? (
-          <ToolButton label={te("insertTable")} onClick={insertTable}>
-            <Table2 className="size-4" />
-          </ToolButton>
-        ) : null}
-        {enabled("divider") ? (
-          <ToolButton label={te("insertDivider")} onClick={() => editor.chain().focus().setHorizontalRule().run()}>
-            <Minus className="size-4" />
-          </ToolButton>
-        ) : null}
-        {enabled("panel") ? (
-          <ToolButton
-            label={te("insertPanel")}
-            onClick={() =>
-              editor
-                .chain()
-                .focus()
-                .insertContent({ type: "panel", attrs: { kind: "info" }, content: [{ type: "paragraph" }] })
-                .run()
-            }
-          >
-            <Info className="size-4" />
-          </ToolButton>
-        ) : null}
-        {enabled("collapsible") ? (
-          <ToolButton label={te("insertCollapsible")} onClick={() => insertCollapsible(editor)}>
-            <ListCollapse className="size-4" />
-          </ToolButton>
-        ) : null}
-        {enabled("issueChip") && onPickIssue ? (
-          <ToolButton
-            label={te("insertIssue")}
-            onClick={() =>
-              void onPickIssue().then((chip) => {
-                if (chip) editor.chain().focus().insertContent({ type: "issue", attrs: chip }).run();
-              })
-            }
-          >
-            <CircleDot className="size-4" />
-          </ToolButton>
-        ) : null}
-      </span>
-      {editor.isActive("table") ? <TableControls editor={editor} /> : null}
-
-      <span className="md:hidden">
+      {/* One row at every width: the tools scroll sideways when they do not fit; the page actions on the right never wrap. */}
+      <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <ToolButton label={tc("more")}>
+            <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-sm font-normal">
+              {styleLabel} <ChevronDown className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuCheckboxItem
+              checked={editor.isActive("paragraph") && !isHeading(1) && !isHeading(2) && !isHeading(3)}
+              onCheckedChange={(checked) => {
+                if (checked) editor.chain().focus().setParagraph().run();
+              }}
+            >
+              {te("normalText")}
+            </DropdownMenuCheckboxItem>
+            {enabled("headings")
+              ? ([1, 2, 3] as const).map((level) => (
+                  <DropdownMenuCheckboxItem
+                    key={level}
+                    checked={isHeading(level)}
+                    onCheckedChange={() => editor.chain().focus().toggleHeading({ level }).run()}
+                  >
+                    {te(level === 1 ? "heading1" : level === 2 ? "heading2" : "heading3")}
+                  </DropdownMenuCheckboxItem>
+                ))
+              : null}
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem
+              checked={editor.isActive("blockquote")}
+              onCheckedChange={() => editor.chain().focus().toggleBlockquote().run()}
+            >
+              {te("quote")}
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={editor.isActive("codeBlock")}
+              onCheckedChange={() => editor.chain().focus().toggleCodeBlock().run()}
+            >
+              {te("codeBlock")}
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <ToolSeparator />
+
+        <ToolButton label={te("bold")} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
+          <Bold className="size-4" />
+        </ToolButton>
+        <ToolButton label={te("italic")} active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
+          <Italic className="size-4" />
+        </ToolButton>
+        {enabled("underline") ? (
+          <ToolButton
+            label={te("underline")}
+            active={editor.isActive("underline")}
+            onClick={() => editor.chain().focus().toggleUnderline().run()}
+          >
+            <Underline className="size-4" />
+          </ToolButton>
+        ) : null}
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <ToolButton label={te("moreFormatting")}>
               <MoreHorizontal className="size-4" />
             </ToolButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            {listTools.map((tool) => {
-              const Icon = tool.icon;
-              return (
-                <DropdownMenuItem key={tool.label} onSelect={tool.onClick}>
-                  <Icon className="size-4" /> {tool.label}
-                  {tool.active ? <Check className="size-4 ml-auto" /> : null}
+            <DropdownMenuItem onSelect={() => editor.chain().focus().toggleStrike().run()}>
+              <Strikethrough className="size-4" /> {te("strikethrough")}
+              {editor.isActive("strike") ? <Check className="size-4 ml-auto" /> : null}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => editor.chain().focus().toggleCode().run()}>
+              <Code2 className="size-4" /> {te("inlineCode")}
+              {editor.isActive("code") ? <Check className="size-4 ml-auto" /> : null}
+            </DropdownMenuItem>
+            {enabled("alignment") ? (
+              <>
+                <DropdownMenuSeparator />
+                {(
+                  [
+                    ["left", AlignLeft, te("alignLeft")],
+                    ["center", AlignCenter, te("alignCenter")],
+                    ["right", AlignRight, te("alignRight")],
+                    ["justify", AlignJustify, te("alignJustify")],
+                  ] as const
+                ).map(([align, Icon, label]) => (
+                  <DropdownMenuItem key={align} onSelect={() => editor.chain().focus().setTextAlign(align).run()}>
+                    <Icon className="size-4" /> {label}
+                    {currentAlign === align ? <Check className="size-4 ml-auto" /> : null}
+                  </DropdownMenuItem>
+                ))}
+              </>
+            ) : null}
+            {enabled("highlight") ? (
+              <>
+                <DropdownMenuSeparator />
+                {HIGHLIGHT_COLORS.map(({ color, label }) => (
+                  <DropdownMenuItem key={color} onSelect={() => editor.chain().focus().toggleHighlight({ color }).run()}>
+                    <span aria-hidden="true" className="size-4 rounded-sm border border-border" style={{ backgroundColor: color }} />
+                    {te(label)}
+                    {editor.isActive("highlight", { color }) ? <Check className="size-4 ml-auto" /> : null}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuItem onSelect={() => editor.chain().focus().unsetHighlight().run()}>
+                  <Highlighter className="size-4" /> {te("clearHighlight")}
                 </DropdownMenuItem>
-              );
-            })}
-            {enabled("table") && !editor.isActive("table") ? (
-              <DropdownMenuItem onSelect={insertTable}>
-                <Table2 className="size-4" /> {te("insertTable")}
-              </DropdownMenuItem>
+              </>
             ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
-      </span>
 
-      <ToolSeparator />
+        <ToolSeparator />
 
-      <Popover open={linkOpen} onOpenChange={onLinkOpenChange}>
-        <PopoverTrigger asChild>
-          <ToolButton label={te("addLink")} active={editor.isActive("link")}>
-            <Link2 className="size-4" />
-          </ToolButton>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-80">
-          <form
-            className="flex items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const href = linkValue.trim();
-              if (href) editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
-              onLinkOpenChange(false);
-              setLinkValue("");
-            }}
-          >
-            <Input
-              aria-label={te("linkUrl")}
-              placeholder={te("linkPlaceholder")}
-              value={linkValue}
-              onChange={(event) => setLinkValue(event.target.value)}
-              className="h-7 min-w-0 flex-1"
-              autoFocus
-            />
-            <Button type="submit" size="sm">
-              {te("apply")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                editor.chain().focus().unsetLink().run();
+        {/* Lists and table collapse into the overflow menu on narrow screens. */}
+        <span className="hidden items-center gap-0.5 md:flex">
+          {listTools.map((tool) => {
+            const Icon = tool.icon;
+            return (
+              <ToolButton key={tool.label} label={tool.label} active={tool.active} onClick={tool.onClick}>
+                <Icon className="size-4" />
+              </ToolButton>
+            );
+          })}
+          {enabled("table") && !editor.isActive("table") ? (
+            <ToolButton label={te("insertTable")} onClick={insertTable}>
+              <Table2 className="size-4" />
+            </ToolButton>
+          ) : null}
+          {enabled("divider") ? (
+            <ToolButton label={te("insertDivider")} onClick={() => editor.chain().focus().setHorizontalRule().run()}>
+              <Minus className="size-4" />
+            </ToolButton>
+          ) : null}
+          {enabled("panel") ? (
+            <ToolButton
+              label={te("insertPanel")}
+              onClick={() =>
+                editor
+                  .chain()
+                  .focus()
+                  .insertContent({ type: "panel", attrs: { kind: "info" }, content: [{ type: "paragraph" }] })
+                  .run()
+              }
+            >
+              <Info className="size-4" />
+            </ToolButton>
+          ) : null}
+          {enabled("collapsible") ? (
+            <ToolButton label={te("insertCollapsible")} onClick={() => insertCollapsible(editor)}>
+              <ListCollapse className="size-4" />
+            </ToolButton>
+          ) : null}
+          {enabled("issueChip") && onPickIssue ? (
+            <ToolButton
+              label={te("insertIssue")}
+              onClick={() =>
+                void onPickIssue().then((chip) => {
+                  if (chip) editor.chain().focus().insertContent({ type: "issue", attrs: chip }).run();
+                })
+              }
+            >
+              <CircleDot className="size-4" />
+            </ToolButton>
+          ) : null}
+        </span>
+        {editor.isActive("table") ? <TableControls editor={editor} /> : null}
+
+        <span className="md:hidden">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <ToolButton label={tc("more")}>
+                <MoreHorizontal className="size-4" />
+              </ToolButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {listTools.map((tool) => {
+                const Icon = tool.icon;
+                return (
+                  <DropdownMenuItem key={tool.label} onSelect={tool.onClick}>
+                    <Icon className="size-4" /> {tool.label}
+                    {tool.active ? <Check className="size-4 ml-auto" /> : null}
+                  </DropdownMenuItem>
+                );
+              })}
+              {enabled("table") && !editor.isActive("table") ? (
+                <DropdownMenuItem onSelect={insertTable}>
+                  <Table2 className="size-4" /> {te("insertTable")}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
+
+        <ToolSeparator />
+
+        <Popover open={linkOpen} onOpenChange={onLinkOpenChange}>
+          <PopoverTrigger asChild>
+            <ToolButton label={te("addLink")} active={editor.isActive("link")}>
+              <Link2 className="size-4" />
+            </ToolButton>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-80">
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const href = linkValue.trim();
+                if (href) editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
                 onLinkOpenChange(false);
+                setLinkValue("");
               }}
             >
-              {te("remove")}
+              <Input
+                aria-label={te("linkUrl")}
+                placeholder={te("linkPlaceholder")}
+                value={linkValue}
+                onChange={(event) => setLinkValue(event.target.value)}
+                className="h-7 min-w-0 flex-1"
+                autoFocus
+              />
+              <Button type="submit" size="sm">
+                {te("apply")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  editor.chain().focus().unsetLink().run();
+                  onLinkOpenChange(false);
+                }}
+              >
+                {te("remove")}
+              </Button>
+            </form>
+          </PopoverContent>
+        </Popover>
+
+        {upload ? (
+          <>
+            {enabled("diagram") ? (
+              <ToolButton label={te("diagramInsert")} onClick={() => void insertDiagram()}>
+                <GitBranch className="size-4" />
+              </ToolButton>
+            ) : null}
+            {enabled("sketch") ? (
+              <ToolButton label={te("sketchInsert")} onClick={() => insertSketchBlock(editor)}>
+                <PenTool className="size-4" />
+              </ToolButton>
+            ) : null}
+            <ToolButton label={te("insertImage")} onClick={() => imageInputRef.current?.click()}>
+              <ImageIcon className="size-4" />
+            </ToolButton>
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="sr-only"
+              aria-label={te("insertImage")}
+              tabIndex={-1}
+              onChange={(event) => {
+                uploadImages(event.target.files);
+                event.target.value = "";
+              }}
+            />
+            {enabled("video") ? <VideoInsertButton editor={editor} upload={upload} /> : null}
+            {enabled("audio") ? <AudioInsertButton editor={editor} upload={upload} /> : null}
+          </>
+        ) : null}
+
+        {insertCommands.length > 0 ? (
+          <InsertDropdown editor={editor} commands={insertCommands}>
+            <Button type="button" size="sm" variant="subtle" className="ml-1 h-7 gap-1">
+              <Plus className="size-4" /> {te("insert")} <ChevronDown className="size-4" />
             </Button>
-          </form>
-        </PopoverContent>
-      </Popover>
+          </InsertDropdown>
+        ) : null}
+      </div>
 
-      {upload ? (
-        <>
-          {enabled("diagram") ? (
-            <ToolButton label={te("diagramInsert")} onClick={() => void insertDiagram()}>
-              <GitBranch className="size-4" />
-            </ToolButton>
-          ) : null}
-          {enabled("sketch") ? (
-            <ToolButton label={te("sketchInsert")} onClick={() => insertSketchBlock(editor)}>
-              <PenTool className="size-4" />
-            </ToolButton>
-          ) : null}
-          <ToolButton label={te("insertImage")} onClick={() => imageInputRef.current?.click()}>
-            <ImageIcon className="size-4" />
-          </ToolButton>
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="sr-only"
-            aria-label={te("insertImage")}
-            tabIndex={-1}
-            onChange={(event) => {
-              uploadImages(event.target.files);
-              event.target.value = "";
-            }}
-          />
-          {enabled("video") ? <VideoInsertButton editor={editor} upload={upload} /> : null}
-          {enabled("audio") ? <AudioInsertButton editor={editor} upload={upload} /> : null}
-        </>
-      ) : null}
-
-      {insertCommands.length > 0 ? (
-        <InsertDropdown editor={editor} commands={insertCommands}>
-          <Button type="button" size="sm" variant="subtle" className="ml-1 h-7 gap-1">
-            <Plus className="size-4" /> {te("insert")} <ChevronDown className="size-4" />
-          </Button>
-        </InsertDropdown>
-      ) : null}
-
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      <div className="flex shrink-0 items-center justify-end gap-2">
         {enabled("aiDraft") && onAiAssist ? (
           <ToolButton label={aiLabel ?? te("toolbar")} onClick={() => onAiAssist(editor.getText())}>
             <Sparkles className="size-4" />

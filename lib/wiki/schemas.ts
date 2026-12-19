@@ -91,6 +91,10 @@ export const setPagePermissionsSchema = pageScope.extend({
 });
 export const togglePageReactionSchema = pageScope.extend({ emoji: z.string().trim().min(1).max(16) });
 export const movePageSchema = pageScope.extend(movePageFields.shape);
+/** Lazy page tree (large spaces): children of one page, or the branch down to one page. */
+export const treeChildrenSchema = spaceScope.extend({ parentId: z.uuid() });
+export const treeBranchSchema = pageScope;
+export const moveTargetsSchema = pageScope;
 export const archivePageSchema = pageScope;
 export const restorePageSchema = pageScope;
 

@@ -37,6 +37,29 @@ export type PageNode = {
   ownerName: string | null;
 };
 
+/**
+ * Slim page-tree node for the shell sidebar (`listTreeNav`). Only what the tree
+ * draws: no excerpt, editor or verification data, so it stays near 250 B/node.
+ */
+export type PageNavNode = {
+  id: string;
+  parentId: string | null;
+  title: string;
+  rank: string | null;
+  archived: boolean;
+  /** True when the page has its own access list (`inherit_space_access = false`); drawn as a lock. */
+  restricted: boolean;
+  /** True when at least one child exists; lets a lazy tree show an expander before the children are loaded. */
+  hasChildren: boolean;
+};
+
+/** Result of `listTreeNav`: the whole tree, or only its first two levels when the space is large. */
+export type PageNavTree = {
+  nodes: PageNavNode[];
+  /** True when children below the second level are fetched on expand (large space). */
+  lazy: boolean;
+};
+
 export type RelatedIssue = {
   key: string;
   projectKey: string;
