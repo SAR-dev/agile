@@ -77,6 +77,13 @@ async function listConditions(
   if (filters.dueFrom) conditions.push(sql`${I.dueDate} >= ${filters.dueFrom}`);
   if (filters.dueTo) conditions.push(sql`${I.dueDate} <= ${filters.dueTo}`);
   if (filters.dueBefore) conditions.push(sql`${I.dueDate} < ${filters.dueBefore}`);
+  if (filters.overlappingDates) {
+    // A span [start ?? due, due ?? start] overlaps the window when it starts on or
+    // before the window's end and ends on or after its start; undated issues drop out.
+    const { from, to } = filters.overlappingDates;
+    conditions.push(sql`coalesce(${I.startDate}, ${I.dueDate}) <= ${to}::date and coalesce(${I.dueDate}, ${I.startDate}) >= ${from}::date`);
+  }
+  if (filters.undated) conditions.push(sql`${I.startDate} is null and ${I.dueDate} is null`);
   for (const check of filters.customEquals ?? []) {
     conditions.push(
       inArray(

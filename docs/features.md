@@ -98,8 +98,9 @@ history, see the GitHub releases.
   meeting (hidden from lists, calendar, feed and search) and restore it.
   Lists are paged into upcoming/past with Load more; saves are
   conflict-checked so a stale edit is refused instead of overwriting, and
-  the detail page warns when the agenda page could not follow a
-  rename/reschedule.
+  the edit page warns when the agenda page could not follow a
+  rename/reschedule. Creating and editing happen on their own pages
+  (`/meetings/new`, `/meetings/<id>/edit`) with the shared meeting form.
 - **Baselines** — snapshots of filtered issue sets with added/removed/changed diffs.
 - **Triage queue** — API/integration-created issues wait here until a human
   accepts, declines (archive), merges as a duplicate, or snoozes them (FIFO).

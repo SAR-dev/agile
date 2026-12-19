@@ -43,6 +43,12 @@ export function formatDate(value: string | null | undefined, locale = "en", time
   return date ? formattersFor(locale, timeZone).short.format(date) : "—";
 }
 
+/** `10:00` (locale-aware 24h/12h), in `timeZone` or UTC when none is given, or `—` without a value. */
+export function formatTimeOfDay(value: string | null | undefined, locale = "en", timeZone?: string) {
+  const date = parseDate(value);
+  return date ? new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", timeZone: timeZone ?? "UTC" }).format(date) : "—";
+}
+
 /** `Dec 7, 2026, 3:04 PM`, or `—` when there is no date. */
 export function formatDateTime(value: string | null | undefined, locale = "en", timeZone?: string) {
   const date = parseDate(value);
@@ -56,4 +62,11 @@ export function formatDateTime(value: string | null | undefined, locale = "en", 
  */
 export function todayISO(timeZone?: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+/** Tomorrow's date as `YYYY-MM-DD`, from the same "today" the form's default uses. */
+export function tomorrowISO(): string {
+  const [y = 0, m = 1, d = 1] = todayISO().split("-").map(Number);
+  const next = new Date(y, m - 1, d + 1);
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}`;
 }

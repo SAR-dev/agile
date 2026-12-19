@@ -274,19 +274,51 @@ Workspaces and projects adapt without code changes:
   turned into issues in the project with one click; until then an action item
   can be renamed or removed. Action items can also carry an assignee and a
   due date (both carried onto the created issue) and can be reordered.
+  **New meeting** and **Edit meeting** open their own pages (the meeting list
+  and the meeting page link to them) rather than a pop-up, so the form has
+  room and the address can be shared. **Cancel** returns to the list or the
+  meeting; if you changed anything it asks before discarding, and closing or
+  reloading the browser tab warns too. Saving an edit returns you to the
+  meeting. Archived meetings and people who cannot edit them have no edit
+  page: they are sent back to the meeting.
   Meetings can have a start time, duration, location or video link, and a
-  type (standup, planning, retro, review, other); attendees are notified
-  when invited or rescheduled and reminded on the day. Meetings appear on
+  type (standup, planning, retro, review, other). Attendees are added from
+  the **Attendees** card beside the form: search by name, pick a person and
+  they join the card's list (pick again or use the remove button to take them
+  off). The form's date and start time move together, and **Today**,
+  **Tomorrow** and duration presets fill the common values. Attendees are
+  notified when invited or rescheduled and reminded on the day. Meetings appear on
   the project calendar and in search, and meetings you attend appear in
   your personal calendar feed. The creator or a project lead can archive a
   meeting; archived meetings leave lists, calendar, feed and search until
   restored. Outcomes are recorded on the meeting itself (the
-  agenda page holds the agenda and notes). The list shows upcoming and past
-  meetings separately, 25 at a time, with **Load more**. If someone else
+  agenda page holds the agenda and notes), shown as text with an **Edit** button
+  for people who can change them. The list groups upcoming meetings by day
+  (**Today**, **Tomorrow**, then the date), with a row per meeting showing its
+  time, type, live-link and attachment marks, attendees and action-item
+  progress; past meetings stay behind **Load more**. The search box and type
+  filters run on the server, so they cover the whole list rather than the loaded
+  rows, and **Show archived** stays. When nothing matches, **Clear filters** resets them. Times and day groups follow your saved time zone. The meeting page is a reading view: a
+  time-state label (Upcoming, Today, Past, Archived), a **Join** button named
+  after the provider detected from the link (Zoom, Google Meet, Microsoft Teams),
+  archive/restore under the **…** menu, and **Copy invite details**. Attendees
+  and a details card (location, live link with copy, creator, last update) sit
+  beside the agenda, outcomes, action items and files. The meeting form's link
+  field is **Live meeting link** and labels the detected provider as you type.
+  If someone else
   changed the meeting while you were editing, saving is refused and your text
   stays so you can reload and retry. If you rename or reschedule a meeting but
   cannot edit its agenda page, the meeting still saves and you are told the
   page wasn't updated.
+  Files can be attached to a meeting from its page or from its edit page, the
+  same way as on an issue (drop or pick files, with progress, cancel and retry;
+  files save as you add them, not with the form's Save). The limits are the
+  same as for issues: 25 MB per file, the same blocked file types and virus scan,
+  and the workspace storage quota. A new meeting has no files until it is saved,
+  because they belong to the saved meeting; the new-meeting page says so. Anyone who can see
+  the meeting can open and download its files; people who can edit it (and the
+  meeting is not archived) can add and delete files, including ones others
+  added. Deleting a meeting file asks first.
 - **Home** (workspace sidebar): your assigned issues, watching list, mentions
   and replies, active sprints per project, recently viewed items, starred
   projects and spaces, recent wiki updates, workspace activity and saved views

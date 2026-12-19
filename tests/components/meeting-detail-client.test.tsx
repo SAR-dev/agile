@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 import en from "@/messages/en.json";
 
-const { updateMeetingAction, deleteActionItemAction, reorderActionItemAction, dnd, refresh, toast } = vi.hoisted(() => ({
-  updateMeetingAction: vi.fn(),
+const { deleteActionItemAction, reorderActionItemAction, deleteAttachmentAction, dnd, refresh, toast } = vi.hoisted(() => ({
+  deleteAttachmentAction: vi.fn(),
   deleteActionItemAction: vi.fn(),
   reorderActionItemAction: vi.fn(),
   // jsdom has no layout, so real drags cannot resolve a drop target: capture the context's handler instead.
@@ -23,7 +23,13 @@ vi.mock("@/app/actions/meetings", () => ({
   recreateAgendaAction: vi.fn(),
   reorderActionItemAction: (...args: unknown[]) => reorderActionItemAction(...args),
   updateActionItemAction: vi.fn(),
-  updateMeetingAction: (...args: unknown[]) => updateMeetingAction(...args),
+  updateMeetingAction: vi.fn(),
+}));
+vi.mock("@/app/actions/attachments", () => ({
+  cancelUploadAction: vi.fn(),
+  confirmUploadAction: vi.fn(),
+  requestUploadAction: vi.fn(),
+  deleteAttachmentAction: (...args: unknown[]) => deleteAttachmentAction(...args),
 }));
 vi.mock("@dnd-kit/core", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@dnd-kit/core")>();
@@ -57,6 +63,8 @@ const meeting: MeetingDetailView = {
   attendees: [],
   actionItemCount: 1,
   openActionItemCount: 1,
+  attachmentCount: 0,
+  attachments: [],
   projectKey: "ENG",
   outcomes: null,
   actionItems: [
@@ -73,111 +81,47 @@ const meeting: MeetingDetailView = {
   updatedAt: "2026-12-16T00:00:00.000Z",
 };
 
-function renderDetail(overrides: Partial<{ canEdit: boolean; meeting: MeetingDetailView }> = {}) {
+function renderDetail(overrides: Partial<{ canEdit: boolean; canArchive: boolean; meeting: MeetingDetailView; timeZone: string }> = {}) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ meetings: en.meetings, common: en.common, board: en.board }}>
+    <NextIntlClientProvider
+      locale="en"
+      messages={{ meetings: en.meetings, common: en.common, board: en.board, issues: en.issues, uploads: en.uploads }}
+    >
       <MeetingDetailClient
         ws="demo"
         workspaceId="33333333-3333-4333-8333-333333333333"
         meeting={overrides.meeting ?? meeting}
         canEdit={overrides.canEdit ?? true}
-        canArchive={false}
+        canArchive={overrides.canArchive ?? false}
         members={[{ id: "u1", name: "Owner" }]}
         spaces={[{ key: "DOCS", name: "Docs" }]}
+        timeZone={overrides.timeZone}
       />
     </NextIntlClientProvider>,
   );
 }
 
-const saved = (extra: Record<string, unknown> = {}) => ({
-  ok: true,
-  data: { ...meeting, updatedAt: "2026-12-16T01:00:00.000Z", agendaSynced: true, ...extra },
-});
-
 beforeEach(() => {
-  for (const fn of [updateMeetingAction, deleteActionItemAction, refresh, toast.error, toast.success, toast.warning]) fn.mockReset();
+  for (const fn of [deleteActionItemAction, deleteAttachmentAction, refresh, toast.error, toast.success, toast.warning]) fn.mockReset();
 });
 afterEach(() => cleanup());
 
 describe("MeetingDetailClient", () => {
-  it("shows the localized conflict toast with a Reload action and keeps the user's text", async () => {
-    updateMeetingAction.mockResolvedValue({ ok: false, error: { code: "conflict", message: "raw server text" } });
+  it("links to the edit page for editors, and keeps the form off the reading page", () => {
     renderDetail();
-    const title = screen.getByLabelText("Title") as HTMLInputElement;
-    fireEvent.change(title, { target: { value: "My careful rename" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: en.meetings.saveMeeting }));
-    });
-
-    expect(updateMeetingAction).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "My careful rename", expectedUpdatedAt: meeting.updatedAt }),
-    );
-    // The catalog text, never the raw server message, and a way to recover.
-    expect(toast.error).toHaveBeenCalledTimes(1);
-    const [message, options] = toast.error.mock.calls[0] as [string, { action: { label: string } }];
-    expect(message).toBe(en.meetings.conflict);
-    expect(options.action.label).toBe(en.meetings.reload);
-    // Nothing was lost and nothing claims success.
-    expect(title.value).toBe("My careful rename");
-    expect(toast.success).not.toHaveBeenCalled();
-    expect(refresh).not.toHaveBeenCalled();
+    const edit = screen.getByRole("link", { name: en.meetings.editMeeting });
+    expect(edit.getAttribute("href")).toBe(`/w/demo/p/ENG/meetings/${meeting.id}/edit`);
+    // Editing moved to its own page: no inline form, so nothing here holds unsaved fields.
+    expect(screen.queryByLabelText("Title")).toBeNull();
+    expect(screen.queryByRole("button", { name: en.meetings.saveMeeting })).toBeNull();
   });
 
-  it("shows other server errors as given (they arrive already translated)", async () => {
-    updateMeetingAction.mockResolvedValue({ ok: false, error: { code: "validation", message: "Attendees must be members" } });
-    renderDetail();
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: en.meetings.saveMeeting }));
-    });
-    expect(toast.error).toHaveBeenCalledWith("Attendees must be members");
-  });
-
-  it("warns when the agenda page did not follow the save, and stays quiet when it did", async () => {
-    updateMeetingAction.mockResolvedValueOnce(saved({ agendaSynced: false }));
-    renderDetail();
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: en.meetings.saveMeeting }));
-    });
-    expect(toast.success).toHaveBeenCalledWith(en.meetings.meetingUpdated);
-    expect(toast.warning).toHaveBeenCalledWith(en.meetings.agendaNotSynced);
-
-    toast.warning.mockReset();
-    updateMeetingAction.mockResolvedValueOnce(saved());
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed again" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: en.meetings.saveMeeting }));
-    });
-    expect(toast.warning).not.toHaveBeenCalled();
-  });
-
-  it("uses the marker from its own save for the next save, so a second edit is not a false conflict", async () => {
-    updateMeetingAction.mockResolvedValue(saved());
-    renderDetail();
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "One" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: en.meetings.saveMeeting }));
-    });
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Two" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: en.meetings.saveMeeting }));
-    });
-    expect(updateMeetingAction.mock.calls[1]?.[0]).toMatchObject({ title: "Two", expectedUpdatedAt: "2026-12-16T01:00:00.000Z" });
-  });
-
-  it("warns before leaving only while there are unsaved edits", () => {
-    renderDetail();
-    const leave = () => {
-      const event = new Event("beforeunload", { cancelable: true });
-      window.dispatchEvent(event);
-      return event.defaultPrevented;
-    };
-    expect(leave()).toBe(false);
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Edited" } });
-    expect(leave()).toBe(true);
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: meeting.title } });
-    expect(leave()).toBe(false);
+  it("offers no edit link to viewers or on an archived meeting", () => {
+    renderDetail({ canEdit: false });
+    expect(screen.queryByRole("link", { name: en.meetings.editMeeting })).toBeNull();
+    cleanup();
+    renderDetail({ meeting: { ...meeting, archivedAt: "2026-12-17T00:00:00.000Z" } });
+    expect(screen.queryByRole("link", { name: en.meetings.editMeeting })).toBeNull();
   });
 
   it("deletes an open action item through its row button, and offers no edit controls to viewers", async () => {
@@ -197,7 +141,7 @@ describe("MeetingDetailClient", () => {
     renderDetail({ canEdit: false });
     expect(screen.queryByRole("button", { name: en.meetings.deleteItem })).toBeNull();
     expect(screen.queryByRole("button", { name: en.meetings.editItem })).toBeNull();
-    expect(screen.queryByRole("button", { name: en.meetings.saveMeeting })).toBeNull();
+    expect(screen.queryByRole("link", { name: en.meetings.editMeeting })).toBeNull();
   });
   describe("drag-and-drop reorder", () => {
     const item = (id: string, label: string, rank: string, issue: MeetingDetailView["actionItems"][number]["issue"] = null) => ({
@@ -264,6 +208,148 @@ describe("MeetingDetailClient", () => {
       cleanup();
       renderDetail({ meeting: three, canEdit: false });
       expect(screen.queryByRole("button", { name: /^Drag / })).toBeNull();
+    });
+  });
+  describe("attachments", () => {
+    const withFile: MeetingDetailView = {
+      ...meeting,
+      attachmentCount: 1,
+      attachments: [
+        {
+          id: "44444444-4444-4444-8444-444444444444",
+          name: "notes.pdf",
+          sizeBytes: 2048,
+          mimeType: "application/pdf",
+          kind: "file",
+          downloadUrl: "/api/attachments/44444444-4444-4444-8444-444444444444/download",
+          uploadedBy: { id: "u1", name: "Owner" },
+          createdAt: "2026-12-16T00:00:00.000Z",
+        },
+      ],
+    };
+
+    it("lists the files with a count and lets editors add and remove them", () => {
+      renderDetail({ meeting: withFile });
+      expect(screen.getByText(`${en.meetings.attachments} (1)`)).toBeTruthy();
+      expect(screen.getByText("notes.pdf")).toBeTruthy();
+      expect(screen.getByText(en.issues.dropFiles)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Delete notes.pdf" })).toBeTruthy();
+    });
+
+    it("confirms before deleting, then removes the file and refreshes", async () => {
+      deleteAttachmentAction.mockResolvedValue({ ok: true, data: { id: withFile.attachments[0]?.id } });
+      renderDetail({ meeting: withFile });
+      fireEvent.click(screen.getByRole("button", { name: "Delete notes.pdf" }));
+      expect(deleteAttachmentAction).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: en.meetings.attachmentDelete }));
+      });
+      expect(deleteAttachmentAction).toHaveBeenCalledWith({ attachmentId: "44444444-4444-4444-8444-444444444444" });
+      expect(toast.success).toHaveBeenCalledWith(en.meetings.attachmentDeleted);
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it("shows viewers the files to download but no upload or delete controls", () => {
+      renderDetail({ meeting: withFile, canEdit: false });
+      expect(screen.getByText("notes.pdf")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Download notes.pdf" })).toBeTruthy();
+      expect(screen.queryByText(en.issues.dropFiles)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Delete notes.pdf" })).toBeNull();
+    });
+
+    it("is read-only once the meeting is archived", () => {
+      renderDetail({ meeting: { ...withFile, archivedAt: "2026-12-17T00:00:00.000Z" } });
+      expect(screen.getByText("notes.pdf")).toBeTruthy();
+      expect(screen.queryByText(en.issues.dropFiles)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Delete notes.pdf" })).toBeNull();
+    });
+
+    it("says so when there are no files", () => {
+      renderDetail();
+      expect(screen.getByText(en.meetings.noAttachments)).toBeTruthy();
+    });
+  });
+
+  describe("reading header", () => {
+    const localDay = (offset: number) => {
+      const date = new Date();
+      date.setDate(date.getDate() + offset);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
+
+    it.each([
+      [1, en.meetings.upcoming],
+      [0, en.meetings.dateToday],
+      [-1, en.meetings.past],
+    ])("shows the time state for a meeting %i day(s) away", (offset, label) => {
+      renderDetail({ meeting: { ...meeting, meetingDate: localDay(offset), startsAt: null, archivedAt: null } });
+      expect(screen.getByText(label)).toBeTruthy();
+    });
+
+    it("shows the start time in the viewer's saved time zone", () => {
+      const timed = { ...meeting, meetingDate: "2026-12-16", startsAt: "2026-12-16T15:00:00.000Z", durationMinutes: 30 };
+      renderDetail({ meeting: timed, timeZone: "Asia/Tokyo" });
+      expect(screen.getByText(/12:00 AM/)).toBeTruthy();
+      cleanup();
+      renderDetail({ meeting: timed, timeZone: "UTC" });
+      expect(screen.getByText(/03:00 PM/)).toBeTruthy();
+    });
+
+    it("copies title, time, place and link with Copy invite details", async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+      renderDetail({
+        meeting: { ...meeting, startsAt: "2026-12-16T15:00:00.000Z", location: "Room 4B", videoUrl: "https://meet.google.com/abc" },
+        timeZone: "UTC",
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: en.meetings.copyInvite }));
+      });
+      expect(writeText).toHaveBeenCalledWith(["Sprint planning", "Dec 16 03:00 PM", "Room 4B", "https://meet.google.com/abc"].join("\n"));
+    });
+
+    it("shows Archived for an archived meeting", () => {
+      renderDetail({ meeting: { ...meeting, archivedAt: "2026-12-17T00:00:00.000Z" } });
+      expect(screen.getAllByText(en.meetings.archived).length).toBeGreaterThan(0);
+    });
+
+    it("labels the Join button by provider and hides it without a link", () => {
+      renderDetail({ meeting: { ...meeting, videoUrl: "https://us02web.zoom.us/j/123" } });
+      expect(screen.getByRole("link", { name: en.meetings.joinZoom }).getAttribute("href")).toBe("https://us02web.zoom.us/j/123");
+      cleanup();
+      renderDetail({ meeting: { ...meeting, videoUrl: "https://meet.google.com/abc" } });
+      expect(screen.getByRole("link", { name: en.meetings.joinGoogleMeet })).toBeTruthy();
+      cleanup();
+      renderDetail();
+      expect(screen.queryByRole("link", { name: en.meetings.joinMeeting })).toBeNull();
+    });
+
+    it("keeps archive and restore in the overflow menu", async () => {
+      renderDetail({ canArchive: true });
+      fireEvent.pointerDown(screen.getByRole("button", { name: en.meetings.moreActions }), { button: 0, pointerType: "mouse" });
+      expect(await screen.findByText(en.meetings.archiveMeeting)).toBeTruthy();
+      cleanup();
+      renderDetail({ canArchive: true, meeting: { ...meeting, archivedAt: "2026-12-17T00:00:00.000Z" } });
+      fireEvent.pointerDown(screen.getByRole("button", { name: en.meetings.moreActions }), { button: 0, pointerType: "mouse" });
+      expect(await screen.findByText(en.meetings.restoreMeeting)).toBeTruthy();
+    });
+  });
+
+  describe("outcomes", () => {
+    const withOutcomes: MeetingDetailView = { ...meeting, outcomes: "Shipped the checkout" };
+
+    it("reads outcomes and opens an inline editor for editors", () => {
+      renderDetail({ meeting: withOutcomes });
+      expect(screen.getByText("Shipped the checkout")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: en.meetings.editOutcomes }));
+      expect(screen.getByRole("textbox", { name: en.meetings.outcomes })).toBeTruthy();
+      expect(screen.getByRole("button", { name: en.meetings.saveOutcomes })).toBeTruthy();
+    });
+
+    it("never offers the editor to viewers", () => {
+      renderDetail({ meeting: withOutcomes, canEdit: false });
+      expect(screen.getByText("Shipped the checkout")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: en.meetings.editOutcomes })).toBeNull();
     });
   });
 });

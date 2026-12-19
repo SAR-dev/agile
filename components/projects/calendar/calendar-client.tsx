@@ -1,82 +1,222 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
+import { IssueSheet } from "@/components/issues/issue-sheet";
 import { Button } from "@/components/ui/button";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import { MonthCalendar, type MonthCalendarDay } from "@/components/ui/month-calendar";
+import { CALENDAR_VIEWS, type CalendarDayEntry, type CalendarView, shiftISODate } from "@/lib/projects/calendar-model";
 import { cn } from "@/lib/utils";
+import { AgendaCalendar } from "./agenda-calendar";
+import { UnscheduledTray } from "./unscheduled-tray";
+import { useCalendarDnd } from "./use-calendar-dnd";
+import { WeekCalendar } from "./week-calendar";
 
 export type CalendarCategoryFilter = "all" | StatusCategory;
 
+type Option = { value: string; label: string };
+type TrayEntry = { id: string; label: string; projectKey?: string; number?: number };
+
 type Props = {
-  /** Workspace slug, for issue links (`/w/<ws>/issues/<key>`). */
   ws: string;
+  workspaceId: string;
   projectKey: string;
-  /** Any date inside the shown month (UTC). */
+  today: string;
   month: Date;
+  day: string;
+  view: CalendarView;
+  /** Per-day chips for the month grid. */
   days: MonthCalendarDay[];
+  /** The current window (a week, or the month grid in month view) with richer entries. */
+  windowDays: { date: string; entries: CalendarDayEntry[] }[];
   category: CalendarCategoryFilter;
-  /** Meetings are shown unless the URL says `meetings=0`. */
   showMeetings: boolean;
+  overdueCount: number;
+  /** More dated issues matched than the window loads. */
+  truncated: boolean;
+  /** All open undated issues; the tray shows only the first page of them. */
+  unscheduledTotal: number;
+  filters: { assignee: string; type: string; sprint: string };
+  options: { assignees: Option[]; types: Option[]; sprints: Option[] };
+  /** Open issues without dates, draggable onto a week day. */
+  unscheduled: TrayEntry[];
 };
 
+export type CalendarPatch = Partial<{
+  month: string;
+  day: string;
+  category: CalendarCategoryFilter;
+  meetings: boolean;
+  view: CalendarView;
+  assignee: string;
+  type: string;
+  sprint: string;
+}>;
+
+const VIEW_LABEL_KEYS: Record<CalendarView, string> = { month: "viewMonth", week: "viewWeek", agenda: "viewAgenda" };
+
 /**
- * Project calendar: month navigation + status-category filter (both reflected
- * in the URL so views are shareable) over the shared `MonthCalendar` grid.
- * Selecting an entry opens the issue page.
+ * Project calendar: month/week/agenda views over dated issues and meetings.
+ * Week view supports dragging an entry (or an undated issue from the tray) onto
+ * a day; issue chips open the issue sheet. Every filter lives in the URL.
  */
-export function CalendarClient({ ws, projectKey, month, days, category, showMeetings }: Props) {
-  const tc = useTranslations("common");
+export function CalendarClient({
+  ws,
+  workspaceId,
+  projectKey,
+  today,
+  month,
+  day,
+  view,
+  days,
+  windowDays,
+  category,
+  showMeetings,
+  overdueCount,
+  truncated,
+  unscheduledTotal,
+  filters,
+  options,
+  unscheduled,
+}: Props) {
   const t = useTranslations("calendarView");
-  const ts = useTranslations("sharedUi");
+  const tc = useTranslations("common");
   const te = useTranslations("enums");
   const locale = useLocale();
   const router = useRouter();
-  const pathname = usePathname();
-
-  const navigate = React.useCallback(
-    (nextMonth: Date, nextCategory: CalendarCategoryFilter, nextShowMeetings: boolean) => {
-      const params = new URLSearchParams();
-      params.set("month", nextMonth.toISOString().slice(0, 7));
-      if (nextCategory !== "all") params.set("category", nextCategory);
-      if (!nextShowMeetings) params.set("meetings", "0");
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-    },
-    [pathname, router],
+  const base = `/w/${ws}/p/${projectKey}`;
+  const monthValue = month.toISOString().slice(0, 7);
+  const [selectedIssue, setSelectedIssue] = React.useState<string | null>(null);
+  const bounds = React.useMemo(
+    () => ({ from: windowDays[0]?.date ?? today, to: windowDays[windowDays.length - 1]?.date ?? today }),
+    [windowDays, today],
   );
 
-  const shift = (delta: number) =>
-    navigate(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + delta, 1)), category, showMeetings);
-  const goToday = () => {
-    const now = new Date();
-    navigate(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)), category, showMeetings);
+  const navigate = (patch: CalendarPatch) => {
+    const params = new URLSearchParams();
+    const nextView = patch.view ?? view;
+    params.set("month", patch.month ?? monthValue);
+    if (nextView !== "month") params.set("view", nextView);
+    if (nextView === "week") params.set("day", patch.day ?? day);
+    const nextCategory = patch.category ?? category;
+    if (nextCategory !== "all") params.set("category", nextCategory);
+    if (!(patch.meetings ?? showMeetings)) params.set("meetings", "0");
+    const nextAssignee = patch.assignee ?? filters.assignee;
+    if (nextAssignee) params.set("assignee", nextAssignee);
+    const nextType = patch.type ?? filters.type;
+    if (nextType) params.set("type", nextType);
+    const nextSprint = patch.sprint ?? filters.sprint;
+    if (nextSprint) params.set("sprint", nextSprint);
+    router.push(`${base}/calendar?${params.toString()}`);
   };
 
-  const labelFor = (value: CalendarCategoryFilter): string =>
+  /** Switching view keeps the period: week anchors on today (or the month's first day), and leaving week follows its day. */
+  const switchView = (next: CalendarView) => {
+    if (next === view) return;
+    if (next === "week") {
+      const inToday = monthValue === today.slice(0, 7);
+      const anchor = inToday ? today : `${monthValue}-01`;
+      navigate({ view: next, day: anchor });
+    } else if (view === "week") {
+      navigate({ view: next, month: day.slice(0, 7) });
+    } else {
+      navigate({ view: next });
+    }
+  };
+
+  const shiftRange = (delta: number) => {
+    if (view === "week") {
+      const iso = shiftISODate(day, delta * 7);
+      navigate({ day: iso, month: iso.slice(0, 7) });
+      return;
+    }
+    const date = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + delta, 1));
+    navigate({ month: date.toISOString().slice(0, 7) });
+  };
+
+  const onSelectEntry = (id: string) =>
+    id.startsWith("meeting:") ? router.push(`${base}/meetings/${id.slice("meeting:".length)}`) : setSelectedIssue(id);
+
+  const { shiftedWindow, moveEntry, scheduleEntry, scheduled } = useCalendarDnd({
+    workspaceId,
+    windowDays,
+    bounds,
+    moveFailed: t("moveFailed"),
+  });
+
+  const heading =
+    view === "week" && windowDays.length > 0
+      ? `${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(`${windowDays[0]?.date}T00:00:00Z`))} – ${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(`${windowDays[windowDays.length - 1]?.date}T00:00:00Z`))}`
+      : new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(month);
+
+  const labelFor = (value: CalendarCategoryFilter) =>
     value === "all" ? t("filterAll") : te(value === "doing" ? "issueStatus.in_progress" : (`issueStatus.${value}` as "issueStatus.todo"));
+
+  const filterSelect = (id: string, label: string, value: string, entries: Option[], onPick: (value: string) => void) => (
+    <select
+      id={id}
+      aria-label={label}
+      value={value}
+      onChange={(event) => onPick(event.target.value)}
+      className="h-7 rounded-md border border-border bg-card px-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+    >
+      <option value="">{label}</option>
+      {entries.map((entry) => (
+        <option key={entry.value} value={entry.value}>
+          {entry.label}
+        </option>
+      ))}
+    </select>
+  );
+
+  const tray = unscheduled.filter((entry) => !scheduled.has(entry.id));
 
   return (
     <div className="flex flex-col gap-3" data-slot="project-calendar">
       <div className="flex flex-wrap items-center gap-2" data-slot="calendar-toolbar">
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("previousMonth")} onClick={() => shift(-1)}>
-          <ChevronLeft className="size-4" />
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("previousMonth")} onClick={() => shiftRange(-1)}>
+          <ChevronLeft className="size-4" aria-hidden="true" />
         </Button>
-        <span className="min-w-32 text-center text-sm font-semibold" aria-live="polite">
-          {new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(month)}
-        </span>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("nextMonth")} onClick={() => shift(1)}>
-          <ChevronRight className="size-4" />
+        <span className="min-w-40 text-center text-sm font-semibold">{heading}</span>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("nextMonth")} onClick={() => shiftRange(1)}>
+          <ChevronRight className="size-4" aria-hidden="true" />
         </Button>
-        <Button type="button" variant="secondary" size="sm" onClick={goToday}>
-          {ts("calendar.today")}
+        <Button type="button" variant="secondary" size="sm" onClick={() => navigate({ month: today.slice(0, 7), day: today })}>
+          {t("today")}
         </Button>
+        <span className="flex-1" />
+        <fieldset className="m-0 flex gap-1 border-0 p-0">
+          <legend className="sr-only">{t("viewLabel")}</legend>
+          {CALENDAR_VIEWS.map((entry) => (
+            <button
+              key={entry}
+              type="button"
+              aria-pressed={view === entry}
+              onClick={() => switchView(entry)}
+              className={cn(
+                "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
+                view === entry && "bg-primary-subtle font-medium text-primary-strong",
+              )}
+            >
+              {t(VIEW_LABEL_KEYS[entry])}
+            </button>
+          ))}
+        </fieldset>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2" data-slot="calendar-filters">
+        {filterSelect("calendar-assignee", t("filterAssignee"), filters.assignee, options.assignees, (value) =>
+          navigate({ assignee: value }),
+        )}
+        {filterSelect("calendar-type", t("filterType"), filters.type, options.types, (value) => navigate({ type: value }))}
+        {filterSelect("calendar-sprint", t("filterSprint"), filters.sprint, options.sprints, (value) => navigate({ sprint: value }))}
         <button
           type="button"
           aria-pressed={showMeetings}
-          onClick={() => navigate(month, category, !showMeetings)}
+          onClick={() => navigate({ meetings: !showMeetings })}
           className={cn(
             "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
             showMeetings && "bg-primary-subtle font-medium text-primary-strong",
@@ -84,7 +224,6 @@ export function CalendarClient({ ws, projectKey, month, days, category, showMeet
         >
           {t("toggleMeetings")}
         </button>
-        <span className="flex-1" />
         <fieldset className="m-0 flex flex-wrap gap-1 border-0 p-0">
           <legend className="sr-only">{t("filterLabel")}</legend>
           {(["all", "todo", "doing", "done"] as const).map((value) => (
@@ -92,7 +231,7 @@ export function CalendarClient({ ws, projectKey, month, days, category, showMeet
               key={value}
               type="button"
               aria-pressed={category === value}
-              onClick={() => navigate(month, value, showMeetings)}
+              onClick={() => navigate({ category: value })}
               className={cn(
                 "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
                 category === value && "bg-primary-subtle font-medium text-primary-strong",
@@ -102,18 +241,59 @@ export function CalendarClient({ ws, projectKey, month, days, category, showMeet
             </button>
           ))}
         </fieldset>
+        {overdueCount > 0 ? (
+          <span className="rounded-full bg-danger-subtle px-2.5 py-1 text-xs font-medium text-danger-strong">
+            {t("overdue", { count: overdueCount })}
+          </span>
+        ) : null}
       </div>
-      <MonthCalendar
-        month={month}
-        days={days}
-        hideToolbar
-        maxChipsPerDay={2}
-        onMonthChange={(next) => navigate(next, category, showMeetings)}
-        onSelectEntry={(id) =>
-          id.startsWith("meeting:")
-            ? router.push(`/w/${ws}/p/${projectKey}/meetings/${id.slice("meeting:".length)}`)
-            : router.push(`/w/${ws}/issues/${id}`)
-        }
+
+      {truncated ? (
+        <p role="status" className="rounded-md bg-danger-subtle px-3 py-1.5 text-xs text-danger-strong">
+          {t("truncated")}
+        </p>
+      ) : null}
+
+      {view === "week" && tray.length > 0 ? (
+        <UnscheduledTray entries={tray} total={Math.max(unscheduledTotal - (unscheduled.length - tray.length), tray.length)} />
+      ) : null}
+
+      {view === "month" ? (
+        <>
+          {/* A month grid is unusable on a phone, so small screens get the agenda of the same month. */}
+          <div className="hidden md:block">
+            <MonthCalendar
+              month={month}
+              days={days}
+              hideToolbar
+              maxChipsPerDay={3}
+              onMonthChange={(next) => navigate({ month: next.toISOString().slice(0, 7) })}
+              onSelectEntry={onSelectEntry}
+            />
+          </div>
+          <div className="md:hidden">
+            <AgendaCalendar days={windowDays} onSelect={onSelectEntry} />
+          </div>
+        </>
+      ) : view === "week" ? (
+        <WeekCalendar
+          week={shiftedWindow}
+          today={today}
+          onSelect={onSelectEntry}
+          onDropEntry={(id, from, date) => void moveEntry(id, from, date)}
+          onSchedule={(id, date) => void scheduleEntry(id, date)}
+        />
+      ) : (
+        <AgendaCalendar days={windowDays} onSelect={onSelectEntry} />
+      )}
+
+      <IssueSheet
+        workspaceId={workspaceId}
+        issueKey={selectedIssue}
+        open={selectedIssue !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedIssue(null);
+        }}
       />
     </div>
   );

@@ -4,6 +4,7 @@ import { attachments as A } from "@/db/schema/attachments";
 import { comments as C } from "@/db/schema/comments";
 import { users as U } from "@/db/schema/identity";
 import { issues as I } from "@/db/schema/issues";
+import { meetings as M } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
 import { pages as WP, spaces as WS } from "@/db/schema/wiki";
 import { NotFoundError } from "@/lib/errors";
@@ -76,6 +77,8 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
       projectId: I.projectId,
       attachmentPageId: A.pageId,
       spaceKey: WS.key,
+      meetingTitle: M.title,
+      meetingProjectId: M.projectId,
     })
     .from(A)
     .innerJoin(U, eq(U.id, A.uploaderId))
@@ -85,6 +88,7 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
     .leftJoin(P, eq(P.id, I.projectId))
     .leftJoin(WP, eq(WP.id, A.pageId))
     .leftJoin(WS, eq(WS.id, WP.spaceId))
+    .leftJoin(M, eq(M.id, A.meetingId))
     .where(and(eq(A.workspaceId, workspaceId), eq(A.status, "ready"), isNull(A.deletedAt)))
     .orderBy(sql`${A.createdAt} desc`)
     .limit(1000);
@@ -101,6 +105,8 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
         pageViewCache.set(row.attachmentPageId, Boolean(resource && can(ctx, "page:view", resource)));
       }
       if (pageViewCache.get(row.attachmentPageId)) visibleRows.push(row);
+    } else if (row.meetingProjectId) {
+      if (effectiveProjectRole(ctx, { workspaceId, projectId: row.meetingProjectId }) !== null) visibleRows.push(row);
     } else if (row.projectId) {
       if (effectiveProjectRole(ctx, { workspaceId, projectId: row.projectId }) !== null) visibleRows.push(row);
     } else {
@@ -112,7 +118,8 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
     name: row.filename,
     sizeBytes: row.sizeBytes,
     kind: fileKind(row.mimeType),
-    attachedTo: row.projectKey && row.issueNumber !== null ? `${row.projectKey}-${row.issueNumber}` : (row.spaceKey ?? ""),
+    attachedTo:
+      row.projectKey && row.issueNumber !== null ? `${row.projectKey}-${row.issueNumber}` : (row.meetingTitle ?? row.spaceKey ?? ""),
     uploader: { id: row.uploaderId, name: row.uploaderName },
     createdAt: row.createdAt.toISOString(),
   }));
@@ -131,4 +138,41 @@ export async function listForIssue(ctx: Ctx, issueId: string): Promise<Attachmen
     .orderBy(A.createdAt)
     .limit(500);
   return rows.map((row) => toView({ ...row.a, uploaderName: row.name, uploaderAvatarKey: row.avatarKey }));
+}
+
+/**
+ * Ready attachments of the given meetings, grouped by meeting. No permission check of its own:
+ * callers have already resolved each meeting through `meetingById` (workspace + project view access),
+ * and the ids come from that lookup, never from the client.
+ */
+export async function loadMeetingAttachments(meetingIds: readonly string[]): Promise<Map<string, AttachmentView[]>> {
+  const grouped = new Map<string, AttachmentView[]>();
+  if (meetingIds.length === 0) return grouped;
+  const rows = await db
+    .select({ a: A, name: U.name, avatarKey: U.avatarKey })
+    .from(A)
+    .innerJoin(U, eq(A.uploaderId, U.id))
+    .where(and(inArray(A.meetingId, [...meetingIds]), eq(A.status, "ready"), isNull(A.deletedAt)))
+    .orderBy(A.createdAt)
+    .limit(500);
+  for (const row of rows) {
+    if (!row.a.meetingId) continue;
+    const list = grouped.get(row.a.meetingId) ?? [];
+    list.push(toView({ ...row.a, uploaderName: row.name, uploaderAvatarKey: row.avatarKey }));
+    grouped.set(row.a.meetingId, list);
+  }
+  return grouped;
+}
+
+/** Ready attachment counts per meeting (same trust rules as `loadMeetingAttachments`). */
+export async function countMeetingAttachments(meetingIds: readonly string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (meetingIds.length === 0) return counts;
+  const rows = await db
+    .select({ meetingId: A.meetingId, count: sql<number>`count(*)::int` })
+    .from(A)
+    .where(and(inArray(A.meetingId, [...meetingIds]), eq(A.status, "ready"), isNull(A.deletedAt)))
+    .groupBy(A.meetingId);
+  for (const row of rows) if (row.meetingId) counts.set(row.meetingId, row.count);
+  return counts;
 }

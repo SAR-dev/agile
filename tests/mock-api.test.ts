@@ -102,7 +102,11 @@ describe("mockApi", () => {
     expect(await mockApi.issueChecklists(acme.id, "ENG-999")).toEqual([]);
     expect((await mockApi.issueTemplates(acme.id, "ENG"))[0]).toMatchObject({ name: "Bug report", isDefault: true });
     expect((await mockApi.baselines(acme.id, "ENG"))[0]).toMatchObject({ name: "Monday scope", itemCount: 3 });
-    expect((await mockApi.meetings(acme.id, "ENG"))[0]).toMatchObject({ title: "Sprint planning", meetingDate: "2026-12-16" });
+    expect((await mockApi.meetings(acme.id, "ENG"))[0]).toMatchObject({
+      title: "Sprint planning",
+      meetingDate: "2026-12-16",
+      attachmentCount: 2,
+    });
     expect(await mockApi.meetings(acme.id, "ZZZ")).toEqual([]);
     expect((await mockApi.projectTemplates(acme.id))[0]).toMatchObject({ name: "Standard project", fieldCount: 2 });
     expect((await mockApi.automations(acme.id)).find((rule) => rule.trigger === "manual")).toMatchObject({ name: "Start work" });

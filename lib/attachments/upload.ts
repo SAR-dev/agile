@@ -29,13 +29,17 @@ const UPLOAD_TTL = 600;
  * Validate an upload and create a pending attachment row, then return a
  * presigned PUT. The bytes are not stored yet; `confirmUpload` runs after the
  * browser PUT and re-checks the real size and content type. The file belongs
- * to either an issue or a wiki page.
+ * to an issue, a wiki page or a meeting.
  */
-/** The context must fit the parent: pages are wiki-only, issues are issue/comment. */
-function resolveContext(targetKind: "issue" | "page", context: UploadContext | undefined): UploadContext {
+/** The context must fit the parent: pages are wiki-only, issues are issue/comment, meetings use the issue policy. */
+function resolveContext(targetKind: "issue" | "page" | "meeting", context: UploadContext | undefined): UploadContext {
   if (targetKind === "page") {
     if (context && context !== "wiki") throw new ValidationError("Invalid upload context for a wiki page");
     return "wiki";
+  }
+  if (targetKind === "meeting") {
+    if (context && context !== "issue") throw new ValidationError("Invalid upload context for a meeting");
+    return "issue";
   }
   if (context && context !== "issue" && context !== "comment") throw new ValidationError("Invalid upload context for an issue");
   return context ?? "issue";
@@ -43,7 +47,15 @@ function resolveContext(targetKind: "issue" | "page", context: UploadContext | u
 
 export async function requestUpload(
   ctx: Ctx,
-  input: { issueId?: string; pageId?: string; context?: UploadContext; filename: string; sizeBytes: number; mimeType: string },
+  input: {
+    issueId?: string;
+    pageId?: string;
+    meetingId?: string;
+    context?: UploadContext;
+    filename: string;
+    sizeBytes: number;
+    mimeType: string;
+  },
 ): Promise<RequestUploadResult> {
   const target = await resolveUploadTarget(ctx, input);
   const uploadContext = resolveContext(target.kind, input.context);
@@ -51,7 +63,8 @@ export async function requestUpload(
   const maxBytes = maxBytesForMimeType(limits, input.mimeType);
   await validateUpload(input.filename, input.sizeBytes, target.workspaceId, db, maxBytes);
 
-  const segment = target.kind === "page" ? `pages/${target.pageId}` : target.issueId;
+  const segment =
+    target.kind === "page" ? `pages/${target.pageId}` : target.kind === "meeting" ? `meetings/${target.meetingId}` : target.issueId;
   const storageKey = `${target.workspaceId}/${segment}/${randomUUID()}-${sanitizeName(input.filename)}`;
   // Quota reservation is atomic: the advisory lock serializes pending-row
   // creation per workspace so concurrent requests cannot oversubscribe it.
@@ -68,6 +81,7 @@ export async function requestUpload(
         uploaderId: ctx.userId,
         issueId: target.kind === "issue" ? target.issueId : null,
         pageId: target.kind === "page" ? target.pageId : null,
+        meetingId: target.kind === "meeting" ? target.meetingId : null,
         filename: input.filename,
         mimeType: input.mimeType,
         sizeBytes: input.sizeBytes,

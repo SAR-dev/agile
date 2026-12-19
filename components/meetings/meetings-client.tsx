@@ -5,15 +5,15 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { createMeetingAction, listMeetingsAction } from "@/app/actions/meetings";
-import { UserAvatar } from "@/components/ui/avatar";
+import { listMeetingsAction } from "@/app/actions/meetings";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { MultiSelect } from "@/components/ui/multi-select";
-import { formatDate, todayISO } from "@/lib/format/date";
-import type { MeetingListPage, MeetingScope } from "@/lib/meetings/types";
+import { formatDate } from "@/lib/format/date";
+import { groupMeetingsByDay } from "@/lib/meetings/group";
+import { MEETING_KINDS, type MeetingKind, type MeetingListItemView, type MeetingListPage, type MeetingScope } from "@/lib/meetings/types";
+import { cn } from "@/lib/utils";
+import { MeetingRow } from "./meeting-list-row";
 
 type Props = {
   ws: string;
@@ -22,14 +22,23 @@ type Props = {
   /** First page of each list; "Load more" fetches the rest from the cursor. */
   upcoming: MeetingListPage;
   past: MeetingListPage;
-  /** Spaces the viewer can create pages in (for the agenda page). */
+  /** Spaces the viewer can create pages in: "New meeting" needs one for the agenda page. */
   spaces: { key: string; name: string }[];
-  members: { id: string; name: string }[];
   canCreate: boolean;
   showArchived?: boolean;
+  /** Server-applied filters, kept in the URL and on Load more. */
+  search?: string;
+  kind?: MeetingKind;
+  /** Today in the viewer's saved time zone (`YYYY-MM-DD`), so grouping matches the server's upcoming/past split. */
+  today?: string;
+  /** The viewer's saved time zone, for the time column. */
+  timeZone?: string;
 };
 
-/** Meeting list for one project, with the create dialog (agenda page auto-created in the chosen space). */
+const dayKey = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+/** Meeting list for one project: day-grouped upcoming, past with Load more, server-side search and kind filter. */
 export function MeetingsClient({
   ws,
   workspaceId,
@@ -37,39 +46,61 @@ export function MeetingsClient({
   upcoming: firstUpcoming,
   past: firstPast,
   spaces,
-  members,
   canCreate,
   showArchived = false,
+  search = "",
+  kind,
+  today: todayProp,
+  timeZone,
 }: Props) {
   const t = useTranslations("meetings");
-  const tc = useTranslations("common");
   const locale = useLocale();
   const router = useRouter();
-  const [open, setOpen] = React.useState(false);
-  const [title, setTitle] = React.useState("");
-  const [date, setDate] = React.useState(() => todayISO());
-  const [spaceKey, setSpaceKey] = React.useState(spaces[0]?.key ?? "");
-  const [attendeeIds, setAttendeeIds] = React.useState<string[]>([]);
-  const [startsAt, setStartsAt] = React.useState("");
-  const [duration, setDuration] = React.useState("");
-  const [kind, setKind] = React.useState("other");
-  const [location, setLocation] = React.useState("");
-  const [videoUrl, setVideoUrl] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
   const [lists, setLists] = React.useState({ upcoming: firstUpcoming, past: firstPast });
   const [loadingScope, setLoadingScope] = React.useState<MeetingScope | null>(null);
+  const [query, setQuery] = React.useState(search);
+  const [filtering, startFiltering] = React.useTransition();
 
   // A server refresh (for example after creating a meeting) brings new first pages.
   React.useEffect(() => {
     setLists({ upcoming: firstUpcoming, past: firstPast });
   }, [firstUpcoming, firstPast]);
+  // Back/forward and "Clear filters" change the URL under the input.
+  React.useEffect(() => setQuery(search), [search]);
+
+  const listUrl = `/w/${ws}/p/${projectKey}/meetings`;
+  type Filters = { q?: string; kind?: MeetingKind | null; archived?: boolean };
+  const filterParams = (next: Filters) => {
+    const params = new URLSearchParams();
+    const q = (next.q ?? query).trim();
+    // `null` clears the kind; `undefined` keeps it (so changing the search never drops the chip).
+    const nextKind = next.kind === null ? undefined : (next.kind ?? kind);
+    const nextArchived = next.archived ?? showArchived;
+    if (q) params.set("q", q);
+    if (nextKind) params.set("kind", nextKind);
+    if (nextArchived) params.set("archived", "1");
+    return params.toString();
+  };
+  const applyFilters = (next: Filters) => {
+    const qs = filterParams(next);
+    startFiltering(() => router.push(`${listUrl}${qs ? `?${qs}` : ""}`));
+  };
+  const filtered = Boolean(search || kind);
 
   const loadMore = async (scope: MeetingScope) => {
     const cursor = lists[scope].nextCursor;
     if (loadingScope || !cursor) return;
     setLoadingScope(scope);
     try {
-      const result = await listMeetingsAction({ workspaceId, projectKey, scope, cursor, includeArchived: showArchived });
+      const result = await listMeetingsAction({
+        workspaceId,
+        projectKey,
+        scope,
+        cursor,
+        includeArchived: showArchived,
+        query: search || undefined,
+        kind,
+      });
       if (!result.ok) {
         toast.error(result.error.message);
         return;
@@ -89,217 +120,144 @@ export function MeetingsClient({
     }
   };
 
-  React.useEffect(() => {
-    if (open && !spaceKey) setSpaceKey(spaces[0]?.key ?? "");
-  }, [open, spaceKey, spaces]);
+  const list = (items: MeetingListItemView[]) => (
+    <ul className="divide-y divide-border rounded-lg border border-border bg-card" data-slot="meeting-list">
+      {items.map((meeting) => (
+        <MeetingRow
+          key={meeting.id}
+          meeting={meeting}
+          href={`/w/${ws}/p/${projectKey}/meetings/${meeting.id}`}
+          locale={locale}
+          timeZone={timeZone}
+          t={t}
+        />
+      ))}
+    </ul>
+  );
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (busy || !title.trim() || (!date && !startsAt) || !spaceKey) return;
-    setBusy(true);
-    try {
-      const result = await createMeetingAction({
-        workspaceId,
-        projectKey,
-        spaceKey,
-        title: title.trim(),
-        meetingDate: date || undefined,
-        startsAt: startsAt ? new Date(startsAt).toISOString() : null,
-        durationMinutes: duration ? Number(duration) : null,
-        location: location.trim() || null,
-        videoUrl: videoUrl.trim() || null,
-        kind,
-        attendeeIds,
-      });
-      if (!result.ok) {
-        toast.error(result.error.message);
-        return;
-      }
-      toast.success(t("created"));
-      setOpen(false);
-      setTitle("");
-      setDate(todayISO());
-      setStartsAt("");
-      setDuration("");
-      setKind("other");
-      setLocation("");
-      setVideoUrl("");
-      setAttendeeIds([]);
-      router.push(`/w/${ws}/p/${projectKey}/meetings/${result.data.id}`);
-    } catch {
-      toast.error(t("createFailed"));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const loadMoreButton = (scope: MeetingScope) =>
+    lists[scope].nextCursor ? (
+      <div className="flex justify-center">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={loadingScope !== null}
+          aria-busy={loadingScope === scope || undefined}
+          onClick={() => void loadMore(scope)}
+        >
+          {t("loadMore")}
+        </Button>
+      </div>
+    ) : null;
 
-  const renderSection = (scope: MeetingScope, label: string) => {
-    const { items, nextCursor } = lists[scope];
-    return items.length === 0 ? null : (
-      <section key={label} aria-label={label} className="flex flex-col gap-2">
-        <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</h3>
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card" data-slot="meeting-list">
-          {items.map((meeting) => (
-            <li key={meeting.id}>
-              <Link
-                href={`/w/${ws}/p/${projectKey}/meetings/${meeting.id}`}
-                className="flex min-h-9 flex-wrap items-center gap-2 px-3 py-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">{meeting.title}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {formatDate(meeting.meetingDate, locale)}
-                  {meeting.startsAt
-                    ? ` · ${new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(new Date(meeting.startsAt))}`
-                    : ""}
-                  {meeting.kind !== "other" ? ` · ${t(`kind.${meeting.kind}`)}` : ""}
-                </span>
-                <span className="flex shrink-0 items-center gap-1" title={t("attendees")}>
-                  {meeting.attendees.slice(0, 4).map((person) => (
-                    <UserAvatar key={person.id} id={person.id} name={person.name} src={person.avatarUrl} className="size-6" />
-                  ))}
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {meeting.actionItemCount > 0
-                    ? t("openActionItems", { open: meeting.openActionItemCount, total: meeting.actionItemCount })
-                    : null}
-                </span>
-                {meeting.archivedAt ? <span className="shrink-0 text-xs text-muted-foreground">{t("archived")}</span> : null}
-                {meeting.agendaState === "missing" ? (
-                  <span className="shrink-0 text-xs text-muted-foreground">{t("agendaMissing")}</span>
-                ) : null}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {nextCursor ? (
-          <div className="flex justify-center">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={loadingScope !== null}
-              aria-busy={loadingScope === scope || undefined}
-              onClick={() => void loadMore(scope)}
-            >
-              {t("loadMore")}
-            </Button>
-          </div>
-        ) : null}
-      </section>
-    );
-  };
+  // Upcoming is grouped by day: Today, Tomorrow, then the date.
+  const today = todayProp ?? dayKey(new Date());
+  const groups = groupMeetingsByDay(lists.upcoming.items, today, {
+    today: t("dateToday"),
+    tomorrow: t("tomorrow"),
+    date: (iso) => formatDate(iso, locale, "UTC"),
+  });
+
+  const empty = lists.upcoming.items.length === 0 && lists.past.items.length === 0;
 
   return (
-    <div className="flex flex-col gap-3" data-slot="meetings-list-page">
+    <div className="flex flex-col gap-3" data-slot="meetings-list-page" aria-busy={filtering || undefined}>
       <div className="flex flex-wrap items-center gap-2">
-        <Link
-          href={showArchived ? `/w/${ws}/p/${projectKey}/meetings` : `/w/${ws}/p/${projectKey}/meetings?archived=1`}
+        <form
+          className="w-full sm:w-56"
+          onSubmit={(event) => {
+            event.preventDefault();
+            applyFilters({ q: query });
+          }}
+        >
+          <Input
+            type="search"
+            value={query}
+            placeholder={t("searchPlaceholder")}
+            aria-label={t("searchPlaceholder")}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </form>
+        <div className="flex flex-wrap items-center gap-1">
+          {MEETING_KINDS.map((entry) => (
+            <button
+              key={entry}
+              type="button"
+              aria-pressed={kind === entry}
+              onClick={() => applyFilters({ kind: kind === entry ? null : entry })}
+              className={cn(
+                "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
+                kind === entry ? "bg-primary-subtle font-medium text-primary-strong" : "text-muted-foreground",
+              )}
+            >
+              {t(`kind.${entry}`)}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
           aria-pressed={showArchived}
-          className={
-            "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 " +
-            (showArchived ? "bg-primary-subtle font-medium text-primary-strong" : "text-muted-foreground")
-          }
+          onClick={() => applyFilters({ archived: !showArchived })}
+          className={cn(
+            "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
+            showArchived ? "bg-primary-subtle font-medium text-primary-strong" : "text-muted-foreground",
+          )}
         >
           {t("showArchived")}
-        </Link>
+        </button>
         <span className="flex-1" />
         {canCreate && spaces.length === 0 ? <span className="text-xs text-muted-foreground">{t("noEditableSpace")}</span> : null}
         {canCreate ? (
-          <Button type="button" size="sm" disabled={spaces.length === 0} onClick={() => setOpen(true)}>
-            {t("new")}
-          </Button>
+          spaces.length === 0 ? (
+            <Button type="button" size="sm" disabled>
+              {t("new")}
+            </Button>
+          ) : (
+            <Button asChild size="sm">
+              <Link href={`${listUrl}/new`}>{t("new")}</Link>
+            </Button>
+          )
         ) : null}
       </div>
-      {lists.upcoming.items.length === 0 && lists.past.items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("empty")}</p>
+
+      {empty ? (
+        <EmptyState
+          title={filtered ? t("noMatches") : t("empty")}
+          action={
+            filtered ? (
+              <Button type="button" variant="secondary" onClick={() => applyFilters({ q: "", kind: null })}>
+                {t("clearFilters")}
+              </Button>
+            ) : canCreate && spaces.length > 0 ? (
+              <Button asChild>
+                <Link href={`${listUrl}/new`}>{t("new")}</Link>
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <>
-          {renderSection("upcoming", t("upcoming"))}
-          {renderSection("past", t("past"))}
+          {groups.length > 0 ? (
+            <section aria-label={t("upcoming")} className="flex flex-col gap-3">
+              {groups.map((group) => (
+                <div key={group.key} className="flex flex-col gap-2">
+                  <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{group.label}</h3>
+                  {list(group.items)}
+                </div>
+              ))}
+              {loadMoreButton("upcoming")}
+            </section>
+          ) : null}
+          {lists.past.items.length > 0 ? (
+            <section aria-label={t("past")} className="flex flex-col gap-2">
+              <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("past")}</h3>
+              {list(lists.past.items)}
+              {loadMoreButton("past")}
+            </section>
+          ) : null}
         </>
       )}
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent data-slot="meeting-create-dialog">
-          <DialogHeader>
-            <DialogTitle>{t("new")}</DialogTitle>
-            <DialogDescription>{t("createHint")}</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={submit} className="flex flex-col gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-title">{t("title")}</Label>
-              <Input id="meeting-title" value={title} onChange={(e) => setTitle(e.target.value)} required />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-date">{t("date")}</Label>
-              <Input id="meeting-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-starts-at">{t("startTime")}</Label>
-              <Input id="meeting-starts-at" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-duration">{t("durationMinutes")}</Label>
-              <Input id="meeting-duration" type="number" min={5} max={480} value={duration} onChange={(e) => setDuration(e.target.value)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-kind">{t("kind.label")}</Label>
-              <select
-                id="meeting-kind"
-                value={kind}
-                onChange={(e) => setKind(e.target.value)}
-                className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
-                {(["standup", "planning", "retro", "review", "other"] as const).map((k) => (
-                  <option key={k} value={k}>
-                    {t(`kind.${k}`)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-location">{t("location")}</Label>
-              <Input id="meeting-location" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={200} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-video">{t("videoUrl")}</Label>
-              <Input id="meeting-video" type="url" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} maxLength={500} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-space">{t("space")}</Label>
-              <select
-                id="meeting-space"
-                value={spaceKey}
-                onChange={(e) => setSpaceKey(e.target.value)}
-                className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
-                {spaces.map((space) => (
-                  <option key={space.key} value={space.key}>
-                    {space.name} ({space.key})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>{t("attendees")}</Label>
-              <MultiSelect
-                options={members.map((member) => ({ value: member.id, label: member.name }))}
-                values={attendeeIds}
-                onValuesChange={setAttendeeIds}
-                placeholder={t("attendeesPlaceholder")}
-              />
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => setOpen(false)}>
-                {tc("cancel")}
-              </Button>
-              <Button type="submit" disabled={busy || !title.trim() || (!date && !startsAt) || !spaceKey} aria-busy={busy || undefined}>
-                {t("create")}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

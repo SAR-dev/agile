@@ -37,6 +37,9 @@ export const listMeetingsSchema = scope.extend({
   scope: z.enum(["upcoming", "past"]),
   cursor: z.string().min(1).max(512).nullish(),
   includeArchived: z.boolean().optional(),
+  /** Title search and kind filter run in the database, so paging stays consistent. */
+  query: z.string().trim().max(200).optional(),
+  kind: meetingKindSchema.optional(),
 });
 
 export const createMeetingSchema = scope.extend({

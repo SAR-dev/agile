@@ -331,24 +331,7 @@ export interface DevLink {
 }
 
 /** Project meeting (roadmap P3), mirroring `MeetingListItemView` in lib/meetings/types. */
-export interface Meeting {
-  id: string;
-  workspaceId: string;
-  projectKey: string;
-  title: string;
-  meetingDate: string;
-  agenda: { pageId: string; spaceKey: string; title: string; canEdit: boolean } | null;
-  agendaState: "ok" | "restricted" | "missing";
-  startsAt: string | null;
-  durationMinutes: number | null;
-  location: string | null;
-  videoUrl: string | null;
-  kind: "standup" | "planning" | "retro" | "review" | "other";
-  archivedAt: string | null;
-  attendees: { id: string; name: string }[];
-  actionItemCount: number;
-  openActionItemCount: number;
-}
+export type { Meeting } from "./meeting-types";
 
 /** Baseline snapshot (D4), mirroring `BaselineView` in lib/issues/baselines. */
 export interface Baseline {

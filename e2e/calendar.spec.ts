@@ -42,13 +42,39 @@ test("calendar: dated issues appear by start/due, month navigation and category 
     const prevLabel = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(prev);
     await expect(page.getByText(prevLabel, { exact: true })).toBeVisible();
 
-    // Back to the current month and open the issue from its chip.
+    // Back to the current month and open the issue from its chip: the calendar opens
+    // the issue sheet in place instead of leaving the page.
     await gotoReady(page, "/w/demo/p/DEMO/calendar");
     await page
       .getByRole("button", { name: /Write the welcome page/ })
       .first()
       .click();
-    await expect(page).toHaveURL(/\/w\/demo\/issues\/DEMO-3$/);
+    await expect(page.getByRole("dialog")).toContainText("Write the welcome page");
+    await expect(page).toHaveURL(/\/calendar/);
+  } finally {
+    await setIssueDates("DEMO-3", null, null);
+  }
+});
+
+test("calendar: week and agenda views keep spans and filters in the URL", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { start, due, ym } = currentMonthDates();
+  try {
+    await setIssueDates("DEMO-3", start, due);
+    await gotoReady(page, `/w/demo/p/DEMO/calendar?view=week&day=${start}&month=${ym}`);
+    await expect(page.locator('[data-slot="week-calendar"]')).toBeVisible();
+    await expect(page.getByText(/Write the welcome page/).first()).toBeVisible();
+
+    await page.getByRole("button", { name: "Agenda", exact: true }).click();
+    await expect(page).toHaveURL(/view=agenda/);
+    await expect(page.locator('[data-slot="agenda-calendar"]')).toBeVisible();
+    // One row for the whole span, carrying its date range.
+    await expect(page.getByText(/Write the welcome page/)).toHaveCount(1);
+    await expect(page.locator('[data-slot="agenda-calendar"]').getByText(/–/)).toBeVisible();
+
+    await page.locator("#calendar-assignee").selectOption({ index: 1 });
+    await expect(page).toHaveURL(/assignee=/);
+    await expect(page).toHaveURL(/view=agenda/);
   } finally {
     await setIssueDates("DEMO-3", null, null);
   }

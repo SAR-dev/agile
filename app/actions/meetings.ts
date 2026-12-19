@@ -46,6 +46,8 @@ export async function listMeetingsAction(input: unknown): Promise<ActionResult<M
       today,
       cursor: data.cursor,
       includeArchived: data.includeArchived,
+      query: data.query,
+      kind: data.kind,
     });
   });
 }

@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { MeetingDetailClient } from "@/components/meetings/meeting-detail-client";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { getUserTimeZone } from "@/lib/auth/user";
 import { NotFoundError } from "@/lib/errors";
 import { getMeeting } from "@/lib/meetings/service";
 import { can, isProjectLead } from "@/lib/permissions/can";
@@ -47,6 +48,7 @@ export default async function MeetingPage({ params }: Props) {
           canArchive={meeting.createdBy.id === ctx.userId || isProjectLead(ctx, workspace.id, project.id)}
           members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}
           spaces={editableSpaces}
+          timeZone={await getUserTimeZone(ctx.userId)}
         />
       </div>
     </>
