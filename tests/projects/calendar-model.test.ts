@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   type CalendarSpanIssue,
   calendarViewFromParam,
+  daysBetween,
   entriesByDay,
   expandCalendarDays,
   filterCalendarDays,
   filterEntriesByDay,
   nextISODate,
+  shiftISODate,
 } from "@/lib/projects/calendar-model";
 
 function issue(overrides: Partial<CalendarSpanIssue>): CalendarSpanIssue {
@@ -95,5 +97,13 @@ describe("calendar model", () => {
     expect(calendarViewFromParam("month")).toBe("month");
     expect(calendarViewFromParam("nope")).toBe("month");
     expect(calendarViewFromParam(undefined)).toBe("month");
+  });
+
+  it("shifts ISO dates and measures day distances for drag moves", () => {
+    expect(shiftISODate("2026-01-31", 1)).toBe("2026-02-01");
+    expect(shiftISODate("2026-03-01", -1)).toBe("2026-02-28");
+    expect(daysBetween("2026-01-05", "2026-01-07")).toBe(2);
+    expect(daysBetween("2026-01-07", "2026-01-05")).toBe(-2);
+    expect(daysBetween("2026-01-05", "2026-01-05")).toBe(0);
   });
 });

@@ -88,6 +88,8 @@ export type IssueFilters = {
   noDueDate?: boolean;
   /** Keep issues whose start/due span overlaps `[from, to]` (calendar windows). */
   overlappingDates?: { from: string; to: string };
+  /** Issues with neither a start nor a due date (the calendar's unscheduled tray). */
+  undated?: boolean;
   /** Custom-field equality checks (typed values, compared as jsonb). */
   customEquals?: { fieldId: string; value: unknown }[];
   search?: string;

@@ -42,13 +42,15 @@ test("calendar: dated issues appear by start/due, month navigation and category 
     const prevLabel = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(prev);
     await expect(page.getByText(prevLabel, { exact: true })).toBeVisible();
 
-    // Back to the current month and open the issue from its chip.
+    // Back to the current month and open the issue from its chip: the calendar opens
+    // the issue sheet in place instead of leaving the page.
     await gotoReady(page, "/w/demo/p/DEMO/calendar");
     await page
       .getByRole("button", { name: /Write the welcome page/ })
       .first()
       .click();
-    await expect(page).toHaveURL(/\/w\/demo\/issues\/DEMO-3$/, { timeout: 15_000 });
+    await expect(page.getByRole("dialog")).toContainText("Write the welcome page");
+    await expect(page).toHaveURL(/\/calendar/);
   } finally {
     await setIssueDates("DEMO-3", null, null);
   }

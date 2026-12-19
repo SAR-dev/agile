@@ -2847,7 +2847,10 @@
     "filterSprint": "Sprint",
     "overdue": "{count, plural, one {# overdue} other {# overdue}}",
     "empty": "Nothing scheduled in this window.",
-    "blocked": "Blocked"
+    "blocked": "Blocked",
+    "unscheduled": "Unscheduled",
+    "dragHint": "Drag onto a day to schedule.",
+    "moveFailed": "Could not move the issue."
   },
   "meetings": {
     "new": "New meeting",

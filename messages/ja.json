@@ -2847,7 +2847,10 @@
     "filterSprint": "スプリント",
     "overdue": "期限切れ {count}",
     "empty": "この期間に予定はありません。",
-    "blocked": "ブロック中"
+    "blocked": "ブロック中",
+    "unscheduled": "未スケジュール",
+    "dragHint": "日付にドラッグして予定を設定。",
+    "moveFailed": "課題を移動できませんでした。"
   },
   "meetings": {
     "new": "新しい会議",

@@ -21,11 +21,18 @@ export type CalendarSpanIssue = {
   assignee?: { id: string; name: string; avatarUrl?: string | null } | null;
   /** Due date already passed while the issue is still open. */
   overdue?: boolean;
+  /** Which dates the issue really has, so a drop knows what to move. */
+  hasStartDate?: boolean;
+  hasDueDate?: boolean;
 };
 
 /** What the project calendar can show; the selected one lives in the URL. */
 export const CALENDAR_VIEWS = ["month", "week", "agenda"] as const;
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
+
+/** Drag payload types: an existing entry vs an undated issue from the tray. */
+export const CALENDAR_DRAG_TYPE = "application/x-calendar-entry";
+export const CALENDAR_TRAY_DRAG_TYPE = "application/x-unscheduled";
 
 export function calendarViewFromParam(value: string | null | undefined): CalendarView {
   return CALENDAR_VIEWS.find((view) => view === value) ?? "month";
@@ -43,6 +50,18 @@ export function nextISODate(iso: string): string {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
+}
+
+/** `iso` moved by `days` (negative moves back). */
+export function shiftISODate(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Whole calendar days from `from` to `to` (to - from). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
 /**

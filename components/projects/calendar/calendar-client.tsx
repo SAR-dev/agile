@@ -3,20 +3,26 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import * as React from "react";
+import { IssueSheet } from "@/components/issues/issue-sheet";
 import { Button } from "@/components/ui/button";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import { MonthCalendar, type MonthCalendarDay } from "@/components/ui/month-calendar";
 import { CALENDAR_VIEWS, type CalendarDayEntry, type CalendarView } from "@/lib/projects/calendar-model";
 import { cn } from "@/lib/utils";
 import { AgendaCalendar } from "./agenda-calendar";
+import { UnscheduledTray } from "./unscheduled-tray";
+import { useCalendarDnd } from "./use-calendar-dnd";
 import { WeekCalendar } from "./week-calendar";
 
 export type CalendarCategoryFilter = "all" | StatusCategory;
 
 type Option = { value: string; label: string };
+type TrayEntry = { id: string; label: string; projectKey?: string; number?: number };
 
 type Props = {
   ws: string;
+  workspaceId: string;
   projectKey: string;
   today: string;
   month: Date;
@@ -31,9 +37,11 @@ type Props = {
   overdueCount: number;
   filters: { assignee: string; type: string; sprint: string };
   options: { assignees: Option[]; types: Option[]; sprints: Option[] };
+  /** Open issues without dates, draggable onto a week day. */
+  unscheduled: TrayEntry[];
 };
 
-type Patch = Partial<{
+export type CalendarPatch = Partial<{
   month: string;
   day: string;
   category: CalendarCategoryFilter;
@@ -44,19 +52,16 @@ type Patch = Partial<{
   sprint: string;
 }>;
 
-const VIEW_LABEL_KEYS: Record<CalendarView, string> = {
-  month: "viewMonth",
-  week: "viewWeek",
-  agenda: "viewAgenda",
-};
+const VIEW_LABEL_KEYS: Record<CalendarView, string> = { month: "viewMonth", week: "viewWeek", agenda: "viewAgenda" };
 
 /**
- * Project calendar toolbar and body: month/week/agenda views over the same
- * dated issues and meetings, with assignee/type/sprint filters and a status
- * category filter. Every control is reflected in the URL.
+ * Project calendar: month/week/agenda views over dated issues and meetings.
+ * Week view supports dragging an entry (or an undated issue from the tray) onto
+ * a day; issue chips open the issue sheet. Every filter lives in the URL.
  */
 export function CalendarClient({
   ws,
+  workspaceId,
   projectKey,
   today,
   month,
@@ -69,6 +74,7 @@ export function CalendarClient({
   overdueCount,
   filters,
   options,
+  unscheduled,
 }: Props) {
   const t = useTranslations("calendarView");
   const tc = useTranslations("common");
@@ -77,19 +83,21 @@ export function CalendarClient({
   const router = useRouter();
   const base = `/w/${ws}/p/${projectKey}`;
   const monthValue = month.toISOString().slice(0, 7);
+  const [selectedIssue, setSelectedIssue] = React.useState<string | null>(null);
+  const bounds = React.useMemo(
+    () => ({ from: windowDays[0]?.date ?? today, to: windowDays[windowDays.length - 1]?.date ?? today }),
+    [windowDays, today],
+  );
 
-  const navigate = (patch: Patch) => {
+  const navigate = (patch: CalendarPatch) => {
     const params = new URLSearchParams();
     const nextView = patch.view ?? view;
-    const nextMonth = patch.month ?? monthValue;
-    const nextDay = patch.day ?? day;
-    params.set("month", nextMonth);
+    params.set("month", patch.month ?? monthValue);
     if (nextView !== "month") params.set("view", nextView);
-    if (nextView === "week") params.set("day", nextDay);
+    if (nextView === "week") params.set("day", patch.day ?? day);
     const nextCategory = patch.category ?? category;
     if (nextCategory !== "all") params.set("category", nextCategory);
-    const nextMeetings = patch.meetings ?? showMeetings;
-    if (!nextMeetings) params.set("meetings", "0");
+    if (!(patch.meetings ?? showMeetings)) params.set("meetings", "0");
     const nextAssignee = patch.assignee ?? filters.assignee;
     if (nextAssignee) params.set("assignee", nextAssignee);
     const nextType = patch.type ?? filters.type;
@@ -99,7 +107,7 @@ export function CalendarClient({
     router.push(`${base}/calendar?${params.toString()}`);
   };
 
-  const shift = (delta: number) => {
+  const shiftRange = (delta: number) => {
     if (view === "week") {
       const date = new Date(`${day}T00:00:00Z`);
       date.setUTCDate(date.getUTCDate() + delta * 7);
@@ -111,15 +119,20 @@ export function CalendarClient({
     navigate({ month: date.toISOString().slice(0, 7) });
   };
 
-  const goToday = () => navigate({ month: today.slice(0, 7), day: today });
+  const onSelectEntry = (id: string) =>
+    id.startsWith("meeting:") ? router.push(`${base}/meetings/${id.slice("meeting:".length)}`) : setSelectedIssue(id);
+
+  const { shiftedWindow, moveEntry, scheduleEntry, scheduled } = useCalendarDnd({
+    workspaceId,
+    windowDays,
+    bounds,
+    moveFailed: t("moveFailed"),
+  });
 
   const heading =
     view === "week" && windowDays.length > 0
       ? `${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(`${windowDays[0]?.date}T00:00:00Z`))} – ${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(`${windowDays[windowDays.length - 1]?.date}T00:00:00Z`))}`
       : new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(month);
-
-  const onSelectEntry = (id: string) =>
-    id.startsWith("meeting:") ? router.push(`${base}/meetings/${id.slice("meeting:".length)}`) : router.push(`/w/${ws}/issues/${id}`);
 
   const labelFor = (value: CalendarCategoryFilter) =>
     value === "all" ? t("filterAll") : te(value === "doing" ? "issueStatus.in_progress" : (`issueStatus.${value}` as "issueStatus.todo"));
@@ -141,17 +154,19 @@ export function CalendarClient({
     </select>
   );
 
+  const tray = unscheduled.filter((entry) => !scheduled.has(entry.id));
+
   return (
     <div className="flex flex-col gap-3" data-slot="project-calendar">
       <div className="flex flex-wrap items-center gap-2" data-slot="calendar-toolbar">
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("previousMonth")} onClick={() => shift(-1)}>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("previousMonth")} onClick={() => shiftRange(-1)}>
           <ChevronLeft className="size-4" aria-hidden="true" />
         </Button>
         <span className="min-w-40 text-center text-sm font-semibold">{heading}</span>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("nextMonth")} onClick={() => shift(1)}>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("nextMonth")} onClick={() => shiftRange(1)}>
           <ChevronRight className="size-4" aria-hidden="true" />
         </Button>
-        <Button type="button" variant="secondary" size="sm" onClick={goToday}>
+        <Button type="button" variant="secondary" size="sm" onClick={() => navigate({ month: today.slice(0, 7), day: today })}>
           {t("today")}
         </Button>
         <span className="flex-1" />
@@ -215,6 +230,8 @@ export function CalendarClient({
         ) : null}
       </div>
 
+      {view === "week" && tray.length > 0 ? <UnscheduledTray entries={tray} /> : null}
+
       {view === "month" ? (
         <>
           {/* A month grid is unusable on a phone, so small screens get the agenda of the same month. */}
@@ -233,10 +250,24 @@ export function CalendarClient({
           </div>
         </>
       ) : view === "week" ? (
-        <WeekCalendar week={windowDays} onSelect={onSelectEntry} />
+        <WeekCalendar
+          week={shiftedWindow}
+          onSelect={onSelectEntry}
+          onDropEntry={(id, date) => void moveEntry(id, date)}
+          onSchedule={(id, date) => void scheduleEntry(id, date)}
+        />
       ) : (
         <AgendaCalendar days={windowDays} onSelect={onSelectEntry} />
       )}
+
+      <IssueSheet
+        workspaceId={workspaceId}
+        issueKey={selectedIssue}
+        open={selectedIssue !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedIssue(null);
+        }}
+      />
     </div>
   );
 }

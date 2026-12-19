@@ -83,6 +83,7 @@ async function listConditions(
     const { from, to } = filters.overlappingDates;
     conditions.push(sql`coalesce(${I.startDate}, ${I.dueDate}) <= ${to}::date and coalesce(${I.dueDate}, ${I.startDate}) >= ${from}::date`);
   }
+  if (filters.undated) conditions.push(sql`${I.startDate} is null and ${I.dueDate} is null`);
   for (const check of filters.customEquals ?? []) {
     conditions.push(
       inArray(

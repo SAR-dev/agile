@@ -97,13 +97,15 @@ export default async function CalendarPage({ params, searchParams }: Props) {
     type: type || undefined,
     sprintId: sprint && UUID_RE.test(sprint) ? sprint : undefined,
   };
-  const [issues, overdueCount, meetingRows, members, types, sprints] = await Promise.all([
+  const [issues, overdueCount, meetingRows, members, types, sprints, unscheduled] = await Promise.all([
     listIssues(ctx, workspace.id, project.key, { ...issueFilters, limit: MAX_ISSUES }),
     countIssues(ctx, workspace.id, project.key, { ...issueFilters, dueBefore: today, openOnly: true }),
     showMeetings ? listMeetingsInRange(ctx, workspace.id, project.key, bounds.from, bounds.to) : Promise.resolve([]),
     workspaceService.listMembers(ctx, ws),
     listTypes(ctx, workspace.id).catch(() => []),
     listForProject(ctx, workspace.id, project.key).catch(() => []),
+    // The tray: open issues with no dates, ready to be dragged onto a day.
+    listIssues(ctx, workspace.id, project.key, { undated: true, openOnly: true, limit: 50 }),
   ]);
 
   const issueEntries: CalendarSpanIssue[] = issues.flatMap((issue) => {
@@ -123,6 +125,8 @@ export default async function CalendarPage({ params, searchParams }: Props) {
         blocked: issue.blocked,
         assignee: issue.assignee ? { id: issue.assignee.id, name: issue.assignee.name, avatarUrl: issue.assignee.avatarUrl } : null,
         overdue: Boolean(issue.dueDate && issue.dueDate < today && issue.category !== "done"),
+        hasStartDate: Boolean(issue.startDate),
+        hasDueDate: Boolean(issue.dueDate),
       },
     ];
   });
@@ -153,6 +157,7 @@ export default async function CalendarPage({ params, searchParams }: Props) {
           <div className="mt-3">
             <CalendarClient
               ws={workspace.slug}
+              workspaceId={workspace.id}
               projectKey={project.key}
               today={today}
               month={month}
@@ -169,6 +174,16 @@ export default async function CalendarPage({ params, searchParams }: Props) {
                 types: types.map((entry) => ({ value: entry.key, label: entry.name })),
                 sprints: sprints.map((entry) => ({ value: entry.id, label: entry.name })),
               }}
+              unscheduled={unscheduled.map((issue) => ({
+                id: issue.key,
+                label: issue.title,
+                projectKey: issue.projectKey,
+                number: issue.number,
+                category: issue.category,
+                statusName: issue.statusName,
+                priority: issue.priority,
+                assignee: issue.assignee ? { id: issue.assignee.id, name: issue.assignee.name, avatarUrl: issue.assignee.avatarUrl } : null,
+              }))}
             />
           </div>
         </div>
