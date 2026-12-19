@@ -292,8 +292,20 @@ Workspaces and projects adapt without code changes:
   your personal calendar feed. The creator or a project lead can archive a
   meeting; archived meetings leave lists, calendar, feed and search until
   restored. Outcomes are recorded on the meeting itself (the
-  agenda page holds the agenda and notes). The list shows upcoming and past
-  meetings separately, 25 at a time, with **Load more**. If someone else
+  agenda page holds the agenda and notes), shown as text with an **Edit** button
+  for people who can change them. The list groups upcoming meetings by day
+  (**Today**, **Tomorrow**, then the date), with a row per meeting showing its
+  time, type, live-link and attachment marks, attendees and action-item
+  progress; past meetings stay behind **Load more**. The search box and type
+  filters run on the server, so they cover the whole list rather than the loaded
+  rows, and **Show archived** stays. The meeting page is a reading view: a
+  time-state label (Upcoming, Today, Past, Archived), a **Join** button named
+  after the provider detected from the link (Zoom, Google Meet, Microsoft Teams),
+  archive/restore under the **…** menu, and **Copy invite details**. Attendees
+  and a details card (location, live link with copy, creator, last update) sit
+  beside the agenda, outcomes, action items and files. The meeting form's link
+  field is **Live meeting link** and labels the detected provider as you type.
+  If someone else
   changed the meeting while you were editing, saving is refused and your text
   stays so you can reload and retry. If you rename or reschedule a meeting but
   cannot edit its agenda page, the meeting still saves and you are told the
