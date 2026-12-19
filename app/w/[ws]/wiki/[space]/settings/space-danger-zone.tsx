@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { archiveSpaceAction, restoreSpaceAction } from "@/app/actions/wiki-spaces";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +17,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { SECTION_TITLE } from "./space-settings-shared";
+import { SettingsSection } from "./settings-section";
 
 type SpaceDangerZoneProps = {
   workspaceSlug: string;
@@ -74,29 +73,27 @@ export function SpaceDangerZone(props: SpaceDangerZoneProps) {
   };
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className={SECTION_TITLE}>{t("dangerZone")}</h2>
+    <SettingsSection id="settings-danger" title={t("dangerZone")} tone="danger">
       {props.archived ? (
-        <Alert>
-          <RotateCcw className="size-4" aria-hidden="true" />
-          <AlertTitle>{t("archivedTitle")}</AlertTitle>
-          <AlertDescription>
-            {t("archivedBody")}
-            <Button size="sm" className="mt-2" disabled={!canManage || restoring} onClick={() => void restoreSpace()}>
-              {restoring ? t("restoring") : t("restoreSpace")}
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="text-sm font-medium">{t("archivedTitle")}</p>
+            <p className="text-sm text-muted-foreground">{t("archivedBody")}</p>
+          </div>
+          <Button disabled={!canManage || restoring} onClick={() => void restoreSpace()}>
+            <RotateCcw className="size-4" aria-hidden="true" /> {restoring ? t("restoring") : t("restoreSpace")}
+          </Button>
+        </div>
       ) : (
-        <Alert variant="destructive">
-          <AlertTitle>{t("archiveTitle")}</AlertTitle>
-          <AlertDescription>
-            {t("archiveBody")}
-            <Button variant="destructive" size="sm" className="mt-2" disabled={!canManage} onClick={() => setArchiveOpen(true)}>
-              {t("archiveSpace")}
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="text-sm font-medium">{t("archiveTitle")}</p>
+            <p className="text-sm text-muted-foreground">{t("archiveBody")}</p>
+          </div>
+          <Button variant="destructive" disabled={!canManage} onClick={() => setArchiveOpen(true)}>
+            {t("archiveSpace")}
+          </Button>
+        </div>
       )}
 
       <AlertDialog
@@ -126,6 +123,6 @@ export function SpaceDangerZone(props: SpaceDangerZoneProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </SettingsSection>
   );
 }

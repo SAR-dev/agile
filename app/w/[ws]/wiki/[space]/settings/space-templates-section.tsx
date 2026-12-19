@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -21,7 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { focusFirstInvalidField } from "@/lib/client/use-action-feedback";
-import { SECTION_TITLE, type TemplateSummary } from "./space-settings-shared";
+import { SettingsSection } from "./settings-section";
+import type { TemplateSummary } from "./space-settings-shared";
 
 const TEMPLATE_FIELD_IDS: Record<string, string> = {
   name: "template-name",
@@ -45,6 +46,7 @@ export function SpaceTemplatesSection(props: SpaceTemplatesSectionProps) {
   const [templateName, setTemplateName] = React.useState("");
   const [templateDescription, setTemplateDescription] = React.useState("");
   const [creatingTemplate, setCreatingTemplate] = React.useState(false);
+  const [formOpen, setFormOpen] = React.useState(false);
   const [templateList, setTemplateList] = React.useState(props.templates);
   const [deletingTemplate, setDeletingTemplate] = React.useState<{ id: string; name: string } | null>(null);
   const [deleteBusy, setDeleteBusy] = React.useState(false);
@@ -78,6 +80,7 @@ export function SpaceTemplatesSection(props: SpaceTemplatesSectionProps) {
       ]);
       setTemplateName("");
       setTemplateDescription("");
+      setFormOpen(false);
       toast.success(t("templateCreated", { name: result.data.name }));
       router.refresh();
     } catch {
@@ -107,65 +110,98 @@ export function SpaceTemplatesSection(props: SpaceTemplatesSectionProps) {
     }
   };
 
+  const closeForm = () => {
+    setFormOpen(false);
+    setTemplateName("");
+    setTemplateDescription("");
+    setTemplateErrors({});
+  };
+
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className={SECTION_TITLE}>{t("pageTemplates")}</h2>
-      <form className="flex max-w-lg flex-col gap-2" onSubmit={(event) => void createTemplate(event)}>
-        <Label htmlFor="template-name">{t("templateName")}</Label>
-        <Input
-          id="template-name"
-          value={templateName}
-          maxLength={120}
-          required
-          disabled={creatingTemplate}
-          aria-invalid={templateErrors.name ? true : undefined}
-          aria-describedby={templateErrors.name ? "template-name-error" : undefined}
-          onChange={(event) => {
-            setTemplateName(event.target.value);
-            setTemplateErrors((prev) => ({ ...prev, name: "" }));
-          }}
-        />
-        <p id="template-name-error" role={templateErrors.name ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-          {templateErrors.name ?? ""}
-        </p>
-        <Label htmlFor="template-description">{t("description")}</Label>
-        <Input
-          id="template-description"
-          value={templateDescription}
-          maxLength={500}
-          disabled={creatingTemplate}
-          aria-invalid={templateErrors.description ? true : undefined}
-          aria-describedby={templateErrors.description ? "template-description-error" : undefined}
-          onChange={(event) => {
-            setTemplateDescription(event.target.value);
-            setTemplateErrors((prev) => ({ ...prev, description: "" }));
-          }}
-        />
-        <p
-          id="template-description-error"
-          role={templateErrors.description ? "alert" : undefined}
-          className="min-h-4 text-xs text-destructive"
-        >
-          {templateErrors.description ?? ""}
-        </p>
-        <div className="flex justify-end">
-          <Button type="submit" size="sm" disabled={!canManage || creatingTemplate || !templateName.trim()}>
-            {creatingTemplate ? t("creating") : t("createTemplate")}
+    <SettingsSection
+      id="settings-templates"
+      title={t("pageTemplates")}
+      flush
+      action={
+        canManage && !formOpen ? (
+          <Button type="button" size="sm" variant="secondary" onClick={() => setFormOpen(true)}>
+            <Plus className="size-4" /> {t("createTemplate")}
           </Button>
-        </div>
-      </form>
+        ) : null
+      }
+    >
+      {formOpen ? (
+        <form
+          className="grid gap-x-4 gap-y-4 border-b border-border bg-muted/40 p-4 sm:grid-cols-2"
+          onSubmit={(event) => void createTemplate(event)}
+        >
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="template-name">{t("templateName")}</Label>
+            <Input
+              id="template-name"
+              value={templateName}
+              maxLength={120}
+              required
+              autoFocus
+              disabled={creatingTemplate}
+              aria-invalid={templateErrors.name ? true : undefined}
+              aria-describedby={templateErrors.name ? "template-name-error" : undefined}
+              onChange={(event) => {
+                setTemplateName(event.target.value);
+                setTemplateErrors((prev) => ({ ...prev, name: "" }));
+              }}
+            />
+            {templateErrors.name ? (
+              <p id="template-name-error" role="alert" className="text-xs text-destructive">
+                {templateErrors.name}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="template-description">{t("description")}</Label>
+            <Input
+              id="template-description"
+              value={templateDescription}
+              maxLength={500}
+              disabled={creatingTemplate}
+              aria-invalid={templateErrors.description ? true : undefined}
+              aria-describedby={templateErrors.description ? "template-description-error" : undefined}
+              onChange={(event) => {
+                setTemplateDescription(event.target.value);
+                setTemplateErrors((prev) => ({ ...prev, description: "" }));
+              }}
+            />
+            {templateErrors.description ? (
+              <p id="template-description-error" role="alert" className="text-xs text-destructive">
+                {templateErrors.description}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            <Button type="button" variant="ghost" disabled={creatingTemplate} onClick={closeForm}>
+              {t("cancel")}
+            </Button>
+            <Button type="submit" disabled={!canManage || creatingTemplate || !templateName.trim()}>
+              {creatingTemplate ? t("creating") : t("createTemplate")}
+            </Button>
+          </div>
+        </form>
+      ) : null}
+
       {templateList.length ? (
-        <ul className="flex flex-col gap-1 rounded-lg border border-border bg-card p-2">
+        <ul className="flex flex-col divide-y divide-border">
           {templateList.map((template) => (
-            <li key={template.id} className="flex min-h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent">
-              <span className="min-w-0 flex-1 truncate font-medium">{template.name}</span>
-              {template.description ? (
-                <span className="hidden max-w-56 truncate text-xs text-muted-foreground sm:inline">{template.description}</span>
-              ) : null}
+            <li key={template.id} className="flex min-h-14 items-center gap-3 px-4 py-2 text-sm">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{template.name}</span>
+                {template.description ? (
+                  <span className="block text-xs text-muted-foreground sm:truncate">{template.description}</span>
+                ) : null}
+              </span>
               {template.isBuiltin ? (
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{t("builtinTemplate")}</span>
+                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{t("builtinTemplate")}</span>
               ) : canManageTemplates ? (
-                <>
+                <span className="flex shrink-0 items-center gap-1">
                   <Button asChild size="sm" variant="ghost">
                     <Link href={`/w/${workspaceSlug}/wiki/${spaceKey}/settings/templates/${template.id}/edit`}>
                       <Pencil className="size-4" /> {t("editTemplate")}
@@ -176,17 +212,18 @@ export function SpaceTemplatesSection(props: SpaceTemplatesSectionProps) {
                     size="icon-sm"
                     variant="ghost"
                     aria-label={t("deleteTemplate")}
+                    title={t("deleteTemplate")}
                     onClick={() => setDeletingTemplate({ id: template.id, name: template.name })}
                   >
                     <Trash2 className="size-4 text-destructive" />
                   </Button>
-                </>
+                </span>
               ) : null}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">{t("noTemplates")}</p>
+        <p className="p-4 text-sm text-muted-foreground">{t("noTemplates")}</p>
       )}
 
       <AlertDialog
@@ -216,6 +253,6 @@ export function SpaceTemplatesSection(props: SpaceTemplatesSectionProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </SettingsSection>
   );
 }

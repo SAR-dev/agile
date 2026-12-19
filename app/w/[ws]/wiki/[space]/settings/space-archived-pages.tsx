@@ -7,8 +7,8 @@ import * as React from "react";
 import { toast } from "sonner";
 import { restorePageAction } from "@/app/actions/wiki-pages";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
-import { type ArchivedPageSummary, SECTION_TITLE } from "./space-settings-shared";
+import { SettingsSection } from "./settings-section";
+import type { ArchivedPageSummary } from "./space-settings-shared";
 
 type SpaceArchivedPagesProps = {
   workspaceId: string;
@@ -42,13 +42,12 @@ export function SpaceArchivedPages(props: SpaceArchivedPagesProps) {
   };
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className={SECTION_TITLE}>{t("archivedPages")}</h2>
+    <SettingsSection id="settings-archived" title={t("archivedPages")} flush={props.archivedPages.length > 0}>
       {props.archivedPages.length ? (
-        <ul className="flex flex-col gap-1 rounded-lg border border-border bg-card p-2">
+        <ul className="flex flex-col divide-y divide-border">
           {props.archivedPages.map((page) => (
-            <li key={page.id} className="flex h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent">
-              <Archive className="size-4 text-muted-foreground" />
+            <li key={page.id} className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
+              <Archive className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{page.title}</span>
               <Button
                 size="sm"
@@ -62,8 +61,8 @@ export function SpaceArchivedPages(props: SpaceArchivedPagesProps) {
           ))}
         </ul>
       ) : (
-        <EmptyState title={t("noArchivedPages")} />
+        <p className="text-sm text-muted-foreground">{t("noArchivedPages")}</p>
       )}
-    </section>
+    </SettingsSection>
   );
 }

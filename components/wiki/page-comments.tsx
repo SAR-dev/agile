@@ -47,6 +47,7 @@ export function WikiPageCommentThread({
   const terr = useTranslations("errors");
   const locale = useLocale();
   const [replyDraft, setReplyDraft] = React.useState("");
+  const [replyOpen, setReplyOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const own = comment.authorId === currentUserId;
   const modifiable = own || canManage;
@@ -72,12 +73,18 @@ export function WikiPageCommentThread({
   };
 
   return (
-    <div className={cn("flex gap-2", depth > 0 && "ml-8")}>
-      <UserAvatar id={comment.authorId} name={comment.author} src={comment.authorAvatarUrl} className="size-6" />
+    <div
+      className={cn(
+        "flex gap-2.5",
+        depth === 0 ? "rounded-lg border border-border bg-card p-3" : "mt-3 border-l-2 border-border pl-3",
+        depth === 0 && comment.resolved && "bg-muted/40",
+      )}
+    >
+      <UserAvatar id={comment.authorId} name={comment.author} src={comment.authorAvatarUrl} className="size-7 shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-xs font-medium">
+        <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
           {comment.author}
-          <span className="font-normal text-muted-foreground">
+          <span className="text-xs font-normal text-muted-foreground">
             {formatDate(comment.createdAt, locale)}
             {comment.editedAt ? t("editedSuffix") : ""}
           </span>
@@ -88,15 +95,20 @@ export function WikiPageCommentThread({
         {comment.anchor ? (
           <p className="mt-1 border-l-2 border-primary pl-2 text-xs text-muted-foreground italic">“{comment.anchor.quote}”</p>
         ) : null}
-        <p className="text-sm">{comment.bodyText}</p>
-        <div className="mt-1 flex items-center gap-1 text-xs">
+        <p className="mt-0.5 text-sm break-words whitespace-pre-wrap">{comment.bodyText}</p>
+        <div className="mt-1.5 -ml-2 flex flex-wrap items-center gap-0.5 text-xs">
+          {depth === 0 && !replyOpen ? (
+            <Button type="button" variant="ghost" size="sm" className="px-2 text-xs" onClick={() => setReplyOpen(true)}>
+              {tw("replyPlaceholder")}
+            </Button>
+          ) : null}
           {comment.parentCommentId === null && modifiable ? (
             <Button
               type="button"
               variant="ghost"
               size="sm"
               disabled={busy}
-              className="px-1.5 text-xs"
+              className="px-2 text-xs"
               onClick={() =>
                 run(
                   () => resolvePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id, resolved: !comment.resolved }),
@@ -110,7 +122,7 @@ export function WikiPageCommentThread({
           {modifiable ? (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button type="button" variant="ghost" size="sm" disabled={busy} className="px-1.5 text-xs text-muted-foreground">
+                <Button type="button" variant="ghost" size="sm" disabled={busy} className="px-2 text-xs text-muted-foreground">
                   <Trash2 className="size-3" /> {t("delete")}
                 </Button>
               </AlertDialogTrigger>
@@ -136,7 +148,7 @@ export function WikiPageCommentThread({
           ) : null}
         </div>
 
-        {depth === 0 ? (
+        {depth === 0 && replyOpen ? (
           <form
             className="mt-2 flex items-center gap-2"
             onSubmit={(event) => {
@@ -147,7 +159,10 @@ export function WikiPageCommentThread({
                 () => addPageCommentAction({ workspaceId, spaceKey, pageId, parentCommentId: comment.id, bodyText: body }),
                 t("replyAdded"),
               ).then((saved) => {
-                if (saved) setReplyDraft("");
+                if (saved) {
+                  setReplyDraft("");
+                  setReplyOpen(false);
+                }
               });
             }}
           >
@@ -157,7 +172,11 @@ export function WikiPageCommentThread({
               value={replyDraft}
               disabled={busy}
               onChange={(event) => setReplyDraft(event.target.value)}
-              className="h-7"
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && !replyDraft) setReplyOpen(false);
+              }}
+              className="h-8"
+              autoFocus
             />
             <Button type="submit" size="icon-sm" variant="secondary" aria-label={tw("sendReply")} disabled={busy || !replyDraft.trim()}>
               <Send className="size-4" />
@@ -209,7 +228,10 @@ export function WikiPageCommentsSection({
   const ti = useTranslations("issues");
   return (
     <section id="comments" className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold">{ti("comments")}</h2>
+      <h2 className="flex items-baseline gap-2 text-base font-semibold">
+        {ti("comments")}
+        {comments.length > 0 ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{comments.length}</span> : null}
+      </h2>
       {comments.map((comment) => (
         <WikiPageCommentThread
           key={comment.id}

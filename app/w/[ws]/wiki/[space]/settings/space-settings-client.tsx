@@ -15,7 +15,7 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
   const t = useTranslations("spaceSettings");
 
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-6 p-4 md:p-5">
       <PageHeader title={t("title")} meta={spaceKey} />
 
       {!canManage ? (

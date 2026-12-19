@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleDot, FileText, MessageSquareText, Plus } from "lucide-react";
+import { CircleDot, FileText, Link2, MessageSquareText, Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,6 +23,7 @@ import { PageBreadcrumb, type PageCrumb } from "@/components/wiki/page-breadcrum
 import { WikiPageCommentsSection } from "@/components/wiki/page-comments";
 import { WikiPageFrame } from "@/components/wiki/page-frame";
 import { PageLabels } from "@/components/wiki/page-labels";
+import { PageMetaRow } from "@/components/wiki/page-meta-row";
 import { PageReactions } from "@/components/wiki/page-reactions";
 import { useWikiPageContent } from "@/components/wiki/use-wiki-page-content";
 import { VerificationBadge } from "@/components/wiki/verification-badge";
@@ -251,11 +252,10 @@ export function PageViewClient(props: PageViewClientProps) {
     router.refresh();
   };
 
+  // No headings, no rail content: an "Outline" caption over nothing only looks broken.
   const outlineRail = outline.length ? (
     <Outline variant="sidebar" items={outline} activeId={activeHeading} onSelect={selectHeading} />
-  ) : (
-    <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("outline")}</p>
-  );
+  ) : null;
 
   return (
     <WikiPageFrame rail={outlineRail}>
@@ -306,9 +306,11 @@ export function PageViewClient(props: PageViewClientProps) {
             <AlertDescription>
               {t("archivedBody")}
               {canEdit ? (
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => void restorePage()}>
-                  {t("restorePage")}
-                </Button>
+                <div className="mt-2">
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => void restorePage()}>
+                    {t("restorePage")}
+                  </Button>
+                </div>
               ) : null}
             </AlertDescription>
           </Alert>
@@ -343,68 +345,66 @@ export function PageViewClient(props: PageViewClientProps) {
             ) : null}
           </section>
 
-          <PageLabels
-            workspaceId={workspaceId}
-            spaceKey={spaceKey}
-            pageId={pageId}
-            base={`/w/${workspaceSlug}/wiki/${spaceKey}`}
-            labels={labels}
-            canEdit={canEdit && !archived}
-          />
+          <div className="flex flex-col divide-y divide-border border-y border-border">
+            <PageLabels
+              workspaceId={workspaceId}
+              spaceKey={spaceKey}
+              pageId={pageId}
+              base={`/w/${workspaceSlug}/wiki/${spaceKey}`}
+              labels={labels}
+              canEdit={canEdit && !archived}
+            />
 
-          {relatedIssues.length ? (
-            <section className="flex flex-col gap-2">
-              <h2 className="text-base font-semibold">{t("relatedIssues")}</h2>
-              <ul className="flex flex-col gap-2">
-                {relatedIssues.map((issue) => (
-                  <li key={issue.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
-                    <IssueChip issueKey={issue.key} />
-                    <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
-                    <StatusLozenge category={issue.category} label={issue.statusName} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : (
-            // Empty: one line, so Comments stay near the top. Issues are linked by chips in the content, so Add opens the editor.
-            <div className="flex h-8 items-center gap-2 text-sm text-muted-foreground">
-              <CircleDot aria-hidden="true" className="size-4" />
-              <h2 className="font-medium text-foreground">{t("relatedIssues")}</h2>
-              <span className="min-w-0 flex-1 truncate">{t("noRelatedIssues")}</span>
-              {canEdit && !archived ? (
-                <Button asChild size="sm" variant="ghost">
-                  <Link href={`/w/${workspaceSlug}/wiki/${spaceKey}/${pageId}/edit`}>
-                    <Plus className="size-4" /> {t("addRelatedIssue")}
-                  </Link>
-                </Button>
-              ) : null}
-            </div>
-          )}
-
-          {backlinks.length ? (
-            <section className="flex flex-col gap-2" aria-labelledby="page-linked-from">
-              <h2 id="page-linked-from" className="flex items-center gap-2 text-base font-semibold">
-                {t("linkedFrom")}
-                <span className="text-xs font-normal text-muted-foreground">{backlinks.length}</span>
-              </h2>
-              <ul className="flex flex-col gap-2">
-                {backlinks.map((backlink) => (
-                  <li key={backlink.id}>
-                    <Link
-                      href={`/w/${workspaceSlug}/wiki/${backlink.spaceKey}/${backlink.id}`}
-                      className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm hover:bg-accent"
-                    >
-                      <FileText className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 flex-1 truncate">{backlink.title}</span>
-                      <span className="text-xs text-muted-foreground">{backlink.spaceKey}</span>
+            <PageMetaRow
+              icon={CircleDot}
+              title={t("relatedIssues")}
+              count={relatedIssues.length || undefined}
+              summary={relatedIssues.length ? undefined : t("noRelatedIssues")}
+              action={
+                // Issues are linked by chips in the content, so Add opens the editor.
+                canEdit && !archived ? (
+                  <Button asChild size="sm" variant="ghost">
+                    <Link href={`/w/${workspaceSlug}/wiki/${spaceKey}/${pageId}/edit`}>
+                      <Plus className="size-4" /> {t("addRelatedIssue")}
                     </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+                  </Button>
+                ) : null
+              }
+            >
+              {relatedIssues.length ? (
+                <ul className="flex flex-col gap-1.5">
+                  {relatedIssues.map((issue) => (
+                    <li key={issue.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
+                      <IssueChip issueKey={issue.key} />
+                      <span className="min-w-0 flex-1 basis-40 text-sm">{issue.title}</span>
+                      <StatusLozenge category={issue.category} label={issue.statusName} />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </PageMetaRow>
 
-          <PageAttachments attachments={attachments} canEdit={canEdit} uploading={uploading} onAddFile={addAttachment} />
+            {backlinks.length ? (
+              <PageMetaRow id="page-linked-from" icon={Link2} title={t("linkedFrom")} count={backlinks.length}>
+                <ul className="flex flex-col gap-1.5">
+                  {backlinks.map((backlink) => (
+                    <li key={backlink.id}>
+                      <Link
+                        href={`/w/${workspaceSlug}/wiki/${backlink.spaceKey}/${backlink.id}`}
+                        className="flex min-h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm hover:bg-accent"
+                      >
+                        <FileText className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 flex-1 truncate">{backlink.title}</span>
+                        <span className="text-xs text-muted-foreground">{backlink.spaceKey}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </PageMetaRow>
+            ) : null}
+
+            <PageAttachments attachments={attachments} canEdit={canEdit} uploading={uploading} onAddFile={addAttachment} />
+          </div>
           {lightbox ? (
             <Lightbox
               items={lightbox.items}

@@ -3,7 +3,7 @@
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
-/** Icon-only toolbar button: 28px, labelled for assistive tech and tooltip. */
+/** Icon-only toolbar button: 32px on touch widths, 28px from md up, labelled for assistive tech and tooltip. */
 export function ToolButton({
   label,
   active,
@@ -22,7 +22,7 @@ export function ToolButton({
       aria-pressed={active}
       data-active={active || undefined}
       className={cn(
-        "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50",
+        "flex size-8 shrink-0 md:size-7 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50",
         active && "bg-primary-subtle text-primary-strong",
         className,
       )}

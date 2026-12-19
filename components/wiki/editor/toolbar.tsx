@@ -224,10 +224,10 @@ export function EditorToolbar({
       role="toolbar"
       aria-label={te("toolbar")}
       data-slot="wiki-toolbar"
-      className="sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-background px-2 py-1.5"
+      className="sticky top-0 z-20 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-background px-2 py-1.5"
     >
-      {/* One row at every width: the tools scroll sideways when they do not fit; the page actions on the right never wrap. */}
-      <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+      {/* Wide screens: one row, tools left, page actions right. Narrow screens: page actions (save state, Done, Publish) on top so Publish is never clipped, and the tools scroll sideways on their own row below. */}
+      <div className="order-2 flex min-w-0 basis-full items-center gap-0.5 overflow-x-auto [scrollbar-width:none] md:order-1 md:flex-1 md:basis-0">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-sm font-normal">
@@ -508,7 +508,7 @@ export function EditorToolbar({
         ) : null}
       </div>
 
-      <div className="flex shrink-0 items-center justify-end gap-2">
+      <div className="order-1 flex min-w-0 basis-full items-center justify-end gap-2 empty:hidden md:order-2 md:basis-auto md:shrink-0">
         {enabled("aiDraft") && onAiAssist ? (
           <ToolButton label={aiLabel ?? te("toolbar")} onClick={() => onAiAssist(editor.getText())}>
             <Sparkles className="size-4" />

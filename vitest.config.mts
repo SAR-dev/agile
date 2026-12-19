@@ -27,6 +27,7 @@ export default defineConfig({
     ],
     environment: "node",
     include: ["tests/**/*.test.{ts,tsx}"],
+    setupFiles: ["./tests/setup/jsdom-compat.ts"],
     globalSetup: ["./tests/global-setup.ts"],
     fileParallelism: false,
     // @excalidraw/excalidraw ships extensionless ESM imports Node cannot resolve; Vite can.
