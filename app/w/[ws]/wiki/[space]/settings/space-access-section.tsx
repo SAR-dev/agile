@@ -1,11 +1,14 @@
 "use client";
 
+import { UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { removeSpaceMemberAction, setSpaceMemberAction } from "@/app/actions/wiki-spaces";
+import { Button } from "@/components/ui/button";
 import { type AccessRole, SpaceAccessTable, type SpaceMember } from "@/components/wiki/space-access-table";
-import { SECTION_TITLE } from "./space-settings-shared";
+import { cn } from "@/lib/utils";
+import { SettingsSection } from "./settings-section";
 
 type SpaceAccessSectionProps = {
   workspaceSlug: string;
@@ -19,6 +22,7 @@ export function SpaceAccessSection(props: SpaceAccessSectionProps) {
   const { workspaceSlug, workspaceId, spaceKey, canManage } = props;
   const router = useRouter();
   const t = useTranslations("spaceSettings");
+  const tw = useTranslations("wiki");
   const terr = useTranslations("errors");
 
   const setMemberRole = async (id: string, role: AccessRole): Promise<boolean> => {
@@ -56,16 +60,28 @@ export function SpaceAccessSection(props: SpaceAccessSectionProps) {
   };
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className={SECTION_TITLE}>{t("access")}</h2>
+    <SettingsSection
+      id="settings-access"
+      title={t("access")}
+      flush
+      action={
+        canManage ? (
+          <Button type="button" size="sm" variant="secondary" onClick={() => router.push(`/w/${workspaceSlug}/settings/members`)}>
+            <UserPlus className="size-4" /> {tw("invite")}
+          </Button>
+        ) : null
+      }
+    >
       <SpaceAccessTable
         title={null}
         members={props.members}
         onChange={canManage ? (id: string, role: AccessRole) => setMemberRole(id, role) : undefined}
         onRemove={canManage ? (id) => removeMember(id) : undefined}
-        onInvite={canManage ? () => router.push(`/w/${workspaceSlug}/settings/members`) : undefined}
-        className={canManage ? undefined : "pointer-events-none opacity-60"}
+        className={cn(
+          "gap-0 [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4",
+          canManage ? undefined : "pointer-events-none opacity-60",
+        )}
       />
-    </section>
+    </SettingsSection>
   );
 }

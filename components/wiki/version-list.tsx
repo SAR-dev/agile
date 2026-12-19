@@ -24,16 +24,22 @@ type VersionListProps = {
   versions: PageVersion[];
   onRestore?: (id: string) => void;
   onCompare?: (id: string) => void;
+  /** The version currently compared with the latest; its row is highlighted. */
+  selectedId?: string;
+  /** Hide the small caption when the page already has a "Version history" title. */
+  showCaption?: boolean;
   className?: string;
 };
 
-export function VersionList({ versions, onRestore, onCompare, className }: VersionListProps) {
+export function VersionList({ versions, onRestore, onCompare, selectedId, showCaption = true, className }: VersionListProps) {
   const t = useTranslations("wiki");
   return (
     <div data-slot="version-list" className={cn("flex flex-col gap-2", className)}>
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-        <History className="size-4" /> {t("versionHistory")}
-      </p>
+      {showCaption ? (
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+          <History className="size-4" /> {t("versionHistory")}
+        </p>
+      ) : null}
       <Table>
         <TableHeader>
           <TableRow>
@@ -45,7 +51,11 @@ export function VersionList({ versions, onRestore, onCompare, className }: Versi
         </TableHeader>
         <TableBody>
           {versions.map((version) => (
-            <TableRow key={version.id}>
+            <TableRow
+              key={version.id}
+              data-selected={version.id === selectedId || undefined}
+              className={cn(version.id === selectedId && "bg-primary-subtle/50")}
+            >
               <TableCell>
                 <span className="flex items-center gap-2 font-medium">
                   {version.label}
@@ -73,6 +83,7 @@ export function VersionList({ versions, onRestore, onCompare, className }: Versi
                     size="icon-sm"
                     variant="ghost"
                     aria-label={t("compareAria", { label: version.label })}
+                    title={t("compareAria", { label: version.label })}
                     onClick={() => onCompare?.(version.id)}
                   >
                     <Split className="size-4" />
@@ -83,6 +94,7 @@ export function VersionList({ versions, onRestore, onCompare, className }: Versi
                       size="icon-sm"
                       variant="ghost"
                       aria-label={t("restoreAria", { label: version.label })}
+                      title={t("restoreAria", { label: version.label })}
                       onClick={() => onRestore?.(version.id)}
                     >
                       <RotateCcw className="size-4" />

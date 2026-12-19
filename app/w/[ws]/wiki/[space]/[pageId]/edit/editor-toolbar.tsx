@@ -42,8 +42,10 @@ export function EditorToolbar({
   const tw = useTranslations("wiki");
   return (
     <>
-      <DraftSavedIndicator state={saveState} savedAt={tw("justNow")} />
-      <span className="text-xs whitespace-nowrap text-muted-foreground">{t("versionShort", { version })}</span>
+      <div className="mr-auto flex min-w-0 items-center gap-2 md:mr-0">
+        <DraftSavedIndicator state={saveState} savedAt={tw("justNow")} className="min-w-0 truncate" />
+        <span className="text-xs whitespace-nowrap text-muted-foreground">{t("versionShort", { version })}</span>
+      </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" aria-label={t("moreEditorActions")}>

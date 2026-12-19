@@ -10,6 +10,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { focusFirstInvalidField } from "@/lib/client/use-action-feedback";
+import { SettingsSection } from "./settings-section";
 
 const FIELD_IDS: Record<string, string> = {
   name: "settings-name",
@@ -76,9 +77,8 @@ export function SpaceGeneralSettings(props: SpaceGeneralSettingsProps) {
   };
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4">
-      <h2 className="text-lg font-semibold">{tn("general")}</h2>
-      <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveGeneral(event)}>
+    <SettingsSection id="settings-general" title={tn("general")}>
+      <form className="grid gap-x-4 gap-y-4 sm:grid-cols-2" onSubmit={(event) => void saveGeneral(event)}>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="settings-name">{t("name")}</Label>
           <Input
@@ -92,13 +92,15 @@ export function SpaceGeneralSettings(props: SpaceGeneralSettingsProps) {
             aria-invalid={generalErrors.name ? true : undefined}
             aria-describedby={generalErrors.name ? "settings-name-error" : undefined}
           />
-          <p id="settings-name-error" role={generalErrors.name ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-            {generalErrors.name ?? ""}
-          </p>
+          {generalErrors.name ? (
+            <p id="settings-name-error" role="alert" className="text-xs text-destructive">
+              {generalErrors.name}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="settings-key">{t("key")}</Label>
-          <Input id="settings-key" value={spaceKey} readOnly disabled />
+          <Input id="settings-key" value={spaceKey} readOnly disabled className="font-mono" />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="settings-icon">{t("icon")}</Label>
@@ -114,9 +116,11 @@ export function SpaceGeneralSettings(props: SpaceGeneralSettingsProps) {
             aria-describedby={generalErrors.icon ? "settings-icon-error" : undefined}
             maxLength={4}
           />
-          <p id="settings-icon-error" role={generalErrors.icon ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-            {generalErrors.icon ?? ""}
-          </p>
+          {generalErrors.icon ? (
+            <p id="settings-icon-error" role="alert" className="text-xs text-destructive">
+              {generalErrors.icon}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="settings-access">{t("defaultAccess")}</Label>
@@ -141,18 +145,17 @@ export function SpaceGeneralSettings(props: SpaceGeneralSettingsProps) {
               <SelectItem value="edit">{tw("spaceRoleEdit")}</SelectItem>
             </SelectContent>
           </Select>
-          <p
-            id="settings-access-error"
-            role={generalErrors.defaultAccess ? "alert" : undefined}
-            className="min-h-4 text-xs text-destructive"
-          >
-            {generalErrors.defaultAccess ?? ""}
-          </p>
+          {generalErrors.defaultAccess ? (
+            <p id="settings-access-error" role="alert" className="text-xs text-destructive">
+              {generalErrors.defaultAccess}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label htmlFor="settings-description">{t("description")}</Label>
           <Textarea
             id="settings-description"
+            rows={3}
             value={description}
             onChange={(event) => {
               setDescription(event.target.value);
@@ -162,13 +165,11 @@ export function SpaceGeneralSettings(props: SpaceGeneralSettingsProps) {
             aria-invalid={generalErrors.description ? true : undefined}
             aria-describedby={generalErrors.description ? "settings-description-error" : undefined}
           />
-          <p
-            id="settings-description-error"
-            role={generalErrors.description ? "alert" : undefined}
-            className="min-h-4 text-xs text-destructive"
-          >
-            {generalErrors.description ?? ""}
-          </p>
+          {generalErrors.description ? (
+            <p id="settings-description-error" role="alert" className="text-xs text-destructive">
+              {generalErrors.description}
+            </p>
+          ) : null}
         </div>
         <div className="flex justify-end sm:col-span-2">
           <Button type="submit" disabled={!canManage || saving}>
@@ -176,6 +177,6 @@ export function SpaceGeneralSettings(props: SpaceGeneralSettingsProps) {
           </Button>
         </div>
       </form>
-    </section>
+    </SettingsSection>
   );
 }

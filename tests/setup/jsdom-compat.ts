@@ -1,0 +1,36 @@
+/**
+ * jsdom 26 (pinned so the production server can load it where `require(esm)`
+ * is unavailable) lacks a few browser APIs that components under test use.
+ * Each shim is the minimum the tests need - never a fake of app behaviour.
+ */
+
+if (typeof window !== "undefined") {
+  if (!window.matchMedia) {
+    window.matchMedia = (query: string): MediaQueryList =>
+      ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as MediaQueryList;
+  }
+  if (typeof window.PointerEvent === "undefined") {
+    // Radix menus listen for pointerdown; a MouseEvent carrying the same fields is enough.
+    window.PointerEvent = window.MouseEvent as unknown as typeof PointerEvent;
+  }
+}
+
+if (typeof Blob !== "undefined" && typeof Blob.prototype.text !== "function") {
+  Blob.prototype.text = function text(this: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error ?? new Error("Could not read the blob"));
+      reader.readAsText(this);
+    });
+  };
+}
