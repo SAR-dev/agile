@@ -31,12 +31,21 @@ export function WikiSpaceShell({ workspaceSlug, workspaceId, spaceKey, spaceName
   const t = useTranslations("wiki");
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const wasOpen = React.useRef(false);
 
   // Any navigation (a breadcrumb, the back button, a link in the page) closes the drawer.
   // biome-ignore lint/correctness/useExhaustiveDependencies: closing is the reaction to `pathname` changing.
   React.useEffect(() => {
     setDrawerOpen(false);
   }, [pathname]);
+
+  // There is no SheetTrigger (the button is outside the Sheet), so Radix does not restore
+  // focus on close; send it back to the button after the drawer unmounts.
+  React.useEffect(() => {
+    if (wasOpen.current && !drawerOpen) triggerRef.current?.focus();
+    wasOpen.current = drawerOpen;
+  }, [drawerOpen]);
 
   const sidebarTree = React.useMemo(
     () => (
@@ -56,7 +65,14 @@ export function WikiSpaceShell({ workspaceSlug, workspaceId, spaceKey, spaceName
     <>
       <ShellPageTreeSlot spaceKey={spaceKey}>{sidebarTree}</ShellPageTreeSlot>
       <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 xl:hidden">
-        <Button variant="secondary" size="sm" aria-haspopup="dialog" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}>
+        <Button
+          ref={triggerRef}
+          variant="secondary"
+          size="sm"
+          aria-haspopup="dialog"
+          aria-expanded={drawerOpen}
+          onClick={() => setDrawerOpen(true)}
+        >
           <PanelLeft className="size-4" /> {t("pagesButton")}
         </Button>
         <span className="min-w-0 truncate text-sm text-muted-foreground">{spaceName}</span>
