@@ -42,7 +42,8 @@ test("page reactions toggle with counts, views show in the meta line, and Print 
   await expect(page.getByText(/\d+ views?/)).toBeVisible();
 
   const popupPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Print page" }).click();
+  await page.getByRole("button", { name: "More page actions" }).click();
+  await page.getByRole("menuitem", { name: "Print page" }).click();
   const popup = await popupPromise;
   await popup.waitForURL(/\/print$/);
   await expect(popup.locator(".print-article")).toBeVisible();
@@ -119,8 +120,10 @@ test("uploading an attachment to a wiki page lists it, persists across reload, a
   const viewUrl = await publishNewPage(page, `Page files ${stamp}`, `files probe ${stamp}`);
   const name = `notes-${stamp}.txt`;
 
-  const section = page.locator("section", { has: page.getByRole("heading", { name: "Attachments" }) });
-  await section.locator('input[type="file"]').setInputFiles({
+  // The empty Attachments row is a single line (not a section); its file input sits next to the heading.
+  const attachmentRow = page.getByRole("heading", { name: "Attachments" }).locator("..");
+  await expect(attachmentRow).toBeVisible();
+  await attachmentRow.locator('input[type="file"]').setInputFiles({
     name,
     mimeType: "text/plain",
     buffer: Buffer.from("hello wiki"),

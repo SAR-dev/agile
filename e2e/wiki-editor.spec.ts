@@ -20,14 +20,10 @@ test("wiki page editor: collapsed tree, title, heading style, slash panel, publi
   // Full load so no previous-route DOM lingers from the soft navigation.
   await gotoReady(page, page.url());
 
-  // The page tree starts collapsed; the toggle expands and hides it.
-  const treeLabel = page.locator("main").getByText("Pages", { exact: true });
-  await expect(page.getByRole("button", { name: "Show page tree" })).toBeVisible();
-  await expect(treeLabel).toHaveCount(0);
-  await page.getByRole("button", { name: "Show page tree" }).click();
-  await expect(treeLabel).toBeVisible();
-  await page.getByRole("button", { name: "Hide page tree" }).click();
-  await expect(treeLabel).toHaveCount(0);
+  // The page tree lives in the shell sidebar (xl+) and marks the page being edited.
+  const tree = page.getByRole("navigation", { name: "Pages" }).first();
+  await expect(tree).toBeVisible();
+  await expect(tree.getByRole("treeitem", { name: title, exact: true })).toHaveAttribute("aria-current", "page");
 
   // Borderless title (still reachable by its label) and body text.
   await page.getByLabel("Page title").fill(title);
@@ -210,7 +206,8 @@ test("A7: Save as template in the editor, then Insert template into a blank page
   await page.locator(".ProseMirror").click();
   await page.keyboard.type(marker);
 
-  await page.getByRole("button", { name: "Save as template" }).click();
+  await page.getByRole("button", { name: "More editor actions" }).click();
+  await page.getByRole("menuitem", { name: "Save as template" }).click();
   const saveDialog = page.getByRole("dialog", { name: "Save as template" });
   await saveDialog.getByLabel("Template name").fill(templateName);
   await saveDialog.getByRole("button", { name: "Save as template" }).click();
@@ -221,7 +218,8 @@ test("A7: Save as template in the editor, then Insert template into a blank page
   await expect(page).not.toHaveURL(/\/edit$/, { timeout: 15_000 });
 
   await createBlank(`Template target ${stamp}`);
-  await page.getByRole("button", { name: "Insert template" }).click();
+  await page.getByRole("button", { name: "More editor actions" }).click();
+  await page.getByRole("menuitem", { name: "Insert template" }).click();
   const insertDialog = page.getByRole("dialog", { name: "Insert template" });
   await insertDialog.getByRole("button", { name: new RegExp(templateName) }).click();
   await insertDialog.getByRole("button", { name: "Insert", exact: true }).click();
