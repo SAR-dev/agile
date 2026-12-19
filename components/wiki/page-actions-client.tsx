@@ -310,6 +310,7 @@ export function PageActionsClient({
       ) : null}
       <WatchButton
         target="page"
+        size="default"
         watching={watching}
         count={watchCount}
         disabled={watchBusy}

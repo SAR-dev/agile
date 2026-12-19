@@ -287,6 +287,8 @@ export function PageEditor({
       <FloatingMenu
         editor={editor}
         className="z-30"
+        // Anchored to the caret: the default "right" placement put the + on top of the empty-line placeholder.
+        options={{ placement: "left", offset: 8 }}
         shouldShow={({ editor: current }) => {
           const { selection } = current.state;
           if (!selection.empty) return false;

@@ -3130,7 +3130,20 @@
     "spaceKeyPlaceholder": "RES",
     "cancel": "Cancel",
     "invalidSpace": "Enter a name and a key of 2–10 uppercase letters or digits",
-    "spaceCreated": "Space {key} created"
+    "spaceCreated": "Space {key} created",
+    "nameColumn": "Name",
+    "keyColumn": "Key",
+    "descriptionColumn": "Description",
+    "pagesColumn": "Pages",
+    "updatedColumn": "Updated",
+    "openColumn": "Open",
+    "titleColumn": "Title",
+    "spaceColumn": "Space",
+    "excerptColumn": "Excerpt",
+    "authorColumn": "Author",
+    "typeColumn": "Type",
+    "typeSpace": "Space",
+    "typePage": "Page"
   },
   "wikiSpace": {
     "meta": "{key} · {count, plural, one {# page} other {# pages}}",

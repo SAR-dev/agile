@@ -3130,7 +3130,20 @@
     "spaceKeyPlaceholder": "RES",
     "cancel": "キャンセル",
     "invalidSpace": "名前と、2〜10文字の大文字英数字のキーを入力してください",
-    "spaceCreated": "スペース{key}を作成しました"
+    "spaceCreated": "スペース{key}を作成しました",
+    "nameColumn": "名前",
+    "keyColumn": "キー",
+    "descriptionColumn": "説明",
+    "pagesColumn": "ページ数",
+    "updatedColumn": "更新",
+    "openColumn": "開く",
+    "titleColumn": "タイトル",
+    "spaceColumn": "スペース",
+    "excerptColumn": "抜粋",
+    "authorColumn": "作成者",
+    "typeColumn": "種類",
+    "typeSpace": "スペース",
+    "typePage": "ページ"
   },
   "wikiSpace": {
     "meta": "{key} · {count}ページ",

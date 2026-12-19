@@ -1,16 +1,18 @@
 "use client";
 
-import { FileText, Star } from "lucide-react";
+import { ArrowUpRight, FileText, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { toggleStarAction } from "@/app/actions/projects";
+import { NavProgress } from "@/components/shell/nav-progress";
 import { PageHeader } from "@/components/shell/page-header";
+import { UserAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageCard } from "@/components/wiki/page-card";
-import { SpaceCard } from "@/components/wiki/space-card";
+import { Lozenge } from "@/components/ui/lozenge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { type PageItem, type SpaceItem, WikiHomeActions } from "./wiki-home-actions";
 
@@ -29,6 +31,8 @@ type WikiHomeClientProps = {
 };
 
 const SECTION_TITLE = "text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
+const TABLE_WRAPPER = "rounded-lg border border-border bg-card";
+const ROW_LINK = "font-medium hover:underline";
 
 export function WikiHomeClient({
   workspaceSlug,
@@ -42,6 +46,7 @@ export function WikiHomeClient({
 }: WikiHomeClientProps) {
   const router = useRouter();
   const t = useTranslations("wikiHome");
+  const tw = useTranslations("wiki");
   const nav = useTranslations("nav");
   const terr = useTranslations("errors");
   const [stars, setStars] = React.useState<ReadonlySet<string>>(
@@ -88,30 +93,74 @@ export function WikiHomeClient({
       <section className="flex flex-col gap-3">
         <h2 className={SECTION_TITLE}>{t("spaces")}</h2>
         {spaces.length ? (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {spaces.map((space) => (
-              <div key={space.id} className="relative">
-                <SpaceCard
-                  name={space.name}
-                  spaceKey={space.key}
-                  description={space.description}
-                  pageCount={space.pageCount}
-                  updatedAt={space.updated}
-                  href={`/w/${workspaceSlug}/wiki/${space.key}`}
-                />
-                <button
-                  type="button"
-                  disabled={pending}
-                  aria-busy={pending || undefined}
-                  aria-label={stars.has(space.id) ? t("unstar", { name: space.name }) : t("star", { name: space.name })}
-                  aria-pressed={stars.has(space.id)}
-                  onClick={() => void toggleStar(space)}
-                  className="absolute top-3 right-11 flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                >
-                  <Star className={cn("size-4", stars.has(space.id) && "fill-current text-primary")} />
-                </button>
-              </div>
-            ))}
+          <div className={TABLE_WRAPPER}>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10">
+                    <span className="sr-only">{t("starred")}</span>
+                  </TableHead>
+                  <TableHead>{t("nameColumn")}</TableHead>
+                  <TableHead className="w-24">{t("keyColumn")}</TableHead>
+                  <TableHead className="hidden md:table-cell">{t("descriptionColumn")}</TableHead>
+                  <TableHead className="w-20">{t("pagesColumn")}</TableHead>
+                  <TableHead className="w-28">{t("updatedColumn")}</TableHead>
+                  <TableHead className="w-10">
+                    <span className="sr-only">{t("openColumn")}</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {spaces.map((space) => {
+                  const href = `/w/${workspaceSlug}/wiki/${space.key}`;
+                  const isStarred = stars.has(space.id);
+                  return (
+                    <TableRow key={space.id}>
+                      <TableCell>
+                        <button
+                          type="button"
+                          disabled={pending}
+                          aria-busy={pending || undefined}
+                          aria-label={isStarred ? t("unstar", { name: space.name }) : t("star", { name: space.name })}
+                          aria-pressed={isStarred}
+                          onClick={() => void toggleStar(space)}
+                          className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                        >
+                          <Star className={cn("size-4", isStarred && "fill-current text-primary")} />
+                        </button>
+                      </TableCell>
+                      <TableCell>
+                        <Link href={href} className={cn(ROW_LINK, "flex items-center gap-2")}>
+                          <NavProgress />
+                          <span
+                            aria-hidden="true"
+                            className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary-subtle font-mono text-[10px] font-semibold uppercase text-primary-strong"
+                          >
+                            {space.key.slice(0, 2)}
+                          </span>
+                          {space.name}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">{space.key}</TableCell>
+                      <TableCell className="hidden max-w-[360px] truncate text-muted-foreground md:table-cell">
+                        {space.description || tw("noDescription")}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">{space.pageCount}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{space.updated}</TableCell>
+                      <TableCell>
+                        <Link
+                          href={href}
+                          aria-label={tw("openSpace", { name: space.name })}
+                          className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                        >
+                          <ArrowUpRight className="size-4" />
+                        </Link>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           </div>
         ) : (
           <EmptyState title={t("noSpaces")} />
@@ -119,51 +168,87 @@ export function WikiHomeClient({
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="flex flex-col gap-2">
+        <section className="flex min-w-0 flex-col gap-2">
           <h2 className={SECTION_TITLE}>{t("starred")}</h2>
           {starredSpaces.length || starredPages.length ? (
-            <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-2">
-              {starredSpaces.map((space) => (
-                <Link
-                  key={space.id}
-                  href={`/w/${workspaceSlug}/wiki/${space.key}`}
-                  className="flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
-                >
-                  <Star className="size-4 text-primary" />
-                  <span className="font-medium">{space.name}</span>
-                  <span className="ml-auto font-mono text-xs text-muted-foreground">{space.key}</span>
-                </Link>
-              ))}
-              {starredPages.map((page) => (
-                <Link
-                  key={page.id}
-                  href={`/w/${workspaceSlug}/wiki/${page.spaceKey}/${page.id}`}
-                  className="flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
-                >
-                  <FileText className="size-4 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate">{page.title}</span>
-                  <span className="font-mono text-xs text-muted-foreground">{page.spaceKey}</span>
-                </Link>
-              ))}
+            <div className={TABLE_WRAPPER}>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("nameColumn")}</TableHead>
+                    <TableHead className="w-24">{t("typeColumn")}</TableHead>
+                    <TableHead className="w-24">{t("spaceColumn")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {starredSpaces.map((space) => (
+                    <TableRow key={space.id}>
+                      <TableCell>
+                        <Link href={`/w/${workspaceSlug}/wiki/${space.key}`} className={cn(ROW_LINK, "flex items-center gap-2")}>
+                          <NavProgress />
+                          <Star className="size-4 shrink-0 text-primary" />
+                          {space.name}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{t("typeSpace")}</TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">{space.key}</TableCell>
+                    </TableRow>
+                  ))}
+                  {starredPages.map((page) => (
+                    <TableRow key={page.id}>
+                      <TableCell className="max-w-[260px]">
+                        <Link
+                          href={`/w/${workspaceSlug}/wiki/${page.spaceKey}/${page.id}`}
+                          className={cn(ROW_LINK, "flex items-center gap-2")}
+                        >
+                          <NavProgress />
+                          <FileText className="size-4 shrink-0 text-muted-foreground" />
+                          <span className="truncate">{page.title}</span>
+                        </Link>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{t("typePage")}</TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">{page.spaceKey}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
           ) : (
             <EmptyState title={t("starHint")} />
           )}
         </section>
-        <section className="flex flex-col gap-2">
+        <section className="flex min-w-0 flex-col gap-2">
           <h2 className={SECTION_TITLE}>{t("myDrafts")}</h2>
           {drafts.length ? (
-            <div className="grid gap-3">
-              {drafts.map((draft) => (
-                <PageCard
-                  key={draft.pageId}
-                  title={draft.title}
-                  author={currentUserName}
-                  updatedAt={draft.updated}
-                  draft
-                  href={`/w/${workspaceSlug}/wiki/${draft.spaceKey}/${draft.pageId}/edit`}
-                />
-              ))}
+            <div className={TABLE_WRAPPER}>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("titleColumn")}</TableHead>
+                    <TableHead className="w-24">{t("spaceColumn")}</TableHead>
+                    <TableHead className="w-28">{t("updatedColumn")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {drafts.map((draft) => (
+                    <TableRow key={draft.pageId}>
+                      <TableCell className="max-w-[260px]">
+                        <Link
+                          href={`/w/${workspaceSlug}/wiki/${draft.spaceKey}/${draft.pageId}/edit`}
+                          className={cn(ROW_LINK, "flex items-center gap-2")}
+                        >
+                          <NavProgress />
+                          <FileText className="size-4 shrink-0 text-muted-foreground" />
+                          <span className="truncate">{draft.title}</span>
+                          <Lozenge>{tw("draft")}</Lozenge>
+                        </Link>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">{draft.spaceKey}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{draft.updated}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
           ) : (
             <EmptyState title={t("draftsHint")} />
@@ -174,19 +259,45 @@ export function WikiHomeClient({
       <section className="flex flex-col gap-3">
         <h2 className={SECTION_TITLE}>{t("recentlyUpdated")}</h2>
         {recentPages.length ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {recentPages.map((page) => (
-              <PageCard
-                key={page.id}
-                title={page.title}
-                excerpt={page.excerpt}
-                author={page.author}
-                authorId={page.authorId}
-                authorAvatarUrl={page.authorAvatarUrl}
-                updatedAt={page.updated}
-                href={`/w/${workspaceSlug}/wiki/${page.spaceKey}/${page.id}`}
-              />
-            ))}
+          <div className={TABLE_WRAPPER}>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("titleColumn")}</TableHead>
+                  <TableHead className="hidden md:table-cell">{t("excerptColumn")}</TableHead>
+                  <TableHead className="w-24">{t("spaceColumn")}</TableHead>
+                  <TableHead className="w-40">{t("authorColumn")}</TableHead>
+                  <TableHead className="w-28">{t("updatedColumn")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recentPages.map((page) => (
+                  <TableRow key={page.id}>
+                    <TableCell className="max-w-[280px]">
+                      <Link
+                        href={`/w/${workspaceSlug}/wiki/${page.spaceKey}/${page.id}`}
+                        className={cn(ROW_LINK, "flex items-center gap-2")}
+                      >
+                        <NavProgress />
+                        <FileText className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{page.title}</span>
+                      </Link>
+                    </TableCell>
+                    <TableCell className="hidden max-w-[320px] truncate text-muted-foreground md:table-cell">
+                      {page.excerpt || tw("noContent")}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">{page.spaceKey}</TableCell>
+                    <TableCell>
+                      <span className="flex items-center gap-2">
+                        <UserAvatar id={page.authorId} name={page.author} src={page.authorAvatarUrl} className="size-5" />
+                        <span className="truncate">{page.author}</span>
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{page.updated}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
         ) : (
           <EmptyState title={t("recentHint")} />

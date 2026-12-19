@@ -18,12 +18,23 @@ type WatchButtonProps = {
   target?: WatchTarget;
   /** Optional temporary-watch expiry (pre-formatted), shown as a muted suffix. */
   expiryLabel?: string;
+  /** Match the sibling buttons in the row: `sm` (28px, default) or `default` (32px). */
+  size?: "sm" | "default";
   onToggle?: (watching: boolean) => void;
   className?: string;
 };
 
 /** Watch toggle with the current watcher count. Wave 0: page/space targets and optional expiry. No aria-label: the name comes from the visible label, count and expiry, so they can never drift apart. */
-function WatchButton({ watching = false, count = 0, disabled, target = "issue", expiryLabel, onToggle, className }: WatchButtonProps) {
+function WatchButton({
+  watching = false,
+  count = 0,
+  disabled,
+  target = "issue",
+  expiryLabel,
+  size = "sm",
+  onToggle,
+  className,
+}: WatchButtonProps) {
   const t = useTranslations("issues");
   const tw = useTranslations("sharedUi.watch");
   const Icon = watching ? EyeOff : Eye;
@@ -44,7 +55,7 @@ function WatchButton({ watching = false, count = 0, disabled, target = "issue", 
       data-slot="watch-button"
       data-watch-target={target}
       variant="secondary"
-      size="sm"
+      size={size}
       disabled={disabled}
       aria-busy={disabled || undefined}
       aria-pressed={watching}

@@ -136,6 +136,7 @@ export function SpaceOverviewClient({
             <>
               <WatchButton
                 target="space"
+                size="default"
                 watching={watching}
                 count={watchCount}
                 disabled={watchBusy}
