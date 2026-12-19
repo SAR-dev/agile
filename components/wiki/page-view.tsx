@@ -61,6 +61,8 @@ type PageViewClientProps = {
   /** Page watch subscription state (C3/F9). */
   watching: boolean;
   watchCount: number;
+  /** The caller starred this page (Phase 3). */
+  starred: boolean;
   inheritSpaceAccess: boolean;
   pagePermissions: PagePermissionView[];
   viewCount: number;
@@ -100,6 +102,7 @@ export function PageViewClient(props: PageViewClientProps) {
     canClearVerification,
     watching,
     watchCount,
+    starred,
     inheritSpaceAccess,
     pagePermissions,
     viewCount,
@@ -285,6 +288,7 @@ export function PageViewClient(props: PageViewClientProps) {
               canClearVerification={canClearVerification}
               watching={watching}
               watchCount={watchCount}
+              starred={starred}
               inheritSpaceAccess={inheritSpaceAccess}
               pagePermissions={pagePermissions}
               members={members}

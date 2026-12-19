@@ -122,6 +122,11 @@ Decided for Phase 1a of `docs/wiki-redesign-plan.md`. Based on reading `componen
 - **Page labels are not copied by Duplicate.** Labels describe the original page; a copy starts unlabeled. Reopen if users expect Confluence behaviour. The 20-label cap is enforced in the service under a row lock, not by a database constraint, so no schema design beyond the plan was added.
 - **Ctrl/Cmd+K belongs to the editor while it has focus.** The global command palette keeps the shortcut everywhere else; the palette listener now ignores an event the editor already handled (`defaultPrevented`). The picker is also reachable through `[[` and the insert menu.
 
+## Wiki redesign: starred pages
+
+- **One `stars` table, a new target.** Starred pages are `stars` rows with `target_type = 'page'`; the migration adding the enum value is its own commit because Postgres cannot use a new enum value in the transaction that adds it.
+- **No foreign key on `target_id`, so reads never trust it.** Lists join `stars` through `pages` and `spaces`, filter the workspace and live rows, then apply the page ACL; a hard-deleted page leaves an orphan row that no read returns. The toggle re-checks access to the page (a restricted page cannot be starred without a grant) and a page star is per user, like project and space stars.
+
 ## Scope notes
 
 A one-off Jira/Confluence importer is a migration rather than an integration (`lib/import`, `docs/runbook.md`). List pagination is not implemented in the UI (see the bounded 50-item window and 500-issue limit above).

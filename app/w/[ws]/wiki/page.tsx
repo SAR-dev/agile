@@ -6,6 +6,7 @@ import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listMyDrafts, recentPages, starredSpaceIds } from "@/lib/wiki/read-model";
 import { listSpaces } from "@/lib/wiki/spaces";
+import { listStarredPages } from "@/lib/wiki/stars";
 import * as workspaceService from "@/lib/workspaces/service";
 import type { PageItem, SpaceItem } from "./wiki-home-actions";
 import { type DraftItem, WikiHomeClient } from "./wiki-home-client";
@@ -18,7 +19,7 @@ export default async function WikiHomePage({ params }: { params: Promise<{ ws: s
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const [spaces, recent, drafts, starredIds, user, nav, tw, tc, locale] = await Promise.all([
+  const [spaces, recent, drafts, starredIds, user, nav, tw, tc, locale, starredPages] = await Promise.all([
     listSpaces(ctx, workspace.id),
     recentPages(ctx, workspace.id, 12),
     listMyDrafts(ctx, workspace.id),
@@ -28,6 +29,7 @@ export default async function WikiHomePage({ params }: { params: Promise<{ ws: s
     getTranslations("wiki"),
     getTranslations("common"),
     getLocale(),
+    listStarredPages(ctx, workspace.id).catch(() => []),
   ]);
   const starred = new Set(starredIds);
 
@@ -68,6 +70,7 @@ export default async function WikiHomePage({ params }: { params: Promise<{ ws: s
         spaces={spaceItems}
         pages={pageItems}
         drafts={draftItems}
+        starredPages={starredPages}
         currentUserName={user?.name ?? tw("you")}
         isOwner={workspace.role === "owner"}
       />

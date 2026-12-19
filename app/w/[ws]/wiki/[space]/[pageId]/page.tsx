@@ -13,6 +13,7 @@ import { listPageBacklinks, resolvePageLinks } from "@/lib/wiki/page-links";
 import { getPage } from "@/lib/wiki/read-model";
 import { pageLinkRenderMap, renderWikiHtml } from "@/lib/wiki/render-html";
 import { getSpace } from "@/lib/wiki/spaces";
+import { pageStarred } from "@/lib/wiki/stars";
 import type { PageCommentView } from "@/lib/wiki/types";
 import { pageWatchState } from "@/lib/wiki/watch";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -32,7 +33,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => [] as PageCommentView[]),
     workspaceService.listMembers(ctx, ws).catch(() => []),
   ]);
-  const [nav, tc, t, locale, watch, linkTargets, backlinks, labels] = await Promise.all([
+  const [nav, tc, t, locale, watch, linkTargets, backlinks, labels, starred] = await Promise.all([
     getTranslations("nav"),
     getTranslations("common"),
     getTranslations("wikiPage"),
@@ -42,6 +43,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     resolvePageLinks(ctx, workspace.id, pageLinkIdsFromJson(page.contentJson)),
     listPageBacklinks(ctx, workspace.id, space.key, page.id).catch(() => []),
     listPageLabels(ctx, workspace.id, space.key, page.id).catch(() => [] as string[]),
+    pageStarred(ctx, workspace.id, page.id).catch(() => false),
   ]);
   const pageLinks = pageLinkRenderMap(linkTargets, {
     workspaceSlug: ws,
@@ -85,6 +87,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         canClearVerification={page.owner?.id === ctx.userId || space.access === "admin"}
         watching={watch.watching}
         watchCount={watch.count}
+        starred={starred}
         inheritSpaceAccess={page.inheritSpaceAccess}
         pagePermissions={page.pagePermissions}
         viewCount={page.viewCount}

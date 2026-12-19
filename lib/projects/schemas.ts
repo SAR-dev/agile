@@ -173,6 +173,6 @@ export const copyProjectTeamSchema = fieldScope.extend({
 
 export const toggleStarSchema = z.object({
   workspaceId: z.uuid(),
-  targetType: z.enum(["project", "space"]),
+  targetType: z.enum(["project", "space", "page"]),
   targetId: z.uuid(),
 });

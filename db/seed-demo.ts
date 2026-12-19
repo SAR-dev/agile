@@ -27,6 +27,7 @@ import {
   spaces,
   sprintIssueHistory,
   sprints,
+  stars,
   worklogs,
 } from "./schema";
 import { dayString, daysAgo, doc, seedNow } from "./seed";
@@ -1116,6 +1117,8 @@ async function seedEngWiki(): Promise<void> {
     .update(pages)
     .set({ currentVersionId: latestVersionId, contentText: versions[versions.length - 1]?.text ?? "" })
     .where(eq(pages.id, rootId));
+  // A starred page for the owner, so the wiki home's starred section shows both kinds.
+  await db.insert(stars).values({ userId: owner, targetType: "page", targetId: rootId }).onConflictDoNothing();
 
   await db
     .insert(pageComments)

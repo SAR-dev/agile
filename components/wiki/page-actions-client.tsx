@@ -14,6 +14,7 @@ import {
   Printer,
   RotateCcw,
   ShieldOff,
+  Star,
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
@@ -21,6 +22,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { toggleStarAction } from "@/app/actions/projects";
 import {
   archivePageAction,
   clearPageVerificationAction,
@@ -73,6 +75,8 @@ type PageActionsClientProps = {
   /** Page watch subscription (C3/F9). */
   watching: boolean;
   watchCount: number;
+  /** Starred pages (Phase 3). */
+  starred: boolean;
   inheritSpaceAccess: boolean;
   pagePermissions: PagePermissionView[];
   members: { id: string; name: string; email: string }[];
@@ -92,6 +96,7 @@ export function PageActionsClient({
   canClearVerification,
   watching: initialWatching,
   watchCount: initialWatchCount,
+  starred: initialStarred,
   inheritSpaceAccess,
   pagePermissions,
   members,
@@ -115,6 +120,8 @@ export function PageActionsClient({
   const [watchBusy, setWatchBusy] = React.useState(false);
   const [watching, setWatching] = React.useState(initialWatching);
   const [watchCount, setWatchCount] = React.useState(initialWatchCount);
+  const [starred, setStarred] = React.useState(initialStarred);
+  const [starBusy, setStarBusy] = React.useState(false);
   const [targetParent, setTargetParent] = React.useState("none");
   // Candidate parents load when the dialog opens: the page route no longer ships the whole tree for it.
   const [parents, setParents] = React.useState<{ id: string; title: string }[] | null>(null);
@@ -141,6 +148,22 @@ export function PageActionsClient({
       toast.success(tc("copied"));
     } catch {
       toast.error(tc("copyFailed"));
+    }
+  };
+
+  const toggleStar = async () => {
+    if (starBusy) return;
+    setStarBusy(true);
+    try {
+      const result = await toggleStarAction({ workspaceId, targetType: "page", targetId: pageId });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      setStarred(result.data.starred);
+      toast.success(result.data.starred ? t("pageStarred") : t("pageUnstarred"));
+    } finally {
+      setStarBusy(false);
     }
   };
 
@@ -309,6 +332,16 @@ export function PageActionsClient({
             .finally(() => setWatchBusy(false));
         }}
       />
+      <Button
+        variant="secondary"
+        size="icon"
+        aria-label={starred ? t("unstarPage") : t("starPage")}
+        aria-pressed={starred}
+        disabled={starBusy}
+        onClick={() => void toggleStar()}
+      >
+        <Star className={starred ? "size-4 fill-current text-primary" : "size-4"} />
+      </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="secondary" size="icon" aria-label={t("morePageActions")}>

@@ -404,6 +404,8 @@ For owners who connect other tools (all under **Settings**, owners only):
   lowercase, 50 characters each). Click a label, or open **Labels** on the space
   overview, to browse the space's labels and the pages that carry them. Only
   pages you can open are counted or listed.
+- **Starred pages**: the star button next to Watch on a page saves it to your
+  starred list, shown with starred spaces on the wiki home.
 - **Issue chips**: insert a live link to an issue with `/` or the toolbar
   (search by key or title); it shows the current title and status, and turns
   muted when the issue is deleted or out of reach. Pasting a bare URL into a
