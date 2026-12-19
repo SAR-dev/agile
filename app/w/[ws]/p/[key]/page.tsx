@@ -14,7 +14,7 @@ import { Progress } from "@/components/ui/progress";
 import { StatTile } from "@/components/ui/stat-tile";
 import { formatDate } from "@/lib/format/date";
 import { countIssues, listIssues } from "@/lib/issues/read-model";
-import { listMeetings } from "@/lib/meetings/read";
+import { listMeetings } from "@/lib/meetings/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import { getProjectLanding } from "@/lib/preferences/service";
 import { recentProjectDocs } from "@/lib/projects/docs";

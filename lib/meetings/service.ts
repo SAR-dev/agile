@@ -7,6 +7,7 @@
 export * from "./access";
 export * from "./action-items";
 export * from "./agenda";
+export * from "./list";
 export * from "./meeting-pages";
 export * from "./read";
 export * from "./write";

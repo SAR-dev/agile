@@ -81,7 +81,7 @@ const meeting: MeetingDetailView = {
   updatedAt: "2026-12-16T00:00:00.000Z",
 };
 
-function renderDetail(overrides: Partial<{ canEdit: boolean; meeting: MeetingDetailView }> = {}) {
+function renderDetail(overrides: Partial<{ canEdit: boolean; canArchive: boolean; meeting: MeetingDetailView }> = {}) {
   return render(
     <NextIntlClientProvider
       locale="en"
@@ -92,7 +92,7 @@ function renderDetail(overrides: Partial<{ canEdit: boolean; meeting: MeetingDet
         workspaceId="33333333-3333-4333-8333-333333333333"
         meeting={overrides.meeting ?? meeting}
         canEdit={overrides.canEdit ?? true}
-        canArchive={false}
+        canArchive={overrides.canArchive ?? false}
         members={[{ id: "u1", name: "Owner" }]}
         spaces={[{ key: "DOCS", name: "Docs" }]}
       />
@@ -266,6 +266,67 @@ describe("MeetingDetailClient", () => {
     it("says so when there are no files", () => {
       renderDetail();
       expect(screen.getByText(en.meetings.noAttachments)).toBeTruthy();
+    });
+  });
+
+  describe("reading header", () => {
+    const localDay = (offset: number) => {
+      const date = new Date();
+      date.setDate(date.getDate() + offset);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
+
+    it.each([
+      [1, en.meetings.upcoming],
+      [0, en.meetings.dateToday],
+      [-1, en.meetings.past],
+    ])("shows the time state for a meeting %i day(s) away", (offset, label) => {
+      renderDetail({ meeting: { ...meeting, meetingDate: localDay(offset), startsAt: null, archivedAt: null } });
+      expect(screen.getByText(label)).toBeTruthy();
+    });
+
+    it("shows Archived for an archived meeting", () => {
+      renderDetail({ meeting: { ...meeting, archivedAt: "2026-12-17T00:00:00.000Z" } });
+      expect(screen.getAllByText(en.meetings.archived).length).toBeGreaterThan(0);
+    });
+
+    it("labels the Join button by provider and hides it without a link", () => {
+      renderDetail({ meeting: { ...meeting, videoUrl: "https://us02web.zoom.us/j/123" } });
+      expect(screen.getByRole("link", { name: en.meetings.joinZoom }).getAttribute("href")).toBe("https://us02web.zoom.us/j/123");
+      cleanup();
+      renderDetail({ meeting: { ...meeting, videoUrl: "https://meet.google.com/abc" } });
+      expect(screen.getByRole("link", { name: en.meetings.joinGoogleMeet })).toBeTruthy();
+      cleanup();
+      renderDetail();
+      expect(screen.queryByRole("link", { name: en.meetings.joinMeeting })).toBeNull();
+    });
+
+    it("keeps archive and restore in the overflow menu", async () => {
+      renderDetail({ canArchive: true });
+      fireEvent.pointerDown(screen.getByRole("button", { name: en.meetings.moreActions }), { button: 0, pointerType: "mouse" });
+      expect(await screen.findByText(en.meetings.archiveMeeting)).toBeTruthy();
+      cleanup();
+      renderDetail({ canArchive: true, meeting: { ...meeting, archivedAt: "2026-12-17T00:00:00.000Z" } });
+      fireEvent.pointerDown(screen.getByRole("button", { name: en.meetings.moreActions }), { button: 0, pointerType: "mouse" });
+      expect(await screen.findByText(en.meetings.restoreMeeting)).toBeTruthy();
+    });
+  });
+
+  describe("outcomes", () => {
+    const withOutcomes: MeetingDetailView = { ...meeting, outcomes: "Shipped the checkout" };
+
+    it("reads outcomes and opens an inline editor for editors", () => {
+      renderDetail({ meeting: withOutcomes });
+      expect(screen.getByText("Shipped the checkout")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: en.meetings.editOutcomes }));
+      expect(screen.getByRole("textbox", { name: en.meetings.outcomes })).toBeTruthy();
+      expect(screen.getByRole("button", { name: en.meetings.saveOutcomes })).toBeTruthy();
+    });
+
+    it("never offers the editor to viewers", () => {
+      renderDetail({ meeting: withOutcomes, canEdit: false });
+      expect(screen.getByText("Shipped the checkout")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: en.meetings.editOutcomes })).toBeNull();
     });
   });
 });

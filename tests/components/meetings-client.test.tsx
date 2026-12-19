@@ -130,8 +130,10 @@ describe("MeetingsClient paging", () => {
 
   it("opens the new-meeting page with a plain link, not a dialog", () => {
     renderList({ items: [], nextCursor: null });
-    const link = screen.getByRole("link", { name: en.meetings.new });
-    expect(link.getAttribute("href")).toBe("/w/demo/p/ENG/meetings/new");
+    // The empty state repeats the primary action, so both links point at the page.
+    const links = screen.getAllByRole("link", { name: en.meetings.new });
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(link.getAttribute("href")).toBe("/w/demo/p/ENG/meetings/new");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

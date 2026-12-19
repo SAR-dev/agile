@@ -57,3 +57,10 @@ export function formatDateTime(value: string | null | undefined, locale = "en", 
 export function todayISO(timeZone?: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
+
+/** Tomorrow's date as `YYYY-MM-DD`, from the same "today" the form's default uses. */
+export function tomorrowISO(): string {
+  const [y = 0, m = 1, d = 1] = todayISO().split("-").map(Number);
+  const next = new Date(y, m - 1, d + 1);
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}`;
+}

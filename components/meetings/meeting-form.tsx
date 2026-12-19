@@ -16,15 +16,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { todayISO } from "@/lib/format/date";
-import { meetingProvider, PROVIDER_LABEL_KEYS } from "@/lib/meetings/provider";
+import { todayISO, tomorrowISO } from "@/lib/format/date";
+import { meetingProvider } from "@/lib/meetings/provider";
 import type { MeetingDetailView, MeetingKind } from "@/lib/meetings/types";
 import { type AttendeeOption, MeetingAttendeesCard } from "./meeting-attendees-card";
+import { MeetingFormFields } from "./meeting-form-fields";
 import { useBeforeUnload } from "./meeting-hooks";
 
-export const MEETING_KINDS = ["standup", "planning", "retro", "review", "other"] as const satisfies readonly MeetingKind[];
-
-const DURATION_PRESETS = [15, 30, 45, 60] as const;
+const _DURATION_PRESETS = [15, 30, 45, 60] as const;
 
 /** Everything the form edits, as the strings the inputs hold. */
 export type MeetingFormValues = {
@@ -50,13 +49,6 @@ export function toLocalInput(iso: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** Tomorrow's date as `YYYY-MM-DD`, from the same "today" the form's default uses. */
-function tomorrowISO(): string {
-  const [y = 0, m = 1, d = 1] = todayISO().split("-").map(Number);
-  const next = new Date(y, m - 1, d + 1);
-  return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`;
 }
 
 /**
@@ -162,7 +154,7 @@ export function MeetingForm({
   const tc = useTranslations("common");
   const [values, setValues] = React.useState<MeetingFormValues>(initial);
   const id = (field: string) => `${idPrefix}-${field}`;
-  const provider = meetingProvider(values.videoUrl);
+  const _provider = meetingProvider(values.videoUrl);
 
   const guarded = warnUnsaved && isDirty(values, initial);
   useBeforeUnload(guarded);
@@ -206,99 +198,15 @@ export function MeetingForm({
               <Input id={id("title")} value={values.title} onChange={(e) => patch({ title: e.target.value })} maxLength={255} required />
             </div>
 
-            <div className="grid content-start gap-1.5">
-              <Label htmlFor={id("date")}>{t("date")}</Label>
-              <Input id={id("date")} type="date" value={values.date} onChange={(e) => changeDate(e.target.value)} />
-              <div className="flex flex-wrap gap-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={values.date === today ? "subtle" : "secondary"}
-                  aria-pressed={values.date === today}
-                  onClick={() => changeDate(today ?? todayISO())}
-                >
-                  {t("dateToday")}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={values.date === tomorrow ? "subtle" : "secondary"}
-                  aria-pressed={values.date === tomorrow}
-                  onClick={() => changeDate(tomorrow ?? tomorrowISO())}
-                >
-                  {t("dateTomorrow")}
-                </Button>
-              </div>
-            </div>
-
-            <div className="grid content-start gap-1.5">
-              <Label htmlFor={id("starts-at")}>{t("startTime")}</Label>
-              <Input id={id("starts-at")} type="datetime-local" value={values.startsAt} onChange={(e) => changeStartsAt(e.target.value)} />
-            </div>
-
-            <div className="grid content-start gap-1.5">
-              <Label htmlFor={id("duration")}>{t("durationMinutes")}</Label>
-              <Input
-                id={id("duration")}
-                type="number"
-                min={5}
-                max={480}
-                value={values.duration}
-                onChange={(e) => patch({ duration: e.target.value })}
-              />
-              <div className="flex flex-wrap gap-1">
-                {DURATION_PRESETS.map((minutes) => (
-                  <Button
-                    key={minutes}
-                    type="button"
-                    size="sm"
-                    variant={values.duration === String(minutes) ? "subtle" : "secondary"}
-                    aria-pressed={values.duration === String(minutes)}
-                    onClick={() => patch({ duration: String(minutes) })}
-                  >
-                    {t("durationPreset", { minutes })}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid content-start gap-1.5">
-              <Label htmlFor={id("kind")}>{t("kind.label")}</Label>
-              <select
-                id={id("kind")}
-                value={values.kind}
-                onChange={(e) => patch({ kind: e.target.value as MeetingKind })}
-                className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
-                {MEETING_KINDS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {t(`kind.${kind}`)}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid content-start gap-1.5">
-              <Label htmlFor={id("location")}>{t("location")}</Label>
-              <Input id={id("location")} value={values.location} onChange={(e) => patch({ location: e.target.value })} maxLength={200} />
-            </div>
-
-            <div className="grid content-start gap-1.5">
-              <Label htmlFor={id("video")}>{t("videoUrl")}</Label>
-              <Input
-                id={id("video")}
-                type="url"
-                placeholder="https://meet.google.com/..."
-                value={values.videoUrl}
-                onChange={(e) => patch({ videoUrl: e.target.value })}
-                maxLength={500}
-              />
-              {provider ? (
-                <p className="text-xs text-muted-foreground" data-slot="meeting-provider">
-                  {t(PROVIDER_LABEL_KEYS[provider])}
-                </p>
-              ) : null}
-            </div>
+            <MeetingFormFields
+              values={values}
+              patch={patch}
+              id={id}
+              changeDate={changeDate}
+              changeStartsAt={changeStartsAt}
+              today={today}
+              tomorrow={tomorrow}
+            />
 
             {mode === "create" ? (
               <div className="grid content-start gap-1.5">

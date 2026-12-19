@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
@@ -6,7 +6,7 @@ import { issues as I } from "@/db/schema/issues";
 import { meetingActionItems, meetingAttendees, meetings } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
-import { countMeetingAttachments, loadMeetingAttachments } from "@/lib/attachments/list";
+import { loadMeetingAttachments } from "@/lib/attachments/list";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan } from "@/lib/permissions/can";
@@ -15,17 +15,9 @@ import * as projectService from "@/lib/projects/service";
 import { type MeetingRow, meetingById } from "./access";
 import type { AgendaState } from "./agenda";
 import { loadAgendaRows, resolveAgendas } from "./agenda";
-import type {
-  MeetingAgendaView,
-  MeetingAttendeeView,
-  MeetingDetailView,
-  MeetingKind,
-  MeetingListItemView,
-  MeetingListPage,
-  MeetingScope,
-} from "./types";
+import type { MeetingAgendaView, MeetingAttendeeView, MeetingDetailView, MeetingKind, MeetingListItemView, MeetingScope } from "./types";
 
-async function loadAttendees(workspaceId: string, meetingIds: readonly string[]): Promise<Map<string, MeetingAttendeeView[]>> {
+export async function loadAttendees(workspaceId: string, meetingIds: readonly string[]): Promise<Map<string, MeetingAttendeeView[]>> {
   const out = new Map<string, MeetingAttendeeView[]>();
   if (meetingIds.length === 0) return out;
   // Re-validated on read: attendees who left the workspace (or were deactivated) drop out.
@@ -46,7 +38,7 @@ async function loadAttendees(workspaceId: string, meetingIds: readonly string[])
   return out;
 }
 
-function toListItem(
+export function toListItem(
   row: MeetingRow,
   agenda: MeetingAgendaView | null,
   agendaState: AgendaState,
@@ -73,9 +65,6 @@ function toListItem(
   };
 }
 
-export const MEETINGS_PAGE_SIZE = 25;
-const MEETINGS_MAX_PAGE_SIZE = 100;
-
 const cursorSchema = z.object({
   /** Scope the cursor was issued for: a cursor never crosses from one list to the other. */
   s: z.enum(["upcoming", "past"]),
@@ -88,11 +77,11 @@ const cursorSchema = z.object({
 });
 type MeetingCursor = z.infer<typeof cursorSchema>;
 
-function encodeCursor(cursor: MeetingCursor): string {
+export function encodeCursor(cursor: MeetingCursor): string {
   return Buffer.from(JSON.stringify(cursor)).toString("base64url");
 }
 
-function decodeCursor(raw: string, scope: MeetingScope): MeetingCursor {
+export function decodeCursor(raw: string, scope: MeetingScope): MeetingCursor {
   try {
     const parsed = cursorSchema.parse(JSON.parse(Buffer.from(raw, "base64url").toString("utf8")));
     if (parsed.s === scope) return parsed;
@@ -108,99 +97,6 @@ function decodeCursor(raw: string, scope: MeetingScope): MeetingCursor {
  * ties broken by creation time then id. Paging is keyset-based on
  * `(meeting_date, created_at, id)`, so a page costs the same however many
  * meetings the project has and rows added between pages never shift it.
- */
-export async function listMeetings(
-  ctx: Ctx,
-  workspaceId: string,
-  projectKey: string,
-  opts: { scope: MeetingScope; today: string; limit?: number; cursor?: string | null; includeArchived?: boolean },
-): Promise<MeetingListPage> {
-  const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
-  const limit = Math.min(Math.max(Math.trunc(opts.limit ?? MEETINGS_PAGE_SIZE), 1), MEETINGS_MAX_PAGE_SIZE);
-  const upcoming = opts.scope === "upcoming";
-  const after = opts.cursor ? decodeCursor(opts.cursor, opts.scope) : null;
-  const today = after?.t ?? opts.today;
-  const createdAtText = sql<string>`${meetings.createdAt}::text`;
-  const keyset = after
-    ? upcoming
-      ? sql`(${meetings.meetingDate}, ${meetings.createdAt}, ${meetings.id}) > (${after.d}::date, ${after.c}::timestamptz, ${after.i}::uuid)`
-      : sql`(${meetings.meetingDate}, ${meetings.createdAt}, ${meetings.id}) < (${after.d}::date, ${after.c}::timestamptz, ${after.i}::uuid)`
-    : undefined;
-  // F-aware split: timed meetings are upcoming until they end; all-day meetings split on the date.
-  const timedEnd = sql<boolean>`(${meetings.startsAt} + (coalesce(${meetings.durationMinutes}, 60) || ' minutes')::interval) > now()`;
-  const splitCondition = upcoming
-    ? sql`(( ${meetings.startsAt} IS NOT NULL AND ${timedEnd}) OR (${meetings.startsAt} IS NULL AND ${meetings.meetingDate} >= ${today}::date))`
-    : sql`(( ${meetings.startsAt} IS NOT NULL AND NOT ${timedEnd}) OR (${meetings.startsAt} IS NULL AND ${meetings.meetingDate} < ${today}::date))`;
-  const found = await db
-    .select({ row: meetings, createdAtText })
-    .from(meetings)
-    .where(and(eq(meetings.projectId, project.id), opts.includeArchived ? undefined : isNull(meetings.archivedAt), splitCondition, keyset))
-    .orderBy(
-      ...(upcoming
-        ? [asc(meetings.meetingDate), asc(meetings.createdAt), asc(meetings.id)]
-        : [desc(meetings.meetingDate), desc(meetings.createdAt), desc(meetings.id)]),
-    )
-    .limit(limit + 1);
-  const hasMore = found.length > limit;
-  const page = hasMore ? found.slice(0, limit) : found;
-  const rows = page.map((entry) => entry.row);
-  const last = page.at(-1);
-  const nextCursor =
-    hasMore && last ? encodeCursor({ s: opts.scope, t: today, d: last.row.meetingDate, c: last.createdAtText, i: last.row.id }) : null;
-
-  const attendees = await loadAttendees(
-    workspaceId,
-    rows.map((r) => r.id),
-  );
-  const agendaRows = await loadAgendaRows(rows.map((r) => r.agendaPageId));
-  const items = rows.length
-    ? await db
-        .select({ meetingId: meetingActionItems.meetingId, issueId: meetingActionItems.issueId })
-        .from(meetingActionItems)
-        .where(
-          inArray(
-            meetingActionItems.meetingId,
-            rows.map((r) => r.id),
-          ),
-        )
-    : [];
-  const counts = new Map<string, { total: number; open: number }>();
-  for (const item of items) {
-    const c = counts.get(item.meetingId) ?? { total: 0, open: 0 };
-    c.total += 1;
-    if (!item.issueId) c.open += 1;
-    counts.set(item.meetingId, c);
-  }
-  const attachmentCounts = await countMeetingAttachments(rows.map((r) => r.id));
-  const agendas = await resolveAgendas(
-    ctx,
-    workspaceId,
-    agendaRows,
-    rows.map((r) => r.agendaPageId),
-    false,
-  );
-  return {
-    items: rows.map((row) => {
-      const resolved = agendas.get(row.agendaPageId) ?? { state: "missing" as const, agenda: null };
-      return toListItem(
-        row,
-        resolved.agenda,
-        resolved.state,
-        attendees.get(row.id) ?? [],
-        counts.get(row.id) ?? { total: 0, open: 0 },
-        attachmentCounts.get(row.id) ?? 0,
-      );
-    }),
-    nextCursor,
-  };
-}
-
-/**
- * `projectKey` pins the lookup to the project in the caller's URL: a meeting
- * that belongs to another project reads as not found there, so a page can
- * never render one project's meeting under another project's breadcrumb and
- * edit permissions.
  */
 export async function getMeeting(
   ctx: Ctx,

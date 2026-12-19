@@ -5,6 +5,9 @@ export type MeetingAttendeeView = { id: string; name: string; avatarUrl?: string
 /** Meeting kind (idea F): a closed Zod enum over a plain text column. */
 export type MeetingKind = "standup" | "planning" | "retro" | "review" | "other";
 
+/** Every kind, in form/list order. */
+export const MEETING_KINDS = ["standup", "planning", "retro", "review", "other"] as const satisfies readonly MeetingKind[];
+
 export type MeetingActionItemView = {
   id: string;
   label: string;

@@ -557,6 +557,28 @@ describe("meetings", () => {
       expect(past.nextCursor).toBeNull();
     });
 
+    it("filters by title search and kind in the database", async () => {
+      const s = await setup();
+      await seed(s);
+      await createMeeting(s.ownerCtx, s.workspace.id, {
+        projectKey: "ENG",
+        spaceKey: "DOCS",
+        title: "Standup 17",
+        meetingDate: "2026-12-17",
+        attendeeIds: [],
+        kind: "standup",
+      });
+
+      // ilike: lower-case input still matches the capitalised title.
+      const search = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY, query: "today" });
+      expect(search.items.map((m) => m.title)).toEqual(["Today A", "Today B"]);
+
+      const standups = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY, kind: "standup" });
+      expect(standups.items.map((m) => m.title)).toEqual(["Standup 17"]);
+      const retros = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY, kind: "retro" });
+      expect(retros.items).toEqual([]);
+    });
+
     it("pages through ties across a page boundary without skipping or repeating a row", async () => {
       const s = await setup();
       const make = await seed(s);

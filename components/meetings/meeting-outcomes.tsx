@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -10,7 +11,11 @@ import { Label } from "@/components/ui/label";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 import { showActionError, useBeforeUnload } from "./meeting-hooks";
 
-/** Editable outcomes. The save marker comes from the page, so it never trusts a background refresh. */
+/**
+ * Outcomes as a reading block with an inline edit for people who can change
+ * them. The save marker comes from the page, so it never trusts a background
+ * refresh.
+ */
 export function MeetingOutcomes({
   workspaceId,
   meeting,
@@ -26,10 +31,11 @@ export function MeetingOutcomes({
 }) {
   const t = useTranslations("meetings");
   const router = useRouter();
+  const [editing, setEditing] = React.useState(false);
   const [outcomes, setOutcomes] = React.useState(meeting.outcomes ?? "");
   const outcomesDirty = outcomes !== (meeting.outcomes ?? "");
   const [savingOutcomes, setSavingOutcomes] = React.useState(false);
-  useBeforeUnload(outcomesDirty);
+  useBeforeUnload(editing && outcomesDirty);
 
   const saveOutcomes = async () => {
     if (savingOutcomes) return;
@@ -46,6 +52,7 @@ export function MeetingOutcomes({
         return;
       }
       onMarker(result.data.updatedAt);
+      setEditing(false);
       toast.success(t("outcomesSaved"));
       router.refresh();
     } catch {
@@ -57,8 +64,15 @@ export function MeetingOutcomes({
 
   return (
     <section aria-label={t("outcomes")} className="rounded-lg border border-border bg-card p-3">
-      <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("outcomes")}</h3>
-      {editable ? (
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("outcomes")}</h3>
+        {editable && !editing ? (
+          <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(true)}>
+            <Pencil className="size-3.5" aria-hidden="true" /> {t("editOutcomes")}
+          </Button>
+        ) : null}
+      </div>
+      {editable && editing ? (
         <div className="mt-2 flex flex-col gap-2">
           <Label htmlFor="meeting-outcomes" className="sr-only">
             {t("outcomes")}
@@ -75,6 +89,18 @@ export function MeetingOutcomes({
           <div className="flex items-center gap-2">
             {outcomesDirty ? <span className="text-xs text-muted-foreground">{t("unsavedChanges")}</span> : null}
             <span className="flex-1" />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={savingOutcomes}
+              onClick={() => {
+                setOutcomes(meeting.outcomes ?? "");
+                setEditing(false);
+              }}
+            >
+              {t("cancelEdit")}
+            </Button>
             <Button
               type="button"
               size="sm"
