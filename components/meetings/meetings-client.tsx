@@ -8,12 +8,10 @@ import { toast } from "sonner";
 import { createMeetingAction, listMeetingsAction } from "@/app/actions/meetings";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { MultiSelect } from "@/components/ui/multi-select";
-import { formatDate, todayISO } from "@/lib/format/date";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { formatDate } from "@/lib/format/date";
 import type { MeetingListPage, MeetingScope } from "@/lib/meetings/types";
+import { emptyMeetingFormValues, MeetingForm, type MeetingFormValues, meetingFieldsPayload } from "./meeting-form";
 
 type Props = {
   ws: string;
@@ -42,19 +40,9 @@ export function MeetingsClient({
   showArchived = false,
 }: Props) {
   const t = useTranslations("meetings");
-  const tc = useTranslations("common");
   const locale = useLocale();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
-  const [title, setTitle] = React.useState("");
-  const [date, setDate] = React.useState(() => todayISO());
-  const [spaceKey, setSpaceKey] = React.useState(spaces[0]?.key ?? "");
-  const [attendeeIds, setAttendeeIds] = React.useState<string[]>([]);
-  const [startsAt, setStartsAt] = React.useState("");
-  const [duration, setDuration] = React.useState("");
-  const [kind, setKind] = React.useState("other");
-  const [location, setLocation] = React.useState("");
-  const [videoUrl, setVideoUrl] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [lists, setLists] = React.useState({ upcoming: firstUpcoming, past: firstPast });
   const [loadingScope, setLoadingScope] = React.useState<MeetingScope | null>(null);
@@ -89,27 +77,15 @@ export function MeetingsClient({
     }
   };
 
-  React.useEffect(() => {
-    if (open && !spaceKey) setSpaceKey(spaces[0]?.key ?? "");
-  }, [open, spaceKey, spaces]);
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (busy || !title.trim() || (!date && !startsAt) || !spaceKey) return;
+  const submit = async (values: MeetingFormValues) => {
+    if (busy || !values.spaceKey) return;
     setBusy(true);
     try {
       const result = await createMeetingAction({
         workspaceId,
         projectKey,
-        spaceKey,
-        title: title.trim(),
-        meetingDate: date || undefined,
-        startsAt: startsAt ? new Date(startsAt).toISOString() : null,
-        durationMinutes: duration ? Number(duration) : null,
-        location: location.trim() || null,
-        videoUrl: videoUrl.trim() || null,
-        kind,
-        attendeeIds,
+        spaceKey: values.spaceKey,
+        ...meetingFieldsPayload(values),
       });
       if (!result.ok) {
         toast.error(result.error.message);
@@ -117,14 +93,6 @@ export function MeetingsClient({
       }
       toast.success(t("created"));
       setOpen(false);
-      setTitle("");
-      setDate(todayISO());
-      setStartsAt("");
-      setDuration("");
-      setKind("other");
-      setLocation("");
-      setVideoUrl("");
-      setAttendeeIds([]);
       router.push(`/w/${ws}/p/${projectKey}/meetings/${result.data.id}`);
     } catch {
       toast.error(t("createFailed"));
@@ -225,79 +193,17 @@ export function MeetingsClient({
             <DialogTitle>{t("new")}</DialogTitle>
             <DialogDescription>{t("createHint")}</DialogDescription>
           </DialogHeader>
-          <form onSubmit={submit} className="flex flex-col gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-title">{t("title")}</Label>
-              <Input id="meeting-title" value={title} onChange={(e) => setTitle(e.target.value)} required />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-date">{t("date")}</Label>
-              <Input id="meeting-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-starts-at">{t("startTime")}</Label>
-              <Input id="meeting-starts-at" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-duration">{t("durationMinutes")}</Label>
-              <Input id="meeting-duration" type="number" min={5} max={480} value={duration} onChange={(e) => setDuration(e.target.value)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-kind">{t("kind.label")}</Label>
-              <select
-                id="meeting-kind"
-                value={kind}
-                onChange={(e) => setKind(e.target.value)}
-                className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
-                {(["standup", "planning", "retro", "review", "other"] as const).map((k) => (
-                  <option key={k} value={k}>
-                    {t(`kind.${k}`)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-location">{t("location")}</Label>
-              <Input id="meeting-location" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={200} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-video">{t("videoUrl")}</Label>
-              <Input id="meeting-video" type="url" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} maxLength={500} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="meeting-space">{t("space")}</Label>
-              <select
-                id="meeting-space"
-                value={spaceKey}
-                onChange={(e) => setSpaceKey(e.target.value)}
-                className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
-                {spaces.map((space) => (
-                  <option key={space.key} value={space.key}>
-                    {space.name} ({space.key})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>{t("attendees")}</Label>
-              <MultiSelect
-                options={members.map((member) => ({ value: member.id, label: member.name }))}
-                values={attendeeIds}
-                onValuesChange={setAttendeeIds}
-                placeholder={t("attendeesPlaceholder")}
-              />
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => setOpen(false)}>
-                {tc("cancel")}
-              </Button>
-              <Button type="submit" disabled={busy || !title.trim() || (!date && !startsAt) || !spaceKey} aria-busy={busy || undefined}>
-                {t("create")}
-              </Button>
-            </DialogFooter>
-          </form>
+          <MeetingForm
+            idPrefix="meeting"
+            mode="create"
+            initial={emptyMeetingFormValues(spaces[0]?.key ?? "")}
+            members={members}
+            spaces={spaces}
+            busy={busy}
+            submitLabel={t("create")}
+            onSubmit={submit}
+            onCancel={() => setOpen(false)}
+          />
         </DialogContent>
       </Dialog>
     </div>

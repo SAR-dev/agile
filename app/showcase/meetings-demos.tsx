@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { IssueChip } from "@/components/issues/issue-chip";
+import { MeetingAttendeesCard } from "@/components/meetings/meeting-attendees-card";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -160,6 +161,7 @@ export function MeetingsShowcase() {
   const [newTitle, setNewTitle] = React.useState("");
   const [newDate, setNewDate] = React.useState("");
   const [olderLoaded, setOlderLoaded] = React.useState(false);
+  const [demoAttendees, setDemoAttendees] = React.useState<string[]>(["u1", "u2"]);
   const nextNumber = React.useRef(107);
 
   const selected = meetings.find((m) => m.id === selectedId) ?? meetings[0];
@@ -241,6 +243,7 @@ export function MeetingsShowcase() {
           </div>
         )}
         {selected ? <MeetingDetail meeting={selected} onCreateActionItem={createActionItem} /> : null}
+        <MeetingAttendeesCard members={DEMO_PEOPLE} selectedIds={demoAttendees} onChange={setDemoAttendees} className="max-w-xs" />
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogContent data-slot="meeting-create-dialog">
             <DialogHeader>

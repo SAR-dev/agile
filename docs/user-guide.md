@@ -275,8 +275,12 @@ Workspaces and projects adapt without code changes:
   can be renamed or removed. Action items can also carry an assignee and a
   due date (both carried onto the created issue) and can be reordered.
   Meetings can have a start time, duration, location or video link, and a
-  type (standup, planning, retro, review, other); attendees are notified
-  when invited or rescheduled and reminded on the day. Meetings appear on
+  type (standup, planning, retro, review, other). Attendees are added from
+  the **Attendees** card beside the form: search by name, pick a person and
+  they join the card's list (pick again or use the remove button to take them
+  off). The form's date and start time move together, and **Today**,
+  **Tomorrow** and duration presets fill the common values. Attendees are
+  notified when invited or rescheduled and reminded on the day. Meetings appear on
   the project calendar and in search, and meetings you attend appear in
   your personal calendar feed. The creator or a project lead can archive a
   meeting; archived meetings leave lists, calendar, feed and search until

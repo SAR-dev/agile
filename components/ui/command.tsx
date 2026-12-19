@@ -40,9 +40,13 @@ function CommandDialog({
   );
 }
 
-function CommandInput({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Input>) {
+function CommandInput({
+  className,
+  wrapperClassName,
+  ...props
+}: React.ComponentProps<typeof CommandPrimitive.Input> & { wrapperClassName?: string }) {
   return (
-    <div className="flex h-11 items-center gap-2 border-b border-border px-3">
+    <div className={cn("flex h-11 items-center gap-2 border-b border-border px-3", wrapperClassName)}>
       <Search className="size-4 shrink-0 text-muted-foreground" />
       <CommandPrimitive.Input
         data-slot="command-input"
