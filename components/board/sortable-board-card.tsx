@@ -77,10 +77,8 @@ function SortableCard(props: SortableBoardCardProps) {
   const t = useTranslations("board");
   const { id, onSelect, className } = props;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, data: { title: props.title } });
-  // Pointer/touch drag runs from the whole card (activation distance comes
-  // from the sensors in board-client); keyboard drag stays on the grip so
-  // Enter/Space on the card keeps meaning "open".
-  const { onKeyDown: _keyboardDrag, ...cardListeners } = listeners ?? {};
+  // Drag runs from the grip handle only (pointer, touch and keyboard): the card
+  // itself keeps its click-to-open behaviour.
   const wasDraggingRef = React.useRef(false);
   React.useEffect(() => {
     if (isDragging) wasDraggingRef.current = true;
@@ -100,7 +98,6 @@ function SortableCard(props: SortableBoardCardProps) {
       data-slot="sortable-board-card"
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn("group relative", isDragging && "opacity-40")}
-      {...cardListeners}
     >
       <BoardCardFace {...props} onSelect={handleSelect} className={className} />
       <button
