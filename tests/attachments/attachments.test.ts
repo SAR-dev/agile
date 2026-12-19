@@ -981,7 +981,12 @@ describe("meeting attachments", () => {
     await login(s.member);
     const blocked = await requestUploadAction({ meetingId, filename: "tool.exe", sizeBytes: 10, mimeType: "application/x-dosexec" });
     expect(blocked.ok).toBe(false);
-    const big = await requestUploadAction({ meetingId, filename: "big.bin", sizeBytes: 26 * 1024 * 1024, mimeType: "application/octet-stream" });
+    const big = await requestUploadAction({
+      meetingId,
+      filename: "big.bin",
+      sizeBytes: 26 * 1024 * 1024,
+      mimeType: "application/octet-stream",
+    });
     expect(big.ok).toBe(false);
     expect(await db.select({ id: attachments.id }).from(attachments)).toHaveLength(0);
   });
@@ -1013,7 +1018,9 @@ describe("meeting attachments", () => {
     const removal = await deleteAttachmentAction({ attachmentId: file.id });
     expect(removal.ok).toBe(false);
     if (!removal.ok) expect(removal.error.code).toBe("forbidden");
-    const response = await downloadGet(new Request("http://localhost/api/attachments/x/download"), { params: Promise.resolve({ id: file.id }) });
+    const response = await downloadGet(new Request("http://localhost/api/attachments/x/download"), {
+      params: Promise.resolve({ id: file.id }),
+    });
     expect(response.status).toBe(302);
   });
 
@@ -1023,7 +1030,9 @@ describe("meeting attachments", () => {
     const file = await uploadMeetingBytes(s.owner, meetingId, "board.png", PNG_1x1);
     await db.insert(projectMembers).values({ projectId, userId: s.owner.id, role: "lead" });
     await login(s.member);
-    const response = await downloadGet(new Request("http://localhost/api/attachments/x/download"), { params: Promise.resolve({ id: file.id }) });
+    const response = await downloadGet(new Request("http://localhost/api/attachments/x/download"), {
+      params: Promise.resolve({ id: file.id }),
+    });
     expect(response.status).not.toBe(302);
   });
 

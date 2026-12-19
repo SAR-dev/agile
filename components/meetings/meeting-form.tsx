@@ -1,7 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,11 +58,14 @@ function tomorrowISO(): string {
   return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`;
 }
 
-/** A blank form for a new meeting: today, no start time, no attendees. */
-export function emptyMeetingFormValues(spaceKey: string): MeetingFormValues {
+/**
+ * A blank form for a new meeting: today, no start time, no attendees. A server-rendered
+ * page passes `today` (in the user's zone) so the first paint and hydration agree.
+ */
+export function emptyMeetingFormValues(spaceKey: string, today: string = todayISO()): MeetingFormValues {
   return {
     title: "",
-    date: todayISO(),
+    date: today,
     startsAt: "",
     duration: "",
     kind: "other",
@@ -119,8 +133,9 @@ type Props = {
   busy: boolean;
   submitLabel: string;
   onSubmit: (values: MeetingFormValues) => void | Promise<void>;
-  onCancel?: () => void;
-  /** Ask the browser to confirm leaving the page while there are unsaved edits. */
+  /** Where Cancel goes (a plain link). With unsaved edits it asks before leaving. */
+  cancelHref?: string;
+  /** Ask before leaving the page while there are unsaved edits: the browser prompt on reload or close, and a confirmation on Cancel. */
   warnUnsaved?: boolean;
 };
 
@@ -130,13 +145,26 @@ type Props = {
  * container query), so the same form is two columns on a page and one column
  * inside a dialog or on a phone.
  */
-export function MeetingForm({ idPrefix, mode, initial, members, spaces = [], busy, submitLabel, onSubmit, onCancel, warnUnsaved = false }: Props) {
+export function MeetingForm({
+  idPrefix,
+  mode,
+  initial,
+  members,
+  spaces = [],
+  busy,
+  submitLabel,
+  onSubmit,
+  cancelHref,
+  warnUnsaved = false,
+}: Props) {
   const t = useTranslations("meetings");
   const tc = useTranslations("common");
   const [values, setValues] = React.useState<MeetingFormValues>(initial);
   const id = (field: string) => `${idPrefix}-${field}`;
 
-  useBeforeUnload(warnUnsaved && isDirty(values, initial));
+  const guarded = warnUnsaved && isDirty(values, initial);
+  useBeforeUnload(guarded);
+  const [discardOpen, setDiscardOpen] = React.useState(false);
 
   const patch = (next: Partial<MeetingFormValues>) => setValues((current) => ({ ...current, ...next }));
 
@@ -150,7 +178,8 @@ export function MeetingForm({ idPrefix, mode, initial, members, spaces = [], bus
   const changeStartsAt = (startsAt: string) =>
     setValues((current) => ({ ...current, startsAt, date: startsAt ? startsAt.slice(0, 10) : current.date }));
 
-  const canSubmit = !busy && values.title.trim() !== "" && (values.date !== "" || values.startsAt !== "") && (mode === "edit" || values.spaceKey !== "");
+  const canSubmit =
+    !busy && values.title.trim() !== "" && (values.date !== "" || values.startsAt !== "") && (mode === "edit" || values.spaceKey !== "");
 
   // "Today" is the browser's day, so it is read after mount; the server-rendered form never guesses it.
   const [days, setDays] = React.useState<{ today: string; tomorrow: string } | null>(null);
@@ -159,137 +188,171 @@ export function MeetingForm({ idPrefix, mode, initial, members, spaces = [], bus
   const tomorrow = days?.tomorrow ?? null;
 
   return (
-    <form
-      data-slot="meeting-form"
-      className="@container flex flex-col gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (canSubmit) void onSubmit(values);
-      }}
-    >
-      <div className="grid gap-3 @3xl:grid-cols-[minmax(0,1fr)_20rem] @3xl:items-start">
-        <div className="grid gap-3 rounded-lg border border-border bg-card p-3 @lg:grid-cols-2">
-          <div className="grid gap-1.5 @lg:col-span-2">
-            <Label htmlFor={id("title")}>{t("title")}</Label>
-            <Input id={id("title")} value={values.title} onChange={(e) => patch({ title: e.target.value })} maxLength={255} required />
-          </div>
-
-          <div className="grid content-start gap-1.5">
-            <Label htmlFor={id("date")}>{t("date")}</Label>
-            <Input id={id("date")} type="date" value={values.date} onChange={(e) => changeDate(e.target.value)} />
-            <div className="flex flex-wrap gap-1">
-              <Button
-                type="button"
-                size="sm"
-                variant={values.date === today ? "subtle" : "secondary"}
-                aria-pressed={values.date === today}
-                onClick={() => changeDate(today ?? todayISO())}
-              >
-                {t("dateToday")}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={values.date === tomorrow ? "subtle" : "secondary"}
-                aria-pressed={values.date === tomorrow}
-                onClick={() => changeDate(tomorrow ?? tomorrowISO())}
-              >
-                {t("dateTomorrow")}
-              </Button>
+    <>
+      <form
+        data-slot="meeting-form"
+        className="@container flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (canSubmit) void onSubmit(values);
+        }}
+      >
+        <div className="grid gap-3 @3xl:grid-cols-[minmax(0,1fr)_20rem] @3xl:items-start">
+          <div className="grid gap-3 rounded-lg border border-border bg-card p-3 @lg:grid-cols-2">
+            <div className="grid gap-1.5 @lg:col-span-2">
+              <Label htmlFor={id("title")}>{t("title")}</Label>
+              <Input id={id("title")} value={values.title} onChange={(e) => patch({ title: e.target.value })} maxLength={255} required />
             </div>
-          </div>
 
-          <div className="grid content-start gap-1.5">
-            <Label htmlFor={id("starts-at")}>{t("startTime")}</Label>
-            <Input id={id("starts-at")} type="datetime-local" value={values.startsAt} onChange={(e) => changeStartsAt(e.target.value)} />
-          </div>
-
-          <div className="grid content-start gap-1.5">
-            <Label htmlFor={id("duration")}>{t("durationMinutes")}</Label>
-            <Input
-              id={id("duration")}
-              type="number"
-              min={5}
-              max={480}
-              value={values.duration}
-              onChange={(e) => patch({ duration: e.target.value })}
-            />
-            <div className="flex flex-wrap gap-1">
-              {DURATION_PRESETS.map((minutes) => (
+            <div className="grid content-start gap-1.5">
+              <Label htmlFor={id("date")}>{t("date")}</Label>
+              <Input id={id("date")} type="date" value={values.date} onChange={(e) => changeDate(e.target.value)} />
+              <div className="flex flex-wrap gap-1">
                 <Button
-                  key={minutes}
                   type="button"
                   size="sm"
-                  variant={values.duration === String(minutes) ? "subtle" : "secondary"}
-                  aria-pressed={values.duration === String(minutes)}
-                  onClick={() => patch({ duration: String(minutes) })}
+                  variant={values.date === today ? "subtle" : "secondary"}
+                  aria-pressed={values.date === today}
+                  onClick={() => changeDate(today ?? todayISO())}
                 >
-                  {t("durationPreset", { minutes })}
+                  {t("dateToday")}
                 </Button>
-              ))}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={values.date === tomorrow ? "subtle" : "secondary"}
+                  aria-pressed={values.date === tomorrow}
+                  onClick={() => changeDate(tomorrow ?? tomorrowISO())}
+                >
+                  {t("dateTomorrow")}
+                </Button>
+              </div>
             </div>
-          </div>
 
-          <div className="grid content-start gap-1.5">
-            <Label htmlFor={id("kind")}>{t("kind.label")}</Label>
-            <select
-              id={id("kind")}
-              value={values.kind}
-              onChange={(e) => patch({ kind: e.target.value as MeetingKind })}
-              className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              {MEETING_KINDS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {t(`kind.${kind}`)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid content-start gap-1.5">
-            <Label htmlFor={id("location")}>{t("location")}</Label>
-            <Input id={id("location")} value={values.location} onChange={(e) => patch({ location: e.target.value })} maxLength={200} />
-          </div>
-
-          <div className="grid content-start gap-1.5">
-            <Label htmlFor={id("video")}>{t("videoUrl")}</Label>
-            <Input id={id("video")} type="url" value={values.videoUrl} onChange={(e) => patch({ videoUrl: e.target.value })} maxLength={500} />
-          </div>
-
-          {mode === "create" ? (
             <div className="grid content-start gap-1.5">
-              <Label htmlFor={id("space")}>{t("space")}</Label>
+              <Label htmlFor={id("starts-at")}>{t("startTime")}</Label>
+              <Input id={id("starts-at")} type="datetime-local" value={values.startsAt} onChange={(e) => changeStartsAt(e.target.value)} />
+            </div>
+
+            <div className="grid content-start gap-1.5">
+              <Label htmlFor={id("duration")}>{t("durationMinutes")}</Label>
+              <Input
+                id={id("duration")}
+                type="number"
+                min={5}
+                max={480}
+                value={values.duration}
+                onChange={(e) => patch({ duration: e.target.value })}
+              />
+              <div className="flex flex-wrap gap-1">
+                {DURATION_PRESETS.map((minutes) => (
+                  <Button
+                    key={minutes}
+                    type="button"
+                    size="sm"
+                    variant={values.duration === String(minutes) ? "subtle" : "secondary"}
+                    aria-pressed={values.duration === String(minutes)}
+                    onClick={() => patch({ duration: String(minutes) })}
+                  >
+                    {t("durationPreset", { minutes })}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid content-start gap-1.5">
+              <Label htmlFor={id("kind")}>{t("kind.label")}</Label>
               <select
-                id={id("space")}
-                value={values.spaceKey}
-                onChange={(e) => patch({ spaceKey: e.target.value })}
+                id={id("kind")}
+                value={values.kind}
+                onChange={(e) => patch({ kind: e.target.value as MeetingKind })}
                 className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               >
-                {spaces.map((space) => (
-                  <option key={space.key} value={space.key}>
-                    {space.name} ({space.key})
+                {MEETING_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {t(`kind.${kind}`)}
                   </option>
                 ))}
               </select>
             </div>
-          ) : null}
+
+            <div className="grid content-start gap-1.5">
+              <Label htmlFor={id("location")}>{t("location")}</Label>
+              <Input id={id("location")} value={values.location} onChange={(e) => patch({ location: e.target.value })} maxLength={200} />
+            </div>
+
+            <div className="grid content-start gap-1.5">
+              <Label htmlFor={id("video")}>{t("videoUrl")}</Label>
+              <Input
+                id={id("video")}
+                type="url"
+                value={values.videoUrl}
+                onChange={(e) => patch({ videoUrl: e.target.value })}
+                maxLength={500}
+              />
+            </div>
+
+            {mode === "create" ? (
+              <div className="grid content-start gap-1.5">
+                <Label htmlFor={id("space")}>{t("space")}</Label>
+                <select
+                  id={id("space")}
+                  value={values.spaceKey}
+                  onChange={(e) => patch({ spaceKey: e.target.value })}
+                  className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                >
+                  {spaces.map((space) => (
+                    <option key={space.key} value={space.key}>
+                      {space.name} ({space.key})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+          </div>
+
+          <MeetingAttendeesCard members={members} selectedIds={values.attendeeIds} onChange={(attendeeIds) => patch({ attendeeIds })} />
         </div>
 
-        <MeetingAttendeesCard members={members} selectedIds={values.attendeeIds} onChange={(attendeeIds) => patch({ attendeeIds })} />
-      </div>
+        {mode === "create" ? <p className="text-xs text-muted-foreground">{t("attachmentsAfterSave")}</p> : null}
 
-      {mode === "create" ? <p className="text-xs text-muted-foreground">{t("attachmentsAfterSave")}</p> : null}
-
-      <div className="flex justify-end gap-2">
-        {onCancel ? (
-          <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>
-            {tc("cancel")}
+        <div className="flex justify-end gap-2">
+          {cancelHref ? (
+            <Button asChild variant="ghost">
+              <Link
+                href={cancelHref}
+                aria-disabled={busy || undefined}
+                onClick={(event) => {
+                  // A client-side navigation never fires beforeunload, so Cancel asks for itself.
+                  if (busy || guarded) event.preventDefault();
+                  if (!busy && guarded) setDiscardOpen(true);
+                }}
+              >
+                {tc("cancel")}
+              </Link>
+            </Button>
+          ) : null}
+          <Button type="submit" disabled={!canSubmit} aria-busy={busy || undefined}>
+            {submitLabel}
           </Button>
-        ) : null}
-        <Button type="submit" disabled={!canSubmit} aria-busy={busy || undefined}>
-          {submitLabel}
-        </Button>
-      </div>
-    </form>
+        </div>
+      </form>
+      {cancelHref ? (
+        <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t("discardTitle")}</AlertDialogTitle>
+              <AlertDialogDescription>{t("discardBody")}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t("keepEditing")}</AlertDialogCancel>
+              <AlertDialogAction asChild>
+                <Link href={cancelHref}>{t("discardConfirm")}</Link>
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
+    </>
   );
 }

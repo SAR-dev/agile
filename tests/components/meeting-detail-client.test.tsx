@@ -6,8 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 import en from "@/messages/en.json";
 
-const { updateMeetingAction, deleteActionItemAction, reorderActionItemAction, deleteAttachmentAction, dnd, refresh, toast } = vi.hoisted(() => ({
-  updateMeetingAction: vi.fn(),
+const { deleteActionItemAction, reorderActionItemAction, deleteAttachmentAction, dnd, refresh, toast } = vi.hoisted(() => ({
   deleteAttachmentAction: vi.fn(),
   deleteActionItemAction: vi.fn(),
   reorderActionItemAction: vi.fn(),
@@ -24,7 +23,7 @@ vi.mock("@/app/actions/meetings", () => ({
   recreateAgendaAction: vi.fn(),
   reorderActionItemAction: (...args: unknown[]) => reorderActionItemAction(...args),
   updateActionItemAction: vi.fn(),
-  updateMeetingAction: (...args: unknown[]) => updateMeetingAction(...args),
+  updateMeetingAction: vi.fn(),
 }));
 vi.mock("@/app/actions/attachments", () => ({
   cancelUploadAction: vi.fn(),
@@ -84,7 +83,10 @@ const meeting: MeetingDetailView = {
 
 function renderDetail(overrides: Partial<{ canEdit: boolean; meeting: MeetingDetailView }> = {}) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ meetings: en.meetings, common: en.common, board: en.board, issues: en.issues, uploads: en.uploads }}>
+    <NextIntlClientProvider
+      locale="en"
+      messages={{ meetings: en.meetings, common: en.common, board: en.board, issues: en.issues, uploads: en.uploads }}
+    >
       <MeetingDetailClient
         ws="demo"
         workspaceId="33333333-3333-4333-8333-333333333333"
@@ -98,95 +100,27 @@ function renderDetail(overrides: Partial<{ canEdit: boolean; meeting: MeetingDet
   );
 }
 
-const saved = (extra: Record<string, unknown> = {}) => ({
-  ok: true,
-  data: { ...meeting, updatedAt: "2026-12-16T01:00:00.000Z", agendaSynced: true, ...extra },
-});
-
 beforeEach(() => {
-  for (const fn of [updateMeetingAction, deleteActionItemAction, deleteAttachmentAction, refresh, toast.error, toast.success, toast.warning]) fn.mockReset();
+  for (const fn of [deleteActionItemAction, deleteAttachmentAction, refresh, toast.error, toast.success, toast.warning]) fn.mockReset();
 });
 afterEach(() => cleanup());
 
 describe("MeetingDetailClient", () => {
-  it("shows the localized conflict toast with a Reload action and keeps the user's text", async () => {
-    updateMeetingAction.mockResolvedValue({ ok: false, error: { code: "conflict", message: "raw server text" } });
+  it("links to the edit page for editors, and keeps the form off the reading page", () => {
     renderDetail();
-    const title = screen.getByLabelText("Title") as HTMLInputElement;
-    fireEvent.change(title, { target: { value: "My careful rename" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: en.meetings.saveMeeting }));
-    });
-
-    expect(updateMeetingAction).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "My careful rename", expectedUpdatedAt: meeting.updatedAt }),
-    );
-    // The catalog text, never the raw server message, and a way to recover.
-    expect(toast.error).toHaveBeenCalledTimes(1);
-    const [message, options] = toast.error.mock.calls[0] as [string, { action: { label: string } }];
-    expect(message).toBe(en.meetings.conflict);
-    expect(options.action.label).toBe(en.meetings.reload);
-    // Nothing was lost and nothing claims success.
-    expect(title.value).toBe("My careful rename");
-    expect(toast.success).not.toHaveBeenCalled();
-    expect(refresh).not.toHaveBeenCalled();
+    const edit = screen.getByRole("link", { name: en.meetings.editMeeting });
+    expect(edit.getAttribute("href")).toBe(`/w/demo/p/ENG/meetings/${meeting.id}/edit`);
+    // Editing moved to its own page: no inline form, so nothing here holds unsaved fields.
+    expect(screen.queryByLabelText("Title")).toBeNull();
+    expect(screen.queryByRole("button", { name: en.meetings.saveMeeting })).toBeNull();
   });
 
-  it("shows other server errors as given (they arrive already translated)", async () => {
-    updateMeetingAction.mockResolvedValue({ ok: false, error: { code: "validation", message: "Attendees must be members" } });
-    renderDetail();
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: en.meetings.saveMeeting }));
-    });
-    expect(toast.error).toHaveBeenCalledWith("Attendees must be members");
-  });
-
-  it("warns when the agenda page did not follow the save, and stays quiet when it did", async () => {
-    updateMeetingAction.mockResolvedValueOnce(saved({ agendaSynced: false }));
-    renderDetail();
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: en.meetings.saveMeeting }));
-    });
-    expect(toast.success).toHaveBeenCalledWith(en.meetings.meetingUpdated);
-    expect(toast.warning).toHaveBeenCalledWith(en.meetings.agendaNotSynced);
-
-    toast.warning.mockReset();
-    updateMeetingAction.mockResolvedValueOnce(saved());
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed again" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: en.meetings.saveMeeting }));
-    });
-    expect(toast.warning).not.toHaveBeenCalled();
-  });
-
-  it("uses the marker from its own save for the next save, so a second edit is not a false conflict", async () => {
-    updateMeetingAction.mockResolvedValue(saved());
-    renderDetail();
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "One" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: en.meetings.saveMeeting }));
-    });
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Two" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: en.meetings.saveMeeting }));
-    });
-    expect(updateMeetingAction.mock.calls[1]?.[0]).toMatchObject({ title: "Two", expectedUpdatedAt: "2026-12-16T01:00:00.000Z" });
-  });
-
-  it("warns before leaving only while there are unsaved edits", () => {
-    renderDetail();
-    const leave = () => {
-      const event = new Event("beforeunload", { cancelable: true });
-      window.dispatchEvent(event);
-      return event.defaultPrevented;
-    };
-    expect(leave()).toBe(false);
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Edited" } });
-    expect(leave()).toBe(true);
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: meeting.title } });
-    expect(leave()).toBe(false);
+  it("offers no edit link to viewers or on an archived meeting", () => {
+    renderDetail({ canEdit: false });
+    expect(screen.queryByRole("link", { name: en.meetings.editMeeting })).toBeNull();
+    cleanup();
+    renderDetail({ meeting: { ...meeting, archivedAt: "2026-12-17T00:00:00.000Z" } });
+    expect(screen.queryByRole("link", { name: en.meetings.editMeeting })).toBeNull();
   });
 
   it("deletes an open action item through its row button, and offers no edit controls to viewers", async () => {
@@ -206,7 +140,7 @@ describe("MeetingDetailClient", () => {
     renderDetail({ canEdit: false });
     expect(screen.queryByRole("button", { name: en.meetings.deleteItem })).toBeNull();
     expect(screen.queryByRole("button", { name: en.meetings.editItem })).toBeNull();
-    expect(screen.queryByRole("button", { name: en.meetings.saveMeeting })).toBeNull();
+    expect(screen.queryByRole("link", { name: en.meetings.editMeeting })).toBeNull();
   });
   describe("drag-and-drop reorder", () => {
     const item = (id: string, label: string, rank: string, issue: MeetingDetailView["actionItems"][number]["issue"] = null) => ({

@@ -28,11 +28,10 @@ export default async function MeetingsPage({ params, searchParams }: Props) {
   const [nav] = await Promise.all([getTranslations("nav")]);
 
   const todayIso = todayISO(await getUserTimeZone(ctx.userId));
-  const [upcoming, past, spaces, members] = await Promise.all([
+  const [upcoming, past, spaces] = await Promise.all([
     listMeetings(ctx, workspace.id, project.key, { scope: "upcoming", today: todayIso, includeArchived: showArchived }),
     listMeetings(ctx, workspace.id, project.key, { scope: "past", today: todayIso, includeArchived: showArchived }),
     listSpaces(ctx, workspace.id),
-    workspaceService.listMembers(ctx, ws),
   ]);
   const editableSpaces = spaces
     .filter((space) => space.access === "edit" || space.access === "admin")
@@ -51,7 +50,6 @@ export default async function MeetingsPage({ params, searchParams }: Props) {
           upcoming={upcoming}
           past={past}
           spaces={editableSpaces}
-          members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}
           canCreate={canCreate}
           showArchived={showArchived}
         />

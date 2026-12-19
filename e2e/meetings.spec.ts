@@ -12,17 +12,19 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   const itemLabel = `Follow up ${stamp}`;
 
   await gotoReady(page, "/w/demo/p/DEMO/meetings");
-  await page.getByRole("button", { name: "New meeting" }).click();
-  const dialog = page.locator('[data-slot="meeting-create-dialog"]');
-  await expect(dialog).toBeVisible();
-  await dialog.getByLabel("Title").fill(title);
+  // "New meeting" is a link to its own page, not a dialog.
+  await page.getByRole("link", { name: "New meeting" }).click();
+  await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/meetings\/new$/);
+  const form = page.locator('[data-slot="meeting-form"]');
+  await expect(form).toBeVisible();
+  await form.getByLabel("Title").fill(title);
   const today = new Date();
   const iso = `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, "0")}-${String(today.getUTCDate()).padStart(2, "0")}`;
   // The date field defaults to today.
-  await expect(dialog.locator('input[type="date"]')).toHaveValue(iso);
-  await dialog.locator('input[type="date"]').fill(iso);
-  await dialog.getByLabel("Agenda space").selectOption("DOCS");
-  await dialog.getByRole("button", { name: "Create meeting" }).click();
+  await expect(form.locator('input[type="date"]')).toHaveValue(iso);
+  await form.locator('input[type="date"]').fill(iso);
+  await form.getByLabel("Agenda space").selectOption("DOCS");
+  await form.getByRole("button", { name: "Create meeting" }).click();
 
   // Lands on the detail page; the agenda wiki page was created with the title.
   await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/meetings\/[0-9a-f-]{36}$/);
@@ -34,10 +36,14 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   await page.getByRole("button", { name: "Save outcomes" }).click();
   await expect(page.getByText("Outcomes saved")).toBeVisible();
 
-  // Title editing round-trips through the detail edit form.
+  // Title editing round-trips through the edit page and returns to the meeting.
+  const meetingUrl = page.url();
+  await page.getByRole("link", { name: "Edit meeting" }).click();
+  await expect(page).toHaveURL(`${meetingUrl}/edit`);
   await page.locator("#meeting-edit-title").fill(`${title} updated`);
   await page.getByRole("button", { name: "Save meeting" }).click();
   await expect(page.getByText("Meeting updated")).toBeVisible();
+  await expect(page).toHaveURL(meetingUrl);
   await expect(page.getByText(`${title} updated`).first()).toBeVisible();
 
   // Action items can be edited and deleted while they are open.
@@ -72,7 +78,16 @@ test("meetings: leaving a meeting with unsaved edits asks for confirmation", asy
   // The first test in this file leaves a meeting behind, so the list has at least one row.
   await page.locator('[data-slot="meeting-list"] a').first().click();
   await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]{36}$/);
+  await page.getByRole("link", { name: "Edit meeting" }).click();
+  await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]{36}\/edit$/);
   await page.locator("#meeting-edit-title").fill(`Unsaved ${Date.now()}`);
+
+  // Cancel is a client-side link, so it asks for itself; keeping the edits stays on the page.
+  await page.getByRole("link", { name: "Cancel" }).click();
+  await expect(page.getByRole("alertdialog", { name: "Discard your changes?" })).toBeVisible();
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+
   let guarded = false;
   page.once("dialog", async (dialog) => {
     guarded = dialog.type() === "beforeunload";
@@ -85,5 +100,24 @@ test("meetings: leaving a meeting with unsaved edits asks for confirmation", asy
   });
   await page.waitForTimeout(1_000);
   expect(guarded).toBe(true);
+  await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]{36}\/edit$/);
+});
+
+test("meetings: an archived meeting has no edit page", async ({ page }) => {
+  test.setTimeout(240_000);
+  const title = `Archive me ${Date.now()}`;
+  await gotoReady(page, "/w/demo/p/DEMO/meetings/new");
+  const form = page.locator('[data-slot="meeting-form"]');
+  await form.getByLabel("Title").fill(title);
+  await form.getByLabel("Agenda space").selectOption("DOCS");
+  await form.getByRole("button", { name: "Create meeting" }).click();
   await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]{36}$/);
+  const meetingUrl = page.url();
+
+  await page.getByRole("button", { name: "Archive meeting" }).click();
+  await expect(page.getByRole("button", { name: "Restore meeting" })).toBeVisible();
+  // No edit link on the archived meeting, and the edit URL sends people back to reading it.
+  await expect(page.getByRole("link", { name: "Edit meeting" })).toHaveCount(0);
+  await gotoReady(page, `${new URL(meetingUrl).pathname}/edit`);
+  await expect(page).toHaveURL(meetingUrl);
 });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import type * as React from "react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeetingListItemView } from "@/lib/meetings/types";
@@ -12,7 +13,6 @@ const { listMeetingsAction, toast } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/app/actions/meetings", () => ({
-  createMeetingAction: vi.fn(),
   listMeetingsAction: (...a: unknown[]) => listMeetingsAction(...a),
 }));
 vi.mock("sonner", () => ({ toast }));
@@ -42,6 +42,7 @@ const item = (id: string, title: string, meetingDate: string): MeetingListItemVi
 function renderList(
   upcoming: { items: MeetingListItemView[]; nextCursor: string | null },
   past = { items: [] as MeetingListItemView[], nextCursor: null as string | null },
+  extra: Partial<React.ComponentProps<typeof MeetingsClient>> = {},
 ) {
   return render(
     <NextIntlClientProvider locale="en" messages={{ meetings: en.meetings, common: en.common }}>
@@ -52,8 +53,8 @@ function renderList(
         upcoming={upcoming}
         past={past}
         spaces={[{ key: "DOCS", name: "Docs" }]}
-        members={[]}
         canCreate
+        {...extra}
       />
     </NextIntlClientProvider>,
   );
@@ -125,6 +126,24 @@ describe("MeetingsClient paging", () => {
     });
     expect(listMeetingsAction).toHaveBeenCalledWith(expect.objectContaining({ scope: "past", cursor: "past-cursor" }));
     expect(meetingLinks()).toHaveLength(3);
+  });
+
+  it("opens the new-meeting page with a plain link, not a dialog", () => {
+    renderList({ items: [], nextCursor: null });
+    const link = screen.getByRole("link", { name: en.meetings.new });
+    expect(link.getAttribute("href")).toBe("/w/demo/p/ENG/meetings/new");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows no way to create for viewers, and a disabled button when there is no space for the agenda", () => {
+    renderList({ items: [], nextCursor: null }, undefined, { canCreate: false });
+    expect(screen.queryByRole("link", { name: en.meetings.new })).toBeNull();
+    expect(screen.queryByRole("button", { name: en.meetings.new })).toBeNull();
+    cleanup();
+    renderList({ items: [], nextCursor: null }, undefined, { spaces: [] });
+    expect(screen.queryByRole("link", { name: en.meetings.new })).toBeNull();
+    expect((screen.getByRole("button", { name: en.meetings.new }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(en.meetings.noEditableSpace)).toBeTruthy();
   });
 
   it("shows the empty state only when both lists are empty", () => {

@@ -274,6 +274,13 @@ Workspaces and projects adapt without code changes:
   turned into issues in the project with one click; until then an action item
   can be renamed or removed. Action items can also carry an assignee and a
   due date (both carried onto the created issue) and can be reordered.
+  **New meeting** and **Edit meeting** open their own pages (the meeting list
+  and the meeting page link to them) rather than a pop-up, so the form has
+  room and the address can be shared. **Cancel** returns to the list or the
+  meeting; if you changed anything it asks before discarding, and closing or
+  reloading the browser tab warns too. Saving an edit returns you to the
+  meeting. Archived meetings and people who cannot edit them have no edit
+  page: they are sent back to the meeting.
   Meetings can have a start time, duration, location or video link, and a
   type (standup, planning, retro, review, other). Attendees are added from
   the **Attendees** card beside the form: search by name, pick a person and
@@ -291,11 +298,12 @@ Workspaces and projects adapt without code changes:
   stays so you can reload and retry. If you rename or reschedule a meeting but
   cannot edit its agenda page, the meeting still saves and you are told the
   page wasn't updated.
-  Files can be attached to a meeting from its page, the same way as on an
-  issue (drop or pick files, with progress, cancel and retry). The limits are the
+  Files can be attached to a meeting from its page or from its edit page, the
+  same way as on an issue (drop or pick files, with progress, cancel and retry;
+  files save as you add them, not with the form's Save). The limits are the
   same as for issues: 25 MB per file, the same blocked file types and virus scan,
   and the workspace storage quota. A new meeting has no files until it is saved,
-  because they belong to the saved meeting; the form says so. Anyone who can see
+  because they belong to the saved meeting; the new-meeting page says so. Anyone who can see
   the meeting can open and download its files; people who can edit it (and the
   meeting is not archived) can add and delete files, including ones others
   added. Deleting a meeting file asks first.

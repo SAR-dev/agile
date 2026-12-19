@@ -9,23 +9,23 @@ import type { MeetingDetailView } from "@/lib/meetings/types";
 import { MeetingForm, type MeetingFormValues, meetingFieldsPayload, meetingFormValues } from "./meeting-form";
 import { showActionError } from "./meeting-hooks";
 
-/** Inline edit section for a meeting's title, date/time, kind, place, video link and attendees. */
-export function MeetingEditForm({
-  workspaceId,
-  meeting,
-  members,
-  marker,
-  onMarker,
-}: {
+type Props = {
+  ws: string;
   workspaceId: string;
+  projectKey: string;
   meeting: MeetingDetailView;
   members: { id: string; name: string }[];
-  marker: string;
-  onMarker: (updatedAt: string) => void;
-}) {
+};
+
+/** The edit page body: the shared form with a conflict-checked save that returns to the meeting. */
+export function MeetingEditClient({ ws, workspaceId, projectKey, meeting, members }: Props) {
   const t = useTranslations("meetings");
   const router = useRouter();
   const [saving, setSaving] = React.useState(false);
+  // The version this page was opened on. It is never replaced by a background refresh (an
+  // attachment upload refreshes the page), so a change made by someone else is always detected.
+  const [marker] = React.useState(meeting.updatedAt);
+  const meetingHref = `/w/${ws}/p/${projectKey}/meetings/${meeting.id}`;
 
   const save = async (values: MeetingFormValues) => {
     if (saving) return;
@@ -39,33 +39,31 @@ export function MeetingEditForm({
       });
       if (!result.ok) {
         showActionError(result.error, { conflict: t("conflict"), reload: t("reload") });
+        setSaving(false);
         return;
       }
-      onMarker(result.data.updatedAt);
       toast.success(t("meetingUpdated"));
       // The meeting saved, but the agenda page could not follow the rename/reschedule: say so.
       if (!result.data.agendaSynced) toast.warning(t("agendaNotSynced"));
-      router.refresh();
+      // Stay busy while the navigation runs, so a second click cannot save twice.
+      router.push(meetingHref);
     } catch {
       toast.error(t("saveFailed"));
-    } finally {
       setSaving(false);
     }
   };
 
   return (
-    <section aria-label={t("editMeeting")} className="flex flex-col gap-2">
-      <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("editMeeting")}</h3>
-      <MeetingForm
-        idPrefix="meeting-edit"
-        mode="edit"
-        initial={meetingFormValues(meeting)}
-        members={members}
-        busy={saving}
-        submitLabel={t("saveMeeting")}
-        onSubmit={save}
-        warnUnsaved
-      />
-    </section>
+    <MeetingForm
+      idPrefix="meeting-edit"
+      mode="edit"
+      initial={meetingFormValues(meeting)}
+      members={members}
+      busy={saving}
+      submitLabel={t("saveMeeting")}
+      onSubmit={save}
+      cancelHref={meetingHref}
+      warnUnsaved
+    />
   );
 }

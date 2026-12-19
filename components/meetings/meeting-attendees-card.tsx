@@ -65,13 +65,16 @@ export function MeetingAttendeesCard({ members, selectedIds, onChange, className
       <Command filter={matchName} className="overflow-visible rounded-none bg-transparent">
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverAnchor asChild>
-            <div ref={anchorRef} onFocus={() => setOpen(true)} onClick={() => setOpen(true)}>
+            <div ref={anchorRef}>
               <CommandInput
                 value={query}
                 onValueChange={(value) => {
                   setQuery(value);
                   setOpen(true);
                 }}
+                // Focus or a click on the box (also after Escape closed the list) opens it.
+                onFocus={() => setOpen(true)}
+                onClick={() => setOpen(true)}
                 placeholder={t("attendeesSearch")}
                 aria-label={t("attendeesSearch")}
                 wrapperClassName="h-8 rounded-lg border border-border bg-card px-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/25"

@@ -34,10 +34,11 @@ describe("MeetingAttendeesCard", () => {
     renderCard(["u3", "u1"]);
     const list = document.querySelector<HTMLElement>('[data-slot="attendee-list"]');
     expect(list).not.toBeNull();
-    expect(within(list as HTMLElement).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
-      expect.stringContaining("Ana Novak"),
-      expect.stringContaining("Demo Member"),
-    ]);
+    expect(
+      within(list as HTMLElement)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual([expect.stringContaining("Ana Novak"), expect.stringContaining("Demo Member")]);
     expect(screen.getByText("2")).toBeTruthy();
     expect(screen.queryByText(en.meetings.noAttendees)).toBeNull();
   });

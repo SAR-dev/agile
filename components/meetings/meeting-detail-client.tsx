@@ -1,6 +1,7 @@
 "use client";
 
-import { Archive, ArchiveRestore } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
@@ -13,7 +14,6 @@ import type { MeetingDetailView } from "@/lib/meetings/types";
 import { MeetingActionItems } from "./meeting-action-items";
 import { MeetingAgenda } from "./meeting-agenda";
 import { MeetingAttachments } from "./meeting-attachments";
-import { MeetingEditForm } from "./meeting-edit-form";
 import { showActionError } from "./meeting-hooks";
 import { MeetingOutcomes } from "./meeting-outcomes";
 
@@ -71,6 +71,13 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArch
         <span className="text-xs text-muted-foreground">{formatDate(meeting.meetingDate, locale)}</span>
         <span className="flex-1" />
         <span className="text-xs text-muted-foreground">{t("createdBy", { name: meeting.createdBy.name })}</span>
+        {editable ? (
+          <Button asChild variant="secondary" size="sm">
+            <Link href={`/w/${ws}/p/${meeting.projectKey}/meetings/${meeting.id}/edit`}>
+              <Pencil className="size-4" aria-hidden="true" /> {t("editMeeting")}
+            </Link>
+          </Button>
+        ) : null}
         {canArchive && !meeting.archivedAt ? (
           <Button type="button" variant="ghost" size="sm" disabled={archiving} onClick={() => void archiveOrRestore(true)}>
             <Archive className="size-4" aria-hidden="true" /> {t("archiveMeeting")}
@@ -114,10 +121,6 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArch
           ))
         )}
       </section>
-
-      {editable && meeting.archivedAt === null ? (
-        <MeetingEditForm workspaceId={workspaceId} meeting={meeting} members={members} marker={marker} onMarker={setMarker} />
-      ) : null}
 
       <MeetingAgenda ws={ws} workspaceId={workspaceId} meeting={meeting} editable={editable} spaces={spaces} />
 

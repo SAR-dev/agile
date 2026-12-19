@@ -1,17 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { createMeetingAction, listMeetingsAction } from "@/app/actions/meetings";
+import { listMeetingsAction } from "@/app/actions/meetings";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/format/date";
 import type { MeetingListPage, MeetingScope } from "@/lib/meetings/types";
-import { emptyMeetingFormValues, MeetingForm, type MeetingFormValues, meetingFieldsPayload } from "./meeting-form";
 
 type Props = {
   ws: string;
@@ -20,14 +17,13 @@ type Props = {
   /** First page of each list; "Load more" fetches the rest from the cursor. */
   upcoming: MeetingListPage;
   past: MeetingListPage;
-  /** Spaces the viewer can create pages in (for the agenda page). */
+  /** Spaces the viewer can create pages in: "New meeting" needs one for the agenda page. */
   spaces: { key: string; name: string }[];
-  members: { id: string; name: string }[];
   canCreate: boolean;
   showArchived?: boolean;
 };
 
-/** Meeting list for one project, with the create dialog (agenda page auto-created in the chosen space). */
+/** Meeting list for one project; "New meeting" opens the new-meeting page. */
 export function MeetingsClient({
   ws,
   workspaceId,
@@ -35,15 +31,11 @@ export function MeetingsClient({
   upcoming: firstUpcoming,
   past: firstPast,
   spaces,
-  members,
   canCreate,
   showArchived = false,
 }: Props) {
   const t = useTranslations("meetings");
   const locale = useLocale();
-  const router = useRouter();
-  const [open, setOpen] = React.useState(false);
-  const [busy, setBusy] = React.useState(false);
   const [lists, setLists] = React.useState({ upcoming: firstUpcoming, past: firstPast });
   const [loadingScope, setLoadingScope] = React.useState<MeetingScope | null>(null);
 
@@ -74,30 +66,6 @@ export function MeetingsClient({
       toast.error(t("loadMoreFailed"));
     } finally {
       setLoadingScope(null);
-    }
-  };
-
-  const submit = async (values: MeetingFormValues) => {
-    if (busy || !values.spaceKey) return;
-    setBusy(true);
-    try {
-      const result = await createMeetingAction({
-        workspaceId,
-        projectKey,
-        spaceKey: values.spaceKey,
-        ...meetingFieldsPayload(values),
-      });
-      if (!result.ok) {
-        toast.error(result.error.message);
-        return;
-      }
-      toast.success(t("created"));
-      setOpen(false);
-      router.push(`/w/${ws}/p/${projectKey}/meetings/${result.data.id}`);
-    } catch {
-      toast.error(t("createFailed"));
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -173,9 +141,15 @@ export function MeetingsClient({
         <span className="flex-1" />
         {canCreate && spaces.length === 0 ? <span className="text-xs text-muted-foreground">{t("noEditableSpace")}</span> : null}
         {canCreate ? (
-          <Button type="button" size="sm" disabled={spaces.length === 0} onClick={() => setOpen(true)}>
-            {t("new")}
-          </Button>
+          spaces.length === 0 ? (
+            <Button type="button" size="sm" disabled>
+              {t("new")}
+            </Button>
+          ) : (
+            <Button asChild size="sm">
+              <Link href={`/w/${ws}/p/${projectKey}/meetings/new`}>{t("new")}</Link>
+            </Button>
+          )
         ) : null}
       </div>
       {lists.upcoming.items.length === 0 && lists.past.items.length === 0 ? (
@@ -186,26 +160,6 @@ export function MeetingsClient({
           {renderSection("past", t("past"))}
         </>
       )}
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent data-slot="meeting-create-dialog">
-          <DialogHeader>
-            <DialogTitle>{t("new")}</DialogTitle>
-            <DialogDescription>{t("createHint")}</DialogDescription>
-          </DialogHeader>
-          <MeetingForm
-            idPrefix="meeting"
-            mode="create"
-            initial={emptyMeetingFormValues(spaces[0]?.key ?? "")}
-            members={members}
-            spaces={spaces}
-            busy={busy}
-            submitLabel={t("create")}
-            onSubmit={submit}
-            onCancel={() => setOpen(false)}
-          />
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

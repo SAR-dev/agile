@@ -80,7 +80,11 @@ export function MeetingAttachmentsView({ attachments, editable, uploads, onDelet
   };
 
   return (
-    <section aria-label={t("attachments")} data-slot="meeting-attachments" className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+    <section
+      aria-label={t("attachments")}
+      data-slot="meeting-attachments"
+      className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3"
+    >
       <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
         {t("attachments")} ({list.length})
       </h3>
