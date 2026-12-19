@@ -58,7 +58,7 @@ export const notificationType = pgEnum("notification_type", [
   "meeting_reminder",
 ]);
 export const accessRequestStatus = pgEnum("access_request_status", ["pending", "approved", "declined"]);
-export const starTarget = pgEnum("star_target", ["project", "space"]);
+export const starTarget = pgEnum("star_target", ["project", "space", "page"]);
 /** Why a user watches an issue (F5): the first subscription reason wins. */
 export const watchReason = pgEnum("watch_reason", ["reporter", "assignee", "mentioned", "commenter", "manual"]);
 export const attachmentStatus = pgEnum("attachment_status", ["pending", "ready"]);
