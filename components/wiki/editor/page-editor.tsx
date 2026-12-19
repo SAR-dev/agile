@@ -1,6 +1,6 @@
 "use client";
 
-import { type Editor, EditorContent } from "@tiptap/react";
+import { type Editor, EditorContent, Extension } from "@tiptap/react";
 import { FloatingMenu } from "@tiptap/react/menus";
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -9,15 +9,20 @@ import { Spinner } from "@/components/ui/spinner";
 import { WikiPageFrame } from "@/components/wiki/page-frame";
 import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import { cn } from "@/lib/utils";
+import { pageLinkIdsFromJson } from "@/lib/wiki/content";
+import type { LinkablePage, PageLinkTarget } from "@/lib/wiki/page-links";
 import { EditorBubbleMenu } from "./bubble-menu";
-import { can, type EditorCapabilities, resolveCapabilities } from "./capabilities";
+import { can, type EditorCapabilities, featureEnabled, resolveCapabilities } from "./capabilities";
 import { insertCommandsFor } from "./insert-commands";
 import type { IssueChipData } from "./issue-node";
 import { createIssueSuggestion, type SearchIssues } from "./issue-suggest";
 import { createMentionSuggestion, type SearchMembers } from "./mention-suggest";
+import { insertPageLink, PageLinkTargetsContext } from "./page-link-node";
+import { createPageLinkSuggestion } from "./page-link-suggest";
 import { createSlashSuggestion } from "./slash-menu";
 import { ToolButton } from "./tool-button";
 import { EditorToolbar, InsertDropdown } from "./toolbar";
+import type { SearchPages } from "./use-page-search";
 import { type UseWikiEditorOptions, useWikiEditor } from "./use-wiki-editor";
 
 export type PageEditorProps = {
@@ -37,6 +42,14 @@ export type PageEditorProps = {
   onSearchIssues?: SearchIssues;
   /** Member search behind the `@` picker; the caller scopes it to the workspace. */
   onSearchMembers?: SearchMembers;
+  /** Page search behind `[[` and the page picker; the caller scopes it to the workspace. */
+  onSearchPages?: SearchPages;
+  /** Opens the page picker; resolves with the picked page or null on cancel. */
+  onPickPage?: () => Promise<LinkablePage | null>;
+  /** Resolves page-link ids in one batched call (the saved ones arrive pre-resolved). */
+  onResolvePages?: (ids: string[]) => Promise<PageLinkTarget[]>;
+  /** Labels for page links already in the starting document, keyed by page id. */
+  initialPageLinks?: Record<string, PageLinkTarget>;
   /** Fetches link-embed metadata for pasted bare URLs; null passes the URL through as text. */
   onFetchLinkEmbed?: (url: string) => Promise<LinkEmbedData | null>;
   onAiAssist?: (currentText: string) => void;
@@ -67,6 +80,10 @@ export function PageEditor({
   onPickIssue,
   onSearchIssues,
   onSearchMembers,
+  onSearchPages,
+  onPickPage,
+  onResolvePages,
+  initialPageLinks,
   onFetchLinkEmbed,
   onAiAssist,
   aiLabel,
@@ -79,17 +96,50 @@ export function PageEditor({
     upload: capabilities?.upload ?? Boolean(onUploadImage),
     searchIssues: capabilities?.searchIssues ?? Boolean(onSearchIssues),
     searchMembers: capabilities?.searchMembers ?? Boolean(onSearchMembers),
+    searchPages: capabilities?.searchPages ?? Boolean(onSearchPages),
     fetchLinkEmbed: capabilities?.fetchLinkEmbed ?? Boolean(onFetchLinkEmbed),
     ai: capabilities?.ai ?? Boolean(onAiAssist),
   });
   const [fullWidth, setFullWidth] = React.useState(false);
   const [linkOpen, setLinkOpen] = React.useState(false);
+  // Resolved page links: the server sends the saved ones, inserts resolve through onResolvePages.
+  const [pageTargets, setPageTargets] = React.useState<ReadonlyMap<string, PageLinkTarget>>(
+    () => new Map(Object.entries(initialPageLinks ?? {})),
+  );
+  const pageTargetsRef = React.useRef(pageTargets);
+  pageTargetsRef.current = pageTargets;
+  const pickPageRef = React.useRef(onPickPage);
+  pickPageRef.current = onPickPage;
+  const searchPagesRef = React.useRef(onSearchPages);
+  searchPagesRef.current = onSearchPages;
+
+  const pageLinkShortcut = React.useMemo(
+    () =>
+      Extension.create({
+        name: "pageLinkShortcut",
+        addKeyboardShortcuts() {
+          return {
+            // Only while the editor has focus; the global command palette owns Mod-k elsewhere.
+            "Mod-k": () => {
+              const pick = pickPageRef.current;
+              if (!pick) return false;
+              void pick().then((page) => {
+                if (page) insertPageLink(this.editor, page);
+              });
+              return true;
+            },
+          };
+        },
+      }),
+    [],
+  );
 
   const insertCommands = insertCommandsFor({
     capabilities: resolved,
     t: te,
     onUploadImage,
     onPickIssue,
+    onPickPage,
   });
 
   // The slash extension is created once; it reads the latest command list
@@ -115,6 +165,10 @@ export function PageEditor({
     () => createMentionSuggestion((query) => searchMembersRef.current?.(query) ?? Promise.resolve([])),
     [],
   );
+  const pageLinkExtension = React.useMemo(
+    () => createPageLinkSuggestion((query) => searchPagesRef.current?.(query) ?? Promise.resolve([])),
+    [],
+  );
   const editor = useWikiEditor({
     editable,
     content,
@@ -127,9 +181,46 @@ export function PageEditor({
       slashExtension,
       ...(can(resolved, "searchIssues") ? [issueExtension] : []),
       ...(can(resolved, "searchMembers") ? [mentionExtension] : []),
+      ...(featureEnabled(resolved, "pageLink") && onSearchPages ? [pageLinkExtension] : []),
+      ...(featureEnabled(resolved, "pageLink") && onPickPage ? [pageLinkShortcut] : []),
     ],
     capabilities: resolved,
   });
+
+  // Resolve links that arrived after the server render (inserted, pasted): one batched
+  // request for every unknown id, debounced so typing does not re-scan the document.
+  const requestedLinks = React.useRef(new Set<string>());
+  React.useEffect(() => {
+    if (!editor || !onResolvePages) return;
+    const resolveMissing = () => {
+      const ids = pageLinkIdsFromJson(editor.getJSON()).filter((id) => !pageTargetsRef.current.has(id) && !requestedLinks.current.has(id));
+      if (ids.length === 0) return;
+      for (const id of ids) requestedLinks.current.add(id);
+      void onResolvePages(ids.slice(0, 500))
+        .then((targets) => {
+          if (targets.length === 0) return;
+          setPageTargets((previous) => {
+            const next = new Map(previous);
+            for (const target of targets) next.set(target.pageId, target);
+            return next;
+          });
+        })
+        .catch(() => {
+          for (const id of ids) requestedLinks.current.delete(id);
+        });
+    };
+    let timer: number | undefined;
+    const resolveSoon = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(resolveMissing, 250);
+    };
+    resolveSoon();
+    editor.on("update", resolveSoon);
+    return () => {
+      window.clearTimeout(timer);
+      editor.off("update", resolveSoon);
+    };
+  }, [editor, onResolvePages]);
 
   if (!editor) {
     return (
@@ -160,10 +251,12 @@ export function PageEditor({
       />
 
       {/* Same frame as the published view, so the title and text start at the same x-position. */}
-      <WikiPageFrame fullWidth={fullWidth}>
-        {children}
-        <EditorContent editor={editor} aria-label={te("contentAria")} className="wiki-prose mt-2" />
-      </WikiPageFrame>
+      <PageLinkTargetsContext.Provider value={pageTargets}>
+        <WikiPageFrame fullWidth={fullWidth}>
+          {children}
+          <EditorContent editor={editor} aria-label={te("contentAria")} className="wiki-prose mt-2" />
+        </WikiPageFrame>
+      </PageLinkTargetsContext.Provider>
 
       <EditorBubbleMenu
         editor={editor}

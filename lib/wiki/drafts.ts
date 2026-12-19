@@ -13,6 +13,7 @@ import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import { type IssueRef, issueRefsFromJson, textFromJson } from "./content";
 import { mergeWikiDocs } from "./merge";
+import { syncPageBacklinks } from "./page-links";
 import type { PublishInput, SaveDraftInput } from "./schemas";
 import { loadSpace, pageWithSpace } from "./shared";
 import type { DraftListItem, DraftView, PublishResult } from "./types";
@@ -216,6 +217,7 @@ async function mergeAndCommit(
       await tx.delete(pageDrafts).where(and(eq(pageDrafts.pageId, page.id), eq(pageDrafts.userId, input.draftOwnerId)));
     }
     await syncIssueRefs(tx, workspaceId, page.id, issueRefsFromJson(content));
+    await syncPageBacklinks(tx, workspaceId, page.id, content);
     return committed.versionNumber;
   });
   await firePagePublished(workspaceId, { pageId: page.id, spaceKey, title: resolvedTitle, versionNumber });

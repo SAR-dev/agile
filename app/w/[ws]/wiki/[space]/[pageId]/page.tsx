@@ -6,9 +6,11 @@ import { listForPage } from "@/lib/attachments/list";
 import type { AttachmentView } from "@/lib/attachments/types";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
+import { pageLinkIdsFromJson } from "@/lib/wiki/content";
 import { listPageComments } from "@/lib/wiki/page-comments";
+import { listPageBacklinks, resolvePageLinks } from "@/lib/wiki/page-links";
 import { getPage } from "@/lib/wiki/read-model";
-import { renderWikiHtml } from "@/lib/wiki/render-html";
+import { pageLinkRenderMap, renderWikiHtml } from "@/lib/wiki/render-html";
 import { getSpace } from "@/lib/wiki/spaces";
 import type { PageCommentView } from "@/lib/wiki/types";
 import { pageWatchState } from "@/lib/wiki/watch";
@@ -29,12 +31,25 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => [] as PageCommentView[]),
     workspaceService.listMembers(ctx, ws).catch(() => []),
   ]);
-  const [nav, tc, locale, watch] = await Promise.all([
+  const [nav, tc, t, locale, watch, linkTargets, backlinks] = await Promise.all([
     getTranslations("nav"),
     getTranslations("common"),
+    getTranslations("wikiPage"),
     getLocale(),
     pageWatchState(ctx, workspace.id, space.key, page.id).catch(() => ({ watching: false, count: 0 })),
+    // Page links resolve in one batched, ACL-filtered query; backlinks are already filtered too.
+    resolvePageLinks(ctx, workspace.id, pageLinkIdsFromJson(page.contentJson)),
+    listPageBacklinks(ctx, workspace.id, space.key, page.id).catch(() => []),
   ]);
+  const pageLinks = pageLinkRenderMap(linkTargets, {
+    workspaceSlug: ws,
+    labels: {
+      restricted: t("pageLinkRestricted"),
+      deleted: t("pageLinkDeleted"),
+      missing: t("pageLinkMissing"),
+      archived: (title) => t("pageLinkArchived", { title }),
+    },
+  });
 
   const base = `/w/${ws}/wiki/${space.key}`;
   const breadcrumb = [
@@ -54,7 +69,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         pageId={page.id}
         breadcrumb={breadcrumb}
         title={page.title}
-        initialHtml={renderWikiHtml(page.contentJson)}
+        initialHtml={renderWikiHtml(page.contentJson, pageLinks)}
         version={page.versionNumber ?? 0}
         editor={page.editor?.name || tc("unknown")}
         updated={formatDate(page.updatedAt, locale)}
@@ -75,6 +90,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         members={members.map((member) => ({ id: member.id, name: member.name, email: member.email }))}
         hasDraft={page.hasDraft}
         relatedIssues={page.issues}
+        backlinks={backlinks}
         attachments={attachments.map((file) => ({
           id: file.id,
           name: file.name,

@@ -115,6 +115,12 @@ Decided for Phase 1a of `docs/wiki-redesign-plan.md`. Based on reading `componen
 - **Move targets load when the dialog opens.** `listMoveTargets` runs on open instead of shipping the full tree with every page view; the overview still uses `listTree` because it shows excerpts. This is the same data as the nav tree plus titles, ACL-filtered.
 - **One frame for view and edit.** `WikiPageFrame` reserves the 160px Outline rail (`WIKI_RAIL_WIDTH`) on every wiki page, even when empty (the editor), so the title sits at the same x-position in both. At a 1280px viewport the shell leaves about 1008px: 20 + 760 + 24 + 160 + 20 = 984. The mobile drawer uses the same tree component as the sidebar.
 
+## Wiki redesign: Phase 2 decisions
+
+- **A page link stores only the target id.** The title, href and access state are resolved at render time (`pageLink` node: `pageId` attr), so renames and moves never break a link and stored content never contains a title the reader may not see. Every document resolves in one batched, workspace-scoped query; the node is wiki-only (the comment validator rejects it).
+- **Backlinks are derived in the version transaction.** `page_backlinks` is rewritten from the committed content inside the same transaction that writes a version (publish and publish-draft share `mergeAndCommit`, restore, duplicate, importer), so history and the backlink index cannot disagree. Targets are re-checked against the workspace: an id from elsewhere inserts nothing, and self-links are skipped.
+- **Ctrl/Cmd+K belongs to the editor while it has focus.** The global command palette keeps the shortcut everywhere else; the palette listener now ignores an event the editor already handled (`defaultPrevented`). The picker is also reachable through `[[` and the insert menu.
+
 ## Scope notes
 
 A one-off Jira/Confluence importer is a migration rather than an integration (`lib/import`, `docs/runbook.md`). List pagination is not implemented in the UI (see the bounded 50-item window and 500-issue limit above).

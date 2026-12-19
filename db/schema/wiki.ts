@@ -271,3 +271,18 @@ export const pageTemplates = pgTable(
 // The plan calls these page_issue_refs / page_templates; these aliases match the agreed export contract.
 export const pageLinks = pageIssueRefs;
 export const templates = pageTemplates;
+
+/** One row per page-to-page link found in a published version; rewritten with every new version. */
+export const pageBacklinks = pgTable(
+  "page_backlinks",
+  {
+    sourcePageId: uuid("source_page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    targetPageId: uuid("target_page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.sourcePageId, t.targetPageId] }), index("page_backlinks_target_idx").on(t.targetPageId)],
+);

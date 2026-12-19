@@ -6,6 +6,7 @@ import { fetchLinkEmbed, type LinkEmbedData } from "@/lib/editor/link-embed";
 import { discardDraft, getDraft, listDrafts, publish, publishDraft, saveDraft } from "@/lib/wiki/drafts";
 import type { PagePermissionView } from "@/lib/wiki/page-acl";
 import { setPagePermissions } from "@/lib/wiki/page-acl";
+import { type LinkablePage, type PageLinkTarget, resolvePageLinks, searchPagesForLink } from "@/lib/wiki/page-links";
 import {
   archivePage,
   createPage,
@@ -215,6 +216,26 @@ export async function publishDraftAction(input: unknown): Promise<ActionResult<P
     const result = await publishDraft(ctx, data.workspaceId, data.spaceKey, data.pageId, data.authorId);
     refreshWorkspacePages();
     return result;
+  });
+}
+
+/* --------------------------------- page links --------------------------------- */
+
+/** Search pages the caller can link to (id, title and space key only). */
+export async function pageLinkSearchAction(input: unknown): Promise<ActionResult<LinkablePage[]>> {
+  return runAction(async () => {
+    const data = schemas.pageLinkSearchSchema.parse(input);
+    const ctx = await requireCtx();
+    return searchPagesForLink(ctx, data.workspaceId, data.query);
+  });
+}
+
+/** Resolve the page links of one document in a single batched, ACL-filtered query. */
+export async function pageLinkResolveAction(input: unknown): Promise<ActionResult<PageLinkTarget[]>> {
+  return runAction(async () => {
+    const data = schemas.pageLinkResolveSchema.parse(input);
+    const ctx = await requireCtx();
+    return [...(await resolvePageLinks(ctx, data.workspaceId, data.ids)).values()];
   });
 }
 

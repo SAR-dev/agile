@@ -9,6 +9,7 @@ import { avatarSrc } from "@/lib/profile/avatar";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
 import { textFromJson } from "./content";
+import { syncPageBacklinks } from "./page-links";
 import type { CreatePageInput, MovePageInput } from "./schemas";
 import { loadSpace, pageAccessOf, pageInSpace, pageWithSpace, spaceByKey, spaceResource } from "./shared";
 import type { PageNavNode, PageNavTree, PageNode } from "./types";
@@ -396,6 +397,7 @@ export async function duplicatePage(
             .update(pages)
             .set({ currentVersionId: version.id, contentText: textFromJson(current.contentJson) })
             .where(eq(pages.id, inserted.id));
+          await syncPageBacklinks(tx, workspaceId, inserted.id, current.contentJson);
         }
       }
     }

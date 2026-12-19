@@ -5,16 +5,19 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { getDraftAction } from "@/app/actions/wiki-pages";
+import { getDraftAction, pageLinkResolveAction } from "@/app/actions/wiki-pages";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ConflictBanner } from "@/components/wiki/conflict-banner";
 import type { IssueChipData } from "@/components/wiki/editor/issue-node";
 import { IssuePicker } from "@/components/wiki/editor/issue-picker";
+import { PagePicker } from "@/components/wiki/editor/page-picker";
 import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
 import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
+import { usePageSearch } from "@/components/wiki/editor/use-page-search";
 import type { PageCrumb } from "@/components/wiki/page-breadcrumb";
 import type { WikiTemplate } from "@/components/wiki/template-picker";
 import type { EditorJson } from "@/lib/issues/description";
+import type { LinkablePage, PageLinkTarget } from "@/lib/wiki/page-links";
 import { AiAssistSection } from "./ai-assist-section";
 import { EditorConfirmDialogs, InsertTemplateDialog, PublishDialog, SaveTemplateDialog } from "./editor-dialogs";
 import { EditorToolbar } from "./editor-toolbar";
@@ -50,6 +53,8 @@ type PageEditorClientProps = {
   }[];
   /** Save-as-template is owner-gated in the service; hide the action otherwise. */
   canSaveTemplate: boolean;
+  /** Resolved labels for the page links in the starting content, keyed by page id. */
+  initialPageLinks?: Record<string, PageLinkTarget>;
 };
 
 export function PageEditorClient(props: PageEditorClientProps) {
@@ -60,6 +65,14 @@ export function PageEditorClient(props: PageEditorClientProps) {
   const tc = useTranslations("common");
   const searchMembers = useMemberSearch(workspaceId);
   const searchIssues = useIssueSearch(workspaceId);
+  const searchPages = usePageSearch(workspaceId);
+  const resolvePages = React.useCallback(
+    async (ids: string[]): Promise<PageLinkTarget[]> => {
+      const result = await pageLinkResolveAction({ workspaceId, ids });
+      return result.ok ? result.data : [];
+    },
+    [workspaceId],
+  );
   const issuePickerResolve = React.useRef<((chip: IssueChipData | null) => void) | null>(null);
   const [issuePickerOpen, setIssuePickerOpen] = React.useState(false);
   const pickIssue = React.useCallback(
@@ -73,6 +86,20 @@ export function PageEditorClient(props: PageEditorClientProps) {
   const settleIssuePicker = (chip: IssueChipData | null) => {
     issuePickerResolve.current?.(chip);
     issuePickerResolve.current = null;
+  };
+  const pagePickerResolve = React.useRef<((page: LinkablePage | null) => void) | null>(null);
+  const [pagePickerOpen, setPagePickerOpen] = React.useState(false);
+  const pickPage = React.useCallback(
+    () =>
+      new Promise<LinkablePage | null>((resolve) => {
+        pagePickerResolve.current = resolve;
+        setPagePickerOpen(true);
+      }),
+    [],
+  );
+  const settlePagePicker = (page: LinkablePage | null) => {
+    pagePickerResolve.current?.(page);
+    pagePickerResolve.current = null;
   };
   const [aiDialog, setAiDialog] = React.useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
   const editorRef = React.useRef<Editor | null>(null);
@@ -143,6 +170,10 @@ export function PageEditorClient(props: PageEditorClientProps) {
         onPickIssue={pickIssue}
         onSearchIssues={searchIssues}
         onSearchMembers={searchMembers}
+        onPickPage={pickPage}
+        onSearchPages={searchPages}
+        onResolvePages={resolvePages}
+        initialPageLinks={props.initialPageLinks}
         onAiAssist={props.aiEnabled ? (currentText) => setAiDialog({ open: true, currentText }) : undefined}
         aiLabel={props.aiEnabled ? tai("summary.button") : undefined}
         title={title}
@@ -218,6 +249,15 @@ export function PageEditorClient(props: PageEditorClientProps) {
           if (!open) settleIssuePicker(null);
         }}
         onPick={settleIssuePicker}
+      />
+      <PagePicker
+        open={pagePickerOpen}
+        search={searchPages}
+        onOpenChange={(open) => {
+          setPagePickerOpen(open);
+          if (!open) settlePagePicker(null);
+        }}
+        onPick={settlePagePicker}
       />
       <AiAssistSection
         workspaceId={workspaceId}

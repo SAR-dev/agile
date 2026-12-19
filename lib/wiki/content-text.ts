@@ -16,6 +16,8 @@ function inlineText(node: JsonNode): string {
     const { projectKey, number } = node.attrs ?? {};
     return typeof projectKey === "string" && typeof number === "number" ? `${projectKey}-${number}` : "";
   }
+  // A page link stores only an id; its title is resolved at render time and is not diffed.
+  if (node.type === "pageLink") return "";
   return (node.content ?? []).map(inlineText).join("");
 }
 

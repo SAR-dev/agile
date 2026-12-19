@@ -23,6 +23,10 @@ type PageEditorPaneProps = {
   onPickIssue: React.ComponentProps<typeof PageEditor>["onPickIssue"];
   onSearchIssues: React.ComponentProps<typeof PageEditor>["onSearchIssues"];
   onSearchMembers: React.ComponentProps<typeof PageEditor>["onSearchMembers"];
+  onPickPage?: React.ComponentProps<typeof PageEditor>["onPickPage"];
+  onSearchPages?: React.ComponentProps<typeof PageEditor>["onSearchPages"];
+  onResolvePages?: React.ComponentProps<typeof PageEditor>["onResolvePages"];
+  initialPageLinks?: React.ComponentProps<typeof PageEditor>["initialPageLinks"];
   onAiAssist?: React.ComponentProps<typeof PageEditor>["onAiAssist"];
   aiLabel?: React.ComponentProps<typeof PageEditor>["aiLabel"];
   title: string;
@@ -46,6 +50,10 @@ export function PageEditorPane({
   onPickIssue,
   onSearchIssues,
   onSearchMembers,
+  onPickPage,
+  onSearchPages,
+  onResolvePages,
+  initialPageLinks,
   onAiAssist,
   aiLabel,
   title,
@@ -76,6 +84,10 @@ export function PageEditorPane({
       onPickIssue={onPickIssue}
       onSearchIssues={onSearchIssues}
       onSearchMembers={onSearchMembers}
+      onPickPage={onPickPage}
+      onSearchPages={onSearchPages}
+      onResolvePages={onResolvePages}
+      initialPageLinks={initialPageLinks}
       onFetchLinkEmbed={async (url) => {
         const result = await fetchLinkEmbedAction({ url });
         if (!result.ok) {

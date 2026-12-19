@@ -15,6 +15,7 @@ import { SafeHighlight } from "./highlight";
 import { IssueNode } from "./issue-node";
 import { LinkEmbedNode } from "./link-embed-node";
 import { MentionNodeBase } from "./mention-node-base";
+import { PageLinkNode } from "./page-link-node";
 import { Panel } from "./panel";
 import { SafeTableCell, SafeTableHeader, TablePasteGuard } from "./safe-table";
 import { SketchNode } from "./sketch-node";
@@ -44,6 +45,7 @@ export const contentExtensions: Extensions = [
   Panel,
   IssueNode,
   MentionNodeBase,
+  PageLinkNode,
   LinkEmbedNode,
   DiagramNode,
   SketchNode,
@@ -71,6 +73,7 @@ const COMMENT_EXCLUDED = new Set([
   "tablePasteGuard",
   "panel",
   "mention",
+  "pageLink",
   "linkEmbed",
   "diagram",
   "sketch",

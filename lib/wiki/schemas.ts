@@ -7,7 +7,8 @@ import { checkContentJson } from "@/lib/editor/validate-content";
  * the same structural checks as issue descriptions before they are stored.
  */
 export const wikiContentJsonSchema = z.record(z.string(), z.unknown()).superRefine((value, ctx) => {
-  const problem = checkContentJson(value, { label: "Page" });
+  // `pageLink` is wiki-only: issue descriptions and comments never allow it.
+  const problem = checkContentJson(value, { label: "Page", extraNodeTypes: ["pageLink"] });
   if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["contentJson"] });
 });
 
@@ -132,6 +133,10 @@ export const deleteTemplateSchema = scope.extend({ templateId: z.uuid() });
 export const createTemplateFromPageSchema = pageScope.extend(createTemplateFromPageFields.shape);
 export const issueBacklinksSchema = scope.extend({ issueId: z.uuid() });
 export const fetchLinkEmbedSchema = z.object({ url: z.string().trim().min(1).max(2048) });
+/** Page-link picker: one workspace, a free-text term (the service caps the length). */
+export const pageLinkSearchSchema = scope.extend({ query: z.string().max(200).default("") });
+/** Labels for page links already in a document, resolved in one batched call. */
+export const pageLinkResolveSchema = scope.extend({ ids: z.array(z.uuid()).min(1).max(500) });
 
 export type CreateSpaceInput = z.input<typeof createSpaceFields>;
 export type UpdateSpaceInput = z.input<typeof updateSpaceFields>;

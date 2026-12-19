@@ -12,6 +12,7 @@ import { SafeHighlight } from "./highlight";
 import { IssueNodeBase } from "./issue-node-base";
 import { LinkEmbedNodeBase } from "./link-embed-node-base";
 import { MentionNodeBase } from "./mention-node-base";
+import { PageLinkNodeBase } from "./page-link-node-base";
 import { Panel } from "./panel";
 import { SafeTableCell, SafeTableHeader } from "./safe-table";
 import { SketchNodeBase } from "./sketch-node-base";
@@ -37,6 +38,7 @@ export const contentExtensions: Extensions = [
   Panel,
   IssueNodeBase,
   MentionNodeBase,
+  PageLinkNodeBase,
   LinkEmbedNodeBase,
   DiagramNodeBase,
   SketchNodeBase,

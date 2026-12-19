@@ -3,6 +3,8 @@ import "server-only";
 import { generateHTML, type JSONContent } from "@tiptap/core";
 import { JSDOM } from "jsdom";
 import { contentExtensions } from "@/components/wiki/editor/content-extensions";
+import { PAGE_LINK_ID } from "./content";
+import type { PageLinkTarget } from "./page-links";
 import { sanitizeHtml } from "./sanitize-html";
 
 /**
@@ -17,8 +19,8 @@ import { sanitizeHtml } from "./sanitize-html";
  */
 let dom: JSDOM | null = null;
 
-function ensureDom(): void {
-  if (dom) return;
+function ensureDom(): JSDOM {
+  if (dom) return dom;
   dom = new JSDOM("");
   const globals = globalThis as Record<string, unknown>;
   globals.window = dom.window;
@@ -28,11 +30,70 @@ function ensureDom(): void {
   globals.Element = dom.window.Element;
   globals.HTMLElement = dom.window.HTMLElement;
   globals.NodeFilter = dom.window.NodeFilter;
+  return dom;
 }
 
-/** Sanitized HTML for a page's stored TipTap JSON ("" when there is no content). */
-export function renderWikiHtml(contentJson: Record<string, unknown> | null): string {
+/** A page link resolved for one viewer: the label to draw and, when readable, where it goes. */
+export type PageLinkRender = {
+  label: string;
+  state: "ok" | "archived" | "restricted" | "deleted" | "missing";
+  href?: string;
+};
+
+/**
+ * Turn raw resolutions into what the renderer and the editor draw: readable
+ * pages get their title and a link, everything else a neutral, localized
+ * label with no title and no href.
+ */
+export function pageLinkRenderMap(
+  targets: ReadonlyMap<string, PageLinkTarget>,
+  options: {
+    workspaceSlug: string;
+    labels: { restricted: string; deleted: string; missing: string; archived: (title: string) => string };
+  },
+): Map<string, PageLinkRender> {
+  const views = new Map<string, PageLinkRender>();
+  for (const [pageId, target] of targets) {
+    if (target.state === "ok") {
+      views.set(pageId, {
+        label: target.archived ? options.labels.archived(target.title) : target.title,
+        state: target.archived ? "archived" : "ok",
+        href: `/w/${options.workspaceSlug}/wiki/${target.spaceKey}/${pageId}`,
+      });
+      continue;
+    }
+    views.set(pageId, {
+      label:
+        target.state === "restricted"
+          ? options.labels.restricted
+          : target.state === "deleted"
+            ? options.labels.deleted
+            : options.labels.missing,
+      state: target.state,
+    });
+  }
+  return views;
+}
+
+/**
+ * Sanitized HTML for a page's stored TipTap JSON ("" when there is no content).
+ * `pageLinks` carries the batched resolution of every `pageLink` id in the
+ * document; ids without an entry render as a neutral, titleless anchor.
+ */
+export function renderWikiHtml(contentJson: Record<string, unknown> | null, pageLinks?: ReadonlyMap<string, PageLinkRender>): string {
   if (!contentJson) return "";
-  ensureDom();
-  return sanitizeHtml(generateHTML(contentJson as JSONContent, contentExtensions));
+  const doc = ensureDom().window.document;
+  const html = generateHTML(contentJson as JSONContent, contentExtensions);
+  if (!pageLinks || pageLinks.size === 0) return sanitizeHtml(html);
+
+  const container = doc.createElement("div");
+  container.innerHTML = html;
+  for (const anchor of Array.from(container.querySelectorAll("[data-page-link]"))) {
+    const pageId = anchor.getAttribute("data-page-id") ?? "";
+    const resolved = PAGE_LINK_ID.test(pageId) ? pageLinks.get(pageId) : undefined;
+    anchor.textContent = resolved?.label ?? "";
+    anchor.setAttribute("data-state", resolved?.state ?? "missing");
+    if (resolved?.href) anchor.setAttribute("href", resolved.href);
+  }
+  return sanitizeHtml(container.innerHTML);
 }

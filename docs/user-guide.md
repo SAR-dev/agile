@@ -395,6 +395,11 @@ For owners who connect other tools (all under **Settings**, owners only):
   on the issue.
 - Templates, starred spaces and archive/restore are available from the space
   and page menus.
+- **Page links**: type `[[`, press Ctrl/⌘+K inside the editor, or use
+  **+ Insert → Page link** to link another page. The link always shows the
+  target's current title (renames and moves keep it valid); a page you cannot
+  open shows a neutral "Restricted page" instead of its title. The linked page
+  lists its sources under **Linked from**.
 - **Issue chips**: insert a live link to an issue with `/` or the toolbar
   (search by key or title); it shows the current title and status, and turns
   muted when the issue is deleted or out of reach. Pasting a bare URL into a

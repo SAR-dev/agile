@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleDot, MessageSquareText, Plus } from "lucide-react";
+import { CircleDot, FileText, MessageSquareText, Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -67,6 +67,8 @@ type PageViewClientProps = {
   members: { id: string; name: string; email: string }[];
   hasDraft: boolean;
   relatedIssues: RelatedIssue[];
+  /** Pages linking to this one (already ACL-filtered server-side). */
+  backlinks: { id: string; title: string; spaceKey: string }[];
   attachments: PageAttachment[];
   comments: PageCommentView[];
   currentUserId: string;
@@ -102,6 +104,7 @@ export function PageViewClient(props: PageViewClientProps) {
     members,
     hasDraft,
     relatedIssues,
+    backlinks,
     attachments,
     comments,
     currentUserId,
@@ -360,6 +363,26 @@ export function PageViewClient(props: PageViewClientProps) {
               ) : null}
             </div>
           )}
+
+          {backlinks.length ? (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-base font-semibold">{t("linkedFrom")}</h2>
+              <ul className="flex flex-col gap-2">
+                {backlinks.map((backlink) => (
+                  <li key={backlink.id}>
+                    <Link
+                      href={`/w/${workspaceSlug}/wiki/${backlink.spaceKey}/${backlink.id}`}
+                      className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm hover:bg-accent"
+                    >
+                      <FileText className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate">{backlink.title}</span>
+                      <span className="text-xs text-muted-foreground">{backlink.spaceKey}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           <PageAttachments attachments={attachments} canEdit={canEdit} uploading={uploading} onAddFile={addAttachment} />
           {lightbox ? (

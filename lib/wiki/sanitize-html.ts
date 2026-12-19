@@ -92,6 +92,22 @@ function isSafeUrl(value: string): boolean {
 
 function sanitizeElement(element: Element, document: Document): void {
   const tag = element.tagName.toLowerCase();
+  if (tag === "a" && element.hasAttribute("data-page-link")) {
+    // Page links: only a well-formed target id survives, and the href the resolver
+    // wrote must stay a same-site wiki path. The visible label is plain text.
+    if (!ATTACHMENT_ID.test(element.getAttribute("data-page-id") ?? "")) {
+      sanitizeElementChildren(element, document);
+      element.replaceWith(...Array.from(element.childNodes));
+      return;
+    }
+    element.setAttribute("class", "wiki-page-link");
+    if (!/^\/w\/[^/]+\/wiki\/[^/]+\/[0-9a-fA-F-]{36}$/.test(element.getAttribute("href") ?? "")) element.removeAttribute("href");
+    const state = element.getAttribute("data-state");
+    if (!["ok", "archived", "restricted", "deleted", "missing"].includes(state ?? "")) element.removeAttribute("data-state");
+    keepOnlyAttributes(element, ["class", "data-page-link", "data-page-id", "data-state", "href"]);
+    sanitizeElementChildren(element, document);
+    return;
+  }
   if (tag === "mark") {
     // Highlight: keep one color, from data-color or the style, re-emitted as hex.
     // TipTap writes rgb() plus `color: inherit`, which must not be trusted verbatim.

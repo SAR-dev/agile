@@ -59,7 +59,7 @@ Acceptance: one left rail on every wiki route; mobile drawer lists pages; readin
 **2a. `pageLink` node and picker**
 
 - New TipTap node `pageLink` with attrs `{ pageId }`. The label is resolved by id at render time, so renames and moves never break links.
-- Picker on Ctrl/Cmd+K and a `[[` trigger, searching pages the user can view in the workspace. Works on mobile.
+- Picker on `[[`, a toolbar entry and Ctrl/Cmd+K while the editor is focused (the global command palette keeps Ctrl/Cmd+K elsewhere), searching pages the user can view in the workspace. Works on mobile.
 - Rendering is access-aware. Resolve all targets of a document in one batched, workspace-scoped query filtered through `page-acl.ts`. No access: neutral "Restricted page" with no title. Deleted: "Deleted page". Archived: title with an archived marker. Never one query per node.
 - Never trust the id: an id from another workspace resolves to nothing and creates no backlink.
 - Touch points: `components/wiki/editor/extensions.ts`, `content-extensions.ts`, `lib/editor/validate-content.ts`, the sanitizer, `lib/wiki/render-html.ts`, `lib/wiki/content.ts`, `content-text.ts` (index nothing for a link), print view, diff viewer, and `lib/comments/rich-text.ts` (comments do not get `pageLink`; assert the validator rejects it there).

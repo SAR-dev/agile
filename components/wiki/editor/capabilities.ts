@@ -12,7 +12,7 @@
 export type EditorPreset = "full" | "comment";
 
 /** Host-provided actions. A missing capability hides the control, it never blocks the schema. */
-export type EditorCapability = "upload" | "searchIssues" | "searchMembers" | "fetchLinkEmbed" | "ai";
+export type EditorCapability = "upload" | "searchIssues" | "searchMembers" | "searchPages" | "fetchLinkEmbed" | "ai";
 
 export type EditorCapabilities = { preset: EditorPreset } & Record<EditorCapability, boolean>;
 
@@ -42,6 +42,7 @@ export type EditorFeature =
   | "diagram"
   | "sketch"
   | "issueChip"
+  | "pageLink"
   | "mention"
   | "emoji"
   | "slashMenu"
@@ -76,6 +77,7 @@ const FEATURES_BY_PRESET: Record<EditorPreset, readonly EditorFeature[]> = {
     "diagram",
     "sketch",
     "issueChip",
+    "pageLink",
     "mention",
     "emoji",
     "slashMenu",
@@ -110,6 +112,7 @@ const FEATURE_CAPABILITY: Partial<Record<EditorFeature, EditorCapability>> = {
   diagram: "upload",
   sketch: "upload",
   issueChip: "searchIssues",
+  pageLink: "searchPages",
   mention: "searchMembers",
   linkEmbed: "fetchLinkEmbed",
   aiDraft: "ai",
@@ -126,6 +129,7 @@ export function resolveCapabilities(input: Partial<EditorCapabilities> & { prese
     upload: input.upload ?? false,
     searchIssues: input.searchIssues ?? false,
     searchMembers: input.searchMembers ?? false,
+    searchPages: input.searchPages ?? false,
     fetchLinkEmbed: input.fetchLinkEmbed ?? false,
     ai: input.ai ?? false,
   };
