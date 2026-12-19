@@ -9,6 +9,7 @@ describe("resolveCapabilities", () => {
       upload: false,
       searchIssues: false,
       searchMembers: false,
+      searchPages: false,
       fetchLinkEmbed: false,
       ai: false,
     });
@@ -38,7 +39,15 @@ describe("can", () => {
 
 describe("featureEnabled", () => {
   const host = (overrides: Partial<EditorCapabilities> = {}) =>
-    resolveCapabilities({ upload: true, searchIssues: true, searchMembers: true, fetchLinkEmbed: true, ai: true, ...overrides });
+    resolveCapabilities({
+      upload: true,
+      searchIssues: true,
+      searchMembers: true,
+      searchPages: true,
+      fetchLinkEmbed: true,
+      ai: true,
+      ...overrides,
+    });
 
   it("offers the full set on the full preset when the host supports it", () => {
     for (const feature of [
@@ -98,12 +107,14 @@ describe("featureEnabled", () => {
     }
   });
 
-  it("gates issue chips, mentions, link embeds and the AI draft on their capabilities", () => {
+  it("gates issue chips, page links, mentions, link embeds and the AI draft on their capabilities", () => {
     expect(featureEnabled(host({ searchIssues: false }), "issueChip")).toBe(false);
+    expect(featureEnabled(host({ searchPages: false }), "pageLink")).toBe(false);
     expect(featureEnabled(host({ searchMembers: false }), "mention")).toBe(false);
     expect(featureEnabled(host({ fetchLinkEmbed: false }), "linkEmbed")).toBe(false);
     expect(featureEnabled(host({ ai: false }), "aiDraft")).toBe(false);
     expect(featureEnabled(host(), "issueChip")).toBe(true);
+    expect(featureEnabled(host(), "pageLink")).toBe(true);
     expect(featureEnabled(host(), "mention")).toBe(true);
   });
 
