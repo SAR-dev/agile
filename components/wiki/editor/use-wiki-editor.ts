@@ -87,6 +87,9 @@ export function useWikiEditor({
   const editor: Editor | null = useEditor(
     {
       editable,
+      // The editor only ever renders in the browser (the shell hydrates first);
+      // rendering it on the server makes TipTap warn about hydration mismatches.
+      immediatelyRender: false,
       extensions: [...editorExtensions(placeholder ?? te("placeholder")), DiagramStorageExtension, ...(extraExtensionsRef.current ?? [])],
       content: content ?? "",
       editorProps: {

@@ -2,14 +2,20 @@
 
 import { type Editor, type NodeViewProps, NodeViewWrapper, ReactNodeViewRenderer, useEditorState } from "@tiptap/react";
 import { Video } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { ScreenRecordButton } from "@/components/issues/screen-recorder";
-import { VideoBlock } from "@/components/issues/video-block";
 import { attachmentDownloadUrl, attachmentIdFromDownloadUrl, forceDownloadUrl } from "@/lib/attachments/urls";
 import { ToolButton } from "./tool-button";
 import { type VideoAttrs, VideoNodeBase } from "./video-node-base";
+
+// @vidstack/react (inside both) reads window.requestAnimationFrame while evaluating; they
+// only render inside the browser-created editor, so keep them out of the server bundle.
+const VideoBlock = dynamic(() => import("@/components/issues/video-block").then((mod) => mod.VideoBlock), { ssr: false });
+const ScreenRecordButton = dynamic(() => import("@/components/issues/screen-recorder").then((mod) => mod.ScreenRecordButton), {
+  ssr: false,
+});
 
 export type { VideoAttrs };
 

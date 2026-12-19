@@ -2,14 +2,18 @@
 
 import { type Editor, type NodeViewProps, NodeViewWrapper, ReactNodeViewRenderer, useEditorState } from "@tiptap/react";
 import { Music } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { AudioBlock } from "@/components/issues/audio-block";
 import { AudioRecordButton } from "@/components/issues/audio-recorder";
 import { attachmentDownloadUrl, attachmentIdFromDownloadUrl, forceDownloadUrl } from "@/lib/attachments/urls";
 import { type AudioAttrs, AudioNodeBase } from "./audio-node-base";
 import { ToolButton } from "./tool-button";
+
+// @vidstack/react reads window.requestAnimationFrame while evaluating; the block only
+// renders inside the browser-created editor, so keep it out of the server bundle.
+const AudioBlock = dynamic(() => import("@/components/issues/audio-block").then((mod) => mod.AudioBlock), { ssr: false });
 
 export type { AudioAttrs };
 
