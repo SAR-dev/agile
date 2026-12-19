@@ -34,7 +34,8 @@ export default async function MeetingsPage({ params, searchParams }: Props) {
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
   const [nav] = await Promise.all([getTranslations("nav")]);
 
-  const todayIso = todayISO(await getUserTimeZone(ctx.userId));
+  const timeZone = await getUserTimeZone(ctx.userId);
+  const todayIso = todayISO(timeZone);
   // Search and kind filter are applied in the database so both scopes and paging stay consistent.
   const filters = { query: search || undefined, kind, includeArchived: showArchived };
   const [upcoming, past, spaces] = await Promise.all([
@@ -61,6 +62,8 @@ export default async function MeetingsPage({ params, searchParams }: Props) {
           spaces={editableSpaces}
           canCreate={canCreate}
           showArchived={showArchived}
+          today={todayIso}
+          timeZone={timeZone}
           search={search}
           kind={kind}
         />

@@ -298,7 +298,7 @@ Workspaces and projects adapt without code changes:
   time, type, live-link and attachment marks, attendees and action-item
   progress; past meetings stay behind **Load more**. The search box and type
   filters run on the server, so they cover the whole list rather than the loaded
-  rows, and **Show archived** stays. The meeting page is a reading view: a
+  rows, and **Show archived** stays. When nothing matches, **Clear filters** resets them. Times and day groups follow your saved time zone. The meeting page is a reading view: a
   time-state label (Upcoming, Today, Past, Archived), a **Join** button named
   after the provider detected from the link (Zoom, Google Meet, Microsoft Teams),
   archive/restore under the **…** menu, and **Copy invite details**. Attendees

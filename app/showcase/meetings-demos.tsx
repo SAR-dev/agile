@@ -1,117 +1,173 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { MeetingAttendeesCard } from "@/components/meetings/meeting-attendees-card";
+import { emptyMeetingFormValues, MeetingForm } from "@/components/meetings/meeting-form";
+import { MeetingRow } from "@/components/meetings/meeting-list-row";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import type { AttachmentView } from "@/lib/attachments/types";
+import { formatDate, todayISO } from "@/lib/format/date";
+import { groupMeetingsByDay } from "@/lib/meetings/group";
+import { MEETING_KINDS, type MeetingKind } from "@/lib/meetings/types";
+import { cn } from "@/lib/utils";
 import { DEMO_PEOPLE } from "./demo-issue-data";
+import { type DemoMeeting, demoMeetings } from "./meetings-demo-data";
+import { MeetingAttachmentsDemo, MeetingDetail } from "./meetings-demos-extra";
 import { Section } from "./section";
 
-type ActionItem = { id: string; label: string; createdKey?: string; assignee?: string; due?: string };
-type Meeting = {
-  id: string;
-  title: string;
-  dateLabel: string;
-  attendees: string[];
-  agendaTitle: string;
-  agenda: string[];
-  outcomes: string[];
-  actionItems: ActionItem[];
-};
+const CHIP = "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40";
 
-const INITIAL_MEETINGS: Meeting[] = [
-  {
-    id: "m1",
-    title: "Sprint planning",
-    dateLabel: "2026-12-16 · 10:00",
-    attendees: ["Rafi Sayed", "Ana Novak", "Kenji Tanaka"],
-    agendaTitle: "Sprint 24 planning",
-    agenda: ["Review the login redirect loop (ENG-42)", "Agree owners for onboarding copy"],
-    outcomes: ["ENG-42 moves to Ana this sprint", "Onboarding copy ships with v1.3"],
-    actionItems: [
-      { id: "a1", label: "Draft migration notes for the session fix", assignee: "Ana Novak", due: "2026-12-20" },
-      { id: "a2", label: "Book design review for onboarding", createdKey: "ENG-106" },
-    ],
-  },
-  {
-    id: "m2",
-    title: "Release check-in",
-    dateLabel: "2026-12-12 · 15:00",
-    attendees: ["Ana Novak", "Kenji Tanaka"],
-    agendaTitle: "v1.3 release notes",
-    agenda: ["Confirm the highlight list", "Tag the release candidate"],
-    outcomes: [],
-    actionItems: [{ id: "a3", label: "Write the v1.3 announcement post" }],
-  },
-];
+/** The list page's rows, grouping, search, kind chips and archived toggle, filtering fixtures locally. */
+function MeetingListDemo({
+  meetings,
+  today,
+  selectedId,
+  onSelect,
+}: {
+  meetings: DemoMeeting[];
+  today: string;
+  selectedId: string;
+  onSelect: (id: string) => void;
+}) {
+  const t = useTranslations("meetings");
+  const locale = useLocale();
+  const [query, setQuery] = React.useState("");
+  const [kind, setKind] = React.useState<MeetingKind | null>(null);
+  const [archived, setArchived] = React.useState(false);
 
-const DEMO_UPLOADER = { id: "demo-rafi", name: "Rafi Sayed" };
-const DEMO_SAMPLE_IMAGE = "/showcase/sample-upload.svg";
+  const visible = meetings.filter(
+    (m) => (archived || !m.archivedAt) && (!kind || m.kind === kind) && m.title.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const upcoming = visible.filter((m) => m.meetingDate >= today);
+  const past = visible.filter((m) => m.meetingDate < today).reverse();
+  const groups = groupMeetingsByDay(upcoming, today, {
+    today: t("dateToday"),
+    tomorrow: t("tomorrow"),
+    date: (iso) => formatDate(iso, locale, "UTC"),
+  });
 
-/** Files already on the meeting: a whiteboard photo and a document. */
-const _INITIAL_MEETING_FILES: AttachmentView[] = [
-  {
-    id: "mf1",
-    name: "whiteboard.png",
-    sizeBytes: 184320,
-    mimeType: "image/png",
-    kind: "image",
-    downloadUrl: DEMO_SAMPLE_IMAGE,
-    previewUrl: DEMO_SAMPLE_IMAGE,
-    uploadedBy: DEMO_UPLOADER,
-    createdAt: "2026-12-16T10:30:00.000Z",
-  },
-  {
-    id: "mf2",
-    name: "meeting-notes.pdf",
-    sizeBytes: 57344,
-    mimeType: "application/pdf",
-    kind: "file",
-    downloadUrl: "#",
-    uploadedBy: DEMO_UPLOADER,
-    createdAt: "2026-12-16T10:45:00.000Z",
-  },
-];
+  const list = (items: DemoMeeting[]) => (
+    <ul className="divide-y divide-border rounded-lg border border-border bg-card" data-slot="meeting-list">
+      {items.map((meeting) => (
+        <MeetingRow
+          key={meeting.id}
+          meeting={meeting}
+          href={`#${meeting.id}`}
+          locale={locale}
+          timeZone="UTC"
+          t={t}
+          onNavigate={() => onSelect(meeting.id)}
+          selected={meeting.id === selectedId}
+        />
+      ))}
+    </ul>
+  );
+  const heading = "text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
 
-/** The attachments card with local state: one for people who can edit, one read-only (viewers and archived meetings). */
-import { MeetingAttachmentsDemo, MeetingDetail } from "./meetings-demos-extra";
+  return (
+    <div className="flex flex-col gap-3" data-slot="meetings-list-demo">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          type="search"
+          className="w-full sm:w-56"
+          value={query}
+          placeholder={t("searchPlaceholder")}
+          aria-label={t("searchPlaceholder")}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <div className="flex flex-wrap items-center gap-1">
+          {MEETING_KINDS.map((entry) => (
+            <button
+              key={entry}
+              type="button"
+              aria-pressed={kind === entry}
+              onClick={() => setKind(kind === entry ? null : entry)}
+              className={cn(CHIP, kind === entry ? "bg-primary-subtle font-medium text-primary-strong" : "text-muted-foreground")}
+            >
+              {t(`kind.${entry}`)}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          aria-pressed={archived}
+          onClick={() => setArchived(!archived)}
+          className={cn(CHIP, archived ? "bg-primary-subtle font-medium text-primary-strong" : "text-muted-foreground")}
+        >
+          {t("showArchived")}
+        </button>
+      </div>
+      {visible.length === 0 ? (
+        <EmptyState
+          title={t("noMatches")}
+          action={
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setQuery("");
+                setKind(null);
+              }}
+            >
+              {t("clearFilters")}
+            </Button>
+          }
+        />
+      ) : (
+        <>
+          {groups.map((group) => (
+            <section key={group.key} aria-label={group.label} className="flex flex-col gap-2">
+              <h3 className={heading}>{group.label}</h3>
+              {list(group.items)}
+            </section>
+          ))}
+          {past.length > 0 ? (
+            <section aria-label={t("past")} className="flex flex-col gap-2">
+              <h3 className={heading}>{t("past")}</h3>
+              {list(past)}
+            </section>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
 
-const OLDER_MEETINGS: Meeting[] = [
-  {
-    id: "m0a",
-    title: "Retro",
-    dateLabel: "2026-12-05 · 16:00",
-    attendees: ["Ana Novak", "Kenji Tanaka"],
-    agendaTitle: "Sprint 23 retro",
-    agenda: ["What went well", "What to change"],
-    outcomes: [],
-    actionItems: [],
-  },
-  {
-    id: "m0b",
-    title: "Backlog grooming",
-    dateLabel: "2026-12-01 · 11:00",
-    attendees: ["Rafi Sayed", "Ana Novak"],
-    agendaTitle: "Backlog grooming",
-    agenda: ["Re-rank the top ten"],
-    outcomes: [],
-    actionItems: [],
-  },
-];
+/** The real create form, with its submit turned into a toast. */
+function MeetingFormDemo({ today }: { today: string }) {
+  const t = useTranslations("showcase.wikiExtra");
+  return (
+    <MeetingForm
+      idPrefix="showcase-meeting"
+      mode="create"
+      initial={emptyMeetingFormValues("DOCS", today)}
+      members={DEMO_PEOPLE}
+      spaces={[
+        { key: "DOCS", name: "Docs" },
+        { key: "ENG", name: "Engineering" },
+      ]}
+      busy={false}
+      submitLabel={t("meetingCreate")}
+      onSubmit={(values) => {
+        toast.success(t("meetingCreated"), { description: values.title });
+      }}
+    />
+  );
+}
 
 export function MeetingsShowcase() {
   const t = useTranslations("showcase.wikiExtra");
-  const [meetings, setMeetings] = React.useState<Meeting[]>(INITIAL_MEETINGS);
+  // Fixtures are dated from the browser's today, so they are built after mount (never during SSR).
+  const [today, setToday] = React.useState<string | null>(null);
+  React.useEffect(() => setToday(todayISO()), []);
+  const [meetings, setMeetings] = React.useState<DemoMeeting[]>([]);
+  React.useEffect(() => {
+    if (today) setMeetings(demoMeetings(today));
+  }, [today]);
   const [selectedId, setSelectedId] = React.useState("m1");
-  const [createOpen, setCreateOpen] = React.useState(false);
-  const [newTitle, setNewTitle] = React.useState("");
-  const [newDate, setNewDate] = React.useState("");
-  const [olderLoaded, setOlderLoaded] = React.useState(false);
   const [demoAttendees, setDemoAttendees] = React.useState<string[]>(["u1", "u2"]);
   const nextNumber = React.useRef(107);
 
@@ -127,108 +183,30 @@ export function MeetingsShowcase() {
       ),
     );
   };
-  const createMeeting = () => {
-    if (!newTitle.trim() || !newDate.trim()) return;
-    const meeting: Meeting = {
-      id: `m-${meetings.length + 1}`,
-      title: newTitle.trim(),
-      dateLabel: newDate.trim(),
-      attendees: DEMO_PEOPLE.slice(0, 3).map((p) => p.name),
-      agendaTitle: newTitle.trim(),
-      agenda: [],
-      outcomes: [],
-      actionItems: [],
-    };
-    setMeetings((current) => [meeting, ...current]);
-    setSelectedId(meeting.id);
-    setNewTitle("");
-    setNewDate("");
-    setCreateOpen(false);
-    toast.success(t("meetingCreated"));
-  };
+  const caption = "text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 
   return (
     <Section title={t("sectionMeetings")} nav={t("sectionMeetingsNav")} group="home">
-      <div className="grid max-w-2xl gap-3">
-        <div className="flex items-center gap-2">
-          <span className="flex-1" />
-          <Button type="button" variant="secondary" size="sm" onClick={() => setCreateOpen(true)}>
-            {t("meetingsNew")}
-          </Button>
-        </div>
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card" data-slot="meeting-list">
-          {meetings.map((meeting) => (
-            <li key={meeting.id}>
-              <button
-                type="button"
-                aria-current={meeting.id === selected?.id ? "true" : undefined}
-                onClick={() => setSelectedId(meeting.id)}
-                className="flex min-h-9 w-full items-center gap-2 px-3 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">{meeting.title}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{meeting.dateLabel}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  <span className="sr-only">{t("meetingAttendees")}: </span>
-                  {meeting.attendees.length}
-                  {" · "}
-                  <span className="sr-only">{t("meetingActionItems")}: </span>
-                  {meeting.actionItems.length}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {olderLoaded ? null : (
-          <div className="flex justify-center">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setMeetings((current) => [...current, ...OLDER_MEETINGS]);
-                setOlderLoaded(true);
-              }}
-            >
-              {t("meetingsLoadMore")}
-            </Button>
+      {today === null ? null : (
+        <div className="grid max-w-4xl gap-6">
+          <div className="grid gap-1.5">
+            <p className={caption}>{t("meetingListDemo")}</p>
+            <MeetingListDemo meetings={meetings} today={today} selectedId={selected?.id ?? ""} onSelect={setSelectedId} />
           </div>
-        )}
-        {selected ? <MeetingDetail meeting={selected} onCreateActionItem={createActionItem} /> : null}
-        <MeetingAttendeesCard members={DEMO_PEOPLE} selectedIds={demoAttendees} onChange={setDemoAttendees} className="max-w-xs" />
-        <MeetingAttachmentsDemo />
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-          <DialogContent data-slot="meeting-create-dialog">
-            <DialogHeader>
-              <DialogTitle>{t("meetingsNew")}</DialogTitle>
-              <DialogDescription>{t("sectionMeetings")}</DialogDescription>
-            </DialogHeader>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                createMeeting();
-              }}
-              className="flex flex-col gap-3"
-            >
-              <div className="grid gap-1.5">
-                <Label htmlFor="meeting-title">{t("meetingTitle")}</Label>
-                <Input id="meeting-title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} required />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="meeting-date">{t("meetingDate")}</Label>
-                <Input id="meeting-date" value={newDate} onChange={(e) => setNewDate(e.target.value)} required />
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>
-                  {t("meetingCancel")}
-                </Button>
-                <Button type="submit" disabled={!newTitle.trim() || !newDate.trim()}>
-                  {t("meetingCreate")}
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-      </div>
+          {selected ? (
+            <div className="grid gap-1.5">
+              <p className={caption}>{t("meetingDetailDemo")}</p>
+              <MeetingDetail meeting={selected} onCreateActionItem={createActionItem} />
+            </div>
+          ) : null}
+          <div className="grid gap-1.5">
+            <p className={caption}>{t("meetingFormDemo")}</p>
+            <MeetingFormDemo today={today} />
+          </div>
+          <MeetingAttendeesCard members={DEMO_PEOPLE} selectedIds={demoAttendees} onChange={setDemoAttendees} className="max-w-xs" />
+          <MeetingAttachmentsDemo />
+        </div>
+      )}
     </Section>
   );
 }

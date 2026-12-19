@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { formatDate } from "@/lib/format/date";
+import { groupMeetingsByDay } from "@/lib/meetings/group";
 import { MEETING_KINDS, type MeetingKind, type MeetingListItemView, type MeetingListPage, type MeetingScope } from "@/lib/meetings/types";
 import { cn } from "@/lib/utils";
 import { MeetingRow } from "./meeting-list-row";
@@ -28,6 +29,10 @@ type Props = {
   /** Server-applied filters, kept in the URL and on Load more. */
   search?: string;
   kind?: MeetingKind;
+  /** Today in the viewer's saved time zone (`YYYY-MM-DD`), so grouping matches the server's upcoming/past split. */
+  today?: string;
+  /** The viewer's saved time zone, for the time column. */
+  timeZone?: string;
 };
 
 const dayKey = (date: Date) =>
@@ -45,6 +50,8 @@ export function MeetingsClient({
   showArchived = false,
   search = "",
   kind,
+  today: todayProp,
+  timeZone,
 }: Props) {
   const t = useTranslations("meetings");
   const locale = useLocale();
@@ -52,27 +59,33 @@ export function MeetingsClient({
   const [lists, setLists] = React.useState({ upcoming: firstUpcoming, past: firstPast });
   const [loadingScope, setLoadingScope] = React.useState<MeetingScope | null>(null);
   const [query, setQuery] = React.useState(search);
+  const [filtering, startFiltering] = React.useTransition();
 
   // A server refresh (for example after creating a meeting) brings new first pages.
   React.useEffect(() => {
     setLists({ upcoming: firstUpcoming, past: firstPast });
   }, [firstUpcoming, firstPast]);
+  // Back/forward and "Clear filters" change the URL under the input.
+  React.useEffect(() => setQuery(search), [search]);
 
   const listUrl = `/w/${ws}/p/${projectKey}/meetings`;
-  const filterParams = (next: { q?: string; kind?: MeetingKind; archived?: boolean }) => {
+  type Filters = { q?: string; kind?: MeetingKind | null; archived?: boolean };
+  const filterParams = (next: Filters) => {
     const params = new URLSearchParams();
     const q = (next.q ?? query).trim();
-    const nextKind = next.kind ?? kind;
+    // `null` clears the kind; `undefined` keeps it (so changing the search never drops the chip).
+    const nextKind = next.kind === null ? undefined : (next.kind ?? kind);
     const nextArchived = next.archived ?? showArchived;
     if (q) params.set("q", q);
     if (nextKind) params.set("kind", nextKind);
     if (nextArchived) params.set("archived", "1");
     return params.toString();
   };
-  const applyFilters = (next: { q?: string; kind?: MeetingKind; archived?: boolean }) => {
+  const applyFilters = (next: Filters) => {
     const qs = filterParams(next);
-    router.push(`${listUrl}${qs ? `?${qs}` : ""}`);
+    startFiltering(() => router.push(`${listUrl}${qs ? `?${qs}` : ""}`));
   };
+  const filtered = Boolean(search || kind);
 
   const loadMore = async (scope: MeetingScope) => {
     const cursor = lists[scope].nextCursor;
@@ -110,7 +123,14 @@ export function MeetingsClient({
   const list = (items: MeetingListItemView[]) => (
     <ul className="divide-y divide-border rounded-lg border border-border bg-card" data-slot="meeting-list">
       {items.map((meeting) => (
-        <MeetingRow key={meeting.id} meeting={meeting} href={`/w/${ws}/p/${projectKey}/meetings/${meeting.id}`} locale={locale} t={t} />
+        <MeetingRow
+          key={meeting.id}
+          meeting={meeting}
+          href={`/w/${ws}/p/${projectKey}/meetings/${meeting.id}`}
+          locale={locale}
+          timeZone={timeZone}
+          t={t}
+        />
       ))}
     </ul>
   );
@@ -132,30 +152,20 @@ export function MeetingsClient({
     ) : null;
 
   // Upcoming is grouped by day: Today, Tomorrow, then the date.
-  const today = dayKey(new Date());
-  const tomorrowDate = new Date();
-  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-  const tomorrow = dayKey(tomorrowDate);
-  const groups: { label: string; items: MeetingListItemView[] }[] = [];
-  for (const meeting of lists.upcoming.items) {
-    const label =
-      meeting.meetingDate === today
-        ? t("dateToday")
-        : meeting.meetingDate === tomorrow
-          ? t("tomorrow")
-          : formatDate(meeting.meetingDate, locale);
-    const last = groups.at(-1);
-    if (last?.label === label) last.items.push(meeting);
-    else groups.push({ label, items: [meeting] });
-  }
+  const today = todayProp ?? dayKey(new Date());
+  const groups = groupMeetingsByDay(lists.upcoming.items, today, {
+    today: t("dateToday"),
+    tomorrow: t("tomorrow"),
+    date: (iso) => formatDate(iso, locale, "UTC"),
+  });
 
   const empty = lists.upcoming.items.length === 0 && lists.past.items.length === 0;
 
   return (
-    <div className="flex flex-col gap-3" data-slot="meetings-list-page">
+    <div className="flex flex-col gap-3" data-slot="meetings-list-page" aria-busy={filtering || undefined}>
       <div className="flex flex-wrap items-center gap-2">
         <form
-          className="w-56"
+          className="w-full sm:w-56"
           onSubmit={(event) => {
             event.preventDefault();
             applyFilters({ q: query });
@@ -175,7 +185,7 @@ export function MeetingsClient({
               key={entry}
               type="button"
               aria-pressed={kind === entry}
-              onClick={() => applyFilters({ kind: kind === entry ? undefined : entry })}
+              onClick={() => applyFilters({ kind: kind === entry ? null : entry })}
               className={cn(
                 "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
                 kind === entry ? "bg-primary-subtle font-medium text-primary-strong" : "text-muted-foreground",
@@ -213,9 +223,13 @@ export function MeetingsClient({
 
       {empty ? (
         <EmptyState
-          title={t("empty")}
+          title={filtered ? t("noMatches") : t("empty")}
           action={
-            canCreate && spaces.length > 0 ? (
+            filtered ? (
+              <Button type="button" variant="secondary" onClick={() => applyFilters({ q: "", kind: null })}>
+                {t("clearFilters")}
+              </Button>
+            ) : canCreate && spaces.length > 0 ? (
               <Button asChild>
                 <Link href={`${listUrl}/new`}>{t("new")}</Link>
               </Button>
@@ -227,7 +241,7 @@ export function MeetingsClient({
           {groups.length > 0 ? (
             <section aria-label={t("upcoming")} className="flex flex-col gap-3">
               {groups.map((group) => (
-                <div key={group.label} className="flex flex-col gap-2">
+                <div key={group.key} className="flex flex-col gap-2">
                   <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{group.label}</h3>
                   {list(group.items)}
                 </div>

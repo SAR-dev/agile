@@ -19,4 +19,12 @@ describe("meetingTimeState", () => {
   it("lets an archived meeting win over the date", () => {
     expect(meetingTimeState({ meetingDate: "2026-12-19", startsAt: null, archivedAt: "2026-12-18T00:00:00Z" }, now)).toBe("archived");
   });
+
+  it("decides the day in the given time zone, not the runtime's", () => {
+    // 2026-12-19 20:00Z is already the 20th in Tokyo and still the 19th in Los Angeles.
+    const instant = new Date("2026-12-19T20:00:00Z");
+    const meeting = { meetingDate: "2026-12-20", startsAt: null, archivedAt: null };
+    expect(meetingTimeState(meeting, instant, "Asia/Tokyo")).toBe("today");
+    expect(meetingTimeState(meeting, instant, "America/Los_Angeles")).toBe("upcoming");
+  });
 });

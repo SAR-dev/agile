@@ -4,6 +4,7 @@ import { Paperclip, Video } from "lucide-react";
 import Link from "next/link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Lozenge } from "@/components/ui/lozenge";
+import { formatTimeOfDay } from "@/lib/format/date";
 import type { MeetingListItemView } from "@/lib/meetings/types";
 import { cn } from "@/lib/utils";
 
@@ -16,23 +17,39 @@ export function MeetingRow({
   meeting,
   href,
   locale,
+  timeZone,
   t,
+  onNavigate,
+  selected,
 }: {
   meeting: MeetingListItemView;
   href: string;
   locale: string;
+  /** The viewer's saved time zone, so the time matches the day the list groups by. */
+  timeZone?: string;
+  /** Showcase only: the demo has no pages, so it handles the click itself. */
+  onNavigate?: () => void;
+  /** Showcase only: marks the row whose detail is shown. */
+  selected?: boolean;
   t: (key: string, values?: Record<string, string | number>) => string;
 }) {
-  const time = meeting.startsAt
-    ? new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(new Date(meeting.startsAt))
-    : t("allDay");
+  const time = meeting.startsAt ? formatTimeOfDay(meeting.startsAt, locale, timeZone) : t("allDay");
   const total = meeting.actionItemCount;
   const done = total - meeting.openActionItemCount;
   return (
     <li>
       <Link
         href={href}
-        className="flex min-h-11 items-center gap-2 px-3 py-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
+        aria-current={selected ? "true" : undefined}
+        onClick={
+          onNavigate
+            ? (event) => {
+                event.preventDefault();
+                onNavigate();
+              }
+            : undefined
+        }
+        className="flex min-h-11 items-center gap-2 px-3 py-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 aria-[current=true]:bg-accent"
       >
         <span className="w-12 shrink-0 font-mono text-xs text-muted-foreground">{time}</span>
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{meeting.title}</span>
@@ -42,7 +59,7 @@ export function MeetingRow({
           <Paperclip aria-label={t("attachments")} className="size-3.5 shrink-0 text-muted-foreground" />
         ) : null}
         {meeting.attendees.length > 0 ? (
-          <span className="flex shrink-0 items-center" title={t("attendees")}>
+          <span className="hidden shrink-0 items-center sm:flex" title={t("attendees")}>
             {meeting.attendees.slice(0, 3).map((person, index) => (
               <UserAvatar
                 key={person.id}
@@ -61,7 +78,7 @@ export function MeetingRow({
         ) : null}
         {total > 0 ? (
           <span
-            className="flex w-16 shrink-0 items-center gap-1"
+            className="hidden w-16 shrink-0 items-center gap-1 sm:flex"
             title={t("openActionItems", { open: meeting.openActionItemCount, total })}
           >
             <span className="h-1 flex-1 overflow-hidden rounded-full bg-rail">

@@ -92,11 +92,10 @@ export function decodeCursor(raw: string, scope: MeetingScope): MeetingCursor {
 }
 
 /**
- * One page of a project's meetings. The upcoming/past split and the order are
- * done in the database: upcoming runs soonest first, past runs newest first,
- * ties broken by creation time then id. Paging is keyset-based on
- * `(meeting_date, created_at, id)`, so a page costs the same however many
- * meetings the project has and rows added between pages never shift it.
+ * `projectKey` pins the lookup to the project in the caller's URL: a meeting
+ * that belongs to another project reads as not found there, so a page can
+ * never render one project's meeting under another project's breadcrumb and
+ * edit permissions.
  */
 export async function getMeeting(
   ctx: Ctx,

@@ -32,6 +32,11 @@ export function MeetingOutcomes({
   const t = useTranslations("meetings");
   const router = useRouter();
   const [editing, setEditing] = React.useState(false);
+  const areaRef = React.useRef<HTMLTextAreaElement>(null);
+  // Opening the editor puts the caret in the text, so a keyboard user can type at once.
+  React.useEffect(() => {
+    if (editing) areaRef.current?.focus();
+  }, [editing]);
   const [outcomes, setOutcomes] = React.useState(meeting.outcomes ?? "");
   const outcomesDirty = outcomes !== (meeting.outcomes ?? "");
   const [savingOutcomes, setSavingOutcomes] = React.useState(false);
@@ -78,6 +83,7 @@ export function MeetingOutcomes({
             {t("outcomes")}
           </Label>
           <textarea
+            ref={areaRef}
             id="meeting-outcomes"
             value={outcomes}
             onChange={(e) => setOutcomes(e.target.value)}
@@ -113,7 +119,7 @@ export function MeetingOutcomes({
           </div>
         </div>
       ) : meeting.outcomes ? (
-        <p className="mt-2 text-sm whitespace-pre-wrap">{meeting.outcomes}</p>
+        <p className="mt-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{meeting.outcomes}</p>
       ) : (
         <p className="mt-2 text-sm text-muted-foreground">{t("noOutcomes")}</p>
       )}

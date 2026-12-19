@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeetingListItemView } from "@/lib/meetings/types";
 import en from "@/messages/en.json";
 
-const { listMeetingsAction, toast } = vi.hoisted(() => ({
+const { listMeetingsAction, toast, push } = vi.hoisted(() => ({
+  push: vi.fn(),
   listMeetingsAction: vi.fn(),
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
 }));
@@ -16,7 +17,7 @@ vi.mock("@/app/actions/meetings", () => ({
   listMeetingsAction: (...a: unknown[]) => listMeetingsAction(...a),
 }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push }) }));
 vi.mock("next/link", () => ({ default: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a> }));
 
 import { MeetingsClient } from "@/components/meetings/meetings-client";
@@ -67,6 +68,7 @@ function meetingLinks(): HTMLElement[] {
 
 beforeEach(() => {
   listMeetingsAction.mockReset();
+  push.mockReset();
   toast.error.mockReset();
 });
 afterEach(() => cleanup());
@@ -151,5 +153,36 @@ describe("MeetingsClient paging", () => {
   it("shows the empty state only when both lists are empty", () => {
     renderList({ items: [], nextCursor: null });
     expect(screen.getByText(en.meetings.empty)).toBeTruthy();
+  });
+});
+
+describe("MeetingsClient filters and grouping", () => {
+  it("clears the kind filter when its active chip is pressed again", () => {
+    renderList({ items: [item("m1", "First", "2026-12-20")], nextCursor: null }, undefined, { kind: "retro", search: "plan" });
+    fireEvent.click(screen.getByRole("button", { name: en.meetings.kind.retro }));
+    expect(push).toHaveBeenCalledWith(expect.stringMatching(/\?q=plan$/));
+  });
+
+  it("keeps the kind chip when only the search changes", () => {
+    renderList({ items: [item("m1", "First", "2026-12-20")], nextCursor: null }, undefined, { kind: "retro" });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "sync" } });
+    fireEvent.submit(screen.getByRole("searchbox").closest("form") as HTMLFormElement);
+    expect(push).toHaveBeenCalledWith(expect.stringContaining("kind=retro"));
+    expect(push).toHaveBeenCalledWith(expect.stringContaining("q=sync"));
+  });
+
+  it("shows a no-matches state with Clear filters instead of the first-run empty state", () => {
+    renderList({ items: [], nextCursor: null }, undefined, { search: "zzz" });
+    expect(screen.getByText(en.meetings.noMatches)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: en.meetings.clearFilters }));
+    expect(push).toHaveBeenCalledWith(expect.stringMatching(/\/meetings$/));
+  });
+
+  it("groups by the server's today, so Tomorrow follows the viewer's time zone", () => {
+    renderList({ items: [item("m1", "Today one", "2026-12-20"), item("m2", "Next one", "2026-12-21")], nextCursor: null }, undefined, {
+      today: "2026-12-20",
+    });
+    expect(screen.getByText(en.meetings.dateToday)).toBeTruthy();
+    expect(screen.getByText(en.meetings.tomorrow)).toBeTruthy();
   });
 });

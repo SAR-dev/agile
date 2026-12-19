@@ -12,6 +12,18 @@ import type { MeetingKind, MeetingListPage, MeetingScope } from "./types";
 export const MEETINGS_PAGE_SIZE = 25;
 export const MEETINGS_MAX_PAGE_SIZE = 100;
 
+/** Escapes `%`, `_` and `\\` so a search for "100%" matches the text, not everything. */
+const likePattern = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
+
+/**
+ * One page of a project's meetings. The upcoming/past split and the order are
+ * done in the database: upcoming runs soonest first, past runs newest first,
+ * ties broken by creation time then id. Paging is keyset-based on
+ * `(meeting_date, created_at, id)`, so a page costs the same however many
+ * meetings the project has and rows added between pages never shift it. The
+ * title search and kind filter are part of the same query, so they never
+ * change how paging behaves.
+ */
 export async function listMeetings(
   ctx: Ctx,
   workspaceId: string,
@@ -53,7 +65,7 @@ export async function listMeetings(
         opts.includeArchived ? undefined : isNull(meetings.archivedAt),
         splitCondition,
         keyset,
-        opts.query ? ilike(meetings.title, `%${opts.query}%`) : undefined,
+        opts.query ? ilike(meetings.title, likePattern(opts.query)) : undefined,
         opts.kind ? eq(meetings.kind, opts.kind) : undefined,
       ),
     )
@@ -116,10 +128,3 @@ export async function listMeetings(
     nextCursor,
   };
 }
-
-/**
- * `projectKey` pins the lookup to the project in the caller's URL: a meeting
- * that belongs to another project reads as not found there, so a page can
- * never render one project's meeting under another project's breadcrumb and
- * edit permissions.
- */

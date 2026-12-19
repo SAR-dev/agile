@@ -81,7 +81,7 @@ const meeting: MeetingDetailView = {
   updatedAt: "2026-12-16T00:00:00.000Z",
 };
 
-function renderDetail(overrides: Partial<{ canEdit: boolean; canArchive: boolean; meeting: MeetingDetailView }> = {}) {
+function renderDetail(overrides: Partial<{ canEdit: boolean; canArchive: boolean; meeting: MeetingDetailView; timeZone: string }> = {}) {
   return render(
     <NextIntlClientProvider
       locale="en"
@@ -95,6 +95,7 @@ function renderDetail(overrides: Partial<{ canEdit: boolean; canArchive: boolean
         canArchive={overrides.canArchive ?? false}
         members={[{ id: "u1", name: "Owner" }]}
         spaces={[{ key: "DOCS", name: "Docs" }]}
+        timeZone={overrides.timeZone}
       />
     </NextIntlClientProvider>,
   );
@@ -283,6 +284,28 @@ describe("MeetingDetailClient", () => {
     ])("shows the time state for a meeting %i day(s) away", (offset, label) => {
       renderDetail({ meeting: { ...meeting, meetingDate: localDay(offset), startsAt: null, archivedAt: null } });
       expect(screen.getByText(label)).toBeTruthy();
+    });
+
+    it("shows the start time in the viewer's saved time zone", () => {
+      const timed = { ...meeting, meetingDate: "2026-12-16", startsAt: "2026-12-16T15:00:00.000Z", durationMinutes: 30 };
+      renderDetail({ meeting: timed, timeZone: "Asia/Tokyo" });
+      expect(screen.getByText(/12:00 AM/)).toBeTruthy();
+      cleanup();
+      renderDetail({ meeting: timed, timeZone: "UTC" });
+      expect(screen.getByText(/03:00 PM/)).toBeTruthy();
+    });
+
+    it("copies title, time, place and link with Copy invite details", async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+      renderDetail({
+        meeting: { ...meeting, startsAt: "2026-12-16T15:00:00.000Z", location: "Room 4B", videoUrl: "https://meet.google.com/abc" },
+        timeZone: "UTC",
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: en.meetings.copyInvite }));
+      });
+      expect(writeText).toHaveBeenCalledWith(["Sprint planning", "Dec 16 03:00 PM", "Room 4B", "https://meet.google.com/abc"].join("\n"));
     });
 
     it("shows Archived for an archived meeting", () => {

@@ -75,8 +75,8 @@ describe("P2/P3 showcase demos", () => {
     expect(screen.getAllByText("Created").length).toBeGreaterThan(0);
     expect(screen.getByText("ENG-107")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create issue" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "New meeting" }));
-    expect(screen.getByLabelText("Meeting title")).toBeTruthy();
+    // The shared form is demoed directly now; the old mock create dialog is gone.
+    expect(document.querySelector('[data-slot="meeting-form"]')).not.toBeNull();
   });
 
   it("git: timeline badges and integration settings render", () => {

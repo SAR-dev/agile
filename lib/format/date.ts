@@ -43,6 +43,12 @@ export function formatDate(value: string | null | undefined, locale = "en", time
   return date ? formattersFor(locale, timeZone).short.format(date) : "—";
 }
 
+/** `10:00` (locale-aware 24h/12h), in `timeZone` or UTC when none is given, or `—` without a value. */
+export function formatTimeOfDay(value: string | null | undefined, locale = "en", timeZone?: string) {
+  const date = parseDate(value);
+  return date ? new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", timeZone: timeZone ?? "UTC" }).format(date) : "—";
+}
+
 /** `Dec 7, 2026, 3:04 PM`, or `—` when there is no date. */
 export function formatDateTime(value: string | null | undefined, locale = "en", timeZone?: string) {
   const date = parseDate(value);

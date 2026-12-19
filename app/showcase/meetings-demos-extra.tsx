@@ -1,52 +1,16 @@
 "use client";
 
+import { MoreHorizontal, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { IssueChip } from "@/components/issues/issue-chip";
 import { MeetingAttachmentsView } from "@/components/meetings/meeting-attachments";
-import { UserAvatar } from "@/components/ui/avatar";
+import { MeetingDetailHeader, MeetingDetailsAside } from "@/components/meetings/meeting-detail-parts";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import type { AttachmentView } from "@/lib/attachments/types";
-
-type ActionItem = { id: string; label: string; createdKey?: string; assignee?: string; due?: string };
-type Meeting = {
-  id: string;
-  title: string;
-  dateLabel: string;
-  attendees: string[];
-  agendaTitle: string;
-  agenda: string[];
-  outcomes: string[];
-  actionItems: ActionItem[];
-};
-
-const _INITIAL_MEETINGS: Meeting[] = [
-  {
-    id: "m1",
-    title: "Sprint planning",
-    dateLabel: "2026-12-16 · 10:00",
-    attendees: ["Rafi Sayed", "Ana Novak", "Kenji Tanaka"],
-    agendaTitle: "Sprint 24 planning",
-    agenda: ["Review the login redirect loop (ENG-42)", "Agree owners for onboarding copy"],
-    outcomes: ["ENG-42 moves to Ana this sprint", "Onboarding copy ships with v1.3"],
-    actionItems: [
-      { id: "a1", label: "Draft migration notes for the session fix", assignee: "Ana Novak", due: "2026-12-20" },
-      { id: "a2", label: "Book design review for onboarding", createdKey: "ENG-106" },
-    ],
-  },
-  {
-    id: "m2",
-    title: "Release check-in",
-    dateLabel: "2026-12-12 · 15:00",
-    attendees: ["Ana Novak", "Kenji Tanaka"],
-    agendaTitle: "v1.3 release notes",
-    agenda: ["Confirm the highlight list", "Tag the release candidate"],
-    outcomes: [],
-    actionItems: [{ id: "a3", label: "Write the v1.3 announcement post" }],
-  },
-];
+import type { DemoActionItem, DemoMeeting } from "./meetings-demo-data";
 
 const DEMO_UPLOADER = { id: "demo-rafi", name: "Rafi Sayed" };
 const DEMO_SAMPLE_IMAGE = "/showcase/sample-upload.svg";
@@ -117,10 +81,8 @@ export function MeetingAttachmentsDemo() {
   );
 }
 
-/** Older meetings the list's "Load more" brings in (the real list pages 25 at a time from a cursor). */
-
 /** One action item: a one-click "Create issue" until it has been created, then the new issue chip. */
-function ActionItemRow({ item, onCreate }: { item: ActionItem; onCreate: (id: string) => void }) {
+function ActionItemRow({ item, onCreate }: { item: DemoActionItem; onCreate: (id: string) => void }) {
   const t = useTranslations("showcase.wikiExtra");
   return (
     <li className="flex min-h-8 flex-wrap items-center gap-2 py-1" data-slot="action-item-row">
@@ -144,55 +106,55 @@ function ActionItemRow({ item, onCreate }: { item: ActionItem; onCreate: (id: st
   );
 }
 
-/** Selected meeting: embedded agenda wiki page, outcomes, attendees and action items. */
-export function MeetingDetail({ meeting, onCreateActionItem }: { meeting: Meeting; onCreateActionItem: (id: string) => void }) {
+/** The reading view of a meeting, built from the real header and aside; the page's own sections are shown as plain text. */
+export function MeetingDetail({ meeting, onCreateActionItem }: { meeting: DemoMeeting; onCreateActionItem: (id: string) => void }) {
   const t = useTranslations("showcase.wikiExtra");
+  const tm = useTranslations("meetings");
+  const section = "rounded-lg border border-border bg-card p-3";
+  const title = "text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-3" data-slot="meeting-detail">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm font-semibold">{meeting.title}</p>
-        <span className="text-xs text-muted-foreground">{meeting.dateLabel}</span>
-        <span className="flex-1" />
-        <span className="flex items-center gap-1">
-          <span className="sr-only">{t("meetingAttendees")}</span>
-          {meeting.attendees.map((name) => (
-            <UserAvatar key={name} name={name} className="size-6" />
-          ))}
-        </span>
-      </div>
-      <div>
-        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("meetingAgenda")}</p>
-        <div className="mt-1.5 rounded-md border border-border bg-background p-2">
-          <p className="text-sm font-medium">{meeting.agendaTitle}</p>
-          <ul className="mt-1 list-disc pl-5 text-sm text-muted-foreground">
-            {meeting.agenda.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
+    <div className="flex flex-col gap-5" data-slot="meeting-detail">
+      <MeetingDetailHeader
+        meeting={meeting}
+        timeZone="UTC"
+        actions={
+          <>
+            <Button type="button" variant="secondary" size="sm" onClick={() => toast(tm("editMeeting"))}>
+              <Pencil className="size-4" aria-hidden="true" /> {tm("editMeeting")}
+            </Button>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={tm("moreActions")} onClick={() => toast(tm("moreActions"))}>
+              <MoreHorizontal className="size-4" aria-hidden="true" />
+            </Button>
+          </>
+        }
+      />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="order-2 flex min-w-0 flex-col gap-4 lg:order-1">
+          <section className={section}>
+            <h3 className={title}>{t("meetingAgenda")}</h3>
+            <p className="mt-2 text-sm text-muted-foreground">{meeting.title}</p>
+          </section>
+          <section className={section}>
+            <h3 className={title}>{t("meetingOutcomes")}</h3>
+            {meeting.outcomes ? (
+              <p className="mt-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{meeting.outcomes}</p>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">{t("meetingNoOutcomes")}</p>
+            )}
+          </section>
+          <section className={section}>
+            <h3 className={title}>{t("meetingActionItems")}</h3>
+            <ul className="mt-1 divide-y divide-border">
+              {meeting.actionItems.map((item) => (
+                <ActionItemRow key={item.id} item={item} onCreate={onCreateActionItem} />
+              ))}
+            </ul>
+          </section>
         </div>
-      </div>
-      <div>
-        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("meetingOutcomes")}</p>
-        {meeting.outcomes.length > 0 ? (
-          <ul className="mt-1 list-disc pl-5 text-sm">
-            {meeting.outcomes.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-1 text-sm text-muted-foreground">{t("meetingNoOutcomes")}</p>
-        )}
-      </div>
-      <div>
-        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("meetingActionItems")}</p>
-        <ul className="mt-1 divide-y divide-border">
-          {meeting.actionItems.map((item) => (
-            <ActionItemRow key={item.id} item={item} onCreate={onCreateActionItem} />
-          ))}
-        </ul>
+        <div className="order-1 lg:order-2">
+          <MeetingDetailsAside meeting={meeting} timeZone="UTC" />
+        </div>
       </div>
     </div>
   );
 }
-
-/** Meeting list + create dialog + detail (roadmap P3, demos target wiki-demos-extra). */

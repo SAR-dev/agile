@@ -17,13 +17,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { todayISO, tomorrowISO } from "@/lib/format/date";
-import { meetingProvider } from "@/lib/meetings/provider";
 import type { MeetingDetailView, MeetingKind } from "@/lib/meetings/types";
 import { type AttendeeOption, MeetingAttendeesCard } from "./meeting-attendees-card";
 import { MeetingFormFields } from "./meeting-form-fields";
 import { useBeforeUnload } from "./meeting-hooks";
-
-const _DURATION_PRESETS = [15, 30, 45, 60] as const;
 
 /** Everything the form edits, as the strings the inputs hold. */
 export type MeetingFormValues = {
@@ -154,7 +151,6 @@ export function MeetingForm({
   const tc = useTranslations("common");
   const [values, setValues] = React.useState<MeetingFormValues>(initial);
   const id = (field: string) => `${idPrefix}-${field}`;
-  const _provider = meetingProvider(values.videoUrl);
 
   const guarded = warnUnsaved && isDirty(values, initial);
   useBeforeUnload(guarded);
