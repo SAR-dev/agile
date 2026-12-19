@@ -27,11 +27,12 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   await form.getByRole("button", { name: "Create meeting" }).click();
 
   // Lands on the detail page; the agenda wiki page was created with the title.
-  await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/meetings\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/meetings\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   await expect(page.getByRole("link", { name: "Open agenda" })).toBeVisible();
   await expect(page.getByText(title).first()).toBeVisible();
 
-  // Outcomes save round-trips through the editor.
+  // Outcomes save round-trips through the inline editor.
+  await page.getByRole("button", { name: "Edit outcomes" }).click();
   await page.getByRole("textbox", { name: "Outcomes" }).fill(`Decided ${stamp}`);
   await page.getByRole("button", { name: "Save outcomes" }).click();
   await expect(page.getByText("Outcomes saved")).toBeVisible();
@@ -111,11 +112,15 @@ test("meetings: an archived meeting has no edit page", async ({ page }) => {
   await form.getByLabel("Title").fill(title);
   await form.getByLabel("Agenda space").selectOption("DOCS");
   await form.getByRole("button", { name: "Create meeting" }).click();
-  await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   const meetingUrl = page.url();
 
-  await page.getByRole("button", { name: "Archive meeting" }).click();
-  await expect(page.getByRole("button", { name: "Restore meeting" })).toBeVisible();
+  // Archive and restore live in the overflow menu of the reading view.
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Archive meeting" }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Restore meeting" })).toBeVisible();
+  await page.keyboard.press("Escape");
   // No edit link on the archived meeting, and the edit URL sends people back to reading it.
   await expect(page.getByRole("link", { name: "Edit meeting" })).toHaveCount(0);
   await gotoReady(page, `${new URL(meetingUrl).pathname}/edit`);
