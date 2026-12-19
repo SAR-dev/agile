@@ -65,10 +65,10 @@ export function Rail({
       <Link href={workspaceHref} aria-label={workspaceName} title={workspaceName} className="mb-2.5 rounded-lg">
         <WorkspaceIcon workspaceId={workspaceId} initials={workspaceInitials} iconKey={workspaceIconKey} />
       </Link>
-      {signedIn && user ? <UserMenu user={user} /> : null}
       {items.filter((item) => !item.bottom).map(railLink)}
       <div className="flex-1" />
       {items.filter((item) => item.bottom).map(railLink)}
+      {signedIn && user ? <UserMenu user={user} /> : null}
     </nav>
   );
 }
