@@ -4,6 +4,7 @@ import { comments } from "./comments";
 import { attachmentStatus } from "./enums";
 import { users } from "./identity";
 import { issues } from "./issues";
+import { meetings } from "./meetings";
 import { pages } from "./wiki";
 import { workspaces } from "./workspaces";
 
@@ -20,6 +21,7 @@ export const attachments = pgTable(
     issueId: uuid("issue_id").references(() => issues.id, { onDelete: "cascade" }),
     commentId: uuid("comment_id").references(() => comments.id, { onDelete: "cascade" }),
     pageId: uuid("page_id").references(() => pages.id, { onDelete: "cascade" }),
+    meetingId: uuid("meeting_id").references(() => meetings.id, { onDelete: "cascade" }),
     filename: text("filename").notNull(),
     mimeType: text("mime_type").notNull(),
     sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
@@ -38,6 +40,7 @@ export const attachments = pgTable(
     index("attachments_issue_idx").on(t.issueId).where(sql`${t.deletedAt} is null`),
     index("attachments_comment_idx").on(t.commentId).where(sql`${t.deletedAt} is null`),
     index("attachments_page_idx").on(t.pageId).where(sql`${t.deletedAt} is null`),
+    index("attachments_meeting_idx").on(t.meetingId).where(sql`${t.deletedAt} is null`),
     index("attachments_workspace_idx").on(t.workspaceId).where(sql`${t.deletedAt} is null`),
     index("attachments_pending_created_idx").on(t.createdAt).where(sql`${t.status} = 'pending'`),
     index("attachments_deleted_idx").on(t.deletedAt).where(sql`${t.deletedAt} is not null`),
