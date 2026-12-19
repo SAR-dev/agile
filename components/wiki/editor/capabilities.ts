@@ -43,6 +43,7 @@ export type EditorFeature =
   | "sketch"
   | "issueChip"
   | "pageLink"
+  | "macros"
   | "mention"
   | "emoji"
   | "slashMenu"
@@ -78,6 +79,7 @@ const FEATURES_BY_PRESET: Record<EditorPreset, readonly EditorFeature[]> = {
     "sketch",
     "issueChip",
     "pageLink",
+    "macros",
     "mention",
     "emoji",
     "slashMenu",

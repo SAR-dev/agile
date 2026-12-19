@@ -400,6 +400,10 @@ For owners who connect other tools (all under **Settings**, owners only):
   target's current title (renames and moves keep it valid); a page you cannot
   open shows a neutral "Restricted page" instead of its title. The linked page
   lists its sources under **Linked from**.
+- **Macros**: **+ Insert** also offers a **table of contents** (built from the
+  page's headings, with working anchor links) and a **child pages** list
+  (direct children, in tree order, only pages you can open). Both stay current
+  when the page or the tree changes.
 - **Labels**: at the bottom of a page, **+ Add label** tags it (up to 20 labels,
   lowercase, 50 characters each). Click a label, or open **Labels** on the space
   overview, to browse the space's labels and the pages that carry them. Only

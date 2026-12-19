@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkCommentJson } from "@/lib/comments/rich-text";
+import { type EditorJson } from "@/lib/editor/validate-content";
 import { pageLinkIdsFromJson, textFromJson } from "@/lib/wiki/content";
 import { jsonToPlainText } from "@/lib/wiki/content-text";
 import { mergeWikiDocs } from "@/lib/wiki/merge";
@@ -12,7 +13,7 @@ const OTHER = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d";
 const FOREIGN = "11111111-2222-4333-8444-555555555555";
 
 const pageLink = (pageId: string) => ({ type: "pageLink", attrs: { pageId } });
-const doc = (...content: unknown[]) => ({ type: "doc", content: [{ type: "paragraph", content }, { type: "paragraph" }] });
+const doc = (...content: EditorJson[]): EditorJson => ({ type: "doc", content: [{ type: "paragraph", content }, { type: "paragraph" }] });
 
 describe("pageLink in content helpers", () => {
   it("collects target ids in order, deduplicated, skipping malformed ones", () => {
@@ -60,15 +61,17 @@ describe("pageLink rendering", () => {
   it("resolves readable pages to a titled link and hides the rest", () => {
     const html = renderWikiHtml(
       doc(pageLink(PAGE), { type: "text", text: " " }, pageLink(OTHER), { type: "text", text: " " }, pageLink(FOREIGN)),
-      pageLinkRenderMap(targets, {
-        workspaceSlug: "acme",
-        labels: {
-          restricted: "Restricted page",
-          deleted: "Deleted page",
-          missing: "Page not found",
-          archived: (title) => `${title} (archived)`,
-        },
-      }),
+      {
+        pageLinks: pageLinkRenderMap(targets, {
+          workspaceSlug: "acme",
+          labels: {
+            restricted: "Restricted page",
+            deleted: "Deleted page",
+            missing: "Page not found",
+            archived: (title) => `${title} (archived)`,
+          },
+        }),
+      },
     );
     expect(html).toContain('href="/w/acme/wiki/ENG/' + PAGE + '"');
     expect(html).toContain("Engineering home");
@@ -78,16 +81,17 @@ describe("pageLink rendering", () => {
   });
 
   it("marks an archived target in the label", () => {
-    const html = renderWikiHtml(doc(pageLink(PAGE)), new Map([[PAGE, { label: "Old page (archived)", state: "archived" }]]));
+    const html = renderWikiHtml(doc(pageLink(PAGE)), {
+      pageLinks: new Map([[PAGE, { label: "Old page (archived)", state: "archived" as const }]]),
+    });
     expect(html).toContain("Old page (archived)");
     expect(html).toContain('data-state="archived"');
   });
 
   it("keeps a hostile label as text and drops a non-wiki href", () => {
-    const html = renderWikiHtml(
-      doc(pageLink(PAGE)),
-      new Map([[PAGE, { label: "<img src=x onerror=alert(1)>", state: "ok", href: "javascript:alert(1)" }]]),
-    );
+    const html = renderWikiHtml(doc(pageLink(PAGE)), {
+      pageLinks: new Map([[PAGE, { label: "<img src=x onerror=alert(1)>", state: "ok" as const, href: "javascript:alert(1)" }]]),
+    });
     expect(html).not.toContain("<img");
     expect(html).not.toContain("javascript:");
     expect(html).toContain("&lt;img");
@@ -170,6 +174,8 @@ describe("round trip of every node type", () => {
       { type: "linkEmbed", attrs: { url: "https://example.com/page", title: "Embed" } },
       { type: "mention", attrs: { userId: "44444444-5555-4666-8777-888888888888", name: "Ana" } },
       { type: "collapsible", attrs: { title: "Section" }, content: [{ type: "paragraph", content: [{ type: "text", text: "Inside" }] }] },
+      { type: "tocMacro" },
+      { type: "childPagesMacro" },
       {
         type: "paragraph",
         content: [
@@ -182,7 +188,7 @@ describe("round trip of every node type", () => {
 
   it("validates and renders with the same node set as the editor", () => {
     expect(wikiContentJsonSchema.safeParse(fullDoc).success).toBe(true);
-    const html = renderWikiHtml(fullDoc, new Map([[PAGE, { label: "Target", state: "ok" }]]));
+    const html = renderWikiHtml(fullDoc, { pageLinks: new Map([[PAGE, { label: "Target", state: "ok" as const }]]) });
     expect(html).toContain("Heading");
     expect(html).toContain("Target");
     expect(html).toContain("data-issue");

@@ -122,6 +122,11 @@ Decided for Phase 1a of `docs/wiki-redesign-plan.md`. Based on reading `componen
 - **Page labels are not copied by Duplicate.** Labels describe the original page; a copy starts unlabeled. Reopen if users expect Confluence behaviour. The 20-label cap is enforced in the service under a row lock, not by a database constraint, so no schema design beyond the plan was added.
 - **Ctrl/Cmd+K belongs to the editor while it has focus.** The global command palette keeps the shortcut everywhere else; the palette listener now ignores an event the editor already handled (`defaultPrevented`). The picker is also reachable through `[[` and the insert menu.
 
+## Wiki redesign: Phase 3 decisions
+
+- **Macros store nothing.** `tocMacro` and `childPagesMacro` are atoms with no attributes; everything they show is derived at render time, so a macro can never carry a stale or unauthorised page title in saved content. The TOC is built from the rendered headings after assigning their ids with `headingIdsForTitles` (the same slug rules as the client outline, so deep links and TOC links match); child pages list direct children only, ordered by rank, ACL-filtered, one query per render. The editor TOC is computed live from the ProseMirror document; child pages are a placeholder there because the list is a server read.
+- **Page labels: see above.** Labels are per-space browseable and ACL-filtered; a label that only exists on restricted pages is not listed at all.
+
 ## Scope notes
 
 A one-off Jira/Confluence importer is a migration rather than an integration (`lib/import`, `docs/runbook.md`). List pagination is not implemented in the UI (see the bounded 50-item window and 500-issue limit above).

@@ -11,6 +11,7 @@ import { DiagramNodeBase } from "./diagram-node-base";
 import { SafeHighlight } from "./highlight";
 import { IssueNodeBase } from "./issue-node-base";
 import { LinkEmbedNodeBase } from "./link-embed-node-base";
+import { ChildPagesMacroNodeBase, TocMacroNodeBase } from "./macro-node-bases";
 import { MentionNodeBase } from "./mention-node-base";
 import { PageLinkNodeBase } from "./page-link-node-base";
 import { Panel } from "./panel";
@@ -45,4 +46,6 @@ export const contentExtensions: Extensions = [
   VideoNodeBase,
   AudioNodeBase,
   CollapsibleNodeBase,
+  TocMacroNodeBase,
+  ChildPagesMacroNodeBase,
 ];
