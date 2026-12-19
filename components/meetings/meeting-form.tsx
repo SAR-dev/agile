@@ -278,6 +278,8 @@ export function MeetingForm({ idPrefix, mode, initial, members, spaces = [], bus
         <MeetingAttendeesCard members={members} selectedIds={values.attendeeIds} onChange={(attendeeIds) => patch({ attendeeIds })} />
       </div>
 
+      {mode === "create" ? <p className="text-xs text-muted-foreground">{t("attachmentsAfterSave")}</p> : null}
+
       <div className="flex justify-end gap-2">
         {onCancel ? (
           <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>

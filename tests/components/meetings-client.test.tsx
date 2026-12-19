@@ -36,6 +36,7 @@ const item = (id: string, title: string, meetingDate: string): MeetingListItemVi
   attendees: [],
   actionItemCount: 0,
   openActionItemCount: 0,
+  attachmentCount: 0,
 });
 
 function renderList(

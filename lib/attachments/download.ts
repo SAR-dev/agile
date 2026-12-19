@@ -6,10 +6,11 @@ import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { pageVersions as PV, pages as WP, spaces as WS } from "@/db/schema/wiki";
 import { ValidationError } from "@/lib/errors";
+import { assertCanEditMeeting, assertNotArchived } from "@/lib/meetings/access";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { deleteObject, headObject, presignGet } from "@/lib/storage/s3";
 import { isInlineSafe } from "./filename";
-import { findOwned, issueWorkspace, pageResource } from "./shared";
+import { findOwned, issueWorkspace, meetingWorkspace, pageResource } from "./shared";
 import { thumbKeyFor } from "./thumbnail";
 
 async function commentIssueId(commentId: string): Promise<string | null> {
@@ -34,6 +35,11 @@ export async function downloadUrl(ctx: Ctx, attachmentId: string, opts: { thumb?
     const resource = await pageResource(ctx, row.pageId);
     if (!resource) throw new ValidationError("This file is not ready");
     assertCan(ctx, "page:view", resource);
+  } else if (row.meetingId) {
+    // Anyone who can see the meeting can download; the meeting's project is the access boundary.
+    const meeting = await meetingWorkspace(row.meetingId);
+    if (!meeting) throw new ValidationError("This file is not ready");
+    assertCan(ctx, "issue:view", { workspaceId: row.workspaceId, projectId: meeting.projectId });
   } else {
     const parentIssueId = row.issueId ?? (row.commentId ? await commentIssueId(row.commentId) : null);
     if (parentIssueId) {
@@ -55,9 +61,10 @@ export async function downloadUrl(ctx: Ctx, attachmentId: string, opts: { thumb?
   return presignGet(row.storageKey, { filename: row.filename, inline, expiresInSeconds: DOWNLOAD_TTL });
 }
 
-/** Soft delete by the uploader or a workspace owner. */
+/** Soft delete by the uploader or a workspace owner; a meeting's files by anyone who can edit that (unarchived) meeting. */
 export async function remove(ctx: Ctx, attachmentId: string): Promise<{ id: string }> {
   const row = await findOwned(ctx, attachmentId);
+  if (row.meetingId) return removeMeetingAttachment(ctx, row.id, row.meetingId, row.storageKey);
   assertCan(ctx, "attachment:delete", { workspaceId: row.workspaceId, ownerId: row.uploaderId });
 
   // An image can be embedded in an issue description or a wiki page; deleting the
@@ -108,4 +115,19 @@ export async function remove(ctx: Ctx, attachmentId: string): Promise<{ id: stri
   await deleteObject(row.storageKey).catch(() => undefined);
   await deleteObject(thumbKeyFor(row.storageKey)).catch(() => undefined);
   return { id: row.id };
+}
+
+/**
+ * Meeting files are not referenced from any rich text (outcomes are plain text), so there is no
+ * embed scan. The same edit right as the meeting itself applies, and an archived meeting is read-only.
+ */
+async function removeMeetingAttachment(ctx: Ctx, id: string, meetingId: string, storageKey: string): Promise<{ id: string }> {
+  const meeting = await meetingWorkspace(meetingId);
+  if (!meeting) throw new ValidationError("This file is not ready");
+  assertCanEditMeeting(ctx, meeting.workspaceId, { projectId: meeting.projectId });
+  assertNotArchived(meeting);
+  await db.update(A).set({ deletedAt: new Date() }).where(eq(A.id, id));
+  await deleteObject(storageKey).catch(() => undefined);
+  await deleteObject(thumbKeyFor(storageKey)).catch(() => undefined);
+  return { id };
 }

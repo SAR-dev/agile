@@ -1,5 +1,5 @@
 import * as net from "node:net";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmUploadAction, deleteAttachmentAction, linkCommentAttachmentsAction, requestUploadAction } from "@/app/actions/attachments";
 import { createCommentAction } from "@/app/actions/comments";
@@ -15,6 +15,7 @@ import { invalidateVirusScanCache } from "@/lib/attachments/virus-scan";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { listForIssue } from "@/lib/comments/read-model";
 import { invalidateImagePolicyCache } from "@/lib/images/policy";
+import { archiveMeeting, createMeeting, getMeeting, listMeetings } from "@/lib/meetings/service";
 import type { Ctx } from "@/lib/permissions/can";
 import { BUCKET, ensureBucket } from "@/lib/storage/s3";
 import { formatIssueKey } from "@/lib/utils";
@@ -905,5 +906,171 @@ describe("image thumbnails", () => {
     expect(forced.status).toBe(302);
     expect(forced.headers.get("location") ?? "").not.toContain(".thumb.webp");
     expect(disposition(forced)).toMatch(/^attachment;/);
+  });
+});
+
+describe("meeting attachments", () => {
+  async function withMeeting(s: Setup) {
+    const ownerCtx = s.ctx(s.owner, "owner");
+    await createSpace(ownerCtx, s.workspaceId, { key: "MTG", name: "Meetings" });
+    const meeting = await createMeeting(ownerCtx, s.workspaceId, {
+      projectKey: "ENG",
+      spaceKey: "MTG",
+      title: "Sprint planning",
+      meetingDate: "2026-12-16",
+      attendeeIds: [],
+    });
+    const [issue] = await db.select({ projectId: issues.projectId }).from(issues).where(eq(issues.id, s.issueId));
+    if (!issue) throw new Error("missing issue");
+    return { meetingId: meeting.id, projectId: issue.projectId, ownerCtx };
+  }
+
+  async function uploadMeetingBytes(user: { id: string }, meetingId: string, filename: string, bytes: Buffer, mimeType = "image/png") {
+    await login(user);
+    const result = await requestUploadAction({ meetingId, filename, sizeBytes: bytes.length, mimeType });
+    if (!result.ok) throw new Error(`requestUpload failed: ${JSON.stringify(result)}`);
+    const put = await fetch(result.data.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": result.data.contentType },
+      body: new Uint8Array(bytes),
+    });
+    expect(put.status).toBe(200);
+    const confirmed = await confirmUploadAction({ attachmentId: result.data.attachmentId });
+    if (!confirmed.ok) throw new Error(`confirmUpload failed: ${JSON.stringify(confirmed)}`);
+    return confirmed.data;
+  }
+
+  it("lets a member upload to a meeting with the issue policy, and shows it on the meeting", async () => {
+    const s = await setup();
+    const { meetingId, ownerCtx } = await withMeeting(s);
+    const file = await uploadMeetingBytes(s.member, meetingId, "board.png", PNG_1x1);
+
+    const [row] = await db.select().from(attachments).where(eq(attachments.id, file.id));
+    expect(row).toMatchObject({ meetingId, issueId: null, pageId: null, commentId: null, uploadContext: "issue", status: "ready" });
+    // No issue was touched, so there is no issue event for a meeting file.
+    expect(await db.select().from(issueEvents).where(eq(issueEvents.type, "attachment_added"))).toHaveLength(0);
+
+    const detail = await getMeeting(ownerCtx, s.workspaceId, meetingId);
+    expect(detail.attachmentCount).toBe(1);
+    expect(detail.attachments.map((a) => a.name)).toEqual(["board.png"]);
+    const [listed] = (await listMeetings(ownerCtx, s.workspaceId, "ENG", { scope: "upcoming", today: "2000-01-01" })).items;
+    expect(listed?.attachmentCount).toBe(1);
+  });
+
+  it("requires exactly one parent, and refuses a comment context for a meeting", async () => {
+    const s = await setup();
+    const { meetingId } = await withMeeting(s);
+    await login(s.member);
+    const both = await requestUploadAction({ meetingId, issueId: s.issueId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(both.ok).toBe(false);
+    const wrongContext = await requestUploadAction({
+      meetingId,
+      context: "comment",
+      filename: "a.png",
+      sizeBytes: 10,
+      mimeType: "image/png",
+    });
+    expect(wrongContext.ok).toBe(false);
+    if (!wrongContext.ok) expect(wrongContext.error.code).toBe("validation");
+    expect(await db.select({ id: attachments.id }).from(attachments)).toHaveLength(0);
+  });
+
+  it("keeps the default limits: blocked types and the 25 MB cap", async () => {
+    const s = await setup();
+    const { meetingId } = await withMeeting(s);
+    await login(s.member);
+    const blocked = await requestUploadAction({ meetingId, filename: "tool.exe", sizeBytes: 10, mimeType: "application/x-dosexec" });
+    expect(blocked.ok).toBe(false);
+    const big = await requestUploadAction({ meetingId, filename: "big.bin", sizeBytes: 26 * 1024 * 1024, mimeType: "application/octet-stream" });
+    expect(big.ok).toBe(false);
+    expect(await db.select({ id: attachments.id }).from(attachments)).toHaveLength(0);
+  });
+
+  it("hides another workspace's meeting as not found and writes nothing", async () => {
+    const s = await setup();
+    const { meetingId } = await withMeeting(s);
+    await login(s.outsider);
+    const result = await requestUploadAction({ meetingId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("not_found");
+    expect(await db.select({ id: attachments.id }).from(attachments)).toHaveLength(0);
+  });
+
+  it("lets viewers download but not upload or delete", async () => {
+    const s = await setup();
+    const { meetingId, projectId } = await withMeeting(s);
+    const file = await uploadMeetingBytes(s.owner, meetingId, "board.png", PNG_1x1);
+    // Restrict the project: the owner leads it, the member may only view.
+    await db.insert(projectMembers).values([
+      { projectId, userId: s.owner.id, role: "lead" },
+      { projectId, userId: s.member.id, role: "viewer" },
+    ]);
+
+    await login(s.member);
+    const upload = await requestUploadAction({ meetingId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(upload.ok).toBe(false);
+    if (!upload.ok) expect(upload.error.code).toBe("forbidden");
+    const removal = await deleteAttachmentAction({ attachmentId: file.id });
+    expect(removal.ok).toBe(false);
+    if (!removal.ok) expect(removal.error.code).toBe("forbidden");
+    const response = await downloadGet(new Request("http://localhost/api/attachments/x/download"), { params: Promise.resolve({ id: file.id }) });
+    expect(response.status).toBe(302);
+  });
+
+  it("does not let someone outside a restricted project download its meeting files", async () => {
+    const s = await setup();
+    const { meetingId, projectId } = await withMeeting(s);
+    const file = await uploadMeetingBytes(s.owner, meetingId, "board.png", PNG_1x1);
+    await db.insert(projectMembers).values({ projectId, userId: s.owner.id, role: "lead" });
+    await login(s.member);
+    const response = await downloadGet(new Request("http://localhost/api/attachments/x/download"), { params: Promise.resolve({ id: file.id }) });
+    expect(response.status).not.toBe(302);
+  });
+
+  it("lets an editor delete a file someone else uploaded", async () => {
+    const s = await setup();
+    const { meetingId } = await withMeeting(s);
+    const file = await uploadMeetingBytes(s.owner, meetingId, "board.png", PNG_1x1);
+    await login(s.member);
+    const result = await deleteAttachmentAction({ attachmentId: file.id });
+    expect(result.ok).toBe(true);
+    const [row] = await db.select().from(attachments).where(eq(attachments.id, file.id));
+    expect(row?.deletedAt).not.toBeNull();
+  });
+
+  it("makes an archived meeting read-only for files, and writable again once restored", async () => {
+    const s = await setup();
+    const { meetingId, ownerCtx } = await withMeeting(s);
+    const file = await uploadMeetingBytes(s.owner, meetingId, "board.png", PNG_1x1);
+    await archiveMeeting(ownerCtx, s.workspaceId, { meetingId });
+    await login(s.owner);
+    const upload = await requestUploadAction({ meetingId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(upload.ok).toBe(false);
+    const removal = await deleteAttachmentAction({ attachmentId: file.id });
+    expect(removal.ok).toBe(false);
+    // History stays readable.
+    const detail = await getMeeting(ownerCtx, s.workspaceId, meetingId);
+    expect(detail.attachments).toHaveLength(1);
+  });
+
+  it("lists meeting files in storage settings under the meeting title", async () => {
+    const s = await setup();
+    const { meetingId } = await withMeeting(s);
+    await uploadMeetingBytes(s.owner, meetingId, "board.png", PNG_1x1);
+    const { files } = await listForWorkspace(s.ctx(s.owner, "owner"), s.workspaceId);
+    expect(files).toHaveLength(1);
+    expect(files[0]).toMatchObject({ name: "board.png", attachedTo: "Sprint planning" });
+  });
+
+  it("is enforced by the database: one owner per file, and meeting files go with the meeting", async () => {
+    const s = await setup();
+    const { meetingId } = await withMeeting(s);
+    const base = { workspaceId: s.workspaceId, uploaderId: s.owner.id, filename: "a.png", mimeType: "image/png", sizeBytes: 1 };
+    // No owner and two owners are both refused.
+    await expect(db.insert(attachments).values({ ...base, storageKey: "k/none" })).rejects.toThrow();
+    await expect(db.insert(attachments).values({ ...base, storageKey: "k/two", meetingId, issueId: s.issueId })).rejects.toThrow();
+    await db.insert(attachments).values({ ...base, storageKey: "k/ok", meetingId });
+    await db.execute(sql`delete from meetings where id = ${meetingId}`);
+    expect(await db.select({ id: attachments.id }).from(attachments)).toHaveLength(0);
   });
 });

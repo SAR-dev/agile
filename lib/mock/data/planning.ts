@@ -177,6 +177,7 @@ export const MEETINGS: Meeting[] = [
     ],
     actionItemCount: 2,
     openActionItemCount: 1,
+    attachmentCount: 2,
   },
   {
     id: "mt-2",
@@ -195,6 +196,7 @@ export const MEETINGS: Meeting[] = [
     attendees: [{ id: "u2", name: "Ana Novak" }],
     actionItemCount: 0,
     openActionItemCount: 0,
+    attachmentCount: 0,
   },
 ];
 

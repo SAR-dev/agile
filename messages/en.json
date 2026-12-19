@@ -2912,7 +2912,14 @@
     "restoreMeeting": "Restore meeting",
     "archived": "Archived",
     "assigneeDropped": "The assignee was unavailable and the issue was left unassigned.",
-    "showArchived": "Show archived"
+    "showArchived": "Show archived",
+    "attachments": "Attachments",
+    "noAttachments": "No attachments yet.",
+    "attachmentsAfterSave": "You can attach files once the meeting is saved.",
+    "attachmentDeleted": "Attachment deleted",
+    "attachmentDelete": "Delete",
+    "deleteAttachmentTitle": "Delete this attachment?",
+    "deleteAttachmentBody": "“{name}” will be removed from the meeting."
   },
   "roadmap": {
     "title": "Roadmap",
@@ -3570,6 +3577,9 @@
       "sectionMeetingsNav": "Meetings",
       "meetingsNew": "New meeting",
       "meetingsLoadMore": "Load more",
+      "meetingFilesEditable": "Can edit",
+      "meetingFilesReadOnly": "Read only",
+      "meetingFilesAdded": "{count, plural, one {# file added} other {# files added}}",
       "meetingTitle": "Meeting title",
       "meetingDate": "Date",
       "meetingCreate": "Create meeting",

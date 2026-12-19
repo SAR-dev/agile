@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { IssueChip } from "@/components/issues/issue-chip";
+import { MeetingAttachmentsView } from "@/components/meetings/meeting-attachments";
 import { MeetingAttendeesCard } from "@/components/meetings/meeting-attendees-card";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
+import type { AttachmentView } from "@/lib/attachments/types";
 import { DEMO_PEOPLE } from "./demo-issue-data";
 import { Section } from "./section";
 
@@ -51,6 +53,75 @@ const INITIAL_MEETINGS: Meeting[] = [
     actionItems: [{ id: "a3", label: "Write the v1.3 announcement post" }],
   },
 ];
+
+const DEMO_UPLOADER = { id: "demo-rafi", name: "Rafi Sayed" };
+const DEMO_SAMPLE_IMAGE = "/showcase/sample-upload.svg";
+
+/** Files already on the meeting: a whiteboard photo and a document. */
+const INITIAL_MEETING_FILES: AttachmentView[] = [
+  {
+    id: "mf1",
+    name: "whiteboard.png",
+    sizeBytes: 184320,
+    mimeType: "image/png",
+    kind: "image",
+    downloadUrl: DEMO_SAMPLE_IMAGE,
+    previewUrl: DEMO_SAMPLE_IMAGE,
+    uploadedBy: DEMO_UPLOADER,
+    createdAt: "2026-12-16T10:30:00.000Z",
+  },
+  {
+    id: "mf2",
+    name: "meeting-notes.pdf",
+    sizeBytes: 57344,
+    mimeType: "application/pdf",
+    kind: "file",
+    downloadUrl: "#",
+    uploadedBy: DEMO_UPLOADER,
+    createdAt: "2026-12-16T10:45:00.000Z",
+  },
+];
+
+/** The attachments card with local state: one for people who can edit, one read-only (viewers and archived meetings). */
+function MeetingAttachmentsDemo() {
+  const t = useTranslations("showcase.wikiExtra");
+  const [files, setFiles] = React.useState<AttachmentView[]>(INITIAL_MEETING_FILES);
+  const addFiles = (picked: File[] | FileList) => {
+    const added = Array.from(picked).map<AttachmentView>((file) => ({
+      id: `picked-${crypto.randomUUID()}`,
+      name: file.name,
+      sizeBytes: file.size,
+      mimeType: file.type || "application/octet-stream",
+      kind: "file",
+      downloadUrl: "#",
+      uploadedBy: DEMO_UPLOADER,
+      createdAt: new Date().toISOString(),
+    }));
+    toast.success(t("meetingFilesAdded", { count: added.length }));
+    setFiles((current) => [...current, ...added]);
+  };
+  const uploads = { items: [], add: addFiles, cancel: () => undefined, retry: () => undefined, remove: () => undefined };
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      <div className="flex flex-col gap-1.5">
+        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("meetingFilesEditable")}</p>
+        <MeetingAttachmentsView
+          attachments={files}
+          editable
+          uploads={uploads}
+          onDelete={async (id) => {
+            setFiles((current) => current.filter((file) => file.id !== id));
+            return true;
+          }}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("meetingFilesReadOnly")}</p>
+        <MeetingAttachmentsView attachments={INITIAL_MEETING_FILES} editable={false} uploads={uploads} onDelete={async () => false} />
+      </div>
+    </div>
+  );
+}
 
 /** Older meetings the list's "Load more" brings in (the real list pages 25 at a time from a cursor). */
 const OLDER_MEETINGS: Meeting[] = [
@@ -244,6 +315,7 @@ export function MeetingsShowcase() {
         )}
         {selected ? <MeetingDetail meeting={selected} onCreateActionItem={createActionItem} /> : null}
         <MeetingAttendeesCard members={DEMO_PEOPLE} selectedIds={demoAttendees} onChange={setDemoAttendees} className="max-w-xs" />
+        <MeetingAttachmentsDemo />
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogContent data-slot="meeting-create-dialog">
             <DialogHeader>

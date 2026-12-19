@@ -291,6 +291,14 @@ Workspaces and projects adapt without code changes:
   stays so you can reload and retry. If you rename or reschedule a meeting but
   cannot edit its agenda page, the meeting still saves and you are told the
   page wasn't updated.
+  Files can be attached to a meeting from its page, the same way as on an
+  issue (drop or pick files, with progress, cancel and retry). The limits are the
+  same as for issues: 25 MB per file, the same blocked file types and virus scan,
+  and the workspace storage quota. A new meeting has no files until it is saved,
+  because they belong to the saved meeting; the form says so. Anyone who can see
+  the meeting can open and download its files; people who can edit it (and the
+  meeting is not archived) can add and delete files, including ones others
+  added. Deleting a meeting file asks first.
 - **Home** (workspace sidebar): your assigned issues, watching list, mentions
   and replies, active sprints per project, recently viewed items, starred
   projects and spaces, recent wiki updates, workspace activity and saved views

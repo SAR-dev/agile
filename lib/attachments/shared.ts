@@ -2,10 +2,12 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
 import { issues as I } from "@/db/schema/issues";
+import { meetings as M } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
 import { pagePermissions, pages as WP, spaces as WS, spaceMembers as WSM } from "@/db/schema/wiki";
 import { workspaces } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { assertCanEditMeeting, assertNotArchived } from "@/lib/meetings/access";
 import { assertCan, type Ctx, isVisibleWorkspace, type Resource } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { pageAccessOf } from "@/lib/wiki/shared";
@@ -20,6 +22,7 @@ export type AttachmentRow = {
   issueId: string | null;
   pageId: string | null;
   commentId: string | null;
+  meetingId: string | null;
   filename: string;
   mimeType: string;
   sizeBytes: number;
@@ -38,6 +41,18 @@ export async function issueWorkspace(issueId: string): Promise<{ workspaceId: st
     .from(I)
     .innerJoin(P, eq(I.projectId, P.id))
     .where(eq(I.id, issueId));
+  return rows[0] ?? null;
+}
+
+/** Resolve a meeting id to its workspace, project and archive state, or null. */
+export async function meetingWorkspace(
+  meetingId: string,
+): Promise<{ workspaceId: string; projectId: string; archivedAt: Date | null } | null> {
+  const rows = await db
+    .select({ workspaceId: P.workspaceId, projectId: P.id, archivedAt: M.archivedAt })
+    .from(M)
+    .innerJoin(P, eq(M.projectId, P.id))
+    .where(eq(M.id, meetingId));
   return rows[0] ?? null;
 }
 
@@ -101,15 +116,18 @@ export async function validateUpload(
  */
 export async function assertTargetFileCount(
   executor: Executor,
-  target: { kind: "issue"; issueId: string } | { kind: "page"; pageId: string },
+  target: { kind: "issue"; issueId: string } | { kind: "page"; pageId: string } | { kind: "meeting"; meetingId: string },
   context: "issue" | "wiki",
   maxFiles: number,
 ): Promise<void> {
   if (maxFiles <= 0) return;
-  const where =
+  const parent =
     target.kind === "issue"
-      ? and(eq(A.issueId, target.issueId), eq(A.uploadContext, context), isNull(A.deletedAt))
-      : and(eq(A.pageId, target.pageId), eq(A.uploadContext, context), isNull(A.deletedAt));
+      ? eq(A.issueId, target.issueId)
+      : target.kind === "page"
+        ? eq(A.pageId, target.pageId)
+        : eq(A.meetingId, target.meetingId);
+  const where = and(parent, eq(A.uploadContext, context), isNull(A.deletedAt));
   const [row] = await executor.select({ count: sql<number>`count(*)::int` }).from(A).where(where);
   if ((row?.count ?? 0) >= maxFiles) {
     throw new ValidationError({ key: "tooManyFiles", values: { limit: maxFiles } }, { files: "tooMany" });
@@ -149,14 +167,29 @@ export async function usedBytes(workspaceId: string, executor: Executor = db): P
   return Number(rows[0]?.total ?? 0);
 }
 
-export type UploadTarget = { kind: "issue"; workspaceId: string; issueId: string } | { kind: "page"; workspaceId: string; pageId: string };
+export type UploadTarget =
+  | { kind: "issue"; workspaceId: string; issueId: string }
+  | { kind: "page"; workspaceId: string; pageId: string }
+  | { kind: "meeting"; workspaceId: string; meetingId: string };
 
 /**
- * Resolve the upload's parent (issue or page) to its workspace and check the
- * matching permission: any workspace member may upload to an issue, but a
- * page requires edit access to the page's space.
+ * Resolve the upload's parent (issue, page or meeting) to its workspace and check
+ * the matching permission: any workspace member may upload to an issue, a page
+ * requires edit access to the page's space, and a meeting requires the same
+ * edit right as the meeting itself and must not be archived.
  */
-export async function resolveUploadTarget(ctx: Ctx, input: { issueId?: string; pageId?: string }): Promise<UploadTarget> {
+export async function resolveUploadTarget(
+  ctx: Ctx,
+  input: { issueId?: string; pageId?: string; meetingId?: string },
+): Promise<UploadTarget> {
+  if (input.meetingId) {
+    const meeting = await meetingWorkspace(input.meetingId);
+    // Not found (not forbidden) for another workspace's meeting: assertCanEditMeeting answers non-members the same way.
+    if (!meeting || !isVisibleWorkspace(ctx, meeting.workspaceId)) throw new NotFoundError("Not found");
+    assertCanEditMeeting(ctx, meeting.workspaceId, { projectId: meeting.projectId });
+    assertNotArchived(meeting);
+    return { kind: "meeting", workspaceId: meeting.workspaceId, meetingId: input.meetingId };
+  }
   if (input.pageId) {
     const resource = await pageResource(ctx, input.pageId);
     if (!resource) throw new NotFoundError("Not found");

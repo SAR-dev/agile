@@ -6,6 +6,7 @@ import { issues as I } from "@/db/schema/issues";
 import { meetingActionItems, meetingAttendees, meetings } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
+import { countMeetingAttachments, loadMeetingAttachments } from "@/lib/attachments/list";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan } from "@/lib/permissions/can";
@@ -51,6 +52,7 @@ function toListItem(
   agendaState: AgendaState,
   attendees: MeetingAttendeeView[],
   counts: { total: number; open: number },
+  attachmentCount: number,
 ): MeetingListItemView {
   return {
     id: row.id,
@@ -67,6 +69,7 @@ function toListItem(
     attendees,
     actionItemCount: counts.total,
     openActionItemCount: counts.open,
+    attachmentCount,
   };
 }
 
@@ -169,6 +172,7 @@ export async function listMeetings(
     if (!item.issueId) c.open += 1;
     counts.set(item.meetingId, c);
   }
+  const attachmentCounts = await countMeetingAttachments(rows.map((r) => r.id));
   const agendas = await resolveAgendas(
     ctx,
     workspaceId,
@@ -179,7 +183,14 @@ export async function listMeetings(
   return {
     items: rows.map((row) => {
       const resolved = agendas.get(row.agendaPageId) ?? { state: "missing" as const, agenda: null };
-      return toListItem(row, resolved.agenda, resolved.state, attendees.get(row.id) ?? [], counts.get(row.id) ?? { total: 0, open: 0 });
+      return toListItem(
+        row,
+        resolved.agenda,
+        resolved.state,
+        attendees.get(row.id) ?? [],
+        counts.get(row.id) ?? { total: 0, open: 0 },
+        attachmentCounts.get(row.id) ?? 0,
+      );
     }),
     nextCursor,
   };
@@ -228,13 +239,19 @@ export async function getMeeting(
     .where(eq(meetingActionItems.meetingId, meeting.id))
     .orderBy(asc(meetingActionItems.rank), asc(meetingActionItems.createdAt), asc(meetingActionItems.id));
   const [creator] = await db.select({ id: U.id, name: U.name }).from(U).where(eq(U.id, meeting.createdBy)).limit(1);
+  const attachments = (await loadMeetingAttachments([meeting.id])).get(meeting.id) ?? [];
   return {
-    ...toListItem(meeting, resolved.agenda, resolved.state, attendeesByMeeting.get(meeting.id) ?? [], {
-      total: itemRows.length,
-      open: itemRows.filter((i) => !i.issueId).length,
-    }),
+    ...toListItem(
+      meeting,
+      resolved.agenda,
+      resolved.state,
+      attendeesByMeeting.get(meeting.id) ?? [],
+      { total: itemRows.length, open: itemRows.filter((i) => !i.issueId).length },
+      attachments.length,
+    ),
     projectKey,
     outcomes: meeting.outcomes,
+    attachments,
     actionItems: itemRows.map((item) => ({
       id: item.id,
       label: item.label,

@@ -3,8 +3,11 @@ import type { AttachmentView } from "@/lib/attachments/types";
 
 import type { UploadContext } from "@/lib/images/context";
 
-/** The parent an uploaded file belongs to: an issue or a wiki page. `context` selects the image policy; it defaults from the parent kind (page → wiki, issue → issue). */
-export type UploadParent = ({ issueId: string } | { pageId: string }) & { context?: UploadContext };
+/**
+ * The parent an uploaded file belongs to: an issue, a wiki page or a meeting. `context` selects the image policy;
+ * it defaults from the parent kind (page → wiki, issue and meeting → issue).
+ */
+export type UploadParent = ({ issueId: string } | { pageId: string } | { meetingId: string }) & { context?: UploadContext };
 
 export type UploadHandle = {
   /** Resolves with the confirmed attachment; rejects with a user-facing message. */

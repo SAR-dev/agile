@@ -1,3 +1,5 @@
+import type { AttachmentView } from "@/lib/attachments/types";
+
 export type MeetingAttendeeView = { id: string; name: string; avatarUrl?: string | null };
 
 /** Meeting kind (idea F): a closed Zod enum over a plain text column. */
@@ -39,6 +41,8 @@ export type MeetingListItemView = {
   attendees: MeetingAttendeeView[];
   actionItemCount: number;
   openActionItemCount: number;
+  /** Ready files attached to the meeting. */
+  attachmentCount: number;
 };
 
 export type MeetingDetailView = MeetingListItemView & {
@@ -46,6 +50,8 @@ export type MeetingDetailView = MeetingListItemView & {
   projectKey: string;
   outcomes: string | null;
   actionItems: MeetingActionItemView[];
+  /** Ready files, oldest first. Viewing is open to anyone who can see the meeting; the page decides who may add or remove. */
+  attachments: AttachmentView[];
   createdBy: { id: string; name: string };
   updatedAt: string;
 };

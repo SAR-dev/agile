@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 import en from "@/messages/en.json";
 
-const { updateMeetingAction, deleteActionItemAction, reorderActionItemAction, dnd, refresh, toast } = vi.hoisted(() => ({
+const { updateMeetingAction, deleteActionItemAction, reorderActionItemAction, deleteAttachmentAction, dnd, refresh, toast } = vi.hoisted(() => ({
   updateMeetingAction: vi.fn(),
+  deleteAttachmentAction: vi.fn(),
   deleteActionItemAction: vi.fn(),
   reorderActionItemAction: vi.fn(),
   // jsdom has no layout, so real drags cannot resolve a drop target: capture the context's handler instead.
@@ -24,6 +25,12 @@ vi.mock("@/app/actions/meetings", () => ({
   reorderActionItemAction: (...args: unknown[]) => reorderActionItemAction(...args),
   updateActionItemAction: vi.fn(),
   updateMeetingAction: (...args: unknown[]) => updateMeetingAction(...args),
+}));
+vi.mock("@/app/actions/attachments", () => ({
+  cancelUploadAction: vi.fn(),
+  confirmUploadAction: vi.fn(),
+  requestUploadAction: vi.fn(),
+  deleteAttachmentAction: (...args: unknown[]) => deleteAttachmentAction(...args),
 }));
 vi.mock("@dnd-kit/core", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@dnd-kit/core")>();
@@ -57,6 +64,8 @@ const meeting: MeetingDetailView = {
   attendees: [],
   actionItemCount: 1,
   openActionItemCount: 1,
+  attachmentCount: 0,
+  attachments: [],
   projectKey: "ENG",
   outcomes: null,
   actionItems: [
@@ -75,7 +84,7 @@ const meeting: MeetingDetailView = {
 
 function renderDetail(overrides: Partial<{ canEdit: boolean; meeting: MeetingDetailView }> = {}) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ meetings: en.meetings, common: en.common, board: en.board }}>
+    <NextIntlClientProvider locale="en" messages={{ meetings: en.meetings, common: en.common, board: en.board, issues: en.issues, uploads: en.uploads }}>
       <MeetingDetailClient
         ws="demo"
         workspaceId="33333333-3333-4333-8333-333333333333"
@@ -95,7 +104,7 @@ const saved = (extra: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => {
-  for (const fn of [updateMeetingAction, deleteActionItemAction, refresh, toast.error, toast.success, toast.warning]) fn.mockReset();
+  for (const fn of [updateMeetingAction, deleteActionItemAction, deleteAttachmentAction, refresh, toast.error, toast.success, toast.warning]) fn.mockReset();
 });
 afterEach(() => cleanup());
 
@@ -264,6 +273,65 @@ describe("MeetingDetailClient", () => {
       cleanup();
       renderDetail({ meeting: three, canEdit: false });
       expect(screen.queryByRole("button", { name: /^Drag / })).toBeNull();
+    });
+  });
+  describe("attachments", () => {
+    const withFile: MeetingDetailView = {
+      ...meeting,
+      attachmentCount: 1,
+      attachments: [
+        {
+          id: "44444444-4444-4444-8444-444444444444",
+          name: "notes.pdf",
+          sizeBytes: 2048,
+          mimeType: "application/pdf",
+          kind: "file",
+          downloadUrl: "/api/attachments/44444444-4444-4444-8444-444444444444/download",
+          uploadedBy: { id: "u1", name: "Owner" },
+          createdAt: "2026-12-16T00:00:00.000Z",
+        },
+      ],
+    };
+
+    it("lists the files with a count and lets editors add and remove them", () => {
+      renderDetail({ meeting: withFile });
+      expect(screen.getByText(`${en.meetings.attachments} (1)`)).toBeTruthy();
+      expect(screen.getByText("notes.pdf")).toBeTruthy();
+      expect(screen.getByText(en.issues.dropFiles)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Delete notes.pdf" })).toBeTruthy();
+    });
+
+    it("confirms before deleting, then removes the file and refreshes", async () => {
+      deleteAttachmentAction.mockResolvedValue({ ok: true, data: { id: withFile.attachments[0]?.id } });
+      renderDetail({ meeting: withFile });
+      fireEvent.click(screen.getByRole("button", { name: "Delete notes.pdf" }));
+      expect(deleteAttachmentAction).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: en.meetings.attachmentDelete }));
+      });
+      expect(deleteAttachmentAction).toHaveBeenCalledWith({ attachmentId: "44444444-4444-4444-8444-444444444444" });
+      expect(toast.success).toHaveBeenCalledWith(en.meetings.attachmentDeleted);
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it("shows viewers the files to download but no upload or delete controls", () => {
+      renderDetail({ meeting: withFile, canEdit: false });
+      expect(screen.getByText("notes.pdf")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Download notes.pdf" })).toBeTruthy();
+      expect(screen.queryByText(en.issues.dropFiles)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Delete notes.pdf" })).toBeNull();
+    });
+
+    it("is read-only once the meeting is archived", () => {
+      renderDetail({ meeting: { ...withFile, archivedAt: "2026-12-17T00:00:00.000Z" } });
+      expect(screen.getByText("notes.pdf")).toBeTruthy();
+      expect(screen.queryByText(en.issues.dropFiles)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Delete notes.pdf" })).toBeNull();
+    });
+
+    it("says so when there are no files", () => {
+      renderDetail();
+      expect(screen.getByText(en.meetings.noAttachments)).toBeTruthy();
     });
   });
 });

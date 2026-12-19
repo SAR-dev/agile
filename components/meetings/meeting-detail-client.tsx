@@ -12,6 +12,7 @@ import { formatDate } from "@/lib/format/date";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 import { MeetingActionItems } from "./meeting-action-items";
 import { MeetingAgenda } from "./meeting-agenda";
+import { MeetingAttachments } from "./meeting-attachments";
 import { MeetingEditForm } from "./meeting-edit-form";
 import { showActionError } from "./meeting-hooks";
 import { MeetingOutcomes } from "./meeting-outcomes";
@@ -123,6 +124,8 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArch
       <MeetingOutcomes workspaceId={workspaceId} meeting={meeting} editable={editable} marker={marker} onMarker={setMarker} />
 
       <MeetingActionItems workspaceId={workspaceId} meeting={meeting} editable={editable} members={members} onMarker={setMarker} />
+
+      <MeetingAttachments meetingId={meeting.id} attachments={meeting.attachments} editable={editable} />
     </div>
   );
 }

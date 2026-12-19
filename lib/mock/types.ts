@@ -348,6 +348,8 @@ export interface Meeting {
   attendees: { id: string; name: string }[];
   actionItemCount: number;
   openActionItemCount: number;
+  /** Ready files attached to the meeting. */
+  attachmentCount: number;
 }
 
 /** Baseline snapshot (D4), mirroring `BaselineView` in lib/issues/baselines. */
