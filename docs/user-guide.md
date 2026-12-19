@@ -365,8 +365,12 @@ For owners who connect other tools (all under **Settings**, owners only):
 
 - A **space** groups pages and has its own access level (none, view, edit,
   admin). Owners can create spaces, change access and manage members.
-- The page tree supports nesting and drag-to-reorder within a space. Pages
-  have a 760px reading column and a table of contents.
+- The page tree lives in the left sidebar on wide screens; below that, a
+  **Pages** button opens it as a drawer. It supports nesting and
+  drag-to-reorder within a space, keeps branches expanded per space, marks the
+  page you are reading, and is keyboard-navigable (one tab stop, arrow keys to
+  move and expand/collapse, Home/End, Enter to open). Pages have a 760px
+  reading column with an outline rail and breadcrumbs.
 - The editor autosaves drafts; **Publish** creates a new version. Publishing
   is Git-like: your draft merges three-way into the current page, so edits to
   different paragraphs combine automatically and only paragraphs edited on
@@ -374,10 +378,13 @@ For owners who connect other tools (all under **Settings**, owners only):
   history supports diff, publishing any older version, rolling back to the
   previous version, and publishing another editor's draft by merging it.
 - Editing feels like the published page: the same 760px column and styles, a
-  borderless title, and the toolbar (**Publish** on the right) stays pinned
-  while you scroll. The page tree starts collapsed (use the panel button to
-  reopen it) and the width button switches the editor to full width for this
-  session only.
+  borderless title, and a single-row toolbar that stays pinned while you
+  scroll. **Done** leaves the editor for the published page and the **…**
+  menu holds Insert template, Save as template and Discard draft; the width
+  button switches the editor to full width for this session only.
+- The page header keeps **Edit** and **Watch** as primary actions; comments,
+  history, print, copy link, move, duplicate, restrictions, owner,
+  verification and archive/restore live under the **…** menu.
 - Format with the toolbar (text styles, lists, links, images, tables) or the
   selection menu. Insert blocks with **+ Insert**, the `+` at the start of an
   empty line, or by typing `/` and picking a block — including **Panel**

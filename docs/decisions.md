@@ -108,6 +108,13 @@ Decided for Phase 1a of `docs/wiki-redesign-plan.md`. Based on reading `componen
 - **Phase 1 requirement found by the spike.** The sidebar is 220px only from `xl`; from `md` to `xl` it is a 52px icon strip and phones use the `MobileNav` dropdown. The tree therefore renders in the sidebar from `xl` up and opens from a button as a drawer or panel below `xl`.
 - **Payload budget (estimate).** Computed from the `PageNode` type with synthetic 300-page data (UUID ids, 140-character excerpt, editor with avatar URL), not measured on a live database: `listTree` is about 600 B/node (about 180 KB for 300 pages); a slim node of `id, parentId, title, rank, archived, restricted, hasChildren` is about 210 B/node (about 63 KB). The Phase 1 budget for `listTreeNav` is 250 B/node (about 75 KB for 300 pages). At that size the tree rides in every full wiki page load, which is why children load lazily above 300 pages.
 
+## Wiki redesign: Phase 1 decisions
+
+- **Lazy threshold 300 pages.** Below it the whole slim tree rides in the space layout; above it the tree starts with two levels and fetches children on expand (`listTreeNavChildren`, `listTreeNavBranch`). 300 keeps the worst-case payload near 75 KB, and a test asserts the 250 B/node budget at exactly 300.
+- **One query decides small vs. large.** `listTreeNav` selects with a window `count(*) over ()` and a cap of `TREE_NAV_LAZY_THRESHOLD + 1`, so it knows the space size without a second round trip; large spaces then run the two-level query. `hasChildren` is an `exists` subquery on live children, and `hasChildren` in the small-tree result is recomputed from the returned parents so it matches what the client can actually expand.
+- **Move targets load when the dialog opens.** `listMoveTargets` runs on open instead of shipping the full tree with every page view; the overview still uses `listTree` because it shows excerpts. This is the same data as the nav tree plus titles, ACL-filtered.
+- **One frame for view and edit.** `WikiPageFrame` reserves the 160px Outline rail (`WIKI_RAIL_WIDTH`) on every wiki page, even when empty (the editor), so the title sits at the same x-position in both. At a 1280px viewport the shell leaves about 1008px: 20 + 760 + 24 + 160 + 20 = 984. The mobile drawer uses the same tree component as the sidebar.
+
 ## Scope notes
 
 A one-off Jira/Confluence importer is a migration rather than an integration (`lib/import`, `docs/runbook.md`). List pagination is not implemented in the UI (see the bounded 50-item window and 500-issue limit above).
