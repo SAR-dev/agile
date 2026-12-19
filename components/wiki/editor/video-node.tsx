@@ -19,6 +19,10 @@ const ScreenRecordButton = dynamic(() => import("@/components/issues/screen-reco
 
 export type { VideoAttrs };
 
+// Vidstack touches `window` while its module evaluates, which throws during SSR of the
+// editor route (the "1 Issue" dev badge); the player only ever renders in the browser.
+const VideoBlock = dynamic(() => import("@/components/issues/video-block").then((module) => module.VideoBlock), { ssr: false });
+
 /** Any `video/*` file is taken: formats the browser cannot play still upload and fall back to a download link. */
 export function isVideoFile(file: File): boolean {
   return file.type.startsWith("video/");

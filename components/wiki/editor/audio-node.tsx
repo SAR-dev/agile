@@ -17,6 +17,10 @@ const AudioBlock = dynamic(() => import("@/components/issues/audio-block").then(
 
 export type { AudioAttrs };
 
+// Vidstack touches `window` while its module evaluates, which throws during SSR of the
+// editor route (the "1 Issue" dev badge); the player only ever renders in the browser.
+const AudioBlock = dynamic(() => import("@/components/issues/audio-block").then((module) => module.AudioBlock), { ssr: false });
+
 /** Any `audio/*` file is taken: formats the browser cannot play still upload and fall back to a download link. */
 export function isAudioFile(file: File): boolean {
   return file.type.startsWith("audio/");

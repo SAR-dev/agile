@@ -1,14 +1,17 @@
 "use client";
 
 import { Monitor, Square } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { VideoBlock } from "@/components/issues/video-block";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+
+// Vidstack touches `window` while its module evaluates, so it must stay out of SSR.
+const VideoBlock = dynamic(() => import("@/components/issues/video-block").then((module) => module.VideoBlock), { ssr: false });
 
 /** Desktop browsers only: getDisplayMedia is missing on mobile and older browsers. */
 export function screenRecordingSupported(): boolean {
