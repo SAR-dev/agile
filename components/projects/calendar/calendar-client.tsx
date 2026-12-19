@@ -8,7 +8,7 @@ import { IssueSheet } from "@/components/issues/issue-sheet";
 import { Button } from "@/components/ui/button";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import { MonthCalendar, type MonthCalendarDay } from "@/components/ui/month-calendar";
-import { CALENDAR_VIEWS, type CalendarDayEntry, type CalendarView } from "@/lib/projects/calendar-model";
+import { CALENDAR_VIEWS, type CalendarDayEntry, type CalendarView, shiftISODate } from "@/lib/projects/calendar-model";
 import { cn } from "@/lib/utils";
 import { AgendaCalendar } from "./agenda-calendar";
 import { UnscheduledTray } from "./unscheduled-tray";
@@ -35,6 +35,10 @@ type Props = {
   category: CalendarCategoryFilter;
   showMeetings: boolean;
   overdueCount: number;
+  /** More dated issues matched than the window loads. */
+  truncated: boolean;
+  /** All open undated issues; the tray shows only the first page of them. */
+  unscheduledTotal: number;
   filters: { assignee: string; type: string; sprint: string };
   options: { assignees: Option[]; types: Option[]; sprints: Option[] };
   /** Open issues without dates, draggable onto a week day. */
@@ -72,6 +76,8 @@ export function CalendarClient({
   category,
   showMeetings,
   overdueCount,
+  truncated,
+  unscheduledTotal,
   filters,
   options,
   unscheduled,
@@ -107,11 +113,23 @@ export function CalendarClient({
     router.push(`${base}/calendar?${params.toString()}`);
   };
 
+  /** Switching view keeps the period: week anchors on today (or the month's first day), and leaving week follows its day. */
+  const switchView = (next: CalendarView) => {
+    if (next === view) return;
+    if (next === "week") {
+      const inToday = monthValue === today.slice(0, 7);
+      const anchor = inToday ? today : `${monthValue}-01`;
+      navigate({ view: next, day: anchor });
+    } else if (view === "week") {
+      navigate({ view: next, month: day.slice(0, 7) });
+    } else {
+      navigate({ view: next });
+    }
+  };
+
   const shiftRange = (delta: number) => {
     if (view === "week") {
-      const date = new Date(`${day}T00:00:00Z`);
-      date.setUTCDate(date.getUTCDate() + delta * 7);
-      const iso = date.toISOString().slice(0, 10);
+      const iso = shiftISODate(day, delta * 7);
       navigate({ day: iso, month: iso.slice(0, 7) });
       return;
     }
@@ -177,7 +195,7 @@ export function CalendarClient({
               key={entry}
               type="button"
               aria-pressed={view === entry}
-              onClick={() => navigate({ view: entry })}
+              onClick={() => switchView(entry)}
               className={cn(
                 "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
                 view === entry && "bg-primary-subtle font-medium text-primary-strong",
@@ -230,7 +248,15 @@ export function CalendarClient({
         ) : null}
       </div>
 
-      {view === "week" && tray.length > 0 ? <UnscheduledTray entries={tray} /> : null}
+      {truncated ? (
+        <p role="status" className="rounded-md bg-danger-subtle px-3 py-1.5 text-xs text-danger-strong">
+          {t("truncated")}
+        </p>
+      ) : null}
+
+      {view === "week" && tray.length > 0 ? (
+        <UnscheduledTray entries={tray} total={Math.max(unscheduledTotal - (unscheduled.length - tray.length), tray.length)} />
+      ) : null}
 
       {view === "month" ? (
         <>
@@ -252,8 +278,9 @@ export function CalendarClient({
       ) : view === "week" ? (
         <WeekCalendar
           week={shiftedWindow}
+          today={today}
           onSelect={onSelectEntry}
-          onDropEntry={(id, date) => void moveEntry(id, date)}
+          onDropEntry={(id, from, date) => void moveEntry(id, from, date)}
           onSchedule={(id, date) => void scheduleEntry(id, date)}
         />
       ) : (

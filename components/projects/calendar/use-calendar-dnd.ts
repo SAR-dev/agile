@@ -58,14 +58,29 @@ export function useCalendarDnd({
     return windowDays.map(({ date }) => ({ date, entries: byDay.get(date) ?? [] }));
   }, [uniqueEntries, shifts, windowDays, bounds]);
 
-  const moveEntry = async (id: string, date: string) => {
+  // Drop shifts the server data has caught up with (or whose entry left the window). A stale
+  // shift used to linger and, once the entry returned to its old date, skew the next move.
+  React.useEffect(() => {
+    setShifts((prev) => {
+      const live = Object.fromEntries(
+        Object.entries(prev).filter(([id, shift]) => uniqueEntries.some((entry) => entry.id === id && entry.startDate === shift.from)),
+      );
+      return Object.keys(live).length === Object.keys(prev).length ? prev : live;
+    });
+  }, [uniqueEntries]);
+
+  /**
+   * Move an entry by the distance between the day it was grabbed on and the day it was
+   * dropped on. (Measuring from the span's start made a drag of a mid-span chip jump too far.)
+   */
+  const moveEntry = async (id: string, grabbedOn: string, date: string) => {
     const original = uniqueEntries.find((entry) => entry.id === id);
-    const displayed = shiftedWindow.flatMap((entry) => entry.entries).find((entry) => entry.id === id);
-    if (!original || !displayed) return;
-    const delta = daysBetween(displayed.startDate, date);
+    if (!original || original.kind === "meeting") return;
+    const delta = daysBetween(grabbedOn, date);
     if (delta === 0) return;
     const previous = shifts[id];
-    const total = (previous?.delta ?? 0) + delta;
+    // Only a shift that still applies to the server data counts; a stale one must not be added to.
+    const total = shiftFor(original, shifts) + delta;
     setShifts((prev) => ({ ...prev, [id]: { delta: total, from: original.startDate } }));
 
     const patch =
@@ -97,19 +112,23 @@ export function useCalendarDnd({
 
   const scheduleEntry = async (id: string, date: string) => {
     setScheduled((prev) => new Set(prev).add(id));
+    // A thrown error used to leave the chip hidden from the tray with nothing scheduled.
+    const unschedule = () =>
+      setScheduled((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     try {
       const result = await updateIssueAction({ workspaceId, key: id, dueDate: date });
       if (!result.ok) {
-        setScheduled((prev) => {
-          const next = new Set(prev);
-          next.delete(id);
-          return next;
-        });
+        unschedule();
         toast.error(result.error.message);
         return;
       }
       router.refresh();
     } catch {
+      unschedule();
       toast.error(moveFailed);
     }
   };

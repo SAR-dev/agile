@@ -34,6 +34,31 @@ export type CalendarView = (typeof CALENDAR_VIEWS)[number];
 export const CALENDAR_DRAG_TYPE = "application/x-calendar-entry";
 export const CALENDAR_TRAY_DRAG_TYPE = "application/x-unscheduled";
 
+/** A dragged entry: its id and the day the chip was grabbed on (a span shows on several days). */
+export type CalendarDragPayload = { id: string; from: string };
+
+export function encodeDragPayload(payload: CalendarDragPayload): string {
+  return JSON.stringify(payload);
+}
+
+export function decodeDragPayload(raw: string): CalendarDragPayload | null {
+  try {
+    const value = JSON.parse(raw) as Partial<CalendarDragPayload>;
+    return typeof value.id === "string" && typeof value.from === "string" && isValidISODate(value.from)
+      ? { id: value.id, from: value.from }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `YYYY-MM-DD` that is a real calendar date (rejects `2026-02-31` and `2026-99-99`, which `Date` would turn into NaN or roll over). */
+export function isValidISODate(value: string | null | undefined): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 export function calendarViewFromParam(value: string | null | undefined): CalendarView {
   return CALENDAR_VIEWS.find((view) => view === value) ?? "month";
 }
@@ -72,15 +97,17 @@ export function daysBetween(from: string, to: string): number {
 export function entriesByDay(entries: readonly CalendarSpanIssue[], bounds: { from: string; to: string }): Map<string, CalendarDayEntry[]> {
   const byDate = new Map<string, CalendarDayEntry[]>();
   for (const entry of entries) {
-    const start = entry.startDate.localeCompare(bounds.from) > 0 ? entry.startDate : bounds.from;
-    const endUnclamped = entry.endDate ?? entry.startDate;
+    // Bad data can have due < start; show it as the span between the two rather than hiding it.
+    const spanStart = entry.endDate && entry.endDate < entry.startDate ? entry.endDate : entry.startDate;
+    const endUnclamped = entry.endDate && entry.endDate > entry.startDate ? entry.endDate : entry.startDate;
+    const start = spanStart.localeCompare(bounds.from) > 0 ? spanStart : bounds.from;
     const end = endUnclamped.localeCompare(bounds.to) < 0 ? endUnclamped : bounds.to;
     if (end < start) continue;
     for (let date = start; ; date = nextISODate(date)) {
       const dayEntry: CalendarDayEntry = {
         ...entry,
         date,
-        continuesBefore: date > entry.startDate,
+        continuesBefore: date > spanStart,
         continuesAfter: date < endUnclamped,
       };
       const list = byDate.get(date);

@@ -5,7 +5,13 @@ import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { IssueKey, PriorityIcon } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
-import { CALENDAR_DRAG_TYPE, CALENDAR_TRAY_DRAG_TYPE, type CalendarDayEntry } from "@/lib/projects/calendar-model";
+import {
+  CALENDAR_DRAG_TYPE,
+  CALENDAR_TRAY_DRAG_TYPE,
+  type CalendarDayEntry,
+  decodeDragPayload,
+  encodeDragPayload,
+} from "@/lib/projects/calendar-model";
 import { cn } from "@/lib/utils";
 
 const CATEGORY_DOT: Record<StatusCategory, string> = {
@@ -22,13 +28,15 @@ const CATEGORY_DOT: Record<StatusCategory, string> = {
  */
 export function WeekCalendar({
   week,
+  today,
   onSelect,
   onDropEntry,
   onSchedule,
 }: {
   week: { date: string; entries: CalendarDayEntry[] }[];
+  today: string;
   onSelect: (id: string) => void;
-  onDropEntry: (id: string, date: string) => void;
+  onDropEntry: (id: string, grabbedOn: string, date: string) => void;
   onSchedule: (id: string, date: string) => void;
 }) {
   const locale = useLocale();
@@ -43,8 +51,8 @@ export function WeekCalendar({
       onSchedule(trayId, date);
       return;
     }
-    const entryId = event.dataTransfer.getData(CALENDAR_DRAG_TYPE);
-    if (entryId) onDropEntry(entryId, date);
+    const payload = decodeDragPayload(event.dataTransfer.getData(CALENDAR_DRAG_TYPE));
+    if (payload) onDropEntry(payload.id, payload.from, date);
   };
 
   return (
@@ -60,16 +68,24 @@ export function WeekCalendar({
               event.dataTransfer.dropEffect = "move";
               setOver(date);
             }}
-            onDragLeave={() => setOver((current) => (current === date ? null : current))}
+            onDragLeave={(event) => {
+              // dragleave also fires when the pointer crosses onto a child; only clear when it really leaves the day.
+              if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+              setOver((current) => (current === date ? null : current));
+            }}
             onDrop={(event) => drop(event, date)}
             className={cn(
               "flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card p-2 transition-colors md:min-h-44",
+              date === today && "border-primary/60",
               over === date && "border-primary bg-primary-subtle/40",
             )}
+            aria-current={date === today ? "date" : undefined}
           >
             <h3 className="flex items-baseline justify-between gap-1 border-b border-border pb-1 text-xs">
               <span className="font-semibold">{new Intl.DateTimeFormat(locale, { weekday: "short" }).format(day)}</span>
-              <span className="font-mono text-muted-foreground">{new Intl.DateTimeFormat(locale, { day: "numeric" }).format(day)}</span>
+              <span className={cn("font-mono", date === today ? "font-semibold text-primary-strong" : "text-muted-foreground")}>
+                {new Intl.DateTimeFormat(locale, { day: "numeric" }).format(day)}
+              </span>
             </h3>
             {entries.length === 0 ? (
               <p className="text-xs text-muted-foreground">–</p>
@@ -78,16 +94,17 @@ export function WeekCalendar({
                 <button
                   key={`${entry.id}-${date}`}
                   type="button"
-                  draggable
+                  // Meetings are not issues: dropping one would send a meeting id to the issue update.
+                  draggable={entry.kind !== "meeting"}
                   onDragStart={(event) => {
-                    event.dataTransfer.setData(CALENDAR_DRAG_TYPE, entry.id);
+                    event.dataTransfer.setData(CALENDAR_DRAG_TYPE, encodeDragPayload({ id: entry.id, from: date }));
                     event.dataTransfer.effectAllowed = "move";
                   }}
                   onClick={() => onSelect(entry.id)}
                   title={entry.label}
                   className={cn(
-                    "flex min-w-0 cursor-grab flex-col gap-0.5 rounded-md px-1.5 py-1 text-left text-xs transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none active:cursor-grabbing",
-                    entry.kind === "meeting" && "bg-rail/60",
+                    "flex min-w-0 flex-col gap-0.5 rounded-md px-1.5 py-1 text-left text-xs transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none",
+                    entry.kind === "meeting" ? "bg-rail/60" : "cursor-grab active:cursor-grabbing",
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-1.5">

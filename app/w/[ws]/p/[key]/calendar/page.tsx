@@ -13,9 +13,9 @@ import {
   calendarViewFromParam,
   entriesByDay,
   expandCalendarDays,
-  filterCalendarDays,
-  filterEntriesByDay,
+  isValidISODate,
 } from "@/lib/projects/calendar-model";
+import { collectCalendarIssues } from "@/lib/projects/calendar-query";
 import * as projectService from "@/lib/projects/service";
 import { monthGrid, toISODate, weekGrid } from "@/lib/schedule";
 import { listForProject } from "@/lib/sprints/queries";
@@ -30,11 +30,10 @@ type Props = {
 export const instant = false;
 
 const MONTH_RE = /^(\d{4})-(\d{2})$/;
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CATEGORIES: readonly CalendarCategoryFilter[] = ["all", "todo", "doing", "done"];
-/** A month of dated issues is bounded; the cap keeps one view from loading an unbounded list. */
-const MAX_ISSUES = 500;
+/** The tray shows this many undated issues; the rest are counted, not loaded. */
+const TRAY_LIMIT = 50;
 
 const single = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -75,12 +74,15 @@ export default async function CalendarPage({ params, searchParams }: Props) {
   const timeZone = await getUserTimeZone(ctx.userId);
   const today = todayISO(timeZone);
   const view = calendarViewFromParam(single(query.view));
-  const month = parseMonth(query.month, today);
+  // `day` must be a real date: `?day=2026-99-99` used to reach `weekGrid` as an Invalid Date and crash the page.
+  const requestedDay = isValidISODate(single(query.day)) ? (single(query.day) as string) : null;
+  // The week view is anchored by `day`; keep `month` in step so switching views lands on the same period.
+  const month =
+    view === "week" && requestedDay
+      ? new Date(Date.UTC(Number(requestedDay.slice(0, 4)), Number(requestedDay.slice(5, 7)) - 1, 1))
+      : parseMonth(query.month, today);
   const monthStart = toISODate(month);
-  const day = (() => {
-    const value = single(query.day);
-    return value && DAY_RE.test(value) ? value : monthStart;
-  })();
+  const day = requestedDay ?? (monthStart.slice(0, 7) === today.slice(0, 7) ? today : monthStart);
   const category = parseCategory(query.category);
   const showMeetings = single(query.meetings) !== "0";
   const assignee = single(query.assignee);
@@ -91,22 +93,27 @@ export default async function CalendarPage({ params, searchParams }: Props) {
   const flatGrid = grid.flat();
   const bounds = { from: toISODate(flatGrid[0] as Date), to: toISODate(flatGrid[flatGrid.length - 1] as Date) };
 
-  const issueFilters = {
-    overlappingDates: bounds,
+  const scopeFilters = {
     assigneeId: assignee && UUID_RE.test(assignee) ? assignee : undefined,
     type: type || undefined,
     sprintId: sprint && UUID_RE.test(sprint) ? sprint : undefined,
   };
-  const [issues, overdueCount, meetingRows, members, types, sprints, unscheduled] = await Promise.all([
-    listIssues(ctx, workspace.id, project.key, { ...issueFilters, limit: MAX_ISSUES }),
-    countIssues(ctx, workspace.id, project.key, { ...issueFilters, dueBefore: today, openOnly: true }),
+  // Status category is applied in SQL with the other filters (not in JS after the row cap),
+  // and only to issues: meetings have no status, so they stay visible when it is set.
+  const issueFilters = { ...scopeFilters, overlappingDates: bounds, category: category === "all" ? undefined : category };
+  const [collected, overdueCount, meetingRows, members, types, sprints, unscheduled, unscheduledTotal] = await Promise.all([
+    collectCalendarIssues(ctx, workspace.id, project.key, issueFilters),
+    // Overdue is a project-wide signal, so it ignores the visible window (a future month used to show none).
+    countIssues(ctx, workspace.id, project.key, { ...scopeFilters, dueBefore: today, openOnly: true }),
     showMeetings ? listMeetingsInRange(ctx, workspace.id, project.key, bounds.from, bounds.to) : Promise.resolve([]),
     workspaceService.listMembers(ctx, ws),
     listTypes(ctx, workspace.id).catch(() => []),
     listForProject(ctx, workspace.id, project.key).catch(() => []),
     // The tray: open issues with no dates, ready to be dragged onto a day.
-    listIssues(ctx, workspace.id, project.key, { undated: true, openOnly: true, limit: 50 }),
+    listIssues(ctx, workspace.id, project.key, { ...scopeFilters, undated: true, openOnly: true, limit: TRAY_LIMIT }),
+    countIssues(ctx, workspace.id, project.key, { ...scopeFilters, undated: true, openOnly: true }),
   ]);
+  const issues = collected.items;
 
   const issueEntries: CalendarSpanIssue[] = issues.flatMap((issue) => {
     const start = issue.startDate ?? issue.dueDate;
@@ -143,8 +150,8 @@ export default async function CalendarPage({ params, searchParams }: Props) {
   }));
   const allEntries = [...issueEntries, ...meetingEntries];
 
-  const monthDays = filterCalendarDays(expandCalendarDays(allEntries, bounds), category === "all" ? null : category);
-  const weekMap = filterEntriesByDay(entriesByDay(allEntries, bounds), category === "all" ? null : category);
+  const monthDays = expandCalendarDays(allEntries, bounds);
+  const weekMap = entriesByDay(allEntries, bounds);
   const windowDays = flatGrid.map((date) => ({ date: toISODate(date), entries: weekMap.get(toISODate(date)) ?? [] }));
 
   return (
@@ -168,6 +175,8 @@ export default async function CalendarPage({ params, searchParams }: Props) {
               category={category}
               showMeetings={showMeetings}
               overdueCount={overdueCount}
+              truncated={collected.truncated}
+              unscheduledTotal={unscheduledTotal}
               filters={{ assignee: assignee ?? "", type: type ?? "", sprint: sprint ?? "" }}
               options={{
                 assignees: members.filter((member) => !member.deactivatedAt).map((member) => ({ value: member.id, label: member.name })),

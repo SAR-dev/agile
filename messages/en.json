@@ -2833,7 +2833,7 @@
     "createEpic": "Create epic"
   },
   "calendarView": {
-    "hint": "Issues by start and due date. Undated issues are not shown.",
+    "hint": "Issues by start and due date. Drag in week view to reschedule; undated issues wait in the tray.",
     "filterAll": "All",
     "filterLabel": "Filter by status",
     "toggleMeetings": "Meetings",
@@ -2850,7 +2850,9 @@
     "blocked": "Blocked",
     "unscheduled": "Unscheduled",
     "dragHint": "Drag onto a day to schedule.",
-    "moveFailed": "Could not move the issue."
+    "moveFailed": "Could not move the issue.",
+    "truncated": "Too many dated issues match this window, so only the first 500 are shown. Narrow it with a filter or a shorter view.",
+    "trayMore": "{count} more not shown"
   },
   "meetings": {
     "new": "New meeting",

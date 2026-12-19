@@ -10,7 +10,7 @@ type TrayEntry = { id: string; label: string; projectKey?: string; number?: numb
  * The unscheduled tray: open issues without dates. Drag one onto a week day to
  * give it a due date; the drop target lives in WeekCalendar.
  */
-export function UnscheduledTray({ entries }: { entries: TrayEntry[] }) {
+export function UnscheduledTray({ entries, total }: { entries: TrayEntry[]; total: number }) {
   const t = useTranslations("calendarView");
   return (
     <section
@@ -19,7 +19,7 @@ export function UnscheduledTray({ entries }: { entries: TrayEntry[] }) {
       data-slot="unscheduled-tray"
     >
       <span className="text-xs font-semibold text-muted-foreground">
-        {t("unscheduled")} · {entries.length}
+        {t("unscheduled")} · {total}
       </span>
       {entries.map((entry) => (
         <button
@@ -36,6 +36,9 @@ export function UnscheduledTray({ entries }: { entries: TrayEntry[] }) {
           <span className="max-w-48 truncate">{entry.label}</span>
         </button>
       ))}
+      {total > entries.length ? (
+        <span className="text-xs text-muted-foreground">{t("trayMore", { count: total - entries.length })}</span>
+      ) : null}
       <span className="text-xs text-muted-foreground">{t("dragHint")}</span>
     </section>
   );
