@@ -635,7 +635,8 @@
     "commentInvalidFormat": "このコメントには対応していない書式が含まれています。",
     "commentTooLong": "コメントは最大{max}文字です。",
     "virusDetected": "ウイルスが検出されました（{name}）。アップロードを拒否しました。",
-    "virusScanUnavailable": "ウイルススキャナに接続できません — アップロードを拒否しました。後でもう一度お試しください。"
+    "virusScanUnavailable": "ウイルススキャナに接続できません — アップロードを拒否しました。後でもう一度お試しください。",
+    "wikiLabelLimit": "ページに付けられるラベルは最大{max}個です"
   },
   "workspace": {
     "iconUseInitials": "イニシャルを使う",
@@ -3143,7 +3144,8 @@
     "pageMoved": "ページを移動しました",
     "reviewQueue": "レビューキュー",
     "watchingSpace": "このスペースを見守っています",
-    "stoppedWatchingSpace": "このスペースの見守りを停止しました"
+    "stoppedWatchingSpace": "このスペースの見守りを停止しました",
+    "labels": "ラベル"
   },
   "wikiPage": {
     "done": "完了",
@@ -3293,7 +3295,21 @@
     "publishDraftTitle": "{author}の下書きを公開しますか？",
     "publishDraftBody": "その下書きは現在のページにマージされます。重ならない編集は自動で結合され、競合する段落はエディタで解決すべき競合ブロックになります。",
     "draftPublished": "下書きをバージョン{version}として公開しました",
-    "draftMergedConflict": "競合ブロックを含む形で下書きをマージしました — エディタで解決してください"
+    "draftMergedConflict": "競合ブロックを含む形で下書きをマージしました — エディタで解決してください",
+    "labels": "ラベル",
+    "noLabels": "ラベルなし",
+    "addLabel": "ラベルを追加",
+    "add": "追加",
+    "newLabel": "新しいラベル",
+    "labelPlaceholder": "ラベル名",
+    "removeLabel": "ラベル「{label}」を削除",
+    "labelTooLong": "ラベルは{max}文字以内で入力してください",
+    "labelInvalid": "使用できない文字が含まれています",
+    "labelsHint": "{space}のページで使われているラベルです。",
+    "noLabelsInSpace": "ラベルはまだありません。ページの下部から追加できます。",
+    "pagesLabeled": "ラベル「{label}」のページ",
+    "noPagesWithLabel": "開けるページにこのラベルはありません。",
+    "chooseLabel": "ラベルを選ぶと、そのページが表示されます。"
   },
   "spaceSettings": {
     "title": "スペース設定",

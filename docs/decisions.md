@@ -119,6 +119,7 @@ Decided for Phase 1a of `docs/wiki-redesign-plan.md`. Based on reading `componen
 
 - **A page link stores only the target id.** The title, href and access state are resolved at render time (`pageLink` node: `pageId` attr), so renames and moves never break a link and stored content never contains a title the reader may not see. Every document resolves in one batched, workspace-scoped query; the node is wiki-only (the comment validator rejects it).
 - **Backlinks are derived in the version transaction.** `page_backlinks` is rewritten from the committed content inside the same transaction that writes a version (publish and publish-draft share `mergeAndCommit`, restore, duplicate, importer), so history and the backlink index cannot disagree. Targets are re-checked against the workspace: an id from elsewhere inserts nothing, and self-links are skipped.
+- **Page labels are not copied by Duplicate.** Labels describe the original page; a copy starts unlabeled. Reopen if users expect Confluence behaviour. The 20-label cap is enforced in the service under a row lock, not by a database constraint, so no schema design beyond the plan was added.
 - **Ctrl/Cmd+K belongs to the editor while it has focus.** The global command palette keeps the shortcut everywhere else; the palette listener now ignores an event the editor already handled (`defaultPrevented`). The picker is also reachable through `[[` and the insert menu.
 
 ## Scope notes

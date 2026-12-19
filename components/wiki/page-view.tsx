@@ -22,6 +22,7 @@ import { type PageAttachment, PageAttachments } from "@/components/wiki/page-att
 import { PageBreadcrumb, type PageCrumb } from "@/components/wiki/page-breadcrumb";
 import { WikiPageCommentsSection } from "@/components/wiki/page-comments";
 import { WikiPageFrame } from "@/components/wiki/page-frame";
+import { PageLabels } from "@/components/wiki/page-labels";
 import { PageReactions } from "@/components/wiki/page-reactions";
 import { useWikiPageContent } from "@/components/wiki/use-wiki-page-content";
 import { VerificationBadge } from "@/components/wiki/verification-badge";
@@ -69,6 +70,8 @@ type PageViewClientProps = {
   relatedIssues: RelatedIssue[];
   /** Pages linking to this one (already ACL-filtered server-side). */
   backlinks: { id: string; title: string; spaceKey: string }[];
+  /** Labels on this page, alphabetical. */
+  labels: string[];
   attachments: PageAttachment[];
   comments: PageCommentView[];
   currentUserId: string;
@@ -105,6 +108,7 @@ export function PageViewClient(props: PageViewClientProps) {
     hasDraft,
     relatedIssues,
     backlinks,
+    labels,
     attachments,
     comments,
     currentUserId,
@@ -334,6 +338,15 @@ export function PageViewClient(props: PageViewClientProps) {
               </Button>
             ) : null}
           </section>
+
+          <PageLabels
+            workspaceId={workspaceId}
+            spaceKey={spaceKey}
+            pageId={pageId}
+            base={`/w/${workspaceSlug}/wiki/${spaceKey}`}
+            labels={labels}
+            canEdit={canEdit && !archived}
+          />
 
           {relatedIssues.length ? (
             <section className="flex flex-col gap-2">

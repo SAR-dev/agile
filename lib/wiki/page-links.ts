@@ -2,9 +2,10 @@ import { and, desc, eq, ilike, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { pageBacklinks, pagePermissions, pages, spaceMembers, spaces } from "@/db/schema/wiki";
 import { NotFoundError } from "@/lib/errors";
-import { assertCan, type Ctx, type SpaceAccess } from "@/lib/permissions/can";
+import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { PAGE_LINK_ID, pageLinkIdsFromJson } from "./content";
-import { loadSpace, pageAccessOf, spaceResource } from "./shared";
+import { accessColumns, accessJoins, canRead } from "./page-visibility";
+import { loadSpace, spaceResource } from "./shared";
 
 /**
  * Page links: stored as a `pageLink` node holding only a target id. Titles and
@@ -19,48 +20,6 @@ export type PageLinkTarget =
 
 /** Bound on ids resolved per document; the validator already bounds the document size. */
 const MAX_LINK_IDS = 1000;
-
-type AccessRow = {
-  id: string;
-  title: string;
-  archivedAt: Date | null;
-  deletedAt: Date | null;
-  inheritSpaceAccess: boolean;
-  grantAccess: SpaceAccess | null;
-  spaceDefaultAccess: SpaceAccess;
-  memberAccess: SpaceAccess | null;
-};
-
-/** The columns every page-link query needs to apply the same page ACL as the rest of the wiki. */
-const accessColumns = {
-  id: pages.id,
-  title: pages.title,
-  archivedAt: pages.archivedAt,
-  deletedAt: pages.deletedAt,
-  inheritSpaceAccess: pages.inheritSpaceAccess,
-  grantAccess: pagePermissions.access,
-  spaceDefaultAccess: spaces.defaultAccess,
-  memberAccess: spaceMembers.access,
-};
-
-function accessJoins(ctx: Ctx) {
-  return {
-    spaceMembersJoin: and(eq(spaceMembers.spaceId, spaces.id), eq(spaceMembers.userId, ctx.userId)),
-    pagePermissionsJoin: and(eq(pagePermissions.pageId, pages.id), eq(pagePermissions.userId, ctx.userId)),
-  };
-}
-
-/** The page ACL, applied to an already-loaded row (no query per row). */
-function canRead(ctx: Ctx, workspaceId: string, row: AccessRow): boolean {
-  return (
-    pageAccessOf(ctx, workspaceId, {
-      space: { defaultAccess: row.spaceDefaultAccess },
-      memberAccess: row.memberAccess,
-      inheritSpaceAccess: row.inheritSpaceAccess,
-      grantAccess: row.grantAccess,
-    }) !== "none"
-  );
-}
 
 /**
  * Resolve every target id of one document in a single workspace-scoped query.

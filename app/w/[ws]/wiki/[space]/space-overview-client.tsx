@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -161,6 +162,9 @@ export function SpaceOverviewClient({
                     .finally(() => setWatchBusy(false));
                 }}
               />
+              <Button asChild variant="secondary">
+                <Link href={`${base}/labels`}>{t("labels")}</Link>
+              </Button>
               {canManage ? (
                 <>
                   <Button variant="secondary" onClick={() => router.push(`${base}/review`)}>

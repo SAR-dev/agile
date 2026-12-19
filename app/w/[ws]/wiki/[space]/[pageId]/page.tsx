@@ -7,6 +7,7 @@ import type { AttachmentView } from "@/lib/attachments/types";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import { pageLinkIdsFromJson } from "@/lib/wiki/content";
+import { listPageLabels } from "@/lib/wiki/labels";
 import { listPageComments } from "@/lib/wiki/page-comments";
 import { listPageBacklinks, resolvePageLinks } from "@/lib/wiki/page-links";
 import { getPage } from "@/lib/wiki/read-model";
@@ -31,7 +32,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => [] as PageCommentView[]),
     workspaceService.listMembers(ctx, ws).catch(() => []),
   ]);
-  const [nav, tc, t, locale, watch, linkTargets, backlinks] = await Promise.all([
+  const [nav, tc, t, locale, watch, linkTargets, backlinks, labels] = await Promise.all([
     getTranslations("nav"),
     getTranslations("common"),
     getTranslations("wikiPage"),
@@ -40,6 +41,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     // Page links resolve in one batched, ACL-filtered query; backlinks are already filtered too.
     resolvePageLinks(ctx, workspace.id, pageLinkIdsFromJson(page.contentJson)),
     listPageBacklinks(ctx, workspace.id, space.key, page.id).catch(() => []),
+    listPageLabels(ctx, workspace.id, space.key, page.id).catch(() => [] as string[]),
   ]);
   const pageLinks = pageLinkRenderMap(linkTargets, {
     workspaceSlug: ws,
@@ -91,6 +93,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         hasDraft={page.hasDraft}
         relatedIssues={page.issues}
         backlinks={backlinks}
+        labels={labels}
         attachments={attachments.map((file) => ({
           id: file.id,
           name: file.name,

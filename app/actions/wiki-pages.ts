@@ -4,6 +4,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { fetchLinkEmbed, type LinkEmbedData } from "@/lib/editor/link-embed";
 import { discardDraft, getDraft, listDrafts, publish, publishDraft, saveDraft } from "@/lib/wiki/drafts";
+import { addPageLabel, removePageLabel } from "@/lib/wiki/labels";
 import type { PagePermissionView } from "@/lib/wiki/page-acl";
 import { setPagePermissions } from "@/lib/wiki/page-acl";
 import { type LinkablePage, type PageLinkTarget, resolvePageLinks, searchPagesForLink } from "@/lib/wiki/page-links";
@@ -393,5 +394,27 @@ export async function togglePageReactionAction(input: unknown): Promise<ActionRe
     const data = schemas.togglePageReactionSchema.parse(input);
     const ctx = await requireCtx();
     return togglePageReaction(ctx, data.workspaceId, data.spaceKey, data.pageId, data.emoji);
+  });
+}
+
+/** Add a label to a page (edit access). Returns the page's labels. */
+export async function addPageLabelAction(input: unknown): Promise<ActionResult<string[]>> {
+  return runAction(async () => {
+    const data = schemas.addPageLabelSchema.parse(input);
+    const ctx = await requireCtx();
+    const labels = await addPageLabel(ctx, data.workspaceId, data.spaceKey, data.pageId, data.label);
+    refreshWorkspacePages();
+    return labels;
+  });
+}
+
+/** Remove a label from a page (edit access). Returns the page's labels. */
+export async function removePageLabelAction(input: unknown): Promise<ActionResult<string[]>> {
+  return runAction(async () => {
+    const data = schemas.removePageLabelSchema.parse(input);
+    const ctx = await requireCtx();
+    const labels = await removePageLabel(ctx, data.workspaceId, data.spaceKey, data.pageId, data.label);
+    refreshWorkspacePages();
+    return labels;
   });
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { checkContentJson } from "@/lib/editor/validate-content";
+import { labelProblem, normalizeLabel } from "./label-format";
 
 /**
  * Wiki content is a TipTap document written by the browser and therefore
@@ -11,6 +12,19 @@ export const wikiContentJsonSchema = z.record(z.string(), z.unknown()).superRefi
   const problem = checkContentJson(value, { label: "Page", extraNodeTypes: ["pageLink"] });
   if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["contentJson"] });
 });
+
+/** A page label: trimmed, lowercase, 1-50 characters (see label-format.ts). */
+export const pageLabelSchema = z
+  .string()
+  .transform(normalizeLabel)
+  .superRefine((label, ctx) => {
+    const problem = labelProblem(label);
+    if (problem)
+      ctx.addIssue({
+        code: "custom",
+        message: `Label is ${problem === "empty" ? "required" : problem === "tooLong" ? "too long" : "invalid"}`,
+      });
+  });
 
 export const spaceKeySchema = z.string().regex(/^[A-Z][A-Z0-9]{0,9}$/);
 export const spaceMemberAccessSchema = z.enum(["view", "edit", "admin"]);
@@ -90,6 +104,12 @@ export const setPagePermissionsSchema = pageScope.extend({
     .max(200)
     .default([]),
 });
+export const listPageLabelsSchema = pageScope;
+export const addPageLabelSchema = pageScope.extend({ label: pageLabelSchema });
+export const removePageLabelSchema = pageScope.extend({ label: pageLabelSchema });
+/** Label browse view: no label lists the space's labels, a label lists its pages. */
+export const listSpaceLabelsSchema = spaceScope;
+export const listPagesByLabelSchema = spaceScope.extend({ label: pageLabelSchema });
 export const togglePageReactionSchema = pageScope.extend({ emoji: z.string().trim().min(1).max(16) });
 export const movePageSchema = pageScope.extend(movePageFields.shape);
 /** Lazy page tree (large spaces): children of one page, or the branch down to one page. */

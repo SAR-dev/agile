@@ -635,7 +635,8 @@
     "commentInvalidFormat": "This comment contains unsupported formatting.",
     "commentTooLong": "Comments can be at most {max} characters.",
     "virusDetected": "Virus detected ({name}). Upload refused.",
-    "virusScanUnavailable": "Virus scanner unavailable — upload refused. Try again later."
+    "virusScanUnavailable": "Virus scanner unavailable — upload refused. Try again later.",
+    "wikiLabelLimit": "A page can have at most {max} labels"
   },
   "workspace": {
     "iconUseInitials": "Use initials",
@@ -3143,7 +3144,8 @@
     "pageMoved": "Page moved",
     "reviewQueue": "Review queue",
     "watchingSpace": "Watching this space",
-    "stoppedWatchingSpace": "Stopped watching this space"
+    "stoppedWatchingSpace": "Stopped watching this space",
+    "labels": "Labels"
   },
   "wikiPage": {
     "done": "Done",
@@ -3293,7 +3295,21 @@
     "publishDraftTitle": "Publish {author}'s draft?",
     "publishDraftBody": "Their draft merges into the current page. Non-overlapping edits combine automatically; conflicting paragraphs become conflict blocks to resolve in the editor.",
     "draftPublished": "Draft published as version {version}",
-    "draftMergedConflict": "Draft merged with conflict blocks — open the editor to resolve them"
+    "draftMergedConflict": "Draft merged with conflict blocks — open the editor to resolve them",
+    "labels": "Labels",
+    "noLabels": "No labels",
+    "addLabel": "Add label",
+    "add": "Add",
+    "newLabel": "New label",
+    "labelPlaceholder": "Label name",
+    "removeLabel": "Remove label {label}",
+    "labelTooLong": "Labels can be at most {max} characters",
+    "labelInvalid": "This label contains characters that are not allowed",
+    "labelsHint": "Labels used on pages in {space}.",
+    "noLabelsInSpace": "No labels yet. Add one from the bottom of any page.",
+    "pagesLabeled": "Pages labeled “{label}”",
+    "noPagesWithLabel": "No pages you can open have this label.",
+    "chooseLabel": "Choose a label to see its pages."
   },
   "spaceSettings": {
     "title": "Space settings",
