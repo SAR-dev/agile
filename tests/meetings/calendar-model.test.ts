@@ -67,7 +67,10 @@ describe("meetingCalendarDays", () => {
   });
 
   it("labels a timed meeting in the viewer's time zone and leaves all-day ones without a time", () => {
-    const [day] = meetingCalendarDays([row("t", "Timed", "2026-12-16", { startsAt: "2026-12-16T01:30:00Z" }), row("d", "All day", "2026-12-16")], opts);
+    const [day] = meetingCalendarDays(
+      [row("t", "Timed", "2026-12-16", { startsAt: "2026-12-16T01:30:00Z" }), row("d", "All day", "2026-12-16")],
+      opts,
+    );
     const [timed, allDay] = day?.entries ?? [];
     expect(timed?.timeLabel).toContain("10:30");
     expect(allDay?.timeLabel).toBeUndefined();
@@ -75,7 +78,10 @@ describe("meetingCalendarDays", () => {
   });
 
   it("mutes an archived meeting and says so in its label", () => {
-    const [day] = meetingCalendarDays([row("x", "Old sync", "2026-12-01", { archivedAt: "2026-12-02T00:00:00Z" }), row("y", "Live sync", "2026-12-01")], opts);
+    const [day] = meetingCalendarDays(
+      [row("x", "Old sync", "2026-12-01", { archivedAt: "2026-12-02T00:00:00Z" }), row("y", "Live sync", "2026-12-01")],
+      opts,
+    );
     const [archived, live] = day?.entries ?? [];
     expect(archived).toMatchObject({ label: "Old sync (Archived)", muted: true });
     expect(live).toMatchObject({ label: "Live sync" });
@@ -99,8 +105,14 @@ describe("hrefs", () => {
   it("builds the calendar link, leaving out the default month view", () => {
     expect(meetingsCalendarHref("demo")).toBe("/w/demo/meetings/calendar");
     expect(meetingsCalendarHref("demo", { month: "2027-01", view: "month" })).toBe("/w/demo/meetings/calendar?month=2027-01");
-    expect(meetingsCalendarHref("demo", { month: new Date(Date.UTC(2027, 0, 1)), view: "agenda", kind: "review", project: "ENG", archived: true })).toBe(
-      "/w/demo/meetings/calendar?month=2027-01&view=agenda&kind=review&project=ENG&archived=1",
-    );
+    expect(
+      meetingsCalendarHref("demo", {
+        month: new Date(Date.UTC(2027, 0, 1)),
+        view: "agenda",
+        kind: "review",
+        project: "ENG",
+        archived: true,
+      }),
+    ).toBe("/w/demo/meetings/calendar?month=2027-01&view=agenda&kind=review&project=ENG&archived=1");
   });
 });

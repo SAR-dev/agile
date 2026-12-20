@@ -5,6 +5,34 @@ import { monthGrid, toISODate } from "@/lib/schedule";
  * `YYYY-MM-DD` strings with UTC arithmetic only: they have no time zone.
  */
 
+/** One chip on a month grid. The category mirrors the UI's `StatusCategory` union without importing it. */
+export type MonthCalendarEntry = {
+  id: string;
+  label: string;
+  projectKey?: string;
+  number?: number;
+  /** Status bucket, shown as a dot on the chip (full label on the start-day chip). */
+  category?: "todo" | "doing" | "done";
+  statusName?: string;
+  /** ISO start date of a start-to-due span; the entry repeats (as a continuation bar) until `endDate`. */
+  startDate?: string;
+  endDate?: string;
+  /** Entry flavor (issue entries are the default). */
+  kind?: "issue" | "meeting";
+  /** Timed start label shown on the chip, e.g. "10:00". */
+  timeLabel?: string;
+  /** Due date already passed while the issue is still open. */
+  overdue?: boolean;
+  /** Dimmed chip, for history that stays visible (archived meetings). */
+  muted?: boolean;
+};
+
+export type MonthCalendarDay = {
+  /** ISO date (yyyy-mm-dd). */
+  date: string;
+  entries?: MonthCalendarEntry[];
+};
+
 /** `YYYY-MM-DD` that is a real calendar date (rejects `2026-02-31` and `2026-99-99`, which `Date` would turn into NaN or roll over). */
 export function isValidISODate(value: string | null | undefined): value is string {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

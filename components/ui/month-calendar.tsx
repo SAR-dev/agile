@@ -7,40 +7,16 @@ import { Button } from "@/components/ui/button";
 import { IssueKey } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import type { MonthCalendarDay, MonthCalendarEntry } from "@/lib/calendar/model";
 import { monthGrid, toISODate } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 
-export type MonthCalendarEntry = {
-  id: string;
-  label: string;
-  projectKey?: string;
-  number?: number;
-  /** Status bucket, shown as a dot on the chip (full label on the start-day chip). */
-  category?: StatusCategory;
-  statusName?: string;
-  /** ISO start date of a start-to-due span; the entry repeats (as a continuation bar) until `endDate`. */
-  startDate?: string;
-  endDate?: string;
-  /** Entry flavor (issue entries are the default). */
-  kind?: "issue" | "meeting";
-  /** Timed start label shown on the chip, e.g. "10:00". */
-  timeLabel?: string;
-  /** Due date already passed while the issue is still open. */
-  overdue?: boolean;
-  /** Dimmed chip, for history that stays visible (archived meetings). */
-  muted?: boolean;
-};
+export type { MonthCalendarDay, MonthCalendarEntry };
 
 const CATEGORY_DOT: Record<StatusCategory, string> = {
   todo: "bg-status-todo-bar",
   doing: "bg-status-progress-bar",
   done: "bg-status-done-bar",
-};
-
-export type MonthCalendarDay = {
-  /** ISO date (yyyy-mm-dd). */
-  date: string;
-  entries?: MonthCalendarEntry[];
 };
 
 type MonthCalendarProps = {

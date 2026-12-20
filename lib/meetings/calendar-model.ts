@@ -1,4 +1,4 @@
-import type { MonthCalendarDay, MonthCalendarEntry } from "@/components/ui/month-calendar";
+import type { MonthCalendarDay, MonthCalendarEntry } from "@/lib/calendar/model";
 import { monthBounds, monthGridBounds, monthKey, monthOfISODate, parseMonthParam } from "@/lib/calendar/model";
 import { formatTimeOfDay } from "@/lib/format/date";
 import type { MeetingRow } from "./access";
@@ -96,7 +96,10 @@ export function meetingsListHref(ws: string, filters: MeetingsFilterState = {}):
 }
 
 /** The calendar page; `month` is `YYYY-MM` and `view` is left out for the default month view. */
-export function meetingsCalendarHref(ws: string, state: MeetingsFilterState & { month?: Date | string; view?: MeetingsCalendarView } = {}): string {
+export function meetingsCalendarHref(
+  ws: string,
+  state: MeetingsFilterState & { month?: Date | string; view?: MeetingsCalendarView } = {},
+): string {
   const params = new URLSearchParams();
   if (state.month) params.set("month", typeof state.month === "string" ? state.month : monthKey(state.month));
   if (state.view && state.view !== "month") params.set("view", state.view);

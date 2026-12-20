@@ -11,10 +11,10 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   const title = `Weekly sync ${stamp}`;
   const itemLabel = `Follow up ${stamp}`;
 
-  await gotoReady(page, "/w/demo/p/DEMO/meetings");
+  await gotoReady(page, "/w/demo/meetings");
   // "New meeting" is a link to its own page, not a dialog.
   await page.getByRole("link", { name: "New meeting" }).click();
-  await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/meetings\/new$/);
+  await expect(page).toHaveURL(/\/w\/demo\/meetings\/new$/);
   const form = page.locator('[data-slot="meeting-form"]');
   await expect(form).toBeVisible();
   await form.getByLabel("Title").fill(title);
@@ -27,7 +27,7 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   await form.getByRole("button", { name: "Create meeting" }).click();
 
   // Lands on the detail page; the agenda wiki page was created with the title.
-  await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/meetings\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/w\/demo\/meetings\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   await expect(page.getByRole("link", { name: "Open agenda" })).toBeVisible();
   await expect(page.getByText(title).first()).toBeVisible();
 
@@ -75,7 +75,7 @@ test("meetings: create a meeting with an agenda page, add an action item and con
 
 test("meetings: leaving a meeting with unsaved edits asks for confirmation", async ({ page }) => {
   test.setTimeout(120_000);
-  await gotoReady(page, "/w/demo/p/DEMO/meetings");
+  await gotoReady(page, "/w/demo/meetings");
   // The first test in this file leaves a meeting behind, so the list has at least one row.
   await page.locator('[data-slot="meeting-list"] a').first().click();
   await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]{36}$/);
@@ -97,7 +97,7 @@ test("meetings: leaving a meeting with unsaved edits asks for confirmation", asy
   // A real document navigation surfaces the beforeunload prompt (page.close
   // does not emit a Playwright dialog here); dismissing it keeps us put.
   await page.evaluate(() => {
-    window.location.href = "/w/demo/p/DEMO/meetings";
+    window.location.href = "/w/demo/meetings";
   });
   await page.waitForTimeout(1_000);
   expect(guarded).toBe(true);
@@ -107,7 +107,7 @@ test("meetings: leaving a meeting with unsaved edits asks for confirmation", asy
 test("meetings: an archived meeting has no edit page", async ({ page }) => {
   test.setTimeout(240_000);
   const title = `Archive me ${Date.now()}`;
-  await gotoReady(page, "/w/demo/p/DEMO/meetings/new");
+  await gotoReady(page, "/w/demo/meetings/new");
   const form = page.locator('[data-slot="meeting-form"]');
   await form.getByLabel("Title").fill(title);
   await form.getByLabel("Agenda space").selectOption("DOCS");
