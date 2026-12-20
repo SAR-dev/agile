@@ -4443,7 +4443,12 @@
       "addAttachment": "添付ファイル",
       "checklistRevealed": "チェックリストは追加するとここに表示されます。",
       "attachmentRevealed": "添付ファイルは追加するとここに表示されます。",
-      "composerPlaceholder": "コメントを追加..."
+      "composerPlaceholder": "コメントを追加...",
+      "collapsibleLinked": "関連する課題",
+      "collapsibleSummary": "2 件リンク",
+      "collapsibleLinkedBody": "ENG-1 が ENG-9 をブロック",
+      "collapsibleAttachments": "添付ファイル",
+      "collapsibleAttachmentsBody": "ファイルはまだありません。追加されるまでセクションは折りたたまれます。"
     }
   },
   "triage": {

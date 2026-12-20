@@ -4443,7 +4443,12 @@
       "addAttachment": "Attachment",
       "checklistRevealed": "The checklist section appears here once it is added.",
       "attachmentRevealed": "The attachments section appears here once it is added.",
-      "composerPlaceholder": "Add a comment..."
+      "composerPlaceholder": "Add a comment...",
+      "collapsibleLinked": "Linked issues",
+      "collapsibleSummary": "2 linked",
+      "collapsibleLinkedBody": "ENG-1 blocks ENG-9",
+      "collapsibleAttachments": "Attachments",
+      "collapsibleAttachmentsBody": "No files yet - the section stays folded until one arrives."
     }
   },
   "triage": {

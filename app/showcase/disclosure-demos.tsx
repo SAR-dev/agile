@@ -1,10 +1,11 @@
 "use client";
 
-import { CheckSquare, Paperclip } from "lucide-react";
+import { CheckSquare, Link2, Paperclip } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { AddMenu } from "@/components/disclosure/add-menu";
 import { CollapsedComposer } from "@/components/disclosure/collapsed-composer";
+import { CollapsibleSection, CollapsibleSectionGroup } from "@/components/disclosure/collapsible-section";
 import { CountPopover } from "@/components/disclosure/count-popover";
 import { EditableValue } from "@/components/disclosure/editable-value";
 import { SummaryList } from "@/components/disclosure/summary-list";
@@ -27,6 +28,7 @@ const CAPTION = {
   summary: "SummaryList",
   add: "AddMenu + useRevealed",
   composer: "CollapsedComposer",
+  collapsible: "CollapsibleSection",
 } as const;
 const ITEMS = [1, 2, 3, 4, 5].map((n) => ({ id: `i-${n}`, n, blocker: n === 5 }));
 
@@ -126,6 +128,20 @@ export function DisclosureKitDemo() {
         {revealed.isRevealed("attachment") ? (
           <p className="rounded-lg border border-border bg-card p-3 text-sm">{t("attachmentRevealed")}</p>
         ) : null}
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <span translate="no" className="font-mono text-xs text-muted-foreground">
+          {CAPTION.collapsible}
+        </span>
+        <CollapsibleSectionGroup>
+          <CollapsibleSection icon={Link2} title={t("collapsibleLinked")} count={2} hasValues summary={t("collapsibleSummary")}>
+            <p className="text-sm">{t("collapsibleLinkedBody")}</p>
+          </CollapsibleSection>
+          <CollapsibleSection icon={Paperclip} title={t("collapsibleAttachments")}>
+            <p className="text-sm">{t("collapsibleAttachmentsBody")}</p>
+          </CollapsibleSection>
+        </CollapsibleSectionGroup>
       </div>
 
       <div className="flex flex-col gap-1">
