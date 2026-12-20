@@ -1,34 +1,40 @@
-import type * as React from "react";
+import * as React from "react";
 import { cn } from "@/lib/utils";
 
-/** The one composer look: a light field, no card, no shadow. The only bordered-looking element near comments, because it is an input. */
+/** The one composer look: a light field with a resting border, no card, no shadow. The only bordered element near comments, because it is an input. */
 export const COMPOSER_FRAME =
-  "flex flex-col gap-2 rounded-lg border border-transparent bg-muted/40 transition-colors focus-within:border-border focus-within:bg-muted/60 focus-within:ring-2 focus-within:ring-ring/15";
+  "flex flex-col gap-2 rounded-lg border border-border bg-muted/30 transition-colors focus-within:border-border-strong focus-within:bg-muted/50 focus-within:ring-2 focus-within:ring-ring/15";
 
 /** Borderless textarea/input for use inside the frame. */
 export const COMPOSER_PLAIN_FIELD = "border-0 bg-transparent px-1 py-0.5 shadow-none focus-visible:border-0 focus-visible:ring-0";
 
 /**
- * The composer shell. An `avatar` (the current user) puts the content in a
- * column beside it; without one the children fill the frame directly.
+ * The composer shell. Clicking its padding (not a control) focuses the editor,
+ * so the whole field reads as one tappable input.
  */
 export function CommentComposerFrame({
   compact,
-  avatar,
   className,
   children,
+  onClick,
   ...props
-}: React.ComponentProps<"div"> & { compact?: boolean; avatar?: React.ReactNode }) {
+}: React.ComponentProps<"div"> & { compact?: boolean }) {
+  const ref = React.useRef<HTMLDivElement>(null);
   return (
-    <div data-slot="comment-composer" className={cn(COMPOSER_FRAME, compact ? "p-1.5" : "p-2", className)} {...props}>
-      {avatar ? (
-        <div className="flex gap-2">
-          <div className="shrink-0 pt-0.5">{avatar}</div>
-          <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>
-        </div>
-      ) : (
-        children
-      )}
+    <div
+      ref={ref}
+      data-slot="comment-composer"
+      className={cn(COMPOSER_FRAME, compact ? "p-1.5" : "p-2", className)}
+      onClick={(event) => {
+        onClick?.(event);
+        if (event.defaultPrevented) return;
+        // Only the frame's own empty space: controls and the editor handle themselves.
+        if (event.target !== event.currentTarget) return;
+        ref.current?.querySelector<HTMLElement>("[contenteditable='true']")?.focus();
+      }}
+      {...props}
+    >
+      {children}
     </div>
   );
 }

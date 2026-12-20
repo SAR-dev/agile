@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
 import { createCommentAction } from "@/app/actions/comments";
 import { CommentComposerFrame } from "@/components/comments/comment-composer-frame";
-import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
@@ -30,8 +29,6 @@ type CommentComposerProps = {
   /** Real uploads require the issue id (server actions are keyed by it). */
   issueId?: string;
   members?: MentionMember[];
-  /** The current user, for the composer avatar (looked up in `members`). */
-  viewerId?: string;
   parentId?: string | null;
   compact?: boolean;
   autoFocus?: boolean;
@@ -61,7 +58,6 @@ function CommentComposer({
   issueKey,
   issueId,
   members = [],
-  viewerId,
   parentId,
   compact = false,
   autoFocus = false,
@@ -256,19 +252,10 @@ function CommentComposer({
       setSending(false);
     }
   };
-  const viewer = viewerId ? members.find((member) => member.id === viewerId) : undefined;
   const bodyLength = plainTextFromCommentJson(doc).trim().length;
   const canCancel = Boolean(onCancel) || hasCommentContent(doc) || files.length > 0;
   return (
-    <CommentComposerFrame
-      compact={compact}
-      className={className}
-      avatar={
-        viewer ? (
-          <UserAvatar id={viewer.id} name={viewer.name} src={viewer.avatarUrl} className={compact ? "size-5" : "size-7"} />
-        ) : undefined
-      }
-    >
+    <CommentComposerFrame compact={compact} className={className}>
       <CommentEditor
         key={resetNonce}
         placeholder={placeholderText}
@@ -330,7 +317,7 @@ function CommentComposer({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="max-md:size-8"
+            className="max-md:size-10"
             disabled={sending}
             aria-label={t("mentionSomeone")}
           >
@@ -362,7 +349,7 @@ function CommentComposer({
           variant="ghost"
           disabled={sending}
           onClick={cancel}
-          className={canCancel ? "max-md:h-8" : "invisible max-md:h-8"}
+          className={canCancel ? "max-md:h-10" : "hidden"}
         >
           {t("cancel")}
         </Button>
@@ -372,7 +359,7 @@ function CommentComposer({
           disabled={!hasCommentContent(doc) || sending}
           aria-busy={sending || undefined}
           onClick={() => void submit()}
-          className="max-md:h-8"
+          className="max-md:h-10 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
         >
           {sending ? <Spinner className="size-3.5" /> : null}
           {parentId ? t("reply") : t("comment")}

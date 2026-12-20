@@ -8,7 +8,6 @@ import { CommentComposerFrame } from "@/components/comments/comment-composer-fra
 import { CommentEditor, type MentionRange } from "@/components/issues/comment-editor";
 import { InlineError, ToolButton } from "@/components/issues/comment-primitives";
 import { type MentionMember, MentionPopover } from "@/components/issues/mention-popover";
-import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
@@ -28,7 +27,6 @@ export function WikiCommentComposer({
   workspaceId,
   pageId,
   members = [],
-  currentUserId,
   canAttach = false,
   initialDoc,
   placeholder,
@@ -44,8 +42,6 @@ export function WikiCommentComposer({
   workspaceId: string;
   pageId: string;
   members?: MentionMember[];
-  /** The signed-in user, for the composer avatar. */
-  currentUserId?: string;
   /** Offer the paperclip: the comment's files are linked to the page on submit. */
   canAttach?: boolean;
   initialDoc?: EditorJson | null;
@@ -77,7 +73,6 @@ export function WikiCommentComposer({
   const validateFile = useValidateFile();
   const editorRef = React.useRef<Editor | null>(null);
   const searchIssues = useIssueSearch(workspaceId);
-  const viewer = currentUserId ? members.find((member) => member.id === currentUserId) : undefined;
   const bodyLength = plainTextFromCommentJson(doc).trim().length;
   const canCancel = Boolean(onCancel) || hasCommentContent(doc) || files.length > 0;
 
@@ -156,15 +151,7 @@ export function WikiCommentComposer({
   };
 
   return (
-    <CommentComposerFrame
-      compact={compact}
-      className={className}
-      avatar={
-        viewer ? (
-          <UserAvatar id={viewer.id} name={viewer.name} src={viewer.avatarUrl} className={compact ? "size-5" : "size-7"} />
-        ) : undefined
-      }
-    >
+    <CommentComposerFrame compact={compact} className={className}>
       <CommentEditor
         key={resetNonce}
         initialDoc={doc}
@@ -231,7 +218,7 @@ export function WikiCommentComposer({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="max-md:size-8"
+            className="max-md:size-10"
             disabled={sending}
             aria-label={t("mentionSomeone")}
           >
@@ -265,7 +252,7 @@ export function WikiCommentComposer({
           variant="ghost"
           disabled={sending}
           onClick={cancel}
-          className={canCancel ? "max-md:h-8" : "invisible max-md:h-8"}
+          className={canCancel ? "max-md:h-10" : "hidden"}
         >
           {t("cancel")}
         </Button>
@@ -275,7 +262,7 @@ export function WikiCommentComposer({
           disabled={!hasCommentContent(doc) || sending}
           aria-busy={sending || undefined}
           onClick={() => void submit()}
-          className="max-md:h-8"
+          className="max-md:h-10 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
         >
           {sending ? <Spinner className="size-3.5" /> : null}
           {submitLabel}

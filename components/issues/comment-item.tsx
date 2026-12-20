@@ -13,7 +13,6 @@ import { CHIP, ReactionChip, ReactionEmojiPicker } from "@/components/comments/c
 import { CommentReplyList } from "@/components/comments/comment-reply-list";
 import { CommentRow } from "@/components/comments/comment-row";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
-import { UserAvatar } from "@/components/ui/avatar";
 import { ProcessingStatus } from "@/components/uploads/processing-status";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import { commentDocFromText, hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";
@@ -163,7 +162,6 @@ function CommentItem({
   const isDeleted = removed || Boolean(comment.deleted || comment.deletedAt);
   const isEdited = edited || Boolean(comment.edited || comment.editedAt);
   const live = Boolean(workspaceId && issueKey);
-  const viewer = viewerId ? members.find((member) => member.id === viewerId) : undefined;
 
   const cancelEdit = () => {
     setEditOpen(false);
@@ -354,7 +352,6 @@ function CommentItem({
               issueKey={issueKey}
               issueId={issueId}
               members={members}
-              viewerId={viewerId}
               parentId={comment.id}
               autoFocus
               placeholder={t("writeReplyPlaceholder")}
@@ -408,10 +405,7 @@ function CommentItem({
         }
       >
         {editOpen && editDoc ? (
-          <CommentComposerFrame
-            compact
-            avatar={viewer ? <UserAvatar id={viewer.id} name={viewer.name} src={viewer.avatarUrl} className="size-5" /> : undefined}
-          >
+          <CommentComposerFrame compact>
             <CommentEditor
               initialDoc={editDoc}
               placeholder={t("leaveComment")}
