@@ -21,6 +21,7 @@ export function CommentComposerFrame({
 }: React.ComponentProps<"div"> & { compact?: boolean }) {
   const ref = React.useRef<HTMLDivElement>(null);
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: clicking the padding only focuses the editor, which is already keyboard reachable
     <div
       ref={ref}
       data-slot="comment-composer"
