@@ -23,6 +23,8 @@ test("B11: checklist add, toggle, move, edit and remove persist across reload", 
   const key = await createIssueWithKeyboard(page, `Checklist probe ${stamp}`);
   await gotoReady(page, `/w/demo/issues/${key}`);
 
+  // A new issue has no items, so the Checklist section starts folded: open it from its header.
+  await page.getByRole("button", { name: /^Checklist/, expanded: false }).click();
   const section = page.locator('section[aria-label="Checklist"]');
   await expect(section).toBeVisible();
   const addInput = section.getByPlaceholder("Add an item…");

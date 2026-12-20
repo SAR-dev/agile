@@ -20,18 +20,15 @@ test("E10: watching and unwatching an issue persists", async ({ page }) => {
 test("E9: linking a blocker shows the blocked badge and the link can be removed", async ({ page }) => {
   const key = await createIssueWithKeyboard(page, `Linked ${Date.now()}`);
   await page.goto(`/w/demo/issues/${key}`);
-  await page
-    .getByRole("button", { name: /^Link( issue)?$/ })
-    .first()
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Link issue" });
-  await dialog.getByLabel("Search issues").fill("Set up the demo workspace");
-  await dialog.getByLabel("Relation").click();
-  await page.getByRole("option", { name: "is blocked by" }).click();
-  const target = page.getByRole("option").filter({ hasText: "Set up the demo workspace" }).first();
+  await page.getByRole("button", { name: "Linked issues" }).click();
+  const form = page.locator('[data-slot="link-issue-form"]');
+  await form.getByLabel("Search issues").fill("Set up the demo workspace");
+  await form.getByLabel("Relation").click();
+  await page.getByRole("option", { name: "is blocked by", exact: true }).click();
+  const target = form.getByRole("option").filter({ hasText: "Set up the demo workspace" }).first();
   await target.waitFor();
   await target.click();
-  await dialog.getByRole("button", { name: "Link issue" }).click();
+  await form.getByRole("button", { name: "Link issue" }).click();
   await expect(page.getByText("Issues linked")).toBeVisible();
   await expect(page.locator('[data-slot="blocked-badge"]')).toHaveAttribute("aria-label", "Blocked by 1 issue");
 
@@ -54,10 +51,12 @@ test("E11: a subtask created from an issue inherits its parent's sprint", async 
   // A persisted create draft could carry a subtask type; start clean.
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await page.locator('[data-slot="child-issues"]').getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Child issues" }).click();
+  const inline = page.locator('[data-slot="inline-create-row"]');
+  await inline.getByRole("textbox").fill(`Child of ${parent}`);
+  await inline.getByRole("button", { name: "More options" }).click();
   const dialog = page.getByRole("dialog", { name: /New issue in/ });
   await dialog.waitFor({ state: "visible" });
-  await page.getByLabel("Summary").fill(`Child of ${parent}`);
   await page.getByRole("button", { name: "Create issue" }).click();
   await dialog.waitFor({ state: "hidden" });
 
@@ -89,10 +88,12 @@ test("E11: the epics page lists a child of an epic", async ({ page }) => {
   // A persisted create draft could carry a subtask type; start clean.
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await page.locator('[data-slot="child-issues"]').getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Child issues" }).click();
+  const inline = page.locator('[data-slot="inline-create-row"]');
+  await inline.getByRole("textbox").fill("Epic child");
+  await inline.getByRole("button", { name: "More options" }).click();
   const dialog = page.getByRole("dialog", { name: /New issue in/ });
   await dialog.waitFor({ state: "visible" });
-  await page.getByLabel("Summary").fill("Epic child");
   await page.getByRole("button", { name: "Create issue" }).click();
   await expect(page.getByText(/DEMO-\d+ created/)).toBeVisible();
   const child = /DEMO-\d+/.exec((await page.getByText(/DEMO-\d+ created/).textContent()) ?? "")?.[0];
@@ -115,7 +116,7 @@ test("E14: the side sheet and full page render the same issue data", async ({ pa
   await page.goto(`/w/demo/issues/${key}`);
   await expect(page.getByRole("heading", { name: sheetSummary })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Status:/ }).first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Attachments" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Attachments" })).toBeVisible();
 });
 
 test("E12: archiving an issue removes it from board, list and search but keeps activity", async ({ page }) => {

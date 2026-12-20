@@ -113,7 +113,7 @@ and Wiki.
 
 Useful keys: `C` create an issue, `/` or `⌘K` search, `G O` overview, `G B` board, `G I`
 issues, `G W` wiki, `G H` home, `G D` home (dashboard alias), `G E` epics, `G S` sprints,
-`G R` roadmap, `G N` notifications, `E` edit the description, `?` list
+`G R` roadmap, `G N` notifications, `E` edit the description, `M` write a comment, `?` list
 shortcuts, `Esc` close a dialog or panel. Shortcuts are ignored while you are
 typing in a text field or editor — inside the wiki editor, `/` opens the block
 menu instead of search.
@@ -139,11 +139,16 @@ menu instead of search.
   fields the project defines (see below). Inline editors save immediately with
   a confirmation toast.
 - **Attachments** can be dropped anywhere on the issue page or added from the
-  attachment box. Pasted/dropped files upload with a progress indicator;
+  **Attachments** section. Pasted/dropped files upload with a progress indicator;
   failed uploads can be retried or cancelled. Image attachments have a
   preview and a delete button.
 - **Comments** support one level of replies, `@mentions`, reactions and
-  attached files, with light formatting (bold, italic, links, lists, quotes, code) and inline images. `Ctrl/⌘+Enter` submits. Mentions notify the mentioned person
+  attached files, with light formatting (bold, italic, links, lists, quotes, code) and inline images. `Ctrl/⌘+Enter` submits.
+  The comment box rests as one quiet line; click it (or press `M` anywhere
+  outside a text field) and its tools appear: `@`, attach, formatting, **Cancel**
+  and **Comment**. The formatting toggle opens one row of buttons above the text
+  (it scrolls sideways on a phone). `Esc` leaves an empty box; a draft is kept
+  while you click elsewhere. Mentions notify the mentioned person
   and add them as a watcher. The newest threads come first (20 at a time —
   use **Show older comments** for the rest); long threads start collapsed to
   their latest replies with a **View all replies** expander, then **Show older
@@ -181,8 +186,8 @@ stays off until a workspace owner sets it up.
   check it, and switch on **Enabled**. The saved key is shown only as a mask;
   leave the key field empty to keep it, or choose **Remove saved key** to
   delete it.
-- **Draft an issue description.** Open an issue and choose **Edit** next to
-  the description. The **AI draft** button (a sparkle icon) in the editor
+- **Draft an issue description.** Open an issue and choose the **Edit** (pencil)
+  button next to the description, or click the description text. The **AI draft** button (a sparkle icon) in the editor
   toolbar opens a dialog: add an optional instruction such as "focus on steps
   to reproduce", then choose **Generate draft**. Review the result and choose
   **Insert below**, **Replace description** (asks first) or **Discard**.
@@ -396,9 +401,14 @@ For owners who connect other tools (all under **Settings**, owners only):
   scroll. **Done** leaves the editor for the published page and the **…**
   menu holds Insert template, Save as template and Discard draft; the width
   button switches the editor to full width for this session only.
-- The page header keeps **Edit** and **Watch** as primary actions; comments,
-  history, print, copy link, move, duplicate, restrictions, owner,
-  verification and archive/restore live under the **…** menu.
+- The page header is one row on desktop: the title, then who edited the page,
+  when (hover for the exact time), the view count, the version and a **Draft**
+  chip when you have an unsaved draft, then the actions (full width, **Edit**,
+  Watch with its count, Star and **…**). On a phone the title and actions share
+  the first row and the details move to a second row. **Edit** is the only
+  primary action; comments, history, print, copy link, move, duplicate,
+  restrictions, owner, verification and archive/restore live under the **…**
+  menu.
 - Format with the toolbar (text styles, lists, links, images, tables) or the
   selection menu. Insert blocks with **+ Insert**, the `+` at the start of an
   empty line, or by typing `/` and picking a block — including **Panel**
@@ -418,8 +428,8 @@ For owners who connect other tools (all under **Settings**, owners only):
   page's headings, with working anchor links) and a **child pages** list
   (direct children, in tree order, only pages you can open). Both stay current
   when the page or the tree changes.
-- **Labels**: at the bottom of a page, **+ Add label** tags it (up to 20 labels,
-  lowercase, 50 characters each). Click a label, or open **Labels** on the space
+- **Labels**: open the **Labels** section at the bottom of a page and type a
+  label to tag it (up to 20 labels, lowercase, 50 characters each). Click a label, or open **Labels** on the space
   overview, to browse the space's labels and the pages that carry them. Only
   pages you can open are counted or listed.
 - **Starred pages**: the star button next to Watch on a page saves it to your

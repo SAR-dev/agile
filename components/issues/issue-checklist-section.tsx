@@ -25,14 +25,17 @@ export function IssueChecklistSection({
   issueKey,
   items: initialItems,
   canEdit,
-  revealed = false,
+  focusAdd = false,
 }: {
   workspaceId: string;
   issueKey: string;
   items: ChecklistItemView[];
   canEdit: boolean;
-  /** The person chose Add > Checklist item: show the section (and its add field) even while empty. */
-  revealed?: boolean;
+  /**
+   * The person just opened the (empty) section: put the caret in the add field. The section itself stays
+   * mounted while folded, so a half-typed item survives folding and unfolding.
+   */
+  focusAdd?: boolean;
 }) {
   const t = useTranslations("issues");
   const tw = useTranslations("sharedUi.checklist");
@@ -69,8 +72,6 @@ export function IssueChecklistSection({
     [items, refresh],
   );
 
-  if (items.length === 0 && !revealed) return null;
-
   const moved = (id: string, direction: "up" | "down") => {
     const index = items.findIndex((item) => item.id === id);
     const target = direction === "up" ? index - 1 : index + 1;
@@ -86,7 +87,7 @@ export function IssueChecklistSection({
       <Checklist
         items={items}
         disabled={!canEdit || busy}
-        focusAdd={revealed && items.length === 0}
+        focusAdd={focusAdd && items.length === 0}
         onToggle={
           canEdit
             ? (id, done) =>

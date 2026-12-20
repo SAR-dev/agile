@@ -11,12 +11,12 @@ test("a label can be added, browsed from its chip and removed", async ({ page })
   const label = `e2e-label-${Date.now()}`;
   await gotoReady(page, WELCOME_PAGE);
 
-  await page.getByRole("button", { name: "Add label" }).click();
+  await page.getByRole("button", { name: "Labels" }).click();
   const input = page.getByLabel("New label");
-  // Escape closes the input without adding anything.
+  // Escape clears the draft without adding anything.
+  await input.fill("discard me");
   await input.press("Escape");
-  await expect(page.getByLabel("New label")).toHaveCount(0);
-  await page.getByRole("button", { name: "Add label" }).click();
+  await expect(input).toHaveValue("");
   await input.fill(label);
   await input.press("Enter");
   const chip = page.getByRole("link", { name: label, exact: true });
@@ -62,7 +62,7 @@ test("a viewer without edit access sees labels but cannot change them", async ({
     const memberPage = await memberContext.newPage();
     await gotoReady(memberPage, viewUrl);
     await expect(memberPage.getByRole("heading", { name: title })).toBeVisible();
-    await expect(memberPage.getByRole("button", { name: "Add label" })).toHaveCount(0);
+    await expect(memberPage.getByLabel("New label")).toHaveCount(0);
   } finally {
     await memberContext.close();
   }

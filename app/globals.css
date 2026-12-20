@@ -735,10 +735,14 @@
       }
     }
 
-    /* Editor-only chrome: the published view has no .ProseMirror inside. */
+    /* Editor-only chrome: the published view has no .ProseMirror inside. The reserved height is for typing;
+       a read-only editor (issue description, read mode) takes only the height of its content. */
     .ProseMirror {
-      min-height: 10rem;
       outline: none;
+
+      &[contenteditable="true"] {
+        min-height: 10rem;
+      }
 
       p.is-editor-empty:first-child::before {
         float: left;
@@ -939,13 +943,13 @@ body[data-demo] .min-h-screen {
   box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--primary) 45%, transparent);
   cursor: pointer;
 }
-.comment-anchor-resolved {
-  background: var(--muted);
-  box-shadow: inset 0 -2px 0 var(--border);
-}
 .comment-anchor:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
+}
+.comment-anchor-resolved {
+  background: var(--muted);
+  box-shadow: inset 0 -2px 0 var(--border);
 }
 
 /* Comment permalink highlight: a soft tint that fades out. Replaces the old ring. */

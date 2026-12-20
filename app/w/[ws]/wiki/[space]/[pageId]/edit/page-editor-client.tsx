@@ -11,7 +11,7 @@ import { ConflictBanner } from "@/components/wiki/conflict-banner";
 import type { IssueChipData } from "@/components/wiki/editor/issue-node";
 import { IssuePicker } from "@/components/wiki/editor/issue-picker";
 import { PagePicker } from "@/components/wiki/editor/page-picker";
-import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
+import { useIssueChipSearch } from "@/components/wiki/editor/use-issue-chip-search";
 import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
 import { usePageSearch } from "@/components/wiki/editor/use-page-search";
 import type { PageCrumb } from "@/components/wiki/page-breadcrumb";
@@ -64,7 +64,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
   const tai = useTranslations("ai");
   const tc = useTranslations("common");
   const searchMembers = useMemberSearch(workspaceId);
-  const searchIssues = useIssueSearch(workspaceId);
+  const searchIssues = useIssueChipSearch(workspaceId);
   const searchPages = usePageSearch(workspaceId);
   const resolvePages = React.useCallback(
     async (ids: string[]): Promise<PageLinkTarget[]> => {

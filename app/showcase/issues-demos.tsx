@@ -161,8 +161,8 @@ export default function IssuesShowcase() {
             onWatchToggle={setWatching}
             onBlockedOpen={() => toast.success(t("openBlockers"))}
           >
-            <ChildIssues issues={childIssues} onAdd={() => toast.success(t("addChild"))} />
-            <LinkedIssues groups={linkGroups} onAdd={() => toast.success(t("linkIssue"))} />
+            <ChildIssues issues={childIssues} />
+            <LinkedIssues groups={linkGroups} />
           </IssuePanel>
           <InlineTitle
             value="Passwordless login with TOTP"
@@ -365,8 +365,8 @@ export default function IssuesShowcase() {
 
       <Section title={t("sectionRelations")} group="issues">
         <div className="flex max-w-2xl flex-col gap-5">
-          <ChildIssues issues={childIssues} onAdd={() => toast.success(t("addChild"))} />
-          <LinkedIssues groups={linkGroups} onAdd={() => toast.success(t("linkIssue"))} />
+          <ChildIssues issues={childIssues} />
+          <LinkedIssues groups={linkGroups} />
           <div>
             <LinkIssueDialog
               issues={DEMO_LINK_ISSUES}

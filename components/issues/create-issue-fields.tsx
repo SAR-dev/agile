@@ -9,7 +9,7 @@ import type { Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
+import { useIssueChipSearch } from "@/components/wiki/editor/use-issue-chip-search";
 import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
 import { namedCopy, screenshotFileName } from "@/lib/attachments/upload-client";
 import { CustomFieldInput } from "./custom-field-input";
@@ -171,7 +171,7 @@ export function CreateIssueExtraFields(props: {
 
 export function CreateIssueFields(props: CreateIssueFieldsProps) {
   const searchMembers = useMemberSearch(props.workspaceId ?? "");
-  const searchIssues = useIssueSearch(props.workspaceId ?? "");
+  const searchIssues = useIssueChipSearch(props.workspaceId ?? "");
   const t = useTranslations("issues");
   const te = useTranslations("enums");
   const {
@@ -306,6 +306,10 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
         <Label htmlFor={`${id}-description`}>{t("description")}</Label>
         <DescriptionEditor
           editable={!disabled}
+          variant="field"
+          // A shorter editor than the 10rem default keeps the long form scrollable with less effort; it also
+          // applies while the form is locked, so the box does not change height when Create is pressed.
+          className="[&_.ProseMirror]:min-h-24"
           content={descriptionSeed ?? undefined}
           placeholder={t("descriptionPlaceholder")}
           onReady={(editor) => {

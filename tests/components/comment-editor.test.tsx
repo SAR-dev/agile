@@ -39,6 +39,23 @@ describe("CommentEditor", () => {
     expect(toolbar.querySelectorAll("button")).toHaveLength(9);
   });
 
+  it("puts the formatting row above the writing surface and keeps it on one line", async () => {
+    render(ui({ showToolbar: true }));
+    const surface = await screen.findByLabelText("Comment editor");
+    const toolbar = screen.getByRole("toolbar", { name: en.issues.formatting });
+    expect(toolbar.compareDocumentPosition(surface) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toolbar.className).toContain("flex-nowrap");
+    expect(toolbar.className).toContain("overflow-x-auto");
+  });
+
+  it("opens the link form above the writing surface too", async () => {
+    render(ui({ showToolbar: true }));
+    const surface = await screen.findByLabelText("Comment editor");
+    fireEvent.click(screen.getByRole("button", { name: en.issues.addLink }));
+    const link = screen.getByLabelText(en.issues.linkUrl);
+    expect(link.compareDocumentPosition(surface) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("toggles a mark and reflects it as pressed", async () => {
     render(ui({ showToolbar: true }));
     await screen.findByLabelText("Comment editor");

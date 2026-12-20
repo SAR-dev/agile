@@ -25,6 +25,7 @@ function ShortcutsDialog({ className, hideTrigger = false }: { className?: strin
         { label: ts("searchOrJump"), keys: ["/"] },
         { label: ts("createIssue"), keys: ["C"] },
         { label: t("shortcuts.items.editPage"), keys: ["E"] },
+        { label: t("shortcuts.items.comment"), keys: ["M"] },
         { label: t("shortcuts.items.closeDialog"), keys: ["Esc"] },
       ],
     },

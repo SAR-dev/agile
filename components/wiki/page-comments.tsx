@@ -18,10 +18,12 @@ import { CommentEmpty } from "@/components/comments/comment-empty";
 import { ReactionChip, ReactionEmojiPicker } from "@/components/comments/comment-reactions";
 import { CommentReplyList } from "@/components/comments/comment-reply-list";
 import { CommentRow } from "@/components/comments/comment-row";
+import { useComposerShortcut } from "@/components/comments/use-composer-shortcut";
 import { CommentBody } from "@/components/issues/comment-body";
 import { DeleteConfirm } from "@/components/issues/comment-primitives";
 import type { MentionMember } from "@/components/issues/mention-popover";
 import { Button } from "@/components/ui/button";
+import { flattenReplies, hasDoc, sortRoots } from "@/components/wiki/comment-tree";
 import { WikiCommentComposer } from "@/components/wiki/page-comment-composer";
 import { commentDocFromText } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";
@@ -38,15 +40,6 @@ type RowProps = {
   members?: MentionMember[];
   variant?: "root" | "reply";
 };
-
-/** Replies are one level; anything deeper (old data) is flattened into the same list. */
-function flattenReplies(comment: PageCommentView): PageCommentView[] {
-  return comment.replies.flatMap((reply) => [reply, ...flattenReplies(reply)]);
-}
-
-function hasDoc(doc: Record<string, unknown> | null | undefined): doc is EditorJson {
-  return Boolean(doc && doc.type === "doc" && Array.isArray(doc.content) && doc.content.length > 0);
-}
 
 /** One wiki comment, rendered through the shared kit. Root rows own the reply list and reply composer. */
 export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) {
@@ -288,9 +281,6 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
   );
 }
 
-/** Roots newest-first, like issue comments; replies stay oldest-first inside each thread. */
-const sortRoots = (list: PageCommentView[]) => [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
 export function WikiPageCommentsSection({
   comments,
   nextCursor,
@@ -319,6 +309,7 @@ export function WikiPageCommentsSection({
   const [roots, setRoots] = React.useState(() => sortRoots(comments));
   const [cursor, setCursor] = React.useState(nextCursor ?? null);
   const [loadingOlder, setLoadingOlder] = React.useState(false);
+  useComposerShortcut("#comments");
   React.useEffect(() => setRoots(sortRoots(comments)), [comments]);
   React.useEffect(() => setCursor(nextCursor ?? null), [nextCursor]);
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Tag, X } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -9,7 +9,6 @@ import { addPageLabelAction, removePageLabelAction } from "@/app/actions/wiki-pa
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { lozengeVariants } from "@/components/ui/lozenge";
-import { PageMetaRow } from "@/components/wiki/page-meta-row";
 import { cn } from "@/lib/utils";
 import { labelProblem, MAX_LABEL_LENGTH, MAX_PAGE_LABELS, normalizeLabel } from "@/lib/wiki/label-format";
 
@@ -21,29 +20,19 @@ type PageLabelsProps = {
   base: string;
   labels: string[];
   canEdit: boolean;
-  /** The person chose Add > Label: show the row, with its input open, even while there are no labels. */
-  revealed?: boolean;
+  /** Called with the saved list after every add or remove, so the section header can keep its count and preview current. */
+  onLabelsChange?: (labels: string[]) => void;
 };
 
 /** Labels of one page: chips that open the space's label view, plus add and remove for editors. */
-export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initial, canEdit, revealed = false }: PageLabelsProps) {
+export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initial, canEdit, onLabelsChange }: PageLabelsProps) {
   const t = useTranslations("wikiPage");
   const terr = useTranslations("errors");
   const [labels, setLabels] = React.useState(initial);
-  const [adding, setAdding] = React.useState(false);
   const [draft, setDraft] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => setLabels(initial), [initial]);
-  React.useEffect(() => {
-    if (adding) inputRef.current?.focus();
-  }, [adding]);
-  React.useEffect(() => {
-    if (revealed && canEdit) setAdding(true);
-  }, [revealed, canEdit]);
-
-  // Empty means hidden: with no labels the row appears only after Add > Label.
-  if (labels.length === 0 && !revealed) return null;
 
   const run = async (request: () => ReturnType<typeof addPageLabelAction>, onDone?: () => void) => {
     if (busy) return;
@@ -55,6 +44,7 @@ export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initia
         return;
       }
       setLabels(result.data);
+      onLabelsChange?.(result.data);
       onDone?.();
     } catch {
       toast.error(terr("unexpected"));
@@ -112,36 +102,28 @@ export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initia
         </ul>
       ) : null}
       {canEdit && !atLimit ? (
-        adding ? (
-          <form onSubmit={submit} className="flex items-center gap-1">
-            <Input
-              ref={inputRef}
-              value={draft}
-              maxLength={MAX_LABEL_LENGTH * 2}
-              aria-label={t("newLabel")}
-              placeholder={t("labelPlaceholder")}
-              disabled={busy}
-              className="h-8 w-40"
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  setDraft("");
-                  setAdding(false);
-                }
-              }}
-            />
-            <Button type="submit" size="sm" variant="secondary" disabled={busy || !draft.trim()}>
-              {t("add")}
-            </Button>
-          </form>
-        ) : (
-          <Button type="button" size="sm" variant="ghost" className="-ml-1" onClick={() => setAdding(true)}>
-            <Plus className="size-4" /> {t("addLabel")}
+        <form onSubmit={submit} className="flex items-center gap-1">
+          <Input
+            ref={inputRef}
+            value={draft}
+            maxLength={MAX_LABEL_LENGTH * 2}
+            aria-label={t("newLabel")}
+            placeholder={t("labelPlaceholder")}
+            disabled={busy}
+            className="h-8 w-40"
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setDraft("");
+            }}
+          />
+          <Button type="submit" size="sm" variant="secondary" disabled={busy || !draft.trim()}>
+            {t("add")}
           </Button>
-        )
+        </form>
       ) : null}
+      {canEdit && atLimit ? <p className="text-xs text-muted-foreground">{t("labelLimit", { max: MAX_PAGE_LABELS })}</p> : null}
     </>
   );
 
-  return <PageMetaRow id="page-labels-heading" icon={Tag} title={t("labels")} summary={chips} />;
+  return <div className="flex flex-wrap items-center gap-1.5">{chips}</div>;
 }

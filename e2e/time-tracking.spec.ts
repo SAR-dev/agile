@@ -10,12 +10,11 @@ test("log time on an issue, see the total, and delete the entry", async ({ page 
   const key = await createIssueWithKeyboard(page, `Time log ${stamp}`);
   await gotoReady(page, `/w/demo/issues/${key}`);
 
-  await expect(page.getByText("No time logged yet.")).toBeVisible();
-  await page.getByRole("button", { name: "Log time" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Minutes").fill("90");
-  await dialog.getByLabel("Comment (optional)").fill("pairing session");
-  await dialog.getByRole("button", { name: "Log time" }).click();
+  await page.getByRole("button", { name: "Time tracking" }).click();
+  const form = page.locator('[data-slot="worklog-form"]');
+  await form.getByLabel("Minutes").fill("90");
+  await form.getByLabel("Comment (optional)").fill("pairing session");
+  await form.getByRole("button", { name: "Log time" }).click();
 
   await expect(page.getByText("pairing session")).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText("Spent 1h 30m")).toBeVisible();
@@ -26,5 +25,5 @@ test("log time on an issue, see the total, and delete the entry", async ({ page 
 
   await page.reload();
   await page.waitForLoadState("load");
-  await expect(page.getByText("No time logged yet.")).toBeVisible();
+  await expect(page.getByText("pairing session")).toHaveCount(0);
 });

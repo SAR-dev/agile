@@ -1,7 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ActivityEvent, ActivityLog } from "@/components/issues/activity-log";
+import * as React from "react";
+import { useComposerShortcut } from "@/components/comments/use-composer-shortcut";
+import { type ActivityEvent, ActivityLog, type LoadOlderActivity } from "@/components/issues/activity-log";
 import { CommentThread } from "@/components/issues/comment-thread";
 import type { MentionMember } from "@/components/issues/mention-popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -20,6 +22,8 @@ export function IssueDiscussionTabs({
   nextCursor,
   focus,
   events,
+  hasMoreEvents,
+  loadOlderEvents,
 }: {
   workspaceId: string;
   issueId: string;
@@ -34,10 +38,17 @@ export function IssueDiscussionTabs({
   nextCursor?: string | null;
   focus?: CommentFocus | null;
   events: ActivityEvent[];
+  /** Older history exists past `events`. */
+  hasMoreEvents?: boolean;
+  loadOlderEvents?: LoadOlderActivity;
 }) {
   const t = useTranslations("issues");
+  const [tab, setTab] = React.useState("comments");
+  const scopeRef = React.useRef<HTMLDivElement>(null);
+  // `M` jumps to the comment box, switching back from Activity first.
+  useComposerShortcut(scopeRef, () => setTab("comments"));
   return (
-    <Tabs defaultValue="comments">
+    <Tabs ref={scopeRef} value={tab} onValueChange={setTab}>
       <TabsList>
         <TabsTrigger value="comments">{t("comments")}</TabsTrigger>
         <TabsTrigger value="activity">{t("activity")}</TabsTrigger>
@@ -61,7 +72,13 @@ export function IssueDiscussionTabs({
         />
       </TabsContent>
       <TabsContent value="activity" className="pt-3">
-        <ActivityLog events={events} />
+        <ActivityLog
+          // Paged-in history belongs to one issue: remount when navigation reuses this route for another.
+          key={issueId}
+          events={events}
+          hasMore={hasMoreEvents}
+          loadOlder={loadOlderEvents}
+        />
       </TabsContent>
     </Tabs>
   );

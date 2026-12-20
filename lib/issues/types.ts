@@ -56,7 +56,15 @@ export const DETAIL = {
   resolvedAt: I.resolvedAt,
   triagedAt: I.triagedAt,
 };
-export type IssueEvent = { id: string; actor: Person; type: string; payload: Record<string, unknown>; createdAt: string };
+export type IssueEvent = {
+  id: string;
+  actor: Person;
+  type: string;
+  payload: Record<string, unknown>;
+  createdAt: string;
+  /** Display names for the ids in `payload` (people, sprints, releases, components, labels, parent issue keys), resolved on the server. */
+  names?: Record<string, string>;
+};
 /**
  * Resolved (id/key-based) filter model executed in SQL by `listIssues` — the
  * one execution path for the issues list, board server loads and search.

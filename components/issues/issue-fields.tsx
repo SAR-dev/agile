@@ -46,13 +46,20 @@ type Props = {
   sprints: SprintOption[];
   labels: LabelOption[];
   parents: ParentOption[];
-  /** Under the title on narrow screens: only the three fields people reach for most. */
-  compact?: boolean;
+  /** The page's main column. It sits between the primary fields and the rest, so the reading and tab order is the visual one. */
+  children?: React.ReactNode;
   /** May hand-confirm a Done move past open blockers (enforced blocking). */
   canOverrideBlocked: boolean;
 };
 
-/** Right-hand editable field column shared by the full issue page and panel. */
+/**
+ * The issue page's fields and main column, mounted once. One grid places three pieces:
+ * the primary fields (status, assignee, priority), `children` (the main column) and the
+ * remaining fields. Below `lg` they stack in that order, with the primary fields as a
+ * row under the title; from `lg` the primary and remaining fields form one right-hand
+ * column beside the main column. Placement is CSS only, so there is a single copy of the
+ * pickers and of the optimistic field state, at every width.
+ */
 export function IssueFieldsClient({
   workspaceId,
   issue,
@@ -65,8 +72,8 @@ export function IssueFieldsClient({
   sprints,
   labels,
   parents,
-  compact,
   canOverrideBlocked,
+  children,
 }: Props) {
   const refresh = useIssueRefresh();
   const t = useTranslations("issues");
@@ -282,149 +289,147 @@ export function IssueFieldsClient({
       <PriorityPicker value={pick("priority", toPriority(issue.priority))} onValueChange={(value) => change("priority", value)} />
     </FieldRow>
   );
-  if (compact) {
-    return (
-      <div data-slot="issue-fields-compact" className="flex flex-wrap items-center gap-x-4">
-        {statusRow}
-        {assigneeRow}
-        {priorityRow}
-        {blockedDialog}
-      </div>
-    );
-  }
-
   return (
-    <aside data-slot="issue-fields" className="flex flex-col gap-0.5 md:border-l md:border-border md:pl-4">
-      <h2 className="pb-2 text-[11px] font-semibold uppercase text-muted-foreground">{t("details")}</h2>
-      {/* Below `lg` these three already show under the title (compact); keep one copy. */}
-      <div className="hidden lg:contents">
+    <div
+      data-slot="issue-fields-layout"
+      className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_260px] lg:grid-rows-[auto_1fr] lg:gap-y-0"
+    >
+      <div
+        data-slot="issue-fields-primary"
+        className="flex flex-wrap items-center gap-x-4 lg:col-start-2 lg:row-start-1 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-x-0 lg:gap-y-0.5 lg:border-l lg:border-border lg:pl-4"
+      >
+        <h2 className="hidden pb-2 text-[11px] font-semibold uppercase text-muted-foreground lg:block">{t("details")}</h2>
         {statusRow}
         {assigneeRow}
         {priorityRow}
       </div>
-      <FieldRow label={t("reporter")} inset>
-        <span className="flex min-w-0 items-center gap-1.5 text-sm">
-          <UserAvatar id={issue.reporter.id} name={issue.reporter.name} src={issue.reporter.avatarUrl} className="size-5" />
-          <span className="truncate">{issue.reporter.name}</span>
-        </span>
-      </FieldRow>
-      <FieldRow label={t("type")} busy={pendingFields.has("type")} disabled={pendingFields.has("type")}>
-        <TypePicker types={types} value={pick("type", issue.type)} onValueChange={(value) => change("type", value)} />
-      </FieldRow>
-      <FieldRow label={t("sprint")} busy={pendingFields.has("sprintId")} disabled={pendingFields.has("sprintId")}>
-        <SprintPicker sprints={sprints} value={pick("sprintId", sprintId)} onValueChange={(value) => change("sprintId", value || null)} />
-      </FieldRow>
-      <FieldRow label={t("release")} busy={pendingFields.has("releaseId")} disabled={pendingFields.has("releaseId")}>
-        <ReleasePicker
-          releases={releases}
-          value={pick("releaseId", issue.releaseId ?? "")}
-          onValueChange={(value) => change("releaseId", value || null)}
-        />
-      </FieldRow>
-      <FieldRow label={t("component")} busy={pendingFields.has("componentId")} disabled={pendingFields.has("componentId")}>
-        <ComponentPicker
-          components={components}
-          value={pick("componentId", issue.componentId ?? "")}
-          onValueChange={(value) => change("componentId", value || null)}
-        />
-      </FieldRow>
-      <FieldRow label={t("estimate")} busy={pendingFields.has("estimate")} disabled={pendingFields.has("estimate")}>
-        <EstimatePicker value={pick("estimate", issue.points)} onValueChange={(value) => change("estimate", value)} />
-      </FieldRow>
-      <FieldRow label={t("labelsField")} busy={pendingFields.has("labelIds")} disabled={pendingFields.has("labelIds")}>
-        <LabelsPicker labels={labels} value={pick("labelIds", labelIds)} onValueChange={changeLabels} onCreate={createLabel} />
-      </FieldRow>
-      <FieldRow label={t("startDate")} busy={pendingFields.has("startDate")} disabled={pendingFields.has("startDate")}>
-        <StartDatePicker value={pick("startDate", issue.startDate ?? "")} onValueChange={(value) => change("startDate", value || null)} />
-      </FieldRow>
-      <FieldRow label={t("dueDate")} busy={pendingFields.has("dueDate")} disabled={pendingFields.has("dueDate")}>
-        <DueDatePicker value={pick("dueDate", issue.dueDate ?? "")} onValueChange={(value) => change("dueDate", value || null)} />
-      </FieldRow>
-      <FieldRow label={t("parent")} busy={pendingFields.has("parentId")} disabled={pendingFields.has("parentId")}>
-        <ParentPicker parents={parents} value={pick("parentId", parentId)} onValueChange={(value) => change("parentId", value || null)} />
-      </FieldRow>
-      {(fields ?? []).map((field) => (
-        <FieldRow
-          key={field.id}
-          label={field.required ? `${field.label} *` : field.label}
-          busy={pendingFields.has(`custom:${field.id}`)}
-          disabled={pendingFields.has(`custom:${field.id}`)}
-        >
-          <CustomFieldInput
-            field={field}
-            value={pick(`custom:${field.id}`, issue.customFields?.[field.id] ?? null)}
-            people={people}
-            disabled={pendingFields.has(`custom:${field.id}`)}
-            onChange={(value) => changeCustom(field.id, value)}
+      <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">{children}</div>
+      <aside data-slot="issue-fields" className="flex flex-col gap-0.5 md:border-l md:border-border md:pl-4 lg:col-start-2 lg:row-start-2">
+        <h2 className="pb-2 text-[11px] font-semibold uppercase text-muted-foreground lg:hidden">{t("details")}</h2>
+        <FieldRow label={t("reporter")} inset>
+          <span className="flex min-w-0 items-center gap-1.5 text-sm">
+            <UserAvatar id={issue.reporter.id} name={issue.reporter.name} src={issue.reporter.avatarUrl} className="size-5" />
+            <span className="truncate">{issue.reporter.name}</span>
+          </span>
+        </FieldRow>
+        <FieldRow label={t("type")} busy={pendingFields.has("type")} disabled={pendingFields.has("type")}>
+          <TypePicker types={types} value={pick("type", issue.type)} onValueChange={(value) => change("type", value)} />
+        </FieldRow>
+        <FieldRow label={t("sprint")} busy={pendingFields.has("sprintId")} disabled={pendingFields.has("sprintId")}>
+          <SprintPicker sprints={sprints} value={pick("sprintId", sprintId)} onValueChange={(value) => change("sprintId", value || null)} />
+        </FieldRow>
+        <FieldRow label={t("release")} busy={pendingFields.has("releaseId")} disabled={pendingFields.has("releaseId")}>
+          <ReleasePicker
+            releases={releases}
+            value={pick("releaseId", issue.releaseId ?? "")}
+            onValueChange={(value) => change("releaseId", value || null)}
           />
         </FieldRow>
-      ))}
-      <FieldRow label={t("watchers")} busy={pendingFields.has("watchers")} disabled={pendingFields.has("watchers")}>
-        <CountPopover
-          label={t("watchingCount", { count: localWatchers.length })}
-          ariaLabel={t("watchers")}
-          open={watchersOpen}
-          onOpenChange={(open) => {
-            setWatchersOpen(open);
-            if (!open) setWatcherPicking(false);
-          }}
-          disabled={pendingFields.has("watchers")}
-        >
-          {watcherPicking ? (
-            <>
-              <MultiSelect
-                options={people.map((person) => ({ value: person.id, label: person.name }))}
-                values={watcherSelection}
-                onValuesChange={setWatcherSelection}
-                placeholder={t("addWatcher")}
-              />
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setWatcherPicking(false)}>
-                  {tc("cancel")}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={pendingFields.has("watchers")}
-                  aria-busy={pendingFields.has("watchers") || undefined}
-                  onClick={async () => {
-                    const current = new Set(localWatchers.map((watcher) => watcher.id));
-                    const next = new Set(watcherSelection);
-                    let allOk = true;
-                    for (const userId of next) if (!current.has(userId)) allOk = (await setWatcher(userId, true)) && allOk;
-                    for (const userId of current) if (!next.has(userId)) allOk = (await setWatcher(userId, false)) && allOk;
-                    if (allOk) setWatcherPicking(false);
-                  }}
-                >
-                  {te("apply")}
-                </Button>
-              </div>
-            </>
-          ) : (
-            <WatcherList
-              watchers={localWatchers}
-              disabled={pendingFields.has("watchers")}
-              onRemove={(userId) => void setWatcher(userId, false)}
-              onAdd={() => {
-                setWatcherSelection(localWatchers.map((watcher) => watcher.id));
-                setWatcherPicking(true);
-              }}
+        <FieldRow label={t("component")} busy={pendingFields.has("componentId")} disabled={pendingFields.has("componentId")}>
+          <ComponentPicker
+            components={components}
+            value={pick("componentId", issue.componentId ?? "")}
+            onValueChange={(value) => change("componentId", value || null)}
+          />
+        </FieldRow>
+        <FieldRow label={t("estimate")} busy={pendingFields.has("estimate")} disabled={pendingFields.has("estimate")}>
+          <EstimatePicker value={pick("estimate", issue.points)} onValueChange={(value) => change("estimate", value)} />
+        </FieldRow>
+        <FieldRow label={t("labelsField")} busy={pendingFields.has("labelIds")} disabled={pendingFields.has("labelIds")}>
+          <LabelsPicker labels={labels} value={pick("labelIds", labelIds)} onValueChange={changeLabels} onCreate={createLabel} />
+        </FieldRow>
+        <FieldRow label={t("startDate")} busy={pendingFields.has("startDate")} disabled={pendingFields.has("startDate")}>
+          <StartDatePicker value={pick("startDate", issue.startDate ?? "")} onValueChange={(value) => change("startDate", value || null)} />
+        </FieldRow>
+        <FieldRow label={t("dueDate")} busy={pendingFields.has("dueDate")} disabled={pendingFields.has("dueDate")}>
+          <DueDatePicker value={pick("dueDate", issue.dueDate ?? "")} onValueChange={(value) => change("dueDate", value || null)} />
+        </FieldRow>
+        <FieldRow label={t("parent")} busy={pendingFields.has("parentId")} disabled={pendingFields.has("parentId")}>
+          <ParentPicker parents={parents} value={pick("parentId", parentId)} onValueChange={(value) => change("parentId", value || null)} />
+        </FieldRow>
+        {(fields ?? []).map((field) => (
+          <FieldRow
+            key={field.id}
+            label={field.required ? `${field.label} *` : field.label}
+            busy={pendingFields.has(`custom:${field.id}`)}
+            disabled={pendingFields.has(`custom:${field.id}`)}
+          >
+            <CustomFieldInput
+              field={field}
+              value={pick(`custom:${field.id}`, issue.customFields?.[field.id] ?? null)}
+              people={people}
+              disabled={pendingFields.has(`custom:${field.id}`)}
+              onChange={(value) => changeCustom(field.id, value)}
             />
-          )}
-        </CountPopover>
-      </FieldRow>
-      <p data-slot="issue-dates" className="pt-2 text-xs text-muted-foreground">
-        {[
-          t("datesLine", {
-            created: createdAt ? formatDate(createdAt, locale) : "—",
-            updated: formatCommentTime(issue.updatedAt, locale),
-          }),
-          issue.resolvedAt ? t("resolvedOn", { date: formatDate(issue.resolvedAt, locale) }) : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
+          </FieldRow>
+        ))}
+        <FieldRow label={t("watchers")} busy={pendingFields.has("watchers")} disabled={pendingFields.has("watchers")}>
+          <CountPopover
+            label={t("watchingCount", { count: localWatchers.length })}
+            ariaLabel={t("watchers")}
+            open={watchersOpen}
+            onOpenChange={(open) => {
+              setWatchersOpen(open);
+              if (!open) setWatcherPicking(false);
+            }}
+            disabled={pendingFields.has("watchers")}
+          >
+            {watcherPicking ? (
+              <>
+                <MultiSelect
+                  options={people.map((person) => ({ value: person.id, label: person.name }))}
+                  values={watcherSelection}
+                  onValuesChange={setWatcherSelection}
+                  placeholder={t("addWatcher")}
+                />
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setWatcherPicking(false)}>
+                    {tc("cancel")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={pendingFields.has("watchers")}
+                    aria-busy={pendingFields.has("watchers") || undefined}
+                    onClick={async () => {
+                      const current = new Set(localWatchers.map((watcher) => watcher.id));
+                      const next = new Set(watcherSelection);
+                      let allOk = true;
+                      for (const userId of next) if (!current.has(userId)) allOk = (await setWatcher(userId, true)) && allOk;
+                      for (const userId of current) if (!next.has(userId)) allOk = (await setWatcher(userId, false)) && allOk;
+                      if (allOk) setWatcherPicking(false);
+                    }}
+                  >
+                    {te("apply")}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <WatcherList
+                watchers={localWatchers}
+                disabled={pendingFields.has("watchers")}
+                onRemove={(userId) => void setWatcher(userId, false)}
+                onAdd={() => {
+                  setWatcherSelection(localWatchers.map((watcher) => watcher.id));
+                  setWatcherPicking(true);
+                }}
+              />
+            )}
+          </CountPopover>
+        </FieldRow>
+        <p data-slot="issue-dates" className="pt-2 text-xs text-muted-foreground">
+          {[
+            t("datesLine", {
+              created: createdAt ? formatDate(createdAt, locale) : "—",
+              updated: formatCommentTime(issue.updatedAt, locale),
+            }),
+            issue.resolvedAt ? t("resolvedOn", { date: formatDate(issue.resolvedAt, locale) }) : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </aside>
       {blockedDialog}
-    </aside>
+    </div>
   );
 }

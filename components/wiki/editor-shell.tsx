@@ -23,8 +23,14 @@ export type EditorShellProps = {
   /** TipTap takes the stored document JSON directly — HTML round-trips lose marks. */
   content?: string | EditorJson;
   placeholder?: string;
-  /** `false` renders the read-only view: no toolbar, no typing, links still clickable. */
+  /** `false` renders the read-only view: no typing, links still clickable. Unless `variant` says otherwise, that view is plain content with no box. */
   editable?: boolean;
+  /**
+   * `plain` is content on the page (no box, toolbar or footer); `field` is the bordered editor chrome.
+   * Defaults to `field` while editable and `plain` while read-only. A form that locks its editor while
+   * it submits passes `field`, so the box does not collapse for the moment it is disabled.
+   */
+  variant?: "plain" | "field";
   onChange?: (html: string) => void;
   onReady?: (editor: Editor) => void;
   /** Ctrl/Cmd+Enter. Wired to the issue page's Save. */
@@ -47,6 +53,11 @@ export type EditorShellProps = {
   ai?: { enabled: boolean; label?: string; onGenerate: (currentText: string) => void };
   className?: string;
   /**
+   * Shown instead of the (empty) document while the shell is read-only, for example a "Add a description"
+   * prompt. The editor stays mounted behind it, so switching to editing keeps one editor instance.
+   */
+  emptyFallback?: React.ReactNode;
+  /**
    * What this surface can do (see `capabilities.ts`). Omitted entries are
    * derived from the callbacks above, so existing call sites keep their
    * behaviour while the toolbar and menus read one shared answer.
@@ -58,6 +69,7 @@ export function EditorShell({
   content,
   placeholder,
   editable = true,
+  variant,
   onChange,
   onReady,
   onSave,
@@ -68,10 +80,12 @@ export function EditorShell({
   onFetchLinkEmbed,
   ai,
   className,
+  emptyFallback,
   capabilities,
 }: EditorShellProps) {
   const t = useTranslations("ai");
   const te = useTranslations("editor");
+  const framed = (variant ?? (editable ? "field" : "plain")) === "field";
   const resolved = resolveCapabilities({
     ...capabilities,
     upload: capabilities?.upload ?? Boolean(onUploadImage),
@@ -126,16 +140,27 @@ export function EditorShell({
     return (
       <div
         data-slot="editor-shell"
-        className={cn("flex items-center gap-2 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground", className)}
+        className={cn(
+          "flex items-center gap-2 text-sm text-muted-foreground",
+          framed ? "rounded-lg border border-border bg-card p-4" : "py-2",
+          className,
+        )}
       >
         <Spinner /> {te("loading")}
       </div>
     );
   }
 
+  // Reading is plain content on the page: no box, no toolbar, no footer. The bordered editor chrome is for editing.
+  const showFallback = !editable && emptyFallback !== undefined && editor.isEmpty;
   return (
-    <div data-slot="editor-shell" className={cn("flex flex-col rounded-lg border border-border bg-card", className)}>
-      {editable ? (
+    <div
+      data-slot="editor-shell"
+      data-editable={editable || undefined}
+      data-framed={framed || undefined}
+      className={cn("flex flex-col", framed && "rounded-lg border border-border bg-card", className)}
+    >
+      {framed ? (
         <EditorToolbar
           editor={editor}
           capabilities={resolved}
@@ -148,12 +173,14 @@ export function EditorShell({
           onLinkOpenChange={setShowLink}
         />
       ) : null}
+      {showFallback ? emptyFallback : null}
       <EditorContent
         editor={editor}
         aria-label={te("contentAria")}
         onClick={(event) => {
-          // Read-only mode does not handle clicks, so follow links ourselves.
-          if (editable) return;
+          // A framed editor is a form field (even while locked): never navigate away from it. Plain read-only
+          // content does not handle clicks, so follow links ourselves.
+          if (framed) return;
           const anchor = (event.target as HTMLElement).closest("a");
           const href = anchor?.getAttribute("href");
           if (!href) return;
@@ -161,14 +188,17 @@ export function EditorShell({
           if (/^https?:\/\//i.test(href)) window.open(href, "_blank", "noopener");
           else window.location.assign(href);
         }}
-        className="wiki-prose px-4 py-3"
+        className={cn("wiki-prose", framed && "px-4 py-3", showFallback && "hidden")}
       />
-      <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{te("footerHint")}</div>
-      <EditorBubbleMenu
-        editor={editor}
-        labels={{ bold: te("boldSelection"), italic: te("italicSelection"), link: te("linkSelection") }}
-        onLink={() => setShowLink(true)}
-      />
+      {framed ? <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{te("footerHint")}</div> : null}
+      {/* Selecting text to copy it in the read view must not offer formatting. */}
+      {editable ? (
+        <EditorBubbleMenu
+          editor={editor}
+          labels={{ bold: te("boldSelection"), italic: te("italicSelection"), link: te("linkSelection") }}
+          onLink={() => setShowLink(true)}
+        />
+      ) : null}
     </div>
   );
 }

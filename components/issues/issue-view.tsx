@@ -1,14 +1,15 @@
 "use client";
 
-import { CheckSquare, Clock, GitBranch, Link2, Paperclip } from "lucide-react";
+import { CheckSquare, Clock, Paperclip } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { type MouseEvent as ReactMouseEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { runCustomActionAction } from "@/app/actions/automations";
+import { listActivityPageAction } from "@/app/actions/issue-activity";
 import { toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
-import { AddMenu } from "@/components/disclosure/add-menu";
-import { useRevealed } from "@/components/disclosure/use-revealed";
+import { CollapsibleSection, CollapsibleSectionGroup } from "@/components/disclosure/collapsible-section";
+import type { LoadOlderActivity } from "@/components/issues/activity-log";
 import type { CommentData } from "@/components/issues/comment-item";
 import { activityFrom } from "@/components/issues/issue-activity";
 import { IssueAttachmentsSection } from "@/components/issues/issue-attachments-section";
@@ -25,11 +26,12 @@ import type { MentionMember } from "@/components/issues/mention-popover";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers/types";
 import { useIssueDescriptionDraft } from "@/components/issues/use-issue-description-draft";
 import { useIssueFileDrop } from "@/components/issues/use-issue-file-drop";
-import { WorklogsSection } from "@/components/issues/worklogs-section";
+import { formatMinutes, WorklogsSection } from "@/components/issues/worklogs-section";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/types";
 import { createBranchCommand } from "@/lib/issues/branch-name";
+import { EVENT_WINDOW } from "@/lib/issues/event-refs";
 import type { IssueDetail } from "@/lib/issues/types";
 import type { WorklogView } from "@/lib/issues/worklogs";
 import { formatIssueKey } from "@/lib/utils";
@@ -109,6 +111,7 @@ export function IssueView({
   const { comments, members, viewerId, canModerate, nextCursor, focus } = discussion;
   const t = useTranslations("issues");
   const te = useTranslations("enums");
+  const ts = useTranslations("sharedUi.checklist");
   const terr = useTranslations("errors");
   const locale = useLocale();
   const refresh = useIssueRefresh();
@@ -130,26 +133,16 @@ export function IssueView({
     }
   };
   const { uploads, dropActive, onDragEnter, onDragOver, onDragLeave, onDrop } = useIssueFileDrop(issue.id);
-  // Empty sections stay hidden; the one Add menu reveals or opens them. Nothing here is persisted.
-  const revealed = useRevealed<"checklist">();
-  const [childOpen, setChildOpen] = useState(false);
-  const [linkOpen, setLinkOpen] = useState(false);
-  const [logOpen, setLogOpen] = useState(false);
-  const attachInputRef = useRef<HTMLInputElement>(null);
-  const addItems = [
-    {
-      id: "checklist",
-      label: t("addMenu.checklist"),
-      icon: CheckSquare,
-      onSelect: () => revealed.reveal("checklist"),
-      hidden: !canEditChecklist || issue.checklist.length > 0 || revealed.isRevealed("checklist"),
-    },
-    { id: "child", label: t("addMenu.child"), icon: GitBranch, onSelect: () => setChildOpen(true) },
-    { id: "link", label: t("addMenu.link"), icon: Link2, onSelect: () => setLinkOpen(true) },
-    { id: "attachment", label: t("addMenu.attachment"), icon: Paperclip, onSelect: () => attachInputRef.current?.click() },
-    { id: "worklog", label: t("addMenu.logTime"), icon: Clock, onSelect: () => setLogOpen(true) },
-  ];
+  // The section group owns what is shown; only the checklist needs to know it is open (to focus its add field).
+  const [checklistOpen, setChecklistOpen] = useState(issue.checklist.length > 0);
   const events = activityFrom(issue.events, people, locale, t, te);
+  // A full window means older history may exist; the Activity tab pages it in from the server.
+  const hasMoreEvents = issue.events.length >= EVENT_WINDOW;
+  const loadOlderEvents: LoadOlderActivity = async (before) => {
+    const result = await listActivityPageAction({ workspaceId, key, before });
+    if (!result.ok) throw new Error(result.error.message);
+    return { events: activityFrom(result.data.events, people, locale, t, te), hasMore: result.data.hasMore };
+  };
 
   const done = (result: ActionResult<unknown>, message: string) => {
     if (!result.ok) return toast.error(result.error.message);
@@ -224,25 +217,21 @@ export function IssueView({
         branchCommand={branchCommand}
       />
 
-      {/* Narrow screens: the fields people reach for most sit under the title. */}
-      <div className="lg:hidden">
-        <IssueFieldsClient
-          workspaceId={workspaceId}
-          issue={issue}
-          people={people}
-          statuses={statuses}
-          types={types}
-          fields={fields}
-          releases={(releases ?? []).filter((row) => row.state !== "archived" || row.id === issue.releaseId)}
-          components={components}
-          sprints={sprints}
-          labels={labels}
-          parents={parents}
-          canOverrideBlocked={canOverrideBlocked}
-          compact
-        />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
+      {/* One mount: the fields and the main column share a grid (see IssueFieldsClient). */}
+      <IssueFieldsClient
+        workspaceId={workspaceId}
+        issue={issue}
+        people={people}
+        statuses={statuses}
+        types={types}
+        fields={fields}
+        releases={(releases ?? []).filter((row) => row.state !== "archived" || row.id === issue.releaseId)}
+        components={components}
+        sprints={sprints}
+        labels={labels}
+        parents={parents}
+        canOverrideBlocked={canOverrideBlocked}
+      >
         {/* biome-ignore lint/a11y/noStaticElementInteractions: a file drop target, not a control */}
         <div
           className="relative flex min-w-0 flex-col gap-5"
@@ -278,29 +267,46 @@ export function IssueView({
               onReplaceAiDraft={description.replaceAiDraft}
             />
           </div>
-          <div>
-            <AddMenu items={addItems} className="-ml-2 pointer-coarse:h-11" />
-            <input
-              ref={attachInputRef}
-              type="file"
-              multiple
-              tabIndex={-1}
-              aria-hidden="true"
-              className="hidden"
-              onChange={(event) => {
-                const files = Array.from(event.target.files ?? []);
-                if (files.length) uploads.add(files);
-                event.target.value = "";
-              }}
-            />
-          </div>
-          <IssueChecklistSection
-            workspaceId={workspaceId}
-            issueKey={key}
-            items={issue.checklist}
-            canEdit={canEditChecklist}
-            revealed={revealed.isRevealed("checklist")}
-          />
+          <CollapsibleSectionGroup>
+            <CollapsibleSection
+              icon={CheckSquare}
+              title={ts("title")}
+              count={issue.checklist.length}
+              meta={
+                issue.checklist.length > 0 ? `${issue.checklist.filter((item) => item.done).length}/${issue.checklist.length}` : undefined
+              }
+              hasValues={issue.checklist.length > 0}
+              canEdit={canEditChecklist}
+              onOpenChange={setChecklistOpen}
+            >
+              <IssueChecklistSection
+                workspaceId={workspaceId}
+                issueKey={key}
+                items={issue.checklist}
+                canEdit={canEditChecklist}
+                focusAdd={checklistOpen}
+              />
+            </CollapsibleSection>
+            <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
+            <CollapsibleSection
+              icon={Paperclip}
+              title={t("attachments")}
+              count={attachments.length}
+              hasValues={attachments.length > 0 || uploads.items.length > 0}
+              openWhen={uploads.items.length > 0}
+            >
+              <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
+            </CollapsibleSection>
+            <CollapsibleSection
+              icon={Clock}
+              title={t("timeTracking")}
+              count={worklogs.length}
+              meta={worklogs.length > 0 ? formatMinutes(worklogs.reduce((sum, entry) => sum + entry.minutes, 0)) : undefined}
+              hasValues={worklogs.length > 0}
+            >
+              <WorklogsSection workspaceId={workspaceId} issueKey={key} worklogs={worklogs} />
+            </CollapsibleSection>
+          </CollapsibleSectionGroup>
           {issue.meeting ? (
             <p className="text-xs text-muted-foreground">
               <Link
@@ -313,18 +319,7 @@ export function IssueView({
               </Link>
             </p>
           ) : null}
-          <IssueRelationsSection
-            ws={ws}
-            workspaceId={workspaceId}
-            issue={issue}
-            childOpen={childOpen}
-            onChildOpenChange={setChildOpen}
-            linkOpen={linkOpen}
-            onLinkOpenChange={setLinkOpen}
-          />
           <IssueDevSection links={devLinks} />
-          <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
-          <WorklogsSection workspaceId={workspaceId} issueKey={key} worklogs={worklogs} logOpen={logOpen} onLogOpenChange={setLogOpen} />
           <IssueMentionedIn ws={ws} pages={mentionedIn} />
           <IssueDiscussionTabs
             workspaceId={workspaceId}
@@ -339,23 +334,11 @@ export function IssueView({
             nextCursor={nextCursor}
             focus={focus}
             events={events}
+            hasMoreEvents={hasMoreEvents}
+            loadOlderEvents={loadOlderEvents}
           />
         </div>
-        <IssueFieldsClient
-          workspaceId={workspaceId}
-          issue={issue}
-          people={people}
-          statuses={statuses}
-          types={types}
-          fields={fields}
-          releases={(releases ?? []).filter((row) => row.state !== "archived" || row.id === issue.releaseId)}
-          components={components}
-          sprints={sprints}
-          labels={labels}
-          parents={parents}
-          canOverrideBlocked={canOverrideBlocked}
-        />
-      </div>
+      </IssueFieldsClient>
       {descImageItems.length > 0 ? (
         <Lightbox
           items={descImageItems}

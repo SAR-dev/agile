@@ -1,10 +1,8 @@
 "use client";
 
-import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { SummaryList } from "@/components/disclosure/summary-list";
 import { UserAvatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { Progress } from "@/components/ui/progress";
@@ -28,27 +26,18 @@ export type ChildIssue = {
 
 type ChildIssuesProps = {
   issues: ChildIssue[];
-  onAdd?: () => void;
   onOpen?: (issue: ChildIssue) => void;
   className?: string;
 };
 
-/** Child issue list with a done/total progress bar and an "Add child" action. */
-function ChildIssues({ issues, onAdd, onOpen, className }: ChildIssuesProps) {
+/** Child issue list with a done/total progress bar. The section header owns the title and the create form. */
+function ChildIssues({ issues, onOpen, className }: ChildIssuesProps) {
   const t = useTranslations("issues");
   const done = issues.filter((issue) => issue.category === "done").length;
-  // Empty means hidden: the page-level Add menu is the way to the first child.
+  // Empty means hidden: the section's inline create row is the way to the first child.
   if (issues.length === 0) return null;
   return (
-    <section data-slot="child-issues" className={cn("flex flex-col gap-2", className)}>
-      <div className="flex items-center gap-2">
-        <h3 className="text-sm font-semibold">{t("childIssues")}</h3>
-        <span className="text-xs text-muted-foreground">{t("doneOfTotal", { done, total: issues.length })}</span>
-        <div className="flex-1" />
-        <Button type="button" variant="ghost" size="sm" onClick={onAdd}>
-          <Plus className="size-4" /> {t("addChild")}
-        </Button>
-      </div>
+    <div data-slot="child-issues" className={cn("flex flex-col gap-2", className)}>
       <Progress value={done} max={Math.max(issues.length, 1)} aria-label={t("childProgressAria", { done, total: issues.length })} />
       <SummaryList
         items={issues}
@@ -70,7 +59,7 @@ function ChildIssues({ issues, onAdd, onOpen, className }: ChildIssuesProps) {
           </button>
         )}
       />
-    </section>
+    </div>
   );
 }
 

@@ -11,7 +11,7 @@ import type { CommentNode } from "@/lib/comments/read-model";
 import { commentDataFrom } from "@/lib/comments/to-data";
 import type { CommentData, CommentFocus } from "@/lib/comments/types";
 import { cn } from "@/lib/utils";
-import { type ActivityEvent, ActivityLog } from "./activity-log";
+import { type ActivityEvent, ActivityLog, type LoadOlderActivity } from "./activity-log";
 import { CommentComposer } from "./comment-composer";
 import { CommentItem } from "./comment-item";
 import { CommentMutationContext } from "./comment-mutation-context";
@@ -327,10 +327,13 @@ type DiscussionTabsProps = {
     focus?: CommentFocus | null;
   };
   events: ActivityEvent[];
+  /** Older history exists past `events`. */
+  hasMoreEvents?: boolean;
+  loadOlderEvents?: LoadOlderActivity;
 };
 
 /** Shared Comments / Activity tabs for the full page and the side panel. */
-export function DiscussionTabs({ comments, thread, events }: DiscussionTabsProps) {
+export function DiscussionTabs({ comments, thread, events, hasMoreEvents, loadOlderEvents }: DiscussionTabsProps) {
   const t = useTranslations("issues");
   return (
     <Tabs defaultValue="comments">
@@ -346,7 +349,7 @@ export function DiscussionTabs({ comments, thread, events }: DiscussionTabsProps
         )}
       </TabsContent>
       <TabsContent value="activity" className="pt-3">
-        <ActivityLog events={events} />
+        <ActivityLog key={thread.issueKey} events={events} hasMore={hasMoreEvents} loadOlder={loadOlderEvents} />
       </TabsContent>
     </Tabs>
   );

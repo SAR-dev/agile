@@ -555,6 +555,7 @@
       "items": {
         "showShortcuts": "Show keyboard shortcuts",
         "editPage": "Edit page or description",
+        "comment": "Comment on the issue or page",
         "closeDialog": "Close dialog or palette",
         "pickUpCard": "Pick up or drop a card",
         "moveCard": "Move the picked-up card",
@@ -1657,6 +1658,8 @@
     "issueNoResults": "No issues match",
     "issueSearchFailed": "Issue search failed. Try again.",
     "issueSearchLoading": "Searching…",
+    "issueSearchHintMove": "to move",
+    "issueSearchHintPick": "to pick",
     "fullWidth": "Full width",
     "expandTree": "Show page tree",
     "collapseTree": "Hide page tree",
@@ -1908,6 +1911,7 @@
     "attachFiles": "Attach files",
     "attachFile": "Attach a file",
     "submitHint": "<kbd>⌘</kbd><kbd>↵</kbd> to submit",
+    "commentShortcutHint": "<kbd>M</kbd> to comment",
     "commentAdded": "Comment added",
     "replyAdded": "Reply added",
     "commentUpdated": "Comment updated",
@@ -1960,6 +1964,17 @@
     "activityViaBulk": "via bulk update",
     "activityViaImport": "via Jira import",
     "activityShowOlder": "Show older activity",
+    "activityUpdated": "updated this issue",
+    "activityEditedDescription": "edited the description",
+    "activityTriaged": "triaged this issue",
+    "activityWorklogAdded": "logged {time}",
+    "activityWorklogRemoved": "removed {time} of logged time",
+    "activityAFile": "a file",
+    "activityChanges": "Changes",
+    "activityToday": "Today",
+    "activityYesterday": "Yesterday",
+    "activityShowOlderCount": "Show {count} older",
+    "activityLoadFailed": "Couldn’t load older activity.",
     "activityAllActors": "All actors",
     "activityFilterAll": "All",
     "activityFilterDetails": "Details",
@@ -2084,14 +2099,7 @@
     "watchingCount": "{count} watching",
     "datesLine": "Created {created} · Updated {updated}",
     "resolvedOn": "Resolved {date}",
-    "timeSpentSummary": "Spent {time} · {count, plural, one {# entry} other {# entries}}",
-    "addMenu": {
-      "checklist": "Checklist item",
-      "child": "Child issue",
-      "link": "Linked issue",
-      "attachment": "Attachment",
-      "logTime": "Log time"
-    }
+    "timeSpentSummary": "Spent {time} · {count, plural, one {# entry} other {# entries}}"
   },
   "landing": {
     "metadata": {
@@ -3279,8 +3287,10 @@
     "deleteCommentBody": "This cannot be undone.",
     "delete": "Delete",
     "replyAdded": "Reply added",
-    "meta": "Edited by {editor} · {updated} · v{version}",
-    "metaWithDraft": "Edited by {editor} · {updated} · v{version} · your draft is unsaved",
+    "editedBy": "Edited by <name>{editor}</name>",
+    "versionBadge": "v{version}",
+    "draft": "Draft",
+    "draftTitle": "Your draft is unsaved",
     "noContentPublished": "No content published yet",
     "archivedTitle": "This page is archived",
     "archivedBody": "It is hidden from the space tree.",
@@ -3380,6 +3390,7 @@
     "removeLabel": "Remove label {label}",
     "labelTooLong": "Labels can be at most {max} characters",
     "labelInvalid": "This label contains characters that are not allowed",
+    "labelLimit": "A page can have up to {max} labels. Remove one to add another.",
     "labelsHint": "Labels used on pages in {space}.",
     "noLabelsInSpace": "No labels yet. Add one from the bottom of any page.",
     "pagesLabeled": "Pages labeled “{label}”",
@@ -3416,12 +3427,7 @@
     "deleteLabel": "Delete label",
     "deleteLabelTitle": "Delete “{label}”?",
     "deleteLabelBody": "It is removed from every page in this space. This cannot be undone.",
-    "react": "React",
-    "addMenu": {
-      "label": "Label",
-      "relatedIssue": "Related issue",
-      "attachment": "Attachment"
-    }
+    "react": "React"
   },
   "spaceSettings": {
     "title": "Space settings",
@@ -4443,7 +4449,12 @@
       "addAttachment": "Attachment",
       "checklistRevealed": "The checklist section appears here once it is added.",
       "attachmentRevealed": "The attachments section appears here once it is added.",
-      "composerPlaceholder": "Add a comment..."
+      "composerPlaceholder": "Add a comment...",
+      "collapsibleLinked": "Linked issues",
+      "collapsibleSummary": "2 linked",
+      "collapsibleLinkedBody": "ENG-1 blocks ENG-9",
+      "collapsibleAttachments": "Attachments",
+      "collapsibleAttachmentsBody": "No files yet - the section stays folded until one arrives."
     }
   },
   "triage": {
