@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as Dialog from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const DESTRUCTIVE = "bg-destructive text-destructive-foreground hover:bg-destructive/90";
 
@@ -21,12 +22,15 @@ export function ToolButton({
   onClick,
   danger,
   disabled,
+  active,
 }: {
   label: string;
   icon: LucideIcon;
   onClick: () => void;
   danger?: boolean;
   disabled?: boolean;
+  /** Toggle state, e.g. the formatting row or a mark that is on at the caret. */
+  active?: boolean;
 }) {
   return (
     <Button
@@ -34,9 +38,10 @@ export function ToolButton({
       variant="ghost"
       size="icon-sm"
       aria-label={label}
+      aria-pressed={active}
       onClick={onClick}
       disabled={disabled}
-      className={danger ? "text-destructive" : undefined}
+      className={cn("max-md:size-8", danger && "text-destructive", active && "bg-primary-subtle text-primary-strong")}
     >
       <Icon className="size-4" />
     </Button>

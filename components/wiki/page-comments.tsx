@@ -8,19 +8,24 @@ import { toast } from "sonner";
 import {
   addPageCommentAction,
   deletePageCommentAction,
+  listPageCommentsAction,
   resolvePageCommentAction,
+  togglePageCommentReactionAction,
   updatePageCommentAction,
 } from "@/app/actions/wiki-comments";
 import { CommentActions, type CommentMenuItem } from "@/components/comments/comment-actions";
 import { CommentEmpty } from "@/components/comments/comment-empty";
+import { ReactionChip, ReactionEmojiPicker } from "@/components/comments/comment-reactions";
 import { CommentReplyList } from "@/components/comments/comment-reply-list";
 import { CommentRow } from "@/components/comments/comment-row";
 import { CommentBody } from "@/components/issues/comment-body";
 import { DeleteConfirm } from "@/components/issues/comment-primitives";
 import type { MentionMember } from "@/components/issues/mention-popover";
+import { Button } from "@/components/ui/button";
 import { WikiCommentComposer } from "@/components/wiki/page-comment-composer";
 import { commentDocFromText } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";
+import { DEFAULT_REACTION_EMOJIS } from "@/lib/projects/reaction-emojis";
 import type { PageCommentView } from "@/lib/wiki/types";
 
 type RowProps = {
@@ -90,8 +95,16 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
     }
   };
 
-  const submitReply = async (bodyText: string, bodyJson: EditorJson): Promise<string | null> => {
-    const result = await addPageCommentAction({ workspaceId, spaceKey, pageId, parentCommentId: comment.id, bodyText, bodyJson });
+  const submitReply = async (bodyText: string, bodyJson: EditorJson, attachmentIds: string[]): Promise<string | null> => {
+    const result = await addPageCommentAction({
+      workspaceId,
+      spaceKey,
+      pageId,
+      parentCommentId: comment.id,
+      bodyText,
+      bodyJson,
+      attachmentIds,
+    });
     if (!result.ok) return result.error?.fields?.body ?? result.error?.message ?? terr("internal");
     toast.success(t("replyAdded"));
     setReplyOpen(false);
@@ -115,6 +128,23 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
       toast.success(ti("commentLinkCopied"));
     } catch {
       toast.error(terr("unexpected"));
+    }
+  };
+
+  const react = async (emoji: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await togglePageCommentReactionAction({ workspaceId, spaceKey, pageId, commentId: comment.id, emoji });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -153,20 +183,33 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
         highlighted={focusId === comment.id}
         muted={resolved}
         extras={
-          resolved && replies.length > 0 ? (
-            <button
-              type="button"
-              aria-expanded={showThread}
-              className="mt-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-              onClick={() => setShowThread(!showThread)}
-            >
-              {showThread ? t("hideThread") : t("showThread", { count: replies.length })}
-            </button>
-          ) : null
+          <>
+            {comment.reactions.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {comment.reactions.map((reaction) => (
+                  <ReactionChip key={reaction.emoji} reaction={reaction} disabled={busy} onReact={(emoji) => void react(emoji)} />
+                ))}
+              </div>
+            ) : null}
+            {resolved && replies.length > 0 ? (
+              <button
+                type="button"
+                aria-expanded={showThread}
+                className="mt-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                onClick={() => setShowThread(!showThread)}
+              >
+                {showThread ? t("hideThread") : t("showThread", { count: replies.length })}
+              </button>
+            ) : null}
+          </>
         }
         actions={
           editOpen ? null : (
-            <CommentActions onReply={root && threadVisible && !replyOpen ? () => setReplyOpen(true) : undefined} menu={menu} />
+            <CommentActions
+              onReply={root && threadVisible && !replyOpen ? () => setReplyOpen(true) : undefined}
+              react={<ReactionEmojiPicker emojis={DEFAULT_REACTION_EMOJIS} disabled={busy} onReact={(emoji) => void react(emoji)} />}
+              menu={menu}
+            />
           )
         }
         composer={
@@ -175,7 +218,10 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
               compact
               autoFocus
               resetOnSubmit
+              canAttach
+              pageId={pageId}
               workspaceId={workspaceId}
+              currentUserId={currentUserId}
               members={members}
               placeholder={ti("writeReplyPlaceholder")}
               ariaLabel={ti("writeReplyAria")}
@@ -215,7 +261,9 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
           <WikiCommentComposer
             compact
             autoFocus
+            pageId={pageId}
             workspaceId={workspaceId}
+            currentUserId={currentUserId}
             members={members}
             initialDoc={editDoc}
             placeholder={ti("leaveComment")}
@@ -242,8 +290,12 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
   );
 }
 
+/** Roots newest-first, like issue comments; replies stay oldest-first inside each thread. */
+const sortRoots = (list: PageCommentView[]) => [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
 export function WikiPageCommentsSection({
   comments,
+  nextCursor,
   workspaceId,
   spaceKey,
   pageId,
@@ -252,6 +304,8 @@ export function WikiPageCommentsSection({
   members = [],
 }: {
   comments: PageCommentView[];
+  /** Cursor for the earlier root comments, when the first page was not the last. */
+  nextCursor?: string | null;
   workspaceId: string;
   spaceKey: string;
   pageId: string;
@@ -264,10 +318,35 @@ export function WikiPageCommentsSection({
   const ti = useTranslations("issues");
   const terr = useTranslations("errors");
   // Roots newest-first, like issue comments; replies stay oldest-first inside each thread.
-  const roots = React.useMemo(() => [...comments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [comments]);
+  const [roots, setRoots] = React.useState(() => sortRoots(comments));
+  const [cursor, setCursor] = React.useState(nextCursor ?? null);
+  const [loadingOlder, setLoadingOlder] = React.useState(false);
+  React.useEffect(() => setRoots(sortRoots(comments)), [comments]);
+  React.useEffect(() => setCursor(nextCursor ?? null), [nextCursor]);
 
-  const post = async (bodyText: string, bodyJson: EditorJson): Promise<string | null> => {
-    const result = await addPageCommentAction({ workspaceId, spaceKey, pageId, bodyText, bodyJson });
+  const loadOlder = async () => {
+    if (!cursor || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const result = await listPageCommentsAction({ workspaceId, spaceKey, pageId, cursor });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      setRoots((current) => {
+        const seen = new Set(current.map((comment) => comment.id));
+        return sortRoots([...current, ...result.data.roots.filter((comment) => !seen.has(comment.id))]);
+      });
+      setCursor(result.data.nextCursor);
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  const post = async (bodyText: string, bodyJson: EditorJson, attachmentIds: string[]): Promise<string | null> => {
+    const result = await addPageCommentAction({ workspaceId, spaceKey, pageId, bodyText, bodyJson, attachmentIds });
     if (!result.ok) return result.error?.fields?.body ?? result.error?.message ?? terr("internal");
     toast.success(ti("commentAdded"));
     router.refresh();
@@ -278,11 +357,14 @@ export function WikiPageCommentsSection({
     <section id="comments" className="flex flex-col gap-3">
       <h2 className="flex items-baseline gap-2 text-base font-semibold">
         {ti("comments")}
-        {comments.length > 0 ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{comments.length}</span> : null}
+        {roots.length > 0 ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{roots.length}</span> : null}
       </h2>
       <WikiCommentComposer
         resetOnSubmit
+        canAttach
+        pageId={pageId}
         workspaceId={workspaceId}
+        currentUserId={currentUserId}
         members={members}
         placeholder={t("writeCommentPlaceholder")}
         ariaLabel={ti("writeCommentAria")}
@@ -304,6 +386,20 @@ export function WikiPageCommentsSection({
               members={members}
             />
           ))}
+        </div>
+      ) : null}
+      {cursor ? (
+        <div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={loadingOlder}
+            aria-busy={loadingOlder || undefined}
+            onClick={() => void loadOlder()}
+          >
+            {ti("showOlderComments")}
+          </Button>
         </div>
       ) : null}
     </section>

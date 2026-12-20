@@ -1,15 +1,17 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import { AtSign, Paperclip, X } from "lucide-react";
+import { AtSign, Paperclip, Type, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
 import { createCommentAction } from "@/app/actions/comments";
 import { CommentComposerFrame } from "@/components/comments/comment-composer-frame";
+import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
+import { Spinner } from "@/components/ui/spinner";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
@@ -28,6 +30,8 @@ type CommentComposerProps = {
   /** Real uploads require the issue id (server actions are keyed by it). */
   issueId?: string;
   members?: MentionMember[];
+  /** The current user, for the composer avatar (looked up in `members`). */
+  viewerId?: string;
   parentId?: string | null;
   compact?: boolean;
   autoFocus?: boolean;
@@ -57,6 +61,7 @@ function CommentComposer({
   issueKey,
   issueId,
   members = [],
+  viewerId,
   parentId,
   compact = false,
   autoFocus = false,
@@ -77,6 +82,7 @@ function CommentComposer({
   const [error, setError] = React.useState<string | null>(null);
   const [sending, setSending] = React.useState(false);
   const [files, setFiles] = React.useState<PendingFile[]>([]);
+  const [toolbarOpen, setToolbarOpen] = React.useState(false);
   // A retry after a partial failure must not upload the files that already succeeded.
   const uploadedRef = React.useRef(new Map<number, string>());
   // Set when the comment was created but linking its attachments failed:
@@ -250,8 +256,19 @@ function CommentComposer({
       setSending(false);
     }
   };
+  const viewer = viewerId ? members.find((member) => member.id === viewerId) : undefined;
+  const bodyLength = plainTextFromCommentJson(doc).trim().length;
+  const canCancel = Boolean(onCancel) || hasCommentContent(doc) || files.length > 0;
   return (
-    <CommentComposerFrame compact={compact} className={className}>
+    <CommentComposerFrame
+      compact={compact}
+      className={className}
+      avatar={
+        viewer ? (
+          <UserAvatar id={viewer.id} name={viewer.name} src={viewer.avatarUrl} className={compact ? "size-5" : "size-7"} />
+        ) : undefined
+      }
+    >
       <CommentEditor
         key={resetNonce}
         placeholder={placeholderText}
@@ -260,6 +277,8 @@ function CommentComposer({
         compact={compact}
         disabled={sending}
         autoFocus={autoFocus}
+        showToolbar={toolbarOpen}
+        onEscape={compact ? onCancel : undefined}
         onDocChange={handleDocChange}
         onMentionChange={(query, range) => {
           setMentionOpen(query !== null);
@@ -307,23 +326,55 @@ function CommentComposer({
           onQueryChange={setMentionQuery}
           onSelect={insertMention}
         >
-          <Button type="button" variant="ghost" size="icon-sm" disabled={sending} aria-label={t("mentionSomeone")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="max-md:size-8"
+            disabled={sending}
+            aria-label={t("mentionSomeone")}
+          >
             <AtSign className="size-4" />
           </Button>
         </MentionPopover>
         <ToolButton label={t("attachFile")} icon={Paperclip} disabled={sending} onClick={() => fileInputRef.current?.click()} />
+        <ToolButton
+          label={t("formatting")}
+          icon={Type}
+          active={toolbarOpen}
+          disabled={sending}
+          onClick={() => setToolbarOpen((open) => !open)}
+        />
         {!compact ? (
           <span className="ml-1 hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
             {t.rich("submitHint", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}
           </span>
         ) : null}
         <div className="flex-1" />
-        {onCancel || hasCommentContent(doc) || files.length > 0 ? (
-          <Button type="button" size="sm" variant="ghost" disabled={sending} onClick={cancel}>
-            {t("cancel")}
-          </Button>
+        {bodyLength > 4500 ? (
+          <span className={bodyLength > 5000 ? "text-xs tabular-nums text-destructive" : "text-xs tabular-nums text-muted-foreground"}>
+            {bodyLength}/5000
+          </span>
         ) : null}
-        <Button type="button" size="sm" disabled={!hasCommentContent(doc) || sending} onClick={() => void submit()}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={sending}
+          onClick={cancel}
+          className={canCancel ? "max-md:h-8" : "invisible max-md:h-8"}
+        >
+          {t("cancel")}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={!hasCommentContent(doc) || sending}
+          aria-busy={sending || undefined}
+          onClick={() => void submit()}
+          className="max-md:h-8"
+        >
+          {sending ? <Spinner className="size-3.5" /> : null}
           {parentId ? t("reply") : t("comment")}
         </Button>
       </div>

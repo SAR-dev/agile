@@ -1,11 +1,14 @@
 "use client";
 
+import { CheckSquare, Clock, GitBranch, Link2, Paperclip } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { type MouseEvent as ReactMouseEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { runCustomActionAction } from "@/app/actions/automations";
 import { toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
+import { AddMenu } from "@/components/disclosure/add-menu";
+import { useRevealed } from "@/components/disclosure/use-revealed";
 import type { CommentData } from "@/components/issues/comment-item";
 import { activityFrom } from "@/components/issues/issue-activity";
 import { IssueAttachmentsSection } from "@/components/issues/issue-attachments-section";
@@ -127,6 +130,25 @@ export function IssueView({
     }
   };
   const { uploads, dropActive, onDragEnter, onDragOver, onDragLeave, onDrop } = useIssueFileDrop(issue.id);
+  // Empty sections stay hidden; the one Add menu reveals or opens them. Nothing here is persisted.
+  const revealed = useRevealed<"checklist">();
+  const [childOpen, setChildOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const attachInputRef = useRef<HTMLInputElement>(null);
+  const addItems = [
+    {
+      id: "checklist",
+      label: t("addMenu.checklist"),
+      icon: CheckSquare,
+      onSelect: () => revealed.reveal("checklist"),
+      hidden: !canEditChecklist || issue.checklist.length > 0 || revealed.isRevealed("checklist"),
+    },
+    { id: "child", label: t("addMenu.child"), icon: GitBranch, onSelect: () => setChildOpen(true) },
+    { id: "link", label: t("addMenu.link"), icon: Link2, onSelect: () => setLinkOpen(true) },
+    { id: "attachment", label: t("addMenu.attachment"), icon: Paperclip, onSelect: () => attachInputRef.current?.click() },
+    { id: "worklog", label: t("addMenu.logTime"), icon: Clock, onSelect: () => setLogOpen(true) },
+  ];
   const events = activityFrom(issue.events, people, locale, t, te);
 
   const done = (result: ActionResult<unknown>, message: string) => {
@@ -256,7 +278,29 @@ export function IssueView({
               onReplaceAiDraft={description.replaceAiDraft}
             />
           </div>
-          <IssueChecklistSection workspaceId={workspaceId} issueKey={key} items={issue.checklist} canEdit={canEditChecklist} />
+          <div>
+            <AddMenu items={addItems} className="-ml-2 pointer-coarse:h-11" />
+            <input
+              ref={attachInputRef}
+              type="file"
+              multiple
+              tabIndex={-1}
+              aria-hidden="true"
+              className="hidden"
+              onChange={(event) => {
+                const files = Array.from(event.target.files ?? []);
+                if (files.length) uploads.add(files);
+                event.target.value = "";
+              }}
+            />
+          </div>
+          <IssueChecklistSection
+            workspaceId={workspaceId}
+            issueKey={key}
+            items={issue.checklist}
+            canEdit={canEditChecklist}
+            revealed={revealed.isRevealed("checklist")}
+          />
           {issue.meeting ? (
             <p className="text-xs text-muted-foreground">
               <Link
@@ -269,10 +313,18 @@ export function IssueView({
               </Link>
             </p>
           ) : null}
-          <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
+          <IssueRelationsSection
+            ws={ws}
+            workspaceId={workspaceId}
+            issue={issue}
+            childOpen={childOpen}
+            onChildOpenChange={setChildOpen}
+            linkOpen={linkOpen}
+            onLinkOpenChange={setLinkOpen}
+          />
           <IssueDevSection links={devLinks} />
           <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
-          <WorklogsSection workspaceId={workspaceId} issueKey={key} worklogs={worklogs} />
+          <WorklogsSection workspaceId={workspaceId} issueKey={key} worklogs={worklogs} logOpen={logOpen} onLogOpenChange={setLogOpen} />
           <IssueMentionedIn ws={ws} pages={mentionedIn} />
           <IssueDiscussionTabs
             workspaceId={workspaceId}

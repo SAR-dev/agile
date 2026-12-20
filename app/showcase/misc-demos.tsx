@@ -15,6 +15,7 @@ import { ScheduleInput } from "@/components/ui/schedule-input";
 import { SecretReveal } from "@/components/ui/secret-reveal";
 import { SnoozeMenu } from "@/components/ui/snooze-menu";
 import type { ScheduleValue } from "@/lib/schedule";
+import { DisclosureKitDemo } from "./disclosure-demos";
 import { Section } from "./section";
 
 /** Miscellaneous shared UI: secrets/logs/counts, watchers/labels, options/schedule/capacity, row tones, results/snooze. */
@@ -78,6 +79,10 @@ export default function MiscShowcase() {
           <ResultCount shown={50} total={200} onLoadMore={() => undefined} />
           <ResultCount shown={200} total={200} loading={false} />
         </div>
+      </Section>
+
+      <Section title={t("showcase.disclosureKit")} group="misc">
+        <DisclosureKitDemo />
       </Section>
 
       <Section title={t("showcase.watchersLabels")} group="misc">

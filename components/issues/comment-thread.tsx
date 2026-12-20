@@ -114,7 +114,7 @@ export function CommentThread({
     scrolledFocusRef.current = focus;
   }, [focus, expandedRoots]);
 
-  const context = { workspaceId, issueKey, issueId, members, reactionEmojis };
+  const context = { workspaceId, issueKey, issueId, members, viewerId, reactionEmojis };
 
   /** Patch one comment's mutable fields after a write, keeping loaded pages intact. */
   const patchComment = React.useCallback((id: string, patch: Partial<CommentData>) => {

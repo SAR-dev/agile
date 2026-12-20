@@ -192,6 +192,10 @@ export type TemplateView = {
   createdAt: string;
 };
 
+export type PageCommentPage = { roots: PageCommentView[]; nextCursor: string | null };
+
+export type PageCommentReaction = { emoji: string; count: number; reacted?: boolean };
+
 export type PageCommentView = {
   id: string;
   parentCommentId: string | null;
@@ -204,5 +208,6 @@ export type PageCommentView = {
   resolved: boolean;
   createdAt: string;
   editedAt: string | null;
+  reactions: PageCommentReaction[];
   replies: PageCommentView[];
 };

@@ -138,7 +138,9 @@ export const updatePageCommentSchema = pageScope.extend({
   bodyJson: z.record(z.string(), z.unknown()).nullable().default(null),
 });
 export const deletePageCommentSchema = pageScope.extend({ commentId: z.uuid() });
+export const listPageCommentsSchema = pageScope.extend({ cursor: z.string().max(512).nullish() });
 export const resolvePageCommentSchema = pageScope.extend({ commentId: z.uuid(), resolved: z.boolean() });
+export const togglePageCommentReactionSchema = pageScope.extend({ commentId: z.uuid(), emoji: z.string().min(1).max(16) });
 
 export const updateTemplateFields = z.object({
   name: z.string().min(1).max(120).optional(),

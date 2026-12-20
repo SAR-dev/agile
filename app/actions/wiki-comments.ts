@@ -1,18 +1,25 @@
 "use server";
 
 import type { ActionResult } from "@/lib/action-result";
-import { addPageComment, deletePageComment, listPageComments, resolvePageComment, updatePageComment } from "@/lib/wiki/page-comments";
+import {
+  addPageComment,
+  deletePageComment,
+  listPageComments,
+  resolvePageComment,
+  togglePageCommentReaction,
+  updatePageComment,
+} from "@/lib/wiki/page-comments";
 import * as schemas from "@/lib/wiki/schemas";
-import type { PageCommentView } from "@/lib/wiki/types";
+import type { PageCommentPage, PageCommentView } from "@/lib/wiki/types";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 /* -------------------------------- page comments ------------------------------- */
 
-export async function listPageCommentsAction(input: unknown): Promise<ActionResult<PageCommentView[]>> {
+export async function listPageCommentsAction(input: unknown): Promise<ActionResult<PageCommentPage>> {
   return runAction(async () => {
-    const data = schemas.discardDraftSchema.parse(input);
+    const data = schemas.listPageCommentsSchema.parse(input);
     const ctx = await requireCtx();
-    return listPageComments(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    return listPageComments(ctx, data.workspaceId, data.spaceKey, data.pageId, { cursor: data.cursor });
   });
 }
 
@@ -51,6 +58,15 @@ export async function resolvePageCommentAction(input: unknown): Promise<ActionRe
     const ctx = await requireCtx();
     await resolvePageComment(ctx, data.workspaceId, data.spaceKey, data.pageId, data.commentId, data.resolved);
     refreshWorkspacePages();
+    return null;
+  });
+}
+
+export async function togglePageCommentReactionAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = schemas.togglePageCommentReactionSchema.parse(input);
+    const ctx = await requireCtx();
+    await togglePageCommentReaction(ctx, data.workspaceId, data.spaceKey, data.pageId, data.commentId, data.emoji);
     return null;
   });
 }

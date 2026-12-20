@@ -31,7 +31,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
     getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
     listForPage(ctx, pageId).catch(() => [] as AttachmentView[]),
-    listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => [] as PageCommentView[]),
+    listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => ({ roots: [] as PageCommentView[], nextCursor: null })),
     workspaceService.listMembers(ctx, ws).catch(() => []),
   ]);
   const [nav, tc, t, locale, watch, linkTargets, backlinks, labels, starred, childPages] = await Promise.all([
@@ -115,7 +115,8 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
           uploaderAvatarUrl: file.uploadedBy.avatarUrl ?? null,
           processingStatus: file.processingStatus,
         }))}
-        comments={comments}
+        comments={comments.roots}
+        commentsNextCursor={comments.nextCursor}
         currentUserId={ctx.userId}
       />
     </>

@@ -1724,12 +1724,10 @@
     "noActivity": "No activity yet.",
     "issueTitle": "Issue title",
     "editTitle": "Edit title: {title}",
-    "noLinkedIssues": "No linked issues",
     "link": "Link",
     "linkedIssues": "Linked issues",
     "linkIssue": "Link issue",
     "removeLinkTo": "Remove link to {key}",
-    "noChildIssues": "No child issues",
     "add": "Add",
     "childIssues": "Child issues",
     "doneOfTotal": "{done}/{total} done",
@@ -1819,7 +1817,6 @@
     "attachments": "Attachments",
     "dropPasteBrowse": "Drop, paste or browse",
     "uploadedAfterCreate": "Uploaded once the issue exists.",
-    "noAttachmentsYet": "No attachments yet.",
     "newIssueIn": "New issue in {project}",
     "newIssueHint": "Describe the work. Press Enter in the summary to create it.",
     "creating": "Creating…",
@@ -1862,7 +1859,6 @@
     "logTime": "Log time",
     "logTimeHint": "Add time spent on {key}.",
     "timeSpentTotal": "Spent {time}",
-    "noWorklogs": "No time logged yet.",
     "worklogMinutes": "Minutes",
     "worklogDate": "Date",
     "worklogComment": "Comment (optional)",
@@ -2084,7 +2080,18 @@
     },
     "activityDevLink": "a development link",
     "activityDevLinkAdded": "linked {label}",
-    "activityDevLinkUpdated": "updated linked {label}"
+    "activityDevLinkUpdated": "updated linked {label}",
+    "watchingCount": "{count} watching",
+    "datesLine": "Created {created} · Updated {updated}",
+    "resolvedOn": "Resolved {date}",
+    "timeSpentSummary": "Spent {time} · {count, plural, one {# entry} other {# entries}}",
+    "addMenu": {
+      "checklist": "Checklist item",
+      "child": "Child issue",
+      "link": "Linked issue",
+      "attachment": "Attachment",
+      "logTime": "Log time"
+    }
   },
   "landing": {
     "metadata": {
@@ -3263,8 +3270,6 @@
     "publishing": "Publishing…",
     "discardTitle": "Discard this draft?",
     "discardDescription": "Your unpublished edits will be removed. The published page stays unchanged.",
-    "editedSuffix": " · edited",
-    "resolvedSuffix": "· resolved",
     "showThread": "Show thread ({count})",
     "hideThread": "Hide thread",
     "threadReopened": "Thread reopened",
@@ -3301,6 +3306,8 @@
     "attached": "{name} attached",
     "noComments": "No comments yet.",
     "writeCommentPlaceholder": "Write a comment…",
+    "openAnchorComment": "Go to the comment on this text",
+    "commentTooLong": "Keep comments under 10000 characters.",
     "outline": "Outline",
     "commentOnSelectedText": "Comment on the selected text",
     "anchorPlaceholder": "Add a comment on this text…",
@@ -3366,7 +3373,6 @@
     "draftPublished": "Draft published as version {version}",
     "draftMergedConflict": "Draft merged with conflict blocks — open the editor to resolve them",
     "labels": "Labels",
-    "noLabels": "No labels",
     "addLabel": "Add label",
     "add": "Add",
     "newLabel": "New label",
@@ -3409,7 +3415,13 @@
     "labelActions": "Actions for label {label}",
     "deleteLabel": "Delete label",
     "deleteLabelTitle": "Delete “{label}”?",
-    "deleteLabelBody": "It is removed from every page in this space. This cannot be undone."
+    "deleteLabelBody": "It is removed from every page in this space. This cannot be undone.",
+    "react": "React",
+    "addMenu": {
+      "label": "Label",
+      "relatedIssue": "Related issue",
+      "attachment": "Attachment"
+    }
   },
   "spaceSettings": {
     "title": "Space settings",
@@ -3488,6 +3500,11 @@
       "deletedReply": "This reply was deleted.",
       "empty": "No comments yet. Start the conversation.",
       "composer": "Composer frame",
+      "editorSample": "Rich text with lists, quotes and code, styled like the posted comment.",
+      "editorPlaceholder": "Write a comment…",
+      "editorLabel": "Comment editor",
+      "formatting": "Formatting",
+      "send": "Send",
       "menuEdit": "Edit comment",
       "menuLink": "Copy link to comment",
       "menuDelete": "Delete comment"
@@ -3830,6 +3847,7 @@
       "mentioned": "Mentioned {name}",
       "mention": "Mention",
       "commentKit": "Comment kit",
+      "commentEditor": "Comment editor",
       "sectionActivity": "Activity",
       "sectionAttachments": "Attachments",
       "filesQueued": "{count, plural, one {# file queued} other {# files queued}}",
@@ -4411,9 +4429,22 @@
       "calendarFilterAll": "All",
       "calendarSpan": "{start} → {end}",
       "calendarOpened": "Opened {id}",
-      "calendarSingleDay": "{date}"
+      "calendarSingleDay": "{date}",
+      "disclosureKit": "Progressive disclosure kit"
     },
-    "calendarMeetingSample": "Sprint planning"
+    "calendarMeetingSample": "Sprint planning",
+    "disclosureDemo": {
+      "assignee": "Assignee",
+      "watching": "{count} watching",
+      "watchers": "Watchers",
+      "item": "Linked issue {n}",
+      "blocker": "Open blocker",
+      "addChecklist": "Checklist",
+      "addAttachment": "Attachment",
+      "checklistRevealed": "The checklist section appears here once it is added.",
+      "attachmentRevealed": "The attachments section appears here once it is added.",
+      "composerPlaceholder": "Add a comment..."
+    }
   },
   "triage": {
     "title": "Triage",
@@ -4775,5 +4806,12 @@
     "pages": "{count, plural, one {# page} other {# pages}}",
     "updated": "Updated {date}",
     "recent": "Recently updated pages"
+  },
+  "disclosure": {
+    "showAll": "Show all {count}",
+    "showFewer": "Show fewer",
+    "moreCount": "+{count} more",
+    "add": "Add",
+    "editNamed": "Edit {label}"
   }
 }

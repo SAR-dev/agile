@@ -28,11 +28,13 @@ type ChecklistProps = {
   onRemove?: (id: string) => void;
   onMove?: (id: string, direction: "up" | "down") => void;
   disabled?: boolean;
+  /** Focus the add field on mount (the section was just revealed from the Add menu). */
+  focusAdd?: boolean;
   className?: string;
 };
 
 /** Structured checklist items (acceptance criteria / definition of done), distinct from subtasks (Wave 0). */
-function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMove, disabled, className }: ChecklistProps) {
+function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMove, disabled, focusAdd, className }: ChecklistProps) {
   const t = useTranslations("sharedUi.checklist");
   const [draft, setDraft] = React.useState("");
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -40,6 +42,10 @@ function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMov
   const progress = checklistProgress(items);
 
   const [pending, setPending] = React.useState(false);
+  const addRef = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    if (focusAdd) addRef.current?.focus();
+  }, [focusAdd]);
 
   const submitAdd = async () => {
     const label = draft.trim();
@@ -164,6 +170,7 @@ function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMov
       {onAdd ? (
         <div className="flex items-center gap-2">
           <Input
+            ref={addRef}
             aria-label={t("addPlaceholder")}
             placeholder={t("addPlaceholder")}
             value={draft}

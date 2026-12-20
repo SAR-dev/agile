@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { addWorklogAction, deleteWorklogAction } from "@/app/actions/issues";
+import { SummaryList } from "@/components/disclosure/summary-list";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import {
   AlertDialog,
@@ -19,7 +20,6 @@ import {
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDate, todayISO } from "@/lib/format/date";
@@ -33,12 +33,26 @@ function formatMinutes(minutes: number): string {
 }
 
 /** Time logged on the issue: entries, total, log-time dialog, per-entry delete. */
-export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspaceId: string; issueKey: string; worklogs: WorklogView[] }) {
+export function WorklogsSection({
+  workspaceId,
+  issueKey,
+  worklogs,
+  logOpen,
+  onLogOpenChange,
+}: {
+  workspaceId: string;
+  issueKey: string;
+  worklogs: WorklogView[];
+  /** The log-time dialog is owned by the page so Add > Log time can open it while the section is hidden. */
+  logOpen: boolean;
+  onLogOpenChange: (open: boolean) => void;
+}) {
   const t = useTranslations("issues");
   const tc = useTranslations("common");
   const locale = useLocale();
   const refresh = useIssueRefresh();
-  const [open, setOpen] = React.useState(false);
+  const open = logOpen;
+  const setOpen = onLogOpenChange;
   const [minutes, setMinutes] = React.useState("");
   const [startedOn, setStartedOn] = React.useState(() => todayISO());
   const [comment, setComment] = React.useState("");
@@ -92,26 +106,26 @@ export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspace
     }
   };
 
-  return (
-    <section className="flex flex-col gap-2" aria-label={t("timeTracking")}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-base font-semibold">
-          <Clock className="size-4" /> {t("timeTracking")}
-          {worklogs.length > 0 ? (
-            <span className="text-xs font-normal text-muted-foreground">· {t("timeSpentTotal", { time: formatMinutes(total) })}</span>
-          ) : null}
-        </h2>
-        <Button type="button" size="sm" variant="secondary" onClick={() => setOpen(true)}>
-          {t("logTime")}
-        </Button>
-      </div>
-
-      {worklogs.length === 0 ? (
-        <EmptyState title={t("noWorklogs")} />
-      ) : (
-        <ul className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
-          {worklogs.map((entry) => (
-            <li key={entry.id} className="flex items-center gap-2.5 border-b border-border px-3 py-2 last:border-b-0">
+  const entries =
+    worklogs.length > 0 ? (
+      <>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex flex-wrap items-center gap-x-1.5 text-base font-semibold">
+            <Clock className="size-4" /> {t("timeTracking")}
+            <span className="text-xs font-normal text-muted-foreground">
+              · {t("timeSpentSummary", { time: formatMinutes(total), count: worklogs.length })}
+            </span>
+          </h2>
+          <Button type="button" size="sm" variant="secondary" onClick={() => setOpen(true)}>
+            {t("logTime")}
+          </Button>
+        </div>
+        <SummaryList
+          items={worklogs}
+          getKey={(entry) => entry.id}
+          className="overflow-hidden rounded-lg border border-border bg-card"
+          renderItem={(entry) => (
+            <div className="flex items-center gap-2.5 border-b border-border px-3 py-2">
               <UserAvatar id={entry.userId} name={entry.userName} src={entry.userAvatarUrl} className="size-6 shrink-0" />
               <div className="min-w-0 flex-1">
                 <span className="text-sm font-medium">{entry.userName || tc("unknown")}</span>{" "}
@@ -132,10 +146,20 @@ export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspace
                   <Trash2 className="size-4" />
                 </Button>
               ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
+            </div>
+          )}
+        />
+      </>
+    ) : null;
+
+  // Empty means hidden: only the dialogs stay mounted so Add > Log time can open them.
+  return (
+    <>
+      {entries ? (
+        <section className="flex flex-col gap-2" aria-label={t("timeTracking")}>
+          {entries}
+        </section>
+      ) : null}
 
       <AlertDialog
         open={deletingEntry !== null}
@@ -225,6 +249,6 @@ export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspace
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </section>
+    </>
   );
 }

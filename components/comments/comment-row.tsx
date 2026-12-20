@@ -12,6 +12,8 @@ export type CommentRowProps = {
   createdAt: string;
   editedLabel?: string | null;
   resolvedLabel?: string | null;
+  /** Shows "(deleted)" next to the time; the tombstone text is `deletedText`. */
+  deletedLabel?: string | null;
   /** Tombstone: shows this text instead of the body and hides everything below it. */
   deletedText?: string | null;
   /** Anchor quote (wiki) shown above the body. */
@@ -44,6 +46,7 @@ export function CommentRow({
   createdAt,
   editedLabel,
   resolvedLabel,
+  deletedLabel,
   deletedText,
   quote,
   highlighted,
@@ -66,7 +69,13 @@ export function CommentRow({
       <div className="group/comment flex gap-3">
         <UserAvatar id={author.id} name={author.name} src={author.avatarUrl} className={root ? "size-7" : "size-5"} />
         <div className="min-w-0 flex-1">
-          <CommentMeta name={author.name} createdAt={createdAt} editedLabel={editedLabel} resolvedLabel={resolvedLabel} />
+          <CommentMeta
+            name={author.name}
+            createdAt={createdAt}
+            editedLabel={editedLabel}
+            deletedLabel={deletedLabel}
+            resolvedLabel={resolvedLabel}
+          />
           {deletedText ? (
             <p className="mt-1 text-sm text-muted-foreground italic">{deletedText}</p>
           ) : (

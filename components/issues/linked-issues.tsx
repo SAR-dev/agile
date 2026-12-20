@@ -3,6 +3,7 @@
 import { Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { SummaryList } from "@/components/disclosure/summary-list";
 import { Button } from "@/components/ui/button";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import { cn, formatIssueKey } from "@/lib/utils";
@@ -58,19 +59,8 @@ function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssu
       setRemovingId(null);
     }
   };
-  // An empty section should say nothing and offer one action, not fill the page.
-  if (groups.length === 0) {
-    return (
-      <section data-slot="linked-issues" className={cn("flex flex-col gap-2", className)}>
-        <div className="flex h-8 items-center gap-2 rounded-md border border-dashed border-border px-2 text-xs text-muted-foreground">
-          <span className="flex-1">{t("noLinkedIssues")}</span>
-          <Button type="button" variant="ghost" size="sm" onClick={onAdd}>
-            <Plus className="size-3.5" /> {t("link")}
-          </Button>
-        </div>
-      </section>
-    );
-  }
+  // Empty means hidden: the page-level Add menu is the way to the first link.
+  if (groups.length === 0) return null;
   return (
     <section data-slot="linked-issues" className={cn("flex flex-col gap-2", className)}>
       <div className="flex items-center gap-2">
@@ -83,32 +73,41 @@ function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssu
       {groups.map((group) => (
         <div key={group.relation} className="grid grid-cols-[84px_minmax(0,1fr)] gap-2 py-0.5 sm:grid-cols-[100px_minmax(0,1fr)]">
           <span className="pt-1 text-xs text-muted-foreground">{te(RELATION_KEYS[group.relation])}</span>
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {group.issues.map((issue) => (
-              <span key={issue.id} className="inline-flex max-w-full min-w-0 items-center gap-0.5">
-                <IssueChip
-                  projectKey={issue.projectKey}
-                  number={issue.number}
-                  title={issue.title}
-                  category={issue.category}
-                  statusName={issue.statusName}
-                  onClick={onOpen ? () => onOpen(issue) : undefined}
-                />
-                {onRemove ? (
-                  <button
-                    type="button"
-                    disabled={removingId === issue.id}
-                    aria-busy={removingId === issue.id || undefined}
-                    aria-label={t("removeLinkTo", { key: formatIssueKey(issue.projectKey, issue.number) })}
-                    onClick={() => void remove(issue, group.relation)}
-                    className="flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                ) : null}
-              </span>
-            ))}
-          </div>
+          <SummaryList
+            items={group.issues}
+            getKey={(issue) => issue.id}
+            variant="more"
+            // Show by exception: an open blocker stays visible even when the group is collapsed.
+            keepVisible={(issue) => group.relation === "is blocked by" && issue.category !== "done"}
+            renderItems={(visible) => (
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                {visible.map((issue) => (
+                  <span key={issue.id} className="inline-flex max-w-full min-w-0 items-center gap-0.5">
+                    <IssueChip
+                      projectKey={issue.projectKey}
+                      number={issue.number}
+                      title={issue.title}
+                      category={issue.category}
+                      statusName={issue.statusName}
+                      onClick={onOpen ? () => onOpen(issue) : undefined}
+                    />
+                    {onRemove ? (
+                      <button
+                        type="button"
+                        disabled={removingId === issue.id}
+                        aria-busy={removingId === issue.id || undefined}
+                        aria-label={t("removeLinkTo", { key: formatIssueKey(issue.projectKey, issue.number) })}
+                        onClick={() => void remove(issue, group.relation)}
+                        className="flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    ) : null}
+                  </span>
+                ))}
+              </div>
+            )}
+          />
         </div>
       ))}
     </section>

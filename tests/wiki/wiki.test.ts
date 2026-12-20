@@ -17,7 +17,14 @@ import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { issueRefsFromJson, textFromJson } from "@/lib/wiki/content";
 import { discardDraft, getDraft, listDrafts, publish, publishDraft, saveDraft } from "@/lib/wiki/drafts";
-import { addPageComment, deletePageComment, listPageComments, resolvePageComment, updatePageComment } from "@/lib/wiki/page-comments";
+import {
+  addPageComment,
+  deletePageComment,
+  listPageComments,
+  resolvePageComment,
+  togglePageCommentReaction,
+  updatePageComment,
+} from "@/lib/wiki/page-comments";
 import { archivePage, createPage, duplicatePage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
 import { getPage, issueBacklinks, listMyDrafts, recentPages, starredSpaceIds } from "@/lib/wiki/read-model";
 import { createTemplateSchema, publishSchema, saveDraftSchema } from "@/lib/wiki/schemas";
@@ -514,10 +521,46 @@ describe("page comments", () => {
       ValidationError,
     );
 
-    const tree = await listPageComments(ownerCtx, workspace.id, space.key, page.id);
-    expect(tree).toHaveLength(1);
-    expect(tree[0]?.replies).toHaveLength(1);
-    expect(tree[0]?.replies[0]?.author).toBe(owner.name);
+    const { roots } = await listPageComments(ownerCtx, workspace.id, space.key, page.id);
+    expect(roots).toHaveLength(1);
+    expect(roots[0]?.replies).toHaveLength(1);
+    expect(roots[0]?.replies[0]?.author).toBe(owner.name);
+  });
+
+  it("toggles reactions per user and reports the count", async () => {
+    const { owner, member, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const memberCtx = ctx(member, "member");
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    const comment = await addPageComment(memberCtx, workspace.id, space.key, page.id, { bodyText: "nice" });
+
+    await togglePageCommentReaction(memberCtx, workspace.id, space.key, page.id, comment.id, "👍");
+    let tree = (await listPageComments(ownerCtx, workspace.id, space.key, page.id)).roots;
+    expect(tree[0]?.reactions).toEqual([{ emoji: "👍", count: 1, reacted: undefined }]);
+
+    await togglePageCommentReaction(ownerCtx, workspace.id, space.key, page.id, comment.id, "👍");
+    tree = (await listPageComments(memberCtx, workspace.id, space.key, page.id)).roots;
+    expect(tree[0]?.reactions).toMatchObject([{ emoji: "👍", count: 2, reacted: true }]);
+
+    // Toggling the same emoji again removes this user's reaction only.
+    await togglePageCommentReaction(memberCtx, workspace.id, space.key, page.id, comment.id, "👍");
+    tree = (await listPageComments(memberCtx, workspace.id, space.key, page.id)).roots;
+    expect(tree[0]?.reactions).toMatchObject([{ emoji: "👍", count: 1 }]);
+  });
+
+  it("pages root comments newest-first without repeating a row", async () => {
+    const { owner, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    for (const text of ["one", "two", "three"]) await addPageComment(ownerCtx, workspace.id, space.key, page.id, { bodyText: text });
+
+    const first = await listPageComments(ownerCtx, workspace.id, space.key, page.id, { limit: 2 });
+    expect(first.roots.map((comment) => comment.bodyText)).toEqual(["three", "two"]);
+    expect(first.nextCursor).toBeTruthy();
+
+    const second = await listPageComments(ownerCtx, workspace.id, space.key, page.id, { limit: 2, cursor: first.nextCursor });
+    expect(second.roots.map((comment) => comment.bodyText)).toEqual(["one"]);
+    expect(second.nextCursor).toBeNull();
   });
 
   it("rejects comment attachment ids that do not belong to the page", async () => {
@@ -608,15 +651,15 @@ describe("page comments", () => {
     expect(edited.editedAt).not.toBeNull();
 
     await expect(deletePageComment(ownerCtx, workspace.id, space.key, page.id, comment.id)).resolves.toBeUndefined();
-    expect(await listPageComments(ownerCtx, workspace.id, space.key, page.id)).toHaveLength(0);
+    expect((await listPageComments(ownerCtx, workspace.id, space.key, page.id)).roots).toHaveLength(0);
 
     const second = await addPageComment(memberCtx, workspace.id, space.key, page.id, { bodyText: "second" });
     const reply = await addPageComment(ownerCtx, workspace.id, space.key, page.id, { parentCommentId: second.id, bodyText: "r" });
     await expect(resolvePageComment(ownerCtx, workspace.id, space.key, page.id, reply.id, true)).rejects.toThrow(ValidationError);
     await resolvePageComment(memberCtx, workspace.id, space.key, page.id, second.id, true);
-    expect((await listPageComments(ownerCtx, workspace.id, space.key, page.id))[0]?.resolved).toBe(true);
+    expect((await listPageComments(ownerCtx, workspace.id, space.key, page.id)).roots[0]?.resolved).toBe(true);
     await resolvePageComment(ownerCtx, workspace.id, space.key, page.id, second.id, false);
-    expect((await listPageComments(ownerCtx, workspace.id, space.key, page.id))[0]?.resolved).toBe(false);
+    expect((await listPageComments(ownerCtx, workspace.id, space.key, page.id)).roots[0]?.resolved).toBe(false);
   });
 });
 
