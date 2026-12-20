@@ -25,7 +25,7 @@ function renderSheet() {
   );
 }
 
-const viewData = { issue: { title: "Recovered issue" } } as unknown as IssueViewData;
+const viewData = { ws: "demo", issue: { key: "ENG-999", title: "Recovered issue" } } as unknown as IssueViewData;
 
 beforeEach(() => {
   getIssueViewAction.mockReset();
@@ -69,5 +69,9 @@ describe("IssueSheet error states", () => {
     });
     expect(await screen.findByText("Full issue body")).toBeTruthy();
     expect(getIssueViewAction).toHaveBeenCalledTimes(2);
+    // The header offers the full page in a new tab once the issue is loaded.
+    const open = screen.getByRole("link", { name: "Open ENG-999: Recovered issue" });
+    expect(open.getAttribute("href")).toBe("/w/demo/issues/ENG-999");
+    expect(open.getAttribute("target")).toBe("_blank");
   });
 });

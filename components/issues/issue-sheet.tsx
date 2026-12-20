@@ -1,6 +1,7 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import { ExternalLink, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { getIssueViewAction } from "@/app/actions/issues";
@@ -84,8 +85,21 @@ export function IssueSheet({ workspaceId, issueKey, open, onOpenChange }: IssueS
   return (
     <Sheet open={open && Boolean(issueKey)} onOpenChange={onOpenChange}>
       <SheetContent data-slot="issue-sheet" className="w-full overflow-y-auto p-0 sm:max-w-[60%]">
-        <SheetHeader className="border-b border-border px-5 py-3 pr-14">
+        <SheetHeader className="flex-row items-center justify-between border-b border-border px-5 py-3 pr-14">
           <SheetTitle className="font-mono text-sm">{issueKey ?? t("issueFallback")}</SheetTitle>
+          {issueKey && data ? (
+            // The reading page is the stable URL: open it beside the current view, never in the sheet.
+            <Link
+              href={`/w/${data.ws}/issues/${issueKey}`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={t("openIssue", { key: issueKey, title: data.issue.title })}
+              title={t("openIssue", { key: issueKey, title: data.issue.title })}
+              className="rounded-md p-1.5 text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+            >
+              <ExternalLink className="size-4" aria-hidden="true" />
+            </Link>
+          ) : null}
           <SheetDescription className="sr-only">{t("issueDetails")}</SheetDescription>
         </SheetHeader>
         {!issueKey ? null : failed === "unavailable" ? (
