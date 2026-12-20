@@ -100,8 +100,10 @@ history, see the GitHub releases.
   workspace owner can archive a meeting (hidden from lists, calendar, feed and
   search) and restore it. The list is paged into upcoming/past with Load more,
   with search, type, project and archived filters; the meetings calendar
-  (`/meetings/calendar`) shows the same meetings in month or agenda views and
-  never mixes in issues. Saves are conflict-checked so a stale edit is refused
+  (`/meetings/calendar`, what the rail's Meetings button opens) shows the same
+  meetings in a month grid or an Outlook-style week view (seven days by a
+  24-hour axis, blocks sized by duration, overlaps side by side, an all-day
+  strip and a now line; phones get a day list) and never mixes in issues. Saves are conflict-checked so a stale edit is refused
   instead of overwriting, and the edit page warns when the agenda page could not
   follow a rename/reschedule. Creating and editing happen on their own pages
   (`/meetings/new`, `/meetings/<id>/edit`) with the shared meeting form.

@@ -310,6 +310,20 @@ Workspaces and projects adapt without code changes:
   stays so you can reload and retry. If you rename or reschedule a meeting but
   cannot edit its agenda page, the meeting still saves and you are told the
   page wasn't updated.
+  The **Meetings** button in the left rail opens the workspace meetings
+  calendar, with a **List | Calendar** switch in the page header. The calendar
+  has two views, chosen with the **Month | Week** pills: **Month** is a grid of
+  chips per day; **Week** is laid out like Outlook, with the seven days
+  (Monday first) side by side and a 24-hour axis down the left. Timed meetings
+  are blocks placed at their start time and as tall as their duration (a meeting
+  with no duration counts as an hour), concurrent meetings sit side by side, a
+  meeting that runs past midnight continues on the next day, and meetings
+  without a start time sit in an **All day** strip above the grid. A red line
+  marks the current time, and the grid opens scrolled to about an hour before it
+  (or to 8:00 in another week). The arrows move by a month or a week, **Today**
+  jumps back, and the search, type, project and **Show archived** filters apply
+  to both views. Click a meeting to open it. Times follow your saved time zone.
+  On a phone both views show a day-by-day list instead of a grid.
   Files can be attached to a meeting from its page or from its edit page, the
   same way as on an issue (drop or pick files, with progress, cancel and retry;
   files save as you add them, not with the form's Save). The limits are the

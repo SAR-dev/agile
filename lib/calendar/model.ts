@@ -99,3 +99,21 @@ export function monthGridBounds(month: Date): { from: string; to: string } {
   const days = monthGrid(month).flat();
   return { from: toISODate(days[0] as Date), to: toISODate(days[days.length - 1] as Date) };
 }
+
+/** The Monday (`YYYY-MM-DD`) of the week an ISO date falls in; weeks start on Monday, like `monthGrid`. */
+export function weekStartISO(iso: string): string {
+  const day = new Date(`${iso}T00:00:00Z`).getUTCDay();
+  return shiftISODate(iso, -((day + 6) % 7));
+}
+
+/** The seven dates (Monday first) of the week an ISO date falls in. */
+export function weekDates(iso: string): string[] {
+  const start = weekStartISO(iso);
+  return Array.from({ length: 7 }, (_, index) => shiftISODate(start, index));
+}
+
+/** Inclusive bounds (Monday..Sunday) of the week an ISO date falls in. */
+export function weekBounds(iso: string): { from: string; to: string } {
+  const start = weekStartISO(iso);
+  return { from: start, to: shiftISODate(start, 6) };
+}
