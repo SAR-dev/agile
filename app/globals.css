@@ -873,3 +873,24 @@
 body[data-demo] .min-h-screen {
   min-height: calc(100vh - 1.75rem);
 }
+
+/* Comment permalink highlight: a soft tint that fades out. Replaces the old ring. */
+@keyframes comment-highlight {
+  from {
+    background-color: color-mix(in oklab, var(--color-muted) 70%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.comment-row:target,
+.comment-row[data-highlighted="true"] {
+  animation: comment-highlight 2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .comment-row:target,
+  .comment-row[data-highlighted="true"] {
+    animation: none;
+    background-color: color-mix(in oklab, var(--color-muted) 70%, transparent);
+  }
+}

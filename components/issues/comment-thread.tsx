@@ -4,8 +4,8 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { listCommentsPageAction, listRepliesPageAction } from "@/app/actions/comments";
+import { CommentEmpty } from "@/components/comments/comment-empty";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CommentNode } from "@/lib/comments/read-model";
 import { commentDataFrom } from "@/lib/comments/to-data";
@@ -268,9 +268,9 @@ export function CommentThread({
   return (
     <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
       <CommentComposer {...context} issueId={issueId} maxFiles={maxFiles} onCreated={handleCreatedTop} onSuccess={handleCreatedTop} />
-      {roots.length === 0 ? <EmptyState title={t("noComments")} /> : null}
+      {roots.length === 0 ? <CommentEmpty title={t("noComments")} /> : null}
       {roots.length > 0 ? (
-        <div className="flex flex-col rounded-lg border border-border bg-card px-3">
+        <div className="flex flex-col">
           <CommentMutationContext.Provider value={mutationApi}>
             {roots.map((comment) => {
               const mine = comment.author.id === viewerId;
@@ -279,6 +279,8 @@ export function CommentThread({
                   key={comment.id}
                   comment={comment}
                   {...context}
+                  viewerId={viewerId}
+                  canModerate={canModerate}
                   canEdit={mine}
                   canDelete={mine || canModerate}
                   repliesExpanded={expandedRoots.has(comment.id)}

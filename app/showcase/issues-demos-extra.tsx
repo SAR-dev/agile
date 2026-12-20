@@ -26,6 +26,7 @@ import { UploadList } from "@/components/uploads/upload-queue";
 import { AnnotateDialog } from "@/components/wiki/editor/annotate-dialog";
 import { useWikiEditor } from "@/components/wiki/editor/use-wiki-editor";
 import { EditorShell } from "@/components/wiki/editor-shell";
+import { CommentsKitDemo } from "./comments-kit-demo";
 import { DEMO_PEOPLE } from "./demo-issue-data";
 import { Section } from "./section";
 
@@ -458,6 +459,9 @@ export function IssuesShowcaseExtra() {
             </Button>
           </MentionPopover>
         </div>
+      </Section>
+      <Section title={t("commentKit")} group="issues">
+        <CommentsKitDemo />
       </Section>
       <Section title={t("sectionActivity")} group="issues">
         <div className="max-w-2xl">

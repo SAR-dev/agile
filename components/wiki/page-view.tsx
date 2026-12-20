@@ -122,7 +122,6 @@ export function PageViewClient(props: PageViewClientProps) {
   const t = useTranslations("wikiPage");
   const ti = useTranslations("issues");
   const terr = useTranslations("errors");
-  const [commentDraft, setCommentDraft] = React.useState("");
   const [posting, setPosting] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -226,28 +225,6 @@ export function PageViewClient(props: PageViewClientProps) {
       window.getSelection()?.removeAllRanges();
       toast.success(ti("commentAdded"));
       router.refresh();
-    })();
-  };
-
-  const addComment = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const body = commentDraft.trim();
-    if (!body || posting) return;
-    setCommentDraft("");
-    setPosting(true);
-    void (async () => {
-      try {
-        const result = await addPageCommentAction({ workspaceId, spaceKey, pageId, bodyText: body });
-        if (!result.ok) {
-          toast.error(result.error?.message ?? terr("internal"));
-          setCommentDraft(body);
-          return;
-        }
-        toast.success(ti("commentAdded"));
-        router.refresh();
-      } finally {
-        setPosting(false);
-      }
     })();
   };
 
@@ -458,10 +435,7 @@ export function PageViewClient(props: PageViewClientProps) {
             pageId={pageId}
             currentUserId={currentUserId}
             canManage={canManage}
-            draft={commentDraft}
-            onDraftChange={setCommentDraft}
-            onSubmit={addComment}
-            posting={posting}
+            members={members}
           />
         </div>
       </div>
