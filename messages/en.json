@@ -3270,8 +3270,6 @@
     "publishing": "Publishing…",
     "discardTitle": "Discard this draft?",
     "discardDescription": "Your unpublished edits will be removed. The published page stays unchanged.",
-    "editedSuffix": " · edited",
-    "resolvedSuffix": "· resolved",
     "showThread": "Show thread ({count})",
     "hideThread": "Hide thread",
     "threadReopened": "Thread reopened",

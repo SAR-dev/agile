@@ -12,6 +12,7 @@ import { CommentComposerFrame } from "@/components/comments/comment-composer-fra
 import { CHIP, ReactionChip, ReactionEmojiPicker } from "@/components/comments/comment-reactions";
 import { CommentReplyList } from "@/components/comments/comment-reply-list";
 import { CommentRow } from "@/components/comments/comment-row";
+import { UserAvatar } from "@/components/ui/avatar";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
 import { ProcessingStatus } from "@/components/uploads/processing-status";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
@@ -162,6 +163,7 @@ function CommentItem({
   const isDeleted = removed || Boolean(comment.deleted || comment.deletedAt);
   const isEdited = edited || Boolean(comment.edited || comment.editedAt);
   const live = Boolean(workspaceId && issueKey);
+  const viewer = viewerId ? members.find((member) => member.id === viewerId) : undefined;
 
   const cancelEdit = () => {
     setEditOpen(false);
@@ -321,6 +323,7 @@ function CommentItem({
         author={comment.author}
         createdAt={comment.createdAt}
         editedLabel={isEdited ? t("editedMarker") : null}
+        deletedLabel={isDeleted ? t("deletedMarker") : null}
         deletedText={isDeleted ? t(variant === "root" ? "commentDeleted" : "replyDeleted") : null}
         highlighted={comment.id === highlightCommentId}
         className={className}
@@ -351,6 +354,7 @@ function CommentItem({
               issueKey={issueKey}
               issueId={issueId}
               members={members}
+              viewerId={viewerId}
               parentId={comment.id}
               autoFocus
               placeholder={t("writeReplyPlaceholder")}
@@ -388,6 +392,7 @@ function CommentItem({
                     issueKey={issueKey}
                     issueId={issueId}
                     members={members}
+                    viewerId={viewerId}
                     canEdit={mine}
                     canDelete={mine || canModerate}
                     reactionEmojis={reactionEmojis}
@@ -403,7 +408,10 @@ function CommentItem({
         }
       >
         {editOpen && editDoc ? (
-          <CommentComposerFrame compact>
+          <CommentComposerFrame
+            compact
+            avatar={viewer ? <UserAvatar id={viewer.id} name={viewer.name} src={viewer.avatarUrl} className="size-5" /> : undefined}
+          >
             <CommentEditor
               initialDoc={editDoc}
               placeholder={t("leaveComment")}

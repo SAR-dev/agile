@@ -176,6 +176,7 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
               autoFocus
               resetOnSubmit
               workspaceId={workspaceId}
+              currentUserId={currentUserId}
               members={members}
               placeholder={ti("writeReplyPlaceholder")}
               ariaLabel={ti("writeReplyAria")}
@@ -216,6 +217,7 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
             compact
             autoFocus
             workspaceId={workspaceId}
+            currentUserId={currentUserId}
             members={members}
             initialDoc={editDoc}
             placeholder={ti("leaveComment")}
@@ -283,6 +285,7 @@ export function WikiPageCommentsSection({
       <WikiCommentComposer
         resetOnSubmit
         workspaceId={workspaceId}
+        currentUserId={currentUserId}
         members={members}
         placeholder={t("writeCommentPlaceholder")}
         ariaLabel={ti("writeCommentAria")}

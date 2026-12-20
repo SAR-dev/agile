@@ -10,6 +10,7 @@ export function CommentMeta({
   name,
   createdAt,
   editedLabel,
+  deletedLabel,
   resolvedLabel,
   className,
 }: {
@@ -17,6 +18,8 @@ export function CommentMeta({
   createdAt: string;
   /** Pass the localized "edited" text to show the marker. */
   editedLabel?: string | null;
+  /** Pass the localized "(deleted)" text to show the marker next to the time. */
+  deletedLabel?: string | null;
   /** Pass the localized "Resolved" text to show the marker. */
   resolvedLabel?: string | null;
   className?: string;
@@ -34,6 +37,7 @@ export function CommentMeta({
         {formatCommentTime(createdAt, locale)}
       </time>
       {editedLabel ? <span className="text-xs text-muted-foreground">{editedLabel}</span> : null}
+      {deletedLabel ? <span className="text-xs text-muted-foreground">{deletedLabel}</span> : null}
       {resolvedLabel ? <span className="text-xs text-muted-foreground">{resolvedLabel}</span> : null}
     </div>
   );

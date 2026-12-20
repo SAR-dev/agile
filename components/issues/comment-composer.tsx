@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
 import { createCommentAction } from "@/app/actions/comments";
 import { CommentComposerFrame } from "@/components/comments/comment-composer-frame";
+import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
@@ -28,6 +29,8 @@ type CommentComposerProps = {
   /** Real uploads require the issue id (server actions are keyed by it). */
   issueId?: string;
   members?: MentionMember[];
+  /** The current user, for the composer avatar (looked up in `members`). */
+  viewerId?: string;
   parentId?: string | null;
   compact?: boolean;
   autoFocus?: boolean;
@@ -57,6 +60,7 @@ function CommentComposer({
   issueKey,
   issueId,
   members = [],
+  viewerId,
   parentId,
   compact = false,
   autoFocus = false,
@@ -250,8 +254,13 @@ function CommentComposer({
       setSending(false);
     }
   };
+  const viewer = viewerId ? members.find((member) => member.id === viewerId) : undefined;
   return (
-    <CommentComposerFrame compact={compact} className={className}>
+    <CommentComposerFrame
+      compact={compact}
+      className={className}
+      avatar={viewer ? <UserAvatar id={viewer.id} name={viewer.name} src={viewer.avatarUrl} className={compact ? "size-5" : "size-7"} /> : undefined}
+    >
       <CommentEditor
         key={resetNonce}
         placeholder={placeholderText}

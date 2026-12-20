@@ -3270,8 +3270,6 @@
     "publishing": "公開中…",
     "discardTitle": "この下書きを破棄しますか？",
     "discardDescription": "未公開の編集は削除されます。公開済みのページは変わりません。",
-    "editedSuffix": " · 編集済み",
-    "resolvedSuffix": "· 解決済み",
     "showThread": "スレッドを表示（{count}）",
     "hideThread": "スレッドを隠す",
     "threadReopened": "スレッドを再開しました",

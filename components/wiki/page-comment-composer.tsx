@@ -8,6 +8,7 @@ import { CommentComposerFrame } from "@/components/comments/comment-composer-fra
 import { CommentEditor, type MentionRange } from "@/components/issues/comment-editor";
 import { InlineError } from "@/components/issues/comment-primitives";
 import { type MentionMember, MentionPopover } from "@/components/issues/mention-popover";
+import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
 import { hasCommentContent, plainTextFromCommentJson } from "@/lib/comments/rich-text";
@@ -22,6 +23,7 @@ const EMPTY_DOC: EditorJson = { type: "doc", content: [{ type: "paragraph" }] };
 export function WikiCommentComposer({
   workspaceId,
   members = [],
+  currentUserId,
   initialDoc,
   placeholder,
   ariaLabel,
@@ -35,6 +37,8 @@ export function WikiCommentComposer({
 }: {
   workspaceId: string;
   members?: MentionMember[];
+  /** The signed-in user, for the composer avatar. */
+  currentUserId?: string;
   initialDoc?: EditorJson | null;
   placeholder: string;
   ariaLabel: string;
@@ -58,6 +62,7 @@ export function WikiCommentComposer({
   const [mentionRange, setMentionRange] = React.useState<MentionRange | null>(null);
   const editorRef = React.useRef<Editor | null>(null);
   const searchIssues = useIssueSearch(workspaceId);
+  const viewer = currentUserId ? members.find((member) => member.id === currentUserId) : undefined;
 
   const insertMention = (member: MentionMember) => {
     // The backend resolves mention tokens by member email (or a single-word name).
@@ -104,7 +109,11 @@ export function WikiCommentComposer({
   };
 
   return (
-    <CommentComposerFrame compact={compact} className={className}>
+    <CommentComposerFrame
+      compact={compact}
+      className={className}
+      avatar={viewer ? <UserAvatar id={viewer.id} name={viewer.name} src={viewer.avatarUrl} className={compact ? "size-5" : "size-7"} /> : undefined}
+    >
       <CommentEditor
         key={resetNonce}
         initialDoc={doc}
