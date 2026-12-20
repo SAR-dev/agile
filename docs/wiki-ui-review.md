@@ -6,14 +6,14 @@ Status: the first slice is done (`d1a631e`); everything under "Still open" is no
 
 ## Done
 
-| Finding | Fix |
-| --- | --- |
-| Tree rows were buttons calling `router.push`: no prefetch, no new tab, no top progress bar, no copyable URL | Rows are Next `<Link>`s that keep `role="treeitem"` and the ARIA tree pattern; a drag that just ended suppresses the click that would navigate |
-| The current page was never scrolled into view in a long tree | The active row scrolls into view (`scrollIntoView({ block: "nearest" })`) |
-| The whole sidebar scrolled, burying starred items and the footer | The tree slot scrolls on its own (`min-h-0 flex-1 overflow-y-auto`) |
-| No rename anywhere in the UI (`renamePageAction` existed but was unused) | `RenamePageDialog` in the tree row menu and the page "…" menu |
-| No row context menu, the per-row "+" was the only tree action, and the tree had no filter | Row "…" menu with New child page, Rename, Copy link and Archive (confirmed); the "+" is gone. A filter box appears above trees with more than five pages and keeps matches plus their ancestors, auto-expanded |
-| "Search wiki" on the home page filtered only the spaces list and the 12 most recent pages | New `searchWikiAction` backed by `globalSearch` (full-text, ACL-filtered, every page in the workspace), debounced, with a loading state and space-key hints |
+| Finding                                                                                                     | Fix                                                                                                                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tree rows were buttons calling `router.push`: no prefetch, no new tab, no top progress bar, no copyable URL | Rows are Next `<Link>`s that keep `role="treeitem"` and the ARIA tree pattern; a drag that just ended suppresses the click that would navigate                                                                 |
+| The current page was never scrolled into view in a long tree                                                | The active row scrolls into view (`scrollIntoView({ block: "nearest" })`)                                                                                                                                      |
+| The whole sidebar scrolled, burying starred items and the footer                                            | The tree slot scrolls on its own (`min-h-0 flex-1 overflow-y-auto`)                                                                                                                                            |
+| No rename anywhere in the UI (`renamePageAction` existed but was unused)                                    | `RenamePageDialog` in the tree row menu and the page "…" menu                                                                                                                                                  |
+| No row context menu, the per-row "+" was the only tree action, and the tree had no filter                   | Row "…" menu with New child page, Rename, Copy link and Archive (confirmed); the "+" is gone. A filter box appears above trees with more than five pages and keeps matches plus their ancestors, auto-expanded |
+| "Search wiki" on the home page filtered only the spaces list and the 12 most recent pages                   | New `searchWikiAction` backed by `globalSearch` (full-text, ACL-filtered, every page in the workspace), debounced, with a loading state and space-key hints                                                    |
 
 ## Still open
 
