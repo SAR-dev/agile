@@ -107,6 +107,9 @@ export const setPagePermissionsSchema = pageScope.extend({
 export const listPageLabelsSchema = pageScope;
 export const addPageLabelSchema = pageScope.extend({ label: pageLabelSchema });
 export const removePageLabelSchema = pageScope.extend({ label: pageLabelSchema });
+/** Space-wide label management (admins): rename every use in the space, or delete the label there. */
+export const renamePageLabelSchema = spaceScope.extend({ from: pageLabelSchema, to: pageLabelSchema });
+export const deletePageLabelSchema = spaceScope.extend({ label: pageLabelSchema });
 /** Label browse view: no label lists the space's labels, a label lists its pages. */
 export const listSpaceLabelsSchema = spaceScope;
 export const listPagesByLabelSchema = spaceScope.extend({ label: pageLabelSchema });

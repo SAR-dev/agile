@@ -7,6 +7,7 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { lozengeVariants } from "@/components/ui/lozenge";
+import { LabelActions } from "@/components/wiki/label-actions";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,7 @@ export default async function SpaceLabelsPage({ params, searchParams }: Props) {
     selected ? listPagesByLabel(ctx, workspace.id, space.key, selected).catch(() => []) : Promise.resolve([]),
   ]);
   const base = `/w/${ws}/wiki/${space.key}`;
+  const canManage = space.access === "admin";
   const shownLabels = query ? labels.filter((item) => item.label.toLowerCase().includes(query.toLowerCase())) : labels;
 
   return (
@@ -77,7 +79,7 @@ export default async function SpaceLabelsPage({ params, searchParams }: Props) {
                 {shownLabels.map((item) => {
                   const active = item.label === selected;
                   return (
-                    <li key={item.label}>
+                    <li key={item.label} className="flex items-center gap-1">
                       <Link
                         href={`${base}/labels?label=${encodeURIComponent(item.label)}`}
                         aria-current={active ? "true" : undefined}
@@ -90,6 +92,7 @@ export default async function SpaceLabelsPage({ params, searchParams }: Props) {
                         {item.label}
                         <span className="font-mono tabular-nums opacity-70">{item.count}</span>
                       </Link>
+                      {canManage ? <LabelActions workspaceId={workspace.id} spaceKey={space.key} label={item.label} /> : null}
                     </li>
                   );
                 })}

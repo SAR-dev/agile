@@ -5,7 +5,15 @@ import { pageLabels, pages as pageTable } from "@/db/schema/wiki";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { MAX_LABEL_LENGTH, MAX_PAGE_LABELS } from "@/lib/wiki/label-format";
-import { addPageLabel, listPageLabels, listPagesByLabel, listSpaceLabels, removePageLabel } from "@/lib/wiki/labels";
+import {
+  addPageLabel,
+  deletePageLabel,
+  listPageLabels,
+  listPagesByLabel,
+  listSpaceLabels,
+  removePageLabel,
+  renamePageLabel,
+} from "@/lib/wiki/labels";
 import { setPagePermissions } from "@/lib/wiki/page-acl";
 import { createPage } from "@/lib/wiki/pages";
 import * as schemas from "@/lib/wiki/schemas";
@@ -216,5 +224,41 @@ describe("space label browse", () => {
     await addPageLabel(s.ownerCtx, s.workspace.id, s.space.key, s.page.id, "shared");
     expect(await listSpaceLabels(s.ownerCtx, s.workspace.id, s.space.key)).toEqual([{ label: "shared", count: 1 }]);
     expect((await listPagesByLabel(s.ownerCtx, s.workspace.id, s.space.key, "shared")).map((p) => p.title)).toEqual(["Runbook"]);
+  });
+});
+
+describe("label management", () => {
+  it("renames a label on every page of the space, keeping pages that already had the new one", async () => {
+    const s = await setup();
+    const second = await createPage(s.ownerCtx, s.workspace.id, s.space.key, { title: "Second", parentId: null });
+    await addPageLabel(s.ownerCtx, s.workspace.id, s.space.key, s.page.id, "typo");
+    await addPageLabel(s.ownerCtx, s.workspace.id, s.space.key, second.id, "typo");
+    await addPageLabel(s.ownerCtx, s.workspace.id, s.space.key, second.id, "fixed");
+
+    await renamePageLabel(s.ownerCtx, s.workspace.id, s.space.key, "typo", "fixed");
+    expect(await listPageLabels(s.ownerCtx, s.workspace.id, s.space.key, s.page.id)).toEqual(["fixed"]);
+    expect(await listPageLabels(s.ownerCtx, s.workspace.id, s.space.key, second.id)).toEqual(["fixed"]);
+  });
+
+  it("deletes a label from the space only", async () => {
+    const s = await setup();
+    const otherSpace = await createSpace(s.ownerCtx, s.workspace.id, { key: "OPS", name: "Operations" });
+    const otherPage = await createPage(s.ownerCtx, s.workspace.id, otherSpace.key, { title: "Ops", parentId: null });
+    await addPageLabel(s.ownerCtx, s.workspace.id, s.space.key, s.page.id, "obsolete");
+    await addPageLabel(s.ownerCtx, s.workspace.id, otherSpace.key, otherPage.id, "obsolete");
+
+    await deletePageLabel(s.ownerCtx, s.workspace.id, s.space.key, "obsolete");
+    expect(await listPageLabels(s.ownerCtx, s.workspace.id, s.space.key, s.page.id)).toEqual([]);
+    expect(await listPageLabels(s.ownerCtx, s.workspace.id, otherSpace.key, otherPage.id)).toEqual(["obsolete"]);
+  });
+
+  it("needs space admin access and a workspace membership", async () => {
+    const s = await setup();
+    await addPageLabel(s.ownerCtx, s.workspace.id, s.space.key, s.page.id, "typo");
+    await expect(renamePageLabel(s.memberCtx, s.workspace.id, s.space.key, "typo", "fixed")).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(deletePageLabel(s.viewerCtx, s.workspace.id, s.space.key, "typo")).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(renamePageLabel(s.strangerCtx, s.workspace.id, s.space.key, "typo", "fixed")).rejects.toBeInstanceOf(NotFoundError);
+    // The owner (always a space admin) can.
+    await expect(renamePageLabel(s.ownerCtx, s.workspace.id, s.space.key, "typo", "fixed")).resolves.toBeUndefined();
   });
 });

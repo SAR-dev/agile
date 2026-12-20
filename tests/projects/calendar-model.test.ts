@@ -134,3 +134,11 @@ describe("calendar model", () => {
     expect(byDay.get("2026-01-07")?.[0]).toMatchObject({ continuesBefore: true, continuesAfter: false });
   });
 });
+
+describe("overdue entries reach the month grid", () => {
+  it("carries the overdue flag into the per-day month entries", () => {
+    const days = expandCalendarDays([issue({ endDate: "2026-01-07", overdue: true })], { from: "2026-01-01", to: "2026-01-31" });
+    expect(days).toHaveLength(3);
+    expect(days.every((day) => day.entries?.every((entry) => entry.overdue === true))).toBe(true);
+  });
+});

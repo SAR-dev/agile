@@ -4,7 +4,14 @@ export const SECTION_TITLE = "text-[11px] font-semibold tracking-wide text-muted
 
 export type ArchivedPageSummary = { id: string; title: string };
 
-export type TemplateSummary = { id: string; name: string; description: string | null; isBuiltin: boolean };
+export type TemplateSummary = {
+  id: string;
+  name: string;
+  description: string | null;
+  isBuiltin: boolean;
+  /** Content, so the settings list can preview and duplicate a template. */
+  contentJson: Record<string, unknown> | null;
+};
 
 export type SpaceSettingsClientProps = {
   workspaceSlug: string;

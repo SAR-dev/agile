@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { pageLabels, pagePermissions, pages, spaceMembers, spaces } from "@/db/schema/wiki";
 import { ValidationError } from "@/lib/errors";
@@ -55,6 +55,39 @@ export async function removePageLabel(ctx: Ctx, workspaceId: string, spaceKey: s
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   await db.delete(pageLabels).where(and(eq(pageLabels.pageId, page.id), eq(pageLabels.label, label)));
   return labelsOf(page.id);
+}
+
+/**
+ * Rename a label on every page of one space (label management from the browse
+ * view). Space admins only: it rewrites other people's pages. A page that
+ * already carries the new label just loses the old one.
+ */
+export async function renamePageLabel(ctx: Ctx, workspaceId: string, spaceKey: string, from: string, to: string): Promise<void> {
+  const { s: space, memberAccess } = await loadSpace(ctx, workspaceId, spaceKey);
+  assertCan(ctx, "space:access", { workspaceId, space: spaceResource(space, memberAccess) });
+  if (from === to) return;
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`
+      insert into ${pageLabels} (page_id, label)
+      select pl.page_id, ${to} from ${pageLabels} pl join ${pages} p on p.id = pl.page_id
+      where p.space_id = ${space.id} and pl.label = ${from}
+      on conflict do nothing
+    `);
+    await tx.execute(sql`
+      delete from ${pageLabels} using ${pages}
+      where ${pages.id} = ${pageLabels.pageId} and ${pages.spaceId} = ${space.id} and ${pageLabels.label} = ${from}
+    `);
+  });
+}
+
+/** Delete a label from every page of one space (space admins). */
+export async function deletePageLabel(ctx: Ctx, workspaceId: string, spaceKey: string, label: string): Promise<void> {
+  const { s: space, memberAccess } = await loadSpace(ctx, workspaceId, spaceKey);
+  assertCan(ctx, "space:access", { workspaceId, space: spaceResource(space, memberAccess) });
+  await db.execute(sql`
+    delete from ${pageLabels} using ${pages}
+    where ${pages.id} = ${pageLabels.pageId} and ${pages.spaceId} = ${space.id} and ${pageLabels.label} = ${label}
+  `);
 }
 
 /**

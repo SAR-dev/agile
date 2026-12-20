@@ -39,6 +39,8 @@ export type PageIndexResult = {
   pageCount: number;
   q: string;
   sort: PageIndexSort;
+  /** True when the scan cap was reached, so the list and total are incomplete. */
+  truncated: boolean;
 };
 
 function parseInput(input: PageIndexInput): { q: string; sort: PageIndexSort; page: number } {
@@ -50,7 +52,7 @@ function parseInput(input: PageIndexInput): { q: string; sort: PageIndexSort; pa
 
 async function indexPages(ctx: Ctx, workspaceId: string, spaceId: string | null, input: PageIndexInput): Promise<PageIndexResult> {
   const { q, sort, page } = parseInput(input);
-  const term = q ? `%${q}%` : undefined;
+  const term = q ? likePattern(q) : undefined;
   const { spaceMembersJoin, pagePermissionsJoin } = accessJoins(ctx);
 
   const rows = await db
@@ -71,11 +73,12 @@ async function indexPages(ctx: Ctx, workspaceId: string, spaceId: string | null,
     .limit(MAX_SCAN);
 
   const visible = rows.filter((row) => canRead(ctx, workspaceId, row));
-  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_INDEX_SIZE));
+  const ordered = sort === "tree" ? outlineOrder(visible) : visible;
+  const pageCount = Math.max(1, Math.ceil(ordered.length / PAGE_INDEX_SIZE));
   const current = Math.min(page, pageCount);
   const start = (current - 1) * PAGE_INDEX_SIZE;
   return {
-    rows: visible.slice(start, start + PAGE_INDEX_SIZE).map((row) => ({
+    rows: ordered.slice(start, start + PAGE_INDEX_SIZE).map((row) => ({
       id: row.id,
       title: row.title,
       spaceKey: row.spaceKey,
@@ -89,13 +92,42 @@ async function indexPages(ctx: Ctx, workspaceId: string, spaceId: string | null,
     pageCount,
     q,
     sort,
+    /** The scan hit its cap: the list and the total are incomplete. */
+    truncated: rows.length >= MAX_SCAN,
   };
 }
 
 function orderBy(sort: PageIndexSort): SQL[] {
   if (sort === "title") return [asc(pages.title), asc(pages.id)];
+  // Tree order is a real outline: the rows are re-ordered in JS after the ACL (see outlineOrder).
   if (sort === "tree") return [sql`${pages.parentId} asc nulls first`, asc(pages.rank)];
   return [desc(pages.updatedAt), desc(pages.id)];
+}
+
+/** Pre-order walk of the loaded rows: each page directly after its parent. */
+function outlineOrder<T extends { id: string; parentId: string | null }>(rows: T[]): T[] {
+  const ids = new Set(rows.map((row) => row.id));
+  const byParent = new Map<string | null, T[]>();
+  for (const row of rows) {
+    const parent = row.parentId && ids.has(row.parentId) ? row.parentId : null;
+    const list = byParent.get(parent);
+    if (list) list.push(row);
+    else byParent.set(parent, [row]);
+  }
+  const out: T[] = [];
+  const walk = (parent: string | null) => {
+    for (const row of byParent.get(parent) ?? []) {
+      out.push(row);
+      walk(row.id);
+    }
+  };
+  walk(null);
+  return out;
+}
+
+/** Escape LIKE wildcards so a title search for "100%" or "a_b" matches literally. */
+function likePattern(term: string): string {
+  return `%${term.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
 
 /** All pages of one space the caller can read. */

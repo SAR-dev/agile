@@ -137,6 +137,7 @@ export function expandCalendarDays(issues: readonly CalendarSpanIssue[], bounds:
           endDate: entry.endDate,
           kind: entry.kind ?? "issue",
           timeLabel: entry.timeLabel,
+          overdue: entry.overdue,
         }),
       ),
     }));

@@ -88,6 +88,8 @@ export function CalendarClient({
   const locale = useLocale();
   const router = useRouter();
   const base = `/w/${ws}/p/${projectKey}`;
+  // The overdue badge is a filter: it narrows every view to entries whose due date passed.
+  const [overdueOnly, setOverdueOnly] = React.useState(false);
   const monthValue = month.toISOString().slice(0, 7);
   const [selectedIssue, setSelectedIssue] = React.useState<string | null>(null);
   const bounds = React.useMemo(
@@ -151,6 +153,26 @@ export function CalendarClient({
     view === "week" && windowDays.length > 0
       ? `${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(`${windowDays[0]?.date}T00:00:00Z`))} – ${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(`${windowDays[windowDays.length - 1]?.date}T00:00:00Z`))}`
       : new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(month);
+
+  // Display-only filtering for the overdue toggle; drag and drop keeps working on the full data.
+  const visibleDays = React.useMemo(
+    () =>
+      overdueOnly
+        ? days
+            .map((day) => ({ ...day, entries: (day.entries ?? []).filter((entry) => entry.overdue) }))
+            .filter((day) => (day.entries ?? []).length > 0)
+        : days,
+    [days, overdueOnly],
+  );
+  const visibleWindowDays = React.useMemo(
+    () =>
+      overdueOnly
+        ? shiftedWindow
+            .map((day) => ({ ...day, entries: day.entries.filter((entry) => entry.overdue) }))
+            .filter((day) => day.entries.length > 0)
+        : shiftedWindow,
+    [shiftedWindow, overdueOnly],
+  );
 
   const labelFor = (value: CalendarCategoryFilter) =>
     value === "all" ? t("filterAll") : te(value === "doing" ? "issueStatus.in_progress" : (`issueStatus.${value}` as "issueStatus.todo"));
@@ -242,9 +264,17 @@ export function CalendarClient({
           ))}
         </fieldset>
         {overdueCount > 0 ? (
-          <span className="rounded-full bg-danger-subtle px-2.5 py-1 text-xs font-medium text-danger-strong">
+          <button
+            type="button"
+            aria-pressed={overdueOnly}
+            onClick={() => setOverdueOnly((value) => !value)}
+            className={cn(
+              "rounded-full bg-danger-subtle px-2.5 py-1 text-xs font-medium text-danger-strong outline-none hover:bg-danger-subtle/70 focus-visible:ring-2 focus-visible:ring-ring/40",
+              overdueOnly && "ring-1 ring-danger-strong/50",
+            )}
+          >
             {t("overdue", { count: overdueCount })}
-          </span>
+          </button>
         ) : null}
       </div>
 
@@ -264,7 +294,8 @@ export function CalendarClient({
           <div className="hidden md:block">
             <MonthCalendar
               month={month}
-              days={days}
+              today={today}
+              days={visibleDays}
               hideToolbar
               maxChipsPerDay={3}
               onMonthChange={(next) => navigate({ month: next.toISOString().slice(0, 7) })}
@@ -272,19 +303,19 @@ export function CalendarClient({
             />
           </div>
           <div className="md:hidden">
-            <AgendaCalendar days={windowDays} onSelect={onSelectEntry} />
+            <AgendaCalendar days={visibleWindowDays} onSelect={onSelectEntry} />
           </div>
         </>
       ) : view === "week" ? (
         <WeekCalendar
-          week={shiftedWindow}
+          week={visibleWindowDays}
           today={today}
           onSelect={onSelectEntry}
           onDropEntry={(id, from, date) => void moveEntry(id, from, date)}
           onSchedule={(id, date) => void scheduleEntry(id, date)}
         />
       ) : (
-        <AgendaCalendar days={windowDays} onSelect={onSelectEntry} />
+        <AgendaCalendar days={visibleWindowDays} onSelect={onSelectEntry} />
       )}
 
       <IssueSheet

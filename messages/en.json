@@ -3375,7 +3375,16 @@
     "noPages": "No pages in this space yet.",
     "current": "Current",
     "compareWith": "Compare with",
-    "fullWidth": "Full width"
+    "fullWidth": "Full width",
+    "indexTruncated": "This list is capped at the first {max} pages: narrow the search or use the page tree.",
+    "renameLabel": "Rename label",
+    "renameLabelDescription": "Every page in this space using “{label}” gets the new name.",
+    "labelRenamed": "Label renamed to “{to}”",
+    "labelDeleted": "Label “{label}” deleted",
+    "labelActions": "Actions for label {label}",
+    "deleteLabel": "Delete label",
+    "deleteLabelTitle": "Delete “{label}”?",
+    "deleteLabelBody": "It is removed from every page in this space. This cannot be undone."
   },
   "spaceSettings": {
     "title": "Space settings",
@@ -3423,7 +3432,12 @@
     "templateSaved": "Template saved",
     "templateDeleted": "Template deleted",
     "builtinTemplate": "Built-in",
-    "noTemplates": "No templates yet."
+    "noTemplates": "No templates yet.",
+    "pickIcon": "Pick an icon",
+    "previewTemplate": "Preview template",
+    "duplicateTemplate": "Duplicate to customize",
+    "templateCopyName": "{name} (copy)",
+    "previewTemplateHint": "Template content"
   },
   "showcase": {
     "title": "Component showcase",
@@ -4207,7 +4221,8 @@
       "today": "Today",
       "more": "{count, plural, one {#} other {#}} more",
       "entryCount": "{count, plural, one {# issue} other {# issues}}",
-      "agendaEmpty": "Nothing scheduled this day"
+      "agendaEmpty": "Nothing scheduled this day",
+      "overdueEntry": "overdue"
     },
     "editableCell": {
       "edit": "Edit cell",

@@ -131,3 +131,23 @@ describe("indexWorkspacePages", () => {
     await expect(indexWorkspacePages(s.strangerCtx, s.workspace.id)).rejects.toBeInstanceOf(NotFoundError);
   });
 });
+
+describe("index ordering and search details", () => {
+  it("treats LIKE wildcards literally and walks the tree as an outline", async () => {
+    const s = await setup();
+    const parent = await createPage(s.ownerCtx, s.workspace.id, s.space.key, { title: "Parent", parentId: null });
+    const child = await createPage(s.ownerCtx, s.workspace.id, s.space.key, { title: "Child", parentId: parent.id });
+    const sibling = await createPage(s.ownerCtx, s.workspace.id, s.space.key, { title: "Sibling", parentId: null });
+    const percent = await createPage(s.ownerCtx, s.workspace.id, s.space.key, { title: "100% done", parentId: null });
+    await createPage(s.ownerCtx, s.workspace.id, s.space.key, { title: "100 things", parentId: null });
+
+    const outline = await indexSpacePages(s.ownerCtx, s.workspace.id, s.space.key, { sort: "tree" });
+    const ids = outline.rows.map((row) => row.id);
+    expect(ids.indexOf(child.id)).toBe(ids.indexOf(parent.id) + 1);
+    expect(ids.indexOf(sibling.id)).toBeGreaterThan(ids.indexOf(child.id));
+    expect(outline.truncated).toBe(false);
+
+    const wildcard = await indexSpacePages(s.ownerCtx, s.workspace.id, s.space.key, { q: "100%" });
+    expect(wildcard.rows.map((row) => row.id)).toEqual([percent.id]);
+  });
+});

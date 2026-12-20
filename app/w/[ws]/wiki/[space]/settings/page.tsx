@@ -57,6 +57,7 @@ export default async function SpaceSettingsPage({ params }: { params: Promise<{ 
           name: template.name,
           description: template.description,
           isBuiltin: template.isBuiltin,
+          contentJson: template.contentJson,
         }))}
       />
     </>

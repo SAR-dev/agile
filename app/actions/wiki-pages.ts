@@ -6,7 +6,7 @@ import { fetchLinkEmbed, type LinkEmbedData } from "@/lib/editor/link-embed";
 import type { PageHit } from "@/lib/search/service";
 import { globalSearch } from "@/lib/search/service";
 import { discardDraft, getDraft, listDrafts, publish, publishDraft, saveDraft } from "@/lib/wiki/drafts";
-import { addPageLabel, removePageLabel } from "@/lib/wiki/labels";
+import { addPageLabel, deletePageLabel, removePageLabel, renamePageLabel } from "@/lib/wiki/labels";
 import type { PagePermissionView } from "@/lib/wiki/page-acl";
 import { setPagePermissions } from "@/lib/wiki/page-acl";
 import { type LinkablePage, type PageLinkTarget, resolvePageLinks, searchPagesForLink } from "@/lib/wiki/page-links";
@@ -440,5 +440,27 @@ export async function removePageLabelAction(input: unknown): Promise<ActionResul
     const labels = await removePageLabel(ctx, data.workspaceId, data.spaceKey, data.pageId, data.label);
     refreshWorkspacePages();
     return labels;
+  });
+}
+
+/** Rename a label across the pages of one space (space admins, from the labels view). */
+export async function renamePageLabelAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = schemas.renamePageLabelSchema.parse(input);
+    const ctx = await requireCtx();
+    await renamePageLabel(ctx, data.workspaceId, data.spaceKey, data.from, data.to);
+    refreshWorkspacePages();
+    return null;
+  });
+}
+
+/** Delete a label from the pages of one space (space admins, from the labels view). */
+export async function deletePageLabelAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = schemas.deletePageLabelSchema.parse(input);
+    const ctx = await requireCtx();
+    await deletePageLabel(ctx, data.workspaceId, data.spaceKey, data.label);
+    refreshWorkspacePages();
+    return null;
   });
 }

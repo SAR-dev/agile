@@ -81,6 +81,12 @@ export async function PageIndex({ title, hint, workspaceSlug, base, result, loca
         </div>
       </div>
 
+      {result.truncated ? (
+        <p role="status" className="rounded-md bg-muted px-3 py-1.5 text-xs text-muted-foreground">
+          {t("indexTruncated", { max: 1000 })}
+        </p>
+      ) : null}
+
       {result.rows.length === 0 ? (
         <p className="rounded-lg border border-border bg-card px-3 py-6 text-center text-sm text-muted-foreground">
           {result.q ? t("noPagesFound", { query: result.q }) : t("noPages")}

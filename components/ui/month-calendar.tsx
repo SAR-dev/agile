@@ -25,6 +25,8 @@ export type MonthCalendarEntry = {
   kind?: "issue" | "meeting";
   /** Timed start label shown on the chip, e.g. "10:00". */
   timeLabel?: string;
+  /** Due date already passed while the issue is still open. */
+  overdue?: boolean;
 };
 
 const CATEGORY_DOT: Record<StatusCategory, string> = {
@@ -42,6 +44,8 @@ export type MonthCalendarDay = {
 type MonthCalendarProps = {
   /** Any date inside the shown month. */
   month: Date;
+  /** The viewer's date (yyyy-mm-dd) in their time zone; defaults to the UTC date. */
+  today?: string;
   days?: MonthCalendarDay[];
   onMonthChange?: (month: Date) => void;
   onSelectDay?: (date: string) => void;
@@ -114,6 +118,7 @@ function CalendarDayOverflowPopover({
 /** Month grid with issue chips per day, overflow "+n" and a drag/select target per day (Wave 0). */
 function MonthCalendar({
   month,
+  today,
   days = [],
   onMonthChange,
   onSelectDay,
@@ -142,7 +147,8 @@ function MonthCalendar({
   const byDate = React.useMemo(() => new Map(days.map((day) => [day.date, day.entries ?? []])), [days]);
   const monthFormat = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" });
   const dayFormat = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" });
-  const todayISO = toISODate(new Date());
+  // The viewer's date comes from the caller when it knows the time zone; the UTC date is only a fallback.
+  const todayISO = today ?? toISODate(new Date());
   const monthPrefix = toISODate(new Date(Date.UTC(shown.getUTCFullYear(), shown.getUTCMonth(), 1))).slice(0, 7);
 
   // Agenda day (narrow screens): the tapped day, else today, else the first day with entries, else the 1st.
@@ -287,9 +293,11 @@ function MonthCalendar({
               {shownEntries.map((entry) => {
                 const isSpan = Boolean(entry.startDate && entry.endDate && entry.startDate !== entry.endDate);
                 const isContinuation = Boolean(entry.startDate && entry.startDate < iso);
-                const entryLabel = isSpan
-                  ? `${entry.label} (${entry.projectKey && entry.number != null ? `${entry.projectKey}-${entry.number} · ` : ""}${entry.startDate} → ${entry.endDate})`
-                  : entry.label;
+                const entryLabel = `${
+                  isSpan
+                    ? `${entry.label} (${entry.projectKey && entry.number != null ? `${entry.projectKey}-${entry.number} · ` : ""}${entry.startDate} → ${entry.endDate})`
+                    : entry.label
+                }${entry.overdue ? ` (${t("overdueEntry")})` : ""}`;
                 return (
                   <button
                     key={entry.id}
@@ -309,6 +317,7 @@ function MonthCalendar({
                     {entry.category ? (
                       <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category])} />
                     ) : null}
+                    {entry.overdue ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-destructive" /> : null}
                     {entry.timeLabel && !isContinuation ? (
                       <span className="shrink-0 text-muted-foreground tabular-nums">{entry.timeLabel}</span>
                     ) : null}
@@ -343,6 +352,7 @@ function MonthCalendar({
                   className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md bg-secondary px-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   {entry.projectKey && entry.number != null ? <IssueKey projectKey={entry.projectKey} number={entry.number} /> : null}
+                  {entry.overdue ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-destructive" /> : null}
                   <span className="min-w-0 truncate">{entry.label}</span>
                 </button>
               </li>

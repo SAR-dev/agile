@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -18,9 +18,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { focusFirstInvalidField } from "@/lib/client/use-action-feedback";
+import { jsonToPlainText } from "@/lib/wiki/content-text";
 import { SettingsSection } from "./settings-section";
 import type { TemplateSummary } from "./space-settings-shared";
 
@@ -50,6 +52,8 @@ export function SpaceTemplatesSection(props: SpaceTemplatesSectionProps) {
   const [templateList, setTemplateList] = React.useState(props.templates);
   const [deletingTemplate, setDeletingTemplate] = React.useState<{ id: string; name: string } | null>(null);
   const [deleteBusy, setDeleteBusy] = React.useState(false);
+  const [previewing, setPreviewing] = React.useState<TemplateSummary | null>(null);
+  const [duplicatingId, setDuplicatingId] = React.useState<string | null>(null);
   const [templateErrors, setTemplateErrors] = React.useState<Record<string, string>>({});
 
   const createTemplate = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -76,7 +80,13 @@ export function SpaceTemplatesSection(props: SpaceTemplatesSectionProps) {
       setTemplateErrors({});
       setTemplateList((prev) => [
         ...prev,
-        { id: result.data.id, name: result.data.name, description: result.data.description, isBuiltin: result.data.isBuiltin },
+        {
+          id: result.data.id,
+          name: result.data.name,
+          description: result.data.description,
+          isBuiltin: result.data.isBuiltin,
+          contentJson: null,
+        },
       ]);
       setTemplateName("");
       setTemplateDescription("");
@@ -107,6 +117,40 @@ export function SpaceTemplatesSection(props: SpaceTemplatesSectionProps) {
       toast.error(terr("unexpected"));
     } finally {
       setDeleteBusy(false);
+    }
+  };
+
+  // A built-in cannot be edited, so copy it into a normal workspace template and edit that.
+  const duplicateTemplate = async (template: TemplateSummary) => {
+    if (duplicatingId) return;
+    setDuplicatingId(template.id);
+    try {
+      const result = await createTemplateAction({
+        workspaceId,
+        name: t("templateCopyName", { name: template.name }).slice(0, 120),
+        description: template.description,
+        contentJson: template.contentJson,
+      });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      setTemplateList((prev) => [
+        ...prev,
+        {
+          id: result.data.id,
+          name: result.data.name,
+          description: result.data.description,
+          isBuiltin: result.data.isBuiltin,
+          contentJson: template.contentJson,
+        },
+      ]);
+      toast.success(t("templateCreated", { name: result.data.name }));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setDuplicatingId(null);
     }
   };
 
@@ -198,27 +242,55 @@ export function SpaceTemplatesSection(props: SpaceTemplatesSectionProps) {
                   <span className="block text-xs text-muted-foreground sm:truncate">{template.description}</span>
                 ) : null}
               </span>
-              {template.isBuiltin ? (
-                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{t("builtinTemplate")}</span>
-              ) : canManageTemplates ? (
-                <span className="flex shrink-0 items-center gap-1">
-                  <Button asChild size="sm" variant="ghost">
-                    <Link href={`/w/${workspaceSlug}/wiki/${spaceKey}/settings/templates/${template.id}/edit`}>
-                      <Pencil className="size-4" /> {t("editTemplate")}
-                    </Link>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={t("deleteTemplate")}
-                    title={t("deleteTemplate")}
-                    onClick={() => setDeletingTemplate({ id: template.id, name: template.name })}
-                  >
-                    <Trash2 className="size-4 text-destructive" />
-                  </Button>
-                </span>
-              ) : null}
+              <span className="flex shrink-0 items-center gap-1">
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={t("previewTemplate")}
+                  title={t("previewTemplate")}
+                  onClick={() => setPreviewing(template)}
+                >
+                  <Eye className="size-4" />
+                </Button>
+                {template.isBuiltin ? (
+                  <>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{t("builtinTemplate")}</span>
+                    {canManageTemplates ? (
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={t("duplicateTemplate")}
+                        title={t("duplicateTemplate")}
+                        disabled={duplicatingId !== null}
+                        aria-busy={duplicatingId === template.id || undefined}
+                        onClick={() => void duplicateTemplate(template)}
+                      >
+                        <Copy className="size-4" />
+                      </Button>
+                    ) : null}
+                  </>
+                ) : canManageTemplates ? (
+                  <>
+                    <Button asChild size="sm" variant="ghost">
+                      <Link href={`/w/${workspaceSlug}/wiki/${spaceKey}/settings/templates/${template.id}/edit`}>
+                        <Pencil className="size-4" /> {t("editTemplate")}
+                      </Link>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={t("deleteTemplate")}
+                      title={t("deleteTemplate")}
+                      onClick={() => setDeletingTemplate({ id: template.id, name: template.name })}
+                    >
+                      <Trash2 className="size-4 text-destructive" />
+                    </Button>
+                  </>
+                ) : null}
+              </span>
             </li>
           ))}
         </ul>
@@ -253,6 +325,35 @@ export function SpaceTemplatesSection(props: SpaceTemplatesSectionProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <Dialog open={previewing !== null} onOpenChange={(open) => (!open ? setPreviewing(null) : undefined)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{previewing?.name}</DialogTitle>
+            <DialogDescription>{previewing?.description ?? t("previewTemplateHint")}</DialogDescription>
+          </DialogHeader>
+          <pre className="max-h-80 overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap">
+            {jsonToPlainText(previewing?.contentJson)}
+          </pre>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={() => setPreviewing(null)}>
+              {t("cancel")}
+            </Button>
+            {previewing && canManageTemplates ? (
+              <Button
+                type="button"
+                disabled={duplicatingId !== null}
+                onClick={() => {
+                  const template = previewing;
+                  setPreviewing(null);
+                  void duplicateTemplate(template);
+                }}
+              >
+                {t("duplicateTemplate")}
+              </Button>
+            ) : null}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </SettingsSection>
   );
 }

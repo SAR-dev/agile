@@ -1,5 +1,6 @@
 "use client";
 
+import { Smile } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -8,9 +9,46 @@ import { updateSpaceAction } from "@/app/actions/wiki-spaces";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { focusFirstInvalidField } from "@/lib/client/use-action-feedback";
 import { SettingsSection } from "./settings-section";
+
+/** Common space marks; the text field stays for anything else. */
+const SPACE_ICONS = [
+  "📘",
+  "📗",
+  "📙",
+  "📕",
+  "📚",
+  "🗂️",
+  "🧭",
+  "📝",
+  "🔧",
+  "⚙️",
+  "🛠️",
+  "🚀",
+  "🌱",
+  "🔥",
+  "💡",
+  "🧠",
+  "🎯",
+  "📌",
+  "🔒",
+  "🧩",
+  "🏗️",
+  "🎨",
+  "📊",
+  "🗺️",
+  "☁️",
+  "💻",
+  "🛰️",
+  "🧾",
+  "🏷️",
+  "⏱️",
+  "🤝",
+  "🧪",
+];
 
 const FIELD_IDS: Record<string, string> = {
   name: "settings-name",
@@ -104,18 +142,47 @@ export function SpaceGeneralSettings(props: SpaceGeneralSettingsProps) {
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="settings-icon">{t("icon")}</Label>
-          <Input
-            id="settings-icon"
-            value={icon}
-            onChange={(event) => {
-              setIcon(event.target.value);
-              setGeneralErrors((prev) => ({ ...prev, icon: "" }));
-            }}
-            disabled={!canManage || saving}
-            aria-invalid={generalErrors.icon ? true : undefined}
-            aria-describedby={generalErrors.icon ? "settings-icon-error" : undefined}
-            maxLength={4}
-          />
+          <div className="flex items-center gap-2">
+            <Input
+              id="settings-icon"
+              value={icon}
+              onChange={(event) => {
+                setIcon(event.target.value);
+                setGeneralErrors((prev) => ({ ...prev, icon: "" }));
+              }}
+              disabled={!canManage || saving}
+              aria-invalid={generalErrors.icon ? true : undefined}
+              aria-describedby={generalErrors.icon ? "settings-icon-error" : undefined}
+              maxLength={4}
+              className="w-24"
+            />
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button type="button" variant="secondary" size="icon" aria-label={t("pickIcon")} disabled={!canManage || saving}>
+                  <Smile className="size-4" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-64 p-2">
+                <div className="grid grid-cols-8 gap-1">
+                  {SPACE_ICONS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      aria-label={emoji}
+                      aria-pressed={icon === emoji}
+                      onClick={() => {
+                        setIcon(emoji);
+                        setGeneralErrors((prev) => ({ ...prev, icon: "" }));
+                      }}
+                      className="flex size-7 items-center justify-center rounded-md text-base hover:bg-accent aria-pressed:bg-primary-subtle"
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
           {generalErrors.icon ? (
             <p id="settings-icon-error" role="alert" className="text-xs text-destructive">
               {generalErrors.icon}
