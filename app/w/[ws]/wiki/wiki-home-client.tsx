@@ -85,9 +85,7 @@ export function WikiHomeClient({
       <PageHeader
         title={nav("wiki")}
         meta={t("spaceCount", { count: spaces.length })}
-        actions={
-          <WikiHomeActions workspaceSlug={workspaceSlug} workspaceId={workspaceId} spaces={spaces} pages={pages} isOwner={isOwner} />
-        }
+        actions={<WikiHomeActions workspaceSlug={workspaceSlug} workspaceId={workspaceId} spaces={spaces} isOwner={isOwner} />}
       />
 
       <section className="flex flex-col gap-3">

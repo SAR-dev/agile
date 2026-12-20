@@ -157,7 +157,7 @@ export function Sidebar({
         );
       })}
       {tree ? (
-        <div className="mt-3 hidden min-h-0 flex-col gap-1 border-t border-border pt-3 xl:flex">
+        <div className="mt-3 hidden min-h-0 flex-1 flex-col gap-1 overflow-y-auto border-t border-border pt-3 xl:flex">
           <div className="px-2.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{tw("pagesHeading")}</div>
           {tree}
         </div>

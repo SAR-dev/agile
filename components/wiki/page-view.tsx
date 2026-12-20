@@ -283,6 +283,7 @@ export function PageViewClient(props: PageViewClientProps) {
               archived={archived}
               canEdit={canEdit}
               canManage={canManage}
+              title={title}
               ownerId={ownerId}
               isVerified={verificationState === "verified" || verificationState === "review-due"}
               canClearVerification={canClearVerification}

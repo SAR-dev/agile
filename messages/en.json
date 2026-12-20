@@ -1508,7 +1508,13 @@
     "collapseNamed": "Collapse {label}",
     "addPageUnder": "Add page under {title}",
     "pageTreeAria": "Pages",
-    "newPage": "Page"
+    "newPage": "Page",
+    "filterPages": "Filter pages",
+    "pageActionsNamed": "Actions for {label}",
+    "addChildPage": "New child page",
+    "renamePage": "Rename",
+    "copyPageLink": "Copy link",
+    "archivePage": "Archive"
   },
   "editor": {
     "annotate": "Annotate image",
@@ -3122,6 +3128,7 @@
     "searchAria": "Search spaces and pages",
     "searchPlaceholder": "Try “invites” or “AUTH”…",
     "noMatches": "No matches for “{query}”.",
+    "searching": "Searching…",
     "createSpace": "Create space",
     "createSpaceDescription": "Spaces group related pages and their access rules.",
     "name": "Name",
@@ -3172,6 +3179,10 @@
     "history": "History",
     "pageRestored": "Page restored",
     "pageArchived": "Page archived",
+    "renamePage": "Rename page",
+    "renamePageDescription": "The new title shows everywhere the page is listed.",
+    "renamedPage": "Page renamed",
+    "save": "Save",
     "edit": "Edit",
     "comment": "Comment",
     "copyPageLink": "Copy page link",

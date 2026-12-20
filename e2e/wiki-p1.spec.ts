@@ -18,6 +18,7 @@ test("G5: wiki page comments can be added, replied to and resolved", async ({ pa
   await expect(page.getByText("Comment added")).toBeVisible();
 
   const thread = page.locator("#comments").getByText(comment).locator("..");
+  await thread.getByRole("button", { name: /^Reply/ }).click();
   await thread.getByLabel("Reply to comment").fill("A reply");
   await thread.getByLabel("Send reply").click();
   await expect(page.getByText("Reply added")).toBeVisible();
@@ -50,7 +51,7 @@ test("G6: a linked issue shows Mentioned in and the wiki page shows a live chip"
   await gotoReady(page, `/w/demo/wiki/DOCS/${pageId}?fresh=${Date.now()}`);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Related issues" })).toBeVisible();
-  const related = page.getByRole("heading", { name: "Related issues" }).locator("..");
+  const related = page.locator("section", { has: page.getByRole("heading", { name: "Related issues" }) });
   await expect(related.getByText(key).first()).toBeVisible();
 
   await gotoReady(page, `/w/demo/issues/${key}`);
@@ -141,6 +142,7 @@ test("G8: a custom template can be created and used for a new page", async ({ pa
   const name = `Test template ${Date.now()}`;
 
   await gotoReady(page, `${spaceUrl}/settings`);
+  await page.getByRole("button", { name: "Create template" }).click();
   await page.getByLabel("Template name").fill(name);
   await page.getByRole("button", { name: "Create template" }).click();
   await expect(page.getByText(`Template “${name}” created`)).toBeVisible();

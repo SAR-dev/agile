@@ -22,7 +22,7 @@ test("a page can be starred from its header and appears on the wiki home", async
 
   await gotoReady(page, "/w/demo/wiki");
   const starred = page.locator("section", { has: page.getByRole("heading", { name: "Starred" }) });
-  await expect(starred.getByRole("button", { name: new RegExp(title) })).toBeVisible();
+  await expect(starred.getByRole("link", { name: new RegExp(title) })).toBeVisible();
 
   // Unstar again so the list stays clean for the next run.
   await gotoReady(page, viewUrl);

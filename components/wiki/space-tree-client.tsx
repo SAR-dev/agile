@@ -4,8 +4,19 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { createPageAction, movePageAction, treeBranchAction, treeChildrenAction } from "@/app/actions/wiki-pages";
+import { archivePageAction, createPageAction, movePageAction, treeBranchAction, treeChildrenAction } from "@/app/actions/wiki-pages";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { type DropPosition, PageTree, type PageTreeNode } from "@/components/wiki/page-tree";
+import { RenamePageDialog } from "@/components/wiki/rename-page-dialog";
 import type { PageNavNode } from "@/lib/wiki/types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -83,9 +94,13 @@ export function SpaceTreeClient({
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("wikiSpace");
+  const tp = useTranslations("wikiPage");
   const tc = useTranslations("common");
   const [adding, setAdding] = React.useState(false);
   const [moving, setMoving] = React.useState(false);
+  const [renaming, setRenaming] = React.useState<PageTreeNode | null>(null);
+  const [archiving, setArchiving] = React.useState<PageTreeNode | null>(null);
+  const [archiveBusy, setArchiveBusy] = React.useState(false);
   const [nodes, setNodes] = React.useState(initialNodes);
   // Parents whose children are all in `nodes`. In a whole tree that is everyone; in a lazy tree, the roots to start with.
   const [loadedParents, setLoadedParents] = React.useState<ReadonlySet<string>>(() => rootIds(initialNodes));
@@ -151,6 +166,29 @@ export function SpaceTreeClient({
     onNavigate?.();
   };
 
+  const copyLink = async (node: PageTreeNode) => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${base}/${node.id}`);
+      toast.success(tc("copied"));
+    } catch {
+      toast.error(tc("copyFailed"));
+    }
+  };
+
+  const archivePage = async () => {
+    if (!archiving || archiveBusy) return;
+    setArchiveBusy(true);
+    const result = await archivePageAction({ workspaceId, spaceKey, pageId: archiving.id });
+    setArchiveBusy(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success(tp("pageArchived"));
+    setArchiving(null);
+    router.refresh();
+  };
+
   const move = async (dragId: string, targetId: string, position: DropPosition) => {
     if (moving) return;
     const target = nodes.find((node) => node.id === targetId);
@@ -181,20 +219,59 @@ export function SpaceTreeClient({
   };
 
   return (
-    <PageTree
-      nodes={tree}
-      activeId={activeId}
-      busy={adding || moving}
-      className={className}
-      storageKey={`${workspaceId}:${spaceKey}`}
-      onSelect={(id) => {
-        router.push(`${base}/${id}`);
-        onNavigate?.();
-      }}
-      onAddPage={canEdit ? addPage : undefined}
-      onMove={canEdit ? move : undefined}
-      onLoadChildren={lazy ? loadChildren : undefined}
-    />
+    <>
+      <PageTree
+        nodes={tree}
+        activeId={activeId}
+        busy={adding || moving}
+        className={className}
+        storageKey={`${workspaceId}:${spaceKey}`}
+        hrefFor={(id) => `${base}/${id}`}
+        onAddPage={canEdit ? addPage : undefined}
+        onRename={canEdit ? (node) => setRenaming(node) : undefined}
+        onCopyLink={copyLink}
+        onArchive={canEdit ? (node) => setArchiving(node) : undefined}
+        onMove={canEdit ? move : undefined}
+        onLoadChildren={lazy ? loadChildren : undefined}
+      />
+      <RenamePageDialog
+        open={renaming !== null}
+        onOpenChange={(open) => {
+          if (!open) setRenaming(null);
+        }}
+        workspaceId={workspaceId}
+        spaceKey={spaceKey}
+        pageId={renaming?.id ?? ""}
+        initialTitle={renaming?.title ?? ""}
+      />
+      <AlertDialog
+        open={archiving !== null}
+        onOpenChange={(open) => {
+          if (!open && !archiveBusy) setArchiving(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tp("archiveTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{tp("archiveBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={archiveBusy}>{tp("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={archiveBusy}
+              aria-busy={archiveBusy || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                void archivePage();
+              }}
+            >
+              {tp("archive")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 

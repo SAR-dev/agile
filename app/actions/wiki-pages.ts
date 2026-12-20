@@ -3,6 +3,8 @@
 import type { ActionResult } from "@/lib/action-result";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { fetchLinkEmbed, type LinkEmbedData } from "@/lib/editor/link-embed";
+import type { PageHit } from "@/lib/search/service";
+import { globalSearch } from "@/lib/search/service";
 import { discardDraft, getDraft, listDrafts, publish, publishDraft, saveDraft } from "@/lib/wiki/drafts";
 import { addPageLabel, removePageLabel } from "@/lib/wiki/labels";
 import type { PagePermissionView } from "@/lib/wiki/page-acl";
@@ -237,6 +239,16 @@ export async function pageLinkResolveAction(input: unknown): Promise<ActionResul
     const data = schemas.pageLinkResolveSchema.parse(input);
     const ctx = await requireCtx();
     return [...(await resolvePageLinks(ctx, data.workspaceId, data.ids)).values()];
+  });
+}
+
+/** Wiki-wide page search for the wiki home dialog; spaces and pages are ACL-filtered by globalSearch. */
+export async function searchWikiAction(input: unknown): Promise<ActionResult<PageHit[]>> {
+  return runAction(async () => {
+    const data = schemas.wikiSearchSchema.parse(input);
+    const ctx = await requireCtx();
+    const { pages } = await globalSearch(ctx, data.workspaceId, { q: data.query });
+    return pages;
   });
 }
 

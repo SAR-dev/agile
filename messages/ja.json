@@ -1508,7 +1508,13 @@
     "collapseNamed": "{label}を折りたたむ",
     "addPageUnder": "{title}の下にページを追加",
     "pageTreeAria": "ページ",
-    "newPage": "ページ"
+    "newPage": "ページ",
+    "filterPages": "ページを絞り込む",
+    "pageActionsNamed": "{label} の操作",
+    "addChildPage": "子ページを作成",
+    "renamePage": "名前を変更",
+    "copyPageLink": "リンクをコピー",
+    "archivePage": "アーカイブ"
   },
   "editor": {
     "annotate": "画像に注釈を付ける",
@@ -3122,6 +3128,7 @@
     "searchAria": "スペースとページを検索",
     "searchPlaceholder": "「invites」や「AUTH」を試す…",
     "noMatches": "「{query}」に一致する項目はありません。",
+    "searching": "検索中…",
     "createSpace": "スペースを作成",
     "createSpaceDescription": "スペースは関連するページとそのアクセスルールをまとめます。",
     "name": "名前",
@@ -3172,6 +3179,10 @@
     "history": "履歴",
     "pageRestored": "ページを復元しました",
     "pageArchived": "ページをアーカイブしました",
+    "renamePage": "ページ名を変更",
+    "renamePageDescription": "新しいタイトルはページが表示されるすべての場所に反映されます。",
+    "renamedPage": "ページ名を変更しました",
+    "save": "保存",
     "edit": "編集",
     "comment": "コメント",
     "copyPageLink": "ページリンクをコピー",

@@ -57,6 +57,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RenamePageDialog } from "@/components/wiki/rename-page-dialog";
 import type { PagePermissionView } from "@/lib/wiki/types";
 
 type PageActionsClientProps = {
@@ -68,6 +69,8 @@ type PageActionsClientProps = {
   archived: boolean;
   canEdit: boolean;
   canManage: boolean;
+  /** Current page title, for the rename dialog. */
+  title: string;
   /** Ownership + verification (C1). */
   ownerId: string | null;
   isVerified: boolean;
@@ -91,6 +94,7 @@ export function PageActionsClient({
   archived,
   canEdit,
   canManage,
+  title,
   ownerId,
   isVerified,
   canClearVerification,
@@ -107,6 +111,7 @@ export function PageActionsClient({
   const terr = useTranslations("errors");
   const tc = useTranslations("common");
   const [moveOpen, setMoveOpen] = React.useState(false);
+  const [renameOpen, setRenameOpen] = React.useState(false);
   const [restrictOpen, setRestrictOpen] = React.useState(false);
   const [inherit, setInherit] = React.useState(inheritSpaceAccess);
   const [grants, setGrants] = React.useState<Record<string, "none" | "view" | "edit">>({});
@@ -375,6 +380,11 @@ export function PageActionsClient({
               <Link2 className="size-4" /> {t("movePageEllipsis")}
             </DropdownMenuItem>
           ) : null}
+          {canEdit ? (
+            <DropdownMenuItem onSelect={() => setRenameOpen(true)}>
+              <Pencil className="size-4" /> {t("renamePage")}
+            </DropdownMenuItem>
+          ) : null}
           {canEdit && !archived ? (
             <DropdownMenuItem disabled={actionBusy} onSelect={() => void duplicatePage()}>
               <Copy className="size-4" /> {t("duplicatePage")}
@@ -608,6 +618,15 @@ export function PageActionsClient({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <RenamePageDialog
+        open={renameOpen}
+        onOpenChange={setRenameOpen}
+        workspaceId={workspaceId}
+        spaceKey={spaceKey}
+        pageId={pageId}
+        initialTitle={title}
+      />
     </>
   );
 }

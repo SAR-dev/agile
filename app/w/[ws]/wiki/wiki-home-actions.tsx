@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { searchWikiAction } from "@/app/actions/wiki-pages";
 import { createSpaceAction } from "@/app/actions/wiki-spaces";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
+import type { PageHit } from "@/lib/search/service";
 
 export type SpaceItem = {
   id: string;
@@ -36,16 +39,17 @@ type WikiHomeActionsProps = {
   workspaceSlug: string;
   workspaceId: string;
   spaces: SpaceItem[];
-  pages: PageItem[];
   isOwner: boolean;
 };
 
-export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isOwner }: WikiHomeActionsProps) {
+export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, isOwner }: WikiHomeActionsProps) {
   const router = useRouter();
   const t = useTranslations("wikiHome");
   const nav = useTranslations("nav");
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
+  const [pageHits, setPageHits] = React.useState<PageHit[] | null>(null);
+  const [searching, setSearching] = React.useState(false);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [name, setName] = React.useState("");
   const [key, setKey] = React.useState("");
@@ -56,7 +60,35 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
   const matchedSpaces = search
     ? spaces.filter((space) => `${space.name} ${space.key} ${space.description}`.toLowerCase().includes(search))
     : spaces;
-  const matchedPages = search ? pages.filter((page) => `${page.title} ${page.excerpt}`.toLowerCase().includes(search)) : [];
+
+  // Pages come from the real full-text search (every page, ACL-filtered), debounced.
+  React.useEffect(() => {
+    if (!searchOpen) return;
+    const term = query.trim();
+    if (!term) {
+      setPageHits(null);
+      setSearching(false);
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    const timer = window.setTimeout(() => {
+      void searchWikiAction({ workspaceId, query: term })
+        .then((result) => {
+          if (!cancelled) setPageHits(result.ok ? result.data : []);
+        })
+        .catch(() => {
+          if (!cancelled) setPageHits([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearching(false);
+        });
+    }, 200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [searchOpen, query, workspaceId]);
 
   const createSpace = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -113,7 +145,7 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+          <div className="flex max-h-64 flex-col gap-1 overflow-y-auto" aria-busy={searching || undefined}>
             {matchedSpaces.map((space) => (
               <button
                 key={space.id}
@@ -128,7 +160,7 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
                 <span className="font-mono text-xs text-muted-foreground">{space.key}</span>
               </button>
             ))}
-            {matchedPages.map((page) => (
+            {(pageHits ?? []).map((page) => (
               <button
                 key={page.id}
                 type="button"
@@ -138,10 +170,16 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
                 }}
                 className="flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
               >
-                <FileText className="size-4 text-muted-foreground" /> <span className="truncate">{page.title}</span>
+                <FileText className="size-4 shrink-0 text-muted-foreground" /> <span className="truncate">{page.title}</span>
+                <span className="ml-auto font-mono text-xs text-muted-foreground">{page.spaceKey}</span>
               </button>
             ))}
-            {matchedSpaces.length === 0 && matchedPages.length === 0 ? (
+            {searching ? (
+              <span className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
+                <Spinner /> {t("searching")}
+              </span>
+            ) : null}
+            {!searching && matchedSpaces.length === 0 && (pageHits ?? []).length === 0 && search ? (
               <p className="px-2 py-3 text-sm text-muted-foreground">{t("noMatches", { query })}</p>
             ) : null}
           </div>

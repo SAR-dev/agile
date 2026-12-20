@@ -120,9 +120,9 @@ test("uploading an attachment to a wiki page lists it, persists across reload, a
   const viewUrl = await publishNewPage(page, `Page files ${stamp}`, `files probe ${stamp}`);
   const name = `notes-${stamp}.txt`;
 
-  // The empty Attachments row is a single line (not a section); its file input sits next to the heading.
-  const attachmentRow = page.getByRole("heading", { name: "Attachments" }).locator("..");
-  await expect(attachmentRow).toBeVisible();
+  // The attachments meta row is a section labelled by its heading.
+  const attachmentRow = page.locator("section", { has: page.getByRole("heading", { name: "Attachments" }) });
+  await expect(attachmentRow.getByRole("heading", { name: "Attachments" })).toBeVisible();
   await attachmentRow.locator('input[type="file"]').setInputFiles({
     name,
     mimeType: "text/plain",

@@ -13,7 +13,7 @@ vi.mock("@/app/actions/wiki-pages", () => ({
   treeChildrenAction: vi.fn(),
 }));
 
-import { ancestorIds, visibleItems } from "@/components/wiki/page-tree";
+import { ancestorIds, filterTree, visibleItems } from "@/components/wiki/page-tree";
 import { buildTree, mergeNavNodes, pageIdFromPath } from "@/components/wiki/space-tree-client";
 
 const PAGE = "5f0c6f0e-8a4a-4d3e-9c1b-2f7a9d8e4b10";
@@ -116,5 +116,20 @@ describe("visibleItems", () => {
     expect(expanded.map((item) => item.node.id)).toEqual(["root", "child", "grandchild", "sibling"]);
     expect(expanded.map((item) => item.depth)).toEqual([0, 1, 2, 1]);
     expect(expanded.find((item) => item.node.id === "grandchild")?.parentId).toBe("child");
+  });
+});
+
+describe("filterTree", () => {
+  it("keeps matches and their ancestors, dropping unrelated branches", () => {
+    const filtered = filterTree(tree, "grand");
+    expect(filtered.map((node) => node.id)).toEqual(["root"]);
+    expect(filtered[0]?.children?.map((node) => node.id)).toEqual(["child"]);
+    expect(filtered[0]?.children?.[0]?.children?.map((node) => node.id)).toEqual(["grandchild"]);
+  });
+
+  it("matches titles case-insensitively and returns the tree for a blank term", () => {
+    expect(filterTree(tree, "SIBLING")[0]?.children?.map((node) => node.id)).toEqual(["sibling"]);
+    expect(filterTree(tree, "   ")).toBe(tree);
+    expect(filterTree(tree, "nothing matches")).toEqual([]);
   });
 });
