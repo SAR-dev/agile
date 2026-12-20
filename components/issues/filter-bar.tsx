@@ -188,6 +188,10 @@ function FilterBar(props: FilterBarProps) {
           setQuery(event.target.value);
           props.onQueryChange?.(event.target.value);
         }}
+        onClear={() => {
+          setQuery("");
+          props.onQueryChange?.("");
+        }}
         className="min-w-48 flex-1 sm:max-w-72"
         inputClassName="h-7 text-xs"
       />

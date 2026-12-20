@@ -12,7 +12,7 @@ import { CommentComposerFrame, useFocusWithin } from "@/components/comments/comm
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
-import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
+import { useIssueChipSearch } from "@/components/wiki/editor/use-issue-chip-search";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import type { CommentNode } from "@/lib/comments/read-model";
 import { hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";
@@ -95,7 +95,7 @@ function CommentComposer({
   const editorRef = React.useRef<Editor | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  const searchIssues = useIssueSearch(workspaceId ?? "");
+  const searchIssues = useIssueChipSearch(workspaceId ?? "");
   const insertMention = (member: MentionMember) => {
     // The backend resolves mention tokens by member email (or a single-word name).
     const value = `@${member.email ?? member.name.replace(/\s+/g, ".")} `;

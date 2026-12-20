@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { Kbd } from "@/components/ui/kbd";
 import type { LinkableIssue } from "@/lib/issues/types";
 import { cn } from "@/lib/utils";
 import { IssueSearchInput } from "./issue-search-input";
@@ -65,18 +66,29 @@ export function IssueSearch({
   const visible = pin && !filtered.some((issue) => issue.id === pin.id) ? [pin, ...filtered] : filtered;
   const [activeIndex, setActiveIndex] = React.useState(0);
 
-  // A new query starts at the top of its results.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the query or result count changes
-  React.useEffect(() => setActiveIndex(0), [query, visible.length]);
+  // A new query starts at the top of its results. Picking an issue (which pins it) must not throw the cursor back.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the query changes
+  React.useEffect(() => setActiveIndex(0), [query]);
 
-  const active = visible[Math.min(activeIndex, Math.max(visible.length - 1, 0))];
+  // Results can shrink under a cursor that was further down: clamp rather than point at nothing.
+  const current = Math.min(activeIndex, Math.max(visible.length - 1, 0));
+  const active = visible[current];
   const optionId = (issue: LinkableIssue) => `${listId}-${issue.id}`;
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       if (visible.length === 0) return;
       event.preventDefault();
-      setActiveIndex((index) => (event.key === "ArrowDown" ? Math.min(index + 1, visible.length - 1) : Math.max(index - 1, 0)));
+      setActiveIndex(event.key === "ArrowDown" ? Math.min(current + 1, visible.length - 1) : Math.max(current - 1, 0));
+      return;
+    }
+    if (event.key === "Home" || event.key === "End") {
+      // Only when the caret has nowhere to go, so editing the text still works.
+      const input = event.currentTarget;
+      const atEdge = event.key === "Home" ? input.selectionStart === 0 : input.selectionEnd === input.value.length;
+      if (!atEdge || visible.length === 0) return;
+      event.preventDefault();
+      setActiveIndex(event.key === "Home" ? 0 : visible.length - 1);
       return;
     }
     if (event.key === "Enter" && active) {
@@ -96,6 +108,7 @@ export function IssueSearch({
         label={inputLabel ?? te("issueSearchPlaceholder")}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
+        onClear={() => setQuery("")}
         onKeyDown={onKeyDown}
         role="combobox"
         aria-expanded={visible.length > 0}
@@ -113,12 +126,21 @@ export function IssueSearch({
         error={error}
         onRetry={retry}
         onPick={onPick}
-        activeIndex={activeIndex}
+        activeIndex={current}
         onActiveIndexChange={setActiveIndex}
         selectedId={selectedId}
         disabled={disabled}
         maxHeightClassName={maxHeightClassName}
       />
+      {visible.length > 0 ? (
+        <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground max-sm:hidden pointer-coarse:hidden">
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd>
+          {te("issueSearchHintMove")}
+          <Kbd>↵</Kbd>
+          {te("issueSearchHintPick")}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -89,7 +89,7 @@ The shell is rendered once by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx` 
 
 ## Patterns
 
-- **Page header:** title `text-2xl font-semibold`, meta in muted text on the same baseline, actions right-aligned (`Button variant="secondary"`).
+- **Page header:** title `text-2xl font-semibold`, meta in muted text on the same baseline, actions right-aligned (`Button variant="secondary"`). Pages with a dense meta line and many actions (the wiki page) pass `singleRow`: one row from `md` up, and below `md` the title and actions share row one with the meta on row two. All actions in such a cluster share one size (`size="sm"` / `icon-sm`, 32px on phones).
 - **Filter bar:** an `Input` plus `rounded-full` secondary buttons as chips.
 - **Board column:** a 3px top border in the status `bar` color, name (600), count and points in muted text, cards 10px apart, dashed `+ Create` button at the bottom, no column background.
 - **Issue card:** about 68px; title max two lines; row of type dot, key, epic lozenge, optional Blocked lozenge, then priority icon, points, assignee avatar.

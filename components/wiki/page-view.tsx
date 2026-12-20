@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleDot, Link2, Maximize2, MessageSquareText, Minimize2, Paperclip, Tag } from "lucide-react";
+import { CircleDot, Link2, MessageSquareText, Paperclip, Tag } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -27,6 +27,7 @@ import { PageReactions } from "@/components/wiki/page-reactions";
 import { PageRelatedIssues } from "@/components/wiki/page-related-issues";
 import { useWikiPageContent } from "@/components/wiki/use-wiki-page-content";
 import { VerificationBadge } from "@/components/wiki/verification-badge";
+import { WikiPageMeta } from "@/components/wiki/wiki-page-meta";
 import { uploadFile } from "@/lib/attachments/upload-client";
 import type { PageCommentView, PagePermissionView, PageReactionView, RelatedIssue } from "@/lib/wiki/types";
 import type { VerificationState } from "@/lib/wiki/verification-state";
@@ -49,7 +50,12 @@ type PageViewClientProps = {
   initialHtml?: string;
   version: number;
   editor: string;
+  /** Short relative time of the last edit ("2h ago"). */
   updated: string;
+  /** ISO timestamp of the last edit. */
+  updatedAt: string;
+  /** Absolute date and time of the last edit, for the tooltip. */
+  updatedTitle: string;
   archived: boolean;
   canEdit: boolean;
   canManage: boolean;
@@ -95,6 +101,8 @@ export function PageViewClient(props: PageViewClientProps) {
     version,
     editor,
     updated,
+    updatedAt,
+    updatedTitle,
     archived,
     canEdit,
     canManage,
@@ -276,50 +284,43 @@ export function PageViewClient(props: PageViewClientProps) {
         <PageBreadcrumb items={breadcrumb} />
 
         <PageHeader
+          singleRow
           title={title}
           meta={
-            <>
-              {version > 0
-                ? hasDraft
-                  ? t("metaWithDraft", { editor, updated, version })
-                  : t("meta", { editor, updated, version })
-                : t("noContentPublished")}
-              {` · ${t("views", { count: viewCount })}`}
-            </>
+            <WikiPageMeta
+              hasContent={version > 0}
+              editor={editor}
+              updatedAt={updatedAt}
+              updated={updated}
+              updatedTitle={updatedTitle}
+              version={version}
+              viewCount={viewCount}
+              hasDraft={hasDraft}
+            />
           }
           actions={
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                aria-label={t("fullWidth")}
-                aria-pressed={fullWidth}
-                onClick={() => setFullWidth((value) => !value)}
-              >
-                {fullWidth ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-              </Button>
-              <PageActionsClient
-                workspaceSlug={workspaceSlug}
-                workspaceId={workspaceId}
-                spaceKey={spaceKey}
-                pageId={pageId}
-                archived={archived}
-                canEdit={canEdit}
-                canManage={canManage}
-                title={title}
-                ownerId={ownerId}
-                isVerified={verificationState === "verified" || verificationState === "review-due"}
-                canClearVerification={canClearVerification}
-                watching={watching}
-                watchCount={watchCount}
-                starred={starred}
-                inheritSpaceAccess={inheritSpaceAccess}
-                pagePermissions={pagePermissions}
-                members={members}
-                spaceName={spaceName}
-              />
-            </>
+            <PageActionsClient
+              workspaceSlug={workspaceSlug}
+              workspaceId={workspaceId}
+              spaceKey={spaceKey}
+              pageId={pageId}
+              archived={archived}
+              canEdit={canEdit}
+              canManage={canManage}
+              title={title}
+              ownerId={ownerId}
+              isVerified={verificationState === "verified" || verificationState === "review-due"}
+              canClearVerification={canClearVerification}
+              watching={watching}
+              watchCount={watchCount}
+              starred={starred}
+              inheritSpaceAccess={inheritSpaceAccess}
+              pagePermissions={pagePermissions}
+              members={members}
+              spaceName={spaceName}
+              fullWidth={fullWidth}
+              onToggleFullWidth={() => setFullWidth((value) => !value)}
+            />
           }
         />
         {/* Show by exception: a page nobody has verified and that is not stale has no verification line. */}

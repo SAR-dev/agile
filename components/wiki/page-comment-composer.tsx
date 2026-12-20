@@ -12,7 +12,7 @@ import { type MentionMember, MentionPopover } from "@/components/issues/mention-
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
-import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
+import { useIssueChipSearch } from "@/components/wiki/editor/use-issue-chip-search";
 import { uploadFile } from "@/lib/attachments/upload-client";
 import { hasCommentContent, plainTextFromCommentJson } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";
@@ -74,7 +74,7 @@ export function WikiCommentComposer({
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const validateFile = useValidateFile();
   const editorRef = React.useRef<Editor | null>(null);
-  const searchIssues = useIssueSearch(workspaceId);
+  const searchIssues = useIssueChipSearch(workspaceId);
   const bodyLength = plainTextFromCommentJson(doc).trim().length;
   const pristine = !hasCommentContent(doc) && files.length === 0;
   // A resting composer is one quiet line. Replies and edits (they have onCancel) are opened on purpose, so they keep their buttons.

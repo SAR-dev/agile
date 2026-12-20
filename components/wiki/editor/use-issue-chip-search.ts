@@ -5,8 +5,8 @@ import { searchLinkableIssuesAction } from "@/app/actions/issues";
 import { chipStatusFromCategory } from "./issue-node-base";
 import type { SearchIssues } from "./issue-suggest";
 
-/** The `#` picker search, scoped to one workspace and shared by every editor surface. */
-export function useIssueSearch(workspaceId: string): SearchIssues {
+/** The `#` chip search, scoped to one workspace and shared by every editor surface. */
+export function useIssueChipSearch(workspaceId: string): SearchIssues {
   return React.useCallback(
     async (query: string) => {
       const result = await searchLinkableIssuesAction({ workspaceId, query });

@@ -9,7 +9,7 @@ import { assistIssueDescriptionAction } from "@/app/actions/ai";
 import { fetchLinkEmbedAction } from "@/app/actions/wiki-pages";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
+import { useIssueChipSearch } from "@/components/wiki/editor/use-issue-chip-search";
 import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 import { cn } from "@/lib/utils";
@@ -69,7 +69,7 @@ export function IssueDescriptionSection({
 }: IssueDescriptionSectionProps) {
   const t = useTranslations("issues");
   const searchMembers = useMemberSearch(workspaceId);
-  const searchIssues = useIssueSearch(workspaceId);
+  const searchIssues = useIssueChipSearch(workspaceId);
   const [aiDialog, setAiDialog] = useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
   const startEditingFromClick = (event: ReactMouseEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest(OWN_CLICK)) return;

@@ -7,11 +7,33 @@ interface PageHeaderProps {
   icon?: React.ReactNode;
   meta?: React.ReactNode;
   actions?: React.ReactNode;
+  /**
+   * Keep title, meta and actions on one row from `md` up. Below `md` the title and actions share the first row and
+   * the meta drops to its own row. Without it the header wraps freely (the default for every other page).
+   */
+  singleRow?: boolean;
   className?: string;
 }
 
 /** Standard page header: title (22px), muted meta on the same baseline, actions right. */
-export function PageHeader({ title, icon, meta, actions, className }: PageHeaderProps) {
+export function PageHeader({ title, icon, meta, actions, singleRow = false, className }: PageHeaderProps) {
+  if (singleRow) {
+    return (
+      <div
+        data-slot="page-header"
+        className={cn("flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border pb-3 md:flex-nowrap", className)}
+      >
+        <div className="order-1 flex min-w-0 flex-1 items-center gap-3 md:flex-none">
+          {icon ? <span className="shrink-0">{icon}</span> : null}
+          <h1 className="min-w-0 text-2xl font-semibold break-words md:truncate" title={title}>
+            {title}
+          </h1>
+        </div>
+        {meta ? <div className="order-3 w-full min-w-0 text-muted-foreground md:order-2 md:w-auto md:flex-1">{meta}</div> : null}
+        {actions ? <div className="order-2 flex shrink-0 items-center gap-2 md:order-3 md:ml-auto">{actions}</div> : null}
+      </div>
+    );
+  }
   return (
     <div className={cn("flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3", className)}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

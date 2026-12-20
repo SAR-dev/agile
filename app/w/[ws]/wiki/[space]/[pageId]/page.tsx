@@ -1,10 +1,11 @@
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
+import { formatCommentTime } from "@/components/comments/comment-time";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { PageViewClient } from "@/components/wiki/page-view";
 import { listForPage } from "@/lib/attachments/list";
 import type { AttachmentView } from "@/lib/attachments/types";
-import { formatDate } from "@/lib/format/date";
+import { formatDate, formatDateTime } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import { pageLinkIdsFromJson } from "@/lib/wiki/content";
 import { listPageLabels } from "@/lib/wiki/labels";
@@ -83,7 +84,9 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         })}
         version={page.versionNumber ?? 0}
         editor={page.editor?.name || tc("unknown")}
-        updated={formatDate(page.updatedAt, locale)}
+        updated={formatCommentTime(page.updatedAt, locale)}
+        updatedAt={page.updatedAt}
+        updatedTitle={formatDateTime(page.updatedAt, locale)}
         archived={page.archived}
         canEdit={page.canEdit}
         canManage={space.access === "admin"}

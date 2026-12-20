@@ -401,9 +401,14 @@ For owners who connect other tools (all under **Settings**, owners only):
   scroll. **Done** leaves the editor for the published page and the **…**
   menu holds Insert template, Save as template and Discard draft; the width
   button switches the editor to full width for this session only.
-- The page header keeps **Edit** and **Watch** as primary actions; comments,
-  history, print, copy link, move, duplicate, restrictions, owner,
-  verification and archive/restore live under the **…** menu.
+- The page header is one row on desktop: the title, then who edited the page,
+  when (hover for the exact time), the view count, the version and a **Draft**
+  chip when you have an unsaved draft, then the actions (full width, **Edit**,
+  Watch with its count, Star and **…**). On a phone the title and actions share
+  the first row and the details move to a second row. **Edit** is the only
+  primary action; comments, history, print, copy link, move, duplicate,
+  restrictions, owner, verification and archive/restore live under the **…**
+  menu.
 - Format with the toolbar (text styles, lists, links, images, tables) or the
   selection menu. Insert blocks with **+ Insert**, the `+` at the start of an
   empty line, or by typing `/` and picking a block — including **Panel**

@@ -9,7 +9,9 @@ import {
   Link2,
   Link as LinkIcon,
   Lock,
+  Maximize2,
   MessageSquare,
+  Minimize2,
   MoreHorizontal,
   Pencil,
   Printer,
@@ -59,6 +61,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RenamePageDialog } from "@/components/wiki/rename-page-dialog";
+import { cn } from "@/lib/utils";
 import type { PagePermissionView } from "@/lib/wiki/types";
 
 type PageActionsClientProps = {
@@ -84,7 +87,14 @@ type PageActionsClientProps = {
   inheritSpaceAccess: boolean;
   pagePermissions: PagePermissionView[];
   members: { id: string; name: string; email: string }[];
+  /** Wide reading layout toggle; owned here so every header action shares one size rule. */
+  fullWidth: boolean;
+  onToggleFullWidth: () => void;
 };
+
+/** One size rule for the whole cluster: 28px on desktop, 32px on phones (the touch minimum for these controls). */
+const ACTION_ICON = "max-md:size-8";
+const ACTION_LABELED = "max-md:h-8";
 
 export function PageActionsClient({
   workspaceSlug,
@@ -105,6 +115,8 @@ export function PageActionsClient({
   inheritSpaceAccess,
   pagePermissions,
   members,
+  fullWidth,
+  onToggleFullWidth,
 }: PageActionsClientProps) {
   const router = useRouter();
   const t = useTranslations("wikiPage");
@@ -307,8 +319,20 @@ export function PageActionsClient({
 
   return (
     <>
+      {/* Full width only changes the layout from `md` up, so phones do not carry the button. */}
+      <Button
+        type="button"
+        variant="secondary"
+        size="icon-sm"
+        className={cn(ACTION_ICON, "max-md:hidden")}
+        aria-label={t("fullWidth")}
+        aria-pressed={fullWidth}
+        onClick={onToggleFullWidth}
+      >
+        {fullWidth ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+      </Button>
       {canEdit && !archived ? (
-        <Button asChild>
+        <Button asChild size="sm" className={ACTION_LABELED}>
           <Link href={`${base}/${pageId}/edit`}>
             <Pencil className="size-4" /> {t("edit")}
           </Link>
@@ -316,7 +340,9 @@ export function PageActionsClient({
       ) : null}
       <WatchButton
         target="page"
-        size="default"
+        size="sm"
+        compact
+        className={ACTION_LABELED}
         watching={watching}
         count={watchCount}
         disabled={watchBusy}
@@ -341,7 +367,8 @@ export function PageActionsClient({
       />
       <Button
         variant="secondary"
-        size="icon"
+        size="icon-sm"
+        className={ACTION_ICON}
         aria-label={starred ? t("unstarPage") : t("starPage")}
         aria-pressed={starred}
         disabled={starBusy}
@@ -351,7 +378,7 @@ export function PageActionsClient({
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="secondary" size="icon" aria-label={t("morePageActions")}>
+          <Button variant="secondary" size="icon-sm" className={ACTION_ICON} aria-label={t("morePageActions")}>
             <MoreHorizontal className="size-4" />
           </Button>
         </DropdownMenuTrigger>

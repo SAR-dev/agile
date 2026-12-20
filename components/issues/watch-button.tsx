@@ -20,11 +20,13 @@ type WatchButtonProps = {
   expiryLabel?: string;
   /** Match the sibling buttons in the row: `sm` (28px, default) or `default` (32px). */
   size?: "sm" | "default";
+  /** Icon and count only, for tight rows. The label stays as screen-reader text and the tooltip. */
+  compact?: boolean;
   onToggle?: (watching: boolean) => void;
   className?: string;
 };
 
-/** Watch toggle with the current watcher count. Wave 0: page/space targets and optional expiry. No aria-label: the name comes from the visible label, count and expiry, so they can never drift apart. */
+/** Watch toggle with the current watcher count. Wave 0: page/space targets and optional expiry. No aria-label: the name comes from the label (screen-reader only when `compact`), count and expiry, so they can never drift apart. */
 function WatchButton({
   watching = false,
   count = 0,
@@ -32,6 +34,7 @@ function WatchButton({
   target = "issue",
   expiryLabel,
   size = "sm",
+  compact = false,
   onToggle,
   className,
 }: WatchButtonProps) {
@@ -59,11 +62,12 @@ function WatchButton({
       disabled={disabled}
       aria-busy={disabled || undefined}
       aria-pressed={watching}
-      className={cn(watching && "bg-primary-subtle text-primary-strong", className)}
+      title={compact ? label : undefined}
+      className={cn(watching && "bg-primary-subtle text-primary-strong", compact && "gap-1.5 px-2", className)}
       onClick={() => onToggle?.(!watching)}
     >
       <Icon className="size-4" />
-      {label}
+      <span className={compact ? "sr-only" : undefined}>{label}</span>
       <span className="font-mono text-xs text-muted-foreground">{count}</span>
       {expiryLabel ? <span className="text-xs whitespace-nowrap text-muted-foreground">{expiryLabel}</span> : null}
     </Button>

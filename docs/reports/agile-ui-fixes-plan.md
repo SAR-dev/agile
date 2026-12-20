@@ -1,6 +1,6 @@
 # Agile (`develop`): UI problems, root causes and fix plan
 
-**Status:** steps 1-9 implemented; 10 remains.
+**Status:** steps 1-10 implemented. Step 10 still needs an eyeball check at 1280px and 390px in English and Japanese (no browser was available).
 
 Branch investigated: `develop` @ `2bcce94e`.
 Scope: issue details, wiki page details, the create-issue modal, and the comment editor.
