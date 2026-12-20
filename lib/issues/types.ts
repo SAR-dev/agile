@@ -90,6 +90,8 @@ export type IssueFilters = {
   overlappingDates?: { from: string; to: string };
   /** Issues with neither a start nor a due date (the calendar's unscheduled tray). */
   undated?: boolean;
+  /** Issues with a start date, a due date or both (the project timeline); the inverse of `undated`. */
+  dated?: boolean;
   /** Custom-field equality checks (typed values, compared as jsonb). */
   customEquals?: { fieldId: string; value: unknown }[];
   search?: string;

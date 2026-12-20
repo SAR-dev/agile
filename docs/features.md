@@ -83,9 +83,11 @@ history, see the GitHub releases.
 - **Roadmap** — interactive Gantt timeline over releases, epics and dated
   issues (start dates, dependency arrows, drag/resize to reschedule with
   successor shifting), plus epic child progress.
-- **Calendar** — project month view of issues by start/due date (with a
-  category filter; undated issues are not shown) and of meetings (toggleable,
-  timed meetings included).
+- **Calendar** — read-only horizontal timeline of the project's dated issues
+  (bars from start to due date, zoomable by day/week/month/quarter, with a
+  today marker, assignee/type/sprint/status filters and an overdue filter;
+  undated issues are not shown). A bar opens the issue; editing dates stays
+  on the Roadmap.
 - **Meetings** — lightweight per-project meeting records with a wiki agenda
   page (auto-created in a chosen space; recreate if archived), attendees,
   outcomes, and action items that convert to issues in one click, with the
