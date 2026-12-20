@@ -1,6 +1,6 @@
 # Plan > Calendar: horizontal issue timeline
 
-**Status:** proposed, not implemented. Build it after `meetings-calendar-plan.md`, which owns the meetings side and extracts the shared calendar pieces.
+**Status:** proposed, not implemented. Build it after `workspace-meetings-plan.md`, which owns the meetings side and extracts the shared calendar pieces.
 
 **Goal.** Replace the month/week/agenda Calendar under **Plan** with a read-only, horizontally scrollable bar timeline of this project's issues. It is a project timeline, not a month calendar: rows of issues against a dated axis, zoomable, with the usual project filters.
 
@@ -27,7 +27,7 @@ In scope:
 Out of scope:
 
 - Dragging or resizing bars, dependency arrows, releases and epic grouping - that is the Roadmap.
-- Meetings: they move to `meetings-calendar-plan.md`.
+- Meetings: they move to `workspace-meetings-plan.md`.
 - Undated issues: they are not on a timeline; show a muted count with a link to the Issues list.
 - Any database migration.
 
@@ -90,7 +90,7 @@ Out of scope:
 
 - **i18n:** rewrite the `calendarView` block around the timeline: `hint`, `zoomDay/Week/Month/Quarter`, `zoomLabel`, `today`, `empty`, `truncated`, `undatedCount`, `filter*`, `overdue`, `clearFilters`. Remove `toggleMeetings`, `trayMore`, `unscheduled`, `dragHint`, `moveFailed`, `viewMonth/Week/Agenda` when nothing uses them. Update `en.json` and `ja.json` together.
 - **Mock API:** no change. The page reads existing issue data through `listIssuesPage`; no `/api/mock` resource or shape changes. If the timeline ever exposes a new API shape, mirror it in `lib/mock/types.ts`, `lib/mock/api.ts`, the route doc list and `README.md`.
-- **Docs:** this report, the Calendar bullet in `docs/features.md`, and `docs/reports/meetings-calendar-plan.md` (already cross-linked).
+- **Docs:** this report, the Calendar bullet in `docs/features.md`, and `docs/reports/workspace-meetings-plan.md` (already cross-linked).
 
 ## Risks
 
