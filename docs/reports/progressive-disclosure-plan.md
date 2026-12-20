@@ -34,7 +34,8 @@
 | Issue comments | Existing paging (20 roots, latest 2 replies) |
 | Wiki comments | Latest 5 roots with `Show N earlier comments`; replies preview the latest 2 |
 | Wiki reactions | Only reactions with a count, plus a quiet `React` |
-| Wiki header | One row of separate facts and one action cluster (see `agile-ui-fixes-plan.md`, step 10) |
+| Wiki header | One row of separate facts and one action cluster |
+| Issue activity | Latest 10 entries grouped by day, with `Show older`; one readable sentence per change |
 
 ## Shared kit (`components/disclosure/`)
 
@@ -49,13 +50,46 @@ Adopters render nothing when empty, cap lists at 3, and keep secondary metadata 
 ## Remaining
 
 - **Load on demand.** The issue page still loads every option list up front (members, candidate parents, releases, components, sprints, labels in `lib/issues/view-data.ts`). Fetch each when its picker first opens, with a loading state and the current value kept visible. Likewise, fetch the wiki member list on `@` and page permissions when the permissions dialog opens.
-- **Activity tab.** Check that it shows the latest 10 events with `Show older`.
+- **Activity tab.** Redesign the list and its contents, see [Activity tab](#activity-tab).
 - **Issue fields rendered once.** Check that `IssueFieldsClient` is mounted once, not once per breakpoint.
 - **Eye check.** Screenshots at 1280px and 390px in English and Japanese, tracked in `docs/ui-checklist.md`.
+
+## Activity tab
+
+The Activity tab (`components/issues/activity-log.tsx`, `issue-activity.ts`, used by `issue-discussion-tabs.tsx` and the side sheet in `comment-thread.tsx`) renders the whole event window as one flat list.
+
+**What is wrong today**
+
+- **No paging.** `eventsFor` loads the newest 200 events and every one is rendered. There is no `Show older`.
+- **Same icon on every row.** `ActivityLogItem` picks an icon from `event.kind`, but `activityFrom` never sets it, so every row shows the "created" icon. The `detail` field is never filled either.
+- **Wrong or missing names.** Sprint, release, component and parent changes read `from None to Someone`, because any UUID that is not a person is shown as "Someone". Label events say `added a label` without the label. Worklog events fall through to the raw type (`worklog added`) with no time amount.
+- **Noisy times.** Every row carries a full date and time (`Dec 20, 2026, 3:04 PM`), and the actor's avatar sits at the far right after it, where it is easy to miss.
+- **One edit, many rows.** Several changes made together (a status move plus an assignee change) show up as separate lines, so a short history looks long.
+
+**Target**
+
+- **Row.** Actor avatar on the left, then one sentence with the actor's name in bold: `Rafi changed Priority  Medium → High`. Time on the right, relative for the last 7 days (reuse `formatCommentTime`), with the exact date and time in the `title` and a `<time dateTime>`. The per-kind icons go away.
+- **Day headings.** Entries are grouped under `Today`, `Yesterday` and then dates, so rows only need a time.
+- **Grouping.** Consecutive entries by the same person within 5 minutes become one entry with a short bullet list of what changed, showing the first 3 and `+N more`.
+- **Paging.** Show the latest 10 entries, then `Show N older` adds 20 at a time from the loaded window. Past the 200-event window, add a cursor like the comments use.
+- **Names, not ids.** Resolve sprint, release, component and parent names on the server in `eventsFor`, so old events read correctly too. Labels show the label name, worklogs show the amount (`logged 1h 30m`), attachments and dev links show their title.
+- **Long values stay out.** A description edit reads `edited the description` with no before/after text.
+- **Quiet by default.** An issue with no events beyond creation shows one line, not an empty timeline.
+
+**Work**
+
+- `activity-log.tsx`: new row, day headings, grouping, paging. Fix both callers (`issue-discussion-tabs.tsx`, `comment-thread.tsx`) together.
+- `issue-activity.ts`: build the new entry shape, add the missing event types, stop showing `Someone` for non-person ids.
+- `lib/issues/read-model-detail.ts`: batch-resolve names for ids in event payloads.
+- `messages/en.json` and `messages/ja.json` together: the new sentences, `Show N older`, `Today`, `Yesterday`.
+- Tests: unit tests for grouping, day headings and paging; update the showcase demo and `docs/ui-checklist.md`.
+
+**Done when:** a long issue opens its Activity tab to about 10 short, correctly worded entries grouped by day, no row says `Someone` or shows a raw event type, and older history is one click away.
 
 ## Risks
 
 - **Discoverability.** People may not notice a value is editable or that more sits behind a count. Mitigation: hover/focus pencil, counts styled as buttons, forms visible inside open sections.
 - **Hiding too much.** A count can hide what someone needs. Keep show-by-exception items visible.
 - **Hover-only reveals** lock out phones and keyboards. Every reveal also works on focus and tap.
+- **Grouped activity** can hide a change inside a `+N more`. The first 3 are always shown and the exact time stays in the tooltip.
 - **Lazy option lists** need loading and error states, or a picker feels broken on first open.
