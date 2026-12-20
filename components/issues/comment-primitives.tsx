@@ -41,7 +41,7 @@ export function ToolButton({
       aria-pressed={active}
       onClick={onClick}
       disabled={disabled}
-      className={cn("max-md:size-8", danger && "text-destructive", active && "bg-primary-subtle text-primary-strong")}
+      className={cn("max-md:size-10", danger && "text-destructive", active && "bg-primary-subtle text-primary-strong")}
     >
       <Icon className="size-4" />
     </Button>

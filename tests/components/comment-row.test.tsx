@@ -130,15 +130,17 @@ describe("CommentReplyList", () => {
 });
 
 describe("CommentComposerFrame", () => {
-  it("frames the composer and puts the current user's avatar in front of it", () => {
-    const { container } = wrap(
-      <CommentComposerFrame avatar={<span data-testid="me">ME</span>}>
-        <p>editor</p>
+  it("frames the composer and focuses the editor when its empty space is clicked", () => {
+    const { container } = render(
+      <CommentComposerFrame>
+        <div contentEditable suppressContentEditableWarning>
+          editor
+        </div>
       </CommentComposerFrame>,
     );
     const frame = container.querySelector('[data-slot="comment-composer"]') as HTMLElement;
     expect(frame.className).toContain("border");
-    expect(screen.getByTestId("me")).toBeTruthy();
-    expect(screen.getByText("editor")).toBeTruthy();
+    fireEvent.click(frame);
+    expect(document.activeElement).toBe(container.querySelector('[contenteditable="true"]'));
   });
 });

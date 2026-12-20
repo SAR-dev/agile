@@ -112,8 +112,8 @@ export function CommentEditor({
         attributes: {
           "aria-label": ariaLabel,
           class: cn(
-            "comment-prose tiptap-comment px-1 text-sm outline-none [&_.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_.is-editor-empty:first-child::before]:float-left [&_.is-editor-empty:first-child::before]:h-0 [&_.is-editor-empty:first-child::before]:text-muted-foreground [&_.is-editor-empty:first-child::before]:pointer-events-none",
-            compact ? "min-h-8" : "min-h-16",
+            "comment-prose tiptap-comment max-h-[40vh] overflow-y-auto px-2 py-1 text-sm outline-none [&_.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_.is-editor-empty:first-child::before]:float-left [&_.is-editor-empty:first-child::before]:h-0 [&_.is-editor-empty:first-child::before]:text-muted-foreground [&_.is-editor-empty:first-child::before]:pointer-events-none",
+            compact ? "min-h-8" : "min-h-9",
           ),
         },
         handlePaste: (_view, event) => takeImages(editorRef.current, event.clipboardData?.files, event),
@@ -152,6 +152,13 @@ export function CommentEditor({
     if (editor && editor.isEditable === disabled) editor.setEditable(!disabled);
   }, [editor, disabled]);
 
+  // Opening the formatting row must not take the caret away from the writing surface.
+  const wasToolbarOpen = React.useRef(showToolbar);
+  React.useEffect(() => {
+    if (!wasToolbarOpen.current && showToolbar) editorRef.current?.commands.focus();
+    wasToolbarOpen.current = showToolbar;
+  }, [showToolbar]);
+
   function takeImages(ed: Editor | null, files: FileList | null | undefined, event: ClipboardEvent | DragEvent): boolean {
     const editorInstance = ed;
     const images = Array.from(files ?? []).filter((file) => file.type.startsWith("image/"));
@@ -180,11 +187,18 @@ export function CommentEditor({
     setLinkUrl("");
   };
 
-  if (!editor) return <div aria-hidden="true" className={compact ? "min-h-8" : "min-h-16"} />;
+  if (!editor) return <div aria-hidden="true" className={compact ? "min-h-8" : "min-h-9"} />;
 
   return (
     <div className={cn("flex flex-col gap-1", disabled && "opacity-60")}>
       <EditorContent editor={editor} />
+      {showToolbar ? (
+        <CommentToolbar
+          editor={editor}
+          disabled={disabled}
+          onLinkToggle={() => (editor.isActive("link") ? editor.chain().focus().unsetLink().run() : setLinkOpen(true))}
+        />
+      ) : null}
       {linkOpen ? (
         <form
           className="flex items-center gap-1 px-1"
@@ -219,13 +233,6 @@ export function CommentEditor({
             {t("cancel")}
           </Button>
         </form>
-      ) : null}
-      {showToolbar ? (
-        <CommentToolbar
-          editor={editor}
-          disabled={disabled}
-          onLinkToggle={() => (editor.isActive("link") ? editor.chain().focus().unsetLink().run() : setLinkOpen(true))}
-        />
       ) : null}
       <EditorBubbleMenu
         editor={editor}
@@ -329,7 +336,12 @@ function CommentToolbar({ editor, disabled, onLinkToggle }: { editor: Editor; di
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-0.5 px-1" role="toolbar" aria-label={t("formatting")} onKeyDown={moveFocus}>
+    <div
+      className="flex flex-nowrap items-center gap-0.5 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      role="toolbar"
+      aria-label={t("formatting")}
+      onKeyDown={moveFocus}
+    >
       {groups.map((group, groupIndex) => (
         <React.Fragment key={group[0]?.key ?? groupIndex}>
           {groupIndex > 0 ? <ToolSeparator /> : null}

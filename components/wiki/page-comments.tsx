@@ -221,7 +221,6 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
               canAttach
               pageId={pageId}
               workspaceId={workspaceId}
-              currentUserId={currentUserId}
               members={members}
               placeholder={ti("writeReplyPlaceholder")}
               ariaLabel={ti("writeReplyAria")}
@@ -263,7 +262,6 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
             autoFocus
             pageId={pageId}
             workspaceId={workspaceId}
-            currentUserId={currentUserId}
             members={members}
             initialDoc={editDoc}
             placeholder={ti("leaveComment")}
@@ -364,7 +362,6 @@ export function WikiPageCommentsSection({
         canAttach
         pageId={pageId}
         workspaceId={workspaceId}
-        currentUserId={currentUserId}
         members={members}
         placeholder={t("writeCommentPlaceholder")}
         ariaLabel={ti("writeCommentAria")}
