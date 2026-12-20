@@ -46,6 +46,7 @@ export async function createMeeting(
       const [inserted] = await tx
         .insert(meetings)
         .values({
+          workspaceId,
           projectId: project.id,
           agendaPageId: page.id,
           title,
@@ -85,7 +86,7 @@ export async function createMeeting(
       workspaceId,
       actorId: ctx.userId,
       projectKey: project.key,
-      meeting: row,
+      meeting: { ...row, projectId: project.id },
       userIds: attendeeIds,
       type: "meeting_invited",
     }).catch((error) => logger.warn({ err: error, meetingId: row.id }, "meetings: invite notify failed"));

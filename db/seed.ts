@@ -379,15 +379,15 @@ export async function seedBase(): Promise<void> {
 
   await db.insert(pageIssueRefs).values({ pageId: ids.page, issueId: ids.story }).onConflictDoNothing();
 
-  const seedMeetingDate = seedNow().toISOString().slice(0, 10);
   await db
     .insert(meetings)
     .values({
       id: ids.meeting,
+      workspaceId: ids.workspace,
       projectId: ids.project,
       agendaPageId: ids.page,
       title: "Weekly sync",
-      meetingDate: seedMeetingDate,
+      meetingDate: seedNow().toISOString().slice(0, 10),
       outcomes: "Welcome page ships this week.",
       createdBy: ids.owner,
     })

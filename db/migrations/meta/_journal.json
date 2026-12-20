@@ -141,6 +141,13 @@
       "when": 1797696829441,
       "tag": "0019_mushy_nehzno",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797752543136,
+      "tag": "0020_workspace_meetings",
+      "breakpoints": true
     }
   ]
 }

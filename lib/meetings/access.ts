@@ -9,16 +9,28 @@ import { assertCan, isProjectLead } from "@/lib/permissions/can";
 
 export type MeetingRow = typeof meetings.$inferSelect;
 
-export async function meetingById(ctx: Ctx, workspaceId: string, meetingId: string) {
+/**
+ * A meeting whose project tag is known to be set. `meetings.project_id` is
+ * nullable in the schema (workspace-level meetings), but until the workspace
+ * cutover every meeting is still created inside a project, so the project-scoped
+ * code paths read the tag from the project join instead of the nullable column.
+ */
+export type ProjectMeetingRow = MeetingRow & { projectId: string };
+
+export async function meetingById(
+  ctx: Ctx,
+  workspaceId: string,
+  meetingId: string,
+): Promise<{ meeting: ProjectMeetingRow; projectKey: string }> {
   const [row] = await db
-    .select({ meeting: meetings, projectKey: P.key })
+    .select({ meeting: meetings, projectKey: P.key, projectId: P.id })
     .from(meetings)
     .innerJoin(P, eq(meetings.projectId, P.id))
     .where(and(eq(meetings.id, meetingId), eq(P.workspaceId, workspaceId)))
     .limit(1);
   if (!row) throw new NotFoundError({ key: "meetings.notFound" });
-  assertCan(ctx, "issue:view", { workspaceId, projectId: row.meeting.projectId });
-  return row;
+  assertCan(ctx, "issue:view", { workspaceId, projectId: row.projectId });
+  return { meeting: { ...row.meeting, projectId: row.projectId }, projectKey: row.projectKey };
 }
 
 /**
@@ -28,7 +40,7 @@ export async function meetingById(ctx: Ctx, workspaceId: string, meetingId: stri
  * (`assertCanArchiveMeeting`); any further edit rule (reschedule, defect R8)
  * belongs here, so every write path tightens together.
  */
-export function assertCanEditMeeting(ctx: Ctx, workspaceId: string, meeting: Pick<MeetingRow, "projectId">): void {
+export function assertCanEditMeeting(ctx: Ctx, workspaceId: string, meeting: Pick<ProjectMeetingRow, "projectId">): void {
   assertCan(ctx, "issue:edit", { workspaceId, projectId: meeting.projectId });
 }
 
@@ -38,7 +50,7 @@ export function assertNotArchived(meeting: Pick<MeetingRow, "archivedAt">): void
 }
 
 /** Archive/restore: only the creator, a project lead, or a workspace owner (implicit lead). */
-export function assertCanArchiveMeeting(ctx: Ctx, workspaceId: string, meeting: MeetingRow): void {
+export function assertCanArchiveMeeting(ctx: Ctx, workspaceId: string, meeting: ProjectMeetingRow): void {
   if (meeting.createdBy === ctx.userId || isProjectLead(ctx, workspaceId, meeting.projectId)) return;
   // Same not-found/forbidden split as assertCan for non-members.
   assertCan(ctx, "issue:view", { workspaceId, projectId: meeting.projectId });

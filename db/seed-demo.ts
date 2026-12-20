@@ -1206,6 +1206,7 @@ async function seedAcmeMeeting(): Promise<void> {
     .insert(meetings)
     .values({
       id: meetingId,
+      workspaceId: workspace,
       projectId: seedId("project:ACME"),
       agendaPageId,
       title: "Checkout weekly",

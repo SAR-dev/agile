@@ -142,7 +142,7 @@ async function activeAttendees(meeting: ReminderMeeting): Promise<string[]> {
  */
 export async function scanMeetingReminders(at: Date = now()): Promise<{ notified: number }> {
   const soon = await db
-    .select({ meeting: meetings, projectKey: P.key, workspaceId: P.workspaceId })
+    .select({ meeting: meetings, projectKey: P.key, workspaceId: P.workspaceId, projectId: P.id })
     .from(meetings)
     .innerJoin(P, eq(meetings.projectId, P.id))
     .where(
@@ -159,7 +159,7 @@ export async function scanMeetingReminders(at: Date = now()): Promise<{ notified
   // is a superset; the per-attendee local check below decides who is due.
   const utcDay = at.toISOString().slice(0, 10);
   const allDay = await db
-    .select({ meeting: meetings, projectKey: P.key, workspaceId: P.workspaceId })
+    .select({ meeting: meetings, projectKey: P.key, workspaceId: P.workspaceId, projectId: P.id })
     .from(meetings)
     .innerJoin(P, eq(meetings.projectId, P.id))
     .where(
@@ -175,13 +175,13 @@ export async function scanMeetingReminders(at: Date = now()): Promise<{ notified
 
   let notified = 0;
   for (const row of soon) {
-    const meeting: ReminderMeeting = { ...row.meeting, workspaceId: row.workspaceId, projectKey: row.projectKey };
+    const meeting: ReminderMeeting = { ...row.meeting, projectId: row.projectId, workspaceId: row.workspaceId, projectKey: row.projectKey };
     for (const userId of await activeAttendees(meeting)) {
       if (await remindOnce(meeting, userId)) notified += 1;
     }
   }
   for (const row of allDay) {
-    const meeting: ReminderMeeting = { ...row.meeting, workspaceId: row.workspaceId, projectKey: row.projectKey };
+    const meeting: ReminderMeeting = { ...row.meeting, projectId: row.projectId, workspaceId: row.workspaceId, projectKey: row.projectKey };
     for (const userId of await activeAttendees(meeting)) {
       const timeZone = await getUserTimeZone(userId).catch(() => "UTC");
       const local = localDayAndHour(at, timeZone);

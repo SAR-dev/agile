@@ -68,6 +68,37 @@ describe("can() role matrix", () => {
   });
 });
 
+describe("can() meeting actions", () => {
+  const MEETING_ACTIONS: Action[] = ["meeting:view", "meeting:edit"];
+
+  it("allows members and owners to view and edit meetings", () => {
+    for (const userId of [MEMBER, OWNER]) {
+      for (const action of MEETING_ACTIONS) expect(can(ctxFor(userId), action, resource), `${userId}/${action}`).toBe(true);
+    }
+  });
+
+  it("answers a non-member with not found and denies the check", () => {
+    for (const action of MEETING_ACTIONS) {
+      expect(can(ctxFor(OTHER), action, resource)).toBe(false);
+      expect(() => assertCan(ctxFor(OTHER), action, resource)).toThrow(NotFoundError);
+    }
+  });
+
+  it("lets a read-scoped API token view but not edit; a write token does both", () => {
+    const token = (apiScopes: ("read" | "write")[]): Ctx => ({
+      ...ctxFor(MEMBER),
+      apiTokenId: "55555555-5555-4555-8555-555555555555",
+      apiWorkspaceId: WORKSPACE,
+      apiScopes,
+    });
+    expect(can(token(["read"]), "meeting:view", resource)).toBe(true);
+    expect(can(token(["read"]), "meeting:edit", resource)).toBe(false);
+    expect(can(token(["write"]), "meeting:view", resource)).toBe(true);
+    expect(can(token(["write"]), "meeting:edit", resource)).toBe(true);
+    expect(can(token([]), "meeting:view", resource)).toBe(false);
+  });
+});
+
 describe("can() space access", () => {
   const withSpace: Resource = { workspaceId: WORKSPACE, space: { defaultAccess: "view", memberAccess: "edit" } };
 

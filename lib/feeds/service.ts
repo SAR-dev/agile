@@ -138,7 +138,7 @@ export async function buildFeedEvents(ctx: Ctx, todayISO: string): Promise<Calen
   const meetingRows = await db
     .select({
       id: meetingsTable.id,
-      projectId: meetingsTable.projectId,
+      projectId: P.id,
       workspaceId: P.workspaceId,
       projectKey: P.key,
       title: meetingsTable.title,
