@@ -1,37 +1,42 @@
 "use client";
 
-import { CornerUpLeft, FileImage, FileText, Link2, Pencil, Trash2 } from "lucide-react";
+import { FileImage, FileText, Link2, Pencil, Trash2 } from "lucide-react";
 import Image from "next/image";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
 import { deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
+import { CommentActions, type CommentMenuItem } from "@/components/comments/comment-actions";
+import { CommentComposerFrame } from "@/components/comments/comment-composer-frame";
+import { CHIP, ReactionChip, ReactionEmojiPicker } from "@/components/comments/comment-reactions";
+import { CommentReplyList } from "@/components/comments/comment-reply-list";
+import { CommentRow } from "@/components/comments/comment-row";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
-import { UserAvatar } from "@/components/ui/avatar";
 import { ProcessingStatus } from "@/components/uploads/processing-status";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import { commentDocFromText, hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";
-import { formatDateTime } from "@/lib/format/date";
 import { DEFAULT_REACTION_EMOJIS } from "@/lib/projects/reaction-emojis";
 import { cn } from "@/lib/utils";
 import { CommentBody } from "./comment-body";
 import { CommentComposer } from "./comment-composer";
 import { CommentEditor } from "./comment-editor";
 import { useCommentMutation } from "./comment-mutation-context";
-import { DeleteConfirm, InlineError, ReactionChip, ReactionEmojiPicker, SmallButton, ToolButton } from "./comment-primitives";
+import { DeleteConfirm, InlineError, SmallButton } from "./comment-primitives";
 import type { MentionMember } from "./mention-popover";
 
 export type { CommentAttachment, CommentData, CommentReaction, CommentReply } from "@/lib/comments/types";
 
 import type { CommentAttachment, CommentData } from "@/lib/comments/types";
 
-const TOOLBAR =
-  "absolute top-2 right-2 flex gap-0.5 rounded-md border border-border bg-card p-0.5 shadow-sm md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:focus-within:opacity-100";
-
 type CommentItemProps = {
   comment: CommentData;
+  /** Replies render through the same component: compact, no reply button, no nested replies. */
+  variant?: "root" | "reply";
+  /** Used to decide who can edit or delete each reply. Without it (demo mode) replies are editable. */
+  viewerId?: string;
+  canModerate?: boolean;
   workspaceId?: string;
   issueKey?: string;
   /** Real issue id for uploads while editing (inline images). */
@@ -56,9 +61,6 @@ type CommentItemProps = {
   highlightCommentId?: string | null;
   className?: string;
 };
-
-const CHIP =
-  "inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30";
 
 /**
  * File chips under a comment. Images open in a lightbox (arrows move between this
@@ -118,6 +120,9 @@ function CommentFiles({ files, className }: { files: CommentAttachment[]; classN
 /** Slack-style comment row: author, body, one level of replies and a keyboard-reachable toolbar. */
 function CommentItem({
   comment,
+  variant = "root",
+  viewerId,
+  canModerate = false,
   workspaceId,
   issueKey,
   issueId,
@@ -139,7 +144,6 @@ function CommentItem({
 }: CommentItemProps) {
   const t = useTranslations("issues");
   const terr = useTranslations("errors");
-  const locale = useLocale();
   const mutation = useCommentMutation();
   const [body, setBody] = React.useState(comment.body);
   const [bodyJson, setBodyJson] = React.useState<Record<string, unknown> | undefined>(comment.bodyJson);
@@ -299,52 +303,30 @@ function CommentItem({
     }
   };
 
+  const rootFiles = comment.attachments?.filter((file) => !inlineIds.has(file.id)) ?? [];
+  const menu: CommentMenuItem[] = [];
+  if (canEdit) menu.push({ id: "edit", label: t("editComment"), icon: Pencil, onSelect: startEdit });
+  menu.push({ id: "link", label: t("copyCommentLink"), icon: Link2, onSelect: () => void copyLink() });
+  if (canDelete) menu.push({ id: "delete", label: t("deleteComment"), icon: Trash2, onSelect: () => setConfirmOpen(true), danger: true });
+
+  const loadedReplies = comment.replies ?? [];
+  const totalReplies = comment.replyCount ?? loadedReplies.length;
+  const visibleReplies = repliesExpanded ? loadedReplies : loadedReplies.slice(-2);
+
   return (
-    <article
-      id={`comment-${comment.id}`}
-      data-slot="comment-item"
-      className={cn(
-        "group relative flex scroll-mt-20 gap-2 rounded-md border-b border-border py-3 last:border-b-0 target:ring-2 target:ring-ring/40",
-        comment.id === highlightCommentId && "ring-2 ring-ring/40",
-        className,
-      )}
-    >
-      <UserAvatar id={comment.author.id} name={comment.author.name} src={comment.author.avatarUrl} />
-      <div className="min-w-0 flex-1">
-        <div className={cn("flex flex-wrap items-baseline gap-x-2", !isDeleted && "max-md:min-h-8 max-md:pr-32")}>
-          <span className="text-sm font-semibold">{comment.author.name}</span>
-          <span className="text-xs text-muted-foreground">{formatDateTime(comment.createdAt, locale)}</span>
-          {isEdited ? <span className="text-xs text-muted-foreground">{t("editedMarker")}</span> : null}
-          {isDeleted ? <span className="text-xs text-muted-foreground">{t("deletedMarker")}</span> : null}
-        </div>
-        {isDeleted ? (
-          <p className="mt-1 text-sm text-muted-foreground italic">{t("commentDeleted")}</p>
-        ) : (
+    <>
+      <CommentRow
+        id={comment.id}
+        variant={variant}
+        author={comment.author}
+        createdAt={comment.createdAt}
+        editedLabel={isEdited ? t("editedMarker") : null}
+        deletedText={isDeleted ? t(variant === "root" ? "commentDeleted" : "replyDeleted") : null}
+        highlighted={comment.id === highlightCommentId}
+        className={className}
+        extras={
           <>
-            {editOpen && editDoc ? (
-              <div className="mt-1 flex flex-col gap-1.5 rounded-lg border border-border p-1.5">
-                <CommentEditor
-                  initialDoc={editDoc}
-                  placeholder={t("leaveComment")}
-                  ariaLabel={t("editComment")}
-                  disabled={busy}
-                  autoFocus
-                  onDocChange={setEditDoc}
-                  onSubmitShortcut={() => void saveEdit()}
-                  onUploadImage={uploadEditImage}
-                />
-                <InlineError message={error} />
-                <div className="flex justify-end gap-1">
-                  <SmallButton label={t("cancel")} disabled={busy} onClick={cancelEdit} />
-                  <SmallButton label={t("save")} primary disabled={busy || !hasCommentContent(editDoc)} onClick={() => void saveEdit()} />
-                </div>
-              </div>
-            ) : (
-              <CommentBody doc={bodyJson} text={body} onImageClick={openInlineImage} />
-            )}
-            {comment.attachments?.filter((file) => !inlineIds.has(file.id))?.length ? (
-              <CommentFiles files={comment.attachments.filter((file) => !inlineIds.has(file.id))} className="mt-2" />
-            ) : null}
+            {rootFiles.length ? <CommentFiles files={rootFiles} className="mt-2" /> : null}
             {comment.reactions?.length ? (
               <div className="mt-2 flex flex-wrap gap-1">
                 {comment.reactions.map((reaction) => (
@@ -352,123 +334,96 @@ function CommentItem({
                 ))}
               </div>
             ) : null}
-            {replyOpen ? (
-              <div className="mt-2">
-                <CommentComposer
-                  compact
-                  workspaceId={workspaceId}
-                  issueKey={issueKey}
-                  issueId={issueId}
-                  members={members}
-                  parentId={comment.id}
-                  autoFocus
-                  placeholder={t("writeReplyPlaceholder")}
-                  onSubmit={(value) => {
-                    onReply?.(value);
-                    setReplyOpen(false);
-                  }}
-                  onSuccess={(node) => {
-                    setReplyOpen(false);
-                    if (node) onReplyCreated?.(comment.id, node);
-                  }}
-                  onCancel={() => setReplyOpen(false)}
-                />
-              </div>
-            ) : null}
           </>
+        }
+        actions={
+          <CommentActions
+            onReply={variant === "root" ? () => setReplyOpen(!replyOpen) : undefined}
+            react={<ReactionEmojiPicker emojis={reactionEmojis} disabled={busy} onReact={(emoji) => void react(emoji)} />}
+            menu={menu}
+          />
+        }
+        composer={
+          replyOpen ? (
+            <CommentComposer
+              compact
+              workspaceId={workspaceId}
+              issueKey={issueKey}
+              issueId={issueId}
+              members={members}
+              parentId={comment.id}
+              autoFocus
+              placeholder={t("writeReplyPlaceholder")}
+              onSubmit={(value) => {
+                onReply?.(value);
+                setReplyOpen(false);
+              }}
+              onSuccess={(node) => {
+                setReplyOpen(false);
+                if (node) onReplyCreated?.(comment.id, node);
+              }}
+              onCancel={() => setReplyOpen(false)}
+            />
+          ) : null
+        }
+        replies={
+          variant === "root" && loadedReplies.length ? (
+            <CommentReplyList
+              total={totalReplies}
+              loaded={loadedReplies.length}
+              expanded={repliesExpanded}
+              hasOlder={Boolean(comment.repliesNextCursor)}
+              loading={repliesLoading}
+              onToggle={() => onToggleReplies?.(comment.id)}
+              onLoadOlder={() => onLoadOlderReplies?.(comment.id)}
+            >
+              {visibleReplies.map((reply) => {
+                const mine = viewerId ? reply.author.id === viewerId : true;
+                return (
+                  <CommentItem
+                    key={reply.id}
+                    variant="reply"
+                    comment={reply}
+                    workspaceId={workspaceId}
+                    issueKey={issueKey}
+                    issueId={issueId}
+                    members={members}
+                    canEdit={mine}
+                    canDelete={mine || canModerate}
+                    reactionEmojis={reactionEmojis}
+                    highlightCommentId={highlightCommentId}
+                    onReact={onReact}
+                    onEdit={onEdit}
+                    onDelete={onDelete}
+                  />
+                );
+              })}
+            </CommentReplyList>
+          ) : null
+        }
+      >
+        {editOpen && editDoc ? (
+          <CommentComposerFrame compact>
+            <CommentEditor
+              initialDoc={editDoc}
+              placeholder={t("leaveComment")}
+              ariaLabel={t("editComment")}
+              disabled={busy}
+              autoFocus
+              onDocChange={setEditDoc}
+              onSubmitShortcut={() => void saveEdit()}
+              onUploadImage={uploadEditImage}
+            />
+            <InlineError message={error} />
+            <div className="flex justify-end gap-1">
+              <SmallButton label={t("cancel")} disabled={busy} onClick={cancelEdit} />
+              <SmallButton label={t("save")} primary disabled={busy || !hasCommentContent(editDoc)} onClick={() => void saveEdit()} />
+            </div>
+          </CommentComposerFrame>
+        ) : (
+          <CommentBody doc={bodyJson} text={body} onImageClick={openInlineImage} />
         )}
-        {comment.replies?.length ? (
-          <div className="mt-3 flex flex-col gap-2 border-l border-border pl-3">
-            {(() => {
-              const loaded = comment.replies;
-              const total = comment.replyCount ?? loaded.length;
-              const visible = repliesExpanded ? loaded : loaded.slice(-2);
-              const hiddenCount = total - visible.length;
-              const hasOlder = Boolean(comment.repliesNextCursor);
-              const linkClass = "text-xs text-primary underline-offset-2 hover:underline disabled:opacity-60";
-              const showControls = (hiddenCount > 0 && !repliesExpanded) || (repliesExpanded && (hasOlder || loaded.length > 2));
-              return (
-                <>
-                  {showControls ? (
-                    <div className="flex items-center gap-3">
-                      {hiddenCount > 0 && !repliesExpanded ? (
-                        <button
-                          type="button"
-                          disabled={repliesLoading}
-                          aria-busy={repliesLoading || undefined}
-                          aria-expanded={false}
-                          className={linkClass}
-                          onClick={() => onToggleReplies?.(comment.id)}
-                        >
-                          {t("viewAllReplies", { count: total })}
-                        </button>
-                      ) : null}
-                      {repliesExpanded && hasOlder ? (
-                        <button
-                          type="button"
-                          disabled={repliesLoading}
-                          aria-busy={repliesLoading || undefined}
-                          className={linkClass}
-                          onClick={() => onLoadOlderReplies?.(comment.id)}
-                        >
-                          {t("showOlderReplies")}
-                        </button>
-                      ) : null}
-                      {repliesExpanded && loaded.length > 2 ? (
-                        <button type="button" aria-expanded className={linkClass} onClick={() => onToggleReplies?.(comment.id)}>
-                          {t("showFewerReplies")}
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {visible.map((reply) => {
-                    const gone = Boolean(reply.deleted || reply.deletedAt);
-                    return (
-                      <div
-                        key={reply.id}
-                        id={`comment-${reply.id}`}
-                        data-slot="comment-reply"
-                        className={cn("flex scroll-mt-20 gap-2 rounded-md", reply.id === highlightCommentId && "ring-2 ring-ring/40")}
-                      >
-                        <UserAvatar id={reply.author.id} name={reply.author.name} src={reply.author.avatarUrl} className="size-5" />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-baseline gap-2">
-                            <span className="text-xs font-semibold">{reply.author.name}</span>
-                            <span className="text-xs text-muted-foreground">{formatDateTime(reply.createdAt, locale)}</span>
-                            {reply.edited || reply.editedAt ? (
-                              <span className="text-xs text-muted-foreground">{t("editedMarker")}</span>
-                            ) : null}
-                          </div>
-                          {gone ? (
-                            <p className="text-sm text-muted-foreground italic">{t("replyDeleted")}</p>
-                          ) : (
-                            <CommentBody doc={reply.bodyJson} text={reply.body} onImageClick={openInlineImage} />
-                          )}
-                          {reply.attachments?.filter((file) => !inlineImageAttachmentIds(reply.bodyJson).has(file.id))?.length ? (
-                            <CommentFiles
-                              files={reply.attachments.filter((file) => !inlineImageAttachmentIds(reply.bodyJson).has(file.id))}
-                              className="mt-1.5"
-                            />
-                          ) : null}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </>
-              );
-            })()}
-          </div>
-        ) : null}
-      </div>
-      {!isDeleted ? (
-        <div data-slot="comment-toolbar" className={TOOLBAR}>
-          <ToolButton label={t("replyToComment")} icon={CornerUpLeft} onClick={() => setReplyOpen(!replyOpen)} />
-          {canEdit ? <ToolButton label={t("editComment")} icon={Pencil} onClick={startEdit} /> : null}
-          <ReactionEmojiPicker emojis={reactionEmojis} disabled={busy} onReact={(emoji) => void react(emoji)} />
-          <ToolButton label={t("copyCommentLink")} icon={Link2} onClick={() => void copyLink()} />
-          {canDelete ? <ToolButton label={t("deleteComment")} icon={Trash2} onClick={() => setConfirmOpen(true)} danger /> : null}
-        </div>
-      ) : null}
+      </CommentRow>
       {allImageItems.length > 0 ? (
         <Lightbox
           items={allImageItems}
@@ -479,7 +434,7 @@ function CommentItem({
         />
       ) : null}
       <DeleteConfirm open={confirmOpen} onOpenChange={setConfirmOpen} busy={busy} onConfirm={() => void remove()} />
-    </article>
+    </>
   );
 }
 

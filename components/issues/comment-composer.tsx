@@ -7,6 +7,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
 import { createCommentAction } from "@/app/actions/comments";
+import { CommentComposerFrame } from "@/components/comments/comment-composer-frame";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
@@ -17,7 +18,6 @@ import { hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson }
 import { commentDataFrom } from "@/lib/comments/to-data";
 import type { CommentData } from "@/lib/comments/types";
 import type { EditorJson } from "@/lib/editor/validate-content";
-import { cn } from "@/lib/utils";
 import { CommentEditor, type MentionRange } from "./comment-editor";
 import { CHIP, InlineError, ToolButton } from "./comment-primitives";
 import { type MentionMember, MentionPopover } from "./mention-popover";
@@ -251,10 +251,7 @@ function CommentComposer({
     }
   };
   return (
-    <div
-      data-slot="comment-composer"
-      className={cn("flex flex-col gap-2 rounded-lg border border-border bg-card", compact ? "p-1.5" : "p-2", className)}
-    >
+    <CommentComposerFrame compact={compact} className={className}>
       <CommentEditor
         key={resetNonce}
         placeholder={placeholderText}
@@ -330,7 +327,7 @@ function CommentComposer({
           {parentId ? t("reply") : t("comment")}
         </Button>
       </div>
-    </div>
+    </CommentComposerFrame>
   );
 }
 

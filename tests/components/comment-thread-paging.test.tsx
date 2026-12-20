@@ -155,7 +155,7 @@ describe("CommentThread paging", () => {
     renderThread({ comments: [focused], focus: { rootId: "root-1", commentId: "reply-0" } });
     expect(await screen.findByText("focused reply")).toBeTruthy();
     expect(scrollIntoView).toHaveBeenCalled();
-    expect(document.getElementById("comment-reply-0")?.className).toContain("ring-2");
+    expect(document.getElementById("comment-reply-0")?.getAttribute("data-highlighted")).toBe("true");
     expect(listRepliesPageAction).not.toHaveBeenCalled();
   });
 

@@ -1,56 +1,74 @@
 "use client";
 
-import { Check, Send, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
+import { Check, Link2, Pencil, Trash2 } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { addPageCommentAction, deletePageCommentAction, resolvePageCommentAction } from "@/app/actions/wiki-comments";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { UserAvatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Input, Textarea } from "@/components/ui/input";
-import { formatDate } from "@/lib/format/date";
-import { cn } from "@/lib/utils";
+  addPageCommentAction,
+  deletePageCommentAction,
+  resolvePageCommentAction,
+  updatePageCommentAction,
+} from "@/app/actions/wiki-comments";
+import { CommentActions, type CommentMenuItem } from "@/components/comments/comment-actions";
+import { CommentEmpty } from "@/components/comments/comment-empty";
+import { CommentReplyList } from "@/components/comments/comment-reply-list";
+import { CommentRow } from "@/components/comments/comment-row";
+import { CommentBody } from "@/components/issues/comment-body";
+import { DeleteConfirm } from "@/components/issues/comment-primitives";
+import type { MentionMember } from "@/components/issues/mention-popover";
+import { WikiCommentComposer } from "@/components/wiki/page-comment-composer";
+import { commentDocFromText } from "@/lib/comments/rich-text";
+import type { EditorJson } from "@/lib/editor/validate-content";
 import type { PageCommentView } from "@/lib/wiki/types";
-export function WikiPageCommentThread({
-  comment,
-  workspaceId,
-  spaceKey,
-  pageId,
-  currentUserId,
-  canManage,
-  depth = 0,
-}: {
+
+type RowProps = {
   comment: PageCommentView;
   workspaceId: string;
   spaceKey: string;
   pageId: string;
   currentUserId: string;
   canManage: boolean;
-  depth?: number;
-}) {
+  members?: MentionMember[];
+  variant?: "root" | "reply";
+};
+
+/** Replies are one level; anything deeper (old data) is flattened into the same list. */
+function flattenReplies(comment: PageCommentView): PageCommentView[] {
+  return comment.replies.flatMap((reply) => [reply, ...flattenReplies(reply)]);
+}
+
+function hasDoc(doc: Record<string, unknown> | null | undefined): doc is EditorJson {
+  return Boolean(doc && doc.type === "doc" && Array.isArray(doc.content) && doc.content.length > 0);
+}
+
+/** One wiki comment, rendered through the shared kit. Root rows own the reply list and reply composer. */
+export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) {
+  const { comment, workspaceId, spaceKey, pageId, currentUserId, canManage, members = [] } = props;
   const router = useRouter();
+  const focusId = useSearchParams().get("comment");
   const t = useTranslations("wikiPage");
   const tw = useTranslations("wiki");
+  const ti = useTranslations("issues");
   const terr = useTranslations("errors");
-  const locale = useLocale();
-  const [replyDraft, setReplyDraft] = React.useState("");
+  const root = variant === "root";
+  const replies = React.useMemo(() => (root ? flattenReplies(comment) : []), [root, comment]);
+  const containsFocus = Boolean(focusId && replies.some((reply) => reply.id === focusId));
   const [replyOpen, setReplyOpen] = React.useState(false);
+  const [editOpen, setEditOpen] = React.useState(false);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [showThread, setShowThread] = React.useState(containsFocus);
+  const [repliesExpanded, setRepliesExpanded] = React.useState(containsFocus);
   const [busy, setBusy] = React.useState(false);
   const own = comment.authorId === currentUserId;
   const modifiable = own || canManage;
+  const resolved = root && comment.resolved;
+
+  // A permalink to this comment (or to a reply hidden in a collapsed thread) scrolls it into view.
+  React.useEffect(() => {
+    if (focusId === comment.id) document.getElementById(`comment-${comment.id}`)?.scrollIntoView({ block: "center" });
+  }, [focusId, comment.id]);
 
   const run = async (action: () => Promise<{ ok: boolean; error?: { message: string } }>, message: string): Promise<boolean> => {
     if (busy) return false;
@@ -72,132 +90,155 @@ export function WikiPageCommentThread({
     }
   };
 
+  const submitReply = async (bodyText: string, bodyJson: EditorJson): Promise<string | null> => {
+    const result = await addPageCommentAction({ workspaceId, spaceKey, pageId, parentCommentId: comment.id, bodyText, bodyJson });
+    if (!result.ok) return result.error?.fields?.body ?? result.error?.message ?? terr("internal");
+    toast.success(t("replyAdded"));
+    setReplyOpen(false);
+    router.refresh();
+    return null;
+  };
+
+  const submitEdit = async (bodyText: string, bodyJson: EditorJson): Promise<string | null> => {
+    const result = await updatePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id, bodyText, bodyJson });
+    if (!result.ok) return result.error?.fields?.body ?? result.error?.message ?? terr("internal");
+    toast.success(ti("commentUpdated"));
+    setEditOpen(false);
+    router.refresh();
+    return null;
+  };
+
+  const copyLink = async () => {
+    try {
+      const url = `${window.location.origin}${window.location.pathname}?comment=${comment.id}#comment-${comment.id}`;
+      await navigator.clipboard.writeText(url);
+      toast.success(ti("commentLinkCopied"));
+    } catch {
+      toast.error(terr("unexpected"));
+    }
+  };
+
+  const menu: CommentMenuItem[] = [];
+  if (own) menu.push({ id: "edit", label: ti("editComment"), icon: Pencil, onSelect: () => setEditOpen(true) });
+  menu.push({ id: "link", label: ti("copyCommentLink"), icon: Link2, onSelect: () => void copyLink() });
+  if (root && modifiable) {
+    menu.push({
+      id: "resolve",
+      label: comment.resolved ? tw("reopen") : tw("resolve"),
+      icon: Check,
+      disabled: busy,
+      onSelect: () =>
+        void run(
+          () => resolvePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id, resolved: !comment.resolved }),
+          comment.resolved ? t("threadReopened") : t("threadResolved"),
+        ),
+    });
+  }
+  if (modifiable) menu.push({ id: "delete", label: ti("deleteComment"), icon: Trash2, danger: true, onSelect: () => setConfirmOpen(true) });
+
+  const threadVisible = !resolved || showThread;
+  const visibleReplies = repliesExpanded ? replies : replies.slice(-2);
+  const editDoc = hasDoc(comment.bodyJson) ? comment.bodyJson : commentDocFromText(comment.bodyText);
+
   return (
-    <div
-      className={cn(
-        "flex gap-2.5",
-        depth === 0 ? "rounded-lg border border-border bg-card p-3" : "mt-3 border-l-2 border-border pl-3",
-        depth === 0 && comment.resolved && "bg-muted/40",
-      )}
-    >
-      <UserAvatar id={comment.authorId} name={comment.author} src={comment.authorAvatarUrl} className="size-7 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
-          {comment.author}
-          <span className="text-xs font-normal text-muted-foreground">
-            {formatDate(comment.createdAt, locale)}
-            {comment.editedAt ? t("editedSuffix") : ""}
-          </span>
-          {comment.resolved && comment.parentCommentId === null ? (
-            <span className="text-xs text-muted-foreground">{t("resolvedSuffix")}</span>
-          ) : null}
-        </p>
-        {comment.anchor ? (
-          <p className="mt-1 border-l-2 border-primary pl-2 text-xs text-muted-foreground italic">“{comment.anchor.quote}”</p>
-        ) : null}
-        <p className="mt-0.5 text-sm break-words whitespace-pre-wrap">{comment.bodyText}</p>
-        <div className="mt-1.5 -ml-2 flex flex-wrap items-center gap-0.5 text-xs">
-          {depth === 0 && !replyOpen ? (
-            <Button type="button" variant="ghost" size="sm" className="px-2 text-xs" onClick={() => setReplyOpen(true)}>
-              {tw("replyPlaceholder")}
-            </Button>
-          ) : null}
-          {comment.parentCommentId === null && modifiable ? (
-            <Button
+    <>
+      <CommentRow
+        id={comment.id}
+        variant={variant}
+        author={{ id: comment.authorId, name: comment.author, avatarUrl: comment.authorAvatarUrl }}
+        createdAt={comment.createdAt}
+        editedLabel={comment.editedAt ? ti("editedMarker") : null}
+        resolvedLabel={resolved ? tw("resolved") : null}
+        quote={comment.anchor?.quote ?? null}
+        highlighted={focusId === comment.id}
+        muted={resolved}
+        extras={
+          resolved && replies.length > 0 ? (
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              className="px-2 text-xs"
-              onClick={() =>
-                run(
-                  () => resolvePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id, resolved: !comment.resolved }),
-                  comment.resolved ? t("threadReopened") : t("threadResolved"),
-                )
-              }
+              aria-expanded={showThread}
+              className="mt-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+              onClick={() => setShowThread(!showThread)}
             >
-              <Check className="size-3" /> {comment.resolved ? tw("reopen") : tw("resolve")}
-            </Button>
-          ) : null}
-          {modifiable ? (
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button type="button" variant="ghost" size="sm" disabled={busy} className="px-2 text-xs text-muted-foreground">
-                  <Trash2 className="size-3" /> {t("delete")}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{t("deleteCommentTitle")}</AlertDialogTitle>
-                  <AlertDialogDescription>{t("deleteCommentBody")}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel disabled={busy}>{t("cancel")}</AlertDialogCancel>
-                  <AlertDialogAction
-                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(() => deletePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id }), t("commentDeleted"))
-                    }
-                  >
-                    {t("delete")}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          ) : null}
-        </div>
-
-        {depth === 0 && replyOpen ? (
-          <form
-            className="mt-2 flex items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const body = replyDraft.trim();
-              if (!body) return;
-              void run(
-                () => addPageCommentAction({ workspaceId, spaceKey, pageId, parentCommentId: comment.id, bodyText: body }),
-                t("replyAdded"),
-              ).then((saved) => {
-                if (saved) {
-                  setReplyDraft("");
-                  setReplyOpen(false);
-                }
-              });
-            }}
-          >
-            <Input
-              aria-label={tw("replyAria")}
-              placeholder={tw("replyPlaceholder")}
-              value={replyDraft}
-              disabled={busy}
-              onChange={(event) => setReplyDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && !replyDraft) setReplyOpen(false);
-              }}
-              className="h-8"
+              {showThread ? t("hideThread") : t("showThread", { count: replies.length })}
+            </button>
+          ) : null
+        }
+        actions={
+          editOpen ? null : (
+            <CommentActions onReply={root && threadVisible && !replyOpen ? () => setReplyOpen(true) : undefined} menu={menu} />
+          )
+        }
+        composer={
+          root && threadVisible && replyOpen ? (
+            <WikiCommentComposer
+              compact
               autoFocus
+              resetOnSubmit
+              workspaceId={workspaceId}
+              members={members}
+              placeholder={ti("writeReplyPlaceholder")}
+              ariaLabel={ti("writeReplyAria")}
+              submitLabel={ti("reply")}
+              onSubmit={submitReply}
+              onCancel={() => setReplyOpen(false)}
             />
-            <Button type="submit" size="icon-sm" variant="secondary" aria-label={tw("sendReply")} disabled={busy || !replyDraft.trim()}>
-              <Send className="size-4" />
-            </Button>
-          </form>
-        ) : null}
-
-        {comment.replies.map((reply) => (
-          <WikiPageCommentThread
-            key={reply.id}
-            comment={reply}
+          ) : null
+        }
+        replies={
+          root && threadVisible && replies.length > 0 ? (
+            <CommentReplyList
+              total={replies.length}
+              loaded={replies.length}
+              expanded={repliesExpanded}
+              hasOlder={false}
+              onToggle={() => setRepliesExpanded(!repliesExpanded)}
+            >
+              {visibleReplies.map((reply) => (
+                <WikiPageCommentThread
+                  key={reply.id}
+                  variant="reply"
+                  comment={{ ...reply, replies: [] }}
+                  workspaceId={workspaceId}
+                  spaceKey={spaceKey}
+                  pageId={pageId}
+                  currentUserId={currentUserId}
+                  canManage={canManage}
+                  members={members}
+                />
+              ))}
+            </CommentReplyList>
+          ) : null
+        }
+      >
+        {editOpen ? (
+          <WikiCommentComposer
+            compact
+            autoFocus
             workspaceId={workspaceId}
-            spaceKey={spaceKey}
-            pageId={pageId}
-            currentUserId={currentUserId}
-            canManage={canManage}
-            depth={depth + 1}
+            members={members}
+            initialDoc={editDoc}
+            placeholder={ti("leaveComment")}
+            ariaLabel={ti("editComment")}
+            submitLabel={ti("save")}
+            onSubmit={submitEdit}
+            onCancel={() => setEditOpen(false)}
           />
-        ))}
-      </div>
-    </div>
+        ) : (
+          <CommentBody doc={comment.bodyJson} text={comment.bodyText} />
+        )}
+      </CommentRow>
+      <DeleteConfirm
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        busy={busy}
+        onConfirm={() =>
+          void run(() => deletePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id }), t("commentDeleted")).then(() =>
+            setConfirmOpen(false),
+          )
+        }
+      />
+    </>
   );
 }
 
@@ -208,10 +249,7 @@ export function WikiPageCommentsSection({
   pageId,
   currentUserId,
   canManage,
-  draft,
-  onDraftChange,
-  onSubmit,
-  posting = false,
+  members = [],
 }: {
   comments: PageCommentView[];
   workspaceId: string;
@@ -219,45 +257,55 @@ export function WikiPageCommentsSection({
   pageId: string;
   currentUserId: string;
   canManage: boolean;
-  draft: string;
-  onDraftChange: (value: string) => void;
-  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
-  posting?: boolean;
+  members?: MentionMember[];
 }) {
+  const router = useRouter();
   const t = useTranslations("wikiPage");
   const ti = useTranslations("issues");
+  const terr = useTranslations("errors");
+  // Roots newest-first, like issue comments; replies stay oldest-first inside each thread.
+  const roots = React.useMemo(() => [...comments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [comments]);
+
+  const post = async (bodyText: string, bodyJson: EditorJson): Promise<string | null> => {
+    const result = await addPageCommentAction({ workspaceId, spaceKey, pageId, bodyText, bodyJson });
+    if (!result.ok) return result.error?.fields?.body ?? result.error?.message ?? terr("internal");
+    toast.success(ti("commentAdded"));
+    router.refresh();
+    return null;
+  };
+
   return (
     <section id="comments" className="flex flex-col gap-3">
       <h2 className="flex items-baseline gap-2 text-base font-semibold">
         {ti("comments")}
         {comments.length > 0 ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{comments.length}</span> : null}
       </h2>
-      {comments.map((comment) => (
-        <WikiPageCommentThread
-          key={comment.id}
-          comment={comment}
-          workspaceId={workspaceId}
-          spaceKey={spaceKey}
-          pageId={pageId}
-          currentUserId={currentUserId}
-          canManage={canManage}
-        />
-      ))}
-      {comments.length === 0 ? <EmptyState title={t("noComments")} /> : null}
-      <form className="flex flex-col gap-2" onSubmit={onSubmit}>
-        <Textarea
-          aria-label={ti("writeCommentAria")}
-          placeholder={t("writeCommentPlaceholder")}
-          value={draft}
-          disabled={posting}
-          onChange={(event) => onDraftChange(event.target.value)}
-        />
-        <div className="flex justify-end">
-          <Button type="submit" disabled={posting || !draft.trim()}>
-            {ti("comment")}
-          </Button>
+      <WikiCommentComposer
+        resetOnSubmit
+        workspaceId={workspaceId}
+        members={members}
+        placeholder={t("writeCommentPlaceholder")}
+        ariaLabel={ti("writeCommentAria")}
+        submitLabel={ti("comment")}
+        onSubmit={post}
+      />
+      {roots.length === 0 ? <CommentEmpty title={t("noComments")} /> : null}
+      {roots.length > 0 ? (
+        <div className="flex flex-col">
+          {roots.map((comment) => (
+            <WikiPageCommentThread
+              key={comment.id}
+              comment={comment}
+              workspaceId={workspaceId}
+              spaceKey={spaceKey}
+              pageId={pageId}
+              currentUserId={currentUserId}
+              canManage={canManage}
+              members={members}
+            />
+          ))}
         </div>
-      </form>
+      ) : null}
     </section>
   );
 }

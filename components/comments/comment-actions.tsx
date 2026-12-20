@@ -1,0 +1,88 @@
+"use client";
+
+import { CornerUpLeft, type LucideIcon, MoreHorizontal } from "lucide-react";
+import { useTranslations } from "next-intl";
+import type * as React from "react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+
+/** Quiet text action: muted, no border, 44px touch target on small screens. */
+export const ACTION_BUTTON =
+  "h-6 px-2 text-xs font-normal text-muted-foreground hover:bg-transparent hover:text-foreground max-md:min-h-11 max-md:min-w-11";
+
+export type CommentMenuItem = {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  onSelect: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+};
+
+/**
+ * The single action line under a comment: Reply, React (slot) and a "more" menu.
+ * Visible at low contrast on desktop, full on hover or keyboard focus, always full on touch.
+ * The parent row must be `group/comment`.
+ */
+export function CommentActions({
+  onReply,
+  react,
+  menu = [],
+  className,
+}: {
+  onReply?: () => void;
+  /** A `ReactionEmojiPicker` (or anything that renders a quiet action). */
+  react?: React.ReactNode;
+  menu?: CommentMenuItem[];
+  className?: string;
+}) {
+  const t = useTranslations("issues");
+  if (!onReply && !react && menu.length === 0) return null;
+  const normal = menu.filter((item) => !item.danger);
+  const danger = menu.filter((item) => item.danger);
+  return (
+    <div
+      data-slot="comment-toolbar"
+      className={cn(
+        "-ml-2 mt-1 flex flex-wrap items-center gap-0.5 transition-opacity md:opacity-60 md:group-hover/comment:opacity-100 md:group-focus-within/comment:opacity-100 md:focus-within:opacity-100",
+        className,
+      )}
+    >
+      {onReply ? (
+        <Button type="button" variant="ghost" size="sm" aria-label={t("replyToComment")} className={ACTION_BUTTON} onClick={onReply}>
+          <CornerUpLeft className="size-3.5" /> {t("reply")}
+        </Button>
+      ) : null}
+      {react}
+      {menu.length > 0 ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" aria-label={t("moreActions")} className={ACTION_BUTTON}>
+              <MoreHorizontal className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {normal.map((item) => (
+              <DropdownMenuItem key={item.id} disabled={item.disabled} onSelect={item.onSelect}>
+                <item.icon className="size-4" /> {item.label}
+              </DropdownMenuItem>
+            ))}
+            {normal.length > 0 && danger.length > 0 ? <DropdownMenuSeparator /> : null}
+            {danger.map((item) => (
+              <DropdownMenuItem key={item.id} variant="destructive" disabled={item.disabled} onSelect={item.onSelect}>
+                <item.icon className="size-4" /> {item.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </div>
+  );
+}
