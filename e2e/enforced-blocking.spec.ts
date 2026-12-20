@@ -39,18 +39,15 @@ test("enforced blocking: Done is refused behind open blockers; a lead can hand-c
   try {
     await gotoReady(page, `/w/demo/issues/${key}`);
     // Link: this issue is blocked by the probe blocker.
-    await page
-      .getByRole("button", { name: /^Link( issue)?$/ })
-      .first()
-      .click();
-    const dialog = page.getByRole("dialog", { name: "Link issue" });
-    await dialog.getByLabel("Search issues").fill(blockerTitle);
-    await dialog.getByLabel("Relation").click();
-    await page.getByRole("option", { name: "is blocked by" }).click();
-    const target = page.getByRole("option").filter({ hasText: blockerTitle }).first();
+    await page.getByRole("button", { name: "Linked issues" }).click();
+    const form = page.locator('[data-slot="link-issue-form"]');
+    await form.getByLabel("Search issues").fill(blockerTitle);
+    await form.getByLabel("Relation").click();
+    await page.getByRole("option", { name: "is blocked by", exact: true }).click();
+    const target = form.getByRole("option").filter({ hasText: blockerTitle }).first();
     await target.waitFor();
     await target.click();
-    await dialog.getByRole("button", { name: "Link issue" }).click();
+    await form.getByRole("button", { name: "Link issue" }).click();
     await expect(page.getByText("Issues linked")).toBeVisible();
 
     // Moving to Done opens the blocked dialog instead of moving; Cancel keeps To do.

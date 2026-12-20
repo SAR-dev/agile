@@ -30,14 +30,15 @@ async function publishNewPage(page: Page, title: string, marker: string): Promis
 test("page reactions toggle with counts, views show in the meta line, and Print opens the print view", async ({ page }) => {
   await gotoReady(page, WELCOME_PAGE);
 
-  const react = page.getByRole("button", { name: "React with 👍" });
-  await expect(react).toBeVisible();
-  const before = Number.parseInt(((await react.textContent()) ?? "").replace(/\D/g, "") || "0", 10);
-  await react.click();
+  // Only existing reactions show as pills; everything else comes from the React picker.
+  const region = page.getByRole("region", { name: "Reactions" });
+  await region.getByRole("button", { name: "React", exact: true }).click();
+  await page.locator('[data-slot="popover-content"]').getByRole("button", { name: "React with 👍" }).click();
+  const react = region.getByRole("button", { name: "React with 👍" });
   await expect(react).toHaveAttribute("aria-pressed", "true");
-  await expect(react).toContainText(String(before + 1));
+  await expect(react).toContainText("1");
   await react.click();
-  await expect(react).toHaveAttribute("aria-pressed", "false");
+  await expect(react).toHaveCount(0);
 
   await expect(page.getByText(/\d+ views?/)).toBeVisible();
 
@@ -120,14 +121,10 @@ test("uploading an attachment to a wiki page lists it, persists across reload, a
   const viewUrl = await publishNewPage(page, `Page files ${stamp}`, `files probe ${stamp}`);
   const name = `notes-${stamp}.txt`;
 
-  // The attachments meta row is a section labelled by its heading.
-  const attachmentRow = page.locator("section", { has: page.getByRole("heading", { name: "Attachments" }) });
-  await expect(attachmentRow.getByRole("heading", { name: "Attachments" })).toBeVisible();
-  await attachmentRow.locator('input[type="file"]').setInputFiles({
-    name,
-    mimeType: "text/plain",
-    buffer: Buffer.from("hello wiki"),
-  });
+  // Attachments is a folded section: open it and hand the file to its add control.
+  await page.getByRole("button", { name: "Attachments" }).click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Add attachment" }).click()]);
+  await chooser.setFiles({ name, mimeType: "text/plain", buffer: Buffer.from("hello wiki") });
   await expect(page.getByText(`${name} attached`)).toBeVisible();
   await expect(page.getByRole("link", { name: `Download ${name}` })).toBeVisible();
 
@@ -185,11 +182,11 @@ test("Related issues links an issue from the picker, and the page downloads as M
   const viewUrl = await publishNewPage(page, title, marker);
 
   // Add an issue without entering the editor.
-  const related = page.locator("section", { has: page.getByRole("heading", { name: "Related issues" }) });
-  await related.getByRole("button", { name: "Add" }).click();
-  const picker = page.getByRole("dialog", { name: "Insert issue" });
-  await picker.getByLabel("Search issues by key or title").fill("DEMO-2");
-  await picker.getByRole("button").filter({ hasText: "Set up the demo workspace" }).click();
+  await page.getByRole("button", { name: "Related issues" }).click();
+  const related = page.locator('[data-slot="collapsible-section"]', { hasText: "Related issues" });
+  const search = page.locator('[data-slot="inline-issue-search"]');
+  await search.getByRole("textbox").fill("DEMO-2");
+  await search.getByRole("button").filter({ hasText: "Set up the demo workspace" }).click();
   await expect(page.getByText(/Linked DEMO-2/)).toBeVisible({ timeout: 10_000 });
   await expect(related.getByText("DEMO-2").first()).toBeVisible();
 
