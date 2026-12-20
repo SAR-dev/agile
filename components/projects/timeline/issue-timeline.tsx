@@ -170,7 +170,7 @@ export function IssueTimeline({ ws, workspaceId, timeline, initialZoom = "month"
               })}
             </div>
             <div data-timeline-today className="absolute top-0 bottom-0 z-[1] w-px bg-primary/70" style={{ left: todayOffset * ppd }}>
-              <span className="absolute top-0.5 left-1 rounded bg-primary px-1 text-[9px] leading-4 text-primary-foreground">
+              <span className="absolute top-0.5 left-1 rounded bg-primary px-1 whitespace-nowrap text-[9px] leading-4 text-primary-foreground">
                 {t("today")}
               </span>
             </div>
