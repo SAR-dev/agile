@@ -134,11 +134,12 @@ function useOverflowEdges<T extends HTMLElement>() {
       });
     update();
     element.addEventListener("scroll", update, { passive: true });
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
+    // jsdom (tests) has no ResizeObserver; the scroll listener still covers it there.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(element);
     return () => {
       element.removeEventListener("scroll", update);
-      observer.disconnect();
+      observer?.disconnect();
     };
   }, []);
   return { ref, edges };
