@@ -78,6 +78,8 @@ type PageViewClientProps = {
   labels: string[];
   attachments: PageAttachment[];
   comments: PageCommentView[];
+  /** Cursor for the earlier root comments, when the first page was not the last. */
+  commentsNextCursor?: string | null;
   currentUserId: string;
 };
 
@@ -116,6 +118,7 @@ export function PageViewClient(props: PageViewClientProps) {
     labels,
     attachments,
     comments,
+    commentsNextCursor,
     currentUserId,
   } = props;
   const router = useRouter();
@@ -441,6 +444,7 @@ export function PageViewClient(props: PageViewClientProps) {
 
           <WikiPageCommentsSection
             comments={comments}
+            nextCursor={commentsNextCursor}
             workspaceId={workspaceId}
             spaceKey={spaceKey}
             pageId={pageId}

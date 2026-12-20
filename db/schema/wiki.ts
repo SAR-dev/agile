@@ -240,6 +240,22 @@ export const pageComments = pgTable(
   (t) => [index("page_comments_page_created_idx").on(t.pageId, t.createdAt).where(sql`${t.deletedAt} is null`)],
 );
 
+/** Emoji reactions on page comments (mirrors `comment_reactions` for issue comments). */
+export const pageCommentReactions = pgTable(
+  "page_comment_reactions",
+  {
+    commentId: uuid("comment_id")
+      .notNull()
+      .references(() => pageComments.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    emoji: text("emoji").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.commentId, t.userId, t.emoji] }), index("page_comment_reactions_user_idx").on(t.userId)],
+);
+
 export const pageIssueRefs = pgTable(
   "page_issue_refs",
   {

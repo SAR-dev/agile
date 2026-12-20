@@ -1,9 +1,9 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { users } from "@/db/schema/identity";
 import { mentions } from "@/db/schema/notifications";
-import { pageComments, pagePermissions, spaceMembers } from "@/db/schema/wiki";
+import { pageCommentReactions, pageComments, pagePermissions, spaceMembers } from "@/db/schema/wiki";
 import { memberships } from "@/db/schema/workspaces";
 import { diffMentions, parseMentions } from "@/lib/comments/mentions";
 import { one } from "@/lib/db/one";
@@ -14,7 +14,7 @@ import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import type { PageCommentInput } from "./schemas";
 import { loadSpace, pageAccessOf, pageWithSpace, spaceByKey } from "./shared";
-import type { PageCommentView } from "./types";
+import type { PageCommentPage, PageCommentView } from "./types";
 import { pageWatcherIds } from "./watch";
 
 type PageCommentRow = {
@@ -64,6 +64,7 @@ function toCommentView(row: PageCommentRow): PageCommentView {
     resolved: row.resolvedAt !== null,
     createdAt: row.createdAt.toISOString(),
     editedAt: row.editedAt?.toISOString() ?? null,
+    reactions: [],
     replies: [],
   };
 }
@@ -80,19 +81,21 @@ async function pageCommentInPage(pageId: string, commentId: string) {
   return row;
 }
 
-export const PAGE_COMMENT_LIMIT = 500;
+export const PAGE_COMMENTS_PAGE_SIZE = 20;
 
-async function fetchPageComments(pageId: string): Promise<PageCommentRow[]> {
-  // Latest-N window: fetch newest first bounded, then present ascending
-  // for tree assembly (was: every comment row incl. bodyJson, unbounded).
-  const rows = await db
-    .select(commentRowFields())
-    .from(pageComments)
-    .innerJoin(users, eq(users.id, pageComments.authorId))
-    .where(and(eq(pageComments.pageId, pageId), isNull(pageComments.deletedAt)))
-    .orderBy(desc(pageComments.createdAt))
-    .limit(PAGE_COMMENT_LIMIT);
-  return rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+/** Keyset cursor for the root list: the last row's (created_at, id), newest-first. */
+function encodeCommentCursor(cursor: { createdAt: Date; id: string }): string {
+  return Buffer.from(JSON.stringify({ c: cursor.createdAt.toISOString(), i: cursor.id })).toString("base64url");
+}
+
+const CURSOR_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function decodeCommentCursor(raw: string): { c: string; i: string } | null {
+  try {
+    const value = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as { c?: unknown; i?: unknown };
+    return typeof value.c === "string" && typeof value.i === "string" && CURSOR_UUID.test(value.i) ? { c: value.c, i: value.i } : null;
+  } catch {
+    return null;
+  }
 }
 
 async function singlePageComment(commentId: string): Promise<PageCommentView | null> {
@@ -105,19 +108,96 @@ async function singlePageComment(commentId: string): Promise<PageCommentView | n
   return row ? toCommentView(row) : null;
 }
 
-export async function listPageComments(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<PageCommentView[]> {
+/**
+ * One page of a page's root comments, newest first. Replies of the loaded roots come with them,
+ * oldest first. `nextCursor` pages the earlier roots on demand.
+ */
+export async function listPageComments(
+  ctx: Ctx,
+  workspaceId: string,
+  spaceKey: string,
+  pageId: string,
+  opts: { cursor?: string | null; limit?: number } = {},
+): Promise<PageCommentPage> {
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
-  const rows = await fetchPageComments(page.id);
-  const nodes = new Map(rows.map((row) => [row.id, toCommentView(row)]));
+  const limit = Math.min(Math.max(Math.trunc(opts.limit ?? PAGE_COMMENTS_PAGE_SIZE), 1), 100);
+  const after = opts.cursor ? decodeCommentCursor(opts.cursor) : null;
+  const rows = await db
+    .select(commentRowFields())
+    .from(pageComments)
+    .innerJoin(users, eq(users.id, pageComments.authorId))
+    .where(
+      and(
+        eq(pageComments.pageId, page.id),
+        isNull(pageComments.parentCommentId),
+        isNull(pageComments.deletedAt),
+        after ? sql`(${pageComments.createdAt}, ${pageComments.id}) < (${after.c}::timestamptz, ${after.i}::uuid)` : undefined,
+      ),
+    )
+    .orderBy(desc(pageComments.createdAt), desc(pageComments.id))
+    .limit(limit + 1);
+  const hasMore = rows.length > limit;
+  const rootRows = hasMore ? rows.slice(0, limit) : rows;
+  const rootIds = rootRows.map((row) => row.id);
+  const replyRows =
+    rootIds.length > 0
+      ? await db
+          .select(commentRowFields())
+          .from(pageComments)
+          .innerJoin(users, eq(users.id, pageComments.authorId))
+          .where(and(inArray(pageComments.parentCommentId, rootIds), isNull(pageComments.deletedAt)))
+          .orderBy(asc(pageComments.createdAt), asc(pageComments.id))
+      : [];
+
+  const nodes = new Map([...rootRows, ...replyRows].map((row) => [row.id, toCommentView(row)]));
   const roots: PageCommentView[] = [];
-  for (const row of rows) {
+  for (const row of rootRows) {
     const node = nodes.get(row.id);
-    if (!node) continue;
-    const parent = row.parentCommentId ? nodes.get(row.parentCommentId) : undefined;
-    if (parent && parent.parentCommentId === null) parent.replies.push(node);
-    else roots.push(node);
+    if (node) roots.push(node);
   }
-  return roots;
+  const repliesByParent = new Map<string, PageCommentView[]>();
+  for (const row of replyRows) {
+    const node = row.parentCommentId ? nodes.get(row.id) : undefined;
+    if (!node || !row.parentCommentId) continue;
+    const list = repliesByParent.get(row.parentCommentId) ?? [];
+    list.push(node);
+    repliesByParent.set(row.parentCommentId, list);
+  }
+  for (const root of roots) root.replies = repliesByParent.get(root.id) ?? [];
+
+  const reactions = await loadPageCommentReactions([...nodes.keys()], ctx.userId);
+  for (const [commentId, list] of reactions) {
+    const node = nodes.get(commentId);
+    if (node) node.reactions = list;
+  }
+  const last = rootRows.at(-1);
+  return { roots, nextCursor: hasMore && last ? encodeCommentCursor({ createdAt: last.createdAt, id: last.id }) : null };
+}
+
+/** Reaction chips per comment: counts plus whether the viewer reacted, ordered by count then emoji. */
+async function loadPageCommentReactions(
+  commentIds: readonly string[],
+  viewerId: string,
+): Promise<Map<string, { emoji: string; count: number; reacted?: boolean }[]>> {
+  const out = new Map<string, { emoji: string; count: number; reacted?: boolean }[]>();
+  if (commentIds.length === 0) return out;
+  const rows = await db
+    .select({ commentId: pageCommentReactions.commentId, emoji: pageCommentReactions.emoji, userId: pageCommentReactions.userId })
+    .from(pageCommentReactions)
+    .where(inArray(pageCommentReactions.commentId, [...commentIds]));
+  for (const row of rows) {
+    const list = out.get(row.commentId) ?? [];
+    const existing = list.find((reaction) => reaction.emoji === row.emoji);
+    if (existing) {
+      existing.count += 1;
+      if (row.userId === viewerId) existing.reacted = true;
+    } else {
+      list.push({ emoji: row.emoji, count: 1, reacted: row.userId === viewerId ? true : undefined });
+    }
+    out.set(row.commentId, list);
+  }
+  for (const list of out.values()) list.sort((a, b) => b.count - a.count || a.emoji.localeCompare(b.emoji));
+  return out;
 }
 
 type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -351,4 +431,25 @@ export async function resolvePageComment(
     .update(pageComments)
     .set({ resolvedAt: resolved ? now() : null, resolvedBy: resolved ? ctx.userId : null })
     .where(eq(pageComments.id, commentId));
+}
+
+/** Add or remove the viewer's emoji reaction on one comment (same access as reading it). */
+export async function togglePageCommentReaction(
+  ctx: Ctx,
+  workspaceId: string,
+  spaceKey: string,
+  pageId: string,
+  commentId: string,
+  emoji: string,
+): Promise<void> {
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
+  await pageCommentInPage(page.id, commentId);
+  const key = and(
+    eq(pageCommentReactions.commentId, commentId),
+    eq(pageCommentReactions.userId, ctx.userId),
+    eq(pageCommentReactions.emoji, emoji),
+  );
+  const existing = await db.select({ emoji: pageCommentReactions.emoji }).from(pageCommentReactions).where(key).limit(1);
+  if (existing.length > 0) await db.delete(pageCommentReactions).where(key);
+  else await db.insert(pageCommentReactions).values({ commentId, userId: ctx.userId, emoji }).onConflictDoNothing();
 }
