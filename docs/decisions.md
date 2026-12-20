@@ -86,7 +86,7 @@ The decisions are grouped by area: product scope, the installable app, applicati
 
 ## Wiki redesign: Phase 0 audit (baseline `6bfc3f1`)
 
-Findings recorded before the Confluence-style redesign (`docs/wiki-redesign-plan.md`); Phase 1c builds on them.
+Findings recorded before the wiki redesign; later phases build on them.
 
 - **The "1 Issue" dev badge on `/edit` was a real SSR error, not noise.** `@vidstack/react` reads `window.requestAnimationFrame` while its module evaluates. The editor route imported it statically through the audio and video node views (and the screen recorder), so the server render threw and React fell back to client rendering ("Switched to client rendering because the server rendering errored"). The player blocks are now loaded with `next/dynamic` and `ssr: false`; they only ever render inside the browser-created editor. `useEditor` also sets `immediatelyRender: false` explicitly, which is the behaviour Next already forced, so the dev console warning disappears.
 - **There is no delete, trash or restore-from-trash flow today.** Nothing in the app writes `pages.deletedAt`; it is only read as a filter (`pageInSpace`, `listTree`, search, counts, the review queue). The only lifecycle verbs are `archivePage` and `restorePage`, which set and clear `archivedAt` on the single page (page:edit is enough). Phase 1c therefore adds delete, trash, restore and purge rather than changing existing ones.
@@ -98,7 +98,7 @@ Findings recorded before the Confluence-style redesign (`docs/wiki-redesign-plan
 
 ## Wiki redesign: how the page tree reaches the shell (decision, Phase 0)
 
-Decided for Phase 1a of `docs/wiki-redesign-plan.md`. Based on reading `components/shell/*`, `app/w/[ws]/layout.tsx` and the Next.js 16.5.0 docs (`parallel-routes.md`, `default.md`, `layout.md`); it was not run against a live dev stack.
+Decided for Phase 1a of the wiki redesign. Based on reading `components/shell/*`, `app/w/[ws]/layout.tsx` and the Next.js 16.5.0 docs (`parallel-routes.md`, `default.md`, `layout.md`); it was not run against a live dev stack.
 
 - **Constraint.** `WorkspaceShell` is a client component rendered once by `app/w/[ws]/layout.tsx`. It derives its sidebar from the pathname (`spaceKeyFromPath`, `sidebarFor`), so a nested `wiki/[space]/layout.tsx` cannot hand it props, and layouts do not re-render on navigation. Page-level data reaches the shell only through `ShellContext` (today: `ShellBreadcrumb`) or by the shell fetching it itself (`starredNavAction`, `projectNavAction`).
 - **Decision: context registration (option A).** The wiki layout loads the slim tree once per space visit and renders a small client component that registers it in `ShellContext` in a layout effect (the `ShellBreadcrumb` pattern) and clears it on unmount; the shell renders it in the sidebar. Data comes with the layout's RSC payload, so there is no extra round trip, and the ACL filter runs server-side with the request context. `refreshWorkspacePages()` (`revalidatePath("/w", "layout")`) re-renders the layout, which re-registers fresh data after a tree mutation. On a full page load the server HTML has no tree (effects do not run on the server), so the sidebar shows a skeleton until hydration.
