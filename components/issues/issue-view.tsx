@@ -6,8 +6,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { type MouseEvent as ReactMouseEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { runCustomActionAction } from "@/app/actions/automations";
+import { listActivityPageAction } from "@/app/actions/issue-activity";
 import { toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
 import { CollapsibleSection, CollapsibleSectionGroup } from "@/components/disclosure/collapsible-section";
+import type { LoadOlderActivity } from "@/components/issues/activity-log";
 import type { CommentData } from "@/components/issues/comment-item";
 import { activityFrom } from "@/components/issues/issue-activity";
 import { IssueAttachmentsSection } from "@/components/issues/issue-attachments-section";
@@ -29,6 +31,7 @@ import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/types";
 import { createBranchCommand } from "@/lib/issues/branch-name";
+import { EVENT_WINDOW } from "@/lib/issues/event-refs";
 import type { IssueDetail } from "@/lib/issues/types";
 import type { WorklogView } from "@/lib/issues/worklogs";
 import { formatIssueKey } from "@/lib/utils";
@@ -133,6 +136,13 @@ export function IssueView({
   // The section group owns what is shown; only the checklist needs to know it is open (to focus its add field).
   const [checklistOpen, setChecklistOpen] = useState(issue.checklist.length > 0);
   const events = activityFrom(issue.events, people, locale, t, te);
+  // A full window means older history may exist; the Activity tab pages it in from the server.
+  const hasMoreEvents = issue.events.length >= EVENT_WINDOW;
+  const loadOlderEvents: LoadOlderActivity = async (before) => {
+    const result = await listActivityPageAction({ workspaceId, key, before });
+    if (!result.ok) throw new Error(result.error.message);
+    return { events: activityFrom(result.data.events, people, locale, t, te), hasMore: result.data.hasMore };
+  };
 
   const done = (result: ActionResult<unknown>, message: string) => {
     if (!result.ok) return toast.error(result.error.message);
@@ -207,25 +217,21 @@ export function IssueView({
         branchCommand={branchCommand}
       />
 
-      {/* Narrow screens: the fields people reach for most sit under the title. */}
-      <div className="lg:hidden">
-        <IssueFieldsClient
-          workspaceId={workspaceId}
-          issue={issue}
-          people={people}
-          statuses={statuses}
-          types={types}
-          fields={fields}
-          releases={(releases ?? []).filter((row) => row.state !== "archived" || row.id === issue.releaseId)}
-          components={components}
-          sprints={sprints}
-          labels={labels}
-          parents={parents}
-          canOverrideBlocked={canOverrideBlocked}
-          compact
-        />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
+      {/* One mount: the fields and the main column share a grid (see IssueFieldsClient). */}
+      <IssueFieldsClient
+        workspaceId={workspaceId}
+        issue={issue}
+        people={people}
+        statuses={statuses}
+        types={types}
+        fields={fields}
+        releases={(releases ?? []).filter((row) => row.state !== "archived" || row.id === issue.releaseId)}
+        components={components}
+        sprints={sprints}
+        labels={labels}
+        parents={parents}
+        canOverrideBlocked={canOverrideBlocked}
+      >
         {/* biome-ignore lint/a11y/noStaticElementInteractions: a file drop target, not a control */}
         <div
           className="relative flex min-w-0 flex-col gap-5"
@@ -328,23 +334,11 @@ export function IssueView({
             nextCursor={nextCursor}
             focus={focus}
             events={events}
+            hasMoreEvents={hasMoreEvents}
+            loadOlderEvents={loadOlderEvents}
           />
         </div>
-        <IssueFieldsClient
-          workspaceId={workspaceId}
-          issue={issue}
-          people={people}
-          statuses={statuses}
-          types={types}
-          fields={fields}
-          releases={(releases ?? []).filter((row) => row.state !== "archived" || row.id === issue.releaseId)}
-          components={components}
-          sprints={sprints}
-          labels={labels}
-          parents={parents}
-          canOverrideBlocked={canOverrideBlocked}
-        />
-      </div>
+      </IssueFieldsClient>
       {descImageItems.length > 0 ? (
         <Lightbox
           items={descImageItems}

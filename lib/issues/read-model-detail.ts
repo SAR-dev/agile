@@ -1,14 +1,16 @@
-import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issueChecklistItems as CI, issues as I, issueEvents as IE, issueLinks as IK, issueWatchers as IW } from "@/db/schema/issues";
 import { meetingActionItems, meetings as meetingsTable } from "@/db/schema/meetings";
-import { projects as P } from "@/db/schema/projects";
+import { labels as LB, projectComponents as PC, projectReleases as PR, projects as P } from "@/db/schema/projects";
+import { sprints as SP } from "@/db/schema/sprints";
 import { NotFoundError } from "@/lib/errors";
 import { type Ctx, roleIn } from "@/lib/permissions/can";
 import { avatarUrlFor } from "@/lib/profile/avatar";
 import { readCustomValues } from "@/lib/projects/fields";
 import { formatIssueKey } from "@/lib/utils";
+import { EVENT_WINDOW, type EventRefKind, eventRefs } from "./event-refs";
 import { issueByKey } from "./lookup";
 import { toSummaries } from "./read-model-context";
 import type { DetailRow, EventType, IssueDetail, IssueEvent, Tx } from "./types";
@@ -16,9 +18,34 @@ import { DETAIL } from "./types";
 
 /** Issue detail assembly (full page + side sheet share this read path). */
 
-async function eventsFor(issueId: string): Promise<IssueEvent[]> {
-  // Newest-first activity window: very long-lived issues keep growing
-  // history, and the detail view only renders the recent tail.
+const EVENT_PAGE = 100;
+
+/** Names for every record the events point at, in one query per kind, so old events read correctly too. */
+async function namesFor(refs: { kind: EventRefKind; id: string }[]): Promise<Map<string, string>> {
+  const ids = (kind: EventRefKind) => [...new Set(refs.filter((ref) => ref.kind === kind).map((ref) => ref.id))];
+  const [users, sprintRows, releaseRows, componentRows, labelRows, issueRows] = await Promise.all([
+    ids("user").length ? db.select({ id: U.id, name: U.name }).from(U).where(inArray(U.id, ids("user"))) : [],
+    ids("sprint").length ? db.select({ id: SP.id, name: SP.name }).from(SP).where(inArray(SP.id, ids("sprint"))) : [],
+    ids("release").length ? db.select({ id: PR.id, name: PR.name }).from(PR).where(inArray(PR.id, ids("release"))) : [],
+    ids("component").length ? db.select({ id: PC.id, name: PC.name }).from(PC).where(inArray(PC.id, ids("component"))) : [],
+    ids("label").length ? db.select({ id: LB.id, name: LB.name }).from(LB).where(inArray(LB.id, ids("label"))) : [],
+    ids("issue").length
+      ? db
+          .select({ id: I.id, key: P.key, number: I.number })
+          .from(I)
+          .innerJoin(P, eq(I.projectId, P.id))
+          .where(inArray(I.id, ids("issue")))
+      : [],
+  ]);
+  const names = new Map<string, string>();
+  for (const row of [...users, ...sprintRows, ...releaseRows, ...componentRows, ...labelRows]) names.set(row.id, row.name);
+  for (const row of issueRows) names.set(row.id, formatIssueKey(row.key, row.number));
+  return names;
+}
+
+/** Newest-first events, at most `limit`, starting after the event id `before`; `hasMore` says whether older ones exist. */
+async function eventsFor(issueId: string, options: { before?: string; limit?: number } = {}): Promise<{ events: IssueEvent[]; hasMore: boolean }> {
+  const limit = options.limit ?? EVENT_WINDOW;
   const rows = await db
     .select({
       id: IE.id,
@@ -31,16 +58,27 @@ async function eventsFor(issueId: string): Promise<IssueEvent[]> {
     })
     .from(IE)
     .innerJoin(U, eq(IE.actorId, U.id))
-    .where(eq(IE.issueId, issueId))
+    .where(and(eq(IE.issueId, issueId), options.before ? lt(IE.id, Number(options.before)) : undefined))
     .orderBy(desc(IE.id))
-    .limit(200);
-  return rows.map((row) => ({
-    id: String(row.id),
-    actor: { id: row.actorId, name: row.name, avatarUrl: avatarUrlFor({ id: row.actorId, avatarKey: row.avatarKey }) },
-    type: row.type === "field_changed" && row.payload.field === "deleted" ? "deleted" : row.type,
-    payload: row.payload,
-    createdAt: row.createdAt.toISOString(),
-  }));
+    .limit(limit + 1);
+  const page = rows.slice(0, limit);
+  const names = await namesFor(page.flatMap((row) => eventRefs(row.type, row.payload)));
+  const events = page.map((row): IssueEvent => {
+    const resolved: Record<string, string> = {};
+    for (const ref of eventRefs(row.type, row.payload)) {
+      const name = names.get(ref.id);
+      if (name) resolved[ref.id] = name;
+    }
+    return {
+      id: String(row.id),
+      actor: { id: row.actorId, name: row.name, avatarUrl: avatarUrlFor({ id: row.actorId, avatarKey: row.avatarKey }) },
+      type: row.type === "field_changed" && row.payload.field === "deleted" ? "deleted" : row.type,
+      payload: row.payload,
+      createdAt: row.createdAt.toISOString(),
+      names: resolved,
+    };
+  });
+  return { events, hasMore: rows.length > limit };
 }
 
 export async function writeEvent(tx: Tx, issueId: string, actorId: string, type: EventType, payload: Record<string, unknown>) {
@@ -123,7 +161,7 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
     watchers: watchers.map((row) => ({ id: row.id, name: row.name, avatarUrl: avatarUrlFor(row), reason: row.reason })),
     watching: watching.length > 0,
     checklist: checklist.map((row) => ({ id: row.id, label: row.label, done: row.done })),
-    events: await eventsFor(issue.id),
+    events: (await eventsFor(issue.id)).events,
     children: childrenSummaries,
     linked: links.flatMap((link) => {
       const linked = linkedById.get(link.source === issue.id ? link.target : link.source);
@@ -150,5 +188,16 @@ export async function getByKey(ctx: Ctx, workspaceId: string, key: string): Prom
 
 export async function listEvents(ctx: Ctx, workspaceId: string, key: string): Promise<IssueEvent[]> {
   const { issue } = await issueByKey(ctx, workspaceId, key, "issue:view");
-  return eventsFor(issue.id);
+  return (await eventsFor(issue.id)).events;
+}
+
+/** One page of activity older than the event id `before`, for the Activity tab's `Show older`. */
+export async function listEventsPage(
+  ctx: Ctx,
+  workspaceId: string,
+  key: string,
+  before: string,
+): Promise<{ events: IssueEvent[]; hasMore: boolean }> {
+  const { issue } = await issueByKey(ctx, workspaceId, key, "issue:view");
+  return eventsFor(issue.id, { before, limit: EVENT_PAGE });
 }

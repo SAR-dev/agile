@@ -5,7 +5,7 @@ import { AtSign, CircleAlert, GitBranch, GitCommitHorizontal, GitMerge, GitPullR
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { type ActivityEvent, ActivityLog, ActivityLogItem } from "@/components/issues/activity-log";
+import { type ActivityEvent, ActivityLog } from "@/components/issues/activity-log";
 import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } from "@/components/issues/attachments";
 import { AudioBlock } from "@/components/issues/audio-block";
 import { CommentComposer } from "@/components/issues/comment-composer";
@@ -103,10 +103,22 @@ const demoComments: CommentData[] = [
   },
 ];
 
+/** Newest first: a burst of four edits by one person (one grouped entry), then older single entries, then creation. */
 const demoEvents: ActivityEvent[] = [
-  { id: "e1", actor: rafi, action: "created this issue", at: "3 days ago", kind: "created" },
-  { id: "e2", actor: ana, action: "changed status to", detail: "In progress", at: "yesterday", kind: "status" },
-  { id: "e3", actor: kenji, action: "attached", detail: "login-flow.png", at: "2 hours ago", kind: "attachment" },
+  { id: "e1", actor: rafi, at: "2026-12-20T09:44:00Z", action: "changed Status", detail: "To do → In progress" },
+  { id: "e2", actor: rafi, at: "2026-12-20T09:43:00Z", action: "changed Priority", detail: "Medium → High" },
+  { id: "e3", actor: rafi, at: "2026-12-20T09:42:00Z", action: "changed Assignee", detail: "none → Ana" },
+  { id: "e4", actor: rafi, at: "2026-12-20T09:41:00Z", action: "changed Sprint", detail: "none → Sprint 5" },
+  { id: "e5", actor: ana, at: "2026-12-19T15:10:00Z", action: "attached login-flow.png" },
+  { id: "e6", actor: kenji, at: "2026-12-19T11:00:00Z", action: "logged 1h 30m" },
+  { id: "e7", actor: ana, at: "2026-12-18T16:20:00Z", action: "edited the description" },
+  ...Array.from({ length: 10 }, (_, index): ActivityEvent => {
+    const actor = [rafi, ana, kenji][index % 3];
+    const day = String(17 - Math.floor(index / 2)).padStart(2, "0");
+    const hour = index % 2 === 0 ? "14" : "10";
+    return { id: `older-${index}`, actor, at: `2026-12-${day}T${hour}:00:00Z`, action: "changed Estimate", detail: `${index + 1} → ${index + 2}` };
+  }),
+  { id: "e0", actor: rafi, at: "2026-12-07T08:30:00Z", action: "created this issue", standalone: true },
 ];
 
 type PrBadgeState = "open" | "merged" | "checks-failed" | "closed" | "draft";
@@ -468,7 +480,6 @@ export function IssuesShowcaseExtra() {
       </Section>
       <Section title={t("sectionActivity")} group="issues">
         <div className="max-w-2xl">
-          <ActivityLogItem event={demoEvents[0]} />
           <ActivityLog events={demoEvents} />
         </div>
       </Section>

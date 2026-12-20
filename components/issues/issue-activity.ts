@@ -1,6 +1,8 @@
 import type { useTranslations } from "next-intl";
-import type { ActivityEvent } from "@/components/issues/activity-log";
-import { formatDateTime } from "@/lib/format/date";
+import type { ActivityEvent } from "@/components/issues/activity-groups";
+import { formatDate } from "@/lib/format/date";
+import { formatMinutes } from "@/lib/format/duration";
+import { eventField } from "@/lib/issues/event-refs";
 import type { IssueEvent } from "@/lib/issues/types";
 
 type IssuesTranslator = ReturnType<typeof useTranslations<"issues">>;
@@ -16,46 +18,152 @@ const FIELD_LABEL_KEYS = {
   releaseId: "fieldRelease",
   componentId: "fieldComponent",
   parentId: "fieldParent",
+  startDate: "fieldStartDate",
   dueDate: "fieldDueDate",
   project: "fieldProject",
   estimate: "fieldEstimate",
   description: "fieldDescription",
+  rank: "fieldRank",
 } as const;
 type FieldLabelKey = (typeof FIELD_LABEL_KEYS)[keyof typeof FIELD_LABEL_KEYS];
 
-/** A payload value as a person's name, a translated enum word, or "none". */
-function describeValue(value: unknown, people: { id: string; name: string }[], t: IssuesTranslator, te: EnumsTranslator): string {
-  if (value === null || value === undefined || value === "") return t("valueNone");
-  if (typeof value === "string") {
-    const person = people.find((entry) => entry.id === value);
-    if (person) return person.name;
-    // A bare UUID has no name here; never show the raw id in the timeline.
-    if (value.length === 36 && value.includes("-")) return t("valueSomeone");
-    const enumLabels: Record<string, string> = {
-      todo: te("issueStatus.todo"),
-      in_progress: te("issueStatus.in_progress"),
-      done: te("issueStatus.done"),
-      highest: te("priority.highest"),
-      high: te("priority.high"),
-      medium: te("priority.medium"),
-      low: te("priority.low"),
-      lowest: te("priority.lowest"),
-      story: te("issueType.story"),
-      bug: te("issueType.bug"),
-      task: te("issueType.task"),
-      epic: te("issueType.epic"),
-      subtask: te("issueType.subtask"),
-    };
-    const enumLabel = enumLabels[value];
-    if (enumLabel) return enumLabel;
-    const words = value.replaceAll("_", " ");
-    return words.charAt(0).toUpperCase() + words.slice(1);
-  }
-  if (typeof value === "boolean") return value ? t("valueYes") : t("valueNo");
-  return String(value);
+/** A value longer than this is cut, so one edit never fills the timeline. */
+const MAX_VALUE_LENGTH = 60;
+/** Fields whose before/after values mean nothing to a reader. */
+const QUIET_FIELDS = new Set(["rank", "description"]);
+
+type Lookup = {
+  people: { id: string; name: string }[];
+  names: Record<string, string>;
+  locale: string;
+  t: IssuesTranslator;
+  enumLabels: Record<string, string>;
+};
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function enumLabelsFor(te: EnumsTranslator): Record<string, string> {
+  return {
+    todo: te("issueStatus.todo"),
+    in_progress: te("issueStatus.in_progress"),
+    done: te("issueStatus.done"),
+    highest: te("priority.highest"),
+    high: te("priority.high"),
+    medium: te("priority.medium"),
+    low: te("priority.low"),
+    lowest: te("priority.lowest"),
+    story: te("issueType.story"),
+    bug: te("issueType.bug"),
+    task: te("issueType.task"),
+    epic: te("issueType.epic"),
+    subtask: te("issueType.subtask"),
+  };
 }
 
-/** "changed priority from Medium to High", not "field changed". */
+function shorten(text: string): string {
+  return text.length > MAX_VALUE_LENGTH ? `${text.slice(0, MAX_VALUE_LENGTH - 1).trimEnd()}…` : text;
+}
+
+/** A payload value as a name, a translated enum word, a date, or "none". Never a raw id. */
+function describeValue(value: unknown, lookup: Lookup, words = false): string {
+  const { t, people, names, locale, enumLabels } = lookup;
+  if (value === null || value === undefined || value === "") return t("valueNone");
+  if (typeof value === "string") {
+    const known = names[value] ?? people.find((person) => person.id === value)?.name;
+    if (known) return known;
+    // A record that no longer exists has no name to show; never show its id.
+    if (UUID_RE.test(value)) return t("valueUnknown");
+    if (ISO_DATE_RE.test(value)) return formatDate(value, locale);
+    const enumLabel = enumLabels[value];
+    if (enumLabel) return enumLabel;
+    // Status keys (`in_review`) read as words; free text (a title) is left as typed.
+    if (words || /^[a-z]+(_[a-z]+)+$/.test(value)) return capitalize(value.replaceAll("_", " "), locale);
+    return shorten(value);
+  }
+  if (typeof value === "boolean") return value ? t("valueYes") : t("valueNo");
+  if (typeof value === "number") return String(value);
+  if (Array.isArray(value)) return value.length === 0 ? t("valueNone") : shorten(value.map((item) => describeValue(item, lookup, words)).join(", "));
+  return t("valueUnknown");
+}
+
+function capitalize(text: string, locale: string): string {
+  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+}
+
+type Wording = { action: string; detail?: string; standalone?: boolean };
+
+/** One event as `action` + `detail`; the actor's name goes in front when it is rendered. */
+function wordEvent(event: IssueEvent, lookup: Lookup): Wording {
+  const { t, locale } = lookup;
+  const payload = event.payload ?? {};
+  const str = (key: string) => (typeof payload[key] === "string" ? (payload[key] as string) : null);
+
+  switch (event.type) {
+    case "created":
+      return { action: t("activityCreatedIssue"), standalone: true };
+    case "deleted":
+      return { action: payload.to === false ? t("activityRestored") : t("activityDeleted"), standalone: true };
+    case "comment_added":
+      return { action: t("activityCommented") };
+    case "label_added":
+    case "label_removed": {
+      const name = lookup.names[str("labelId") ?? ""];
+      const added = event.type === "label_added";
+      if (name) return { action: t(added ? "activityAddedNamedLabel" : "activityRemovedNamedLabel", { name }) };
+      return { action: t(added ? "activityAddedLabel" : "activityRemovedLabel") };
+    }
+    case "link_added":
+      return { action: t("activityLinked", { key: str("issueKey") ?? t("activityAnIssue") }) };
+    case "link_removed":
+      return { action: t("activityUnlinked", { key: str("issueKey") ?? t("activityAnIssue") }) };
+    case "attachment_added":
+      return { action: t("activityAttached", { name: str("filename") ?? t("activityAFile") }) };
+    case "worklog_added":
+    case "worklog_removed": {
+      const minutes = typeof payload.minutes === "number" ? payload.minutes : null;
+      if (minutes === null) return { action: t("activityUpdated") };
+      const time = formatMinutes(minutes);
+      return { action: t(event.type === "worklog_added" ? "activityWorklogAdded" : "activityWorklogRemoved", { time }) };
+    }
+    case "checklist_changed": {
+      const label = str("label") ?? "";
+      const act = str("action");
+      if (act === "added") return { action: t("activityChecklistAdded", { label }) };
+      if (act === "removed") return { action: t("activityChecklistRemoved", { label }) };
+      if (act === "moved") return { action: t("activityChecklistMoved", { label }) };
+      if (act === "toggled") return { action: payload.done === true ? t("activityChecklistDone", { label }) : t("activityChecklistUndone", { label }) };
+      return { action: t("activityChecklistChanged", { label }) };
+    }
+    case "dev_link_added":
+      return { action: t("activityDevLinkAdded", { label: str("title") ?? t("activityDevLink") }) };
+    case "dev_link_updated":
+      return { action: t("activityDevLinkUpdated", { label: str("title") ?? t("activityDevLink") }) };
+    default:
+      break;
+  }
+
+  const field = eventField(event.type, payload);
+  if (!field) return { action: t("activityUpdated") };
+
+  if (field === "description") return { action: t("activityEditedDescription") };
+  if (field === "triage" && payload.to === false) return { action: t("activityTriaged") };
+
+  const custom = field.startsWith("custom:");
+  const labelKey: FieldLabelKey | undefined = FIELD_LABEL_KEYS[field as keyof typeof FIELD_LABEL_KEYS];
+  const label = custom ? (str("label") ?? field.slice("custom:".length)) : labelKey ? t(labelKey) : field.replaceAll("_", " ");
+  const action = t("activityChangedField", { field: capitalize(label, locale) });
+  if (QUIET_FIELDS.has(field) || !("to" in payload)) return { action };
+  const words = field === "status";
+  const after = describeValue(payload.to, lookup, words);
+  if (!("from" in payload)) return { action, detail: after };
+  return { action, detail: `${describeValue(payload.from, lookup, words)} → ${after}` };
+}
+
+/**
+ * Newest-first issue events as entries a person can read: one short sentence each, names instead
+ * of ids, and no raw event type or "Someone" anywhere.
+ */
 export function activityFrom(
   events: IssueEvent[],
   people: { id: string; name: string }[],
@@ -63,46 +171,9 @@ export function activityFrom(
   t: IssuesTranslator,
   te: EnumsTranslator,
 ): ActivityEvent[] {
+  const enumLabels = enumLabelsFor(te);
   return events.map((event) => {
-    const payload = event.payload ?? {};
-    const issueKey = typeof payload.issueKey === "string" ? payload.issueKey : null;
-    const field = typeof payload.field === "string" ? payload.field : null;
-    const from = "from" in payload ? payload.from : undefined;
-    const to = "to" in payload ? payload.to : undefined;
-
-    let action: string;
-    if (event.type === "link_added") action = t("activityLinked", { key: issueKey ?? t("activityAnIssue") });
-    else if (event.type === "link_removed") action = t("activityUnlinked", { key: issueKey ?? t("activityAnIssue") });
-    else if ((event.type === "field_changed" || event.type === "status_changed") && field) {
-      const labelKey: FieldLabelKey | undefined = FIELD_LABEL_KEYS[field as keyof typeof FIELD_LABEL_KEYS];
-      const label = labelKey ? t(labelKey) : field.replaceAll("_", " ");
-      const before = describeValue(from, people, t, te);
-      const after = describeValue(to, people, t, te);
-      action =
-        from !== undefined && to !== undefined
-          ? t("activityChangedFromTo", { field: label, from: before, to: after })
-          : t("activityChangedField", { field: label });
-    } else if (event.type === "attachment_added" && typeof payload.filename === "string") {
-      action = t("activityAttached", { name: payload.filename });
-    } else if (event.type === "checklist_changed") {
-      const label = typeof payload.label === "string" ? payload.label : "";
-      const act = typeof payload.action === "string" ? payload.action : "";
-      if (act === "added") action = t("activityChecklistAdded", { label });
-      else if (act === "removed") action = t("activityChecklistRemoved", { label });
-      else if (act === "moved") action = t("activityChecklistMoved", { label });
-      else if (act === "toggled")
-        action = payload.done === true ? t("activityChecklistDone", { label }) : t("activityChecklistUndone", { label });
-      else action = t("activityChecklistChanged", { label });
-    } else if (event.type === "dev_link_added")
-      action = t("activityDevLinkAdded", { label: typeof payload.title === "string" ? payload.title : t("activityDevLink") });
-    else if (event.type === "dev_link_updated")
-      action = t("activityDevLinkUpdated", { label: typeof payload.title === "string" ? payload.title : t("activityDevLink") });
-    else if (event.type === "label_added") action = t("activityAddedLabel");
-    else if (event.type === "label_removed") action = t("activityRemovedLabel");
-    else if (event.type === "created") action = t("activityCreatedIssue");
-    else if (event.type === "assigned") action = t("activityChangedAssignee");
-    else action = event.type.replaceAll("_", " ");
-
-    return { id: event.id, actor: event.actor, action, at: formatDateTime(event.createdAt, locale) };
+    const wording = wordEvent(event, { people, names: event.names ?? {}, locale, t, enumLabels });
+    return { id: event.id, actor: event.actor, at: event.createdAt, ...wording };
   });
 }

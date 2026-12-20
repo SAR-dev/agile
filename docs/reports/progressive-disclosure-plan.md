@@ -50,8 +50,8 @@ Adopters render nothing when empty, cap lists at 3, and keep secondary metadata 
 ## Remaining
 
 - **Load on demand.** The issue page still loads every option list up front (members, candidate parents, releases, components, sprints, labels in `lib/issues/view-data.ts`). Fetch each when its picker first opens, with a loading state and the current value kept visible. Likewise, fetch the wiki member list on `@` and page permissions when the permissions dialog opens.
-- **Activity tab.** Redesign the list and its contents, see [Activity tab](#activity-tab).
-- **Issue fields rendered once.** Check that `IssueFieldsClient` is mounted once, not once per breakpoint.
+- **Activity tab.** Built, see [Activity tab](#activity-tab). Only its eye check is open.
+- **Issue fields rendered once.** Done: `IssueFieldsClient` is mounted once and places the primary fields, the main column and the rest with one CSS grid. Only its eye check is open.
 - **Eye check.** Screenshots at 1280px and 390px in English and Japanese, tracked in `docs/ui-checklist.md`.
 
 ## Activity tab

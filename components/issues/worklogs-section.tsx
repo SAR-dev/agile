@@ -21,14 +21,10 @@ import {
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { formatDate, todayISO } from "@/lib/format/date";
+import { formatMinutes } from "@/lib/format/duration";
 import type { WorklogView } from "@/lib/issues/worklogs";
 
-export function formatMinutes(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours === 0) return `${rest}m`;
-  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
-}
+export { formatMinutes };
 
 /** Time logged on the issue: total, entries with per-entry delete, and the inline log-time form. */
 export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspaceId: string; issueKey: string; worklogs: WorklogView[] }) {

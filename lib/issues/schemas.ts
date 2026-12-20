@@ -222,3 +222,6 @@ export const searchIssuesSchema = scope.extend({ query: z.string().max(100).defa
 
 export type CreateIssueInput = z.infer<typeof createIssueSchema>;
 export type UpdateIssueInput = z.infer<typeof updateIssueSchema>;
+
+/** One page of issue activity older than the event with id `before` (event ids are increasing integers). */
+export const listActivityPageSchema = keyScope.extend({ before: z.string().regex(/^\d{1,18}$/) });
