@@ -1,5 +1,9 @@
 import type { StatusCategory } from "@/components/ui/lozenge";
 import type { MonthCalendarDay, MonthCalendarEntry } from "@/components/ui/month-calendar";
+import { isValidISODate, nextISODate } from "@/lib/calendar/model";
+
+// The generic date helpers live in `lib/calendar/model`; they stay importable from here.
+export { daysBetween, isValidISODate, nextISODate, shiftISODate } from "@/lib/calendar/model";
 
 /** One issue or meeting placed on the calendar by its start/due dates. */
 export type CalendarSpanIssue = {
@@ -52,13 +56,6 @@ export function decodeDragPayload(raw: string): CalendarDragPayload | null {
   }
 }
 
-/** `YYYY-MM-DD` that is a real calendar date (rejects `2026-02-31` and `2026-99-99`, which `Date` would turn into NaN or roll over). */
-export function isValidISODate(value: string | null | undefined): value is string {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
-
 export function calendarViewFromParam(value: string | null | undefined): CalendarView {
   return CALENDAR_VIEWS.find((view) => view === value) ?? "month";
 }
@@ -69,25 +66,6 @@ export type CalendarDayEntry = CalendarSpanIssue & {
   continuesBefore: boolean;
   continuesAfter: boolean;
 };
-
-/** Next ISO date after `iso` (UTC arithmetic only — calendar dates have no timezone). */
-export function nextISODate(iso: string): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
-
-/** `iso` moved by `days` (negative moves back). */
-export function shiftISODate(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-/** Whole calendar days from `from` to `to` (to - from). */
-export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-}
 
 /**
  * Expand start-to-due spans into per-day entries clamped to `[from, to]`, with

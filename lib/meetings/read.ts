@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, ilike, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/db/index";
@@ -15,6 +15,7 @@ import { avatarUrlFor } from "@/lib/profile/avatar";
 import { type MeetingProjectTag, type MeetingRow, meetingById } from "./access";
 import type { AgendaState } from "./agenda";
 import { loadAgendaRows, resolveAgendas } from "./agenda";
+import { likePattern } from "./like";
 import type { MeetingAgendaView, MeetingAttendeeView, MeetingDetailView, MeetingKind, MeetingListItemView, MeetingScope } from "./types";
 
 export async function loadAttendees(workspaceId: string, meetingIds: readonly string[]): Promise<Map<string, MeetingAttendeeView[]>> {
@@ -181,13 +182,23 @@ export async function getMeeting(
   };
 }
 
-/** Meetings of the workspace whose day falls inside `[fromIso, toIso]` (calendar windows), archived excluded. */
+/**
+ * Meetings of the workspace whose day falls inside `[fromIso, toIso]` (calendar windows). Archived meetings are left
+ * out unless `includeArchived`. Ordered by day, all-day meetings first, then start time, then title.
+ */
 export async function listMeetingsInRange(
   ctx: Ctx,
   workspaceId: string,
   fromIso: string,
   toIso: string,
-  opts: { projectKey?: string } = {},
+  opts: {
+    /** Project tag filter; an unknown key matches nothing. */
+    projectKey?: string;
+    /** Title search (case-insensitive substring). */
+    query?: string;
+    kind?: MeetingKind;
+    includeArchived?: boolean;
+  } = {},
 ): Promise<MeetingRow[]> {
   assertCan(ctx, "meeting:view", { workspaceId });
   const projectId = opts.projectKey ? await projectIdByKey(workspaceId, opts.projectKey) : undefined;
@@ -200,12 +211,21 @@ export async function listMeetingsInRange(
       and(
         eq(meetings.workspaceId, workspaceId),
         projectId ? eq(meetings.projectId, projectId) : undefined,
-        isNull(meetings.archivedAt),
+        opts.includeArchived ? undefined : isNull(meetings.archivedAt),
         gte(meetings.meetingDate, fromIso),
         sql`${meetings.meetingDate} <= ${toIso}::date`,
+        opts.query ? ilike(meetings.title, likePattern(opts.query)) : undefined,
+        opts.kind ? eq(meetings.kind, opts.kind) : undefined,
       ),
     )
-    .orderBy(asc(meetings.meetingDate), asc(meetings.createdAt));
+    .orderBy(
+      asc(meetings.meetingDate),
+      // All-day meetings (no start time) lead the day, then timed ones by start.
+      asc(sql`(${meetings.startsAt} IS NOT NULL)`),
+      asc(meetings.startsAt),
+      asc(meetings.title),
+      asc(meetings.id),
+    );
 }
 
 /** The id of a workspace's project by key, for the tag filter; null when there is none. No view check: the tag is a filter, not a boundary. */

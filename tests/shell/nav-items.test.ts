@@ -117,11 +117,13 @@ describe("railItems", () => {
     }
   });
 
-  it("puts Reports between Projects and Wiki, active only on the reports section", () => {
+  it("puts Meetings after Projects and Reports between Meetings and Wiki, active only on their sections", () => {
     const ids = railItems(t, workspace, "home", false).map((item) => item.id);
-    expect(ids.indexOf("reports")).toBe(ids.indexOf("projects") + 1);
+    expect(ids.indexOf("meetings")).toBe(ids.indexOf("projects") + 1);
+    expect(ids.indexOf("reports")).toBe(ids.indexOf("meetings") + 1);
     expect(ids.indexOf("wiki")).toBe(ids.indexOf("reports") + 1);
     expect(railItems(t, workspace, "reports", false).find((item) => item.active)?.id).toBe("reports");
+    expect(railItems(t, workspace, "meetings", false).find((item) => item.active)?.id).toBe("meetings");
   });
 
   it("shows the unread dot only on notifications", () => {

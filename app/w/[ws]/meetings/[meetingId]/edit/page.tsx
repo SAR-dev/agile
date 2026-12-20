@@ -31,7 +31,10 @@ export default async function EditMeetingPage({ params }: Props) {
   const canEdit = can(ctx, "meeting:edit", { workspaceId: workspace.id });
   if (!canEdit || meeting.archivedAt) redirect(`/w/${workspace.slug}/meetings/${meeting.id}`);
 
-  const [members, projects] = await Promise.all([workspaceService.listMembers(ctx, ws), projectService.listForWorkspace(ctx, workspace.id)]);
+  const [members, projects] = await Promise.all([
+    workspaceService.listMembers(ctx, ws),
+    projectService.listForWorkspace(ctx, workspace.id),
+  ]);
 
   return (
     <>

@@ -20,11 +20,7 @@ type AssigneeTx = Parameters<typeof validateRefs>[0];
  * Loads a meeting by id inside one workspace. The project is only joined for its key and
  * name: meetings are workspace-level, so access is `meeting:view` with no project passed.
  */
-export async function meetingById(
-  ctx: Ctx,
-  workspaceId: string,
-  meetingId: string,
-): Promise<{ meeting: MeetingRow } & MeetingProjectTag> {
+export async function meetingById(ctx: Ctx, workspaceId: string, meetingId: string): Promise<{ meeting: MeetingRow } & MeetingProjectTag> {
   const [row] = await db
     .select({ meeting: meetings, projectKey: P.key, projectName: P.name })
     .from(meetings)

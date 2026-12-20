@@ -27,6 +27,8 @@ export type MonthCalendarEntry = {
   timeLabel?: string;
   /** Due date already passed while the issue is still open. */
   overdue?: boolean;
+  /** Dimmed chip, for history that stays visible (archived meetings). */
+  muted?: boolean;
 };
 
 const CATEGORY_DOT: Record<StatusCategory, string> = {
@@ -309,6 +311,7 @@ function MonthCalendar({
                     className={cn(
                       "relative z-10 hidden min-h-6 min-w-0 items-center gap-1 truncate rounded px-1 py-0.5 text-left text-[11px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 sm:flex",
                       isContinuation ? "bg-primary-subtle text-primary-strong" : "bg-secondary",
+                      entry.muted && "opacity-60",
                     )}
                   >
                     {entry.projectKey && entry.number != null && !isContinuation ? (

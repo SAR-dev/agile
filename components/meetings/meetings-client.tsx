@@ -131,14 +131,7 @@ export function MeetingsClient({
   const list = (items: MeetingListItemView[]) => (
     <ul className="divide-y divide-border rounded-lg border border-border bg-card" data-slot="meeting-list">
       {items.map((meeting) => (
-        <MeetingRow
-          key={meeting.id}
-          meeting={meeting}
-          href={`${listUrl}/${meeting.id}`}
-          locale={locale}
-          timeZone={timeZone}
-          t={t}
-        />
+        <MeetingRow key={meeting.id} meeting={meeting} href={`${listUrl}/${meeting.id}`} locale={locale} timeZone={timeZone} t={t} />
       ))}
     </ul>
   );

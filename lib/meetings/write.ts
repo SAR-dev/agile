@@ -34,7 +34,9 @@ export async function updateMeeting(
   assertNotArchived(meeting);
   // `undefined` keeps the tag, `null` clears it, a key re-tags (to a project the caller can see).
   const tag =
-    input.projectKey === undefined || input.projectKey === currentKey ? undefined : await resolveProjectTag(ctx, workspaceId, input.projectKey);
+    input.projectKey === undefined || input.projectKey === currentKey
+      ? undefined
+      : await resolveProjectTag(ctx, workspaceId, input.projectKey);
   const projectKey = tag === undefined ? currentKey : (tag?.key ?? null);
   const attendeeIds = input.attendeeIds !== undefined ? await validateAttendees(workspaceId, input.attendeeIds) : null;
   const expected = input.expectedUpdatedAt ? new Date(input.expectedUpdatedAt) : null;

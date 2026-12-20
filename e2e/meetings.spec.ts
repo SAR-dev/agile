@@ -126,3 +126,30 @@ test("meetings: an archived meeting has no edit page", async ({ page }) => {
   await gotoReady(page, `${new URL(meetingUrl).pathname}/edit`);
   await expect(page).toHaveURL(meetingUrl);
 });
+
+test("meetings: the calendar shows a meeting on its day and filters by title", async ({ page }) => {
+  test.setTimeout(240_000);
+  const title = `Calendar sync ${Date.now()}`;
+  await gotoReady(page, "/w/demo/meetings/new");
+  const form = page.locator('[data-slot="meeting-form"]');
+  await form.getByLabel("Title").fill(title);
+  await form.getByLabel("Agenda space").selectOption("DOCS");
+  await form.getByRole("button", { name: "Create meeting" }).click();
+  await expect(page).toHaveURL(/\/w\/demo\/meetings\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+
+  // The list page links to the calendar, which opens on the current month (the form's date defaults to today).
+  await gotoReady(page, "/w/demo/meetings");
+  await page.getByRole("navigation", { name: "Meetings view" }).getByRole("link", { name: "Calendar" }).click();
+  await expect(page).toHaveURL(/\/w\/demo\/meetings\/calendar/);
+  await expect(page.locator('[data-slot="month-calendar"]').getByRole("button", { name: title })).toBeVisible();
+
+  // The agenda lists it too, and the view is part of the URL.
+  await page.getByRole("button", { name: "Agenda" }).click();
+  await expect(page).toHaveURL(/view=agenda/);
+  await expect(page.locator('[data-slot="agenda-calendar"]').getByText(title)).toBeVisible();
+
+  // A search that matches nothing empties the month.
+  await page.getByPlaceholder("Search meetings").fill(`no-such-meeting-${Date.now()}`);
+  await page.getByPlaceholder("Search meetings").press("Enter");
+  await expect(page.getByText("No meetings this month.")).toBeVisible();
+});
