@@ -1724,12 +1724,10 @@
     "noActivity": "アクティビティはまだありません。",
     "issueTitle": "課題タイトル",
     "editTitle": "タイトルを編集: {title}",
-    "noLinkedIssues": "関連する課題はありません",
     "link": "リンク",
     "linkedIssues": "関連する課題",
     "linkIssue": "課題をリンク",
     "removeLinkTo": "{key}へのリンクを削除",
-    "noChildIssues": "子課題はありません",
     "add": "追加",
     "childIssues": "子課題",
     "doneOfTotal": "{done}/{total}完了",
@@ -1819,7 +1817,6 @@
     "attachments": "添付ファイル",
     "dropPasteBrowse": "ドロップ、貼り付け、または選択",
     "uploadedAfterCreate": "課題の作成後にアップロードされます。",
-    "noAttachmentsYet": "添付ファイルはまだありません。",
     "newIssueIn": "{project}に新しい課題",
     "newIssueHint": "作業内容を入力してください。概要欄で Enter を押すと作成します。",
     "creating": "作成中…",
@@ -1862,7 +1859,6 @@
     "logTime": "時間を記録",
     "logTimeHint": "{key}に費やした時間を記録します。",
     "timeSpentTotal": "記録合計 {time}",
-    "noWorklogs": "まだ時間が記録されていません。",
     "worklogMinutes": "分",
     "worklogDate": "日付",
     "worklogComment": "コメント（任意）",
@@ -2084,7 +2080,18 @@
     },
     "activityDevLink": "開発リンク",
     "activityDevLinkAdded": "{label}をリンクしました",
-    "activityDevLinkUpdated": "リンクされた {label}を更新しました"
+    "activityDevLinkUpdated": "リンクされた {label}を更新しました",
+    "watchingCount": "{count}人がウォッチ中",
+    "datesLine": "作成 {created} · 更新 {updated}",
+    "resolvedOn": "解決 {date}",
+    "timeSpentSummary": "記録合計 {time} · {count}件",
+    "addMenu": {
+      "checklist": "チェックリスト項目",
+      "child": "子課題",
+      "link": "関連する課題",
+      "attachment": "添付ファイル",
+      "logTime": "時間を記録"
+    }
   },
   "landing": {
     "metadata": {
@@ -3366,7 +3373,6 @@
     "draftPublished": "下書きをバージョン{version}として公開しました",
     "draftMergedConflict": "競合ブロックを含む形で下書きをマージしました — エディタで解決してください",
     "labels": "ラベル",
-    "noLabels": "ラベルなし",
     "addLabel": "ラベルを追加",
     "add": "追加",
     "newLabel": "新しいラベル",
@@ -3409,7 +3415,13 @@
     "labelActions": "ラベル「{label}」の操作",
     "deleteLabel": "ラベルを削除",
     "deleteLabelTitle": "「{label}」を削除しますか？",
-    "deleteLabelBody": "このスペースのすべてのページから削除されます。元に戻せません。"
+    "deleteLabelBody": "このスペースのすべてのページから削除されます。元に戻せません。",
+    "react": "リアクション",
+    "addMenu": {
+      "label": "ラベル",
+      "relatedIssue": "関連する課題",
+      "attachment": "添付ファイル"
+    }
   },
   "spaceSettings": {
     "title": "スペース設定",
@@ -4411,9 +4423,22 @@
       "calendarFilterAll": "すべて",
       "calendarSpan": "{start} → {end}",
       "calendarOpened": "{id} を開きました",
-      "calendarSingleDay": "{date}"
+      "calendarSingleDay": "{date}",
+      "disclosureKit": "段階的開示キット"
     },
-    "calendarMeetingSample": "スプリント計画"
+    "calendarMeetingSample": "スプリント計画",
+    "disclosureDemo": {
+      "assignee": "担当者",
+      "watching": "{count}人がウォッチ中",
+      "watchers": "ウォッチャー",
+      "item": "関連する課題 {n}",
+      "blocker": "未解決のブロッカー",
+      "addChecklist": "チェックリスト",
+      "addAttachment": "添付ファイル",
+      "checklistRevealed": "チェックリストは追加するとここに表示されます。",
+      "attachmentRevealed": "添付ファイルは追加するとここに表示されます。",
+      "composerPlaceholder": "コメントを追加..."
+    }
   },
   "triage": {
     "title": "トリアージ",
@@ -4775,5 +4800,12 @@
     "pages": "{count} ページ",
     "updated": "{date} 更新",
     "recent": "最近更新されたページ"
+  },
+  "disclosure": {
+    "showAll": "すべて表示（{count}件）",
+    "showFewer": "表示を減らす",
+    "moreCount": "ほか{count}件",
+    "add": "追加",
+    "editNamed": "{label}を編集"
   }
 }

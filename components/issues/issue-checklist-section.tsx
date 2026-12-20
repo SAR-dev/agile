@@ -25,11 +25,14 @@ export function IssueChecklistSection({
   issueKey,
   items: initialItems,
   canEdit,
+  revealed = false,
 }: {
   workspaceId: string;
   issueKey: string;
   items: ChecklistItemView[];
   canEdit: boolean;
+  /** The person chose Add > Checklist item: show the section (and its add field) even while empty. */
+  revealed?: boolean;
 }) {
   const t = useTranslations("issues");
   const tw = useTranslations("sharedUi.checklist");
@@ -66,7 +69,7 @@ export function IssueChecklistSection({
     [items, refresh],
   );
 
-  if (!canEdit && initialItems.length === 0) return null;
+  if (items.length === 0 && !revealed) return null;
 
   const moved = (id: string, direction: "up" | "down") => {
     const index = items.findIndex((item) => item.id === id);
@@ -83,6 +86,7 @@ export function IssueChecklistSection({
       <Checklist
         items={items}
         disabled={!canEdit || busy}
+        focusAdd={revealed && items.length === 0}
         onToggle={
           canEdit
             ? (id, done) =>

@@ -1,11 +1,12 @@
 "use client";
 
-import { Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { setIssueStatusAction, setIssueWatcherAction, updateIssueAction } from "@/app/actions/issues";
 import { createLabelAction } from "@/app/actions/projects";
+import { formatCommentTime } from "@/components/comments/comment-time";
+import { CountPopover } from "@/components/disclosure/count-popover";
 import { type BlockedTransitionBlocker, BlockedTransitionDialog } from "@/components/issues/blocked-transition-dialog";
 import { CustomFieldInput } from "@/components/issues/custom-field-input";
 import { FieldRow } from "@/components/issues/field-row";
@@ -28,7 +29,6 @@ import { type Watcher, WatcherList } from "@/components/issues/watcher-list";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { MultiSelect } from "@/components/ui/multi-select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatDate } from "@/lib/format/date";
 import type { IssueDetail } from "@/lib/issues/types";
 import type { LabelColor } from "@/lib/projects/constants";
@@ -99,7 +99,8 @@ export function IssueFieldsClient({
 
   // Watchers (F2): local mirror for optimistic add/remove while writes are in flight.
   const [localWatchers, setLocalWatchers] = React.useState<Watcher[]>(issue.watchers);
-  const [watcherPickerOpen, setWatcherPickerOpen] = React.useState(false);
+  const [watchersOpen, setWatchersOpen] = React.useState(false);
+  const [watcherPicking, setWatcherPicking] = React.useState(false);
   const [watcherSelection, setWatcherSelection] = React.useState<string[]>([]);
   React.useEffect(() => {
     setLocalWatchers(issue.watchers);
@@ -359,25 +360,18 @@ export function IssueFieldsClient({
         </FieldRow>
       ))}
       <FieldRow label={t("watchers")} busy={pendingFields.has("watchers")} disabled={pendingFields.has("watchers")}>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <WatcherList
-            watchers={localWatchers}
-            disabled={pendingFields.has("watchers")}
-            onRemove={(userId) => void setWatcher(userId, false)}
-          />
-          <Popover
-            open={watcherPickerOpen}
-            onOpenChange={(open) => {
-              setWatcherPickerOpen(open);
-              if (open) setWatcherSelection(localWatchers.map((watcher) => watcher.id));
-            }}
-          >
-            <PopoverTrigger asChild>
-              <Button type="button" variant="secondary" size="sm" className="self-start" disabled={pendingFields.has("watchers")}>
-                <Plus className="size-4" /> {t("addWatcher")}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-72">
+        <CountPopover
+          label={t("watchingCount", { count: localWatchers.length })}
+          ariaLabel={t("watchers")}
+          open={watchersOpen}
+          onOpenChange={(open) => {
+            setWatchersOpen(open);
+            if (!open) setWatcherPicking(false);
+          }}
+          disabled={pendingFields.has("watchers")}
+        >
+          {watcherPicking ? (
+            <>
               <MultiSelect
                 options={people.map((person) => ({ value: person.id, label: person.name }))}
                 values={watcherSelection}
@@ -385,7 +379,7 @@ export function IssueFieldsClient({
                 placeholder={t("addWatcher")}
               />
               <div className="flex items-center justify-end gap-2 pt-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setWatcherPickerOpen(false)}>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setWatcherPicking(false)}>
                   {tc("cancel")}
                 </Button>
                 <Button
@@ -399,25 +393,37 @@ export function IssueFieldsClient({
                     let allOk = true;
                     for (const userId of next) if (!current.has(userId)) allOk = (await setWatcher(userId, true)) && allOk;
                     for (const userId of current) if (!next.has(userId)) allOk = (await setWatcher(userId, false)) && allOk;
-                    if (allOk) setWatcherPickerOpen(false);
+                    if (allOk) setWatcherPicking(false);
                   }}
                 >
                   {te("apply")}
                 </Button>
               </div>
-            </PopoverContent>
-          </Popover>
-        </div>
+            </>
+          ) : (
+            <WatcherList
+              watchers={localWatchers}
+              disabled={pendingFields.has("watchers")}
+              onRemove={(userId) => void setWatcher(userId, false)}
+              onAdd={() => {
+                setWatcherSelection(localWatchers.map((watcher) => watcher.id));
+                setWatcherPicking(true);
+              }}
+            />
+          )}
+        </CountPopover>
       </FieldRow>
-      <FieldRow label={t("created")} inset>
-        <span className="text-xs text-muted-foreground">{createdAt ? formatDate(createdAt, locale) : "—"}</span>
-      </FieldRow>
-      <FieldRow label={t("updated")} inset>
-        <span className="text-xs text-muted-foreground">{formatDate(issue.updatedAt, locale)}</span>
-      </FieldRow>
-      <FieldRow label={t("resolvedField")} inset>
-        <span className="text-xs text-muted-foreground">{issue.resolvedAt ? formatDate(issue.resolvedAt, locale) : "—"}</span>
-      </FieldRow>
+      <p data-slot="issue-dates" className="pt-2 text-xs text-muted-foreground">
+        {[
+          t("datesLine", {
+            created: createdAt ? formatDate(createdAt, locale) : "—",
+            updated: formatCommentTime(issue.updatedAt, locale),
+          }),
+          issue.resolvedAt ? t("resolvedOn", { date: formatDate(issue.resolvedAt, locale) }) : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
       {blockedDialog}
     </aside>
   );

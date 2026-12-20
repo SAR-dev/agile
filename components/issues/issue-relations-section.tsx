@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
 import { toast } from "sonner";
 import { createIssueLinkAction, removeIssueLinkAction, searchLinkableIssuesAction } from "@/app/actions/issues";
 import { type ChildIssue, ChildIssues } from "@/components/issues/child-issues";
@@ -13,13 +12,28 @@ import { type IssueRelation, LinkedIssues, type LinkGroup } from "@/components/i
 import type { IssueDetail } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
 
-export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; workspaceId: string; issue: IssueDetail }) {
+export function IssueRelationsSection({
+  ws,
+  workspaceId,
+  issue,
+  childOpen,
+  onChildOpenChange,
+  linkOpen,
+  onLinkOpenChange,
+}: {
+  ws: string;
+  workspaceId: string;
+  issue: IssueDetail;
+  /** The dialogs are owned by the page so Add > Child issue / Link issue work while the sections are hidden. */
+  childOpen: boolean;
+  onChildOpenChange: (open: boolean) => void;
+  linkOpen: boolean;
+  onLinkOpenChange: (open: boolean) => void;
+}) {
   const t = useTranslations("issues");
   const terr = useTranslations("errors");
   const router = useRouter();
   const refresh = useIssueRefresh();
-  const [childOpen, setChildOpen] = useState(false);
-  const [linkOpen, setLinkOpen] = useState(false);
   const key = formatIssueKey(issue.projectKey, issue.number);
 
   const children: ChildIssue[] = issue.children.map((child) => ({
@@ -57,12 +71,12 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
     <>
       <ChildIssues
         issues={children}
-        onAdd={() => setChildOpen(true)}
+        onAdd={() => onChildOpenChange(true)}
         onOpen={(child) => router.push(`/w/${ws}/issues/${formatIssueKey(child.projectKey, child.number)}`)}
       />
       <LinkedIssues
         groups={groups}
-        onAdd={() => setLinkOpen(true)}
+        onAdd={() => onLinkOpenChange(true)}
         onOpen={(linked) => router.push(`/w/${ws}/issues/${formatIssueKey(linked.projectKey, linked.number)}`)}
         onRemove={async (target, relation) => {
           try {
@@ -80,7 +94,7 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
       />
       <CreateIssueDialog
         open={childOpen}
-        onOpenChange={setChildOpen}
+        onOpenChange={onChildOpenChange}
         workspaceId={workspaceId}
         projectKey={issue.projectKey}
         defaultParentId={issue.id}
@@ -88,7 +102,7 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
       />
       <LinkIssueDialog
         open={linkOpen}
-        onOpenChange={setLinkOpen}
+        onOpenChange={onLinkOpenChange}
         searchIssues={async (term) => {
           const result = await searchLinkableIssuesAction({ workspaceId, query: term });
           if (!result.ok) throw new Error(result.error.message);

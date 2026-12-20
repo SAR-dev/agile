@@ -1,6 +1,6 @@
 # Progressive disclosure for issue and wiki pages: plan
 
-**Status:** final, defaults chosen. Not implemented.
+**Status:** final, defaults chosen. Phase 1 implemented (shared disclosure kit, empty-hidden and count-first rules); phases 2-6 not started.
 
 **Goal.** A page opens as a calm summary of the data. Two things stay out of the way until asked for:
 

@@ -1,5 +1,6 @@
 import { CircleCheck, ExternalLink, GitBranch, GitCommitHorizontal, GitPullRequest, type LucideIcon, Rocket } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { SummaryList } from "@/components/disclosure/summary-list";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -114,13 +115,13 @@ function DevelopmentPanel({ links = [], loading, error, onRetry, disabled, class
       ) : links.length === 0 ? (
         <p className="px-1 py-2 text-sm text-muted-foreground">{t("empty")}</p>
       ) : (
-        <ul className="flex flex-col">
-          {links.map((link) => (
-            <li key={link.id}>
-              <DevLinkItem link={link} disabled={disabled} />
-            </li>
-          ))}
-        </ul>
+        <SummaryList
+          items={links}
+          getKey={(link) => link.id}
+          // Show by exception: a failing check or deployment is never folded away.
+          keepVisible={(link) => link.stateTone === "danger"}
+          renderItem={(link) => <DevLinkItem link={link} disabled={disabled} />}
+        />
       )}
     </section>
   );

@@ -21,10 +21,12 @@ type PageLabelsProps = {
   base: string;
   labels: string[];
   canEdit: boolean;
+  /** The person chose Add > Label: show the row, with its input open, even while there are no labels. */
+  revealed?: boolean;
 };
 
 /** Labels of one page: chips that open the space's label view, plus add and remove for editors. */
-export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initial, canEdit }: PageLabelsProps) {
+export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initial, canEdit, revealed = false }: PageLabelsProps) {
   const t = useTranslations("wikiPage");
   const terr = useTranslations("errors");
   const [labels, setLabels] = React.useState(initial);
@@ -36,8 +38,12 @@ export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initia
   React.useEffect(() => {
     if (adding) inputRef.current?.focus();
   }, [adding]);
+  React.useEffect(() => {
+    if (revealed && canEdit) setAdding(true);
+  }, [revealed, canEdit]);
 
-  if (labels.length === 0 && !canEdit) return null;
+  // Empty means hidden: with no labels the row appears only after Add > Label.
+  if (labels.length === 0 && !revealed) return null;
 
   const run = async (request: () => ReturnType<typeof addPageLabelAction>, onDone?: () => void) => {
     if (busy) return;
@@ -80,7 +86,6 @@ export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initia
 
   const chips = (
     <>
-      {labels.length === 0 ? <span>{t("noLabels")}</span> : null}
       {labels.length > 0 ? (
         <ul className="contents">
           {labels.map((label) => (

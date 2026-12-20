@@ -1,31 +1,31 @@
 "use client";
 
-import { CircleDot, FileText, Link2, Maximize2, MessageSquareText, Minimize2, Plus } from "lucide-react";
+import { CircleDot, Maximize2, MessageSquareText, Minimize2, Paperclip, Tag } from "lucide-react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { addPageCommentAction } from "@/app/actions/wiki-comments";
 import { linkIssueToPageAction, restorePageAction } from "@/app/actions/wiki-pages";
+import { AddMenu } from "@/components/disclosure/add-menu";
+import { useRevealed } from "@/components/disclosure/use-revealed";
 import { Lightbox, type LightboxItem, toLightboxItem } from "@/components/issues/lightbox";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
-import { StatusLozenge } from "@/components/ui/lozenge";
 import { IssuePicker } from "@/components/wiki/editor/issue-picker";
-import { IssueChip } from "@/components/wiki/editor-nodes";
 import { Outline } from "@/components/wiki/outline";
 import { type PageAttachment, PageAttachments } from "@/components/wiki/page-attachments";
+import { PageBacklinks } from "@/components/wiki/page-backlinks";
 import { PageBreadcrumb, type PageCrumb } from "@/components/wiki/page-breadcrumb";
 import { WikiPageCommentsSection } from "@/components/wiki/page-comments";
 import { WikiPageFrame } from "@/components/wiki/page-frame";
 import { PageLabels } from "@/components/wiki/page-labels";
-import { PageMetaRow } from "@/components/wiki/page-meta-row";
 import { PageReactions } from "@/components/wiki/page-reactions";
+import { PageRelatedIssues } from "@/components/wiki/page-related-issues";
 import { useWikiPageContent } from "@/components/wiki/use-wiki-page-content";
 import { VerificationBadge } from "@/components/wiki/verification-badge";
 import { uploadFile } from "@/lib/attachments/upload-client";
@@ -126,6 +126,8 @@ export function PageViewClient(props: PageViewClientProps) {
   const [uploading, setUploading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [fullWidth, setFullWidth] = React.useState(false);
+  const revealed = useRevealed<"labels">();
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [issuePickerOpen, setIssuePickerOpen] = React.useState(false);
   const [linkingIssue, setLinkingIssue] = React.useState(false);
   const linkIssue = async (chip: { projectKey: string; number: number }) => {
@@ -253,6 +255,25 @@ export function PageViewClient(props: PageViewClientProps) {
     router.refresh();
   };
 
+  const hasDetails =
+    labels.length > 0 ||
+    revealed.isRevealed("labels") ||
+    relatedIssues.length > 0 ||
+    backlinks.length > 0 ||
+    attachments.length > 0 ||
+    uploading;
+  const addItems = [
+    {
+      id: "label",
+      label: t("addMenu.label"),
+      icon: Tag,
+      onSelect: () => revealed.reveal("labels"),
+      hidden: labels.length > 0 || revealed.isRevealed("labels"),
+    },
+    { id: "related", label: t("addMenu.relatedIssue"), icon: CircleDot, onSelect: () => setIssuePickerOpen(true) },
+    { id: "attachment", label: t("addMenu.attachment"), icon: Paperclip, onSelect: () => fileInputRef.current?.click() },
+  ];
+
   // No headings, no rail content: an "Outline" caption over nothing only looks broken.
   const outlineRail = outline.length ? (
     <Outline variant="sidebar" items={outline} activeId={activeHeading} onSelect={selectHeading} />
@@ -310,9 +331,12 @@ export function PageViewClient(props: PageViewClientProps) {
             </>
           }
         />
-        <div className="mt-2">
-          <VerificationBadge state={verificationState} owner={ownerName ?? undefined} dateLabel={verifiedDateLabel ?? undefined} />
-        </div>
+        {/* Show by exception: a page nobody has verified and that is not stale has no verification line. */}
+        {verificationState !== "unverified" ? (
+          <div className="mt-2">
+            <VerificationBadge state={verificationState} owner={ownerName ?? undefined} dateLabel={verifiedDateLabel ?? undefined} />
+          </div>
+        ) : null}
 
         {archived ? (
           <Alert variant="warning" className="mt-4">
@@ -359,63 +383,50 @@ export function PageViewClient(props: PageViewClientProps) {
             ) : null}
           </section>
 
-          <div className="flex flex-col divide-y divide-border border-y border-border">
-            <PageLabels
-              workspaceId={workspaceId}
-              spaceKey={spaceKey}
-              pageId={pageId}
-              base={`/w/${workspaceSlug}/wiki/${spaceKey}`}
-              labels={labels}
-              canEdit={canEdit && !archived}
-            />
-
-            <PageMetaRow
-              icon={CircleDot}
-              title={t("relatedIssues")}
-              count={relatedIssues.length || undefined}
-              summary={relatedIssues.length ? undefined : t("noRelatedIssues")}
-              action={
-                canEdit && !archived ? (
-                  <Button size="sm" variant="ghost" disabled={linkingIssue} onClick={() => setIssuePickerOpen(true)}>
-                    <Plus className="size-4" /> {t("addRelatedIssue")}
-                  </Button>
-                ) : null
-              }
-            >
-              {relatedIssues.length ? (
-                <ul className="flex flex-col gap-1.5">
-                  {relatedIssues.map((issue) => (
-                    <li key={issue.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
-                      <IssueChip issueKey={issue.key} />
-                      <span className="min-w-0 flex-1 basis-40 text-sm">{issue.title}</span>
-                      <StatusLozenge category={issue.category} label={issue.statusName} />
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </PageMetaRow>
-
-            {backlinks.length ? (
-              <PageMetaRow id="page-linked-from" icon={Link2} title={t("linkedFrom")} count={backlinks.length}>
-                <ul className="flex flex-col gap-1.5">
-                  {backlinks.map((backlink) => (
-                    <li key={backlink.id}>
-                      <Link
-                        href={`/w/${workspaceSlug}/wiki/${backlink.spaceKey}/${backlink.id}`}
-                        className="flex min-h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm hover:bg-accent"
-                      >
-                        <FileText className="size-4 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 flex-1 truncate">{backlink.title}</span>
-                        <span className="text-xs text-muted-foreground">{backlink.spaceKey}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </PageMetaRow>
-            ) : null}
-
-            <PageAttachments attachments={attachments} canEdit={canEdit} uploading={uploading} onAddFile={addAttachment} />
-          </div>
+          {/* Details: only rows that have something to show. Empty rows come back through the Add menu. */}
+          {hasDetails ? (
+            <div className="flex flex-col divide-y divide-border border-y border-border">
+              <PageLabels
+                workspaceId={workspaceId}
+                spaceKey={spaceKey}
+                pageId={pageId}
+                base={`/w/${workspaceSlug}/wiki/${spaceKey}`}
+                labels={labels}
+                canEdit={canEdit && !archived}
+                revealed={revealed.isRevealed("labels")}
+              />
+              <PageRelatedIssues
+                issues={relatedIssues}
+                canAdd={canEdit && !archived}
+                adding={linkingIssue}
+                onAdd={() => setIssuePickerOpen(true)}
+              />
+              <PageBacklinks workspaceSlug={workspaceSlug} backlinks={backlinks} />
+              <PageAttachments
+                attachments={attachments}
+                canEdit={canEdit}
+                uploading={uploading}
+                onRequestAdd={() => fileInputRef.current?.click()}
+              />
+            </div>
+          ) : null}
+          {canEdit && !archived ? (
+            <div className="-mt-3">
+              <AddMenu items={addItems} className="-ml-2 pointer-coarse:h-11" />
+              <input
+                ref={fileInputRef}
+                type="file"
+                tabIndex={-1}
+                aria-hidden="true"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void addAttachment(file);
+                  event.target.value = "";
+                }}
+              />
+            </div>
+          ) : null}
           {lightbox ? (
             <Lightbox
               items={lightbox.items}

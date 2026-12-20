@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { deleteAttachmentAction } from "@/app/actions/attachments";
+import { SummaryList } from "@/components/disclosure/summary-list";
 import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } from "@/components/issues/attachments";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { Lightbox, type LightboxItem, toLightboxItem } from "@/components/issues/lightbox";
@@ -17,11 +18,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { EmptyState } from "@/components/ui/empty-state";
 import { UploadList, type UploadQueue } from "@/components/uploads/upload-queue";
 import type { AttachmentView } from "@/lib/attachments/types";
 import { formatDateTime } from "@/lib/format/date";
-import { cn } from "@/lib/utils";
 
 export function IssueAttachmentsSection({
   attachments,
@@ -78,44 +77,53 @@ export function IssueAttachmentsSection({
     }
   };
 
+  // Empty means hidden: the page-level Add menu and the page drop target cover the first upload.
+  if (attachmentList.length === 0 && uploads.items.length === 0) return null;
+
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-base font-semibold">{t("attachments")}</h2>
+      <h2 className="flex items-baseline gap-2 text-base font-semibold">
+        {t("attachments")}
+        {attachmentList.length > 0 ? (
+          <span className="text-xs font-normal text-muted-foreground tabular-nums">{attachmentList.length}</span>
+        ) : null}
+      </h2>
       <AttachmentDropzone onFiles={(files) => uploads.add(files)} />
       <UploadList items={uploads.items} onCancel={uploads.cancel} onRetry={uploads.retry} onRemove={uploads.remove} />
-      {attachmentList.length === 0 && uploads.items.length === 0 ? (
-        <EmptyState title={t("noAttachmentsYet")} />
-      ) : (
-        <div className="flex flex-col gap-2">
-          {lightboxItems.length > 0 ? (
-            <AttachmentGrid
-              attachments={attachmentList.filter((attachment) => attachment.kind === "image")}
-              onOpen={openPreview}
-              onDelete={(item) => setDeleteTarget(item)}
-              canDelete={(attachment) => canDeleteAttachment(attachment) && !deleting}
-            />
-          ) : null}
-          <div
-            className={cn(
-              "overflow-hidden rounded-lg border border-border bg-card",
-              attachmentList.every((attachment) => attachment.kind === "image") && "hidden",
-            )}
-          >
-            {attachmentList
-              .filter((attachment) => attachment.kind !== "image")
-              .map((attachment) => (
-                <AttachmentRow
-                  key={attachment.id}
-                  attachment={attachment}
+      <SummaryList
+        items={attachmentList}
+        getKey={(attachment) => attachment.id}
+        renderItems={(visible) => {
+          const images = visible.filter((attachment) => attachment.kind === "image");
+          const files = visible.filter((attachment) => attachment.kind !== "image");
+          return (
+            <div className="flex flex-col gap-2">
+              {images.length > 0 ? (
+                <AttachmentGrid
+                  attachments={images}
                   onOpen={openPreview}
-                  onDownload={(item) => item.downloadUrl && window.open(item.downloadUrl, "_blank", "noopener")}
-                  canDelete={canDeleteAttachment(attachment) && !deleting}
                   onDelete={(item) => setDeleteTarget(item)}
+                  canDelete={(attachment) => canDeleteAttachment(attachment) && !deleting}
                 />
-              ))}
-          </div>
-        </div>
-      )}
+              ) : null}
+              {files.length > 0 ? (
+                <div className="overflow-hidden rounded-lg border border-border bg-card">
+                  {files.map((attachment) => (
+                    <AttachmentRow
+                      key={attachment.id}
+                      attachment={attachment}
+                      onOpen={openPreview}
+                      onDownload={(item) => item.downloadUrl && window.open(item.downloadUrl, "_blank", "noopener")}
+                      canDelete={canDeleteAttachment(attachment) && !deleting}
+                      onDelete={(item) => setDeleteTarget(item)}
+                    />
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          );
+        }}
+      />
       {lightboxItems.length > 0 ? (
         <Lightbox
           items={lightboxItems}

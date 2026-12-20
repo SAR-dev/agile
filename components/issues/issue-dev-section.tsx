@@ -34,6 +34,8 @@ export function checksFailedOf(link: DevLinkView): boolean {
 export function IssueDevSection({ links }: { links: DevLinkView[] }) {
   const t = useTranslations("issues");
   const locale = useLocale();
+  // Empty means hidden: no repository activity, no section.
+  if (links.length === 0) return null;
   const panelLinks: PanelLink[] = links.map((link) => {
     const checksFailed = checksFailedOf(link);
     return {
