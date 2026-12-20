@@ -201,6 +201,7 @@ describe("K8: wiki actions reject foreign ids", () => {
     await denied("moveTargets", () => wiki.moveTargetsAction(scope));
     await denied("pageLinkSearch", () => wiki.pageLinkSearchAction({ workspaceId: B(), query: "x" }));
     await denied("pageLinkResolve", () => wiki.pageLinkResolveAction({ workspaceId: B(), ids: [BPAGE()] }));
+    await denied("linkIssueToPage", () => wiki.linkIssueToPageAction({ ...scope, issueKey: "AAA-1" }));
     await denied("createPage", () => wiki.createPageAction({ workspaceId: A(), spaceKey: BKEY, title: "Hacked" }));
     await denied("renamePage", () => wiki.renamePageAction({ ...scope, title: "Hacked" }));
     await denied("movePage", () => wiki.movePageAction({ ...scope, parentId: null, beforeId: null }));

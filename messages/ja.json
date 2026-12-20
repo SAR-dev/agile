@@ -3254,6 +3254,8 @@
     "unstarPage": "スターを解除",
     "pageStarred": "ページをスターしました",
     "pageUnstarred": "スターを解除しました",
+    "issueLinked": "{key} をリンクしました",
+    "downloadMarkdown": "Markdown をダウンロード",
     "tocLabel": "このページの内容",
     "childPagesLabel": "子ページ",
     "pageLinkArchived": "{title}（アーカイブ済み）",

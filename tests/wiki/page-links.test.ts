@@ -1,18 +1,20 @@
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
-import { pageBacklinks, pages as pageTable } from "@/db/schema/wiki";
-import { NotFoundError } from "@/lib/errors";
+import { pageBacklinks, pageDailyViews, pageIssueRefs, pages as pageTable, pageVersions } from "@/db/schema/wiki";
+import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { importConfluence } from "@/lib/import/import-confluence";
 import type { Ctx } from "@/lib/permissions/can";
 import { publish, publishDraft, saveDraft } from "@/lib/wiki/drafts";
 import { setPagePermissions } from "@/lib/wiki/page-acl";
 import { listPageBacklinks, resolvePageLinks, searchPagesForLink } from "@/lib/wiki/page-links";
-import { createPage, duplicatePage } from "@/lib/wiki/pages";
+import { createPage, duplicatePage, linkIssueToPage } from "@/lib/wiki/pages";
+import { getPage } from "@/lib/wiki/read-model";
 import { createSpace, setSpaceMember, updateSpace } from "@/lib/wiki/spaces";
 import { restoreVersion } from "@/lib/wiki/versions";
+import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
-import { createMembership, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
@@ -250,5 +252,58 @@ describe("backlinks", () => {
       .from(pageBacklinks)
       .where(and(eq(pageBacklinks.sourcePageId, imported?.id ?? ""), eq(pageBacklinks.targetPageId, target.id)));
     expect(rows).toHaveLength(1);
+  });
+});
+
+describe("linkIssueToPage", () => {
+  it("appends a chip, publishes a version and syncs refs without duplicating", async () => {
+    const s = await setup();
+    const project = await createProject({ workspaceId: s.workspace.id, key: "ENG2" });
+    await createIssue({ projectId: project.id, reporterId: s.ownerCtx.userId, title: "Fix cart", number: 1 });
+    const page = await createPage(s.ownerCtx, s.workspace.id, s.space.key, { title: "Page", parentId: null });
+
+    await expect(linkIssueToPage(s.ownerCtx, s.workspace.id, s.space.key, page.id, "ENG2-1")).resolves.toEqual({ versionNumber: 1 });
+    const [version] = await db.select().from(pageVersions).where(eq(pageVersions.pageId, page.id));
+    expect(JSON.stringify(version?.contentJson)).toContain('"type":"issue"');
+    expect(JSON.stringify(version?.contentJson)).toContain("ENG2");
+    const refs = await db.select().from(pageIssueRefs).where(eq(pageIssueRefs.pageId, page.id));
+    expect(refs).toHaveLength(1);
+
+    // Linking the same issue again is a no-op: no second version.
+    await expect(linkIssueToPage(s.ownerCtx, s.workspace.id, s.space.key, page.id, "ENG2-1")).resolves.toEqual({ versionNumber: 1 });
+    expect(await db.select().from(pageVersions).where(eq(pageVersions.pageId, page.id))).toHaveLength(1);
+  });
+
+  it("needs edit access to the page and only links issues of the workspace", async () => {
+    const s = await setup();
+    const project = await createProject({ workspaceId: s.workspace.id, key: "ENG3" });
+    await createIssue({ projectId: project.id, reporterId: s.ownerCtx.userId, title: "Fix cart", number: 1 });
+    const foreignProject = await createProject({ workspaceId: s.otherWorkspace.id, key: "FAR" });
+    await createIssue({ projectId: foreignProject.id, reporterId: s.strangerCtx.userId, title: "Foreign", number: 1 });
+    const page = await createPage(s.ownerCtx, s.workspace.id, s.space.key, { title: "Page", parentId: null });
+
+    // The viewer is a space member with view access only.
+    await expect(linkIssueToPage(s.viewerCtx, s.workspace.id, s.space.key, page.id, "ENG3-1")).rejects.toBeInstanceOf(ForbiddenError);
+    // An issue of another workspace does not exist under this one.
+    await expect(linkIssueToPage(s.ownerCtx, s.workspace.id, s.space.key, page.id, "FAR-1")).rejects.toBeInstanceOf(NotFoundError);
+    // A restricted page needs its grant.
+    await setPagePermissions(s.ownerCtx, s.workspace.id, s.space.key, page.id, {
+      inheritSpaceAccess: false,
+      grants: [{ userId: s.grantedCtx.userId, access: "view" }],
+    });
+    await expect(linkIssueToPage(s.memberCtx, s.workspace.id, s.space.key, page.id, "ENG3-1")).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+describe("view counting", () => {
+  it("counts only when asked, so history, print and export reads do not inflate the total", async () => {
+    const s = await setup();
+    const page = await createPage(s.ownerCtx, s.workspace.id, s.space.key, { title: "Page", parentId: null });
+    await getPage(s.ownerCtx, s.workspace.id, s.space.key, page.id, { countView: false });
+    expect(await db.select().from(pageDailyViews).where(eq(pageDailyViews.pageId, page.id))).toHaveLength(0);
+    await getPage(s.ownerCtx, s.workspace.id, s.space.key, page.id);
+    await getPage(s.ownerCtx, s.workspace.id, s.space.key, page.id);
+    const [bucket] = await db.select().from(pageDailyViews).where(eq(pageDailyViews.pageId, page.id));
+    expect(bucket?.views).toBe(2);
   });
 });

@@ -14,6 +14,7 @@ import {
   archivePage,
   createPage,
   duplicatePage,
+  linkIssueToPage,
   listMoveTargets,
   listTree,
   listTreeNavBranch,
@@ -253,6 +254,17 @@ export async function searchWikiAction(input: unknown): Promise<ActionResult<Pag
 }
 
 /* --------------------------------- issue refs --------------------------------- */
+
+/** Links an issue to a page from the reading view (appends a chip and publishes a version). */
+export async function linkIssueToPageAction(input: unknown): Promise<ActionResult<{ versionNumber: number }>> {
+  return runAction(async () => {
+    const data = schemas.linkPageIssueSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await linkIssueToPage(ctx, data.workspaceId, data.spaceKey, data.pageId, data.issueKey);
+    refreshWorkspacePages();
+    return result;
+  });
+}
 
 export async function issueBacklinksAction(input: unknown): Promise<ActionResult<PageBacklinkView[]>> {
   return runAction(async () => {

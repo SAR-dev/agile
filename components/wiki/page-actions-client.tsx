@@ -4,6 +4,7 @@ import {
   Archive,
   BadgeCheck,
   Copy,
+  Download,
   History,
   Link2,
   Link as LinkIcon,
@@ -373,6 +374,9 @@ export function PageActionsClient({
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => void copyLink()}>
             <LinkIcon className="size-4" /> {t("copyPageLink")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => (window.location.href = `${base}/${pageId}/export`)}>
+            <Download className="size-4" /> {t("downloadMarkdown")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {canEdit ? (

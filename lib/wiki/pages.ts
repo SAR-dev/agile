@@ -2,13 +2,17 @@ import { and, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
+import { issues } from "@/db/schema/issues";
+import { projects } from "@/db/schema/projects";
 import { pageIssueRefs, pagePermissions, pages, pageVersions } from "@/db/schema/wiki";
-import { ValidationError } from "@/lib/errors";
+import { statuses } from "@/db/schema/workspaces";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
-import { textFromJson } from "./content";
+import { issueRefsFromJson, textFromJson } from "./content";
+import { publish } from "./drafts";
 import { syncPageBacklinks } from "./page-links";
 import type { CreatePageInput, MovePageInput } from "./schemas";
 import { loadSpace, pageAccessOf, pageInSpace, pageWithSpace, spaceByKey, spaceResource } from "./shared";
@@ -422,4 +426,60 @@ export async function duplicatePage(
     return inserted;
   });
   return { id: created.id, title };
+}
+
+/**
+ * Links an issue to a page from the reading view: appends an issue chip to the
+ * current content and publishes it as a new version (the same publish pipeline,
+ * so refs and backlinks are synced). The issue is re-read workspace-scoped here;
+ * the key from the browser is never trusted for title or status.
+ */
+export async function linkIssueToPage(
+  ctx: Ctx,
+  workspaceId: string,
+  spaceKey: string,
+  pageId: string,
+  issueKey: string,
+): Promise<{ versionNumber: number }> {
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
+  const match = /^([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,9})$/.exec(issueKey.trim());
+  if (!match?.[1] || !match[2]) throw new ValidationError("Invalid issue key", { issueKey: "invalid" });
+  const projectKey = match[1].toUpperCase();
+  const number = Number(match[2]);
+
+  const [issue] = await db
+    .select({ title: issues.title, category: statuses.category })
+    .from(issues)
+    .innerJoin(projects, eq(projects.id, issues.projectId))
+    .innerJoin(statuses, eq(statuses.id, issues.statusId))
+    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.key, projectKey), eq(issues.number, number)))
+    .limit(1);
+  if (!issue) throw new NotFoundError("Issue not found");
+
+  const [current] = page.currentVersionId
+    ? await db
+        .select({ contentJson: pageVersions.contentJson, versionNumber: pageVersions.versionNumber })
+        .from(pageVersions)
+        .where(eq(pageVersions.id, page.currentVersionId))
+        .limit(1)
+    : [];
+  const content = (current?.contentJson ?? { type: "doc", content: [{ type: "paragraph" }] }) as {
+    type?: string;
+    content?: Record<string, unknown>[];
+  };
+  // Already referenced: no new version for a no-op.
+  if (issueRefsFromJson(content).some((ref) => ref.projectKey === projectKey && ref.number === number)) {
+    return { versionNumber: current?.versionNumber ?? 0 };
+  }
+
+  const status = issue.category === "done" ? "done" : issue.category === "doing" ? "in_progress" : "todo";
+  const chip = { type: "issue", attrs: { projectKey, number, title: issue.title, status } };
+  const contentJson = { ...content, content: [...(content.content ?? []), { type: "paragraph", content: [chip] }] };
+  const result = await publish(ctx, workspaceId, spaceKey, pageId, {
+    title: page.title,
+    contentJson,
+    message: `Linked ${projectKey}-${number}`,
+    baseVersionId: page.currentVersionId,
+  });
+  return { versionNumber: result.versionNumber };
 }

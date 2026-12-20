@@ -19,7 +19,13 @@ import { verificationStateFor } from "./verification-state";
 const PageOwner = alias(users, "page_owner");
 const PageVerifier = alias(users, "page_verifier");
 
-export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<PageView> {
+export async function getPage(
+  ctx: Ctx,
+  workspaceId: string,
+  spaceKey: string,
+  pageId: string,
+  options: { countView?: boolean } = {},
+): Promise<PageView> {
   const row = await one(
     db
       .select({
@@ -50,11 +56,14 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
   assertCan(ctx, "page:view", resource);
 
   // Count this view against today's bucket (no per-user tracking), then total it.
+  // Only the reading route counts: history, print, edit, export and API reads pass countView: false.
   const today = new Date().toISOString().slice(0, 10);
-  await db
-    .insert(pageDailyViews)
-    .values({ pageId: row.p.id, day: today, views: 1 })
-    .onConflictDoUpdate({ target: [pageDailyViews.pageId, pageDailyViews.day], set: { views: sql`${pageDailyViews.views} + 1` } });
+  if (options.countView ?? true) {
+    await db
+      .insert(pageDailyViews)
+      .values({ pageId: row.p.id, day: today, views: 1 })
+      .onConflictDoUpdate({ target: [pageDailyViews.pageId, pageDailyViews.day], set: { views: sql`${pageDailyViews.views} + 1` } });
+  }
   const [sumRow] = await db
     .select({ total: sql<number>`coalesce(sum(${pageDailyViews.views}), 0)::int` })
     .from(pageDailyViews)

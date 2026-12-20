@@ -118,6 +118,8 @@ export const treeBranchSchema = pageScope;
 export const moveTargetsSchema = pageScope;
 export const archivePageSchema = pageScope;
 export const restorePageSchema = pageScope;
+/** Link an issue to a page from the reading view. */
+export const linkPageIssueSchema = pageScope.extend({ issueKey: z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,9}-\d{1,9}$/) });
 
 export const saveDraftSchema = pageScope.extend(saveDraftFields.shape);
 export const discardDraftSchema = pageScope;

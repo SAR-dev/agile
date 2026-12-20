@@ -8,6 +8,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ ws: 
     if (!isApiAuth(auth)) return auth;
     const { ws, space, pageId } = await params;
     const workspace = await apiWorkspace(auth.ctx, ws);
-    return apiOk(await getPage(auth.ctx, workspace.id, space, pageId));
+    // API reads are not human views.
+    return apiOk(await getPage(auth.ctx, workspace.id, space, pageId, { countView: false }));
   });
 }

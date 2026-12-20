@@ -177,3 +177,31 @@ test("C4: the On this page outline lists headings, clicking sets aria-current an
   await page.locator(".wiki-prose h2").nth(1).hover();
   await expect(page.locator("button[data-heading-anchor]").first()).toBeVisible();
 });
+
+test("Related issues links an issue from the picker, and the page downloads as Markdown", async ({ page }) => {
+  const stamp = Date.now();
+  const title = `Page meta ${stamp}`;
+  const marker = `meta marker ${stamp}`;
+  const viewUrl = await publishNewPage(page, title, marker);
+
+  // Add an issue without entering the editor.
+  const related = page.locator("section", { has: page.getByRole("heading", { name: "Related issues" }) });
+  await related.getByRole("button", { name: "Add" }).click();
+  const picker = page.getByRole("dialog", { name: "Insert issue" });
+  await picker.getByLabel("Search issues by key or title").fill("DEMO-2");
+  await picker.getByRole("button").filter({ hasText: "Set up the demo workspace" }).click();
+  await expect(page.getByText(/Linked DEMO-2/)).toBeVisible({ timeout: 10_000 });
+  await expect(related.getByText("DEMO-2").first()).toBeVisible();
+
+  // The "..." menu offers the Markdown download, and the route serves it.
+  await page.getByRole("button", { name: "More page actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Download Markdown" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const response = await page.request.get(`${viewUrl}/export`);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-disposition"]).toContain("attachment");
+  const markdown = await response.text();
+  expect(markdown).toContain(`# ${title}`);
+  expect(markdown).toContain(marker);
+});

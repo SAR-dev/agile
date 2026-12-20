@@ -3255,6 +3255,8 @@
     "unstarPage": "Unstar page",
     "pageStarred": "Page starred",
     "pageUnstarred": "Page unstarred",
+    "issueLinked": "Linked {key}",
+    "downloadMarkdown": "Download Markdown",
     "tocLabel": "On this page",
     "childPagesLabel": "Child pages",
     "pageLinkArchived": "{title} (archived)",

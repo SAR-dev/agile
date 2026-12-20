@@ -33,7 +33,7 @@ export default async function WikiPageEditor({
 
   const [space, page, draft, templates] = await Promise.all([
     getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
-    getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
+    getPage(ctx, workspace.id, spaceParam, pageId, { countView: false }).catch(() => notFound()),
     getDraft(ctx, workspace.id, spaceParam, pageId),
     listTemplates(ctx, workspace.id).catch(() => [] as TemplateView[]),
   ]);

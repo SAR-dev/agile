@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { addPageCommentAction } from "@/app/actions/wiki-comments";
-import { restorePageAction } from "@/app/actions/wiki-pages";
+import { linkIssueToPageAction, restorePageAction } from "@/app/actions/wiki-pages";
 import { Lightbox, type LightboxItem, toLightboxItem } from "@/components/issues/lightbox";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
 import { StatusLozenge } from "@/components/ui/lozenge";
+import { IssuePicker } from "@/components/wiki/editor/issue-picker";
 import { IssueChip } from "@/components/wiki/editor-nodes";
 import { Outline } from "@/components/wiki/outline";
 import { type PageAttachment, PageAttachments } from "@/components/wiki/page-attachments";
@@ -125,6 +126,28 @@ export function PageViewClient(props: PageViewClientProps) {
   const [posting, setPosting] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const [issuePickerOpen, setIssuePickerOpen] = React.useState(false);
+  const [linkingIssue, setLinkingIssue] = React.useState(false);
+  const linkIssue = async (chip: { projectKey: string; number: number }) => {
+    if (linkingIssue) return;
+    setLinkingIssue(true);
+    try {
+      const result = await linkIssueToPageAction({
+        workspaceId,
+        spaceKey,
+        pageId,
+        issueKey: `${chip.projectKey}-${chip.number}`,
+      });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t("issueLinked", { key: `${chip.projectKey}-${chip.number}` }));
+      router.refresh();
+    } finally {
+      setLinkingIssue(false);
+    }
+  };
   const issueLookup = React.useMemo(
     () => new Map(relatedIssues.map((issue) => [issue.key, { title: issue.title, status: issue.status }])),
     [relatedIssues],
@@ -271,7 +294,7 @@ export function PageViewClient(props: PageViewClientProps) {
                   ? t("metaWithDraft", { editor, updated, version })
                   : t("meta", { editor, updated, version })
                 : t("noContentPublished")}
-              {canEdit ? ` · ${t("views", { count: viewCount })}` : null}
+              {` · ${t("views", { count: viewCount })}`}
             </>
           }
           actions={
@@ -362,12 +385,9 @@ export function PageViewClient(props: PageViewClientProps) {
               count={relatedIssues.length || undefined}
               summary={relatedIssues.length ? undefined : t("noRelatedIssues")}
               action={
-                // Issues are linked by chips in the content, so Add opens the editor.
                 canEdit && !archived ? (
-                  <Button asChild size="sm" variant="ghost">
-                    <Link href={`/w/${workspaceSlug}/wiki/${spaceKey}/${pageId}/edit`}>
-                      <Plus className="size-4" /> {t("addRelatedIssue")}
-                    </Link>
+                  <Button size="sm" variant="ghost" disabled={linkingIssue} onClick={() => setIssuePickerOpen(true)}>
+                    <Plus className="size-4" /> {t("addRelatedIssue")}
                   </Button>
                 ) : null
               }
@@ -468,6 +488,16 @@ export function PageViewClient(props: PageViewClientProps) {
           </form>
         </DialogContent>
       </Dialog>
+
+      <IssuePicker
+        open={issuePickerOpen}
+        onOpenChange={setIssuePickerOpen}
+        workspaceId={workspaceId}
+        onPick={(chip) => {
+          setIssuePickerOpen(false);
+          void linkIssue(chip);
+        }}
+      />
     </WikiPageFrame>
   );
 }

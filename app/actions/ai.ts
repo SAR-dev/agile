@@ -131,7 +131,8 @@ export async function assistPageSummaryAction(input: unknown): Promise<ActionRes
     const data = summarySchema.parse(input);
     const ctx = await requireCtx();
     assertCan(ctx, "ai:use", { workspaceId: data.workspaceId });
-    const page = await getPage(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    // Summarising is not a read of the page: no view count.
+    const page = await getPage(ctx, data.workspaceId, data.spaceKey, data.pageId, { countView: false });
     if (!page.canEdit) throw new ForbiddenError("Forbidden");
     await checkRateLimit(`ai:use:${ctx.userId}`, AI_RATE_LIMITS.useUser.limit, AI_RATE_LIMITS.useUser.windowMs);
     await checkRateLimit(`ai:use:ws:${data.workspaceId}`, AI_RATE_LIMITS.useWorkspace.limit, AI_RATE_LIMITS.useWorkspace.windowMs);

@@ -28,7 +28,7 @@ export default async function WikiPageHistory({
 
   const [space, page, versions] = await Promise.all([
     getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
-    getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
+    getPage(ctx, workspace.id, spaceParam, pageId, { countView: false }).catch(() => notFound()),
     listVersions(ctx, workspace.id, spaceParam, pageId).catch(() => [] as VersionView[]),
   ]);
   const [t, nav, locale] = await Promise.all([getTranslations("wikiPage"), getTranslations("nav"), getLocale()]);

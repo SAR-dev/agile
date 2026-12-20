@@ -4,6 +4,12 @@ import createNextIntlPlugin from "next-intl/plugin";
 const nextConfig: NextConfig = {
   output: "standalone",
   cacheComponents: true,
+  async rewrites() {
+    return [
+      // The print view is a bare document: serve it outside the workspace shell while keeping its URL.
+      { source: "/w/:ws/wiki/:space/:pageId/print", destination: "/print/:ws/:space/:pageId" },
+    ];
+  },
   async headers() {
     return [
       {

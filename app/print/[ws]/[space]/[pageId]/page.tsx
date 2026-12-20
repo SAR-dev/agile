@@ -17,7 +17,8 @@ export default async function WikiPagePrint({ params }: { params: Promise<{ ws: 
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
-  const page = await getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound());
+  // Printing is not a read of the page: it never counts as a view.
+  const page = await getPage(ctx, workspace.id, spaceParam, pageId, { countView: false }).catch(() => notFound());
   const [tc, t, locale, linkTargets, childPages] = await Promise.all([
     getTranslations("common"),
     getTranslations("wikiPage"),
