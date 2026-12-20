@@ -391,9 +391,7 @@ function CreateIssueDialog({
           <DialogTitle>{t("newIssueIn", { project: activeProject ? activeProject.key : "…" })}</DialogTitle>
           <DialogDescription>{t("newIssueHint")}</DialogDescription>
         </DialogHeader>
-
-        {/* The scroller is a plain block. A <fieldset> must not sit between it and the dialog: it does not hand a
-            bounded height to its content, so the form grew past the dialog, was clipped and never scrolled. */}
+        {/* The scroller is a plain block: a <fieldset> must not sit between it and the dialog, or the form never scrolls. */}
         <div data-slot="create-issue-dialog-body" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
           <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
             {options.templates.length > 0 ? (

@@ -77,7 +77,7 @@ export function InlineIssueSearch({ workspaceId, onPick, autoFocus, maxHeightCla
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
-      <div
+      <section
         className={cn("flex flex-col gap-1 overflow-y-auto", maxHeightClassName)}
         aria-busy={loading || undefined}
         aria-label={te("issuePickerTitle")}
@@ -117,7 +117,7 @@ export function InlineIssueSearch({ workspaceId, onPick, autoFocus, maxHeightCla
         {!loading && !searchError && results.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">{te("issueNoResults")}</p>
         ) : null}
-      </div>
+      </section>
     </div>
   );
 }

@@ -2084,14 +2084,7 @@
     "watchingCount": "{count}人がウォッチ中",
     "datesLine": "作成 {created} · 更新 {updated}",
     "resolvedOn": "解決 {date}",
-    "timeSpentSummary": "記録合計 {time} · {count}件",
-    "addMenu": {
-      "checklist": "チェックリスト項目",
-      "child": "子課題",
-      "link": "関連する課題",
-      "attachment": "添付ファイル",
-      "logTime": "時間を記録"
-    }
+    "timeSpentSummary": "記録合計 {time} · {count}件"
   },
   "landing": {
     "metadata": {
@@ -3416,12 +3409,7 @@
     "deleteLabel": "ラベルを削除",
     "deleteLabelTitle": "「{label}」を削除しますか？",
     "deleteLabelBody": "このスペースのすべてのページから削除されます。元に戻せません。",
-    "react": "リアクション",
-    "addMenu": {
-      "label": "ラベル",
-      "relatedIssue": "関連する課題",
-      "attachment": "添付ファイル"
-    }
+    "react": "リアクション"
   },
   "spaceSettings": {
     "title": "スペース設定",

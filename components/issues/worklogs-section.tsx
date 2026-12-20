@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate, todayISO } from "@/lib/format/date";
 import type { WorklogView } from "@/lib/issues/worklogs";
 
@@ -31,27 +30,12 @@ function formatMinutes(minutes: number): string {
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
 }
 
-/** Time logged on the issue: entries, total, log-time dialog, per-entry delete. */
-export function WorklogsSection({
-  workspaceId,
-  issueKey,
-  worklogs,
-  logOpen,
-  onLogOpenChange,
-}: {
-  workspaceId: string;
-  issueKey: string;
-  worklogs: WorklogView[];
-  /** The log-time dialog is owned by the page so Add > Log time can open it while the section is hidden. */
-  logOpen: boolean;
-  onLogOpenChange: (open: boolean) => void;
-}) {
+/** Time logged on the issue: total, entries with per-entry delete, and the inline log-time form. */
+export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspaceId: string; issueKey: string; worklogs: WorklogView[] }) {
   const t = useTranslations("issues");
   const tc = useTranslations("common");
   const locale = useLocale();
   const refresh = useIssueRefresh();
-  const open = logOpen;
-  const setOpen = onLogOpenChange;
   const [minutes, setMinutes] = React.useState("");
   const [startedOn, setStartedOn] = React.useState(() => todayISO());
   const [comment, setComment] = React.useState("");
@@ -78,7 +62,6 @@ export function WorklogsSection({
         return;
       }
       toast.success(t("worklogAdded"));
-      setOpen(false);
       setMinutes("");
       setMinutesError(null);
       setComment("");
@@ -108,17 +91,7 @@ export function WorklogsSection({
   const entries =
     worklogs.length > 0 ? (
       <>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="flex flex-wrap items-center gap-x-1.5 text-base font-semibold">
-            <Clock className="size-4" /> {t("timeTracking")}
-            <span className="text-xs font-normal text-muted-foreground">
-              · {t("timeSpentSummary", { time: formatMinutes(total), count: worklogs.length })}
-            </span>
-          </h2>
-          <Button type="button" size="sm" variant="secondary" onClick={() => setOpen(true)}>
-            {t("logTime")}
-          </Button>
-        </div>
+        <p className="text-xs text-muted-foreground">{t("timeSpentSummary", { time: formatMinutes(total), count: worklogs.length })}</p>
         <SummaryList
           items={worklogs}
           getKey={(entry) => entry.id}
@@ -151,7 +124,6 @@ export function WorklogsSection({
       </>
     ) : null;
 
-  // Empty means hidden: only the dialogs stay mounted so Add > Log time can open them.
   return (
     <>
       {entries ? (
@@ -189,35 +161,23 @@ export function WorklogsSection({
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog
-        open={open}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen && busy) return;
-          setOpen(nextOpen);
-        }}
-      >
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{t("logTime")}</DialogTitle>
-          </DialogHeader>
-          <WorklogForm
-            issueKey={issueKey}
-            minutes={minutes}
-            startedOn={startedOn}
-            comment={comment}
-            minutesError={minutesError}
-            busy={busy}
-            onMinutesChange={(value) => {
-              setMinutes(value);
-              setMinutesError(null);
-            }}
-            onStartedOnChange={setStartedOn}
-            onCommentChange={setComment}
-            onSubmit={() => void submit()}
-            onCancel={() => setOpen(false)}
-          />
-        </DialogContent>
-      </Dialog>
+      <div className="mt-2">
+        <WorklogForm
+          issueKey={issueKey}
+          minutes={minutes}
+          startedOn={startedOn}
+          comment={comment}
+          minutesError={minutesError}
+          busy={busy}
+          onMinutesChange={(value) => {
+            setMinutes(value);
+            setMinutesError(null);
+          }}
+          onStartedOnChange={setStartedOn}
+          onCommentChange={setComment}
+          onSubmit={() => void submit()}
+        />
+      </div>
     </>
   );
 }

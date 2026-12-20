@@ -139,7 +139,7 @@ menu instead of search.
   fields the project defines (see below). Inline editors save immediately with
   a confirmation toast.
 - **Attachments** can be dropped anywhere on the issue page or added from the
-  attachment box. Pasted/dropped files upload with a progress indicator;
+  **Attachments** section. Pasted/dropped files upload with a progress indicator;
   failed uploads can be retried or cancelled. Image attachments have a
   preview and a delete button.
 - **Comments** support one level of replies, `@mentions`, reactions and
@@ -418,8 +418,8 @@ For owners who connect other tools (all under **Settings**, owners only):
   page's headings, with working anchor links) and a **child pages** list
   (direct children, in tree order, only pages you can open). Both stay current
   when the page or the tree changes.
-- **Labels**: at the bottom of a page, **+ Add label** tags it (up to 20 labels,
-  lowercase, 50 characters each). Click a label, or open **Labels** on the space
+- **Labels**: open the **Labels** section at the bottom of a page and type a
+  label to tag it (up to 20 labels, lowercase, 50 characters each). Click a label, or open **Labels** on the space
   overview, to browse the space's labels and the pages that carry them. Only
   pages you can open are counted or listed.
 - **Starred pages**: the star button next to Watch on a page saves it to your

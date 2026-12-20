@@ -19,6 +19,8 @@ type CollapsibleSectionProps = {
   canEdit?: boolean;
   /** Right-aligned header content (key state, total…). */
   meta?: React.ReactNode;
+  /** Notified whenever the section opens or folds (including the automatic open). */
+  onOpenChange?: (open: boolean) => void;
   children: React.ReactNode;
   className?: string;
   bodyClassName?: string;
@@ -39,17 +41,25 @@ export function CollapsibleSection({
   defaultOpen = false,
   canEdit = true,
   meta,
+  onOpenChange,
   children,
   className,
   bodyClassName,
 }: CollapsibleSectionProps) {
   const bodyId = React.useId();
-  const [open, setOpen] = React.useState(hasValues || defaultOpen);
+  const [open, setOpenState] = React.useState(hasValues || defaultOpen);
+  const setOpen = React.useCallback(
+    (next: boolean) => {
+      setOpenState(next);
+      onOpenChange?.(next);
+    },
+    [onOpenChange],
+  );
   const hadValues = React.useRef(hasValues);
   React.useEffect(() => {
     if (hasValues && !hadValues.current) setOpen(true);
     hadValues.current = hasValues;
-  }, [hasValues]);
+  }, [hasValues, setOpen]);
 
   if (!hasValues && !canEdit) return null;
 

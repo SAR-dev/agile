@@ -77,17 +77,9 @@ export function IssueAttachmentsSection({
     }
   };
 
-  // Empty means hidden: the page-level Add menu and the page drop target cover the first upload.
-  if (attachmentList.length === 0 && uploads.items.length === 0) return null;
-
+  // The section header owns the title and count; the body always offers the dropzone, even when empty.
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="flex items-baseline gap-2 text-base font-semibold">
-        {t("attachments")}
-        {attachmentList.length > 0 ? (
-          <span className="text-xs font-normal text-muted-foreground tabular-nums">{attachmentList.length}</span>
-        ) : null}
-      </h2>
+    <div className="flex flex-col gap-2">
       <AttachmentDropzone onFiles={(files) => uploads.add(files)} />
       <UploadList items={uploads.items} onCancel={uploads.cancel} onRetry={uploads.retry} onRemove={uploads.remove} />
       <SummaryList
@@ -165,6 +157,6 @@ export function IssueAttachmentsSection({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </div>
   );
 }

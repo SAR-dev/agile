@@ -2084,14 +2084,7 @@
     "watchingCount": "{count} watching",
     "datesLine": "Created {created} · Updated {updated}",
     "resolvedOn": "Resolved {date}",
-    "timeSpentSummary": "Spent {time} · {count, plural, one {# entry} other {# entries}}",
-    "addMenu": {
-      "checklist": "Checklist item",
-      "child": "Child issue",
-      "link": "Linked issue",
-      "attachment": "Attachment",
-      "logTime": "Log time"
-    }
+    "timeSpentSummary": "Spent {time} · {count, plural, one {# entry} other {# entries}}"
   },
   "landing": {
     "metadata": {
@@ -3416,12 +3409,7 @@
     "deleteLabel": "Delete label",
     "deleteLabelTitle": "Delete “{label}”?",
     "deleteLabelBody": "It is removed from every page in this space. This cannot be undone.",
-    "react": "React",
-    "addMenu": {
-      "label": "Label",
-      "relatedIssue": "Related issue",
-      "attachment": "Attachment"
-    }
+    "react": "React"
   },
   "spaceSettings": {
     "title": "Space settings",

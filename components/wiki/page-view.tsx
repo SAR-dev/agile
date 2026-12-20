@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleDot, Maximize2, MessageSquareText, Minimize2, Paperclip, Tag } from "lucide-react";
+import { CircleDot, Link2, Maximize2, MessageSquareText, Minimize2, Paperclip, Tag } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -8,15 +8,13 @@ import * as React from "react";
 import { toast } from "sonner";
 import { addPageCommentAction } from "@/app/actions/wiki-comments";
 import { linkIssueToPageAction, restorePageAction } from "@/app/actions/wiki-pages";
-import { AddMenu } from "@/components/disclosure/add-menu";
-import { useRevealed } from "@/components/disclosure/use-revealed";
+import { CollapsibleSection, CollapsibleSectionGroup } from "@/components/disclosure/collapsible-section";
 import { Lightbox, type LightboxItem, toLightboxItem } from "@/components/issues/lightbox";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
-import { IssuePicker } from "@/components/wiki/editor/issue-picker";
 import { InlineCommentAnchors } from "@/components/wiki/inline-comment-anchors";
 import { Outline } from "@/components/wiki/outline";
 import { type PageAttachment, PageAttachments } from "@/components/wiki/page-attachments";
@@ -130,9 +128,7 @@ export function PageViewClient(props: PageViewClientProps) {
   const [uploading, setUploading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [fullWidth, setFullWidth] = React.useState(false);
-  const revealed = useRevealed<"labels">();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const [issuePickerOpen, setIssuePickerOpen] = React.useState(false);
   const [linkingIssue, setLinkingIssue] = React.useState(false);
   const linkIssue = async (chip: { projectKey: string; number: number }) => {
     if (linkingIssue) return;
@@ -259,25 +255,6 @@ export function PageViewClient(props: PageViewClientProps) {
     router.refresh();
   };
 
-  const hasDetails =
-    labels.length > 0 ||
-    revealed.isRevealed("labels") ||
-    relatedIssues.length > 0 ||
-    backlinks.length > 0 ||
-    attachments.length > 0 ||
-    uploading;
-  const addItems = [
-    {
-      id: "label",
-      label: t("addMenu.label"),
-      icon: Tag,
-      onSelect: () => revealed.reveal("labels"),
-      hidden: labels.length > 0 || revealed.isRevealed("labels"),
-    },
-    { id: "related", label: t("addMenu.relatedIssue"), icon: CircleDot, onSelect: () => setIssuePickerOpen(true) },
-    { id: "attachment", label: t("addMenu.attachment"), icon: Paperclip, onSelect: () => fileInputRef.current?.click() },
-  ];
-
   // No headings, no rail content: an "Outline" caption over nothing only looks broken.
   const outlineRail = outline.length ? (
     <Outline variant="sidebar" items={outline} activeId={activeHeading} onSelect={selectHeading} />
@@ -390,9 +367,15 @@ export function PageViewClient(props: PageViewClientProps) {
             ) : null}
           </section>
 
-          {/* Details: only rows that have something to show. Empty rows come back through the Add menu. */}
-          {hasDetails ? (
-            <div className="flex flex-col divide-y divide-border border-y border-border">
+          {/* Details as one folded list: each section hides itself when empty and has no right to add. */}
+          <CollapsibleSectionGroup>
+            <CollapsibleSection
+              icon={Tag}
+              title={t("labels")}
+              count={labels.length}
+              hasValues={labels.length > 0}
+              canEdit={canEdit && !archived}
+            >
               <PageLabels
                 workspaceId={workspaceId}
                 spaceKey={spaceKey}
@@ -400,39 +383,60 @@ export function PageViewClient(props: PageViewClientProps) {
                 base={`/w/${workspaceSlug}/wiki/${spaceKey}`}
                 labels={labels}
                 canEdit={canEdit && !archived}
-                revealed={revealed.isRevealed("labels")}
               />
+            </CollapsibleSection>
+            <CollapsibleSection
+              icon={CircleDot}
+              title={t("relatedIssues")}
+              count={relatedIssues.length}
+              hasValues={relatedIssues.length > 0}
+              canEdit={canEdit && !archived}
+            >
               <PageRelatedIssues
+                workspaceId={workspaceId}
                 issues={relatedIssues}
                 canAdd={canEdit && !archived}
                 adding={linkingIssue}
-                onAdd={() => setIssuePickerOpen(true)}
+                onPick={(issue) => void linkIssue({ projectKey: issue.projectKey, number: issue.number })}
               />
-              <PageBacklinks workspaceSlug={workspaceSlug} backlinks={backlinks} />
+            </CollapsibleSection>
+            <CollapsibleSection
+              icon={Paperclip}
+              title={ti("attachments")}
+              count={attachments.length}
+              hasValues={attachments.length > 0 || uploading}
+              canEdit={canEdit}
+            >
               <PageAttachments
                 attachments={attachments}
                 canEdit={canEdit}
                 uploading={uploading}
                 onRequestAdd={() => fileInputRef.current?.click()}
               />
-            </div>
-          ) : null}
+            </CollapsibleSection>
+            <CollapsibleSection
+              icon={Link2}
+              title={t("linkedFrom")}
+              count={backlinks.length}
+              hasValues={backlinks.length > 0}
+              canEdit={false}
+            >
+              <PageBacklinks workspaceSlug={workspaceSlug} backlinks={backlinks} />
+            </CollapsibleSection>
+          </CollapsibleSectionGroup>
           {canEdit && !archived ? (
-            <div className="-mt-3">
-              <AddMenu items={addItems} className="-ml-2 pointer-coarse:h-11" />
-              <input
-                ref={fileInputRef}
-                type="file"
-                tabIndex={-1}
-                aria-hidden="true"
-                className="hidden"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void addAttachment(file);
-                  event.target.value = "";
-                }}
-              />
-            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              tabIndex={-1}
+              aria-hidden="true"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void addAttachment(file);
+                event.target.value = "";
+              }}
+            />
           ) : null}
           {lightbox ? (
             <Lightbox
@@ -494,16 +498,6 @@ export function PageViewClient(props: PageViewClientProps) {
           </form>
         </DialogContent>
       </Dialog>
-
-      <IssuePicker
-        open={issuePickerOpen}
-        onOpenChange={setIssuePickerOpen}
-        workspaceId={workspaceId}
-        onPick={(chip) => {
-          setIssuePickerOpen(false);
-          void linkIssue(chip);
-        }}
-      />
     </WikiPageFrame>
   );
 }

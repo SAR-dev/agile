@@ -1,40 +1,34 @@
 "use client";
 
+import { GitBranch, Link2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import * as React from "react";
 import { toast } from "sonner";
-import { createIssueLinkAction, removeIssueLinkAction, searchLinkableIssuesAction } from "@/app/actions/issues";
+import { createIssueAction, createIssueLinkAction, removeIssueLinkAction, searchLinkableIssuesAction } from "@/app/actions/issues";
+import { InlineCreateRow } from "@/components/board/inline-create-row";
+import { CollapsibleSection } from "@/components/disclosure/collapsible-section";
 import { type ChildIssue, ChildIssues } from "@/components/issues/child-issues";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
-import { LinkIssueDialog } from "@/components/issues/link-issue-dialog";
+import { LinkIssueForm } from "@/components/issues/link-issue-form";
 import { type IssueRelation, LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
 import type { IssueDetail } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
 
-export function IssueRelationsSection({
-  ws,
-  workspaceId,
-  issue,
-  childOpen,
-  onChildOpenChange,
-  linkOpen,
-  onLinkOpenChange,
-}: {
-  ws: string;
-  workspaceId: string;
-  issue: IssueDetail;
-  /** The dialogs are owned by the page so Add > Child issue / Link issue work while the sections are hidden. */
-  childOpen: boolean;
-  onChildOpenChange: (open: boolean) => void;
-  linkOpen: boolean;
-  onLinkOpenChange: (open: boolean) => void;
-}) {
+/**
+ * Child and linked issues as two folded sections. Each section carries its own
+ * inline form (quick create, link search); the full create dialog stays one
+ * "More options" click away.
+ */
+export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; workspaceId: string; issue: IssueDetail }) {
   const t = useTranslations("issues");
   const terr = useTranslations("errors");
   const router = useRouter();
   const refresh = useIssueRefresh();
   const key = formatIssueKey(issue.projectKey, issue.number);
+  const [childDialogOpen, setChildDialogOpen] = React.useState(false);
+  const [childTitle, setChildTitle] = React.useState("");
 
   const children: ChildIssue[] = issue.children.map((child) => ({
     id: child.id,
@@ -66,69 +60,107 @@ export function IssueRelationsSection({
     });
     if (!groups.includes(group)) groups.push(group);
   }
+  const linkedCount = groups.reduce((sum, group) => sum + group.issues.length, 0);
+  const done = children.filter((child) => child.category === "done").length;
+
+  const createChild = async (title: string): Promise<boolean> => {
+    const result = await createIssueAction({
+      workspaceId,
+      projectKey: issue.projectKey,
+      title,
+      parentId: issue.id,
+      type: issue.typeParentRule === "none" ? "task" : "subtask",
+    });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return false;
+    }
+    refresh();
+    return true;
+  };
 
   return (
     <>
-      <ChildIssues
-        issues={children}
-        onAdd={() => onChildOpenChange(true)}
-        onOpen={(child) => router.push(`/w/${ws}/issues/${formatIssueKey(child.projectKey, child.number)}`)}
-      />
-      <LinkedIssues
-        groups={groups}
-        onAdd={() => onLinkOpenChange(true)}
-        onOpen={(linked) => router.push(`/w/${ws}/issues/${formatIssueKey(linked.projectKey, linked.number)}`)}
-        onRemove={async (target, relation) => {
-          try {
-            const result = await removeIssueLinkAction({ workspaceId, key, targetId: target.id, relation });
-            if (!result.ok) {
-              toast.error(result.error.message);
-              return;
+      <CollapsibleSection
+        icon={GitBranch}
+        title={t("childIssues")}
+        count={children.length}
+        hasValues={children.length > 0}
+        meta={children.length > 0 ? t("doneOfTotal", { done, total: children.length }) : undefined}
+      >
+        <ChildIssues
+          issues={children}
+          onOpen={(child) => router.push(`/w/${ws}/issues/${formatIssueKey(child.projectKey, child.number)}`)}
+        />
+        <InlineCreateRow
+          className="mt-2"
+          projectKey={issue.projectKey}
+          onCreate={createChild}
+          onMoreOptions={(title) => {
+            setChildTitle(title);
+            setChildDialogOpen(true);
+          }}
+        />
+      </CollapsibleSection>
+
+      <CollapsibleSection icon={Link2} title={t("linkedIssues")} count={linkedCount} hasValues={linkedCount > 0}>
+        <LinkedIssues
+          groups={groups}
+          onOpen={(linked) => router.push(`/w/${ws}/issues/${formatIssueKey(linked.projectKey, linked.number)}`)}
+          onRemove={async (target, relation) => {
+            try {
+              const result = await removeIssueLinkAction({ workspaceId, key, targetId: target.id, relation });
+              if (!result.ok) {
+                toast.error(result.error.message);
+                return;
+              }
+              toast.success(t("linkRemoved"));
+              refresh();
+            } catch {
+              toast.error(terr("unexpected"));
             }
-            toast.success(t("linkRemoved"));
-            refresh();
-          } catch {
-            toast.error(terr("unexpected"));
-          }
-        }}
-      />
+          }}
+        />
+        <div className="mt-2">
+          <LinkIssueForm
+            searchIssues={async (term) => {
+              const result = await searchLinkableIssuesAction({ workspaceId, query: term });
+              if (!result.ok) throw new Error(result.error.message);
+              return result.data;
+            }}
+            onLink={(target, relation: IssueRelation) =>
+              createIssueLinkAction({
+                workspaceId,
+                key,
+                targetKey: formatIssueKey(target.projectKey, target.number),
+                relation,
+              })
+                .then((result) => {
+                  if (!result.ok) {
+                    toast.error(result.error.message);
+                    return false;
+                  }
+                  toast.success(t("issuesLinked"));
+                  refresh();
+                  return true;
+                })
+                .catch(() => {
+                  toast.error(terr("unexpected"));
+                  return false;
+                })
+            }
+          />
+        </div>
+      </CollapsibleSection>
+
       <CreateIssueDialog
-        open={childOpen}
-        onOpenChange={onChildOpenChange}
+        open={childDialogOpen}
+        onOpenChange={setChildDialogOpen}
         workspaceId={workspaceId}
         projectKey={issue.projectKey}
         defaultParentId={issue.id}
         defaultType={issue.typeParentRule === "none" ? "task" : "subtask"}
-      />
-      <LinkIssueDialog
-        open={linkOpen}
-        onOpenChange={onLinkOpenChange}
-        searchIssues={async (term) => {
-          const result = await searchLinkableIssuesAction({ workspaceId, query: term });
-          if (!result.ok) throw new Error(result.error.message);
-          return result.data;
-        }}
-        onLink={(target, relation: IssueRelation) =>
-          createIssueLinkAction({
-            workspaceId,
-            key,
-            targetKey: formatIssueKey(target.projectKey, target.number),
-            relation,
-          })
-            .then((result) => {
-              if (!result.ok) {
-                toast.error(result.error.message);
-                return false;
-              }
-              toast.success(t("issuesLinked"));
-              refresh();
-              return true;
-            })
-            .catch(() => {
-              toast.error(terr("unexpected"));
-              return false;
-            })
-        }
+        defaultTitle={childTitle}
       />
     </>
   );

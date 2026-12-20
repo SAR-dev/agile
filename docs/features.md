@@ -28,6 +28,9 @@ history, see the GitHub releases.
 - **Issues** — tasks/bugs/stories and epics with subtasks (parent rules from
   configurable issue types, not fixed enums); assignees, watchers, priorities,
   labels, estimates, due dates, components and releases.
+- **Read-first pages** — issue and wiki details are folded sections with their
+  forms inline; empty sections are hidden, and long lists show a count and the
+  first few rows.
 - **Custom statuses and issue types** — workspace-managed, ranked, color-coded
   statuses (board columns are dynamic) and issue types with parent rules.
 - **Custom fields** — per-project fields (text, number, select, user, date,

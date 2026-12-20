@@ -2,6 +2,8 @@
 
 **Status:** final, defaults chosen. Phase 1 implemented (shared disclosure kit, empty-hidden and count-first rules); phases 2-6 not started.
 
+> The page-level **Add** menu and `useRevealed` were later replaced by a divided list of `CollapsibleSection`s with their forms inline (see `agile-ui-fixes-plan.md`, item 4). Where this plan says "one Add menu", the section group is the current design.
+
 **Goal.** A page opens as a calm summary of the data. Two things stay out of the way until asked for:
 
 1. **Editing controls** (pickers, inputs, add buttons, editors, dropzones, empty sections).
