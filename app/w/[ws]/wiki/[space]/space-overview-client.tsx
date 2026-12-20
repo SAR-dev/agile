@@ -171,11 +171,11 @@ export function SpaceOverviewClient({
               </Button>
               {canManage ? (
                 <>
-                  <Button variant="secondary" onClick={() => router.push(`${base}/review`)}>
-                    {t("reviewQueue")}
+                  <Button asChild variant="secondary">
+                    <Link href={`${base}/review`}>{t("reviewQueue")}</Link>
                   </Button>
-                  <Button variant="secondary" onClick={() => router.push(`${base}/settings`)}>
-                    {t("spaceSettings")}
+                  <Button asChild variant="secondary">
+                    <Link href={`${base}/settings`}>{t("spaceSettings")}</Link>
                   </Button>
                 </>
               ) : null}

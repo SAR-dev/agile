@@ -32,7 +32,8 @@ function renderCreate() {
       <MeetingCreateClient
         ws="demo"
         workspaceId={WORKSPACE_ID}
-        projectKey="ENG"
+        defaultProjectKey="ENG"
+        projects={[{ key: "ENG", name: "Engineering" }]}
         today="2026-12-19"
         spaces={[
           { key: "DOCS", name: "Docs" },
@@ -94,7 +95,7 @@ describe("MeetingCreateClient", () => {
       }),
     );
     expect(toast.success).toHaveBeenCalledWith(en.meetings.created);
-    expect(push).toHaveBeenCalledWith("/w/demo/p/ENG/meetings/mtg-1");
+    expect(push).toHaveBeenCalledWith("/w/demo/meetings/mtg-1");
   });
 
   it("does not create a duplicate while the navigation to the new meeting is running", async () => {
@@ -124,7 +125,7 @@ describe("MeetingCreateClient", () => {
   it("says files come after the first save, and cancels back to the list", () => {
     renderCreate();
     expect(screen.getByText(en.meetings.attachmentsAfterSave)).toBeTruthy();
-    expect(screen.getByRole("link", { name: en.common.cancel }).getAttribute("href")).toBe("/w/demo/p/ENG/meetings");
+    expect(screen.getByRole("link", { name: en.common.cancel }).getAttribute("href")).toBe("/w/demo/meetings");
   });
 
   it("asks before discarding a half-filled form, but not an untouched one", () => {
@@ -138,6 +139,6 @@ describe("MeetingCreateClient", () => {
     expect(leave.defaultPrevented).toBe(true);
     expect(clickHeldBack(cancel)).toBe(true);
     expect(screen.getByText(en.meetings.discardTitle)).toBeTruthy();
-    expect(screen.getByRole("link", { name: en.meetings.discardConfirm }).getAttribute("href")).toBe("/w/demo/p/ENG/meetings");
+    expect(screen.getByRole("link", { name: en.meetings.discardConfirm }).getAttribute("href")).toBe("/w/demo/meetings");
   });
 });

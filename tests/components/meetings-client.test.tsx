@@ -38,18 +38,21 @@ const item = (id: string, title: string, meetingDate: string): MeetingListItemVi
   actionItemCount: 0,
   openActionItemCount: 0,
   attachmentCount: 0,
+  projectKey: null,
+  projectName: null,
 });
 
 function renderList(
   upcoming: { items: MeetingListItemView[]; nextCursor: string | null },
   past = { items: [] as MeetingListItemView[], nextCursor: null as string | null },
-  extra: Partial<React.ComponentProps<typeof MeetingsClient>> = {},
+  extra: Partial<Omit<React.ComponentProps<typeof MeetingsClient>, "projects">> = {},
 ) {
   return render(
     <NextIntlClientProvider locale="en" messages={{ meetings: en.meetings, common: en.common }}>
       <MeetingsClient
         ws="demo"
         workspaceId="33333333-3333-4333-8333-333333333333"
+        projects={[{ key: "ENG", name: "ENG" }]}
         projectKey="ENG"
         upcoming={upcoming}
         past={past}
@@ -135,7 +138,7 @@ describe("MeetingsClient paging", () => {
     // The empty state repeats the primary action, so both links point at the page.
     const links = screen.getAllByRole("link", { name: en.meetings.new });
     expect(links.length).toBeGreaterThan(0);
-    for (const link of links) expect(link.getAttribute("href")).toBe("/w/demo/p/ENG/meetings/new");
+    for (const link of links) expect(link.getAttribute("href")).toBe("/w/demo/meetings/new?project=ENG");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -151,7 +154,7 @@ describe("MeetingsClient paging", () => {
   });
 
   it("shows the empty state only when both lists are empty", () => {
-    renderList({ items: [], nextCursor: null });
+    renderList({ items: [], nextCursor: null }, undefined, { projectKey: undefined });
     expect(screen.getByText(en.meetings.empty)).toBeTruthy();
   });
 });
@@ -160,7 +163,9 @@ describe("MeetingsClient filters and grouping", () => {
   it("clears the kind filter when its active chip is pressed again", () => {
     renderList({ items: [item("m1", "First", "2026-12-20")], nextCursor: null }, undefined, { kind: "retro", search: "plan" });
     fireEvent.click(screen.getByRole("button", { name: en.meetings.kind.retro }));
-    expect(push).toHaveBeenCalledWith(expect.stringMatching(/\?q=plan$/));
+    expect(push).toHaveBeenCalledWith(expect.stringContaining("q=plan"));
+    expect(push).toHaveBeenCalledWith(expect.stringContaining("project=ENG"));
+    expect(push).not.toHaveBeenCalledWith(expect.stringContaining("kind="));
   });
 
   it("keeps the kind chip when only the search changes", () => {

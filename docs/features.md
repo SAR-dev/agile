@@ -83,23 +83,27 @@ history, see the GitHub releases.
 - **Roadmap** — interactive Gantt timeline over releases, epics and dated
   issues (start dates, dependency arrows, drag/resize to reschedule with
   successor shifting), plus epic child progress.
-- **Calendar** — project month view of issues by start/due date (with a
-  category filter; undated issues are not shown) and of meetings (toggleable,
-  timed meetings included).
-- **Meetings** — lightweight per-project meeting records with a wiki agenda
-  page (auto-created in a chosen space; recreate if archived), attendees,
-  outcomes, and action items that convert to issues in one click, with the
-  created issue linking back to its meeting. Meetings can carry a start
-  time, duration, location or video link, and a type (standup, planning,
-  retro, review, other); attendees are notified on invite/reschedule and
-  reminded on the day. Action items can have an assignee and due date
-  (carried onto the created issue), be edited, deleted, and reordered
-  (drag or move buttons). The creator or a project lead can archive a
-  meeting (hidden from lists, calendar, feed and search) and restore it.
-  Lists are paged into upcoming/past with Load more; saves are
-  conflict-checked so a stale edit is refused instead of overwriting, and
-  the edit page warns when the agenda page could not follow a
-  rename/reschedule. Creating and editing happen on their own pages
+- **Calendar** — read-only horizontal timeline of the project's dated issues
+  (bars from start to due date, zoomable by day/week/month/quarter, with a
+  today marker, assignee/type/sprint/status filters and an overdue filter;
+  undated issues are not shown). A bar opens the issue; editing dates stays
+  on the Roadmap.
+- **Meetings** (`/w/<ws>/meetings`) — workspace-level meeting records with an
+  optional project tag and a wiki agenda page (auto-created in a chosen space;
+  recreate if archived), attendees, outcomes, and action items that convert to
+  issues in one click (in the tagged project, or a picked one), with the created
+  issue linking back to its meeting. Meetings can carry a start time, duration,
+  location or video link, and a type (standup, planning, retro, review, other);
+  attendees are notified on invite/reschedule and reminded on the day. Action
+  items can have an assignee and due date (carried onto the created issue), be
+  edited, deleted, and reordered (drag or move buttons). The creator or a
+  workspace owner can archive a meeting (hidden from lists, calendar, feed and
+  search) and restore it. The list is paged into upcoming/past with Load more,
+  with search, type, project and archived filters; the meetings calendar
+  (`/meetings/calendar`) shows the same meetings in month or agenda views and
+  never mixes in issues. Saves are conflict-checked so a stale edit is refused
+  instead of overwriting, and the edit page warns when the agenda page could not
+  follow a rename/reschedule. Creating and editing happen on their own pages
   (`/meetings/new`, `/meetings/<id>/edit`) with the shared meeting form.
 - **Baselines** — snapshots of filtered issue sets with added/removed/changed diffs.
 - **Triage queue** — API/integration-created issues wait here until a human

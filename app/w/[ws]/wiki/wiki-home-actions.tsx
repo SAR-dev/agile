@@ -1,6 +1,7 @@
 "use client";
 
 import { FileText, Plus, Search, Star } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -147,32 +148,26 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, isOwner }:
           />
           <div className="flex max-h-64 flex-col gap-1 overflow-y-auto" aria-busy={searching || undefined}>
             {matchedSpaces.map((space) => (
-              <button
+              <Link
                 key={space.id}
-                type="button"
-                onClick={() => {
-                  setSearchOpen(false);
-                  router.push(`/w/${workspaceSlug}/wiki/${space.key}`);
-                }}
+                href={`/w/${workspaceSlug}/wiki/${space.key}`}
+                onClick={() => setSearchOpen(false)}
                 className="flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
               >
                 <Star className="size-4 text-muted-foreground" /> <span className="font-medium">{space.name}</span>
                 <span className="font-mono text-xs text-muted-foreground">{space.key}</span>
-              </button>
+              </Link>
             ))}
             {(pageHits ?? []).map((page) => (
-              <button
+              <Link
                 key={page.id}
-                type="button"
-                onClick={() => {
-                  setSearchOpen(false);
-                  router.push(`/w/${workspaceSlug}/wiki/${page.spaceKey}/${page.id}`);
-                }}
+                href={`/w/${workspaceSlug}/wiki/${page.spaceKey}/${page.id}`}
+                onClick={() => setSearchOpen(false)}
                 className="flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
               >
                 <FileText className="size-4 shrink-0 text-muted-foreground" /> <span className="truncate">{page.title}</span>
                 <span className="ml-auto font-mono text-xs text-muted-foreground">{page.spaceKey}</span>
-              </button>
+              </Link>
             ))}
             {searching ? (
               <span className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">

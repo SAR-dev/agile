@@ -92,6 +92,8 @@ smoke tests — there is no separate mock-server process.
 # /api/mock/workspaces/demo/projects
 # /api/mock/workspaces/demo/projects/ENG
 # /api/mock/workspaces/demo/issues?project=DEMO
+# /api/mock/workspaces/demo/meetings
+# /api/mock/workspaces/demo/meetings?project=ENG
 # /api/mock/workspaces/demo/issue/ENG-42
 # /api/mock/workspaces/demo/spaces
 # /api/mock/workspaces/demo/spaces/AUTH

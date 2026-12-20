@@ -35,14 +35,15 @@ import {
 import type { MeetingConversionResult, MeetingDetailView, MeetingListPage, MeetingUpdateResult } from "@/lib/meetings/types";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
-/** Load one more page of a project's meetings (the cursor pins the upcoming/past split of the first page). */
+/** Load one more page of the workspace's meetings (optionally one project tag) (the cursor pins the upcoming/past split of the first page). */
 export async function listMeetingsAction(input: unknown): Promise<ActionResult<MeetingListPage>> {
   return runAction(async () => {
     const data = listMeetingsSchema.parse(input);
     const ctx = await requireCtx();
     const today = todayISO(await getUserTimeZone(ctx.userId));
-    return listMeetings(ctx, data.workspaceId, data.projectKey, {
+    return listMeetings(ctx, data.workspaceId, {
       scope: data.scope,
+      projectKey: data.projectKey,
       today,
       cursor: data.cursor,
       includeArchived: data.includeArchived,
@@ -52,7 +53,7 @@ export async function listMeetingsAction(input: unknown): Promise<ActionResult<M
   });
 }
 
-/** Create a meeting (and its agenda wiki page) in a project. */
+/** Create a workspace meeting (and its agenda wiki page), optionally tagged with a project. */
 export async function createMeetingAction(input: unknown): Promise<ActionResult<MeetingDetailView>> {
   return runAction(async () => {
     const data = createMeetingSchema.parse(input);
@@ -66,7 +67,7 @@ export async function createMeetingAction(input: unknown): Promise<ActionResult<
   });
 }
 
-/** Update a meeting's title/date/outcomes/attendees; `agendaSynced` is false when the agenda page could not follow a rename/reschedule. */
+/** Update a meeting's title/date/outcomes/attendees/project tag; `agendaSynced` is false when the agenda page could not follow a rename/reschedule. */
 export async function updateMeetingAction(input: unknown): Promise<ActionResult<MeetingUpdateResult>> {
   return runAction(async () => {
     const data = updateMeetingSchema.parse(input);
@@ -146,7 +147,7 @@ export async function reorderActionItemAction(input: unknown): Promise<ActionRes
   });
 }
 
-/** Soft-archive a meeting (creator / project lead / workspace owner only). */
+/** Soft-archive a meeting (creator or workspace owner only). */
 export async function archiveMeetingAction(input: unknown): Promise<ActionResult<MeetingDetailView>> {
   return runAction(async () => {
     const data = archiveMeetingSchema.parse(input);
@@ -168,7 +169,7 @@ export async function restoreMeetingAction(input: unknown): Promise<ActionResult
   });
 }
 
-/** Convert an action item into an issue in the meeting's project (idempotent). */
+/** Convert an action item into an issue in the meeting's project tag, or in the chosen project for an untagged meeting (idempotent). */
 export async function createIssueFromActionItemAction(input: unknown): Promise<ActionResult<MeetingConversionResult>> {
   return runAction(async () => {
     const data = createIssueFromActionItemSchema.parse(input);

@@ -66,6 +66,7 @@ const meeting: MeetingDetailView = {
   attachmentCount: 0,
   attachments: [],
   projectKey: "ENG",
+  projectName: "Engineering",
   outcomes: null,
   actionItems: [
     {
@@ -95,6 +96,7 @@ function renderDetail(overrides: Partial<{ canEdit: boolean; canArchive: boolean
         canArchive={overrides.canArchive ?? false}
         members={[{ id: "u1", name: "Owner" }]}
         spaces={[{ key: "DOCS", name: "Docs" }]}
+        projects={[{ key: "ENG", name: "Engineering" }]}
         timeZone={overrides.timeZone}
       />
     </NextIntlClientProvider>,
@@ -110,7 +112,7 @@ describe("MeetingDetailClient", () => {
   it("links to the edit page for editors, and keeps the form off the reading page", () => {
     renderDetail();
     const edit = screen.getByRole("link", { name: en.meetings.editMeeting });
-    expect(edit.getAttribute("href")).toBe(`/w/demo/p/ENG/meetings/${meeting.id}/edit`);
+    expect(edit.getAttribute("href")).toBe(`/w/demo/meetings/${meeting.id}/edit`);
     // Editing moved to its own page: no inline form, so nothing here holds unsaved fields.
     expect(screen.queryByLabelText("Title")).toBeNull();
     expect(screen.queryByRole("button", { name: en.meetings.saveMeeting })).toBeNull();

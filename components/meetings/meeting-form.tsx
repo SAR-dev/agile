@@ -36,6 +36,8 @@ export type MeetingFormValues = {
   videoUrl: string;
   /** Agenda space; only used when creating (the agenda page already exists on edit). */
   spaceKey: string;
+  /** Optional project tag key, or "" for none. */
+  projectKey: string;
   attendeeIds: string[];
 };
 
@@ -52,7 +54,7 @@ export function toLocalInput(iso: string | null): string {
  * A blank form for a new meeting: today, no start time, no attendees. A server-rendered
  * page passes `today` (in the user's zone) so the first paint and hydration agree.
  */
-export function emptyMeetingFormValues(spaceKey: string, today: string = todayISO()): MeetingFormValues {
+export function emptyMeetingFormValues(spaceKey: string, today: string = todayISO(), projectKey = ""): MeetingFormValues {
   return {
     title: "",
     date: today,
@@ -62,6 +64,7 @@ export function emptyMeetingFormValues(spaceKey: string, today: string = todayIS
     location: "",
     videoUrl: "",
     spaceKey,
+    projectKey,
     attendeeIds: [],
   };
 }
@@ -77,6 +80,7 @@ export function meetingFormValues(meeting: MeetingDetailView): MeetingFormValues
     location: meeting.location ?? "",
     videoUrl: meeting.videoUrl ?? "",
     spaceKey: "",
+    projectKey: meeting.projectKey ?? "",
     attendeeIds: meeting.attendees.map((person) => person.id),
   };
 }
@@ -92,6 +96,7 @@ export function meetingFieldsPayload(values: MeetingFormValues) {
     videoUrl: values.videoUrl.trim() || null,
     kind: values.kind,
     attendeeIds: values.attendeeIds,
+    projectKey: values.projectKey || null,
   };
 }
 
@@ -107,6 +112,7 @@ function isDirty(current: MeetingFormValues, initial: MeetingFormValues): boolea
     current.location !== initial.location ||
     current.videoUrl !== initial.videoUrl ||
     current.spaceKey !== initial.spaceKey ||
+    current.projectKey !== initial.projectKey ||
     !sameAttendees
   );
 }
@@ -120,6 +126,8 @@ type Props = {
   members: AttendeeOption[];
   /** Spaces for the agenda page; create mode only. */
   spaces?: { key: string; name: string }[];
+  /** Projects the viewer can tag the meeting with (the current tag is added if it is missing). */
+  projects?: { key: string; name: string }[];
   busy: boolean;
   submitLabel: string;
   onSubmit: (values: MeetingFormValues) => void | Promise<void>;
@@ -141,6 +149,7 @@ export function MeetingForm({
   initial,
   members,
   spaces = [],
+  projects = [],
   busy,
   submitLabel,
   onSubmit,
@@ -203,6 +212,23 @@ export function MeetingForm({
               today={today}
               tomorrow={tomorrow}
             />
+
+            <div className="grid content-start gap-1.5">
+              <Label htmlFor={id("project")}>{t("project")}</Label>
+              <select
+                id={id("project")}
+                value={values.projectKey}
+                onChange={(e) => patch({ projectKey: e.target.value })}
+                className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                <option value="">{t("noProject")}</option>
+                {projects.map((project) => (
+                  <option key={project.key} value={project.key}>
+                    {project.name} ({project.key})
+                  </option>
+                ))}
+              </select>
+            </div>
 
             {mode === "create" ? (
               <div className="grid content-start gap-1.5">

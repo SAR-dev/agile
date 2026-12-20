@@ -10,7 +10,7 @@ import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
 import { ms } from "@/lib/issues/cursor-sql";
 import { cursorFromRow, decodeIssueCursor, encodeIssueCursor, type IssueSort, parseIssueSort } from "@/lib/issues/pagination";
-import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
+import { assertCan, type Ctx, can, isOwnerIn } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { formatIssueKey } from "@/lib/utils";
 import { buildPagePaths } from "@/lib/wiki/paths";
@@ -89,8 +89,9 @@ export type MeetingHit = {
   title: string;
   meetingDate: string;
   startsAt: string | null;
-  projectKey: string;
-  projectName: string;
+  /** Optional project tag: display only, never an access boundary. */
+  projectKey: string | null;
+  projectName: string | null;
   snippet: string;
   snippetParts: SnippetPart[];
   updatedAt: Date;
@@ -104,7 +105,7 @@ export type PaletteData = {
   firstProjectKey: string | null;
   issues: { id: string; key: string; title: string; status: string }[];
   pages: { id: string; title: string; spaceKey: string }[];
-  meetings: { id: string; title: string; projectKey: string; meetingDate: string }[];
+  meetings: { id: string; title: string; projectKey: string | null; meetingDate: string }[];
 };
 
 const MAX_TERMS = 8;
@@ -206,6 +207,7 @@ export async function globalSearch(
   const text = parsed.text;
   const filters = input.filters ?? {};
   const owner = isOwnerIn(ctx, workspaceId);
+  const canViewMeetings = can(ctx, "meeting:view", { workspaceId });
 
   const issueConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt), eq(I.inTriage, false)];
   // Restricted projects (Phase 11) stay invisible to unlisted members.
@@ -261,12 +263,9 @@ export async function globalSearch(
   if (q) pageConditions.push(pageMatchSql(q));
   if (filters.space) pageConditions.push(eq(SP.key, filters.space));
 
-  const meetingConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(MT.archivedAt)];
-  if (!owner) {
-    meetingConditions.push(
-      sql`(not exists (select 1 from "project_members" r where r.project_id = ${MT.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${MT.projectId} and pm.user_id = ${ctx.userId}))`,
-    );
-  }
+  // Meetings are workspace-level: scope by the meeting's own workspace, never through its optional project tag.
+  // Every member who may view meetings sees every meeting, including ones tagged to a restricted project.
+  const meetingConditions: (SQL | undefined)[] = [eq(MT.workspaceId, workspaceId), isNull(MT.archivedAt)];
   if (text) {
     meetingConditions.push(
       or(
@@ -372,7 +371,7 @@ export async function globalSearch(
         parsed.fields.length > 0,
     );
   const meetingRows =
-    text && !issueOnlySearch
+    text && !issueOnlySearch && canViewMeetings
       ? await db
           .select({
             id: MT.id,
@@ -388,7 +387,7 @@ export async function globalSearch(
             >`(select label from "meeting_action_items" mai where mai.meeting_id = ${MT.id} and mai.label ilike ${`%${text}%`} order by mai.created_at limit 1)`,
           })
           .from(MT)
-          .innerJoin(P, eq(MT.projectId, P.id))
+          .leftJoin(P, eq(MT.projectId, P.id))
           .where(and(...meetingConditions))
           .orderBy(sql`case when ${ilike(MT.title, `%${text}%`)} then 0 else 1 end`, desc(MT.meetingDate), desc(MT.updatedAt))
           .limit(limitOf(input.meetingLimit, 20))

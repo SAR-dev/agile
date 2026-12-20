@@ -53,6 +53,11 @@ export function MeetingRow({
       >
         <span className="w-12 shrink-0 font-mono text-xs text-muted-foreground">{time}</span>
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{meeting.title}</span>
+        {meeting.projectKey ? (
+          <span className="shrink-0 font-mono text-[11px] text-muted-foreground" title={meeting.projectName ?? undefined}>
+            {meeting.projectKey}
+          </span>
+        ) : null}
         {meeting.kind !== "other" ? <Lozenge tone="neutral">{t(`kind.${meeting.kind}`)}</Lozenge> : null}
         {meeting.videoUrl ? <Video aria-label={t("videoUrl")} className="size-3.5 shrink-0 text-muted-foreground" /> : null}
         {meeting.attachmentCount > 0 ? (

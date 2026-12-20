@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarDays, Clock, Copy, MapPin, Video } from "lucide-react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type * as React from "react";
 import { toast } from "sonner";
@@ -53,6 +54,8 @@ export type MeetingDetailsData = Pick<
   | "location"
   | "videoUrl"
   | "archivedAt"
+  | "projectKey"
+  | "projectName"
   | "attendees"
   | "createdBy"
   | "updatedAt"
@@ -151,7 +154,7 @@ const CARD = "rounded-lg border border-border bg-card p-3";
 const CARD_TITLE = "text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
 
 /** Right column of the reading view: the attendee list and the details card. */
-export function MeetingDetailsAside({ meeting, timeZone }: { meeting: MeetingDetailsData; timeZone?: string }) {
+export function MeetingDetailsAside({ meeting, timeZone, ws }: { meeting: MeetingDetailsData; timeZone?: string; ws?: string }) {
   const t = useTranslations("meetings");
   const locale = useLocale();
   const copy = useCopy();
@@ -176,6 +179,20 @@ export function MeetingDetailsAside({ meeting, timeZone }: { meeting: MeetingDet
       <section aria-label={t("details")} className={CARD}>
         <h3 className={CARD_TITLE}>{t("details")}</h3>
         <dl className="mt-2 flex flex-col gap-2 text-sm">
+          {meeting.projectKey ? (
+            <div data-slot="meeting-project-tag">
+              <dt className="text-[11px] text-muted-foreground uppercase">{t("project")}</dt>
+              <dd className="truncate">
+                {ws ? (
+                  <Link href={`/w/${ws}/p/${meeting.projectKey}`} className="text-primary-strong underline">
+                    {meeting.projectName ?? meeting.projectKey} ({meeting.projectKey})
+                  </Link>
+                ) : (
+                  `${meeting.projectName ?? meeting.projectKey} (${meeting.projectKey})`
+                )}
+              </dd>
+            </div>
+          ) : null}
           {meeting.location ? (
             <div className="flex items-start gap-2">
               <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

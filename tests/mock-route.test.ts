@@ -87,6 +87,15 @@ describe("GET /api/mock/[...path]", () => {
     });
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "baselines"])).toMatchObject({ name: "Monday scope" });
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "meetings"])).toMatchObject({ title: "Sprint planning" });
+    expect(((await data(["workspaces", "demo", "meetings"])) as { id: string }[]).map((meeting) => meeting.id)).toEqual([
+      "mt-1",
+      "mt-2",
+      "mt-3",
+    ]);
+    expect(((await data(["workspaces", "demo", "meetings"], "?project=ENG")) as { id: string }[]).map((meeting) => meeting.id)).toEqual([
+      "mt-1",
+      "mt-2",
+    ]);
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "access-requests"])).toMatchObject({ status: "pending" });
     expect(await firstOf(["workspaces", "demo", "project-templates"])).toMatchObject({ name: "Standard project" });
     expect(await firstOf(["workspaces", "demo", "integrations"])).toMatchObject({ provider: "github" });

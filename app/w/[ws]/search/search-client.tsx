@@ -70,8 +70,8 @@ type MeetingResult = {
   title: string;
   meetingDate: string;
   startsAt: string | null;
-  projectKey: string;
-  projectName: string;
+  projectKey: string | null;
+  projectName: string | null;
   snippet: string;
   snippetParts?: import("@/lib/search/snippet").SnippetPart[];
 };
@@ -82,7 +82,7 @@ function MeetingResults({ results, base }: { results: MeetingResult[]; base: str
       {results.map((result) => (
         <Link
           key={result.id}
-          href={`${base}/p/${result.projectKey}/meetings/${result.id}`}
+          href={`${base}/meetings/${result.id}`}
           className="flex items-start gap-3 px-3 py-2 transition-colors hover:bg-accent/60"
         >
           <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -91,7 +91,7 @@ function MeetingResults({ results, base }: { results: MeetingResult[]; base: str
             <SearchResultSnippet snippet={result.snippet} snippetParts={result.snippetParts} />
           </div>
           <span className="w-24 shrink-0 truncate text-right text-xs text-muted-foreground">
-            {result.projectName} · {result.meetingDate}
+            {[result.projectName, result.meetingDate].filter(Boolean).join(" · ")}
           </span>
         </Link>
       ))}

@@ -32,13 +32,15 @@ const meeting: MeetingListItemView = {
   actionItemCount: 4,
   openActionItemCount: 1,
   attachmentCount: 2,
+  projectKey: null,
+  projectName: null,
 };
 
 function Row(props: Partial<React.ComponentProps<typeof MeetingRow>> & { item?: MeetingListItemView }) {
   const t = useTranslations("meetings");
   return (
     <ul>
-      <MeetingRow meeting={props.item ?? meeting} href="/w/demo/p/ENG/meetings/m1" locale="en" t={t} {...props} />
+      <MeetingRow meeting={props.item ?? meeting} href="/w/demo/meetings/m1" locale="en" t={t} {...props} />
     </ul>
   );
 }
@@ -58,7 +60,7 @@ describe("MeetingRow", () => {
     renderRow();
     const links = screen.getAllByRole("link");
     expect(links).toHaveLength(1);
-    expect(links[0]?.getAttribute("href")).toBe("/w/demo/p/ENG/meetings/m1");
+    expect(links[0]?.getAttribute("href")).toBe("/w/demo/meetings/m1");
   });
 
   it("shows the time in the given zone, or All day without a start", () => {

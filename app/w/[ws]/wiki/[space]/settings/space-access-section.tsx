@@ -1,6 +1,7 @@
 "use client";
 
 import { UserPlus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -66,8 +67,10 @@ export function SpaceAccessSection(props: SpaceAccessSectionProps) {
       flush
       action={
         canManage ? (
-          <Button type="button" size="sm" variant="secondary" onClick={() => router.push(`/w/${workspaceSlug}/settings/members`)}>
-            <UserPlus className="size-4" /> {tw("invite")}
+          <Button type="button" size="sm" variant="secondary" asChild>
+            <Link href={`/w/${workspaceSlug}/settings/members`}>
+              <UserPlus className="size-4" /> {tw("invite")}
+            </Link>
           </Button>
         ) : null
       }

@@ -8,12 +8,10 @@ import { getUserTimeZone } from "@/lib/auth/user";
 import { addDaysISO } from "@/lib/feeds/ical";
 import { logger } from "@/lib/logger";
 import { notifyUser } from "@/lib/notifications/bus";
-import { can } from "@/lib/permissions/can";
-import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { now } from "@/lib/time";
 
-type MeetingRef = { id: string; projectId: string; title: string; meetingDate: string; startsAt: Date | null; createdBy: string };
-type ReminderMeeting = MeetingRef & { workspaceId: string; projectKey: string };
+type MeetingRef = { id: string; title: string; meetingDate: string; startsAt: Date | null; createdBy: string };
+type ReminderMeeting = MeetingRef & { workspaceId: string; projectKey: string | null };
 
 /** Local hour (24h) from which an all-day meeting's reminder goes out, in the attendee's own timezone. */
 const ALL_DAY_REMINDER_HOUR = 8;
@@ -39,38 +37,24 @@ function localDayAndHour(at: Date, timeZone: string): { date: string; hour: numb
 }
 
 /**
- * Who may be told about a meeting: the same project-visibility rule every other
- * surface uses (`can` over the recipient's own context), so a restricted
- * project's meetings never reach someone who cannot open the project.
- */
-async function filterViewable(workspaceId: string, projectId: string, userIds: readonly string[]): Promise<string[]> {
-  const unique = [...new Set(userIds)];
-  const checks = await Promise.all(
-    unique.map(async (userId) => {
-      const ctx = await loadCtxForUser(userId, workspaceId);
-      return can(ctx, "issue:view", { workspaceId, projectId });
-    }),
-  );
-  return unique.filter((_, i) => checks[i]);
-}
-
-/**
- * Notify meeting attendees. Invites and reschedules never go to the actor and
- * never to someone who cannot view the project; a day-of reminder goes to every
- * attendee, the organiser included (the "actor" there is only the organiser the
- * notification row needs). Preferences and deactivated accounts are handled by
- * `notifyUser`.
+ * Notify meeting attendees. Invites and reschedules never go to the actor; a
+ * day-of reminder goes to every attendee, the organiser included (the "actor"
+ * there is only the organiser the notification row needs). Attendees are
+ * validated workspace members and meetings are visible to every member, so there
+ * is no per-recipient visibility filter. Preferences and deactivated accounts are
+ * handled by `notifyUser`. `projectKey` is the optional tag, kept in the payload
+ * for display only.
  */
 export async function notifyMeetingUsers(input: {
   workspaceId: string;
   actorId: string;
-  projectKey: string;
+  projectKey: string | null;
   meeting: MeetingRef;
   userIds: readonly string[];
   type: "meeting_invited" | "meeting_rescheduled" | "meeting_reminder";
 }): Promise<void> {
-  const viewable = await filterViewable(input.workspaceId, input.meeting.projectId, input.userIds);
-  const recipients = input.type === "meeting_reminder" ? viewable : viewable.filter((userId) => userId !== input.actorId);
+  const unique = [...new Set(input.userIds)];
+  const recipients = input.type === "meeting_reminder" ? unique : unique.filter((userId) => userId !== input.actorId);
   for (const userId of recipients) {
     await notifyUser({
       userId,
@@ -142,9 +126,9 @@ async function activeAttendees(meeting: ReminderMeeting): Promise<string[]> {
  */
 export async function scanMeetingReminders(at: Date = now()): Promise<{ notified: number }> {
   const soon = await db
-    .select({ meeting: meetings, projectKey: P.key, workspaceId: P.workspaceId })
+    .select({ meeting: meetings, projectKey: P.key })
     .from(meetings)
-    .innerJoin(P, eq(meetings.projectId, P.id))
+    .leftJoin(P, eq(meetings.projectId, P.id))
     .where(
       and(
         isNull(meetings.archivedAt),
@@ -159,9 +143,9 @@ export async function scanMeetingReminders(at: Date = now()): Promise<{ notified
   // is a superset; the per-attendee local check below decides who is due.
   const utcDay = at.toISOString().slice(0, 10);
   const allDay = await db
-    .select({ meeting: meetings, projectKey: P.key, workspaceId: P.workspaceId })
+    .select({ meeting: meetings, projectKey: P.key })
     .from(meetings)
-    .innerJoin(P, eq(meetings.projectId, P.id))
+    .leftJoin(P, eq(meetings.projectId, P.id))
     .where(
       and(
         isNull(meetings.archivedAt),
@@ -175,13 +159,13 @@ export async function scanMeetingReminders(at: Date = now()): Promise<{ notified
 
   let notified = 0;
   for (const row of soon) {
-    const meeting: ReminderMeeting = { ...row.meeting, workspaceId: row.workspaceId, projectKey: row.projectKey };
+    const meeting: ReminderMeeting = { ...row.meeting, projectKey: row.projectKey };
     for (const userId of await activeAttendees(meeting)) {
       if (await remindOnce(meeting, userId)) notified += 1;
     }
   }
   for (const row of allDay) {
-    const meeting: ReminderMeeting = { ...row.meeting, workspaceId: row.workspaceId, projectKey: row.projectKey };
+    const meeting: ReminderMeeting = { ...row.meeting, projectKey: row.projectKey };
     for (const userId of await activeAttendees(meeting)) {
       const timeZone = await getUserTimeZone(userId).catch(() => "UTC");
       const local = localDayAndHour(at, timeZone);

@@ -1,7 +1,8 @@
 export interface Meeting {
   id: string;
   workspaceId: string;
-  projectKey: string;
+  /** Optional project tag (display and filter only); null for an untagged workspace meeting. */
+  projectKey: string | null;
   title: string;
   meetingDate: string;
   agenda: { pageId: string; spaceKey: string; title: string; canEdit: boolean } | null;

@@ -83,7 +83,6 @@ export function notificationMessage(row: DetailRow, locale?: string | null): Omi
       spaceKey: row.spaceKey,
       commentId: row.commentId,
       meetingId: payloadString(row.payload, "meetingId"),
-      meetingProjectKey: payloadString(row.payload, "projectKey"),
     }),
   };
 }

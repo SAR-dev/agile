@@ -953,7 +953,7 @@ describe("meeting attachments", () => {
     const detail = await getMeeting(ownerCtx, s.workspaceId, meetingId);
     expect(detail.attachmentCount).toBe(1);
     expect(detail.attachments.map((a) => a.name)).toEqual(["board.png"]);
-    const [listed] = (await listMeetings(ownerCtx, s.workspaceId, "ENG", { scope: "upcoming", today: "2000-01-01" })).items;
+    const [listed] = (await listMeetings(ownerCtx, s.workspaceId, { projectKey: "ENG", scope: "upcoming", today: "2000-01-01" })).items;
     expect(listed?.attachmentCount).toBe(1);
   });
 
@@ -1001,39 +1001,22 @@ describe("meeting attachments", () => {
     expect(await db.select({ id: attachments.id }).from(attachments)).toHaveLength(0);
   });
 
-  it("lets viewers download but not upload or delete", async () => {
+  it("ignores project membership: a workspace member of a restricted project's meeting downloads, uploads and deletes", async () => {
     const s = await setup();
     const { meetingId, projectId } = await withMeeting(s);
     const file = await uploadMeetingBytes(s.owner, meetingId, "board.png", PNG_1x1);
-    // Restrict the project: the owner leads it, the member may only view.
-    await db.insert(projectMembers).values([
-      { projectId, userId: s.owner.id, role: "lead" },
-      { projectId, userId: s.member.id, role: "viewer" },
-    ]);
+    // The project tag is never an access boundary: restricting the project changes nothing for the meeting's files.
+    await db.insert(projectMembers).values({ projectId, userId: s.owner.id, role: "lead" });
 
     await login(s.member);
-    const upload = await requestUploadAction({ meetingId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
-    expect(upload.ok).toBe(false);
-    if (!upload.ok) expect(upload.error.code).toBe("forbidden");
-    const removal = await deleteAttachmentAction({ attachmentId: file.id });
-    expect(removal.ok).toBe(false);
-    if (!removal.ok) expect(removal.error.code).toBe("forbidden");
     const response = await downloadGet(new Request("http://localhost/api/attachments/x/download"), {
       params: Promise.resolve({ id: file.id }),
     });
     expect(response.status).toBe(302);
-  });
-
-  it("does not let someone outside a restricted project download its meeting files", async () => {
-    const s = await setup();
-    const { meetingId, projectId } = await withMeeting(s);
-    const file = await uploadMeetingBytes(s.owner, meetingId, "board.png", PNG_1x1);
-    await db.insert(projectMembers).values({ projectId, userId: s.owner.id, role: "lead" });
-    await login(s.member);
-    const response = await downloadGet(new Request("http://localhost/api/attachments/x/download"), {
-      params: Promise.resolve({ id: file.id }),
-    });
-    expect(response.status).not.toBe(302);
+    const upload = await requestUploadAction({ meetingId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(upload.ok).toBe(true);
+    const removal = await deleteAttachmentAction({ attachmentId: file.id });
+    expect(removal.ok).toBe(true);
   });
 
   it("lets an editor delete a file someone else uploaded", async () => {

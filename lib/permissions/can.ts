@@ -90,6 +90,8 @@ export type Action =
   | "attachment:upload"
   | "attachment:download"
   | "attachment:delete"
+  | "meeting:view"
+  | "meeting:edit"
   | "ai:use";
 
 const OWNER_ONLY: ReadonlySet<Action> = new Set<Action>([
@@ -120,6 +122,10 @@ const MEMBER_ALLOWED: ReadonlySet<Action> = new Set<Action>([
   "sprint:complete",
   "attachment:upload",
   "attachment:download",
+  // Meetings are workspace-level: any member may see and edit them. The optional project tag
+  // is a filter, never an access boundary, so these checks are never given a projectId.
+  "meeting:view",
+  "meeting:edit",
   "ai:use",
 ]);
 
@@ -130,6 +136,7 @@ const READ_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   "issue:view",
   "page:view",
   "attachment:download",
+  "meeting:view",
 ]);
 
 /**

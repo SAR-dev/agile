@@ -12,7 +12,6 @@ import {
   Route,
   Settings,
   Timer,
-  Users,
   Zap,
 } from "lucide-react";
 import type { NavT, SidebarItem } from "@/components/shell/nav-items";
@@ -87,14 +86,6 @@ export function projectSidebarItems({
       icon: CalendarDays,
       active: section === "calendar",
       group: "plan",
-    },
-    {
-      id: "meetings",
-      label: t("meetings"),
-      href: `${project}/meetings`,
-      icon: Users,
-      active: section === "meetings",
-      group: "team",
     },
     // One Docs entry that opens the project's Docs page (D1: wiki spaces linked to this project).
     // It appears when at least one linked space is open to the caller, and always while the

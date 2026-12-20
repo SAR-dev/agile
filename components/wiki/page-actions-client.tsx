@@ -366,17 +366,23 @@ export function PageActionsClient({
           >
             <MessageSquare className="size-4" /> {t("comment")}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => router.push(`${base}/${pageId}/history`)}>
-            <History className="size-4" /> {t("history")}
+          <DropdownMenuItem asChild>
+            <Link href={`${base}/${pageId}/history`}>
+              <History className="size-4" /> {t("history")}
+            </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => window.open(`${base}/${pageId}/print`, "_blank", "noopener")}>
-            <Printer className="size-4" /> {t("printPage")}
+          <DropdownMenuItem asChild>
+            <a href={`${base}/${pageId}/print`} target="_blank" rel="noopener">
+              <Printer className="size-4" /> {t("printPage")}
+            </a>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => void copyLink()}>
             <LinkIcon className="size-4" /> {t("copyPageLink")}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => (window.location.href = `${base}/${pageId}/export`)}>
-            <Download className="size-4" /> {t("downloadMarkdown")}
+          <DropdownMenuItem asChild>
+            <a href={`${base}/${pageId}/export`} download>
+              <Download className="size-4" /> {t("downloadMarkdown")}
+            </a>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {canEdit ? (

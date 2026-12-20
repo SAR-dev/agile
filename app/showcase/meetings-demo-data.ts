@@ -30,6 +30,8 @@ export function demoMeetings(today: string): DemoMeeting[] {
   const base = {
     agenda: null,
     agendaState: "ok" as const,
+    projectKey: null,
+    projectName: null,
     archivedAt: null,
     createdBy: DEMO_MEETING_PEOPLE[0] as { id: string; name: string },
     updatedAt: `${today}T08:00:00.000Z`,

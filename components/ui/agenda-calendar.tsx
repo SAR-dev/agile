@@ -5,7 +5,6 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { IssueKey, PriorityIcon } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import { formatDate } from "@/lib/format/date";
-import type { CalendarDayEntry } from "@/lib/projects/calendar-model";
 import { cn } from "@/lib/utils";
 
 const CATEGORY_DOT: Record<StatusCategory, string> = {
@@ -25,9 +24,9 @@ export type AgendaEntry = {
   timeLabel?: string;
   startDate?: string;
   endDate?: string;
-  priority?: CalendarDayEntry["priority"];
+  priority?: "highest" | "high" | "medium" | "low" | "lowest";
   blocked?: boolean;
-  assignee?: CalendarDayEntry["assignee"];
+  assignee?: { id: string; name: string; avatarUrl?: string | null } | null;
 };
 
 /**

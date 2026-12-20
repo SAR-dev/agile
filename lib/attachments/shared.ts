@@ -44,15 +44,9 @@ export async function issueWorkspace(issueId: string): Promise<{ workspaceId: st
   return rows[0] ?? null;
 }
 
-/** Resolve a meeting id to its workspace, project and archive state, or null. */
-export async function meetingWorkspace(
-  meetingId: string,
-): Promise<{ workspaceId: string; projectId: string; archivedAt: Date | null } | null> {
-  const rows = await db
-    .select({ workspaceId: P.workspaceId, projectId: P.id, archivedAt: M.archivedAt })
-    .from(M)
-    .innerJoin(P, eq(M.projectId, P.id))
-    .where(eq(M.id, meetingId));
+/** Resolve a meeting id to its workspace and archive state, or null. Meetings are workspace-level: no project is involved. */
+export async function meetingWorkspace(meetingId: string): Promise<{ workspaceId: string; archivedAt: Date | null } | null> {
+  const rows = await db.select({ workspaceId: M.workspaceId, archivedAt: M.archivedAt }).from(M).where(eq(M.id, meetingId));
   return rows[0] ?? null;
 }
 
@@ -186,7 +180,7 @@ export async function resolveUploadTarget(
     const meeting = await meetingWorkspace(input.meetingId);
     // Not found (not forbidden) for another workspace's meeting: assertCanEditMeeting answers non-members the same way.
     if (!meeting || !isVisibleWorkspace(ctx, meeting.workspaceId)) throw new NotFoundError("Not found");
-    assertCanEditMeeting(ctx, meeting.workspaceId, { projectId: meeting.projectId });
+    assertCanEditMeeting(ctx, meeting.workspaceId);
     assertNotArchived(meeting);
     return { kind: "meeting", workspaceId: meeting.workspaceId, meetingId: input.meetingId };
   }

@@ -2,10 +2,9 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { meetingActionItems } from "@/db/schema/meetings";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { validateRefs } from "@/lib/issues/validate";
 import type { Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
-import { assertCanEditMeeting, assertNotArchived, meetingById } from "./access";
+import { assertCanEditMeeting, assertNotArchived, meetingById, validateAssignee } from "./access";
 import { getMeeting } from "./read";
 import type { UpdateActionItemInput } from "./schemas";
 import type { MeetingDetailView } from "./types";
@@ -16,11 +15,11 @@ export async function addActionItem(
   input: { meetingId: string; label: string; assigneeId?: string | null; dueDate?: string | null },
 ): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
-  assertCanEditMeeting(ctx, workspaceId, meeting);
+  assertCanEditMeeting(ctx, workspaceId);
   assertNotArchived(meeting);
   await db.transaction(async (tx) => {
     if (input.assigneeId) {
-      await validateRefs(tx, { assigneeId: input.assigneeId }, meeting.projectId, workspaceId);
+      await validateAssignee(tx, workspaceId, input.assigneeId);
     }
     const [last] = await tx
       .select({ rank: meetingActionItems.rank })
@@ -51,12 +50,12 @@ export async function updateActionItem(
   input: Omit<UpdateActionItemInput, "workspaceId">,
 ): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
-  assertCanEditMeeting(ctx, workspaceId, meeting);
+  assertCanEditMeeting(ctx, workspaceId);
   assertNotArchived(meeting);
   await db.transaction(async (tx) => {
     const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
     if (input.assigneeId) {
-      await validateRefs(tx, { assigneeId: input.assigneeId }, meeting.projectId, workspaceId);
+      await validateAssignee(tx, workspaceId, input.assigneeId);
     }
     const patch: Partial<typeof meetingActionItems.$inferInsert> = {};
     if (input.label !== undefined) patch.label = input.label.trim();
@@ -76,7 +75,7 @@ export async function deleteActionItem(
   input: { meetingId: string; actionItemId: string },
 ): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
-  assertCanEditMeeting(ctx, workspaceId, meeting);
+  assertCanEditMeeting(ctx, workspaceId);
   assertNotArchived(meeting);
   await db.transaction(async (tx) => {
     const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
@@ -108,7 +107,7 @@ export async function moveActionItem(
   input: { meetingId: string; actionItemId: string; direction: "up" | "down" },
 ): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
-  assertCanEditMeeting(ctx, workspaceId, meeting);
+  assertCanEditMeeting(ctx, workspaceId);
   assertNotArchived(meeting);
   await db.transaction(async (tx) => {
     const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
@@ -149,7 +148,7 @@ export async function reorderActionItem(
     throw new ValidationError({ key: "meetings.reorderTarget" }, { target: "exactlyOne" });
   }
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
-  assertCanEditMeeting(ctx, workspaceId, meeting);
+  assertCanEditMeeting(ctx, workspaceId);
   assertNotArchived(meeting);
   await db.transaction(async (tx) => {
     const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
@@ -174,5 +173,3 @@ export async function reorderActionItem(
   });
   return getMeeting(ctx, workspaceId, meeting.id);
 }
-
-/** Soft-archive a meeting (idea I): hidden from list/calendar/search/feed until restored. Creator or project lead only. */

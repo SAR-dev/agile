@@ -43,13 +43,14 @@ const meeting: MeetingDetailView = {
   attachmentCount: 0,
   attachments: [],
   projectKey: "ENG",
+  projectName: "Engineering",
   outcomes: null,
   actionItems: [],
   createdBy: { id: "u1", name: "Owner" },
   updatedAt: "2026-12-16T00:00:00.000Z",
 };
 
-const MEETING_HREF = `/w/demo/p/ENG/meetings/${meeting.id}`;
+const MEETING_HREF = `/w/demo/meetings/${meeting.id}`;
 
 function renderEdit() {
   return render(
@@ -57,7 +58,7 @@ function renderEdit() {
       <MeetingEditClient
         ws="demo"
         workspaceId="33333333-3333-4333-8333-333333333333"
-        projectKey="ENG"
+        projects={[{ key: "ENG", name: "Engineering" }]}
         meeting={meeting}
         members={[{ id: "u1", name: "Owner" }]}
       />

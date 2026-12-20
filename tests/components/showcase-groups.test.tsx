@@ -10,6 +10,7 @@ import en from "@/messages/en.json";
 // SiteNavbar renders LanguageSwitcher, which navigates through the app router.
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => "/showcase",
 }));
 
 afterEach(() => cleanup());

@@ -260,7 +260,7 @@ export function IssueView({
           {issue.meeting ? (
             <p className="text-xs text-muted-foreground">
               <Link
-                href={`/w/${ws}/p/${issue.projectKey}/meetings/${issue.meeting.id}`}
+                href={`/w/${ws}/meetings/${issue.meeting.id}`}
                 className="text-primary-strong underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               >
                 {issue.meeting.archived

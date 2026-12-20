@@ -141,6 +141,20 @@
       "when": 1797696829441,
       "tag": "0019_mushy_nehzno",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797752543136,
+      "tag": "0020_workspace_meetings",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797756143136,
+      "tag": "0021_archive_legacy_meetings",
+      "breakpoints": true
     }
   ]
 }

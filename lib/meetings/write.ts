@@ -3,7 +3,6 @@ import { db } from "@/db/index";
 import { meetingActionItems, meetingAttendees, meetingReminders, meetings } from "@/db/schema/meetings";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { createWithin, finishCreate, type StagedIssue } from "@/lib/issues/create";
-import { validateRefs } from "@/lib/issues/validate";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
@@ -14,6 +13,8 @@ import {
   type MeetingRow,
   meetingById,
   resolveMeetingDate,
+  resolveProjectTag,
+  validateAssignee,
   validateAttendees,
 } from "./access";
 import { syncAgendaPage } from "./meeting-pages";
@@ -28,9 +29,15 @@ export async function updateMeeting(
   input: Omit<UpdateMeetingInput, "workspaceId">,
   opts: { timeZone?: string } = {},
 ): Promise<MeetingUpdateResult> {
-  const { meeting, projectKey } = await meetingById(ctx, workspaceId, input.meetingId);
-  assertCanEditMeeting(ctx, workspaceId, meeting);
+  const { meeting, projectKey: currentKey } = await meetingById(ctx, workspaceId, input.meetingId);
+  assertCanEditMeeting(ctx, workspaceId);
   assertNotArchived(meeting);
+  // `undefined` keeps the tag, `null` clears it, a key re-tags (to a project the caller can see).
+  const tag =
+    input.projectKey === undefined || input.projectKey === currentKey
+      ? undefined
+      : await resolveProjectTag(ctx, workspaceId, input.projectKey);
+  const projectKey = tag === undefined ? currentKey : (tag?.key ?? null);
   const attendeeIds = input.attendeeIds !== undefined ? await validateAttendees(workspaceId, input.attendeeIds) : null;
   const expected = input.expectedUpdatedAt ? new Date(input.expectedUpdatedAt) : null;
   // A day-only change on a timed meeting would leave the instant on the old day. Callers must send the new
@@ -64,6 +71,7 @@ export async function updateMeeting(
     if (input.location !== undefined) patch.location = input.location?.trim() ? input.location.trim() : null;
     if (input.videoUrl !== undefined) patch.videoUrl = input.videoUrl;
     if (input.kind !== undefined) patch.kind = input.kind;
+    if (tag !== undefined) patch.projectId = tag?.id ?? null;
     if (nextDate !== undefined) patch.meetingDate = nextDate;
     if (input.outcomes !== undefined) patch.outcomes = input.outcomes?.trim() ? input.outcomes : null;
     let attendeesChanged = false;
@@ -108,7 +116,6 @@ export async function updateMeeting(
       projectKey,
       meeting: {
         id: fresh.id,
-        projectId: meeting.projectId,
         title: fresh.title,
         meetingDate: fresh.meetingDate,
         startsAt: fresh.startsAt ? new Date(fresh.startsAt) : null,
@@ -125,7 +132,6 @@ export async function updateMeeting(
       projectKey,
       meeting: {
         id: fresh.id,
-        projectId: meeting.projectId,
         title: fresh.title,
         meetingDate: fresh.meetingDate,
         startsAt: fresh.startsAt ? new Date(fresh.startsAt) : null,
@@ -159,8 +165,9 @@ export async function restoreMeeting(ctx: Ctx, workspaceId: string, input: { mee
 }
 
 /**
- * One-click conversion: create the issue in the meeting's project and stamp
- * the item. The item row is locked (SELECT ... FOR UPDATE) and the issue is
+ * One-click conversion: create the issue and stamp the item. The target is the
+ * meeting's project tag; an untagged meeting needs `projectKey` from the caller
+ * (`meetings.projectRequired` otherwise). The item row is locked (SELECT ... FOR UPDATE) and the issue is
  * inserted inside that same transaction, so the issue and the stamp commit
  * together or not at all: a crash or a failed stamp can no longer leave an
  * unlinked issue behind (and a retry can no longer create a second one).
@@ -174,10 +181,13 @@ export async function restoreMeeting(ctx: Ctx, workspaceId: string, input: { mee
 export async function createIssueFromActionItem(
   ctx: Ctx,
   workspaceId: string,
-  input: { meetingId: string; actionItemId: string },
+  input: { meetingId: string; actionItemId: string; projectKey?: string },
 ): Promise<MeetingConversionResult> {
-  const { meeting, projectKey } = await meetingById(ctx, workspaceId, input.meetingId);
+  const { meeting, projectKey: tagKey } = await meetingById(ctx, workspaceId, input.meetingId);
   assertNotArchived(meeting);
+  // The tag wins when there is one; otherwise the caller must choose a project.
+  const projectKey = tagKey ?? input.projectKey;
+  if (!projectKey) throw new ValidationError({ key: "meetings.projectRequired" }, { projectKey: "required" });
   const staged: { issue?: StagedIssue; assigneeDropped?: boolean } = {};
   await db.transaction(async (tx) => {
     const [item] = await tx
@@ -191,7 +201,7 @@ export async function createIssueFromActionItem(
     let assigneeId = item.assigneeId;
     if (assigneeId) {
       try {
-        await validateRefs(tx, { assigneeId }, meeting.projectId, workspaceId);
+        await validateAssignee(tx, workspaceId, assigneeId);
       } catch (error) {
         if (!(error instanceof ValidationError)) throw error;
         assigneeId = null;

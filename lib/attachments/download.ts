@@ -36,10 +36,10 @@ export async function downloadUrl(ctx: Ctx, attachmentId: string, opts: { thumb?
     if (!resource) throw new ValidationError("This file is not ready");
     assertCan(ctx, "page:view", resource);
   } else if (row.meetingId) {
-    // Anyone who can see the meeting can download; the meeting's project is the access boundary.
+    // Meetings are workspace-level: any member who can view the meeting can download its files.
     const meeting = await meetingWorkspace(row.meetingId);
     if (!meeting) throw new ValidationError("This file is not ready");
-    assertCan(ctx, "issue:view", { workspaceId: row.workspaceId, projectId: meeting.projectId });
+    assertCan(ctx, "meeting:view", { workspaceId: row.workspaceId });
   } else {
     const parentIssueId = row.issueId ?? (row.commentId ? await commentIssueId(row.commentId) : null);
     if (parentIssueId) {
@@ -124,7 +124,7 @@ export async function remove(ctx: Ctx, attachmentId: string): Promise<{ id: stri
 async function removeMeetingAttachment(ctx: Ctx, id: string, meetingId: string, storageKey: string): Promise<{ id: string }> {
   const meeting = await meetingWorkspace(meetingId);
   if (!meeting) throw new ValidationError("This file is not ready");
-  assertCanEditMeeting(ctx, meeting.workspaceId, { projectId: meeting.projectId });
+  assertCanEditMeeting(ctx, meeting.workspaceId);
   assertNotArchived(meeting);
   await db.update(A).set({ deletedAt: new Date() }).where(eq(A.id, id));
   await deleteObject(storageKey).catch(() => undefined);

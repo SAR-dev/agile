@@ -4,20 +4,27 @@ import { issues } from "./issues";
 import { projects } from "./projects";
 import { rankText } from "./rank";
 import { pages } from "./wiki";
+import { workspaces } from "./workspaces";
 
 /**
- * Lightweight meeting records per project (roadmap P3): the agenda lives in a
- * real wiki page (`agendaPageId`), outcomes are plain text on the meeting,
- * attendees are workspace members, and action items can be converted into
- * issues in the same project.
+ * Lightweight meeting records (roadmap P3): the agenda lives in a real wiki
+ * page (`agendaPageId`), outcomes are plain text on the meeting, attendees are
+ * workspace members, and action items can be converted into issues.
+ *
+ * A meeting belongs to a workspace (`workspaceId`) and may carry an optional
+ * project tag (`projectId`). The tag is a filter and the default target for
+ * action-item conversion; it is never an access boundary, and deleting the
+ * project only clears the tag.
  */
 export const meetings = pgTable(
   "meetings",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    projectId: uuid("project_id")
+    workspaceId: uuid("workspace_id")
       .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    /** Optional project tag; null = a workspace-level meeting. */
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
     agendaPageId: uuid("agenda_page_id")
       .notNull()
       .references(() => pages.id, { onDelete: "restrict" }),
@@ -39,7 +46,10 @@ export const meetings = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("meetings_project_date_idx").on(t.projectId, t.meetingDate)],
+  (t) => [
+    index("meetings_project_date_idx").on(t.projectId, t.meetingDate),
+    index("meetings_workspace_date_idx").on(t.workspaceId, t.meetingDate),
+  ],
 );
 
 export const meetingAttendees = pgTable(

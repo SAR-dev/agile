@@ -114,6 +114,7 @@ describe("meetingFieldsPayload", () => {
       videoUrl: "https://meet.example.com/abc",
       kind: "retro",
       attendeeIds: ["u1"],
+      projectKey: null,
     });
   });
 

@@ -77,7 +77,7 @@ export default async function ProjectOverviewPage({ params }: Props) {
       countIssues(ctx, workspace.id, project.key, { unassigned: true, openOnly: true }),
       listReleases(ctx, workspace.id, project.key),
       releaseIssueCounts(ctx, workspace.id, project.key),
-      listMeetings(ctx, workspace.id, project.key, { scope: "upcoming", today, limit: 3 }),
+      listMeetings(ctx, workspace.id, { scope: "upcoming", today, limit: 3, projectKey: project.key }),
       recentProjectDocs(ctx, workspace.id, project.id, 5),
       recentProjectActivity(ctx, workspace.id, project.key, 6),
       getRecentVelocityAverage(ctx, workspace.id, project.key),
@@ -188,7 +188,14 @@ export default async function ProjectOverviewPage({ params }: Props) {
 
           <HomeSectionCard
             title={t("upcomingMeetings")}
-            actions={<CalendarDays aria-hidden="true" className="size-4 text-muted-foreground" />}
+            actions={
+              <Button asChild variant="ghost" size="sm">
+                <Link href={`/w/${workspace.slug}/meetings?project=${project.key}`}>
+                  <CalendarDays aria-hidden="true" className="size-4 text-muted-foreground" />
+                  {t("allMeetings")}
+                </Link>
+              </Button>
+            }
           >
             {meetings.items.length === 0 ? (
               <p className="px-2 py-3 text-xs text-muted-foreground">{t("noMeetings")}</p>
@@ -197,7 +204,7 @@ export default async function ProjectOverviewPage({ params }: Props) {
                 {meetings.items.map((meeting) => (
                   <Link
                     key={meeting.id}
-                    href={`${base}/meetings/${meeting.id}`}
+                    href={`/w/${workspace.slug}/meetings/${meeting.id}`}
                     className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
                   >
                     <span className="shrink-0 font-mono text-xs text-muted-foreground">{formatDate(meeting.meetingDate, locale)}</span>

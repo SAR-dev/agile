@@ -17,6 +17,13 @@ describe("mockApi", () => {
     expect(northwind && (await mockApi.issues(northwind.id)).every((issue) => issue.projectKey === "OPS")).toBe(true);
   });
 
+  it("never serves another workspace's meetings", async () => {
+    const northwind = await mockApi.workspace("northwind");
+    if (!northwind) throw new Error("fixture workspace missing");
+    expect(await mockApi.workspaceMeetings(northwind.id)).toEqual([]);
+    expect(await mockApi.workspaceMeetings(northwind.id, "ENG")).toEqual([]);
+  });
+
   it("resolves an issue by key and rejects keys from another workspace", async () => {
     const acme = await mockApi.workspace("acme");
     const northwind = await mockApi.workspace("northwind");
@@ -108,6 +115,11 @@ describe("mockApi", () => {
       attachmentCount: 2,
     });
     expect(await mockApi.meetings(acme.id, "ZZZ")).toEqual([]);
+    // Workspace meetings include untagged ones; the project tag is only a filter.
+    expect((await mockApi.workspaceMeetings(acme.id)).map((meeting) => meeting.id)).toEqual(["mt-1", "mt-2", "mt-3"]);
+    expect((await mockApi.workspaceMeetings(acme.id)).find((meeting) => meeting.id === "mt-3")).toMatchObject({ projectKey: null });
+    expect((await mockApi.workspaceMeetings(acme.id, "ENG")).map((meeting) => meeting.id)).toEqual(["mt-1", "mt-2"]);
+    expect(await mockApi.workspaceMeetings(acme.id, "ZZZ")).toEqual([]);
     expect((await mockApi.projectTemplates(acme.id))[0]).toMatchObject({ name: "Standard project", fieldCount: 2 });
     expect((await mockApi.automations(acme.id)).find((rule) => rule.trigger === "manual")).toMatchObject({ name: "Start work" });
     expect((await mockApi.automationRuns(acme.id))[0]).toMatchObject({ ruleName: "Bugs are high priority", status: "succeeded" });

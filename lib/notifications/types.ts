@@ -123,11 +123,10 @@ export function notificationHref(input: {
   spaceKey: string | null;
   commentId: string | null;
   meetingId?: string | null;
-  meetingProjectKey?: string | null;
 }): string {
   const base = `/w/${input.workspaceSlug}`;
   const anchor = input.commentId ? `#comment-${input.commentId}` : "";
-  if (input.meetingId && input.meetingProjectKey) return `${base}/p/${input.meetingProjectKey}/meetings/${input.meetingId}`;
+  if (input.meetingId) return `${base}/meetings/${input.meetingId}`;
   if (input.issueId && input.issueKey) return `${base}/issues/${input.issueKey}${anchor}`;
   if (input.pageId && input.spaceKey) return `${base}/wiki/${input.spaceKey}/${input.pageId}${anchor}`;
   return `${base}/notifications`;
