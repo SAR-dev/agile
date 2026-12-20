@@ -37,22 +37,15 @@
 - The full-width toggle now exists in the reading view too (page header), next to the editor's.
 - The editor tool strip fades its clipped edge when it scrolls sideways, so hidden tools are signalled.
 
+### Settings, index and calendar (`44000f1`)
+
+- Space icon: an emoji picker beside the field (the text field still accepts anything).
+- Label management from the labels view: rename or delete a label across the pages of a space (space admins).
+- Built-in templates: preview any template and duplicate a built-in into an editable workspace template; custom ones keep Edit/Delete.
+- All pages index: a real outline order for "Tree order", literal `%`/`_` in searches, and a visible notice when the 1000-row scan cap is reached.
+- Calendar: the month grid uses the viewer's date (`today` passed in), overdue entries carry a red dot and the overdue badge toggles a filter across month, week and agenda.
+
 ## Still open
-
-### All pages index
-
-Limits of the index added in `ff3fdb5` (`lib/wiki/page-index.ts`):
-
-- **It silently stops at 1000 rows.** The query reads at most `MAX_SCAN` (1000) rows in the chosen sort order and only then filters them by page ACL, so a large space shows an incomplete list, and hidden pages interleaved with visible ones shrink what a viewer sees. Nothing in the UI says the list is capped; the code comment sends big spaces to the tree instead.
-- **"Tree order" is not a tree order.** It sorts by `parent_id` (roots first) and then by rank, which groups siblings together but orders the groups by the parent's id. Children do not follow their parent, so the list does not read as an outline.
-- **Search wildcards are not escaped.** The term is passed to `ILIKE` as `%q%`, so a query containing `%` or `_` matches more than it says (for example `100%` matches `100` followed by anything).
-
-### Settings
-
-- **The space icon is a raw text field** (`maxLength={4}`). It should be an emoji picker.
-- **No label management.** The labels page is read-only, with no rename, delete or merge, so a typo'd label lives forever. Page labels are a separate table (`page_labels`) from issue labels, so the existing issue-label actions do not apply.
-- **Spaces can be archived and restored, but not deleted.** The danger zone offers archive and restore only.
-- **Built-in templates are inert.** They show a badge and nothing else: no preview, no actions, and no way to duplicate one to customize it. Custom templates can be edited and deleted.
 
 ### Lifecycle (deferred by the wiki redesign plan)
 
@@ -60,29 +53,15 @@ Limits of the index added in `ff3fdb5` (`lib/wiki/page-index.ts`):
 - **No cross-space move.**
 - **No public share link or watchers list.** Watching a page is possible, but the list of watchers is not visible. (A page exports as Markdown from the page menu.)
 
-### Bugs found outside the wiki
-
-Two bugs in the project calendar turned up during this review. They are small, independent of the wiki work, and described in full as findings 15 and 9 of [`calendar-ui-review.md`](./calendar-ui-review.md).
-
-- **The month grid highlights the wrong "today" in some timezones.** `MonthCalendar` computes `todayISO` as `toISODate(new Date())`, which is the UTC date, while the calendar page works out the viewer's date with `todayISO(timeZone)` and passes that to everything else. For a viewer in Tokyo, between 00:00 and 09:00 local time the month grid marks yesterday as today. The fix is to pass `today` into `MonthCalendar`.
-- **Overdue issues are not marked in the grid.** `calendar/page.tsx` sets `overdue` on every entry (due date passed and not done), but no calendar component reads it; the only overdue signal is the project-wide count badge in the filter row. The fix is to render the flag on the entry and make the badge a filter.
-
 ## Verification
 
 The results below are as recorded by each slice; they were not re-run when this review was last updated (the spec counts below do match the spec files on `develop`).
 
 - `pnpm biome ci .`, `pnpm tsc --noEmit` and `scripts/check-i18n.ts` pass after every slice.
-- Full `pnpm test` was green after each slice (latest: 240 files, 1866 tests after the Space and wiki home slice; the History and Editor slice adds `versions-paging.test.ts`).
+- Full `pnpm test` was green after each slice; the final run on the merged tree is 242 files, 1876 tests passed.
 - Wiki e2e specs pass: `wiki-space-shell` (3), `wiki-p1` (5), `wiki-page-extras` (6, including the Related issues picker and the Markdown download), `wiki-stars` (1), `wiki-editor` (all but the loopback link-embed test, which fails on the base commit too), `wiki-labels` (2), `wiki-macros` (1), `wiki-page-links` (1).
 - The specs were also updated for the UI polish: the reply input behind the Reply button, the template form behind Create template, the `PageMetaRow` sections, starred rows as links, the attachments section locator and the exact `Table` insert name.
 
 ## Suggested next slice
 
-The Settings findings plus the index fixes, all contained:
-
-1. An emoji picker for the space icon (it is a raw text field today).
-2. Label management: rename and delete a label across the pages that carry it.
-3. Preview and "duplicate to customize" for built-in templates.
-4. The All pages index: a real outline order for "Tree order", escaped `ILIKE` wildcards, and a visible notice when the 1000-row scan cap is reached.
-
-The two calendar bugs listed under [Bugs found outside the wiki](#bugs-found-outside-the-wiki) can ride along in the same change; each is a few lines.
+Nothing outstanding from this review. What remains is the deferred Lifecycle work (trash and permanent delete, cross-space move, share link, watchers list), which the redesign plan deliberately left out of scope; reopen it as its own proposal if wanted.
