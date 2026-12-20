@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { addWorklogAction, deleteWorklogAction } from "@/app/actions/issues";
 import { SummaryList } from "@/components/disclosure/summary-list";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
+import { WorklogForm } from "@/components/issues/worklog-form";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,9 +20,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate, todayISO } from "@/lib/format/date";
 import type { WorklogView } from "@/lib/issues/worklogs";
 
@@ -200,53 +199,23 @@ export function WorklogsSection({
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{t("logTime")}</DialogTitle>
-            <DialogDescription>{t("logTimeHint", { key: issueKey })}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="worklog-minutes">{t("worklogMinutes")}</Label>
-              <Input
-                id="worklog-minutes"
-                type="number"
-                min={1}
-                max={60000}
-                inputMode="numeric"
-                disabled={busy}
-                aria-invalid={minutesError ? true : undefined}
-                aria-describedby={minutesError ? "worklog-minutes-error" : undefined}
-                value={minutes}
-                onChange={(event) => {
-                  setMinutes(event.target.value);
-                  setMinutesError(null);
-                }}
-              />
-              <p id="worklog-minutes-error" role={minutesError ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-                {minutesError ?? ""}
-              </p>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="worklog-date">{t("worklogDate")}</Label>
-              <Input
-                id="worklog-date"
-                type="date"
-                value={startedOn}
-                disabled={busy}
-                onChange={(event) => setStartedOn(event.target.value)}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="worklog-comment">{t("worklogComment")}</Label>
-              <Input id="worklog-comment" value={comment} disabled={busy} onChange={(event) => setComment(event.target.value)} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={busy} onClick={() => setOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <Button type="button" disabled={busy || !minutes.trim()} aria-busy={busy || undefined} onClick={() => void submit()}>
-              {t("logTime")}
-            </Button>
-          </DialogFooter>
+          <WorklogForm
+            issueKey={issueKey}
+            minutes={minutes}
+            startedOn={startedOn}
+            comment={comment}
+            minutesError={minutesError}
+            busy={busy}
+            onMinutesChange={(value) => {
+              setMinutes(value);
+              setMinutesError(null);
+            }}
+            onStartedOnChange={setStartedOn}
+            onCommentChange={setComment}
+            onSubmit={() => void submit()}
+            onCancel={() => setOpen(false)}
+          />
         </DialogContent>
       </Dialog>
     </>
