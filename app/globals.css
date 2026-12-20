@@ -735,10 +735,14 @@
       }
     }
 
-    /* Editor-only chrome: the published view has no .ProseMirror inside. */
+    /* Editor-only chrome: the published view has no .ProseMirror inside. The reserved height is for typing;
+       a read-only editor (issue description, read mode) takes only the height of its content. */
     .ProseMirror {
-      min-height: 10rem;
       outline: none;
+
+      &[contenteditable="true"] {
+        min-height: 10rem;
+      }
 
       p.is-editor-empty:first-child::before {
         float: left;

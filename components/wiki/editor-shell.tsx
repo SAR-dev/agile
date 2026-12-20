@@ -47,6 +47,11 @@ export type EditorShellProps = {
   ai?: { enabled: boolean; label?: string; onGenerate: (currentText: string) => void };
   className?: string;
   /**
+   * Shown instead of the (empty) document while the shell is read-only, for example a "Add a description"
+   * prompt. The editor stays mounted behind it, so switching to editing keeps one editor instance.
+   */
+  emptyFallback?: React.ReactNode;
+  /**
    * What this surface can do (see `capabilities.ts`). Omitted entries are
    * derived from the callbacks above, so existing call sites keep their
    * behaviour while the toolbar and menus read one shared answer.
@@ -68,6 +73,7 @@ export function EditorShell({
   onFetchLinkEmbed,
   ai,
   className,
+  emptyFallback,
   capabilities,
 }: EditorShellProps) {
   const t = useTranslations("ai");
@@ -126,15 +132,25 @@ export function EditorShell({
     return (
       <div
         data-slot="editor-shell"
-        className={cn("flex items-center gap-2 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground", className)}
+        className={cn(
+          "flex items-center gap-2 text-sm text-muted-foreground",
+          editable ? "rounded-lg border border-border bg-card p-4" : "py-2",
+          className,
+        )}
       >
         <Spinner /> {te("loading")}
       </div>
     );
   }
 
+  // Reading is plain content on the page: no box, no toolbar, no footer. The bordered editor chrome is for editing.
+  const showFallback = !editable && emptyFallback !== undefined && editor.isEmpty;
   return (
-    <div data-slot="editor-shell" className={cn("flex flex-col rounded-lg border border-border bg-card", className)}>
+    <div
+      data-slot="editor-shell"
+      data-editable={editable || undefined}
+      className={cn("flex flex-col", editable && "rounded-lg border border-border bg-card", className)}
+    >
       {editable ? (
         <EditorToolbar
           editor={editor}
@@ -148,6 +164,7 @@ export function EditorShell({
           onLinkOpenChange={setShowLink}
         />
       ) : null}
+      {showFallback ? emptyFallback : null}
       <EditorContent
         editor={editor}
         aria-label={te("contentAria")}
@@ -161,9 +178,9 @@ export function EditorShell({
           if (/^https?:\/\//i.test(href)) window.open(href, "_blank", "noopener");
           else window.location.assign(href);
         }}
-        className="wiki-prose px-4 py-3"
+        className={cn("wiki-prose", editable && "px-4 py-3", showFallback && "hidden")}
       />
-      <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{te("footerHint")}</div>
+      {editable ? <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{te("footerHint")}</div> : null}
       <EditorBubbleMenu
         editor={editor}
         labels={{ bold: te("boldSelection"), italic: te("italicSelection"), link: te("linkSelection") }}

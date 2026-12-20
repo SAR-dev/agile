@@ -1,9 +1,10 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
+import { Pencil } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { Suspense, useState } from "react";
+import { type MouseEvent as ReactMouseEvent, Suspense, useState } from "react";
 import { assistIssueDescriptionAction } from "@/app/actions/ai";
 import { fetchLinkEmbedAction } from "@/app/actions/wiki-pages";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
 import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
 import type { EditorJson } from "@/components/wiki/editor-shell";
+import { cn } from "@/lib/utils";
 
 const AiAssistDialog = dynamic(() => import("@/components/ai/ai-assist-dialog").then((module) => module.AiAssistDialog), {
   ssr: false,
@@ -18,8 +20,11 @@ const AiAssistDialog = dynamic(() => import("@/components/ai/ai-assist-dialog").
 
 const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell").then((module) => module.EditorShell), {
   ssr: false,
-  loading: () => <Skeleton className="h-40 w-full rounded-lg border border-border" />,
+  loading: () => <Skeleton className="h-12 w-full rounded-md" />,
 });
+
+/** Clicks on these keep their own meaning (follow a link, open an image, toggle a section) and never start editing. */
+const OWN_CLICK = "a, button, input, textarea, select, label, summary, img, video, audio, [role='button']";
 
 export type IssueDescriptionSectionProps = {
   workspaceId: string;
@@ -66,10 +71,16 @@ export function IssueDescriptionSection({
   const searchMembers = useMemberSearch(workspaceId);
   const searchIssues = useIssueSearch(workspaceId);
   const [aiDialog, setAiDialog] = useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
+  const startEditingFromClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest(OWN_CLICK)) return;
+    // Dragging to select text for copying must not open the editor.
+    if (window.getSelection()?.toString()) return;
+    onEdit();
+  };
 
   return (
     <>
-      <section className="flex flex-col gap-2">
+      <section className="group/description flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold">{t("description")}</h2>
           {editing ? (
@@ -83,8 +94,17 @@ export function IssueDescriptionSection({
               </Button>
             </div>
           ) : (
-            <Button type="button" size="sm" variant="secondary" onClick={onEdit}>
-              {t("edit")}
+            // Icon only: it appears on hover or keyboard focus, and is always there on touch screens.
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={t("edit")}
+              title={t("edit")}
+              onClick={onEdit}
+              className="text-muted-foreground opacity-0 transition-opacity group-hover/description:opacity-100 focus-visible:opacity-100 pointer-coarse:size-11 pointer-coarse:opacity-100"
+            >
+              <Pencil className="size-4" aria-hidden="true" />
             </Button>
           )}
         </div>
@@ -107,26 +127,42 @@ export function IssueDescriptionSection({
             </div>
           </div>
         ) : null}
-        <Suspense fallback={<Skeleton className="h-40 w-full rounded-lg border border-border" />}>
-          <DescriptionEditor
-            content={descriptionContent}
-            editable={editing}
-            placeholder={t("descriptionEmptyPlaceholder")}
-            onSave={() => {
-              if (dirty && !saving) void onSave();
-            }}
-            onReady={onReady}
-            onChange={onChange}
-            onUploadImage={onUploadImage}
-            onSearchMembers={searchMembers}
-            onSearchIssues={searchIssues}
-            onFetchLinkEmbed={async (url) => {
-              const result = await fetchLinkEmbedAction({ url });
-              return result.ok ? result.data : null;
-            }}
-            ai={aiEnabled ? { enabled: true, onGenerate: (currentText) => setAiDialog({ open: true, currentText }) } : undefined}
-          />
-        </Suspense>
+        {/* Reading: click the text to edit. The pencil above and the `E` shortcut are the keyboard routes. */}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: convenience click; the Edit button and the E shortcut do the same for keyboards */}
+        <div
+          className={cn(!editing && "-mx-2 cursor-text rounded-md px-2 py-1 transition-colors hover:bg-muted/40")}
+          onClick={editing ? undefined : startEditingFromClick}
+        >
+          <Suspense fallback={<Skeleton className="h-12 w-full rounded-md" />}>
+            <DescriptionEditor
+              content={descriptionContent}
+              editable={editing}
+              placeholder={t("descriptionEmptyPlaceholder")}
+              emptyFallback={
+                <button
+                  type="button"
+                  onClick={onEdit}
+                  className="w-full rounded-md py-1 text-left text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                >
+                  {t("descriptionEmptyPlaceholder")}
+                </button>
+              }
+              onSave={() => {
+                if (dirty && !saving) void onSave();
+              }}
+              onReady={onReady}
+              onChange={onChange}
+              onUploadImage={onUploadImage}
+              onSearchMembers={searchMembers}
+              onSearchIssues={searchIssues}
+              onFetchLinkEmbed={async (url) => {
+                const result = await fetchLinkEmbedAction({ url });
+                return result.ok ? result.data : null;
+              }}
+              ai={aiEnabled ? { enabled: true, onGenerate: (currentText) => setAiDialog({ open: true, currentText }) } : undefined}
+            />
+          </Suspense>
+        </div>
       </section>
       <AiAssistDialog
         currentText={aiDialog.currentText}

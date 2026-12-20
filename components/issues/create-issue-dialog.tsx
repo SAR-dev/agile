@@ -376,8 +376,8 @@ function CreateIssueDialog({
           summaryRef.current?.focus();
         }}
         className={cn(
-          "flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl",
-          "max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-xl",
+          "flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl",
+          "max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:max-h-[92dvh] max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-xl",
           className,
         )}
         onKeyDown={(event) => {
@@ -387,13 +387,15 @@ function CreateIssueDialog({
           }
         }}
       >
-        <fieldset disabled={busy} className="m-0 flex min-h-0 flex-1 flex-col border-0 p-0">
-          <DialogHeader className="px-5 pt-5 pb-3">
-            <DialogTitle>{t("newIssueIn", { project: activeProject ? activeProject.key : "…" })}</DialogTitle>
-            <DialogDescription>{t("newIssueHint")}</DialogDescription>
-          </DialogHeader>
+        <DialogHeader className="shrink-0 px-5 pt-5 pb-3">
+          <DialogTitle>{t("newIssueIn", { project: activeProject ? activeProject.key : "…" })}</DialogTitle>
+          <DialogDescription>{t("newIssueHint")}</DialogDescription>
+        </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto px-5 pb-4">
+        {/* The scroller is a plain block. A <fieldset> must not sit between it and the dialog: it does not hand a
+            bounded height to its content, so the form grew past the dialog, was clipped and never scrolled. */}
+        <div data-slot="create-issue-dialog-body" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
+          <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
             {options.templates.length > 0 ? (
               <div className="mb-3 grid gap-1.5">
                 <Label htmlFor={`${id}-template`}>{t("useTemplate")}</Label>
@@ -498,17 +500,17 @@ function CreateIssueDialog({
                 {formError}
               </p>
             ) : null}
-          </div>
+          </fieldset>
+        </div>
 
-          <DialogFooter className="border-t border-border px-5 py-3">
-            <Button variant="secondary" onClick={() => changeOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <Button disabled={!title.trim() || busy} onClick={() => void create()}>
-              {busy ? t("creating") : t("createIssue")}
-            </Button>
-          </DialogFooter>
-        </fieldset>
+        <DialogFooter className="shrink-0 border-t border-border px-5 py-3">
+          <Button variant="secondary" disabled={busy} onClick={() => changeOpen(false)}>
+            {t("cancel")}
+          </Button>
+          <Button disabled={!title.trim() || busy} onClick={() => void create()}>
+            {busy ? t("creating") : t("createIssue")}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

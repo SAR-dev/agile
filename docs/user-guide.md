@@ -181,8 +181,8 @@ stays off until a workspace owner sets it up.
   check it, and switch on **Enabled**. The saved key is shown only as a mask;
   leave the key field empty to keep it, or choose **Remove saved key** to
   delete it.
-- **Draft an issue description.** Open an issue and choose **Edit** next to
-  the description. The **AI draft** button (a sparkle icon) in the editor
+- **Draft an issue description.** Open an issue and choose the **Edit** (pencil)
+  button next to the description, or click the description text. The **AI draft** button (a sparkle icon) in the editor
   toolbar opens a dialog: add an optional instruction such as "focus on steps
   to reproduce", then choose **Generate draft**. Review the result and choose
   **Insert below**, **Replace description** (asks first) or **Discard**.
