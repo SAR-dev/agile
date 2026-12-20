@@ -70,8 +70,8 @@ type MeetingResult = {
   title: string;
   meetingDate: string;
   startsAt: string | null;
-  projectKey: string;
-  projectName: string;
+  projectKey: string | null;
+  projectName: string | null;
   snippet: string;
   snippetParts?: import("@/lib/search/snippet").SnippetPart[];
 };
@@ -91,7 +91,7 @@ function MeetingResults({ results, base }: { results: MeetingResult[]; base: str
             <SearchResultSnippet snippet={result.snippet} snippetParts={result.snippetParts} />
           </div>
           <span className="w-24 shrink-0 truncate text-right text-xs text-muted-foreground">
-            {result.projectName} · {result.meetingDate}
+            {[result.projectName, result.meetingDate].filter(Boolean).join(" · ")}
           </span>
         </Link>
       ))}

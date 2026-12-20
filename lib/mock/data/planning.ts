@@ -155,7 +155,7 @@ export const ISSUE_TEMPLATES: IssueTemplate[] = [
   },
 ];
 
-/** Baseline snapshots (D4) per project. */
+/** Workspace meetings (roadmap P3); `projectKey` is an optional tag, null for untagged ones. */
 export const MEETINGS: Meeting[] = [
   {
     id: "mt-1",
@@ -194,6 +194,28 @@ export const MEETINGS: Meeting[] = [
     kind: "review",
     archivedAt: null,
     attendees: [{ id: "u2", name: "Ana Novak" }],
+    actionItemCount: 0,
+    openActionItemCount: 0,
+    attachmentCount: 0,
+  },
+  {
+    id: "mt-3",
+    workspaceId: "ws-acme",
+    projectKey: null,
+    title: "All-hands",
+    meetingDate: "2026-12-18",
+    agenda: null,
+    agendaState: "missing",
+    startsAt: null,
+    durationMinutes: null,
+    location: null,
+    videoUrl: null,
+    kind: "other",
+    archivedAt: null,
+    attendees: [
+      { id: "u1", name: "Rafi Sayed" },
+      { id: "u2", name: "Ana Novak" },
+    ],
     actionItemCount: 0,
     openActionItemCount: 0,
     attachmentCount: 0,

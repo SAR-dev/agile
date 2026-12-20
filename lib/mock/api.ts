@@ -267,11 +267,19 @@ export const mockApi = {
     return project ? ISSUE_TEMPLATES.filter((template) => template.projectKey === project.key) : [];
   },
 
-  /** Meetings of one project (roadmap P3); unknown projects serve an empty list. */
-  meetings: async (workspaceId: string, key: string): Promise<Meeting[]> => {
-    const project = await mockApi.project(workspaceId, key);
-    return project ? MEETINGS.filter((meeting) => meeting.projectKey === project.key && meeting.workspaceId === workspaceId) : [];
+  /**
+   * Meetings of one workspace (roadmap P3), tagged or not. `projectKey` narrows to a project tag;
+   * an unknown tag serves an empty list. Other workspaces' meetings never appear.
+   */
+  workspaceMeetings: async (workspaceId: string, projectKey?: string): Promise<Meeting[]> => {
+    const inWorkspace = MEETINGS.filter((meeting) => meeting.workspaceId === workspaceId);
+    if (projectKey === undefined) return inWorkspace;
+    const project = await mockApi.project(workspaceId, projectKey);
+    return project ? inWorkspace.filter((meeting) => meeting.projectKey === project.key) : [];
   },
+
+  /** Meetings tagged with one project; unknown projects serve an empty list. */
+  meetings: async (workspaceId: string, key: string): Promise<Meeting[]> => mockApi.workspaceMeetings(workspaceId, key),
 
   /** Baselines of one project (D4); unknown projects serve an empty list. */
   baselines: async (workspaceId: string, key: string): Promise<Baseline[]> => {

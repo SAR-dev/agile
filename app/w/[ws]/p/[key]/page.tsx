@@ -188,7 +188,14 @@ export default async function ProjectOverviewPage({ params }: Props) {
 
           <HomeSectionCard
             title={t("upcomingMeetings")}
-            actions={<CalendarDays aria-hidden="true" className="size-4 text-muted-foreground" />}
+            actions={
+              <Button asChild variant="ghost" size="sm">
+                <Link href={`/w/${workspace.slug}/meetings?project=${project.key}`}>
+                  <CalendarDays aria-hidden="true" className="size-4 text-muted-foreground" />
+                  {t("allMeetings")}
+                </Link>
+              </Button>
+            }
           >
             {meetings.items.length === 0 ? (
               <p className="px-2 py-3 text-xs text-muted-foreground">{t("noMeetings")}</p>

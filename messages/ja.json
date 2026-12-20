@@ -4713,6 +4713,7 @@
     "releaseDone": "{total} 件中 {done} 件完了",
     "upcomingMeetings": "今後の会議",
     "noMeetings": "今後の会議はありません。",
+    "allMeetings": "すべての会議",
     "recentActivity": "最近のアクティビティ",
     "docsTitle": "ドキュメント",
     "noActivity": "まだアクティビティはありません。",

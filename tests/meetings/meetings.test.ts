@@ -570,10 +570,20 @@ describe("meetings", () => {
       });
 
       // ilike: lower-case input still matches the capitalised title.
-      const search = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "upcoming", today: TODAY, query: "today" });
+      const search = await listMeetings(s.memberCtx, s.workspace.id, {
+        projectKey: "ENG",
+        scope: "upcoming",
+        today: TODAY,
+        query: "today",
+      });
       expect(search.items.map((m) => m.title)).toEqual(["Today A", "Today B"]);
 
-      const standups = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "upcoming", today: TODAY, kind: "standup" });
+      const standups = await listMeetings(s.memberCtx, s.workspace.id, {
+        projectKey: "ENG",
+        scope: "upcoming",
+        today: TODAY,
+        kind: "standup",
+      });
       expect(standups.items.map((m) => m.title)).toEqual(["Standup 17"]);
       const retros = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "upcoming", today: TODAY, kind: "retro" });
       expect(retros.items).toEqual([]);
@@ -586,7 +596,8 @@ describe("meetings", () => {
       let cursor: string | null = null;
       let pages = 0;
       do {
-        const page: Awaited<ReturnType<typeof listMeetings>> = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG",
+        const page: Awaited<ReturnType<typeof listMeetings>> = await listMeetings(s.memberCtx, s.workspace.id, {
+          projectKey: "ENG",
           scope: "upcoming",
           today: TODAY,
           limit: 1,
@@ -608,7 +619,8 @@ describe("meetings", () => {
       const first = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "past", today: TODAY, limit: 1 });
       expect(first.items.map((m) => m.title)).toEqual(["Past 12"]);
       expect(first.nextCursor).not.toBeNull();
-      const second = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG",
+      const second = await listMeetings(s.memberCtx, s.workspace.id, {
+        projectKey: "ENG",
         scope: "past",
         today: TODAY,
         limit: 1,
@@ -635,7 +647,8 @@ describe("meetings", () => {
       await seed(s);
       const first = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "upcoming", today: TODAY, limit: 2 });
       // A later request says it is already the 21st; the cursor still pins the 16th.
-      const second = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG",
+      const second = await listMeetings(s.memberCtx, s.workspace.id, {
+        projectKey: "ENG",
         scope: "upcoming",
         today: "2026-12-21",
         limit: 2,
@@ -872,7 +885,8 @@ describe("meetings", () => {
     expect(archived.archivedAt).not.toBeNull();
     const listed = await listMeetings(s.ownerCtx, s.workspace.id, { projectKey: "ENG", scope: "past", today: "2026-12-20" });
     expect(listed.items).toEqual([]);
-    const withArchived = await listMeetings(s.ownerCtx, s.workspace.id, { projectKey: "ENG",
+    const withArchived = await listMeetings(s.ownerCtx, s.workspace.id, {
+      projectKey: "ENG",
       scope: "past",
       today: "2026-12-20",
       includeArchived: true,
@@ -1092,7 +1106,7 @@ describe("meetings", () => {
     expect(await db.select().from(meetingReminders).where(eq(meetingReminders.meetingId, meeting.id))).toEqual([]);
   });
 
-  it("keeps restricted-project meetings away from unlisted attendees: no invite, no feed entry, no search hit", async () => {
+  it("shows a meeting tagged to a restricted project to every workspace member: invite, feed entry, search hit", async () => {
     const s = await setup();
     await docSpace(s);
     const insider = await createUser({ name: "Insider" });
@@ -1113,16 +1127,84 @@ describe("meetings", () => {
     });
     const notified = async (userId: string) =>
       (await db.select({ type: notifications.type }).from(notifications).where(eq(notifications.userId, userId))).map((n) => n.type);
-    expect(await notified(s.member.id)).toEqual([]);
+    // The project tag is never an access boundary: both attendees are workspace members.
+    expect(await notified(s.member.id)).toEqual(["meeting_invited"]);
     expect(await notified(insider.id)).toEqual(["meeting_invited"]);
 
-    const memberCtx = await loadCtxForUser(s.member.id);
-    const feed = await buildFeedEvents(memberCtx, "2026-12-16");
-    expect(feed.some((e) => e.uid === `meeting-${meeting.id}@agile`)).toBe(false);
-    const hits = await globalSearch(memberCtx, s.workspace.id, { q: "giraffe" });
-    expect(hits.meetings).toEqual([]);
-    const insiderHits = await globalSearch(await loadCtxForUser(insider.id), s.workspace.id, { q: "giraffe" });
-    expect(insiderHits.meetings.map((m) => m.id)).toEqual([meeting.id]);
+    for (const userId of [s.member.id, insider.id]) {
+      const ctx = await loadCtxForUser(userId);
+      const feed = await buildFeedEvents(ctx, "2026-12-16");
+      expect(feed.some((e) => e.uid === `meeting-${meeting.id}@agile`)).toBe(true);
+      const hits = await globalSearch(ctx, s.workspace.id, { q: "giraffe" });
+      expect(hits.meetings.map((m) => m.id)).toEqual([meeting.id]);
+    }
+  });
+
+  it("surfaces a meeting with no project in search, the personal feed and invites (phase 3)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createMeeting(s.ownerCtx, s.workspace.id, {
+      spaceKey: "DOCS",
+      title: "Untagged giraffe all-hands",
+      meetingDate: "2026-12-16",
+      attendeeIds: [s.member.id],
+    });
+    expect(meeting.projectKey).toBeNull();
+
+    const feed = await buildFeedEvents(s.memberCtx, "2026-12-16");
+    const entry = feed.find((e) => e.uid === `meeting-${meeting.id}@agile`);
+    expect(entry?.url).toContain(`/meetings/${meeting.id}`);
+
+    const hits = await globalSearch(s.memberCtx, s.workspace.id, { q: "giraffe" });
+    expect(hits.meetings).toEqual([expect.objectContaining({ id: meeting.id, projectKey: null, projectName: null })]);
+    // A project filter is a tag filter: it leaves untagged meetings out.
+    const filtered = await globalSearch(s.memberCtx, s.workspace.id, { q: "giraffe", filters: { project: "ENG" } });
+    expect(filtered.meetings).toEqual([]);
+
+    const { db } = await import("@/db/index");
+    const { notifications } = await import("@/db/schema/notifications");
+    const { eq } = await import("drizzle-orm");
+    const rows = await db.select({ type: notifications.type }).from(notifications).where(eq(notifications.userId, s.member.id));
+    expect(rows.map((row) => row.type)).toEqual(["meeting_invited"]);
+  });
+
+  it("never leaks another workspace's meetings into search, the feed or the list (phase 3)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const mine = await createMeeting(s.ownerCtx, s.workspace.id, {
+      spaceKey: "DOCS",
+      title: "Mine giraffe",
+      meetingDate: "2026-12-16",
+      attendeeIds: [s.owner.id],
+    });
+    const outsider = await createUser({ name: "Outsider" });
+    const other = await createWorkspace({ ownerId: outsider.id, slug: "other" });
+    const otherCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map([[other.id, "owner"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
+    await createSpace(otherCtx, other.id, { key: "DOCS", name: "Docs" });
+    const theirs = await createMeeting(otherCtx, other.id, {
+      spaceKey: "DOCS",
+      title: "Theirs giraffe",
+      meetingDate: "2026-12-16",
+      attendeeIds: [outsider.id],
+    });
+
+    const ids = (r: Awaited<ReturnType<typeof globalSearch>>) => r.meetings.map((m) => m.id);
+    expect(ids(await globalSearch(s.ownerCtx, s.workspace.id, { q: "giraffe" }))).toEqual([mine.id]);
+    expect(ids(await globalSearch(otherCtx, other.id, { q: "giraffe" }))).toEqual([theirs.id]);
+    await expect(globalSearch(s.ownerCtx, other.id, { q: "giraffe" })).rejects.toThrow();
+
+    const uids = (events: Awaited<ReturnType<typeof buildFeedEvents>>) => events.map((e) => e.uid);
+    expect(uids(await buildFeedEvents(s.ownerCtx, "2026-12-16"))).toEqual([`meeting-${mine.id}@agile`]);
+    expect(uids(await buildFeedEvents(otherCtx, "2026-12-16"))).toEqual([`meeting-${theirs.id}@agile`]);
+
+    const listed = await listMeetings(s.ownerCtx, s.workspace.id, { scope: "upcoming", today: LONG_AGO, limit: 100 });
+    expect(listed.items.map((m) => m.id)).toEqual([mine.id]);
   });
 
   it("reminds all-day attendees from 08:00 in their own timezone, organiser included, exactly once (idea G)", async () => {

@@ -4713,6 +4713,7 @@
     "releaseDone": "{done} of {total} issues done",
     "upcomingMeetings": "Upcoming meetings",
     "noMeetings": "No upcoming meetings.",
+    "allMeetings": "All meetings",
     "recentActivity": "Recent activity",
     "docsTitle": "Docs",
     "noActivity": "No activity yet.",
