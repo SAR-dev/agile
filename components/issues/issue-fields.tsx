@@ -290,7 +290,10 @@ export function IssueFieldsClient({
     </FieldRow>
   );
   return (
-    <div data-slot="issue-fields-layout" className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_260px] lg:grid-rows-[auto_1fr] lg:gap-y-0">
+    <div
+      data-slot="issue-fields-layout"
+      className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_260px] lg:grid-rows-[auto_1fr] lg:gap-y-0"
+    >
       <div
         data-slot="issue-fields-primary"
         className="flex flex-wrap items-center gap-x-4 lg:col-start-2 lg:row-start-1 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-x-0 lg:gap-y-0.5 lg:border-l lg:border-border lg:pl-4"
@@ -301,10 +304,7 @@ export function IssueFieldsClient({
         {priorityRow}
       </div>
       <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">{children}</div>
-      <aside
-        data-slot="issue-fields"
-        className="flex flex-col gap-0.5 md:border-l md:border-border md:pl-4 lg:col-start-2 lg:row-start-2"
-      >
+      <aside data-slot="issue-fields" className="flex flex-col gap-0.5 md:border-l md:border-border md:pl-4 lg:col-start-2 lg:row-start-2">
         <h2 className="pb-2 text-[11px] font-semibold uppercase text-muted-foreground lg:hidden">{t("details")}</h2>
         <FieldRow label={t("reporter")} inset>
           <span className="flex min-w-0 items-center gap-1.5 text-sm">

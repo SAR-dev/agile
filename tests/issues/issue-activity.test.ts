@@ -40,7 +40,9 @@ describe("activityFrom", () => {
 
   it("names sprints, releases, components and parents from the resolved names", () => {
     const names = { [SPRINT_A]: "Sprint 4", [SPRINT_B]: "Sprint 5" };
-    expect(words(event("field_changed", { field: "sprintId", from: SPRINT_A, to: SPRINT_B }, names))).toBe("changed Sprint Sprint 4 → Sprint 5");
+    expect(words(event("field_changed", { field: "sprintId", from: SPRINT_A, to: SPRINT_B }, names))).toBe(
+      "changed Sprint Sprint 4 → Sprint 5",
+    );
     expect(words(event("field_changed", { field: "sprintId", from: null, to: SPRINT_B }, names))).toBe("changed Sprint none → Sprint 5");
   });
 

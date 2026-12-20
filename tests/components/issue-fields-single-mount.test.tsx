@@ -14,25 +14,24 @@ vi.mock("@/app/actions/issues", () => ({
 vi.mock("@/app/actions/projects", () => ({ createLabelAction: vi.fn() }));
 
 // The pickers are covered elsewhere; here each one only has to show up, so a mount can be counted.
-const stub = (id: string) => () => <div data-testid={id} />;
 vi.mock("@/components/issues/pickers/entity-pickers", () => ({
-  AssigneePicker: stub("assignee-picker"),
-  ComponentPicker: stub("component-picker"),
-  ParentPicker: stub("parent-picker"),
-  ReleasePicker: stub("release-picker"),
-  SprintPicker: stub("sprint-picker"),
+  AssigneePicker: () => <div data-testid="assignee-picker" />,
+  ComponentPicker: () => <div data-testid="component-picker" />,
+  ParentPicker: () => <div data-testid="parent-picker" />,
+  ReleasePicker: () => <div data-testid="release-picker" />,
+  SprintPicker: () => <div data-testid="sprint-picker" />,
 }));
 vi.mock("@/components/issues/pickers/enum-pickers", () => ({
-  EstimatePicker: stub("estimate-picker"),
-  PriorityPicker: stub("priority-picker"),
-  StatusPicker: stub("status-picker"),
-  TypePicker: stub("type-picker"),
+  EstimatePicker: () => <div data-testid="estimate-picker" />,
+  PriorityPicker: () => <div data-testid="priority-picker" />,
+  StatusPicker: () => <div data-testid="status-picker" />,
+  TypePicker: () => <div data-testid="type-picker" />,
 }));
-vi.mock("@/components/issues/pickers/labels-picker", () => ({ LabelsPicker: stub("labels-picker") }));
-vi.mock("@/components/issues/pickers/due-date-picker", () => ({ DueDatePicker: stub("due-date-picker") }));
-vi.mock("@/components/issues/pickers/start-date-picker", () => ({ StartDatePicker: stub("start-date-picker") }));
-vi.mock("@/components/issues/custom-field-input", () => ({ CustomFieldInput: stub("custom-field") }));
-vi.mock("@/components/issues/watcher-list", () => ({ WatcherList: stub("watcher-list") }));
+vi.mock("@/components/issues/pickers/labels-picker", () => ({ LabelsPicker: () => <div data-testid="labels-picker" /> }));
+vi.mock("@/components/issues/pickers/due-date-picker", () => ({ DueDatePicker: () => <div data-testid="due-date-picker" /> }));
+vi.mock("@/components/issues/pickers/start-date-picker", () => ({ StartDatePicker: () => <div data-testid="start-date-picker" /> }));
+vi.mock("@/components/issues/custom-field-input", () => ({ CustomFieldInput: () => <div data-testid="custom-field" /> }));
+vi.mock("@/components/issues/watcher-list", () => ({ WatcherList: () => <div data-testid="watcher-list" /> }));
 
 import { IssueFieldsClient } from "@/components/issues/issue-fields";
 

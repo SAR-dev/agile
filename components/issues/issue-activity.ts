@@ -83,7 +83,8 @@ function describeValue(value: unknown, lookup: Lookup, words = false): string {
   }
   if (typeof value === "boolean") return value ? t("valueYes") : t("valueNo");
   if (typeof value === "number") return String(value);
-  if (Array.isArray(value)) return value.length === 0 ? t("valueNone") : shorten(value.map((item) => describeValue(item, lookup, words)).join(", "));
+  if (Array.isArray(value))
+    return value.length === 0 ? t("valueNone") : shorten(value.map((item) => describeValue(item, lookup, words)).join(", "));
   return t("valueUnknown");
 }
 
@@ -132,7 +133,8 @@ function wordEvent(event: IssueEvent, lookup: Lookup): Wording {
       if (act === "added") return { action: t("activityChecklistAdded", { label }) };
       if (act === "removed") return { action: t("activityChecklistRemoved", { label }) };
       if (act === "moved") return { action: t("activityChecklistMoved", { label }) };
-      if (act === "toggled") return { action: payload.done === true ? t("activityChecklistDone", { label }) : t("activityChecklistUndone", { label }) };
+      if (act === "toggled")
+        return { action: payload.done === true ? t("activityChecklistDone", { label }) : t("activityChecklistUndone", { label }) };
       return { action: t("activityChecklistChanged", { label }) };
     }
     case "dev_link_added":

@@ -61,15 +61,9 @@ describe("groupActivity", () => {
   });
 
   it("keeps created, deleted and restored on their own", () => {
-    const entries = groupActivity([
-      event("b", "2026-12-20T09:44:00Z"),
-      event("a", "2026-12-20T09:43:00Z", { standalone: true }),
-    ]);
+    const entries = groupActivity([event("b", "2026-12-20T09:44:00Z"), event("a", "2026-12-20T09:43:00Z", { standalone: true })]);
     expect(entries).toHaveLength(2);
-    const reversed = groupActivity([
-      event("b", "2026-12-20T09:44:00Z", { standalone: true }),
-      event("a", "2026-12-20T09:43:00Z"),
-    ]);
+    const reversed = groupActivity([event("b", "2026-12-20T09:44:00Z", { standalone: true }), event("a", "2026-12-20T09:43:00Z")]);
     expect(reversed).toHaveLength(2);
   });
 

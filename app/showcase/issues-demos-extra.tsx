@@ -116,7 +116,13 @@ const demoEvents: ActivityEvent[] = [
     const actor = [rafi, ana, kenji][index % 3];
     const day = String(17 - Math.floor(index / 2)).padStart(2, "0");
     const hour = index % 2 === 0 ? "14" : "10";
-    return { id: `older-${index}`, actor, at: `2026-12-${day}T${hour}:00:00Z`, action: "changed Estimate", detail: `${index + 1} → ${index + 2}` };
+    return {
+      id: `older-${index}`,
+      actor,
+      at: `2026-12-${day}T${hour}:00:00Z`,
+      action: "changed Estimate",
+      detail: `${index + 1} → ${index + 2}`,
+    };
   }),
   { id: "e0", actor: rafi, at: "2026-12-07T08:30:00Z", action: "created this issue", standalone: true },
 ];

@@ -3,7 +3,7 @@ import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issueChecklistItems as CI, issues as I, issueEvents as IE, issueLinks as IK, issueWatchers as IW } from "@/db/schema/issues";
 import { meetingActionItems, meetings as meetingsTable } from "@/db/schema/meetings";
-import { labels as LB, projectComponents as PC, projectReleases as PR, projects as P } from "@/db/schema/projects";
+import { labels as LB, projects as P, projectComponents as PC, projectReleases as PR } from "@/db/schema/projects";
 import { sprints as SP } from "@/db/schema/sprints";
 import { NotFoundError } from "@/lib/errors";
 import { type Ctx, roleIn } from "@/lib/permissions/can";
@@ -24,11 +24,36 @@ const EVENT_PAGE = 100;
 async function namesFor(refs: { kind: EventRefKind; id: string }[]): Promise<Map<string, string>> {
   const ids = (kind: EventRefKind) => [...new Set(refs.filter((ref) => ref.kind === kind).map((ref) => ref.id))];
   const [users, sprintRows, releaseRows, componentRows, labelRows, issueRows] = await Promise.all([
-    ids("user").length ? db.select({ id: U.id, name: U.name }).from(U).where(inArray(U.id, ids("user"))) : [],
-    ids("sprint").length ? db.select({ id: SP.id, name: SP.name }).from(SP).where(inArray(SP.id, ids("sprint"))) : [],
-    ids("release").length ? db.select({ id: PR.id, name: PR.name }).from(PR).where(inArray(PR.id, ids("release"))) : [],
-    ids("component").length ? db.select({ id: PC.id, name: PC.name }).from(PC).where(inArray(PC.id, ids("component"))) : [],
-    ids("label").length ? db.select({ id: LB.id, name: LB.name }).from(LB).where(inArray(LB.id, ids("label"))) : [],
+    ids("user").length
+      ? db
+          .select({ id: U.id, name: U.name })
+          .from(U)
+          .where(inArray(U.id, ids("user")))
+      : [],
+    ids("sprint").length
+      ? db
+          .select({ id: SP.id, name: SP.name })
+          .from(SP)
+          .where(inArray(SP.id, ids("sprint")))
+      : [],
+    ids("release").length
+      ? db
+          .select({ id: PR.id, name: PR.name })
+          .from(PR)
+          .where(inArray(PR.id, ids("release")))
+      : [],
+    ids("component").length
+      ? db
+          .select({ id: PC.id, name: PC.name })
+          .from(PC)
+          .where(inArray(PC.id, ids("component")))
+      : [],
+    ids("label").length
+      ? db
+          .select({ id: LB.id, name: LB.name })
+          .from(LB)
+          .where(inArray(LB.id, ids("label")))
+      : [],
     ids("issue").length
       ? db
           .select({ id: I.id, key: P.key, number: I.number })
@@ -44,7 +69,10 @@ async function namesFor(refs: { kind: EventRefKind; id: string }[]): Promise<Map
 }
 
 /** Newest-first events, at most `limit`, starting after the event id `before`; `hasMore` says whether older ones exist. */
-async function eventsFor(issueId: string, options: { before?: string; limit?: number } = {}): Promise<{ events: IssueEvent[]; hasMore: boolean }> {
+async function eventsFor(
+  issueId: string,
+  options: { before?: string; limit?: number } = {},
+): Promise<{ events: IssueEvent[]; hasMore: boolean }> {
   const limit = options.limit ?? EVENT_WINDOW;
   const rows = await db
     .select({
