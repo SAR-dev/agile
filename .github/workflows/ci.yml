@@ -1,14 +1,14 @@
 name: CI
 
-# One workflow for everything: pull requests into develop run the checks, and
-# pushes to main run them again on the merged commit. Publishing a GitHub
-# release runs the same checks on the tagged commit and then publishes the
-# image. Branch protection only needs the "CI passed" job.
+# One workflow for everything: pull requests into develop or main run the
+# checks, and pushes to main run them again on the merged commit. Publishing a
+# GitHub release runs the same checks on the tagged commit and then publishes
+# the image. Branch protection only needs the "CI passed" job.
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
   release:
     types: [published]
   workflow_dispatch:
