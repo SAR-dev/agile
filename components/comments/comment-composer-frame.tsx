@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /** The one composer look: a light field, no card, no shadow. The only bordered-looking element near comments, because it is an input. */
 export const COMPOSER_FRAME =
-  "flex flex-col gap-2 rounded-lg border border-transparent bg-muted/40 transition-colors focus-within:border-border focus-within:bg-muted/60";
+  "flex flex-col gap-2 rounded-lg border border-transparent bg-muted/40 transition-colors focus-within:border-border focus-within:bg-muted/60 focus-within:ring-2 focus-within:ring-ring/15";
 
 /** Borderless textarea/input for use inside the frame. */
 export const COMPOSER_PLAIN_FIELD = "border-0 bg-transparent px-1 py-0.5 shadow-none focus-visible:border-0 focus-visible:ring-0";

@@ -874,6 +874,64 @@ body[data-demo] .min-h-screen {
   min-height: calc(100vh - 1.75rem);
 }
 
+/* Comment editor prose: the same rhythm as the posted body (CommentBody), so
+   what you write looks like what gets posted. Only Warm Paper tokens. */
+@layer components {
+  .comment-prose {
+    p {
+      margin-top: 0.375rem;
+    }
+    p:first-child {
+      margin-top: 0;
+    }
+    ul {
+      margin-top: 0.375rem;
+      padding-left: 1.25rem;
+      list-style: disc;
+    }
+    ol {
+      margin-top: 0.375rem;
+      padding-left: 1.25rem;
+      list-style: decimal;
+    }
+    li > p {
+      margin-top: 0;
+    }
+    blockquote {
+      margin-top: 0.375rem;
+      border-left: 2px solid var(--border);
+      padding-left: 0.75rem;
+      color: var(--muted-foreground);
+    }
+    pre {
+      margin-top: 0.375rem;
+      overflow-x: auto;
+      border-radius: 6px;
+      background: var(--muted);
+      padding: 0.5rem;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    code {
+      border-radius: 4px;
+      background: var(--muted);
+      padding: 0 0.25rem;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    a {
+      color: var(--primary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+    }
+  }
+}
+
 /* Comment permalink highlight: a soft tint that fades out. Replaces the old ring. */
 @keyframes comment-highlight {
   from {

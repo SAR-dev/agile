@@ -12,8 +12,8 @@ import { CommentComposerFrame } from "@/components/comments/comment-composer-fra
 import { CHIP, ReactionChip, ReactionEmojiPicker } from "@/components/comments/comment-reactions";
 import { CommentReplyList } from "@/components/comments/comment-reply-list";
 import { CommentRow } from "@/components/comments/comment-row";
-import { UserAvatar } from "@/components/ui/avatar";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
+import { UserAvatar } from "@/components/ui/avatar";
 import { ProcessingStatus } from "@/components/uploads/processing-status";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import { commentDocFromText, hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";

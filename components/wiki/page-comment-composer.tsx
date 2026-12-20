@@ -1,7 +1,7 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import { AtSign, Paperclip, X } from "lucide-react";
+import { AtSign, Paperclip, Type, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { CommentComposerFrame } from "@/components/comments/comment-composer-frame";
@@ -11,6 +11,7 @@ import { type MentionMember, MentionPopover } from "@/components/issues/mention-
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
+import { Spinner } from "@/components/ui/spinner";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
 import { uploadFile } from "@/lib/attachments/upload-client";
@@ -61,6 +62,7 @@ export function WikiCommentComposer({
   className?: string;
 }) {
   const t = useTranslations("issues");
+  const tw = useTranslations("wikiPage");
   const [doc, setDoc] = React.useState<EditorJson>(initialDoc ?? EMPTY_DOC);
   const [resetNonce, setResetNonce] = React.useState(0);
   const [error, setError] = React.useState<string | null>(null);
@@ -69,12 +71,15 @@ export function WikiCommentComposer({
   const [mentionQuery, setMentionQuery] = React.useState("");
   const [mentionRange, setMentionRange] = React.useState<MentionRange | null>(null);
   const [files, setFiles] = React.useState<{ id: number; file: File }[]>([]);
+  const [toolbarOpen, setToolbarOpen] = React.useState(false);
   const nextFileId = React.useRef(0);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const validateFile = useValidateFile();
   const editorRef = React.useRef<Editor | null>(null);
   const searchIssues = useIssueSearch(workspaceId);
   const viewer = currentUserId ? members.find((member) => member.id === currentUserId) : undefined;
+  const bodyLength = plainTextFromCommentJson(doc).trim().length;
+  const canCancel = Boolean(onCancel) || hasCommentContent(doc) || files.length > 0;
 
   const insertMention = (member: MentionMember) => {
     // The backend resolves mention tokens by member email (or a single-word name).
@@ -122,6 +127,11 @@ export function WikiCommentComposer({
       setError(t("commentEmpty"));
       return;
     }
+    const bodyLength = plainTextFromCommentJson(doc).trim().length;
+    if (bodyLength > 10000) {
+      setError(tw("commentTooLong"));
+      return;
+    }
     setSending(true);
     setError(null);
     try {
@@ -163,6 +173,8 @@ export function WikiCommentComposer({
         compact={compact}
         disabled={sending}
         autoFocus={autoFocus}
+        showToolbar={toolbarOpen}
+        onEscape={compact ? onCancel : undefined}
         onSearchIssues={searchIssues}
         onDocChange={(next) => {
           setDoc(next);
@@ -215,25 +227,57 @@ export function WikiCommentComposer({
           onQueryChange={setMentionQuery}
           onSelect={insertMention}
         >
-          <Button type="button" variant="ghost" size="icon-sm" disabled={sending} aria-label={t("mentionSomeone")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="max-md:size-8"
+            disabled={sending}
+            aria-label={t("mentionSomeone")}
+          >
             <AtSign className="size-4" />
           </Button>
         </MentionPopover>
         {canAttach ? (
           <ToolButton label={t("attachFile")} icon={Paperclip} disabled={sending} onClick={() => fileInputRef.current?.click()} />
         ) : null}
+        <ToolButton
+          label={t("formatting")}
+          icon={Type}
+          active={toolbarOpen}
+          disabled={sending}
+          onClick={() => setToolbarOpen((open) => !open)}
+        />
         {!compact ? (
           <span className="ml-1 hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
             {t.rich("submitHint", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}
           </span>
         ) : null}
         <div className="flex-1" />
-        {onCancel || hasCommentContent(doc) ? (
-          <Button type="button" size="sm" variant="ghost" disabled={sending} onClick={cancel}>
-            {t("cancel")}
-          </Button>
+        {bodyLength > 9000 ? (
+          <span className={bodyLength > 10000 ? "text-xs tabular-nums text-destructive" : "text-xs tabular-nums text-muted-foreground"}>
+            {bodyLength}/10000
+          </span>
         ) : null}
-        <Button type="button" size="sm" disabled={!hasCommentContent(doc) || sending} onClick={() => void submit()}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={sending}
+          onClick={cancel}
+          className={canCancel ? "max-md:h-8" : "invisible max-md:h-8"}
+        >
+          {t("cancel")}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={!hasCommentContent(doc) || sending}
+          aria-busy={sending || undefined}
+          onClick={() => void submit()}
+          className="max-md:h-8"
+        >
+          {sending ? <Spinner className="size-3.5" /> : null}
           {submitLabel}
         </Button>
       </div>

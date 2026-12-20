@@ -1,6 +1,6 @@
 # Comment editor UI: findings and plan
 
-**Status:** proposed, not implemented.
+**Status:** implemented for the editor chrome (prose parity, stable height, focus ring, grouped toolbar behind an Aa toggle, roving focus, link form, Escape, length counter, spinner/reserved Cancel, wiki parity and touch sizes). Not done: a tooltip component (the repo has none, so native titles stay), disabling the bubble menu on touch, focus return after submit, and the e2e spec. Visual checks at 1280/390 en+ja are pending.
 
 **Scope.** `CommentEditor` (`components/issues/comment-editor.tsx`), its two hosts (`components/issues/comment-composer.tsx`, `components/wiki/page-comment-composer.tsx`), the shared frame (`components/comments/comment-composer-frame.tsx`), the formatting toolbar and selection bubble menu (`components/wiki/editor/*`), and the editor content styles. Reviewed in code and on the issue, wiki and showcase screenshots at 1280px and 390px, English and Japanese.
 

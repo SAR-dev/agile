@@ -1,12 +1,16 @@
 "use client";
 
-import { Link2, Pencil, Trash2 } from "lucide-react";
+import { Link2, Pencil, Trash2, Type } from "lucide-react";
 import { useTranslations } from "next-intl";
+import * as React from "react";
 import { CommentActions } from "@/components/comments/comment-actions";
 import { CommentComposerFrame } from "@/components/comments/comment-composer-frame";
 import { CommentEmpty } from "@/components/comments/comment-empty";
 import { ReactionChip, ReactionEmojiPicker } from "@/components/comments/comment-reactions";
 import { CommentRow } from "@/components/comments/comment-row";
+import { CommentEditor } from "@/components/issues/comment-editor";
+import { Button } from "@/components/ui/button";
+import type { EditorJson } from "@/lib/editor/validate-content";
 import { DEMO_PEOPLE } from "./demo-issue-data";
 
 const [rafi, ana, kenji] = DEMO_PEOPLE;
@@ -63,6 +67,46 @@ export function CommentsKitDemo() {
       <CommentEmpty title={t("empty")} />
       <CommentComposerFrame>
         <p className="px-1 py-0.5 text-sm text-muted-foreground">{t("composer")}</p>
+      </CommentComposerFrame>
+    </div>
+  );
+}
+
+/** The shared comment editor with its formatting row open and closed. */
+export function CommentEditorDemo() {
+  const t = useTranslations("showcase.commentsKit");
+  const [toolbar, setToolbar] = React.useState(true);
+  const [doc, setDoc] = React.useState<EditorJson>({
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: t("editorSample") }] }],
+  });
+  return (
+    <div className="flex max-w-2xl flex-col gap-3">
+      <CommentComposerFrame>
+        <CommentEditor
+          initialDoc={doc}
+          placeholder={t("editorPlaceholder")}
+          ariaLabel={t("editorLabel")}
+          showToolbar={toolbar}
+          onDocChange={setDoc}
+          onSubmitShortcut={() => undefined}
+        />
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("formatting")}
+            aria-pressed={toolbar}
+            onClick={() => setToolbar((open) => !open)}
+          >
+            <Type className="size-4" />
+          </Button>
+          <span className="flex-1" />
+          <Button type="button" size="sm" disabled={!doc.content?.length}>
+            {t("send")}
+          </Button>
+        </div>
       </CommentComposerFrame>
     </div>
   );

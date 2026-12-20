@@ -13,7 +13,11 @@ import en from "@/messages/en.json";
 afterEach(() => cleanup());
 
 const wrap = (node: React.ReactNode) =>
-  render(<NextIntlClientProvider locale="en" messages={{ issues: en.issues }}>{node}</NextIntlClientProvider>);
+  render(
+    <NextIntlClientProvider locale="en" messages={{ issues: en.issues }}>
+      {node}
+    </NextIntlClientProvider>,
+  );
 const author = { id: "u1", name: "Rafi" };
 const CREATED = "2020-01-02T10:00:00.000Z";
 
@@ -80,7 +84,12 @@ describe("CommentActions", () => {
     const onEdit = vi.fn();
     const onReply = vi.fn();
     wrap(
-      <CommentRow id="c5" author={author} createdAt={CREATED} actions={<CommentActions onReply={onReply} menu={[{ id: "edit", label: "Edit", icon: Pencil, onSelect: onEdit }]} />}>
+      <CommentRow
+        id="c5"
+        author={author}
+        createdAt={CREATED}
+        actions={<CommentActions onReply={onReply} menu={[{ id: "edit", label: "Edit", icon: Pencil, onSelect: onEdit }]} />}
+      >
         <p>Body</p>
       </CommentRow>,
     );
