@@ -953,7 +953,7 @@ describe("meeting attachments", () => {
     const detail = await getMeeting(ownerCtx, s.workspaceId, meetingId);
     expect(detail.attachmentCount).toBe(1);
     expect(detail.attachments.map((a) => a.name)).toEqual(["board.png"]);
-    const [listed] = (await listMeetings(ownerCtx, s.workspaceId, "ENG", { scope: "upcoming", today: "2000-01-01" })).items;
+    const [listed] = (await listMeetings(ownerCtx, s.workspaceId, { projectKey: "ENG", scope: "upcoming", today: "2000-01-01" })).items;
     expect(listed?.attachmentCount).toBe(1);
   });
 

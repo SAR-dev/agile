@@ -308,7 +308,7 @@ export function CommandCenter({ ws }: Props) {
                       value={`meeting:${meeting.id}`}
                       onSelect={() => {
                         setPaletteOpen(false);
-                        router.push(`${base}/p/${meeting.projectKey}/meetings/${meeting.id}`);
+                        router.push(`${base}/meetings/${meeting.id}`);
                       }}
                     >
                       <CalendarDays className="text-muted-foreground" aria-hidden="true" />

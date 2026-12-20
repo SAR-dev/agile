@@ -10,6 +10,15 @@ const nextConfig: NextConfig = {
       { source: "/w/:ws/wiki/:space/:pageId/print", destination: "/print/:ws/:space/:pageId" },
     ];
   },
+  async redirects() {
+    // Meetings moved from projects to the workspace; old bookmarks and emailed links keep working.
+    return [
+      { source: "/w/:ws/p/:key/meetings", destination: "/w/:ws/meetings?project=:key", permanent: false },
+      { source: "/w/:ws/p/:key/meetings/new", destination: "/w/:ws/meetings/new?project=:key", permanent: false },
+      { source: "/w/:ws/p/:key/meetings/:meetingId/edit", destination: "/w/:ws/meetings/:meetingId/edit", permanent: false },
+      { source: "/w/:ws/p/:key/meetings/:meetingId", destination: "/w/:ws/meetings/:meetingId", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

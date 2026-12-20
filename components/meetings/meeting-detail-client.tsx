@@ -22,11 +22,13 @@ type Props = {
   workspaceId: string;
   meeting: MeetingDetailView;
   canEdit: boolean;
-  /** Creator / project lead / workspace owner (idea I gate for archive + restore). */
+  /** Creator or workspace owner (idea I gate for archive + restore). */
   canArchive: boolean;
   members: { id: string; name: string }[];
   /** Spaces the viewer can create pages in (for agenda recreation). */
   spaces: { key: string; name: string }[];
+  /** Projects the viewer can create issues in: the picker for converting action items of an untagged meeting. */
+  projects: { key: string; name: string }[];
   /** The viewer's saved time zone: decides the Today/Upcoming/Past lozenge on server and client alike. */
   timeZone?: string;
 };
@@ -37,7 +39,7 @@ type Props = {
  * the left, attendees and meeting details on the right) and the archive
  * controls in an overflow menu.
  */
-export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArchive, members, spaces, timeZone }: Props) {
+export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArchive, members, spaces, projects, timeZone }: Props) {
   const t = useTranslations("meetings");
   const router = useRouter();
   // The save marker: taken from this page's own successful saves, never from a background
@@ -75,7 +77,7 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArch
           <>
             {editable ? (
               <Button asChild variant="secondary" size="sm">
-                <Link href={`/w/${ws}/p/${meeting.projectKey}/meetings/${meeting.id}/edit`}>
+                <Link href={`/w/${ws}/meetings/${meeting.id}/edit`}>
                   <Pencil className="size-4" aria-hidden="true" /> {t("editMeeting")}
                 </Link>
               </Button>
@@ -108,12 +110,19 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArch
         <div className="order-2 flex min-w-0 flex-col gap-4 lg:order-1">
           <MeetingAgenda ws={ws} workspaceId={workspaceId} meeting={meeting} editable={editable} spaces={spaces} />
           <MeetingOutcomes workspaceId={workspaceId} meeting={meeting} editable={editable} marker={marker} onMarker={setMarker} />
-          <MeetingActionItems workspaceId={workspaceId} meeting={meeting} editable={editable} members={members} onMarker={setMarker} />
+          <MeetingActionItems
+            workspaceId={workspaceId}
+            meeting={meeting}
+            editable={editable}
+            members={members}
+            projects={projects}
+            onMarker={setMarker}
+          />
           <MeetingAttachments meetingId={meeting.id} attachments={meeting.attachments} editable={editable} />
         </div>
 
         <div className="order-1 lg:order-2">
-          <MeetingDetailsAside meeting={meeting} timeZone={timeZone} />
+          <MeetingDetailsAside meeting={meeting} timeZone={timeZone} ws={ws} />
         </div>
       </div>
     </div>

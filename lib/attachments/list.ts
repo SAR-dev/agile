@@ -78,7 +78,7 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
       attachmentPageId: A.pageId,
       spaceKey: WS.key,
       meetingTitle: M.title,
-      meetingProjectId: M.projectId,
+      attachmentMeetingId: A.meetingId,
     })
     .from(A)
     .innerJoin(U, eq(U.id, A.uploaderId))
@@ -105,8 +105,9 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
         pageViewCache.set(row.attachmentPageId, Boolean(resource && can(ctx, "page:view", resource)));
       }
       if (pageViewCache.get(row.attachmentPageId)) visibleRows.push(row);
-    } else if (row.meetingProjectId) {
-      if (effectiveProjectRole(ctx, { workspaceId, projectId: row.meetingProjectId }) !== null) visibleRows.push(row);
+    } else if (row.attachmentMeetingId) {
+      // Meetings are workspace-level: every member who may list files sees them.
+      visibleRows.push(row);
     } else if (row.projectId) {
       if (effectiveProjectRole(ctx, { workspaceId, projectId: row.projectId }) !== null) visibleRows.push(row);
     } else {
@@ -142,7 +143,7 @@ export async function listForIssue(ctx: Ctx, issueId: string): Promise<Attachmen
 
 /**
  * Ready attachments of the given meetings, grouped by meeting. No permission check of its own:
- * callers have already resolved each meeting through `meetingById` (workspace + project view access),
+ * callers have already resolved each meeting through `meetingById` (workspace + `meeting:view`),
  * and the ids come from that lookup, never from the client.
  */
 export async function loadMeetingAttachments(meetingIds: readonly string[]): Promise<Map<string, AttachmentView[]>> {

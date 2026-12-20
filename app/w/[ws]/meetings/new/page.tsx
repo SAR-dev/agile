@@ -12,36 +12,39 @@ import * as projectService from "@/lib/projects/service";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 
-type Props = { params: Promise<{ ws: string; key: string }> };
+type Props = { params: Promise<{ ws: string }>; searchParams: Promise<{ project?: string | string[] }> };
 
 export const instant = false;
 
-/** New meeting: the shared form on its own page; the agenda wiki page is created in the chosen space. */
-export default async function NewMeetingPage({ params }: Props) {
-  const { ws, key } = await params;
+/** New meeting: the shared form on its own page; the agenda wiki page is created in the chosen space. `?project=KEY` preselects the tag. */
+export default async function NewMeetingPage({ params, searchParams }: Props) {
+  const { ws } = await params;
+  const query = await searchParams;
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
-  const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const listHref = `/w/${workspace.slug}/p/${project.key}/meetings`;
-  // Viewers have nothing to do here: the list is the place for them.
-  if (!can(ctx, "issue:create", { workspaceId: workspace.id, projectId: project.id })) redirect(listHref);
+  const listHref = `/w/${workspace.slug}/meetings`;
+  // Nothing to do here without edit rights: the list is the place for them.
+  if (!can(ctx, "meeting:edit", { workspaceId: workspace.id })) redirect(listHref);
 
   const [nav, t] = await Promise.all([getTranslations("nav"), getTranslations("meetings")]);
-  const [spaces, members, timeZone] = await Promise.all([
+  const [spaces, members, projects, timeZone] = await Promise.all([
     listSpaces(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
+    projectService.listForWorkspace(ctx, workspace.id),
     getUserTimeZone(ctx.userId),
   ]);
   const editableSpaces = spaces
     .filter((space) => space.access === "edit" || space.access === "admin")
     .map((space) => ({ key: space.key, name: space.name }));
+  const requested = Array.isArray(query.project) ? query.project[0] : query.project;
+  const defaultProjectKey = projects.find((project) => project.key === requested)?.key ?? "";
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, project.key, nav("meetings"), t("new")]} />
+      <ShellBreadcrumb items={[workspace.name, nav("meetings"), t("new")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={t("new")} meta={project.key} />
+        <PageHeader title={t("new")} />
         {editableSpaces.length === 0 ? (
           <div className="flex flex-col items-start gap-2">
             <p className="text-sm text-muted-foreground">{t("noEditableSpace")}</p>
@@ -55,7 +58,8 @@ export default async function NewMeetingPage({ params }: Props) {
             <MeetingCreateClient
               ws={workspace.slug}
               workspaceId={workspace.id}
-              projectKey={project.key}
+              defaultProjectKey={defaultProjectKey}
+              projects={projects.map((project) => ({ key: project.key, name: project.name }))}
               today={todayISO(timeZone)}
               spaces={editableSpaces}
               members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}

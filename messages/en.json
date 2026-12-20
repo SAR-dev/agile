@@ -620,6 +620,7 @@
     "invalidCursor": "This page link has expired. Reload to continue.",
     "meetings": {
       "notFound": "Meeting not found",
+      "projectRequired": "Choose a project to create the issue in.",
       "actionItemNotFound": "Action item not found",
       "attendeesInvalid": "Attendees must be members of this workspace",
       "createFailed": "The meeting could not be created.",
@@ -2891,6 +2892,12 @@
     "truncated": "Too many dated issues match, so only the first 500 are shown. Narrow it with a filter."
   },
   "meetings": {
+    "project": "Project",
+    "noProject": "No project",
+    "projectRequired": "Choose a project first",
+    "filterProject": "Filter by project",
+    "allProjects": "All projects",
+    "createIssueIn": "Create issues in",
     "new": "New meeting",
     "created": "Meeting created",
     "createFailed": "Couldn't create the meeting. Please try again.",

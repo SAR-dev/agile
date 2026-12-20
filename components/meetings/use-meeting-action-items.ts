@@ -85,11 +85,24 @@ export function useMeetingActionItems({
     }
   };
 
+  // An untagged meeting has no default project: the picker below the list chooses where issues are created.
+  const [issueProjectKey, setIssueProjectKey] = React.useState("");
+  const needsProject = !meeting.projectKey;
+
   const createIssue = async (actionItemId: string) => {
     if (creatingId) return;
+    if (needsProject && !issueProjectKey) {
+      toast.error(t("projectRequired"));
+      return;
+    }
     setCreatingId(actionItemId);
     try {
-      const result = await createIssueFromActionItemAction({ workspaceId, meetingId: meeting.id, actionItemId });
+      const result = await createIssueFromActionItemAction({
+        workspaceId,
+        meetingId: meeting.id,
+        actionItemId,
+        ...(needsProject ? { projectKey: issueProjectKey } : {}),
+      });
       if (!result.ok) {
         toast.error(result.error.message);
         return;
@@ -206,6 +219,9 @@ export function useMeetingActionItems({
 
   return {
     actionItems,
+    needsProject,
+    issueProjectKey,
+    setIssueProjectKey,
     sensors,
     newItem,
     setNewItem,

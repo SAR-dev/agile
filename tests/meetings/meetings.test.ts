@@ -66,7 +66,7 @@ type S = Awaited<ReturnType<typeof setup>>;
 const LONG_AGO = "2000-01-01";
 
 async function listAll(ctx: Ctx, workspaceId: string, projectKey = "ENG") {
-  return (await listMeetings(ctx, workspaceId, projectKey, { scope: "upcoming", today: LONG_AGO, limit: 100 })).items;
+  return (await listMeetings(ctx, workspaceId, { projectKey, scope: "upcoming", today: LONG_AGO, limit: 100 })).items;
 }
 
 async function docSpace(s: S) {
@@ -549,8 +549,8 @@ describe("meetings", () => {
     it("splits upcoming and past in the database and orders each the right way round", async () => {
       const s = await setup();
       await seed(s);
-      const upcoming = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY });
-      const past = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "past", today: TODAY });
+      const upcoming = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "upcoming", today: TODAY });
+      const past = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "past", today: TODAY });
       expect(upcoming.items.map((m) => m.title)).toEqual(["Today A", "Today B", "Next 20", "Next 25"]);
       expect(past.items.map((m) => m.title)).toEqual(["Past 12", "Past 10"]);
       expect(upcoming.nextCursor).toBeNull();
@@ -570,12 +570,12 @@ describe("meetings", () => {
       });
 
       // ilike: lower-case input still matches the capitalised title.
-      const search = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY, query: "today" });
+      const search = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "upcoming", today: TODAY, query: "today" });
       expect(search.items.map((m) => m.title)).toEqual(["Today A", "Today B"]);
 
-      const standups = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY, kind: "standup" });
+      const standups = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "upcoming", today: TODAY, kind: "standup" });
       expect(standups.items.map((m) => m.title)).toEqual(["Standup 17"]);
-      const retros = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY, kind: "retro" });
+      const retros = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "upcoming", today: TODAY, kind: "retro" });
       expect(retros.items).toEqual([]);
     });
 
@@ -586,7 +586,7 @@ describe("meetings", () => {
       let cursor: string | null = null;
       let pages = 0;
       do {
-        const page: Awaited<ReturnType<typeof listMeetings>> = await listMeetings(s.memberCtx, s.workspace.id, "ENG", {
+        const page: Awaited<ReturnType<typeof listMeetings>> = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG",
           scope: "upcoming",
           today: TODAY,
           limit: 1,
@@ -605,10 +605,10 @@ describe("meetings", () => {
     it("pages the past list newest first", async () => {
       const s = await setup();
       await seed(s);
-      const first = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "past", today: TODAY, limit: 1 });
+      const first = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "past", today: TODAY, limit: 1 });
       expect(first.items.map((m) => m.title)).toEqual(["Past 12"]);
       expect(first.nextCursor).not.toBeNull();
-      const second = await listMeetings(s.memberCtx, s.workspace.id, "ENG", {
+      const second = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG",
         scope: "past",
         today: TODAY,
         limit: 1,
@@ -622,20 +622,20 @@ describe("meetings", () => {
       const s = await setup();
       await seed(s);
       await expect(
-        listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY, cursor: "not-a-cursor" }),
+        listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "upcoming", today: TODAY, cursor: "not-a-cursor" }),
       ).rejects.toBeInstanceOf(ValidationError);
-      const upcoming = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY, limit: 1 });
+      const upcoming = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "upcoming", today: TODAY, limit: 1 });
       await expect(
-        listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "past", today: TODAY, cursor: upcoming.nextCursor }),
+        listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "past", today: TODAY, cursor: upcoming.nextCursor }),
       ).rejects.toMatchObject({ key: "invalidCursor" });
     });
 
     it("keeps the split the first page used even if the day rolls over between pages", async () => {
       const s = await setup();
       await seed(s);
-      const first = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY, limit: 2 });
+      const first = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG", scope: "upcoming", today: TODAY, limit: 2 });
       // A later request says it is already the 21st; the cursor still pins the 16th.
-      const second = await listMeetings(s.memberCtx, s.workspace.id, "ENG", {
+      const second = await listMeetings(s.memberCtx, s.workspace.id, { projectKey: "ENG",
         scope: "upcoming",
         today: "2026-12-21",
         limit: 2,
@@ -870,9 +870,9 @@ describe("meetings", () => {
     await expect(archiveMeeting(s.memberCtx, s.workspace.id, { meetingId: meeting.id })).rejects.toBeInstanceOf(ForbiddenError);
     const archived = await archiveMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id });
     expect(archived.archivedAt).not.toBeNull();
-    const listed = await listMeetings(s.ownerCtx, s.workspace.id, "ENG", { scope: "past", today: "2026-12-20" });
+    const listed = await listMeetings(s.ownerCtx, s.workspace.id, { projectKey: "ENG", scope: "past", today: "2026-12-20" });
     expect(listed.items).toEqual([]);
-    const withArchived = await listMeetings(s.ownerCtx, s.workspace.id, "ENG", {
+    const withArchived = await listMeetings(s.ownerCtx, s.workspace.id, { projectKey: "ENG",
       scope: "past",
       today: "2026-12-20",
       includeArchived: true,
@@ -1003,7 +1003,7 @@ describe("meetings", () => {
     const meeting = await createOne(s);
     await updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, outcomes: "Ship the giraffe feature" });
 
-    const inRange = await listMeetingsInRange(s.ownerCtx, s.workspace.id, "ENG", "2026-12-01", "2026-12-31");
+    const inRange = await listMeetingsInRange(s.ownerCtx, s.workspace.id, "2026-12-01", "2026-12-31", { projectKey: "ENG" });
     expect(inRange.map((m) => m.id)).toContain(meeting.id);
 
     const feed = await buildFeedEvents(s.memberCtx, "2026-12-16");

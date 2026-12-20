@@ -35,7 +35,7 @@ const SECTIONS: FrameSection[] = [
 ];
 
 /** Areas with no sidebar of their own: the page gets the full width (sections 4 and 7 of sidenav-rework.md). */
-const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search"];
+const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search", "meetings"];
 const WITH_SIDEBAR = SECTIONS.filter((section) => !NO_SIDEBAR.includes(section));
 
 /** Throws on a missing key, so a typo or a catalog gap fails the test instead of rendering the key. */
@@ -192,7 +192,6 @@ describe("sidebarFor", () => {
       "roadmap",
       "releases",
       "calendar",
-      "meetings",
       "reports",
       "baselines",
       "project-settings",
@@ -224,7 +223,6 @@ describe("sidebarFor", () => {
       "plan", // roadmap
       "plan", // releases
       "plan", // calendar
-      "team", // meetings
       "insights", // reports
       "insights", // baselines
       "none", // project settings

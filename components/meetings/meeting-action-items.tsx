@@ -22,12 +22,15 @@ export function MeetingActionItems({
   meeting,
   editable,
   members,
+  projects,
   onMarker,
 }: {
   workspaceId: string;
   meeting: MeetingDetailView;
   editable: boolean;
   members: { id: string; name: string }[];
+  /** Projects the viewer can create issues in: the target picker for an untagged meeting. */
+  projects: { key: string; name: string }[];
   onMarker: (updatedAt: string) => void;
 }) {
   const t = useTranslations("meetings");
@@ -35,6 +38,9 @@ export function MeetingActionItems({
   const locale = useLocale();
   const {
     actionItems,
+    needsProject,
+    issueProjectKey,
+    setIssueProjectKey,
     sensors,
     newItem,
     setNewItem,
@@ -65,6 +71,24 @@ export function MeetingActionItems({
   return (
     <section aria-label={t("actionItems")} className="rounded-lg border border-border bg-card p-3">
       <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("actionItems")}</h3>
+      {editable && needsProject && meeting.actionItems.some((item) => !item.issue) ? (
+        <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground" data-slot="action-item-project">
+          <Label htmlFor="action-item-project">{t("createIssueIn")}</Label>
+          <select
+            id="action-item-project"
+            value={issueProjectKey}
+            onChange={(e) => setIssueProjectKey(e.target.value)}
+            className="h-8 rounded-lg border border-border bg-card px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            <option value="">{t("project")}</option>
+            {projects.map((project) => (
+              <option key={project.key} value={project.key}>
+                {project.name} ({project.key})
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
       {meeting.actionItems.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">{t("noActionItems")}</p>
       ) : (
@@ -196,7 +220,7 @@ export function MeetingActionItems({
                         type="button"
                         variant="secondary"
                         size="sm"
-                        disabled={creatingId !== null || itemBusyId !== null}
+                        disabled={creatingId !== null || itemBusyId !== null || (needsProject && !issueProjectKey)}
                         aria-busy={creatingId === item.id || undefined}
                         onClick={() => void createIssue(item.id)}
                       >

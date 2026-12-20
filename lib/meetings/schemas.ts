@@ -33,7 +33,8 @@ const meetingScope = scope.extend({ meetingId: z.uuid() });
 
 /** One page of the meeting list (`cursor` comes from the previous page; the server owns "today"). */
 export const listMeetingsSchema = scope.extend({
-  projectKey: projectKeySchema,
+  /** Optional project tag filter. */
+  projectKey: projectKeySchema.optional(),
   scope: z.enum(["upcoming", "past"]),
   cursor: z.string().min(1).max(512).nullish(),
   includeArchived: z.boolean().optional(),
@@ -43,7 +44,8 @@ export const listMeetingsSchema = scope.extend({
 });
 
 export const createMeetingSchema = scope.extend({
-  projectKey: projectKeySchema,
+  /** Optional project tag; an untagged meeting is a workspace-level meeting. */
+  projectKey: projectKeySchema.nullish(),
   /** Wiki space the agenda page is created in (spaces are workspace-owned). */
   spaceKey: spaceKeySchema,
   title: z.string().trim().min(1).max(255),
@@ -58,6 +60,8 @@ export const updateMeetingSchema = meetingScope.extend({
   meetingDate: z.iso.date().optional(),
   outcomes: z.string().max(10000).nullable().optional(),
   attendeeIds: z.array(z.uuid()).max(50).optional(),
+  /** Change the project tag; `null` clears it. */
+  projectKey: projectKeySchema.nullable().optional(),
   ...meetingFieldSchema.shape,
   /**
    * The `updatedAt` the caller last saw. When it no longer matches, the write is
@@ -107,6 +111,8 @@ export const deleteActionItemSchema = meetingScope.extend({
 
 export const createIssueFromActionItemSchema = meetingScope.extend({
   actionItemId: z.uuid(),
+  /** Target project when the meeting is untagged; a tagged meeting always converts into its own project. */
+  projectKey: projectKeySchema.optional(),
 });
 
 /** Recreate a missing/archived agenda page (in the chosen space) and relink the meeting. */

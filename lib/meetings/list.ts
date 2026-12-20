@@ -1,35 +1,34 @@
 import { and, asc, desc, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { meetingActionItems, meetings } from "@/db/schema/meetings";
+import { projects as P } from "@/db/schema/projects";
 import { countMeetingAttachments } from "@/lib/attachments/list";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan } from "@/lib/permissions/can";
-import * as projectService from "@/lib/projects/service";
 import { loadAgendaRows, resolveAgendas } from "./agenda";
-import { decodeCursor, encodeCursor, loadAttendees, toListItem } from "./read";
+import { likePattern } from "./like";
+import { decodeCursor, encodeCursor, loadAttendees, projectIdByKey, toListItem } from "./read";
 import type { MeetingKind, MeetingListPage, MeetingScope } from "./types";
 
 export const MEETINGS_PAGE_SIZE = 25;
 export const MEETINGS_MAX_PAGE_SIZE = 100;
 
-/** Escapes `%`, `_` and `\\` so a search for "100%" matches the text, not everything. */
-const likePattern = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
-
 /**
- * One page of a project's meetings. The upcoming/past split and the order are
+ * One page of a workspace's meetings, optionally narrowed to one project tag. The upcoming/past split and the order are
  * done in the database: upcoming runs soonest first, past runs newest first,
  * ties broken by creation time then id. Paging is keyset-based on
  * `(meeting_date, created_at, id)`, so a page costs the same however many
- * meetings the project has and rows added between pages never shift it. The
+ * meetings the workspace has and rows added between pages never shift it. The
  * title search and kind filter are part of the same query, so they never
  * change how paging behaves.
  */
 export async function listMeetings(
   ctx: Ctx,
   workspaceId: string,
-  projectKey: string,
   opts: {
     scope: MeetingScope;
+    /** Project tag filter. The tag is a filter, never an access boundary; an unknown key matches nothing. */
+    projectKey?: string;
     today: string;
     limit?: number;
     cursor?: string | null;
@@ -39,8 +38,9 @@ export async function listMeetings(
     kind?: MeetingKind;
   },
 ): Promise<MeetingListPage> {
-  const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
+  assertCan(ctx, "meeting:view", { workspaceId });
+  const projectId = opts.projectKey ? await projectIdByKey(workspaceId, opts.projectKey) : undefined;
+  if (opts.projectKey && !projectId) return { items: [], nextCursor: null };
   const limit = Math.min(Math.max(Math.trunc(opts.limit ?? MEETINGS_PAGE_SIZE), 1), MEETINGS_MAX_PAGE_SIZE);
   const upcoming = opts.scope === "upcoming";
   const after = opts.cursor ? decodeCursor(opts.cursor, opts.scope) : null;
@@ -57,11 +57,13 @@ export async function listMeetings(
     ? sql`(( ${meetings.startsAt} IS NOT NULL AND ${timedEnd}) OR (${meetings.startsAt} IS NULL AND ${meetings.meetingDate} >= ${today}::date))`
     : sql`(( ${meetings.startsAt} IS NOT NULL AND NOT ${timedEnd}) OR (${meetings.startsAt} IS NULL AND ${meetings.meetingDate} < ${today}::date))`;
   const found = await db
-    .select({ row: meetings, createdAtText })
+    .select({ row: meetings, createdAtText, projectKey: P.key, projectName: P.name })
     .from(meetings)
+    .leftJoin(P, eq(meetings.projectId, P.id))
     .where(
       and(
-        eq(meetings.projectId, project.id),
+        eq(meetings.workspaceId, workspaceId),
+        projectId ? eq(meetings.projectId, projectId) : undefined,
         opts.includeArchived ? undefined : isNull(meetings.archivedAt),
         splitCondition,
         keyset,
@@ -78,6 +80,7 @@ export async function listMeetings(
   const hasMore = found.length > limit;
   const page = hasMore ? found.slice(0, limit) : found;
   const rows = page.map((entry) => entry.row);
+  const tags = new Map(page.map((entry) => [entry.row.id, { projectKey: entry.projectKey, projectName: entry.projectName }]));
   const last = page.at(-1);
   const nextCursor =
     hasMore && last ? encodeCursor({ s: opts.scope, t: today, d: last.row.meetingDate, c: last.createdAtText, i: last.row.id }) : null;
@@ -123,6 +126,7 @@ export async function listMeetings(
         attendees.get(row.id) ?? [],
         counts.get(row.id) ?? { total: 0, open: 0 },
         attachmentCounts.get(row.id) ?? 0,
+        tags.get(row.id) ?? { projectKey: null, projectName: null },
       );
     }),
     nextCursor,

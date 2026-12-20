@@ -620,6 +620,7 @@
     "invalidCursor": "このページへのリンクは期限切れです。再読み込みしてください。",
     "meetings": {
       "notFound": "会議が見つかりません",
+      "projectRequired": "課題を作成するプロジェクトを選択してください。",
       "actionItemNotFound": "アクションアイテムが見つかりません",
       "attendeesInvalid": "参加者はこのワークスペースのメンバーである必要があります",
       "createFailed": "会議を作成できませんでした。",
@@ -2891,6 +2892,12 @@
     "truncated": "該当する課題が多いため、最初の500件のみ表示しています。フィルターで絞り込んでください。"
   },
   "meetings": {
+    "project": "プロジェクト",
+    "noProject": "プロジェクトなし",
+    "projectRequired": "先にプロジェクトを選択してください",
+    "filterProject": "プロジェクトで絞り込み",
+    "allProjects": "すべてのプロジェクト",
+    "createIssueIn": "課題の作成先",
     "new": "新しい会議",
     "created": "会議を作成しました",
     "createFailed": "会議を作成できませんでした。もう一度お試しください。",

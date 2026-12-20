@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
@@ -11,8 +12,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan } from "@/lib/permissions/can";
 import { avatarUrlFor } from "@/lib/profile/avatar";
-import * as projectService from "@/lib/projects/service";
-import { type MeetingRow, meetingById } from "./access";
+import { type MeetingProjectTag, type MeetingRow, meetingById } from "./access";
 import type { AgendaState } from "./agenda";
 import { loadAgendaRows, resolveAgendas } from "./agenda";
 import type { MeetingAgendaView, MeetingAttendeeView, MeetingDetailView, MeetingKind, MeetingListItemView, MeetingScope } from "./types";
@@ -25,9 +25,8 @@ export async function loadAttendees(workspaceId: string, meetingIds: readonly st
     .select({ meetingId: meetingAttendees.meetingId, id: U.id, name: U.name, avatarKey: U.avatarKey })
     .from(meetingAttendees)
     .innerJoin(U, and(eq(meetingAttendees.userId, U.id), isNull(U.deactivatedAt)))
-    .innerJoin(meetings, eq(meetingAttendees.meetingId, meetings.id))
-    .innerJoin(P, and(eq(meetings.projectId, P.id), eq(P.workspaceId, workspaceId)))
-    .innerJoin(memberships, and(eq(memberships.userId, U.id), eq(memberships.workspaceId, P.workspaceId)))
+    .innerJoin(meetings, and(eq(meetingAttendees.meetingId, meetings.id), eq(meetings.workspaceId, workspaceId)))
+    .innerJoin(memberships, and(eq(memberships.userId, U.id), eq(memberships.workspaceId, meetings.workspaceId)))
     .where(inArray(meetingAttendees.meetingId, [...meetingIds]))
     .orderBy(asc(U.name));
   for (const row of rows) {
@@ -45,11 +44,14 @@ export function toListItem(
   attendees: MeetingAttendeeView[],
   counts: { total: number; open: number },
   attachmentCount: number,
+  project: MeetingProjectTag,
 ): MeetingListItemView {
   return {
     id: row.id,
     title: row.title,
     meetingDate: row.meetingDate,
+    projectKey: project.projectKey,
+    projectName: project.projectName,
     startsAt: row.startsAt?.toISOString() ?? null,
     durationMinutes: row.durationMinutes,
     location: row.location,
@@ -92,10 +94,9 @@ export function decodeCursor(raw: string, scope: MeetingScope): MeetingCursor {
 }
 
 /**
- * `projectKey` pins the lookup to the project in the caller's URL: a meeting
- * that belongs to another project reads as not found there, so a page can
- * never render one project's meeting under another project's breadcrumb and
- * edit permissions.
+ * One meeting of the workspace. `projectKey` pins the lookup to a project tag: a
+ * meeting with another tag (or none) reads as not found, for callers that must not
+ * render a meeting under another project's context.
  */
 export async function getMeeting(
   ctx: Ctx,
@@ -103,7 +104,7 @@ export async function getMeeting(
   meetingId: string,
   opts: { projectKey?: string } = {},
 ): Promise<MeetingDetailView> {
-  const { meeting, projectKey } = await meetingById(ctx, workspaceId, meetingId);
+  const { meeting, projectKey, projectName } = await meetingById(ctx, workspaceId, meetingId);
   if (opts.projectKey !== undefined && opts.projectKey !== projectKey) throw new NotFoundError({ key: "meetings.notFound" });
   const [attendeesByMeeting, agendaRows] = await Promise.all([
     loadAttendees(workspaceId, [meeting.id]),
@@ -113,6 +114,8 @@ export async function getMeeting(
     state: "missing" as const,
     agenda: null,
   };
+  // The issue's own project, which differs from the meeting's tag when an untagged meeting converts into a chosen project.
+  const IP = alias(P, "issue_project");
   const itemRows = await db
     .select({
       id: meetingActionItems.id,
@@ -124,12 +127,14 @@ export async function getMeeting(
       rank: meetingActionItems.rank,
       issueId: meetingActionItems.issueId,
       issueNumber: I.number,
+      issueProjectKey: IP.key,
       issueTitle: I.title,
       issueCategory: ST.category,
     })
     .from(meetingActionItems)
     .leftJoin(U, and(eq(meetingActionItems.assigneeId, U.id), isNull(U.deactivatedAt)))
     .leftJoin(I, and(eq(meetingActionItems.issueId, I.id), isNull(I.deletedAt)))
+    .leftJoin(IP, eq(I.projectId, IP.id))
     .leftJoin(ST, eq(I.statusId, ST.id))
     .where(eq(meetingActionItems.meetingId, meeting.id))
     .orderBy(asc(meetingActionItems.rank), asc(meetingActionItems.createdAt), asc(meetingActionItems.id));
@@ -143,8 +148,8 @@ export async function getMeeting(
       attendeesByMeeting.get(meeting.id) ?? [],
       { total: itemRows.length, open: itemRows.filter((i) => !i.issueId).length },
       attachments.length,
+      { projectKey, projectName },
     ),
-    projectKey,
     outcomes: meeting.outcomes,
     attachments,
     actionItems: itemRows.map((item) => ({
@@ -161,10 +166,10 @@ export async function getMeeting(
       dueDate: item.dueDate,
       rank: item.rank,
       issue:
-        item.issueId && item.issueNumber != null
+        item.issueId && item.issueNumber != null && item.issueProjectKey
           ? {
-              key: `${projectKey}-${item.issueNumber}`,
-              projectKey,
+              key: `${item.issueProjectKey}-${item.issueNumber}`,
+              projectKey: item.issueProjectKey,
               number: item.issueNumber,
               title: item.issueTitle ?? item.label,
               category: item.issueCategory ?? "todo",
@@ -176,26 +181,39 @@ export async function getMeeting(
   };
 }
 
-/** Meetings whose day falls inside `[fromIso, toIso]` (calendar windows), archived excluded. */
+/** Meetings of the workspace whose day falls inside `[fromIso, toIso]` (calendar windows), archived excluded. */
 export async function listMeetingsInRange(
   ctx: Ctx,
   workspaceId: string,
-  projectKey: string,
   fromIso: string,
   toIso: string,
+  opts: { projectKey?: string } = {},
 ): Promise<MeetingRow[]> {
-  const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
+  assertCan(ctx, "meeting:view", { workspaceId });
+  const projectId = opts.projectKey ? await projectIdByKey(workspaceId, opts.projectKey) : undefined;
+  // A tag filter for a project that does not exist matches nothing.
+  if (opts.projectKey && !projectId) return [];
   return db
     .select()
     .from(meetings)
     .where(
       and(
-        eq(meetings.projectId, project.id),
+        eq(meetings.workspaceId, workspaceId),
+        projectId ? eq(meetings.projectId, projectId) : undefined,
         isNull(meetings.archivedAt),
         gte(meetings.meetingDate, fromIso),
         sql`${meetings.meetingDate} <= ${toIso}::date`,
       ),
     )
     .orderBy(asc(meetings.meetingDate), asc(meetings.createdAt));
+}
+
+/** The id of a workspace's project by key, for the tag filter; null when there is none. No view check: the tag is a filter, not a boundary. */
+export async function projectIdByKey(workspaceId: string, key: string): Promise<string | null> {
+  const [row] = await db
+    .select({ id: P.id })
+    .from(P)
+    .where(and(eq(P.workspaceId, workspaceId), eq(P.key, key)))
+    .limit(1);
+  return row?.id ?? null;
 }

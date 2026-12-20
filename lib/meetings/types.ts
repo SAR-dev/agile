@@ -31,6 +31,9 @@ export type MeetingListItemView = {
   id: string;
   title: string;
   meetingDate: string;
+  /** Optional project tag (a filter and the default conversion target, never an access boundary). */
+  projectKey: string | null;
+  projectName: string | null;
   agenda: MeetingAgendaView | null;
   /** Why there is no agenda link: the page is inaccessible ("restricted") or archived/deleted ("missing", recreatable). */
   agendaState: "ok" | "restricted" | "missing";
@@ -49,8 +52,6 @@ export type MeetingListItemView = {
 };
 
 export type MeetingDetailView = MeetingListItemView & {
-  /** Key of the project the meeting belongs to (routes use it to reject mismatched URLs). */
-  projectKey: string;
   outcomes: string | null;
   actionItems: MeetingActionItemView[];
   /** Ready files, oldest first. Viewing is open to anyone who can see the meeting; the page decides who may add or remove. */

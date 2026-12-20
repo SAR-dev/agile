@@ -49,6 +49,7 @@ export function sectionFromPath(pathname: string): FrameSection {
   if (area === "dashboard") return "dashboard";
   if (area === "reports") return "reports";
   if (area === "projects") return "projects";
+  if (area === "meetings") return "meetings";
   if (area === "search") return "search";
   if (area === "notifications") return "notifications";
   if (area === "issues") return "issue";
@@ -66,7 +67,6 @@ export function sectionFromPath(pathname: string): FrameSection {
     if (third === "releases") return "releases";
     if (third === "docs") return "docs";
     if (third === "calendar") return "calendar";
-    if (third === "meetings") return "meetings";
     if (third === "baselines") return "baselines";
     if (third === "settings") return "project-settings";
     return "board";

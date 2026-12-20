@@ -10,7 +10,10 @@ import { emptyMeetingFormValues, MeetingForm, type MeetingFormValues, meetingFie
 type Props = {
   ws: string;
   workspaceId: string;
-  projectKey: string;
+  /** Preselected project tag ("" for none). */
+  defaultProjectKey: string;
+  /** Projects the viewer can tag the meeting with. */
+  projects: { key: string; name: string }[];
   /** Today in the signed-in user's zone, so the server render and hydration agree on the default date. */
   today: string;
   /** Spaces the viewer can create pages in (for the agenda page); never empty on this page. */
@@ -18,12 +21,15 @@ type Props = {
   members: { id: string; name: string }[];
 };
 
-/** The new-meeting page body: the shared form, then on to the saved meeting (agenda page auto-created in the chosen space). */
-export function MeetingCreateClient({ ws, workspaceId, projectKey, today, spaces, members }: Props) {
+/** The new-meeting page body: the shared form, then on to the saved meeting (agenda page auto-created in the chosen space; project tag optional). */
+export function MeetingCreateClient({ ws, workspaceId, defaultProjectKey, projects, today, spaces, members }: Props) {
   const t = useTranslations("meetings");
   const router = useRouter();
   const [busy, setBusy] = React.useState(false);
-  const initial = React.useMemo(() => emptyMeetingFormValues(spaces[0]?.key ?? "", today), [spaces, today]);
+  const initial = React.useMemo(
+    () => emptyMeetingFormValues(spaces[0]?.key ?? "", today, defaultProjectKey),
+    [spaces, today, defaultProjectKey],
+  );
 
   const submit = async (values: MeetingFormValues) => {
     if (busy || !values.spaceKey) return;
@@ -31,7 +37,6 @@ export function MeetingCreateClient({ ws, workspaceId, projectKey, today, spaces
     try {
       const result = await createMeetingAction({
         workspaceId,
-        projectKey,
         spaceKey: values.spaceKey,
         ...meetingFieldsPayload(values),
       });
@@ -42,7 +47,7 @@ export function MeetingCreateClient({ ws, workspaceId, projectKey, today, spaces
       }
       toast.success(t("created"));
       // Stay busy while the navigation runs, so a second click cannot create a duplicate.
-      router.push(`/w/${ws}/p/${projectKey}/meetings/${result.data.id}`);
+      router.push(`/w/${ws}/meetings/${result.data.id}`);
     } catch {
       toast.error(t("createFailed"));
       setBusy(false);
@@ -56,10 +61,11 @@ export function MeetingCreateClient({ ws, workspaceId, projectKey, today, spaces
       initial={initial}
       members={members}
       spaces={spaces}
+      projects={projects}
       busy={busy}
       submitLabel={t("create")}
       onSubmit={submit}
-      cancelHref={`/w/${ws}/p/${projectKey}/meetings`}
+      cancelHref={`/w/${ws}/meetings`}
       warnUnsaved
     />
   );

@@ -18,7 +18,10 @@ import { MeetingRow } from "./meeting-list-row";
 type Props = {
   ws: string;
   workspaceId: string;
-  projectKey: string;
+  /** Projects the viewer can see: the tag filter's options. */
+  projects: { key: string; name: string }[];
+  /** The active project tag filter, if any. */
+  projectKey?: string;
   /** First page of each list; "Load more" fetches the rest from the cursor. */
   upcoming: MeetingListPage;
   past: MeetingListPage;
@@ -38,10 +41,11 @@ type Props = {
 const dayKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
-/** Meeting list for one project: day-grouped upcoming, past with Load more, server-side search and kind filter. */
+/** Workspace meeting list: day-grouped upcoming, past with Load more, server-side search, kind and project filters. */
 export function MeetingsClient({
   ws,
   workspaceId,
+  projects,
   projectKey,
   upcoming: firstUpcoming,
   past: firstPast,
@@ -68,16 +72,19 @@ export function MeetingsClient({
   // Back/forward and "Clear filters" change the URL under the input.
   React.useEffect(() => setQuery(search), [search]);
 
-  const listUrl = `/w/${ws}/p/${projectKey}/meetings`;
-  type Filters = { q?: string; kind?: MeetingKind | null; archived?: boolean };
+  const listUrl = `/w/${ws}/meetings`;
+  type Filters = { q?: string; kind?: MeetingKind | null; archived?: boolean; project?: string | null };
   const filterParams = (next: Filters) => {
     const params = new URLSearchParams();
     const q = (next.q ?? query).trim();
     // `null` clears the kind; `undefined` keeps it (so changing the search never drops the chip).
     const nextKind = next.kind === null ? undefined : (next.kind ?? kind);
     const nextArchived = next.archived ?? showArchived;
+    // `null` clears the project filter; `undefined` keeps it.
+    const nextProject = next.project === null ? undefined : (next.project ?? projectKey);
     if (q) params.set("q", q);
     if (nextKind) params.set("kind", nextKind);
+    if (nextProject) params.set("project", nextProject);
     if (nextArchived) params.set("archived", "1");
     return params.toString();
   };
@@ -85,7 +92,8 @@ export function MeetingsClient({
     const qs = filterParams(next);
     startFiltering(() => router.push(`${listUrl}${qs ? `?${qs}` : ""}`));
   };
-  const filtered = Boolean(search || kind);
+  const filtered = Boolean(search || kind || projectKey);
+  const newHref = `${listUrl}/new${projectKey ? `?project=${projectKey}` : ""}`;
 
   const loadMore = async (scope: MeetingScope) => {
     const cursor = lists[scope].nextCursor;
@@ -126,7 +134,7 @@ export function MeetingsClient({
         <MeetingRow
           key={meeting.id}
           meeting={meeting}
-          href={`/w/${ws}/p/${projectKey}/meetings/${meeting.id}`}
+          href={`${listUrl}/${meeting.id}`}
           locale={locale}
           timeZone={timeZone}
           t={t}
@@ -195,6 +203,19 @@ export function MeetingsClient({
             </button>
           ))}
         </div>
+        <select
+          aria-label={t("filterProject")}
+          value={projectKey ?? ""}
+          onChange={(event) => applyFilters({ project: event.target.value || null })}
+          className="h-8 rounded-lg border border-border bg-card px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        >
+          <option value="">{t("allProjects")}</option>
+          {projects.map((project) => (
+            <option key={project.key} value={project.key}>
+              {project.name} ({project.key})
+            </option>
+          ))}
+        </select>
         <button
           type="button"
           aria-pressed={showArchived}
@@ -215,7 +236,7 @@ export function MeetingsClient({
             </Button>
           ) : (
             <Button asChild size="sm">
-              <Link href={`${listUrl}/new`}>{t("new")}</Link>
+              <Link href={newHref}>{t("new")}</Link>
             </Button>
           )
         ) : null}
@@ -226,12 +247,12 @@ export function MeetingsClient({
           title={filtered ? t("noMatches") : t("empty")}
           action={
             filtered ? (
-              <Button type="button" variant="secondary" onClick={() => applyFilters({ q: "", kind: null })}>
+              <Button type="button" variant="secondary" onClick={() => applyFilters({ q: "", kind: null, project: null })}>
                 {t("clearFilters")}
               </Button>
             ) : canCreate && spaces.length > 0 ? (
               <Button asChild>
-                <Link href={`${listUrl}/new`}>{t("new")}</Link>
+                <Link href={newHref}>{t("new")}</Link>
               </Button>
             ) : undefined
           }

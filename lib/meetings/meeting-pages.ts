@@ -5,12 +5,18 @@ import { pageVersions } from "@/db/schema/wiki";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
-import { assertCan } from "@/lib/permissions/can";
-import * as projectService from "@/lib/projects/service";
 import { emitWebhookEvent } from "@/lib/webhooks/emit";
 import { publish } from "@/lib/wiki/drafts";
 import { archivePage, createPage, renamePage } from "@/lib/wiki/pages";
-import { assertCanEditMeeting, assertNotArchived, type MeetingRow, meetingById, resolveMeetingDate, validateAttendees } from "./access";
+import {
+  assertCanEditMeeting,
+  assertNotArchived,
+  type MeetingRow,
+  meetingById,
+  resolveMeetingDate,
+  resolveProjectTag,
+  validateAttendees,
+} from "./access";
 import { agendaMissing, agendaSkeleton, loadAgendaRows } from "./agenda";
 import { notifyMeetingUsers } from "./notify";
 import { getMeeting } from "./read";
@@ -25,8 +31,9 @@ export async function createMeeting(
   /** Seams for tests: the read-back can be replaced to prove a failing read never rolls back a committed meeting. `timeZone` derives `meetingDate` from a timed start. */
   deps: { readBack?: typeof getMeeting; timeZone?: string } = {},
 ): Promise<MeetingDetailView> {
-  const project = await projectService.getScoped(ctx, workspaceId, input.projectKey);
-  assertCan(ctx, "issue:create", { workspaceId, projectId: project.id });
+  assertCanEditMeeting(ctx, workspaceId);
+  // The optional tag must name a project the creator can see; it is never an access boundary.
+  const project = await resolveProjectTag(ctx, workspaceId, input.projectKey);
   const title = input.title.trim();
   const timeZone = deps.timeZone ?? "UTC";
   const meetingDate = resolveMeetingDate(input, timeZone);
@@ -47,7 +54,7 @@ export async function createMeeting(
         .insert(meetings)
         .values({
           workspaceId,
-          projectId: project.id,
+          projectId: project?.id ?? null,
           agendaPageId: page.id,
           title,
           meetingDate,
@@ -74,7 +81,7 @@ export async function createMeeting(
   // never un-create the meeting, so they are logged, not thrown.
   await emitWebhookEvent(workspaceId, "meeting.created", {
     meetingId: row.id,
-    projectKey: project.key,
+    projectKey: project?.key ?? null,
     title: row.title,
     meetingDate: row.meetingDate,
     startsAt: row.startsAt?.toISOString() ?? null,
@@ -85,8 +92,8 @@ export async function createMeeting(
     await notifyMeetingUsers({
       workspaceId,
       actorId: ctx.userId,
-      projectKey: project.key,
-      meeting: { ...row, projectId: project.id },
+      projectKey: project?.key ?? null,
+      meeting: row,
       userIds: attendeeIds,
       type: "meeting_invited",
     }).catch((error) => logger.warn({ err: error, meetingId: row.id }, "meetings: invite notify failed"));
@@ -179,7 +186,7 @@ export async function recreateAgendaPage(
   locale = "en",
 ): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
-  assertCanEditMeeting(ctx, workspaceId, meeting);
+  assertCanEditMeeting(ctx, workspaceId);
   assertNotArchived(meeting);
   const agendaRows = await loadAgendaRows([meeting.agendaPageId]);
   if (!agendaMissing(agendaRows.get(meeting.agendaPageId))) {

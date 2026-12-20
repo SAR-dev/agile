@@ -168,7 +168,7 @@ export async function buildFeedEvents(ctx: Ctx, todayISO: string): Promise<Calen
       uid: `meeting-${row.id}@agile`,
       summary: row.title,
       description: row.location ?? undefined,
-      url: `${appBase()}/w/${row.workspaceSlug}/p/${row.projectKey}/meetings/${row.id}`,
+      url: `${appBase()}/w/${row.workspaceSlug}/meetings/${row.id}`,
       startDate: row.meetingDate,
       startsAt: row.startsAt?.toISOString() ?? null,
       endsAt,

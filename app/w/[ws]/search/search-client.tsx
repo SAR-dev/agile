@@ -82,7 +82,7 @@ function MeetingResults({ results, base }: { results: MeetingResult[]; base: str
       {results.map((result) => (
         <Link
           key={result.id}
-          href={`${base}/p/${result.projectKey}/meetings/${result.id}`}
+          href={`${base}/meetings/${result.id}`}
           className="flex items-start gap-3 px-3 py-2 transition-colors hover:bg-accent/60"
         >
           <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

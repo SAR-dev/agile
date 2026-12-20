@@ -65,7 +65,6 @@ function toView(row: Row): NotificationView {
       spaceKey: row.spaceKey,
       commentId: row.commentId,
       meetingId: payloadString(row.payload, "meetingId"),
-      meetingProjectKey: payloadString(row.payload, "projectKey"),
     }),
     kind: notificationKind(row.type),
   };
