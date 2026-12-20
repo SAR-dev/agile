@@ -1,8 +1,6 @@
 # Progressive disclosure for issue and wiki pages: plan
 
-**Status:** final, defaults chosen. Phase 1 implemented (shared disclosure kit, empty-hidden and count-first rules); phases 2-6 not started.
-
-> The page-level **Add** menu and `useRevealed` were later replaced by a divided list of `CollapsibleSection`s with their forms inline (see `agile-ui-fixes-plan.md`, item 4). Where this plan says "one Add menu", the section group is the current design.
+**Status:** Phase 1 implemented; Phases 3, 4 and 6 partially. Through later work, wiki detail rows are summary sections, page reactions are quiet, the wiki header shows one meta row, and the comment action line is quiet until focus. Not done: Phase 2 (the issue sidebar still renders every field as a picker, `IssueFieldsClient` is mounted twice, no `Show N more fields`, no activity paging), Phase 5 (editors, pickers and option lists still load up front), the collapsed one-line composer (Phase 4), moving Watch/Star/Full width into the wiki `...` menu, and capping wiki comments at 5. The page-level **Add** menu was later replaced by inline collapsible sections (see the design-system skill).
 
 **Goal.** A page opens as a calm summary of the data. Two things stay out of the way until asked for:
 
