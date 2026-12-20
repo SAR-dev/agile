@@ -78,7 +78,7 @@ export function WikiHomeClient({
   };
 
   const starredSpaces = spaces.filter((space) => stars.has(space.id));
-  const recentPages = [...pages].sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 4);
+  const recentPages = [...pages].sort((a, b) => b.updated.localeCompare(a.updated));
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
@@ -243,7 +243,12 @@ export function WikiHomeClient({
       </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className={SECTION_TITLE}>{t("recentlyUpdated")}</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className={SECTION_TITLE}>{t("recentlyUpdated")}</h2>
+          <Link href={`/w/${workspaceSlug}/wiki/pages`} className="text-xs text-primary hover:underline">
+            {t("seeAll")}
+          </Link>
+        </div>
         {recentPages.length ? (
           <div className={TABLE_WRAPPER}>
             <Table>

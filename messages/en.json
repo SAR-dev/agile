@@ -1519,7 +1519,13 @@
   "editor": {
     "annotate": "Annotate image",
     "annotateWarning": "Saving with blur or crop permanently deletes the original image. Older page versions that used it will no longer show it.",
-    "annotateTools": { "arrow": "Arrow", "box": "Box", "text": "Text", "blur": "Blur", "crop": "Crop" },
+    "annotateTools": {
+      "arrow": "Arrow",
+      "box": "Box",
+      "text": "Text",
+      "blur": "Blur",
+      "crop": "Crop"
+    },
     "undo": "Undo",
     "annotateText": "Label text, then click the image",
     "annotateCancel": "Cancel",
@@ -3149,7 +3155,8 @@
     "authorColumn": "Author",
     "typeColumn": "Type",
     "typeSpace": "Space",
-    "typePage": "Page"
+    "typePage": "Page",
+    "seeAll": "See all"
   },
   "wikiSpace": {
     "meta": "{key} · {count, plural, one {# page} other {# pages}}",
@@ -3169,7 +3176,8 @@
     "reviewQueue": "Review queue",
     "watchingSpace": "Watching this space",
     "stoppedWatchingSpace": "Stopped watching this space",
-    "labels": "Labels"
+    "labels": "Labels",
+    "allPages": "All pages"
   },
   "wikiPage": {
     "done": "Done",
@@ -3345,7 +3353,26 @@
     "noLabelsInSpace": "No labels yet. Add one from the bottom of any page.",
     "pagesLabeled": "Pages labeled “{label}”",
     "noPagesWithLabel": "No pages you can open have this label.",
-    "chooseLabel": "Choose a label to see its pages."
+    "chooseLabel": "Choose a label to see its pages.",
+    "allPages": "All pages",
+    "allPagesHint": "Every page in {space}.",
+    "allPagesWorkspaceHint": "Every page in this workspace.",
+    "searchPages": "Search pages",
+    "search": "Search",
+    "sortBy": "Sort by",
+    "sortUpdated": "Recently updated",
+    "sortTitle": "Title A-Z",
+    "sortTree": "Tree order",
+    "noPagesFound": "No pages match “{query}”.",
+    "pageOf": "Page {page} of {pages}",
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "filterLabels": "Filter labels",
+    "noLabelsMatch": "No labels match “{query}”.",
+    "reviewFilters": "Review queue filters",
+    "filterAll": "All",
+    "filterDue": "Review due",
+    "noPages": "No pages in this space yet."
   },
   "spaceSettings": {
     "title": "Space settings",

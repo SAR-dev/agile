@@ -28,9 +28,11 @@ All four Page view findings are done (`22d95b1`):
 
 ### Space and wiki home
 
-- **The tree is the only full page index.** The space overview shows the six most recently updated pages, with no paginated or searchable list, sorting or bulk actions.
-- **Wiki home shows four recent pages and has no "see all".** The server fetches 12, but only four are displayed, and there is no cross-space page directory.
-- **Empty states are oversized and passive.** Review queue and labels use the shared `EmptyState` (dashed border, `py-12`, title only), with no actions. Neither screen has filters. Any change to `EmptyState` also affects every other screen that uses it.
+All three findings are done:
+
+- Every space has an **All pages** index (`/w/<ws>/wiki/<space>/pages`) and the wiki has a workspace-wide directory (`/w/<ws>/wiki/pages`): search, sort (updated, title, tree order) and pagination in the URL, one ACL-filtered query per view.
+- Wiki home shows every fetched recent page (12) and links to the directory with **See all**.
+- Review queue and labels use compact empty states with actions instead of the oversized dashed box; the review queue gained All / Review due / Stale filters, and the labels page a text filter.
 
 ### Settings
 

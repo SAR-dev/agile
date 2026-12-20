@@ -1519,7 +1519,13 @@
   "editor": {
     "annotate": "画像に注釈を付ける",
     "annotateWarning": "ぼかしまたは切り抜きを保存すると、元の画像は完全に削除されます。元の画像を使っていた過去のページ版では表示されなくなります。",
-    "annotateTools": { "arrow": "矢印", "box": "枠", "text": "テキスト", "blur": "ぼかし", "crop": "切り抜き" },
+    "annotateTools": {
+      "arrow": "矢印",
+      "box": "枠",
+      "text": "テキスト",
+      "blur": "ぼかし",
+      "crop": "切り抜き"
+    },
     "undo": "元に戻す",
     "annotateText": "テキストを入力して画像をクリック",
     "annotateCancel": "キャンセル",
@@ -3149,7 +3155,8 @@
     "authorColumn": "作成者",
     "typeColumn": "種類",
     "typeSpace": "スペース",
-    "typePage": "ページ"
+    "typePage": "ページ",
+    "seeAll": "すべて見る"
   },
   "wikiSpace": {
     "meta": "{key} · {count}ページ",
@@ -3169,7 +3176,8 @@
     "reviewQueue": "レビューキュー",
     "watchingSpace": "このスペースを見守っています",
     "stoppedWatchingSpace": "このスペースの見守りを停止しました",
-    "labels": "ラベル"
+    "labels": "ラベル",
+    "allPages": "すべてのページ"
   },
   "wikiPage": {
     "done": "完了",
@@ -3345,7 +3353,26 @@
     "noLabelsInSpace": "ラベルはまだありません。ページの下部から追加できます。",
     "pagesLabeled": "ラベル「{label}」のページ",
     "noPagesWithLabel": "開けるページにこのラベルはありません。",
-    "chooseLabel": "ラベルを選ぶと、そのページが表示されます。"
+    "chooseLabel": "ラベルを選ぶと、そのページが表示されます。",
+    "allPages": "すべてのページ",
+    "allPagesHint": "{space} のすべてのページ。",
+    "allPagesWorkspaceHint": "このワークスペースのすべてのページ。",
+    "searchPages": "ページを検索",
+    "search": "検索",
+    "sortBy": "並び替え",
+    "sortUpdated": "更新順",
+    "sortTitle": "タイトル順",
+    "sortTree": "ツリー順",
+    "noPagesFound": "「{query}」に一致するページはありません。",
+    "pageOf": "{page} / {pages} ページ",
+    "previousPage": "前へ",
+    "nextPage": "次へ",
+    "filterLabels": "ラベルを絞り込む",
+    "noLabelsMatch": "「{query}」に一致するラベルはありません。",
+    "reviewFilters": "レビューキューの絞り込み",
+    "filterAll": "すべて",
+    "filterDue": "再確認が必要",
+    "noPages": "このスペースにはまだページがありません。"
   },
   "spaceSettings": {
     "title": "スペース設定",

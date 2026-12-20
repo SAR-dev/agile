@@ -4,7 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
-import { EmptyState } from "@/components/ui/empty-state";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { lozengeVariants } from "@/components/ui/lozenge";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -16,7 +17,7 @@ import * as workspaceService from "@/lib/workspaces/service";
 
 type Props = {
   params: Promise<{ ws: string; space: string }>;
-  searchParams: Promise<{ label?: string | string[] }>;
+  searchParams: Promise<{ label?: string | string[]; q?: string | string[] }>;
 };
 
 export const instant = false;
@@ -28,7 +29,8 @@ export const instant = false;
  */
 export default async function SpaceLabelsPage({ params, searchParams }: Props) {
   const { ws, space: spaceParam } = await params;
-  const { label: rawLabel } = await searchParams;
+  const { label: rawLabel, q: rawQuery } = await searchParams;
+  const query = typeof rawQuery === "string" ? rawQuery.trim().slice(0, 50) : "";
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
@@ -43,6 +45,7 @@ export default async function SpaceLabelsPage({ params, searchParams }: Props) {
     selected ? listPagesByLabel(ctx, workspace.id, space.key, selected).catch(() => []) : Promise.resolve([]),
   ]);
   const base = `/w/${ws}/wiki/${space.key}`;
+  const shownLabels = query ? labels.filter((item) => item.label.toLowerCase().includes(query.toLowerCase())) : labels;
 
   return (
     <>
@@ -51,29 +54,48 @@ export default async function SpaceLabelsPage({ params, searchParams }: Props) {
         <PageHeader title={t("labels")} meta={t("labelsHint", { space: space.name })} />
 
         {labels.length === 0 ? (
-          <EmptyState title={t("noLabelsInSpace")} />
+          <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card px-3 py-6 text-sm text-muted-foreground">
+            <p>{t("noLabelsInSpace")}</p>
+            <Link href={`${base}/pages`} className="text-primary hover:underline">
+              {t("allPages")}
+            </Link>
+          </div>
         ) : (
-          <ul className="flex flex-wrap gap-2" aria-label={t("labels")}>
-            {labels.map((item) => {
-              const active = item.label === selected;
-              return (
-                <li key={item.label}>
-                  <Link
-                    href={`${base}/labels?label=${encodeURIComponent(item.label)}`}
-                    aria-current={active ? "true" : undefined}
-                    className={cn(
-                      lozengeVariants(),
-                      "h-7 px-3 text-xs hover:bg-accent",
-                      active && "bg-primary-subtle text-primary-strong hover:bg-primary-subtle",
-                    )}
-                  >
-                    {item.label}
-                    <span className="font-mono tabular-nums opacity-70">{item.count}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <>
+            <form action={`${base}/labels`} className="flex items-center gap-2">
+              <Input name="q" defaultValue={query} placeholder={t("filterLabels")} aria-label={t("filterLabels")} className="h-8 w-64" />
+              <Button type="submit" size="sm" variant="secondary">
+                {t("search")}
+              </Button>
+            </form>
+            {shownLabels.length === 0 ? (
+              <p className="rounded-lg border border-border bg-card px-3 py-6 text-center text-sm text-muted-foreground">
+                {t("noLabelsMatch", { query })}
+              </p>
+            ) : (
+              <ul className="flex flex-wrap gap-2" aria-label={t("labels")}>
+                {shownLabels.map((item) => {
+                  const active = item.label === selected;
+                  return (
+                    <li key={item.label}>
+                      <Link
+                        href={`${base}/labels?label=${encodeURIComponent(item.label)}`}
+                        aria-current={active ? "true" : undefined}
+                        className={cn(
+                          lozengeVariants(),
+                          "h-7 px-3 text-xs hover:bg-accent",
+                          active && "bg-primary-subtle text-primary-strong hover:bg-primary-subtle",
+                        )}
+                      >
+                        {item.label}
+                        <span className="font-mono tabular-nums opacity-70">{item.count}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
         )}
 
         {selected ? (
@@ -82,7 +104,9 @@ export default async function SpaceLabelsPage({ params, searchParams }: Props) {
               {t("pagesLabeled", { label: selected })}
             </h2>
             {pages.length === 0 ? (
-              <EmptyState title={t("noPagesWithLabel")} />
+              <p className="rounded-lg border border-border bg-card px-3 py-6 text-center text-sm text-muted-foreground">
+                {t("noPagesWithLabel")}
+              </p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {pages.map((page) => (

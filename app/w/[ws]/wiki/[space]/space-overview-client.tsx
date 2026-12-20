@@ -166,6 +166,9 @@ export function SpaceOverviewClient({
               <Button asChild variant="secondary">
                 <Link href={`${base}/labels`}>{t("labels")}</Link>
               </Button>
+              <Button asChild variant="secondary">
+                <Link href={`${base}/pages`}>{t("allPages")}</Link>
+              </Button>
               {canManage ? (
                 <>
                   <Button variant="secondary" onClick={() => router.push(`${base}/review`)}>
