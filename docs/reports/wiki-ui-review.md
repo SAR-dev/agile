@@ -2,7 +2,7 @@
 
 **Scope.** Every wiki route: home, space overview, review queue, labels, page view, editor, history, space settings and template editor. Each was reviewed in code and in fresh screenshots at 1280px and 390px, in English and Japanese.
 
-**Status.** The first slice is done (`d1a631e`). Everything under [Still open](#still-open) is not implemented. The open findings were re-checked against the code on `develop`; where a finding is narrower than it first sounds, the entry says so.
+**Status.** The first slice (`d1a631e`) and the Page view slice (`22d95b1`) are done. Everything under [Still open](#still-open) is not implemented. The open findings were re-checked against the code on `develop`; where a finding is narrower than it first sounds, the entry says so.
 
 ## Done
 
@@ -19,10 +19,12 @@
 
 ### Page view
 
-- **Related issues "+ Add" opens the editor.** Issues are linked by chips in the page content, so the button sends the user to the editor instead of an issue picker.
-- **The print route renders inside the space shell.** The print stylesheet hides everything except `.print-article`, so the printed output is clean, but the route still loads the sidebar and layout on screen and relies on `visibility: hidden` to suppress them.
-- **No export or download.** Print is the only output; there is no Markdown or PDF export.
-- **The view counter is crude.** `getPage` writes to `page_daily_views` on every call, so each load of the page, history and print routes counts as a view, with no de-duplication. The total is shown as a bare number, and only to editors.
+All four Page view findings are done (`22d95b1`):
+
+- Related issues "+ Add" now opens an issue picker and links the issue by publishing a version with the chip.
+- The print document moved to `app/print/...`, rewritten from the same `/w/.../print` URL: the route is shell-free.
+- Markdown export exists (`/w/.../<page>/export`, "Download Markdown" in the page menu); PDF remains the print path.
+- Only the reading route counts a view (`getPage` takes `countView`), and the pluralized total is shown to everyone.
 
 ### Space and wiki home
 
@@ -55,18 +57,14 @@
 
 ## Verification
 
-These results are as recorded for the first slice; they were not re-run when this document was revised.
-
 - `pnpm biome ci .`, `pnpm tsc --noEmit` and `scripts/check-i18n.ts` pass.
-- Full `pnpm test`: 239 files, 1857 tests passed.
-- Wiki e2e specs pass: `wiki-space-shell` (3), `wiki-p1` (5), `wiki-page-extras` (5), `wiki-stars` (1).
+- Full `pnpm test`: 240 files, 1866 tests passed (after the Page view slice).
+- Wiki e2e specs pass: `wiki-space-shell` (3), `wiki-p1` (5), `wiki-page-extras` (6, including the Related issues picker and the Markdown download), `wiki-stars` (1).
 - The specs were also updated for the earlier UI polish: the reply input behind the Reply button, the template form behind Create template, the `PageMetaRow` sections, starred rows as links and the attachments section locator.
 
 ## Suggested next slice
 
-Four contained changes with high practical value:
+The History findings, both contained:
 
-1. An issue picker for Related issues (Page view).
-2. A shell-free print route (Page view).
-3. Paging for version history (History).
-4. Comparing two chosen versions (History).
+1. Paging for version history (it currently stops at 200 rows silently).
+2. Comparing two chosen versions (the diff is only ever against the latest).
