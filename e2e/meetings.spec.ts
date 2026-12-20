@@ -143,6 +143,10 @@ test("meetings: the calendar shows a meeting on its day and filters by title", a
   await gotoReady(page, "/w/demo/meetings");
   await page.getByRole("navigation", { name: "Meetings view" }).getByRole("link", { name: "Calendar" }).click();
   await expect(page).toHaveURL(/\/w\/demo\/meetings\/calendar/);
+  // The month cell caps its chips, so filter to this meeting before expecting its chip.
+  const search = page.locator('[data-slot="meetings-calendar-filters"]').getByPlaceholder("Search meetings");
+  await search.fill(title);
+  await search.press("Enter");
   await expect(page.locator('[data-slot="month-calendar"]').getByRole("button", { name: title })).toBeVisible();
 
   // The week view is part of the URL. A meeting without a start time sits in the All day strip, above a
@@ -160,7 +164,6 @@ test("meetings: the calendar shows a meeting on its day and filters by title", a
   await expect(page.locator('[data-slot="month-calendar"]').getByRole("button", { name: title })).toBeVisible();
 
   // A search that matches nothing empties the month. Scope it: the cached list page stays in the DOM.
-  const search = page.locator('[data-slot="meetings-calendar-filters"]').getByPlaceholder("Search meetings");
   await search.fill(`no-such-meeting-${Date.now()}`);
   await search.press("Enter");
   await expect(page.getByText("No meetings this month.")).toBeVisible();
