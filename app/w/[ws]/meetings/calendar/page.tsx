@@ -7,7 +7,13 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getUserTimeZone } from "@/lib/auth/user";
 import { monthKey } from "@/lib/calendar/model";
 import { todayISO } from "@/lib/format/date";
-import { meetingCalendarDays, meetingsCalendarWindow, parseMeetingsCalendarParams } from "@/lib/meetings/calendar-model";
+import {
+  meetingCalendarDays,
+  meetingsCalendarWindow,
+  meetingWeekDays,
+  parseMeetingsCalendarParams,
+  weekAgendaDays,
+} from "@/lib/meetings/calendar-model";
 import { listMeetingsInRange } from "@/lib/meetings/service";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -23,7 +29,7 @@ type Props = {
 export const instant = false;
 
 /**
- * Workspace meetings calendar: a month grid or an agenda over the meetings whose day falls in the shown period.
+ * Workspace meetings calendar: a month grid or an Outlook-style week over the meetings whose day falls in the shown period.
  * The period and every filter live in the URL and run in SQL; invalid values fall back to their defaults.
  */
 export default async function MeetingsCalendarPage({ params, searchParams }: Props) {
@@ -45,14 +51,17 @@ export default async function MeetingsCalendarPage({ params, searchParams }: Pro
   // Only a project the viewer can see is a valid filter; anything else falls back to all meetings.
   const projectKey = projects.find((project) => project.key === state.project)?.key;
 
-  const window = meetingsCalendarWindow(state.month, state.view);
+  const window = meetingsCalendarWindow(state.month, state.view, state.date);
   const rows = await listMeetingsInRange(ctx, workspace.id, window.from, window.to, {
     projectKey,
     query: state.query || undefined,
     kind: state.kind,
     includeArchived: state.includeArchived,
   });
-  const days = meetingCalendarDays(rows, { locale, timeZone, archivedLabel: t("archived") });
+  const archivedLabel = t("archived");
+  // The week view places each meeting by its instant in the viewer's zone; its phone agenda lists those same days.
+  const weekDays = state.view === "week" ? meetingWeekDays(rows, state.date, { locale, timeZone, archivedLabel }) : undefined;
+  const days = weekDays ? weekAgendaDays(weekDays) : meetingCalendarDays(rows, { locale, timeZone, archivedLabel });
   const hasEditableSpace = spaces.some((space) => space.access === "edit" || space.access === "admin");
 
   return (
@@ -77,8 +86,11 @@ export default async function MeetingsCalendarPage({ params, searchParams }: Pro
               ws={workspace.slug}
               today={today}
               month={monthKey(state.month)}
+              date={state.date}
               view={state.view}
               days={days}
+              weekDays={weekDays}
+              timeZone={timeZone}
               projects={projects.map((project) => ({ key: project.key, name: project.name }))}
               projectKey={projectKey}
               search={state.query}

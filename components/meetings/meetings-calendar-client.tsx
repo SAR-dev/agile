@@ -7,26 +7,34 @@ import * as React from "react";
 import { AgendaCalendar } from "@/components/ui/agenda-calendar";
 import { Button } from "@/components/ui/button";
 import { MonthCalendar, type MonthCalendarDay } from "@/components/ui/month-calendar";
-import { monthOfISODate, parseMonthParam, shiftMonth } from "@/lib/calendar/model";
+import { monthOfISODate, parseMonthParam, shiftISODate, shiftMonth, weekBounds } from "@/lib/calendar/model";
 import {
   MEETINGS_CALENDAR_VIEWS,
   type MeetingsCalendarView,
   type MeetingsFilterState,
   meetingsCalendarHref,
+  type WeekDay,
 } from "@/lib/meetings/calendar-model";
 import type { MeetingKind } from "@/lib/meetings/types";
 import { cn } from "@/lib/utils";
 import { MeetingsCalendarFilters } from "./meetings-calendar-filters";
+import { MeetingsWeekView } from "./meetings-week-view";
 
 type Props = {
   ws: string;
   /** Today in the viewer's saved time zone (`YYYY-MM-DD`). */
   today: string;
-  /** The shown month as `YYYY-MM`. */
+  /** The shown month as `YYYY-MM` (the month of `date` in the week view). */
   month: string;
+  /** Any day (`YYYY-MM-DD`) of the shown week; anchors the week view. */
+  date: string;
   view: MeetingsCalendarView;
-  /** Meetings per day over the loaded window (the month grid, or the month for the agenda). */
+  /** Meetings per day over the loaded window: the month grid, or the shown week for the phone agenda. */
   days: MonthCalendarDay[];
+  /** The week view's seven days with their all-day and timed meetings; needed when `view` is `week`. */
+  weekDays?: WeekDay[];
+  /** The viewer's saved time zone, used for the "now" line. */
+  timeZone?: string;
   projects: { key: string; name: string }[];
   /** Server-applied filters, kept in the URL. */
   projectKey?: string;
@@ -38,15 +46,18 @@ type Props = {
   hasEditableSpace: boolean;
 };
 
-const VIEW_LABEL_KEYS: Record<MeetingsCalendarView, "viewMonth" | "viewAgenda"> = { month: "viewMonth", agenda: "viewAgenda" };
+const VIEW_LABEL_KEYS: Record<MeetingsCalendarView, "viewMonth" | "viewWeek"> = { month: "viewMonth", week: "viewWeek" };
 
-/** Workspace meetings calendar: month grid and agenda, with every filter and the period in the URL. */
+/** Workspace meetings calendar: a month grid or an Outlook-style week, with every filter and the period in the URL. */
 export function MeetingsCalendarClient({
   ws,
   today,
   month,
+  date,
   view,
   days,
+  weekDays,
+  timeZone,
   projects,
   projectKey,
   search,
@@ -63,15 +74,37 @@ export function MeetingsCalendarClient({
   const monthDate = React.useMemo(() => parseMonthParam(month) ?? monthOfISODate(today), [month, today]);
   const filters: MeetingsFilterState = { q: search, kind, project: projectKey, archived: showArchived };
 
-  const go = (patch: { month?: string; view?: MeetingsCalendarView; filters?: MeetingsFilterState }) =>
+  const go = (patch: { month?: string; date?: string; view?: MeetingsCalendarView; filters?: MeetingsFilterState }) =>
     startNavigating(() =>
-      router.push(meetingsCalendarHref(ws, { month: patch.month ?? month, view: patch.view ?? view, ...(patch.filters ?? filters) })),
+      router.push(
+        meetingsCalendarHref(ws, {
+          month: patch.month ?? month,
+          date: patch.date ?? date,
+          view: patch.view ?? view,
+          ...(patch.filters ?? filters),
+        }),
+      ),
     );
-  const shift = (delta: number) => go({ month: shiftMonth(monthDate, delta).toISOString().slice(0, 7) });
+  const isWeek = view === "week";
+  const shift = (delta: number) =>
+    isWeek ? go({ date: shiftISODate(date, delta * 7) }) : go({ month: shiftMonth(monthDate, delta).toISOString().slice(0, 7) });
+  const goToday = () => (isWeek ? go({ date: today }) : go({ month: today.slice(0, 7) }));
+  // Switching views keeps the period: month -> the week of today (or the 1st of another month), week -> its month.
+  const switchView = (next: MeetingsCalendarView) => {
+    if (next === view) return;
+    if (next === "week") go({ view: "week", date: today.startsWith(month) ? today : `${month}-01` });
+    else go({ view: "month", month: date.slice(0, 7) });
+  };
 
-  const heading = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(monthDate);
-  // The agenda lists the shown month only; the grid also carries the neighbouring months' days.
-  const agendaDays = days.filter((day) => day.date.startsWith(month) && (day.entries?.length ?? 0) > 0);
+  const week = weekBounds(date);
+  const heading = isWeek
+    ? new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).formatRange(
+        new Date(`${week.from}T00:00:00Z`),
+        new Date(`${week.to}T00:00:00Z`),
+      )
+    : new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(monthDate);
+  // The month's phone agenda lists the shown month only (the grid also carries the neighbouring months' days); the week's lists the week.
+  const agendaDays = (isWeek ? days : days.filter((day) => day.date.startsWith(month))).filter((day) => (day.entries?.length ?? 0) > 0);
   const empty = agendaDays.length === 0;
   const openMeeting = (id: string) => router.push(`/w/${ws}/meetings/${id}`);
   const newHref = `/w/${ws}/meetings/new${projectKey ? `?project=${projectKey}` : ""}`;
@@ -79,16 +112,22 @@ export function MeetingsCalendarClient({
   return (
     <div className="flex flex-col gap-3" data-slot="meetings-calendar" aria-busy={navigating || undefined}>
       <div className="flex flex-wrap items-center gap-2" data-slot="calendar-toolbar">
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("previousMonth")} onClick={() => shift(-1)}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={tc(isWeek ? "previousWeek" : "previousMonth")}
+          onClick={() => shift(-1)}
+        >
           <ChevronLeft className="size-4" aria-hidden="true" />
         </Button>
         <span className="min-w-40 text-center text-sm font-semibold" aria-live="polite">
           {heading}
         </span>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("nextMonth")} onClick={() => shift(1)}>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={tc(isWeek ? "nextWeek" : "nextMonth")} onClick={() => shift(1)}>
           <ChevronRight className="size-4" aria-hidden="true" />
         </Button>
-        <Button type="button" variant="secondary" size="sm" onClick={() => go({ month: today.slice(0, 7) })}>
+        <Button type="button" variant="secondary" size="sm" onClick={goToday}>
           {t("dateToday")}
         </Button>
         <span className="flex-1" />
@@ -99,7 +138,7 @@ export function MeetingsCalendarClient({
               key={entry}
               type="button"
               aria-pressed={view === entry}
-              onClick={() => go({ view: entry })}
+              onClick={() => switchView(entry)}
               className={cn(
                 "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
                 view === entry && "bg-primary-subtle font-medium text-primary-strong",
@@ -133,11 +172,15 @@ export function MeetingsCalendarClient({
             maxChipsPerDay={3}
           />
         </div>
-      ) : null}
-      {empty ? (
-        <p className="text-sm text-muted-foreground">{t("calendarEmpty")}</p>
       ) : (
-        <div className={cn(view === "month" && "sm:hidden")}>
+        <div className="hidden sm:block">
+          <MeetingsWeekView days={weekDays ?? []} today={today} timeZone={timeZone} onSelect={openMeeting} />
+        </div>
+      )}
+      {empty ? (
+        <p className={cn("text-sm text-muted-foreground", isWeek && "sm:hidden")}>{t(isWeek ? "calendarEmptyWeek" : "calendarEmpty")}</p>
+      ) : (
+        <div className="sm:hidden">
           <AgendaCalendar days={agendaDays} onSelect={openMeeting} />
         </div>
       )}
