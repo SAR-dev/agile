@@ -3306,6 +3306,7 @@
     "attached": "{name}を添付しました",
     "noComments": "コメントはまだありません。",
     "writeCommentPlaceholder": "コメントを書く…",
+    "openAnchorComment": "このテキストのコメントへ移動",
     "commentTooLong": "コメントは10000文字以内にしてください。",
     "outline": "アウトライン",
     "commentOnSelectedText": "選択したテキストにコメント",

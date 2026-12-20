@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
 import { IssuePicker } from "@/components/wiki/editor/issue-picker";
+import { InlineCommentAnchors } from "@/components/wiki/inline-comment-anchors";
 import { Outline } from "@/components/wiki/outline";
 import { type PageAttachment, PageAttachments } from "@/components/wiki/page-attachments";
 import { PageBacklinks } from "@/components/wiki/page-backlinks";
@@ -157,7 +158,7 @@ export function PageViewClient(props: PageViewClientProps) {
     () => new Map(relatedIssues.map((issue) => [issue.key, { title: issue.title, status: issue.status }])),
     [relatedIssues],
   );
-  const { html, outline, contentRefCallback, anchor, setAnchor, anchorOpen, setAnchorOpen, anchorDraft, setAnchorDraft } =
+  const { html, contentRef, outline, contentRefCallback, anchor, setAnchor, anchorOpen, setAnchorOpen, anchorDraft, setAnchorDraft } =
     useWikiPageContent(issueLookup, initialHtml);
   const [activeHeading, setActiveHeading] = React.useState<string | undefined>(undefined);
   const [lightbox, setLightbox] = React.useState<{ items: LightboxItem[]; index: number } | null>(null);
@@ -365,11 +366,14 @@ export function PageViewClient(props: PageViewClientProps) {
           ) : null}
           <section className="flex flex-col gap-3">
             {html ? (
-              // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated click on images inside server HTML
-              <div className="[&_img]:cursor-zoom-in" onClick={onContentClick}>
-                {/* biome-ignore lint/security/noDangerouslySetInnerHtml: html is TipTap-generated and passed through sanitizeHtml() above */}
-                <div ref={contentRefCallback} className="wiki-prose" dangerouslySetInnerHTML={{ __html: html }} />
-              </div>
+              <>
+                {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated click on images inside server HTML */}
+                <div className="[&_img]:cursor-zoom-in" onClick={onContentClick}>
+                  {/* biome-ignore lint/security/noDangerouslySetInnerHtml: html is TipTap-generated and passed through sanitizeHtml() above */}
+                  <div ref={contentRefCallback} className="wiki-prose" dangerouslySetInnerHTML={{ __html: html }} />
+                </div>
+                <InlineCommentAnchors containerRef={contentRef} comments={comments} html={html} />
+              </>
             ) : (
               <p className="text-sm text-muted-foreground">{t("noContent")}</p>
             )}

@@ -3306,6 +3306,7 @@
     "attached": "{name} attached",
     "noComments": "No comments yet.",
     "writeCommentPlaceholder": "Write a comment…",
+    "openAnchorComment": "Go to the comment on this text",
     "commentTooLong": "Keep comments under 10000 characters.",
     "outline": "Outline",
     "commentOnSelectedText": "Comment on the selected text",

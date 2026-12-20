@@ -1,6 +1,6 @@
 # Comments and replies UI: plan
 
-**Status:** phases 1-3 implemented (shared kit, unboxed visual pass, wiki parity, issue reply actions and mobile polish); the "Later" list and cleanup are not started.
+**Status:** implemented: phases 1-3, the Later items (wiki reactions, wiki comment paging, inline anchored markers, wiki composer attachments) and the known leftovers. The only remaining cleanup is moving the comment strings into one `comments` namespace.
 
 **Goal.** Every comment in the app (issue comments, wiki page comments, anchored wiki comments) looks and behaves the same, and looks good. Same row, same spacing, same actions, same composer. Nothing else is in scope for the first pass.
 

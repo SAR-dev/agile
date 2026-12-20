@@ -173,5 +173,5 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
     return () => window.removeEventListener("scroll", clear, true);
   }, [anchor]);
 
-  return { html, outline, contentRefCallback, anchor, setAnchor, anchorOpen, setAnchorOpen, anchorDraft, setAnchorDraft };
+  return { html, contentRef, outline, contentRefCallback, anchor, setAnchor, anchorOpen, setAnchorOpen, anchorDraft, setAnchorDraft };
 }
