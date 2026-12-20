@@ -90,8 +90,16 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
     }
   };
 
-  const submitReply = async (bodyText: string, bodyJson: EditorJson): Promise<string | null> => {
-    const result = await addPageCommentAction({ workspaceId, spaceKey, pageId, parentCommentId: comment.id, bodyText, bodyJson });
+  const submitReply = async (bodyText: string, bodyJson: EditorJson, attachmentIds: string[]): Promise<string | null> => {
+    const result = await addPageCommentAction({
+      workspaceId,
+      spaceKey,
+      pageId,
+      parentCommentId: comment.id,
+      bodyText,
+      bodyJson,
+      attachmentIds,
+    });
     if (!result.ok) return result.error?.fields?.body ?? result.error?.message ?? terr("internal");
     toast.success(t("replyAdded"));
     setReplyOpen(false);
@@ -175,6 +183,8 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
               compact
               autoFocus
               resetOnSubmit
+              canAttach
+              pageId={pageId}
               workspaceId={workspaceId}
               currentUserId={currentUserId}
               members={members}
@@ -216,6 +226,7 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
           <WikiCommentComposer
             compact
             autoFocus
+            pageId={pageId}
             workspaceId={workspaceId}
             currentUserId={currentUserId}
             members={members}
@@ -268,8 +279,8 @@ export function WikiPageCommentsSection({
   // Roots newest-first, like issue comments; replies stay oldest-first inside each thread.
   const roots = React.useMemo(() => [...comments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [comments]);
 
-  const post = async (bodyText: string, bodyJson: EditorJson): Promise<string | null> => {
-    const result = await addPageCommentAction({ workspaceId, spaceKey, pageId, bodyText, bodyJson });
+  const post = async (bodyText: string, bodyJson: EditorJson, attachmentIds: string[]): Promise<string | null> => {
+    const result = await addPageCommentAction({ workspaceId, spaceKey, pageId, bodyText, bodyJson, attachmentIds });
     if (!result.ok) return result.error?.fields?.body ?? result.error?.message ?? terr("internal");
     toast.success(ti("commentAdded"));
     router.refresh();
@@ -284,6 +295,8 @@ export function WikiPageCommentsSection({
       </h2>
       <WikiCommentComposer
         resetOnSubmit
+        canAttach
+        pageId={pageId}
         workspaceId={workspaceId}
         currentUserId={currentUserId}
         members={members}
