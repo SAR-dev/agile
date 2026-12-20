@@ -1,6 +1,6 @@
 # Workspace-level meetings: plan
 
-**Status:** proposed, not implemented. Build this before `project-calendar-timeline-plan.md`.
+**Status:** proposed, not implemented. The project timeline (`project-calendar-timeline-plan.md`) is already implemented, so project meetings are temporarily off the project calendar until the meetings calendar in Phase 4 below lands.
 
 **Goal.** Move meetings from projects to the workspace. A meeting belongs to a workspace and may carry an optional project tag. Meetings get a rail item and a calendar; the project sidebar loses its Meetings entry.
 
