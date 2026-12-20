@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, RotateCcw } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -22,6 +22,7 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { DiffViewer } from "@/components/wiki/diff-viewer";
 import { VersionList } from "@/components/wiki/version-list";
@@ -48,6 +49,10 @@ type HistoryClientProps = {
   initialVersionId?: string;
   currentContentJson: Record<string, unknown> | null;
   versions: HistoryVersion[];
+  /** Paging of the version list (50 per page). */
+  versionPage?: number;
+  versionPageCount?: number;
+  versionTotal?: number;
   drafts?: { authorId: string; author: string; authorAvatarUrl?: string | null; title: string | null; updatedAt: string }[];
 };
 
@@ -61,6 +66,9 @@ export function HistoryClient({
   initialVersionId,
   currentContentJson,
   versions,
+  versionPage = 1,
+  versionPageCount = 1,
+  versionTotal,
   drafts = [],
 }: HistoryClientProps) {
   const router = useRouter();
@@ -74,36 +82,56 @@ export function HistoryClient({
     // Default to the latest previous version so the first diff shows the last change.
     return linked?.id ?? versions[1]?.id ?? versions[0]?.id ?? "";
   });
+  // The other side of the diff: "current" (the live page) or any listed version.
+  const [compareId, setCompareId] = React.useState("current");
   const [restoreNumber, setRestoreNumber] = React.useState<number | null>(null);
   const [publishDraftTarget, setPublishDraftTarget] = React.useState<{ authorId: string; author: string } | null>(null);
   const [publishingDraft, setPublishingDraft] = React.useState(false);
   const [restoring, setRestoring] = React.useState(false);
-  const [selectedText, setSelectedText] = React.useState<string | null>(null);
+  const [beforeText, setBeforeText] = React.useState<string | null>(null);
+  const [afterText, setAfterText] = React.useState<string | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [retryNonce, setRetryNonce] = React.useState(0);
   const request = React.useRef(0);
 
   const current = versions.find((version) => version.current) ?? versions[0];
   const selected = versions.find((version) => version.id === selectedId) ?? current;
+  const afterVersion = versions.find((version) => version.id === compareId);
   const pending = versions.find((version) => version.versionNumber === restoreNumber);
   const currentText = React.useMemo(() => jsonToPlainText(currentContentJson), [currentContentJson]);
+  const afterLabel = afterVersion?.label ?? t("versionLabel", { number: versionTotal ?? current?.versionNumber ?? 0 });
 
+  const textOf = React.useCallback(
+    async (version: HistoryVersion): Promise<string> => {
+      if (version.current) return currentText;
+      const result = await getVersionAction({ workspaceId, spaceKey, pageId, versionNumber: version.versionNumber });
+      if (!result.ok) throw new Error(result.error?.message ?? t("loadVersionFailed"));
+      return jsonToPlainText(result.data.contentJson);
+    },
+    [currentText, workspaceId, spaceKey, pageId, t],
+  );
+
+  // Both sides of the diff load together, so a slow version never shows stale text next to a fresh one.
   // biome-ignore lint/correctness/useExhaustiveDependencies: retryNonce is an intentional re-run trigger for the Retry button
   React.useEffect(() => {
     if (!selected) return;
     const token = ++request.current;
-    setSelectedText(null);
+    setBeforeText(null);
+    setAfterText(null);
     setLoadError(null);
     void (async () => {
-      const result = await getVersionAction({ workspaceId, spaceKey, pageId, versionNumber: selected.versionNumber });
-      if (token !== request.current) return;
-      if (!result.ok) {
-        setLoadError(result.error?.message ?? t("loadVersionFailed"));
-        return;
+      try {
+        const before = await textOf(selected);
+        const after = afterVersion ? await textOf(afterVersion) : currentText;
+        if (token !== request.current) return;
+        setBeforeText(before);
+        setAfterText(after);
+      } catch (error) {
+        if (token !== request.current) return;
+        setLoadError(error instanceof Error ? error.message : t("loadVersionFailed"));
       }
-      setSelectedText(jsonToPlainText(result.data.contentJson));
     })();
-  }, [selected, workspaceId, spaceKey, pageId, t, retryNonce]);
+  }, [selected, afterVersion, textOf, currentText, t, retryNonce]);
 
   const publishDraft = async () => {
     if (!publishDraftTarget || publishingDraft) return;
@@ -176,12 +204,47 @@ export function HistoryClient({
                 : undefined
             }
           />
-          {selectedText !== null ? (
-            <DiffViewer
-              before={selectedText}
-              after={currentText}
-              title={t("compareTitle", { before: selected.label, after: current.label })}
-            />
+          {versionPageCount > 1 ? (
+            <div className="flex items-center justify-between text-sm text-muted-foreground">
+              <span>{t("pageOf", { page: versionPage, pages: versionPageCount })}</span>
+              <div className="flex items-center gap-2">
+                {versionPage > 1 ? (
+                  <Button asChild variant="secondary" size="sm">
+                    <Link href={`${base}/${pageId}/history?page=${versionPage - 1}`}>
+                      <ChevronLeft className="size-4" /> {t("previousPage")}
+                    </Link>
+                  </Button>
+                ) : null}
+                {versionPage < versionPageCount ? (
+                  <Button asChild variant="secondary" size="sm">
+                    <Link href={`${base}/${pageId}/history?page=${versionPage + 1}`}>
+                      {t("nextPage")} <ChevronRight className="size-4" />
+                    </Link>
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">{t("compareWith")}</span>
+            <Select value={compareId} onValueChange={setCompareId}>
+              <SelectTrigger className="h-7 w-56" aria-label={t("compareWith")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="current">
+                  {t("versionLabel", { number: versionTotal ?? current?.versionNumber ?? 0 })} · {t("current")}
+                </SelectItem>
+                {versions.map((version) => (
+                  <SelectItem key={version.id} value={version.id}>
+                    {version.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {beforeText !== null && afterText !== null ? (
+            <DiffViewer before={beforeText} after={afterText} title={t("compareTitle", { before: selected.label, after: afterLabel })} />
           ) : loadError !== null ? (
             <div className="flex items-center gap-3 text-sm">
               <span role="alert" className="text-destructive">

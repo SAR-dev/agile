@@ -3372,7 +3372,10 @@
     "reviewFilters": "Review queue filters",
     "filterAll": "All",
     "filterDue": "Review due",
-    "noPages": "No pages in this space yet."
+    "noPages": "No pages in this space yet.",
+    "current": "Current",
+    "compareWith": "Compare with",
+    "fullWidth": "Full width"
   },
   "spaceSettings": {
     "title": "Space settings",

@@ -13,8 +13,22 @@ import { loadSpace, pageWithSpace } from "./shared";
 import type { PublishResult, VersionDetail, VersionView } from "./types";
 import { notifyPageWatchers } from "./watch";
 
-export async function listVersions(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<VersionView[]> {
+export const VERSIONS_PAGE_SIZE = 50;
+
+export type VersionPage = { versions: VersionView[]; total: number; page: number; pageCount: number };
+
+/** One page of a page's version history, newest first. */
+export async function listVersions(
+  ctx: Ctx,
+  workspaceId: string,
+  spaceKey: string,
+  pageId: string,
+  options: { page?: number } = {},
+): Promise<VersionPage> {
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
+  const [{ total }] = await db.select({ total: sql<number>`count(*)::int` }).from(pageVersions).where(eq(pageVersions.pageId, page.id));
+  const pageCount = Math.max(1, Math.ceil(total / VERSIONS_PAGE_SIZE));
+  const current = Math.min(Math.max(1, Math.floor(options.page ?? 1)), pageCount);
   const rows = await db
     .select({
       id: pageVersions.id,
@@ -30,17 +44,23 @@ export async function listVersions(ctx: Ctx, workspaceId: string, spaceKey: stri
     .innerJoin(users, eq(users.id, pageVersions.authorId))
     .where(eq(pageVersions.pageId, page.id))
     .orderBy(desc(pageVersions.versionNumber))
-    .limit(200);
-  return rows.map((row) => ({
-    id: row.id,
-    versionNumber: row.versionNumber,
-    title: row.title,
-    message: row.message,
-    authorId: row.authorId,
-    author: row.name,
-    authorAvatarUrl: avatarSrc(row.authorId, row.avatarKey),
-    createdAt: row.createdAt.toISOString(),
-  }));
+    .limit(VERSIONS_PAGE_SIZE)
+    .offset((current - 1) * VERSIONS_PAGE_SIZE);
+  return {
+    versions: rows.map((row) => ({
+      id: row.id,
+      versionNumber: row.versionNumber,
+      title: row.title,
+      message: row.message,
+      authorId: row.authorId,
+      author: row.name,
+      authorAvatarUrl: avatarSrc(row.authorId, row.avatarKey),
+      createdAt: row.createdAt.toISOString(),
+    })),
+    total,
+    page: current,
+    pageCount,
+  };
 }
 
 export async function getVersion(

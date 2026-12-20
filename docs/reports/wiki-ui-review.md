@@ -2,9 +2,11 @@
 
 **Scope.** Every wiki route: home, space overview, review queue, labels, page view, editor, history, space settings and template editor. Each was reviewed in code and in fresh screenshots at 1280px and 390px, in English and Japanese.
 
-**Status.** The first slice (`d1a631e`) and the Page view slice (`22d95b1`) are done. Everything under [Still open](#still-open) is not implemented. The open findings were re-checked against the code on `develop`; where a finding is narrower than it first sounds, the entry says so.
+**Status.** Everything in [Done](#done) is implemented; everything under [Still open](#still-open) is not. Findings were re-checked against the code on `develop`; where a finding is narrower than it first sounds, the entry says so.
 
 ## Done
+
+### First slice (`d1a631e`)
 
 | Finding                                                                                                      | Fix                                                                                                                                                                                                                       |
 | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -15,24 +17,27 @@
 | There was no row context menu, the per-row "+" was the only tree action, and the tree had no filter.         | Row "…" menu with New child page, Rename, Copy link and Archive (confirmed); the "+" is gone. A filter box appears above trees with more than five top-level pages. It keeps matches plus their ancestors, auto-expanded. |
 | "Search wiki" on the home page filtered only the spaces list and the recent pages already loaded.            | New `searchWikiAction` backed by `globalSearch` (full-text, ACL-filtered, every page in the workspace), debounced, with a loading state and space-key hints.                                                              |
 
-## Still open
+### Page view (`22d95b1`)
 
-### Page view
-
-All four Page view findings are done (`22d95b1`):
-
-- Related issues "+ Add" now opens an issue picker and links the issue by publishing a version with the chip.
+- Related issues "+ Add" opens an issue picker and links the issue by publishing a version with the chip (no duplicate version when it is already linked).
 - The print document moved to `app/print/...`, rewritten from the same `/w/.../print` URL: the route is shell-free.
 - Markdown export exists (`/w/.../<page>/export`, "Download Markdown" in the page menu); PDF remains the print path.
 - Only the reading route counts a view (`getPage` takes `countView`), and the pluralized total is shown to everyone.
 
-### Space and wiki home
-
-All three findings are done:
+### Space and wiki home (`ff3fdb5`)
 
 - Every space has an **All pages** index (`/w/<ws>/wiki/<space>/pages`) and the wiki has a workspace-wide directory (`/w/<ws>/wiki/pages`): search, sort (updated, title, tree order) and pagination in the URL, one ACL-filtered query per view.
 - Wiki home shows every fetched recent page (12) and links to the directory with **See all**.
 - Review queue and labels use compact empty states with actions instead of the oversized dashed box; the review queue gained All / Review due / Stale filters, and the labels page a text filter.
+
+### History and Editor
+
+- Version history is paged (50 per page, real total, prev/next links); it no longer stops silently at 200.
+- The diff has a **Compare with** selector: any listed version or the live page can be the other side, so two chosen versions compare directly.
+- The full-width toggle now exists in the reading view too (page header), next to the editor's.
+- The editor tool strip fades its clipped edge when it scrolls sideways, so hidden tools are signalled.
+
+## Still open
 
 ### Settings
 
@@ -41,32 +46,23 @@ All three findings are done:
 - **Spaces can be archived and restored, but not deleted.** The danger zone offers archive and restore only.
 - **Built-in templates are inert.** They show a badge and nothing else: no preview, no actions, and no way to duplicate one to customize it. Custom templates can be edited and deleted.
 
-### History
-
-- **Versions stop silently at 200.** `listVersions` uses `limit(200)`, with no notice or paging.
-- **Comparison is only against the latest version.** The diff viewer compares the selected version with the current one; there is no way to compare two chosen versions.
-
-### Editor
-
-- **Full width exists only in the editor.** The toggle is in the editor toolbar and is not available in the reading view.
-- **Narrow-width toolbar gives no overflow hint.** Below the `md` breakpoint the tools scroll sideways on their own row, but the scrollbar is hidden, so nothing signals that more tools exist.
-
 ### Lifecycle (deferred by the wiki redesign plan)
 
 - **Pages can be archived and restored, but not deleted.** There is no trash or permanent delete flow.
 - **No cross-space move.**
-- **No public share link, watchers list or page export.** Watching a page is possible, but the list of watchers is not visible.
+- **No public share link or watchers list.** Watching a page is possible, but the list of watchers is not visible. (A page exports as Markdown from the page menu.)
 
 ## Verification
 
-- `pnpm biome ci .`, `pnpm tsc --noEmit` and `scripts/check-i18n.ts` pass.
-- Full `pnpm test`: 240 files, 1866 tests passed (after the Page view slice).
-- Wiki e2e specs pass: `wiki-space-shell` (3), `wiki-p1` (5), `wiki-page-extras` (6, including the Related issues picker and the Markdown download), `wiki-stars` (1).
-- The specs were also updated for the earlier UI polish: the reply input behind the Reply button, the template form behind Create template, the `PageMetaRow` sections, starred rows as links and the attachments section locator.
+- `pnpm biome ci .`, `pnpm tsc --noEmit` and `scripts/check-i18n.ts` pass after every slice.
+- Full `pnpm test` was green after each slice (latest: 240 files, 1866 tests after the Space and wiki home slice; the History and Editor slice adds `versions-paging.test.ts`).
+- Wiki e2e specs pass: `wiki-space-shell` (3), `wiki-p1` (5), `wiki-page-extras` (6, including the Related issues picker and the Markdown download), `wiki-stars` (1), `wiki-editor` (all but the loopback link-embed test, which fails on the base commit too), `wiki-labels` (2), `wiki-macros` (1), `wiki-page-links` (1).
+- The specs were also updated for the UI polish: the reply input behind the Reply button, the template form behind Create template, the `PageMetaRow` sections, starred rows as links, the attachments section locator and the exact `Table` insert name.
 
 ## Suggested next slice
 
-The History findings, both contained:
+The Settings findings, all contained:
 
-1. Paging for version history (it currently stops at 200 rows silently).
-2. Comparing two chosen versions (the diff is only ever against the latest).
+1. An emoji picker for the space icon (it is a raw text field today).
+2. Label management: rename and delete a label across the pages that carry it.
+3. Preview and "duplicate to customize" for built-in templates.

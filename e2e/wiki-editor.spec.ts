@@ -93,7 +93,7 @@ test("selection bubble menu bolds, the slash menu inserts a divider, and + Inser
 
   // "+ Insert" in the toolbar inserts a table.
   await page.locator('[data-slot="wiki-toolbar"]').getByRole("button", { name: "Insert", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Table" }).click();
+  await page.getByRole("menuitem", { name: "Table", exact: true }).click();
   await expect(page.locator(".ProseMirror table")).toBeVisible();
 
   // Everything above also survives publish + sanitize on the view page.

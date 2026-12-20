@@ -307,7 +307,7 @@ describe("drafts, publish and versions", () => {
       baseVersionId: null,
     });
     expect(first).toMatchObject({ versionNumber: 1, conflict: false });
-    const v1 = (await listVersions(ownerCtx, workspace.id, space.key, page.id))[0];
+    const v1 = (await listVersions(ownerCtx, workspace.id, space.key, page.id)).versions[0];
 
     // Member publishes on top of v1: no conflict.
     const second = await publish(memberCtx, workspace.id, space.key, page.id, {
@@ -339,7 +339,7 @@ describe("drafts, publish and versions", () => {
     const kept = await getDraft(ownerCtx, workspace.id, space.key, page.id);
     expect(kept?.premergeContentJson).toEqual(doc("v3 by owner"));
     expect(JSON.stringify(kept?.contentJson)).toContain("v2 by member");
-    const v3 = (await listVersions(ownerCtx, workspace.id, space.key, page.id))[0];
+    const v3 = (await listVersions(ownerCtx, workspace.id, space.key, page.id)).versions[0];
     expect(kept?.baseVersionId).toBe(v3?.id);
 
     // Overwrite republishes the original document and clears the draft.
@@ -366,7 +366,7 @@ describe("drafts, publish and versions", () => {
       contentJson: multi("alpha", "beta", "gamma"),
       baseVersionId: null,
     });
-    const v1 = (await listVersions(ownerCtx, workspace.id, space.key, page.id))[0];
+    const v1 = (await listVersions(ownerCtx, workspace.id, space.key, page.id)).versions[0];
 
     await publish(memberCtx, workspace.id, space.key, page.id, {
       title: "Doc",
@@ -406,7 +406,7 @@ describe("drafts, publish and versions", () => {
     const para = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
     const multi = (...texts: string[]) => ({ type: "doc", content: texts.map(para) });
     await publish(ownerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: multi("alpha", "beta"), baseVersionId: null });
-    const v1 = (await listVersions(ownerCtx, workspace.id, space.key, page.id))[0];
+    const v1 = (await listVersions(ownerCtx, workspace.id, space.key, page.id)).versions[0];
 
     await saveDraft(memberCtx, workspace.id, space.key, page.id, {
       title: "Doc",
@@ -461,7 +461,7 @@ describe("drafts, publish and versions", () => {
     await publish(ownerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: doc("one"), baseVersionId: null });
     await publish(ownerCtx, workspace.id, space.key, page.id, { title: "Doc v2", contentJson: doc("two"), baseVersionId: null });
 
-    const versions = await listVersions(ownerCtx, workspace.id, space.key, page.id);
+    const { versions } = await listVersions(ownerCtx, workspace.id, space.key, page.id);
     expect(versions.map((row) => [row.versionNumber, row.title, row.author])).toEqual([
       [2, "Doc v2", owner.name],
       [1, "Doc", owner.name],
@@ -793,7 +793,7 @@ describe("issue refs and backlinks", () => {
     const ownerCtx = ctx(owner, "owner");
     const { page } = await pageWithRefs(ownerCtx, workspace.id, space.key);
 
-    const [version] = await listVersions(ownerCtx, workspace.id, space.key, page.id);
+    const [version] = (await listVersions(ownerCtx, workspace.id, space.key, page.id)).versions;
     expect(version).toBeDefined();
     await publish(ownerCtx, workspace.id, space.key, page.id, {
       title: "Status",

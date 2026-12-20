@@ -18,19 +18,25 @@ export default async function WikiPageHistory({
   searchParams,
 }: {
   params: Promise<{ ws: string; space: string; pageId: string }>;
-  searchParams: Promise<{ v?: string }>;
+  searchParams: Promise<{ v?: string; page?: string }>;
 }) {
   const { ws, space: spaceParam, pageId } = await params;
-  const { v: versionParam } = await searchParams;
+  const { v: versionParam, page: pageParam } = await searchParams;
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const [space, page, versions] = await Promise.all([
+  const [space, page, versionPage] = await Promise.all([
     getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
     getPage(ctx, workspace.id, spaceParam, pageId, { countView: false }).catch(() => notFound()),
-    listVersions(ctx, workspace.id, spaceParam, pageId).catch(() => [] as VersionView[]),
+    listVersions(ctx, workspace.id, spaceParam, pageId, { page: Number(pageParam) || 1 }).catch(() => ({
+      versions: [] as VersionView[],
+      total: 0,
+      page: 1,
+      pageCount: 1,
+    })),
   ]);
+  const versions = versionPage.versions;
   const [t, nav, locale] = await Promise.all([getTranslations("wikiPage"), getTranslations("nav"), getLocale()]);
 
   const history: HistoryVersion[] = versions.map((version, index) => ({
@@ -42,7 +48,7 @@ export default async function WikiPageHistory({
     author: version.author,
     authorAvatarUrl: version.authorAvatarUrl ?? null,
     summary: version.message ?? undefined,
-    current: index === 0,
+    current: index === 0 && versionPage.page === 1,
   }));
 
   const drafts = page.canEdit
@@ -65,6 +71,9 @@ export default async function WikiPageHistory({
         initialVersionId={versionParam ?? undefined}
         currentContentJson={page.contentJson}
         versions={history}
+        versionPage={versionPage.page}
+        versionPageCount={versionPage.pageCount}
+        versionTotal={versionPage.total}
         drafts={drafts}
       />
     </>

@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleDot, FileText, Link2, MessageSquareText, Plus } from "lucide-react";
+import { CircleDot, FileText, Link2, Maximize2, MessageSquareText, Minimize2, Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -126,6 +126,7 @@ export function PageViewClient(props: PageViewClientProps) {
   const [posting, setPosting] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const [fullWidth, setFullWidth] = React.useState(false);
   const [issuePickerOpen, setIssuePickerOpen] = React.useState(false);
   const [linkingIssue, setLinkingIssue] = React.useState(false);
   const linkIssue = async (chip: { projectKey: string; number: number }) => {
@@ -281,7 +282,7 @@ export function PageViewClient(props: PageViewClientProps) {
   ) : null;
 
   return (
-    <WikiPageFrame rail={outlineRail}>
+    <WikiPageFrame rail={outlineRail} fullWidth={fullWidth}>
       <div className="min-w-0">
         <PageBreadcrumb items={breadcrumb} />
 
@@ -298,26 +299,38 @@ export function PageViewClient(props: PageViewClientProps) {
             </>
           }
           actions={
-            <PageActionsClient
-              workspaceSlug={workspaceSlug}
-              workspaceId={workspaceId}
-              spaceKey={spaceKey}
-              pageId={pageId}
-              archived={archived}
-              canEdit={canEdit}
-              canManage={canManage}
-              title={title}
-              ownerId={ownerId}
-              isVerified={verificationState === "verified" || verificationState === "review-due"}
-              canClearVerification={canClearVerification}
-              watching={watching}
-              watchCount={watchCount}
-              starred={starred}
-              inheritSpaceAccess={inheritSpaceAccess}
-              pagePermissions={pagePermissions}
-              members={members}
-              spaceName={spaceName}
-            />
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                aria-label={t("fullWidth")}
+                aria-pressed={fullWidth}
+                onClick={() => setFullWidth((value) => !value)}
+              >
+                {fullWidth ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+              </Button>
+              <PageActionsClient
+                workspaceSlug={workspaceSlug}
+                workspaceId={workspaceId}
+                spaceKey={spaceKey}
+                pageId={pageId}
+                archived={archived}
+                canEdit={canEdit}
+                canManage={canManage}
+                title={title}
+                ownerId={ownerId}
+                isVerified={verificationState === "verified" || verificationState === "review-due"}
+                canClearVerification={canClearVerification}
+                watching={watching}
+                watchCount={watchCount}
+                starred={starred}
+                inheritSpaceAccess={inheritSpaceAccess}
+                pagePermissions={pagePermissions}
+                members={members}
+                spaceName={spaceName}
+              />
+            </>
           }
         />
         <div className="mt-2">

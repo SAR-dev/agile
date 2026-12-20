@@ -183,7 +183,7 @@ export async function listVersionsAction(input: unknown): Promise<ActionResult<V
   return runAction(async () => {
     const data = schemas.discardDraftSchema.parse(input);
     const ctx = await requireCtx();
-    return listVersions(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    return (await listVersions(ctx, data.workspaceId, data.spaceKey, data.pageId)).versions;
   });
 }
 
