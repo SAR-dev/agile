@@ -1,8 +1,6 @@
 "use client";
 
 import { type Editor, EditorContent, Extension } from "@tiptap/react";
-import { FloatingMenu } from "@tiptap/react/menus";
-import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
@@ -20,8 +18,7 @@ import { createMentionSuggestion, type SearchMembers } from "./mention-suggest";
 import { insertPageLink, PageLinkTargetsContext } from "./page-link-node";
 import { createPageLinkSuggestion } from "./page-link-suggest";
 import { createSlashSuggestion } from "./slash-menu";
-import { ToolButton } from "./tool-button";
-import { EditorToolbar, InsertDropdown } from "./toolbar";
+import { EditorToolbar } from "./toolbar";
 import type { SearchPages } from "./use-page-search";
 import { type UseWikiEditorOptions, useWikiEditor } from "./use-wiki-editor";
 
@@ -283,25 +280,6 @@ export function PageEditor({
         labels={{ bold: te("bold"), italic: te("italic"), underline: te("underline"), link: te("addLink") }}
         onLink={() => setLinkOpen(true)}
       />
-
-      <FloatingMenu
-        editor={editor}
-        className="z-30"
-        // Anchored to the caret: the default "right" placement put the + on top of the empty-line placeholder.
-        options={{ placement: "left", offset: 8 }}
-        shouldShow={({ editor: current }) => {
-          const { selection } = current.state;
-          if (!selection.empty) return false;
-          const node = selection.$anchor.parent;
-          return node.type.name === "paragraph" && node.content.size === 0;
-        }}
-      >
-        <InsertDropdown editor={editor} commands={insertCommands}>
-          <ToolButton label={te("insert")}>
-            <Plus className="size-4" />
-          </ToolButton>
-        </InsertDropdown>
-      </FloatingMenu>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, FileText, Star } from "lucide-react";
+import { FileText, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -105,9 +105,6 @@ export function WikiHomeClient({
                   <TableHead className="hidden md:table-cell">{t("descriptionColumn")}</TableHead>
                   <TableHead className="w-20">{t("pagesColumn")}</TableHead>
                   <TableHead className="w-28">{t("updatedColumn")}</TableHead>
-                  <TableHead className="w-10">
-                    <span className="sr-only">{t("openColumn")}</span>
-                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -147,15 +144,6 @@ export function WikiHomeClient({
                       </TableCell>
                       <TableCell className="font-mono text-xs">{space.pageCount}</TableCell>
                       <TableCell className="text-xs text-muted-foreground">{space.updated}</TableCell>
-                      <TableCell>
-                        <Link
-                          href={href}
-                          aria-label={tw("openSpace", { name: space.name })}
-                          className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                        >
-                          <ArrowUpRight className="size-4" />
-                        </Link>
-                      </TableCell>
                     </TableRow>
                   );
                 })}
