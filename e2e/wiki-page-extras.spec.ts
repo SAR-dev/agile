@@ -184,7 +184,7 @@ test("Related issues links an issue from the picker, and the page downloads as M
   // Add an issue without entering the editor.
   await page.getByRole("button", { name: "Related issues" }).click();
   const related = page.locator('[data-slot="collapsible-section"]', { hasText: "Related issues" });
-  const search = page.locator('[data-slot="inline-issue-search"]');
+  const search = page.locator('[data-slot="issue-search"]');
   await search.getByRole("textbox").fill("DEMO-2");
   await search.getByRole("button").filter({ hasText: "Set up the demo workspace" }).click();
   await expect(page.getByText(/Linked DEMO-2/)).toBeVisible({ timeout: 10_000 });

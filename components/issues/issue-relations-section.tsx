@@ -142,6 +142,7 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
         />
         <div className="mt-2">
           <LinkIssueForm
+            workspaceId={workspaceId}
             enabled={linkedOpen}
             exclude={(candidate) => candidate.id === issue.id}
             searchIssues={async (term) => {

@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowDownUp, Bookmark, Columns3, Rows3, Search, Share2, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowDownUp, Bookmark, Columns3, Rows3, Share2, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { IssueSearchInput } from "@/components/issues/issue-search/issue-search-input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -179,19 +180,17 @@ function FilterBar(props: FilterBarProps) {
 
   return (
     <div data-slot="filter-bar" className={cn("flex flex-wrap items-center gap-2", props.className)}>
-      <div className="relative min-w-48 flex-1 sm:max-w-72">
-        <Search className="absolute top-1.5 left-2.5 size-4 text-muted-foreground" />
-        <Input
-          aria-label={t("searchIssues")}
-          placeholder={t("searchIssues")}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            props.onQueryChange?.(event.target.value);
-          }}
-          className="h-7 pl-8 text-xs"
-        />
-      </div>
+      <IssueSearchInput
+        label={t("searchIssues")}
+        placeholder={t("searchIssues")}
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          props.onQueryChange?.(event.target.value);
+        }}
+        className="min-w-48 flex-1 sm:max-w-72"
+        inputClassName="h-7 text-xs"
+      />
       <Button type="button" variant="secondary" size="sm" aria-label={t("filterMoreFilters")}>
         <SlidersHorizontal className="size-4" /> {t("filterFilters")}
       </Button>

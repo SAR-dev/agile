@@ -1,6 +1,6 @@
 # Agile (`develop`): UI problems, root causes and fix plan
 
-**Status:** steps 1-8 implemented; 9 and 10 remain.
+**Status:** steps 1-9 implemented; 10 remains.
 
 Branch investigated: `develop` @ `2bcce94e`.
 Scope: issue details, wiki page details, the create-issue modal, and the comment editor.

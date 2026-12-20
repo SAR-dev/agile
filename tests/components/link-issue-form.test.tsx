@@ -52,7 +52,8 @@ describe("LinkIssueForm", () => {
 
   it("keeps only options inside the listbox", async () => {
     render(withIntl(<LinkIssueForm searchIssues={async () => [issue(1, "Alpha"), issue(2, "Beta")]} />));
-    const list = await screen.findByRole("listbox");
+    await screen.findAllByRole("option");
+    const list = screen.getByRole("listbox");
     expect(Array.from(list.children).every((child) => child.getAttribute("role") === "option")).toBe(true);
   });
 
@@ -77,17 +78,19 @@ describe("LinkIssueForm", () => {
     expect((screen.getByRole("button", { name: en.issues.linkIssue }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("moves between the search field and the options with the arrow keys", async () => {
+  it("moves the active option with the arrow keys and picks it with Enter", async () => {
     render(withIntl(<LinkIssueForm searchIssues={async () => [issue(1, "Alpha"), issue(2, "Beta")]} />));
-    const options = await screen.findAllByRole("option");
+    await screen.findAllByRole("option");
     const input = screen.getByLabelText(en.issues.searchIssues);
+    const options = () => screen.getAllByRole("option");
     input.focus();
     fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(options[0]);
-    fireEvent.keyDown(options[0] as HTMLElement, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(options[1]);
-    fireEvent.keyDown(options[1] as HTMLElement, { key: "ArrowUp" });
-    fireEvent.keyDown(options[0] as HTMLElement, { key: "ArrowUp" });
+    expect(options()[1]?.getAttribute("data-active")).toBe("true");
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(options()[0]?.getAttribute("data-active")).toBe("true");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(options()[0]?.getAttribute("aria-selected")).toBe("true");
+    // Focus never leaves the field: the active option is announced, not focused.
     expect(document.activeElement).toBe(input);
   });
 

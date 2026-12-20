@@ -38,7 +38,7 @@ describe("InlineIssueSearch", () => {
     search.mockResolvedValue({ ok: true, data: [issue(1, "Alpha")] });
     render(withIntl(<InlineIssueSearch workspaceId="w1" onPick={() => undefined} />));
     expect(screen.queryByText(en.editor.issueNoResults)).toBeNull();
-    expect(await screen.findByRole("button", { name: /Alpha/ })).toBeTruthy();
+    expect(await screen.findByRole("option", { name: /Alpha/ })).toBeTruthy();
   });
 
   it("shows the empty message once a search comes back with nothing", async () => {
@@ -57,7 +57,7 @@ describe("InlineIssueSearch", () => {
     expect(screen.queryByText(en.editor.issueSearchLoading)).toBeNull();
 
     view.rerender(withIntl(<InlineIssueSearch workspaceId="w1" enabled onPick={() => undefined} />));
-    expect(await screen.findByRole("button", { name: /Alpha/ })).toBeTruthy();
+    expect(await screen.findByRole("option", { name: /Alpha/ })).toBeTruthy();
     expect(search).toHaveBeenCalledTimes(1);
   });
 
@@ -70,15 +70,15 @@ describe("InlineIssueSearch", () => {
     resolve({ ok: true, data: [issue(1, "Late")] });
     await waitFor(() => expect(screen.queryByText(en.editor.issueSearchLoading)).toBeNull());
     // The late answer is dropped, not shown as a stale list.
-    expect(screen.queryByRole("button", { name: /Late/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /Late/ })).toBeNull();
   });
 
   it("hides excluded issues and picks the one that is clicked", async () => {
     search.mockResolvedValue({ ok: true, data: [issue(1, "Already linked"), issue(2, "Free")] });
     const onPick = vi.fn();
     render(withIntl(<InlineIssueSearch workspaceId="w1" onPick={onPick} exclude={(candidate) => candidate.id === "id-1"} />));
-    fireEvent.click(await screen.findByRole("button", { name: /Free/ }));
-    expect(screen.queryByRole("button", { name: /Already linked/ })).toBeNull();
+    fireEvent.click(await screen.findByRole("option", { name: /Free/ }));
+    expect(screen.queryByRole("option", { name: /Already linked/ })).toBeNull();
     await waitFor(() => expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: "id-2" })));
   });
 });

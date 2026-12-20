@@ -11,6 +11,7 @@ export type { LinkableIssue } from "./link-issue-form";
 
 type LinkIssueDialogProps = {
   children?: React.ReactNode;
+  workspaceId?: string;
   issues?: LinkableIssue[];
   /** When provided, results come from this search (debounced) instead of filtering `issues`. */
   searchIssues?: (query: string) => Promise<LinkableIssue[]>;
@@ -25,7 +26,16 @@ type LinkIssueDialogProps = {
  * The link-issue dialog: a thin shell around `LinkIssueForm`, which the issue
  * page also renders inline.
  */
-function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, onOpenChange, className }: LinkIssueDialogProps) {
+function LinkIssueDialog({
+  children,
+  workspaceId,
+  issues = [],
+  searchIssues,
+  onLink,
+  open,
+  onOpenChange,
+  className,
+}: LinkIssueDialogProps) {
   const [internalOpen, setInternalOpen] = React.useState(false);
   const t = useTranslations("issues");
   const isOpen = open ?? internalOpen;
@@ -43,6 +53,7 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
           <DialogDescription>{t("linkIssueDescription")}</DialogDescription>
         </DialogHeader>
         <LinkIssueForm
+          workspaceId={workspaceId}
           issues={issues}
           searchIssues={searchIssues}
           onLink={onLink}
