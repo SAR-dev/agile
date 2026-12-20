@@ -21,6 +21,8 @@ type WorklogFormProps = {
   onSubmit: () => void;
   /** Omitted inline; the dialog passes its close. */
   onCancel?: () => void;
+  /** Lets the caller move focus to the minutes field (for example after a server error on it). */
+  minutesRef?: React.Ref<HTMLInputElement>;
   className?: string;
 };
 
@@ -41,6 +43,7 @@ export function WorklogForm({
   onCommentChange,
   onSubmit,
   onCancel,
+  minutesRef,
   className,
 }: WorklogFormProps) {
   const t = useTranslations("issues");
@@ -60,27 +63,32 @@ export function WorklogForm({
       }}
     >
       <p className="text-sm text-muted-foreground">{t("logTimeHint", { key: issueKey })}</p>
-      <div className="grid gap-1.5">
-        <Label htmlFor={minutesId}>{t("worklogMinutes")}</Label>
-        <Input
-          id={minutesId}
-          type="number"
-          min={1}
-          max={60000}
-          inputMode="numeric"
-          disabled={busy}
-          aria-invalid={minutesError ? true : undefined}
-          aria-describedby={minutesError ? errorId : undefined}
-          value={minutes}
-          onChange={(event) => onMinutesChange(event.target.value)}
-        />
-        <p id={errorId} role={minutesError ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-          {minutesError ?? ""}
-        </p>
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor={dateId}>{t("worklogDate")}</Label>
-        <Input id={dateId} type="date" value={startedOn} disabled={busy} onChange={(event) => onStartedOnChange(event.target.value)} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid content-start gap-1.5">
+          <Label htmlFor={minutesId}>{t("worklogMinutes")}</Label>
+          <Input
+            ref={minutesRef}
+            id={minutesId}
+            type="number"
+            min={1}
+            max={60000}
+            inputMode="numeric"
+            disabled={busy}
+            aria-invalid={minutesError ? true : undefined}
+            aria-describedby={minutesError ? errorId : undefined}
+            value={minutes}
+            onChange={(event) => onMinutesChange(event.target.value)}
+          />
+          {minutesError ? (
+            <p id={errorId} role="alert" className="text-xs text-destructive">
+              {minutesError}
+            </p>
+          ) : null}
+        </div>
+        <div className="grid content-start gap-1.5">
+          <Label htmlFor={dateId}>{t("worklogDate")}</Label>
+          <Input id={dateId} type="date" value={startedOn} disabled={busy} onChange={(event) => onStartedOnChange(event.target.value)} />
+        </div>
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor={commentId}>{t("worklogComment")}</Label>

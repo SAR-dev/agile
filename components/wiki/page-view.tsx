@@ -405,6 +405,7 @@ export function PageViewClient(props: PageViewClientProps) {
               title={ti("attachments")}
               count={attachments.length}
               hasValues={attachments.length > 0 || uploading}
+              openWhen={uploading}
               canEdit={canEdit}
             >
               <PageAttachments

@@ -306,6 +306,10 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
         <Label htmlFor={`${id}-description`}>{t("description")}</Label>
         <DescriptionEditor
           editable={!disabled}
+          variant="field"
+          // A shorter editor than the 10rem default keeps the long form scrollable with less effort; it also
+          // applies while the form is locked, so the box does not change height when Create is pressed.
+          className="[&_.ProseMirror]:min-h-24"
           content={descriptionSeed ?? undefined}
           placeholder={t("descriptionPlaceholder")}
           onReady={(editor) => {

@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 type InlineIssueSearchProps = {
   workspaceId: string;
   onPick: (issue: LinkableIssue) => void;
+  /** Hides results that cannot be picked, for example issues the page already links. */
+  exclude?: (issue: LinkableIssue) => boolean;
   autoFocus?: boolean;
   /** Height cap for the result list; omit to grow in place. */
   maxHeightClassName?: string;
@@ -24,12 +26,20 @@ type InlineIssueSearchProps = {
  * related-issue forms: one input, a result row per issue and the
  * loading/error/retry/empty states in one place.
  */
-export function InlineIssueSearch({ workspaceId, onPick, autoFocus, maxHeightClassName = "max-h-72", className }: InlineIssueSearchProps) {
+export function InlineIssueSearch({
+  workspaceId,
+  onPick,
+  exclude,
+  autoFocus,
+  maxHeightClassName = "max-h-72",
+  className,
+}: InlineIssueSearchProps) {
   const te = useTranslations("editor");
   const tc = useTranslations("common");
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<LinkableIssue[]>([]);
-  const [loading, setLoading] = React.useState(false);
+  // The first search starts right after mount: begin in the loading state so "No results" does not flash first.
+  const [loading, setLoading] = React.useState(true);
   const [searchError, setSearchError] = React.useState<string | null>(null);
   const [retryNonce, setRetryNonce] = React.useState(0);
 
@@ -68,6 +78,8 @@ export function InlineIssueSearch({ workspaceId, onPick, autoFocus, maxHeightCla
     };
   }, [query, workspaceId, retryNonce, te]);
 
+  const visible = exclude ? results.filter((issue) => !exclude(issue)) : results;
+
   return (
     <div data-slot="inline-issue-search" className={cn("flex min-w-0 flex-col gap-2", className)}>
       <Input
@@ -101,12 +113,12 @@ export function InlineIssueSearch({ workspaceId, onPick, autoFocus, maxHeightCla
             </button>
           </div>
         ) : null}
-        {results.map((issue) => (
+        {visible.map((issue) => (
           <button
             key={issue.id}
             type="button"
             onClick={() => onPick(issue)}
-            className="flex h-9 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
+            className="flex h-9 items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent pointer-coarse:h-11"
           >
             <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
             <IssueKey projectKey={issue.projectKey} number={issue.number} />
@@ -114,7 +126,7 @@ export function InlineIssueSearch({ workspaceId, onPick, autoFocus, maxHeightCla
             <StatusLozenge category={issue.category} label={issue.statusName} />
           </button>
         ))}
-        {!loading && !searchError && results.length === 0 ? (
+        {!loading && !searchError && visible.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">{te("issueNoResults")}</p>
         ) : null}
       </section>

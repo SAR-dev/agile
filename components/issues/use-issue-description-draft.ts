@@ -2,7 +2,7 @@
 
 import type { Editor } from "@tiptap/react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { updateIssueAction } from "@/app/actions/issues";
 import type { EditorJson } from "@/components/wiki/editor-shell";
@@ -60,15 +60,13 @@ export function useIssueDescriptionDraft({
     if (!dirty && issue.updatedAt > baseUpdatedAtRef.current) baseUpdatedAtRef.current = issue.updatedAt;
   }, [dirty, issue.updatedAt]);
 
-  // Global `E` shortcut: open the description for editing and put the caret in it.
-  useEffect(
-    () =>
-      onEditRequest(() => {
-        setEditing(true);
-        window.requestAnimationFrame(() => editorRef.current?.commands.focus("end"));
-      }),
-    [],
-  );
+  // Every way into editing (the pencil, a click on the text, the empty prompt, the global `E` shortcut)
+  // opens the description and puts the caret in it, so the person can type straight away.
+  const startEditing = useCallback(() => {
+    setEditing(true);
+    window.requestAnimationFrame(() => editorRef.current?.commands.focus("end"));
+  }, []);
+  useEffect(() => onEditRequest(startEditing), [startEditing]);
 
   // Leaving with unsaved text must never be silent: the browser asks on tab close,
   // and in-app links ask before they navigate away from this issue.
@@ -202,8 +200,6 @@ export function useIssueDescriptionDraft({
     if (!editor) return;
     editor.commands.setContent({ type: "doc", content: draftParagraphs(text) });
   };
-
-  const startEditing = () => setEditing(true);
 
   return {
     editing,

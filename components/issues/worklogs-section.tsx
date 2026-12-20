@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate, todayISO } from "@/lib/format/date";
 import type { WorklogView } from "@/lib/issues/worklogs";
 
-function formatMinutes(minutes: number): string {
+export function formatMinutes(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (hours === 0) return `${rest}m`;
@@ -41,6 +41,7 @@ export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspace
   const [comment, setComment] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [minutesError, setMinutesError] = React.useState<string | null>(null);
+  const minutesRef = React.useRef<HTMLInputElement>(null);
   const [deletingEntry, setDeletingEntry] = React.useState<WorklogView | null>(null);
   const total = worklogs.reduce((sum, entry) => sum + entry.minutes, 0);
 
@@ -55,7 +56,8 @@ export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspace
         const fieldError = result.error.fields?.minutes;
         if (fieldError) {
           setMinutesError(fieldError);
-          setTimeout(() => document.getElementById("worklog-minutes")?.focus(), 0);
+          // The field is disabled while busy: wait for the re-render that enables it, then focus it.
+          window.requestAnimationFrame(() => minutesRef.current?.focus());
         } else {
           toast.error(result.error.message);
         }
@@ -161,13 +163,14 @@ export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspace
         </AlertDialogContent>
       </AlertDialog>
 
-      <div className="mt-2">
+      <div className={entries ? "mt-2" : undefined}>
         <WorklogForm
           issueKey={issueKey}
           minutes={minutes}
           startedOn={startedOn}
           comment={comment}
           minutesError={minutesError}
+          minutesRef={minutesRef}
           busy={busy}
           onMinutesChange={(value) => {
             setMinutes(value);

@@ -14,6 +14,11 @@ type CollapsibleSectionProps = {
   summary?: React.ReactNode;
   /** Open from the start, and opens itself the first time values appear. */
   hasValues?: boolean;
+  /**
+   * Opens a folded section each time this turns true (for example while files are being dropped on the page),
+   * even when the section already had values. It never closes the section.
+   */
+  openWhen?: boolean;
   defaultOpen?: boolean;
   /** The viewer may add here; an empty section with no add right is hidden entirely. */
   canEdit?: boolean;
@@ -38,6 +43,7 @@ export function CollapsibleSection({
   count,
   summary,
   hasValues = false,
+  openWhen = false,
   defaultOpen = false,
   canEdit = true,
   meta,
@@ -56,10 +62,12 @@ export function CollapsibleSection({
     [onOpenChange],
   );
   const hadValues = React.useRef(hasValues);
+  const hadOpenWhen = React.useRef(openWhen);
   React.useEffect(() => {
-    if (hasValues && !hadValues.current) setOpen(true);
+    if ((hasValues && !hadValues.current) || (openWhen && !hadOpenWhen.current)) setOpen(true);
     hadValues.current = hasValues;
-  }, [hasValues, setOpen]);
+    hadOpenWhen.current = openWhen;
+  }, [hasValues, openWhen, setOpen]);
 
   if (!hasValues && !canEdit) return null;
 
@@ -74,7 +82,10 @@ export function CollapsibleSection({
           >
             <ChevronRight
               aria-hidden="true"
-              className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
+              className={cn(
+                "size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none",
+                open && "rotate-90",
+              )}
             />
             {Icon ? <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /> : null}
             <span className="shrink-0 text-sm font-medium">{title}</span>
@@ -94,5 +105,5 @@ export function CollapsibleSection({
 
 /** The sections as one divided list - the compact details-block look. */
 export function CollapsibleSectionGroup({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("flex flex-col divide-y divide-border border-y border-border", className)}>{children}</div>;
+  return <div className={cn("flex flex-col divide-y divide-border border-y border-border empty:hidden", className)}>{children}</div>;
 }

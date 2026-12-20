@@ -29,6 +29,8 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
   const key = formatIssueKey(issue.projectKey, issue.number);
   const [childDialogOpen, setChildDialogOpen] = React.useState(false);
   const [childTitle, setChildTitle] = React.useState("");
+  // The link form searches only once its section has been opened, not on every page view.
+  const [linkedOpen, setLinkedOpen] = React.useState(issue.linked.length > 0);
 
   const children: ChildIssue[] = issue.children.map((child) => ({
     id: child.id,
@@ -62,21 +64,31 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
   }
   const linkedCount = groups.reduce((sum, group) => sum + group.issues.length, 0);
   const done = children.filter((child) => child.category === "done").length;
+  // Show by exception: open blockers stay visible in the folded header.
+  const openBlockers = (groups.find((group) => group.relation === "is blocked by")?.issues ?? []).filter(
+    (blocker) => blocker.category !== "done",
+  ).length;
 
   const createChild = async (title: string): Promise<boolean> => {
-    const result = await createIssueAction({
-      workspaceId,
-      projectKey: issue.projectKey,
-      title,
-      parentId: issue.id,
-      type: issue.typeParentRule === "none" ? "task" : "subtask",
-    });
-    if (!result.ok) {
-      toast.error(result.error.message);
+    try {
+      const result = await createIssueAction({
+        workspaceId,
+        projectKey: issue.projectKey,
+        title,
+        parentId: issue.id,
+        type: issue.typeParentRule === "none" ? "task" : "subtask",
+      });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return false;
+      }
+      refresh();
+      return true;
+    } catch {
+      // A network failure must say so and keep the typed title.
+      toast.error(terr("unexpected"));
       return false;
     }
-    refresh();
-    return true;
   };
 
   return (
@@ -103,7 +115,14 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
         />
       </CollapsibleSection>
 
-      <CollapsibleSection icon={Link2} title={t("linkedIssues")} count={linkedCount} hasValues={linkedCount > 0}>
+      <CollapsibleSection
+        icon={Link2}
+        title={t("linkedIssues")}
+        count={linkedCount}
+        meta={openBlockers > 0 ? t("blockedBy", { count: openBlockers }) : undefined}
+        hasValues={linkedCount > 0}
+        onOpenChange={setLinkedOpen}
+      >
         <LinkedIssues
           groups={groups}
           onOpen={(linked) => router.push(`/w/${ws}/issues/${formatIssueKey(linked.projectKey, linked.number)}`)}
@@ -123,6 +142,8 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
         />
         <div className="mt-2">
           <LinkIssueForm
+            enabled={linkedOpen}
+            exclude={(candidate) => candidate.id === issue.id}
             searchIssues={async (term) => {
               const result = await searchLinkableIssuesAction({ workspaceId, query: term });
               if (!result.ok) throw new Error(result.error.message);

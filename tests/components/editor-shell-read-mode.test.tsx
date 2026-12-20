@@ -36,6 +36,14 @@ describe("EditorShell read-only view", () => {
     expect(shell?.className).toMatch(/\bborder\b/);
   });
 
+  it("keeps the frame, toolbar and footer when a form locks its editor (variant=field)", async () => {
+    const { container } = render(withIntl(<EditorShell editable={false} variant="field" content={doc} />));
+    await screen.findByText(en.editor.footerHint);
+    const shell = container.querySelector('[data-slot="editor-shell"]');
+    expect(shell?.hasAttribute("data-framed")).toBe(true);
+    expect(shell?.className).toMatch(/\bborder\b/);
+  });
+
   it("shows the empty prompt only when read-only and empty", async () => {
     const prompt = <span>Add a description…</span>;
     const empty = { type: "doc", content: [{ type: "paragraph" }] };

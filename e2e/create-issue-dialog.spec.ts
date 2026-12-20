@@ -36,6 +36,11 @@ for (const size of [
     expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(size.height + 1);
     await expect(create).toBeInViewport();
+    // On a phone the dialog is a bottom sheet that spans the full width (not a left-aligned, narrower box).
+    if (size.width < 640) {
+      expect(box?.x ?? -1).toBeLessThanOrEqual(1);
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(size.width - 1);
+    }
 
     // The body is the scroller: it has more content than room, and it really scrolls.
     const before = await body.evaluate((element) => ({ client: element.clientHeight, scroll: element.scrollHeight }));

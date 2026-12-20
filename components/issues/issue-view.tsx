@@ -24,7 +24,7 @@ import type { MentionMember } from "@/components/issues/mention-popover";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers/types";
 import { useIssueDescriptionDraft } from "@/components/issues/use-issue-description-draft";
 import { useIssueFileDrop } from "@/components/issues/use-issue-file-drop";
-import { WorklogsSection } from "@/components/issues/worklogs-section";
+import { formatMinutes, WorklogsSection } from "@/components/issues/worklogs-section";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/types";
@@ -266,6 +266,9 @@ export function IssueView({
               icon={CheckSquare}
               title={ts("title")}
               count={issue.checklist.length}
+              meta={
+                issue.checklist.length > 0 ? `${issue.checklist.filter((item) => item.done).length}/${issue.checklist.length}` : undefined
+              }
               hasValues={issue.checklist.length > 0}
               canEdit={canEditChecklist}
               onOpenChange={setChecklistOpen}
@@ -275,7 +278,7 @@ export function IssueView({
                 issueKey={key}
                 items={issue.checklist}
                 canEdit={canEditChecklist}
-                revealed={checklistOpen}
+                focusAdd={checklistOpen}
               />
             </CollapsibleSection>
             <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
@@ -284,10 +287,17 @@ export function IssueView({
               title={t("attachments")}
               count={attachments.length}
               hasValues={attachments.length > 0 || uploads.items.length > 0}
+              openWhen={uploads.items.length > 0}
             >
               <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
             </CollapsibleSection>
-            <CollapsibleSection icon={Clock} title={t("timeTracking")} count={worklogs.length} hasValues={worklogs.length > 0}>
+            <CollapsibleSection
+              icon={Clock}
+              title={t("timeTracking")}
+              count={worklogs.length}
+              meta={worklogs.length > 0 ? formatMinutes(worklogs.reduce((sum, entry) => sum + entry.minutes, 0)) : undefined}
+              hasValues={worklogs.length > 0}
+            >
               <WorklogsSection workspaceId={workspaceId} issueKey={key} worklogs={worklogs} />
             </CollapsibleSection>
           </CollapsibleSectionGroup>

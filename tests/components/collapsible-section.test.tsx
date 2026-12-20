@@ -53,6 +53,57 @@ describe("CollapsibleSection", () => {
     expect(screen.getByRole("button", { name: /Time tracking/ }).getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("opens a folded section that already has values when openWhen turns true, and never closes it", () => {
+    const { rerender } = render(
+      <CollapsibleSection title="Attachments" hasValues defaultOpen={false} openWhen={false}>
+        <p>files</p>
+      </CollapsibleSection>,
+    );
+    const header = screen.getByRole("button", { name: /Attachments/ });
+    fireEvent.click(header); // open at start (it has values): fold it by hand
+    expect(header.getAttribute("aria-expanded")).toBe("false");
+    rerender(
+      <CollapsibleSection title="Attachments" hasValues openWhen>
+        <p>files</p>
+      </CollapsibleSection>,
+    );
+    expect(header.getAttribute("aria-expanded")).toBe("true");
+    rerender(
+      <CollapsibleSection title="Attachments" hasValues openWhen={false}>
+        <p>files</p>
+      </CollapsibleSection>,
+    );
+    expect(header.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("reports automatic opens through onOpenChange", () => {
+    const seen: boolean[] = [];
+    const { rerender } = render(
+      <CollapsibleSection title="Checklist" onOpenChange={(open) => seen.push(open)}>
+        <p>items</p>
+      </CollapsibleSection>,
+    );
+    rerender(
+      <CollapsibleSection title="Checklist" hasValues onOpenChange={(open) => seen.push(open)}>
+        <p>items</p>
+      </CollapsibleSection>,
+    );
+    expect(seen).toEqual([true]);
+  });
+
+  it("hides the group's rules when every section in it is hidden", () => {
+    const { container } = render(
+      <CollapsibleSectionGroup>
+        <CollapsibleSection title="One" canEdit={false}>
+          <p>1</p>
+        </CollapsibleSection>
+      </CollapsibleSectionGroup>,
+    );
+    const group = container.firstElementChild as HTMLElement;
+    expect(group.children).toHaveLength(0);
+    expect(group.className).toContain("empty:hidden");
+  });
+
   it("folds by hand without losing typed text", () => {
     render(
       <CollapsibleSection title="Checklist" hasValues>

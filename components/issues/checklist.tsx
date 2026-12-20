@@ -28,7 +28,7 @@ type ChecklistProps = {
   onRemove?: (id: string) => void;
   onMove?: (id: string, direction: "up" | "down") => void;
   disabled?: boolean;
-  /** Focus the add field on mount (the section was just revealed from the Add menu). */
+  /** Focus the add field when this turns true (the person just opened the empty section). */
   focusAdd?: boolean;
   className?: string;
 };

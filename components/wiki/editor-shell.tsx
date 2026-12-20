@@ -23,8 +23,14 @@ export type EditorShellProps = {
   /** TipTap takes the stored document JSON directly — HTML round-trips lose marks. */
   content?: string | EditorJson;
   placeholder?: string;
-  /** `false` renders the read-only view: no toolbar, no typing, links still clickable. */
+  /** `false` renders the read-only view: no typing, links still clickable. Unless `variant` says otherwise, that view is plain content with no box. */
   editable?: boolean;
+  /**
+   * `plain` is content on the page (no box, toolbar or footer); `field` is the bordered editor chrome.
+   * Defaults to `field` while editable and `plain` while read-only. A form that locks its editor while
+   * it submits passes `field`, so the box does not collapse for the moment it is disabled.
+   */
+  variant?: "plain" | "field";
   onChange?: (html: string) => void;
   onReady?: (editor: Editor) => void;
   /** Ctrl/Cmd+Enter. Wired to the issue page's Save. */
@@ -63,6 +69,7 @@ export function EditorShell({
   content,
   placeholder,
   editable = true,
+  variant,
   onChange,
   onReady,
   onSave,
@@ -78,6 +85,7 @@ export function EditorShell({
 }: EditorShellProps) {
   const t = useTranslations("ai");
   const te = useTranslations("editor");
+  const framed = (variant ?? (editable ? "field" : "plain")) === "field";
   const resolved = resolveCapabilities({
     ...capabilities,
     upload: capabilities?.upload ?? Boolean(onUploadImage),
@@ -134,7 +142,7 @@ export function EditorShell({
         data-slot="editor-shell"
         className={cn(
           "flex items-center gap-2 text-sm text-muted-foreground",
-          editable ? "rounded-lg border border-border bg-card p-4" : "py-2",
+          framed ? "rounded-lg border border-border bg-card p-4" : "py-2",
           className,
         )}
       >
@@ -149,9 +157,10 @@ export function EditorShell({
     <div
       data-slot="editor-shell"
       data-editable={editable || undefined}
-      className={cn("flex flex-col", editable && "rounded-lg border border-border bg-card", className)}
+      data-framed={framed || undefined}
+      className={cn("flex flex-col", framed && "rounded-lg border border-border bg-card", className)}
     >
-      {editable ? (
+      {framed ? (
         <EditorToolbar
           editor={editor}
           capabilities={resolved}
@@ -169,8 +178,9 @@ export function EditorShell({
         editor={editor}
         aria-label={te("contentAria")}
         onClick={(event) => {
-          // Read-only mode does not handle clicks, so follow links ourselves.
-          if (editable) return;
+          // A framed editor is a form field (even while locked): never navigate away from it. Plain read-only
+          // content does not handle clicks, so follow links ourselves.
+          if (framed) return;
           const anchor = (event.target as HTMLElement).closest("a");
           const href = anchor?.getAttribute("href");
           if (!href) return;
@@ -178,14 +188,17 @@ export function EditorShell({
           if (/^https?:\/\//i.test(href)) window.open(href, "_blank", "noopener");
           else window.location.assign(href);
         }}
-        className={cn("wiki-prose", editable && "px-4 py-3", showFallback && "hidden")}
+        className={cn("wiki-prose", framed && "px-4 py-3", showFallback && "hidden")}
       />
-      {editable ? <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{te("footerHint")}</div> : null}
-      <EditorBubbleMenu
-        editor={editor}
-        labels={{ bold: te("boldSelection"), italic: te("italicSelection"), link: te("linkSelection") }}
-        onLink={() => setShowLink(true)}
-      />
+      {framed ? <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{te("footerHint")}</div> : null}
+      {/* Selecting text to copy it in the read view must not offer formatting. */}
+      {editable ? (
+        <EditorBubbleMenu
+          editor={editor}
+          labels={{ bold: te("boldSelection"), italic: te("italicSelection"), link: te("linkSelection") }}
+          onLink={() => setShowLink(true)}
+        />
+      ) : null}
     </div>
   );
 }
