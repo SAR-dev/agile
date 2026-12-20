@@ -1,6 +1,6 @@
 # Agile (`develop`): UI problems, root causes and fix plan
 
-**Status:** steps 1-7 implemented; 8a, 9 and 10 remain.
+**Status:** steps 1-8 implemented; 9 and 10 remain.
 
 Branch investigated: `develop` @ `2bcce94e`.
 Scope: issue details, wiki page details, the create-issue modal, and the comment editor.
@@ -251,6 +251,8 @@ The wiki rows already use `PageMetaRow`. Either wrap it (`CollapsibleSection` re
 - the disabled Comment button now uses muted tokens.
 
 So step 8a below is to re-check the composer on a build of `develop` at 390px before changing anything. Only the items that still hold in `develop` are listed as problems.
+
+**Step 8a result (checked against the code on `develop`; no browser was available).** Already fixed on `develop`: the one-line editor, the missing avatar column, muted disabled button, and the formatting row is already a single `flex-nowrap overflow-x-auto` strip, so only its position (below the text) and a fade edge were left. Problems 1 to 5 below all still held. **Step 8b** fixes them: `CommentComposerActions` and `useFocusWithin` in `components/comments/`, the formatting row and link form above the text, `useComposerShortcut` for `M` (it marks its scope with `data-composer-shortcut`, which reveals the composer's resting "M to comment" hint), and the new strings. Still to confirm by eye at 390px in English and Japanese before closing the item.
 
 **What still looks weak on `develop` (from the code)**
 

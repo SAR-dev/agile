@@ -555,6 +555,7 @@
       "items": {
         "showShortcuts": "Show keyboard shortcuts",
         "editPage": "Edit page or description",
+        "comment": "Comment on the issue or page",
         "closeDialog": "Close dialog or palette",
         "pickUpCard": "Pick up or drop a card",
         "moveCard": "Move the picked-up card",
@@ -1908,6 +1909,7 @@
     "attachFiles": "Attach files",
     "attachFile": "Attach a file",
     "submitHint": "<kbd>⌘</kbd><kbd>↵</kbd> to submit",
+    "commentShortcutHint": "<kbd>M</kbd> to comment",
     "commentAdded": "Comment added",
     "replyAdded": "Reply added",
     "commentUpdated": "Comment updated",

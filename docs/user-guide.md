@@ -113,7 +113,7 @@ and Wiki.
 
 Useful keys: `C` create an issue, `/` or `⌘K` search, `G O` overview, `G B` board, `G I`
 issues, `G W` wiki, `G H` home, `G D` home (dashboard alias), `G E` epics, `G S` sprints,
-`G R` roadmap, `G N` notifications, `E` edit the description, `?` list
+`G R` roadmap, `G N` notifications, `E` edit the description, `M` write a comment, `?` list
 shortcuts, `Esc` close a dialog or panel. Shortcuts are ignored while you are
 typing in a text field or editor — inside the wiki editor, `/` opens the block
 menu instead of search.
@@ -143,7 +143,12 @@ menu instead of search.
   failed uploads can be retried or cancelled. Image attachments have a
   preview and a delete button.
 - **Comments** support one level of replies, `@mentions`, reactions and
-  attached files, with light formatting (bold, italic, links, lists, quotes, code) and inline images. `Ctrl/⌘+Enter` submits. Mentions notify the mentioned person
+  attached files, with light formatting (bold, italic, links, lists, quotes, code) and inline images. `Ctrl/⌘+Enter` submits.
+  The comment box rests as one quiet line; click it (or press `M` anywhere
+  outside a text field) and its tools appear: `@`, attach, formatting, **Cancel**
+  and **Comment**. The formatting toggle opens one row of buttons above the text
+  (it scrolls sideways on a phone). `Esc` leaves an empty box; a draft is kept
+  while you click elsewhere. Mentions notify the mentioned person
   and add them as a watcher. The newest threads come first (20 at a time —
   use **Show older comments** for the rest); long threads start collapsed to
   their latest replies with a **View all replies** expander, then **Show older

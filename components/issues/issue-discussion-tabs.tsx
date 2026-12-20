@@ -1,6 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import * as React from "react";
+import { useComposerShortcut } from "@/components/comments/use-composer-shortcut";
 import { type ActivityEvent, ActivityLog } from "@/components/issues/activity-log";
 import { CommentThread } from "@/components/issues/comment-thread";
 import type { MentionMember } from "@/components/issues/mention-popover";
@@ -36,8 +38,12 @@ export function IssueDiscussionTabs({
   events: ActivityEvent[];
 }) {
   const t = useTranslations("issues");
+  const [tab, setTab] = React.useState("comments");
+  const scopeRef = React.useRef<HTMLDivElement>(null);
+  // `M` jumps to the comment box, switching back from Activity first.
+  useComposerShortcut(scopeRef, () => setTab("comments"));
   return (
-    <Tabs defaultValue="comments">
+    <Tabs ref={scopeRef} value={tab} onValueChange={setTab}>
       <TabsList>
         <TabsTrigger value="comments">{t("comments")}</TabsTrigger>
         <TabsTrigger value="activity">{t("activity")}</TabsTrigger>

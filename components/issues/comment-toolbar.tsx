@@ -92,9 +92,11 @@ export function CommentToolbar({ editor, disabled, onLinkToggle }: { editor: Edi
     buttons[next]?.focus();
   };
 
+  // One row that never wraps: on a phone it scrolls sideways. The right padding sits under the
+  // fade, so at the end of the scroll the last button is fully visible.
   return (
     <div
-      className="flex flex-nowrap items-center gap-0.5 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex flex-nowrap items-center gap-0.5 overflow-x-auto pr-6 pl-1 [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       role="toolbar"
       aria-label={t("formatting")}
       onKeyDown={moveFocus}

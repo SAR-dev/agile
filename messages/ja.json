@@ -555,6 +555,7 @@
       "items": {
         "showShortcuts": "キーボードショートカットを表示",
         "editPage": "ページまたは説明を編集",
+        "comment": "コメントを書く",
         "closeDialog": "ダイアログまたはパレットを閉じる",
         "pickUpCard": "カードを持ち上げる／下ろす",
         "moveCard": "持ち上げたカードを移動",
@@ -1908,6 +1909,7 @@
     "attachFiles": "ファイルを添付",
     "attachFile": "ファイルを添付",
     "submitHint": "<kbd>⌘</kbd><kbd>↵</kbd> で送信",
+    "commentShortcutHint": "<kbd>M</kbd> でコメント",
     "commentAdded": "コメントを追加しました",
     "replyAdded": "返信を追加しました",
     "commentUpdated": "コメントを更新しました",

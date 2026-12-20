@@ -1,21 +1,22 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import { AtSign, Paperclip, Type, X } from "lucide-react";
+import { AtSign, Paperclip, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { CommentComposerFrame } from "@/components/comments/comment-composer-frame";
+import { CommentComposerActions } from "@/components/comments/comment-composer-actions";
+import { CommentComposerFrame, useFocusWithin } from "@/components/comments/comment-composer-frame";
 import { CommentEditor, type MentionRange } from "@/components/issues/comment-editor";
-import { InlineError, ToolButton } from "@/components/issues/comment-primitives";
+import { InlineError } from "@/components/issues/comment-primitives";
 import { type MentionMember, MentionPopover } from "@/components/issues/mention-popover";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
-import { Spinner } from "@/components/ui/spinner";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
 import { uploadFile } from "@/lib/attachments/upload-client";
 import { hasCommentContent, plainTextFromCommentJson } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";
+import { cn } from "@/lib/utils";
 
 const EMPTY_DOC: EditorJson = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -68,13 +69,19 @@ export function WikiCommentComposer({
   const [mentionRange, setMentionRange] = React.useState<MentionRange | null>(null);
   const [files, setFiles] = React.useState<{ id: number; file: File }[]>([]);
   const [toolbarOpen, setToolbarOpen] = React.useState(false);
+  const { focused, focusProps, clearFocus } = useFocusWithin();
   const nextFileId = React.useRef(0);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const validateFile = useValidateFile();
   const editorRef = React.useRef<Editor | null>(null);
   const searchIssues = useIssueSearch(workspaceId);
   const bodyLength = plainTextFromCommentJson(doc).trim().length;
-  const canCancel = Boolean(onCancel) || hasCommentContent(doc) || files.length > 0;
+  const pristine = !hasCommentContent(doc) && files.length === 0;
+  // A resting composer is one quiet line. Replies and edits (they have onCancel) are opened on purpose, so they keep their buttons.
+  const showActions = Boolean(onCancel) || focused || !pristine || toolbarOpen || mentionOpen || sending || Boolean(error);
+  // Escape leaves an untouched main composer; with a draft it does nothing, so a draft is never lost by accident.
+  const leaveComposer = () => editorRef.current?.commands.blur();
+  const onEscape = compact ? onCancel : pristine ? leaveComposer : undefined;
 
   const insertMention = (member: MentionMember) => {
     // The backend resolves mention tokens by member email (or a single-word name).
@@ -92,6 +99,7 @@ export function WikiCommentComposer({
     setDoc(EMPTY_DOC);
     setFiles([]);
     setResetNonce((count) => count + 1);
+    clearFocus();
   };
 
   const addFiles = (picked: File[]) => {
@@ -113,6 +121,7 @@ export function WikiCommentComposer({
     reset();
     setError(null);
     setMentionOpen(false);
+    setToolbarOpen(false);
     onCancel?.();
   };
 
@@ -151,7 +160,7 @@ export function WikiCommentComposer({
   };
 
   return (
-    <CommentComposerFrame compact={compact} className={className}>
+    <CommentComposerFrame compact={compact} className={cn("relative", className)} {...focusProps}>
       <CommentEditor
         key={resetNonce}
         initialDoc={doc}
@@ -161,7 +170,7 @@ export function WikiCommentComposer({
         disabled={sending}
         autoFocus={autoFocus}
         showToolbar={toolbarOpen}
-        onEscape={compact ? onCancel : undefined}
+        onEscape={onEscape}
         onSearchIssues={searchIssues}
         onDocChange={(next) => {
           setDoc(next);
@@ -177,6 +186,15 @@ export function WikiCommentComposer({
         }}
         onSubmitShortcut={() => void submit()}
       />
+      {!compact && !showActions ? (
+        // Visible only where the page listens for M (the hook marks its scope) and there is room for it.
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-3 hidden items-center gap-1 text-xs text-muted-foreground sm:[[data-composer-shortcut]_&]:flex"
+        >
+          {t.rich("commentShortcutHint", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}
+        </span>
+      ) : null}
       <InlineError message={error} />
       {files.length > 0 ? (
         <ul aria-label={t("filesToAttach")} className="flex flex-wrap gap-1">
@@ -205,69 +223,43 @@ export function WikiCommentComposer({
           }}
         />
       ) : null}
-      <div className="flex items-center gap-1">
-        <MentionPopover
-          members={members}
-          open={mentionOpen}
-          onOpenChange={setMentionOpen}
-          query={mentionQuery}
-          onQueryChange={setMentionQuery}
-          onSelect={insertMention}
-        >
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="max-md:size-10"
-            disabled={sending}
-            aria-label={t("mentionSomeone")}
-          >
-            <AtSign className="size-4" />
-          </Button>
-        </MentionPopover>
-        {canAttach ? (
-          <ToolButton label={t("attachFile")} icon={Paperclip} disabled={sending} onClick={() => fileInputRef.current?.click()} />
-        ) : null}
-        <ToolButton
-          label={t("formatting")}
-          icon={Type}
-          active={toolbarOpen}
-          disabled={sending}
-          onClick={() => setToolbarOpen((open) => !open)}
+      {showActions ? (
+        <CommentComposerActions
+          mention={
+            <MentionPopover
+              members={members}
+              open={mentionOpen}
+              onOpenChange={setMentionOpen}
+              query={mentionQuery}
+              onQueryChange={setMentionQuery}
+              onSelect={insertMention}
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="max-md:size-10"
+                disabled={sending}
+                aria-label={t("mentionSomeone")}
+              >
+                <AtSign className="size-4" />
+              </Button>
+            </MentionPopover>
+          }
+          onAttach={canAttach ? () => fileInputRef.current?.click() : undefined}
+          toolbarOpen={toolbarOpen}
+          onToggleToolbar={() => setToolbarOpen((open) => !open)}
+          compact={compact}
+          sending={sending}
+          length={bodyLength}
+          counterFrom={9000}
+          counterMax={10000}
+          onCancel={cancel}
+          onSubmit={() => void submit()}
+          submitLabel={submitLabel}
+          canSubmit={hasCommentContent(doc)}
         />
-        {!compact ? (
-          <span className="ml-1 hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
-            {t.rich("submitHint", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}
-          </span>
-        ) : null}
-        <div className="flex-1" />
-        {bodyLength > 9000 ? (
-          <span className={bodyLength > 10000 ? "text-xs tabular-nums text-destructive" : "text-xs tabular-nums text-muted-foreground"}>
-            {bodyLength}/10000
-          </span>
-        ) : null}
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          disabled={sending}
-          onClick={cancel}
-          className={canCancel ? "max-md:h-10" : "hidden"}
-        >
-          {t("cancel")}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          disabled={!hasCommentContent(doc) || sending}
-          aria-busy={sending || undefined}
-          onClick={() => void submit()}
-          className="max-md:h-10 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-        >
-          {sending ? <Spinner className="size-3.5" /> : null}
-          {submitLabel}
-        </Button>
-      </div>
+      ) : null}
     </CommentComposerFrame>
   );
 }

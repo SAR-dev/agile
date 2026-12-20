@@ -29,7 +29,7 @@ type CommentEditorProps = {
   onReady?: (editor: Editor | null) => void;
   /** Enter (compact replies) or Cmd/Ctrl+Enter submits. */
   onSubmitShortcut: () => void;
-  /** Show the formatting row (the composer's Aa toggle drives it). */
+  /** Show the formatting row above the text (the composer's Aa toggle drives it). */
   showToolbar?: boolean;
   /** Escape outside the link form (compact composers use it to cancel). */
   onEscape?: () => void;
@@ -190,7 +190,6 @@ export function CommentEditor({
 
   return (
     <div className={cn("flex flex-col gap-1", disabled && "opacity-60")}>
-      <EditorContent editor={editor} />
       {showToolbar ? (
         <CommentToolbar
           editor={editor}
@@ -233,6 +232,7 @@ export function CommentEditor({
           </Button>
         </form>
       ) : null}
+      <EditorContent editor={editor} />
       <EditorBubbleMenu
         editor={editor}
         labels={{

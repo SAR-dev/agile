@@ -1,16 +1,16 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import { AtSign, Paperclip, Type, X } from "lucide-react";
+import { AtSign, Paperclip, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
 import { createCommentAction } from "@/app/actions/comments";
-import { CommentComposerFrame } from "@/components/comments/comment-composer-frame";
+import { CommentComposerActions } from "@/components/comments/comment-composer-actions";
+import { CommentComposerFrame, useFocusWithin } from "@/components/comments/comment-composer-frame";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
-import { Spinner } from "@/components/ui/spinner";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import { useIssueSearch } from "@/components/wiki/editor/use-issue-search";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
@@ -19,8 +19,9 @@ import { hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson }
 import { commentDataFrom } from "@/lib/comments/to-data";
 import type { CommentData } from "@/lib/comments/types";
 import type { EditorJson } from "@/lib/editor/validate-content";
+import { cn } from "@/lib/utils";
 import { CommentEditor, type MentionRange } from "./comment-editor";
-import { CHIP, InlineError, ToolButton } from "./comment-primitives";
+import { CHIP, InlineError } from "./comment-primitives";
 import { type MentionMember, MentionPopover } from "./mention-popover";
 
 type CommentComposerProps = {
@@ -79,6 +80,7 @@ function CommentComposer({
   const [sending, setSending] = React.useState(false);
   const [files, setFiles] = React.useState<PendingFile[]>([]);
   const [toolbarOpen, setToolbarOpen] = React.useState(false);
+  const { focused, focusProps, clearFocus } = useFocusWithin();
   // A retry after a partial failure must not upload the files that already succeeded.
   const uploadedRef = React.useRef(new Map<number, string>());
   // Set when the comment was created but linking its attachments failed:
@@ -161,6 +163,8 @@ function CommentComposer({
     createdNodeRef.current = null;
     setError(null);
     setMentionOpen(false);
+    setToolbarOpen(false);
+    clearFocus();
     onCancel?.();
   };
   const submit = async () => {
@@ -177,6 +181,7 @@ function CommentComposer({
       onSubmit?.(body);
       setDoc({ type: "doc", content: [{ type: "paragraph" }] });
       setResetNonce((count) => count + 1);
+      clearFocus();
       return;
     }
     setSending(true);
@@ -244,6 +249,7 @@ function CommentComposer({
       setResetNonce((count) => count + 1);
       setFiles([]);
       uploadedRef.current.clear();
+      clearFocus();
       if (createdNode) onSuccess?.(commentDataFrom(createdNode, ""));
       toast.success(parentId ? t("replyAdded") : t("commentAdded"));
     } finally {
@@ -253,9 +259,14 @@ function CommentComposer({
     }
   };
   const bodyLength = plainTextFromCommentJson(doc).trim().length;
-  const canCancel = Boolean(onCancel) || hasCommentContent(doc) || files.length > 0;
+  const pristine = !hasCommentContent(doc) && files.length === 0;
+  // A resting composer is one quiet line. Replies and edits (they have onCancel) are opened on purpose, so they keep their buttons.
+  const showActions = Boolean(onCancel) || focused || !pristine || toolbarOpen || mentionOpen || sending || Boolean(error);
+  // Escape leaves an untouched main composer; with a draft it does nothing, so a draft is never lost by accident.
+  const leaveComposer = () => editorRef.current?.commands.blur();
+  const onEscape = compact ? onCancel : pristine ? leaveComposer : undefined;
   return (
-    <CommentComposerFrame compact={compact} className={className}>
+    <CommentComposerFrame compact={compact} className={cn("relative", className)} {...focusProps}>
       <CommentEditor
         key={resetNonce}
         placeholder={placeholderText}
@@ -265,7 +276,7 @@ function CommentComposer({
         disabled={sending}
         autoFocus={autoFocus}
         showToolbar={toolbarOpen}
-        onEscape={compact ? onCancel : undefined}
+        onEscape={onEscape}
         onDocChange={handleDocChange}
         onMentionChange={(query, range) => {
           setMentionOpen(query !== null);
@@ -278,6 +289,15 @@ function CommentComposer({
         onSubmitShortcut={() => void submit()}
         onUploadImage={uploadCommentImage}
       />
+      {!compact && !showActions ? (
+        // Visible only where the page listens for M (the hook marks its scope) and there is room for it.
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-3 hidden items-center gap-1 text-xs text-muted-foreground sm:[[data-composer-shortcut]_&]:flex"
+        >
+          {t.rich("commentShortcutHint", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}
+        </span>
+      ) : null}
       <InlineError message={error} />
       {files.length > 0 ? (
         <ul aria-label={t("filesToAttach")} className="flex flex-wrap gap-1">
@@ -304,67 +324,43 @@ function CommentComposer({
           event.target.value = "";
         }}
       />
-      <div className="flex items-center gap-1">
-        <MentionPopover
-          members={members}
-          open={mentionOpen}
-          onOpenChange={setMentionOpen}
-          query={mentionQuery}
-          onQueryChange={setMentionQuery}
-          onSelect={insertMention}
-        >
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="max-md:size-10"
-            disabled={sending}
-            aria-label={t("mentionSomeone")}
-          >
-            <AtSign className="size-4" />
-          </Button>
-        </MentionPopover>
-        <ToolButton label={t("attachFile")} icon={Paperclip} disabled={sending} onClick={() => fileInputRef.current?.click()} />
-        <ToolButton
-          label={t("formatting")}
-          icon={Type}
-          active={toolbarOpen}
-          disabled={sending}
-          onClick={() => setToolbarOpen((open) => !open)}
+      {showActions ? (
+        <CommentComposerActions
+          mention={
+            <MentionPopover
+              members={members}
+              open={mentionOpen}
+              onOpenChange={setMentionOpen}
+              query={mentionQuery}
+              onQueryChange={setMentionQuery}
+              onSelect={insertMention}
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="max-md:size-10"
+                disabled={sending}
+                aria-label={t("mentionSomeone")}
+              >
+                <AtSign className="size-4" />
+              </Button>
+            </MentionPopover>
+          }
+          onAttach={() => fileInputRef.current?.click()}
+          toolbarOpen={toolbarOpen}
+          onToggleToolbar={() => setToolbarOpen((open) => !open)}
+          compact={compact}
+          sending={sending}
+          length={bodyLength}
+          counterFrom={4500}
+          counterMax={5000}
+          onCancel={cancel}
+          onSubmit={() => void submit()}
+          submitLabel={parentId ? t("reply") : t("comment")}
+          canSubmit={hasCommentContent(doc)}
         />
-        {!compact ? (
-          <span className="ml-1 hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
-            {t.rich("submitHint", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}
-          </span>
-        ) : null}
-        <div className="flex-1" />
-        {bodyLength > 4500 ? (
-          <span className={bodyLength > 5000 ? "text-xs tabular-nums text-destructive" : "text-xs tabular-nums text-muted-foreground"}>
-            {bodyLength}/5000
-          </span>
-        ) : null}
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          disabled={sending}
-          onClick={cancel}
-          className={canCancel ? "max-md:h-10" : "hidden"}
-        >
-          {t("cancel")}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          disabled={!hasCommentContent(doc) || sending}
-          aria-busy={sending || undefined}
-          onClick={() => void submit()}
-          className="max-md:h-10 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-        >
-          {sending ? <Spinner className="size-3.5" /> : null}
-          {parentId ? t("reply") : t("comment")}
-        </Button>
-      </div>
+      ) : null}
     </CommentComposerFrame>
   );
 }

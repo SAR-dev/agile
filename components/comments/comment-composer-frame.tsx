@@ -9,6 +9,23 @@ export const COMPOSER_FRAME =
 export const COMPOSER_PLAIN_FIELD = "border-0 bg-transparent px-1 py-0.5 shadow-none focus-visible:border-0 focus-visible:ring-0";
 
 /**
+ * Tracks whether focus is anywhere inside the composer (editor, toolbar, link field, buttons).
+ * Spread `focusProps` on the frame. Used to keep a resting composer to one quiet line and show
+ * its action row only while it is in use. A blur that moves to another element inside the frame
+ * does not count; `clearFocus` is for resets that remount the editor without a blur event.
+ */
+export function useFocusWithin() {
+  const [focused, setFocused] = React.useState(false);
+  const onFocus = React.useCallback(() => setFocused(true), []);
+  const onBlur = React.useCallback((event: React.FocusEvent<HTMLElement>) => {
+    if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+    setFocused(false);
+  }, []);
+  const clearFocus = React.useCallback(() => setFocused(false), []);
+  return { focused, focusProps: { onFocus, onBlur }, clearFocus };
+}
+
+/**
  * The composer shell. Clicking its padding (not a control) focuses the editor,
  * so the whole field reads as one tappable input.
  */
