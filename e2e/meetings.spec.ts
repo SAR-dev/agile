@@ -12,8 +12,8 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   const itemLabel = `Follow up ${stamp}`;
 
   await gotoReady(page, "/w/demo/meetings");
-  // "New meeting" is a link to its own page, not a dialog.
-  await page.getByRole("link", { name: "New meeting" }).click();
+  // "New meeting" is a link to its own page, not a dialog. An empty list repeats it in the empty state.
+  await page.getByRole("link", { name: "New meeting" }).first().click();
   await expect(page).toHaveURL(/\/w\/demo\/meetings\/new$/);
   const form = page.locator('[data-slot="meeting-form"]');
   await expect(form).toBeVisible();
@@ -67,6 +67,8 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   await page.getByRole("button", { name: "Add item" }).click();
   const row = page.locator('[data-slot="action-item-row"]', { hasText: itemLabel });
   await expect(row).toBeVisible();
+  // An untagged meeting asks which project the issue goes to before the button enables.
+  await page.locator("#action-item-project").selectOption("DEMO");
   await row.getByRole("button", { name: "Create issue" }).click();
   await expect(page.getByText("Issue created")).toBeVisible();
   await expect(row.getByText("Created")).toBeVisible();
@@ -148,8 +150,9 @@ test("meetings: the calendar shows a meeting on its day and filters by title", a
   await expect(page).toHaveURL(/view=agenda/);
   await expect(page.locator('[data-slot="agenda-calendar"]').getByText(title)).toBeVisible();
 
-  // A search that matches nothing empties the month.
-  await page.getByPlaceholder("Search meetings").fill(`no-such-meeting-${Date.now()}`);
-  await page.getByPlaceholder("Search meetings").press("Enter");
+  // A search that matches nothing empties the month. Scope it: the cached list page stays in the DOM.
+  const search = page.locator('[data-slot="meetings-calendar-filters"]').getByPlaceholder("Search meetings");
+  await search.fill(`no-such-meeting-${Date.now()}`);
+  await search.press("Enter");
   await expect(page.getByText("No meetings this month.")).toBeVisible();
 });
