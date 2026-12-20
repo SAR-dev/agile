@@ -124,6 +124,7 @@ describe("railItems", () => {
     expect(ids.indexOf("wiki")).toBe(ids.indexOf("reports") + 1);
     expect(railItems(t, workspace, "reports", false).find((item) => item.active)?.id).toBe("reports");
     expect(railItems(t, workspace, "meetings", false).find((item) => item.active)?.id).toBe("meetings");
+    expect(railItems(t, workspace, "meetings", false).find((item) => item.id === "meetings")?.href).toBe("/w/acme/meetings/calendar");
   });
 
   it("shows the unread dot only on notifications", () => {

@@ -139,8 +139,8 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
       icon: FolderKanban,
       active: isProjectSection(section) || section === "projects",
     },
-    // Meetings are workspace-level: their own rail item, no sidebar.
-    { id: "meetings", label: t("meetings"), href: `${base}/meetings`, icon: Users, active: section === "meetings" },
+    // Meetings are workspace-level: their own rail item, no sidebar. The rail opens the calendar by default.
+    { id: "meetings", label: t("meetings"), href: `${base}/meetings/calendar`, icon: Users, active: section === "meetings" },
     { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
     { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
     {
