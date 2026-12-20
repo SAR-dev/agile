@@ -26,7 +26,11 @@ type CollapsibleSectionProps = {
   meta?: React.ReactNode;
   /** Notified whenever the section opens or folds (including the automatic open). */
   onOpenChange?: (open: boolean) => void;
-  children: React.ReactNode;
+  /**
+   * The body. A function receives the current open state, so a body that is kept mounted while folded
+   * can hold back work (a first search, a fetch) until the person actually opens the section.
+   */
+  children: React.ReactNode | ((open: boolean) => React.ReactNode);
   className?: string;
   bodyClassName?: string;
 };
@@ -96,7 +100,7 @@ export function CollapsibleSection({
           </button>
         </Collapsible.Trigger>
         <Collapsible.Content id={bodyId} forceMount hidden={!open} className={cn("min-w-0 px-1 pt-1 pb-3", bodyClassName)}>
-          {children}
+          {typeof children === "function" ? children(open) : children}
         </Collapsible.Content>
       </div>
     </Collapsible.Root>

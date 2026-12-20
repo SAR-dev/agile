@@ -121,6 +121,8 @@ export function PageViewClient(props: PageViewClientProps) {
     currentUserId,
   } = props;
   const router = useRouter();
+  // Labels, related issues and attachments are edited here; an archived page is read-only until it is restored.
+  const canEditPage = canEdit && !archived;
   const t = useTranslations("wikiPage");
   const ti = useTranslations("issues");
   const terr = useTranslations("errors");
@@ -130,8 +132,13 @@ export function PageViewClient(props: PageViewClientProps) {
   const [fullWidth, setFullWidth] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [linkingIssue, setLinkingIssue] = React.useState(false);
+  // `router.refresh()` inside a transition: `refreshing` stays true until the refreshed page has arrived.
+  const [refreshing, startRefresh] = React.useTransition();
+  // Labels live here (not only inside `PageLabels`) so the section header's count and folded preview stay current.
+  const [labelList, setLabelList] = React.useState(labels);
+  React.useEffect(() => setLabelList(labels), [labels]);
   const linkIssue = async (chip: { projectKey: string; number: number }) => {
-    if (linkingIssue) return;
+    if (linkingIssue || refreshing) return;
     setLinkingIssue(true);
     try {
       const result = await linkIssueToPageAction({
@@ -145,7 +152,10 @@ export function PageViewClient(props: PageViewClientProps) {
         return;
       }
       toast.success(t("issueLinked", { key: `${chip.projectKey}-${chip.number}` }));
-      router.refresh();
+      // The picker stays locked until the refreshed list (which now hides this issue) is in, so it cannot be picked twice.
+      startRefresh(() => router.refresh());
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setLinkingIssue(false);
     }
@@ -372,33 +382,40 @@ export function PageViewClient(props: PageViewClientProps) {
             <CollapsibleSection
               icon={Tag}
               title={t("labels")}
-              count={labels.length}
-              hasValues={labels.length > 0}
-              canEdit={canEdit && !archived}
+              count={labelList.length}
+              summary={labelList.join(", ")}
+              hasValues={labelList.length > 0}
+              canEdit={canEditPage}
             >
               <PageLabels
                 workspaceId={workspaceId}
                 spaceKey={spaceKey}
                 pageId={pageId}
                 base={`/w/${workspaceSlug}/wiki/${spaceKey}`}
-                labels={labels}
-                canEdit={canEdit && !archived}
+                labels={labelList}
+                canEdit={canEditPage}
+                onLabelsChange={setLabelList}
               />
             </CollapsibleSection>
             <CollapsibleSection
               icon={CircleDot}
               title={t("relatedIssues")}
               count={relatedIssues.length}
+              summary={relatedIssues.map((issue) => issue.key).join(", ")}
               hasValues={relatedIssues.length > 0}
-              canEdit={canEdit && !archived}
+              canEdit={canEditPage}
             >
-              <PageRelatedIssues
-                workspaceId={workspaceId}
-                issues={relatedIssues}
-                canAdd={canEdit && !archived}
-                adding={linkingIssue}
-                onPick={(issue) => void linkIssue({ projectKey: issue.projectKey, number: issue.number })}
-              />
+              {/* The body stays mounted while folded; the search waits until the section is open. */}
+              {(open) => (
+                <PageRelatedIssues
+                  workspaceId={workspaceId}
+                  issues={relatedIssues}
+                  canAdd={canEditPage}
+                  adding={linkingIssue || refreshing}
+                  searchEnabled={open}
+                  onPick={(issue) => void linkIssue({ projectKey: issue.projectKey, number: issue.number })}
+                />
+              )}
             </CollapsibleSection>
             <CollapsibleSection
               icon={Paperclip}
@@ -406,11 +423,11 @@ export function PageViewClient(props: PageViewClientProps) {
               count={attachments.length}
               hasValues={attachments.length > 0 || uploading}
               openWhen={uploading}
-              canEdit={canEdit}
+              canEdit={canEditPage}
             >
               <PageAttachments
                 attachments={attachments}
-                canEdit={canEdit}
+                canEdit={canEditPage}
                 uploading={uploading}
                 onRequestAdd={() => fileInputRef.current?.click()}
               />
@@ -425,7 +442,7 @@ export function PageViewClient(props: PageViewClientProps) {
               <PageBacklinks workspaceSlug={workspaceSlug} backlinks={backlinks} />
             </CollapsibleSection>
           </CollapsibleSectionGroup>
-          {canEdit && !archived ? (
+          {canEditPage ? (
             <input
               ref={fileInputRef}
               type="file"

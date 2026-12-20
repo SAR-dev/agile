@@ -20,10 +20,12 @@ type PageLabelsProps = {
   base: string;
   labels: string[];
   canEdit: boolean;
+  /** Called with the saved list after every add or remove, so the section header can keep its count and preview current. */
+  onLabelsChange?: (labels: string[]) => void;
 };
 
 /** Labels of one page: chips that open the space's label view, plus add and remove for editors. */
-export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initial, canEdit }: PageLabelsProps) {
+export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initial, canEdit, onLabelsChange }: PageLabelsProps) {
   const t = useTranslations("wikiPage");
   const terr = useTranslations("errors");
   const [labels, setLabels] = React.useState(initial);
@@ -42,6 +44,7 @@ export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initia
         return;
       }
       setLabels(result.data);
+      onLabelsChange?.(result.data);
       onDone?.();
     } catch {
       toast.error(terr("unexpected"));
@@ -118,6 +121,7 @@ export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initia
           </Button>
         </form>
       ) : null}
+      {canEdit && atLimit ? <p className="text-xs text-muted-foreground">{t("labelLimit", { max: MAX_PAGE_LABELS })}</p> : null}
     </>
   );
 

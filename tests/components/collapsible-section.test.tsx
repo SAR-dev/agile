@@ -91,6 +91,28 @@ describe("CollapsibleSection", () => {
     expect(seen).toEqual([true]);
   });
 
+  it("hands the open state to a function body, which stays mounted while folded", () => {
+    render(
+      <CollapsibleSection title="Related issues">{(open) => <input aria-label="search" data-open={String(open)} />}</CollapsibleSection>,
+    );
+    const header = screen.getByRole("button", { name: /Related issues/ });
+    // Mounted while folded, but told it is not open yet.
+    expect(screen.getByLabelText("search").getAttribute("data-open")).toBe("false");
+    fireEvent.click(header);
+    expect(screen.getByLabelText("search").getAttribute("data-open")).toBe("true");
+    fireEvent.click(header);
+    expect(screen.getByLabelText("search").getAttribute("data-open")).toBe("false");
+  });
+
+  it("starts a function body open when the section has values", () => {
+    render(
+      <CollapsibleSection title="Related issues" hasValues>
+        {(open) => <p>{open ? "open" : "folded"}</p>}
+      </CollapsibleSection>,
+    );
+    expect(screen.getByText("open")).toBeTruthy();
+  });
+
   it("hides the group's rules when every section in it is hidden", () => {
     const { container } = render(
       <CollapsibleSectionGroup>

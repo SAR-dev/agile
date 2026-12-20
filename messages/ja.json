@@ -3373,6 +3373,7 @@
     "removeLabel": "ラベル「{label}」を削除",
     "labelTooLong": "ラベルは{max}文字以内で入力してください",
     "labelInvalid": "使用できない文字が含まれています",
+    "labelLimit": "1ページに付けられるラベルは最大{max}個です。追加するには、どれか1つを削除してください。",
     "labelsHint": "{space}のページで使われているラベルです。",
     "noLabelsInSpace": "ラベルはまだありません。ページの下部から追加できます。",
     "pagesLabeled": "ラベル「{label}」のページ",

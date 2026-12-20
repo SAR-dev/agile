@@ -47,6 +47,32 @@ describe("InlineIssueSearch", () => {
     expect(await screen.findByText(en.editor.issueNoResults)).toBeTruthy();
   });
 
+  it("holds the first search back while disabled and says nothing, then searches once enabled", async () => {
+    search.mockResolvedValue({ ok: true, data: [issue(1, "Alpha")] });
+    const view = render(withIntl(<InlineIssueSearch workspaceId="w1" enabled={false} onPick={() => undefined} />));
+    // Give a wrongly started debounce time to fire.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(search).not.toHaveBeenCalled();
+    expect(screen.queryByText(en.editor.issueNoResults)).toBeNull();
+    expect(screen.queryByText(en.editor.issueSearchLoading)).toBeNull();
+
+    view.rerender(withIntl(<InlineIssueSearch workspaceId="w1" enabled onPick={() => undefined} />));
+    expect(await screen.findByRole("button", { name: /Alpha/ })).toBeTruthy();
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not leave a spinner behind when it is disabled mid-request", async () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    search.mockReturnValue(new Promise((done) => (resolve = done)));
+    const view = render(withIntl(<InlineIssueSearch workspaceId="w1" onPick={() => undefined} />));
+    expect(screen.getByText(en.editor.issueSearchLoading)).toBeTruthy();
+    view.rerender(withIntl(<InlineIssueSearch workspaceId="w1" enabled={false} onPick={() => undefined} />));
+    resolve({ ok: true, data: [issue(1, "Late")] });
+    await waitFor(() => expect(screen.queryByText(en.editor.issueSearchLoading)).toBeNull());
+    // The late answer is dropped, not shown as a stale list.
+    expect(screen.queryByRole("button", { name: /Late/ })).toBeNull();
+  });
+
   it("hides excluded issues and picks the one that is clicked", async () => {
     search.mockResolvedValue({ ok: true, data: [issue(1, "Already linked"), issue(2, "Free")] });
     const onPick = vi.fn();

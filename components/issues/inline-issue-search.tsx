@@ -16,6 +16,11 @@ type InlineIssueSearchProps = {
   /** Hides results that cannot be picked, for example issues the page already links. */
   exclude?: (issue: LinkableIssue) => boolean;
   autoFocus?: boolean;
+  /**
+   * `false` holds the search back (no request, no loading or empty message), for a form that sits folded in the
+   * page and may never be opened. It searches as soon as this turns true, and again each time it turns true.
+   */
+  enabled?: boolean;
   /** Height cap for the result list; omit to grow in place. */
   maxHeightClassName?: string;
   className?: string;
@@ -31,6 +36,7 @@ export function InlineIssueSearch({
   onPick,
   exclude,
   autoFocus,
+  enabled = true,
   maxHeightClassName = "max-h-72",
   className,
 }: InlineIssueSearchProps) {
@@ -38,13 +44,16 @@ export function InlineIssueSearch({
   const tc = useTranslations("common");
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<LinkableIssue[]>([]);
-  // The first search starts right after mount: begin in the loading state so "No results" does not flash first.
-  const [loading, setLoading] = React.useState(true);
+  // The first search starts right after mount (when enabled): begin in the loading state so nothing flashes first.
+  const [loading, setLoading] = React.useState(enabled);
+  // "No results" is only true once a search has actually come back; before that there is nothing to say.
+  const [settled, setSettled] = React.useState(false);
   const [searchError, setSearchError] = React.useState<string | null>(null);
   const [retryNonce, setRetryNonce] = React.useState(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: retryNonce is an intentional re-run trigger for the Retry button
   React.useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     setLoading(true);
     setSearchError(null);
@@ -67,7 +76,9 @@ export function InlineIssueSearch({
             }
           })
           .finally(() => {
-            if (!cancelled) setLoading(false);
+            if (cancelled) return;
+            setLoading(false);
+            setSettled(true);
           });
       },
       query ? 200 : 0,
@@ -75,8 +86,10 @@ export function InlineIssueSearch({
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      // Folded (or unmounted) mid-request: the answer is dropped, so do not leave a spinner behind for the next open.
+      setLoading(false);
     };
-  }, [query, workspaceId, retryNonce, te]);
+  }, [enabled, query, workspaceId, retryNonce, te]);
 
   const visible = exclude ? results.filter((issue) => !exclude(issue)) : results;
 
@@ -126,7 +139,7 @@ export function InlineIssueSearch({
             <StatusLozenge category={issue.category} label={issue.statusName} />
           </button>
         ))}
-        {!loading && !searchError && visible.length === 0 ? (
+        {settled && !loading && !searchError && visible.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">{te("issueNoResults")}</p>
         ) : null}
       </section>

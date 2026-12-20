@@ -3373,6 +3373,7 @@
     "removeLabel": "Remove label {label}",
     "labelTooLong": "Labels can be at most {max} characters",
     "labelInvalid": "This label contains characters that are not allowed",
+    "labelLimit": "A page can have up to {max} labels. Remove one to add another.",
     "labelsHint": "Labels used on pages in {space}.",
     "noLabelsInSpace": "No labels yet. Add one from the bottom of any page.",
     "pagesLabeled": "Pages labeled “{label}”",

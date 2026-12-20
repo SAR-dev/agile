@@ -14,6 +14,7 @@ export function PageRelatedIssues({
   issues,
   canAdd,
   adding,
+  searchEnabled = true,
   onPick,
 }: {
   workspaceId: string;
@@ -21,6 +22,8 @@ export function PageRelatedIssues({
   canAdd: boolean;
   /** A link request is in flight. */
   adding: boolean;
+  /** `false` while the section is folded, so a page nobody adds to never runs a search. */
+  searchEnabled?: boolean;
   onPick: (issue: LinkableIssue) => void;
 }) {
   const linkedKeys = new Set(issues.map((issue) => issue.key));
@@ -52,6 +55,7 @@ export function PageRelatedIssues({
         <div aria-busy={adding || undefined} inert={adding || undefined} className={adding ? "opacity-60" : undefined}>
           <InlineIssueSearch
             workspaceId={workspaceId}
+            enabled={searchEnabled}
             onPick={onPick}
             exclude={(candidate) => linkedKeys.has(formatIssueKey(candidate.projectKey, candidate.number))}
             maxHeightClassName="max-h-48"
