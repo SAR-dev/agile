@@ -189,9 +189,9 @@ App runtime config is parsed once in `lib/env.ts`; CLI, worker and scripts read 
 ## Testing
 
 - `pnpm test` — Vitest against a dedicated `app_test` database; the DB is never mocked.
-- `pnpm e2e` — Playwright specs: auth, issue create/upload, sprint cycle, issue UI interactions, roles, browser scenarios, marketing and admin controls. Needs a running seeded dev stack.
+- `pnpm e2e` — Playwright specs: auth, issue create/upload, sprint cycle, issue UI interactions, roles, browser scenarios, marketing and admin controls. Runs against the production build on `localhost:4000`, a seeded `app_e2e` database, Mailpit and the worker (the testing skill has the environment recipe). The suite is local-only and not part of CI.
 - `pnpm screenshots` — visits documented member/account/auth/sprint/wiki routes; admin pages are not screenshotted.
-- CI runs lint, typecheck, unit tests, build, Docker build and the full Playwright suite on push/PR. Publishing a release additionally requires the `CI passed` check (including e2e) to be green on the tagged commit on `main` — see "Release" in `runbook.md`.
+- CI runs lint, typecheck, unit tests, build, Docker build, the mock-server smoke and the Compose/backup round-trip on push/PR. Publishing a release additionally requires the `CI passed` check to be green on the tagged commit on `main` — see "Release" in `runbook.md`.
 
 ## Deployment and operations
 

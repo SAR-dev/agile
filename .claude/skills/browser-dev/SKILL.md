@@ -153,7 +153,7 @@ console.log(
 ```bash
 pnpm test                                             # Vitest: unit + integration (tests/**/*.test.ts)
 pnpm vitest run tests/path/to/file.test.ts            # single test file
-pnpm e2e                                              # Playwright, needs seeded stack on :4000 + Mailpit
+pnpm e2e                                              # full Playwright suite; the testing skill has the prod-build environment recipe
 pnpm exec playwright test e2e/login.spec.ts           # single spec
 pnpm exec playwright test e2e/login.spec.ts -g "sign in with an email code"   # single test by title
 ```
