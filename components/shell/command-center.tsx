@@ -335,7 +335,7 @@ export function CommandCenter({ ws }: Props) {
                       >
                         <ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} />
                         <span className="min-w-0 flex-1 truncate">
-                          [{project.key}] {project.name}
+                          {project.key}-{project.name}
                         </span>
                       </CommandItem>
                     ))}

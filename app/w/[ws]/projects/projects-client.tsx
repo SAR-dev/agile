@@ -470,7 +470,7 @@ export function ProjectsClient({
                     .filter((row) => !row.archived)
                     .map((row) => (
                       <SelectItem key={row.key} value={row.key}>
-                        [{row.key}] {row.name}
+                        {row.key}-{row.name}
                       </SelectItem>
                     ))}
                 </SelectContent>
