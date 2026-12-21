@@ -105,12 +105,12 @@ export function CollapsibleSection({
   return (
     <Collapsible.Root open={open} onOpenChange={setOpen} asChild>
       <div data-slot="collapsible-section" className={cn("min-w-0", className)}>
-        <div className="flex h-8 items-center gap-1">
+        <div className="flex h-8 items-center gap-1 rounded-md hover:bg-accent/60">
           <Collapsible.Trigger asChild>
             <button
               type="button"
               aria-controls={bodyId}
-              className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             >
               <ChevronRight
                 aria-hidden="true"

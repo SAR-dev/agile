@@ -126,7 +126,7 @@ function InlineCreateRow({ placeholder, onCreate, onMoreOptions, onCancel, class
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span id={hintId} className="text-xs text-muted-foreground">
-          {t("composerHint")}
+          {onCancel ? t("composerHintCancel") : t("composerHint")}
         </span>
         <div className="ml-auto flex items-center gap-2">
           {onMoreOptions ? (

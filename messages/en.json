@@ -1205,7 +1205,8 @@
     "chooseSprint": "Choose a sprint",
     "noOtherSprint": "No other sprint yet — create one first, or send them to the backlog.",
     "newSprintName": "New sprint name",
-    "followUpName": "{name} follow-up"
+    "followUpName": "{name} follow-up",
+    "composerHintCancel": "Enter to create · Esc to cancel"
   },
   "admin": {
     "cancel": "Cancel",

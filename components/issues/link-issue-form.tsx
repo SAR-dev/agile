@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { LinkableIssue } from "@/lib/issues/types";
 import { IssueSearch } from "./issue-search/issue-search";
@@ -72,9 +73,13 @@ export function LinkIssueForm({
   return (
     <div data-slot="link-issue-form" className="flex flex-col gap-3">
       <div className={compact ? "grid gap-1.5" : "grid grid-cols-[110px_minmax(0,1fr)] items-center gap-2"}>
-        <label htmlFor={relationId} className="text-xs text-muted-foreground">
-          {t("relation")}
-        </label>
+        {compact ? (
+          <Label htmlFor={relationId}>{t("relation")}</Label>
+        ) : (
+          <label htmlFor={relationId} className="text-xs text-muted-foreground">
+            {t("relation")}
+          </label>
+        )}
         <Select value={relation} disabled={linking} onValueChange={(value) => setRelation(value as IssueRelation)}>
           <SelectTrigger id={relationId} aria-label={t("relation")}>
             <SelectValue />

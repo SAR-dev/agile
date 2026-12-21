@@ -1205,7 +1205,8 @@
     "chooseSprint": "スプリントを選択",
     "noOtherSprint": "他のスプリントがありません。先に作成するか、バックログへ移動してください。",
     "newSprintName": "新しいスプリント名",
-    "followUpName": "{name}の続き"
+    "followUpName": "{name}の続き",
+    "composerHintCancel": "Enterで作成 · Escでキャンセル"
   },
   "admin": {
     "cancel": "キャンセル",
