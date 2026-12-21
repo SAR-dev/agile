@@ -124,7 +124,7 @@ function InlineCreateRow({ placeholder, onCreate, onMoreOptions, className }: In
         />
       </div>
       <div className="flex items-center justify-between gap-2">
-        <span id={hintId} className="text-xs text-muted-foreground pointer-coarse:hidden">
+        <span id={hintId} className="text-xs text-muted-foreground">
           {t("composerHint")}
         </span>
         <div className="ml-auto flex items-center gap-2">

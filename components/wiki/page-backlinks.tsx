@@ -17,7 +17,7 @@ export function PageBacklinks({ workspaceSlug, backlinks }: { workspaceSlug: str
       renderItem={(backlink) => (
         <Link
           href={`/w/${workspaceSlug}/wiki/${backlink.spaceKey}/${backlink.id}`}
-          className="flex min-h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm hover:bg-accent pointer-coarse:min-h-11"
+          className="flex min-h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm hover:bg-accent"
         >
           <FileText className="size-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate">{backlink.title}</span>

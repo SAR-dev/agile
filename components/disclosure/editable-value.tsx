@@ -60,14 +60,14 @@ function EditableValue({
           data-slot="editable-value"
           aria-label={t("editNamed", { label })}
           className={cn(
-            "group -mx-1.5 inline-flex min-h-7 min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 pointer-coarse:min-h-11",
+            "group -mx-1.5 inline-flex min-h-7 min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
             className,
           )}
         >
           <span className="min-w-0 flex-1">{display}</span>
           <Pencil
             aria-hidden="true"
-            className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100"
+            className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
           />
         </button>
       </PopoverTrigger>

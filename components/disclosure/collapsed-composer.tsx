@@ -40,7 +40,7 @@ function CollapsedComposer({ placeholder, isEmpty, children, className }: Collap
         onFocus={() => setExpanded(true)}
         onClick={() => setExpanded(true)}
         className={cn(
-          "flex h-8 w-full items-center rounded-lg border border-border bg-card px-3 text-left text-sm text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 pointer-coarse:h-11",
+          "flex h-8 w-full items-center rounded-lg border border-border bg-card px-3 text-left text-sm text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
           className,
         )}
       >

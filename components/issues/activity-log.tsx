@@ -109,7 +109,7 @@ type ActivityLogProps = {
 };
 
 const SHOW_MORE_CLASS =
-  "inline-flex min-h-6 items-center self-start rounded-md px-1 text-xs font-medium text-primary-strong outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60 pointer-coarse:min-h-11";
+  "inline-flex min-h-6 items-center self-start rounded-md px-1 text-xs font-medium text-primary-strong outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60";
 
 /**
  * The issue's history: the latest 10 entries under day headings, `Show N older` for the rest of the

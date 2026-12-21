@@ -82,7 +82,7 @@ export function CollapsibleSection({
           <button
             type="button"
             aria-controls={bodyId}
-            className="flex min-h-10 w-full items-center gap-2 px-1 text-left outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring/40 pointer-coarse:min-h-11"
+            className="flex min-h-10 w-full items-center gap-2 px-1 text-left outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring/40"
           >
             <ChevronRight
               aria-hidden="true"

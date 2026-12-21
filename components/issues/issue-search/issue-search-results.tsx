@@ -105,11 +105,7 @@ export function IssueSearchResults({
           <span role="alert" className="text-sm text-danger-strong">
             {error}
           </span>
-          <button
-            type="button"
-            className="shrink-0 text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:py-2"
-            onClick={onRetry}
-          >
+          <button type="button" className="shrink-0 text-sm font-medium text-primary underline-offset-4 hover:underline" onClick={onRetry}>
             {tc("retry")}
           </button>
         </div>
@@ -152,7 +148,7 @@ export function IssueSearchResults({
                 }}
                 onClick={() => onPick(issue)}
                 className={cn(
-                  "flex h-9 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none transition-colors disabled:opacity-60 pointer-coarse:h-11",
+                  "flex h-9 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none transition-colors disabled:opacity-60",
                   index === activeIndex && "bg-accent",
                   selected && "bg-primary-subtle",
                   selected && index === activeIndex && "ring-1 ring-primary/30 ring-inset",

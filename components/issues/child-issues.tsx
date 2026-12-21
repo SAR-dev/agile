@@ -46,7 +46,7 @@ function ChildIssues({ issues, onOpen, className }: ChildIssuesProps) {
           <button
             type="button"
             onClick={() => onOpen?.(issue)}
-            className="flex h-8 w-full items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 pointer-coarse:h-11"
+            className="flex h-8 w-full items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
           >
             <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
             <IssueKey projectKey={issue.projectKey} number={issue.number} />

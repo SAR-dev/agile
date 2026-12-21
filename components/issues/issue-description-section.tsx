@@ -102,7 +102,7 @@ export function IssueDescriptionSection({
               aria-label={t("edit")}
               title={t("edit")}
               onClick={onEdit}
-              className="text-muted-foreground opacity-0 transition-opacity group-hover/description:opacity-100 focus-visible:opacity-100 pointer-coarse:size-11 pointer-coarse:opacity-100"
+              className="text-muted-foreground opacity-0 transition-opacity group-hover/description:opacity-100 focus-visible:opacity-100"
             >
               <Pencil className="size-4" aria-hidden="true" />
             </Button>

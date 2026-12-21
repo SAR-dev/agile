@@ -58,8 +58,7 @@ function AttachmentDropzone({ onFiles, className }: DropzoneProps) {
       )}
     >
       <UploadCloud className="size-4 text-muted-foreground" />
-      <span className="text-sm font-medium pointer-coarse:hidden">{t("dropFiles")}</span>
-      <span className="hidden text-sm font-medium pointer-coarse:block">{t("tapFiles")}</span>
+      <span className="text-sm font-medium">{t("dropFiles")}</span>
       <span className="text-xs text-muted-foreground">{t("uploadHint")}</span>
       <input
         id={inputId}
