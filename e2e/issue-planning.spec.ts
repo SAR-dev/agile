@@ -23,8 +23,14 @@ test("B11: checklist add, toggle, move, edit and remove persist across reload", 
   const key = await createIssueWithKeyboard(page, `Checklist probe ${stamp}`);
   await gotoReady(page, `/w/demo/issues/${key}`);
 
-  // A new issue has no items, so the Checklist section starts folded: open it from its header.
+  // A new issue has no items, so the Checklist section starts folded: open it from its header,
+  // then ask for the add form (the empty body renders nothing on its own).
   await page.getByRole("button", { name: /^Checklist/, expanded: false }).click();
+  await page
+    .locator('[data-slot="collapsible-section"]')
+    .filter({ hasText: "Checklist" })
+    .locator('button[aria-controls] + button')
+    .click();
   const section = page.locator('section[aria-label="Checklist"]');
   await expect(section).toBeVisible();
   const addInput = section.getByPlaceholder("Add an item…");
@@ -37,10 +43,10 @@ test("B11: checklist add, toggle, move, edit and remove persist across reload", 
   await addInput.fill(stepTwo);
   await addInput.press("Enter");
   await expect(page.getByText("Checklist item added").first()).toBeVisible();
-  await expect(section).toContainText("0 of 2 done");
+  await expect(page.getByRole("button", { name: /^Checklist/ })).toContainText("0/2");
 
   await section.getByRole("checkbox", { name: stepOne }).click();
-  await expect(section).toContainText("1 of 2 done");
+  await expect(page.getByRole("button", { name: /^Checklist/ })).toContainText("1/2");
 
   // Move the first item down; order flips.
   await section.locator("li").first().getByRole("button", { name: "Move item down" }).click();
@@ -61,12 +67,12 @@ test("B11: checklist add, toggle, move, edit and remove persist across reload", 
 
   await section.locator("li", { hasText: stepTwo }).getByRole("button", { name: "Remove item" }).click();
   await expect(page.getByText("Checklist item removed")).toBeVisible();
-  await expect(section).toContainText("1 of 1 done");
+  await expect(page.getByRole("button", { name: /^Checklist/ })).toContainText("1/1");
 
   await gotoReady(page, `/w/demo/issues/${key}`);
   const reloaded = page.locator('section[aria-label="Checklist"]');
   await expect(reloaded).toContainText(renamed);
-  await expect(reloaded).toContainText("1 of 1 done");
+  await expect(page.getByRole("button", { name: /^Checklist/ })).toContainText("1/1");
 });
 
 test("A12a: clone resets status, skips comments and links back; archived issues restore from Trash", async ({ page }) => {
