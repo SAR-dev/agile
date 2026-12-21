@@ -18,10 +18,10 @@ const buttonVariants = cva(
         link: "h-auto p-0 text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-8 px-3 pointer-coarse:h-11",
-        sm: "h-7 px-2.5 text-xs pointer-coarse:h-11",
-        icon: "size-8 pointer-coarse:size-11",
-        "icon-sm": "size-7 pointer-coarse:size-11",
+        default: "h-8 px-3",
+        sm: "h-7 px-2.5 text-xs",
+        icon: "size-8",
+        "icon-sm": "size-7",
       },
     },
     // The link variant is inline text: it must ignore the size's fixed height and padding.
