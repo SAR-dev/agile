@@ -8,6 +8,7 @@ import en from "@/messages/en.json";
 
 const search = vi.hoisted(() => vi.fn());
 vi.mock("@/app/actions/issues", () => ({ searchLinkableIssuesAction: search }));
+vi.mock("next/navigation", () => ({ useParams: () => ({ ws: "demo" }), useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
 const withIntl = (node: React.ReactNode) => (
   <NextIntlClientProvider locale="en" messages={en}>

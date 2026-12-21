@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail } from "@/lib/issues/types";
 import en from "@/messages/en.json";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useParams: () => ({ ws: "demo" }), useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock("@/app/actions/issues", () => ({
   setIssueStatusAction: vi.fn(),
   setIssueWatcherAction: vi.fn(),

@@ -42,7 +42,7 @@ vi.mock("@dnd-kit/core", async (importOriginal) => {
   };
 });
 vi.mock("sonner", () => ({ toast }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useParams: () => ({ ws: "demo" }), useRouter: () => ({ refresh, push: vi.fn() }) }));
 vi.mock("next/link", () => ({ default: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a> }));
 vi.mock("@/components/issues/issue-chip", () => ({ IssueChip: () => <span data-slot="issue-chip" /> }));
 

@@ -11,6 +11,7 @@ const listRepliesPageAction = vi.fn();
 let fakeCreated: CommentData | null = null;
 
 vi.mock("next/navigation", () => ({
+  useParams: () => ({ ws: "demo" }),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
 vi.mock("@/app/actions/comments", () => ({
