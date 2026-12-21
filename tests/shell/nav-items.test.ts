@@ -11,6 +11,7 @@ const SECTIONS: FrameSection[] = [
   "projects",
   "search",
   "notifications",
+  "people",
   "overview",
   "board",
   "backlog",
@@ -35,7 +36,7 @@ const SECTIONS: FrameSection[] = [
 ];
 
 /** Areas with no sidebar of their own: the page gets the full width (sections 4 and 7 of sidenav-rework.md). */
-const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search", "meetings"];
+const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search", "meetings", "people"];
 const WITH_SIDEBAR = SECTIONS.filter((section) => !NO_SIDEBAR.includes(section));
 
 /** Throws on a missing key, so a typo or a catalog gap fails the test instead of rendering the key. */
@@ -71,12 +72,17 @@ function sidebar(section: FrameSection, extra: Partial<SidebarInput> = {}) {
 
 describe("railItems", () => {
   it("marks exactly one item active in every section that owns a rail entry", () => {
-    // Notifications and Search live in the top bar now, and the account has no rail of its own.
-    const noRail = new Set<FrameSection>(["account", "notifications", "search"]);
+    // Notifications and Search live in the top bar; the account and people profiles have no rail entry.
+    const noRail = new Set<FrameSection>(["account", "notifications", "people", "search"]);
     for (const section of SECTIONS.filter((s) => !noRail.has(s))) {
       const active = railItems(t, workspace, section, false).filter((item) => item.active);
       expect(active, section).toHaveLength(1);
     }
+  });
+
+  it("marks nothing active on a person's profile", () => {
+    expect(railItems(t, workspace, "people", false).filter((item) => item.active)).toEqual([]);
+    expect(sidebarOrNull("people")).toBeNull();
   });
 
   it("puts dashboard under Home and settings under Settings", () => {

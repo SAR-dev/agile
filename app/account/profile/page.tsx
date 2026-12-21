@@ -7,7 +7,6 @@ import { getCtx } from "@/lib/permissions/ctx";
 import * as preferencesService from "@/lib/preferences/service";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { getProfileDetails } from "@/lib/profile/member";
-import { ProfileDetailsForm } from "./profile-details-form";
 import { ProfileForm } from "./profile-form";
 
 export const instant = false;
@@ -34,8 +33,8 @@ export default async function ProfilePage() {
           initialLocale={preferences.locale ?? locale}
           initialProjectLanding={preferences.projectLanding}
           initialAvatarSrc={avatarSrc(user.id, user.avatarKey)}
+          initialDetails={await getProfileDetails(user.id)}
         />
-        <ProfileDetailsForm initial={await getProfileDetails(user.id)} />
       </div>
     </>
   );

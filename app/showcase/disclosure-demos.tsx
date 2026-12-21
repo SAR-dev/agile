@@ -18,6 +18,7 @@ const WATCHERS = [
   { id: "w-rafi", name: "Rafi Sayed", reason: "assignee" as const },
   { id: "w-kenji", name: "Kenji Tanaka", reason: "mentioned" as const },
 ];
+const WATCHER_PEOPLE = [...WATCHERS.map(({ id, name }) => ({ id, name })), { id: "w-mira", name: "Mira Patel" }];
 const ASSIGNEES = ["Rafi Sayed", "Ana Novak", "Kenji Tanaka"];
 /** Component names are code identifiers, shown as mono captions. */
 const CAPTION = {
@@ -34,6 +35,8 @@ export function DisclosureKitDemo() {
   const t = useTranslations("sharedUi.disclosureDemo");
   const [assignee, setAssignee] = React.useState(ASSIGNEES[0] ?? "");
   const [draft, setDraft] = React.useState("");
+  const [watcherIds, setWatcherIds] = React.useState(() => WATCHERS.map((watcher) => watcher.id));
+  const watchers = watcherIds.map((id) => WATCHERS.find((watcher) => watcher.id === id) ?? { id, name: "Mira Patel" });
 
   return (
     <div className="grid max-w-xl gap-5">
@@ -71,8 +74,12 @@ export function DisclosureKitDemo() {
         <span translate="no" className="font-mono text-xs text-muted-foreground">
           {CAPTION.count}
         </span>
-        <CountPopover label={t("watching", { count: WATCHERS.length })} ariaLabel={t("watchers")}>
-          <WatcherList watchers={WATCHERS} onAdd={() => undefined} onRemove={() => undefined} />
+        <CountPopover label={t("watching", { count: watchers.length })} ariaLabel={t("watchers")} contentClassName="p-0">
+          <WatcherList
+            people={WATCHER_PEOPLE}
+            watchers={watchers}
+            onToggle={(id, watching) => setWatcherIds((current) => (watching ? [...current, id] : current.filter((item) => item !== id)))}
+          />
         </CountPopover>
       </div>
 

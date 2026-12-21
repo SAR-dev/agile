@@ -189,13 +189,10 @@
     "emailReadOnly": "Your email address cannot be changed here.",
     "timezone": "Timezone",
     "language": "Language",
-    "languageSaved": "Language saved",
     "projectLanding": "Project default page",
     "projectLandingHint": "What a project opens when you click it.",
     "landingOverview": "Overview",
     "landingBoard": "Board",
-    "landingSaved": "Default page saved",
-    "saveProfile": "Save details",
     "profileSaved": "Details saved",
     "nameError": "Enter your name (1–80 characters).",
     "useImageType": "Use a PNG, JPG or WebP image.",
@@ -333,7 +330,9 @@
     "saveDetails": "Save details",
     "detailsInvalid": "Check the lengths, and that links start with http:// or https://",
     "editProfile": "Edit profile",
-    "deactivated": "Deactivated"
+    "deactivated": "Deactivated",
+    "about": "About",
+    "noAbout": "Nothing here yet."
   },
   "enums": {
     "notificationType": {
@@ -2059,7 +2058,6 @@
     "filterColumnAssignee": "Assignee",
     "filterColumnPoints": "Points",
     "createBranch": "Create branch",
-    "addWatcher": "Add watcher",
     "cloneIssue": "Clone issue",
     "issueCloned": "Issue cloned",
     "trash": "Trash",
@@ -4130,8 +4128,8 @@
       "allShown": "Showing all {total}"
     },
     "watcher": {
-      "add": "Add watcher",
-      "empty": "No watchers yet.",
+      "search": "Search people…",
+      "watching": "Watching",
       "expires": "Until {date}"
     },
     "watchReason": {
@@ -4459,7 +4457,8 @@
       "calendarSpan": "{start} → {end}",
       "calendarOpened": "Opened {id}",
       "calendarSingleDay": "{date}",
-      "disclosureKit": "Progressive disclosure kit"
+      "disclosureKit": "Progressive disclosure kit",
+      "personProfile": "Person profile"
     },
     "calendarMeetingSample": "Sprint planning",
     "disclosureDemo": {

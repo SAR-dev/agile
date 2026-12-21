@@ -6,6 +6,7 @@ import * as React from "react";
 import { CapacityMeter } from "@/components/board/capacity-meter";
 import { LABEL_COLORS, LabelChip, type LabelColor, LabelColorPicker } from "@/components/issues/label-color-picker";
 import { type Watcher, WatcherList } from "@/components/issues/watcher-list";
+import { PersonProfile } from "@/components/people/person-profile";
 import { EventLog } from "@/components/ui/event-log";
 import { OptionCard, OptionCardGrid } from "@/components/ui/option-card";
 import { PerItemResults } from "@/components/ui/per-item-results";
@@ -17,6 +18,27 @@ import { SnoozeMenu } from "@/components/ui/snooze-menu";
 import type { ScheduleValue } from "@/lib/schedule";
 import { DisclosureKitDemo } from "./disclosure-demos";
 import { Section } from "./section";
+
+const WATCHER_PEOPLE = [
+  { id: "u-ana", name: "Ana Novak" },
+  { id: "u-rafi", name: "Rafi Sayed" },
+  { id: "u-kenji", name: "Kenji Tanaka" },
+  { id: "u-mira", name: "Mira Patel" },
+  { id: "u-jo", name: "Jo Lee" },
+  { id: "u-sam", name: "Sam Ito" },
+];
+
+const PROFILE = {
+  id: "u-ana",
+  name: "Ana Novak",
+  email: "ana@example.test",
+  jobTitle: "Product designer",
+  bio: "Works on onboarding and the design system.",
+  team: "Design",
+  location: "Tokyo",
+  skills: ["Figma", "Research", "Prototyping"],
+  links: ["https://example.test/ana"],
+};
 
 /** Miscellaneous shared UI: secrets/logs/counts, watchers/labels, options/schedule/capacity, row tones, results/snooze. */
 export default function MiscShowcase() {
@@ -87,13 +109,22 @@ export default function MiscShowcase() {
 
       <Section title={t("showcase.watchersLabels")} group="misc">
         <div className="grid grid-cols-1 max-w-xl gap-4">
-          <WatcherList
-            watchers={watchers}
-            onAdd={() => undefined}
-            onRemove={(id) => setWatchers((current) => current.filter((w) => w.id !== id))}
-          />
-          <WatcherList watchers={[]} onAdd={() => undefined} />
-          <WatcherList watchers={watchers.slice(0, 2)} disabled onRemove={() => undefined} />
+          <div className="rounded-lg border border-border">
+            <WatcherList
+              people={WATCHER_PEOPLE}
+              watchers={watchers}
+              onToggle={(id, watching) =>
+                setWatchers((current) =>
+                  watching
+                    ? [...current, ...WATCHER_PEOPLE.filter((person) => person.id === id)]
+                    : current.filter((watcher) => watcher.id !== id),
+                )
+              }
+            />
+          </div>
+          <div className="rounded-lg border border-border">
+            <WatcherList people={WATCHER_PEOPLE.slice(0, 2)} watchers={watchers.slice(0, 1)} busy onToggle={() => undefined} />
+          </div>
           <div className="flex flex-col gap-3">
             <LabelColorPicker value={labelColor} onChange={setLabelColor} id="showcase-label-color" />
             <div className="flex flex-wrap items-center gap-1.5">
@@ -105,6 +136,15 @@ export default function MiscShowcase() {
             <LabelColorPicker value="red" disabled id="showcase-label-color-disabled" />
           </div>
         </div>
+      </Section>
+
+      <Section title={t("showcase.personProfile")} group="misc">
+        <PersonProfile person={PROFILE} localTime="Mon 12:00 PM" timezone="Asia/Tokyo" editHref="/account/profile" />
+        <PersonProfile
+          person={{ id: "u-jo", name: "Jo Lee", email: "jo@example.test", skills: [], links: [], deactivated: true }}
+          localTime="Mon 3:00 AM"
+          timezone="Europe/London"
+        />
       </Section>
 
       <Section title={t("showcase.optionsScheduleCapacity")} nav={t("showcase.optionsScheduleCapacityNav")} group="misc">

@@ -28,8 +28,6 @@ import {
 import { type Watcher, WatcherList } from "@/components/issues/watcher-list";
 import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { MultiSelect } from "@/components/ui/multi-select";
 import { formatDate } from "@/lib/format/date";
 import type { IssueDetail } from "@/lib/issues/types";
 import type { LabelColor } from "@/lib/projects/constants";
@@ -78,9 +76,7 @@ export function IssueFieldsClient({
 }: Props) {
   const refresh = useIssueRefresh();
   const t = useTranslations("issues");
-  const tc = useTranslations("common");
   const terr = useTranslations("errors");
-  const te = useTranslations("editor");
   const locale = useLocale();
   const key = formatIssueKey(issue.projectKey, issue.number);
   const labelIds = issue.labels.map((label) => label.id);
@@ -105,34 +101,43 @@ export function IssueFieldsClient({
     if (serverUpdatedAt) setOverrides({});
   }, [serverUpdatedAt]);
 
-  // Watchers (F2): local mirror for optimistic add/remove while writes are in flight.
+  // Watchers (F2): local mirror for optimistic add/remove while a write is in flight.
   const [localWatchers, setLocalWatchers] = React.useState<Watcher[]>(issue.watchers);
-  const [watchersOpen, setWatchersOpen] = React.useState(false);
-  const [watcherPicking, setWatcherPicking] = React.useState(false);
-  const [watcherSelection, setWatcherSelection] = React.useState<string[]>([]);
+  // A ref, so a second click in the same tick as the first is ignored too.
+  const watcherSaving = React.useRef(false);
   React.useEffect(() => {
     setLocalWatchers(issue.watchers);
   }, [issue.watchers]);
 
   const setWatcher = async (userId: string, watching: boolean) => {
+    if (watcherSaving.current) return;
+    watcherSaving.current = true;
+    const previous = localWatchers;
     const person = people.find((entry) => entry.id === userId);
-    setLocalWatchers((current) =>
+    setLocalWatchers(
       watching
-        ? person && !current.some((watcher) => watcher.id === userId)
-          ? [...current, { id: person.id, name: person.name, avatarUrl: person.avatarUrl ?? null }]
-          : current
-        : current.filter((watcher) => watcher.id !== userId),
+        ? person
+          ? [...previous, { id: person.id, name: person.name, avatarUrl: person.avatarUrl ?? null, reason: "manual" }]
+          : previous
+        : previous.filter((watcher) => watcher.id !== userId),
     );
     markPending("watchers");
-    const result = await setIssueWatcherAction({ workspaceId, key, userId, watching });
-    clearPending("watchers");
-    if (!result.ok) {
-      setLocalWatchers(issue.watchers);
-      toast.error(result.error.message);
-      return false;
+    try {
+      const result = await setIssueWatcherAction({ workspaceId, key, userId, watching });
+      if (!result.ok) {
+        setLocalWatchers(previous);
+        toast.error(result.error.message);
+        return;
+      }
+      setLocalWatchers(result.data.watchers);
+      refresh();
+    } catch {
+      setLocalWatchers(previous);
+      toast.error(terr("unexpected"));
+    } finally {
+      watcherSaving.current = false;
+      clearPending("watchers");
     }
-    refresh();
-    return true;
   };
 
   const pick = <T,>(field: string, fallback: T): T => (field in overrides ? (overrides[field] as T) : fallback);
@@ -375,54 +380,15 @@ export function IssueFieldsClient({
           <CountPopover
             label={t("watchingCount", { count: localWatchers.length })}
             ariaLabel={t("watchers")}
-            open={watchersOpen}
-            onOpenChange={(open) => {
-              setWatchersOpen(open);
-              if (!open) setWatcherPicking(false);
-            }}
             disabled={pendingFields.has("watchers")}
+            contentClassName="p-0"
           >
-            {watcherPicking ? (
-              <>
-                <MultiSelect
-                  options={people.map((person) => ({ value: person.id, label: person.name }))}
-                  values={watcherSelection}
-                  onValuesChange={setWatcherSelection}
-                  placeholder={t("addWatcher")}
-                />
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setWatcherPicking(false)}>
-                    {tc("cancel")}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={pendingFields.has("watchers")}
-                    aria-busy={pendingFields.has("watchers") || undefined}
-                    onClick={async () => {
-                      const current = new Set(localWatchers.map((watcher) => watcher.id));
-                      const next = new Set(watcherSelection);
-                      let allOk = true;
-                      for (const userId of next) if (!current.has(userId)) allOk = (await setWatcher(userId, true)) && allOk;
-                      for (const userId of current) if (!next.has(userId)) allOk = (await setWatcher(userId, false)) && allOk;
-                      if (allOk) setWatcherPicking(false);
-                    }}
-                  >
-                    {te("apply")}
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <WatcherList
-                watchers={localWatchers}
-                disabled={pendingFields.has("watchers")}
-                onRemove={(userId) => void setWatcher(userId, false)}
-                onAdd={() => {
-                  setWatcherSelection(localWatchers.map((watcher) => watcher.id));
-                  setWatcherPicking(true);
-                }}
-              />
-            )}
+            <WatcherList
+              people={people}
+              watchers={localWatchers}
+              busy={pendingFields.has("watchers")}
+              onToggle={(userId, watching) => void setWatcher(userId, watching)}
+            />
           </CountPopover>
         </FieldRow>
         <p data-slot="issue-dates" className="pt-2 text-xs text-muted-foreground">

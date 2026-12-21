@@ -112,8 +112,9 @@ export function isProjectSection(section: FrameSection): boolean {
 }
 
 /**
- * Rail: global areas only. Every section maps to exactly one active rail item
- * (dashboard → Home, settings → Settings), so the user is never left without a "you are here".
+ * Rail: global areas only. Every area with a rail entry marks exactly that one active
+ * (dashboard → Home, settings → Settings). Account, Notifications, Search and people
+ * profiles have no entry, so nothing is marked there.
  * With no workspace slug (guests, users without a workspace) no `/w//…` links are produced.
  */
 /** Switcher at the bottom of the rail: opens the workspace list (`/w`). */
@@ -177,7 +178,7 @@ export type SidebarInput = {
 
 /**
  * Context sidebar: only entries that belong to the current area; global destinations stay in the rail and top bar.
- * `null` means the area has no sidebar (Home, Reports, Projects, Search for now), so the page gets the full width.
+ * `null` means the area has no sidebar (Projects, Meetings, Search, people profiles), so the page gets the full width.
  */
 export function sidebarFor({
   t,

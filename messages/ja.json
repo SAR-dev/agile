@@ -189,13 +189,10 @@
     "emailReadOnly": "ここではメールアドレスを変更できません。",
     "timezone": "タイムゾーン",
     "language": "言語",
-    "languageSaved": "言語を保存しました",
     "projectLanding": "プロジェクトの初期ページ",
     "projectLandingHint": "プロジェクトを開いたときに表示するページです。",
     "landingOverview": "概要",
     "landingBoard": "ボード",
-    "landingSaved": "初期ページを保存しました",
-    "saveProfile": "詳細を保存",
     "profileSaved": "詳細を保存しました",
     "nameError": "名前を入力してください（1〜80文字）。",
     "useImageType": "PNG、JPG、WebP のいずれかを使用してください。",
@@ -333,7 +330,9 @@
     "saveDetails": "詳細を保存",
     "detailsInvalid": "文字数と、リンクが http:// または https:// で始まることを確認してください",
     "editProfile": "プロフィールを編集",
-    "deactivated": "無効化されています"
+    "deactivated": "無効化されています",
+    "about": "自己紹介",
+    "noAbout": "まだ何もありません。"
   },
   "enums": {
     "notificationType": {
@@ -2059,7 +2058,6 @@
     "filterColumnAssignee": "担当者",
     "filterColumnPoints": "ポイント",
     "createBranch": "ブランチを作成",
-    "addWatcher": "ウォッチャーを追加",
     "cloneIssue": "課題を複製",
     "issueCloned": "課題を複製しました",
     "trash": "ゴミ箱",
@@ -4130,8 +4128,8 @@
       "allShown": "全 {total}件を表示しています"
     },
     "watcher": {
-      "add": "ウォッチャーを追加",
-      "empty": "ウォッチャーはまだいません。",
+      "search": "ユーザーを検索…",
+      "watching": "ウォッチ中",
       "expires": "{date}まで"
     },
     "watchReason": {
@@ -4459,7 +4457,8 @@
       "calendarSpan": "{start} → {end}",
       "calendarOpened": "{id} を開きました",
       "calendarSingleDay": "{date}",
-      "disclosureKit": "段階的開示キット"
+      "disclosureKit": "段階的開示キット",
+      "personProfile": "ユーザープロフィール"
     },
     "calendarMeetingSample": "スプリント計画",
     "disclosureDemo": {

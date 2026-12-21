@@ -14,6 +14,7 @@ Warm Paper is the only visual system: this skill wins on color, font, radius and
 - Warm paper neutrals; color is for status, priority, type, and the single primary action. Everything else is a neutral.
 - Dense but breathable: 13px text, 28-32px controls, 8px radius, borders over shadows (shadows only on floating layers: popover, menu, dialog, toast).
 - Keyboard first: visible focus ring, shortcut hints in mono (`⌘K`, `C`, `G B`).
+- Responsive on mobile, not mobile-friendly. The layout has to fit and stay usable at 390px (nothing overflows sideways), but this is not a mobile product: no touch-only flows, oversized tap targets or mobile-first interactions. Desktop is the design target; a phone just has to render it sensibly.
 - Pages are built from existing components. If something is missing, add it to `components/ui` and to `/showcase` before using it in a page.
 
 ## Tokens (all live in `app/globals.css`; use token classes, never raw hex)
