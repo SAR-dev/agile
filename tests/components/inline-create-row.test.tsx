@@ -28,10 +28,11 @@ describe("toSingleLine", () => {
 });
 
 describe("InlineCreateRow", () => {
-  it("is visible straight away with two rows and no Create or Cancel buttons", () => {
+  it("is visible straight away with one row and a disabled Create button", () => {
     const field = renderRow();
-    expect(field.rows).toBe(2);
-    expect(screen.queryByRole("button", { name: /create|cancel/i })).toBeNull();
+    expect(field.rows).toBe(1);
+    expect(screen.getByRole("button", { name: /create/i })).toHaveProperty("disabled", true);
+    expect(screen.queryByRole("button", { name: /cancel/i })).toBeNull();
   });
 
   it("creates on Enter with the trimmed title and clears the field", async () => {

@@ -114,58 +114,64 @@ export function IssueSearchResults({
           </button>
         </div>
       ) : null}
-      <div
-        ref={listRef}
-        id={id}
-        role="listbox"
-        aria-label={te("issuePickerTitle")}
-        aria-busy={loading || undefined}
-        onMouseLeave={() => {
-          pointerMoved.current = false;
-        }}
-        className={cn(
-          "flex flex-col gap-0.5 overflow-y-auto overscroll-contain transition-opacity",
-          hasResults ? "rounded-lg border border-border bg-card p-1" : "hidden",
-          loading && hasResults && "opacity-60",
-          maxHeightClassName,
-        )}
-      >
-        {results.map((issue, index) => {
-          const selected = selectedId === issue.id;
-          return (
-            <button
-              key={issue.id}
-              id={`${id}-${issue.id}`}
-              type="button"
-              role="option"
-              // The input owns the keyboard (arrows, Enter); rows are not extra tab stops.
-              tabIndex={-1}
-              disabled={disabled}
-              aria-selected={selected}
-              data-active={index === activeIndex}
-              onMouseMove={() => {
-                if (index === activeIndex) return;
-                pointerMoved.current = true;
-                onActiveIndexChange(index);
-              }}
-              onClick={() => onPick(issue)}
-              className={cn(
-                "flex h-9 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none transition-colors disabled:opacity-60 pointer-coarse:h-11",
-                index === activeIndex && "bg-accent",
-                selected && "bg-primary-subtle",
-                selected && index === activeIndex && "ring-1 ring-primary/30 ring-inset",
-              )}
-            >
-              <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
-              <IssueKey projectKey={issue.projectKey} number={issue.number} />
-              <span className="min-w-0 flex-1 truncate" title={issue.title}>
-                <MatchedTitle title={issue.title} term={term} />
-              </span>
-              <StatusLozenge category={issue.category} label={issue.statusName} />
-              {selected ? <Check aria-hidden="true" className="size-4 shrink-0 text-primary" /> : null}
-            </button>
-          );
-        })}
+      {/* The frame clips the scrollbar to the rounded corners. */}
+      <div className={cn(hasResults && "overflow-hidden rounded-lg border border-border bg-card")}>
+        <div
+          ref={listRef}
+          id={id}
+          role="listbox"
+          aria-label={te("issuePickerTitle")}
+          aria-busy={loading || undefined}
+          onMouseLeave={() => {
+            pointerMoved.current = false;
+          }}
+          className={cn(
+            "flex flex-col gap-0.5 overflow-y-auto overscroll-contain transition-opacity",
+            hasResults ? "p-1" : "hidden",
+            loading && hasResults && "opacity-60",
+            maxHeightClassName,
+          )}
+        >
+          {results.map((issue, index) => {
+            const selected = selectedId === issue.id;
+            return (
+              <button
+                key={issue.id}
+                id={`${id}-${issue.id}`}
+                type="button"
+                role="option"
+                // The input owns the keyboard (arrows, Enter); rows are not extra tab stops.
+                tabIndex={-1}
+                disabled={disabled}
+                aria-selected={selected}
+                data-active={index === activeIndex}
+                onMouseMove={() => {
+                  if (index === activeIndex) return;
+                  pointerMoved.current = true;
+                  onActiveIndexChange(index);
+                }}
+                onClick={() => onPick(issue)}
+                className={cn(
+                  "flex h-9 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none transition-colors disabled:opacity-60 pointer-coarse:h-11",
+                  index === activeIndex && "bg-accent",
+                  selected && "bg-primary-subtle",
+                  selected && index === activeIndex && "ring-1 ring-primary/30 ring-inset",
+                )}
+              >
+                <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
+                <IssueKey projectKey={issue.projectKey} number={issue.number} />
+                <span className="min-w-0 flex-1 truncate" title={issue.title}>
+                  <MatchedTitle title={issue.title} term={term} />
+                </span>
+                {issue.typeName ? <span className="shrink-0 text-xs text-muted-foreground max-sm:hidden">{issue.typeName}</span> : null}
+                <StatusLozenge category={issue.category} label={issue.statusName} />
+                {selectedId !== undefined ? (
+                  <Check aria-hidden="true" className={cn("size-4 shrink-0 text-primary", !selected && "invisible")} />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
       </div>
       {settled && !loading && !error && !hasResults ? (
         <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">

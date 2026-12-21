@@ -2,6 +2,7 @@
 
 import { Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -50,8 +51,10 @@ function WatcherList({ watchers = [], onAdd, onRemove, disabled, className }: Wa
       <ul className="flex flex-col gap-1">
         {watchers.map((watcher) => (
           <li key={watcher.id} className="flex h-8 items-center gap-2 px-1 text-sm">
-            <UserAvatar id={watcher.id} name={watcher.name} src={watcher.avatarUrl} className="size-6 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">{watcher.name}</span>
+            <PersonLink id={watcher.id} className="flex min-w-0 flex-1 items-center gap-2">
+              <UserAvatar id={watcher.id} name={watcher.name} src={watcher.avatarUrl} className="size-6 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{watcher.name}</span>
+            </PersonLink>
             {watcher.reason ? <Lozenge className="shrink-0">{tr(watcher.reason)}</Lozenge> : null}
             {watcher.expiryLabel ? (
               <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">{watcher.expiryLabel}</span>

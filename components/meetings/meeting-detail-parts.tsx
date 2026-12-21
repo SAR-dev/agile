@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type * as React from "react";
 import { toast } from "sonner";
+import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -168,8 +169,10 @@ export function MeetingDetailsAside({ meeting, timeZone, ws }: { meeting: Meetin
           <ul className="mt-2 flex flex-col gap-1.5">
             {meeting.attendees.map((person) => (
               <li key={person.id} className="flex items-center gap-2 text-sm">
-                <UserAvatar id={person.id} name={person.name} src={person.avatarUrl} className="size-6 shrink-0" />
-                <span className="truncate">{person.name}</span>
+                <PersonLink id={person.id} className="inline-flex min-w-0 items-center gap-2">
+                  <UserAvatar id={person.id} name={person.name} src={person.avatarUrl} className="size-6 shrink-0" />
+                  <span className="truncate">{person.name}</span>
+                </PersonLink>
               </li>
             ))}
           </ul>

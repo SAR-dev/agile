@@ -6,6 +6,7 @@ import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { ChecklistProgressChip } from "@/components/issues/checklist";
 import { LabelChip } from "@/components/issues/label-color-picker";
 import { toPriority } from "@/components/issues/pickers/types";
+import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
@@ -168,8 +169,10 @@ export function IssuesTable({
                 <TableCell>
                   {issue.assignee ? (
                     <span className="flex items-center gap-1.5">
-                      <UserAvatar id={issue.assignee.id} name={issue.assignee.name} src={issue.assignee.avatarUrl} className="size-5" />
-                      <span className="truncate">{issue.assignee.name}</span>
+                      <PersonLink id={issue.assignee.id} className="inline-flex min-w-0 items-center gap-2">
+                        <UserAvatar id={issue.assignee.id} name={issue.assignee.name} src={issue.assignee.avatarUrl} className="size-5" />
+                        <span className="truncate">{issue.assignee.name}</span>
+                      </PersonLink>
                     </span>
                   ) : (
                     <span className="text-muted-foreground">—</span>

@@ -148,7 +148,8 @@
     "starred": "スター付き",
     "commandKey": "⌘K",
     "ai": "AI",
-    "baselines": "ベースライン"
+    "baselines": "ベースライン",
+    "viewProfile": "プロフィールを見る"
   },
   "shell": {
     "newIssue": "新しい課題",
@@ -318,7 +319,21 @@
     "rotateFeedToken": "フィードリンクを再発行",
     "feedTokenActive": "フィードリンクは有効です。再発行すると古いリンクはすぐに無効になります。",
     "deviceLabel": "{os}の{browser}",
-    "deviceUnknown": "不明なデバイス"
+    "deviceUnknown": "不明なデバイス",
+    "team": "チーム",
+    "location": "勤務地",
+    "localTime": "現地時間",
+    "skills": "スキル",
+    "links": "リンク",
+    "jobTitle": "役職",
+    "bio": "自己紹介",
+    "aboutYou": "プロフィール詳細",
+    "skillsHint": "カンマで区切ってください",
+    "linksHint": "1行に1つのURL",
+    "saveDetails": "詳細を保存",
+    "detailsInvalid": "文字数と、リンクが http:// または https:// で始まることを確認してください",
+    "editProfile": "プロフィールを編集",
+    "deactivated": "無効化されています"
   },
   "enums": {
     "notificationType": {
@@ -1151,6 +1166,7 @@
     "issueTitlePlaceholder": "課題タイトル",
     "newIssueTitle": "新しい課題のタイトル",
     "moreOptions": "詳細オプション",
+    "createSubmit": "作成",
     "composerHint": "Enterで作成 · Escでクリア",
     "createIssue": "作成",
     "cancel": "キャンセル",
@@ -1862,7 +1878,12 @@
     "logTime": "時間を記録",
     "logTimeHint": "{key}に費やした時間を記録します。",
     "timeSpentTotal": "記録合計 {time}",
-    "worklogMinutes": "分",
+    "worklogFormat": "分、または 3h 30m のように入力してください",
+    "worklogMinutesPlaceholder": "例: 3h 30m",
+    "uploadsFailed": "{count}件失敗",
+    "uploadsPending": "アップロード中…",
+    "tapFiles": "タップしてファイルを選択",
+    "worklogMinutes": "作業時間",
     "worklogDate": "日付",
     "worklogComment": "コメント（任意）",
     "deleteWorklog": "時間の記録を削除",
@@ -2099,7 +2120,8 @@
     "watchingCount": "{count}人がウォッチ中",
     "datesLine": "作成 {created} · 更新 {updated}",
     "resolvedOn": "解決 {date}",
-    "timeSpentSummary": "記録合計 {time} · {count}件"
+    "timeSpentSummary": "記録合計 {time} · {count}件",
+    "viewProfile": "プロフィールを見る"
   },
   "landing": {
     "metadata": {
@@ -4077,6 +4099,7 @@
     "tooLarge": "「{name}」は{limit} MBの上限を超えています",
     "blockedType": "「{name}」は許可されていないファイル形式です",
     "needIssueContext": "添付ファイルには課題のコンテキストが必要です",
+    "unreachable": "サーバーに接続できませんでした。接続を確認して再試行してください。",
     "uploadFailed": "アップロードに失敗しました",
     "optimizing": "動画を最適化しています…",
     "optimizeFailed": "最適化できなかったため、元のファイルを保持しています"

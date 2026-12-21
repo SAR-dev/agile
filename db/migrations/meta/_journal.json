@@ -162,6 +162,13 @@
       "when": 1797776733019,
       "tag": "0022_confused_nocturne",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797820960147,
+      "tag": "0023_profile_details",
+      "breakpoints": true
     }
   ]
 }

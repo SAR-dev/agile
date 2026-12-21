@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { formatCommentTime } from "@/components/comments/comment-time";
 import { SummaryList } from "@/components/disclosure/summary-list";
+import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatDateTime } from "@/lib/format/date";
@@ -35,10 +36,14 @@ function ActivityLogItem({ entry, timeZone, className }: ActivityLogItemProps) {
   const single = entry.changes.length === 1;
   return (
     <div data-slot="activity-log-item" className={cn("flex items-start gap-2 py-1.5", className)}>
-      <UserAvatar id={entry.actor.id} name={entry.actor.name} src={entry.actor.avatarUrl} className="size-6 shrink-0" />
+      <PersonLink id={entry.actor.id} className="h-fit shrink-0">
+        <UserAvatar id={entry.actor.id} name={entry.actor.name} src={entry.actor.avatarUrl} className="size-6 shrink-0" />
+      </PersonLink>
       <div className="min-w-0 flex-1 pt-0.5 text-sm">
         <p className="break-words">
-          <span className="font-semibold">{entry.actor.name}</span>{" "}
+          <PersonLink id={entry.actor.id} className="">
+            <span className="font-semibold">{entry.actor.name}</span>
+          </PersonLink>{" "}
           {single ? (
             <>
               {first?.action}

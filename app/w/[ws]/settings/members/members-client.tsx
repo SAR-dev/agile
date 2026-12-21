@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { changeMemberRoleAction, removeMemberAction } from "@/app/actions/workspaces";
+import { PersonLink } from "@/components/people/person-link";
 import { type Member, type MemberRole, MembersTable } from "@/components/settings/members-table";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -190,7 +191,9 @@ export function ReadOnlyMembers({ members }: { members: readonly ReadOnlyMember[
                 <TableRow key={member.id}>
                   <TableCell>
                     <span className="flex flex-col py-1">
-                      <span className="font-medium">{member.name}</span>
+                      <PersonLink id={member.id}>
+                        <span className="font-medium">{member.name}</span>
+                      </PersonLink>
                       <span className="text-xs text-muted-foreground">{member.email}</span>
                     </span>
                   </TableCell>

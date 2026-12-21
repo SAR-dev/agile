@@ -8,6 +8,7 @@ import { addWorklogAction, deleteWorklogAction } from "@/app/actions/issues";
 import { SummaryList } from "@/components/disclosure/summary-list";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { WorklogForm } from "@/components/issues/worklog-form";
+import { PersonLink } from "@/components/people/person-link";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +23,7 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { formatDate, todayISO } from "@/lib/format/date";
 import { formatMinutes } from "@/lib/format/duration";
+import { parseDuration } from "@/lib/format/parse-duration";
 import type { WorklogView } from "@/lib/issues/worklogs";
 
 export { formatMinutes };
@@ -43,8 +45,11 @@ export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspace
 
   const submit = async () => {
     if (busy) return;
-    const parsed = Number.parseInt(minutes, 10);
-    if (!Number.isFinite(parsed) || parsed < 1) return;
+    const parsed = parseDuration(minutes);
+    if (parsed === null || parsed < 1) {
+      setMinutesError(t("worklogFormat"));
+      return;
+    }
     setBusy(true);
     try {
       const result = await addWorklogAction({ workspaceId, key: issueKey, minutes: parsed, startedOn, comment: comment.trim() });
@@ -96,9 +101,13 @@ export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspace
           className="overflow-hidden rounded-lg border border-border bg-card"
           renderItem={(entry) => (
             <div className="flex items-center gap-2.5 border-b border-border px-3 py-2">
-              <UserAvatar id={entry.userId} name={entry.userName} src={entry.userAvatarUrl} className="size-6 shrink-0" />
+              <PersonLink id={entry.userId} className="shrink-0">
+                <UserAvatar id={entry.userId} name={entry.userName} src={entry.userAvatarUrl} className="size-6 shrink-0" />
+              </PersonLink>
               <div className="min-w-0 flex-1">
-                <span className="text-sm font-medium">{entry.userName || tc("unknown")}</span>{" "}
+                <PersonLink id={entry.userId} className="">
+                  <span className="text-sm font-medium">{entry.userName || tc("unknown")}</span>
+                </PersonLink>{" "}
                 <span className="text-xs text-muted-foreground">{formatDate(entry.startedOn, locale)}</span>
                 {entry.comment ? <span className="block truncate text-xs text-muted-foreground">{entry.comment}</span> : null}
               </div>

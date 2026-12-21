@@ -102,7 +102,7 @@ export function MoveIssueDialog({
             <SelectContent>
               {projects.map((project) => (
                 <SelectItem key={project.key} value={project.key}>
-                  [{project.key}] {project.name}
+                  {project.key}-{project.name}
                 </SelectItem>
               ))}
             </SelectContent>

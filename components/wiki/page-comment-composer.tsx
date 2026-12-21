@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import { useIssueChipSearch } from "@/components/wiki/editor/use-issue-chip-search";
-import { uploadFile } from "@/lib/attachments/upload-client";
+import { namedCopy, screenshotFileName, uploadFile } from "@/lib/attachments/upload-client";
 import { hasCommentContent, plainTextFromCommentJson } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,9 @@ const EMPTY_DOC: EditorJson = { type: "doc", content: [{ type: "paragraph" }] };
  * Wiki comment editor: the same rich `comment` editor and @mention picker as issue comments,
  * used for new comments, replies and in-place edits. The caller does the saving.
  */
+/** Per-comment file limit from the admin upload settings (0 = unlimited). */
+export const CommentMaxFiles = React.createContext(0);
+
 export function WikiCommentComposer({
   workspaceId,
   pageId,
@@ -73,6 +76,7 @@ export function WikiCommentComposer({
   const nextFileId = React.useRef(0);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const validateFile = useValidateFile();
+  const maxFiles = React.useContext(CommentMaxFiles);
   const editorRef = React.useRef<Editor | null>(null);
   const searchIssues = useIssueChipSearch(workspaceId);
   const bodyLength = plainTextFromCommentJson(doc).trim().length;
@@ -108,12 +112,25 @@ export function WikiCommentComposer({
       setError(rejected[0] ?? null);
       return;
     }
+    if (maxFiles > 0 && files.length + picked.length > maxFiles) {
+      setError(t("maxFilesPerComment", { max: maxFiles }));
+      return;
+    }
     const added = picked.map((file) => {
       nextFileId.current += 1;
       return { id: nextFileId.current, file };
     });
     setFiles((current) => [...current, ...added]);
     setError(null);
+  };
+  // Images pasted or dropped into the text are stored on the page and shown inline.
+  const uploadImage = async (file: File): Promise<string | null> => {
+    try {
+      return (await uploadFile({ pageId }, namedCopy(file, screenshotFileName(new Date())))).downloadUrl;
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : t("uploadFailed"));
+      return null;
+    }
   };
   const removeFile = (id: number) => setFiles((current) => current.filter((pending) => pending.id !== id));
 
@@ -172,6 +189,7 @@ export function WikiCommentComposer({
         showToolbar={toolbarOpen}
         onEscape={onEscape}
         onSearchIssues={searchIssues}
+        onUploadImage={canAttach ? uploadImage : undefined}
         onDocChange={(next) => {
           setDoc(next);
           setError(null);
@@ -190,7 +208,7 @@ export function WikiCommentComposer({
         // Visible only where the page listens for M (the hook marks its scope) and there is room for it.
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-3 hidden items-center gap-1 text-xs text-muted-foreground sm:[[data-composer-shortcut]_&]:flex"
+          className="pointer-events-none absolute inset-y-0 right-3 hidden items-center gap-1 text-xs text-muted-foreground sm:[[data-composer-shortcut]_&]:flex pointer-coarse:!hidden"
         >
           {t.rich("commentShortcutHint", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}
         </span>

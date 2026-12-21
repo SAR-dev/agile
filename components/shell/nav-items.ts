@@ -121,7 +121,7 @@ function workspaceSwitcher(t: NavT): RailItem {
   return { id: "workspaces", label: t("switchWorkspace"), href: "/w", icon: ArrowLeftRight, active: false, bottom: true };
 }
 
-export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, unread: boolean, signedIn = true): RailItem[] {
+export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, _unread: boolean, signedIn = true): RailItem[] {
   // System admin pages are instance-wide: the rail points back to the workspace list, not one workspace.
   if (section === "admin") {
     return [workspaceSwitcher(t), { id: "admin", label: t("systemAdmin"), href: "/admin", icon: ShieldCheck, active: true }];
@@ -143,15 +143,6 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
     { id: "meetings", label: t("meetings"), href: `${base}/meetings/calendar`, icon: Users, active: section === "meetings" },
     { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
     { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
-    {
-      id: "notifications",
-      label: t("notifications"),
-      href: `${base}/notifications`,
-      icon: Bell,
-      active: section === "notifications",
-      dot: unread,
-    },
-    { id: "search", label: t("search"), href: `${base}/search`, icon: Search, active: section === "search" },
     { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings" },
     workspaceSwitcher(t),
   ];

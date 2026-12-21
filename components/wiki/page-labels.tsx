@@ -6,8 +6,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { addPageLabelAction, removePageLabelAction } from "@/app/actions/wiki-pages";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { LabelsPicker } from "@/components/issues/pickers/labels-picker";
 import { lozengeVariants } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 import { labelProblem, MAX_LABEL_LENGTH, MAX_PAGE_LABELS, normalizeLabel } from "@/lib/wiki/label-format";
@@ -20,18 +19,27 @@ type PageLabelsProps = {
   base: string;
   labels: string[];
   canEdit: boolean;
+  /** Labels already used in the space. */
+  suggestions?: string[];
   /** Called with the saved list after every add or remove, so the section header can keep its count and preview current. */
   onLabelsChange?: (labels: string[]) => void;
 };
 
 /** Labels of one page: chips that open the space's label view, plus add and remove for editors. */
-export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initial, canEdit, onLabelsChange }: PageLabelsProps) {
+export function PageLabels({
+  workspaceId,
+  spaceKey,
+  pageId,
+  base,
+  labels: initial,
+  canEdit,
+  onLabelsChange,
+  suggestions = [],
+}: PageLabelsProps) {
   const t = useTranslations("wikiPage");
   const terr = useTranslations("errors");
   const [labels, setLabels] = React.useState(initial);
-  const [draft, setDraft] = React.useState("");
   const [busy, setBusy] = React.useState(false);
-  const inputRef = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => setLabels(initial), [initial]);
 
   const run = async (request: () => ReturnType<typeof addPageLabelAction>, onDone?: () => void) => {
@@ -53,24 +61,22 @@ export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initia
     }
   };
 
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const label = normalizeLabel(draft);
+  const add = async (raw: string): Promise<boolean> => {
+    const label = normalizeLabel(raw);
     const problem = labelProblem(label);
-    if (problem === "empty") return;
     if (problem) {
-      toast.error(problem === "tooLong" ? t("labelTooLong", { max: MAX_LABEL_LENGTH }) : t("labelInvalid"));
-      return;
+      if (problem !== "empty") toast.error(problem === "tooLong" ? t("labelTooLong", { max: MAX_LABEL_LENGTH }) : t("labelInvalid"));
+      return false;
     }
-    void run(
+    let saved = false;
+    await run(
       () => addPageLabelAction({ workspaceId, spaceKey, pageId, label }),
       () => {
-        setDraft("");
-        inputRef.current?.focus();
+        saved = true;
       },
     );
+    return saved;
   };
-
   const remove = (label: string) => void run(() => removePageLabelAction({ workspaceId, spaceKey, pageId, label }));
   const atLimit = labels.length >= MAX_PAGE_LABELS;
 
@@ -102,24 +108,18 @@ export function PageLabels({ workspaceId, spaceKey, pageId, base, labels: initia
         </ul>
       ) : null}
       {canEdit && !atLimit ? (
-        <form onSubmit={submit} className="flex items-center gap-1">
-          <Input
-            ref={inputRef}
-            value={draft}
-            maxLength={MAX_LABEL_LENGTH * 2}
-            aria-label={t("newLabel")}
-            placeholder={t("labelPlaceholder")}
-            disabled={busy}
-            className="h-8 w-40"
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setDraft("");
-            }}
-          />
-          <Button type="submit" size="sm" variant="secondary" disabled={busy || !draft.trim()}>
-            {t("add")}
-          </Button>
-        </form>
+        <LabelsPicker
+          plain
+          value={labels}
+          labels={[...new Set([...suggestions, ...labels])].map((name) => ({ id: name, name }))}
+          onValueChange={(next) => {
+            const added = next.find((label) => !labels.includes(label));
+            const removed = labels.find((label) => !next.includes(label));
+            if (added) void add(added);
+            else if (removed) remove(removed);
+          }}
+          onCreate={add}
+        />
       ) : null}
       {canEdit && atLimit ? <p className="text-xs text-muted-foreground">{t("labelLimit", { max: MAX_PAGE_LABELS })}</p> : null}
     </>

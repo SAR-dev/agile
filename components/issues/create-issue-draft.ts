@@ -5,7 +5,6 @@ export type NewIssueDraft = {
   type: string;
   priority: Priority;
   title: string;
-  description: string;
   assigneeId?: string | null;
   sprintId?: string | null;
   parentId?: string | null;
@@ -23,7 +22,6 @@ export type NewIssueDraft = {
 /** Everything the form remembers per project, so a half-finished issue survives a mis-click. */
 export type StoredDraft = {
   title: string;
-  descriptionJson: Record<string, unknown> | null;
   type: string;
   priority: Priority;
   assigneeId: string;
@@ -42,7 +40,6 @@ export type StoredDraft = {
 
 export const EMPTY_DRAFT: StoredDraft = {
   title: "",
-  descriptionJson: null,
   type: "task",
   priority: "medium",
   assigneeId: "",

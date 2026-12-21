@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { dragAnnouncements } from "@/components/board/drag-announcements";
 import { IssueChip } from "@/components/issues/issue-chip";
 import { SortableActionItem } from "@/components/meetings/sortable-action-item";
+import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -153,8 +154,10 @@ export function MeetingActionItems({
                       <span className="min-w-0">{item.label}</span>
                       {item.assignee ? (
                         <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <UserAvatar id={item.assignee.id} name={item.assignee.name} src={item.assignee.avatarUrl} className="size-5" />
-                          {item.assignee.name}
+                          <PersonLink id={item.assignee.id} className="inline-flex items-center gap-1">
+                            <UserAvatar id={item.assignee.id} name={item.assignee.name} src={item.assignee.avatarUrl} className="size-5" />
+                            {item.assignee.name}
+                          </PersonLink>
                         </span>
                       ) : null}
                       {item.dueDate ? <span className="text-xs text-muted-foreground">{formatDate(item.dueDate, locale)}</span> : null}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey } from "@/components/ui/issue-meta";
@@ -81,7 +82,9 @@ function AgingList({ groups = SAMPLE, agingDays = 14 }: { groups?: AgingGroup[];
                     <span className="text-muted-foreground">{item.title}</span>
                   </Link>
                   {item.assignee ? (
-                    <UserAvatar id={item.assignee.id} name={item.assignee.name} src={item.assignee.avatarUrl} className="size-5" />
+                    <PersonLink id={item.assignee.id} className="shrink-0">
+                      <UserAvatar id={item.assignee.id} name={item.assignee.name} src={item.assignee.avatarUrl} className="size-5" />
+                    </PersonLink>
                   ) : null}
                   <span
                     title={

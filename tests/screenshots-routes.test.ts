@@ -19,6 +19,7 @@ const SEGMENTS: Record<string, string> = {
   templateId: SEED_IDS.template,
   id: SEED_IDS.sprint,
   meetingId: SEED_IDS.meeting,
+  userId: SEED_IDS.member,
 };
 
 /** Pages the screenshot job cannot visit and why. Keep this list short. */

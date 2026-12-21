@@ -13,6 +13,8 @@ export type PageCrumb = { label: string; href?: string };
 
 /** Space and ancestor trail above a page title; the same row in the view and the editor, so the title does not move. */
 export function PageBreadcrumb({ items }: { items: PageCrumb[] }) {
+  // Without ancestors the trail only repeats the top bar.
+  if (items.length <= 2) return null;
   return (
     <Breadcrumb className="mb-3">
       <BreadcrumbList>

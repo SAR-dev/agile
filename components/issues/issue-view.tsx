@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckSquare, Clock, Paperclip } from "lucide-react";
+import { CheckSquare, Clock } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { type MouseEvent as ReactMouseEvent, useRef, useState } from "react";
@@ -12,7 +12,7 @@ import { CollapsibleSection, CollapsibleSectionGroup } from "@/components/disclo
 import type { LoadOlderActivity } from "@/components/issues/activity-log";
 import type { CommentData } from "@/components/issues/comment-item";
 import { activityFrom } from "@/components/issues/issue-activity";
-import { IssueAttachmentsSection } from "@/components/issues/issue-attachments-section";
+import { IssueAttachmentsCollapsible } from "@/components/issues/issue-attachments-section";
 import { IssueChecklistSection } from "@/components/issues/issue-checklist-section";
 import { IssueDescriptionSection } from "@/components/issues/issue-description-section";
 import { IssueDevSection } from "@/components/issues/issue-dev-section";
@@ -288,15 +288,7 @@ export function IssueView({
               />
             </CollapsibleSection>
             <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
-            <CollapsibleSection
-              icon={Paperclip}
-              title={t("attachments")}
-              count={attachments.length}
-              hasValues={attachments.length > 0 || uploads.items.length > 0}
-              openWhen={uploads.items.length > 0}
-            >
-              <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
-            </CollapsibleSection>
+            <IssueAttachmentsCollapsible attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
             <CollapsibleSection
               icon={Clock}
               title={t("timeTracking")}

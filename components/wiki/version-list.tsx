@@ -2,6 +2,7 @@
 
 import { History, RotateCcw, Split } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -67,13 +68,15 @@ export function VersionList({ versions, onRestore, onCompare, selectedId, showCa
               <TableCell className="text-muted-foreground max-sm:hidden">{version.savedAt}</TableCell>
               <TableCell>
                 <span className="flex items-center gap-2">
-                  <UserAvatar
-                    id={version.authorId ?? version.author}
-                    name={version.author}
-                    src={version.authorAvatarUrl}
-                    className="size-5"
-                  />
-                  {version.author}
+                  <PersonLink id={version.authorId ?? undefined} className="inline-flex min-w-0 items-center gap-2">
+                    <UserAvatar
+                      id={version.authorId ?? version.author}
+                      name={version.author}
+                      src={version.authorAvatarUrl}
+                      className="size-5"
+                    />
+                    {version.author}
+                  </PersonLink>
                 </span>
               </TableCell>
               <TableCell>

@@ -22,7 +22,7 @@ import { Separator } from "@/components/ui/separator";
 /** The account screen only needs these fields; no mock types here. */
 type ProfileUser = { id: string; name: string; email: string };
 
-const TIMEZONES = ["UTC", "Europe/London", "Europe/Berlin", "America/New_York", "Asia/Tokyo"] as const;
+const TIMEZONES = ["UTC", ...Intl.supportedValuesOf("timeZone").filter((zone) => zone !== "UTC")];
 
 function ProfileForm({
   user,

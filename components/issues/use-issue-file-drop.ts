@@ -2,6 +2,7 @@
 
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import { useUploadQueue } from "@/components/uploads/upload-queue";
+import type { UploadParent } from "@/lib/attachments/upload-client";
 import { namedCopy, screenshotFileName } from "@/lib/attachments/upload-client";
 import { isEditorTarget } from "@/lib/client/is-typing-target";
 import { useIssueRefresh } from "./issue-refresh";
@@ -12,8 +13,13 @@ import { useIssueRefresh } from "./issue-refresh";
  * belong to that control, not to this target.
  */
 export function useIssueFileDrop(issueId: string) {
+  return useFileDrop({ issueId });
+}
+
+/** The same target for any upload parent; `enabled: false` leaves drops and pastes alone. */
+export function useFileDrop(parent: UploadParent, enabled = true) {
   const refresh = useIssueRefresh();
-  const uploads = useUploadQueue({ issueId });
+  const uploads = useUploadQueue(parent);
   const uploadsRef = useRef(uploads);
   uploadsRef.current = uploads;
 
@@ -25,6 +31,8 @@ export function useIssueFileDrop(issueId: string) {
     if (uploadedCount > 0) refreshRef.current();
   }, [uploadedCount]);
 
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
   const [dropActive, setDropActive] = useState(false);
   const dropDepth = useRef(0);
 
@@ -33,7 +41,7 @@ export function useIssueFileDrop(issueId: string) {
     setDropActive(false); // always clear the overlay
     if (event.defaultPrevented) return; // a child (the attachment box) already took the files
     const files = event.dataTransfer?.files;
-    if (!files?.length || isEditorTarget(event.target)) return;
+    if (!enabled || !files?.length || isEditorTarget(event.target)) return;
     event.preventDefault();
     uploadsRef.current.add(files);
   };
@@ -41,7 +49,7 @@ export function useIssueFileDrop(issueId: string) {
   // A screenshot pasted anywhere on the issue lands in the attachments, named.
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
-      if (isEditorTarget(event.target)) return;
+      if (!enabledRef.current || isEditorTarget(event.target)) return;
       const images = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith("image/"));
       if (images.length === 0) return;
       event.preventDefault();
@@ -52,7 +60,7 @@ export function useIssueFileDrop(issueId: string) {
   }, []);
 
   const onDragEnter = (event: DragEvent) => {
-    if (!event.dataTransfer?.types.includes("Files") || isEditorTarget(event.target)) return;
+    if (!enabled || !event.dataTransfer?.types.includes("Files") || isEditorTarget(event.target)) return;
     event.preventDefault();
     dropDepth.current += 1;
     setDropActive(true);

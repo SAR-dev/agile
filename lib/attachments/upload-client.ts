@@ -22,6 +22,8 @@ type Pending = { aborted: boolean; xhr: XMLHttpRequest | null };
  * The presigned PUT itself. `XMLHttpRequest` rather than `fetch` because only it
  * reports `upload.onprogress` and can be aborted mid-flight.
  */
+export const UPLOAD_UNREACHABLE = "The upload could not reach the server";
+
 function put(
   url: string,
   contentType: string,
@@ -44,7 +46,7 @@ function put(
     };
     xhr.onerror = () => {
       pending.xhr = null;
-      reject(new Error("The upload could not reach the server"));
+      reject(new Error(UPLOAD_UNREACHABLE));
     };
     xhr.onabort = () => {
       pending.xhr = null;

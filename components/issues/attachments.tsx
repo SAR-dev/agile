@@ -4,6 +4,7 @@ import { Download, FileImage, FileText, Trash2, UploadCloud } from "lucide-react
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ProcessingStatus } from "@/components/uploads/processing-status";
@@ -57,7 +58,8 @@ function AttachmentDropzone({ onFiles, className }: DropzoneProps) {
       )}
     >
       <UploadCloud className="size-4 text-muted-foreground" />
-      <span className="text-sm font-medium">{t("dropFiles")}</span>
+      <span className="text-sm font-medium pointer-coarse:hidden">{t("dropFiles")}</span>
+      <span className="hidden text-sm font-medium pointer-coarse:block">{t("tapFiles")}</span>
       <span className="text-xs text-muted-foreground">{t("uploadHint")}</span>
       <input
         id={inputId}
@@ -164,13 +166,15 @@ function AttachmentRow({ attachment, onOpen, onDownload, onDelete, canDelete = t
       <ProcessingStatus status={attachment.processingStatus} />
       <span className="font-mono text-xs text-muted-foreground">{formatBytes(attachment.size)}</span>
       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <UserAvatar
-          id={attachment.uploadedBy.id}
-          name={attachment.uploadedBy.name}
-          src={attachment.uploadedBy.avatarUrl}
-          className="size-5"
-        />
-        <span className="hidden truncate sm:inline">{attachment.uploadedBy.name}</span>
+        <PersonLink id={attachment.uploadedBy.id} className="inline-flex min-w-0 items-center gap-2">
+          <UserAvatar
+            id={attachment.uploadedBy.id}
+            name={attachment.uploadedBy.name}
+            src={attachment.uploadedBy.avatarUrl}
+            className="size-5"
+          />
+          <span className="hidden truncate sm:inline">{attachment.uploadedBy.name}</span>
+        </PersonLink>
         <span>{attachment.uploadedAt}</span>
       </span>
       <Button

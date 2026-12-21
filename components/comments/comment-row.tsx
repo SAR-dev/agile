@@ -1,6 +1,7 @@
 "use client";
 
 import type * as React from "react";
+import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { CommentMeta } from "./comment-meta";
@@ -67,10 +68,13 @@ export function CommentRow({
       className={cn("comment-row -mx-2 scroll-mt-20 rounded-md px-2", root ? "py-3" : "py-1.5", className)}
     >
       <div className="group/comment flex gap-3">
-        <UserAvatar id={author.id} name={author.name} src={author.avatarUrl} className={root ? "size-7" : "size-5"} />
+        <PersonLink id={author.id} className="h-fit shrink-0">
+          <UserAvatar id={author.id} name={author.name} src={author.avatarUrl} className={root ? "size-7" : "size-5"} />
+        </PersonLink>
         <div className="min-w-0 flex-1">
           <CommentMeta
             name={author.name}
+            authorId={author.id}
             createdAt={createdAt}
             editedLabel={editedLabel}
             deletedLabel={deletedLabel}

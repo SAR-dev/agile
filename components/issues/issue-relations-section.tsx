@@ -148,7 +148,8 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
             searchIssues={async (term) => {
               const result = await searchLinkableIssuesAction({ workspaceId, query: term });
               if (!result.ok) throw new Error(result.error.message);
-              return result.data;
+              // Current project first; the sort is stable, so the server order holds within each group.
+              return [...result.data].sort((a, b) => Number(b.projectKey === issue.projectKey) - Number(a.projectKey === issue.projectKey));
             }}
             onLink={(target, relation: IssueRelation) =>
               createIssueLinkAction({

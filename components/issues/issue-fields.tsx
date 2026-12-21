@@ -26,6 +26,7 @@ import {
   toPriority,
 } from "@/components/issues/pickers/types";
 import { type Watcher, WatcherList } from "@/components/issues/watcher-list";
+import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { MultiSelect } from "@/components/ui/multi-select";
@@ -282,6 +283,11 @@ export function IssueFieldsClient({
         value={pick("assigneeId", issue.assignee?.id ?? "")}
         onValueChange={(value) => change("assigneeId", value || null)}
       />
+      {issue.assignee ? (
+        <PersonLink id={issue.assignee.id} className="ml-1 text-xs text-primary">
+          {t("viewProfile")}
+        </PersonLink>
+      ) : null}
     </FieldRow>
   );
   const priorityRow = (
@@ -308,8 +314,10 @@ export function IssueFieldsClient({
         <h2 className="pb-2 text-[11px] font-semibold uppercase text-muted-foreground lg:hidden">{t("details")}</h2>
         <FieldRow label={t("reporter")} inset>
           <span className="flex min-w-0 items-center gap-1.5 text-sm">
-            <UserAvatar id={issue.reporter.id} name={issue.reporter.name} src={issue.reporter.avatarUrl} className="size-5" />
-            <span className="truncate">{issue.reporter.name}</span>
+            <PersonLink id={issue.reporter.id} className="flex min-w-0 items-center gap-2">
+              <UserAvatar id={issue.reporter.id} name={issue.reporter.name} src={issue.reporter.avatarUrl} className="size-5" />
+              <span className="truncate">{issue.reporter.name}</span>
+            </PersonLink>
           </span>
         </FieldRow>
         <FieldRow label={t("type")} busy={pendingFields.has("type")} disabled={pendingFields.has("type")}>

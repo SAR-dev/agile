@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createProjectAction, createProjectTemplateAction, deleteProjectTemplateAction, toggleStarAction } from "@/app/actions/projects";
+import { PersonLink } from "@/components/people/person-link";
 import { IconPresetGrid } from "@/components/projects/icon-preset-grid";
 import { ProjectIcon } from "@/components/projects/project-icon";
 import { PageHeader } from "@/components/shell/page-header";
@@ -373,8 +374,10 @@ export function ProjectsClient({
                     </TableCell>
                     <TableCell>
                       <span className="flex items-center gap-2">
-                        <UserAvatar name={row.lead.name} id={row.lead.id} src={row.lead.avatarUrl} className="size-6" />
-                        <span>{row.lead.name}</span>
+                        <PersonLink id={row.lead.id} className="inline-flex min-w-0 items-center gap-2">
+                          <UserAvatar name={row.lead.name} id={row.lead.id} src={row.lead.avatarUrl} className="size-6" />
+                          <span>{row.lead.name}</span>
+                        </PersonLink>
                       </span>
                     </TableCell>
                     <TableCell>
@@ -467,7 +470,7 @@ export function ProjectsClient({
                     .filter((row) => !row.archived)
                     .map((row) => (
                       <SelectItem key={row.key} value={row.key}>
-                        [{row.key}] {row.name}
+                        {row.key}-{row.name}
                       </SelectItem>
                     ))}
                 </SelectContent>

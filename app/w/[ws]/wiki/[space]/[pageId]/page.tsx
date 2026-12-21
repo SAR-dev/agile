@@ -6,9 +6,10 @@ import { PageViewClient } from "@/components/wiki/page-view";
 import { listForPage } from "@/lib/attachments/list";
 import type { AttachmentView } from "@/lib/attachments/types";
 import { formatDate, formatDateTime } from "@/lib/format/date";
+import { getUploadLimitsSafe } from "@/lib/images/policy";
 import { getCtx } from "@/lib/permissions/ctx";
 import { pageLinkIdsFromJson } from "@/lib/wiki/content";
-import { listPageLabels } from "@/lib/wiki/labels";
+import { listPageLabels, listSpaceLabels } from "@/lib/wiki/labels";
 import { listChildPages } from "@/lib/wiki/macros";
 import { listPageComments } from "@/lib/wiki/page-comments";
 import { listPageBacklinks, resolvePageLinks } from "@/lib/wiki/page-links";
@@ -35,7 +36,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => ({ roots: [] as PageCommentView[], nextCursor: null })),
     workspaceService.listMembers(ctx, ws).catch(() => []),
   ]);
-  const [nav, tc, t, locale, watch, linkTargets, backlinks, labels, starred, childPages] = await Promise.all([
+  const [nav, tc, t, locale, watch, linkTargets, backlinks, labels, starred, childPages, spaceLabels, uploadLimits] = await Promise.all([
     getTranslations("nav"),
     getTranslations("common"),
     getTranslations("wikiPage"),
@@ -47,6 +48,8 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     listPageLabels(ctx, workspace.id, space.key, page.id).catch(() => [] as string[]),
     pageStarred(ctx, workspace.id, page.id).catch(() => false),
     listChildPages(ctx, workspace.id, space.key, page.id).catch(() => []),
+    listSpaceLabels(ctx, workspace.id, space.key).catch(() => []),
+    getUploadLimitsSafe("comment"),
   ]);
   const pageLinks = pageLinkRenderMap(linkTargets, {
     workspaceSlug: ws,
@@ -84,6 +87,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         })}
         version={page.versionNumber ?? 0}
         editor={page.editor?.name || tc("unknown")}
+        editorId={page.editor?.id}
         updated={formatCommentTime(page.updatedAt, locale)}
         updatedAt={page.updatedAt}
         updatedTitle={formatDateTime(page.updatedAt, locale)}
@@ -107,17 +111,9 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         relatedIssues={page.issues}
         backlinks={backlinks}
         labels={labels}
-        attachments={attachments.map((file) => ({
-          id: file.id,
-          name: file.name,
-          sizeBytes: file.sizeBytes,
-          kind: file.kind,
-          downloadUrl: file.downloadUrl,
-          uploader: file.uploadedBy.name,
-          uploaderId: file.uploadedBy.id,
-          uploaderAvatarUrl: file.uploadedBy.avatarUrl ?? null,
-          processingStatus: file.processingStatus,
-        }))}
+        attachments={attachments}
+        spaceLabels={spaceLabels.map((entry) => entry.label)}
+        commentMaxFiles={uploadLimits.maxFiles}
         comments={comments.roots}
         commentsNextCursor={comments.nextCursor}
         currentUserId={ctx.userId}

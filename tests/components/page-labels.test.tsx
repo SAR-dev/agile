@@ -17,6 +17,8 @@ const withIntl = (node: React.ReactNode) => (
 );
 
 const props = { workspaceId: "w1", spaceKey: "ENG", pageId: "p1", base: "/w/acme/wiki/ENG" };
+/** The picker trigger is the only button whose name starts with "Labels:". */
+const picker = () => screen.getByRole("button", { name: /^Labels:/ });
 
 beforeEach(() => {
   actions.add.mockReset();
@@ -29,8 +31,9 @@ describe("PageLabels", () => {
     actions.add.mockResolvedValue({ ok: true, data: ["bug", "docs"] });
     const onLabelsChange = vi.fn();
     render(withIntl(<PageLabels {...props} labels={["bug"]} canEdit onLabelsChange={onLabelsChange} />));
-    fireEvent.change(screen.getByLabelText(en.wikiPage.newLabel), { target: { value: "docs" } });
-    fireEvent.click(screen.getByRole("button", { name: en.wikiPage.add }));
+    fireEvent.click(picker());
+    fireEvent.change(screen.getByLabelText(en.issues.searchLabels), { target: { value: "docs" } });
+    fireEvent.click(screen.getByRole("button", { name: en.issues.createLabel.replace("{name}", "docs") }));
     await waitFor(() => expect(onLabelsChange).toHaveBeenCalledWith(["bug", "docs"]));
     expect(await screen.findByRole("link", { name: "docs" })).toBeTruthy();
   });
@@ -47,8 +50,9 @@ describe("PageLabels", () => {
     actions.add.mockResolvedValue({ ok: false, error: { message: "nope" } });
     const onLabelsChange = vi.fn();
     render(withIntl(<PageLabels {...props} labels={[]} canEdit onLabelsChange={onLabelsChange} />));
-    fireEvent.change(screen.getByLabelText(en.wikiPage.newLabel), { target: { value: "docs" } });
-    fireEvent.click(screen.getByRole("button", { name: en.wikiPage.add }));
+    fireEvent.click(picker());
+    fireEvent.change(screen.getByLabelText(en.issues.searchLabels), { target: { value: "docs" } });
+    fireEvent.click(screen.getByRole("button", { name: en.issues.createLabel.replace("{name}", "docs") }));
     await waitFor(() => expect(actions.add).toHaveBeenCalled());
     expect(onLabelsChange).not.toHaveBeenCalled();
   });
@@ -56,14 +60,14 @@ describe("PageLabels", () => {
   it("explains why the input is gone once the page is at the label limit", () => {
     const full = Array.from({ length: MAX_PAGE_LABELS }, (_, index) => `label-${index}`);
     render(withIntl(<PageLabels {...props} labels={full} canEdit />));
-    expect(screen.queryByLabelText(en.wikiPage.newLabel)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Labels:/ })).toBeNull();
     expect(screen.getByText(en.wikiPage.labelLimit.replace("{max}", String(MAX_PAGE_LABELS)))).toBeTruthy();
   });
 
   it("shows no input and no limit hint to a viewer who cannot edit", () => {
     const full = Array.from({ length: MAX_PAGE_LABELS }, (_, index) => `label-${index}`);
     render(withIntl(<PageLabels {...props} labels={full} canEdit={false} />));
-    expect(screen.queryByLabelText(en.wikiPage.newLabel)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Labels:/ })).toBeNull();
     expect(screen.queryByText(/up to/i)).toBeNull();
   });
 });

@@ -25,10 +25,10 @@ type InlineCreateRowProps = {
 };
 
 /**
- * Always-visible title field for creating an issue in one step. It shows two lines, grows as the
+ * Always-visible title field for creating an issue in one step. It shows one line, grows as the
  * title wraps and scrolls past a maximum height. Enter creates (never a newline), Escape clears.
  */
-function InlineCreateRow({ placeholder, projectKey = "ENG", onCreate, onMoreOptions, className }: InlineCreateRowProps) {
+function InlineCreateRow({ placeholder, onCreate, onMoreOptions, className }: InlineCreateRowProps) {
   const t = useTranslations("board");
   const hintId = useId();
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -108,15 +108,9 @@ function InlineCreateRow({ placeholder, projectKey = "ENG", onCreate, onMoreOpti
   return (
     <div data-slot="inline-create-row" className={cn("flex flex-col gap-1", className)}>
       <div className="relative">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1.75 left-3 font-mono text-xs leading-5 text-muted-foreground select-none"
-        >
-          {projectKey}-
-        </span>
         <Textarea
           ref={fieldRef}
-          rows={2}
+          rows={1}
           value={title}
           disabled={pending}
           enterKeyHint="send"
@@ -125,20 +119,24 @@ function InlineCreateRow({ placeholder, projectKey = "ENG", onCreate, onMoreOpti
           aria-describedby={hintId}
           placeholder={placeholder ?? t("issueTitlePlaceholder")}
           className="min-h-0 resize-none overflow-hidden leading-5"
-          style={{ paddingLeft: `calc(${projectKey.length + 1}ch + 1.25rem)` }}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
         />
       </div>
       <div className="flex items-center justify-between gap-2">
-        <span id={hintId} className="text-xs text-muted-foreground">
+        <span id={hintId} className="text-xs text-muted-foreground pointer-coarse:hidden">
           {t("composerHint")}
         </span>
-        {onMoreOptions ? (
-          <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={openFullDialog}>
-            {t("moreOptions")}
+        <div className="ml-auto flex items-center gap-2">
+          {onMoreOptions ? (
+            <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={openFullDialog}>
+              {t("moreOptions")}
+            </Button>
+          ) : null}
+          <Button type="button" size="sm" disabled={pending || !title.trim()} onClick={() => void submit(title)}>
+            {t("createSubmit")}
           </Button>
-        ) : null}
+        </div>
       </div>
     </div>
   );

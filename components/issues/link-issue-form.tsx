@@ -68,6 +68,23 @@ export function LinkIssueForm({
 
   return (
     <div data-slot="link-issue-form" className="flex flex-col gap-3">
+      <div className="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-2">
+        <label htmlFor={relationId} className="text-xs text-muted-foreground">
+          {t("relation")}
+        </label>
+        <Select value={relation} disabled={linking} onValueChange={(value) => setRelation(value as IssueRelation)}>
+          <SelectTrigger id={relationId} aria-label={t("relation")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {RELATIONS.map((item) => (
+              <SelectItem key={item} value={item}>
+                {te(RELATION_KEYS[item])}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       <IssueSearch
         workspaceId={workspaceId}
         search={searchIssues}
@@ -79,25 +96,7 @@ export function LinkIssueForm({
         inputLabel={t("searchIssues")}
         onPick={setSelected}
         disabled={linking}
-        beforeResults={
-          <div className="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-2">
-            <label htmlFor={relationId} className="text-xs text-muted-foreground">
-              {t("relation")}
-            </label>
-            <Select value={relation} disabled={linking} onValueChange={(value) => setRelation(value as IssueRelation)}>
-              <SelectTrigger id={relationId} aria-label={t("relation")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {RELATIONS.map((item) => (
-                  <SelectItem key={item} value={item}>
-                    {te(RELATION_KEYS[item])}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        }
+        collapseResults
       />
       <div className="flex justify-end gap-2">
         {onCancel ? (

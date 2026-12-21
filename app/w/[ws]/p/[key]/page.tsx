@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { HomeSectionCard } from "@/components/home/home-section-card";
+import { PersonLink } from "@/components/people/person-link";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -240,8 +241,10 @@ export default async function ProjectOverviewPage({ params }: Props) {
               <div className="divide-y divide-border">
                 {activity.map((event) => (
                   <div key={event.id} className="flex h-8 items-center gap-2 px-2 text-sm">
-                    <UserAvatar id={event.actorId} name={event.actorName} src={event.actorAvatarUrl} className="size-4" />
-                    <span className="shrink-0 text-muted-foreground">{event.actorName}</span>
+                    <PersonLink id={event.actorId} className="inline-flex min-w-0 items-center gap-2">
+                      <UserAvatar id={event.actorId} name={event.actorName} src={event.actorAvatarUrl} className="size-4" />
+                      <span className="shrink-0 text-muted-foreground">{event.actorName}</span>
+                    </PersonLink>
                     <span className="shrink-0 text-xs text-muted-foreground">{t(ACTIVITY_KEYS[event.type] ?? "activityUpdated")}</span>
                     <IssueKey projectKey={event.projectKey} number={event.number} />
                     <span className="min-w-0 flex-1 truncate">{event.title}</span>

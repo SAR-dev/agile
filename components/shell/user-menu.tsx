@@ -2,7 +2,7 @@
 
 import { LogOut, ShieldCheck, User } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -23,6 +23,7 @@ import { postJson } from "@/lib/client/api";
  */
 export function UserMenu({ user }: { user: { id: string; name: string; email?: string | null; avatarUrl?: string | null } }) {
   const router = useRouter();
+  const { ws } = useParams<{ ws?: string }>() ?? {};
   const t = useTranslations("auth");
   const nav = useTranslations("nav");
   const [pending, setPending] = React.useState(false);
@@ -58,6 +59,14 @@ export function UserMenu({ user }: { user: { id: string; name: string; email?: s
           {user.email ? <span className="truncate text-xs font-normal text-muted-foreground lowercase">{user.email}</span> : null}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {ws ? (
+          <DropdownMenuItem asChild>
+            <Link href={`/w/${ws}/people/${user.id}`}>
+              <User aria-hidden="true" className="size-4" />
+              {nav("viewProfile")}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem asChild>
           <Link href="/account/profile">
             <User aria-hidden="true" className="size-4" />

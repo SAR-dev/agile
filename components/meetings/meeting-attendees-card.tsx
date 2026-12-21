@@ -3,6 +3,7 @@
 import { Check, Users, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -117,8 +118,10 @@ export function MeetingAttendeesCard({ members, selectedIds, onChange, className
         <ul className="divide-y divide-border" data-slot="attendee-list">
           {selected.map((person) => (
             <li key={person.id} className="flex h-9 items-center gap-2">
-              <UserAvatar id={person.id} name={person.name} src={person.avatarUrl} className="size-6" />
-              <span className="min-w-0 flex-1 truncate text-sm">{person.name}</span>
+              <PersonLink id={person.id} className="flex min-w-0 flex-1 items-center gap-2">
+                <UserAvatar id={person.id} name={person.name} src={person.avatarUrl} className="size-6" />
+                <span className="min-w-0 flex-1 truncate text-sm">{person.name}</span>
+              </PersonLink>
               <Button
                 type="button"
                 variant="ghost"

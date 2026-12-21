@@ -148,7 +148,8 @@
     "reportViewWorkload": "Workload",
     "reportViewSprintCommitment": "Sprint commitment",
     "reportViewEstimateAccuracy": "Estimate accuracy",
-    "docs": "Docs"
+    "docs": "Docs",
+    "viewProfile": "View profile"
   },
   "shell": {
     "newIssue": "New issue",
@@ -318,7 +319,21 @@
     "rotateFeedToken": "Rotate feed link",
     "feedTokenActive": "A feed link is active. Rotating it immediately invalidates the old link.",
     "deviceLabel": "{browser} on {os}",
-    "deviceUnknown": "Unknown device"
+    "deviceUnknown": "Unknown device",
+    "team": "Team",
+    "location": "Location",
+    "localTime": "Local time",
+    "skills": "Skills",
+    "links": "Links",
+    "jobTitle": "Job title",
+    "bio": "Bio",
+    "aboutYou": "About you",
+    "skillsHint": "Separate with commas",
+    "linksHint": "One web address per line",
+    "saveDetails": "Save details",
+    "detailsInvalid": "Check the lengths, and that links start with http:// or https://",
+    "editProfile": "Edit profile",
+    "deactivated": "Deactivated"
   },
   "enums": {
     "notificationType": {
@@ -1151,6 +1166,7 @@
     "issueTitlePlaceholder": "Issue title",
     "newIssueTitle": "New issue title",
     "moreOptions": "More options",
+    "createSubmit": "Create",
     "composerHint": "Enter to create · Esc to clear",
     "createIssue": "Create",
     "cancel": "Cancel",
@@ -1862,7 +1878,12 @@
     "logTime": "Log time",
     "logTimeHint": "Add time spent on {key}.",
     "timeSpentTotal": "Spent {time}",
-    "worklogMinutes": "Minutes",
+    "worklogFormat": "Enter minutes or a duration such as 3h 30m",
+    "worklogMinutesPlaceholder": "e.g. 3h 30m",
+    "uploadsFailed": "{count} failed",
+    "uploadsPending": "Uploading…",
+    "tapFiles": "Tap to choose files",
+    "worklogMinutes": "Time spent",
     "worklogDate": "Date",
     "worklogComment": "Comment (optional)",
     "deleteWorklog": "Delete time entry",
@@ -2099,7 +2120,8 @@
     "watchingCount": "{count} watching",
     "datesLine": "Created {created} · Updated {updated}",
     "resolvedOn": "Resolved {date}",
-    "timeSpentSummary": "Spent {time} · {count, plural, one {# entry} other {# entries}}"
+    "timeSpentSummary": "Spent {time} · {count, plural, one {# entry} other {# entries}}",
+    "viewProfile": "View profile"
   },
   "landing": {
     "metadata": {
@@ -4077,6 +4099,7 @@
     "tooLarge": "\"{name}\" is over the {limit} MB limit",
     "blockedType": "\"{name}\" is not an allowed file type",
     "needIssueContext": "Attachments need an issue context",
+    "unreachable": "Couldn't reach the server. Check your connection, then retry.",
     "uploadFailed": "Upload failed",
     "optimizing": "Optimizing video…",
     "optimizeFailed": "Could not optimize; original kept"
