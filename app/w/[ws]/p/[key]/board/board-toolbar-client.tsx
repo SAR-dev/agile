@@ -2,9 +2,9 @@
 
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { ActiveFilterChips, FilterField, FilterSheet, type FilterValues } from "@/components/ui/filter-sheet";
+import { ActiveFilterChips, FilterField, FilterSheet, type MultiFilterValues } from "@/components/ui/filter-sheet";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-select";
 import { Toggle, ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 export type BoardPerson = { id: string; name: string; avatarUrl?: string | null };
@@ -12,10 +12,10 @@ export type BoardPerson = { id: string; name: string; avatarUrl?: string | null 
 export type BoardFilters = {
   scope: "active" | "backlog" | "all";
   query: string;
-  assigneeId: string;
-  label: string;
-  type: string;
-  epic: string;
+  assigneeIds: string[];
+  labels: string[];
+  types: string[];
+  epics: string[];
   mine: boolean;
   blocked: boolean;
   groupBy: string;
@@ -25,15 +25,13 @@ type Props = {
   filters: BoardFilters;
   people: BoardPerson[];
   labels: { id: string; name: string }[];
+  issueTypes: { key: string; name: string }[];
   epics: string[];
   onChange: (patch: Partial<BoardFilters>) => void;
 };
 
-const TYPES = ["story", "task", "bug", "epic"] as const;
 /** Matches `Button size="sm"` so every control in the toolbar is 28px with 12px text. */
 const CHIP = "h-7 px-2.5 text-xs";
-/** Radix Select cannot use an empty string for "no choice". */
-const ALL = "__all__";
 
 const TYPE_KEY = {
   story: "issueType.story",
@@ -42,39 +40,92 @@ const TYPE_KEY = {
   epic: "issueType.epic",
 } as const;
 
+type ListKey = "assignee" | "label" | "type" | "epic";
+
+const FIELD = { assignee: "assigneeIds", label: "labels", type: "types", epic: "epics" } as const;
+
+const list = (value: string | string[] | undefined): string[] => (Array.isArray(value) ? value : []);
+
+/** Keeps a selected value listed (and removable) when the loaded data no longer offers it. */
+function withSelected(options: MultiSelectOption[], selected: string[], label: (value: string) => string): MultiSelectOption[] {
+  const missing = selected.filter((value) => !options.some((option) => option.value === value));
+  return [...options, ...missing.map((value) => ({ value, label: label(value) }))];
+}
+
 /** Quick-filter row for the board: search and grouping stay inline, every other filter is one sheet. */
-export function BoardToolbar({ filters, people, labels, epics, onChange }: Props) {
+export function BoardToolbar({ filters, people, labels, issueTypes, epics, onChange }: Props) {
   const t = useTranslations("boardPage");
   const ti = useTranslations("issues");
   const te = useTranslations("enums");
-  const typeName = (type: string) => (type in TYPE_KEY ? te(TYPE_KEY[type as keyof typeof TYPE_KEY]) : type.replace(/-/g, " "));
-  const assigneeName = people.find((person) => person.id === filters.assigneeId)?.name;
+  const typeName = (type: string) =>
+    type in TYPE_KEY
+      ? te(TYPE_KEY[type as keyof typeof TYPE_KEY])
+      : (issueTypes.find((item) => item.key === type)?.name ?? type.replace(/-/g, " "));
+  const personName = (id: string) => people.find((person) => person.id === id)?.name ?? id;
 
+  const chips = (key: ListKey, values: string[], label: (value: string) => string) =>
+    values.map((value) => ({ key: `${key}:${value}`, label: label(value) }));
   const active = [
-    ...(filters.assigneeId ? [{ key: "assignee", label: t("assigneeWith", { name: assigneeName ?? filters.assigneeId }) }] : []),
-    ...(filters.label ? [{ key: "label", label: t("labelWith", { label: filters.label }) }] : []),
-    ...(filters.type ? [{ key: "type", label: t("typeWith", { type: typeName(filters.type) }) }] : []),
-    ...(filters.epic ? [{ key: "epic", label: t("epicWith", { epic: filters.epic }) }] : []),
+    ...chips("assignee", filters.assigneeIds, (id) => t("assigneeWith", { name: personName(id) })),
+    ...chips("label", filters.labels, (label) => t("labelWith", { label })),
+    ...chips("type", filters.types, (type) => t("typeWith", { type: typeName(type) })),
+    ...chips("epic", filters.epics, (epic) => t("epicWith", { epic })),
     ...(filters.mine ? [{ key: "mine", label: t("myIssues") }] : []),
     ...(filters.blocked ? [{ key: "blocked", label: t("blocked") }] : []),
   ];
-  const initial: FilterValues = {
-    assignee: filters.assigneeId,
-    label: filters.label,
-    type: filters.type,
-    epic: filters.epic,
+  const initial: MultiFilterValues = {
+    assignee: filters.assigneeIds,
+    label: filters.labels,
+    type: filters.types,
+    epic: filters.epics,
     mine: filters.mine ? "1" : "",
     blocked: filters.blocked ? "1" : "",
   };
-  const clearAll = () => onChange({ assigneeId: "", label: "", type: "", epic: "", mine: false, blocked: false });
+  const clearAll = () => onChange({ assigneeIds: [], labels: [], types: [], epics: [], mine: false, blocked: false });
   const remove = (key: string) => {
-    if (key === "assignee") onChange({ assigneeId: "" });
-    else if (key === "label") onChange({ label: "" });
-    else if (key === "type") onChange({ type: "" });
-    else if (key === "epic") onChange({ epic: "" });
-    else if (key === "mine") onChange({ mine: false });
-    else if (key === "blocked") onChange({ blocked: false });
+    if (key === "mine") return onChange({ mine: false });
+    if (key === "blocked") return onChange({ blocked: false });
+    const colon = key.indexOf(":");
+    const field = FIELD[key.slice(0, colon) as ListKey];
+    onChange({ [field]: filters[field].filter((value) => value !== key.slice(colon + 1)) });
   };
+
+  const fields: {
+    key: ListKey;
+    label: string;
+    placeholder: string;
+    options: MultiSelectOption[];
+    name: (value: string) => string;
+  }[] = [
+    {
+      key: "assignee",
+      label: ti("assignee"),
+      placeholder: t("anyone"),
+      options: people.map((person) => ({ value: person.id, label: person.name })),
+      name: personName,
+    },
+    {
+      key: "label",
+      label: t("label"),
+      placeholder: t("anyLabel"),
+      options: labels.map((label) => ({ value: label.name, label: label.name })),
+      name: (value) => value,
+    },
+    {
+      key: "type",
+      label: t("issueType"),
+      placeholder: t("anyType"),
+      options: issueTypes.map((type) => ({ value: type.key, label: typeName(type.key) })),
+      name: typeName,
+    },
+    {
+      key: "epic",
+      label: te("issueType.epic"),
+      placeholder: t("anyEpic"),
+      options: epics.map((epic) => ({ value: epic, label: epic })),
+      name: (value) => value,
+    },
+  ];
 
   return (
     <div data-slot="board-toolbar" className="flex flex-col gap-2 border-b border-border pb-3">
@@ -95,10 +146,10 @@ export function BoardToolbar({ filters, people, labels, epics, onChange }: Props
           initial={initial}
           onApply={(draft) =>
             onChange({
-              assigneeId: draft.assignee ?? "",
-              label: draft.label ?? "",
-              type: draft.type ?? "",
-              epic: draft.epic ?? "",
+              assigneeIds: list(draft.assignee),
+              labels: list(draft.label),
+              types: list(draft.type),
+              epics: list(draft.epic),
               mine: draft.mine === "1",
               blocked: draft.blocked === "1",
             })
@@ -106,66 +157,17 @@ export function BoardToolbar({ filters, people, labels, epics, onChange }: Props
         >
           {(draft, set) => (
             <>
-              <FilterField id="board-filter-assignee" label={ti("assignee")}>
-                <Select value={draft.assignee || ALL} onValueChange={(value) => set("assignee", value === ALL ? "" : value)}>
-                  <SelectTrigger id="board-filter-assignee" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL}>{t("anyone")}</SelectItem>
-                    {people.map((person) => (
-                      <SelectItem key={person.id} value={person.id}>
-                        {person.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FilterField>
-              <FilterField id="board-filter-label" label={t("label")}>
-                <Select value={draft.label || ALL} onValueChange={(value) => set("label", value === ALL ? "" : value)}>
-                  <SelectTrigger id="board-filter-label" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL}>{t("anyLabel")}</SelectItem>
-                    {labels.map((label) => (
-                      <SelectItem key={label.id} value={label.name}>
-                        {label.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FilterField>
-              <FilterField id="board-filter-type" label={t("issueType")}>
-                <Select value={draft.type || ALL} onValueChange={(value) => set("type", value === ALL ? "" : value)}>
-                  <SelectTrigger id="board-filter-type" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL}>{t("anyType")}</SelectItem>
-                    {TYPES.map((type) => (
-                      <SelectItem key={type} value={type}>
-                        {te(TYPE_KEY[type])}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FilterField>
-              <FilterField id="board-filter-epic" label={te("issueType.epic")}>
-                <Select value={draft.epic || ALL} onValueChange={(value) => set("epic", value === ALL ? "" : value)}>
-                  <SelectTrigger id="board-filter-epic" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL}>{t("anyEpic")}</SelectItem>
-                    {epics.map((epic) => (
-                      <SelectItem key={epic} value={epic}>
-                        {epic}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FilterField>
+              {fields.map((field) => (
+                <FilterField key={field.key} label={field.label}>
+                  <MultiSelect
+                    ariaLabel={field.label}
+                    placeholder={field.placeholder}
+                    options={withSelected(field.options, list(draft[field.key]), field.name)}
+                    values={list(draft[field.key])}
+                    onValuesChange={(values) => set(field.key, values)}
+                  />
+                </FilterField>
+              ))}
               <div className="flex flex-wrap gap-2">
                 <Toggle pressed={draft.mine === "1"} onPressedChange={(mine) => set("mine", mine ? "1" : "")} className={CHIP}>
                   {t("myIssues")}

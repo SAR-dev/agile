@@ -12,18 +12,20 @@ import { cn } from "@/lib/utils";
 export type ActiveFilter = { key: string; label: string };
 /** The values the sheet edits: the filter params it owns. Empty string/absent = off. */
 export type FilterValues = Record<string, string>;
+/** For a sheet with multi-select fields. Empty list/absent = off. */
+export type MultiFilterValues = Record<string, string | string[]>;
 
-type FilterSheetProps = {
+type FilterSheetProps<V extends string | string[]> = {
   /** Applied filters: counted on the button and shown as chips. */
   active: ActiveFilter[];
   /** Current values, copied into the draft every time the sheet opens. */
-  initial: FilterValues;
+  initial: Record<string, V>;
   /** Applies the draft: the page writes its URL params and keeps what the sheet does not own. */
-  onApply: (values: FilterValues) => void;
+  onApply: (values: Record<string, V>) => void;
   /** The fields, rendered from the draft. */
-  children: (draft: FilterValues, set: (key: string, value: string) => void) => React.ReactNode;
+  children: (draft: Record<string, V>, set: (key: string, value: V) => void) => React.ReactNode;
   /** Why the draft cannot be applied; shown under the fields and disables Apply. */
-  error?: (draft: FilterValues) => string | null;
+  error?: (draft: Record<string, V>) => string | null;
   title?: string;
   description?: string;
   className?: string;
@@ -35,20 +37,29 @@ type FilterSheetProps = {
  * layout and draft state only - each page supplies its fields and writes its own
  * URL parameters, because the pages do not share one filter model.
  */
-export function FilterSheet({ active, initial, onApply, children, error, title, description, className }: FilterSheetProps) {
+export function FilterSheet<V extends string | string[] = string>({
+  active,
+  initial,
+  onApply,
+  children,
+  error,
+  title,
+  description,
+  className,
+}: FilterSheetProps<V>) {
   const t = useTranslations("filters");
   const [open, setOpen] = React.useState(false);
-  const [draft, setDraft] = React.useState<FilterValues>(initial);
+  const [draft, setDraft] = React.useState<Record<string, V>>(initial);
   // Every open starts from what the page shows now, not from the last draft.
   const changeOpen = (next: boolean) => {
     if (next) setDraft(initial);
     setOpen(next);
   };
   const set = React.useCallback(
-    (key: string, value: string) =>
+    (key: string, value: V) =>
       setDraft((current) => {
         const next = { ...current };
-        if (value) next[key] = value;
+        if (value.length > 0) next[key] = value;
         else delete next[key];
         return next;
       }),

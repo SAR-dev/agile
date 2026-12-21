@@ -155,7 +155,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
             </Dialog>
             <FilterSheet
               active={[{ key: "assignee", label: ti("assignee") }]}
-              initial={{ assignee: "demo" }}
+              initial={{ assignee: "demo" as string }}
               onApply={(values) => toast.success(Object.keys(values).join(", ") || "-")}
             >
               {(draft, set) => (

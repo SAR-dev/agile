@@ -62,6 +62,21 @@ describe("listIssues structured filters", () => {
     expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { priorities: ["highest", "high"] }))).toEqual(["Todo bug"]);
   });
 
+  it("matches any of several types and assignees, and both filters together", async () => {
+    const s = await setup();
+    const add = (title: string, type: string, assigneeId?: string) =>
+      createIssue({ projectId: s.project.id, reporterId: s.owner.id, title, type, assigneeId });
+    await add("Owner bug", "bug", s.owner.id);
+    await add("Member task", "task", s.member.id);
+    await add("Member story", "story", s.member.id);
+    await add("Loose task", "task");
+
+    const filters = { types: ["bug", "task"], assigneeIds: [s.owner.id, s.member.id] };
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", filters))).toEqual(["Member task", "Owner bug"]);
+    expect(await countIssues(s.ownerCtx, s.workspace.id, "ENG", filters)).toBe(2);
+    expect(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { types: ["nope"] })).toEqual([]);
+  });
+
   it("filters by watching user (F4)", async () => {
     const s = await setup();
     const watched = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Watched one", assigneeId: s.member.id });

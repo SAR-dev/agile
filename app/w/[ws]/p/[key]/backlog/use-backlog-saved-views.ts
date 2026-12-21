@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { deleteSavedFilterAction, saveSavedFilterAction } from "@/app/actions/issues";
 import { boardViewParams } from "@/lib/issues/saved-view-params";
+import { paramValues } from "@/lib/search-params";
 import type { BacklogFilters } from "./backlog-types";
 
 type Options = {
@@ -42,10 +43,10 @@ export function useBacklogSavedViews({ workspaceId, projectId, filters, epic, ac
           params: boardViewParams({
             scope: "all",
             q: filters.q,
-            assigneeId: filters.assigneeId,
-            label: filters.label,
-            type: filters.type,
-            epic,
+            assigneeIds: paramValues(filters.assigneeId),
+            labels: paramValues(filters.label),
+            types: paramValues(filters.type),
+            epics: paramValues(epic),
             mine: filters.mine,
             blocked: filters.blocked,
             groupBy: "none",

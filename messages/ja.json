@@ -2932,6 +2932,8 @@
     "scopeActive": "進行中のスプリント",
     "scopeBacklog": "バックログ",
     "scopeAll": "すべての課題",
+    "scrollLeft": "ボードを左にスクロール",
+    "scrollRight": "ボードを右にスクロール",
     "saveViewTitle": "ビューを保存",
     "cancel": "キャンセル",
     "bulkMoved": "{count} 件の課題を移動しました",

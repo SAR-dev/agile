@@ -19,10 +19,12 @@ export type ClientIssueLike = {
 
 export type ClientFilterModel = {
   text?: string;
-  assigneeId?: string;
-  label?: string;
-  typeKey?: string;
-  epicTitle?: string;
+  /** Within a list any value matches; the lists and toggles combine with AND. */
+  assigneeIds?: string[];
+  labels?: string[];
+  typeKeys?: string[];
+  epicTitles?: string[];
+  /** "My issues": one more assignee choice, so it widens `assigneeIds`. */
   mineForUserId?: string;
   blockedOnly?: boolean;
 };
@@ -136,11 +138,11 @@ export function isFilterDate(value: string): boolean {
 export function matchesClientFilters(issue: ClientIssueLike, model: ClientFilterModel): boolean {
   const text = (model.text ?? "").trim().toLowerCase();
   if (text && !`${issue.key} ${issue.title} ${issue.labels.join(" ")}`.toLowerCase().includes(text)) return false;
-  if (model.assigneeId && issue.assigneeId !== model.assigneeId) return false;
-  if (model.label && !issue.labels.includes(model.label)) return false;
-  if (model.typeKey && issue.type !== model.typeKey) return false;
-  if (model.epicTitle && issue.epicTitle !== model.epicTitle) return false;
-  if (model.mineForUserId && issue.assigneeId !== model.mineForUserId) return false;
+  const assignees = [...(model.assigneeIds ?? []), ...(model.mineForUserId ? [model.mineForUserId] : [])];
+  if (assignees.length > 0 && !(issue.assigneeId && assignees.includes(issue.assigneeId))) return false;
+  if (model.labels?.length && !model.labels.some((label) => issue.labels.includes(label))) return false;
+  if (model.typeKeys?.length && !model.typeKeys.includes(issue.type)) return false;
+  if (model.epicTitles?.length && !(issue.epicTitle && model.epicTitles.includes(issue.epicTitle))) return false;
   if (model.blockedOnly && !issue.blocked) return false;
   return true;
 }

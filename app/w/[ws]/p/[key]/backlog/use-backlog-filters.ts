@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { boardViewParams, parseBoardViewParams } from "@/lib/issues/saved-view-params";
+import { paramValues, toSearchParams } from "@/lib/search-params";
 import type { BacklogFilters, SavedView } from "./backlog-types";
 
 type Options = {
@@ -29,14 +30,14 @@ export function useBacklogFilters({ initialFilters, initialEpic, selectedKey, sa
   useEffect(() => () => window.clearTimeout(urlTimer.current), []);
 
   const urlFor = (nextFilters: BacklogFilters, nextEpic: string) => {
-    const params = new URLSearchParams(
+    const params = toSearchParams(
       boardViewParams({
         scope: "all",
         q: nextFilters.q,
-        assigneeId: nextFilters.assigneeId,
-        label: nextFilters.label,
-        type: nextFilters.type,
-        epic: nextEpic,
+        assigneeIds: paramValues(nextFilters.assigneeId),
+        labels: paramValues(nextFilters.label),
+        types: paramValues(nextFilters.type),
+        epics: paramValues(nextEpic),
         mine: nextFilters.mine,
         blocked: nextFilters.blocked,
         groupBy: "none",
@@ -65,14 +66,15 @@ export function useBacklogFilters({ initialFilters, initialEpic, selectedKey, sa
     const decoded = parseBoardViewParams(view.params, false);
     const next: BacklogFilters = {
       q: decoded.q,
-      assigneeId: decoded.assigneeId,
-      label: decoded.label,
-      type: decoded.type,
+      // The backlog's filters are single-choice: a multi-value view applies its first value.
+      assigneeId: decoded.assigneeIds[0] ?? "",
+      label: decoded.labels[0] ?? "",
+      type: decoded.types[0] ?? "",
       mine: decoded.mine,
       blocked: decoded.blocked,
     };
     setActiveViewId(id);
-    commitFilters(next, decoded.epic);
+    commitFilters(next, decoded.epics[0] ?? "");
     setActiveViewId(id);
   };
 

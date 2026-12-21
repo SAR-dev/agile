@@ -17,7 +17,7 @@ import { listComponents } from "@/lib/projects/components";
 import { listFields } from "@/lib/projects/fields";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
-import { firstParam, searchParamsToRecord } from "@/lib/search-params";
+import { firstParam, firstValues, searchParamsToRecord } from "@/lib/search-params";
 import { listForProject } from "@/lib/sprints/queries";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import { listTypes } from "@/lib/workspaces/issue-types";
@@ -162,7 +162,8 @@ export default async function IssuesPage({ params, searchParams }: Props) {
           workspaceId={workspace.id}
           projectId={project.id}
           projectKey={project.key}
-          initialSavedFilters={savedFilters}
+          // The list's filters are single-choice: a multi-value board view applies its first value.
+          initialSavedFilters={savedFilters.map((saved) => ({ ...saved, params: firstValues(saved.params) }))}
           statuses={workspaceStatuses.filter((status) => !status.archived)}
           filterSources={{
             statuses: workspaceStatuses.map(({ key, name, archived }) => ({ id: key, name, archived })),

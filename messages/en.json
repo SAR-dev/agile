@@ -2932,6 +2932,8 @@
     "scopeActive": "Active sprint",
     "scopeBacklog": "Backlog",
     "scopeAll": "All issues",
+    "scrollLeft": "Scroll board left",
+    "scrollRight": "Scroll board right",
     "saveViewTitle": "Save view",
     "cancel": "Cancel",
     "bulkMoved": "{count, plural, one {# issue moved} other {# issues moved}}",

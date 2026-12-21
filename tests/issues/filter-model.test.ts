@@ -6,6 +6,7 @@ import {
   clearIssueFilterParams,
   isIssueToggleOn,
   issueSheetDraft,
+  matchesClientFilters,
 } from "@/lib/issues/filter-model";
 
 describe("applyIssueSheetParams", () => {
@@ -88,5 +89,23 @@ describe("one chip per filter", () => {
     const params = { assignee: "me", label: "a,b", category: "todo", cf_x: "y" };
     expect(activeChipsFromParams(params)).toEqual(["mine", "label:a", "label:b", "category:todo", "cf_x:y"]);
     expect(chipParams(params, "label:a", false)).toEqual({ ...params, label: "b" });
+  });
+});
+
+describe("matchesClientFilters with several values", () => {
+  const issue = { key: "A-1", title: "Login", labels: ["ui"], assigneeId: "aki", type: "bug", epicTitle: "Launch", blocked: false };
+
+  it("matches any value within a filter", () => {
+    expect(matchesClientFilters(issue, { typeKeys: ["task", "bug"], assigneeIds: ["rafi", "aki"] })).toBe(true);
+    expect(matchesClientFilters(issue, { labels: ["api", "ui"], epicTitles: ["Billing", "Launch"] })).toBe(true);
+  });
+
+  it("requires every filter to match", () => {
+    expect(matchesClientFilters(issue, { typeKeys: ["bug"], assigneeIds: ["rafi"] })).toBe(false);
+  });
+
+  it("treats My issues as one more assignee", () => {
+    expect(matchesClientFilters(issue, { assigneeIds: ["rafi"], mineForUserId: "aki" })).toBe(true);
+    expect(matchesClientFilters(issue, { mineForUserId: "rafi" })).toBe(false);
   });
 });

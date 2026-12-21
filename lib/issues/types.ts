@@ -76,7 +76,11 @@ export type IssueFilters = {
   /** Exclude done-category issues (the "open" chip). */
   openOnly?: boolean;
   type?: string;
+  /** Issues of any of these type keys. */
+  types?: string[];
   assigneeId?: string | null;
+  /** Issues assigned to any of these users. */
+  assigneeIds?: string[];
   unassigned?: boolean;
   /** Only issues this user watches (F4 watching chip/widget). */
   watchingUserId?: string;

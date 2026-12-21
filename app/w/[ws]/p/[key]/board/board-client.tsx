@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { deleteSavedFilterAction, saveSavedFilterAction, updateIssueAction } from "@/app/actions/issues";
 import { BoardColumn } from "@/components/board/board-column";
+import { BoardScroller } from "@/components/board/board-scroller";
 import { dragAnnouncements } from "@/components/board/drag-announcements";
 import { SortableBoardCard } from "@/components/board/sortable-board-card";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
@@ -47,6 +48,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { matchesClientFilters } from "@/lib/issues/filter-model";
 import { type BoardViewState, boardViewParams, parseBoardViewParams } from "@/lib/issues/saved-view-params";
 import { rankBetween } from "@/lib/rank";
+import { type ParamRecord, toSearchParams } from "@/lib/search-params";
 import { formatIssueKey } from "@/lib/utils";
 import { BoardOverlays } from "./board-overlays-client";
 import { type BoardFilters, type BoardPerson, BoardToolbar } from "./board-toolbar-client";
@@ -85,13 +87,14 @@ type Props = {
   statuses: { key: string; name: string; category: StatusCategory }[];
   people: BoardPerson[];
   labels: { id: string; name: string }[];
+  issueTypes: { key: string; name: string }[];
   currentUserId: string;
   /** Server-side total matching the loaded window (A2a honest counts). */
   totalIssues?: number;
   initialSelectedKey: string | null;
   hasActiveSprint: boolean;
   initialFilters: BoardFilters;
-  savedViews: { id: string; name: string; mine: boolean; params: Record<string, string> }[];
+  savedViews: { id: string; name: string; mine: boolean; params: ParamRecord }[];
 };
 
 /** Pointer position decides the target column; corners are only a fallback. */
@@ -110,6 +113,7 @@ export function BoardContent({
   statuses,
   people,
   labels,
+  issueTypes,
   currentUserId,
   totalIssues,
   initialSelectedKey,
@@ -164,10 +168,10 @@ export function BoardContent({
       },
       {
         text: filters.query,
-        assigneeId: filters.assigneeId || undefined,
-        label: filters.label || undefined,
-        typeKey: filters.type || undefined,
-        epicTitle: filters.epic || undefined,
+        assigneeIds: filters.assigneeIds,
+        labels: filters.labels,
+        typeKeys: filters.types,
+        epicTitles: filters.epics,
         mineForUserId: filters.mine ? currentUserId : undefined,
         blockedOnly: filters.blocked,
       },
@@ -178,7 +182,7 @@ export function BoardContent({
 
   const toViewState = (value: BoardFilters): BoardViewState => ({ ...value, q: value.query });
   const urlFor = (next: BoardFilters, key: string | null) => {
-    const params = new URLSearchParams(boardViewParams(toViewState(next)));
+    const params = toSearchParams(boardViewParams(toViewState(next)));
     if (key) params.set("selected", key);
     const search = params.toString();
     return search ? `${pathname}?${search}` : pathname;
@@ -199,17 +203,8 @@ export function BoardContent({
     const view = savedViews.find((entry) => entry.id === id);
     if (!view) return;
     const decoded = parseBoardViewParams(view.params, hasActiveSprint);
-    const next: BoardFilters = {
-      scope: decoded.scope,
-      query: decoded.q,
-      assigneeId: decoded.assigneeId,
-      label: decoded.label,
-      type: decoded.type,
-      epic: decoded.epic,
-      mine: decoded.mine,
-      blocked: decoded.blocked,
-      groupBy: decoded.groupBy,
-    };
+    const { q, ...rest } = decoded;
+    const next: BoardFilters = { ...rest, query: q };
     setActiveViewId(id);
     commitFilters(next);
     setActiveViewId(id);
@@ -445,7 +440,7 @@ export function BoardContent({
             onDelete={(id) => setDeleteViewTarget({ id, name: savedViews.find((view) => view.id === id)?.name ?? "" })}
           />
         </div>
-        <BoardToolbar filters={filters} people={people} labels={labels} epics={epics} onChange={onFiltersChange} />
+        <BoardToolbar filters={filters} people={people} labels={labels} issueTypes={issueTypes} epics={epics} onChange={onFiltersChange} />
         {items.length === 0 ? (
           <EmptyState
             title={t("noIssues")}
@@ -459,7 +454,7 @@ export function BoardContent({
             }
           />
         ) : null}
-        <div className="flex gap-4 overflow-x-auto pt-1">{statuses.map((column) => renderColumn(column.key))}</div>
+        <BoardScroller dragging={activeId !== null}>{statuses.map((column) => renderColumn(column.key))}</BoardScroller>
         {totalIssues !== undefined && totalIssues > issues.length ? <ResultCount shown={issues.length} total={totalIssues} /> : null}
       </div>
       <DragOverlay>

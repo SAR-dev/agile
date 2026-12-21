@@ -232,7 +232,12 @@ The app is available in English and Japanese.
   ⋮⋮ grip is for keyboard dragging); cards show key, title, assignee,
   priority, points and a blocked badge. **Filters** opens a sheet for assignee,
   label, type, epic, my issues and blocked; the text search stays in the toolbar
-  and the applied filters show as chips you can remove.
+  and the applied filters show as chips you can remove. Assignee, label, type
+  and epic take several values: an issue matches any value within a filter and
+  every filter you set (**My issues** counts as one more assignee). When columns
+  run off screen, move the pointer to the left or right edge and rest it on the
+  arrow to scroll, or click the arrow to move one column; dragging a card to an
+  edge scrolls too.
 - **Issues list** is sortable and groupable (by status, assignee, epic,
   release or component); use **Columns** to hide fields and **Saved** for
   built-in filters (My open issues, Blocked, Bugs) or to save your current

@@ -49,7 +49,13 @@ async function listConditions(
     const found = byKey.get(filters.type);
     conditions.push(found ? eq(I.typeId, found.id) : sql`false`);
   }
+  if (filters.types && filters.types.length > 0) {
+    const byKey = await typesByKey(workspaceId);
+    const typeIds = filters.types.flatMap((key) => byKey.get(key)?.id ?? []);
+    conditions.push(typeIds.length > 0 ? inArray(I.typeId, typeIds) : sql`false`);
+  }
   if (filters.assigneeId) conditions.push(eq(I.assigneeId, filters.assigneeId));
+  if (filters.assigneeIds && filters.assigneeIds.length > 0) conditions.push(inArray(I.assigneeId, filters.assigneeIds));
   if (filters.watchingUserId) {
     conditions.push(inArray(I.id, db.select({ id: IW.issueId }).from(IW).where(eq(IW.userId, filters.watchingUserId))));
   }

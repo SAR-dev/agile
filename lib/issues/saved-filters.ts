@@ -4,12 +4,13 @@ import { savedFilters } from "@/db/schema/issues";
 import { projects } from "@/db/schema/projects";
 import { NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { firstValues, type ParamRecord } from "@/lib/search-params";
 import { now } from "@/lib/time";
 import { activeChipsFromParams, chipsToParams } from "./filter-model";
-import { boardViewParams, decodeSavedViewChips } from "./saved-view-params";
+import { boardViewParams, decodeSavedViewChips, MAX_FILTER_VALUES } from "./saved-view-params";
 import type { SavedFilterInput } from "./schemas";
 
-export type SavedFilterParams = Record<string, string>;
+export type SavedFilterParams = ParamRecord;
 
 export type SavedFilterView = {
   id: string;
@@ -33,7 +34,10 @@ function sanitizeParams(raw: unknown): SavedFilterParams {
   const out: SavedFilterParams = {};
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (Object.keys(out).length >= 40) break;
-    if (typeof value === "string" && key.length <= 64 && value.length <= 500) out[key] = value;
+    if (key.length > 64) continue;
+    const fits = (item: unknown): item is string => typeof item === "string" && item.length <= 500;
+    if (fits(value)) out[key] = value;
+    else if (Array.isArray(value)) out[key] = value.filter(fits).slice(0, MAX_FILTER_VALUES);
   }
   return out;
 }
@@ -50,10 +54,10 @@ function legacyToParams(stored: StoredQuery): SavedFilterParams {
     return boardViewParams({
       scope: decoded.scope ?? "all",
       q: query,
-      assigneeId: decoded.assigneeId ?? "",
-      label: decoded.label ?? "",
-      type: decoded.type ?? "",
-      epic: decoded.epic ?? "",
+      assigneeIds: decoded.assigneeIds ?? [],
+      labels: decoded.labels ?? [],
+      types: decoded.types ?? [],
+      epics: decoded.epics ?? [],
       mine: decoded.mine ?? false,
       blocked: decoded.blocked ?? false,
       groupBy: decoded.groupBy ?? "none",
@@ -74,8 +78,8 @@ function toView(row: typeof savedFilters.$inferSelect, userId: string): SavedFil
     id: row.id,
     label: row.name,
     params,
-    chips: activeChipsFromParams(params),
-    query: params.q ?? "",
+    chips: activeChipsFromParams(firstValues(params)),
+    query: firstValues(params).q ?? "",
     shared: row.shared,
     projectId: row.projectId,
     mine: row.userId === userId,

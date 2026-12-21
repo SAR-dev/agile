@@ -99,12 +99,12 @@ describe("matchesClientFilters", () => {
   });
 
   it("checks assignee, label, type, epic, mine and blocked", () => {
-    expect(matchesClientFilters(issue, { assigneeId: "u1" })).toBe(true);
-    expect(matchesClientFilters(issue, { assigneeId: "u2" })).toBe(false);
-    expect(matchesClientFilters(issue, { label: "auth" })).toBe(true);
-    expect(matchesClientFilters(issue, { typeKey: "bug" })).toBe(true);
-    expect(matchesClientFilters(issue, { typeKey: "task" })).toBe(false);
-    expect(matchesClientFilters(issue, { epicTitle: "Auth epic" })).toBe(true);
+    expect(matchesClientFilters(issue, { assigneeIds: ["u1"] })).toBe(true);
+    expect(matchesClientFilters(issue, { assigneeIds: ["u2"] })).toBe(false);
+    expect(matchesClientFilters(issue, { labels: ["auth"] })).toBe(true);
+    expect(matchesClientFilters(issue, { typeKeys: ["bug"] })).toBe(true);
+    expect(matchesClientFilters(issue, { typeKeys: ["task"] })).toBe(false);
+    expect(matchesClientFilters(issue, { epicTitles: ["Auth epic"] })).toBe(true);
     expect(matchesClientFilters(issue, { mineForUserId: "u1" })).toBe(true);
     expect(matchesClientFilters(issue, { mineForUserId: "u9" })).toBe(false);
     expect(matchesClientFilters(issue, { blockedOnly: true })).toBe(true);

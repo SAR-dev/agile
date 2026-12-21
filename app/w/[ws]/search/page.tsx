@@ -8,6 +8,7 @@ import { listSavedFilters } from "@/lib/issues/saved-filters";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { globalSearch } from "@/lib/search/service";
+import { firstValues } from "@/lib/search-params";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -132,7 +133,7 @@ export default async function SearchPage({
         spaceOptions={spaces.map((space) => ({ value: space.key, label: space.name }))}
         peopleOptions={members.map((member) => ({ value: member.id, label: member.name }))}
         statusOptions={workspaceStatuses.map((status) => ({ value: status.key, label: status.name }))}
-        savedViews={savedViews.map((view) => ({ id: view.id, name: view.label, mine: view.mine, params: view.params }))}
+        savedViews={savedViews.map((view) => ({ id: view.id, name: view.label, mine: view.mine, params: firstValues(view.params) }))}
         base={`/w/${workspace.slug}`}
       />
     </>
