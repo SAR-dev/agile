@@ -121,7 +121,7 @@ function workspaceSwitcher(t: NavT): RailItem {
   return { id: "workspaces", label: t("switchWorkspace"), href: "/w", icon: ArrowLeftRight, active: false, bottom: true };
 }
 
-export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, unread: boolean, signedIn = true): RailItem[] {
+export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, _unread: boolean, signedIn = true): RailItem[] {
   // System admin pages are instance-wide: the rail points back to the workspace list, not one workspace.
   if (section === "admin") {
     return [workspaceSwitcher(t), { id: "admin", label: t("systemAdmin"), href: "/admin", icon: ShieldCheck, active: true }];

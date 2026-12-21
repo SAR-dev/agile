@@ -25,7 +25,7 @@ type InlineCreateRowProps = {
 };
 
 /**
- * Always-visible title field for creating an issue in one step. It shows two lines, grows as the
+ * Always-visible title field for creating an issue in one step. It shows one line, grows as the
  * title wraps and scrolls past a maximum height. Enter creates (never a newline), Escape clears.
  */
 function InlineCreateRow({ placeholder, onCreate, onMoreOptions, className }: InlineCreateRowProps) {

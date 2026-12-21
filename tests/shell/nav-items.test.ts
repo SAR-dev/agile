@@ -70,8 +70,10 @@ function sidebar(section: FrameSection, extra: Partial<SidebarInput> = {}) {
 }
 
 describe("railItems", () => {
-  it("marks exactly one item active in every section except account", () => {
-    for (const section of SECTIONS.filter((s) => s !== "account")) {
+  it("marks exactly one item active in every section that owns a rail entry", () => {
+    // Notifications and Search live in the top bar now, and the account has no rail of its own.
+    const noRail = new Set<FrameSection>(["account", "notifications", "search"]);
+    for (const section of SECTIONS.filter((s) => !noRail.has(s))) {
       const active = railItems(t, workspace, section, false).filter((item) => item.active);
       expect(active, section).toHaveLength(1);
     }
@@ -127,9 +129,9 @@ describe("railItems", () => {
     expect(railItems(t, workspace, "meetings", false).find((item) => item.id === "meetings")?.href).toBe("/w/acme/meetings/calendar");
   });
 
-  it("shows the unread dot only on notifications", () => {
+  it("leaves the unread dot to the top bar", () => {
     const dots = railItems(t, workspace, "home", true).filter((item) => item.dot);
-    expect(dots.map((item) => item.id)).toEqual(["notifications"]);
+    expect(dots).toEqual([]);
   });
 
   it("uses the workspace-list icon, not Home, for the admin rail's workspace link", () => {
