@@ -668,7 +668,7 @@
     "button": "フィルター",
     "title": "フィルター",
     "description": "一覧を絞り込みます。検索ボックスはツールバーに残ります。",
-    "count": "{count, plural, one {#件のフィルター} other {#件のフィルター}}",
+    "count": "{count, plural, other {#件のフィルター}}",
     "clearAll": "すべて解除",
     "apply": "適用",
     "remove": "フィルターを解除: {name}",
