@@ -671,7 +671,12 @@
     "count": "{count, plural, one {#件のフィルター} other {#件のフィルター}}",
     "clearAll": "すべて解除",
     "apply": "適用",
-    "remove": "フィルターを解除: {name}"
+    "remove": "フィルターを解除: {name}",
+    "chipAssignee": "担当者: {name}",
+    "chipLabel": "ラベル: {name}",
+    "chipType": "種類: {name}",
+    "chipMine": "自分の課題",
+    "chipBlocked": "ブロック中"
   },
   "workspace": {
     "iconUseInitials": "イニシャルを使う",

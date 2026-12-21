@@ -671,7 +671,12 @@
     "count": "{count, plural, one {# active filter} other {# active filters}}",
     "clearAll": "Clear all",
     "apply": "Apply",
-    "remove": "Remove filter: {name}"
+    "remove": "Remove filter: {name}",
+    "chipAssignee": "Assignee: {name}",
+    "chipLabel": "Label: {name}",
+    "chipType": "Type: {name}",
+    "chipMine": "My issues",
+    "chipBlocked": "Blocked"
   },
   "workspace": {
     "iconUseInitials": "Use initials",

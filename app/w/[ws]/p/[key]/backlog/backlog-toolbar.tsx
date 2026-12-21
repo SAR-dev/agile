@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { SavedViewMenu } from "@/components/issues/saved-view-menu";
+import { ActiveFilterChips, FilterField, FilterSheet, type FilterValues } from "@/components/ui/filter-sheet";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle-group";
@@ -20,7 +21,18 @@ type Props = {
   onDeleteView: (id: string) => void;
 };
 
-/** Quick filters (text, assignee, label, type, mine, blocked) and the saved-view menu. */
+/** Radix Select cannot use an empty string for "no choice". */
+const ANY = "__any";
+const TYPES = ["story", "task", "bug", "epic"] as const;
+const TYPE_KEY = {
+  story: "issueType.story",
+  task: "issueType.task",
+  bug: "issueType.bug",
+  epic: "issueType.epic",
+} as const;
+const CHIP = "h-7 px-2.5 text-xs";
+
+/** Search and the saved views stay inline; assignee, label, type, mine and blocked are one filter sheet. */
 export function BacklogToolbar({
   filters,
   people,
@@ -34,83 +46,125 @@ export function BacklogToolbar({
   onDeleteView,
 }: Props) {
   const t = useTranslations("backlog");
+  const tf = useTranslations("filters");
   const te = useTranslations("enums");
+  const assigneeName = people.find((person) => person.id === filters.assigneeId)?.name;
+  const typeName = (type: string) => (type in TYPE_KEY ? te(TYPE_KEY[type as keyof typeof TYPE_KEY]) : type);
+  const active = [
+    ...(filters.assigneeId ? [{ key: "assignee", label: tf("chipAssignee", { name: assigneeName ?? filters.assigneeId }) }] : []),
+    ...(filters.label ? [{ key: "label", label: tf("chipLabel", { name: filters.label }) }] : []),
+    ...(filters.type ? [{ key: "type", label: tf("chipType", { name: typeName(filters.type) }) }] : []),
+    ...(filters.mine ? [{ key: "mine", label: tf("chipMine") }] : []),
+    ...(filters.blocked ? [{ key: "blocked", label: tf("chipBlocked") }] : []),
+  ];
+  const initial: FilterValues = {
+    assignee: filters.assigneeId,
+    label: filters.label,
+    type: filters.type,
+    mine: filters.mine ? "1" : "",
+    blocked: filters.blocked ? "1" : "",
+  };
+  const clearAll = () => onFiltersChange({ assigneeId: "", label: "", type: "", mine: false, blocked: false });
+  const remove = (key: string) => {
+    if (key === "assignee") onFiltersChange({ assigneeId: "" });
+    else if (key === "label") onFiltersChange({ label: "" });
+    else if (key === "type") onFiltersChange({ type: "" });
+    else if (key === "mine") onFiltersChange({ mine: false });
+    else if (key === "blocked") onFiltersChange({ blocked: false });
+  };
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Input
-        aria-label={t("filterIssues")}
-        placeholder={t("filterIssues")}
-        value={filters.q}
-        onChange={(event) => onFiltersChange({ q: event.target.value })}
-        className="h-7 w-48 text-xs"
-      />
-      <Select
-        value={filters.assigneeId || "__any"}
-        onValueChange={(value) => onFiltersChange({ assigneeId: value === "__any" ? "" : value })}
-      >
-        <SelectTrigger aria-label={t("anyAssignee")} className="h-7 w-44 text-xs">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="__any">{t("anyAssignee")}</SelectItem>
-          {people.map((person) => (
-            <SelectItem key={person.id} value={person.id}>
-              {person.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select value={filters.label || "__any"} onValueChange={(value) => onFiltersChange({ label: value === "__any" ? "" : value })}>
-        <SelectTrigger aria-label={t("anyLabel")} className="h-7 w-40 text-xs">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="__any">{t("anyLabel")}</SelectItem>
-          {labelOptions.map((label) => (
-            <SelectItem key={label.id} value={label.name}>
-              {label.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select value={filters.type || "__any"} onValueChange={(value) => onFiltersChange({ type: value === "__any" ? "" : value })}>
-        <SelectTrigger aria-label={t("anyType")} className="h-7 w-36 text-xs">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="__any">{t("anyType")}</SelectItem>
-          {(["story", "task", "bug", "epic"] as const).map((type) => (
-            <SelectItem key={type} value={type}>
-              {te(`issueType.${type}`)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Toggle
-        pressed={filters.mine}
-        onPressedChange={(mine) => onFiltersChange({ mine })}
-        aria-label={t("myIssues")}
-        className="h-7 px-2.5 text-xs"
-      >
-        {t("myIssues")}
-      </Toggle>
-      <Toggle
-        pressed={filters.blocked}
-        onPressedChange={(blocked) => onFiltersChange({ blocked })}
-        aria-label={t("blocked")}
-        className="h-7 px-2.5 text-xs"
-      >
-        {t("blocked")}
-      </Toggle>
-      <div className="flex-1" />
-      <SavedViewMenu
-        views={savedViews}
-        activeId={activeViewId}
-        disabled={deletingViewId !== null}
-        onSelect={onSelectView}
-        onSaveCurrent={onSaveCurrent}
-        onDelete={onDeleteView}
-      />
+    <div data-slot="backlog-toolbar" className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          aria-label={t("filterIssues")}
+          placeholder={t("filterIssues")}
+          value={filters.q}
+          onChange={(event) => onFiltersChange({ q: event.target.value })}
+          className="h-7 w-48 text-xs"
+        />
+        <FilterSheet
+          active={active}
+          initial={initial}
+          onApply={(draft) =>
+            onFiltersChange({
+              assigneeId: draft.assignee ?? "",
+              label: draft.label ?? "",
+              type: draft.type ?? "",
+              mine: draft.mine === "1",
+              blocked: draft.blocked === "1",
+            })
+          }
+        >
+          {(draft, set) => (
+            <>
+              <FilterField id="backlog-filter-assignee" label={t("anyAssignee")}>
+                <Select value={draft.assignee || ANY} onValueChange={(value) => set("assignee", value === ANY ? "" : value)}>
+                  <SelectTrigger id="backlog-filter-assignee" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ANY}>{t("anyAssignee")}</SelectItem>
+                    {people.map((person) => (
+                      <SelectItem key={person.id} value={person.id}>
+                        {person.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FilterField>
+              <FilterField id="backlog-filter-label" label={t("anyLabel")}>
+                <Select value={draft.label || ANY} onValueChange={(value) => set("label", value === ANY ? "" : value)}>
+                  <SelectTrigger id="backlog-filter-label" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ANY}>{t("anyLabel")}</SelectItem>
+                    {labelOptions.map((label) => (
+                      <SelectItem key={label.id} value={label.name}>
+                        {label.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FilterField>
+              <FilterField id="backlog-filter-type" label={t("anyType")}>
+                <Select value={draft.type || ANY} onValueChange={(value) => set("type", value === ANY ? "" : value)}>
+                  <SelectTrigger id="backlog-filter-type" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ANY}>{t("anyType")}</SelectItem>
+                    {TYPES.map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {te(`issueType.${type}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FilterField>
+              <div className="flex flex-wrap gap-2">
+                <Toggle pressed={draft.mine === "1"} onPressedChange={(mine) => set("mine", mine ? "1" : "")} className={CHIP}>
+                  {t("myIssues")}
+                </Toggle>
+                <Toggle pressed={draft.blocked === "1"} onPressedChange={(blocked) => set("blocked", blocked ? "1" : "")} className={CHIP}>
+                  {t("blocked")}
+                </Toggle>
+              </div>
+            </>
+          )}
+        </FilterSheet>
+        <div className="flex-1" />
+        <SavedViewMenu
+          views={savedViews}
+          activeId={activeViewId}
+          disabled={deletingViewId !== null}
+          onSelect={onSelectView}
+          onSaveCurrent={onSaveCurrent}
+          onDelete={onDeleteView}
+        />
+      </div>
+      <ActiveFilterChips active={active} onRemove={remove} onClear={clearAll} />
     </div>
   );
 }
