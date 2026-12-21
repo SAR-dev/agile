@@ -445,14 +445,7 @@ export function BoardContent({
             onDelete={(id) => setDeleteViewTarget({ id, name: savedViews.find((view) => view.id === id)?.name ?? "" })}
           />
         </div>
-        <BoardToolbar
-          filters={filters}
-          people={people}
-          labels={labels}
-          epics={epics}
-          currentUserId={currentUserId}
-          onChange={onFiltersChange}
-        />
+        <BoardToolbar filters={filters} people={people} labels={labels} epics={epics} onChange={onFiltersChange} />
         {items.length === 0 ? (
           <EmptyState
             title={t("noIssues")}
