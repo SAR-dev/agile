@@ -19,7 +19,6 @@ import {
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { FilterField, FilterSheet } from "@/components/ui/filter-sheet";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +26,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FilterField, FilterSheet } from "@/components/ui/filter-sheet";
 import { Input } from "@/components/ui/input";
 import { IssueKey } from "@/components/ui/issue-meta";
 import { StatusLozenge } from "@/components/ui/lozenge";
