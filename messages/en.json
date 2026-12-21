@@ -4890,6 +4890,9 @@
     "added": "Added to your to-do list",
     "alreadyAdded": "Already in your to-do list",
     "editLink": "Edit",
+    "markAsDone": "Mark as done",
+    "markUndone": "Mark as undone",
+    "openLink": "Open link: {name}",
     "fromIssue": "Follow up on {target}",
     "fromPage": "Read {target}",
     "fromComment": "Reply to {name}'s comment on {target}"

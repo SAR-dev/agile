@@ -23,7 +23,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import type { IssueDetail } from "@/lib/issues/types";
 import { cn, formatIssueKey } from "@/lib/utils";
@@ -137,17 +143,6 @@ export function IssueHeader({
           type="button"
           variant="secondary"
           size="icon-sm"
-          aria-label={tt("addToTodo")}
-          title={tt("addToTodo")}
-          disabled={adding}
-          onClick={() => void addToTodo("issue", issue.id)}
-        >
-          <ListTodo className="size-4" />
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon-sm"
           aria-label={t("copyIssueLink")}
           onClick={() => void copy(window.location.href, t("linkCopied"))}
         >
@@ -169,6 +164,10 @@ export function IssueHeader({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem disabled={adding} onSelect={() => void addToTodo("issue", issue.id)}>
+              <ListTodo className="size-4" /> {tt("addToTodo")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
             <DropdownMenuItem disabled={busy} onSelect={() => void cloneIssue()}>
               {t("cloneIssue")}

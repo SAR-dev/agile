@@ -466,10 +466,12 @@ Each workspace has a to-do list that only you can see. Open it with the
   strikethrough, inline code, links, lists, quotes, code blocks and issue chips.
   Headings, tables, checklists and images are not available. An item can hold up
   to 5,000 characters.
-- Open items are listed newest first. Tick one to finish it; it moves to the
-  collapsed **Done** section, where you can tick it again to reopen it.
-- Use the pencil to edit an item and the bin to delete it. Deleting an item
-  never changes anything it links to.
+- Open items are listed newest first, each with the date and time it was
+  created. Use the check button to mark one done; it moves to the collapsed
+  **Done** section, where the undo button marks it undone again.
+- Hover over an item (on a phone, tap it) to show its buttons: the link icon
+  opens what the item links to, the check marks it done, the pencil edits it and the bin deletes it.
+  Deleting an item never changes anything it links to.
 
 ### Add something as a to-do
 

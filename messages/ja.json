@@ -4890,6 +4890,9 @@
     "added": "ToDoに追加しました",
     "alreadyAdded": "すでにToDoにあります",
     "editLink": "編集",
+    "markAsDone": "完了にする",
+    "markUndone": "未完了に戻す",
+    "openLink": "リンクを開く: {name}",
     "fromIssue": "{target}をフォローアップする",
     "fromPage": "{target}を読む",
     "fromComment": "{target}の{name}さんのコメントに返信する"

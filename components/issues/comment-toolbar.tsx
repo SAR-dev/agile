@@ -6,6 +6,9 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { ToolButton, ToolSeparator } from "@/components/wiki/editor/tool-button";
 
+/** Bare icons: no box or padding, only the colour changes. The pseudo-element keeps a 28px hit area. */
+const BARE_TOOL = "relative size-auto rounded-sm bg-transparent hover:bg-transparent md:size-auto before:absolute before:-inset-1.5";
+
 type FormatTool = { key: string; label: string; icon: LucideIcon; active?: boolean; run: () => void };
 
 export function CommentToolbar({ editor, disabled, onLinkToggle }: { editor: Editor; disabled: boolean; onLinkToggle: () => void }) {
@@ -96,7 +99,7 @@ export function CommentToolbar({ editor, disabled, onLinkToggle }: { editor: Edi
   // fade, so at the end of the scroll the last button is fully visible.
   return (
     <div
-      className="flex flex-nowrap items-center gap-0.5 overflow-x-auto pr-6 pl-1 [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex flex-nowrap items-center gap-3 overflow-x-auto py-1.5 pr-6 pl-1.5 [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       role="toolbar"
       aria-label={t("formatting")}
       onKeyDown={moveFocus}
@@ -112,6 +115,7 @@ export function CommentToolbar({ editor, disabled, onLinkToggle }: { editor: Edi
               disabled={disabled}
               tabIndex={groupIndex === 0 && index === 0 ? 0 : -1}
               onClick={run}
+              className={BARE_TOOL}
             >
               <Icon className="size-4" />
             </ToolButton>
