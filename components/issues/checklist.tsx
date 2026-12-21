@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ListChecks, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ListChecks, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,10 @@ type ChecklistProps = {
   focusAdd?: boolean;
   /** Drops the title and card frame when a surrounding section already provides them. */
   embedded?: boolean;
+  /** `false` hides the add field until the surrounding section asks for it. */
+  adding?: boolean;
+  /** Shows a Cancel button (and lets the section close the add field). */
+  onCancel?: () => void;
   className?: string;
 };
 
@@ -47,6 +51,8 @@ function Checklist({
   disabled,
   focusAdd,
   embedded,
+  adding = true,
+  onCancel,
   className,
 }: ChecklistProps) {
   const t = useTranslations("sharedUi.checklist");
@@ -98,7 +104,9 @@ function Checklist({
       )}
 
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("empty")}</p>
+        embedded ? null : (
+          <p className="text-sm text-muted-foreground">{t("empty")}</p>
+        )
       ) : (
         <ul className="flex flex-col gap-1">
           {items.map((item, index) => (
@@ -183,8 +191,8 @@ function Checklist({
         </ul>
       )}
 
-      {onAdd ? (
-        <div className="flex flex-col gap-2">
+      {onAdd && adding ? (
+        <div data-add-form className="flex flex-col gap-2">
           <Input
             ref={addRef}
             aria-label={t("addPlaceholder")}
@@ -199,17 +207,31 @@ function Checklist({
               }
             }}
           />
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="self-end"
-            disabled={disabled || pending || !draft.trim()}
-            aria-busy={pending || undefined}
-            onClick={() => void submitAdd()}
-          >
-            <Plus className="size-4" /> {t("add")}
-          </Button>
+          <div className="flex justify-end gap-2">
+            {onCancel ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={pending}
+                onClick={() => {
+                  setDraft("");
+                  onCancel();
+                }}
+              >
+                {t("cancel")}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              disabled={disabled || pending || !draft.trim()}
+              aria-busy={pending || undefined}
+              onClick={() => void submitAdd()}
+            >
+              {t("add")}
+            </Button>
+          </div>
         </div>
       ) : null}
     </div>

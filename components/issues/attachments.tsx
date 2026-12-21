@@ -32,7 +32,7 @@ type DropzoneProps = {
 };
 
 /** Dashed upload target. The label opens a real file input. */
-function AttachmentDropzone({ onFiles, className }: DropzoneProps) {
+function AttachmentDropzone({ onFiles, className, compact }: DropzoneProps & { compact?: boolean }) {
   const t = useTranslations("issues");
   const inputId = React.useId();
   const [dragging, setDragging] = React.useState(false);
@@ -52,7 +52,8 @@ function AttachmentDropzone({ onFiles, className }: DropzoneProps) {
         if (files.length) onFiles?.(files);
       }}
       className={cn(
-        "flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed p-5 text-center outline-none transition-colors focus-within:ring-2 focus-within:ring-ring/30",
+        "flex cursor-pointer items-center rounded-lg border border-dashed text-center outline-none transition-colors focus-within:ring-2 focus-within:ring-ring/30",
+        compact ? "min-h-12 flex-wrap justify-center gap-x-2 px-3 py-1" : "flex-col gap-1 p-5",
         dragging ? "border-primary bg-primary-subtle" : "border-border-strong bg-muted hover:bg-accent",
         className,
       )}

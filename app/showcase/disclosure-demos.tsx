@@ -109,8 +109,14 @@ export function DisclosureKitDemo() {
           <CollapsibleSection icon={Link2} title={t("collapsibleLinked")} count={2} hasValues summary={t("collapsibleSummary")}>
             <p className="text-sm">{t("collapsibleLinkedBody")}</p>
           </CollapsibleSection>
-          <CollapsibleSection icon={Paperclip} title={t("collapsibleAttachments")}>
-            <p className="text-sm">{t("collapsibleAttachmentsBody")}</p>
+          <CollapsibleSection icon={Paperclip} title={t("collapsibleAttachments")} count={0} addLabel={t("collapsibleAttachments")}>
+            {(_open, adding) =>
+              adding ? (
+                <div data-add-form>
+                  <Textarea aria-label={t("collapsibleAttachments")} placeholder={t("collapsibleAttachmentsBody")} />
+                </div>
+              ) : null
+            }
           </CollapsibleSection>
         </CollapsibleSectionGroup>
       </div>

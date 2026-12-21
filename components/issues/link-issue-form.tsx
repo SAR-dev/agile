@@ -27,6 +27,8 @@ type LinkIssueFormProps = {
   /** Called after a successful link, to close the surrounding dialog. */
   onDone?: () => void;
   onCancel?: () => void;
+  /** The in-page layout: label above the field and small buttons. */
+  compact?: boolean;
 };
 
 /**
@@ -42,6 +44,7 @@ export function LinkIssueForm({
   onLink,
   onDone,
   onCancel,
+  compact,
 }: LinkIssueFormProps) {
   const t = useTranslations("issues");
   const te = useTranslations("enums");
@@ -68,7 +71,7 @@ export function LinkIssueForm({
 
   return (
     <div data-slot="link-issue-form" className="flex flex-col gap-3">
-      <div className="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-2">
+      <div className={compact ? "grid gap-1.5" : "grid grid-cols-[110px_minmax(0,1fr)] items-center gap-2"}>
         <label htmlFor={relationId} className="text-xs text-muted-foreground">
           {t("relation")}
         </label>
@@ -100,11 +103,23 @@ export function LinkIssueForm({
       />
       <div className="flex justify-end gap-2">
         {onCancel ? (
-          <Button type="button" variant="secondary" disabled={linking} onClick={onCancel}>
+          <Button
+            type="button"
+            variant={compact ? "ghost" : "secondary"}
+            size={compact ? "sm" : "default"}
+            disabled={linking}
+            onClick={onCancel}
+          >
             {t("cancel")}
           </Button>
         ) : null}
-        <Button type="button" disabled={!selected || linking} aria-busy={linking || undefined} onClick={() => void link()}>
+        <Button
+          type="button"
+          size={compact ? "sm" : "default"}
+          disabled={!selected || linking}
+          aria-busy={linking || undefined}
+          onClick={() => void link()}
+        >
           {linking ? t("linking") : t("linkIssue")}
         </Button>
       </div>

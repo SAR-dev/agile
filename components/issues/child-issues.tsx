@@ -1,11 +1,9 @@
 "use client";
 
-import { useTranslations } from "next-intl";
 import { SummaryList } from "@/components/disclosure/summary-list";
 import { UserAvatar } from "@/components/ui/avatar";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
-import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import type { IssuePerson } from "./pickers/types";
 
@@ -32,13 +30,10 @@ type ChildIssuesProps = {
 
 /** Child issue list with a done/total progress bar. The section header owns the title and the create form. */
 function ChildIssues({ issues, onOpen, className }: ChildIssuesProps) {
-  const t = useTranslations("issues");
-  const done = issues.filter((issue) => issue.category === "done").length;
   // Empty means hidden: the section's inline create row is the way to the first child.
   if (issues.length === 0) return null;
   return (
     <div data-slot="child-issues" className={cn("flex flex-col gap-2", className)}>
-      <Progress value={done} max={Math.max(issues.length, 1)} aria-label={t("childProgressAria", { done, total: issues.length })} />
       <SummaryList
         items={issues}
         getKey={(issue) => issue.id}

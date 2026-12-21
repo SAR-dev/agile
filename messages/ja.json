@@ -2124,7 +2124,9 @@
     "datesLine": "作成 {created} · 更新 {updated}",
     "resolvedOn": "解決 {date}",
     "timeSpentSummary": "記録合計 {time} · {count}件",
-    "viewProfile": "プロフィールを見る"
+    "viewProfile": "プロフィールを見る",
+    "addChildIssue": "子課題を追加",
+    "addAttachment": "添付ファイルを追加"
   },
   "landing": {
     "metadata": {
@@ -4244,7 +4246,8 @@
       "moveUp": "項目を上へ移動",
       "moveDown": "項目を下へ移動",
       "progress": "{total}件中 {done}件完了",
-      "edit": "項目を編集"
+      "edit": "項目を編集",
+      "cancel": "キャンセル"
     },
     "fieldMapping": {
       "title": "フィールドマッピング",
