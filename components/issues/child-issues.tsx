@@ -46,11 +46,13 @@ function ChildIssues({ issues, onOpen, className }: ChildIssuesProps) {
           <button
             type="button"
             onClick={() => onOpen?.(issue)}
-            className="flex h-8 w-full items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
+            className="flex flex-wrap w-full items-center gap-x-2 gap-y-1 py-2 sm:h-8 sm:flex-nowrap sm:py-0 rounded-md px-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
           >
             <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
-            <IssueKey projectKey={issue.projectKey} number={issue.number} />
-            <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
+            <IssueKey projectKey={issue.projectKey} number={issue.number} className="mr-auto sm:mr-0" />
+            <span className="order-last line-clamp-2 basis-full break-words pl-4 sm:pl-0 sm:order-none sm:block sm:min-w-0 sm:flex-1 sm:basis-auto sm:truncate text-sm">
+              {issue.title}
+            </span>
             <StatusLozenge category={issue.category} label={issue.statusName} />
             {issue.points !== undefined ? <span className="font-mono text-xs text-muted-foreground">{issue.points}</span> : null}
             {issue.assignee ? (
