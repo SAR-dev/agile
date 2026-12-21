@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Link2, MoreHorizontal, Zap } from "lucide-react";
+import { Copy, Link2, ListTodo, MoreHorizontal, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { InlineTitle } from "@/components/issues/inline-title";
 import { MoveIssueDialog } from "@/components/issues/move-issue-dialog";
 import { WatchButton } from "@/components/issues/watch-button";
+import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -58,6 +59,8 @@ export function IssueHeader({
 }) {
   const t = useTranslations("issues");
   const tc = useTranslations("common");
+  const tt = useTranslations("todos");
+  const { addToTodo, adding } = useAddToTodo(workspaceId);
   const router = useRouter();
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
@@ -130,6 +133,17 @@ export function IssueHeader({
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon-sm"
+          aria-label={tt("addToTodo")}
+          title={tt("addToTodo")}
+          disabled={adding}
+          onClick={() => void addToTodo("issue", issue.id)}
+        >
+          <ListTodo className="size-4" />
+        </Button>
         <Button
           type="button"
           variant="secondary"

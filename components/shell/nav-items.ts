@@ -12,6 +12,7 @@ import {
   Home,
   Image as ImageIcon,
   LayoutGrid,
+  ListTodo,
   type LucideIcon,
   Megaphone,
   MonitorPlay,
@@ -145,6 +146,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
     { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
     { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings" },
     workspaceSwitcher(t),
+    { id: "todos", label: t("todos"), href: `${base}/todos`, icon: ListTodo, active: section === "todos", bottom: true },
   ];
 }
 

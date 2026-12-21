@@ -8,6 +8,7 @@ import en from "@/messages/en.json";
 
 const getIssueViewAction = vi.fn();
 
+vi.mock("@/app/actions/todos", () => ({ addSourceTodoAction: vi.fn() }));
 vi.mock("@/app/actions/issues", () => ({
   getIssueViewAction: (...args: unknown[]) => getIssueViewAction(...args),
 }));

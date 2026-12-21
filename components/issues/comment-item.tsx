@@ -1,6 +1,6 @@
 "use client";
 
-import { FileImage, FileText, Link2, Pencil, Trash2 } from "lucide-react";
+import { FileImage, FileText, Link2, ListTodo, Pencil, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -13,6 +13,7 @@ import { CHIP, ReactionChip, ReactionEmojiPicker } from "@/components/comments/c
 import { CommentReplyList } from "@/components/comments/comment-reply-list";
 import { CommentRow } from "@/components/comments/comment-row";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
+import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import { ProcessingStatus } from "@/components/uploads/processing-status";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import { commentDocFromText, hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";
@@ -162,6 +163,8 @@ function CommentItem({
   const isDeleted = removed || Boolean(comment.deleted || comment.deletedAt);
   const isEdited = edited || Boolean(comment.edited || comment.editedAt);
   const live = Boolean(workspaceId && issueKey);
+  const tt = useTranslations("todos");
+  const { addToTodo, adding } = useAddToTodo(workspaceId ?? "");
 
   const cancelEdit = () => {
     setEditOpen(false);
@@ -307,6 +310,15 @@ function CommentItem({
   const menu: CommentMenuItem[] = [];
   if (canEdit) menu.push({ id: "edit", label: t("editComment"), icon: Pencil, onSelect: startEdit });
   menu.push({ id: "link", label: t("copyCommentLink"), icon: Link2, onSelect: () => void copyLink() });
+  if (live && !isDeleted) {
+    menu.push({
+      id: "todo",
+      label: tt("addToTodo"),
+      icon: ListTodo,
+      disabled: adding,
+      onSelect: () => void addToTodo("comment", comment.id),
+    });
+  }
   if (canDelete) menu.push({ id: "delete", label: t("deleteComment"), icon: Trash2, onSelect: () => setConfirmOpen(true), danger: true });
 
   const loadedReplies = comment.replies ?? [];

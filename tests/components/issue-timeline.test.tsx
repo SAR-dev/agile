@@ -7,6 +7,7 @@ import { buildIssueTimeline, type TimelineIssueInput } from "@/components/projec
 import en from "@/messages/en.json";
 
 // The real sheet loads the issue through a server action; the timeline only needs to open it.
+vi.mock("@/app/actions/todos", () => ({ addSourceTodoAction: vi.fn() }));
 vi.mock("@/components/issues/issue-sheet", () => ({
   IssueSheet: ({ issueKey, open }: { issueKey: string | null; open: boolean }) =>
     open ? <div data-testid="issue-sheet">{issueKey}</div> : null,

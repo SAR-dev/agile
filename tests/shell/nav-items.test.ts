@@ -25,6 +25,7 @@ const SECTIONS: FrameSection[] = [
   "docs",
   "calendar",
   "meetings",
+  "todos",
   "baselines",
   "project-settings",
   "issue",
@@ -36,7 +37,7 @@ const SECTIONS: FrameSection[] = [
 ];
 
 /** Areas with no sidebar of their own: the page gets the full width (sections 4 and 7 of sidenav-rework.md). */
-const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search", "meetings", "people"];
+const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search", "meetings", "todos", "people"];
 const WITH_SIDEBAR = SECTIONS.filter((section) => !NO_SIDEBAR.includes(section));
 
 /** Throws on a missing key, so a typo or a catalog gap fails the test instead of rendering the key. */
@@ -111,18 +112,20 @@ describe("railItems", () => {
     expect(railItems(t, empty, "account", false, true).map((item) => item.id)).toEqual(["workspaces"]);
   });
 
-  it("puts the workspace switcher last, flagged for the bottom of the rail, linking to the workspace list", () => {
+  it("puts the workspace switcher then To-do in the bottom group of the rail", () => {
     for (const section of SECTIONS.filter((s) => s !== "admin")) {
       const items = railItems(t, workspace, section, false);
       const bottom = items.filter((item) => item.bottom);
       expect(
         bottom.map((item) => item.id),
         section,
-      ).toEqual(["workspaces"]);
-      expect(items.at(-1)?.id, section).toBe("workspaces");
+      ).toEqual(["workspaces", "todos"]);
+      expect(items.slice(-2), section).toEqual(bottom);
       expect(bottom[0]?.href).toBe("/w");
       expect(bottom[0]?.label).toBe("Switch workspace");
+      expect(bottom[1]?.href).toBe("/w/acme/todos");
     }
+    expect(railItems(t, workspace, "todos", false).find((item) => item.active)?.id).toBe("todos");
   });
 
   it("puts Meetings after Projects and Reports between Meetings and Wiki, active only on their sections", () => {

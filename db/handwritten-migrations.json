@@ -123,6 +123,10 @@
     {
       "name": "issue_checklist_items_set_updated_at",
       "file": "0002_custom_objects.sql"
+    },
+    {
+      "name": "todos_set_updated_at",
+      "file": "0025_todos_updated_at.sql"
     }
   ],
   "expression_indexes": [

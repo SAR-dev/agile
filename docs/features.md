@@ -163,6 +163,13 @@ history, see the GitHub releases.
   a review queue for space admins and a stale-content radar (untouched and
   unviewed for 90+ days) with owner nudges, deduped weekly.
 
+## To-do list
+
+- **Private to-dos** — one list per user and workspace, with rich text, done and
+  reopen, edit and delete.
+- **Add to to-do** — one click from an issue, wiki page or comment, with a link
+  back; hidden if the source is deleted or no longer accessible.
+
 ## Notifications, feeds, and digests
 
 - **In-app inbox** — mentions, assignments, replies, watcher and page events,

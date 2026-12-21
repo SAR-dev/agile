@@ -8,6 +8,7 @@ import {
   History,
   Link2,
   Link as LinkIcon,
+  ListTodo,
   Lock,
   Maximize2,
   MessageSquare,
@@ -39,6 +40,7 @@ import {
   verifyPageAction,
 } from "@/app/actions/wiki-pages";
 import { WatchButton } from "@/components/issues/watch-button";
+import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -123,6 +125,8 @@ export function PageActionsClient({
   const ts = useTranslations("wikiSpace");
   const terr = useTranslations("errors");
   const tc = useTranslations("common");
+  const tt = useTranslations("todos");
+  const { addToTodo, adding } = useAddToTodo(workspaceId);
   const [moveOpen, setMoveOpen] = React.useState(false);
   const [renameOpen, setRenameOpen] = React.useState(false);
   const [restrictOpen, setRestrictOpen] = React.useState(false);
@@ -375,6 +379,17 @@ export function PageActionsClient({
         onClick={() => void toggleStar()}
       >
         <Star className={starred ? "size-4 fill-current text-primary" : "size-4"} />
+      </Button>
+      <Button
+        variant="secondary"
+        size="icon-sm"
+        className={ACTION_ICON}
+        aria-label={tt("addToTodo")}
+        title={tt("addToTodo")}
+        disabled={adding}
+        onClick={() => void addToTodo("page", pageId)}
+      >
+        <ListTodo className="size-4" />
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
