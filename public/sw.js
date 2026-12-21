@@ -3,8 +3,9 @@
  * This is an authenticated, multi-tenant app, so it deliberately does NOT cache pages,
  * RSC payloads, server actions or API responses. Only immutable build assets and the
  * static offline page are cached; everything else always goes to the network.
- * VERSION is stamped at image build time by docker/Dockerfile (from scripts/release.sh
- * --version), so every release ships a byte-different worker and drops old caches.
+ * VERSION is stamped at build time by scripts/stamp-sw.mjs (the `prebuild` script), from
+ * APP_VERSION in Docker images or VERCEL_GIT_COMMIT_SHA on Vercel, so every release or
+ * deploy ships a byte-different worker and drops old caches.
  */
 const VERSION = "__APP_VERSION__";
 const STATIC_CACHE = `static-${VERSION}`;

@@ -87,7 +87,7 @@ function ScopeChangeList({ changes, partialHistory, loading, error, className }:
           const added = item.change === "added";
           const Icon = added ? Plus : Minus;
           return (
-            <li key={item.id} className="flex h-8 items-center gap-2 px-2 text-sm">
+            <li key={item.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 sm:h-8 sm:flex-nowrap sm:py-0 px-2 text-sm">
               <span
                 role="img"
                 aria-label={added ? t("addedToSprint") : t("removedFromSprint")}
@@ -98,8 +98,10 @@ function ScopeChangeList({ changes, partialHistory, loading, error, className }:
               >
                 <Icon className="size-4" />
               </span>
-              <IssueKey projectKey={item.projectKey} number={item.number} />
-              <span className="min-w-0 flex-1 truncate">{item.title}</span>
+              <IssueKey projectKey={item.projectKey} number={item.number} className="mr-auto sm:mr-0" />
+              <span className="order-last line-clamp-2 basis-full break-words pl-6 sm:pl-0 sm:order-none sm:block sm:min-w-0 sm:flex-1 sm:basis-auto sm:truncate">
+                {item.title}
+              </span>
               {item.points != null ? <span className="text-xs text-muted-foreground">{t("points", { count: item.points })}</span> : null}
               {item.when ? <span className="text-xs text-muted-foreground">{item.when}</span> : null}
             </li>

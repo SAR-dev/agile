@@ -41,11 +41,11 @@ async function IssueList({ issues, ws, empty }: { issues: ReportIssue[]; ws: str
   return (
     <ul className="divide-y divide-border rounded-lg border border-border">
       {issues.map((issue) => (
-        <li key={issue.id} className="flex h-8 items-center gap-2 px-2 text-sm">
-          <IssueKey projectKey={issue.projectKey} number={issue.number} />
+        <li key={issue.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 sm:h-8 sm:flex-nowrap sm:py-0 px-2 text-sm">
+          <IssueKey projectKey={issue.projectKey} number={issue.number} className="mr-auto sm:mr-0" />
           <Link
             href={`/w/${ws}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
-            className="min-w-0 flex-1 truncate hover:text-primary hover:underline"
+            className="order-last line-clamp-2 basis-full break-words sm:order-none sm:block sm:min-w-0 sm:flex-1 sm:basis-auto sm:truncate hover:text-primary hover:underline"
           >
             {issue.title}
           </Link>

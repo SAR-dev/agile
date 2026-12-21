@@ -36,12 +36,14 @@ function IssueRow({ base, issue }: { base: string; issue: IssueSummary }) {
     <Link
       key={issue.id}
       href={`${base}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
-      className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 transition-colors hover:bg-accent/60 sm:h-8 sm:flex-nowrap sm:py-0"
     >
       <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
       <IssueKey projectKey={issue.projectKey} number={issue.number} />
-      <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
-      <PriorityIcon priority={issue.priority} />
+      <span className="order-last line-clamp-2 basis-full pl-4 text-sm break-words sm:order-none sm:block sm:min-w-0 sm:flex-1 sm:basis-auto sm:truncate sm:pl-0">
+        {issue.title}
+      </span>
+      <PriorityIcon priority={issue.priority} className="mr-auto sm:mr-0" />
       {issue.sprintName ? <Lozenge tone="neutral">{issue.sprintName}</Lozenge> : null}
       <StatusLozenge category={issue.category} label={issue.statusName} />
     </Link>

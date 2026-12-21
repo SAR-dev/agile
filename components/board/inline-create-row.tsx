@@ -21,6 +21,7 @@ type InlineCreateRowProps = {
   onCreate?: (title: string) => unknown;
   /** Adds a "More options" button that hands the typed title over to the full create dialog. */
   onMoreOptions?: (title: string) => void;
+  onCancel?: () => void;
   className?: string;
 };
 
@@ -28,7 +29,7 @@ type InlineCreateRowProps = {
  * Always-visible title field for creating an issue in one step. It shows one line, grows as the
  * title wraps and scrolls past a maximum height. Enter creates (never a newline), Escape clears.
  */
-function InlineCreateRow({ placeholder, onCreate, onMoreOptions, className }: InlineCreateRowProps) {
+function InlineCreateRow({ placeholder, onCreate, onMoreOptions, onCancel, className }: InlineCreateRowProps) {
   const t = useTranslations("board");
   const hintId = useId();
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -123,14 +124,19 @@ function InlineCreateRow({ placeholder, onCreate, onMoreOptions, className }: In
           onKeyDown={handleKeyDown}
         />
       </div>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span id={hintId} className="text-xs text-muted-foreground">
-          {t("composerHint")}
+          {onCancel ? t("composerHintCancel") : t("composerHint")}
         </span>
         <div className="ml-auto flex items-center gap-2">
           {onMoreOptions ? (
             <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={openFullDialog}>
               {t("moreOptions")}
+            </Button>
+          ) : null}
+          {onCancel ? (
+            <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={onCancel}>
+              {t("cancel")}
             </Button>
           ) : null}
           <Button type="button" size="sm" disabled={pending || !title.trim()} onClick={() => void submit(title)}>

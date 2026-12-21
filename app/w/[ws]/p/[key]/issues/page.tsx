@@ -61,9 +61,11 @@ export default async function IssuesPage({ params, searchParams }: Props) {
           ) : (
             <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
               {deleted.map((issue) => (
-                <div key={issue.id} className="flex h-8 items-center gap-2 px-2 text-sm">
-                  <IssueKey projectKey={issue.projectKey} number={issue.number} />
-                  <span className="min-w-0 flex-1 truncate">{issue.title}</span>
+                <div key={issue.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 sm:h-8 sm:flex-nowrap sm:py-0 px-2 text-sm">
+                  <IssueKey projectKey={issue.projectKey} number={issue.number} className="mr-auto sm:mr-0" />
+                  <span className="order-last line-clamp-2 basis-full break-words sm:order-none sm:block sm:min-w-0 sm:flex-1 sm:basis-auto sm:truncate">
+                    {issue.title}
+                  </span>
                   <StatusLozenge category={issue.category} label={issue.statusName} />
                   <span className="hidden text-xs text-muted-foreground sm:inline">{formatDate(issue.updatedAt, locale)}</span>
                   <RestoreIssueButton workspaceId={workspace.id} issueKey={issue.key} />

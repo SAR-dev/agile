@@ -29,8 +29,6 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
   const key = formatIssueKey(issue.projectKey, issue.number);
   const [childDialogOpen, setChildDialogOpen] = React.useState(false);
   const [childTitle, setChildTitle] = React.useState("");
-  // The link form searches only once its section has been opened, not on every page view.
-  const [linkedOpen, setLinkedOpen] = React.useState(issue.linked.length > 0);
 
   const children: ChildIssue[] = issue.children.map((child) => ({
     id: child.id,
@@ -59,6 +57,9 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
       status: linked.status,
       statusName: linked.statusName,
       category: linked.category,
+      type: linked.type,
+      typeName: linked.typeName,
+      typeColor: linked.typeColor,
     });
     if (!groups.includes(group)) groups.push(group);
   }
@@ -99,81 +100,101 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
         count={children.length}
         hasValues={children.length > 0}
         meta={children.length > 0 ? t("doneOfTotal", { done, total: children.length }) : undefined}
+        addLabel={t("addChildIssue")}
       >
-        <ChildIssues
-          issues={children}
-          onOpen={(child) => router.push(`/w/${ws}/issues/${formatIssueKey(child.projectKey, child.number)}`)}
-        />
-        <InlineCreateRow
-          className="mt-2"
-          projectKey={issue.projectKey}
-          onCreate={createChild}
-          onMoreOptions={(title) => {
-            setChildTitle(title);
-            setChildDialogOpen(true);
-          }}
-        />
+        {(_open, adding, close) => (
+          <>
+            <ChildIssues
+              issues={children}
+              onOpen={(child) => router.push(`/w/${ws}/issues/${formatIssueKey(child.projectKey, child.number)}`)}
+            />
+            {adding ? (
+              <div data-add-form>
+                <InlineCreateRow
+                  className="mt-1"
+                  projectKey={issue.projectKey}
+                  onCreate={createChild}
+                  onCancel={close}
+                  onMoreOptions={(title) => {
+                    setChildTitle(title);
+                    setChildDialogOpen(true);
+                  }}
+                />
+              </div>
+            ) : null}
+          </>
+        )}
       </CollapsibleSection>
 
       <CollapsibleSection
         icon={Link2}
         title={t("linkedIssues")}
         count={linkedCount}
-        meta={openBlockers > 0 ? t("blockedBy", { count: openBlockers }) : undefined}
+        meta={openBlockers > 0 ? <span className="text-danger-strong">{t("blockedBy", { count: openBlockers })}</span> : undefined}
         hasValues={linkedCount > 0}
-        onOpenChange={setLinkedOpen}
+        addLabel={t("linkIssue")}
       >
-        <LinkedIssues
-          groups={groups}
-          onOpen={(linked) => router.push(`/w/${ws}/issues/${formatIssueKey(linked.projectKey, linked.number)}`)}
-          onRemove={async (target, relation) => {
-            try {
-              const result = await removeIssueLinkAction({ workspaceId, key, targetId: target.id, relation });
-              if (!result.ok) {
-                toast.error(result.error.message);
-                return;
-              }
-              toast.success(t("linkRemoved"));
-              refresh();
-            } catch {
-              toast.error(terr("unexpected"));
-            }
-          }}
-        />
-        <div className="mt-2">
-          <LinkIssueForm
-            workspaceId={workspaceId}
-            enabled={linkedOpen}
-            exclude={(candidate) => candidate.id === issue.id}
-            searchIssues={async (term) => {
-              const result = await searchLinkableIssuesAction({ workspaceId, query: term });
-              if (!result.ok) throw new Error(result.error.message);
-              // Current project first; the sort is stable, so the server order holds within each group.
-              return [...result.data].sort((a, b) => Number(b.projectKey === issue.projectKey) - Number(a.projectKey === issue.projectKey));
-            }}
-            onLink={(target, relation: IssueRelation) =>
-              createIssueLinkAction({
-                workspaceId,
-                key,
-                targetKey: formatIssueKey(target.projectKey, target.number),
-                relation,
-              })
-                .then((result) => {
+        {(_open, adding, close) => (
+          <>
+            <LinkedIssues
+              groups={groups}
+              onOpen={(linked) => router.push(`/w/${ws}/issues/${formatIssueKey(linked.projectKey, linked.number)}`)}
+              onRemove={async (target, relation) => {
+                try {
+                  const result = await removeIssueLinkAction({ workspaceId, key, targetId: target.id, relation });
                   if (!result.ok) {
                     toast.error(result.error.message);
-                    return false;
+                    return;
                   }
-                  toast.success(t("issuesLinked"));
+                  toast.success(t("linkRemoved"));
                   refresh();
-                  return true;
-                })
-                .catch(() => {
+                } catch {
                   toast.error(terr("unexpected"));
-                  return false;
-                })
-            }
-          />
-        </div>
+                }
+              }}
+            />
+            {adding ? (
+              <div data-add-form className="mt-1">
+                <LinkIssueForm
+                  workspaceId={workspaceId}
+                  compact
+                  onCancel={close}
+                  onDone={close}
+                  exclude={(candidate) => candidate.id === issue.id}
+                  searchIssues={async (term) => {
+                    const result = await searchLinkableIssuesAction({ workspaceId, query: term });
+                    if (!result.ok) throw new Error(result.error.message);
+                    // Current project first; the sort is stable, so the server order holds within each group.
+                    return [...result.data].sort(
+                      (a, b) => Number(b.projectKey === issue.projectKey) - Number(a.projectKey === issue.projectKey),
+                    );
+                  }}
+                  onLink={(target, relation: IssueRelation) =>
+                    createIssueLinkAction({
+                      workspaceId,
+                      key,
+                      targetKey: formatIssueKey(target.projectKey, target.number),
+                      relation,
+                    })
+                      .then((result) => {
+                        if (!result.ok) {
+                          toast.error(result.error.message);
+                          return false;
+                        }
+                        toast.success(t("issuesLinked"));
+                        refresh();
+                        return true;
+                      })
+                      .catch(() => {
+                        toast.error(terr("unexpected"));
+                        return false;
+                      })
+                  }
+                />
+              </div>
+            ) : null}
+          </>
+        )}
       </CollapsibleSection>
 
       <CreateIssueDialog

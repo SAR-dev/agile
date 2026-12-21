@@ -24,6 +24,8 @@ type WorklogFormProps = {
   /** Lets the caller move focus to the minutes field (for example after a server error on it). */
   minutesRef?: React.Ref<HTMLInputElement>;
   className?: string;
+  /** The in-page layout: no hint line and small buttons. */
+  compact?: boolean;
 };
 
 /**
@@ -45,6 +47,7 @@ export function WorklogForm({
   onCancel,
   minutesRef,
   className,
+  compact,
 }: WorklogFormProps) {
   const t = useTranslations("issues");
   const id = React.useId();
@@ -62,7 +65,7 @@ export function WorklogForm({
         onSubmit();
       }}
     >
-      <p className="text-sm text-muted-foreground">{t("logTimeHint", { key: issueKey })}</p>
+      {compact ? null : <p className="text-sm text-muted-foreground">{t("logTimeHint", { key: issueKey })}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid content-start gap-1.5">
           <Label htmlFor={minutesId}>{t("worklogMinutes")}</Label>
@@ -95,11 +98,17 @@ export function WorklogForm({
       </div>
       <div className="flex justify-end gap-2">
         {onCancel ? (
-          <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
+          <Button
+            type="button"
+            variant={compact ? "ghost" : "secondary"}
+            size={compact ? "sm" : "default"}
+            disabled={busy}
+            onClick={onCancel}
+          >
             {t("cancel")}
           </Button>
         ) : null}
-        <Button type="submit" disabled={busy || !minutes.trim()} aria-busy={busy || undefined}>
+        <Button type="submit" size={compact ? "sm" : "default"} disabled={busy || !minutes.trim()} aria-busy={busy || undefined}>
           {t("logTime")}
         </Button>
       </div>

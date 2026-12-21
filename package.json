@@ -4,8 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev --port 4000",
+    "prebuild": "node scripts/stamp-sw.mjs",
     "build": "next build",
-    "vercel-build": "node migrate.js && next build",
+    "vercel-build": "node migrate.js && pnpm build",
     "start": "next start",
     "test": "vitest run",
     "e2e": "node --conditions=react-server ./node_modules/playwright/cli.js test",

@@ -20,6 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { UploadList, type UploadQueue } from "@/components/uploads/upload-queue";
 import type { AttachmentView } from "@/lib/attachments/types";
 import { formatDateTime } from "@/lib/format/date";
@@ -30,12 +31,17 @@ export function IssueAttachmentsSection({
   viewerId,
   canModerate,
   canEdit = true,
+  adding,
+  onClose,
 }: {
   attachments: AttachmentView[];
   uploads: UploadQueue;
   viewerId: string;
   canModerate: boolean;
   canEdit?: boolean;
+  /** Set by a section with its own add button; leave out to keep the dropzone always visible. */
+  adding?: boolean;
+  onClose?: () => void;
 }) {
   const t = useTranslations("issues");
   const locale = useLocale();
@@ -84,7 +90,16 @@ export function IssueAttachmentsSection({
   // The section header owns the title and count; the body always offers the dropzone, even when empty.
   return (
     <div className="flex flex-col gap-2">
-      {canEdit ? <AttachmentDropzone onFiles={(files) => uploads.add(files)} /> : null}
+      {canEdit && adding !== false ? (
+        <div data-add-form className="flex flex-col gap-2">
+          <AttachmentDropzone compact={adding !== undefined} onFiles={(files) => uploads.add(files)} />
+          {onClose ? (
+            <Button type="button" variant="ghost" size="sm" className="self-end" onClick={onClose}>
+              {t("cancel")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <UploadList items={uploads.items} onCancel={uploads.cancel} onRetry={uploads.retry} onRemove={uploads.remove} />
       <SummaryList
         items={attachmentList}
@@ -193,8 +208,18 @@ export function IssueAttachmentsCollapsible({
       }
       hasValues={attachments.length > 0 || uploads.items.length > 0}
       openWhen={uploads.items.length > 0}
+      addLabel={t("addAttachment")}
     >
-      <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
+      {(_open, adding, close) => (
+        <IssueAttachmentsSection
+          attachments={attachments}
+          uploads={uploads}
+          viewerId={viewerId}
+          canModerate={canModerate}
+          adding={adding}
+          onClose={close}
+        />
+      )}
     </CollapsibleSection>
   );
 }

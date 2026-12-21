@@ -31,10 +31,16 @@ function IssueRows({ items, slot, emptyLabel, metaLabel, className }: IssueRowsP
     <div data-slot={slot} className={cn("divide-y divide-border", className)}>
       {items.length === 0 ? <p className="px-2 py-3 text-xs text-muted-foreground">{emptyLabel}</p> : null}
       {items.map((row) => (
-        <div key={row.id} data-slot="issue-row" className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60">
+        <div
+          key={row.id}
+          data-slot="issue-row"
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 transition-colors hover:bg-accent/60 sm:h-8 sm:flex-nowrap sm:py-0"
+        >
           <TypeDot type={row.type ?? "task"} color={row.typeColor} label={row.typeName} />
-          <IssueKey projectKey={row.projectKey} number={row.number} />
-          <span className="min-w-0 flex-1 truncate text-sm">{row.title}</span>
+          <IssueKey projectKey={row.projectKey} number={row.number} className="mr-auto sm:mr-0" />
+          <span className="order-last line-clamp-2 basis-full pl-4 text-sm break-words sm:order-none sm:block sm:min-w-0 sm:flex-1 sm:basis-auto sm:truncate sm:pl-0">
+            {row.title}
+          </span>
           <StatusLozenge category={row.category} label={row.statusName} />
           {row.meta ? (
             <span

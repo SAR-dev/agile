@@ -17,12 +17,11 @@ RUN pnpm prune --prod
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# Release version (scripts/release.sh --version) stamped into the service worker so each
-# release gets a new cache name and the browser installs the updated worker.
+# Release version (scripts/release.sh --version). Stamped into the service worker so
+# each release gets a new cache name and the browser installs the updated worker.
+# Explicit RUN (not only the `prebuild` hook) so a changed arg always busts the cache.
 ARG APP_VERSION=dev
-RUN v="$(printf '%s' "$APP_VERSION" | tr -c 'A-Za-z0-9._-' '-')" \
- && sed -i "s/__APP_VERSION__/${v}/" public/sw.js \
- && grep -q "const VERSION = \"${v}\"" public/sw.js
+RUN node scripts/stamp-sw.mjs --version "$APP_VERSION"
 RUN pnpm build
 # The importer shares TypeScript with the app but cli.js is plain CommonJS in the
 # image, so bundle it into one import.js that cli.js can require.

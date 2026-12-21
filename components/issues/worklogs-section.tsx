@@ -29,7 +29,19 @@ import type { WorklogView } from "@/lib/issues/worklogs";
 export { formatMinutes };
 
 /** Time logged on the issue: total, entries with per-entry delete, and the inline log-time form. */
-export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspaceId: string; issueKey: string; worklogs: WorklogView[] }) {
+export function WorklogsSection({
+  workspaceId,
+  issueKey,
+  worklogs,
+  adding,
+  onClose,
+}: {
+  workspaceId: string;
+  issueKey: string;
+  worklogs: WorklogView[];
+  adding: boolean;
+  onClose: () => void;
+}) {
   const t = useTranslations("issues");
   const tc = useTranslations("common");
   const locale = useLocale();
@@ -69,6 +81,7 @@ export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspace
       setMinutesError(null);
       setComment("");
       refresh();
+      onClose();
     } finally {
       setBusy(false);
     }
@@ -168,24 +181,33 @@ export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspace
         </AlertDialogContent>
       </AlertDialog>
 
-      <div className={entries ? "mt-2" : undefined}>
-        <WorklogForm
-          issueKey={issueKey}
-          minutes={minutes}
-          startedOn={startedOn}
-          comment={comment}
-          minutesError={minutesError}
-          minutesRef={minutesRef}
-          busy={busy}
-          onMinutesChange={(value) => {
-            setMinutes(value);
-            setMinutesError(null);
-          }}
-          onStartedOnChange={setStartedOn}
-          onCommentChange={setComment}
-          onSubmit={() => void submit()}
-        />
-      </div>
+      {adding ? (
+        <div data-add-form className={entries ? "mt-2" : undefined}>
+          <WorklogForm
+            compact
+            onCancel={() => {
+              setMinutes("");
+              setComment("");
+              setMinutesError(null);
+              onClose();
+            }}
+            issueKey={issueKey}
+            minutes={minutes}
+            startedOn={startedOn}
+            comment={comment}
+            minutesError={minutesError}
+            minutesRef={minutesRef}
+            busy={busy}
+            onMinutesChange={(value) => {
+              setMinutes(value);
+              setMinutesError(null);
+            }}
+            onStartedOnChange={setStartedOn}
+            onCommentChange={setComment}
+            onSubmit={() => void submit()}
+          />
+        </div>
+      ) : null}
     </>
   );
 }

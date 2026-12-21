@@ -26,6 +26,8 @@ export function IssueChecklistSection({
   items: initialItems,
   canEdit,
   focusAdd = false,
+  adding,
+  onCancel,
 }: {
   workspaceId: string;
   issueKey: string;
@@ -36,6 +38,8 @@ export function IssueChecklistSection({
    * mounted while folded, so a half-typed item survives folding and unfolding.
    */
   focusAdd?: boolean;
+  adding?: boolean;
+  onCancel?: () => void;
 }) {
   const t = useTranslations("issues");
   const tw = useTranslations("sharedUi.checklist");
@@ -86,6 +90,8 @@ export function IssueChecklistSection({
     <section aria-label={tw("title")}>
       <Checklist
         embedded
+        adding={adding}
+        onCancel={onCancel}
         items={items}
         disabled={!canEdit || busy}
         focusAdd={focusAdd && items.length === 0}

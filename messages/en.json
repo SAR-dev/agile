@@ -1205,7 +1205,8 @@
     "chooseSprint": "Choose a sprint",
     "noOtherSprint": "No other sprint yet — create one first, or send them to the backlog.",
     "newSprintName": "New sprint name",
-    "followUpName": "{name} follow-up"
+    "followUpName": "{name} follow-up",
+    "composerHintCancel": "Enter to create · Esc to cancel"
   },
   "admin": {
     "cancel": "Cancel",
@@ -2124,7 +2125,9 @@
     "datesLine": "Created {created} · Updated {updated}",
     "resolvedOn": "Resolved {date}",
     "timeSpentSummary": "Spent {time} · {count, plural, one {# entry} other {# entries}}",
-    "viewProfile": "View profile"
+    "viewProfile": "View profile",
+    "addChildIssue": "Add child issue",
+    "addAttachment": "Add attachment"
   },
   "landing": {
     "metadata": {
@@ -4244,7 +4247,8 @@
       "moveUp": "Move item up",
       "moveDown": "Move item down",
       "progress": "{done} of {total} done",
-      "edit": "Edit item"
+      "edit": "Edit item",
+      "cancel": "Cancel"
     },
     "fieldMapping": {
       "title": "Field mapping",

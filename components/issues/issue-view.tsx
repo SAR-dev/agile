@@ -137,7 +137,6 @@ export function IssueView({
   };
   const { uploads, dropActive, onDragEnter, onDragOver, onDragLeave, onDrop } = useIssueFileDrop(issue.id);
   // The section group owns what is shown; only the checklist needs to know it is open (to focus its add field).
-  const [checklistOpen, setChecklistOpen] = useState(issue.checklist.length > 0);
   const events = activityFrom(issue.events, people, locale, t, te);
   // A full window means older history may exist; the Activity tab pages it in from the server.
   const hasMoreEvents = issue.events.length >= EVENT_WINDOW;
@@ -282,15 +281,19 @@ export function IssueView({
               }
               hasValues={issue.checklist.length > 0}
               canEdit={canEditChecklist}
-              onOpenChange={setChecklistOpen}
+              addLabel={canEditChecklist ? ts("add") : undefined}
             >
-              <IssueChecklistSection
-                workspaceId={workspaceId}
-                issueKey={key}
-                items={issue.checklist}
-                canEdit={canEditChecklist}
-                focusAdd={checklistOpen}
-              />
+              {(_open, adding, close) => (
+                <IssueChecklistSection
+                  workspaceId={workspaceId}
+                  issueKey={key}
+                  items={issue.checklist}
+                  canEdit={canEditChecklist}
+                  focusAdd={adding}
+                  adding={adding}
+                  onCancel={close}
+                />
+              )}
             </CollapsibleSection>
             <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
             <IssueAttachmentsCollapsible attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
@@ -300,8 +303,11 @@ export function IssueView({
               count={worklogs.length}
               meta={worklogs.length > 0 ? formatMinutes(worklogs.reduce((sum, entry) => sum + entry.minutes, 0)) : undefined}
               hasValues={worklogs.length > 0}
+              addLabel={t("logTime")}
             >
-              <WorklogsSection workspaceId={workspaceId} issueKey={key} worklogs={worklogs} />
+              {(_open, adding, close) => (
+                <WorklogsSection workspaceId={workspaceId} issueKey={key} worklogs={worklogs} adding={adding} onClose={close} />
+              )}
             </CollapsibleSection>
           </CollapsibleSectionGroup>
           {issue.meeting ? (
