@@ -30,7 +30,8 @@ test("D4: an owner renames a workspace and the shell reflects it", async ({ page
   await page.reload();
   await expect(page.getByLabel("Workspace name")).toHaveValue(renamed);
   await page.goto(`/w/${slug}`);
-  await expect(page.getByText(renamed).first()).toBeVisible();
+  // The workspace is named on the rail tile: accessible name and tooltip, no visible text.
+  await expect(page.getByRole("link", { name: renamed })).toBeVisible();
 });
 
 test("D5: project key rules are enforced, and a project can be edited and archived", async ({ page }) => {
@@ -231,6 +232,8 @@ test("D11: a project custom field can be set at creation and edited on the issue
   await page.goto("/w/demo/p/DEMO/settings");
   await page.waitForLoadState("networkidle");
   await page.locator("#new-field-label").fill(fieldLabel);
+  // Only required fields are offered in the create dialog; optional ones are set on the issue.
+  await page.locator("#new-field-required").check();
   await page.getByRole("button", { name: "Add field" }).click();
   await expect(page.getByText("Field created")).toBeVisible();
 

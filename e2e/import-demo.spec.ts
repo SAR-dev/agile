@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "playwright/test";
@@ -15,13 +15,27 @@ const FIXTURES = path.resolve("tests/import/fixtures/demo/small");
 const OWNER = "owner@example.test";
 const slug = `import-demo-${Date.now()}`;
 
+/**
+ * The CLI is driven from its esbuild bundle (`pnpm import:build`), not through
+ * `tsx`: the runner loads modules under `--conditions=react-server`, where
+ * `react` resolves to the server build and `use-intl`'s `createContext` call
+ * throws. The bundle resolves React at build time, so it runs anywhere. Rebuild
+ * it when the source is newer than the bundle.
+ */
+function importCli(): string {
+  const bundle = path.resolve("import.js");
+  const source = path.resolve("lib/import/cli.ts");
+  if (!existsSync(bundle) || statSync(bundle).mtimeMs < statSync(source).mtimeMs) {
+    execFileSync("pnpm", ["import:build"], { encoding: "utf8" });
+  }
+  return bundle;
+}
+
 function runImport(args: string[]): string {
-  return execFileSync("pnpm", ["exec", "tsx", "lib/import/cli.ts", ...args], {
+  return execFileSync("node", [importCli(), ...args], {
     env: {
       ...process.env,
       DATABASE_URL: process.env.DATABASE_URL ?? "postgres://postgres:dev@localhost:55432/app",
-      // lib modules carry `import "server-only"`; give the child the same condition the e2e runner has.
-      NODE_OPTIONS: [process.env.NODE_OPTIONS, "--conditions=react-server"].filter(Boolean).join(" "),
     },
     encoding: "utf8",
   });

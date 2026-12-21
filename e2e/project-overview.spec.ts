@@ -11,6 +11,9 @@ async function setLanding(page: import("playwright/test").Page, label: string): 
   await gotoReady(page, "/account/profile");
   await page.locator("#profile-landing").click();
   await page.getByRole("option", { name: label }).click();
+  // The landing choice is part of the profile form: it saves with the same button.
+  await page.getByRole("button", { name: "Save details" }).click();
+  await expect(page.getByText("Details saved")).toBeVisible();
 }
 
 test("the project root renders the Overview with its sections, not a board redirect", async ({ page }) => {

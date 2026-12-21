@@ -60,5 +60,7 @@ test("home widgets show assigned, watching and mentioned issues", async ({ page,
   await aside.getByRole("link", { name: "Watching" }).click();
   await expect(section("Watching")).toContainText(watchingTitle);
   await aside.getByRole("link", { name: "Mentions and replies" }).click();
-  await expect(section("Mentions and replies")).toContainText(mentionedTitle);
+  // The mention row carries the actor, the issue key and the comment, not the title.
+  await expect(section("Mentions and replies")).toContainText(mentionedKey);
+  await expect(section("Mentions and replies")).toContainText(`home widget check ${stamp}`);
 });

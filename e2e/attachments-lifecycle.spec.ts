@@ -7,6 +7,12 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 const dropzone = (page: import("playwright/test").Page) => page.locator('[data-slot="attachment-dropzone"] input[type="file"]');
 
+// The dropzone lives behind the Attachments section's own add button now.
+const openDropzone = async (page: import("playwright/test").Page) => {
+  await page.getByRole("button", { name: "Add attachment" }).first().click();
+  await expect(dropzone(page)).toBeVisible();
+};
+
 const PNG_1X1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=", "base64");
 
 test("upload, preview in the lightbox, and delete an attachment from the issue page", async ({ page }) => {
@@ -16,6 +22,7 @@ test("upload, preview in the lightbox, and delete an attachment from the issue p
 
   const textName = `notes-${stamp}.txt`;
   const imageName = `shot-${stamp}.png`;
+  await openDropzone(page);
   await dropzone(page).setInputFiles([
     { name: textName, mimeType: "text/plain", buffer: Buffer.from("hello attachments") },
     { name: imageName, mimeType: "image/png", buffer: PNG_1X1 },
@@ -58,6 +65,7 @@ test("cancel stops an in-flight upload and leaves nothing stored", async ({ page
   });
 
   const name = `slow-${stamp}.bin`;
+  await openDropzone(page);
   await dropzone(page).setInputFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.alloc(64 * 1024, 1) });
   const item = page.locator("li", { hasText: name });
   await expect(item.getByRole("button", { name: "Cancel" })).toBeVisible({ timeout: 10_000 });
@@ -82,6 +90,7 @@ test("a failed upload shows its error and Retry completes it", async ({ page }) 
   });
 
   const name = `retry-${stamp}.txt`;
+  await openDropzone(page);
   await dropzone(page).setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from("retry me") });
   const item = page.locator("li", { hasText: name });
   await expect(item.getByRole("alert")).toBeVisible({ timeout: 10_000 });

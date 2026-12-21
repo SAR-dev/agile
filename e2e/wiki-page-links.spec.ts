@@ -33,9 +33,9 @@ test("[[ inserts a page link, publishes with its title, and the target lists the
   await expect(published).toContainText("Welcome");
   await expect(published).toHaveAttribute("href", /^\/w\/demo\/wiki\/DOCS\/[0-9a-f-]{36}$/);
 
-  // The target page lists the source under Linked from.
+  // The target page lists the source under Linked from (a collapsible section, so no heading role).
   await published.click();
   await expect(page).toHaveURL(/\/w\/demo\/wiki\/DOCS\/[0-9a-f-]{36}$/);
-  const linkedFrom = page.locator("section", { has: page.getByRole("heading", { name: "Linked from" }) });
+  const linkedFrom = page.locator('[data-slot="collapsible-section"]').filter({ hasText: "Linked from" });
   await expect(linkedFrom.getByRole("link", { name: new RegExp(title) })).toBeVisible();
 });

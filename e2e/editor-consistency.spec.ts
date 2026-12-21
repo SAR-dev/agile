@@ -42,7 +42,8 @@ test("issue description: table, panel and issue chip survive save and reload", a
   await page.keyboard.press("Enter");
 
   await page.keyboard.type("/tab");
-  await expect(page.getByRole("option", { name: "Table" })).toBeVisible();
+  // "Table of contents" shares the prefix, so the match has to be exact.
+  await expect(page.getByRole("option", { name: "Table", exact: true })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(editor.locator("table")).toBeVisible();
 
@@ -101,8 +102,10 @@ test("comment: a # chip and an emoji post, show in the thread and a reply, and s
   await expect(thread.getByText(`reply ${stamp}`)).toBeVisible();
   await expect(thread.locator("[data-issue]").filter({ hasText: "DEMO-2" })).toHaveCount(2);
 
-  // After editing the comment the chip is still there.
-  await thread.getByRole("button", { name: "Edit comment" }).first().click();
+  // After editing the comment the chip is still there. Edit moved into the row's
+  // More actions menu, whose content is portaled to the body.
+  await thread.getByRole("button", { name: "More actions" }).first().click();
+  await page.getByRole("menuitem", { name: "Edit comment" }).click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type(" edited");
   await thread.getByRole("button", { name: "Save", exact: true }).click();
@@ -178,7 +181,7 @@ test("template editor: hides upload and issue inserts, embeds a pasted URL, save
   // The slash menu follows the same capabilities.
   await editor.click();
   await page.keyboard.type("/");
-  await expect(page.getByRole("option", { name: "Table" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Table", exact: true })).toBeVisible();
   await expect(page.getByRole("option", { name: "Panel" })).toBeVisible();
   for (const label of ["Video", "Audio", "Issue", "Diagram", "Sketch"]) {
     await expect(page.getByRole("option", { name: label, exact: true })).toHaveCount(0);

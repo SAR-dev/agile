@@ -39,12 +39,12 @@ async function moreAction(page: Page, name: string | RegExp): Promise<void> {
 // badges for other pages share the slot, so scope to that container.
 const badge = (page: Page) => page.locator('div[class="mt-2"] > [data-slot="verification-badge"]');
 
-test("C1: setting a page owner and marking verified shows badges; clearing restores Unverified", async ({ page }) => {
+test("C1: marking a page verified shows the badge with its owner; clearing hides it again", async ({ page }) => {
   const stamp = Date.now();
   await publishNewPage(page, `Owned page ${stamp}`, `owner probe ${stamp}`);
 
-  await expect(badge(page)).toContainText("Unverified");
-  await expect(badge(page)).toContainText("Owner: Demo Owner");
+  // Show by exception: an unverified page that is not stale has no verification line.
+  await expect(badge(page)).toHaveCount(0);
 
   await moreAction(page, /Set owner/);
   const ownerDialog = page.getByRole("dialog");
@@ -52,18 +52,17 @@ test("C1: setting a page owner and marking verified shows badges; clearing resto
   await page.getByRole("option", { name: "Demo Member" }).click();
   await ownerDialog.getByRole("button", { name: "Save owner" }).click();
   await expect(page.getByText("Owner saved")).toBeVisible();
-  await expect(badge(page)).toContainText("Owner: Demo Member");
 
   await moreAction(page, "Mark verified");
   await expect(page.getByText("Page marked verified")).toBeVisible();
   await expect(badge(page)).toContainText("Verified");
+  await expect(badge(page)).toContainText("Owner: Demo Member");
   await expect(badge(page)).toContainText(/Checked/);
 
   await moreAction(page, "Clear verification");
   await page.getByRole("alertdialog").getByRole("button", { name: "Clear verification" }).click();
   await expect(page.getByText("Verification cleared")).toBeVisible();
-  await expect(badge(page)).toContainText("Unverified");
-  await expect(badge(page)).toContainText("Owner: Demo Member");
+  await expect(badge(page)).toHaveCount(0);
 });
 
 test("C1/C2: review queue lists overdue and stale pages, verify dequeues, stale nudge dedupes, non-admin blocked", async ({

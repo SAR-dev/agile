@@ -65,10 +65,15 @@ test("sign in with an email code", async ({ page }) => {
   await box.click();
   await page.keyboard.type(code as string, { delay: 30 });
   // OtpInput auto-submits when the last digit lands; do not click "Continue".
-  // One workspace auto-skips the picker (D4), and a remembered project may be restored;
-  // check the URL without waiting for `load`.
+  // A remembered project may be restored; check the URL without waiting for `load`.
   await expect(page).toHaveURL(/\/w(\/demo)?(\/p\/[A-Z0-9-]+)?$/, { timeout: 15_000 });
-  await expect(page.getByRole("button", { name: /^Account: / })).toBeVisible();
+  // With nothing remembered the picker is shown again (the single-workspace auto-skip is gone),
+  // so wait for either landing shape, then open the workspace the way a user would.
+  const shell = page.getByRole("button", { name: /^Account: / });
+  const pickerLink = page.getByRole("link", { name: /Demo Workspace/ }).first();
+  await expect(shell.or(pickerLink).first()).toBeVisible({ timeout: 15_000 });
+  if ((await shell.count()) === 0) await pickerLink.click();
+  await expect(shell).toBeVisible();
 });
 
 test("an unknown email reaches the same code page and sends no email", async ({ page }) => {

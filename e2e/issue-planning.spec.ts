@@ -29,7 +29,7 @@ test("B11: checklist add, toggle, move, edit and remove persist across reload", 
   await page
     .locator('[data-slot="collapsible-section"]')
     .filter({ hasText: "Checklist" })
-    .locator('button[aria-controls] + button')
+    .locator("button[aria-controls] + button")
     .click();
   const section = page.locator('section[aria-label="Checklist"]');
   await expect(section).toBeVisible();
@@ -153,7 +153,8 @@ test("A12b: moving an issue to another project renumbers it and clears its sprin
   await page.getByRole("menuitem", { name: "Move to project…" }).click();
   const moveDialog = page.getByRole("dialog", { name: "Move to project…" });
   await moveDialog.locator("#move-target-project").click();
-  const option = page.getByRole("option", { name: `[${targetKey}] ${targetName}` });
+  // Project options are listed as KEY-Name now.
+  const option = page.getByRole("option", { name: `${targetKey}-${targetName}` });
   await expect(option).toBeVisible();
   await option.click();
   await moveDialog.getByRole("button", { name: "Move issue" }).click();

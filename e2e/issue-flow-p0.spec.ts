@@ -95,7 +95,9 @@ test("E4/E5: comments support reply, edit, delete, reaction and mention notifica
   await item.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(page.getByText("a reply")).toBeVisible();
 
-  await item.getByRole("button", { name: "Edit comment" }).click();
+  // Edit lives in the row's More actions menu now (the menu is portaled to the body).
+  await item.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit comment" }).click();
   await item.getByRole("textbox", { name: "Edit comment" }).fill(`${comment} edited`);
   await item.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(`${comment} edited`)).toBeVisible();

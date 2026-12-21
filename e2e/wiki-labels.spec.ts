@@ -11,16 +11,27 @@ test("a label can be added, browsed from its chip and removed", async ({ page })
   const label = `e2e-label-${Date.now()}`;
   await gotoReady(page, WELCOME_PAGE);
 
-  await page.getByRole("button", { name: "Labels" }).click();
-  const input = page.getByLabel("New label");
-  // Escape clears the draft without adding anything.
+  // The Labels section folds while empty: open it from its header, then the
+  // add form lives inside the picker's popover (search field + Create button).
+  const section = page.locator('[data-slot="collapsible-section"]').filter({ hasText: "Labels" });
+  const header = section.getByRole("button", { name: /^Labels/ }).first();
+  await header.click();
+  const picker = section.getByRole("button", { name: /^Labels:/ });
+  await picker.click();
+  const input = page.getByRole("textbox", { name: "Search labels" });
+  // Escape closes the popover and clears the draft without adding anything.
   await input.fill("discard me");
   await input.press("Escape");
-  await expect(input).toHaveValue("");
-  await input.fill(label);
-  await input.press("Enter");
+  await expect(picker).toBeVisible();
+  await expect(page.getByRole("link", { name: "discard me", exact: true })).toHaveCount(0);
+
+  await picker.click();
+  await expect(page.getByRole("textbox", { name: "Search labels" })).toHaveValue("");
+  await page.getByRole("textbox", { name: "Search labels" }).fill(label);
+  await page.getByRole("button", { name: `Create “${label}”` }).click();
   const chip = page.getByRole("link", { name: label, exact: true });
   await expect(chip).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // The chip opens the space's label browse view, listing this page.
   await chip.click();
@@ -62,7 +73,10 @@ test("a viewer without edit access sees labels but cannot change them", async ({
     const memberPage = await memberContext.newPage();
     await gotoReady(memberPage, viewUrl);
     await expect(memberPage.getByRole("heading", { name: title })).toBeVisible();
-    await expect(memberPage.getByLabel("New label")).toHaveCount(0);
+    // The add form lives behind the labels picker, and an empty section with no
+    // edit right is not rendered at all: a viewer gets no add control anywhere.
+    await expect(memberPage.getByRole("button", { name: /^Labels:/ })).toHaveCount(0);
+    await expect(memberPage.locator('[data-slot="collapsible-section"]').filter({ hasText: "Labels" })).toHaveCount(0);
   } finally {
     await memberContext.close();
   }

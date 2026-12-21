@@ -122,7 +122,8 @@ test("slash Issue inserts a live issue chip that publishes with title and status
 
   const picker = page.getByRole("dialog", { name: "Insert issue" });
   await picker.getByLabel("Search issues by key or title").fill("DEMO-2");
-  const row = picker.getByRole("button").filter({ hasText: "Set up the demo workspace" });
+  // The picker is a combobox: results are listbox options, not buttons.
+  const row = picker.getByRole("option", { name: /Set up the demo workspace/ });
   await expect(row).toBeVisible({ timeout: 10_000 });
   await row.click();
   await expect(page.locator(".ProseMirror [data-issue]")).toBeVisible();
