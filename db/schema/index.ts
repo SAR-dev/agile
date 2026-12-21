@@ -14,5 +14,6 @@ export * from "./projects";
 export * from "./rank";
 export * from "./settings";
 export * from "./sprints";
+export * from "./todos";
 export * from "./wiki";
 export * from "./workspaces";

@@ -20,6 +20,7 @@ launching it with Docker, see `docker.md`, and for operating a server, see
 - [Releases, components, roadmap and reports](#releases-components-roadmap-and-reports)
 - [API, webhooks and automations](#api-webhooks-and-automations)
 - [Wiki](#wiki)
+- [To-do list](#to-do-list)
 - [Search and shortcuts](#search-and-shortcuts)
 - [Notifications and settings](#notifications-and-settings)
 - [Installing the app on your device](#installing-the-app-on-your-device)
@@ -82,7 +83,8 @@ still reachable from the **Switch workspace** icon at the bottom of the rail to 
 
 The left rail holds the global areas: Home, Projects, Reports, Wiki,
 Notifications, Search and Settings. At the bottom is the **Switch workspace**
-icon (opens the workspace list). Admins also reach **System admin**. Exactly one
+icon (opens the workspace list), with your [To-do list](#to-do-list)
+below it. Admins also reach **System admin**. Exactly one
 rail item is highlighted for the page you are on. The second sidebar is
 specific to the area. Home lists its views (Assigned to me, Watching, Mentions
 and replies, Active sprints, Recent, Starred, Activity, Saved views) with counts,
@@ -454,6 +456,34 @@ For owners who connect other tools (all under **Settings**, owners only):
   inheriting the space's access and grant view/edit to specific people;
   reactions, view counts for editors and a print view (`…/print`) are on the
   page menu too.
+
+## To-do list
+
+Each workspace has a to-do list that only you can see. Open it with the
+**To-do** icon near the bottom of the left rail, under the workspace switcher.
+
+- Type in the box at the top and choose **Add**. You can use bold, italic,
+  strikethrough, inline code, links, lists, quotes, code blocks and issue chips.
+  Headings, tables, checklists and images are not available. An item can hold up
+  to 5,000 characters.
+- Open items are listed newest first. Tick one to finish it; it moves to the
+  collapsed **Done** section, where you can tick it again to reopen it.
+- Use the pencil to edit an item and the bin to delete it. Deleting an item
+  never changes anything it links to.
+
+### Add something as a to-do
+
+**Add to to-do** creates an item in one click. Use the button in an issue or
+wiki page header, or the menu of an issue comment or wiki page comment. The
+item starts with a short message in your language and a link back, and you can
+rewrite it: choose **Edit** on the confirmation message.
+
+Each thing has at most one open to-do. Adding it again shows the one you
+already have; once that is done, adding it again creates a new one.
+
+If an issue, page or comment is deleted, or you lose access to it, the to-do
+made from it is hidden. Links you type yourself stay in your text, and the page
+they point to checks your access as usual.
 
 ## Search and shortcuts
 

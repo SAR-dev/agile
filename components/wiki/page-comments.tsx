@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Link2, Pencil, Trash2 } from "lucide-react";
+import { Check, Link2, ListTodo, Pencil, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -22,6 +22,7 @@ import { useComposerShortcut } from "@/components/comments/use-composer-shortcut
 import { CommentBody } from "@/components/issues/comment-body";
 import { DeleteConfirm } from "@/components/issues/comment-primitives";
 import type { MentionMember } from "@/components/issues/mention-popover";
+import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import { Button } from "@/components/ui/button";
 import { flattenReplies, hasDoc, sortRoots } from "@/components/wiki/comment-tree";
 import { WikiCommentComposer } from "@/components/wiki/page-comment-composer";
@@ -50,6 +51,8 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
   const tw = useTranslations("wiki");
   const ti = useTranslations("issues");
   const terr = useTranslations("errors");
+  const tt = useTranslations("todos");
+  const { addToTodo, adding } = useAddToTodo(workspaceId);
   const root = variant === "root";
   const replies = React.useMemo(() => (root ? flattenReplies(comment) : []), [root, comment]);
   const containsFocus = Boolean(focusId && replies.some((reply) => reply.id === focusId));
@@ -144,6 +147,13 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
   const menu: CommentMenuItem[] = [];
   if (own) menu.push({ id: "edit", label: ti("editComment"), icon: Pencil, onSelect: () => setEditOpen(true) });
   menu.push({ id: "link", label: ti("copyCommentLink"), icon: Link2, onSelect: () => void copyLink() });
+  menu.push({
+    id: "todo",
+    label: tt("addToTodo"),
+    icon: ListTodo,
+    disabled: adding,
+    onSelect: () => void addToTodo("page_comment", comment.id),
+  });
   if (root && modifiable) {
     menu.push({
       id: "resolve",

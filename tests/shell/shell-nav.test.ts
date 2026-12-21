@@ -43,6 +43,7 @@ describe("sectionFromPath (project pages)", () => {
     expect(sectionFromPath("/w/acme/p/ENG/calendar")).toBe("calendar");
     // Meetings are workspace-level; the old project path is only a redirect and no longer owns a section.
     expect(sectionFromPath("/w/acme/p/ENG/meetings")).toBe("board");
+    expect(sectionFromPath("/w/acme/todos")).toBe("todos");
   });
 
   it("maps the project root to Overview and releases to their own section", () => {

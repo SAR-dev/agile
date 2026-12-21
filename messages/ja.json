@@ -63,6 +63,7 @@
     "update": "更新"
   },
   "nav": {
+    "todos": "ToDo",
     "resizeSidebar": "サイドバーの幅を変更",
     "home": "ホーム",
     "projects": "プロジェクト",
@@ -579,6 +580,12 @@
     }
   },
   "errors": {
+    "todos": {
+      "sourceNotFound": "この項目はToDoに追加できません",
+      "notFound": "ToDoが見つかりません",
+      "empty": "内容を入力してください",
+      "tooLong": "ToDoが長すぎます"
+    },
     "invalidInput": "入力が正しくありません",
     "internal": "問題が発生しました",
     "ai": {
@@ -4853,5 +4860,38 @@
     "moreCount": "ほか{count}件",
     "add": "追加",
     "editNamed": "{label}を編集"
+  },
+  "todos": {
+    "title": "ToDo",
+    "meta": "このリストはあなただけが見られます。",
+    "placeholder": "ToDoを追加…",
+    "newAria": "新しいToDo",
+    "editAria": "ToDoを編集",
+    "add": "追加",
+    "save": "保存",
+    "cancel": "キャンセル",
+    "openList": "未完了のToDo",
+    "doneList": "完了したToDo",
+    "done": "完了",
+    "emptyOpen": "未完了のToDoはありません",
+    "markDone": "完了にする: {name}",
+    "reopen": "未完了に戻す: {name}",
+    "edit": "編集: {name}",
+    "delete": "削除: {name}",
+    "deleteTitle": "このToDoを削除しますか？",
+    "deleteDescription": "この操作は元に戻せません。リンク先は変わりません。",
+    "confirmDelete": "削除",
+    "deleted": "ToDoを削除しました",
+    "alreadyOpen": "この項目の未完了のToDoがすでにあります",
+    "loadMore": "さらに読み込む",
+    "loadFailed": "読み込めませんでした",
+    "saveFailed": "保存できませんでした。もう一度お試しください。",
+    "addToTodo": "ToDoに追加",
+    "added": "ToDoに追加しました",
+    "alreadyAdded": "すでにToDoにあります",
+    "editLink": "編集",
+    "fromIssue": "{target}をフォローアップする",
+    "fromPage": "{target}を読む",
+    "fromComment": "{target}の{name}さんのコメントに返信する"
   }
 }

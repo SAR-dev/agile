@@ -38,20 +38,21 @@ export function inlineImageAttachmentIds(doc: unknown): Set<string> {
   return ids;
 }
 
-function checkSubset(node: unknown): string | null {
-  if (!isPlainObject(node)) return "Comment contains an invalid part";
+/** Walks a document and rejects any node or mark outside the given formatting subset. */
+export function checkSubset(node: unknown, label = "Comment", nodeTypes: ReadonlySet<string> = COMMENT_NODE_TYPES): string | null {
+  if (!isPlainObject(node)) return `${label} contains an invalid part`;
   const type = typeof node.type === "string" ? node.type : "";
-  if (!COMMENT_NODE_TYPES.has(type)) return `Comment contains unsupported formatting (${type})`;
+  if (!nodeTypes.has(type)) return `${label} contains unsupported formatting (${type})`;
   if (Array.isArray(node.marks)) {
     for (const mark of node.marks) {
       if (isPlainObject(mark) && typeof mark.type === "string" && !COMMENT_MARK_TYPES.has(mark.type)) {
-        return `Comment contains unsupported formatting (${mark.type})`;
+        return `${label} contains unsupported formatting (${mark.type})`;
       }
     }
   }
   if (Array.isArray(node.content)) {
     for (const child of node.content) {
-      const problem = checkSubset(child);
+      const problem = checkSubset(child, label, nodeTypes);
       if (problem) return problem;
     }
   }

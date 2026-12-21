@@ -63,6 +63,7 @@
     "update": "update"
   },
   "nav": {
+    "todos": "To-do",
     "resizeSidebar": "Resize sidebar",
     "home": "Home",
     "projects": "Projects",
@@ -579,6 +580,12 @@
     }
   },
   "errors": {
+    "todos": {
+      "sourceNotFound": "You can't add this to your to-do list",
+      "notFound": "To-do not found",
+      "empty": "Write something first",
+      "tooLong": "This to-do is too long"
+    },
     "invalidInput": "Invalid input",
     "internal": "Something went wrong",
     "ai": {
@@ -4853,5 +4860,38 @@
     "moreCount": "+{count} more",
     "add": "Add",
     "editNamed": "Edit {label}"
+  },
+  "todos": {
+    "title": "To-do",
+    "meta": "Only you can see this list.",
+    "placeholder": "Add a to-do…",
+    "newAria": "New to-do",
+    "editAria": "Edit to-do",
+    "add": "Add",
+    "save": "Save",
+    "cancel": "Cancel",
+    "openList": "Open to-dos",
+    "doneList": "Done to-dos",
+    "done": "Done",
+    "emptyOpen": "No open to-dos",
+    "markDone": "Mark as done: {name}",
+    "reopen": "Reopen: {name}",
+    "edit": "Edit: {name}",
+    "delete": "Delete: {name}",
+    "deleteTitle": "Delete this to-do?",
+    "deleteDescription": "This cannot be undone. Anything it links to stays as it is.",
+    "confirmDelete": "Delete",
+    "deleted": "To-do deleted",
+    "alreadyOpen": "There is already an open to-do for this",
+    "loadMore": "Load more",
+    "loadFailed": "Could not load more",
+    "saveFailed": "Could not save. Try again.",
+    "addToTodo": "Add to to-do",
+    "added": "Added to your to-do list",
+    "alreadyAdded": "Already in your to-do list",
+    "editLink": "Edit",
+    "fromIssue": "Follow up on {target}",
+    "fromPage": "Read {target}",
+    "fromComment": "Reply to {name}'s comment on {target}"
   }
 }
