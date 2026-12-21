@@ -97,7 +97,8 @@ test("B3: a per-type default template prefills the create dialog and merges chec
   await expect(page.getByRole("heading", { name: templateTitle })).toBeVisible();
   await expect(page.getByText(`Template description ${stamp}`)).toBeVisible();
   const checklist = page.locator('section[aria-label="Checklist"]');
-  await expect(checklist).toContainText("1 of 2 done");
+  // The done/total count sits in the section header, not inside the body.
+  await expect(page.getByRole("button", { name: /^Checklist/ })).toContainText("1/2");
   await expect(checklist).toContainText(`First step ${stamp}`);
   await expect(checklist).toContainText("Done step");
   const children = page.locator('[data-slot="child-issues"]');

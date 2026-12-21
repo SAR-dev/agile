@@ -20,12 +20,14 @@ test("switching to Japanese on Account → Profile survives a reload and Setting
 
   await page.getByRole("combobox", { name: "Language" }).click();
   await page.getByRole("option", { name: "日本語" }).click();
+  // The language is part of the profile form: it saves with the same button.
+  await page.getByRole("button", { name: "Save details" }).click();
   // The toast is rendered before the router refresh completes, so it may still be English.
-  await expect(page.getByText(/Language saved|言語を保存しました/)).toBeVisible();
+  await expect(page.getByText(/Details saved|詳細を保存しました/)).toBeVisible();
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
-  await expect(page.getByRole("heading", { name: "プロフィール" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "プロフィール", exact: true })).toBeVisible();
 
   await page.goto("/w/demo/settings/ai");
   await expect(page.getByText("OpenAI互換のAIサーバーを接続します")).toBeVisible();

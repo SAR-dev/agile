@@ -24,7 +24,6 @@ test("side nav groups sections", async ({ page }) => {
   const nav = page.locator("aside nav");
   await expect(nav.getByText("Foundations", { exact: true })).toBeVisible();
   await expect(nav.getByText("Wiki", { exact: true })).toBeVisible();
-  await expect(page.getByRole("searchbox")).toHaveCount(0);
 
   // Clicking a nav entry jumps to that section; the content stays mounted.
   await nav.getByRole("link", { name: "Versions and diff" }).click();

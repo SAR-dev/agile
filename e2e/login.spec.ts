@@ -65,9 +65,10 @@ test("sign in with an email code", async ({ page }) => {
   await box.click();
   await page.keyboard.type(code as string, { delay: 30 });
   // OtpInput auto-submits when the last digit lands; do not click "Continue".
-  // One workspace auto-skips the picker (D4); check the URL without waiting for `load`.
-  await expect(page).toHaveURL(/\/w(\/demo)?$/, { timeout: 15_000 });
-  await expect(page.getByText("Demo Workspace").first()).toBeVisible();
+  // One workspace auto-skips the picker (D4), and a remembered project may be restored;
+  // check the URL without waiting for `load`.
+  await expect(page).toHaveURL(/\/w(\/demo)?(\/p\/[A-Z0-9-]+)?$/, { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: /^Account: / })).toBeVisible();
 });
 
 test("an unknown email reaches the same code page and sends no email", async ({ page }) => {

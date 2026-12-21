@@ -88,7 +88,8 @@ test("a permalink reveals an older reply in a long thread", async ({ page }) => 
     await page.goto(`/w/demo/issues/DEMO-2?comment=${firstReplyId}#comment-${firstReplyId}`);
     const target = page.locator(`#comment-${firstReplyId}`);
     await expect(target).toBeVisible();
-    await expect(target).toHaveClass(/ring-2/);
+    // The highlight is an attribute-driven CSS animation now, not a ring class.
+    await expect(target).toHaveAttribute("data-highlighted", "true");
     await expect(page.getByText(`${marker} root 24`)).toBeVisible();
   } finally {
     await cleanupThreads(cleanupIds);
