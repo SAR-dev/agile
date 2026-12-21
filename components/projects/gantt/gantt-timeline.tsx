@@ -237,7 +237,7 @@ export function GanttTimeline({ workspaceId, canEdit, todayIso, issues, releases
 
       <div className="overflow-x-auto rounded-lg border border-border bg-card" data-gantt-scroller>
         <div className="flex min-w-max">
-          <div className="sticky left-0 z-10 w-44 shrink-0 border-r border-border bg-card">
+          <div className="sticky left-0 z-10 w-32 shrink-0 sm:w-44 border-r border-border bg-card">
             <div className="flex h-9 items-center border-b border-border px-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
               {t("ganttIssueColumn")}
             </div>
@@ -263,13 +263,15 @@ export function GanttTimeline({ workspaceId, canEdit, todayIso, issues, releases
                     <ChevronDown className="size-3.5" aria-hidden="true" />
                   )}
                   <span className="flex min-w-0 items-baseline gap-1">
-                    <span className="shrink-0 font-mono font-normal whitespace-nowrap text-muted-foreground">{entry.row.keyLabel}</span>
+                    <span className="shrink-0 font-mono font-normal whitespace-nowrap text-muted-foreground max-sm:sr-only">
+                      {entry.row.keyLabel}
+                    </span>
                     <span className="truncate">{entry.row.label}</span>
                   </span>
                 </button>
               ) : (
                 <div key={entry.row.id} className={cn("flex h-9 items-center gap-1.5 px-2 text-xs", entry.row.groupId && "pl-6")}>
-                  <span className="shrink-0 font-mono whitespace-nowrap text-muted-foreground">{entry.row.keyLabel}</span>
+                  <span className="shrink-0 font-mono whitespace-nowrap text-muted-foreground max-sm:sr-only">{entry.row.keyLabel}</span>
                   <span className="min-w-0 truncate">{entry.row.label}</span>
                 </div>
               ),

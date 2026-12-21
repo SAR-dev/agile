@@ -30,7 +30,7 @@ function Split({
   const t = useTranslations("landing");
   return (
     <section id={id} aria-labelledby={`${id}-title`} className={cn("scroll-mt-4 border-b border-border", muted && "bg-muted")}>
-      <div className="mx-auto grid w-full max-w-[1120px] gap-8 px-5 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
+      <div className="mx-auto grid w-full max-w-[1120px] grid-cols-1 gap-8 px-5 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
         <div className="flex min-w-0 flex-col gap-2">
           <p className="text-[11px] font-semibold tracking-wide text-primary-strong uppercase">{t(`${id}.eyebrow`)}</p>
           <h2 id={`${id}-title`} className="text-xl font-semibold md:text-[28px] md:leading-tight">

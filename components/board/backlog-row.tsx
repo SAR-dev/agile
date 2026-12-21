@@ -65,7 +65,7 @@ function BacklogRow({
       data-selected={selected || undefined}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "flex h-8 items-center gap-2 border-b border-border/70 px-1 transition-colors hover:bg-accent/60 data-[selected]:bg-primary-subtle",
+        "flex min-h-8 flex-wrap items-center gap-x-2 border-b border-border/70 px-1 py-1 sm:h-8 sm:flex-nowrap sm:py-0 transition-colors hover:bg-accent/60 data-[selected]:bg-primary-subtle",
         isDragging && "opacity-50",
         className,
       )}
@@ -89,7 +89,7 @@ function BacklogRow({
       {href ? (
         <Link
           href={href}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm max-sm:order-last max-sm:basis-full max-sm:pl-8 text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
           onClick={(event) => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
@@ -103,12 +103,13 @@ function BacklogRow({
         <button
           type="button"
           onClick={(event) => onOpen?.(event.currentTarget)}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm max-sm:order-last max-sm:basis-full max-sm:pl-8 text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
         >
           <IssueKey projectKey={projectKey} number={number} />
           <span className="min-w-0 truncate">{title}</span>
         </button>
       )}
+      <span aria-hidden="true" className="flex-1 sm:hidden" />
       <StatusLozenge category={category} label={statusName} />
       <PriorityIcon priority={priority} />
       {points != null ? <span className="text-xs text-muted-foreground">{points}</span> : null}

@@ -107,9 +107,9 @@ export default async function RoadmapPage({ params }: Props) {
               {epics.map((epic) => {
                 const percent = epic.childTotal > 0 ? Math.round((epic.childDone / epic.childTotal) * 100) : 0;
                 return (
-                  <div key={epic.id} className="flex items-center gap-3 px-3 py-2">
+                  <div key={epic.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex-nowrap">
                     <IssueKey projectKey={epic.projectKey} number={epic.number} />
-                    <span className="min-w-0 flex-1 truncate text-sm">{epic.title}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm max-sm:order-last max-sm:basis-full">{epic.title}</span>
                     <div
                       role="progressbar"
                       aria-label={epic.title}
@@ -120,7 +120,7 @@ export default async function RoadmapPage({ params }: Props) {
                     >
                       <div className="h-full rounded-full bg-status-done-bar" style={{ width: `${percent}%` }} />
                     </div>
-                    <span className="w-36 shrink-0 text-right text-xs text-muted-foreground">
+                    <span className="w-36 shrink-0 text-right max-sm:ml-auto text-xs text-muted-foreground">
                       {t("childrenCount", { done: epic.childDone, total: epic.childTotal })}
                     </span>
                   </div>

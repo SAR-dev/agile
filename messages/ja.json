@@ -1151,6 +1151,7 @@
     "collapse": "{label}を折りたたむ",
     "issueCount": "{count}件の課題",
     "points": "{count}pt",
+    "epicPoints": "{done}/{total}pt",
     "bulkActions": "一括操作",
     "selected": "{count}件選択中",
     "move": "移動",
@@ -4109,6 +4110,9 @@
     "optimizeFailed": "最適化できなかったため、元のファイルを保持しています"
   },
   "sharedUi": {
+    "createFields": {
+      "status": "状態"
+    },
     "secret": {
       "title": "シークレットを作成しました",
       "description": "このシークレットを今すぐコピーして、安全な場所に保存してください。",
@@ -4367,13 +4371,6 @@
     },
     "partial": {
       "partialHistory": "履歴が部分的です"
-    },
-    "createFields": {
-      "status": "状態",
-      "dueDate": "期限",
-      "release": "リリース",
-      "component": "コンポーネント",
-      "watchers": "ウォッチャー"
     },
     "noAccess": {
       "requestAccess": "アクセスをリクエスト",

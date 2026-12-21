@@ -44,7 +44,7 @@ function EpicRow({
 
   return (
     <div data-slot="epic-row" className={cn("flex flex-col", className)}>
-      <div className="flex h-8 items-center gap-2 px-1">
+      <div className="flex min-h-8 flex-wrap items-center gap-x-2 px-1 py-1 sm:h-8 sm:flex-nowrap sm:py-0">
         <button
           type="button"
           aria-label={expanded ? t("collapse", { label: title }) : t("expand", { label: title })}
@@ -56,7 +56,7 @@ function EpicRow({
         </button>
         <TypeDot type="epic" />
         <IssueKey projectKey={projectKey} number={number} />
-        <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
+        <span className="min-w-0 flex-1 truncate font-medium max-sm:order-last max-sm:basis-full max-sm:pl-8">{title}</span>
         {partialHistory ? <Lozenge className="hidden shrink-0 sm:inline-flex">{tp("partialHistory")}</Lozenge> : null}
         <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">
           {t("issueCount", { count: issueCount ?? 0 })}
@@ -71,10 +71,8 @@ function EpicRow({
         >
           <div className="h-full rounded-full bg-status-done-bar" style={{ width: `${percent}%` }} />
         </div>
-        <span className="w-9 shrink-0 text-right text-xs text-muted-foreground">{percent}%</span>
-        <span className="w-14 shrink-0 text-right text-xs whitespace-nowrap text-muted-foreground">
-          {t("points", { count: `${done}/${total}` })}
-        </span>
+        <span className="w-9 shrink-0 text-right max-sm:ml-auto text-xs text-muted-foreground">{percent}%</span>
+        <span className="w-14 shrink-0 text-right text-xs whitespace-nowrap text-muted-foreground">{t("epicPoints", { done, total })}</span>
       </div>
       {expanded && children ? <div className="ml-5 border-l border-border pl-3">{children}</div> : null}
     </div>

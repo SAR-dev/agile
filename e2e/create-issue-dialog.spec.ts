@@ -2,7 +2,7 @@ import { expect, type Page, test } from "playwright/test";
 import { signIn } from "./helpers";
 
 /**
- * The create-issue form is long (editor, pickers, dates, staged files). On a short or phone-sized
+ * The create-issue form is long (description, pickers, date). On a short or phone-sized
  * screen the header and footer must stay on screen and the body must scroll to its last field.
  * Needs the dev stack and the seeded demo workspace.
  */
@@ -21,8 +21,8 @@ async function openCreateDialog(page: Page) {
 }
 
 for (const size of [
-  { name: "short desktop", width: 1280, height: 600 },
-  { name: "phone", width: 390, height: 640 },
+  { name: "short desktop", width: 1280, height: 480 },
+  { name: "phone", width: 390, height: 520 },
 ]) {
   test(`create issue dialog scrolls and keeps its footer visible (${size.name})`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
@@ -51,7 +51,7 @@ for (const size of [
     expect(await body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 
     // The last control is reachable and the footer is still on screen afterwards.
-    await expect(dialog.getByLabel("Start date")).toBeInViewport();
+    await expect(dialog.getByLabel("Due date")).toBeInViewport();
     await expect(create).toBeInViewport();
   });
 }

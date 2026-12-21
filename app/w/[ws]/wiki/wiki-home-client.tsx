@@ -154,7 +154,7 @@ export function WikiHomeClient({
         )}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="flex min-w-0 flex-col gap-2">
           <h2 className={SECTION_TITLE}>{t("starred")}</h2>
           {starredSpaces.length || starredPages.length ? (

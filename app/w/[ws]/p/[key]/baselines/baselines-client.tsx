@@ -96,8 +96,8 @@ export function BaselinesClient({
   return (
     <div className="flex flex-col gap-4">
       {baselines.length === 0 ? (
-        <div className="flex flex-col items-center gap-1">
-          <EmptyState title={t("noBaselines")} />
+        <div className="flex flex-col gap-2 text-center">
+          <EmptyState title={t("noBaselines")} className="px-4" />
           <p className="text-sm text-muted-foreground">{t("noBaselinesHint")}</p>
         </div>
       ) : (

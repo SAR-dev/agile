@@ -171,7 +171,7 @@ export function Features() {
         <SectionHeading id="features-title" eyebrow={t("nav.features")} title={t("features.title")}>
           {t("features.description")}
         </SectionHeading>
-        <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-6">
           {FEATURED_FEATURES.map(({ icon: Icon, key, graphic: Graphic, className }) => (
             <li key={key} className={cn("flex flex-col gap-4 rounded-lg border border-border bg-card p-4", className)}>
               <Graphic />
@@ -229,7 +229,7 @@ export function Platform() {
   const t = useTranslations("landing");
   return (
     <section id="platform" aria-labelledby="platform-title" className="scroll-mt-4 border-b border-border">
-      <Container className="grid gap-8 py-12 md:grid-cols-2 md:gap-12 md:py-16">
+      <Container className="grid grid-cols-1 gap-8 py-12 md:grid-cols-2 md:gap-12 md:py-16">
         <div className="flex flex-col gap-6">
           <SectionHeading id="platform-title" eyebrow={t("platform.eyebrow")} title={t("platform.title")}>
             {t("platform.description")}
@@ -262,7 +262,7 @@ export function SelfHosting() {
   const t = useTranslations("landing");
   return (
     <section id="self-hosting" aria-labelledby="self-hosting-title" className="scroll-mt-4 border-b border-border">
-      <Container className="grid gap-8 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
+      <Container className="grid grid-cols-1 gap-8 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
         <div className="flex flex-col gap-6">
           <SectionHeading id="self-hosting-title" eyebrow={t("nav.selfHosting")} title={t("selfHosting.title")}>
             {t.rich("selfHosting.description", RICH)}

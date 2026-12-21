@@ -23,14 +23,18 @@ export function PageHeader({ title, icon, meta, actions, singleRow = false, clas
         data-slot="page-header"
         className={cn("flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border pb-3 md:flex-nowrap", className)}
       >
-        <div className="order-1 flex min-w-0 flex-1 items-center gap-3 md:flex-none">
+        <div className="order-1 flex min-w-40 flex-1 items-center gap-3 md:min-w-0 md:flex-none">
           {icon ? <span className="shrink-0">{icon}</span> : null}
           <h1 className="min-w-0 text-2xl font-semibold break-words md:truncate" title={title}>
             {title}
           </h1>
         </div>
         {meta ? <div className="order-3 w-full min-w-0 text-muted-foreground md:order-2 md:w-auto md:flex-1">{meta}</div> : null}
-        {actions ? <div className="order-2 flex shrink-0 items-center gap-2 md:order-3 md:ml-auto">{actions}</div> : null}
+        {actions ? (
+          <div className="order-2 flex max-w-full shrink-0 flex-wrap items-center gap-2 md:order-3 md:ml-auto md:flex-nowrap">
+            {actions}
+          </div>
+        ) : null}
       </div>
     );
   }

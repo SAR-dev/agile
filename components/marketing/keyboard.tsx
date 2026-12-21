@@ -132,7 +132,7 @@ export function Keyboard() {
 
   return (
     <section ref={ref} aria-labelledby="keyboard-title" className="border-b border-border">
-      <div className="mx-auto grid w-full max-w-[1120px] gap-6 px-5 py-8 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:items-center md:gap-12">
+      <div className="mx-auto grid w-full max-w-[1120px] grid-cols-1 gap-6 px-5 py-8 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:items-center md:gap-12">
         <div className="flex flex-col gap-2">
           <h2 id="keyboard-title" className="flex items-center gap-2 text-xl font-semibold">
             <Command className="size-4 text-rail-foreground" aria-hidden="true" />

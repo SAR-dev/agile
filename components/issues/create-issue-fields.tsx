@@ -2,15 +2,12 @@
 
 import { useTranslations } from "next-intl";
 import type * as React from "react";
-import { Input } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import type { Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
-import { MultiSelect } from "@/components/ui/multi-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CustomFieldInput } from "./custom-field-input";
 import { AssigneePicker, ParentPicker, SprintPicker } from "./pickers/entity-pickers";
-import { EstimatePicker } from "./pickers/enum-pickers";
-import { LabelsPicker } from "./pickers/labels-picker";
 import type { CreateIssueOptionsData } from "./use-create-issue-options";
 
 export type CreateIssueFieldsProps = {
@@ -20,13 +17,15 @@ export type CreateIssueFieldsProps = {
   onKeyChange: (value: string) => void;
   type: string;
   onTypeChange: (value: string) => void;
-  types: { key: string; name: string }[];
+  types: { key: string; name: string; parentRule?: string }[];
   fields: import("@/lib/projects/fields").ProjectFieldView[];
   customValues: Record<string, unknown>;
   onCustomFieldChange: (fieldId: string, value: unknown) => void;
   title: string;
   onTitleChange: (value: string) => void;
   summaryRef: React.RefObject<HTMLInputElement | null>;
+  description: string;
+  onDescriptionChange: (value: string) => void;
   errors: Record<string, string>;
   onSubmitEnter: () => void;
   priority: Priority;
@@ -36,119 +35,14 @@ export type CreateIssueFieldsProps = {
   onAssigneeChange: (value: string) => void;
   sprintId: string;
   onSprintChange: (value: string) => void;
-  estimate: number | null;
-  onEstimateChange: (value: number | null) => void;
-  labelIds: string[];
-  onLabelIdsChange: (value: string[]) => void;
+  dueDate: string;
+  onDueDateChange: (value: string) => void;
   parentId: string;
   onParentChange: (value: string) => void;
   options: CreateIssueOptionsData;
-  /** Wave 0 extension (A4): status at creation. Rendered only when statuses are supplied. */
-  status?: string;
-  onStatusChange?: (value: string) => void;
-  statuses?: { key: string; name: string }[];
-  /** Wave 0 extension (A4): due date at creation. ISO date string (yyyy-mm-dd). */
-  dueDate?: string;
-  onDueDateChange?: (value: string) => void;
-  /** Wave 0 extension (A4): release at creation. Rendered only when releases are supplied. */
-  releaseId?: string;
-  onReleaseChange?: (value: string) => void;
-  releases?: { key: string; name: string }[];
-  /** Wave 0 extension (A4): component at creation. Rendered only when components are supplied. */
-  componentId?: string;
-  onComponentChange?: (value: string) => void;
-  components?: { key: string; name: string }[];
-  /** Wave 0 extension (A4): watchers at creation. Rendered only when watcher options are supplied. */
-  watcherIds?: string[];
-  onWatcherIdsChange?: (value: string[]) => void;
-  watcherOptions?: { id: string; name: string }[];
-  /** True while the create request is in flight: summary and editor lock (other controls are disabled by the dialog's fieldset). */
+  /** True while the create request is in flight: the text inputs lock (other controls are disabled by the dialog's fieldset). */
   disabled?: boolean;
 };
-
-/** Wave 0 extension fields for the create dialog (A4): status, due date, release, component, watchers. */
-export function CreateIssueExtraFields(props: {
-  id: string;
-  status?: string;
-  onStatusChange?: (value: string) => void;
-  statuses?: { key: string; name: string }[];
-  dueDate?: string;
-  onDueDateChange?: (value: string) => void;
-  releaseId?: string;
-  onReleaseChange?: (value: string) => void;
-  releases?: { key: string; name: string }[];
-  componentId?: string;
-  onComponentChange?: (value: string) => void;
-  components?: { key: string; name: string }[];
-  watcherIds?: string[];
-  onWatcherIdsChange?: (value: string[]) => void;
-  watcherOptions?: { id: string; name: string }[];
-  disabled?: boolean;
-}) {
-  const t = useTranslations("sharedUi.createFields");
-  const { id } = props;
-  const hasStatus = Boolean(props.statuses?.length && props.onStatusChange);
-  const hasDue = Boolean(props.onDueDateChange);
-  const hasRelease = Boolean(props.releases?.length && props.onReleaseChange);
-  const hasComponent = Boolean(props.components?.length && props.onComponentChange);
-  const hasWatchers = Boolean(props.watcherOptions?.length && props.onWatcherIdsChange);
-  if (!hasStatus && !hasDue && !hasRelease && !hasComponent && !hasWatchers) return null;
-
-  const namedSelect = (
-    fieldId: string,
-    label: string,
-    value: string | undefined,
-    options: { key: string; name: string }[],
-    onChange: ((value: string) => void) | undefined,
-  ) => (
-    <div className="grid gap-1.5" key={fieldId}>
-      <Label htmlFor={`${id}-${fieldId}`}>{label}</Label>
-      <Select value={value} onValueChange={onChange} disabled={props.disabled}>
-        <SelectTrigger id={`${id}-${fieldId}`} aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.key} value={option.key}>
-              {option.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-
-  return (
-    <div data-slot="create-issue-extra-fields" className="mt-3 grid grid-cols-2 gap-3">
-      {hasStatus ? namedSelect("status", t("status"), props.status, props.statuses ?? [], props.onStatusChange) : null}
-      {hasDue ? (
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-due-date`}>{t("dueDate")}</Label>
-          <Input
-            id={`${id}-due-date`}
-            type="date"
-            value={props.dueDate ?? ""}
-            disabled={props.disabled}
-            onChange={(event) => props.onDueDateChange?.(event.target.value)}
-          />
-        </div>
-      ) : null}
-      {hasRelease ? namedSelect("release", t("release"), props.releaseId, props.releases ?? [], props.onReleaseChange) : null}
-      {hasComponent ? namedSelect("component", t("component"), props.componentId, props.components ?? [], props.onComponentChange) : null}
-      {hasWatchers ? (
-        <div className="grid gap-1.5">
-          <Label>{t("watchers")}</Label>
-          <MultiSelect
-            options={(props.watcherOptions ?? []).map((person) => ({ value: person.id, label: person.name }))}
-            values={props.watcherIds ?? []}
-            onValuesChange={(values) => props.onWatcherIdsChange?.(values)}
-            placeholder={t("watchers")}
-          />
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 export function CreateIssueFields(props: CreateIssueFieldsProps) {
   const t = useTranslations("issues");
@@ -165,6 +59,8 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
     title,
     onTitleChange,
     summaryRef,
+    description,
+    onDescriptionChange,
     errors,
     onSubmitEnter,
     priority,
@@ -174,10 +70,8 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
     onAssigneeChange,
     sprintId,
     onSprintChange,
-    estimate,
-    onEstimateChange,
-    labelIds,
-    onLabelIdsChange,
+    dueDate,
+    onDueDateChange,
     parentId,
     onParentChange,
     options,
@@ -191,6 +85,10 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
       </span>
     );
   const keyValue = props.projectKey;
+  // A parent is asked for only where it matters: subtasks need one, and "Add child" arrives with one set.
+  const needsParent = Boolean(parentId) || type === "subtask" || types.some((item) => item.key === type && item.parentRule === "subtask");
+  // Optional custom fields are filled in on the issue page; required ones would block creation.
+  const requiredFields = fields.filter((field) => field.required);
 
   return (
     <>
@@ -277,6 +175,22 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
         {fieldError("title")}
       </div>
 
+      <div className="mt-3 grid gap-1.5">
+        <Label htmlFor={`${id}-description`}>{t("description")}</Label>
+        <Textarea
+          id={`${id}-description`}
+          rows={4}
+          maxLength={20000}
+          disabled={disabled}
+          aria-invalid={Boolean(errors.description) || undefined}
+          aria-describedby={errors.description ? errorId("description") : undefined}
+          placeholder={t("descriptionPlaceholder")}
+          value={description}
+          onChange={(event) => onDescriptionChange(event.target.value)}
+        />
+        {fieldError("description")}
+      </div>
+
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div className="grid gap-1.5">
           <Label>{t("assignee")}</Label>
@@ -311,55 +225,40 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
           <SprintPicker sprints={options.sprints} value={sprintId} onValueChange={onSprintChange} className="w-full border border-border" />
         </div>
         <div className="grid gap-1.5">
-          <Label>{t("estimate")}</Label>
-          <EstimatePicker value={estimate} onValueChange={onEstimateChange} className="w-full border border-border" />
-        </div>
-        <div className="grid gap-1.5">
-          <Label>{t("labelsField")}</Label>
-          <LabelsPicker labels={options.labels} value={labelIds} onValueChange={onLabelIdsChange} className="w-full border border-border" />
-        </div>
-        <div className="grid gap-1.5">
-          <Label>{t("parent")}</Label>
-          <ParentPicker
-            id={`${id}-parent`}
-            ariaInvalid={Boolean(errors.parentId)}
-            ariaDescribedBy={errors.parentId ? errorId("parentId") : undefined}
-            parents={options.parents}
-            value={parentId}
-            onValueChange={onParentChange}
-            className="w-full border border-border"
+          <Label htmlFor={`${id}-due-date`}>{t("dueDate")}</Label>
+          <Input
+            id={`${id}-due-date`}
+            type="date"
+            value={dueDate}
+            disabled={disabled}
+            aria-invalid={Boolean(errors.dueDate) || undefined}
+            aria-describedby={errors.dueDate ? errorId("dueDate") : undefined}
+            onChange={(event) => onDueDateChange(event.target.value)}
           />
-          {fieldError("parentId")}
+          {fieldError("dueDate")}
         </div>
+        {needsParent ? (
+          <div className="grid gap-1.5">
+            <Label>{t("parent")}</Label>
+            <ParentPicker
+              id={`${id}-parent`}
+              ariaInvalid={Boolean(errors.parentId)}
+              ariaDescribedBy={errors.parentId ? errorId("parentId") : undefined}
+              parents={options.parents}
+              value={parentId}
+              onValueChange={onParentChange}
+              className="w-full border border-border"
+            />
+            {fieldError("parentId")}
+          </div>
+        ) : null}
       </div>
 
-      <CreateIssueExtraFields
-        id={id}
-        status={props.status}
-        onStatusChange={props.onStatusChange}
-        statuses={props.statuses}
-        dueDate={props.dueDate}
-        onDueDateChange={props.onDueDateChange}
-        releaseId={props.releaseId}
-        onReleaseChange={props.onReleaseChange}
-        releases={props.releases}
-        componentId={props.componentId}
-        onComponentChange={props.onComponentChange}
-        components={props.components}
-        watcherIds={props.watcherIds}
-        onWatcherIdsChange={props.onWatcherIdsChange}
-        watcherOptions={props.watcherOptions}
-        disabled={disabled}
-      />
-
-      {fields.length > 0 ? (
+      {requiredFields.length > 0 ? (
         <div className="mt-3 grid grid-cols-2 gap-3">
-          {fields.map((field) => (
+          {requiredFields.map((field) => (
             <div key={field.id} className="grid gap-1.5">
-              <Label>
-                {field.label}
-                {field.required ? " *" : ""}
-              </Label>
+              <Label>{field.label} *</Label>
               <CustomFieldInput
                 id={`${id}-custom-${field.id}`}
                 ariaInvalid={Boolean(errors[field.key])}

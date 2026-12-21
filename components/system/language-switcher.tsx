@@ -56,7 +56,7 @@ export function LanguageSwitcher() {
           aria-label={t(`languages.${value}`)}
           aria-pressed={selected === value}
           className={cn(
-            "relative min-w-12 rounded-full px-2.5 whitespace-nowrap transition-colors",
+            "relative min-w-9 rounded-full px-2 sm:min-w-12 sm:px-2.5 whitespace-nowrap transition-colors",
             selected === value ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
