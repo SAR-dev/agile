@@ -8,9 +8,10 @@ import { defineConfig } from "playwright/test";
 // the playwright binary directly.
 
 /**
- * End-to-end tests run against the running local dev stack
- * (`scripts/dev-up.sh` / docker compose): the app on localhost:4000 and
- * Mailpit on 11125 (override with MAILPIT_URL), with the seeded demo workspace.
+ * End-to-end tests run against a production build served on localhost:4000
+ * (`pnpm build` then `pnpm exec next start -p 4000`; never `next dev`, which
+ * compiles routes on demand and makes the suite many times slower) and
+ * Mailpit on 11125 (override with MAILPIT_URL), with a seeded database.
  * The suite is local-only: it is not part of the CI workflow.
  * e2e/demo-mode.spec.ts has two halves: "off" runs by default; start the app with DEMO_MODE=1 and set
  * E2E_DEMO_MODE=1 to run the "on" half instead.

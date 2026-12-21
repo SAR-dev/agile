@@ -41,6 +41,9 @@ For each server action or route handler, test at least:
 
 ## Playwright
 
+- Always run the e2e check against a production build: `pnpm build`, then `pnpm exec next start -p 4000` (stop any dev server first). A `next dev` server compiles routes on demand and makes the suite many times slower.
+- When e2e runs as a check, run it end to end: the full suite, `pnpm e2e`, not a partial set of specs.
+- While fixing failures, use the dev server and run only the failing tests (`pnpm exec playwright test e2e/<spec>.ts -g "<test name>"`). Re-run the full suite against the production build once the fixes are in.
 - Provide a helper `loginAs(page, user)` that goes through the real email-code flow once and reuses stored session state.
 - Prefer role and label selectors (`getByRole`, `getByLabel`); avoid CSS selectors.
 - Critical flows to keep green: invite and register, login with 2FA (including admin 2FA bootstrap), create issue, comment with mention, drag on board, complete sprint, publish wiki page, upload attachment, roles/wiki-space access, marketing page, admin controls.
@@ -64,10 +67,10 @@ For each server action or route handler, test at least:
 ```
 pnpm test                           # all unit and integration tests (needs app_test)
 pnpm vitest run path/to/file.test.ts
-pnpm e2e                            # e2e against a running, seeded dev stack
+pnpm e2e                            # the full e2e suite against the running production build
 ```
 
-E2E requires the app on `localhost:4000`, seeded data and Mailpit; `DATABASE_URL` and `MAILPIT_URL` can override defaults. The Playwright suite is local-only and is not part of CI.
+E2E requires the production build on `localhost:4000` (`pnpm build` then `pnpm exec next start -p 4000`), seeded data and Mailpit; `DATABASE_URL` and `MAILPIT_URL` can override defaults. Keep a separate seeded database (`app_e2e`, `pnpm seed:base`) so runs never touch dev data. The Playwright suite is local-only and is not part of CI.
 
 ## Reporting
 
