@@ -132,6 +132,12 @@ export function PageEditorClient(props: PageEditorClientProps) {
     onDiscarded: () => setDiscardOpen(false),
   });
   const [publishOpen, setPublishOpen] = React.useState(false);
+  // The conflict banner lives in the page, not in the dialog, so the confirm dialog
+  // has to step aside for it — the pre-split editor closed it on a conflict and the
+  // split into use-draft-lifecycle dropped that call.
+  React.useEffect(() => {
+    if (conflict && !publishing) setPublishOpen(false);
+  }, [conflict, publishing]);
   const [discardOpen, setDiscardOpen] = React.useState(false);
   const [closeConfirmOpen, setCloseConfirmOpen] = React.useState(false);
   const {
