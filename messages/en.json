@@ -2951,6 +2951,8 @@
     "projectRequired": "Choose a project first",
     "filterProject": "Filter by project",
     "allProjects": "All projects",
+    "filterKind": "Filter by type",
+    "allKinds": "All types",
     "viewList": "List",
     "viewCalendar": "Calendar",
     "viewSwitchLabel": "Meetings view",

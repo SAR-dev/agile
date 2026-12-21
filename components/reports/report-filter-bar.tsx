@@ -87,7 +87,6 @@ function ReportFilterBar({
     <form onSubmit={apply} className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4" aria-label={t("filters")}>
       {field("report-project", t("project"), project, projects, setProject)}
       {field("report-type", t("type"), type, types, setType)}
-      {field("report-assignee", t("assignee"), assignee, people, setAssignee)}
       <div className="grid gap-1.5">
         <Label htmlFor="report-from">{t("from")}</Label>
         <Input id="report-from" type="date" value={from} className="w-40" onChange={(event) => setFrom(event.target.value)} />
@@ -96,6 +95,7 @@ function ReportFilterBar({
         <Label htmlFor="report-to">{t("to")}</Label>
         <Input id="report-to" type="date" value={to} className="w-40" onChange={(event) => setTo(event.target.value)} />
       </div>
+      {field("report-assignee", t("assignee"), assignee, people, setAssignee)}
       <Button type="submit" size="sm">
         {t("applyFilters")}
       </Button>

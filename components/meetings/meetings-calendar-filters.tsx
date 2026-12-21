@@ -6,7 +6,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { MeetingsFilterState } from "@/lib/meetings/calendar-model";
-import { MEETING_KINDS } from "@/lib/meetings/types";
+import { MEETING_KINDS, type MeetingKind } from "@/lib/meetings/types";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -23,7 +23,7 @@ type Props = {
 const pill = "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40";
 const pillOn = "bg-primary-subtle font-medium text-primary-strong";
 
-/** Search, kind pills, archived pill, project select and New meeting for the meetings calendar. */
+/** Search, kind select, archived pill, project select and New meeting for the meetings calendar. */
 export function MeetingsCalendarFilters({ projects, filters, onChange, newHref, canCreate, hasEditableSpace }: Props) {
   const t = useTranslations("meetings");
   const [query, setQuery] = React.useState(filters.q ?? "");
@@ -50,19 +50,19 @@ export function MeetingsCalendarFilters({ projects, filters, onChange, newHref, 
           onChange={(event) => setQuery(event.target.value)}
         />
       </form>
-      <div className="flex flex-wrap items-center gap-1">
+      <select
+        aria-label={t("filterKind")}
+        value={filters.kind ?? ""}
+        onChange={(event) => change({ kind: (event.target.value || undefined) as MeetingKind | undefined })}
+        className="h-8 rounded-lg border border-border bg-card px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      >
+        <option value="">{t("allKinds")}</option>
         {MEETING_KINDS.map((entry) => (
-          <button
-            key={entry}
-            type="button"
-            aria-pressed={filters.kind === entry}
-            onClick={() => change({ kind: filters.kind === entry ? undefined : entry })}
-            className={cn(pill, filters.kind === entry ? pillOn : "text-muted-foreground")}
-          >
+          <option key={entry} value={entry}>
             {t(`kind.${entry}`)}
-          </button>
+          </option>
         ))}
-      </div>
+      </select>
       <select
         aria-label={t("filterProject")}
         value={filters.project ?? ""}

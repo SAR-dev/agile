@@ -2951,6 +2951,8 @@
     "projectRequired": "先にプロジェクトを選択してください",
     "filterProject": "プロジェクトで絞り込み",
     "allProjects": "すべてのプロジェクト",
+    "filterKind": "種類で絞り込み",
+    "allKinds": "すべての種類",
     "viewList": "リスト",
     "viewCalendar": "カレンダー",
     "viewSwitchLabel": "会議の表示",
