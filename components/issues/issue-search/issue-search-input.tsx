@@ -51,7 +51,7 @@ export function IssueSearchInput({ label, loading, onClear, className, inputClas
           type="button"
           aria-label={tc("clear")}
           title={tc("clear")}
-          className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none pointer-coarse:size-8"
+          className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
           onClick={() => {
             onClear?.();
             inputRef.current?.focus();

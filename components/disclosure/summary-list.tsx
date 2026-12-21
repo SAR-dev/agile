@@ -75,7 +75,7 @@ function SummaryList<T>({
           aria-expanded={expanded}
           aria-controls={regionId}
           onClick={() => setExpanded((value) => !value)}
-          className="inline-flex min-h-6 items-center self-start rounded-md px-1 text-xs font-medium text-primary-strong outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40 pointer-coarse:min-h-11"
+          className="inline-flex min-h-6 items-center self-start rounded-md px-1 text-xs font-medium text-primary-strong outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40"
         >
           {toggleLabel}
         </button>

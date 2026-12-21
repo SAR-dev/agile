@@ -46,7 +46,7 @@ function CountPopover({
           disabled={disabled}
           aria-label={ariaLabel ? `${label}, ${ariaLabel}` : undefined}
           className={cn(
-            "-mx-1.5 inline-flex min-h-7 items-center rounded-md px-1.5 text-sm text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50 pointer-coarse:min-h-11",
+            "-mx-1.5 inline-flex min-h-7 items-center rounded-md px-1.5 text-sm text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50",
             className,
           )}
         >

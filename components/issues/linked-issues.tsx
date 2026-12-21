@@ -89,7 +89,7 @@ function LinkedIssues({ groups, onOpen, onRemove, className }: LinkedIssuesProps
                         aria-busy={removingId === issue.id || undefined}
                         aria-label={t("removeLinkTo", { key: formatIssueKey(issue.projectKey, issue.number) })}
                         onClick={() => void remove(issue, group.relation)}
-                        className="flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                        className="flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50"
                       >
                         <X className="size-3.5" />
                       </button>

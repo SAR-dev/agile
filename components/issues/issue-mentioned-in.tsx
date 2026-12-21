@@ -21,7 +21,7 @@ export function IssueMentionedIn({ ws, pages }: { ws: string; pages: { pageId: s
         renderItem={(page) => (
           <Link
             href={`/w/${ws}/wiki/${page.spaceKey}/${page.pageId}`}
-            className="flex h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent pointer-coarse:h-11"
+            className="flex h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent"
           >
             <BookOpen className="size-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1 truncate">{page.title}</span>
