@@ -77,6 +77,13 @@ export async function insertInvite(slug: string, options: InviteOptions = {}): P
     const invitedBy = inviter.rows[0]?.id;
     const workspaceId = workspace.rows[0]?.id;
     if (!invitedBy || !workspaceId) throw new Error(`Cannot create invite fixture for ${slug}`);
+    // A previous run leaves its invite active (its accept is meant to fail), and the
+    // table allows only one active invite per email: clear the way first.
+    await client.query(
+      `UPDATE invites SET revoked_at = now()
+       WHERE workspace_id = $1 AND email = $2 AND accepted_at IS NULL AND revoked_at IS NULL`,
+      [workspaceId, email],
+    );
     await client.query(
       `INSERT INTO invites (workspace_id, email, role, token_hash, invited_by, expires_at, accepted_at, revoked_at)
        VALUES ($1, $2, $3, $4, $5, now() + ($6 * interval '1 day'), $7, $8)`,
