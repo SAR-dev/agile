@@ -25,7 +25,8 @@ function AlertDialogContent({ className, ...props }: React.ComponentProps<typeof
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border border-border bg-popover p-5 shadow-lg outline-none sm:max-w-sm",
+          // Same layout as Dialog: header and footer stick, the middle scrolls.
+          "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-popover p-5 shadow-lg outline-none sm:max-w-sm",
           className,
         )}
         {...props}
@@ -34,12 +35,31 @@ function AlertDialogContent({ className, ...props }: React.ComponentProps<typeof
   );
 }
 
+/** Sticky like DialogHeader: stays on top while the content scrolls (shadow covers the padding). */
 function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="alert-dialog-header" className={cn("flex flex-col gap-1", className)} {...props} />;
+  return (
+    <div
+      data-slot="alert-dialog-header"
+      className={cn(
+        "sticky top-0 z-10 -mb-4 flex shrink-0 flex-col gap-1 bg-popover pb-4 shadow-[0_-1.25rem_0_1.25rem_var(--popover)]",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="alert-dialog-footer" className={cn("flex justify-end gap-2", className)} {...props} />;
+  return (
+    <div
+      data-slot="alert-dialog-footer"
+      className={cn(
+        "sticky bottom-0 z-10 -mt-4 flex shrink-0 justify-end gap-2 bg-popover pt-4 shadow-[0_1.25rem_0_1.25rem_var(--popover)]",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 function AlertDialogTitle({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Title>) {
