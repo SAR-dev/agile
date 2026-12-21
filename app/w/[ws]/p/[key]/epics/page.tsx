@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { EpicRow } from "@/components/board/epic-row";
+import { PersonLink } from "@/components/people/person-link";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -145,7 +146,9 @@ export default async function EpicsPage({ params }: Props) {
                 </EpicRow>
                 <div className="flex flex-wrap items-center gap-2 pl-9">
                   {epic.owner ? (
-                    <UserAvatar id={epic.owner.id} name={epic.owner.name} src={epic.owner.avatarUrl} className="size-5" />
+                    <PersonLink id={epic.owner.id} className="inline-flex min-w-0 items-center gap-2">
+                      <UserAvatar id={epic.owner.id} name={epic.owner.name} src={epic.owner.avatarUrl} className="size-5" />
+                    </PersonLink>
                   ) : null}
                   <ListFilter className="size-4 text-muted-foreground" aria-hidden="true" />
                   <span className="text-xs text-muted-foreground">

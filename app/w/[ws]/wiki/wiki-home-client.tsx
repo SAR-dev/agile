@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { toggleStarAction } from "@/app/actions/projects";
+import { PersonLink } from "@/components/people/person-link";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { PageHeader } from "@/components/shell/page-header";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -280,8 +281,10 @@ export function WikiHomeClient({
                     <TableCell className="font-mono text-xs text-muted-foreground">{page.spaceKey}</TableCell>
                     <TableCell>
                       <span className="flex items-center gap-2">
-                        <UserAvatar id={page.authorId} name={page.author} src={page.authorAvatarUrl} className="size-5" />
-                        <span className="truncate">{page.author}</span>
+                        <PersonLink id={page.authorId} className="inline-flex min-w-0 items-center gap-2">
+                          <UserAvatar id={page.authorId} name={page.author} src={page.authorAvatarUrl} className="size-5" />
+                          <span className="truncate">{page.author}</span>
+                        </PersonLink>
                       </span>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">{page.updated}</TableCell>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale } from "next-intl";
+import { PersonLink } from "@/components/people/person-link";
 import { formatDateTime } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 import { formatCommentTime } from "./comment-time";
@@ -8,6 +9,7 @@ import { formatCommentTime } from "./comment-time";
 /** Author, time and markers on one line. Same typography on every surface. */
 export function CommentMeta({
   name,
+  authorId,
   createdAt,
   editedLabel,
   deletedLabel,
@@ -15,6 +17,7 @@ export function CommentMeta({
   className,
 }: {
   name: string;
+  authorId?: string;
   createdAt: string;
   /** Pass the localized "edited" text to show the marker. */
   editedLabel?: string | null;
@@ -27,7 +30,9 @@ export function CommentMeta({
   const locale = useLocale();
   return (
     <div data-slot="comment-meta" className={cn("flex flex-wrap items-baseline gap-x-2 gap-y-0.5", className)}>
-      <span className="text-sm font-medium">{name}</span>
+      <PersonLink id={authorId}>
+        <span className="text-sm font-medium">{name}</span>
+      </PersonLink>
       <time
         dateTime={createdAt}
         title={formatDateTime(createdAt, locale)}

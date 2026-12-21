@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -34,7 +35,9 @@ function WorkloadTable({ rows = SAMPLE }: { rows?: WorkloadRow[] }) {
             <TableCell>
               <span className="flex items-center gap-2 py-0.5">
                 {row.userId ? (
-                  <UserAvatar id={row.userId} name={row.name} src={row.avatarUrl} className="size-6" />
+                  <PersonLink id={row.userId ?? undefined} className="shrink-0">
+                    <UserAvatar id={row.userId} name={row.name} src={row.avatarUrl} className="size-6" />
+                  </PersonLink>
                 ) : (
                   <span
                     className="flex size-6 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground"

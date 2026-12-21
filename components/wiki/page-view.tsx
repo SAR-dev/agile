@@ -52,6 +52,7 @@ type PageViewClientProps = {
   initialHtml?: string;
   version: number;
   editor: string;
+  editorId?: string;
   /** Short relative time of the last edit ("2h ago"). */
   updated: string;
   /** ISO timestamp of the last edit. */
@@ -104,6 +105,7 @@ export function PageViewClient(props: PageViewClientProps) {
     initialHtml,
     version,
     editor,
+    editorId,
     updated,
     updatedAt,
     updatedTitle,
@@ -289,6 +291,7 @@ export function PageViewClient(props: PageViewClientProps) {
             <WikiPageMeta
               hasContent={version > 0}
               editor={editor}
+              editorId={editorId}
               updatedAt={updatedAt}
               updated={updated}
               updatedTitle={updatedTitle}

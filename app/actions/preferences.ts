@@ -1,13 +1,17 @@
 "use server";
 
+import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
+import { db } from "@/db";
+import { users } from "@/db/schema";
 import { localeCookie } from "@/i18n/config";
 import type { ActionResult } from "@/lib/action-result";
 import { rotateFeedToken } from "@/lib/feeds/service";
 import * as service from "@/lib/preferences/service";
 import { confirmAvatarUpload, removeAvatar, requestAvatarUpload } from "@/lib/profile/avatar-service";
+import { profileDetailsSchema } from "@/lib/profile/details";
 import { confirmAvatarUploadSchema, requestAvatarUploadSchema } from "@/lib/profile/schemas";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -130,6 +134,19 @@ export async function unlinkOidcAction(): Promise<ActionResult<null>> {
     const ctx = await requireCtx();
     await service.unlinkOidcIdentity(ctx);
     revalidatePath("/account/security");
+    return null;
+  });
+}
+
+export async function updateProfileDetailsAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = profileDetailsSchema.parse(input);
+    const ctx = await requireCtx();
+    await db
+      .update(users)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(users.id, ctx.userId));
+    refreshWorkspacePages();
     return null;
   });
 }

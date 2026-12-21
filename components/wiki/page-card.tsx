@@ -3,6 +3,7 @@
 import { Clock3, FileText, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { PersonLink } from "@/components/people/person-link";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -62,8 +63,10 @@ export function PageCard({
       </div>
       <p className="line-clamp-2 text-sm text-muted-foreground">{excerpt ?? t("noContent")}</p>
       <div className="flex items-center gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
-        <UserAvatar id={authorId} name={author} src={authorAvatarUrl} className="size-5" />
-        <span className="truncate">{author}</span>
+        <PersonLink id={authorId} className="inline-flex min-w-0 items-center gap-2">
+          <UserAvatar id={authorId} name={author} src={authorAvatarUrl} className="size-5" />
+          <span className="truncate">{author}</span>
+        </PersonLink>
         <span aria-hidden="true">·</span>
         <span className="flex items-center gap-1">
           <Clock3 className="size-4" /> {updatedAt ?? t("justNow")}

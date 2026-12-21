@@ -3,6 +3,7 @@
 import { Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { PersonLink } from "@/components/people/person-link";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -117,11 +118,13 @@ export function SpaceAccessTable({ members, onChange, onRemove, onInvite, classN
             <TableRow key={member.id}>
               <TableCell>
                 <span className="flex items-center gap-2">
-                  <UserAvatar id={member.id} name={member.name} src={member.avatarUrl} className="size-6" />
-                  <span>
-                    <span className="block font-medium">{member.name}</span>
-                    {member.email ? <span className="block text-xs text-muted-foreground">{member.email}</span> : null}
-                  </span>
+                  <PersonLink id={member.id} className="inline-flex min-w-0 items-center gap-2">
+                    <UserAvatar id={member.id} name={member.name} src={member.avatarUrl} className="size-6" />
+                    <span>
+                      <span className="block font-medium">{member.name}</span>
+                      {member.email ? <span className="block text-xs text-muted-foreground">{member.email}</span> : null}
+                    </span>
+                  </PersonLink>
                 </span>
               </TableCell>
               <TableCell>

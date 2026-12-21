@@ -3,6 +3,7 @@
 import { Trash2, TriangleAlert, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { PersonLink } from "@/components/people/person-link";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -133,9 +134,13 @@ export function MembersTable({
             <TableRow key={member.id}>
               <TableCell>
                 <span className="flex items-center gap-2 py-1">
-                  <UserAvatar name={member.name} id={member.id} src={member.avatarUrl} />
+                  <PersonLink id={member.id}>
+                    <UserAvatar name={member.name} id={member.id} src={member.avatarUrl} />
+                  </PersonLink>
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-medium">{member.name}</span>
+                    <PersonLink id={member.id}>
+                      <span className="truncate font-medium">{member.name}</span>
+                    </PersonLink>
                     <span className="truncate text-xs text-muted-foreground">{member.email}</span>
                   </span>
                   {member.isPrimaryLead ? (

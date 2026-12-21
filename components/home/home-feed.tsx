@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { HomeSectionCard } from "@/components/home/home-section-card";
+import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey } from "@/components/ui/issue-meta";
@@ -41,9 +42,13 @@ export async function ActivityCard({ feed, base, locale }: { feed: WorkspaceFeed
             const key = formatIssueKey(activity.projectKey, activity.number);
             return (
               <li key={activity.id} className="flex items-center gap-2 py-1.5 text-sm">
-                <UserAvatar id={activity.actorId} name={activity.actorName} src={activity.actorAvatarUrl} className="size-5 shrink-0" />
+                <PersonLink id={activity.actorId} className="shrink-0">
+                  <UserAvatar id={activity.actorId} name={activity.actorName} src={activity.actorAvatarUrl} className="size-5 shrink-0" />
+                </PersonLink>
                 <span className="min-w-0 flex-1 truncate">
-                  <span className="font-medium">{activity.actorName}</span>{" "}
+                  <PersonLink id={activity.actorId} className="">
+                    <span className="font-medium">{activity.actorName}</span>
+                  </PersonLink>{" "}
                   {td((ACTIVITY_KEYS[activity.type] ?? "actEvent") as "actCreated")}{" "}
                   <Link href={`${base}/issues/${key}`} className="font-medium hover:text-primary hover:underline">
                     <IssueKey projectKey={activity.projectKey} number={activity.number} />

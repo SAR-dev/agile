@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { getVersionAction, publishDraftAction, restoreVersionAction } from "@/app/actions/wiki-pages";
+import { PersonLink } from "@/components/people/person-link";
 import { PageHeader } from "@/components/shell/page-header";
 import {
   AlertDialog,
@@ -272,7 +273,9 @@ export function HistoryClient({
           <ul className="flex flex-col divide-y divide-border">
             {drafts.map((draft) => (
               <li key={draft.authorId} className="flex items-center gap-3 py-2">
-                <UserAvatar id={draft.authorId} name={draft.author} src={draft.authorAvatarUrl} className="size-6 shrink-0" />
+                <PersonLink id={draft.authorId} className="shrink-0">
+                  <UserAvatar id={draft.authorId} name={draft.author} src={draft.authorAvatarUrl} className="size-6 shrink-0" />
+                </PersonLink>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{draft.title || draft.author}</span>
                   <span className="block text-xs text-muted-foreground">

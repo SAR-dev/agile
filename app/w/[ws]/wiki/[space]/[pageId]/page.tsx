@@ -87,6 +87,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         })}
         version={page.versionNumber ?? 0}
         editor={page.editor?.name || tc("unknown")}
+        editorId={page.editor?.id}
         updated={formatCommentTime(page.updatedAt, locale)}
         updatedAt={page.updatedAt}
         updatedTitle={formatDateTime(page.updatedAt, locale)}

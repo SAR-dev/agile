@@ -1,11 +1,13 @@
 import { Eye } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import type * as React from "react";
+import { PersonLink } from "@/components/people/person-link";
 
 type WikiPageMetaProps = {
   /** False for a page that has never been published: only the "no content" note shows. */
   hasContent: boolean;
   editor: string;
+  editorId?: string;
   /** ISO timestamp of the last edit, for the `<time>` element. */
   updatedAt: string;
   /** Short, already-localized relative time ("2h ago"). */
@@ -19,7 +21,17 @@ type WikiPageMetaProps = {
 };
 
 /** One compact row of separate facts: who edited, when, how often it was read, which version, and an unsaved draft. */
-export function WikiPageMeta({ hasContent, editor, updatedAt, updated, updatedTitle, version, viewCount, hasDraft }: WikiPageMetaProps) {
+export function WikiPageMeta({
+  hasContent,
+  editor,
+  editorId,
+  updatedAt,
+  updated,
+  updatedTitle,
+  version,
+  viewCount,
+  hasDraft,
+}: WikiPageMetaProps) {
   const t = useTranslations("wikiPage");
   const format = useFormatter();
   return (
@@ -29,7 +41,11 @@ export function WikiPageMeta({ hasContent, editor, updatedAt, updated, updatedTi
           <span>
             {t.rich("editedBy", {
               editor,
-              name: (chunks: React.ReactNode) => <span className="font-medium text-foreground">{chunks}</span>,
+              name: (chunks: React.ReactNode) => (
+                <PersonLink id={editorId}>
+                  <span className="font-medium text-foreground">{chunks}</span>
+                </PersonLink>
+              ),
             })}
           </span>
           <time dateTime={updatedAt} title={updatedTitle}>
