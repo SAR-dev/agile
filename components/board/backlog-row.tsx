@@ -86,26 +86,27 @@ function BacklogRow({
         aria-label={t("selectNamed", { label: `${projectKey}-${number}` })}
       />
       <TypeDot type={type} color={typeColor} label={typeName} />
-      <IssueKey projectKey={projectKey} number={number} />
       {href ? (
         <Link
           href={href}
-          className="min-w-0 flex-1 truncate text-left text-sm hover:text-primary"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
           onClick={(event) => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
             onOpen?.(event.currentTarget);
           }}
         >
-          {title}
+          <IssueKey projectKey={projectKey} number={number} />
+          <span className="min-w-0 truncate">{title}</span>
         </Link>
       ) : (
         <button
           type="button"
           onClick={(event) => onOpen?.(event.currentTarget)}
-          className="min-w-0 flex-1 truncate text-left text-sm hover:text-primary"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
         >
-          {title}
+          <IssueKey projectKey={projectKey} number={number} />
+          <span className="min-w-0 truncate">{title}</span>
         </button>
       )}
       <StatusLozenge category={category} label={statusName} />

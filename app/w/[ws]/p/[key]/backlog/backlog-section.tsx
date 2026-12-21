@@ -96,7 +96,8 @@ export function BacklogSection({
         >
           <Icon className="size-4" />
         </button>
-        {header}
+        {/* The header fills the rest of the row so its own spacer can push the sprint action to the right edge. */}
+        <div className="min-w-0 flex-1">{header}</div>
       </div>
       {isCollapsed ? null : (
         <SectionDropZone id={id}>
