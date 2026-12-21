@@ -161,7 +161,9 @@ menu instead of search.
 - **Links** relate issues as blocks / is blocked by / relates to / duplicates
   / is duplicated by. Blocked issues show a badge on cards and rows.
 - **Watchers** receive notifications about changes; use the eye button in the
-  header to watch or unwatch.
+  header to watch or unwatch. To add or remove other people, open the watcher
+  count under **Watchers**, search by name and click a person; each change
+  saves at once.
 - **Quick view**: clicking a card, list row or backlog title opens the issue
   in a side sheet straight away (no page reload). The sheet is a real
   history entry, so **Back** closes it and **Forward** reopens it, and the

@@ -25,6 +25,12 @@ beforeAll(() => {
       return [];
     }
   } as unknown as typeof IntersectionObserver;
+  // cmdk (the watcher and label popovers) needs a ResizeObserver; jsdom has none.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
   Element.prototype.scrollIntoView = vi.fn();
 });
 

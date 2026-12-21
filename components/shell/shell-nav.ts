@@ -11,6 +11,7 @@ export type FrameSection =
   | "projects"
   | "search"
   | "notifications"
+  | "people"
   | "overview"
   | "board"
   | "backlog"
@@ -52,6 +53,7 @@ export function sectionFromPath(pathname: string): FrameSection {
   if (area === "meetings") return "meetings";
   if (area === "search") return "search";
   if (area === "notifications") return "notifications";
+  if (area === "people") return "people";
   if (area === "issues") return "issue";
   if (area === "settings") return "settings";
   if (area === "wiki") return parts.length === 3 ? "wiki" : "wiki-space";

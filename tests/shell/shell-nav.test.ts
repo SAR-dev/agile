@@ -54,3 +54,9 @@ describe("sectionFromPath (project pages)", () => {
     expect(sectionFromPath("/w/acme/p/ENG/docs")).toBe("docs");
   });
 });
+
+describe("people profiles", () => {
+  it("is its own section, not Home (which would highlight Assigned to me)", () => {
+    expect(sectionFromPath("/w/acme/people/0f8fad5b-d9cb-469f-a165-70867728950e")).toBe("people");
+  });
+});

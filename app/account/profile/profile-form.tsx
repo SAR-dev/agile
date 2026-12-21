@@ -10,6 +10,7 @@ import {
   requestAvatarUploadAction,
   updateLocaleAction,
   updateProfileAction,
+  updateProfileDetailsAction,
   updateProjectLandingAction,
 } from "@/app/actions/preferences";
 import { AvatarUploader } from "@/components/auth/avatar-uploader";
@@ -18,6 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { type ProfileDetails, profileDetailsSchema } from "@/lib/profile/details";
+import { fromDetailsValues, ProfileDetailsFields, toDetailsValues } from "./profile-details-fields";
 
 /** The account screen only needs these fields; no mock types here. */
 type ProfileUser = { id: string; name: string; email: string };
@@ -30,16 +33,19 @@ function ProfileForm({
   initialLocale,
   initialProjectLanding,
   initialAvatarSrc,
+  initialDetails,
 }: {
   user: ProfileUser;
   initialTimezone: string;
   initialLocale: string;
   initialProjectLanding: "overview" | "board";
   initialAvatarSrc: string | null;
+  initialDetails: ProfileDetails;
 }) {
   const router = useRouter();
   const t = useTranslations("account");
   const tc = useTranslations("common");
+  const terr = useTranslations("errors");
   const [name, setName] = React.useState(user.name);
   const [nameError, setNameError] = React.useState<string | null>(null);
   const [timezone, setTimezone] = React.useState<string>(initialTimezone);
@@ -47,48 +53,11 @@ function ProfileForm({
   const [locale, setLocale] = React.useState<string>(initialLocale);
   const [pending, setPending] = React.useState(false);
   const [avatarSrc, setAvatarSrc] = React.useState<string | null>(initialAvatarSrc);
-  const [localePending, setLocalePending] = React.useState(false);
+  const [savedLocale, setSavedLocale] = React.useState<string>(initialLocale);
   const [landing, setLanding] = React.useState<"overview" | "board">(initialProjectLanding);
-  const [landingPending, setLandingPending] = React.useState(false);
+  const [savedLanding, setSavedLanding] = React.useState<"overview" | "board">(initialProjectLanding);
+  const [details, setDetails] = React.useState(() => toDetailsValues(initialDetails));
   const nameRef = React.useRef<HTMLInputElement>(null);
-
-  const changeLocale = async (value: string) => {
-    if (localePending || pending) return;
-    const previous = locale;
-    setLocale(value);
-    setLocalePending(true);
-    try {
-      const result = await updateLocaleAction({ locale: value });
-      if (!result.ok) {
-        setLocale(previous);
-        toast.error(result.error.message);
-        return;
-      }
-      router.refresh();
-      toast.success(t("languageSaved"));
-    } finally {
-      setLocalePending(false);
-    }
-  };
-
-  const changeLanding = async (value: string) => {
-    if (landingPending || pending || (value !== "overview" && value !== "board")) return;
-    const previous = landing;
-    setLanding(value);
-    setLandingPending(true);
-    try {
-      const result = await updateProjectLandingAction({ landing: value });
-      if (!result.ok) {
-        setLanding(previous);
-        toast.error(result.error.message);
-        return;
-      }
-      router.refresh();
-      toast.success(t("landingSaved"));
-    } finally {
-      setLandingPending(false);
-    }
-  };
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -97,6 +66,12 @@ function ProfileForm({
     if (trimmed.length < 1 || trimmed.length > 80) {
       setNameError(t("nameError"));
       setTimeout(() => nameRef.current?.focus(), 0);
+      return;
+    }
+    // Check the other section before writing anything, so a bad link does not leave the form half saved.
+    const parsed = profileDetailsSchema.safeParse(fromDetailsValues(details));
+    if (!parsed.success) {
+      toast.error(t("detailsInvalid"));
       return;
     }
     setPending(true);
@@ -117,7 +92,33 @@ function ProfileForm({
       setNameError(null);
       setTimezoneError(null);
       setName(result.data.name);
+
+      const savedDetails = await updateProfileDetailsAction(parsed.data);
+      if (!savedDetails.ok) {
+        toast.error(savedDetails.error.fields ? t("detailsInvalid") : savedDetails.error.message);
+        return;
+      }
+      if (landing !== savedLanding) {
+        const savedChoice = await updateProjectLandingAction({ landing });
+        if (!savedChoice.ok) {
+          toast.error(savedChoice.error.message);
+          return;
+        }
+        setSavedLanding(landing);
+      }
+      // Language goes last: the refresh below then re-renders the page in it.
+      if (locale !== savedLocale) {
+        const savedChoice = await updateLocaleAction({ locale });
+        if (!savedChoice.ok) {
+          toast.error(savedChoice.error.message);
+          return;
+        }
+        setSavedLocale(locale);
+      }
       toast.success(t("profileSaved"));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setPending(false);
     }
@@ -190,7 +191,7 @@ function ProfileForm({
           </div>
           <div className="grid max-w-xs gap-1.5">
             <Label htmlFor="profile-locale">{t("language")}</Label>
-            <Select value={locale} disabled={localePending || pending} onValueChange={changeLocale}>
+            <Select value={locale} disabled={pending} onValueChange={setLocale}>
               <SelectTrigger id="profile-locale">
                 <SelectValue />
               </SelectTrigger>
@@ -202,7 +203,7 @@ function ProfileForm({
           </div>
           <div className="grid max-w-xs gap-1.5">
             <Label htmlFor="profile-landing">{t("projectLanding")}</Label>
-            <Select value={landing} disabled={landingPending || pending} onValueChange={changeLanding}>
+            <Select value={landing} disabled={pending} onValueChange={(value) => setLanding(value as "overview" | "board")}>
               <SelectTrigger id="profile-landing">
                 <SelectValue />
               </SelectTrigger>
@@ -242,12 +243,12 @@ function ProfileForm({
               {timezoneError ?? ""}
             </p>
           </div>
-          <div className="flex justify-start">
-            <Button type="submit" disabled={pending}>
-              {t("saveProfile")}
-            </Button>
-          </div>
         </section>
+        <Separator />
+        <ProfileDetailsFields values={details} onChange={setDetails} disabled={pending} />
+        <Button type="submit" className="self-start" disabled={pending} aria-busy={pending || undefined}>
+          {t("saveDetails")}
+        </Button>
       </form>
     </div>
   );
