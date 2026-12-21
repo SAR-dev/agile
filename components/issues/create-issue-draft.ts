@@ -5,55 +5,37 @@ export type NewIssueDraft = {
   type: string;
   priority: Priority;
   title: string;
+  description?: string;
   assigneeId?: string | null;
   sprintId?: string | null;
   parentId?: string | null;
-  labelIds?: string[];
-  estimate?: number | null;
-  customFields?: Record<string, unknown>;
-  status?: string | null;
-  startDate?: string | null;
   dueDate?: string | null;
-  releaseId?: string | null;
-  componentId?: string | null;
-  watcherIds?: string[];
+  customFields?: Record<string, unknown>;
 };
 
 /** Everything the form remembers per project, so a half-finished issue survives a mis-click. */
 export type StoredDraft = {
   title: string;
+  description: string;
   type: string;
   priority: Priority;
   assigneeId: string;
   sprintId: string;
   parentId: string;
-  labelIds: string[];
-  estimate: number | null;
-  customFields: Record<string, unknown>;
-  status: string;
-  startDate: string;
   dueDate: string;
-  releaseId: string;
-  componentId: string;
-  watcherIds: string[];
+  customFields: Record<string, unknown>;
 };
 
 export const EMPTY_DRAFT: StoredDraft = {
   title: "",
+  description: "",
   type: "task",
   priority: "medium",
   assigneeId: "",
   sprintId: "",
   parentId: "",
-  labelIds: [],
-  estimate: null,
-  customFields: {},
-  status: "",
-  startDate: "",
   dueDate: "",
-  releaseId: "",
-  componentId: "",
-  watcherIds: [],
+  customFields: {},
 };
 
 export function draftKey(workspaceId: string, projectKey: string): string {
@@ -68,8 +50,6 @@ export function readDraft(workspaceId: string, projectKey: string): StoredDraft 
     return {
       ...EMPTY_DRAFT,
       ...parsed,
-      labelIds: Array.isArray(parsed.labelIds) ? parsed.labelIds : [],
-      watcherIds: Array.isArray(parsed.watcherIds) ? parsed.watcherIds : [],
       customFields: parsed.customFields && typeof parsed.customFields === "object" ? parsed.customFields : {},
     };
   } catch {

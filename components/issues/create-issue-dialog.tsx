@@ -5,7 +5,6 @@ import * as React from "react";
 import { createIssueAction } from "@/app/actions/issues";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import type { Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -93,7 +92,6 @@ function CreateIssueDialog({
     defaultType,
     defaultSprintId,
     defaultParentId,
-    defaultStatus,
     defaultTitle,
   });
   const {
@@ -104,18 +102,11 @@ function CreateIssueDialog({
     type,
     priority,
     title,
+    description,
     assigneeId,
     sprintId,
     parentId,
-    labelIds,
-    status,
-    startDate,
-    setStartDate,
     dueDate,
-    releaseId,
-    componentId,
-    watcherIds,
-    estimate,
     customFields,
     setErrors,
     setFormError,
@@ -172,16 +163,6 @@ function CreateIssueDialog({
     }
   }, [isOpen, options.templates, type, templateId, applyTemplate]);
 
-  React.useEffect(() => {
-    if (!isOpen) setStartDate("");
-  }, [isOpen, setStartDate]);
-
-  // Default the status picker to the first workspace status once options load
-  // (board-column creation already presets it via defaultStatus).
-  React.useEffect(() => {
-    if (isOpen && !status && options.statuses[0]) form.setStatus(options.statuses[0].key);
-  }, [isOpen, status, options.statuses, form]);
-
   const create = async () => {
     if (busy) return;
     const trimmed = title.trim();
@@ -190,26 +171,20 @@ function CreateIssueDialog({
       summaryRef.current?.focus();
       return;
     }
-    if (startDate && dueDate && startDate > dueDate) {
-      setFormError(t("startAfterDue"));
-      return;
-    }
     const draft: NewIssueDraft = {
       projectKey: key,
       type,
       priority,
       title: trimmed,
+      description: description.trim(),
       assigneeId: assigneeId || null,
       sprintId: sprintId || null,
       parentId: parentId || null,
-      labelIds,
-      estimate,
-      customFields,
-      status: status || null,
       dueDate: dueDate || null,
-      releaseId: releaseId || null,
-      componentId: componentId || null,
-      watcherIds,
+      // Only required fields are on the form, so a value kept from an older draft is not sent unseen.
+      customFields: Object.fromEntries(
+        Object.entries(customFields).filter(([fieldId]) => options.fields.some((field) => field.id === fieldId && field.required)),
+      ),
     };
     if (!workspaceId || !key) {
       onCreate?.(draft);
@@ -227,20 +202,16 @@ function CreateIssueDialog({
         title: draft.title,
         type,
         priority,
-        status: status || defaultStatus,
-        startDate: startDate || null,
+        status: defaultStatus,
         dueDate: dueDate || null,
-        releaseId: releaseId || null,
-        componentId: componentId || null,
-        ...(watcherIds.length > 0 ? { watcherIds } : {}),
+        // Left out when empty so a template's description can apply.
+        ...(draft.description ? { description: draft.description } : {}),
         assigneeId: draft.assigneeId,
         // Omit an unset sprint for children so the service can inherit the
         // parent's sprint; sending null explicitly would clear it.
         ...(draft.parentId && !draft.sprintId ? {} : { sprintId: draft.sprintId }),
         parentId: draft.parentId,
-        labelIds,
-        ...(estimate === null ? {} : { estimate }),
-        ...(Object.keys(customFields).length > 0 ? { customFields } : {}),
+        ...(draft.customFields && Object.keys(draft.customFields).length > 0 ? { customFields: draft.customFields } : {}),
         ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
       });
       if (!result.ok) {
@@ -347,6 +318,8 @@ function CreateIssueDialog({
               title={title}
               onTitleChange={form.setTitle}
               summaryRef={summaryRef}
+              description={description}
+              onDescriptionChange={form.setDescription}
               errors={errors}
               onSubmitEnter={() => void create()}
               priority={priority}
@@ -356,45 +329,13 @@ function CreateIssueDialog({
               onAssigneeChange={form.setAssigneeId}
               sprintId={sprintId}
               onSprintChange={form.setSprintId}
-              estimate={estimate}
-              onEstimateChange={form.setEstimate}
-              labelIds={labelIds}
-              onLabelIdsChange={form.setLabelIds}
+              dueDate={dueDate}
+              onDueDateChange={form.setDueDate}
               parentId={parentId}
               onParentChange={form.setParentId}
               disabled={busy}
               options={options}
-              status={status}
-              onStatusChange={form.setStatus}
-              statuses={options.statuses}
-              dueDate={dueDate}
-              onDueDateChange={form.setDueDate}
-              releaseId={releaseId}
-              onReleaseChange={form.setReleaseId}
-              releases={options.releases.map((release) => ({ key: release.id, name: release.name }))}
-              componentId={componentId}
-              onComponentChange={form.setComponentId}
-              components={options.components.map((component) => ({ key: component.id, name: component.name }))}
-              watcherIds={watcherIds}
-              onWatcherIdsChange={form.setWatcherIds}
-              watcherOptions={options.people}
             />
-
-            <div className="mt-3 grid max-w-xs gap-1.5">
-              <Label htmlFor={`${id}-start-date`}>{t("startDate")}</Label>
-              <Input
-                id={`${id}-start-date`}
-                type="date"
-                value={startDate}
-                aria-invalid={Boolean(startDate && dueDate && startDate > dueDate) || undefined}
-                onChange={(event) => setStartDate(event.target.value)}
-              />
-              {startDate && dueDate && startDate > dueDate ? (
-                <p role="alert" className="text-xs text-destructive">
-                  {t("startAfterDue")}
-                </p>
-              ) : null}
-            </div>
 
             {formError ? (
               <p role="alert" className="mt-3 text-xs text-destructive">

@@ -40,14 +40,14 @@ function NotificationSettingsMatrix({ rows = [], onChange, pendingKeys, classNam
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead className="pl-0">{t("matrixNotification")}</TableHead>
-          <TableHead className="w-20 text-center">{t("matrixInApp")}</TableHead>
-          <TableHead className="w-20 text-center">{t("matrixEmail")}</TableHead>
+          <TableHead className="w-14 text-center sm:w-20">{t("matrixInApp")}</TableHead>
+          <TableHead className="w-14 text-center sm:w-20">{t("matrixEmail")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {rows.map((row) => (
           <TableRow key={row.type} className="hover:bg-transparent">
-            <TableCell className="pl-0">
+            <TableCell className="py-1.5 pl-0 whitespace-normal">
               <span className="block font-medium">{row.label}</span>
               {row.description ? <span className="block text-xs text-muted-foreground">{row.description}</span> : null}
             </TableCell>

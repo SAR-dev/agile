@@ -52,9 +52,9 @@ function DefList({ children }: { children: React.ReactNode }) {
 
 function DefRow({ term, mono, children }: { term: string; mono?: boolean; children: React.ReactNode }) {
   return (
-    <div className="grid gap-1 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-6">
+    <div className="grid grid-cols-1 gap-1 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-6">
       <dt className={mono ? "font-mono text-xs font-semibold break-words" : "text-sm font-semibold"}>{term}</dt>
-      <dd className="flex flex-col gap-1 text-sm text-muted-foreground">{children}</dd>
+      <dd className="flex flex-col gap-1 text-sm break-words text-muted-foreground">{children}</dd>
     </div>
   );
 }
@@ -266,7 +266,7 @@ export async function DockerDocs({ signedIn }: { signedIn: boolean }) {
               title={t("sections.more")}
             >
               <Para>{t("more.intro")}</Para>
-              <ul className="grid gap-3 sm:grid-cols-3">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {GUIDES.map(({ id, href }) => (
                   <li key={id}>
                     <a

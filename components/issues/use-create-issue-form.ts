@@ -12,7 +12,6 @@ export function useCreateIssueForm({
   defaultType,
   defaultSprintId,
   defaultParentId,
-  defaultStatus,
   defaultTitle,
 }: {
   open?: boolean;
@@ -22,7 +21,6 @@ export function useCreateIssueForm({
   defaultType?: string;
   defaultSprintId?: string;
   defaultParentId?: string;
-  defaultStatus?: string;
   /** A title typed elsewhere (the inline composer) wins over the saved draft's title. */
   defaultTitle?: string;
 }) {
@@ -32,17 +30,11 @@ export function useCreateIssueForm({
   const [type, setType] = React.useState<string>(defaultType ?? "task");
   const [priority, setPriority] = React.useState<Priority>("medium");
   const [title, setTitle] = React.useState("");
+  const [description, setDescription] = React.useState("");
   const [assigneeId, setAssigneeId] = React.useState("");
   const [sprintId, setSprintId] = React.useState(defaultSprintId ?? "");
   const [parentId, setParentId] = React.useState("");
-  const [labelIds, setLabelIds] = React.useState<string[]>([]);
-  const [status, setStatus] = React.useState<string>(defaultStatus ?? "");
-  const [startDate, setStartDate] = React.useState("");
   const [dueDate, setDueDate] = React.useState("");
-  const [releaseId, setReleaseId] = React.useState("");
-  const [componentId, setComponentId] = React.useState("");
-  const [watcherIds, setWatcherIds] = React.useState<string[]>([]);
-  const [estimate, setEstimate] = React.useState<number | null>(null);
   const [customFields, setCustomFields] = React.useState<Record<string, unknown>>({});
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [formError, setFormError] = React.useState("");
@@ -54,25 +46,19 @@ export function useCreateIssueForm({
     if (!isOpen || !workspaceId || !key) return;
     const draft = readDraft(workspaceId, key);
     setTitle(defaultTitle || draft.title);
+    setDescription(draft.description);
     setType(defaultType ?? draft.type);
     setPriority(draft.priority);
     setAssigneeId(draft.assigneeId);
     setSprintId(defaultSprintId ?? draft.sprintId);
     setParentId(defaultParentId ?? draft.parentId);
-    setLabelIds(draft.labelIds);
-    setStatus(defaultStatus ?? draft.status);
-    setStartDate(draft.startDate);
     setDueDate(draft.dueDate);
-    setReleaseId(draft.releaseId);
-    setComponentId(draft.componentId);
-    setWatcherIds(draft.watcherIds);
-    setEstimate(draft.estimate);
     setCustomFields(draft.customFields ?? {});
     setErrors({});
     setFormError("");
   }, [isOpen, workspaceId, key]);
 
-  const hasContent = Boolean(title.trim());
+  const hasContent = Boolean(title.trim() || description.trim());
 
   // Write the draft shortly after each change too, so a reload with the dialog still
   // open does not lose it. An empty form is never written, and closing still saves.
@@ -81,63 +67,31 @@ export function useCreateIssueForm({
     const timer = window.setTimeout(() => {
       writeDraft(workspaceId, key, {
         title,
+        description,
         type,
         priority,
         assigneeId,
         sprintId,
         parentId,
-        labelIds,
-        estimate,
         customFields,
-        status,
-        startDate,
         dueDate,
-        releaseId,
-        componentId,
-        watcherIds,
       });
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [
-    isOpen,
-    workspaceId,
-    key,
-    hasContent,
-    title,
-    type,
-    priority,
-    assigneeId,
-    sprintId,
-    parentId,
-    labelIds,
-    estimate,
-    customFields,
-    status,
-    startDate,
-    dueDate,
-    releaseId,
-    componentId,
-    watcherIds,
-  ]);
+  }, [isOpen, workspaceId, key, hasContent, title, description, type, priority, assigneeId, sprintId, parentId, customFields, dueDate]);
 
   const changeOpen = (next: boolean) => {
     if (!next && !createdRef.current && workspaceId && key && hasContent) {
       writeDraft(workspaceId, key, {
         title,
+        description,
         type,
         priority,
         assigneeId,
         sprintId,
         parentId,
-        labelIds,
-        estimate,
         customFields,
-        status,
-        startDate,
         dueDate,
-        releaseId,
-        componentId,
-        watcherIds,
       });
     }
     if (!next) createdRef.current = false;
@@ -147,19 +101,13 @@ export function useCreateIssueForm({
 
   const reset = () => {
     setTitle("");
+    setDescription("");
     setErrors({});
     setFormError("");
-    setEstimate(null);
     setAssigneeId("");
     setSprintId(defaultSprintId ?? "");
     setParentId("");
-    setLabelIds([]);
-    setStatus(defaultStatus ?? "");
-    setStartDate("");
     setDueDate("");
-    setReleaseId("");
-    setComponentId("");
-    setWatcherIds([]);
     setType(defaultType ?? "task");
     setPriority("medium");
     setCustomFields({});
@@ -176,28 +124,16 @@ export function useCreateIssueForm({
     setPriority,
     title,
     setTitle,
+    description,
+    setDescription,
     assigneeId,
     setAssigneeId,
     sprintId,
     setSprintId,
     parentId,
     setParentId,
-    labelIds,
-    setLabelIds,
-    status,
-    setStatus,
-    startDate,
-    setStartDate,
     dueDate,
     setDueDate,
-    releaseId,
-    setReleaseId,
-    componentId,
-    setComponentId,
-    watcherIds,
-    setWatcherIds,
-    estimate,
-    setEstimate,
     customFields,
     setCustomFields,
     errors,

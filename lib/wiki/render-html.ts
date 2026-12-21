@@ -88,7 +88,7 @@ export type WikiRenderOptions = {
 };
 
 /** Anchor ids for the document's h1-h3, assigned here so TOC links and deep links work before hydration. */
-function assignHeadingIds(doc: Document, root: Element): { id: string; title: string; level: number }[] {
+function assignHeadingIds(root: Element): { id: string; title: string; level: number }[] {
   const headings = [...root.querySelectorAll("h1, h2, h3")];
   const ids = headingIdsForTitles(headings.map((heading) => heading.textContent ?? ""));
   return headings.map((heading, index) => {
@@ -166,7 +166,7 @@ export function renderWikiHtml(contentJson: Record<string, unknown> | null, opti
   }
 
   // Heading ids come from the rendered text, exactly like the client outline does after hydration.
-  const headings = assignHeadingIds(doc, container);
+  const headings = assignHeadingIds(container);
   fillToc(doc, container, headings, tocLabel);
   if (childPages) fillChildPages(doc, container, childPages, childPagesLabel);
 

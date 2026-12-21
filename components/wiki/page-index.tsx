@@ -47,15 +47,15 @@ export async function PageIndex({ title, hint, workspaceSlug, base, result, loca
       <PageHeader title={title} meta={hint} />
 
       <div className="flex flex-wrap items-center gap-2">
-        <form action={base} className="flex items-center gap-2">
-          <div className="relative">
+        <form action={base} className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               name="q"
               defaultValue={result.q}
               placeholder={t("searchPages")}
               aria-label={t("searchPages")}
-              className="h-8 w-64 pl-7"
+              className="h-8 w-full pl-7 sm:w-64"
             />
           </div>
           {result.sort !== "updated" ? <input type="hidden" name="sort" value={result.sort} /> : null}

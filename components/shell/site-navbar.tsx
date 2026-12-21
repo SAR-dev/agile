@@ -45,7 +45,7 @@ export function SiteNavbar({
   const tn = useTranslations("nav");
   return (
     <header className="shrink-0 border-b border-border bg-background">
-      <div className="mx-auto flex h-14 w-full max-w-[1120px] items-center justify-between gap-4 px-5">
+      <div className="mx-auto flex h-14 w-full max-w-[1120px] items-center justify-between gap-2 px-5 sm:gap-4">
         <BrandLink />
         {brandOnly ? null : (
           <nav aria-label={t("nav.label")} className="flex items-center gap-1">

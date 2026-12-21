@@ -16,7 +16,6 @@ import {
   Megaphone,
   MonitorPlay,
   ScrollText,
-  Search,
   Settings,
   ShieldCheck,
   User,

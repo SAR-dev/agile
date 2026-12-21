@@ -8,7 +8,6 @@ import { EpicRow } from "@/components/board/epic-row";
 import { ScopeChangeList } from "@/components/board/scope-change-list";
 import { StartSprintDialog } from "@/components/board/start-sprint-dialog";
 import { BulkActionBar } from "@/components/issues/bulk-action-bar";
-import { CreateIssueExtraFields } from "@/components/issues/create-issue-fields";
 import { IssueCard } from "@/components/issues/issue-card";
 import { WatchButton } from "@/components/issues/watch-button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -35,9 +34,6 @@ export default function ExtensionsShowcase() {
   const te = useTranslations("enums");
   const [watchingPage, setWatchingPage] = React.useState(true);
   const [templateId, setTemplateId] = React.useState("t2");
-  const [extraStatus, setExtraStatus] = React.useState("todo");
-  const [extraDue, setExtraDue] = React.useState("2026-12-20");
-  const [extraWatchers, setExtraWatchers] = React.useState<string[]>(["ana"]);
 
   return (
     <Section title={t("showcase.extensions")} nav={t("showcase.extensionsNav")} group="misc">
@@ -181,36 +177,6 @@ export default function ExtensionsShowcase() {
           partialHistory
           defaultExpanded
         />
-
-        <div className="max-w-xl rounded-lg border border-border bg-card p-3">
-          <CreateIssueExtraFields
-            id="showcase-extra"
-            status={extraStatus}
-            onStatusChange={setExtraStatus}
-            statuses={[
-              { key: "todo", name: te("issueStatus.todo") },
-              { key: "in_progress", name: te("issueStatus.in_progress") },
-              { key: "done", name: te("issueStatus.done") },
-            ]}
-            dueDate={extraDue}
-            onDueDateChange={setExtraDue}
-            releaseId="rel-1"
-            onReleaseChange={() => undefined}
-            releases={[{ key: "rel-1", name: "v1.2" }]}
-            componentId="comp-1"
-            onComponentChange={() => undefined}
-            components={[{ key: "comp-1", name: "Auth" }]}
-            watcherIds={extraWatchers}
-            onWatcherIdsChange={setExtraWatchers}
-            watcherOptions={[
-              { id: "ana", name: "Ana Novak" },
-              { id: "rafi", name: "Rafi Sayed" },
-              { id: "kenji", name: "Kenji Tanaka" },
-              { id: "mira", name: "Mira Patel" },
-              { id: "jo", name: "Jo Lee" },
-            ]}
-          />
-        </div>
 
         <div className="grid gap-3 md:grid-cols-2">
           <NoAccessPage onRequestAccess={() => undefined} className="min-h-48" />

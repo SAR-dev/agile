@@ -73,10 +73,10 @@ describe("pageLink rendering", () => {
         }),
       },
     );
-    expect(html).toContain('href="/w/acme/wiki/ENG/' + PAGE + '"');
+    expect(html).toContain(`href="/w/acme/wiki/ENG/${PAGE}"`);
     expect(html).toContain("Engineering home");
     expect(html).toContain("Restricted page");
-    expect(html).not.toContain('href="/w/acme/wiki/ENG/' + OTHER + '"');
+    expect(html).not.toContain(`href="/w/acme/wiki/ENG/${OTHER}"`);
     expect(html).toContain("Page not found");
   });
 

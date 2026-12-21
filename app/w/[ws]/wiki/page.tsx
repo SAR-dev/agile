@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
-import { findUserById } from "@/lib/auth/user";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listMyDrafts, recentPages, starredSpaceIds } from "@/lib/wiki/read-model";
@@ -19,14 +18,12 @@ export default async function WikiHomePage({ params }: { params: Promise<{ ws: s
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const [spaces, recent, drafts, starredIds, user, nav, tw, tc, locale, starredPages] = await Promise.all([
+  const [spaces, recent, drafts, starredIds, nav, tc, locale, starredPages] = await Promise.all([
     listSpaces(ctx, workspace.id),
     recentPages(ctx, workspace.id, 12),
     listMyDrafts(ctx, workspace.id),
     starredSpaceIds(ctx, workspace.id),
-    findUserById(ctx.userId),
     getTranslations("nav"),
-    getTranslations("wiki"),
     getTranslations("common"),
     getLocale(),
     listStarredPages(ctx, workspace.id).catch(() => []),
@@ -71,7 +68,6 @@ export default async function WikiHomePage({ params }: { params: Promise<{ ws: s
         pages={pageItems}
         drafts={draftItems}
         starredPages={starredPages}
-        currentUserName={user?.name ?? tw("you")}
         isOwner={workspace.role === "owner"}
       />
     </>

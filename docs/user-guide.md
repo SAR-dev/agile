@@ -127,8 +127,10 @@ menu instead of search.
 ## Issues
 
 - **Create** from the top bar, a project page, the board's `+ Create`, or
-  `C`. Pick the project, type, summary and description. Press
-  `Ctrl/⌘+Enter` in the summary to create.
+  `C`. The form asks for project, type, summary, description (plain text),
+  assignee, priority, sprint and due date. It also asks for a parent for a
+  subtask, and for any required custom field. Set everything else on the issue
+  page. Press `Enter` in the summary, or `Ctrl/⌘+Enter` anywhere, to create.
 - **Quick create** sits under the issue list. Type a title and press `Enter`:
   the issue is created, the field stays ready for the next one, and a toast
   links to the new issue. The title is a single line that wraps (the field

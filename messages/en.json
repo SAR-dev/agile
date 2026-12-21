@@ -1151,6 +1151,7 @@
     "collapse": "Collapse {label}",
     "issueCount": "{count, plural, one {# issue} other {# issues}}",
     "points": "{count, plural, one {# pt} other {# pts}}",
+    "epicPoints": "{done}/{total} pts",
     "bulkActions": "Bulk actions",
     "selected": "{count, plural, one {# selected} other {# selected}}",
     "move": "Move",
@@ -4109,6 +4110,9 @@
     "optimizeFailed": "Could not optimize; original kept"
   },
   "sharedUi": {
+    "createFields": {
+      "status": "Status"
+    },
     "secret": {
       "title": "Secret created",
       "description": "Copy this secret now and store it somewhere safe.",
@@ -4367,13 +4371,6 @@
     },
     "partial": {
       "partialHistory": "Partial history"
-    },
-    "createFields": {
-      "status": "Status",
-      "dueDate": "Due date",
-      "release": "Release",
-      "component": "Component",
-      "watchers": "Watchers"
     },
     "noAccess": {
       "requestAccess": "Request access",

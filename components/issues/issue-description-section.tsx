@@ -128,10 +128,22 @@ export function IssueDescriptionSection({
           </div>
         ) : null}
         {/* Reading: double click the text to edit. The pencil above and the `E` shortcut are the keyboard routes. */}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the wrapper delegates edit interaction while its nested editor controls remain real controls */}
         <div
           className={cn(!editing && "-mx-2 touch-manipulation rounded-md px-2 py-1 transition-colors hover:bg-muted/40")}
           title={editing ? undefined : t("editDescriptionHint")}
           onDoubleClick={editing ? undefined : startEditingFromDoubleClick}
+          role={editing ? undefined : "button"}
+          tabIndex={editing ? undefined : 0}
+          onKeyDown={
+            editing
+              ? undefined
+              : (event) => {
+                  if (event.key !== "Enter" && event.key !== " ") return;
+                  event.preventDefault();
+                  onEdit();
+                }
+          }
         >
           <Suspense fallback={<Skeleton className="h-12 w-full rounded-md" />}>
             <DescriptionEditor

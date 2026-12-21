@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { TableContainer } from "@/components/ui/table-container";
 import { cn } from "@/lib/utils";
 
 /** Dense table: 32px rows, 11px uppercase-ish header, hairline row separators. */
@@ -11,9 +12,9 @@ function Table({
   containerClassName?: string;
 }) {
   return (
-    <div data-slot="table-container" className={cn("relative w-full overflow-x-auto", containerClassName)}>
+    <TableContainer className={containerClassName}>
       <table data-slot="table" className={cn("w-full caption-bottom border-collapse text-sm", className)} {...props} />
-    </div>
+    </TableContainer>
   );
 }
 
