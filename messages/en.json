@@ -679,7 +679,12 @@
     "chipBlocked": "Blocked",
     "chipKind": "Type: {name}",
     "chipProject": "Project: {name}",
-    "chipArchived": "Archived"
+    "chipArchived": "Archived",
+    "chipSprint": "Sprint: {name}",
+    "chipCategory": "Status: {name}",
+    "chipOverdue": "Overdue",
+    "chipFrom": "From: {date}",
+    "chipTo": "To: {date}"
   },
   "workspace": {
     "iconUseInitials": "Use initials",

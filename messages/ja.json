@@ -679,7 +679,12 @@
     "chipBlocked": "ブロック中",
     "chipKind": "種類: {name}",
     "chipProject": "プロジェクト: {name}",
-    "chipArchived": "アーカイブ済み"
+    "chipArchived": "アーカイブ済み",
+    "chipSprint": "スプリント: {name}",
+    "chipCategory": "ステータス: {name}",
+    "chipOverdue": "期限切れ",
+    "chipFrom": "開始: {date}",
+    "chipTo": "終了: {date}"
   },
   "workspace": {
     "iconUseInitials": "イニシャルを使う",
