@@ -50,17 +50,21 @@ export function Rail({
       className={cn(
         "relative flex size-[34px] items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 [&_svg]:size-4",
         item.active && "bg-card text-primary shadow-sm",
+        "pointer-coarse:h-12 pointer-coarse:w-16 pointer-coarse:flex-col pointer-coarse:gap-0.5",
       )}
     >
       <NavProgress />
       <item.icon aria-hidden="true" strokeWidth={1.5} />
+      <span aria-hidden="true" className="hidden w-full truncate text-center text-[10px] pointer-coarse:block">
+        {item.label}
+      </span>
       {item.dot ? <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-priority-high ring-2 ring-rail" /> : null}
     </Link>
   );
   return (
     <nav
       aria-label={t("areas")}
-      className="flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5"
+      className="flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 overflow-y-auto pointer-coarse:w-[68px] border-r border-border bg-rail py-2.5"
     >
       <Link href={workspaceHref} aria-label={workspaceName} title={workspaceName} className="mb-2.5 rounded-lg">
         <WorkspaceIcon workspaceId={workspaceId} initials={workspaceInitials} iconKey={workspaceIconKey} />
@@ -107,6 +111,7 @@ export function Sidebar({
         aria-current={item.active ? "page" : undefined}
         className={cn(
           "flex h-[30px] items-center gap-2 rounded-md px-2.5 text-sm transition-colors hover:bg-accent max-xl:size-8 max-xl:justify-center max-xl:gap-0 max-xl:px-0",
+          "pointer-coarse:max-xl:h-12 pointer-coarse:max-xl:w-16 pointer-coarse:max-xl:shrink-0 pointer-coarse:max-xl:flex-col",
           item.active && "bg-primary-subtle font-semibold text-primary-strong hover:bg-primary-subtle",
         )}
       >
@@ -116,7 +121,9 @@ export function Sidebar({
         ) : Icon ? (
           <Icon aria-hidden="true" className="size-4 shrink-0" />
         ) : null}
-        <span className="truncate max-xl:sr-only">{item.label}</span>
+        <span className="truncate max-xl:sr-only pointer-coarse:max-xl:not-sr-only pointer-coarse:max-xl:w-full pointer-coarse:max-xl:truncate pointer-coarse:max-xl:text-center pointer-coarse:max-xl:text-[10px]">
+          {item.label}
+        </span>
         {item.badge ? (
           <span className="ml-auto rounded-full bg-primary-subtle px-1.5 text-[10px] font-semibold text-primary-strong max-xl:hidden">
             {item.badge}
@@ -130,7 +137,7 @@ export function Sidebar({
   return (
     <aside
       aria-label={title}
-      className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 xl:w-[220px] xl:items-stretch xl:px-2.5"
+      className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 pointer-coarse:max-xl:w-[68px] xl:w-[220px] xl:items-stretch xl:px-2.5"
     >
       {titleKey ? (
         // Project header: static, same row metrics as the nav items below. Not a link, not a button.

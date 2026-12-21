@@ -293,7 +293,7 @@ function CommentComposer({
         // Visible only where the page listens for M (the hook marks its scope) and there is room for it.
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-3 hidden items-center gap-1 text-xs text-muted-foreground sm:[[data-composer-shortcut]_&]:flex"
+          className="pointer-events-none absolute inset-y-0 right-3 hidden items-center gap-1 text-xs text-muted-foreground sm:[[data-composer-shortcut]_&]:flex pointer-coarse:!hidden"
         >
           {t.rich("commentShortcutHint", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}
         </span>

@@ -35,7 +35,7 @@
     "components/issues/diagram-editor-frame.tsx": 324,
     "components/issues/filter-bar.tsx": 392,
     "components/issues/issue-fields.tsx": 435,
-    "components/issues/issue-view.tsx": 353,
+    "components/issues/issue-view.tsx": 345,
     "components/issues/lightbox.tsx": 345,
     "components/marketing/feature-graphics.tsx": 459,
     "components/marketing/highlights.tsx": 386,

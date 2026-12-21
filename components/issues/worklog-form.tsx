@@ -69,10 +69,9 @@ export function WorklogForm({
           <Input
             ref={minutesRef}
             id={minutesId}
-            type="number"
-            min={1}
-            max={60000}
-            inputMode="numeric"
+            type="text"
+            placeholder={t("worklogMinutesPlaceholder")}
+            autoComplete="off"
             disabled={busy}
             aria-invalid={minutesError ? true : undefined}
             aria-describedby={minutesError ? errorId : undefined}

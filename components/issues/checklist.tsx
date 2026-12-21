@@ -30,11 +30,25 @@ type ChecklistProps = {
   disabled?: boolean;
   /** Focus the add field when this turns true (the person just opened the empty section). */
   focusAdd?: boolean;
+  /** Drops the title and card frame when a surrounding section already provides them. */
+  embedded?: boolean;
   className?: string;
 };
 
 /** Structured checklist items (acceptance criteria / definition of done), distinct from subtasks (Wave 0). */
-function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMove, disabled, focusAdd, className }: ChecklistProps) {
+function Checklist({
+  title,
+  items = [],
+  onToggle,
+  onAdd,
+  onEdit,
+  onRemove,
+  onMove,
+  disabled,
+  focusAdd,
+  embedded,
+  className,
+}: ChecklistProps) {
   const t = useTranslations("sharedUi.checklist");
   const [draft, setDraft] = React.useState("");
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -75,11 +89,13 @@ function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMov
   };
 
   return (
-    <div data-slot="checklist" className={cn("flex flex-col gap-2 rounded-lg border border-border bg-card p-3", className)}>
-      <div className="flex items-center gap-2">
-        <span className="text-sm font-semibold">{title ?? t("title")}</span>
-        <span className="text-xs text-muted-foreground">{t("progress", { done: progress.done, total: progress.total })}</span>
-      </div>
+    <div data-slot="checklist" className={cn("flex flex-col gap-2", !embedded && "rounded-lg border border-border bg-card p-3", className)}>
+      {embedded ? null : (
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-semibold">{title ?? t("title")}</span>
+          <span className="text-xs text-muted-foreground">{t("progress", { done: progress.done, total: progress.total })}</span>
+        </div>
+      )}
 
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("empty")}</p>
@@ -168,14 +184,13 @@ function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMov
       )}
 
       {onAdd ? (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-2">
           <Input
             ref={addRef}
             aria-label={t("addPlaceholder")}
             placeholder={t("addPlaceholder")}
             value={draft}
             disabled={disabled || pending}
-            className="flex-1"
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
@@ -188,6 +203,7 @@ function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMov
             type="button"
             variant="secondary"
             size="sm"
+            className="self-end"
             disabled={disabled || pending || !draft.trim()}
             aria-busy={pending || undefined}
             onClick={() => void submitAdd()}

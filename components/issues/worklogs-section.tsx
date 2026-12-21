@@ -22,6 +22,7 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { formatDate, todayISO } from "@/lib/format/date";
 import { formatMinutes } from "@/lib/format/duration";
+import { parseDuration } from "@/lib/format/parse-duration";
 import type { WorklogView } from "@/lib/issues/worklogs";
 
 export { formatMinutes };
@@ -43,8 +44,11 @@ export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspace
 
   const submit = async () => {
     if (busy) return;
-    const parsed = Number.parseInt(minutes, 10);
-    if (!Number.isFinite(parsed) || parsed < 1) return;
+    const parsed = parseDuration(minutes);
+    if (parsed === null || parsed < 1) {
+      setMinutesError(t("worklogFormat"));
+      return;
+    }
     setBusy(true);
     try {
       const result = await addWorklogAction({ workspaceId, key: issueKey, minutes: parsed, startedOn, comment: comment.trim() });

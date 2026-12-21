@@ -1,9 +1,11 @@
 "use client";
 
+import { Paperclip } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { deleteAttachmentAction } from "@/app/actions/attachments";
+import { CollapsibleSection } from "@/components/disclosure/collapsible-section";
 import { SummaryList } from "@/components/disclosure/summary-list";
 import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } from "@/components/issues/attachments";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
@@ -158,5 +160,39 @@ export function IssueAttachmentsSection({
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/** The Attachments section header and body: count, upload state and the files. */
+export function IssueAttachmentsCollapsible({
+  attachments,
+  uploads,
+  viewerId,
+  canModerate,
+}: {
+  attachments: AttachmentView[];
+  uploads: UploadQueue;
+  viewerId: string;
+  canModerate: boolean;
+}) {
+  const t = useTranslations("issues");
+  const failed = uploads.items.filter((item) => item.status === "error").length;
+  return (
+    <CollapsibleSection
+      icon={Paperclip}
+      title={t("attachments")}
+      count={attachments.length}
+      meta={
+        failed > 0 ? (
+          <span className="text-destructive">{t("uploadsFailed", { count: failed })}</span>
+        ) : uploads.uploading ? (
+          t("uploadsPending")
+        ) : undefined
+      }
+      hasValues={attachments.length > 0 || uploads.items.length > 0}
+      openWhen={uploads.items.length > 0}
+    >
+      <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
+    </CollapsibleSection>
   );
 }

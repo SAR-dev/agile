@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { BLOCKED_EXTENSIONS } from "@/lib/attachments/limits";
 import type { AttachmentView } from "@/lib/attachments/types";
-import { startUpload, type UploadParent } from "@/lib/attachments/upload-client";
+import { startUpload, UPLOAD_UNREACHABLE, type UploadParent } from "@/lib/attachments/upload-client";
 import { formatBytes } from "@/lib/format/bytes";
 import { ABSOLUTE_MAX_FILE_SIZE_BYTES } from "@/lib/images/context";
 import { cn } from "@/lib/utils";
@@ -100,6 +100,11 @@ export function useUploadQueue(parent: UploadParent | null): UploadQueue {
     }
   };
 
+  const describe = (error: unknown) => {
+    if (!(error instanceof Error)) return t("uploadFailed");
+    return error.message === UPLOAD_UNREACHABLE ? t("unreachable") : error.message;
+  };
+
   const run = (localId: string) => {
     const item = itemsRef.current.find((entry) => entry.localId === localId);
     const parent = parentRef.current;
@@ -114,7 +119,7 @@ export function useUploadQueue(parent: UploadParent | null): UploadQueue {
     abortsRef.current.set(localId, handle.abort);
     handle.promise
       .then((attachment) => replace(localId, { status: "done", progress: 100, attachment, error: undefined }))
-      .catch((error: unknown) => replace(localId, { status: "error", error: error instanceof Error ? error.message : t("uploadFailed") }))
+      .catch((error: unknown) => replace(localId, { status: "error", error: describe(error) }))
       .finally(() => {
         abortsRef.current.delete(localId);
         activeRef.current -= 1;
@@ -222,7 +227,6 @@ export function UploadList({ items, onCancel, onRetry, onRemove, className }: Up
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-sm">{item.file.name}</span>
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{formatBytes(item.file.size)}</span>
               </div>
               {item.status === "uploading" ? (
                 <div className="flex items-center gap-2">
@@ -231,12 +235,13 @@ export function UploadList({ items, onCancel, onRetry, onRemove, className }: Up
                 </div>
               ) : null}
               {item.status === "error" ? (
-                <p role="alert" className="truncate text-xs text-destructive">
+                <p role="alert" className="text-xs break-words text-destructive">
                   {item.error}
                 </p>
               ) : null}
               {item.status === "done" ? <p className="text-xs text-muted-foreground">{t("uploaded")}</p> : null}
             </div>
+            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{formatBytes(item.file.size)}</span>
             {item.status === "uploading" || item.status === "queued" ? (
               <Button type="button" size="sm" variant="ghost" onClick={() => onCancel?.(item.localId)}>
                 {tc("cancel")}

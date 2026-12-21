@@ -143,15 +143,6 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
     { id: "meetings", label: t("meetings"), href: `${base}/meetings/calendar`, icon: Users, active: section === "meetings" },
     { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
     { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
-    {
-      id: "notifications",
-      label: t("notifications"),
-      href: `${base}/notifications`,
-      icon: Bell,
-      active: section === "notifications",
-      dot: unread,
-    },
-    { id: "search", label: t("search"), href: `${base}/search`, icon: Search, active: section === "search" },
     { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings" },
     workspaceSwitcher(t),
   ];

@@ -85,6 +85,7 @@ export function IssueChecklistSection({
   return (
     <section aria-label={tw("title")}>
       <Checklist
+        embedded
         items={items}
         disabled={!canEdit || busy}
         focusAdd={focusAdd && items.length === 0}

@@ -34,7 +34,7 @@ export default async function IssuePage({ params, searchParams }: Props) {
 
   return (
     <>
-      <ShellBreadcrumb items={data.breadcrumb} />
+      <ShellBreadcrumb items={[...data.breadcrumb.slice(0, -1), `${data.breadcrumb.at(-1)} · ${data.issue.title}`]} />
       <div className="p-5">
         <IssueView
           ws={data.ws}

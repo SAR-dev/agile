@@ -26,6 +26,8 @@ type IssueSearchProps = {
   disabled?: boolean;
   /** Rendered between the input and the result list (the link form's relation picker). */
   beforeResults?: React.ReactNode;
+  /** Show the results only while the search is in use; a picked issue stays visible. */
+  collapseResults?: boolean;
   maxHeightClassName?: string;
   className?: string;
 };
@@ -49,6 +51,7 @@ export function IssueSearch({
   autoFocus,
   disabled,
   beforeResults,
+  collapseResults = false,
   maxHeightClassName,
   className,
 }: IssueSearchProps) {
@@ -63,7 +66,16 @@ export function IssueSearch({
   });
   const filtered = exclude ? results.filter((issue) => !exclude(issue)) : results;
   // A selected issue stays reachable (and visibly selected) even when the query no longer matches it.
-  const visible = pin && !filtered.some((issue) => issue.id === pin.id) ? [pin, ...filtered] : filtered;
+  const [focused, setFocused] = React.useState(false);
+  const open = !collapseResults || focused || query.trim() !== "";
+  const matches = pin && !filtered.some((issue) => issue.id === pin.id) ? [pin, ...filtered] : filtered;
+  const visible = open ? matches : pin ? [pin] : [];
+  const pick = (issue: LinkableIssue) => {
+    onPick(issue);
+    if (!collapseResults) return;
+    setQuery("");
+    setFocused(false);
+  };
   const [activeIndex, setActiveIndex] = React.useState(0);
 
   // A new query starts at the top of its results. Picking an issue (which pins it) must not throw the cursor back.
@@ -93,21 +105,37 @@ export function IssueSearch({
     }
     if (event.key === "Enter" && active) {
       event.preventDefault();
-      onPick(active);
+      pick(active);
       return;
     }
     if (event.key === "Escape") onEscape?.();
   };
 
   return (
-    <div data-slot="issue-search" className={cn("flex min-w-0 flex-col gap-2", className)}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: the wrapper only keeps focus in the field; the input is the control
+    <div
+      data-slot="issue-search"
+      className={cn("flex min-w-0 flex-col gap-2", className)}
+      // Keeps focus in the field while a result is tapped, so the list does not fold before the click.
+      onMouseDown={(event) => {
+        if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
+    >
       <IssueSearchInput
         autoFocus={autoFocus}
         disabled={disabled}
         loading={loading}
         label={inputLabel ?? te("issueSearchPlaceholder")}
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onFocus={() => setFocused(true)}
+        onClick={() => setFocused(true)}
+        onChange={(event) => {
+          setFocused(true);
+          setQuery(event.target.value);
+        }}
         onClear={() => setQuery("")}
         onKeyDown={onKeyDown}
         role="combobox"
@@ -117,21 +145,23 @@ export function IssueSearch({
         aria-activedescendant={active ? optionId(active) : undefined}
       />
       {beforeResults}
-      <IssueSearchResults
-        id={listId}
-        query={query}
-        results={visible}
-        loading={loading}
-        settled={settled}
-        error={error}
-        onRetry={retry}
-        onPick={onPick}
-        activeIndex={current}
-        onActiveIndexChange={setActiveIndex}
-        selectedId={selectedId}
-        disabled={disabled}
-        maxHeightClassName={maxHeightClassName}
-      />
+      {open || pin ? (
+        <IssueSearchResults
+          id={listId}
+          query={query}
+          results={visible}
+          loading={loading}
+          settled={settled}
+          error={error}
+          onRetry={retry}
+          onPick={pick}
+          activeIndex={current}
+          onActiveIndexChange={setActiveIndex}
+          selectedId={selectedId}
+          disabled={disabled}
+          maxHeightClassName={maxHeightClassName}
+        />
+      ) : null}
       {visible.length > 0 ? (
         <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground max-sm:hidden pointer-coarse:hidden">
           <Kbd>↑</Kbd>
