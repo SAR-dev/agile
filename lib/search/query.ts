@@ -11,7 +11,7 @@
  * `category:` (todo|doing|done), `label:` (repeatable), `sprint:` (state or
  * name), `type:`, `release:`, `component:`, `parent:` (issue key or epic
  * title), `due:` (overdue|none|week|today|YYYY-MM-DD) and `field_<key>:` for
- * custom-field equality.
+ * custom-field equality, and `priority:` (highest … lowest).
  */
 
 export type ParsedFieldFilter = { key: string; value: string };
@@ -31,9 +31,13 @@ export type ParsedSearch = {
   parent?: string;
   /** Validated due spec: overdue | none | week | today | ISO date. */
   due?: string;
+  priority?: (typeof PRIORITIES)[number];
   fields: ParsedFieldFilter[];
+  /** Who `assignee:me` means; set when the filters are stored and re-run by others (baselines). */
+  meUserId?: string;
 };
 
+const PRIORITIES = ["highest", "high", "medium", "low", "lowest"] as const;
 const CATEGORIES = ["todo", "doing", "done"] as const;
 const DUE_SPECS = ["overdue", "none", "week", "today"] as const;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -104,6 +108,12 @@ export function parseSearchQuery(q: string): ParsedSearch {
       case "status":
         out.status = value.trim();
         break;
+      case "priority": {
+        const priority = value.trim().toLowerCase();
+        if ((PRIORITIES as readonly string[]).includes(priority)) out.priority = priority as ParsedSearch["priority"];
+        else asText();
+        break;
+      }
       case "category": {
         const category = value.trim().toLowerCase();
         if ((CATEGORIES as readonly string[]).includes(category)) out.category = category as ParsedSearch["category"];
@@ -140,6 +150,16 @@ export function parseSearchQuery(q: string): ParsedSearch {
   }
   out.text = words.join(" ").trim();
   return out;
+}
+
+/** Whether any token became a filter, so the query is more than plain text. */
+export function isStructuredQuery({ text: _text, meUserId: _me, labels, fields, ...filters }: ParsedSearch): boolean {
+  return labels.length > 0 || fields.length > 0 || Object.values(filters).some((value) => value !== undefined);
+}
+
+/** Whether the search box waits for Enter: a known key is being typed, even with no value yet. */
+export function waitsForEnter(q: string): boolean {
+  return /(^|\s)"?(key|assignee|status|category|label|sprint|type|release|component|parent|due|priority|field_\w+):/i.test(q);
 }
 
 /**

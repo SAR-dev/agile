@@ -49,11 +49,12 @@ All three share the server filter model in `lib/issues/page-filters.ts`
 
 | Section | Kind | Filter | Today | State |
 | --- | --- | --- | --- | --- |
-| Toolbar | Search | Free text (`q`) | Search input | URL |
-| Toolbar | Filter | Open, Mine, Watching, Blocked, High priority, Bugs | Chips | URL |
-| Toolbar | Filter | One chip per release | Chips | URL |
-| Toolbar | Filter | One chip per component | Chips | URL |
-| Toolbar | Filter | Every param in the model above (assignee, status, category, sprint, parent, label, priorities, due dates, custom fields) | Reachable only by URL / saved filter - no control | URL |
+| Toolbar | Search | Free text and JQL-lite (`q`) | Search input | URL |
+| Sheet | Toggle | Open, Mine, Watching, Blocked, High priority, Bugs | Toggles | URL |
+| Sheet | Filter | Assignee, Status, Type, Sprint, Release, Component | Single select | URL |
+| Sheet | Filter | Label (any of) | Multi-select | URL (`label`) |
+| Sheet | Filter | Due from / to | Date inputs | URL (`dueFrom`, `dueTo`) |
+| Toolbar | Filter | Category, parent, priorities, due before, no due date, custom fields | URL / saved filter only; removable chip | URL |
 | Toolbar | Sort | Updated, Created, Priority, Due date | Dropdown | URL (`sort`) |
 | Toolbar | Group | None, Status, Assignee, Epic, Release, Component | Dropdown | Client |
 | Toolbar | Columns | Key, Summary, Status, Assignee, Points, Labels, Checklist, Updated | Dropdown | Client (`cols`) |

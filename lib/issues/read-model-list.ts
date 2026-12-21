@@ -6,6 +6,7 @@ import { sprints as S } from "@/db/schema/sprints";
 import { statuses as ST } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, roleIn } from "@/lib/permissions/can";
+import { parsedConditions } from "@/lib/search/conditions";
 import { now } from "@/lib/time";
 import { typesByKey } from "@/lib/workspaces/issue-types";
 import { statusesByKey } from "@/lib/workspaces/statuses";
@@ -113,7 +114,8 @@ async function listConditions(
     if (textMatch) conditions.push(textMatch);
   }
   if (filters.before) conditions.push(sql`${I.rank} < ${filters.before}`);
-  return conditions;
+  const jql = filters.jql ? await parsedConditions(ctx, workspaceId, filters.jql) : [];
+  return [...conditions, ...jql];
 }
 
 export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: string, filters: IssueFilters = {}): Promise<IssueSummary[]> {

@@ -236,9 +236,11 @@ The app is available in English and Japanese.
 - **Issues list** is sortable and groupable (by status, assignee, epic,
   release or component); use **Columns** to hide fields and **Saved** for
   built-in filters (My open issues, Blocked, Bugs) or to save your current
-  filter to your account. **Filters** opens a sheet for open, mine, watching,
-  blocked, high priority and bugs, plus one release or component; a saved view
-  keeps the filters the sheet does not show — tick **Share with everyone** when saving to make it
+  filter to your account. **Filters** opens a sheet with quick toggles (open,
+  mine, watching, blocked, high priority, bugs) and fields for assignee, status,
+  type, sprint, labels (any of them), release, component and a due date range.
+  Each applied filter shows as a chip you can remove; **Clear all** removes them
+  all. A saved view keeps the filters the sheet does not show — tick **Share with everyone** when saving to make it
   visible to the whole workspace. To change several issues at once, tick the
   checkboxes at the start of their rows (or the box in the header to select the
   whole list); a bar appears where you can change their status or assignee in
@@ -502,7 +504,7 @@ access are never shown. The palette also offers jump actions for projects,
 spaces and boards.
 
 The query box also understands **JQL-lite** filters mixed with plain words:
-`key:ENG-42`, `assignee:me` (or a member's name), `status:done`,
+`key:ENG-42`, `assignee:me` (or a member's name), `status:done`, `priority:high`,
 `category:doing`, `label:urgent`, `sprint:active` (or a sprint name),
 `type:bug`, `release:` and `component:` by name, `parent:` by key or epic
 title, `due:overdue` (also `today`, `week`, `none` or a date), and
@@ -510,6 +512,20 @@ title, `due:overdue` (also `today`, `week`, `none` or a date), and
 `type:bug category:doing assignee:me login`. Words that are not recognized
 filters fall back to full-text search. Values with spaces can be quoted, like
 `label:"needs review"`.
+
+The search box on a project's **Issues list** understands the same filters; the
+**(?)** button beside it shows examples. Plain text filters as you type, and a
+query with `key:value` applies when you press Enter. It combines with the
+**Filters** sheet (both must match). Note that:
+
+- An unknown key or malformed value (`foo:bar`, `due:soon`) is searched as text;
+  a known key with a name that does not exist (`status:nope`) matches nothing.
+- Repeating `label:` requires all of those labels (the sheet matches any).
+- `ENG-42` alone is a text search that also finds `ENG-420`; `key:ENG-42` is exact.
+- `type:` needs the exact type key. Quotes do not turn a filter back into text.
+- In a baseline, `assignee:me` keeps meaning the person who created it.
+
+The Board and Backlog search boxes match text only.
 
 ## Notifications and settings
 

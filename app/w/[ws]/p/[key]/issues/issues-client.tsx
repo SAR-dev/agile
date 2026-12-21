@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { createBaselineAction, createIssueAction, listIssuesPageAction } from "@/app/actions/issues";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
@@ -22,13 +22,16 @@ import { ResultCount } from "@/components/ui/result-count";
 import { RowToneLegend } from "@/components/ui/row-tone";
 import { buildIssuesCsv, csvFilename, downloadCsv } from "@/lib/export/csv";
 import { todayISO } from "@/lib/format/date";
-import { activeChipsFromParams, applyIssueSheetParams, chipParams, chipsToParams, clearIssueSheetParams } from "@/lib/issues/filter-model";
+import { applyIssueSheetParams, chipParams, chipsToParams, clearIssueFilterParams } from "@/lib/issues/filter-model";
 import { type IssueSort, parseIssueSort } from "@/lib/issues/pagination";
 import { tonesPresent } from "@/lib/issues/row-tone";
 import type { IssueSummary } from "@/lib/issues/types";
+import { waitsForEnter } from "@/lib/search/query";
 import { formatIssueKey } from "@/lib/utils";
+import { type FilterSources, useIssueFilterChips } from "./issue-filter-chips";
 import { IssuesFilterSheet } from "./issues-filter-sheet";
 import { IssuesTable } from "./issues-table";
+import { SearchHelp } from "./search-help";
 import { useSavedFilters } from "./use-saved-filters";
 
 export type IssueRow = {
@@ -78,6 +81,8 @@ type Props = {
   /** Active server-side sort (A2b). */
   initialSort?: IssueSort;
   workspaceSlug: string;
+  /** Names for the filter sheet and chips, archived values included. */
+  filterSources: FilterSources;
   initialSelectedKey: string | null;
   people: IssuePerson[];
   sprints: SprintOption[];
@@ -131,6 +136,7 @@ export function IssuesContent({
   projectKey,
   initialSavedFilters,
   statuses,
+  filterSources,
   rows,
   totalIssues,
   initialNextCursor = null,
@@ -154,35 +160,47 @@ export function IssuesContent({
   const te = useTranslations("enums");
   const [query, setQuery] = useState(queryText);
   const queryTimer = useRef<number | undefined>(undefined);
-  useEffect(() => setQuery(queryText), [queryText]);
-  const active = activeChipsFromParams(filterParams);
+  // The URL holds the trimmed query; keep the box as typed when only the spacing differs.
+  useEffect(() => setQuery((typed) => (typed.trim() === queryText ? typed : queryText)), [queryText]);
 
   const { selected: selectedKey, openIssue: selectIssue, closeIssue } = useSelectedIssue(initialSelectedKey);
 
+  const [pending, startTransition] = useTransition();
   const replaceParams = (next: Record<string, string>) => {
     const params = new URLSearchParams(next);
     if (selectedKey) params.set("selected", selectedKey);
     const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    // The current rows stay on screen (marked busy) until the new ones arrive.
+    startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
   };
-  const toggleChip = (chip: string) => replaceParams(chipParams(filterParams, chip, !active.includes(chip)));
   const applyChips = (chips: string[], text: string) => {
+    window.clearTimeout(queryTimer.current);
+    setQuery(text);
     const next = chipsToParams(chips);
     if (text.trim()) next.q = text.trim();
+    replaceParams(next);
+  };
+  const applyQuery = (value: string) => {
+    window.clearTimeout(queryTimer.current);
+    const next = { ...filterParams };
+    if (value.trim()) next.q = value.trim();
+    else delete next.q;
     replaceParams(next);
   };
   const onQueryChange = (value: string) => {
     setQuery(value);
     window.clearTimeout(queryTimer.current);
-    queryTimer.current = window.setTimeout(() => {
-      const next = { ...filterParams };
-      if (value.trim()) next.q = value.trim();
-      else delete next.q;
-      replaceParams(next);
-    }, 350);
+    // A half-typed `status:` would empty the list, so structured queries apply on Enter.
+    if (!waitsForEnter(value)) queryTimer.current = window.setTimeout(() => applyQuery(value), 350);
   };
   const applySheet = (draft: Record<string, string>) => replaceParams(applyIssueSheetParams(filterParams, draft));
-  const clearFilters = () => replaceParams(clearIssueSheetParams(filterParams));
+  const clearFilters = () => replaceParams(clearIssueFilterParams(filterParams));
+  const clearSearchAndFilters = () => {
+    window.clearTimeout(queryTimer.current);
+    setQuery("");
+    const { q: _q, ...rest } = filterParams;
+    replaceParams(clearIssueFilterParams(rest));
+  };
   const [sortLabel, setSortLabel] = useState(SORT_LABELS[initialSort]);
   const serverSort: IssueSort = SORT_KEYS[sortLabel] ?? initialSort;
   const [extraRows, setExtraRows] = useState<IssueRow[]>([]);
@@ -215,6 +233,8 @@ export function IssuesContent({
     replaceParams(next);
   };
   const applyViewParams = (params: Record<string, string>) => {
+    window.clearTimeout(queryTimer.current);
+    setQuery(params.q ?? "");
     setGroupBy(params.group ?? "None");
     setHidden(params.cols ? params.cols.split(",").filter(Boolean) : []);
     setSortLabel(SORT_LABELS[parseIssueSort(params.sort)]);
@@ -274,24 +294,7 @@ export function IssuesContent({
     { id: "bugs", label: t("savedBugs") },
     { id: "watching", label: t("savedWatching") },
   ];
-  const chips: FilterChip[] = [
-    { id: "open", label: t("chipOpen"), active: active.includes("open") },
-    { id: "mine", label: t("chipMine"), active: active.includes("mine") },
-    { id: "watching", label: t("chipWatching"), active: active.includes("watching") },
-    { id: "blocked", label: t("chipBlocked"), active: active.includes("blocked") },
-    { id: "high", label: t("chipHigh"), active: active.includes("high") },
-    { id: "bug", label: t("chipBugs"), active: active.includes("bug") },
-    ...releases.map((release) => ({
-      id: `release:${release.id}`,
-      label: release.name,
-      active: active.includes(`release:${release.id}`),
-    })),
-    ...components.map((component) => ({
-      id: `component:${component.id}`,
-      label: component.name,
-      active: active.includes(`component:${component.id}`),
-    })),
-  ];
+  const chips: FilterChip[] = useIssueFilterChips(filterParams, { ...filterSources, people, sprints, labels, components, fields });
   // Filtering, sorting and paging already happened server-side (A2b); grouping
   // stays client-side over the accumulated pages.
   const sorted = [...rows, ...extraRows.filter((extra) => !rows.some((row) => row.id === extra.id))];
@@ -397,10 +400,21 @@ export function IssuesContent({
       <FilterBar
         query={query}
         onQueryChange={onQueryChange}
+        onQuerySubmit={applyQuery}
+        searchPlaceholder={t("searchPlaceholder")}
+        searchHint={waitsForEnter(query) && query.trim() !== queryText ? t("pressEnter") : undefined}
+        searchHelp={<SearchHelp />}
         filters={chips}
-        onToggleFilter={toggleChip}
+        onToggleFilter={(chip) => replaceParams(chipParams(filterParams, chip, false))}
         onClearFilters={clearFilters}
-        filterSheet={<IssuesFilterSheet params={filterParams} releases={releases} components={components} onApply={applySheet} />}
+        filterSheet={
+          <IssuesFilterSheet
+            params={filterParams}
+            active={chips.map((chip) => ({ key: chip.id, label: chip.label }))}
+            sources={{ ...filterSources, people, sprints, labels, components, fields }}
+            onApply={applySheet}
+          />
+        }
         sort={sortLabel}
         onSortChange={handleSortChange}
         groupBy={groupBy}
@@ -435,40 +449,38 @@ export function IssuesContent({
         fields={fields}
         onClear={() => setSelected([])}
       />
-      {sorted.length === 0 ? (
-        <EmptyState
-          title={t("noMatch")}
-          action={
-            <Button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                replaceParams({});
-              }}
-            >
-              {t("clearFilters")}
-            </Button>
-          }
-        />
-      ) : (
-        <>
-          {presentTones.length > 0 ? <RowToneLegend tones={presentTones} className="px-1" /> : null}
-          <IssuesTable
-            groups={groups}
-            groupBy={groupBy}
-            colSpan={colSpan}
-            todayISO={today}
-            show={show}
-            selected={selected}
-            sortedIds={sorted.map((issue) => issue.id)}
-            onToggleSelectAll={(checked) => setSelected(checked ? sorted.map((issue) => issue.id) : [])}
-            onToggleSelect={(id, checked) => setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))}
-            workspaceSlug={workspaceSlug}
-            selectedKey={selectedKey}
-            onOpen={openIssue}
+      <div className="flex flex-col gap-3" aria-busy={pending || undefined}>
+        {sorted.length === 0 ? (
+          <EmptyState
+            title={t("noMatch")}
+            action={
+              <Button type="button" onClick={clearSearchAndFilters}>
+                {t("clearFilters")}
+              </Button>
+            }
           />
-        </>
-      )}
+        ) : (
+          <>
+            {presentTones.length > 0 ? <RowToneLegend tones={presentTones} className="px-1" /> : null}
+            <IssuesTable
+              groups={groups}
+              groupBy={groupBy}
+              colSpan={colSpan}
+              todayISO={today}
+              show={show}
+              selected={selected}
+              sortedIds={sorted.map((issue) => issue.id)}
+              onToggleSelectAll={(checked) => setSelected(checked ? sorted.map((issue) => issue.id) : [])}
+              onToggleSelect={(id, checked) =>
+                setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))
+              }
+              workspaceSlug={workspaceSlug}
+              selectedKey={selectedKey}
+              onOpen={openIssue}
+            />
+          </>
+        )}
+      </div>
       {totalIssues !== undefined && sorted.length > 0 ? (
         <ResultCount
           shown={sorted.length}

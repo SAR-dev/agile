@@ -31,6 +31,13 @@ export type StoredFilter = SavedFilter & { params: Record<string, string>; share
 type FilterBarProps = {
   query?: string;
   onQueryChange?: (query: string) => void;
+  /** Enter in the search box. */
+  onQuerySubmit?: (query: string) => void;
+  searchPlaceholder?: string;
+  /** Shown below the search box. */
+  searchHint?: string;
+  /** Sits right of the search box. */
+  searchHelp?: React.ReactNode;
   filters?: FilterChip[];
   onToggleFilter?: (id: string) => void;
   /** Restore a whole filter state (full param record), used by saved filters. */
@@ -78,6 +85,7 @@ function useValue<T>(external: T | undefined, fallback: T) {
 /** Dense issue-list toolbar: search, filter chips, sort, group, columns, saved filters. */
 function FilterBar(props: FilterBarProps) {
   const t = useTranslations("issues");
+  const hintId = React.useId();
   const [query, setQuery] = useValue(props.query, "");
   const [sort, setSort] = useValue(props.sort, "Updated");
   const [groupBy, setGroupBy] = useValue(props.groupBy, "None");
@@ -186,21 +194,33 @@ function FilterBar(props: FilterBarProps) {
   return (
     <div data-slot="filter-bar" className={cn("flex flex-col gap-2", props.className)}>
       <div className="flex flex-wrap items-center gap-2">
-        <IssueSearchInput
-          label={t("searchIssues")}
-          placeholder={t("searchIssues")}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            props.onQueryChange?.(event.target.value);
-          }}
-          onClear={() => {
-            setQuery("");
-            props.onQueryChange?.("");
-          }}
-          className="min-w-48 flex-1 sm:max-w-72"
-          inputClassName="h-7 text-xs"
-        />
+        <div className="flex min-w-48 flex-1 flex-col gap-1 sm:max-w-72">
+          <IssueSearchInput
+            label={t("searchIssues")}
+            placeholder={props.searchPlaceholder ?? t("searchIssues")}
+            aria-describedby={props.searchHint ? hintId : undefined}
+            onKeyDown={(event) => {
+              // Enter also confirms an IME composition; that is not a search.
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) props.onQuerySubmit?.(query);
+            }}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              props.onQueryChange?.(event.target.value);
+            }}
+            onClear={() => {
+              setQuery("");
+              props.onQueryChange?.("");
+            }}
+            inputClassName="h-7 text-xs"
+          />
+          {props.searchHint ? (
+            <p id={hintId} role="status" className="text-xs text-muted-foreground">
+              {props.searchHint}
+            </p>
+          ) : null}
+        </div>
+        {props.searchHelp}
         {props.filterSheet}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <DropdownMenu>

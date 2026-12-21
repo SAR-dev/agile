@@ -22,6 +22,8 @@ type FilterSheetProps = {
   onApply: (values: FilterValues) => void;
   /** The fields, rendered from the draft. */
   children: (draft: FilterValues, set: (key: string, value: string) => void) => React.ReactNode;
+  /** Why the draft cannot be applied; shown under the fields and disables Apply. */
+  error?: (draft: FilterValues) => string | null;
   title?: string;
   description?: string;
   className?: string;
@@ -33,7 +35,7 @@ type FilterSheetProps = {
  * layout and draft state only - each page supplies its fields and writes its own
  * URL parameters, because the pages do not share one filter model.
  */
-export function FilterSheet({ active, initial, onApply, children, title, description, className }: FilterSheetProps) {
+export function FilterSheet({ active, initial, onApply, children, error, title, description, className }: FilterSheetProps) {
   const t = useTranslations("filters");
   const [open, setOpen] = React.useState(false);
   const [draft, setDraft] = React.useState<FilterValues>(initial);
@@ -53,10 +55,12 @@ export function FilterSheet({ active, initial, onApply, children, title, descrip
     [],
   );
 
+  const problem = error?.(draft) ?? null;
+
   return (
     <Sheet open={open} onOpenChange={changeOpen}>
       <SheetTrigger asChild>
-        <Button type="button" variant="secondary" size="sm" className={className}>
+        <Button type="button" variant="secondary" size="sm" className={className} data-filter-trigger>
           <SlidersHorizontal className="size-4" aria-hidden="true" /> {t("button")}
           {active.length > 0 ? (
             <>
@@ -78,6 +82,11 @@ export function FilterSheet({ active, initial, onApply, children, title, descrip
         </SheetHeader>
         <div data-slot="filter-sheet-body" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
           {children(draft, set)}
+          {problem ? (
+            <p role="alert" className="text-sm text-destructive">
+              {problem}
+            </p>
+          ) : null}
         </div>
         <SheetFooter>
           <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({})}>
@@ -86,6 +95,7 @@ export function FilterSheet({ active, initial, onApply, children, title, descrip
           <Button
             type="button"
             size="sm"
+            disabled={problem !== null}
             onClick={() => {
               onApply(draft);
               setOpen(false);
@@ -112,14 +122,30 @@ export function ActiveFilterChips({
   className?: string;
 }) {
   const t = useTranslations("filters");
+  const chips = React.useRef<HTMLDivElement>(null);
+  const removed = React.useRef<number | null>(null);
+  const keys = active.map((filter) => filter.key).join("|");
+  // Removal can be async (a URL change), so focus moves once the chips have changed.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `keys` is the trigger.
+  React.useEffect(() => {
+    if (removed.current === null) return;
+    const buttons = chips.current?.querySelectorAll<HTMLButtonElement>("button[data-chip]");
+    const next = buttons?.[Math.min(removed.current, buttons.length - 1)];
+    (next ?? document.querySelector<HTMLButtonElement>("[data-filter-trigger]"))?.focus();
+    removed.current = null;
+  }, [keys]);
   if (active.length === 0) return null;
   return (
-    <div data-slot="active-filter-chips" className={cn("flex flex-wrap items-center gap-1", className)}>
-      {active.map((filter) => (
+    <div ref={chips} data-slot="active-filter-chips" className={cn("flex flex-wrap items-center gap-1", className)}>
+      {active.map((filter, index) => (
         <button
           key={filter.key}
           type="button"
-          onClick={() => onRemove(filter.key)}
+          data-chip
+          onClick={() => {
+            removed.current = index;
+            onRemove(filter.key);
+          }}
           aria-label={t("remove", { name: filter.label })}
           className="inline-flex h-6 max-w-full items-center gap-1 rounded-full border border-primary/30 bg-primary-subtle px-2 text-xs text-primary-strong outline-none hover:bg-primary-subtle/70 focus-visible:ring-2 focus-visible:ring-ring/30"
         >

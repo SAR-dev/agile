@@ -20,10 +20,21 @@ interface MultiSelectProps {
   searchPlaceholder?: string;
   emptyMessage?: string;
   className?: string;
+  /** Names the trigger after its field label. */
+  ariaLabel?: string;
 }
 
 /** Searchable multi-select. Chips sit beside the trigger so every control is a real button. */
-function MultiSelect({ options, values, onValuesChange, placeholder, searchPlaceholder, emptyMessage, className }: MultiSelectProps) {
+function MultiSelect({
+  options,
+  values,
+  onValuesChange,
+  placeholder,
+  searchPlaceholder,
+  emptyMessage,
+  className,
+  ariaLabel,
+}: MultiSelectProps) {
   const t = useTranslations("common");
   const [open, setOpen] = useState(false);
   const selected = values.map((value) => options.find((option) => option.value === value)).filter((option) => option !== undefined);
@@ -58,7 +69,7 @@ function MultiSelect({ options, values, onValuesChange, placeholder, searchPlace
           <button
             type="button"
             data-slot="multi-select-trigger"
-            aria-label={selected.length === 0 ? placeholderText : `${placeholderText}: ${t("addPlaceholder")}`}
+            aria-label={ariaLabel ?? (selected.length === 0 ? placeholderText : `${placeholderText}: ${t("addPlaceholder")}`)}
             className={cn(
               "flex h-7 min-w-24 flex-1 items-center justify-between gap-1 rounded-md px-1.5 text-sm outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/40",
               selected.length === 0 && "text-muted-foreground",

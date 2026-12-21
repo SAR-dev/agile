@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activeChipsFromParams, chipParams, matchesClientFilters } from "@/lib/issues/filter-model";
-import { coerceFieldValue, parseSearchQuery } from "@/lib/search/query";
+import { coerceFieldValue, isStructuredQuery, parseSearchQuery, waitsForEnter } from "@/lib/search/query";
 
 describe("parseSearchQuery", () => {
   it("parses the documented JQL-lite example", () => {
@@ -55,6 +55,20 @@ describe("coerceFieldValue", () => {
     expect(coerceFieldValue("date", "15/01/2027")).toEqual({ ok: false });
     expect(coerceFieldValue("text", " hello ")).toEqual({ ok: true, value: "hello" });
     expect(coerceFieldValue("select", "High")).toEqual({ ok: true, value: "High" });
+  });
+});
+
+describe("priority and structured queries", () => {
+  it("parses priority and leaves unknown values as text", () => {
+    expect(parseSearchQuery("priority:HIGH").priority).toBe("high");
+    expect(parseSearchQuery("priority:urgent").text).toBe("priority:urgent");
+  });
+
+  it("tells filters from plain text", () => {
+    expect(isStructuredQuery(parseSearchQuery('"two words" foo:bar'))).toBe(false);
+    expect(isStructuredQuery(parseSearchQuery("label:api"))).toBe(true);
+    expect(waitsForEnter("status:")).toBe(true);
+    expect(waitsForEnter("foo:bar")).toBe(false);
   });
 });
 

@@ -125,7 +125,7 @@ export async function listIssuesPageAction(input: unknown): Promise<ActionResult
     const data = issuesPageSchema.parse(input);
     const ctx = await requireCtx();
     const project = await projectService.getScoped(ctx, data.workspaceId, data.projectKey);
-    const { filters } = await buildPageFilters(ctx, data.workspaceId, project.key, data.params);
+    const { filters } = await buildPageFilters(ctx, data.workspaceId, project.key, data.params, { jql: true });
     const sort = parseIssueSort(data.sort ?? data.params.sort);
     const pageFilters = { ...filters, sort, cursor: data.cursor ?? undefined, limit: 50 };
     const [page, total] = await Promise.all([
@@ -425,7 +425,7 @@ export async function createBaselineAction(input: unknown): Promise<ActionResult
     const data = createBaselineSchema.parse(input);
     const ctx = await requireCtx();
     const project = await projectService.getScoped(ctx, data.workspaceId, data.projectKey);
-    const { filters } = await buildPageFilters(ctx, data.workspaceId, project.key, data.params);
+    const { filters } = await buildPageFilters(ctx, data.workspaceId, project.key, data.params, { jql: true });
     const created = await createBaseline(ctx, data.workspaceId, project.key, data.name, filters);
     refreshWorkspacePages();
     return created;

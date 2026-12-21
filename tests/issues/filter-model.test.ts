@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { applyIssueSheetParams, clearIssueSheetParams } from "@/lib/issues/filter-model";
+import {
+  activeChipsFromParams,
+  applyIssueSheetParams,
+  chipParams,
+  clearIssueFilterParams,
+  isIssueToggleOn,
+  issueSheetDraft,
+} from "@/lib/issues/filter-model";
 
 describe("applyIssueSheetParams", () => {
   it("turns on and off only the chips the sheet owns", () => {
@@ -13,8 +20,8 @@ describe("applyIssueSheetParams", () => {
     });
   });
 
-  it("keeps an assignee that is not the sheet's own", () => {
-    expect(applyIssueSheetParams({ assignee: "user-1" }, {})).toEqual({ assignee: "user-1" });
+  it("drops an assignee the draft unset", () => {
+    expect(applyIssueSheetParams({ assignee: "user-1" }, {})).toEqual({});
   });
 
   it("drops the me assignee when mine is turned off", () => {
@@ -29,8 +36,8 @@ describe("applyIssueSheetParams", () => {
   });
 });
 
-describe("clearIssueSheetParams", () => {
-  it("clears the sheet's chips but keeps search, sort, group and other filters", () => {
+describe("clearIssueFilterParams", () => {
+  it("clears every chip, URL-only ones included, but keeps search, sort and group", () => {
     const params = {
       q: "login",
       sort: "created",
@@ -41,6 +48,45 @@ describe("clearIssueSheetParams", () => {
       priorities: "high,highest",
       release: "r1",
     };
-    expect(clearIssueSheetParams(params)).toEqual({ q: "login", sort: "created", group: "Status", cf_x: "y" });
+    expect(clearIssueFilterParams(params)).toEqual({ q: "login", sort: "created", group: "Status" });
+  });
+});
+
+describe("priorities the high toggle does not own", () => {
+  it("survives apply and turning the high chip off", () => {
+    const params = { priorities: "low" };
+    expect(applyIssueSheetParams(params, issueSheetDraft(params))).toEqual(params);
+    expect(applyIssueSheetParams(params, {})).toEqual(params);
+    expect(clearIssueFilterParams(params)).toEqual({});
+    expect(chipParams(params, "high", false)).toEqual(params);
+  });
+
+  it("keeps a wider list that includes high", () => {
+    const params = { priorities: "high,low" };
+    expect(applyIssueSheetParams(params, issueSheetDraft(params))).toEqual(params);
+    expect(chipParams(params, "high", true)).toEqual(params);
+    expect(clearIssueFilterParams(params)).toEqual({});
+  });
+
+  it("does not read highest alone as the high toggle", () => {
+    expect(activeChipsFromParams({ priorities: "highest" })).toEqual(["priorities:highest"]);
+  });
+});
+
+describe("toggle and field pairs", () => {
+  it("reads mine and bugs from the assignee and type draft values", () => {
+    const draft = issueSheetDraft({ assignee: "me", type: "bug", sort: "created" });
+    expect(draft).toEqual({ assignee: "me", type: "bug" });
+    expect(isIssueToggleOn(draft, "mine")).toBe(true);
+    expect(isIssueToggleOn(draft, "bug")).toBe(true);
+    expect(isIssueToggleOn({ assignee: "user-1", type: "task" }, "mine")).toBe(false);
+  });
+});
+
+describe("one chip per filter", () => {
+  it("gives each label and URL-only param its own removable chip", () => {
+    const params = { assignee: "me", label: "a,b", category: "todo", cf_x: "y" };
+    expect(activeChipsFromParams(params)).toEqual(["mine", "label:a", "label:b", "category:todo", "cf_x:y"]);
+    expect(chipParams(params, "label:a", false)).toEqual({ ...params, label: "b" });
   });
 });

@@ -1,104 +1,135 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { FilterField, FilterSheet, type FilterValues } from "@/components/ui/filter-sheet";
+import { type ActiveFilter, FilterField, FilterSheet, type FilterValues } from "@/components/ui/filter-sheet";
+import { Input } from "@/components/ui/input";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle-group";
+import { ISSUE_SHEET_TOGGLES, isIssueToggleOn, issueSheetDraft } from "@/lib/issues/filter-model";
+import type { ArchivableOption, FilterOptionSources } from "./issue-filter-chips";
 
 /** Radix Select cannot use an empty string for "no choice". */
 const ANY = "__any";
 const CHIP = "h-7 px-2.5 text-xs";
+const SPRINT_ORDER = ["active", "planned", "completed"];
+
+type Option = { id: string; name: string };
+const byName = (a: Option, b: Option) => a.name.localeCompare(b.name);
 
 /**
- * The issue list's filter sheet, step 6: the chips the toolbar already had
- * (open, mine, watching, blocked, high priority, bugs, one release, one
- * component). Values merge into the page's params, so a saved view keeps the
- * filters this sheet does not show.
+ * The issue list's filter sheet: quick toggles, then one field per common filter. Values
+ * merge into the page's params, so a saved view keeps the filters this sheet does not show.
  */
 export function IssuesFilterSheet({
   params,
-  releases,
-  components,
+  active,
+  sources,
   onApply,
 }: {
   params: Record<string, string>;
-  releases: { id: string; name: string }[];
-  components: { id: string; name: string }[];
+  /** The page's chips, so the button's count matches them. */
+  active: ActiveFilter[];
+  sources: FilterOptionSources;
   onApply: (draft: FilterValues) => void;
 }) {
   const t = useTranslations("issuesPage");
   const ti = useTranslations("issues");
+  const tf = useTranslations("filters");
 
-  const flags: [string, string][] = [
-    ["open", t("chipOpen")],
-    ["mine", t("chipMine")],
-    ["watching", t("chipWatching")],
-    ["blocked", t("chipBlocked")],
-    ["high", t("chipHigh")],
-    ["bug", t("chipBugs")],
+  /** Archived values are offered only while one is applied. */
+  const offered = (rows: ArchivableOption[], applied: string | undefined) => rows.filter((row) => !row.archived || row.id === applied);
+  const people = [...sources.people].sort(byName);
+  if (params.assignee && params.assignee !== "me" && !people.some((person) => person.id === params.assignee)) {
+    people.push({ id: params.assignee, name: tf("formerMember") });
+  }
+  const selects: { param: string; label: string; options: Option[] }[] = [
+    { param: "assignee", label: t("columnAssignee"), options: [{ id: "me", name: tf("me") }, ...people] },
+    { param: "status", label: t("columnStatus"), options: offered(sources.statuses, params.status) },
+    { param: "type", label: t("columnType"), options: offered(sources.types, params.type) },
+    {
+      param: "sprint",
+      label: t("columnSprint"),
+      options: [...sources.sprints].sort((a, b) => SPRINT_ORDER.indexOf(a.state ?? "") - SPRINT_ORDER.indexOf(b.state ?? "")),
+    },
+    { param: "release", label: ti("release"), options: offered(sources.releases, params.release) },
+    { param: "component", label: ti("component"), options: sources.components },
   ];
-  const activeKeys = [
-    ...(params.open === "1" ? ["open"] : []),
-    ...(params.assignee === "me" ? ["mine"] : []),
-    ...(params.watching === "1" ? ["watching"] : []),
-    ...(params.blocked === "1" ? ["blocked"] : []),
-    ...(params.priorities?.includes("high") ? ["high"] : []),
-    ...(params.type === "bug" ? ["bug"] : []),
-    ...(params.release ? [`release:${params.release}`] : []),
-    ...(params.component ? [`component:${params.component}`] : []),
-  ];
-  const initial: FilterValues = {
-    open: params.open === "1" ? "1" : "",
-    mine: params.assignee === "me" ? "1" : "",
-    watching: params.watching === "1" ? "1" : "",
-    blocked: params.blocked === "1" ? "1" : "",
-    high: params.priorities?.includes("high") ? "1" : "",
-    bug: params.type === "bug" ? "1" : "",
-    release: params.release ?? "",
-    component: params.component ?? "",
+  const labelOptions = [...sources.labels].sort(byName).map((label) => ({ value: label.id, label: label.name }));
+
+  const select = (param: string, draft: FilterValues, set: (key: string, value: string) => void) => {
+    const field = selects.find((item) => item.param === param);
+    if (!field || (field.options.length === 0 && !params[param])) return null;
+    const id = `issues-filter-${param}`;
+    return (
+      <FilterField id={id} label={field.label}>
+        <Select
+          value={field.options.some((option) => option.id === draft[param]) ? draft[param] : ANY}
+          onValueChange={(value) => set(param, value === ANY ? "" : value)}
+        >
+          <SelectTrigger id={id} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ANY}>{tf("any")}</SelectItem>
+            {field.options.map((option) => (
+              <SelectItem key={option.id} value={option.id}>
+                {option.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FilterField>
+    );
   };
 
   return (
-    <FilterSheet active={activeKeys.map((key) => ({ key, label: key }))} initial={initial} onApply={onApply}>
+    <FilterSheet
+      active={active}
+      initial={issueSheetDraft(params)}
+      onApply={onApply}
+      error={(draft) => (draft.dueFrom && draft.dueTo && draft.dueFrom > draft.dueTo ? tf("dueRange") : null)}
+    >
       {(draft, set) => (
         <>
           <div className="flex flex-wrap gap-2">
-            {flags.map(([key, label]) => (
-              <Toggle key={key} pressed={draft[key] === "1"} onPressedChange={(on) => set(key, on ? "1" : "")} className={CHIP}>
-                {label}
+            {ISSUE_SHEET_TOGGLES.map((toggle) => (
+              <Toggle
+                key={toggle.id}
+                pressed={isIssueToggleOn(draft, toggle.id)}
+                onPressedChange={(on) => set(toggle.param, on ? toggle.value : "")}
+                className={CHIP}
+              >
+                {t(toggle.labelKey)}
               </Toggle>
             ))}
           </div>
-          <FilterField id="issues-filter-release" label={ti("release")}>
-            <Select value={draft.release || ANY} onValueChange={(value) => set("release", value === ANY ? "" : value)}>
-              <SelectTrigger id="issues-filter-release" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ANY}>{ti("release")}</SelectItem>
-                {releases.map((release) => (
-                  <SelectItem key={release.id} value={release.id}>
-                    {release.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FilterField>
-          <FilterField id="issues-filter-component" label={ti("component")}>
-            <Select value={draft.component || ANY} onValueChange={(value) => set("component", value === ANY ? "" : value)}>
-              <SelectTrigger id="issues-filter-component" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ANY}>{ti("component")}</SelectItem>
-                {components.map((component) => (
-                  <SelectItem key={component.id} value={component.id}>
-                    {component.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FilterField>
+          {select("assignee", draft, set)}
+          {select("status", draft, set)}
+          {select("type", draft, set)}
+          {select("sprint", draft, set)}
+          {labelOptions.length > 0 || params.label ? (
+            <FilterField label={t("columnLabels")}>
+              <MultiSelect
+                ariaLabel={t("columnLabels")}
+                options={labelOptions}
+                values={draft.label?.split(",").filter(Boolean) ?? []}
+                onValuesChange={(values) => set("label", values.join(","))}
+              />
+            </FilterField>
+          ) : null}
+          {select("release", draft, set)}
+          {select("component", draft, set)}
+          {(["dueFrom", "dueTo"] as const).map((param) => (
+            <FilterField key={param} id={`issues-filter-${param}`} label={tf(param)}>
+              <Input
+                id={`issues-filter-${param}`}
+                type="date"
+                value={draft[param] ?? ""}
+                onChange={(event) => set(param, event.target.value)}
+              />
+            </FilterField>
+          ))}
         </>
       )}
     </FilterSheet>
