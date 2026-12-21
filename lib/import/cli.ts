@@ -273,7 +273,11 @@ export async function runImport(argv: string[]): Promise<number> {
   return outcome.failed > 0 ? 1 : 0;
 }
 
-if (process.argv[1]?.endsWith("lib/import/cli.ts")) {
+// Runs when invoked as the CLI itself: through tsx (lib/import/cli.ts) or through
+// the esbuild bundle (import.js) that `pnpm import:build` produces for callers who
+// cannot load the source under --conditions=react-server. Importing this module
+// from another script must not run it.
+if (process.argv[1]?.endsWith("lib/import/cli.ts") || process.argv[1]?.endsWith("/import.js")) {
   runImport(process.argv.slice(2))
     .then((code) => {
       process.exitCode = code;
