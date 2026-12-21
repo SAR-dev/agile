@@ -85,3 +85,29 @@ export function matchesClientFilters(issue: ClientIssueLike, model: ClientFilter
   if (model.blockedOnly && !issue.blocked) return false;
   return true;
 }
+
+/** The issue-list filter sheet's chips: the ones the toolbar has always offered (step 6). */
+export const ISSUE_SHEET_CHIPS = ["open", "mine", "watching", "blocked", "high", "bug"] as const;
+
+/**
+ * Applies a filter-sheet draft to a param record: only the chips the sheet owns change, so
+ * search, sort, group, custom fields and a saved view's other filters survive.
+ */
+export function applyIssueSheetParams(params: Record<string, string>, draft: Record<string, string>): Record<string, string> {
+  let next = { ...params };
+  for (const chip of ISSUE_SHEET_CHIPS) next = chipParams(next, chip, draft[chip] === "1");
+  if (next.release && next.release !== draft.release) next = chipParams(next, `release:${next.release}`, false);
+  if (draft.release) next = chipParams(next, `release:${draft.release}`, true);
+  if (next.component && next.component !== draft.component) next = chipParams(next, `component:${next.component}`, false);
+  if (draft.component) next = chipParams(next, `component:${draft.component}`, true);
+  return next;
+}
+
+/** Clears the chips the sheet owns; search, sort, group and view stay. */
+export function clearIssueSheetParams(params: Record<string, string>): Record<string, string> {
+  let next = { ...params };
+  for (const chip of ISSUE_SHEET_CHIPS) next = chipParams(next, chip, false);
+  if (next.release) next = chipParams(next, `release:${next.release}`, false);
+  if (next.component) next = chipParams(next, `component:${next.component}`, false);
+  return next;
+}

@@ -22,11 +22,12 @@ import { ResultCount } from "@/components/ui/result-count";
 import { RowToneLegend } from "@/components/ui/row-tone";
 import { buildIssuesCsv, csvFilename, downloadCsv } from "@/lib/export/csv";
 import { todayISO } from "@/lib/format/date";
-import { activeChipsFromParams, chipParams, chipsToParams } from "@/lib/issues/filter-model";
+import { activeChipsFromParams, applyIssueSheetParams, chipParams, chipsToParams, clearIssueSheetParams } from "@/lib/issues/filter-model";
 import { type IssueSort, parseIssueSort } from "@/lib/issues/pagination";
 import { tonesPresent } from "@/lib/issues/row-tone";
 import type { IssueSummary } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
+import { IssuesFilterSheet } from "./issues-filter-sheet";
 import { IssuesTable } from "./issues-table";
 import { useSavedFilters } from "./use-saved-filters";
 
@@ -180,6 +181,8 @@ export function IssuesContent({
       replaceParams(next);
     }, 350);
   };
+  const applySheet = (draft: Record<string, string>) => replaceParams(applyIssueSheetParams(filterParams, draft));
+  const clearFilters = () => replaceParams(clearIssueSheetParams(filterParams));
   const [sortLabel, setSortLabel] = useState(SORT_LABELS[initialSort]);
   const serverSort: IssueSort = SORT_KEYS[sortLabel] ?? initialSort;
   const [extraRows, setExtraRows] = useState<IssueRow[]>([]);
@@ -396,6 +399,8 @@ export function IssuesContent({
         onQueryChange={onQueryChange}
         filters={chips}
         onToggleFilter={toggleChip}
+        onClearFilters={clearFilters}
+        filterSheet={<IssuesFilterSheet params={filterParams} releases={releases} components={components} onApply={applySheet} />}
         sort={sortLabel}
         onSortChange={handleSortChange}
         groupBy={groupBy}

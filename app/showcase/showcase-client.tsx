@@ -19,6 +19,7 @@ import {
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { FilterField, FilterSheet } from "@/components/ui/filter-sheet";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { IssueKey } from "@/components/ui/issue-meta";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -64,6 +66,7 @@ const WikiShowcase = dynamic(() => import("./wiki-demos"), { ssr: false, loading
 export function Showcase({ signedIn }: { signedIn: boolean }) {
   const t = useTranslations("showcase");
   const tg = useTranslations("showcase.generic");
+  const ti = useTranslations("issues");
   return (
     <>
       <SiteNavbar languageSwitcher={!signedIn} />
@@ -150,6 +153,21 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+            <FilterSheet
+              active={[{ key: "assignee", label: ti("assignee") }]}
+              initial={{ assignee: "demo" }}
+              onApply={(values) => toast.success(Object.keys(values).join(", ") || "-")}
+            >
+              {(draft, set) => (
+                <FilterField id="showcase-filter-assignee" label={ti("assignee")}>
+                  <Input
+                    id="showcase-filter-assignee"
+                    value={draft.assignee ?? ""}
+                    onChange={(event) => set("assignee", event.target.value)}
+                  />
+                </FilterField>
+              )}
+            </FilterSheet>
             <Sheet>
               <SheetTrigger asChild>
                 <Button variant="secondary">{t("issuePanelSheet")}</Button>

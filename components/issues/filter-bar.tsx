@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownUp, Bookmark, Columns3, Rows3, Share2, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowDownUp, Bookmark, Columns3, Rows3, Share2, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -17,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ActiveFilterChips } from "@/components/ui/filter-sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { chipsToParams } from "@/lib/issues/filter-model";
@@ -53,6 +54,10 @@ type FilterBarProps = {
   onToggleStoredShared?: (filter: StoredFilter, shared: boolean) => unknown;
   /** Delete an own saved filter. */
   onDeleteStored?: (filter: StoredFilter) => unknown;
+  /** The filter sheet for this list (its trigger and fields). Without it no Filters button renders. */
+  filterSheet?: React.ReactNode;
+  /** Clears every filter (the chips' Clear all). */
+  onClearFilters?: () => void;
   className?: string;
 };
 
@@ -179,165 +184,154 @@ function FilterBar(props: FilterBarProps) {
   };
 
   return (
-    <div data-slot="filter-bar" className={cn("flex flex-wrap items-center gap-2", props.className)}>
-      <IssueSearchInput
-        label={t("searchIssues")}
-        placeholder={t("searchIssues")}
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          props.onQueryChange?.(event.target.value);
-        }}
-        onClear={() => {
-          setQuery("");
-          props.onQueryChange?.("");
-        }}
-        className="min-w-48 flex-1 sm:max-w-72"
-        inputClassName="h-7 text-xs"
-      />
-      <Button type="button" variant="secondary" size="sm" aria-label={t("filterMoreFilters")}>
-        <SlidersHorizontal className="size-4" /> {t("filterFilters")}
-      </Button>
-      {filters.map((chip) => (
-        <button
-          key={chip.id}
-          type="button"
-          aria-pressed={chip.active}
-          onClick={() => props.onToggleFilter?.(chip.id)}
-          className={cn(
-            "h-7 rounded-full border px-2.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/30",
-            chip.active
-              ? "border-primary/30 bg-primary-subtle text-primary-strong"
-              : "border-border bg-card text-muted-foreground hover:bg-accent",
-          )}
-        >
-          {chip.label}
-        </button>
-      ))}
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="secondary" size="sm">
-              <ArrowDownUp className="size-4" /> {t("filterSort", { value: sortLabels[sort] ?? sort })}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>{t("filterSortBy")}</DropdownMenuLabel>
-            {SORTS.map((item) => (
-              <DropdownMenuItem
-                key={item}
-                onSelect={() => {
-                  setSort(item);
-                  props.onSortChange?.(item);
-                }}
-              >
-                {sortLabels[item] ?? item}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="secondary" size="sm">
-              <Rows3 className="size-4" /> {t("filterGroup", { value: groupLabels[groupBy] ?? groupBy })}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>{t("filterGroupBy")}</DropdownMenuLabel>
-            {GROUPS.map((item) => (
-              <DropdownMenuItem
-                key={item}
-                onSelect={() => {
-                  setGroupBy(item);
-                  props.onGroupByChange?.(item);
-                }}
-              >
-                {groupLabels[item] ?? item}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="secondary" size="sm">
-              <Columns3 className="size-4" /> {t("filterColumns")}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>{t("filterVisibleColumns")}</DropdownMenuLabel>
-            {columns.map((column) => (
-              <DropdownMenuCheckboxItem
-                key={column}
-                checked={!hidden.includes(column)}
-                onCheckedChange={() => {
-                  setHidden(hidden.includes(column) ? [...hidden, column] : hidden.filter((item) => item !== column));
-                  props.onToggleColumn?.(column);
-                }}
-              >
-                {columnLabels[column] ?? column}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <DropdownMenu open={savedMenuOpen} onOpenChange={setSavedMenuOpen}>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="secondary" size="sm">
-              <Bookmark className="size-4" /> {t("filterSaved")}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>{t("filterSavedFilters")}</DropdownMenuLabel>
-            {saved.length === 0 && stored.length === 0 ? <DropdownMenuItem disabled>{t("filterNoSaved")}</DropdownMenuItem> : null}
-            {saved.map((filter) => (
-              <DropdownMenuItem key={filter.id} onSelect={() => props.onApplySaved?.(filter.id)}>
-                {filter.label}
-              </DropdownMenuItem>
-            ))}
-            {stored.map((filter) => (
-              <div key={filter.id} className="flex items-center gap-1 px-2 py-1 text-sm">
-                <button
-                  type="button"
-                  className="min-w-0 flex-1 truncate rounded-md px-1 py-0.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
-                  onClick={() => applyStored(filter)}
+    <div data-slot="filter-bar" className={cn("flex flex-col gap-2", props.className)}>
+      <div className="flex flex-wrap items-center gap-2">
+        <IssueSearchInput
+          label={t("searchIssues")}
+          placeholder={t("searchIssues")}
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            props.onQueryChange?.(event.target.value);
+          }}
+          onClear={() => {
+            setQuery("");
+            props.onQueryChange?.("");
+          }}
+          className="min-w-48 flex-1 sm:max-w-72"
+          inputClassName="h-7 text-xs"
+        />
+        {props.filterSheet}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="secondary" size="sm">
+                <ArrowDownUp className="size-4" /> {t("filterSort", { value: sortLabels[sort] ?? sort })}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>{t("filterSortBy")}</DropdownMenuLabel>
+              {SORTS.map((item) => (
+                <DropdownMenuItem
+                  key={item}
+                  onSelect={() => {
+                    setSort(item);
+                    props.onSortChange?.(item);
+                  }}
                 >
+                  {sortLabels[item] ?? item}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="secondary" size="sm">
+                <Rows3 className="size-4" /> {t("filterGroup", { value: groupLabels[groupBy] ?? groupBy })}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>{t("filterGroupBy")}</DropdownMenuLabel>
+              {GROUPS.map((item) => (
+                <DropdownMenuItem
+                  key={item}
+                  onSelect={() => {
+                    setGroupBy(item);
+                    props.onGroupByChange?.(item);
+                  }}
+                >
+                  {groupLabels[item] ?? item}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="secondary" size="sm">
+                <Columns3 className="size-4" /> {t("filterColumns")}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>{t("filterVisibleColumns")}</DropdownMenuLabel>
+              {columns.map((column) => (
+                <DropdownMenuCheckboxItem
+                  key={column}
+                  checked={!hidden.includes(column)}
+                  onCheckedChange={() => {
+                    setHidden(hidden.includes(column) ? [...hidden, column] : hidden.filter((item) => item !== column));
+                    props.onToggleColumn?.(column);
+                  }}
+                >
+                  {columnLabels[column] ?? column}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu open={savedMenuOpen} onOpenChange={setSavedMenuOpen}>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="secondary" size="sm">
+                <Bookmark className="size-4" /> {t("filterSaved")}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>{t("filterSavedFilters")}</DropdownMenuLabel>
+              {saved.length === 0 && stored.length === 0 ? <DropdownMenuItem disabled>{t("filterNoSaved")}</DropdownMenuItem> : null}
+              {saved.map((filter) => (
+                <DropdownMenuItem key={filter.id} onSelect={() => props.onApplySaved?.(filter.id)}>
                   {filter.label}
-                  {filter.shared ? <span className="ml-1.5 text-xs text-muted-foreground">({t("filterShared")})</span> : null}
-                </button>
-                {filter.mine !== false ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={busyFilterIds.has(filter.id) || filter.id.startsWith("stored:")}
-                      aria-busy={busyFilterIds.has(filter.id) || undefined}
-                      aria-label={filter.shared ? t("filterUnshare") : t("filterShare")}
-                      title={filter.shared ? t("filterUnshare") : t("filterShare")}
-                      onClick={() => void runFilterAction(filter.id, () => props.onToggleStoredShared?.(filter, !filter.shared))}
-                    >
-                      <Share2 className="size-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={busyFilterIds.has(filter.id) || filter.id.startsWith("stored:")}
-                      aria-busy={busyFilterIds.has(filter.id) || undefined}
-                      aria-label={t("filterDeleteSaved")}
-                      title={t("filterDeleteSaved")}
-                      onClick={() => void runFilterAction(filter.id, () => props.onDeleteStored?.(filter))}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </>
-                ) : null}
-              </div>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setSaveOpen(true)}>{t("filterSaveCurrent")}</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                </DropdownMenuItem>
+              ))}
+              {stored.map((filter) => (
+                <div key={filter.id} className="flex items-center gap-1 px-2 py-1 text-sm">
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 truncate rounded-md px-1 py-0.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
+                    onClick={() => applyStored(filter)}
+                  >
+                    {filter.label}
+                    {filter.shared ? <span className="ml-1.5 text-xs text-muted-foreground">({t("filterShared")})</span> : null}
+                  </button>
+                  {filter.mine !== false ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={busyFilterIds.has(filter.id) || filter.id.startsWith("stored:")}
+                        aria-busy={busyFilterIds.has(filter.id) || undefined}
+                        aria-label={filter.shared ? t("filterUnshare") : t("filterShare")}
+                        title={filter.shared ? t("filterUnshare") : t("filterShare")}
+                        onClick={() => void runFilterAction(filter.id, () => props.onToggleStoredShared?.(filter, !filter.shared))}
+                      >
+                        <Share2 className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={busyFilterIds.has(filter.id) || filter.id.startsWith("stored:")}
+                        aria-busy={busyFilterIds.has(filter.id) || undefined}
+                        aria-label={t("filterDeleteSaved")}
+                        title={t("filterDeleteSaved")}
+                        onClick={() => void runFilterAction(filter.id, () => props.onDeleteStored?.(filter))}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setSaveOpen(true)}>{t("filterSaveCurrent")}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
+      <ActiveFilterChips
+        active={filters.filter((chip) => chip.active).map((chip) => ({ key: chip.id, label: chip.label }))}
+        onRemove={(key) => props.onToggleFilter?.(key)}
+        onClear={props.onClearFilters}
+      />
       <Dialog
         open={saveOpen}
         onOpenChange={(open) => {
