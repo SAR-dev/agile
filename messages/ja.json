@@ -676,7 +676,10 @@
     "chipLabel": "ラベル: {name}",
     "chipType": "種類: {name}",
     "chipMine": "自分の課題",
-    "chipBlocked": "ブロック中"
+    "chipBlocked": "ブロック中",
+    "chipKind": "種類: {name}",
+    "chipProject": "プロジェクト: {name}",
+    "chipArchived": "アーカイブ済み"
   },
   "workspace": {
     "iconUseInitials": "イニシャルを使う",

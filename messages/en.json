@@ -676,7 +676,10 @@
     "chipLabel": "Label: {name}",
     "chipType": "Type: {name}",
     "chipMine": "My issues",
-    "chipBlocked": "Blocked"
+    "chipBlocked": "Blocked",
+    "chipKind": "Type: {name}",
+    "chipProject": "Project: {name}",
+    "chipArchived": "Archived"
   },
   "workspace": {
     "iconUseInitials": "Use initials",
