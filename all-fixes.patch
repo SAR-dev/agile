@@ -1,0 +1,1378 @@
+From 24f515c49a1fe3eb3b06af25f69ef8089ad304ff Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 21 Dec 2026 07:15:42 +0000
+Subject: [PATCH] fix(ui): mobile layout fixes and shorter create issue dialog
+
+---
+ app/showcase/extensions-demos.tsx             |  34 ---
+ .../p/[key]/baselines/baselines-client.tsx    |   4 +-
+ app/w/[ws]/p/[key]/roadmap/page.tsx           |   6 +-
+ app/w/[ws]/wiki/wiki-home-client.tsx          |   2 +-
+ components/board/backlog-row.tsx              |   7 +-
+ components/board/epic-row.tsx                 |  10 +-
+ components/issues/create-issue-dialog.tsx     |  87 ++-----
+ components/issues/create-issue-draft.ts       |  32 +--
+ components/issues/create-issue-fields.tsx     | 219 +++++-------------
+ components/issues/use-create-issue-form.ts    |  82 +------
+ components/marketing/docker-docs.tsx          |   6 +-
+ components/marketing/highlights.tsx           |   2 +-
+ components/marketing/keyboard.tsx             |   2 +-
+ components/marketing/sections.tsx             |   6 +-
+ components/marketing/try-editor.tsx           |   2 +-
+ .../notification-settings-matrix.tsx          |   6 +-
+ components/projects/gantt/gantt-timeline.tsx  |   8 +-
+ components/shell/page-header.tsx              |   8 +-
+ components/shell/site-navbar.tsx              |   2 +-
+ components/system/language-switcher.tsx       |   2 +-
+ components/ui/table-container.tsx             |  48 ++++
+ components/ui/table.tsx                       |   5 +-
+ components/wiki/page-index.tsx                |   6 +-
+ docs/user-guide.md                            |   6 +-
+ e2e/create-issue-dialog.spec.ts               |   8 +-
+ messages/en.json                              |  11 +-
+ messages/ja.json                              |  11 +-
+ 27 files changed, 197 insertions(+), 425 deletions(-)
+ create mode 100644 components/ui/table-container.tsx
+
+diff --git a/app/showcase/extensions-demos.tsx b/app/showcase/extensions-demos.tsx
+index 03045bf0..abf7ad2d 100644
+--- a/app/showcase/extensions-demos.tsx
++++ b/app/showcase/extensions-demos.tsx
+@@ -8,7 +8,6 @@ import { EpicRow } from "@/components/board/epic-row";
+ import { ScopeChangeList } from "@/components/board/scope-change-list";
+ import { StartSprintDialog } from "@/components/board/start-sprint-dialog";
+ import { BulkActionBar } from "@/components/issues/bulk-action-bar";
+-import { CreateIssueExtraFields } from "@/components/issues/create-issue-fields";
+ import { IssueCard } from "@/components/issues/issue-card";
+ import { WatchButton } from "@/components/issues/watch-button";
+ import { NotificationBell } from "@/components/notifications/notification-bell";
+@@ -35,9 +34,6 @@ export default function ExtensionsShowcase() {
+   const te = useTranslations("enums");
+   const [watchingPage, setWatchingPage] = React.useState(true);
+   const [templateId, setTemplateId] = React.useState("t2");
+-  const [extraStatus, setExtraStatus] = React.useState("todo");
+-  const [extraDue, setExtraDue] = React.useState("2026-12-20");
+-  const [extraWatchers, setExtraWatchers] = React.useState<string[]>(["ana"]);
+ 
+   return (
+     <Section title={t("showcase.extensions")} nav={t("showcase.extensionsNav")} group="misc">
+@@ -182,36 +178,6 @@ export default function ExtensionsShowcase() {
+           defaultExpanded
+         />
+ 
+-        <div className="max-w-xl rounded-lg border border-border bg-card p-3">
+-          <CreateIssueExtraFields
+-            id="showcase-extra"
+-            status={extraStatus}
+-            onStatusChange={setExtraStatus}
+-            statuses={[
+-              { key: "todo", name: te("issueStatus.todo") },
+-              { key: "in_progress", name: te("issueStatus.in_progress") },
+-              { key: "done", name: te("issueStatus.done") },
+-            ]}
+-            dueDate={extraDue}
+-            onDueDateChange={setExtraDue}
+-            releaseId="rel-1"
+-            onReleaseChange={() => undefined}
+-            releases={[{ key: "rel-1", name: "v1.2" }]}
+-            componentId="comp-1"
+-            onComponentChange={() => undefined}
+-            components={[{ key: "comp-1", name: "Auth" }]}
+-            watcherIds={extraWatchers}
+-            onWatcherIdsChange={setExtraWatchers}
+-            watcherOptions={[
+-              { id: "ana", name: "Ana Novak" },
+-              { id: "rafi", name: "Rafi Sayed" },
+-              { id: "kenji", name: "Kenji Tanaka" },
+-              { id: "mira", name: "Mira Patel" },
+-              { id: "jo", name: "Jo Lee" },
+-            ]}
+-          />
+-        </div>
+-
+         <div className="grid gap-3 md:grid-cols-2">
+           <NoAccessPage onRequestAccess={() => undefined} className="min-h-48" />
+           <NoAccessPage requestPending onRequestAccess={() => undefined} className="min-h-48" />
+diff --git a/app/w/[ws]/p/[key]/baselines/baselines-client.tsx b/app/w/[ws]/p/[key]/baselines/baselines-client.tsx
+index 8d59c6cd..527ae09b 100644
+--- a/app/w/[ws]/p/[key]/baselines/baselines-client.tsx
++++ b/app/w/[ws]/p/[key]/baselines/baselines-client.tsx
+@@ -96,8 +96,8 @@ export function BaselinesClient({
+   return (
+     <div className="flex flex-col gap-4">
+       {baselines.length === 0 ? (
+-        <div className="flex flex-col items-center gap-1">
+-          <EmptyState title={t("noBaselines")} />
++        <div className="flex flex-col gap-2 text-center">
++          <EmptyState title={t("noBaselines")} className="px-4" />
+           <p className="text-sm text-muted-foreground">{t("noBaselinesHint")}</p>
+         </div>
+       ) : (
+diff --git a/app/w/[ws]/p/[key]/roadmap/page.tsx b/app/w/[ws]/p/[key]/roadmap/page.tsx
+index 67911277..a0523b27 100644
+--- a/app/w/[ws]/p/[key]/roadmap/page.tsx
++++ b/app/w/[ws]/p/[key]/roadmap/page.tsx
+@@ -107,9 +107,9 @@ export default async function RoadmapPage({ params }: Props) {
+               {epics.map((epic) => {
+                 const percent = epic.childTotal > 0 ? Math.round((epic.childDone / epic.childTotal) * 100) : 0;
+                 return (
+-                  <div key={epic.id} className="flex items-center gap-3 px-3 py-2">
++                  <div key={epic.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex-nowrap">
+                     <IssueKey projectKey={epic.projectKey} number={epic.number} />
+-                    <span className="min-w-0 flex-1 truncate text-sm">{epic.title}</span>
++                    <span className="min-w-0 flex-1 truncate text-sm max-sm:order-last max-sm:basis-full">{epic.title}</span>
+                     <div
+                       role="progressbar"
+                       aria-label={epic.title}
+@@ -120,7 +120,7 @@ export default async function RoadmapPage({ params }: Props) {
+                     >
+                       <div className="h-full rounded-full bg-status-done-bar" style={{ width: `${percent}%` }} />
+                     </div>
+-                    <span className="w-36 shrink-0 text-right text-xs text-muted-foreground">
++                    <span className="w-36 shrink-0 text-right max-sm:ml-auto text-xs text-muted-foreground">
+                       {t("childrenCount", { done: epic.childDone, total: epic.childTotal })}
+                     </span>
+                   </div>
+diff --git a/app/w/[ws]/wiki/wiki-home-client.tsx b/app/w/[ws]/wiki/wiki-home-client.tsx
+index 47cc610e..66eba4d4 100644
+--- a/app/w/[ws]/wiki/wiki-home-client.tsx
++++ b/app/w/[ws]/wiki/wiki-home-client.tsx
+@@ -154,7 +154,7 @@ export function WikiHomeClient({
+         )}
+       </section>
+ 
+-      <div className="grid gap-6 lg:grid-cols-2">
++      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+         <section className="flex min-w-0 flex-col gap-2">
+           <h2 className={SECTION_TITLE}>{t("starred")}</h2>
+           {starredSpaces.length || starredPages.length ? (
+diff --git a/components/board/backlog-row.tsx b/components/board/backlog-row.tsx
+index 141b01f6..fc91e8c2 100644
+--- a/components/board/backlog-row.tsx
++++ b/components/board/backlog-row.tsx
+@@ -65,7 +65,7 @@ function BacklogRow({
+       data-selected={selected || undefined}
+       style={{ transform: CSS.Transform.toString(transform), transition }}
+       className={cn(
+-        "flex h-8 items-center gap-2 border-b border-border/70 px-1 transition-colors hover:bg-accent/60 data-[selected]:bg-primary-subtle",
++        "flex min-h-8 flex-wrap items-center gap-x-2 border-b border-border/70 px-1 py-1 sm:h-8 sm:flex-nowrap sm:py-0 transition-colors hover:bg-accent/60 data-[selected]:bg-primary-subtle",
+         isDragging && "opacity-50",
+         className,
+       )}
+@@ -89,7 +89,7 @@ function BacklogRow({
+       {href ? (
+         <Link
+           href={href}
+-          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
++          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm max-sm:order-last max-sm:basis-full max-sm:pl-8 text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
+           onClick={(event) => {
+             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+             event.preventDefault();
+@@ -103,12 +103,13 @@ function BacklogRow({
+         <button
+           type="button"
+           onClick={(event) => onOpen?.(event.currentTarget)}
+-          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
++          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm max-sm:order-last max-sm:basis-full max-sm:pl-8 text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
+         >
+           <IssueKey projectKey={projectKey} number={number} />
+           <span className="min-w-0 truncate">{title}</span>
+         </button>
+       )}
++      <span aria-hidden="true" className="flex-1 sm:hidden" />
+       <StatusLozenge category={category} label={statusName} />
+       <PriorityIcon priority={priority} />
+       {points != null ? <span className="text-xs text-muted-foreground">{points}</span> : null}
+diff --git a/components/board/epic-row.tsx b/components/board/epic-row.tsx
+index f5f0d09d..e55eae6c 100644
+--- a/components/board/epic-row.tsx
++++ b/components/board/epic-row.tsx
+@@ -44,7 +44,7 @@ function EpicRow({
+ 
+   return (
+     <div data-slot="epic-row" className={cn("flex flex-col", className)}>
+-      <div className="flex h-8 items-center gap-2 px-1">
++      <div className="flex min-h-8 flex-wrap items-center gap-x-2 px-1 py-1 sm:h-8 sm:flex-nowrap sm:py-0">
+         <button
+           type="button"
+           aria-label={expanded ? t("collapse", { label: title }) : t("expand", { label: title })}
+@@ -56,7 +56,7 @@ function EpicRow({
+         </button>
+         <TypeDot type="epic" />
+         <IssueKey projectKey={projectKey} number={number} />
+-        <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
++        <span className="min-w-0 flex-1 truncate font-medium max-sm:order-last max-sm:basis-full max-sm:pl-8">{title}</span>
+         {partialHistory ? <Lozenge className="hidden shrink-0 sm:inline-flex">{tp("partialHistory")}</Lozenge> : null}
+         <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">
+           {t("issueCount", { count: issueCount ?? 0 })}
+@@ -71,10 +71,8 @@ function EpicRow({
+         >
+           <div className="h-full rounded-full bg-status-done-bar" style={{ width: `${percent}%` }} />
+         </div>
+-        <span className="w-9 shrink-0 text-right text-xs text-muted-foreground">{percent}%</span>
+-        <span className="w-14 shrink-0 text-right text-xs whitespace-nowrap text-muted-foreground">
+-          {t("points", { count: `${done}/${total}` })}
+-        </span>
++        <span className="w-9 shrink-0 text-right max-sm:ml-auto text-xs text-muted-foreground">{percent}%</span>
++        <span className="w-14 shrink-0 text-right text-xs whitespace-nowrap text-muted-foreground">{t("epicPoints", { done, total })}</span>
+       </div>
+       {expanded && children ? <div className="ml-5 border-l border-border pl-3">{children}</div> : null}
+     </div>
+diff --git a/components/issues/create-issue-dialog.tsx b/components/issues/create-issue-dialog.tsx
+index 422385df..d9472171 100644
+--- a/components/issues/create-issue-dialog.tsx
++++ b/components/issues/create-issue-dialog.tsx
+@@ -5,7 +5,6 @@ import * as React from "react";
+ import { createIssueAction } from "@/app/actions/issues";
+ import { Button } from "@/components/ui/button";
+ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+-import { Input } from "@/components/ui/input";
+ import type { Priority } from "@/components/ui/issue-meta";
+ import { Label } from "@/components/ui/label";
+ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+@@ -93,7 +92,6 @@ function CreateIssueDialog({
+     defaultType,
+     defaultSprintId,
+     defaultParentId,
+-    defaultStatus,
+     defaultTitle,
+   });
+   const {
+@@ -104,18 +102,11 @@ function CreateIssueDialog({
+     type,
+     priority,
+     title,
++    description,
+     assigneeId,
+     sprintId,
+     parentId,
+-    labelIds,
+-    status,
+-    startDate,
+-    setStartDate,
+     dueDate,
+-    releaseId,
+-    componentId,
+-    watcherIds,
+-    estimate,
+     customFields,
+     setErrors,
+     setFormError,
+@@ -172,16 +163,6 @@ function CreateIssueDialog({
+     }
+   }, [isOpen, options.templates, type, templateId, applyTemplate]);
+ 
+-  React.useEffect(() => {
+-    if (!isOpen) setStartDate("");
+-  }, [isOpen, setStartDate]);
+-
+-  // Default the status picker to the first workspace status once options load
+-  // (board-column creation already presets it via defaultStatus).
+-  React.useEffect(() => {
+-    if (isOpen && !status && options.statuses[0]) form.setStatus(options.statuses[0].key);
+-  }, [isOpen, status, options.statuses, form]);
+-
+   const create = async () => {
+     if (busy) return;
+     const trimmed = title.trim();
+@@ -190,26 +171,20 @@ function CreateIssueDialog({
+       summaryRef.current?.focus();
+       return;
+     }
+-    if (startDate && dueDate && startDate > dueDate) {
+-      setFormError(t("startAfterDue"));
+-      return;
+-    }
+     const draft: NewIssueDraft = {
+       projectKey: key,
+       type,
+       priority,
+       title: trimmed,
++      description: description.trim(),
+       assigneeId: assigneeId || null,
+       sprintId: sprintId || null,
+       parentId: parentId || null,
+-      labelIds,
+-      estimate,
+-      customFields,
+-      status: status || null,
+       dueDate: dueDate || null,
+-      releaseId: releaseId || null,
+-      componentId: componentId || null,
+-      watcherIds,
++      // Only required fields are on the form, so a value kept from an older draft is not sent unseen.
++      customFields: Object.fromEntries(
++        Object.entries(customFields).filter(([fieldId]) => options.fields.some((field) => field.id === fieldId && field.required)),
++      ),
+     };
+     if (!workspaceId || !key) {
+       onCreate?.(draft);
+@@ -227,20 +202,16 @@ function CreateIssueDialog({
+         title: draft.title,
+         type,
+         priority,
+-        status: status || defaultStatus,
+-        startDate: startDate || null,
++        status: defaultStatus,
+         dueDate: dueDate || null,
+-        releaseId: releaseId || null,
+-        componentId: componentId || null,
+-        ...(watcherIds.length > 0 ? { watcherIds } : {}),
++        // Left out when empty so a template's description can apply.
++        ...(draft.description ? { description: draft.description } : {}),
+         assigneeId: draft.assigneeId,
+         // Omit an unset sprint for children so the service can inherit the
+         // parent's sprint; sending null explicitly would clear it.
+         ...(draft.parentId && !draft.sprintId ? {} : { sprintId: draft.sprintId }),
+         parentId: draft.parentId,
+-        labelIds,
+-        ...(estimate === null ? {} : { estimate }),
+-        ...(Object.keys(customFields).length > 0 ? { customFields } : {}),
++        ...(draft.customFields && Object.keys(draft.customFields).length > 0 ? { customFields: draft.customFields } : {}),
+         ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
+       });
+       if (!result.ok) {
+@@ -347,6 +318,8 @@ function CreateIssueDialog({
+               title={title}
+               onTitleChange={form.setTitle}
+               summaryRef={summaryRef}
++              description={description}
++              onDescriptionChange={form.setDescription}
+               errors={errors}
+               onSubmitEnter={() => void create()}
+               priority={priority}
+@@ -356,46 +329,14 @@ function CreateIssueDialog({
+               onAssigneeChange={form.setAssigneeId}
+               sprintId={sprintId}
+               onSprintChange={form.setSprintId}
+-              estimate={estimate}
+-              onEstimateChange={form.setEstimate}
+-              labelIds={labelIds}
+-              onLabelIdsChange={form.setLabelIds}
++              dueDate={dueDate}
++              onDueDateChange={form.setDueDate}
+               parentId={parentId}
+               onParentChange={form.setParentId}
+               disabled={busy}
+               options={options}
+-              status={status}
+-              onStatusChange={form.setStatus}
+-              statuses={options.statuses}
+-              dueDate={dueDate}
+-              onDueDateChange={form.setDueDate}
+-              releaseId={releaseId}
+-              onReleaseChange={form.setReleaseId}
+-              releases={options.releases.map((release) => ({ key: release.id, name: release.name }))}
+-              componentId={componentId}
+-              onComponentChange={form.setComponentId}
+-              components={options.components.map((component) => ({ key: component.id, name: component.name }))}
+-              watcherIds={watcherIds}
+-              onWatcherIdsChange={form.setWatcherIds}
+-              watcherOptions={options.people}
+             />
+ 
+-            <div className="mt-3 grid max-w-xs gap-1.5">
+-              <Label htmlFor={`${id}-start-date`}>{t("startDate")}</Label>
+-              <Input
+-                id={`${id}-start-date`}
+-                type="date"
+-                value={startDate}
+-                aria-invalid={Boolean(startDate && dueDate && startDate > dueDate) || undefined}
+-                onChange={(event) => setStartDate(event.target.value)}
+-              />
+-              {startDate && dueDate && startDate > dueDate ? (
+-                <p role="alert" className="text-xs text-destructive">
+-                  {t("startAfterDue")}
+-                </p>
+-              ) : null}
+-            </div>
+-
+             {formError ? (
+               <p role="alert" className="mt-3 text-xs text-destructive">
+                 {formError}
+diff --git a/components/issues/create-issue-draft.ts b/components/issues/create-issue-draft.ts
+index 4e64ac62..9cdb2ad2 100644
+--- a/components/issues/create-issue-draft.ts
++++ b/components/issues/create-issue-draft.ts
+@@ -5,55 +5,37 @@ export type NewIssueDraft = {
+   type: string;
+   priority: Priority;
+   title: string;
++  description?: string;
+   assigneeId?: string | null;
+   sprintId?: string | null;
+   parentId?: string | null;
+-  labelIds?: string[];
+-  estimate?: number | null;
+-  customFields?: Record<string, unknown>;
+-  status?: string | null;
+-  startDate?: string | null;
+   dueDate?: string | null;
+-  releaseId?: string | null;
+-  componentId?: string | null;
+-  watcherIds?: string[];
++  customFields?: Record<string, unknown>;
+ };
+ 
+ /** Everything the form remembers per project, so a half-finished issue survives a mis-click. */
+ export type StoredDraft = {
+   title: string;
++  description: string;
+   type: string;
+   priority: Priority;
+   assigneeId: string;
+   sprintId: string;
+   parentId: string;
+-  labelIds: string[];
+-  estimate: number | null;
+-  customFields: Record<string, unknown>;
+-  status: string;
+-  startDate: string;
+   dueDate: string;
+-  releaseId: string;
+-  componentId: string;
+-  watcherIds: string[];
++  customFields: Record<string, unknown>;
+ };
+ 
+ export const EMPTY_DRAFT: StoredDraft = {
+   title: "",
++  description: "",
+   type: "task",
+   priority: "medium",
+   assigneeId: "",
+   sprintId: "",
+   parentId: "",
+-  labelIds: [],
+-  estimate: null,
+-  customFields: {},
+-  status: "",
+-  startDate: "",
+   dueDate: "",
+-  releaseId: "",
+-  componentId: "",
+-  watcherIds: [],
++  customFields: {},
+ };
+ 
+ export function draftKey(workspaceId: string, projectKey: string): string {
+@@ -68,8 +50,6 @@ export function readDraft(workspaceId: string, projectKey: string): StoredDraft
+     return {
+       ...EMPTY_DRAFT,
+       ...parsed,
+-      labelIds: Array.isArray(parsed.labelIds) ? parsed.labelIds : [],
+-      watcherIds: Array.isArray(parsed.watcherIds) ? parsed.watcherIds : [],
+       customFields: parsed.customFields && typeof parsed.customFields === "object" ? parsed.customFields : {},
+     };
+   } catch {
+diff --git a/components/issues/create-issue-fields.tsx b/components/issues/create-issue-fields.tsx
+index 89bdeb15..0d5a29dd 100644
+--- a/components/issues/create-issue-fields.tsx
++++ b/components/issues/create-issue-fields.tsx
+@@ -2,15 +2,12 @@
+ 
+ import { useTranslations } from "next-intl";
+ import type * as React from "react";
+-import { Input } from "@/components/ui/input";
++import { Input, Textarea } from "@/components/ui/input";
+ import type { Priority } from "@/components/ui/issue-meta";
+ import { Label } from "@/components/ui/label";
+-import { MultiSelect } from "@/components/ui/multi-select";
+ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+ import { CustomFieldInput } from "./custom-field-input";
+ import { AssigneePicker, ParentPicker, SprintPicker } from "./pickers/entity-pickers";
+-import { EstimatePicker } from "./pickers/enum-pickers";
+-import { LabelsPicker } from "./pickers/labels-picker";
+ import type { CreateIssueOptionsData } from "./use-create-issue-options";
+ 
+ export type CreateIssueFieldsProps = {
+@@ -20,13 +17,15 @@ export type CreateIssueFieldsProps = {
+   onKeyChange: (value: string) => void;
+   type: string;
+   onTypeChange: (value: string) => void;
+-  types: { key: string; name: string }[];
++  types: { key: string; name: string; parentRule?: string }[];
+   fields: import("@/lib/projects/fields").ProjectFieldView[];
+   customValues: Record<string, unknown>;
+   onCustomFieldChange: (fieldId: string, value: unknown) => void;
+   title: string;
+   onTitleChange: (value: string) => void;
+   summaryRef: React.RefObject<HTMLInputElement | null>;
++  description: string;
++  onDescriptionChange: (value: string) => void;
+   errors: Record<string, string>;
+   onSubmitEnter: () => void;
+   priority: Priority;
+@@ -36,120 +35,15 @@ export type CreateIssueFieldsProps = {
+   onAssigneeChange: (value: string) => void;
+   sprintId: string;
+   onSprintChange: (value: string) => void;
+-  estimate: number | null;
+-  onEstimateChange: (value: number | null) => void;
+-  labelIds: string[];
+-  onLabelIdsChange: (value: string[]) => void;
++  dueDate: string;
++  onDueDateChange: (value: string) => void;
+   parentId: string;
+   onParentChange: (value: string) => void;
+   options: CreateIssueOptionsData;
+-  /** Wave 0 extension (A4): status at creation. Rendered only when statuses are supplied. */
+-  status?: string;
+-  onStatusChange?: (value: string) => void;
+-  statuses?: { key: string; name: string }[];
+-  /** Wave 0 extension (A4): due date at creation. ISO date string (yyyy-mm-dd). */
+-  dueDate?: string;
+-  onDueDateChange?: (value: string) => void;
+-  /** Wave 0 extension (A4): release at creation. Rendered only when releases are supplied. */
+-  releaseId?: string;
+-  onReleaseChange?: (value: string) => void;
+-  releases?: { key: string; name: string }[];
+-  /** Wave 0 extension (A4): component at creation. Rendered only when components are supplied. */
+-  componentId?: string;
+-  onComponentChange?: (value: string) => void;
+-  components?: { key: string; name: string }[];
+-  /** Wave 0 extension (A4): watchers at creation. Rendered only when watcher options are supplied. */
+-  watcherIds?: string[];
+-  onWatcherIdsChange?: (value: string[]) => void;
+-  watcherOptions?: { id: string; name: string }[];
+-  /** True while the create request is in flight: summary and editor lock (other controls are disabled by the dialog's fieldset). */
++  /** True while the create request is in flight: the text inputs lock (other controls are disabled by the dialog's fieldset). */
+   disabled?: boolean;
+ };
+ 
+-/** Wave 0 extension fields for the create dialog (A4): status, due date, release, component, watchers. */
+-export function CreateIssueExtraFields(props: {
+-  id: string;
+-  status?: string;
+-  onStatusChange?: (value: string) => void;
+-  statuses?: { key: string; name: string }[];
+-  dueDate?: string;
+-  onDueDateChange?: (value: string) => void;
+-  releaseId?: string;
+-  onReleaseChange?: (value: string) => void;
+-  releases?: { key: string; name: string }[];
+-  componentId?: string;
+-  onComponentChange?: (value: string) => void;
+-  components?: { key: string; name: string }[];
+-  watcherIds?: string[];
+-  onWatcherIdsChange?: (value: string[]) => void;
+-  watcherOptions?: { id: string; name: string }[];
+-  disabled?: boolean;
+-}) {
+-  const t = useTranslations("sharedUi.createFields");
+-  const { id } = props;
+-  const hasStatus = Boolean(props.statuses?.length && props.onStatusChange);
+-  const hasDue = Boolean(props.onDueDateChange);
+-  const hasRelease = Boolean(props.releases?.length && props.onReleaseChange);
+-  const hasComponent = Boolean(props.components?.length && props.onComponentChange);
+-  const hasWatchers = Boolean(props.watcherOptions?.length && props.onWatcherIdsChange);
+-  if (!hasStatus && !hasDue && !hasRelease && !hasComponent && !hasWatchers) return null;
+-
+-  const namedSelect = (
+-    fieldId: string,
+-    label: string,
+-    value: string | undefined,
+-    options: { key: string; name: string }[],
+-    onChange: ((value: string) => void) | undefined,
+-  ) => (
+-    <div className="grid gap-1.5" key={fieldId}>
+-      <Label htmlFor={`${id}-${fieldId}`}>{label}</Label>
+-      <Select value={value} onValueChange={onChange} disabled={props.disabled}>
+-        <SelectTrigger id={`${id}-${fieldId}`} aria-label={label}>
+-          <SelectValue />
+-        </SelectTrigger>
+-        <SelectContent>
+-          {options.map((option) => (
+-            <SelectItem key={option.key} value={option.key}>
+-              {option.name}
+-            </SelectItem>
+-          ))}
+-        </SelectContent>
+-      </Select>
+-    </div>
+-  );
+-
+-  return (
+-    <div data-slot="create-issue-extra-fields" className="mt-3 grid grid-cols-2 gap-3">
+-      {hasStatus ? namedSelect("status", t("status"), props.status, props.statuses ?? [], props.onStatusChange) : null}
+-      {hasDue ? (
+-        <div className="grid gap-1.5">
+-          <Label htmlFor={`${id}-due-date`}>{t("dueDate")}</Label>
+-          <Input
+-            id={`${id}-due-date`}
+-            type="date"
+-            value={props.dueDate ?? ""}
+-            disabled={props.disabled}
+-            onChange={(event) => props.onDueDateChange?.(event.target.value)}
+-          />
+-        </div>
+-      ) : null}
+-      {hasRelease ? namedSelect("release", t("release"), props.releaseId, props.releases ?? [], props.onReleaseChange) : null}
+-      {hasComponent ? namedSelect("component", t("component"), props.componentId, props.components ?? [], props.onComponentChange) : null}
+-      {hasWatchers ? (
+-        <div className="grid gap-1.5">
+-          <Label>{t("watchers")}</Label>
+-          <MultiSelect
+-            options={(props.watcherOptions ?? []).map((person) => ({ value: person.id, label: person.name }))}
+-            values={props.watcherIds ?? []}
+-            onValuesChange={(values) => props.onWatcherIdsChange?.(values)}
+-            placeholder={t("watchers")}
+-          />
+-        </div>
+-      ) : null}
+-    </div>
+-  );
+-}
+-
+ export function CreateIssueFields(props: CreateIssueFieldsProps) {
+   const t = useTranslations("issues");
+   const te = useTranslations("enums");
+@@ -165,6 +59,8 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
+     title,
+     onTitleChange,
+     summaryRef,
++    description,
++    onDescriptionChange,
+     errors,
+     onSubmitEnter,
+     priority,
+@@ -174,10 +70,8 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
+     onAssigneeChange,
+     sprintId,
+     onSprintChange,
+-    estimate,
+-    onEstimateChange,
+-    labelIds,
+-    onLabelIdsChange,
++    dueDate,
++    onDueDateChange,
+     parentId,
+     onParentChange,
+     options,
+@@ -191,6 +85,10 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
+       </span>
+     );
+   const keyValue = props.projectKey;
++  // A parent is asked for only where it matters: subtasks need one, and "Add child" arrives with one set.
++  const needsParent = Boolean(parentId) || type === "subtask" || types.some((item) => item.key === type && item.parentRule === "subtask");
++  // Optional custom fields are filled in on the issue page; required ones would block creation.
++  const requiredFields = fields.filter((field) => field.required);
+ 
+   return (
+     <>
+@@ -277,6 +175,22 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
+         {fieldError("title")}
+       </div>
+ 
++      <div className="mt-3 grid gap-1.5">
++        <Label htmlFor={`${id}-description`}>{t("description")}</Label>
++        <Textarea
++          id={`${id}-description`}
++          rows={4}
++          maxLength={20000}
++          disabled={disabled}
++          aria-invalid={Boolean(errors.description) || undefined}
++          aria-describedby={errors.description ? errorId("description") : undefined}
++          placeholder={t("descriptionPlaceholder")}
++          value={description}
++          onChange={(event) => onDescriptionChange(event.target.value)}
++        />
++        {fieldError("description")}
++      </div>
++
+       <div className="mt-3 grid grid-cols-2 gap-3">
+         <div className="grid gap-1.5">
+           <Label>{t("assignee")}</Label>
+@@ -311,55 +225,40 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
+           <SprintPicker sprints={options.sprints} value={sprintId} onValueChange={onSprintChange} className="w-full border border-border" />
+         </div>
+         <div className="grid gap-1.5">
+-          <Label>{t("estimate")}</Label>
+-          <EstimatePicker value={estimate} onValueChange={onEstimateChange} className="w-full border border-border" />
+-        </div>
+-        <div className="grid gap-1.5">
+-          <Label>{t("labelsField")}</Label>
+-          <LabelsPicker labels={options.labels} value={labelIds} onValueChange={onLabelIdsChange} className="w-full border border-border" />
+-        </div>
+-        <div className="grid gap-1.5">
+-          <Label>{t("parent")}</Label>
+-          <ParentPicker
+-            id={`${id}-parent`}
+-            ariaInvalid={Boolean(errors.parentId)}
+-            ariaDescribedBy={errors.parentId ? errorId("parentId") : undefined}
+-            parents={options.parents}
+-            value={parentId}
+-            onValueChange={onParentChange}
+-            className="w-full border border-border"
++          <Label htmlFor={`${id}-due-date`}>{t("dueDate")}</Label>
++          <Input
++            id={`${id}-due-date`}
++            type="date"
++            value={dueDate}
++            disabled={disabled}
++            aria-invalid={Boolean(errors.dueDate) || undefined}
++            aria-describedby={errors.dueDate ? errorId("dueDate") : undefined}
++            onChange={(event) => onDueDateChange(event.target.value)}
+           />
+-          {fieldError("parentId")}
++          {fieldError("dueDate")}
+         </div>
++        {needsParent ? (
++          <div className="grid gap-1.5">
++            <Label>{t("parent")}</Label>
++            <ParentPicker
++              id={`${id}-parent`}
++              ariaInvalid={Boolean(errors.parentId)}
++              ariaDescribedBy={errors.parentId ? errorId("parentId") : undefined}
++              parents={options.parents}
++              value={parentId}
++              onValueChange={onParentChange}
++              className="w-full border border-border"
++            />
++            {fieldError("parentId")}
++          </div>
++        ) : null}
+       </div>
+ 
+-      <CreateIssueExtraFields
+-        id={id}
+-        status={props.status}
+-        onStatusChange={props.onStatusChange}
+-        statuses={props.statuses}
+-        dueDate={props.dueDate}
+-        onDueDateChange={props.onDueDateChange}
+-        releaseId={props.releaseId}
+-        onReleaseChange={props.onReleaseChange}
+-        releases={props.releases}
+-        componentId={props.componentId}
+-        onComponentChange={props.onComponentChange}
+-        components={props.components}
+-        watcherIds={props.watcherIds}
+-        onWatcherIdsChange={props.onWatcherIdsChange}
+-        watcherOptions={props.watcherOptions}
+-        disabled={disabled}
+-      />
+-
+-      {fields.length > 0 ? (
++      {requiredFields.length > 0 ? (
+         <div className="mt-3 grid grid-cols-2 gap-3">
+-          {fields.map((field) => (
++          {requiredFields.map((field) => (
+             <div key={field.id} className="grid gap-1.5">
+-              <Label>
+-                {field.label}
+-                {field.required ? " *" : ""}
+-              </Label>
++              <Label>{field.label} *</Label>
+               <CustomFieldInput
+                 id={`${id}-custom-${field.id}`}
+                 ariaInvalid={Boolean(errors[field.key])}
+diff --git a/components/issues/use-create-issue-form.ts b/components/issues/use-create-issue-form.ts
+index 0a83f9cc..41f8c314 100644
+--- a/components/issues/use-create-issue-form.ts
++++ b/components/issues/use-create-issue-form.ts
+@@ -12,7 +12,6 @@ export function useCreateIssueForm({
+   defaultType,
+   defaultSprintId,
+   defaultParentId,
+-  defaultStatus,
+   defaultTitle,
+ }: {
+   open?: boolean;
+@@ -22,7 +21,6 @@ export function useCreateIssueForm({
+   defaultType?: string;
+   defaultSprintId?: string;
+   defaultParentId?: string;
+-  defaultStatus?: string;
+   /** A title typed elsewhere (the inline composer) wins over the saved draft's title. */
+   defaultTitle?: string;
+ }) {
+@@ -32,17 +30,11 @@ export function useCreateIssueForm({
+   const [type, setType] = React.useState<string>(defaultType ?? "task");
+   const [priority, setPriority] = React.useState<Priority>("medium");
+   const [title, setTitle] = React.useState("");
++  const [description, setDescription] = React.useState("");
+   const [assigneeId, setAssigneeId] = React.useState("");
+   const [sprintId, setSprintId] = React.useState(defaultSprintId ?? "");
+   const [parentId, setParentId] = React.useState("");
+-  const [labelIds, setLabelIds] = React.useState<string[]>([]);
+-  const [status, setStatus] = React.useState<string>(defaultStatus ?? "");
+-  const [startDate, setStartDate] = React.useState("");
+   const [dueDate, setDueDate] = React.useState("");
+-  const [releaseId, setReleaseId] = React.useState("");
+-  const [componentId, setComponentId] = React.useState("");
+-  const [watcherIds, setWatcherIds] = React.useState<string[]>([]);
+-  const [estimate, setEstimate] = React.useState<number | null>(null);
+   const [customFields, setCustomFields] = React.useState<Record<string, unknown>>({});
+   const [errors, setErrors] = React.useState<Record<string, string>>({});
+   const [formError, setFormError] = React.useState("");
+@@ -54,25 +46,19 @@ export function useCreateIssueForm({
+     if (!isOpen || !workspaceId || !key) return;
+     const draft = readDraft(workspaceId, key);
+     setTitle(defaultTitle || draft.title);
++    setDescription(draft.description);
+     setType(defaultType ?? draft.type);
+     setPriority(draft.priority);
+     setAssigneeId(draft.assigneeId);
+     setSprintId(defaultSprintId ?? draft.sprintId);
+     setParentId(defaultParentId ?? draft.parentId);
+-    setLabelIds(draft.labelIds);
+-    setStatus(defaultStatus ?? draft.status);
+-    setStartDate(draft.startDate);
+     setDueDate(draft.dueDate);
+-    setReleaseId(draft.releaseId);
+-    setComponentId(draft.componentId);
+-    setWatcherIds(draft.watcherIds);
+-    setEstimate(draft.estimate);
+     setCustomFields(draft.customFields ?? {});
+     setErrors({});
+     setFormError("");
+   }, [isOpen, workspaceId, key]);
+ 
+-  const hasContent = Boolean(title.trim());
++  const hasContent = Boolean(title.trim() || description.trim());
+ 
+   // Write the draft shortly after each change too, so a reload with the dialog still
+   // open does not lose it. An empty form is never written, and closing still saves.
+@@ -81,63 +67,31 @@ export function useCreateIssueForm({
+     const timer = window.setTimeout(() => {
+       writeDraft(workspaceId, key, {
+         title,
++        description,
+         type,
+         priority,
+         assigneeId,
+         sprintId,
+         parentId,
+-        labelIds,
+-        estimate,
+         customFields,
+-        status,
+-        startDate,
+         dueDate,
+-        releaseId,
+-        componentId,
+-        watcherIds,
+       });
+     }, 500);
+     return () => window.clearTimeout(timer);
+-  }, [
+-    isOpen,
+-    workspaceId,
+-    key,
+-    hasContent,
+-    title,
+-    type,
+-    priority,
+-    assigneeId,
+-    sprintId,
+-    parentId,
+-    labelIds,
+-    estimate,
+-    customFields,
+-    status,
+-    startDate,
+-    dueDate,
+-    releaseId,
+-    componentId,
+-    watcherIds,
+-  ]);
++  }, [isOpen, workspaceId, key, hasContent, title, description, type, priority, assigneeId, sprintId, parentId, customFields, dueDate]);
+ 
+   const changeOpen = (next: boolean) => {
+     if (!next && !createdRef.current && workspaceId && key && hasContent) {
+       writeDraft(workspaceId, key, {
+         title,
++        description,
+         type,
+         priority,
+         assigneeId,
+         sprintId,
+         parentId,
+-        labelIds,
+-        estimate,
+         customFields,
+-        status,
+-        startDate,
+         dueDate,
+-        releaseId,
+-        componentId,
+-        watcherIds,
+       });
+     }
+     if (!next) createdRef.current = false;
+@@ -147,19 +101,13 @@ export function useCreateIssueForm({
+ 
+   const reset = () => {
+     setTitle("");
++    setDescription("");
+     setErrors({});
+     setFormError("");
+-    setEstimate(null);
+     setAssigneeId("");
+     setSprintId(defaultSprintId ?? "");
+     setParentId("");
+-    setLabelIds([]);
+-    setStatus(defaultStatus ?? "");
+-    setStartDate("");
+     setDueDate("");
+-    setReleaseId("");
+-    setComponentId("");
+-    setWatcherIds([]);
+     setType(defaultType ?? "task");
+     setPriority("medium");
+     setCustomFields({});
+@@ -176,28 +124,16 @@ export function useCreateIssueForm({
+     setPriority,
+     title,
+     setTitle,
++    description,
++    setDescription,
+     assigneeId,
+     setAssigneeId,
+     sprintId,
+     setSprintId,
+     parentId,
+     setParentId,
+-    labelIds,
+-    setLabelIds,
+-    status,
+-    setStatus,
+-    startDate,
+-    setStartDate,
+     dueDate,
+     setDueDate,
+-    releaseId,
+-    setReleaseId,
+-    componentId,
+-    setComponentId,
+-    watcherIds,
+-    setWatcherIds,
+-    estimate,
+-    setEstimate,
+     customFields,
+     setCustomFields,
+     errors,
+diff --git a/components/marketing/docker-docs.tsx b/components/marketing/docker-docs.tsx
+index 9760307e..edb4d31d 100644
+--- a/components/marketing/docker-docs.tsx
++++ b/components/marketing/docker-docs.tsx
+@@ -52,9 +52,9 @@ function DefList({ children }: { children: React.ReactNode }) {
+ 
+ function DefRow({ term, mono, children }: { term: string; mono?: boolean; children: React.ReactNode }) {
+   return (
+-    <div className="grid gap-1 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-6">
++    <div className="grid grid-cols-1 gap-1 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-6">
+       <dt className={mono ? "font-mono text-xs font-semibold break-words" : "text-sm font-semibold"}>{term}</dt>
+-      <dd className="flex flex-col gap-1 text-sm text-muted-foreground">{children}</dd>
++      <dd className="flex flex-col gap-1 text-sm break-words text-muted-foreground">{children}</dd>
+     </div>
+   );
+ }
+@@ -266,7 +266,7 @@ export async function DockerDocs({ signedIn }: { signedIn: boolean }) {
+               title={t("sections.more")}
+             >
+               <Para>{t("more.intro")}</Para>
+-              <ul className="grid gap-3 sm:grid-cols-3">
++              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                 {GUIDES.map(({ id, href }) => (
+                   <li key={id}>
+                     <a
+diff --git a/components/marketing/highlights.tsx b/components/marketing/highlights.tsx
+index 0ba7c43f..d32dfe8d 100644
+--- a/components/marketing/highlights.tsx
++++ b/components/marketing/highlights.tsx
+@@ -30,7 +30,7 @@ function Split({
+   const t = useTranslations("landing");
+   return (
+     <section id={id} aria-labelledby={`${id}-title`} className={cn("scroll-mt-4 border-b border-border", muted && "bg-muted")}>
+-      <div className="mx-auto grid w-full max-w-[1120px] gap-8 px-5 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
++      <div className="mx-auto grid w-full max-w-[1120px] grid-cols-1 gap-8 px-5 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
+         <div className="flex min-w-0 flex-col gap-2">
+           <p className="text-[11px] font-semibold tracking-wide text-primary-strong uppercase">{t(`${id}.eyebrow`)}</p>
+           <h2 id={`${id}-title`} className="text-xl font-semibold md:text-[28px] md:leading-tight">
+diff --git a/components/marketing/keyboard.tsx b/components/marketing/keyboard.tsx
+index d0d5ac92..77f0a9c6 100644
+--- a/components/marketing/keyboard.tsx
++++ b/components/marketing/keyboard.tsx
+@@ -132,7 +132,7 @@ export function Keyboard() {
+ 
+   return (
+     <section ref={ref} aria-labelledby="keyboard-title" className="border-b border-border">
+-      <div className="mx-auto grid w-full max-w-[1120px] gap-6 px-5 py-8 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:items-center md:gap-12">
++      <div className="mx-auto grid w-full max-w-[1120px] grid-cols-1 gap-6 px-5 py-8 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:items-center md:gap-12">
+         <div className="flex flex-col gap-2">
+           <h2 id="keyboard-title" className="flex items-center gap-2 text-xl font-semibold">
+             <Command className="size-4 text-rail-foreground" aria-hidden="true" />
+diff --git a/components/marketing/sections.tsx b/components/marketing/sections.tsx
+index e41196a4..fd6bff63 100644
+--- a/components/marketing/sections.tsx
++++ b/components/marketing/sections.tsx
+@@ -171,7 +171,7 @@ export function Features() {
+         <SectionHeading id="features-title" eyebrow={t("nav.features")} title={t("features.title")}>
+           {t("features.description")}
+         </SectionHeading>
+-        <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
++        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-6">
+           {FEATURED_FEATURES.map(({ icon: Icon, key, graphic: Graphic, className }) => (
+             <li key={key} className={cn("flex flex-col gap-4 rounded-lg border border-border bg-card p-4", className)}>
+               <Graphic />
+@@ -229,7 +229,7 @@ export function Platform() {
+   const t = useTranslations("landing");
+   return (
+     <section id="platform" aria-labelledby="platform-title" className="scroll-mt-4 border-b border-border">
+-      <Container className="grid gap-8 py-12 md:grid-cols-2 md:gap-12 md:py-16">
++      <Container className="grid grid-cols-1 gap-8 py-12 md:grid-cols-2 md:gap-12 md:py-16">
+         <div className="flex flex-col gap-6">
+           <SectionHeading id="platform-title" eyebrow={t("platform.eyebrow")} title={t("platform.title")}>
+             {t("platform.description")}
+@@ -262,7 +262,7 @@ export function SelfHosting() {
+   const t = useTranslations("landing");
+   return (
+     <section id="self-hosting" aria-labelledby="self-hosting-title" className="scroll-mt-4 border-b border-border">
+-      <Container className="grid gap-8 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
++      <Container className="grid grid-cols-1 gap-8 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
+         <div className="flex flex-col gap-6">
+           <SectionHeading id="self-hosting-title" eyebrow={t("nav.selfHosting")} title={t("selfHosting.title")}>
+             {t.rich("selfHosting.description", RICH)}
+diff --git a/components/marketing/try-editor.tsx b/components/marketing/try-editor.tsx
+index 4d66fa3f..c59c900a 100644
+--- a/components/marketing/try-editor.tsx
++++ b/components/marketing/try-editor.tsx
+@@ -70,7 +70,7 @@ export function TryEditor() {
+           {t("tryEditorHint")}
+         </SectionHeading>
+ 
+-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
++        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+           <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
+             <EditorShell content={EDITOR_CONTENT} onChange={() => undefined} onUploadImage={fakeUploadImage} />
+           </div>
+diff --git a/components/notifications/notification-settings-matrix.tsx b/components/notifications/notification-settings-matrix.tsx
+index a1b5b383..17c2da9b 100644
+--- a/components/notifications/notification-settings-matrix.tsx
++++ b/components/notifications/notification-settings-matrix.tsx
+@@ -40,14 +40,14 @@ function NotificationSettingsMatrix({ rows = [], onChange, pendingKeys, classNam
+       <TableHeader>
+         <TableRow className="hover:bg-transparent">
+           <TableHead className="pl-0">{t("matrixNotification")}</TableHead>
+-          <TableHead className="w-20 text-center">{t("matrixInApp")}</TableHead>
+-          <TableHead className="w-20 text-center">{t("matrixEmail")}</TableHead>
++          <TableHead className="w-14 text-center sm:w-20">{t("matrixInApp")}</TableHead>
++          <TableHead className="w-14 text-center sm:w-20">{t("matrixEmail")}</TableHead>
+         </TableRow>
+       </TableHeader>
+       <TableBody>
+         {rows.map((row) => (
+           <TableRow key={row.type} className="hover:bg-transparent">
+-            <TableCell className="pl-0">
++            <TableCell className="py-1.5 pl-0 whitespace-normal">
+               <span className="block font-medium">{row.label}</span>
+               {row.description ? <span className="block text-xs text-muted-foreground">{row.description}</span> : null}
+             </TableCell>
+diff --git a/components/projects/gantt/gantt-timeline.tsx b/components/projects/gantt/gantt-timeline.tsx
+index cddcca7b..f0637ffd 100644
+--- a/components/projects/gantt/gantt-timeline.tsx
++++ b/components/projects/gantt/gantt-timeline.tsx
+@@ -237,7 +237,7 @@ export function GanttTimeline({ workspaceId, canEdit, todayIso, issues, releases
+ 
+       <div className="overflow-x-auto rounded-lg border border-border bg-card" data-gantt-scroller>
+         <div className="flex min-w-max">
+-          <div className="sticky left-0 z-10 w-44 shrink-0 border-r border-border bg-card">
++          <div className="sticky left-0 z-10 w-32 shrink-0 sm:w-44 border-r border-border bg-card">
+             <div className="flex h-9 items-center border-b border-border px-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+               {t("ganttIssueColumn")}
+             </div>
+@@ -263,13 +263,15 @@ export function GanttTimeline({ workspaceId, canEdit, todayIso, issues, releases
+                     <ChevronDown className="size-3.5" aria-hidden="true" />
+                   )}
+                   <span className="flex min-w-0 items-baseline gap-1">
+-                    <span className="shrink-0 font-mono font-normal whitespace-nowrap text-muted-foreground">{entry.row.keyLabel}</span>
++                    <span className="shrink-0 font-mono font-normal whitespace-nowrap text-muted-foreground max-sm:sr-only">
++                      {entry.row.keyLabel}
++                    </span>
+                     <span className="truncate">{entry.row.label}</span>
+                   </span>
+                 </button>
+               ) : (
+                 <div key={entry.row.id} className={cn("flex h-9 items-center gap-1.5 px-2 text-xs", entry.row.groupId && "pl-6")}>
+-                  <span className="shrink-0 font-mono whitespace-nowrap text-muted-foreground">{entry.row.keyLabel}</span>
++                  <span className="shrink-0 font-mono whitespace-nowrap text-muted-foreground max-sm:sr-only">{entry.row.keyLabel}</span>
+                   <span className="min-w-0 truncate">{entry.row.label}</span>
+                 </div>
+               ),
+diff --git a/components/shell/page-header.tsx b/components/shell/page-header.tsx
+index 4d344323..b78afbc0 100644
+--- a/components/shell/page-header.tsx
++++ b/components/shell/page-header.tsx
+@@ -23,14 +23,18 @@ export function PageHeader({ title, icon, meta, actions, singleRow = false, clas
+         data-slot="page-header"
+         className={cn("flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border pb-3 md:flex-nowrap", className)}
+       >
+-        <div className="order-1 flex min-w-0 flex-1 items-center gap-3 md:flex-none">
++        <div className="order-1 flex min-w-40 flex-1 items-center gap-3 md:min-w-0 md:flex-none">
+           {icon ? <span className="shrink-0">{icon}</span> : null}
+           <h1 className="min-w-0 text-2xl font-semibold break-words md:truncate" title={title}>
+             {title}
+           </h1>
+         </div>
+         {meta ? <div className="order-3 w-full min-w-0 text-muted-foreground md:order-2 md:w-auto md:flex-1">{meta}</div> : null}
+-        {actions ? <div className="order-2 flex shrink-0 items-center gap-2 md:order-3 md:ml-auto">{actions}</div> : null}
++        {actions ? (
++          <div className="order-2 flex max-w-full shrink-0 flex-wrap items-center gap-2 md:order-3 md:ml-auto md:flex-nowrap">
++            {actions}
++          </div>
++        ) : null}
+       </div>
+     );
+   }
+diff --git a/components/shell/site-navbar.tsx b/components/shell/site-navbar.tsx
+index 25f8a994..5ae9968c 100644
+--- a/components/shell/site-navbar.tsx
++++ b/components/shell/site-navbar.tsx
+@@ -45,7 +45,7 @@ export function SiteNavbar({
+   const tn = useTranslations("nav");
+   return (
+     <header className="shrink-0 border-b border-border bg-background">
+-      <div className="mx-auto flex h-14 w-full max-w-[1120px] items-center justify-between gap-4 px-5">
++      <div className="mx-auto flex h-14 w-full max-w-[1120px] items-center justify-between gap-2 px-5 sm:gap-4">
+         <BrandLink />
+         {brandOnly ? null : (
+           <nav aria-label={t("nav.label")} className="flex items-center gap-1">
+diff --git a/components/system/language-switcher.tsx b/components/system/language-switcher.tsx
+index e724db60..766f98ed 100644
+--- a/components/system/language-switcher.tsx
++++ b/components/system/language-switcher.tsx
+@@ -56,7 +56,7 @@ export function LanguageSwitcher() {
+           aria-label={t(`languages.${value}`)}
+           aria-pressed={selected === value}
+           className={cn(
+-            "relative min-w-12 rounded-full px-2.5 whitespace-nowrap transition-colors",
++            "relative min-w-9 rounded-full px-2 sm:min-w-12 sm:px-2.5 whitespace-nowrap transition-colors",
+             selected === value ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+           )}
+         >
+diff --git a/components/ui/table-container.tsx b/components/ui/table-container.tsx
+new file mode 100644
+index 00000000..985fe6c3
+--- /dev/null
++++ b/components/ui/table-container.tsx
+@@ -0,0 +1,48 @@
++"use client";
++
++import * as React from "react";
++import { cn } from "@/lib/utils";
++
++/**
++ * Sideways scroll wrapper for `Table`. Touch screens hide scrollbars, so an edge that has more
++ * columns beyond it fades out. A mask works on any background and adds no extra element.
++ */
++export function TableContainer({ className, children }: { className?: string; children: React.ReactNode }) {
++  const ref = React.useRef<HTMLDivElement>(null);
++  const [more, setMore] = React.useState({ left: false, right: false });
++  const measure = React.useCallback(() => {
++    const el = ref.current;
++    if (!el) return;
++    const left = el.scrollLeft > 1;
++    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
++    setMore((current) => (current.left === left && current.right === right ? current : { left, right }));
++  }, []);
++
++  React.useEffect(() => {
++    const el = ref.current;
++    if (!el) return;
++    measure();
++    if (typeof ResizeObserver === "undefined") return;
++    const observer = new ResizeObserver(measure);
++    observer.observe(el);
++    if (el.firstElementChild) observer.observe(el.firstElementChild);
++    return () => observer.disconnect();
++  }, [measure]);
++
++  const mask =
++    more.left || more.right
++      ? `linear-gradient(to right, ${more.left ? "transparent, black 2rem" : "black"}, ${more.right ? "black calc(100% - 2rem), transparent" : "black"})`
++      : undefined;
++
++  return (
++    <div
++      ref={ref}
++      data-slot="table-container"
++      onScroll={measure}
++      style={mask ? { maskImage: mask } : undefined}
++      className={cn("relative w-full overflow-x-auto", className)}
++    >
++      {children}
++    </div>
++  );
++}
+diff --git a/components/ui/table.tsx b/components/ui/table.tsx
+index 6ed5890e..59fa3cd0 100644
+--- a/components/ui/table.tsx
++++ b/components/ui/table.tsx
+@@ -1,4 +1,5 @@
+ import type * as React from "react";
++import { TableContainer } from "@/components/ui/table-container";
+ import { cn } from "@/lib/utils";
+ 
+ /** Dense table: 32px rows, 11px uppercase-ish header, hairline row separators. */
+@@ -11,9 +12,9 @@ function Table({
+   containerClassName?: string;
+ }) {
+   return (
+-    <div data-slot="table-container" className={cn("relative w-full overflow-x-auto", containerClassName)}>
++    <TableContainer className={containerClassName}>
+       <table data-slot="table" className={cn("w-full caption-bottom border-collapse text-sm", className)} {...props} />
+-    </div>
++    </TableContainer>
+   );
+ }
+ 
+diff --git a/components/wiki/page-index.tsx b/components/wiki/page-index.tsx
+index 5bf19de1..55a6d694 100644
+--- a/components/wiki/page-index.tsx
++++ b/components/wiki/page-index.tsx
+@@ -47,15 +47,15 @@ export async function PageIndex({ title, hint, workspaceSlug, base, result, loca
+       <PageHeader title={title} meta={hint} />
+ 
+       <div className="flex flex-wrap items-center gap-2">
+-        <form action={base} className="flex items-center gap-2">
+-          <div className="relative">
++        <form action={base} className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
++          <div className="relative min-w-0 flex-1">
+             <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+             <Input
+               name="q"
+               defaultValue={result.q}
+               placeholder={t("searchPages")}
+               aria-label={t("searchPages")}
+-              className="h-8 w-64 pl-7"
++              className="h-8 w-full pl-7 sm:w-64"
+             />
+           </div>
+           {result.sort !== "updated" ? <input type="hidden" name="sort" value={result.sort} /> : null}
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index 4a573de8..61fe2911 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -127,8 +127,10 @@ menu instead of search.
+ ## Issues
+ 
+ - **Create** from the top bar, a project page, the board's `+ Create`, or
+-  `C`. Pick the project, type, summary and description. Press
+-  `Ctrl/⌘+Enter` in the summary to create.
++  `C`. The form asks for project, type, summary, description (plain text),
++  assignee, priority, sprint and due date. It also asks for a parent for a
++  subtask, and for any required custom field. Set everything else on the issue
++  page. Press `Enter` in the summary, or `Ctrl/⌘+Enter` anywhere, to create.
+ - **Quick create** sits under the issue list. Type a title and press `Enter`:
+   the issue is created, the field stays ready for the next one, and a toast
+   links to the new issue. The title is a single line that wraps (the field
+diff --git a/e2e/create-issue-dialog.spec.ts b/e2e/create-issue-dialog.spec.ts
+index 5c1fd4c2..2e95bd6a 100644
+--- a/e2e/create-issue-dialog.spec.ts
++++ b/e2e/create-issue-dialog.spec.ts
+@@ -2,7 +2,7 @@ import { expect, type Page, test } from "playwright/test";
+ import { signIn } from "./helpers";
+ 
+ /**
+- * The create-issue form is long (editor, pickers, dates, staged files). On a short or phone-sized
++ * The create-issue form is long (description, pickers, date). On a short or phone-sized
+  * screen the header and footer must stay on screen and the body must scroll to its last field.
+  * Needs the dev stack and the seeded demo workspace.
+  */
+@@ -21,8 +21,8 @@ async function openCreateDialog(page: Page) {
+ }
+ 
+ for (const size of [
+-  { name: "short desktop", width: 1280, height: 600 },
+-  { name: "phone", width: 390, height: 640 },
++  { name: "short desktop", width: 1280, height: 480 },
++  { name: "phone", width: 390, height: 520 },
+ ]) {
+   test(`create issue dialog scrolls and keeps its footer visible (${size.name})`, async ({ page }) => {
+     await page.setViewportSize({ width: size.width, height: size.height });
+@@ -51,7 +51,7 @@ for (const size of [
+     expect(await body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+ 
+     // The last control is reachable and the footer is still on screen afterwards.
+-    await expect(dialog.getByLabel("Start date")).toBeInViewport();
++    await expect(dialog.getByLabel("Due date")).toBeInViewport();
+     await expect(create).toBeInViewport();
+   });
+ }
+diff --git a/messages/en.json b/messages/en.json
+index 50e861d8..f62a9f87 100644
+--- a/messages/en.json
++++ b/messages/en.json
+@@ -1151,6 +1151,7 @@
+     "collapse": "Collapse {label}",
+     "issueCount": "{count, plural, one {# issue} other {# issues}}",
+     "points": "{count, plural, one {# pt} other {# pts}}",
++    "epicPoints": "{done}/{total} pts",
+     "bulkActions": "Bulk actions",
+     "selected": "{count, plural, one {# selected} other {# selected}}",
+     "move": "Move",
+@@ -4109,6 +4110,9 @@
+     "optimizeFailed": "Could not optimize; original kept"
+   },
+   "sharedUi": {
++    "createFields": {
++      "status": "Status"
++    },
+     "secret": {
+       "title": "Secret created",
+       "description": "Copy this secret now and store it somewhere safe.",
+@@ -4368,13 +4372,6 @@
+     "partial": {
+       "partialHistory": "Partial history"
+     },
+-    "createFields": {
+-      "status": "Status",
+-      "dueDate": "Due date",
+-      "release": "Release",
+-      "component": "Component",
+-      "watchers": "Watchers"
+-    },
+     "noAccess": {
+       "requestAccess": "Request access",
+       "requestPending": "Request pending",
+diff --git a/messages/ja.json b/messages/ja.json
+index 0c6caa0d..e2ffee8c 100644
+--- a/messages/ja.json
++++ b/messages/ja.json
+@@ -1151,6 +1151,7 @@
+     "collapse": "{label}を折りたたむ",
+     "issueCount": "{count}件の課題",
+     "points": "{count}pt",
++    "epicPoints": "{done}/{total}pt",
+     "bulkActions": "一括操作",
+     "selected": "{count}件選択中",
+     "move": "移動",
+@@ -4109,6 +4110,9 @@
+     "optimizeFailed": "最適化できなかったため、元のファイルを保持しています"
+   },
+   "sharedUi": {
++    "createFields": {
++      "status": "状態"
++    },
+     "secret": {
+       "title": "シークレットを作成しました",
+       "description": "このシークレットを今すぐコピーして、安全な場所に保存してください。",
+@@ -4368,13 +4372,6 @@
+     "partial": {
+       "partialHistory": "履歴が部分的です"
+     },
+-    "createFields": {
+-      "status": "状態",
+-      "dueDate": "期限",
+-      "release": "リリース",
+-      "component": "コンポーネント",
+-      "watchers": "ウォッチャー"
+-    },
+     "noAccess": {
+       "requestAccess": "アクセスをリクエスト",
+       "requestPending": "リクエスト保留中",
+-- 
+2.43.0
+
