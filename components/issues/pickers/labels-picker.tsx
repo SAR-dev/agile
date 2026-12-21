@@ -14,9 +14,12 @@ import type { LabelOption } from "./types";
 export function LabelsPicker({
   labels = [],
   onCreate,
+  plain = false,
   ...props
 }: PickerProps<string[]> & {
   labels?: LabelOption[];
+  /** Text-only labels: no colour choice, and the trigger is just the add button. */
+  plain?: boolean;
   /** Return false to keep the typed query (create failed). */
   onCreate?: (name: string, color: LabelColor) => unknown;
 }) {
@@ -52,12 +55,12 @@ export function LabelsPicker({
           )}
         >
           <span className="flex min-w-0 items-center gap-1 truncate">
-            {current.slice(0, 2).map((id) => {
+            {current.slice(0, plain ? 0 : 2).map((id) => {
               const label = labels.find((entry) => entry.id === id);
               return <LabelChip key={id} label={label?.name ?? id} color={resolveLabelColor(label?.color)} />;
             })}
-            {current.length > 2 ? <span className="text-xs text-muted-foreground">+{current.length - 2}</span> : null}
-            {current.length === 0 ? (
+            {!plain && current.length > 2 ? <span className="text-xs text-muted-foreground">+{current.length - 2}</span> : null}
+            {plain || current.length === 0 ? (
               <span className="flex items-center gap-1 text-muted-foreground">
                 <Tag className="size-4" /> {t("addLabels")}
               </span>
@@ -99,7 +102,7 @@ export function LabelsPicker({
         ))}
         {onCreate && needle && !exists ? (
           <fieldset disabled={creating} className="m-0 mt-1 flex min-w-0 flex-col gap-1.5 border-0 p-0">
-            <LabelColorPicker value={newColor} onChange={setNewColor} id="new-label-color" />
+            {plain ? null : <LabelColorPicker value={newColor} onChange={setNewColor} id="new-label-color" />}
             <button
               type="button"
               aria-busy={creating || undefined}

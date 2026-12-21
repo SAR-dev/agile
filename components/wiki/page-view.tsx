@@ -9,7 +9,9 @@ import { toast } from "sonner";
 import { addPageCommentAction } from "@/app/actions/wiki-comments";
 import { linkIssueToPageAction, restorePageAction } from "@/app/actions/wiki-pages";
 import { CollapsibleSection, CollapsibleSectionGroup } from "@/components/disclosure/collapsible-section";
+import { IssueAttachmentsSection } from "@/components/issues/issue-attachments-section";
 import { Lightbox, type LightboxItem, toLightboxItem } from "@/components/issues/lightbox";
+import { useFileDrop } from "@/components/issues/use-issue-file-drop";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -17,9 +19,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from "@/components/ui/input";
 import { InlineCommentAnchors } from "@/components/wiki/inline-comment-anchors";
 import { Outline } from "@/components/wiki/outline";
-import { type PageAttachment, PageAttachments } from "@/components/wiki/page-attachments";
 import { PageBacklinks } from "@/components/wiki/page-backlinks";
 import { PageBreadcrumb, type PageCrumb } from "@/components/wiki/page-breadcrumb";
+import { CommentMaxFiles } from "@/components/wiki/page-comment-composer";
 import { WikiPageCommentsSection } from "@/components/wiki/page-comments";
 import { WikiPageFrame } from "@/components/wiki/page-frame";
 import { PageLabels } from "@/components/wiki/page-labels";
@@ -28,7 +30,7 @@ import { PageRelatedIssues } from "@/components/wiki/page-related-issues";
 import { useWikiPageContent } from "@/components/wiki/use-wiki-page-content";
 import { VerificationBadge } from "@/components/wiki/verification-badge";
 import { WikiPageMeta } from "@/components/wiki/wiki-page-meta";
-import { uploadFile } from "@/lib/attachments/upload-client";
+import type { AttachmentView } from "@/lib/attachments/types";
 import type { PageCommentView, PagePermissionView, PageReactionView, RelatedIssue } from "@/lib/wiki/types";
 import type { VerificationState } from "@/lib/wiki/verification-state";
 
@@ -81,7 +83,9 @@ type PageViewClientProps = {
   backlinks: { id: string; title: string; spaceKey: string }[];
   /** Labels on this page, alphabetical. */
   labels: string[];
-  attachments: PageAttachment[];
+  spaceLabels?: string[];
+  commentMaxFiles?: number;
+  attachments: AttachmentView[];
   comments: PageCommentView[];
   /** Cursor for the earlier root comments, when the first page was not the last. */
   commentsNextCursor?: string | null;
@@ -123,6 +127,8 @@ export function PageViewClient(props: PageViewClientProps) {
     relatedIssues,
     backlinks,
     labels,
+    spaceLabels = [],
+    commentMaxFiles = 0,
     attachments,
     comments,
     commentsNextCursor,
@@ -135,10 +141,8 @@ export function PageViewClient(props: PageViewClientProps) {
   const ti = useTranslations("issues");
   const terr = useTranslations("errors");
   const [posting, setPosting] = React.useState(false);
-  const [uploading, setUploading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [fullWidth, setFullWidth] = React.useState(false);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [linkingIssue, setLinkingIssue] = React.useState(false);
   // `router.refresh()` inside a transition: `refreshing` stays true until the refreshed page has arrived.
   const [refreshing, startRefresh] = React.useTransition();
@@ -248,18 +252,7 @@ export function PageViewClient(props: PageViewClientProps) {
     })();
   };
 
-  const addAttachment = async (file: File) => {
-    setUploading(true);
-    try {
-      await uploadFile({ pageId }, file);
-      toast.success(t("attached", { name: file.name }));
-      router.refresh();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : ti("uploadFailed"));
-    } finally {
-      setUploading(false);
-    }
-  };
+  const { uploads, dropActive, onDragEnter, onDragOver, onDragLeave, onDrop } = useFileDrop({ pageId }, canEdit && !archived);
 
   const restorePage = async () => {
     setBusy(true);
@@ -280,7 +273,13 @@ export function PageViewClient(props: PageViewClientProps) {
 
   return (
     <WikiPageFrame rail={outlineRail} fullWidth={fullWidth}>
-      <div className="min-w-0">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a file drop target, not a control */}
+      <div className="relative min-w-0" onDragEnter={onDragEnter} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+        {dropActive ? (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary-subtle/70">
+            <span className="text-sm font-medium text-primary-strong">{ti("dropToAttach", { key: title })}</span>
+          </div>
+        ) : null}
         <PageBreadcrumb items={breadcrumb} />
 
         <PageHeader
@@ -394,6 +393,7 @@ export function PageViewClient(props: PageViewClientProps) {
                 pageId={pageId}
                 base={`/w/${workspaceSlug}/wiki/${spaceKey}`}
                 labels={labelList}
+                suggestions={spaceLabels}
                 canEdit={canEditPage}
                 onLabelsChange={setLabelList}
               />
@@ -422,15 +422,16 @@ export function PageViewClient(props: PageViewClientProps) {
               icon={Paperclip}
               title={ti("attachments")}
               count={attachments.length}
-              hasValues={attachments.length > 0 || uploading}
-              openWhen={uploading}
+              hasValues={attachments.length > 0 || uploads.items.length > 0}
+              openWhen={uploads.items.length > 0}
               canEdit={canEditPage}
             >
-              <PageAttachments
+              <IssueAttachmentsSection
                 attachments={attachments}
+                uploads={uploads}
+                viewerId={currentUserId}
+                canModerate={canManage}
                 canEdit={canEditPage}
-                uploading={uploading}
-                onRequestAdd={() => fileInputRef.current?.click()}
               />
             </CollapsibleSection>
             <CollapsibleSection
@@ -443,20 +444,6 @@ export function PageViewClient(props: PageViewClientProps) {
               <PageBacklinks workspaceSlug={workspaceSlug} backlinks={backlinks} />
             </CollapsibleSection>
           </CollapsibleSectionGroup>
-          {canEditPage ? (
-            <input
-              ref={fileInputRef}
-              type="file"
-              tabIndex={-1}
-              aria-hidden="true"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void addAttachment(file);
-                event.target.value = "";
-              }}
-            />
-          ) : null}
           {lightbox ? (
             <Lightbox
               items={lightbox.items}
@@ -469,16 +456,18 @@ export function PageViewClient(props: PageViewClientProps) {
 
           <PageReactions workspaceId={workspaceId} spaceKey={spaceKey} pageId={pageId} reactions={reactions} />
 
-          <WikiPageCommentsSection
-            comments={comments}
-            nextCursor={commentsNextCursor}
-            workspaceId={workspaceId}
-            spaceKey={spaceKey}
-            pageId={pageId}
-            currentUserId={currentUserId}
-            canManage={canManage}
-            members={members}
-          />
+          <CommentMaxFiles.Provider value={commentMaxFiles}>
+            <WikiPageCommentsSection
+              comments={comments}
+              nextCursor={commentsNextCursor}
+              workspaceId={workspaceId}
+              spaceKey={spaceKey}
+              pageId={pageId}
+              currentUserId={currentUserId}
+              canManage={canManage}
+              members={members}
+            />
+          </CommentMaxFiles.Provider>
         </div>
       </div>
 

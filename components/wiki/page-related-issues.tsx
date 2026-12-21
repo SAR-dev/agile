@@ -1,9 +1,9 @@
 "use client";
 
+import { useParams, useRouter } from "next/navigation";
 import { SummaryList } from "@/components/disclosure/summary-list";
 import { InlineIssueSearch } from "@/components/issues/inline-issue-search";
-import { StatusLozenge } from "@/components/ui/lozenge";
-import { IssueChip } from "@/components/wiki/editor-nodes";
+import { IssueChip } from "@/components/issues/issue-chip";
 import type { LinkableIssue } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
 import type { RelatedIssue } from "@/lib/wiki/types";
@@ -26,6 +26,8 @@ export function PageRelatedIssues({
   searchEnabled?: boolean;
   onPick: (issue: LinkableIssue) => void;
 }) {
+  const router = useRouter();
+  const { ws } = useParams<{ ws: string }>();
   const linkedKeys = new Set(issues.map((issue) => issue.key));
   return (
     <div className="flex flex-col gap-2">
@@ -37,13 +39,15 @@ export function PageRelatedIssues({
           renderItems={(visible) => (
             <ul className="flex flex-wrap items-center gap-1.5">
               {visible.map((issue) => (
-                <li
-                  key={issue.key}
-                  className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border border-border bg-card py-0.5 pr-1 pl-2"
-                >
-                  <IssueChip issueKey={issue.key} />
-                  <span className="max-w-[16rem] min-w-0 truncate text-xs">{issue.title}</span>
-                  <StatusLozenge category={issue.category} label={issue.statusName} />
+                <li key={issue.key} className="inline-flex max-w-full min-w-0">
+                  <IssueChip
+                    projectKey={issue.key.slice(0, issue.key.lastIndexOf("-"))}
+                    number={Number(issue.key.slice(issue.key.lastIndexOf("-") + 1))}
+                    title={issue.title}
+                    category={issue.category}
+                    statusName={issue.statusName}
+                    onClick={() => router.push(`/w/${ws}/issues/${issue.key}`)}
+                  />
                 </li>
               ))}
             </ul>
@@ -59,6 +63,7 @@ export function PageRelatedIssues({
             onPick={onPick}
             exclude={(candidate) => linkedKeys.has(formatIssueKey(candidate.projectKey, candidate.number))}
             maxHeightClassName="max-h-48"
+            collapseResults
           />
         </div>
       ) : null}

@@ -10,7 +10,7 @@ import { ACTION_BUTTON } from "./comment-actions";
 
 /** Borderless pill used for reactions, attachments and pending files. */
 export const CHIP =
-  "inline-flex h-7 max-md:h-9 max-w-56 items-center gap-1.5 rounded-full bg-muted px-2.5 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30";
+  "inline-flex h-7 max-md:h-9 pointer-coarse:h-11 max-w-56 items-center gap-1.5 rounded-full bg-muted px-2.5 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30";
 const CHIP_ACTIVE = "bg-primary/10 text-primary hover:bg-primary/15";
 
 export function ReactionChip({
@@ -43,7 +43,11 @@ export function ReactionEmojiPicker({
   emojis,
   disabled,
   onReact,
+  label,
+  children,
 }: {
+  label?: string;
+  children?: React.ReactNode;
   emojis: readonly string[];
   disabled?: boolean;
   onReact: (emoji: string) => void;
@@ -53,8 +57,16 @@ export function ReactionEmojiPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" aria-label={t("reactToComment")} disabled={disabled} className={ACTION_BUTTON}>
-          <SmilePlus className="size-3.5" /> {t("react")}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={label ?? t("reactToComment")}
+          disabled={disabled}
+          className={ACTION_BUTTON}
+        >
+          <SmilePlus className="size-3.5" />
+          {children} {t("react")}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-1.5">

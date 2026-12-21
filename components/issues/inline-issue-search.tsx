@@ -17,6 +17,7 @@ type InlineIssueSearchProps = {
   /** Height cap for the result list; omit to grow in place. */
   maxHeightClassName?: string;
   className?: string;
+  collapseResults?: boolean;
 };
 
 /**
@@ -31,6 +32,7 @@ export function InlineIssueSearch({
   enabled,
   maxHeightClassName,
   className,
+  collapseResults,
 }: InlineIssueSearchProps) {
   return (
     <IssueSearch
@@ -41,6 +43,7 @@ export function InlineIssueSearch({
       enabled={enabled}
       maxHeightClassName={maxHeightClassName}
       className={className}
+      collapseResults={collapseResults}
     />
   );
 }

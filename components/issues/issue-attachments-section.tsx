@@ -29,11 +29,13 @@ export function IssueAttachmentsSection({
   uploads,
   viewerId,
   canModerate,
+  canEdit = true,
 }: {
   attachments: AttachmentView[];
   uploads: UploadQueue;
   viewerId: string;
   canModerate: boolean;
+  canEdit?: boolean;
 }) {
   const t = useTranslations("issues");
   const locale = useLocale();
@@ -82,7 +84,7 @@ export function IssueAttachmentsSection({
   // The section header owns the title and count; the body always offers the dropzone, even when empty.
   return (
     <div className="flex flex-col gap-2">
-      <AttachmentDropzone onFiles={(files) => uploads.add(files)} />
+      {canEdit ? <AttachmentDropzone onFiles={(files) => uploads.add(files)} /> : null}
       <UploadList items={uploads.items} onCancel={uploads.cancel} onRetry={uploads.retry} onRemove={uploads.remove} />
       <SummaryList
         items={attachmentList}

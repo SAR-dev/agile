@@ -49,7 +49,7 @@
     "components/wiki/page-actions-client.tsx": 669,
     "components/wiki/page-comments.tsx": 395,
     "components/wiki/page-tree.tsx": 577,
-    "components/wiki/page-view.tsx": 522,
+    "components/wiki/page-view.tsx": 511,
     "db/schema/projects.ts": 347,
     "db/schema/wiki.ts": 323,
     "db/seed.ts": 459,
