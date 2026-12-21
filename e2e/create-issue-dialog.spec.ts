@@ -14,7 +14,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 async function openCreateDialog(page: Page) {
   await page.goto("/w/demo/p/DEMO/board");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: /\+ Create/ }).click();
+  await page.getByRole("button", { name: /\+ Create/ }).first().click();
   const dialog = page.getByRole("dialog", { name: /New issue in/ });
   await dialog.waitFor({ state: "visible" });
   return dialog;
