@@ -63,6 +63,7 @@
     "update": "更新"
   },
   "nav": {
+    "resizeSidebar": "サイドバーの幅を変更",
     "home": "ホーム",
     "projects": "プロジェクト",
     "issues": "課題",
@@ -1712,6 +1713,7 @@
     "collapsibleCollapse": "セクションを折りたたむ"
   },
   "issues": {
+    "resizeDetails": "詳細パネルの幅を変更",
     "fromMeeting": "会議から作成: {title}",
     "fromMeetingArchived": "会議から作成: {title}（アーカイブ済み）",
     "blockedBy": "ブロッカー {count}件",
@@ -1741,6 +1743,8 @@
     "activity": "アクティビティ",
     "noActivity": "アクティビティはまだありません。",
     "issueTitle": "課題タイトル",
+    "editTitleHint": "ダブルクリックまたは Enter キーで編集",
+    "editDescriptionHint": "ダブルクリックまたは E キーで編集",
     "editTitle": "タイトルを編集: {title}",
     "link": "リンク",
     "linkedIssues": "関連する課題",
@@ -3620,6 +3624,8 @@
         "thu": "木",
         "fri": "金"
       },
+      "resizePanel": "サイズ変更できるパネル",
+      "resizePanelHint": "右端をドラッグするか、フォーカスして矢印キーを使います。",
       "semanticTitle": "AI検索（第1段階）",
       "semanticNav": "AI検索",
       "expandedTerms": "AIが拡張した語",

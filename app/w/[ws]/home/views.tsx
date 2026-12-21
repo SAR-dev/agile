@@ -5,7 +5,7 @@ import { ActiveSprintMiniCard } from "@/components/home/active-sprint-mini-card"
 import { ActivityCard, RecentWikiCard, SavedViewsCard } from "@/components/home/home-feed";
 import { HomeSectionCard } from "@/components/home/home-section-card";
 import { type IssueListRow, RecentRows } from "@/components/home/recent-starred-rows";
-import { NotificationItem } from "@/components/notifications/notification-item";
+import { NotificationSummary } from "@/components/notifications/notification-summary";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
@@ -14,12 +14,11 @@ import { formatDate } from "@/lib/format/date";
 import { countIssues, listIssues } from "@/lib/issues/read-model";
 import type { IssueSummary } from "@/lib/issues/types";
 import * as notificationService from "@/lib/notifications/service";
-import { notificationVerbKey } from "@/lib/notifications/types";
 import type { Ctx } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
 import { getWorkspaceFeed } from "@/lib/reports/dashboard";
 import { listActiveForWorkspace } from "@/lib/sprints/queries";
-import { formatIssueKey, parseIssueKey } from "@/lib/utils";
+import { formatIssueKey } from "@/lib/utils";
 import { recentPages as loadRecentPages, starredSpaceIds as loadStarredSpaceIds } from "@/lib/wiki/read-model";
 import { listSpaces } from "@/lib/wiki/spaces";
 
@@ -113,37 +112,24 @@ export async function WatchingView({ ctx, workspaceId, base }: HomeViewContext) 
 }
 
 /** Mentions and replies from the notification inbox. */
-export async function MentionsView({ ctx, workspaceId, locale }: HomeViewContext) {
-  const [t, te, notifications] = await Promise.all([
-    getTranslations("home"),
-    getTranslations("enums"),
-    notificationService.listForWorkspace(ctx, workspaceId),
-  ]);
+export async function MentionsView({ ctx, workspaceId }: HomeViewContext) {
+  const [t, notifications] = await Promise.all([getTranslations("home"), notificationService.listForWorkspace(ctx, workspaceId)]);
   const mentions = notifications.filter((item) => item.kind === "mention" || item.kind === "reply").slice(0, 20);
   return (
     <HomeSectionCard title={t("mentionsAndReplies")} meta={t("recentCount", { count: mentions.length })}>
       {mentions.length === 0 ? (
         <EmptyState title={t("noMentions")} />
       ) : (
-        <div className="divide-y divide-border">
-          {mentions.map((notification) => {
-            const parsed = notification.issueKey ? parseIssueKey(notification.issueKey) : null;
-            if (!parsed) return null;
-            return (
-              <NotificationItem
-                key={notification.id}
-                id={notification.id}
-                actor={notification.actor}
-                action={te(notificationVerbKey(notification.type))}
-                projectKey={parsed.projectKey}
-                number={parsed.number}
-                issueTitle={notification.issueTitle ?? ""}
-                excerpt={notification.excerpt ?? undefined}
-                time={formatDate(notification.createdAt, locale)}
-                unread={!notification.read}
-              />
-            );
-          })}
+        <div className="flex flex-col">
+          {mentions.map((notification) => (
+            <Link
+              key={notification.id}
+              href={notification.targetHref}
+              className="flex items-start gap-2 rounded-md px-2 py-2 transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+            >
+              <NotificationSummary item={notification} />
+            </Link>
+          ))}
         </div>
       )}
     </HomeSectionCard>

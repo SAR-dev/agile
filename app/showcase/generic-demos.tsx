@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { BarChartCard, LineChartCard } from "@/components/ui/chart";
 import { CHART_COLORS } from "@/components/ui/chart-colors";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
+import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
 import { Spinner } from "@/components/ui/spinner";
 import { snippetPartsOf } from "@/lib/search/snippet";
 import { Section } from "./section";
@@ -124,6 +125,21 @@ function MountWhenVisible({ className, children }: { className?: string; childre
   );
 }
 
+/** A panel whose right edge can be dragged; the width is remembered. */
+function ResizablePanelDemo() {
+  const t = useTranslations("showcase.generic");
+  const panel = useResizableWidth("showcase:panel-width", { defaultWidth: 220, min: 180, max: 320 });
+  return (
+    <div className="flex h-24 overflow-hidden rounded-lg border border-border">
+      <div className="relative shrink-0 border-r border-border bg-sidebar p-3 text-sm" style={{ width: panel.width }}>
+        {t("resizePanelHint")}
+        <ResizeHandle label={t("resizePanel")} edge="right" panel={panel} className="absolute inset-y-0 -right-1 flex" />
+      </div>
+      <div className="min-w-0 flex-1 bg-card" />
+    </div>
+  );
+}
+
 export default function GenericShowcase() {
   const t = useTranslations("showcase.generic");
   const ts = useTranslations("showcase");
@@ -150,6 +166,10 @@ export default function GenericShowcase() {
           />
           <BarChartCard data={chartData} series={[{ key: "actual", label: t("points"), color: CHART_COLORS.progress }]} />
         </div>
+      </Section>
+
+      <Section title={t("resizePanel")} group="foundations">
+        <ResizablePanelDemo />
       </Section>
 
       <Section title={t("commandPalette")} group="foundations">

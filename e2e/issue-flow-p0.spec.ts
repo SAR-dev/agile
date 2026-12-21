@@ -34,7 +34,7 @@ test("E2: issue fields and formatted description persist after reload", async ({
   const key = await createIssueWithKeyboard(page, summary);
   await gotoReady(page, `/w/demo/issues/${key}`);
 
-  await page.getByRole("button", { name: /^Edit title:/ }).click();
+  await page.getByRole("button", { name: /^Edit title:/ }).dblclick();
   await page.getByLabel("Issue title").fill(`${summary} renamed`);
   await page.getByLabel("Issue title").press("Enter");
   await expect(page.getByRole("heading", { name: `${summary} renamed` })).toBeVisible();

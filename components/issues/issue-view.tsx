@@ -34,7 +34,7 @@ import { createBranchCommand } from "@/lib/issues/branch-name";
 import { EVENT_WINDOW } from "@/lib/issues/event-refs";
 import type { IssueDetail } from "@/lib/issues/types";
 import type { WorklogView } from "@/lib/issues/worklogs";
-import { formatIssueKey } from "@/lib/utils";
+import { cn, formatIssueKey } from "@/lib/utils";
 import { IssueFieldsClient } from "./issue-fields";
 
 type Props = {
@@ -70,6 +70,8 @@ type Props = {
     nextCursor?: string | null;
     focus?: import("@/lib/comments/types").CommentFocus | null;
   };
+  /** Set by the full page: edge-to-edge layout with a resizable details column. */
+  fullPage?: boolean;
 };
 
 /**
@@ -107,6 +109,7 @@ export function IssueView({
   releases,
   components,
   discussion,
+  fullPage = false,
 }: Props) {
   const { comments, members, viewerId, canModerate, nextCursor, focus } = discussion;
   const t = useTranslations("issues");
@@ -202,8 +205,9 @@ export function IssueView({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={cn("flex flex-col", fullPage ? "flex-1" : "gap-4")}>
       <IssueHeader
+        className={fullPage ? "px-5 pt-5" : undefined}
         ws={ws}
         workspaceId={workspaceId}
         issue={issue}
@@ -231,6 +235,7 @@ export function IssueView({
         labels={labels}
         parents={parents}
         canOverrideBlocked={canOverrideBlocked}
+        fullPage={fullPage}
       >
         {/* biome-ignore lint/a11y/noStaticElementInteractions: a file drop target, not a control */}
         <div

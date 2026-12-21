@@ -3,10 +3,9 @@
 import { Bell, Check } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { markAllNotificationsReadAction, markNotificationReadAction } from "@/app/actions/notifications";
-import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,8 +14,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { formatDate } from "@/lib/format/date";
-import { type NotificationView, notificationVerbKey } from "@/lib/notifications/types";
+import type { NotificationView } from "@/lib/notifications/types";
+import { NotificationSummary } from "./notification-summary";
 
 export type NotificationBellData = {
   unreadCount: number;
@@ -31,20 +30,11 @@ export type NotificationLiveState = "live" | "connecting" | "off";
 
 /** Wave 0 extension (B2): group inbox items by priority, highest first, preserving in-group order. */
 
-function bellTime(value: unknown, locale: string): string {
-  const date = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
-  if (!date || Number.isNaN(date.getTime())) return "";
-  return formatDate(date.toISOString(), locale);
-}
-
 /** Top-bar bell: unread count, recent items, mark-read and a link to the full inbox. Wave 0: optional live-update state. */
 export function NotificationBell({ data, live }: { data: NotificationBellData; live?: NotificationLiveState }) {
   const router = useRouter();
   const t = useTranslations("shell");
   const ta = useTranslations("sharedUi.notificationAction");
-  const te = useTranslations("enums");
-  const tc = useTranslations("common");
-  const locale = useLocale();
 
   async function markRead(id: string) {
     if (!data.workspaceId) return;
@@ -123,18 +113,7 @@ export function NotificationBell({ data, live }: { data: NotificationBellData; l
                   router.push(item.targetHref);
                 }}
               >
-                <UserAvatar id={item.actor.id} name={item.actor.name} src={item.actor.src} className="mt-0.5 size-6" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm">
-                    <span className="font-medium">{item.actor.name || tc("someone")}</span> {te(notificationVerbKey(item.type))}{" "}
-                    {item.issueKey || item.pageTitle}
-                  </span>
-                  {item.excerpt ? <span className="block truncate text-xs text-muted-foreground">{item.excerpt}</span> : null}
-                  <span className="block text-xs text-muted-foreground">{bellTime(item.createdAt, locale)}</span>
-                </span>
-                {!item.read ? (
-                  <span role="img" aria-label={t("unreadDot")} className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" />
-                ) : null}
+                <NotificationSummary item={item} />
               </DropdownMenuItem>
             ))
           )}

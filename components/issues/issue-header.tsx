@@ -25,7 +25,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import type { IssueDetail } from "@/lib/issues/types";
-import { formatIssueKey } from "@/lib/utils";
+import { cn, formatIssueKey } from "@/lib/utils";
 
 export function IssueHeader({
   ws,
@@ -39,6 +39,7 @@ export function IssueHeader({
   onRunCustomAction,
   onSaveTitle,
   branchCommand,
+  className,
 }: {
   ws: string;
   workspaceId: string;
@@ -53,6 +54,7 @@ export function IssueHeader({
   onSaveTitle: (title: string) => unknown;
   /** G5: full `git checkout -b …` command; the button renders only when supplied. */
   branchCommand?: string;
+  className?: string;
 }) {
   const t = useTranslations("issues");
   const tc = useTranslations("common");
@@ -105,7 +107,7 @@ export function IssueHeader({
 
   return (
     <>
-      <header className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
+      <header className={cn("flex flex-wrap items-center gap-2 border-b border-border pb-3", className)}>
         <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
         <IssueKey projectKey={issue.projectKey} number={issue.number} />
         <BlockedBadge count={issue.blocked ? 1 : 0} />
