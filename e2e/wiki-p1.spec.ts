@@ -22,7 +22,8 @@ test("G5: wiki page comments can be added, replied to and resolved", async ({ pa
   const thread = page.locator('#comments [data-slot="comment-item"]').filter({ hasText: comment });
   await thread.getByRole("button", { name: /^Reply/ }).click();
   await thread.getByRole("textbox", { name: "Write a reply" }).fill("A reply");
-  await thread.getByLabel("Send reply").click();
+  // The composer's submit carries the reply label, not "Send reply".
+  await thread.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(page.getByText("Reply added")).toBeVisible();
 
   // Resolve moved into the row's More actions menu (portaled to the body).

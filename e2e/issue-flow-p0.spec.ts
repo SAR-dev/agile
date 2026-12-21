@@ -96,7 +96,8 @@ test("E4/E5: comments support reply, edit, delete, reaction and mention notifica
   await expect(page.getByText("a reply")).toBeVisible();
 
   // Edit lives in the row's More actions menu now (the menu is portaled to the body).
-  await item.getByRole("button", { name: "More actions" }).click();
+  // The row holds the root comment and its nested reply, so take the root's menu.
+  await item.getByRole("button", { name: "More actions" }).first().click();
   await page.getByRole("menuitem", { name: "Edit comment" }).click();
   await item.getByRole("textbox", { name: "Edit comment" }).fill(`${comment} edited`);
   await item.getByRole("button", { name: "Save", exact: true }).click();
@@ -111,7 +112,9 @@ test("E4/E5: comments support reply, edit, delete, reaction and mention notifica
   await expect(item.locator('button[aria-pressed="true"]')).toContainText("1");
   await item.locator('button[aria-pressed="true"]').click();
   await expect(item.locator('button[aria-pressed="true"]')).toHaveCount(0);
-  await item.getByRole("button", { name: "Delete comment" }).click();
+  // Delete lives in the row's More actions menu (portaled to the body).
+  await item.getByRole("button", { name: "More actions" }).first().click();
+  await page.getByRole("menuitem", { name: "Delete comment" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText(`${comment} edited`)).toHaveCount(0);
 });

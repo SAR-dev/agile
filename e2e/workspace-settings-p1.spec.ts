@@ -102,14 +102,14 @@ test("D7: the storage page reflects an uploaded attachment", async ({ page }) =>
   await page.goto(`/w/demo/issues/${key}`);
   await page.waitForLoadState("networkidle");
   const filename = `storage-${Date.now()}.txt`;
-  await page
-    .locator('input[type="file"]')
-    .first()
-    .setInputFiles({
-      name: filename,
-      mimeType: "text/plain",
-      buffer: Buffer.from("storage page check"),
-    });
+  // The first file input on the page belongs to the description editor; the
+  // attachment dropzone is behind the Attachments section's own add button.
+  await page.getByRole("button", { name: "Add attachment" }).first().click();
+  await page.locator('[data-slot="attachment-dropzone"] input[type="file"]').setInputFiles({
+    name: filename,
+    mimeType: "text/plain",
+    buffer: Buffer.from("storage page check"),
+  });
   await expect(page.getByText("Uploaded").first()).toBeVisible();
 
   await page.goto("/w/demo/settings/storage");
@@ -271,6 +271,14 @@ test("D11: a project custom field can be set at creation and edited on the issue
   await page.reload();
   await page.waitForLoadState("networkidle");
   await expect(page.getByLabel(fieldLabel)).toHaveValue("ship it later", { timeout: 10_000 });
+
+  // Leave the project as it was: a required field would block every later
+  // create-dialog test in this shared database.
+  await page.goto("/w/demo/p/DEMO/settings");
+  await page.waitForLoadState("networkidle");
+  const row = page.locator(`input[value="${fieldLabel}"]`).locator("..");
+  await row.getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByText("Field archived")).toBeVisible();
 });
 
 test("D12: a release created in settings can be assigned to an issue and shows on the roadmap", async ({ page }) => {

@@ -121,14 +121,16 @@ test("uploading an attachment to a wiki page lists it, persists across reload, a
   const viewUrl = await publishNewPage(page, `Page files ${stamp}`, `files probe ${stamp}`);
   const name = `notes-${stamp}.txt`;
 
-  // Attachments is a folded section: open it, ask for the add form, then hand the
-  // file to the dropzone itself (the header's add button only reveals it).
+  // Attachments is a folded section whose body always holds the dropzone (a wiki
+  // page has no separate add button): open the section, then feed the input.
   await page.getByRole("button", { name: "Attachments" }).click();
-  await page.getByRole("button", { name: "Add attachment" }).click();
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator('[data-slot="attachment-dropzone"]').click()]);
-  await chooser.setFiles({ name, mimeType: "text/plain", buffer: Buffer.from("hello wiki") });
-  await expect(page.getByText(`${name} attached`)).toBeVisible();
-  await expect(page.getByRole("link", { name: `Download ${name}` })).toBeVisible();
+  await page
+    .locator('[data-slot="attachment-dropzone"] input[type="file"]')
+    .setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from("hello wiki") });
+  // The queue reports the finished upload; "{name} attached" is an unused string.
+  await expect(page.getByText("Uploaded", { exact: true }).first()).toBeVisible();
+  // The row's download control is a button (aria-label), not a link.
+  await expect(page.getByRole("button", { name: `Download ${name}` })).toBeVisible();
 
   await gotoReady(page, viewUrl);
   await expect(page.getByText(name)).toBeVisible();
@@ -189,7 +191,8 @@ test("Related issues links an issue from the picker, and the page downloads as M
   const related = page.locator('[data-slot="collapsible-section"]', { hasText: "Related issues" });
   const search = page.locator('[data-slot="issue-search"]');
   await search.getByRole("combobox").fill("DEMO-2");
-  await search.getByRole("button").filter({ hasText: "Set up the demo workspace" }).click();
+  // Result rows are role="option" buttons, so they are not role="button".
+  await search.getByRole("option").filter({ hasText: "Set up the demo workspace" }).click();
   await expect(page.getByText(/Linked DEMO-2/)).toBeVisible({ timeout: 10_000 });
   await expect(related.getByText("DEMO-2").first()).toBeVisible();
 

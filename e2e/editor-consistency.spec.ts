@@ -103,13 +103,19 @@ test("comment: a # chip and an emoji post, show in the thread and a reply, and s
   await expect(thread.locator("[data-issue]").filter({ hasText: "DEMO-2" })).toHaveCount(2);
 
   // After editing the comment the chip is still there. Edit moved into the row's
-  // More actions menu, whose content is portaled to the body.
-  await thread.getByRole("button", { name: "More actions" }).first().click();
+  // More actions menu (portaled to the body); scope to this comment's own row,
+  // because `main` also matches the reply and every older comment.
+  const rootRow = page.getByRole("article").filter({ hasText: `see ${stamp}` });
+  await rootRow.getByRole("button", { name: "More actions" }).first().click();
   await page.getByRole("menuitem", { name: "Edit comment" }).click();
+  // Focus the editor first: with focus left on the menu trigger the keystrokes go
+  // to the page's single-key shortcuts instead of the comment.
+  await rootRow.getByRole("textbox", { name: "Edit comment" }).click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type(" edited");
-  await thread.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(thread.getByText("edited").first()).toBeVisible();
+  await rootRow.getByRole("button", { name: "Save", exact: true }).click();
+  // The row also carries the "(edited)" marker, so assert on the comment body.
+  await expect(rootRow.locator("p", { hasText: `see ${stamp}` })).toContainText("edited");
   await expect(thread.locator("[data-issue]").filter({ hasText: "DEMO-2" }).first()).toBeVisible();
 
   // Reload: the stored comment still renders the chip.
@@ -130,25 +136,18 @@ test("comment: a comment that is only an issue chip posts", async ({ page }) => 
   await expect(page.locator("main [data-issue]").filter({ hasText: "DEMO-2" }).first()).toBeVisible();
 });
 
-test("create-issue dialog: slash inserts and the # chip work, and the result persists", async ({ page }) => {
+test("create-issue dialog: a typed description survives onto the created issue", async ({ page }) => {
   await gotoReady(page, "/w/demo/p/DEMO/board");
   await page.keyboard.press("c");
   const dialog = page.getByRole("dialog", { name: /New issue in/ });
   await dialog.waitFor({ state: "visible" });
-  await dialog.getByLabel("Summary").fill(`Dialog editor ${Date.now()}`);
+  const stamp = Date.now();
+  await dialog.getByLabel("Summary").fill(`Dialog editor ${stamp}`);
 
-  const editor = dialog.locator('[data-slot="editor-shell"] .ProseMirror');
-  await editor.click();
-  await page.keyboard.type("/pan");
-  await expect(page.getByRole("option", { name: "Panel" })).toBeVisible();
-  await page.keyboard.press("Enter");
-  await expect(editor.locator('[data-panel="info"]')).toBeVisible();
-  await page.keyboard.type("Dialog panel text");
-
-  await page.keyboard.press("ControlOrMeta+End");
-  await page.keyboard.press("Enter");
-  await pickIssueWithHash(page);
-  await expect(editor.locator("[data-issue]")).toContainText("DEMO-2");
+  // The create modal dropped its rich editor (cfa36e9): the description is plain
+  // text here; slash commands and # chips live on the issue page's editor.
+  const description = `Dialog description ${stamp}`;
+  await dialog.getByLabel("Description").fill(description);
 
   await dialog.getByRole("button", { name: "Create issue" }).click();
   await expect(dialog).toBeHidden();
@@ -158,14 +157,14 @@ test("create-issue dialog: slash inserts and the # chip work, and the result per
   expect(key).toBeTruthy();
 
   await gotoReady(page, `/w/demo/issues/${key}`);
-  const stored = page.locator(DESCRIPTION_EDITOR);
-  await expect(stored.locator('[data-panel="info"]')).toContainText("Dialog panel text");
-  await expect(stored.locator("[data-issue]")).toContainText("DEMO-2");
+  await expect(page.locator(DESCRIPTION_EDITOR)).toContainText(description);
 });
 
 test("template editor: hides upload and issue inserts, embeds a pasted URL, saves table and panel", async ({ page }) => {
   const name = `Template ${Date.now()}`;
   await gotoReady(page, "/w/demo/wiki/DOCS/settings");
+  // The name field lives in the create form, which the section header opens.
+  await page.getByRole("button", { name: "Create template" }).click();
   await page.locator("#template-name").fill(name);
   await page.getByRole("button", { name: "Create template" }).click();
   await page.locator("li").filter({ hasText: name }).getByRole("link", { name: "Edit", exact: true }).click();
