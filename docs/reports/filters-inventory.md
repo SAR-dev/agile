@@ -282,3 +282,12 @@ Sort, group, columns and view tabs are not filters: keep them in the toolbar
 - Counts matter: Issues, Board, Backlog, Triage and Team already show counts
   elsewhere; a modal could show per-option counts only where the server
   already returns totals (avoid new queries just for the dialog).
+
+## Implementation update
+
+Steps 1-6 of the plan are in: `components/ui/filter-sheet.tsx` (`FilterSheet`,
+`ActiveFilterChips`, `FilterField`) now backs the filters for the Board,
+Backlog, Meetings list and calendar, Project calendar, Reports and the Issues
+list (the chips the toolbar already had). Step 7 - the Issues sheet's new
+fields (assignee, status, category, type, sprint, label, priority, due dates,
+parent, custom fields) - is still open; those remain URL-only for now.

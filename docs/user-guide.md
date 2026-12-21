@@ -230,12 +230,15 @@ The app is available in English and Japanese.
   do, In progress, Done by default — owners can add more under **Settings →
   Statuses**). Drag any part of a card a few pixels to change its status (the
   ⋮⋮ grip is for keyboard dragging); cards show key, title, assignee,
-  priority, points and a blocked badge. Quick filters narrow by assignee,
-  label, type, epic and text.
+  priority, points and a blocked badge. **Filters** opens a sheet for assignee,
+  label, type, epic, my issues and blocked; the text search stays in the toolbar
+  and the applied filters show as chips you can remove.
 - **Issues list** is sortable and groupable (by status, assignee, epic,
   release or component); use **Columns** to hide fields and **Saved** for
   built-in filters (My open issues, Blocked, Bugs) or to save your current
-  filter to your account — tick **Share with everyone** when saving to make it
+  filter to your account. **Filters** opens a sheet for open, mine, watching,
+  blocked, high priority and bugs, plus one release or component; a saved view
+  keeps the filters the sheet does not show — tick **Share with everyone** when saving to make it
   visible to the whole workspace. To change several issues at once, tick the
   checkboxes at the start of their rows (or the box in the header to select the
   whole list); a bar appears where you can change their status or assignee in
@@ -285,7 +288,8 @@ Workspaces and projects adapt without code changes:
   start before their blocker ends shift with it, after a confirmation preview.
   Epic progress (children done) is listed below.
 - **Calendar** (project sidebar): the same dated issues on a month grid by
-  start/due date, with a status filter. Undated issues are not shown; click a
+  start/due date, with status, overdue, assignee, type and sprint in the
+  **Filters** sheet. Undated issues are not shown; click a
   chip to open the issue.
 - **Meetings** (project sidebar): lightweight meeting records with attendees
   and outcomes. Creating a meeting also creates its agenda as a wiki page in
@@ -315,9 +319,9 @@ Workspaces and projects adapt without code changes:
   for people who can change them. The list groups upcoming meetings by day
   (**Today**, **Tomorrow**, then the date), with a row per meeting showing its
   time, type, live-link and attachment marks, attendees and action-item
-  progress; past meetings stay behind **Load more**. The search box and type
-  filters run on the server, so they cover the whole list rather than the loaded
-  rows, and **Show archived** stays. When nothing matches, **Clear filters** resets them. Times and day groups follow your saved time zone. The meeting page is a reading view: a
+  progress; past meetings stay behind **Load more**. The search box and the
+  **Filters** sheet (type, project, show archived) run on the server, so they
+  cover the whole list rather than the loaded rows. When nothing matches, **Clear filters** resets them. Times and day groups follow your saved time zone. The meeting page is a reading view: a
   time-state label (Upcoming, Today, Past, Archived), a **Join** button named
   after the provider detected from the link (Zoom, Google Meet, Microsoft Teams),
   archive/restore under the **…** menu, and **Copy invite details**. Attendees
@@ -340,8 +344,8 @@ Workspaces and projects adapt without code changes:
   without a start time sit in an **All day** strip above the grid. A red line
   marks the current time, and the grid opens scrolled to about an hour before it
   (or to 8:00 in another week). The arrows move by a month or a week, **Today**
-  jumps back, and the search, type, project and **Show archived** filters apply
-  to both views. Click a meeting to open it. Times follow your saved time zone.
+  jumps back, and the search plus the **Filters** sheet (type, project, show
+  archived) apply to both views. Click a meeting to open it. Times follow your saved time zone.
   On a phone both views show a day-by-day list instead of a grid.
   Files can be attached to a meeting from its page or from its edit page, the
   same way as on an issue (drop or pick files, with progress, cancel and retry;
