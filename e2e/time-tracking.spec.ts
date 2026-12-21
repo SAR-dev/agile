@@ -11,8 +11,10 @@ test("log time on an issue, see the total, and delete the entry", async ({ page 
   await gotoReady(page, `/w/demo/issues/${key}`);
 
   await page.getByRole("button", { name: "Time tracking" }).click();
+  // The form lives behind the section's own add button now.
+  await page.getByRole("button", { name: "Log time" }).first().click();
   const form = page.locator('[data-slot="worklog-form"]');
-  await form.getByLabel("Minutes").fill("90");
+  await form.getByLabel("Time spent").fill("90");
   await form.getByLabel("Comment (optional)").fill("pairing session");
   await form.getByRole("button", { name: "Log time" }).click();
 

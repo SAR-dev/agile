@@ -21,6 +21,8 @@ test("E9: linking a blocker shows the blocked badge and the link can be removed"
   const key = await createIssueWithKeyboard(page, `Linked ${Date.now()}`);
   await page.goto(`/w/demo/issues/${key}`);
   await page.getByRole("button", { name: "Linked issues" }).click();
+  // The form lives behind the section's own add button now.
+  await page.getByRole("button", { name: "Link issue" }).first().click();
   const form = page.locator('[data-slot="link-issue-form"]');
   await form.getByLabel("Search issues").fill("Set up the demo workspace");
   await form.getByLabel("Relation").click();
@@ -52,6 +54,8 @@ test("E11: a subtask created from an issue inherits its parent's sprint", async 
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole("button", { name: "Child issues" }).click();
+  // The inline create row lives behind the section's own add button now.
+  await page.getByRole("button", { name: "Add child issue" }).first().click();
   const inline = page.locator('[data-slot="inline-create-row"]');
   await inline.getByRole("textbox").fill(`Child of ${parent}`);
   await inline.getByRole("button", { name: "More options" }).click();
@@ -89,6 +93,8 @@ test("E11: the epics page lists a child of an epic", async ({ page }) => {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole("button", { name: "Child issues" }).click();
+  // The inline create row lives behind the section's own add button now.
+  await page.getByRole("button", { name: "Add child issue" }).first().click();
   const inline = page.locator('[data-slot="inline-create-row"]');
   await inline.getByRole("textbox").fill("Epic child");
   await inline.getByRole("button", { name: "More options" }).click();
