@@ -118,6 +118,8 @@
     "filterSnoozed": "Snoozed",
     "filterArchived": "Archived",
     "switchWorkspace": "Switch workspace",
+    "switchWorkspaceShort": "Switch",
+    "allProjects": "All projects",
     "areas": "Areas",
     "accountNamed": "Account: {name}",
     "breadcrumb": "Breadcrumb",

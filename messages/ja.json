@@ -141,6 +141,8 @@
     "filterSnoozed": "スヌーズ中",
     "filterArchived": "アーカイブ",
     "switchWorkspace": "ワークスペースを切り替え",
+    "switchWorkspaceShort": "切り替え",
+    "allProjects": "すべてのプロジェクト",
     "areas": "エリア",
     "accountNamed": "アカウント: {name}",
     "breadcrumb": "パンくずリスト",

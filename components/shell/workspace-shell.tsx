@@ -5,14 +5,15 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { notificationBellAction, notificationCountsAction } from "@/app/actions/notifications";
-import { homeNavAction, projectNavAction, starredNavAction } from "@/app/actions/project-nav";
+import { homeNavAction, projectNavAction } from "@/app/actions/project-nav";
 import { NotificationBell, type NotificationBellData } from "@/components/notifications/notification-bell";
 import { useNotificationStream } from "@/components/notifications/use-notification-stream";
 import { ProjectIcon } from "@/components/projects/project-icon";
-import { AppShell, Rail, Sidebar, Topbar } from "@/components/shell/app-shell";
+import { AppShell, Sidebar, Topbar } from "@/components/shell/app-shell";
 import { CommandCenter } from "@/components/shell/command-center";
 import { MobileNav } from "@/components/shell/mobile-nav";
-import { railItems, type ShellWorkspace, type SidebarItem, sidebarFor } from "@/components/shell/nav-items";
+import { railItems, type ShellWorkspace, sidebarFor } from "@/components/shell/nav-items";
+import { Rail } from "@/components/shell/rail";
 import {
   accountPageFromPath,
   adminPageFromPath,
@@ -22,10 +23,11 @@ import {
   settingsNavFromPath,
   spaceKeyFromPath,
 } from "@/components/shell/shell-nav";
+import { useStarredNav } from "@/components/shell/use-starred-nav";
 import { PageTreeSkeleton } from "@/components/wiki/page-tree-skeleton";
 import { type HomeViewCounts, homeViewFromParam, reportViewFromParam } from "@/lib/nav/views";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
-import { PROJECT_ICONS_CHANGED, PROJECT_NAV_CHANGED, type ProjectIconData } from "@/lib/projects/icons";
+import { PROJECT_NAV_CHANGED } from "@/lib/projects/icons";
 import { openCreate, openPalette } from "@/lib/shortcuts";
 
 export type { ShellWorkspace } from "@/components/shell/nav-items";
@@ -117,9 +119,6 @@ export function WorkspaceShell({
   const reportQuery = new URLSearchParams([...searchParams.entries()].filter(([key]) => key !== "view")).toString();
 
   const [breadcrumb, setBreadcrumbState] = React.useState<string[]>([workspace.name]);
-  const [starred, setStarred] = React.useState<SidebarItem[]>([]);
-  const [icons, setIcons] = React.useState<ProjectIconData[]>([]);
-  const [projectNames, setProjectNames] = React.useState<Record<string, string>>({});
   const [bell, setBell] = React.useState<NotificationBellData | null>(null);
   const [projectNav, setProjectNav] = React.useState<ProjectNavData | null>(null);
   const [notificationCounts, setNotificationCounts] = React.useState<{ unread: number; mentions: number; snoozed: number } | undefined>();
@@ -150,33 +149,19 @@ export function WorkspaceShell({
       .catch(() => undefined);
   }, [workspace.slug, onNotifications]);
 
-  // Sidebar STARRED section and the top-bar bell load after the shell paints so a slow
+  const { starred, icons, projects: railProjects, names: projectNames } = useStarredNav(workspace.slug);
+
+  // The top-bar bell loads after the shell paints so a slow
   // action never delays first render. Empty slug = signed-out account page: no queries.
   // The bell then stays live: SSE pushes trigger a refetch, with a slow poll as fallback.
   React.useEffect(() => {
     if (!workspace.slug) return;
-    let cancelled = false;
-    const loadNav = () =>
-      void starredNavAction({ ws: workspace.slug })
-        .then((result) => {
-          if (cancelled || !result.ok) return;
-          setStarred(
-            result.data.items.map((item) => ({ id: item.id, label: item.label, href: item.href, project: item.project, active: false })),
-          );
-          setIcons(result.data.icons);
-          setProjectNames(result.data.names);
-        })
-        .catch(() => undefined);
-    loadNav();
-    window.addEventListener(PROJECT_ICONS_CHANGED, loadNav);
     loadBell();
     window.addEventListener(NOTIFICATIONS_CHANGED, loadBell);
     const poll = window.setInterval(loadBell, 60_000);
     return () => {
-      cancelled = true;
       window.clearInterval(poll);
       window.removeEventListener(NOTIFICATIONS_CHANGED, loadBell);
-      window.removeEventListener(PROJECT_ICONS_CHANGED, loadNav);
     };
   }, [workspace.slug, loadBell]);
 
@@ -283,6 +268,15 @@ export function WorkspaceShell({
             workspaceIconKey={workspace.iconKey}
             workspaceName={workspace.name}
             items={railItems(t, workspace, section, unread, signedIn)}
+            projects={
+              section === "admin"
+                ? []
+                : railProjects.map((project) => ({
+                    ...project,
+                    href: `/w/${workspace.slug}/p/${project.projectKey}/board`,
+                    active: project.projectKey === projectKey,
+                  }))
+            }
             user={user}
             signedIn={signedIn}
             workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}

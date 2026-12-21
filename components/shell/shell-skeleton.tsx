@@ -11,7 +11,7 @@ const SIDEBAR_ITEMS = ["a", "b", "c", "d", "e", "f"];
  * cover that gap: it only wraps the page below its layout, so on a first or hard load the
  * layout suspends into a parent fallback that has no rail, sidebar or top bar.
  *
- * It mirrors `AppShell` geometry (52px rail, 52px/220px sidebar, 44px top bar) so the real
+ * It mirrors `AppShell` geometry (52px rail on phones and 180px from 768px, 52px/220px sidebar, 44px top bar) so the real
  * shell replaces it without the page jumping.
  */
 export function ShellSkeleton() {
@@ -23,7 +23,7 @@ export function ShellSkeleton() {
         <div
           aria-hidden="true"
           data-slot="shell-skeleton-rail"
-          className="flex h-full w-[52px] flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5"
+          className="flex h-full w-[52px] flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5 md:w-[180px] md:bg-sidebar"
         >
           <Skeleton className="mb-2.5 size-8 rounded-lg" />
           {RAIL_ITEMS.map((id) => (

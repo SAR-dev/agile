@@ -51,6 +51,8 @@ export type ShellWorkspace = {
 export type RailItem = {
   id: string;
   label: string;
+  /** Visible text under the icon when `label` is too long for the rail. */
+  shortLabel?: string;
   href: string;
   icon: LucideIcon;
   active?: boolean;
@@ -119,7 +121,15 @@ export function isProjectSection(section: FrameSection): boolean {
  */
 /** Switcher at the bottom of the rail: opens the workspace list (`/w`). */
 function workspaceSwitcher(t: NavT): RailItem {
-  return { id: "workspaces", label: t("switchWorkspace"), href: "/w", icon: ArrowLeftRight, active: false, bottom: true };
+  return {
+    id: "workspaces",
+    label: t("switchWorkspace"),
+    shortLabel: t("switchWorkspaceShort"),
+    href: "/w",
+    icon: ArrowLeftRight,
+    active: false,
+    bottom: true,
+  };
 }
 
 export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, _unread: boolean, signedIn = true): RailItem[] {

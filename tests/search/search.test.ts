@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { paletteSearchAction } from "@/app/actions/search";
 import { db } from "@/db/index";
 import { issues } from "@/db/schema/issues";
-import { projects, stars } from "@/db/schema/projects";
+import { projectMembers, projects, stars } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import type { Ctx } from "@/lib/permissions/can";
@@ -420,6 +420,25 @@ describe("starredNavAction", () => {
     await login(outsider);
     const denied = await starredNavAction({ ws: workspace.slug });
     expect(denied).toMatchObject({ ok: false, error: { code: "not_found" } });
+  });
+
+  it("lists open projects for the rail, starred first, without restricted or archived ones", async () => {
+    const { owner, member, project, workspace } = await setup();
+    const add = (key: string) => createProject({ workspaceId: workspace.id, key, name: key });
+    await add("AAA");
+    const starred = await add("ZZZ");
+    const archived = await add("OLD");
+    const restricted = await add("SEC");
+    await db.update(projects).set({ archivedAt: new Date() }).where(eq(projects.id, archived.id));
+    await db.insert(projectMembers).values({ projectId: restricted.id, userId: owner.id, role: "lead" });
+    await db.insert(stars).values({ userId: member.id, targetType: "project", targetId: starred.id });
+
+    const { starredNavAction } = await import("@/app/actions/project-nav");
+    await login(member);
+    const result = await starredNavAction({ ws: workspace.slug });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.projects.map((row) => row.projectKey)).toEqual(["ZZZ", "AAA", project.key]);
   });
 
   it("rejects an unauthenticated caller", async () => {
