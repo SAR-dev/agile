@@ -664,6 +664,15 @@
     "virusScanUnavailable": "Virus scanner unavailable — upload refused. Try again later.",
     "wikiLabelLimit": "A page can have at most {max} labels"
   },
+  "filters": {
+    "button": "Filters",
+    "title": "Filters",
+    "description": "Narrow the list. The search box stays in the toolbar.",
+    "count": "{count, plural, one {# active filter} other {# active filters}}",
+    "clearAll": "Clear all",
+    "apply": "Apply",
+    "remove": "Remove filter: {name}"
+  },
   "workspace": {
     "iconUseInitials": "Use initials",
     "workspaceIcon": "Workspace icon",

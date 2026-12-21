@@ -21,6 +21,9 @@ import { EstimatePicker, PriorityPicker, StatusPicker, TypePicker } from "@/comp
 import { LabelsPicker } from "@/components/issues/pickers/labels-picker";
 import { WatchButton, WatcherAvatars } from "@/components/issues/watch-button";
 import { Button } from "@/components/ui/button";
+import { ActiveFilterChips, FilterField, FilterSheet } from "@/components/ui/filter-sheet";
+import { Input } from "@/components/ui/input";
+import { Toggle } from "@/components/ui/toggle-group";
 import { formatIssueKey } from "@/lib/utils";
 import { DEMO_LINK_ISSUES, DEMO_PEOPLE } from "./demo-issue-data";
 import { IssuePanel, type PanelIssue } from "./issue-panel-demo";
@@ -400,6 +403,38 @@ export default function IssuesShowcase() {
           filters={filters}
           savedFilters={[{ id: "f1", label: tip("savedMine") }]}
           onToggleFilter={(id) => toast.success(t("toggle", { id }))}
+        />
+        <FilterSheet
+          active={filters.filter((chip) => chip.active).map((chip) => ({ key: chip.id, label: chip.label }))}
+          initial={{ mine: "1", open: "1" }}
+          onApply={(values) => toast.success(t("toggle", { id: Object.keys(values).join(", ") || "-" }))}
+        >
+          {(draft, set) => (
+            <>
+              <FilterField id="demo-filter-text" label={ti("searchIssues")}>
+                <Input
+                  id="demo-filter-text"
+                  value={draft.text ?? ""}
+                  placeholder={ti("searchIssues")}
+                  onChange={(event) => set("text", event.target.value)}
+                />
+              </FilterField>
+              <div className="flex flex-wrap gap-2">
+                <Toggle
+                  pressed={draft.mine === "1"}
+                  onPressedChange={(mine) => set("mine", mine ? "1" : "")}
+                  className="h-7 px-2.5 text-xs"
+                >
+                  {tip("chipMine")}
+                </Toggle>
+              </div>
+            </>
+          )}
+        </FilterSheet>
+        <ActiveFilterChips
+          active={filters.filter((chip) => chip.active).map((chip) => ({ key: chip.id, label: chip.label }))}
+          onRemove={(key) => toast.success(t("toggle", { id: key }))}
+          onClear={() => toast.success(t("selectionCleared"))}
         />
       </Section>
 
