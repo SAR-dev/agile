@@ -149,8 +149,7 @@ export function WorkspaceSettingsForm({
         <Input
           id="workspace-name"
           value={value}
-          readOnly={readOnly}
-          disabled={pending}
+          disabled={readOnly || pending}
           maxLength={80}
           onChange={(event) => setValue(event.target.value)}
         />

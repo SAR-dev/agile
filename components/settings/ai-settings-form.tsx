@@ -148,8 +148,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
           <Input
             id="ai-base-url"
             value={baseUrl}
-            readOnly={!canManage}
-            disabled={pending}
+            disabled={!canManage || pending}
             aria-invalid={fieldErrors.baseUrl ? true : undefined}
             aria-describedby={fieldErrors.baseUrl ? "ai-base-url-error" : undefined}
             placeholder={t("baseUrlPlaceholder")}
@@ -170,8 +169,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
           <Input
             id="ai-model"
             value={model}
-            readOnly={!canManage}
-            disabled={pending}
+            disabled={!canManage || pending}
             aria-invalid={fieldErrors.model ? true : undefined}
             aria-describedby={fieldErrors.model ? "ai-model-error" : undefined}
             placeholder={t("modelPlaceholder")}
@@ -194,8 +192,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
             type="password"
             autoComplete="off"
             spellCheck={false}
-            readOnly={!canManage}
-            disabled={clearApiKey || pending}
+            disabled={!canManage || clearApiKey || pending}
             aria-invalid={fieldErrors.apiKey ? true : undefined}
             aria-describedby={fieldErrors.apiKey ? "ai-api-key-error" : undefined}
             value={apiKey}

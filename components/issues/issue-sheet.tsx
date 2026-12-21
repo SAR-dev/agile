@@ -84,8 +84,9 @@ export function IssueSheet({ workspaceId, issueKey, open, onOpenChange }: IssueS
 
   return (
     <Sheet open={open && Boolean(issueKey)} onOpenChange={onOpenChange}>
-      <SheetContent data-slot="issue-sheet" className="w-full overflow-y-auto p-0 sm:max-w-[60%]">
-        <SheetHeader className="flex-row items-center justify-between border-b border-border px-5 py-3 pr-14">
+      {/* Fixed header, one scrollable body: only the issue scrolls, the sheet frame stays put. */}
+      <SheetContent data-slot="issue-sheet" className="w-full overflow-hidden p-0 sm:max-w-[60%]">
+        <SheetHeader className="flex shrink-0 flex-row items-center justify-between border-b border-border px-5 py-3 pr-14">
           <SheetTitle className="font-mono text-sm">{issueKey ?? t("issueFallback")}</SheetTitle>
           {issueKey && data ? (
             // The reading page is the stable URL: open it beside the current view, never in the sheet.
@@ -102,38 +103,40 @@ export function IssueSheet({ workspaceId, issueKey, open, onOpenChange }: IssueS
           ) : null}
           <SheetDescription className="sr-only">{t("issueDetails")}</SheetDescription>
         </SheetHeader>
-        {!issueKey ? null : failed === "unavailable" ? (
-          <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
-            <p role="alert" className="text-sm text-muted-foreground">
-              {t("issueUnavailable")}
-            </p>
-            <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
-              {tc("close")}
-            </Button>
-          </div>
-        ) : failed ? (
-          <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
-            <p role="alert" className="text-sm text-muted-foreground">
-              {t("issueLoadFailed")}
-            </p>
-            <Button type="button" variant="secondary" size="sm" onClick={() => setAttempt((count) => count + 1)}>
-              <RefreshCw className="size-4" /> {t("tryAgain")}
-            </Button>
-          </div>
-        ) : data ? (
-          <div className="px-5 pt-4 pb-8 pr-14">
-            <IssueRefreshContext.Provider value={reload}>
-              <IssueView {...data} />
-            </IssueRefreshContext.Provider>
-          </div>
-        ) : (
-          <div aria-busy="true" className="flex flex-col gap-3 px-5 pt-4">
-            <span className="sr-only">{t("loadingIssue")}</span>
-            <Skeleton className="h-6 w-40" />
-            <Skeleton className="h-40 w-full rounded-lg border border-border" />
-            <Skeleton className="h-28 w-full rounded-lg border border-border" />
-          </div>
-        )}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {!issueKey ? null : failed === "unavailable" ? (
+            <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
+              <p role="alert" className="text-sm text-muted-foreground">
+                {t("issueUnavailable")}
+              </p>
+              <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
+                {tc("close")}
+              </Button>
+            </div>
+          ) : failed ? (
+            <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
+              <p role="alert" className="text-sm text-muted-foreground">
+                {t("issueLoadFailed")}
+              </p>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setAttempt((count) => count + 1)}>
+                <RefreshCw className="size-4" /> {t("tryAgain")}
+              </Button>
+            </div>
+          ) : data ? (
+            <div className="px-5 pt-4 pb-8 pr-14">
+              <IssueRefreshContext.Provider value={reload}>
+                <IssueView {...data} />
+              </IssueRefreshContext.Provider>
+            </div>
+          ) : (
+            <div aria-busy="true" className="flex flex-col gap-3 px-5 pt-4">
+              <span className="sr-only">{t("loadingIssue")}</span>
+              <Skeleton className="h-6 w-40" />
+              <Skeleton className="h-40 w-full rounded-lg border border-border" />
+              <Skeleton className="h-28 w-full rounded-lg border border-border" />
+            </div>
+          )}
+        </div>
       </SheetContent>
     </Sheet>
   );
