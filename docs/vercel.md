@@ -74,7 +74,7 @@ Limits to know before you rely on it: **500 recipients/day** rolling cap for per
 
 ### B1. Connect the repo
 
-Import the GitHub repository in Vercel (or run `vercel link` in a checkout). Vercel auto-detects Next.js; the only build customization is the existing `vercel-build` script in `package.json`, which runs migrations first. Note which branch is the Production branch (Settings → Git) — deploys, crons and the env values below apply to it.
+Import the GitHub repository in Vercel (or run `vercel link` in a checkout). Vercel auto-detects Next.js; the only build customization is the existing `vercel-build` script in `package.json`, which runs migrations first. Note which branch is the Production branch (Settings → Git) — deploys, crons and the env values below apply to it. Each deploy stamps the PWA service worker with `VERCEL_GIT_COMMIT_SHA` (the `prebuild` step), so installed apps pick up the new version on their next visit.
 
 ### B2. Set the environment variables
 
