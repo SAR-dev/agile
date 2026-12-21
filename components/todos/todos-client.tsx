@@ -39,7 +39,7 @@ export function TodosClient({
   const [deleting, setDeleting] = React.useState<string | null>(null);
 
   const rows = (items: TodoView[], label: string) => (
-    <ul aria-label={label} className="flex flex-col divide-y divide-border">
+    <ul aria-label={label} className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
       {items.map((todo) => (
         <TodoRow
           key={todo.id}

@@ -380,17 +380,6 @@ export function PageActionsClient({
       >
         <Star className={starred ? "size-4 fill-current text-primary" : "size-4"} />
       </Button>
-      <Button
-        variant="secondary"
-        size="icon-sm"
-        className={ACTION_ICON}
-        aria-label={tt("addToTodo")}
-        title={tt("addToTodo")}
-        disabled={adding}
-        onClick={() => void addToTodo("page", pageId)}
-      >
-        <ListTodo className="size-4" />
-      </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="secondary" size="icon-sm" className={ACTION_ICON} aria-label={t("morePageActions")}>
@@ -425,6 +414,9 @@ export function PageActionsClient({
             <a href={`${base}/${pageId}/export`} download>
               <Download className="size-4" /> {t("downloadMarkdown")}
             </a>
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={adding} onSelect={() => void addToTodo("page", pageId)}>
+            <ListTodo className="size-4" /> {tt("addToTodo")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {canEdit ? (

@@ -31,11 +31,30 @@ function renderIssueChip(node: EditorJson, key: Key): ReactNode {
   );
 }
 
+function isSafeHref(href: string): boolean {
+  return SAFE_HREF.test(href) && !href.startsWith("//");
+}
+
+/** The safe links of a document, one per address, each with its linked text. */
+export function docLinks(doc: unknown): { href: string; text: string }[] {
+  const links = new Map<string, string>();
+  const walk = (node: unknown) => {
+    if (!isPlainObject(node)) return;
+    for (const mark of Array.isArray(node.marks) ? node.marks : []) {
+      const href = mark?.type === "link" ? mark.attrs?.href : null;
+      if (typeof href === "string" && isSafeHref(href)) links.set(href, `${links.get(href) ?? ""}${node.text ?? ""}`);
+    }
+    if (Array.isArray(node.content)) node.content.forEach(walk);
+  };
+  walk(doc);
+  return [...links].map(([href, text]) => ({ href, text }));
+}
+
 /** Wraps inline content in its marks (innermost first). Links re-check the href defensively. */
-function renderInline(node: EditorJson, key: Key): ReactNode {
+function renderInline(node: EditorJson, key: Key, plainLinks: boolean): ReactNode {
   if (node.type === "issue") return renderIssueChip(node, key);
   let content: ReactNode = node.type === "text" ? node.text : null;
-  if (Array.isArray(node.content)) content = node.content.map((child, index) => renderInline(child, index));
+  if (Array.isArray(node.content)) content = node.content.map((child, index) => renderInline(child, index, plainLinks));
   if (node.type === "hardBreak") content = <br />;
   if (node.type === "image") return content; // images are block-level here; inline occurrences render via renderBlock
   const marks = Array.isArray(node.marks) ? node.marks : [];
@@ -46,38 +65,40 @@ function renderInline(node: EditorJson, key: Key): ReactNode {
     else if (mark.type === "italic") content = <em>{content}</em>;
     else if (mark.type === "strike") content = <s>{content}</s>;
     else if (mark.type === "code") content = <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">{content}</code>;
-    else if (mark.type === "link") {
+    else if (mark.type === "link" && !plainLinks) {
       const href = typeof mark.attrs?.href === "string" ? mark.attrs.href : "";
-      content =
-        SAFE_HREF.test(href) && !href.startsWith("//") ? (
-          <a href={href} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2 hover:text-primary-strong">
-            {content}
-          </a>
-        ) : (
-          <span>{content}</span>
-        );
+      content = isSafeHref(href) ? (
+        <a href={href} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2 hover:text-primary-strong">
+          {content}
+        </a>
+      ) : (
+        <span>{content}</span>
+      );
     }
   }
   return <Fragment key={key}>{content}</Fragment>;
 }
 
-function renderBlocks(doc: EditorJson, onImageClick?: (src: string, alt: string) => void): ReactNode[] {
+type RenderOptions = { onImageClick?: (src: string, alt: string) => void; plainLinks: boolean };
+
+function renderBlocks(doc: EditorJson, options: RenderOptions): ReactNode[] {
   if (!Array.isArray(doc.content)) return [];
-  return doc.content.map((node, index) => renderBlock(node, index, onImageClick));
+  return doc.content.map((node, index) => renderBlock(node, index, options));
 }
 
-function renderBlock(node: EditorJson, key: Key, onImageClick?: (src: string, alt: string) => void): ReactNode {
+function renderBlock(node: EditorJson, key: Key, options: RenderOptions): ReactNode {
+  const { onImageClick, plainLinks } = options;
   switch (node.type) {
     case "paragraph":
       return (
         <p key={key} className="mt-1.5 first:mt-0">
-          {Array.isArray(node.content) ? node.content.map((child, i) => renderInline(child, i)) : null}
+          {Array.isArray(node.content) ? node.content.map((child, i) => renderInline(child, i, plainLinks)) : null}
         </p>
       );
     case "blockquote":
       return (
         <blockquote key={key} className="mt-1.5 border-l-2 border-border pl-3 text-muted-foreground first:mt-0">
-          {renderBlocks(node, onImageClick)}
+          {renderBlocks(node, options)}
         </blockquote>
       );
     case "codeBlock": {
@@ -91,21 +112,21 @@ function renderBlock(node: EditorJson, key: Key, onImageClick?: (src: string, al
     case "bulletList":
       return (
         <ul key={key} className="mt-1.5 list-disc pl-5 first:mt-0">
-          {renderBlocks(node, onImageClick)}
+          {renderBlocks(node, options)}
         </ul>
       );
     case "orderedList": {
       const start = typeof node.attrs?.start === "number" ? node.attrs.start : undefined;
       return (
         <ol key={key} start={start} className="mt-1.5 list-decimal pl-5 first:mt-0">
-          {renderBlocks(node, onImageClick)}
+          {renderBlocks(node, options)}
         </ol>
       );
     }
     case "listItem":
       return (
         <li key={key} className="[&>p]:mt-0">
-          {renderBlocks(node, onImageClick)}
+          {renderBlocks(node, options)}
         </li>
       );
     case "image": {
@@ -155,16 +176,19 @@ export function CommentBody({
   text,
   className,
   onImageClick,
+  plainLinks = false,
 }: {
   doc?: EditorJson | Record<string, unknown> | null;
   text: string;
   className?: string;
   /** Inline image clicked (src is the attachment download path). */
   onImageClick?: (src: string, alt: string) => void;
+  /** Show linked text as ordinary text; the caller offers the links itself. */
+  plainLinks?: boolean;
 }) {
   const hasDoc = isPlainObject(doc) && doc.type === "doc" && Array.isArray(doc.content) && doc.content.length > 0;
   if (!hasDoc) {
     return <p className={cn("text-sm break-words whitespace-pre-wrap", className)}>{text}</p>;
   }
-  return <div className={cn("text-sm break-words", className)}>{renderBlocks(doc as EditorJson, onImageClick)}</div>;
+  return <div className={cn("text-sm break-words", className)}>{renderBlocks(doc as EditorJson, { onImageClick, plainLinks })}</div>;
 }

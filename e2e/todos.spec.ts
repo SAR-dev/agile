@@ -23,10 +23,10 @@ test("to-do: add from the rail, edit, finish, reopen and delete", async ({ page 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(open.getByText(`${text} today`)).toBeVisible();
 
-  await page.getByRole("checkbox", { name: `Mark as done: ${text} today` }).click();
+  await page.getByRole("button", { name: `Mark as done: ${text} today` }).click();
   await expect(page.getByText(`${text} today`)).toBeHidden();
   await page.getByRole("button", { name: /^Done/ }).click();
-  await page.getByRole("checkbox", { name: `Reopen: ${text} today` }).click();
+  await page.getByRole("button", { name: `Reopen: ${text} today` }).click();
   await expect(open.getByText(`${text} today`)).toBeVisible();
 
   // It survives a reload, then goes for good.
@@ -48,7 +48,8 @@ test("to-do: the page fits a phone", async ({ page }) => {
 test("to-do: add from an issue and open it from the toast", async ({ page }) => {
   test.setTimeout(120_000);
   await gotoReady(page, "/w/demo/issues/DEMO-1");
-  await page.getByRole("button", { name: "Add to to-do" }).click();
+  await page.getByRole("button", { name: "More issue actions" }).click();
+  await page.getByRole("menuitem", { name: "Add to to-do" }).click();
   // The message depends on whether an earlier run left an open item.
   await expect(page.getByText(/Added to your to-do list|Already in your to-do list/)).toBeVisible();
   await page.getByRole("link", { name: "Edit", exact: true }).click();
