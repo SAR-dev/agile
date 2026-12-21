@@ -34,8 +34,10 @@ test("the sidebar header is the project name, not a project switcher", async ({ 
   await expect(aside.getByRole("button", { name: "Switch project" })).toHaveCount(0);
   // Static row: the project key is not repeated next to the name.
   await expect(aside.getByText("DEMO", { exact: true })).toHaveCount(0);
-  // Switching still works through the Projects rail item.
-  await expect(page.getByRole("link", { name: "Projects", exact: true }).first()).toHaveAttribute("href", "/w/demo/projects");
+  // Switching still works through the rail's Projects block: the bare "Projects"
+  // item is hidden from 768px up, where the heading and its "All projects" link
+  // stand in for it.
+  await expect(page.getByRole("link", { name: "All projects", exact: true }).first()).toHaveAttribute("href", "/w/demo/projects");
 });
 
 test("the Releases page lists releases with ship progress", async ({ page }) => {

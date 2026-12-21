@@ -4,6 +4,10 @@ import { expect, test } from "playwright/test";
  * Side nav on /showcase: sections are listed under group headings. The page itself is never
  * filtered, so every section stays mounted.
  */
+// The jump scrolls a 47k-px catalogue: with smooth scrolling the heading can
+// still be travelling when the assertion runs, so make the jump instant.
+test.use({ reducedMotion: "reduce" });
+
 test("side nav groups sections", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/showcase");

@@ -1,7 +1,7 @@
 import { Client } from "pg";
 import { expect, test } from "playwright/test";
 import { TEST_DATABASE_URL } from "./db-guard";
-import { signIn } from "./helpers";
+import { gotoReady, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
@@ -63,8 +63,7 @@ test("older comments load on demand and long threads collapse replies", async ({
   const marker = `paging-${Date.now()}`;
   const { cleanupIds } = await seedThreads(marker);
   try {
-    await page.goto("/w/demo/issues/DEMO-2");
-    await page.waitForLoadState("networkidle");
+    await gotoReady(page, "/w/demo/issues/DEMO-2");
     await expect(page.getByText(`${marker} root 24`)).toBeVisible();
     await expect(page.getByText(`${marker} root 0`)).toBeHidden();
 
@@ -97,8 +96,8 @@ test("a permalink reveals an older reply in a long thread", async ({ page }) => 
 });
 
 test("a posted comment appears at the top without a reload", async ({ page }) => {
-  await page.goto("/w/demo/issues/DEMO-2");
-  await page.waitForLoadState("networkidle");
+  // gotoReady bounds the idle wait: the issue page holds an SSE stream open.
+  await gotoReady(page, "/w/demo/issues/DEMO-2");
   const body = `paging-posted-${Date.now()}`;
   await page.getByLabel("Write a comment").fill(body);
   await page.getByRole("button", { name: "Comment", exact: true }).click();

@@ -65,8 +65,9 @@ test("sign in with an email code", async ({ page }) => {
   await box.click();
   await page.keyboard.type(code as string, { delay: 30 });
   // OtpInput auto-submits when the last digit lands; do not click "Continue".
-  // A remembered project may be restored; check the URL without waiting for `load`.
-  await expect(page).toHaveURL(/\/w(\/demo)?(\/p\/[A-Z0-9-]+)?$/, { timeout: 15_000 });
+  // The landing restores the last visited workspace, which another spec may have
+  // just created, so accept any workspace slug rather than only demo.
+  await expect(page).toHaveURL(/\/w\/[^/]+(\/p\/[A-Z0-9-]+)?$/, { timeout: 15_000 });
   // With nothing remembered the picker is shown again (the single-workspace auto-skip is gone),
   // so wait for either landing shape, then open the workspace the way a user would.
   const shell = page.getByRole("button", { name: /^Account: / });

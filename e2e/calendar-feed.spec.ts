@@ -20,9 +20,13 @@ test("calendar feed: create, subscribe-shaped fetch, rotate invalidates the old 
   await gotoReady(page, "/account/notifications");
   await expect(page.getByRole("heading", { name: "Calendar feed" })).toBeVisible();
 
-  const create = page.getByRole("button", { name: /feed link/i });
-  if (await create.isVisible().catch(() => false)) {
-    await create.click();
+  const feedButton = page.getByRole("button", { name: /feed link/i });
+  if (await feedButton.isVisible().catch(() => false)) {
+    await feedButton.click();
+    // With a feed already active the button rotates instead of creating, and the
+    // rotation asks first; the URL is only revealed once it has completed.
+    const confirm = page.getByRole("alertdialog").getByRole("button", { name: "Rotate feed link" });
+    if (await confirm.count()) await confirm.click();
   } else {
     await page.getByRole("button", { name: "Rotate feed link" }).click();
   }
