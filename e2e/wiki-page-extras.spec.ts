@@ -190,7 +190,8 @@ test("Related issues links an issue from the picker, and the page downloads as M
   await page.getByRole("button", { name: "Related issues" }).click();
   const related = page.locator('[data-slot="collapsible-section"]', { hasText: "Related issues" });
   const search = page.locator('[data-slot="issue-search"]');
-  await search.getByRole("combobox").fill("DEMO-2");
+  // A bare key substring-matches every DEMO-2xx; the title matches only DEMO-2.
+  await search.getByRole("combobox").fill("Set up the demo workspace");
   // Result rows are role="option" buttons, so they are not role="button".
   await search.getByRole("option").filter({ hasText: "Set up the demo workspace" }).click();
   await expect(page.getByText(/Linked DEMO-2/)).toBeVisible({ timeout: 10_000 });

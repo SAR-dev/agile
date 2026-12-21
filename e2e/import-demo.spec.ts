@@ -91,7 +91,7 @@ test("@import the imported wiki tree and pages render", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("navigation", { name: "Pages" })).toContainText("Home");
   await page.goto(`/w/${slug}/wiki/DOCS`);
-  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Home", exact: true }).first().click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("treeitem", { name: "Home", exact: true }).click();
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Home");
 });

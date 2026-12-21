@@ -27,11 +27,14 @@ test("reports page renders every analytics section with filters and CSV export",
     }
     await expect(page.getByRole("button", { name: "CSV" }).first()).toBeVisible();
 
-    // Filters round-trip through the URL and keep the selected report.
+    // Filters round-trip through the URL and keep the selected report; they live
+    // behind one Filters sheet now.
     await aside.getByRole("link", { name: "Throughput" }).click();
-    await page.getByRole("combobox", { name: "Project", exact: true }).click();
+    await page.getByRole("button", { name: "Filters" }).click();
+    const sheet = page.getByRole("dialog", { name: "Filters" });
+    await sheet.locator("#report-project").click();
     await page.getByRole("option", { name: /DEMO/ }).click();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await sheet.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/project=DEMO/);
     await expect(page).toHaveURL(/view=throughput/);
     await expect(page.getByRole("heading", { name: "Throughput" })).toBeVisible();
