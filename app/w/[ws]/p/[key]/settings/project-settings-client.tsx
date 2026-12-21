@@ -44,10 +44,19 @@ type ProjectView = {
   labels: ProjectLabelView[];
 };
 
-type Props = { project: ProjectView; people: PersonOption[]; canArchive: boolean; workspaceId: string };
+type Props = {
+  project: ProjectView;
+  people: PersonOption[];
+  canArchive: boolean;
+  /** May change the project itself (workspace owner or project lead). */
+  canManage: boolean;
+  /** May manage the project's labels (members included, per the permission matrix). */
+  canManageLabels: boolean;
+  workspaceId: string;
+};
 
 /** Project settings: general fields, labels, sprint defaults and the owner-only danger zone. */
-export function ProjectSettingsContent({ project, people, canArchive, workspaceId }: Props) {
+export function ProjectSettingsContent({ project, people, canArchive, canManage, canManageLabels, workspaceId }: Props) {
   const t = useTranslations("projectSettings");
   const nav = useTranslations("nav");
   const [name, setName] = useState(project.name);
@@ -171,14 +180,14 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
 
   return (
     <>
-      <fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">
-        <Tabs defaultValue="general" className="flex flex-col gap-4">
-          <TabsList>
-            <TabsTrigger value="general">{nav("general")}</TabsTrigger>
-            <TabsTrigger value="labels">{t("labels")}</TabsTrigger>
-            <TabsTrigger value="danger">{t("dangerZone")}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="general">
+      <Tabs defaultValue="general" className="flex flex-col gap-4">
+        <TabsList>
+          <TabsTrigger value="general">{nav("general")}</TabsTrigger>
+          <TabsTrigger value="labels">{t("labels")}</TabsTrigger>
+          <TabsTrigger value="danger">{t("dangerZone")}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="general">
+          <fieldset disabled={pending || !canManage} className="m-0 min-w-0 border-0 p-0">
             <Section
               className="max-w-2xl gap-3 rounded-lg border border-border bg-card p-4"
               titleClassName="text-base font-semibold"
@@ -319,8 +328,10 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
                 </Button>
               </div>
             </Section>
-          </TabsContent>
-          <TabsContent value="labels">
+          </fieldset>
+        </TabsContent>
+        <TabsContent value="labels">
+          <fieldset disabled={pending || !canManageLabels} className="m-0 min-w-0 border-0 p-0">
             <Section
               className="max-w-2xl gap-3 rounded-lg border border-border bg-card p-4"
               titleClassName="text-base font-semibold"
@@ -384,12 +395,14 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
                 ))}
               </ul>
             </Section>
-          </TabsContent>
-          <TabsContent value="danger">
+          </fieldset>
+        </TabsContent>
+        <TabsContent value="danger">
+          <fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">
             <ArchiveProjectSection workspaceId={workspaceId} projectKey={project.key} projectName={project.name} canArchive={canArchive} />
-          </TabsContent>
-        </Tabs>
-      </fieldset>
+          </fieldset>
+        </TabsContent>
+      </Tabs>
 
       <AlertDialog
         open={deletingLabel !== null}

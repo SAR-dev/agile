@@ -6,7 +6,7 @@ import { listRecurringRules } from "@/lib/automations/service";
 import { formatDate } from "@/lib/format/date";
 import { getUploadLimits } from "@/lib/images/policy";
 import { listIssueTemplates } from "@/lib/issues/templates";
-import { isProjectLead, isSystemAdmin } from "@/lib/permissions/can";
+import { can, isProjectLead, isSystemAdmin } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listAccessRequests } from "@/lib/projects/access-requests";
 import { listComponents } from "@/lib/projects/components";
@@ -84,6 +84,8 @@ export default async function ProjectSettingsPage({ params }: Props) {
           project={view}
           people={members.map((member) => ({ id: member.id, name: member.name, email: member.email }))}
           canArchive={canManageProject}
+          canManage={canManageProject}
+          canManageLabels={can(ctx, "label:manage", { workspaceId: workspace.id, projectId: project.id })}
           workspaceId={workspace.id}
         />
         <ProjectIconSection
