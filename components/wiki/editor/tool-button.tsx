@@ -23,7 +23,7 @@ export function ToolButton({
       data-active={active || undefined}
       className={cn(
         "flex size-8 shrink-0 md:size-7 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50",
-        active && "bg-primary-subtle text-primary-strong",
+        active && "bg-primary-subtle font-semibold text-primary-strong [&_svg]:[stroke-width:2.5]",
         className,
       )}
       {...props}
