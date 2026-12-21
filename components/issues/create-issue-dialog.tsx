@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { toast } from "sonner";
 import { createIssueAction } from "@/app/actions/issues";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -10,14 +9,10 @@ import { Input } from "@/components/ui/input";
 import type { Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useValidateFile } from "@/components/uploads/upload-queue";
 import type { ActionResult } from "@/lib/action-result";
-import { uploadIssueFile } from "@/lib/attachments/upload-client";
-import { plainEditorJson as toPlainEditorJson } from "@/lib/editor/plain-json";
 import { cn, formatIssueKey } from "@/lib/utils";
 import { clearDraft, type NewIssueDraft } from "./create-issue-draft";
 import { CreateIssueFields } from "./create-issue-fields";
-import { CreateIssueStagedFiles } from "./create-issue-staged-files";
 import { useIssueRefresh } from "./issue-refresh";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "./pickers/types";
 import { useCreateIssueForm } from "./use-create-issue-form";
@@ -77,7 +72,6 @@ function CreateIssueDialog({
   const t = useTranslations("issues");
   const te = useTranslations("enums");
   const terr = useTranslations("errors");
-  const validateFile = useValidateFile();
   const priorityLabels: Record<Priority, string> = {
     highest: te("priority.highest"),
     high: te("priority.high"),
@@ -89,8 +83,6 @@ function CreateIssueDialog({
   const refresh = useIssueRefresh();
   const id = React.useId();
   const summaryRef = React.useRef<HTMLInputElement>(null);
-  const editorRef = React.useRef<{ getJSON: () => Record<string, unknown>; getText: () => string } | null>(null);
-  const stagedSeq = React.useRef(0);
   const [busy, setBusy] = React.useState(false);
   const [key, setKey] = React.useState(projectKey ?? "");
   const form = useCreateIssueForm({
@@ -125,10 +117,6 @@ function CreateIssueDialog({
     watcherIds,
     estimate,
     customFields,
-    descriptionJson,
-    descriptionSeed,
-    staged,
-    setStaged,
     setErrors,
     setFormError,
     errors,
@@ -194,53 +182,6 @@ function CreateIssueDialog({
     if (isOpen && !status && options.statuses[0]) form.setStatus(options.statuses[0].key);
   }, [isOpen, status, options.statuses, form]);
 
-  /** Keeps every valid file and names the ones that were turned away. */
-  const addFiles = (picked: File[]) => {
-    const valid: File[] = [];
-    const problems: string[] = [];
-    for (const file of picked) {
-      const problem = validateFile(file);
-      if (problem) problems.push(problem);
-      else valid.push(file);
-    }
-    if (problems.length > 0) {
-      toast.error(problems.length === 1 ? (problems[0] ?? t("fileNotAdded")) : t("notAdded", { problems: problems.join("; ") }));
-    }
-    if (valid.length === 0) return;
-    setStaged((current) => [
-      ...current,
-      ...valid.map((file) => {
-        stagedSeq.current += 1;
-        return { id: stagedSeq.current, file };
-      }),
-    ]);
-  };
-
-  /** Files are held here until the issue exists, then uploaded; a failure keeps the issue. */
-  const uploadStaged = async (issueId: string, files: File[]) => {
-    const failed: File[] = [];
-    for (const file of files) {
-      try {
-        await uploadIssueFile(issueId, file);
-      } catch {
-        failed.push(file);
-      }
-    }
-    if (failed.length > 0) {
-      toast.error(t("filesNotUploaded", { failed: failed.length, total: files.length }), {
-        action: {
-          label: t("retry"),
-          onClick: () => void uploadStaged(issueId, failed),
-        },
-      });
-    }
-  };
-
-  // ProseMirror `attrs` are null-prototype objects, which the server-action
-  // encoder replaces with "$T" — normalise through JSON before they cross the
-  // action boundary (same as the issue view's save).
-  const plainEditorJson = (): Record<string, unknown> | null => (editorRef.current ? toPlainEditorJson(editorRef.current) : null);
-
   const create = async () => {
     if (busy) return;
     const trimmed = title.trim();
@@ -253,13 +194,11 @@ function CreateIssueDialog({
       setFormError(t("startAfterDue"));
       return;
     }
-    const json = plainEditorJson() ?? descriptionJson;
     const draft: NewIssueDraft = {
       projectKey: key,
       type,
       priority,
       title: trimmed,
-      description: editorRef.current?.getText().trim() ?? "",
       assigneeId: assigneeId || null,
       sprintId: sprintId || null,
       parentId: parentId || null,
@@ -300,8 +239,6 @@ function CreateIssueDialog({
         ...(draft.parentId && !draft.sprintId ? {} : { sprintId: draft.sprintId }),
         parentId: draft.parentId,
         labelIds,
-        description: draft.description,
-        descriptionJson: json ?? null,
         ...(estimate === null ? {} : { estimate }),
         ...(Object.keys(customFields).length > 0 ? { customFields } : {}),
         ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
@@ -319,13 +256,6 @@ function CreateIssueDialog({
         return;
       }
       const createdKey = formatIssueKey(result.data.projectKey, result.data.number);
-      // Finish staged uploads before offering the link to the new issue: navigating
-      // away mid-upload would abort the pending files and leave the issue incomplete.
-      if (staged.length > 0)
-        await uploadStaged(
-          result.data.id,
-          staged.map((entry) => entry.file),
-        );
       if (workspaceId && key) clearDraft(workspaceId, key);
       createdRef.current = true;
       onCreate?.(draft);
@@ -354,22 +284,6 @@ function CreateIssueDialog({
       {trigger || children ? <DialogTrigger asChild>{trigger ?? children}</DialogTrigger> : null}
       <DialogContent
         data-slot="create-issue-dialog"
-        // The issue does not exist yet, so dropped and pasted files are staged and
-        // uploaded after it is created. A child that already took the event (the
-        // editor claiming a pasted image) has called preventDefault.
-        onDragOver={(event) => {
-          if (event.dataTransfer.types.includes("Files")) event.preventDefault();
-        }}
-        onDrop={(event) => {
-          if (busy || event.defaultPrevented || event.dataTransfer.files.length === 0) return;
-          event.preventDefault();
-          addFiles(Array.from(event.dataTransfer.files));
-        }}
-        onPaste={(event) => {
-          if (busy || event.defaultPrevented || event.clipboardData.files.length === 0) return;
-          event.preventDefault();
-          addFiles(Array.from(event.clipboardData.files));
-        }}
         onOpenAutoFocus={(event) => {
           // Summary is the one field every issue needs; start there, not on Project.
           event.preventDefault();
@@ -434,10 +348,6 @@ function CreateIssueDialog({
               onTitleChange={form.setTitle}
               summaryRef={summaryRef}
               errors={errors}
-              descriptionSeed={descriptionSeed}
-              editorRef={editorRef}
-              onDescriptionChange={() => form.setDescriptionJson(plainEditorJson())}
-              onAddFiles={addFiles}
               onSubmitEnter={() => void create()}
               priority={priority}
               onPriorityChange={form.setPriority}
@@ -485,13 +395,6 @@ function CreateIssueDialog({
                 </p>
               ) : null}
             </div>
-
-            <CreateIssueStagedFiles
-              id={id}
-              staged={staged}
-              onAddFiles={addFiles}
-              onRemove={(entryId) => setStaged((current) => current.filter((item) => item.id !== entryId))}
-            />
 
             {formError ? (
               <p role="alert" className="mt-3 text-xs text-destructive">

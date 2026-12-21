@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import type { Priority } from "@/components/ui/issue-meta";
-import { isEmptyDescription } from "@/lib/issues/description";
 import { readDraft, writeDraft } from "./create-issue-draft";
 
 export function useCreateIssueForm({
@@ -45,12 +44,6 @@ export function useCreateIssueForm({
   const [watcherIds, setWatcherIds] = React.useState<string[]>([]);
   const [estimate, setEstimate] = React.useState<number | null>(null);
   const [customFields, setCustomFields] = React.useState<Record<string, unknown>>({});
-  // The live document, updated on every keystroke (for the draft). Kept apart from the
-  // editor's seed so typing never feeds back into `setContent`.
-  const [descriptionJson, setDescriptionJson] = React.useState<Record<string, unknown> | null>(null);
-  // What the editor is (re)loaded with: a restored draft, or nothing.
-  const [descriptionSeed, setDescriptionSeed] = React.useState<Record<string, unknown> | null>(null);
-  const [staged, setStaged] = React.useState<{ id: number; file: File }[]>([]);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [formError, setFormError] = React.useState("");
 
@@ -61,8 +54,6 @@ export function useCreateIssueForm({
     if (!isOpen || !workspaceId || !key) return;
     const draft = readDraft(workspaceId, key);
     setTitle(defaultTitle || draft.title);
-    setDescriptionJson(draft.descriptionJson);
-    setDescriptionSeed(draft.descriptionJson);
     setType(defaultType ?? draft.type);
     setPriority(draft.priority);
     setAssigneeId(draft.assigneeId);
@@ -79,10 +70,9 @@ export function useCreateIssueForm({
     setCustomFields(draft.customFields ?? {});
     setErrors({});
     setFormError("");
-    setStaged([]);
   }, [isOpen, workspaceId, key]);
 
-  const hasContent = Boolean(title.trim()) || !isEmptyDescription(descriptionJson);
+  const hasContent = Boolean(title.trim());
 
   // Write the draft shortly after each change too, so a reload with the dialog still
   // open does not lose it. An empty form is never written, and closing still saves.
@@ -91,7 +81,6 @@ export function useCreateIssueForm({
     const timer = window.setTimeout(() => {
       writeDraft(workspaceId, key, {
         title,
-        descriptionJson: isEmptyDescription(descriptionJson) ? null : descriptionJson,
         type,
         priority,
         assigneeId,
@@ -115,7 +104,6 @@ export function useCreateIssueForm({
     key,
     hasContent,
     title,
-    descriptionJson,
     type,
     priority,
     assigneeId,
@@ -136,7 +124,6 @@ export function useCreateIssueForm({
     if (!next && !createdRef.current && workspaceId && key && hasContent) {
       writeDraft(workspaceId, key, {
         title,
-        descriptionJson: isEmptyDescription(descriptionJson) ? null : descriptionJson,
         type,
         priority,
         assigneeId,
@@ -160,8 +147,6 @@ export function useCreateIssueForm({
 
   const reset = () => {
     setTitle("");
-    setDescriptionJson(null);
-    setDescriptionSeed(null);
     setErrors({});
     setFormError("");
     setEstimate(null);
@@ -178,7 +163,6 @@ export function useCreateIssueForm({
     setType(defaultType ?? "task");
     setPriority("medium");
     setCustomFields({});
-    setStaged([]);
   };
   return {
     isOpen,
@@ -216,12 +200,6 @@ export function useCreateIssueForm({
     setEstimate,
     customFields,
     setCustomFields,
-    descriptionJson,
-    setDescriptionJson,
-    descriptionSeed,
-    setDescriptionSeed,
-    staged,
-    setStaged,
     errors,
     setErrors,
     formError,

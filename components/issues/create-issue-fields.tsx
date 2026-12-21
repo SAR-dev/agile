@@ -1,32 +1,17 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
-import { fetchLinkEmbedAction } from "@/app/actions/wiki-pages";
 import { Input } from "@/components/ui/input";
 import type { Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useIssueChipSearch } from "@/components/wiki/editor/use-issue-chip-search";
-import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
-import { namedCopy, screenshotFileName } from "@/lib/attachments/upload-client";
 import { CustomFieldInput } from "./custom-field-input";
 import { AssigneePicker, ParentPicker, SprintPicker } from "./pickers/entity-pickers";
 import { EstimatePicker } from "./pickers/enum-pickers";
 import { LabelsPicker } from "./pickers/labels-picker";
 import type { CreateIssueOptionsData } from "./use-create-issue-options";
-
-function EditorLoading() {
-  const t = useTranslations("editor");
-  return <div className="min-h-24 rounded-lg border border-border bg-card px-3 py-2 text-sm text-muted-foreground">{t("loading")}</div>;
-}
-
-const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell").then((module) => module.EditorShell), {
-  ssr: false,
-  loading: () => <EditorLoading />,
-});
 
 export type CreateIssueFieldsProps = {
   id: string;
@@ -43,10 +28,6 @@ export type CreateIssueFieldsProps = {
   onTitleChange: (value: string) => void;
   summaryRef: React.RefObject<HTMLInputElement | null>;
   errors: Record<string, string>;
-  descriptionSeed: Record<string, unknown> | null;
-  editorRef: React.RefObject<{ getJSON: () => Record<string, unknown>; getText: () => string } | null>;
-  onDescriptionChange: () => void;
-  onAddFiles: (files: File[]) => void;
   onSubmitEnter: () => void;
   priority: Priority;
   onPriorityChange: (value: Priority) => void;
@@ -170,8 +151,6 @@ export function CreateIssueExtraFields(props: {
 }
 
 export function CreateIssueFields(props: CreateIssueFieldsProps) {
-  const searchMembers = useMemberSearch(props.workspaceId ?? "");
-  const searchIssues = useIssueChipSearch(props.workspaceId ?? "");
   const t = useTranslations("issues");
   const te = useTranslations("enums");
   const {
@@ -187,10 +166,6 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
     onTitleChange,
     summaryRef,
     errors,
-    descriptionSeed,
-    editorRef,
-    onDescriptionChange,
-    onAddFiles,
     onSubmitEnter,
     priority,
     onPriorityChange,
@@ -236,7 +211,7 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
                 {options.projects.map((project) => (
                   <SelectItem key={project.key} value={project.key}>
                     <span className="truncate text-muted-foreground">
-                      [{project.key}] {project.name}
+                      {project.key}-{project.name}
                     </span>
                   </SelectItem>
                 ))}
@@ -300,35 +275,6 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
           }}
         />
         {fieldError("title")}
-      </div>
-
-      <div className="mt-3 grid gap-1.5">
-        <Label htmlFor={`${id}-description`}>{t("description")}</Label>
-        <DescriptionEditor
-          editable={!disabled}
-          variant="field"
-          // A shorter editor than the 10rem default keeps the long form scrollable with less effort; it also
-          // applies while the form is locked, so the box does not change height when Create is pressed.
-          className="[&_.ProseMirror]:min-h-24"
-          content={descriptionSeed ?? undefined}
-          placeholder={t("descriptionPlaceholder")}
-          onReady={(editor) => {
-            editorRef.current = editor;
-          }}
-          onChange={onDescriptionChange}
-          onSearchMembers={props.workspaceId ? searchMembers : undefined}
-          onSearchIssues={props.workspaceId ? searchIssues : undefined}
-          onFetchLinkEmbed={async (url) => {
-            const result = await fetchLinkEmbedAction({ url });
-            return result.ok ? result.data : null;
-          }}
-          onUploadImage={async (file) => {
-            // No issue yet to upload to: the image becomes a staged attachment.
-            onAddFiles([namedCopy(file, screenshotFileName(new Date()))]);
-            return null;
-          }}
-        />
-        <p className="text-[11px] text-muted-foreground">{t("imagesAttachedNotInline")}</p>
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-3">
