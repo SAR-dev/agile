@@ -63,6 +63,7 @@
     "update": "update"
   },
   "nav": {
+    "resizeSidebar": "Resize sidebar",
     "home": "Home",
     "projects": "Projects",
     "issues": "Issues",
@@ -1712,6 +1713,7 @@
     "collapsibleCollapse": "Collapse section"
   },
   "issues": {
+    "resizeDetails": "Resize details panel",
     "fromMeeting": "From meeting: {title}",
     "fromMeetingArchived": "From meeting: {title} (archived)",
     "blockedBy": "{count, plural, one {Blocked by # issue} other {Blocked by # issues}}",
@@ -1741,6 +1743,8 @@
     "activity": "Activity",
     "noActivity": "No activity yet.",
     "issueTitle": "Issue title",
+    "editTitleHint": "Double-click or press Enter to edit",
+    "editDescriptionHint": "Double-click or press E to edit",
     "editTitle": "Edit title: {title}",
     "link": "Link",
     "linkedIssues": "Linked issues",
@@ -3620,6 +3624,8 @@
         "thu": "Thu",
         "fri": "Fri"
       },
+      "resizePanel": "Resizable panel",
+      "resizePanelHint": "Drag the right edge, or focus it and use the arrow keys.",
       "semanticTitle": "AI search (phase 1)",
       "semanticNav": "AI search",
       "expandedTerms": "Expanded by AI",

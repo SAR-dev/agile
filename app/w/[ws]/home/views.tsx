@@ -113,10 +113,7 @@ export async function WatchingView({ ctx, workspaceId, base }: HomeViewContext) 
 
 /** Mentions and replies from the notification inbox. */
 export async function MentionsView({ ctx, workspaceId }: HomeViewContext) {
-  const [t, notifications] = await Promise.all([
-    getTranslations("home"),
-    notificationService.listForWorkspace(ctx, workspaceId),
-  ]);
+  const [t, notifications] = await Promise.all([getTranslations("home"), notificationService.listForWorkspace(ctx, workspaceId)]);
   const mentions = notifications.filter((item) => item.kind === "mention" || item.kind === "reply").slice(0, 20);
   return (
     <HomeSectionCard title={t("mentionsAndReplies")} meta={t("recentCount", { count: mentions.length })}>

@@ -15,7 +15,7 @@ type InlineTitleProps = {
   heading?: boolean;
 };
 
-/** Click-to-edit title. Enter saves, Escape cancels, blur saves. */
+/** Title edited by double click, the pencil, or Enter/Space when focused. While editing, Enter saves, Escape cancels, blur saves. */
 function InlineTitle({ value, onSave, placeholder, className, heading = false }: InlineTitleProps) {
   const t = useTranslations("issues");
   const [editing, setEditing] = React.useState(false);
@@ -75,14 +75,22 @@ function InlineTitle({ value, onSave, placeholder, className, heading = false }:
       type="button"
       data-slot="inline-title"
       aria-label={t("editTitle", { title: value })}
-      onClick={start}
+      title={t("editTitleHint")}
+      onClick={(event) => {
+        // `detail` is 0 for a keyboard press; a single mouse click only counts on the pencil.
+        if (event.detail === 0 || (event.target as Element).closest("[data-slot='title-pencil']")) start();
+      }}
+      onDoubleClick={start}
       className={cn(
-        "group -mx-1 flex min-h-8 w-full items-center gap-2 rounded-md px-1 text-left text-lg font-semibold hover:bg-accent",
+        "group -mx-1 flex min-h-8 w-full touch-manipulation items-center gap-2 rounded-md px-1 text-left text-lg font-semibold hover:bg-accent",
         className,
       )}
     >
       <span className="min-w-0 break-words">{value}</span>
-      <Pencil className="size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
+      <Pencil
+        data-slot="title-pencil"
+        className="size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+      />
     </button>
   );
   return heading ? <h1 className="contents">{trigger}</h1> : trigger;

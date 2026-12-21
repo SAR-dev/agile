@@ -28,10 +28,11 @@ import {
 import { type Watcher, WatcherList } from "@/components/issues/watcher-list";
 import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
+import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
 import { formatDate } from "@/lib/format/date";
 import type { IssueDetail } from "@/lib/issues/types";
 import type { LabelColor } from "@/lib/projects/constants";
-import { formatIssueKey } from "@/lib/utils";
+import { cn, formatIssueKey } from "@/lib/utils";
 
 type Props = {
   workspaceId: string;
@@ -49,6 +50,8 @@ type Props = {
   children?: React.ReactNode;
   /** May hand-confirm a Done move past open blockers (enforced blocking). */
   canOverrideBlocked: boolean;
+  /** Full page: flush column borders and a resizable details column. The side sheet leaves this off. */
+  fullPage?: boolean;
 };
 
 /**
@@ -73,7 +76,9 @@ export function IssueFieldsClient({
   parents,
   canOverrideBlocked,
   children,
+  fullPage = false,
 }: Props) {
+  const panel = useResizableWidth("layout:issue-details-width", { defaultWidth: 260, min: 240, max: 480 });
   const refresh = useIssueRefresh();
   const t = useTranslations("issues");
   const terr = useTranslations("errors");
@@ -303,19 +308,34 @@ export function IssueFieldsClient({
   return (
     <div
       data-slot="issue-fields-layout"
-      className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_260px] lg:grid-rows-[auto_1fr] lg:gap-y-0"
+      style={fullPage ? ({ "--details-width": `${panel.width}px` } as React.CSSProperties) : undefined}
+      className={cn(
+        "grid gap-y-4 lg:grid-rows-[auto_1fr] lg:gap-y-0",
+        fullPage
+          ? "flex-1 content-start px-5 pb-8 lg:grid-cols-[minmax(0,1fr)_min(var(--details-width),50%)] lg:content-stretch lg:px-0 lg:pb-0"
+          : "gap-x-6 lg:grid-cols-[minmax(0,1fr)_260px]",
+      )}
     >
       <div
         data-slot="issue-fields-primary"
-        className="flex flex-wrap items-center gap-x-4 lg:col-start-2 lg:row-start-1 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-x-0 lg:gap-y-0.5 lg:border-l lg:border-border lg:pl-4"
+        className={cn(
+          "flex flex-wrap items-center gap-x-4 lg:col-start-2 lg:row-start-1 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-x-0 lg:gap-y-0.5 lg:border-l lg:border-border lg:pl-4",
+          fullPage ? "pt-4 lg:pr-4" : null,
+        )}
       >
         <h2 className="hidden pb-2 text-[11px] font-semibold uppercase text-muted-foreground lg:block">{t("details")}</h2>
         {statusRow}
         {assigneeRow}
         {priorityRow}
       </div>
-      <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">{children}</div>
-      <aside data-slot="issue-fields" className="flex flex-col gap-0.5 md:border-l md:border-border md:pl-4 lg:col-start-2 lg:row-start-2">
+      <div className={cn("min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1", fullPage && "lg:p-5 lg:pb-8")}>{children}</div>
+      <aside
+        data-slot="issue-fields"
+        className={cn(
+          "flex flex-col gap-0.5 lg:col-start-2 lg:row-start-2",
+          fullPage ? "lg:border-l lg:border-border lg:px-4 lg:pb-8" : "md:border-l md:border-border md:pl-4",
+        )}
+      >
         <h2 className="pb-2 text-[11px] font-semibold uppercase text-muted-foreground lg:hidden">{t("details")}</h2>
         <FieldRow label={t("reporter")} inset>
           <span className="flex min-w-0 items-center gap-1.5 text-sm">
@@ -403,6 +423,14 @@ export function IssueFieldsClient({
             .join(" · ")}
         </p>
       </aside>
+      {fullPage ? (
+        <ResizeHandle
+          label={t("resizeDetails")}
+          edge="left"
+          panel={panel}
+          className="relative z-10 hidden -translate-x-1/2 justify-self-start lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:flex"
+        />
+      ) : null}
       {blockedDialog}
     </div>
   );

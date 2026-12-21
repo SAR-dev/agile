@@ -23,7 +23,7 @@ const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell")
   loading: () => <Skeleton className="h-12 w-full rounded-md" />,
 });
 
-/** Clicks on these keep their own meaning (follow a link, open an image, toggle a section) and never start editing. */
+/** Double clicks on these keep their own meaning (follow a link, open an image, toggle a section) and never start editing. */
 const OWN_CLICK = "a, button, input, textarea, select, label, summary, img, video, audio, [role='button']";
 
 export type IssueDescriptionSectionProps = {
@@ -71,10 +71,10 @@ export function IssueDescriptionSection({
   const searchMembers = useMemberSearch(workspaceId);
   const searchIssues = useIssueChipSearch(workspaceId);
   const [aiDialog, setAiDialog] = useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
-  const startEditingFromClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+  const startEditingFromDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest(OWN_CLICK)) return;
-    // Dragging to select text for copying must not open the editor.
-    if (window.getSelection()?.toString()) return;
+    // The browser selects the word under a double click; drop that before the editor opens.
+    window.getSelection()?.removeAllRanges();
     onEdit();
   };
 
@@ -127,11 +127,11 @@ export function IssueDescriptionSection({
             </div>
           </div>
         ) : null}
-        {/* Reading: click the text to edit. The pencil above and the `E` shortcut are the keyboard routes. */}
-        {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: convenience click; the Edit button and the E shortcut do the same for keyboards */}
+        {/* Reading: double click the text to edit. The pencil above and the `E` shortcut are the keyboard routes. */}
         <div
-          className={cn(!editing && "-mx-2 cursor-text rounded-md px-2 py-1 transition-colors hover:bg-muted/40")}
-          onClick={editing ? undefined : startEditingFromClick}
+          className={cn(!editing && "-mx-2 touch-manipulation rounded-md px-2 py-1 transition-colors hover:bg-muted/40")}
+          title={editing ? undefined : t("editDescriptionHint")}
+          onDoubleClick={editing ? undefined : startEditingFromDoubleClick}
         >
           <Suspense fallback={<Skeleton className="h-12 w-full rounded-md" />}>
             <DescriptionEditor
@@ -141,7 +141,10 @@ export function IssueDescriptionSection({
               emptyFallback={
                 <button
                   type="button"
-                  onClick={onEdit}
+                  onClick={(event) => {
+                    if (event.detail === 0) onEdit();
+                  }}
+                  onDoubleClick={onEdit}
                   className="w-full rounded-md py-1 text-left text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   {t("descriptionEmptyPlaceholder")}

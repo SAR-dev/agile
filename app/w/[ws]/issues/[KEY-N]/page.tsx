@@ -34,9 +34,11 @@ export default async function IssuePage({ params, searchParams }: Props) {
 
   return (
     <>
-      <ShellBreadcrumb items={[...data.breadcrumb.slice(0, -1), `${data.breadcrumb.at(-1)} · ${data.issue.title}`]} />
-      <div className="p-5">
+      <ShellBreadcrumb items={data.breadcrumb} />
+      {/* No padding here, so the column borders meet the shell's. 2.75rem is the top bar. */}
+      <div className="flex flex-col lg:min-h-[calc(100dvh-2.75rem)]">
         <IssueView
+          fullPage
           ws={data.ws}
           workspaceId={data.workspaceId}
           aiEnabled={data.aiEnabled}

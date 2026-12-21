@@ -10,6 +10,7 @@ import { PROJECT_GROUP_LABEL_KEYS, type RailItem, type SidebarItem } from "@/com
 import { NavProgress } from "@/components/shell/nav-progress";
 import { UserMenu } from "@/components/shell/user-menu";
 import { Button } from "@/components/ui/button";
+import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
 import { WorkspaceIcon } from "@/components/workspaces/workspace-icon";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { cn } from "@/lib/utils";
@@ -73,7 +74,7 @@ export function Rail({
   );
 }
 
-/** Context sidebar: 220px from 1280px up, a 52px icon strip from 768px. Content changes by area (issues, wiki, settings). */
+/** Context sidebar: resizable (220px by default) from 1280px up, a 52px icon strip from 768px. Content changes by area (issues, wiki, settings). */
 export function Sidebar({
   title,
   titleKey,
@@ -94,6 +95,7 @@ export function Sidebar({
 }) {
   const t = useTranslations("nav");
   const tw = useTranslations("wiki");
+  const panel = useResizableWidth("layout:sidebar-width", { defaultWidth: 220, min: 180, max: 400 });
   // Footer items (Project settings) are pinned to the bottom, below any starred entries.
   const body = items.filter((item) => !item.footer);
   const footer = items.filter((item) => item.footer);
@@ -129,53 +131,57 @@ export function Sidebar({
     );
   };
   return (
-    <aside
-      aria-label={title}
-      className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 xl:w-[220px] xl:items-stretch xl:px-2.5"
-    >
-      {titleKey ? (
-        // Project header: static, same row metrics as the nav items below. Not a link, not a button.
-        <div className="hidden h-[30px] items-center gap-2 px-2.5 pb-0.5 text-sm font-semibold xl:flex">
-          {titleIcon ?? <span aria-hidden="true" className="size-4 shrink-0" />}
-          <span className="truncate">{title}</span>
-        </div>
-      ) : (
-        <div className="hidden px-2 pb-2.5 text-base font-semibold xl:block">{title}</div>
-      )}
-      {body.map((item, index) => {
-        const group = item.group;
-        const startsGroup = group !== undefined && group !== body[index - 1]?.group;
-        return (
-          <Fragment key={item.id}>
-            {startsGroup && group ? (
-              <>
-                <div className="hidden px-2.5 pt-3 pb-1 text-xs text-muted-foreground xl:block">{t(PROJECT_GROUP_LABEL_KEYS[group])}</div>
-                <div aria-hidden="true" className="my-1 w-6 border-t border-border xl:hidden" />
-              </>
-            ) : null}
-            {link(item)}
-          </Fragment>
-        );
-      })}
-      {tree ? (
-        <div className="mt-3 hidden min-h-0 flex-1 flex-col gap-1 overflow-y-auto border-t border-border pt-3 xl:flex">
-          <div className="px-2.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{tw("pagesHeading")}</div>
-          {tree}
-        </div>
-      ) : null}
-      {starred?.length ? (
-        <>
-          <div className="hidden px-2.5 pt-[18px] pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground xl:block">
-            {t("starred")}
+    <div className="relative flex h-full shrink-0">
+      <aside
+        aria-label={title}
+        style={{ "--sidebar-width": `${panel.width}px` } as React.CSSProperties}
+        className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 xl:w-[var(--sidebar-width)] xl:items-stretch xl:px-2.5"
+      >
+        {titleKey ? (
+          // Project header: static, same row metrics as the nav items below. Not a link, not a button.
+          <div className="hidden h-[30px] items-center gap-2 px-2.5 pb-0.5 text-sm font-semibold xl:flex">
+            {titleIcon ?? <span aria-hidden="true" className="size-4 shrink-0" />}
+            <span className="truncate">{title}</span>
           </div>
-          <div aria-hidden="true" className="my-1.5 w-6 border-t border-border xl:hidden" />
-          {starred.map(link)}
-        </>
-      ) : null}
-      {footer.length ? (
-        <div className="mt-auto flex flex-col gap-0.5 border-t border-border pt-2 max-xl:items-center">{footer.map(link)}</div>
-      ) : null}
-    </aside>
+        ) : (
+          <div className="hidden px-2 pb-2.5 text-base font-semibold xl:block">{title}</div>
+        )}
+        {body.map((item, index) => {
+          const group = item.group;
+          const startsGroup = group !== undefined && group !== body[index - 1]?.group;
+          return (
+            <Fragment key={item.id}>
+              {startsGroup && group ? (
+                <>
+                  <div className="hidden px-2.5 pt-3 pb-1 text-xs text-muted-foreground xl:block">{t(PROJECT_GROUP_LABEL_KEYS[group])}</div>
+                  <div aria-hidden="true" className="my-1 w-6 border-t border-border xl:hidden" />
+                </>
+              ) : null}
+              {link(item)}
+            </Fragment>
+          );
+        })}
+        {tree ? (
+          <div className="mt-3 hidden min-h-0 flex-1 flex-col gap-1 overflow-y-auto border-t border-border pt-3 xl:flex">
+            <div className="px-2.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{tw("pagesHeading")}</div>
+            {tree}
+          </div>
+        ) : null}
+        {starred?.length ? (
+          <>
+            <div className="hidden px-2.5 pt-[18px] pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground xl:block">
+              {t("starred")}
+            </div>
+            <div aria-hidden="true" className="my-1.5 w-6 border-t border-border xl:hidden" />
+            {starred.map(link)}
+          </>
+        ) : null}
+        {footer.length ? (
+          <div className="mt-auto flex flex-col gap-0.5 border-t border-border pt-2 max-xl:items-center">{footer.map(link)}</div>
+        ) : null}
+      </aside>
+      <ResizeHandle label={t("resizeSidebar")} edge="right" panel={panel} className="absolute inset-y-0 -right-1 z-40 hidden xl:flex" />
+    </div>
   );
 }
 

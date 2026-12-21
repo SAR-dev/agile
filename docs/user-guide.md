@@ -101,6 +101,12 @@ and Reports opens the workspace reports already filtered to the project. The wik
 space; the settings, account and admin pages have their own groups. Starred
 projects and spaces appear under it (and as tabs on phones), and the entry for
 the page you are on is highlighted.
+From 1280px up you can drag the sidebar's right edge to change its width. On
+the full issue page (from 1024px) the left edge of the Details column drags the
+same way; the side panel on the board and lists keeps its fixed layout. Widths
+are remembered in this browser. Double-click an edge to reset it, or focus it
+and use the arrow keys.
+
 Every sidebar entry has an icon, also when the sidebar is collapsed to icons
 (768 to 1279px). The rail, the sidebar and the top bar stay fixed while the page
 scrolls; a long sidebar scrolls inside itself. The top bar has breadcrumbs (they
@@ -189,7 +195,9 @@ stays off until a workspace owner sets it up.
   leave the key field empty to keep it, or choose **Remove saved key** to
   delete it.
 - **Draft an issue description.** Open an issue and choose the **Edit** (pencil)
-  button next to the description, or click the description text. The **AI draft** button (a sparkle icon) in the editor
+  button next to the description, double-click the description text, or press
+  `E`. (The title works the same way: double-click it, use its pencil, or focus
+  it and press Enter.) The **AI draft** button (a sparkle icon) in the editor
   toolbar opens a dialog: add an optional instruction such as "focus on steps
   to reproduce", then choose **Generate draft**. Review the result and choose
   **Insert below**, **Replace description** (asks first) or **Discard**.
