@@ -2,7 +2,6 @@
 
 import { FileText, Star } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -27,7 +26,6 @@ type WikiHomeClientProps = {
   drafts: DraftItem[];
   /** Pages the caller starred (already ACL-filtered by the server). */
   starredPages: { id: string; title: string; spaceKey: string }[];
-  currentUserName: string;
   isOwner: boolean;
 };
 
@@ -35,17 +33,7 @@ const SECTION_TITLE = "text-[11px] font-semibold tracking-wide text-muted-foregr
 const TABLE_WRAPPER = "rounded-lg border border-border bg-card";
 const ROW_LINK = "font-medium hover:underline";
 
-export function WikiHomeClient({
-  workspaceSlug,
-  workspaceId,
-  spaces,
-  pages,
-  drafts,
-  starredPages,
-  currentUserName,
-  isOwner,
-}: WikiHomeClientProps) {
-  const router = useRouter();
+export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, drafts, starredPages, isOwner }: WikiHomeClientProps) {
   const t = useTranslations("wikiHome");
   const tw = useTranslations("wiki");
   const nav = useTranslations("nav");
