@@ -92,6 +92,8 @@ describe("to-do actions", () => {
   it("adds, edits, finishes, reopens and deletes an item", async () => {
     const { workspace } = await setup();
     const todo = await add(workspace.id);
+    // A typed item has no source: its links stay inline in the text.
+    expect(todo.sourceType).toBeNull();
     expect((await list(workspace.id)).items.map((item) => item.id)).toEqual([todo.id]);
 
     const edited = await updateTodoAction({ workspaceId: workspace.id, todoId: todo.id, bodyJson: doc("Send the report") });
@@ -313,6 +315,8 @@ describe("Add to to-do", () => {
     for (const { sourceType, sourceId, content } of cases) {
       const result = await addSourceTodoAction({ workspaceId: workspace.id, sourceType, sourceId });
       expect(result.ok && result.data.created, sourceType).toBe(true);
+      // The source is carried to the list, which shows its link as a button instead of inline.
+      expect(result.ok && result.data.todo.sourceType, sourceType).toBe(sourceType);
       expect(result.ok && result.data.todo.bodyJson, sourceType).toEqual({ type: "doc", content: [{ type: "paragraph", content }] });
     }
     expect((await list(workspace.id)).items).toHaveLength(4);

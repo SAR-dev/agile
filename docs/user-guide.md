@@ -469,9 +469,11 @@ Each workspace has a to-do list that only you can see. Open it with the
 - Open items are listed newest first, each with the date and time it was
   created. Use the check button to mark one done; it moves to the collapsed
   **Done** section, where the undo button marks it undone again.
-- Hover over an item (on a phone, tap it) to show its buttons: the link icon
-  opens what the item links to, the check marks it done, the pencil edits it and the bin deletes it.
-  Deleting an item never changes anything it links to.
+- Hover over an item (on a phone, tap it) to show its buttons: the check marks
+  it done, the pencil edits it and the bin deletes it. Items added from the app
+  (an issue, page or comment) also get a link icon that opens their source, and
+  their text shows the link as plain text; links you type yourself stay inline
+  and clickable. Deleting an item never changes anything it links to.
 
 ### Add something as a to-do
 

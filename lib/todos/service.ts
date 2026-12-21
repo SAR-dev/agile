@@ -27,6 +27,7 @@ function toView(row: Row): TodoView {
   return {
     id: row.id,
     bodyJson: row.bodyJson as EditorJson,
+    sourceType: row.sourceType,
     doneAt: row.doneAt?.toISOString() ?? null,
     createdAt: row.createdAtExact,
   };
