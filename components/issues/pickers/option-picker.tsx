@@ -54,7 +54,7 @@ export function OptionPicker<T extends string | number | null>({
           data-slot="picker"
           aria-label={t("pickerAria", { label, value: selected?.label ?? t("none") })}
           className={cn(
-            "inline-flex h-8 max-w-full items-center gap-1 rounded-lg px-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
+            "inline-flex h-8 max-w-full items-center justify-between gap-1 rounded-lg px-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
             className,
           )}
         >
