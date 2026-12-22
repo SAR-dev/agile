@@ -25,7 +25,6 @@ import {
 } from "@/components/shell/shell-nav";
 import { useStarredNav } from "@/components/shell/use-starred-nav";
 import { UserMenu } from "@/components/shell/user-menu";
-import { WorkspaceSwitcher } from "@/components/shell/workspace-switcher";
 import { PageTreeSkeleton } from "@/components/wiki/page-tree-skeleton";
 import { type HomeViewCounts, homeViewFromParam, reportViewFromParam } from "@/lib/nav/views";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
@@ -262,15 +261,22 @@ export function WorkspaceShell({
 
   // Admin has one navigation column: what its rail held moves to the foot of the sidebar.
   const merged = section === "admin";
-  const switcher = (variant: "sidebar" | "panel") =>
+  // System admins manage every workspace, so the title tile names the area and opens nothing.
+  const header = (variant: "sidebar" | "panel") =>
     merged ? (
-      <WorkspaceSwitcher
-        initials={workspace.initials}
-        name={workspace.name}
-        href="/admin"
-        variant={variant}
-        icon={<ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />}
-      />
+      <div
+        title={workspace.name}
+        className={
+          variant === "sidebar"
+            ? "mb-2.5 flex h-9 w-full shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2 max-xl:size-8 max-xl:justify-center max-xl:px-0"
+            : "flex h-10 shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2.5"
+        }
+      >
+        <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />
+        <span className={variant === "sidebar" ? "truncate text-sm font-semibold max-xl:sr-only" : "truncate text-sm font-semibold"}>
+          {workspace.name}
+        </span>
+      </div>
     ) : undefined;
   const footer = (variant: "sidebar" | "panel") => (merged && signedIn ? <UserMenu user={user} variant={variant} /> : undefined);
 
@@ -307,7 +313,7 @@ export function WorkspaceShell({
               starred={starredItems}
               tree={treeSlot}
               footer={footer("sidebar")}
-              header={switcher("sidebar")}
+              header={header("sidebar")}
             />
           ) : null
         }
@@ -318,7 +324,7 @@ export function WorkspaceShell({
               items={sidebar.items}
               starred={starredItems}
               footer={footer("panel")}
-              header={switcher("panel")}
+              header={header("panel")}
             />
           ) : null
         }
