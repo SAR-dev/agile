@@ -158,7 +158,7 @@ function MeetingFormDemo({ today }: { today: string }) {
   );
 }
 
-export function MeetingsShowcase({ bare = false }: { bare?: boolean } = {}) {
+export function MeetingsShowcase({ bare = false, compact = false }: { bare?: boolean; compact?: boolean } = {}) {
   const t = useTranslations("showcase.wikiExtra");
   // Fixtures are dated from the browser's today, so they are built after mount (never during SSR).
   const [today, setToday] = React.useState<string | null>(null);
@@ -191,7 +191,12 @@ export function MeetingsShowcase({ bare = false }: { bare?: boolean } = {}) {
         <div className="grid max-w-4xl gap-6">
           <div className="grid gap-1.5">
             <p className={caption}>{t("meetingListDemo")}</p>
-            <MeetingListDemo meetings={meetings} today={today} selectedId={selected?.id ?? ""} onSelect={setSelectedId} />
+            <MeetingListDemo
+              meetings={compact ? meetings.slice(0, 2) : meetings}
+              today={today}
+              selectedId={selected?.id ?? ""}
+              onSelect={setSelectedId}
+            />
           </div>
           {selected ? (
             <div className="grid gap-1.5">
@@ -199,12 +204,16 @@ export function MeetingsShowcase({ bare = false }: { bare?: boolean } = {}) {
               <MeetingDetail meeting={selected} onCreateActionItem={createActionItem} />
             </div>
           ) : null}
-          <div className="grid gap-1.5">
-            <p className={caption}>{t("meetingFormDemo")}</p>
-            <MeetingFormDemo today={today} />
-          </div>
-          <MeetingAttendeesCard members={DEMO_PEOPLE} selectedIds={demoAttendees} onChange={setDemoAttendees} className="max-w-xs" />
-          <MeetingAttachmentsDemo />
+          {compact ? null : (
+            <>
+              <div className="grid gap-1.5">
+                <p className={caption}>{t("meetingFormDemo")}</p>
+                <MeetingFormDemo today={today} />
+              </div>
+              <MeetingAttendeesCard members={DEMO_PEOPLE} selectedIds={demoAttendees} onChange={setDemoAttendees} className="max-w-xs" />
+              <MeetingAttachmentsDemo />
+            </>
+          )}
         </div>
       )}
     </>

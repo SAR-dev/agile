@@ -9,13 +9,17 @@ const MERMAID_SOURCE = `flowchart LR
   B --> C[Sprint]
   C --> D[Report]`;
 
+/** The rendered SVG keeps its aspect ratio but never exceeds the frame. */
+const SVG_BOX = "min-h-24 max-h-64 overflow-hidden text-center [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-h-64 [&_svg]:max-w-full";
+
 const PLANTUML_SOURCE = `@startuml
 Alice -> Bob: Review the spec
 Bob --> Alice: Approved
 @enduml`;
 
 /** Renders diagram source with the app's own engines; the code stays visible above it. */
-function RenderedDiagram({ kind, source }: { kind: "mermaid" | "plantuml"; source: string }) {
+/** One diagram rendered by the app's engine, with its source above it. */
+export function RenderedDiagram({ kind, source }: { kind: "mermaid" | "plantuml"; source: string }) {
   const [svg, setSvg] = React.useState<string | null>(null);
   const [failed, setFailed] = React.useState(false);
 
@@ -44,7 +48,7 @@ function RenderedDiagram({ kind, source }: { kind: "mermaid" | "plantuml"; sourc
         <p className="text-xs text-destructive">!</p>
       ) : svg ? (
         // biome-ignore lint/security/noDangerouslySetInnerHtml: SVG produced by the app's own renderers in strict mode
-        <div className="min-h-24 text-center [&_svg]:mx-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+        <div className={SVG_BOX} dangerouslySetInnerHTML={{ __html: svg }} />
       ) : (
         <div aria-hidden="true" className="h-24 animate-pulse rounded-md bg-muted" />
       )}

@@ -64,7 +64,7 @@ export function FeatureTabs({ layoutId, tabs, variant = "underline", frameInert 
         aria-label={tabs.map((tab) => tab.label).join(" / ")}
         className={cn(
           variant === "underline"
-            ? "h-auto gap-1 overflow-x-auto border-b border-border"
+            ? "h-auto w-fit max-w-full gap-1 overflow-x-auto border-b border-border"
             : "h-auto w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-border bg-muted p-0.5",
         )}
       >

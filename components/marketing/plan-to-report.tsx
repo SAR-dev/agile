@@ -223,7 +223,7 @@ export function PlanToReport() {
           label: t("planToReport.items.meetings.label"),
           benefit: t.rich("planToReport.items.meetings.benefit", RICH),
           detail: t("planToReport.items.meetings.detail"),
-          demo: <MeetingsShowcase bare />,
+          demo: <MeetingsShowcase bare compact />,
         },
       ]),
     },

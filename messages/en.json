@@ -2582,12 +2582,14 @@
         }
       },
       "writeDemo": {
-        "heading": "Checkout latency runbook",
-        "intro": "When p95 passes 800 ms, follow the steps below. The diagram shows <mark>where a request can stall</mark>.",
-        "panel": "Check the database pool before paging anyone.",
-        "step1": "Compare the deploy time with the first slow request.",
-        "step2": "Roll back the last deploy if the pool is healthy.",
-        "step3": "Post the summary in the incidents channel."
+        "heading": "Architecture",
+        "intro": "The app is a <mark>web application</mark> written with Next.js and TypeScript. It stores data in <mark>PostgreSQL</mark> and files in an <mark>S3-compatible object store</mark>.",
+        "panel": "Caddy is the only <mark>public entry point</mark>: it terminates TLS and forwards to the app.",
+        "step1": "Next.js serves the pages, the API and server actions.",
+        "step2": "A separate worker sends email and runs housekeeping.",
+        "step3": "Everything runs from one Docker image.",
+        "diagramAlt": "Architecture diagram",
+        "diagramCaption": "Request to data to files, drawn in draw.io"
       }
     },
     "planToReport": {

@@ -3,7 +3,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
-import { DueDatePicker } from "@/components/issues/pickers/due-date-picker";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,7 +19,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
   computeShifts,
-  formatIsoDate,
   formatOffset,
   type GanttRow,
   headerSegments,
@@ -32,7 +30,6 @@ import {
   type Shift,
   type Span,
   shiftSpan,
-  startAfterDue,
   TODAY_OFFSET,
   type Zoom,
 } from "./gantt-model";
