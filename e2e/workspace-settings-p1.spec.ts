@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "playwright/test";
-import { createSingleOwnerWorkspace } from "./fixtures";
+import { clearSavedFilters, createSingleOwnerWorkspace } from "./fixtures";
 import { createIssueWithKeyboard, signIn } from "./helpers";
 
 const OWNER = "owner@example.test";
@@ -120,6 +120,9 @@ test("D7: the storage page reflects an uploaded attachment", async ({ page }) =>
 });
 
 test("F7: list sorting, grouping, columns, chips and a saved filter", async ({ page }) => {
+  // Earlier runs each leave a "Saved <timestamp>" behind; a long menu pushes the
+  // save action off the screen, so start from an empty one.
+  await clearSavedFilters();
   await page.goto("/w/demo/p/DEMO/issues");
   await page.waitForLoadState("networkidle");
 

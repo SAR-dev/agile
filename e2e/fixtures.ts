@@ -615,6 +615,23 @@ export async function setAttachmentQuota(slug: string, bytes: number | null): Pr
 }
 
 /** The in-app mock provider, addressed the way a workspace owner would configure it. */
+/**
+ * Remove saved filters left behind by the list specs: every save is named with a
+ * timestamp, so they pile up until the Saved menu no longer fits on screen.
+ */
+export async function clearSavedFilters(slug = "demo"): Promise<void> {
+  await withDb(async (client) => {
+    await client.query(
+      `DELETE FROM saved_filters sf
+       USING workspaces w
+       WHERE sf.workspace_id = w.id
+         AND w.slug = $1
+         AND sf.user_id = (SELECT id FROM users WHERE email = 'owner@example.test' LIMIT 1)`,
+      [slug],
+    );
+  });
+}
+
 export const MOCK_AI_BASE_URL = `${process.env.E2E_BASE_URL ?? "http://localhost:4000"}/api/mock/ai/v1`;
 export const MOCK_AI_MODEL = "mock-model";
 export const MOCK_AI_KEY = "sk-e2e-mock-key";
