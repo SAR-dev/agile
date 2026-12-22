@@ -1,0 +1,56 @@
+import { eq } from "drizzle-orm";
+import { db } from "@/db/index";
+import { userSettings } from "@/db/schema/identity";
+import { workPlanItems } from "@/db/schema/my-day";
+import { zonedParts } from "@/lib/calendar/zoned";
+import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { now } from "@/lib/time";
+import type { SessionView } from "./types";
+
+/** Helpers shared by the My day services (items and sessions in service.ts, reports in reports.ts). */
+
+/** A forgotten timer is stored as at most this much time; the rest is dropped and the row is flagged for editing. */
+export const MAX_SESSION_SECONDS = 12 * 60 * 60;
+
+export const itemColumns = {
+  id: workPlanItems.id,
+  day: workPlanItems.day,
+  sourceType: workPlanItems.sourceType,
+  sourceId: workPlanItems.sourceId,
+  status: workPlanItems.status,
+  note: workPlanItems.note,
+  hidden: workPlanItems.hiddenFromOthers,
+  rank: workPlanItems.rank,
+  userId: workPlanItems.userId,
+};
+
+/** Every entry point starts here: a session in the workspace is required, and the system role adds nothing. */
+export function scope(ctx: Ctx, workspaceId: string): void {
+  assertCan(ctx, "workspace:view", { workspaceId });
+}
+
+/** The viewer's stored timezone, unless the caller names one (the whole day/report axis is in the viewer's zone). */
+export async function timeZoneFor(ctx: Ctx, requested?: string): Promise<string> {
+  if (requested) return requested;
+  const [row] = await db.select({ timezone: userSettings.timezone }).from(userSettings).where(eq(userSettings.userId, ctx.userId)).limit(1);
+  return row?.timezone ?? "UTC";
+}
+
+export function todayIn(timeZone: string): string {
+  return zonedParts(now(), timeZone).date;
+}
+
+export function sessionSeconds(startedAt: Date, endedAt: Date | null): number {
+  return Math.max(0, Math.round(((endedAt ?? now()).getTime() - startedAt.getTime()) / 1000));
+}
+
+export function toSessionView(row: { id: string; startedAt: Date; endedAt: Date | null }): SessionView {
+  const seconds = Math.min(sessionSeconds(row.startedAt, row.endedAt), MAX_SESSION_SECONDS);
+  return {
+    id: row.id,
+    startedAt: row.startedAt.toISOString(),
+    endedAt: row.endedAt?.toISOString() ?? null,
+    seconds,
+    flagged: seconds >= MAX_SESSION_SECONDS,
+  };
+}

@@ -672,7 +672,18 @@
     "virusDetected": "Virus detected ({name}). Upload refused.",
     "virusScanUnavailable": "Virus scanner unavailable — upload refused. Try again later.",
     "wikiLabelLimit": "A page can have at most {max} labels",
-    "linkCycle": "This link would create a dependency loop."
+    "linkCycle": "This link would create a dependency loop.",
+    "myDay": {
+      "itemNotFound": "That plan item was not found.",
+      "sourceNotFound": "That issue, page or meeting was not found.",
+      "sessionNotFound": "That work session was not found.",
+      "startFailed": "Could not start the timer.",
+      "endFailed": "Could not stop the timer.",
+      "editFailed": "Could not update the session.",
+      "alreadyRunning": "That item already has a running timer.",
+      "personNotFound": "That person was not found.",
+      "addFailed": "Could not add the item to your day."
+    }
   },
   "filters": {
     "button": "Filters",

@@ -1,7 +1,8 @@
 # My day: daily work plan, sessions and reports
 
-Status: planned, not built. Decisions recorded 2026-12-22, revised 2026-12-23
-(visibility matrix removed, review findings added).
+Status: phase 1 built (schema, services, tests on `feat/my-day`); phases 2-5 planned.
+Decisions recorded 2026-12-22, revised 2026-12-23 (visibility matrix removed, review
+findings added), open questions answered 2026-12-23.
 
 ## Summary
 

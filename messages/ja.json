@@ -672,7 +672,18 @@
     "virusDetected": "ウイルスが検出されました（{name}）。アップロードを拒否しました。",
     "virusScanUnavailable": "ウイルススキャナに接続できません — アップロードを拒否しました。後でもう一度お試しください。",
     "wikiLabelLimit": "ページに付けられるラベルは最大{max}個です",
-    "linkCycle": "このリンクを追加すると依存関係が循環します。"
+    "linkCycle": "このリンクを追加すると依存関係が循環します。",
+    "myDay": {
+      "itemNotFound": "その予定項目は見つかりませんでした。",
+      "sourceNotFound": "その課題・ページ・会議は見つかりませんでした。",
+      "sessionNotFound": "その作業セッションは見つかりませんでした。",
+      "startFailed": "タイマーを開始できませんでした。",
+      "endFailed": "タイマーを停止できませんでした。",
+      "editFailed": "セッションを更新できませんでした。",
+      "alreadyRunning": "その項目には既に実行中のタイマーがあります。",
+      "personNotFound": "そのユーザーは見つかりませんでした。",
+      "addFailed": "項目を今日の予定に追加できませんでした。"
+    }
   },
   "filters": {
     "button": "フィルター",

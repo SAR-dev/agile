@@ -17,6 +17,11 @@ export const sprintState = pgEnum("sprint_state", ["planned", "active", "complet
 export const releaseState = pgEnum("release_state", ["planned", "active", "released", "archived"]);
 /** What `/p/KEY` opens: the new Overview (default) or the Board for board-first users (D2). */
 export const projectLanding = pgEnum("project_landing", ["overview", "board"]);
+
+/** What a My day plan item points at; no foreign key on the source, as with todo sources. */
+export const workPlanSource = pgEnum("work_plan_source", ["issue", "page", "comment", "page_comment", "meeting"]);
+/** Plan item state; a running session is what "doing" means, so there is no doing value. */
+export const workPlanStatus = pgEnum("work_plan_status", ["planned", "done", "dropped"]);
 export const sprintOutcome = pgEnum("sprint_outcome", ["completed", "incomplete_to_backlog", "incomplete_to_sprint", "removed"]);
 export const issueEventType = pgEnum("issue_event_type", [
   "created",
