@@ -6,6 +6,14 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 const plan = (page: import("playwright/test").Page) => page.locator(`ul[aria-label="The day's plan"]`);
+
+/** The first-use notice opens before the first item; confirm it when it is there. */
+async function confirmNotice(page: import("playwright/test").Page) {
+  await page
+    .getByRole("button", { name: "I understand" })
+    .click({ timeout: 3000 })
+    .catch(() => undefined);
+}
 const results = (page: import("playwright/test").Page) => page.getByRole("list", { name: "Search results" });
 
 /** The linked text of a search hit (`DEMO-12 · Title`), which is what the plan row shows too. */
@@ -19,6 +27,7 @@ async function hitText(hit: import("playwright/test").Locator): Promise<string> 
 
 test("a planned issue can be started, ended and read in the daily report", async ({ page }) => {
   await gotoReady(page, "/w/demo/my-day");
+  await confirmNotice(page);
 
   // Add the first issue the search returns.
   await page.getByLabel("Search to add").fill("DEMO");
@@ -54,6 +63,7 @@ test("hiding an item keeps it for its owner and takes it out of another member's
     await signIn(context, url);
     const page = await context.newPage();
     await gotoReady(page, "/w/demo/my-day");
+    await confirmNotice(page);
     await page.getByLabel("Search to add").fill("DEMO");
     const hit = results(page)
       .getByRole("listitem")

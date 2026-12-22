@@ -1,10 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { addMyDayItemAction, endMyDaySessionAction, runningMyDaySourceAction, startMyDayForSourceAction } from "@/app/actions/my-day";
+import {
+  addMyDayItemAction,
+  endMyDaySessionAction,
+  myDayNoticeAction,
+  runningMyDaySourceAction,
+  startMyDayForSourceAction,
+} from "@/app/actions/my-day";
 import { buttonVariants } from "@/components/ui/button";
 import type { SessionView } from "@/lib/my-day/types";
 
@@ -20,6 +27,7 @@ export function useMyDaySource(
   { trackRunning = false }: { trackRunning?: boolean } = {},
 ) {
   const t = useTranslations("myDay");
+  const router = useRouter();
   const [adding, setAdding] = React.useState(false);
   const [running, setRunning] = React.useState<SessionView | null>(null);
 
@@ -36,7 +44,19 @@ export function useMyDaySource(
 
   const slug = () => window.location.pathname.split("/")[2] ?? "";
 
+  // Before the first item or timer the notice must be confirmed; the menus send
+  // people to My day, where it is shown, instead of adding behind their back.
+  const ensureNotice = async () => {
+    const result = await myDayNoticeAction({});
+    if (result.ok && !result.data.seen) {
+      router.push(`/w/${slug()}/my-day`);
+      return false;
+    }
+    return true;
+  };
+
   const addToMyDay = async (hidden = false) => {
+    if (!(await ensureNotice())) return;
     if (adding) return;
     setAdding(true);
     try {
@@ -61,6 +81,7 @@ export function useMyDaySource(
   };
 
   const start = async (hidden = false) => {
+    if (!(await ensureNotice())) return;
     if (adding) return;
     setAdding(true);
     try {

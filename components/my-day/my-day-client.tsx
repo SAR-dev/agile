@@ -11,6 +11,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { DailyReport } from "@/lib/my-day/types";
 import { MyDayAdd } from "./my-day-add";
 import { MyDayItemRow } from "./my-day-item-row";
+import { MyDayNoticeDialog } from "./my-day-notice-dialog";
 import { MyDayReport } from "./my-day-report";
 import { useMyDay } from "./use-my-day";
 
@@ -31,13 +32,17 @@ export function MyDayClient({
   workspaceSlug,
   initial,
   today,
+  noticeSeen,
 }: {
   workspaceId: string;
   workspaceSlug: string;
   initial: DailyReport;
   today: string;
+  noticeSeen: boolean;
 }) {
   const t = useTranslations("myDay");
+  // The first-use notice is acknowledged once; after confirming, the page works as usual.
+  const [noticeOpen, setNoticeOpen] = React.useState(!noticeSeen);
   const { report, busy, reload, actions } = useMyDay(workspaceId, initial);
 
   const changeDay = (day: string) => {
@@ -53,6 +58,7 @@ export function MyDayClient({
 
   return (
     <div className="flex flex-col gap-4">
+      <MyDayNoticeDialog open={noticeOpen} onConfirmed={() => setNoticeOpen(false)} />
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"

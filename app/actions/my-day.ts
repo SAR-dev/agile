@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { acknowledgeMyDayNotice, myDayNoticeSeen } from "@/lib/my-day/notice";
 import { dailyReport, listDay, rangeReport } from "@/lib/my-day/reports";
 import { calendarDaySchema, planSourceTypeSchema, timeZoneSchema } from "@/lib/my-day/schemas";
 import { searchPlanSources } from "@/lib/my-day/search";
@@ -21,7 +22,7 @@ import {
   updateItem,
 } from "@/lib/my-day/service";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
-import { defineAction } from "./_define";
+import { defineAction, signedInOnly } from "./_define";
 import { refreshWorkspacePages } from "./_result";
 
 /** My day is per person: any workspace member may use it and read anyone who uses it (hidden items stay out). */
@@ -251,4 +252,19 @@ export const carryOverMyDayAction = defineAction({
     refreshWorkspacePages();
     return result;
   },
+});
+
+/** Whether the first-use visibility notice was confirmed (any signed-in user, their own flag). */
+export const myDayNoticeAction = defineAction({
+  name: "myDay.notice",
+  schema: z.object({}),
+  authorize: signedInOnly,
+  run: async (ctx) => ({ seen: await myDayNoticeSeen(ctx) }),
+});
+
+export const acknowledgeMyDayNoticeAction = defineAction({
+  name: "myDay.acknowledgeNotice",
+  schema: z.object({}),
+  authorize: signedInOnly,
+  run: (ctx) => acknowledgeMyDayNotice(ctx),
 });

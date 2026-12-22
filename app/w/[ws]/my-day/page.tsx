@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { MyDayClient } from "@/components/my-day/my-day-client";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { myDayNoticeSeen } from "@/lib/my-day/notice";
 import { dailyReport } from "@/lib/my-day/reports";
 import { calendarDaySchema } from "@/lib/my-day/schemas";
 import { todayFor } from "@/lib/my-day/service";
@@ -29,10 +30,11 @@ export default async function MyDayPage({
   const today = await todayFor(ctx);
   const requested = calendarDaySchema.safeParse(day);
   const selected = requested.success ? requested.data : today;
-  const [t, nav, report] = await Promise.all([
+  const [t, nav, report, noticeSeen] = await Promise.all([
     getTranslations("myDay"),
     getTranslations("nav"),
     dailyReport(ctx, workspace.id, { day: selected }),
+    myDayNoticeSeen(ctx),
   ]);
 
   return (
@@ -46,6 +48,7 @@ export default async function MyDayPage({
           workspaceSlug={workspace.slug}
           initial={report}
           today={today}
+          noticeSeen={noticeSeen}
         />
       </div>
     </>

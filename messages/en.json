@@ -5275,6 +5275,11 @@
       "title": "Remove this item?",
       "body": "The time recorded on it is deleted too.",
       "cancel": "Cancel"
+    },
+    "notice": {
+      "title": "Before you add anything",
+      "body": "Everyone in this workspace can see what you add to My day, including titles from restricted projects and pages. Your invited meetings appear automatically. To keep something private, hide it or don't log it.",
+      "confirm": "I understand"
     }
   }
 }

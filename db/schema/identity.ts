@@ -68,6 +68,8 @@ export const userSettings = pgTable("user_settings", {
   lastProjectId: uuid("last_project_id"),
   /** Where `/p/KEY` lands for this user (D2): Overview by default, Board for board-first users. */
   projectLanding: projectLandingEnum("project_landing").notNull().default("overview"),
+  /** The My day first-use notice was confirmed (its visibility text), so it is not shown again. */
+  myDayNoticeSeen: boolean("my_day_notice_seen").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

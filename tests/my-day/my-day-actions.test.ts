@@ -1,6 +1,13 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addMyDayItemAction, endMyDaySessionAction, listMyDayAction, startMyDaySessionAction } from "@/app/actions/my-day";
+import {
+  acknowledgeMyDayNoticeAction,
+  addMyDayItemAction,
+  endMyDaySessionAction,
+  listMyDayAction,
+  myDayNoticeAction,
+  startMyDaySessionAction,
+} from "@/app/actions/my-day";
 import { db } from "@/db/index";
 import { workPlanItems } from "@/db/schema/my-day";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
@@ -107,5 +114,29 @@ describe("my day actions", () => {
     expect(result.ok).toBe(false);
     const [row] = await db.select().from(workPlanItems).where(eq(workPlanItems.id, added.data.id));
     expect(row).toBeDefined();
+  });
+});
+
+describe("first-use notice", () => {
+  it("is unseen by default and stays acknowledged once confirmed", async () => {
+    const s = await setup();
+    await signInAs(s.member.id);
+    const before = await myDayNoticeAction({});
+    expect(before.ok && before.data.seen).toBe(false);
+    const ack = await acknowledgeMyDayNoticeAction({});
+    expect(ack.ok).toBe(true);
+    const after = await myDayNoticeAction({});
+    expect(after.ok && after.data.seen).toBe(true);
+    // A second confirmation is harmless.
+    expect((await acknowledgeMyDayNoticeAction({})).ok).toBe(true);
+    // Someone else's flag is separate.
+    await signInAs(s.owner.id);
+    const owner = await myDayNoticeAction({});
+    expect(owner.ok && owner.data.seen).toBe(false);
+  });
+
+  it("refuses without a session", async () => {
+    expect((await myDayNoticeAction({})).ok).toBe(false);
+    expect((await acknowledgeMyDayNoticeAction({})).ok).toBe(false);
   });
 });
