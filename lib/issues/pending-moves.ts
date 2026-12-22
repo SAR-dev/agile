@@ -22,11 +22,14 @@ export type PendingMove = {
 
 export type PendingMoves = ReadonlyMap<string, PendingMove>;
 
-/** Server order: largest rank first (byte order, as the "C" collation), then id. */
+/** Server order: unranked first, then largest rank first (byte order, as the "C" collation), then id. */
 function compareCards(a: BoardCard, b: BoardCard): number {
-  const left = a.rank ?? "";
-  const right = b.rank ?? "";
-  if (left !== right) return left > right ? -1 : 1;
+  if (a.rank !== b.rank) {
+    // Postgres puts nulls first in a descending sort.
+    if (a.rank === null) return -1;
+    if (b.rank === null) return 1;
+    return a.rank > b.rank ? -1 : 1;
+  }
   return a.id === b.id ? 0 : a.id > b.id ? -1 : 1;
 }
 
@@ -39,6 +42,14 @@ export function projectCards<T extends BoardCard>(cards: T[], moves: PendingMove
       return to ? { ...card, status: to.status, rank: to.rank } : card;
     })
     .sort(compareCards);
+}
+
+/**
+ * The loaded cards after one save, already in server order. Without the sort the
+ * card shows in its old place until the server's list arrives.
+ */
+export function applySaved<T extends BoardCard>(cards: T[], id: string, saved: Partial<T>): T[] {
+  return cards.map((card) => (card.id === id ? { ...card, ...saved } : card)).sort(compareCards);
 }
 
 /**

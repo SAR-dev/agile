@@ -6,7 +6,7 @@ import { type Dispatch, type SetStateAction, useState } from "react";
 import { toast } from "sonner";
 import { usePendingMoves } from "@/components/board/use-pending-moves";
 import { sectionOf, sprintOf, toCard } from "@/lib/issues/backlog-cards";
-import { dropIndex, type Placement, placementAt, projectCards } from "@/lib/issues/pending-moves";
+import { applySaved, dropIndex, type Placement, placementAt, projectCards } from "@/lib/issues/pending-moves";
 import { formatIssueKey } from "@/lib/utils";
 import type { IssueView } from "./backlog-types";
 
@@ -27,8 +27,7 @@ export function useBacklogMoves({ workspaceId, projectKey, items, setItems }: Op
   const pending = usePendingMoves({
     workspaceId,
     toPatch: ({ to }) => ({ sprintId: sprintOf(to.status), ...(to.rank ? { rank: to.rank } : {}) }),
-    onSaved: ({ id, status, rank, updatedAt }) =>
-      setItems((prev) => prev.map((issue) => (issue.id === id ? { ...issue, sprintId: sprintOf(status), rank, updatedAt } : issue))),
+    onSaved: ({ id, status, rank, updatedAt }) => setItems((prev) => applySaved(prev, id, { sprintId: sprintOf(status), rank, updatedAt })),
     messages: { conflict: tb("pendingConflict"), unexpected: terr("unexpected") },
   });
 
