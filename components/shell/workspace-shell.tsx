@@ -279,6 +279,7 @@ export function WorkspaceShell({
             }
             user={user}
             signedIn={signedIn}
+            switchable={Boolean(workspace.slug) && section !== "admin"}
             workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
           />
         }

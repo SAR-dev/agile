@@ -56,7 +56,10 @@ export type RailItem = {
   href: string;
   icon: LucideIcon;
   active?: boolean;
-  dot?: boolean /** Rendered in the bottom group of the rail, above the account avatar. */;
+  dot?: boolean;
+  /** Starts the labelled "Workspace" group in the rail. */
+  heading?: string;
+  /** Rendered in the bottom group of the rail, above the account avatar. */
   bottom?: boolean;
 };
 
@@ -119,7 +122,7 @@ export function isProjectSection(section: FrameSection): boolean {
  * profiles have no entry, so nothing is marked there.
  * With no workspace slug (guests, users without a workspace) no `/w//…` links are produced.
  */
-/** Switcher at the bottom of the rail: opens the workspace list (`/w`). */
+/** Link to the workspace list (`/w`), for shells with no workspace to open the switcher menu from. */
 function workspaceSwitcher(t: NavT): RailItem {
   return {
     id: "workspaces",
@@ -128,7 +131,6 @@ function workspaceSwitcher(t: NavT): RailItem {
     href: "/w",
     icon: ArrowLeftRight,
     active: false,
-    bottom: true,
   };
 }
 
@@ -141,8 +143,21 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
     return signedIn ? [workspaceSwitcher(t)] : [];
   }
   const base = `/w/${workspace.slug}`;
+  // Personal entries, then the workspace's own areas, then Projects (its list follows it), then Settings.
   return [
     { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" || section === "dashboard" },
+    { id: "todos", label: t("todos"), href: `${base}/todos`, icon: ListTodo, active: section === "todos" },
+    // Meetings are workspace-level: their own rail item, no sidebar. The rail opens the calendar by default.
+    {
+      id: "meetings",
+      label: t("meetings"),
+      href: `${base}/meetings/calendar`,
+      icon: Users,
+      active: section === "meetings",
+      heading: t("groupWorkspace"),
+    },
+    { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
+    { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
     {
       id: "projects",
       label: t("projects"),
@@ -150,13 +165,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
       icon: FolderKanban,
       active: isProjectSection(section) || section === "projects",
     },
-    // Meetings are workspace-level: their own rail item, no sidebar. The rail opens the calendar by default.
-    { id: "meetings", label: t("meetings"), href: `${base}/meetings/calendar`, icon: Users, active: section === "meetings" },
-    { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
-    { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
-    { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings" },
-    workspaceSwitcher(t),
-    { id: "todos", label: t("todos"), href: `${base}/todos`, icon: ListTodo, active: section === "todos", bottom: true },
+    { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings", bottom: true },
   ];
 }
 

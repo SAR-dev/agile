@@ -90,6 +90,15 @@ export async function starredNavAction(input: unknown): Promise<
   });
 }
 
+/** The caller's workspaces for the sidebar's workspace menu. Loaded when the menu opens. */
+export async function myWorkspacesAction(): Promise<ActionResult<{ id: string; slug: string; name: string; iconKey: string | null }[]>> {
+  return runAction(async () => {
+    const ctx = await requireCtx();
+    const rows = await workspaceService.listForUser(ctx);
+    return rows.map(({ id, slug, name, iconKey }) => ({ id, slug, name, iconKey }));
+  });
+}
+
 /**
  * Triage availability, open count and linked docs for the shell's project sidebar.
  * Mirrors `starredNavAction`: scoped by workspace slug and project key, authorized

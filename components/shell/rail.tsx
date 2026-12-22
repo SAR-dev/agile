@@ -8,6 +8,7 @@ import { ProjectIcon } from "@/components/projects/project-icon";
 import type { RailItem } from "@/components/shell/nav-items";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { UserMenu } from "@/components/shell/user-menu";
+import { WorkspaceSwitcher } from "@/components/shell/workspace-switcher";
 import { WorkspaceIcon } from "@/components/workspaces/workspace-icon";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { cn } from "@/lib/utils";
@@ -15,8 +16,8 @@ import { cn } from "@/lib/utils";
 export type RailProject = ProjectIconData & { name: string; href: string; active: boolean };
 
 /**
- * Light rail: workspace tile, areas (with the caller's projects listed), then the bottom group
- * and account menu. 52px and icon-only on phones; from 768px a 180px sidebar of full-width rows, icon left and name right.
+ * Light rail: workspace menu, personal entries, workspace areas, the caller's projects, then
+ * Settings and the account menu pinned at the bottom. 52px and icon-only on phones; from 768px a 180px sidebar of full-width rows, icon left and name right.
  */
 export function Rail({
   workspaceId,
@@ -28,6 +29,7 @@ export function Rail({
   user,
   signedIn = true,
   workspaceHref = "/",
+  switchable = false,
 }: {
   workspaceId?: string;
   workspaceInitials: string;
@@ -42,6 +44,8 @@ export function Rail({
   user?: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
   signedIn?: boolean;
   workspaceHref?: string;
+  /** The tile opens the workspace menu; otherwise it is a plain link to `workspaceHref`. */
+  switchable?: boolean;
 }) {
   const t = useTranslations("nav");
   const railLink = (item: RailItem) => (
@@ -120,26 +124,41 @@ export function Rail({
       aria-label={t("areas")}
       className="flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-r border-border bg-rail py-2.5 md:w-[180px] md:items-stretch md:gap-0.5 md:bg-sidebar md:px-2.5 md:py-3.5"
     >
-      <Link
-        href={workspaceHref}
-        aria-label={workspaceName}
-        title={workspaceName}
-        className="mb-2.5 flex shrink-0 items-center gap-2 rounded-lg md:h-[30px] md:rounded-md md:px-2.5 md:[&>*:first-child]:size-5 md:[&>*:first-child]:text-[9px]"
-      >
-        <WorkspaceIcon workspaceId={workspaceId} initials={workspaceInitials} iconKey={workspaceIconKey} />
-        <span className="hidden min-w-0 truncate text-sm font-semibold md:block">{workspaceName}</span>
-      </Link>
+      {switchable ? (
+        <WorkspaceSwitcher
+          workspaceId={workspaceId}
+          initials={workspaceInitials}
+          iconKey={workspaceIconKey}
+          name={workspaceName}
+          href={workspaceHref}
+        />
+      ) : (
+        <Link
+          href={workspaceHref}
+          aria-label={workspaceName}
+          title={workspaceName}
+          className="mb-2.5 flex shrink-0 items-center gap-2 rounded-lg md:h-[30px] md:rounded-md md:px-2.5 md:[&>*:first-child]:size-5 md:[&>*:first-child]:text-[9px]"
+        >
+          <WorkspaceIcon workspaceId={workspaceId} initials={workspaceInitials} iconKey={workspaceIconKey} />
+          <span className="hidden min-w-0 truncate text-sm font-semibold md:block">{workspaceName}</span>
+        </Link>
+      )}
       {items
         .filter((item) => !item.bottom)
         .map((item) => (
           <Fragment key={item.id}>
+            {item.heading ? (
+              <span className="hidden shrink-0 px-2.5 pt-3 pb-1 text-xs text-muted-foreground md:block">{item.heading}</span>
+            ) : null}
             {railLink(item)}
             {item.id === "projects" ? projectSection(item) : null}
           </Fragment>
         ))}
       <div className="flex-1" />
-      {items.filter((item) => item.bottom).map(railLink)}
-      {signedIn && user ? <UserMenu user={user} /> : null}
+      <div className="flex w-full shrink-0 flex-col items-center gap-1.5 border-t border-border pt-1.5 md:items-stretch md:gap-0.5">
+        {items.filter((item) => item.bottom).map(railLink)}
+        {signedIn && user ? <UserMenu user={user} /> : null}
+      </div>
     </nav>
   );
 }

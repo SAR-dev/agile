@@ -76,15 +76,16 @@ deliberately does not reveal who has an account.
 
 After signing in you return to where you left off: the last project you
 opened, or else the last workspace you visited. If you belong to exactly one
-workspace, the workspace picker (`/w`) is skipped entirely. The picker is
-still reachable from the **Switch workspace** icon at the bottom of the rail to switch somewhere else.
+workspace, the workspace picker (`/w`) is skipped entirely. To switch somewhere
+else, open the workspace name at the top of the rail; **All workspaces** there leads to the picker.
 
 ## Finding your way around
 
-The left rail holds the global areas: Home, Projects, Reports, Wiki,
-Notifications, Search and Settings. At the bottom is the **Switch workspace**
-icon (opens the workspace list), with your [To-do list](#to-do-list)
-below it. Admins also reach **System admin**. Exactly one
+The left rail holds the global areas. At the top is the workspace menu (your
+workspaces and **All workspaces**), then **Home** and your
+[To-do list](#to-do-list), then the **Workspace** group (Meetings, Reports,
+Wiki), then **Projects** with your project list. **Settings** and your account
+are pinned at the bottom. Admins also reach **System admin**. Exactly one
 rail item is highlighted for the page you are on. The second sidebar is
 specific to the area. Home lists its views (Assigned to me, Watching, Mentions
 and replies, Active sprints, Recent, Starred, Activity, Saved views) with counts,
@@ -116,8 +117,7 @@ start at the project or page, because the rail tile already names the workspace)
 search (`⌘K`), **+ Create**, the notification bell and the account menu (your
 avatar: Profile, Account settings, Log out). In a project the
 sidebar heading is the project name; to switch project use **Projects** in the
-rail, the Starred list or `⌘K`. The rail also has **Reports** between Projects
-and Wiki.
+rail, the Starred list or `⌘K`.
 
 Useful keys: `C` create an issue, `/` or `⌘K` search, `G O` overview, `G B` board, `G I`
 issues, `G W` wiki, `G H` home, `G D` home (dashboard alias), `G E` epics, `G S` sprints,
@@ -499,7 +499,7 @@ For owners who connect other tools (all under **Settings**, owners only):
 ## To-do list
 
 Each workspace has a to-do list that only you can see. Open it with the
-**To-do** icon near the bottom of the left rail, under the workspace switcher.
+**To-do** entry in the left rail, under Home.
 
 - Type in the box at the top and choose **Add**. You can use bold, italic,
   strikethrough, inline code, links, lists, quotes, code blocks and issue chips.
