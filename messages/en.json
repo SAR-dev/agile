@@ -1555,7 +1555,8 @@
     "virusScanReachable": "Scanner reachable",
     "virusScanUnreachable": "Scanner unreachable — uploads follow the fail policy above",
     "virusScanEnvDisabled": "Scanning is disabled by the server environment (VIRUS_SCAN_ENABLED=0); these controls have no effect until it is switched on.",
-    "virusScanSave": "Save virus scanning settings"
+    "virusScanSave": "Save virus scanning settings",
+    "endsIncomplete": "Pick a date and enter the time as HH:mm (24-hour)."
   },
   "wiki": {
     "pagesHeading": "Pages",
@@ -4634,6 +4635,12 @@
       "collapsibleLinkedBody": "ENG-1 blocks ENG-9",
       "collapsibleAttachments": "Attachments",
       "collapsibleAttachmentsBody": "No files yet - the section stays folded until one arrives."
+    },
+    "dateTimePicker": {
+      "pickDate": "Pick a date",
+      "dateLabel": "Date: {date}",
+      "timeLabel": "Time (24-hour)",
+      "timePlaceholder": "HH:mm"
     }
   },
   "triage": {

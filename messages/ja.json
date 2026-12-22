@@ -1555,7 +1555,8 @@
     "virusScanReachable": "スキャナに接続できます",
     "virusScanUnreachable": "スキャナに接続できません — アップロードは上記の失敗ポリシーに従います",
     "virusScanEnvDisabled": "サーバー環境（VIRUS_SCAN_ENABLED=0）でスキャンが無効化されているため、有効化されるまでこれらの設定は反映されません。",
-    "virusScanSave": "ウイルススキャン設定を保存"
+    "virusScanSave": "ウイルススキャン設定を保存",
+    "endsIncomplete": "日付を選び、時刻をHH:mm（24時間表記）で入力してください。"
   },
   "wiki": {
     "pagesHeading": "ページ",
@@ -4634,6 +4635,12 @@
       "collapsibleLinkedBody": "ENG-1 が ENG-9 をブロック",
       "collapsibleAttachments": "添付ファイル",
       "collapsibleAttachmentsBody": "ファイルはまだありません。追加されるまでセクションは折りたたまれます。"
+    },
+    "dateTimePicker": {
+      "pickDate": "日付を選択",
+      "dateLabel": "日付：{date}",
+      "timeLabel": "時刻（24時間表記）",
+      "timePlaceholder": "HH:mm"
     }
   },
   "triage": {

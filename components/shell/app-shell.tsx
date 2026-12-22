@@ -153,7 +153,7 @@ export function Topbar({
   const t = useTranslations("nav");
   const last = breadcrumb.length - 1;
   return (
-    <header className="sticky top-0 z-30 flex h-11 shrink-0 items-center gap-2 border-b border-border bg-background px-3 md:gap-3 md:px-5">
+    <header className="sticky top-[var(--banner-height)] z-30 flex h-11 shrink-0 items-center gap-2 border-b border-border bg-background px-3 md:gap-3 md:px-5">
       <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
         {breadcrumb.map((part, i) => (
           <span
@@ -225,15 +225,19 @@ export function AppShell({
 }) {
   const t = useTranslations("nav");
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-[calc(100dvh-var(--banner-height))] bg-background">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground"
       >
         {t("skipToContent")}
       </a>
-      {rail ? <div className="sticky top-0 h-dvh shrink-0 self-start">{rail}</div> : null}
-      {sidebar ? <div className="sticky top-0 hidden h-dvh self-start md:flex">{sidebar}</div> : null}
+      {rail ? (
+        <div className="sticky top-[var(--banner-height)] h-[calc(100dvh-var(--banner-height))] shrink-0 self-start">{rail}</div>
+      ) : null}
+      {sidebar ? (
+        <div className="sticky top-[var(--banner-height)] hidden h-[calc(100dvh-var(--banner-height))] self-start md:flex">{sidebar}</div>
+      ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
         {topbar}
         {mobileNav}

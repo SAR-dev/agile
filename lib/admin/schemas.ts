@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { imageSettingsWriteSchema } from "@/lib/images/policy";
+import { isSingleLine } from "@/lib/single-line";
 import { videoSettingsWriteSchema } from "@/lib/videos/policy";
 
 export const targetUserSchema = z.object({
@@ -29,9 +30,13 @@ export const createWorkspaceSchema = z.object({
 });
 
 export const announcementSchema = z.object({
-  message: z.string().trim().min(1).max(500),
+  message: z.string().trim().min(1).max(500).refine(isSingleLine, "Must be a single line"),
   kind: z.enum(["info", "warning", "maintenance"]),
-  endsAt: z.iso.datetime().nullable().optional(),
+  endsAt: z.iso
+    .datetime()
+    .refine((value) => Date.parse(value) > Date.now(), "Must be in the future")
+    .nullable()
+    .optional(),
 });
 
 /** Instance image-processing policies (per upload context); shape lives in lib/images/policy. */

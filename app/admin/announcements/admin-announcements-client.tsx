@@ -6,11 +6,14 @@ import { useState } from "react";
 import { adminCreateAnnouncementAction, adminSetAnnouncementActiveAction } from "@/app/actions/admin";
 import { type AnnouncementKind, announcementToneClass } from "@/components/system/announcement-tone";
 import { Button } from "@/components/ui/button";
+import { DateTimePicker, type DateTimeValue } from "@/components/ui/date-time-picker";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input, Textarea } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { combineDateTime, parseTime } from "@/lib/date-time-input";
+import { toSingleLine } from "@/lib/single-line";
 import { cn } from "@/lib/utils";
 import { useAdminAction } from "../use-admin-action";
 
@@ -45,6 +48,7 @@ const STATUS = {
 } as const;
 
 const MAX_LENGTH = 500;
+const NO_END: DateTimeValue = { date: undefined, time: "" };
 const KIND_TONE: Record<AnnouncementKind, "progress" | "danger" | "neutral"> = {
   info: "progress",
   warning: "danger",
@@ -59,8 +63,8 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
   const { run, pending } = useAdminAction();
   const trimmed = message.trim();
   const [duration, setDuration] = useState<Duration>("none");
-  const [ends, setEnds] = useState("");
-  const [endsError, setEndsError] = useState(false);
+  const [ends, setEnds] = useState<DateTimeValue>(NO_END);
+  const [endsError, setEndsError] = useState<"incomplete" | "past" | null>(null);
   const live = announcements.find((row) => row.status === "live");
   const kindLabel = (value: AnnouncementKind) =>
     value === "info"
@@ -98,10 +102,13 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
           event.preventDefault();
           if (!trimmed) return;
           const ms = DURATIONS.find((option) => option.value === duration)?.ms;
-          const end = duration === "custom" ? new Date(ends) : ms ? new Date(Date.now() + ms) : null;
-          // An empty or past custom time is rejected here; NaN fails the comparison too.
-          if (end && !(end.getTime() > Date.now())) {
-            setEndsError(true);
+          const end = duration === "custom" ? combineDateTime(ends.date, ends.time) : ms ? new Date(Date.now() + ms) : null;
+          if (duration === "custom" && !end) {
+            setEndsError("incomplete");
+            return;
+          }
+          if (end && end.getTime() <= Date.now()) {
+            setEndsError("past");
             return;
           }
           run(
@@ -110,7 +117,12 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
             () => {
               setMessage("");
               setDuration("none");
-              setEnds("");
+              setEnds(NO_END);
+              setEndsError(null);
+            },
+            (error) => {
+              // The server checks the end time again, against its own clock.
+              if (error.fields?.endsAt) setEndsError("past");
             },
           );
         }}
@@ -149,7 +161,11 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
               value={message}
               disabled={pending}
               maxLength={MAX_LENGTH}
-              onChange={(event) => setMessage(event.target.value)}
+              onChange={(event) => setMessage(toSingleLine(event.target.value))}
+              onKeyDown={(event) => {
+                // Enter that confirms an IME conversion (Japanese input) must still reach the field.
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
+              }}
               placeholder={t("announcementPlaceholder")}
             />
             <p id="announcement-count" className="text-right text-xs text-muted-foreground tabular-nums">
@@ -169,7 +185,7 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
                     checked={duration === option.value}
                     onChange={() => {
                       setDuration(option.value);
-                      setEndsError(false);
+                      setEndsError(null);
                     }}
                   />
                   {t(option.label)}
@@ -178,15 +194,16 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
             </div>
             {duration === "custom" ? (
               <div className="mt-2 flex max-w-64 flex-col gap-1.5">
-                <Input
-                  type="datetime-local"
-                  aria-label={t("endsAt")}
-                  aria-invalid={endsError || undefined}
-                  aria-describedby="announcement-ends-hint"
+                <DateTimePicker
                   value={ends}
-                  onChange={(event) => {
-                    setEnds(event.target.value);
-                    setEndsError(false);
+                  min={new Date()}
+                  disabled={pending}
+                  dateInvalid={endsError === "past" || (endsError === "incomplete" && !ends.date)}
+                  timeInvalid={endsError === "past" || (endsError === "incomplete" && !parseTime(ends.time))}
+                  describedBy="announcement-ends-hint"
+                  onChange={(value) => {
+                    setEnds(value);
+                    setEndsError(null);
                   }}
                 />
                 <p
@@ -194,7 +211,7 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
                   role={endsError ? "alert" : undefined}
                   className={cn("text-xs", endsError ? "text-destructive" : "text-muted-foreground")}
                 >
-                  {endsError ? t("endsInPast") : t("endsHint")}
+                  {endsError === "past" ? t("endsInPast") : endsError === "incomplete" ? t("endsIncomplete") : t("endsHint")}
                 </p>
               </div>
             ) : null}
@@ -262,7 +279,7 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
                           variant="ghost"
                           disabled={pending}
                           onClick={() => {
-                            setMessage(row.message);
+                            setMessage(toSingleLine(row.message));
                             setKind(row.kind);
                             document.getElementById("announcement-message")?.focus();
                           }}

@@ -9,6 +9,8 @@ interface CalendarProps {
   selected?: Date;
   onSelect?: (date: Date) => void;
   className?: string;
+  /** Days before this one cannot be picked. */
+  min?: Date;
 }
 
 const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
@@ -19,7 +21,7 @@ function sameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
-function Calendar({ selected, onSelect, className }: CalendarProps) {
+function Calendar({ selected, onSelect, className, min }: CalendarProps) {
   const t = useTranslations("common");
   const locale = useLocale();
   const monthFormat = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" });
@@ -51,6 +53,8 @@ function Calendar({ selected, onSelect, className }: CalendarProps) {
     cells.push({ key: date.toISOString(), date });
   }
   for (let slot = cells.length; slot % 7 !== 0; slot += 1) cells.push({ key: `trail-${slot}`, date: null });
+
+  const earliest = min ? new Date(min.getFullYear(), min.getMonth(), min.getDate()) : null;
 
   function shiftMonth(amount: number) {
     setMonth(new Date(view.getFullYear(), view.getMonth() + amount, 1).getTime());
@@ -90,9 +94,10 @@ function Calendar({ selected, onSelect, className }: CalendarProps) {
               type="button"
               aria-label={fullDateFormat.format(date)}
               aria-pressed={selected ? sameDay(date, selected) : false}
+              disabled={earliest !== null && date < earliest}
               onClick={() => onSelect?.(date)}
               className={cn(
-                "flex size-7 items-center justify-center rounded-md text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
+                "flex size-7 items-center justify-center rounded-md text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-40",
                 selected && sameDay(date, selected) && "bg-primary font-semibold text-primary-foreground hover:bg-primary",
                 !selected && today !== null && sameDay(date, new Date(today)) && "border border-border-strong",
               )}

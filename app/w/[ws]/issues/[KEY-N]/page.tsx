@@ -36,7 +36,7 @@ export default async function IssuePage({ params, searchParams }: Props) {
     <>
       <ShellBreadcrumb items={data.breadcrumb} />
       {/* No padding here, so the column borders meet the shell's. 2.75rem is the top bar. */}
-      <div className="flex flex-col lg:min-h-[calc(100dvh-2.75rem)]">
+      <div className="flex flex-col lg:min-h-[calc(100dvh-2.75rem-var(--banner-height))]">
         <IssueView
           fullPage
           ws={data.ws}

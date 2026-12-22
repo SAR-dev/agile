@@ -6,6 +6,9 @@
  * Shadcn variables are mapped to the Warm Paper tokens below.
  */
 :root {
+  /* Set by AnnouncementBanner while an announcement shows. */
+  --banner-height: 0px;
+
   /* shadcn variables */
   --background: #fbfaf7;
   --foreground: #2b2622;
@@ -973,4 +976,9 @@
     animation: none;
     background-color: color-mix(in oklab, var(--color-muted) 70%, transparent);
   }
+}
+
+/* Keep anchor and focus scrolling clear of the pinned announcement banner. */
+html {
+  scroll-padding-top: var(--banner-height);
 }

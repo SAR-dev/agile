@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Textarea } from "@/components/ui/input";
 import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
@@ -21,6 +22,7 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { Stepper } from "@/components/ui/stepper";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { PagedExample } from "./paged-example";
 import { Section } from "./section";
 
 /**
@@ -40,6 +42,7 @@ export const VARIANT_INDEX = [
   "Button",
   "Input",
   "Textarea",
+  "DateTimePicker",
   "Select",
   "Checkbox",
   "Switch",
@@ -200,6 +203,17 @@ export function FieldVariants() {
           </Cell>
           <Cell caption="disabled" className="w-52">
             <Textarea aria-label={tv("textareaLabel")} placeholder={tv("textareaPlaceholder")} disabled />
+          </Cell>
+        </Row>
+        <Row label="DateTimePicker">
+          <Cell caption="default" className="w-64">
+            <DateTimePicker value={{ date: undefined, time: "" }} />
+          </Cell>
+          <Cell caption="invalid" className="w-64">
+            <DateTimePicker value={{ date: undefined, time: "25:00" }} dateInvalid timeInvalid />
+          </Cell>
+          <Cell caption="disabled" className="w-64">
+            <DateTimePicker value={{ date: undefined, time: "" }} disabled />
           </Cell>
         </Row>
         <Row label="Select">
@@ -524,24 +538,5 @@ export function CompositeVariants() {
         </Row>
       </div>
     </Section>
-  );
-}
-
-/** 120 items at 25 per page is 5 pages; the page is fixed so the footer shows one state. */
-function PagedExample({ page }: { page: number }) {
-  const pageSize = 25;
-  const total = 120;
-  return (
-    <div className="w-full rounded-lg border border-border bg-background">
-      <Pagination
-        page={page}
-        pageCount={Math.ceil(total / pageSize)}
-        from={page * pageSize + 1}
-        to={Math.min(total, (page + 1) * pageSize)}
-        total={total}
-        onPageChange={noop}
-        className="border-t-0"
-      />
-    </div>
   );
 }
