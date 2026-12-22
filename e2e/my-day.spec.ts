@@ -90,3 +90,46 @@ test("hiding an item keeps it for its owner and takes it out of another member's
     await context.close();
   }
 });
+
+test("the team view shows another member's running timer on the day line", async ({ browser, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const ownerContext = await browser.newContext({ baseURL: url });
+  const memberContext = await browser.newContext({ baseURL: url });
+  try {
+    // The owner plans an item and starts its timer.
+    await signIn(ownerContext, url);
+    const ownerPage = await ownerContext.newPage();
+    await gotoReady(ownerPage, "/w/demo/my-day");
+    await confirmNotice(ownerPage);
+    await ownerPage.getByLabel("Search to add").fill("DEMO");
+    const hit = results(ownerPage)
+      .getByRole("listitem")
+      .filter({ has: ownerPage.getByRole("button", { name: "Add", exact: true }) })
+      .first();
+    await expect(hit).toBeVisible();
+    const text = await hitText(hit);
+    await hit.getByRole("button", { name: "Add", exact: true }).click();
+    const row = plan(ownerPage).locator("li", { hasText: text }).first();
+    await expect(row).toBeVisible();
+    await row.getByRole("button", { name: "Start", exact: true }).click();
+    const end = row.getByRole("button", { name: /^End/ });
+    await expect(end).toBeVisible();
+
+    // A member sees the owner's row, their block and their plan in the team view.
+    await signInAs(memberContext, url, "member@example.test");
+    const memberPage = await memberContext.newPage();
+    await gotoReady(memberPage, "/w/demo/team-now");
+    await expect(memberPage.getByRole("heading", { level: 1 })).toContainText("Team");
+    await expect(memberPage.getByText("Times in")).toBeVisible();
+    const ownerRow = memberPage.locator("[data-team-row]").filter({ hasText: "Demo Owner" }).first();
+    await expect(ownerRow).toBeVisible();
+    await expect(ownerRow.getByRole("button", { name: new RegExp(text.split(" · ")[0] ?? "") }).first()).toBeVisible();
+    await expect(memberPage.getByRole("list", { name: "What everyone is working on" })).toContainText(text);
+
+    // Leave no timer running behind.
+    await end.click();
+  } finally {
+    await ownerContext.close();
+    await memberContext.close();
+  }
+});

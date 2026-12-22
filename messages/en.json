@@ -158,7 +158,8 @@
     "reportViewEstimateAccuracy": "Estimate accuracy",
     "docs": "Docs",
     "viewProfile": "View profile",
-    "myDay": "My day"
+    "myDay": "My day",
+    "team": "Team"
   },
   "shell": {
     "newIssue": "New issue",
@@ -5280,6 +5281,28 @@
       "title": "Before you add anything",
       "body": "Everyone in this workspace can see what you add to My day, including titles from restricted projects and pages. Your invited meetings appear automatically. To keep something private, hide it or don't log it.",
       "confirm": "I understand"
-    }
+    },
+    "teamTitle": "Team",
+    "teamMeta": "Who is working on what, on a 24-hour line",
+    "teamHint": "Hover or focus a block for its details.",
+    "teamNoTitle": "No title",
+    "teamEmptyTitle": "Nobody uses My day yet",
+    "teamEmptyBody": "Once someone plans work on their My day page, they appear here.",
+    "teamMore": "+{count} more",
+    "teamLess": "Show less",
+    "teamOpen": "Open",
+    "teamRefresh": "Refresh",
+    "teamRetry": "Retry",
+    "teamError": "Could not load the team view.",
+    "teamTimeZone": "Times in {zone}",
+    "teamLegend": {
+      "issue": "Issues",
+      "page": "Pages",
+      "meeting": "Meetings",
+      "now": "Now"
+    },
+    "teamPersonColumn": "Person",
+    "teamListAria": "What everyone is working on",
+    "teamNoPlan": "Nothing planned for this day."
   }
 }

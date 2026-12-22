@@ -27,6 +27,7 @@ export type FrameSection =
   | "meetings"
   | "todos"
   | "my-day"
+  | "team"
   | "baselines"
   | "project-settings"
   | "issue"
@@ -55,6 +56,7 @@ export function sectionFromPath(pathname: string): FrameSection {
   if (area === "meetings") return "meetings";
   if (area === "todos") return "todos";
   if (area === "my-day") return "my-day";
+  if (area === "team-now") return "team";
   if (area === "search") return "search";
   if (area === "notifications") return "notifications";
   if (area === "people") return "people";

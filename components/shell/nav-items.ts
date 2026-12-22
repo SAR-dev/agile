@@ -159,6 +159,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
       active: section === "meetings",
       heading: t("groupWorkspace"),
     },
+    { id: "team", label: t("team"), href: `${base}/team-now`, icon: Users, active: section === "team" },
     { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
     { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
     {

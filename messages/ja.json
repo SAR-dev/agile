@@ -158,7 +158,8 @@
     "ai": "AI",
     "baselines": "ベースライン",
     "viewProfile": "プロフィールを見る",
-    "myDay": "マイデー"
+    "myDay": "マイデー",
+    "team": "チーム"
   },
   "shell": {
     "newIssue": "新しい課題",
@@ -5280,6 +5281,28 @@
       "title": "追加する前に",
       "body": "マイデーに追加した内容は、制限されたプロジェクトやページのタイトルも含めて、このワークスペースの全員に見えます。招待された会議は自動で表示されます。非公開にしたいものは、非表示にするか記録しないでください。",
       "confirm": "理解しました"
-    }
+    },
+    "teamTitle": "チーム",
+    "teamMeta": "誰が何をしているかを 24 時間のラインで",
+    "teamHint": "ブロックにカーソルを合わせるかフォーカスすると詳細が出ます。",
+    "teamNoTitle": "役職なし",
+    "teamEmptyTitle": "まだ誰もマイデーを使っていません",
+    "teamEmptyBody": "誰かがマイデーで予定を立てると、ここに表示されます。",
+    "teamMore": "他 {count} 件",
+    "teamLess": "折りたたむ",
+    "teamOpen": "開く",
+    "teamRefresh": "更新",
+    "teamRetry": "再試行",
+    "teamError": "チームビューを読み込めませんでした。",
+    "teamTimeZone": "時刻は {zone}",
+    "teamLegend": {
+      "issue": "課題",
+      "page": "ページ",
+      "meeting": "会議",
+      "now": "現在"
+    },
+    "teamPersonColumn": "メンバー",
+    "teamListAria": "各自の作業内容",
+    "teamNoPlan": "この日の予定はありません。"
   }
 }

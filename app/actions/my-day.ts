@@ -21,6 +21,7 @@ import {
   todayFor,
   updateItem,
 } from "@/lib/my-day/service";
+import { teamDay } from "@/lib/my-day/team";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { defineAction, signedInOnly } from "./_define";
 import { refreshWorkspacePages } from "./_result";
@@ -267,4 +268,13 @@ export const acknowledgeMyDayNoticeAction = defineAction({
   schema: z.object({}),
   authorize: signedInOnly,
   run: (ctx) => acknowledgeMyDayNotice(ctx),
+});
+
+/** The team view's day for anyone in the workspace (hidden items stay out). */
+export const teamDayAction = defineAction({
+  name: "myDay.teamDay",
+  schema: z.object({ ...base, day: calendarDaySchema.optional(), timeZone: z.string().max(64).optional() }),
+  authorize: member,
+  workspaceId,
+  run: (ctx, data) => teamDay(ctx, data.workspaceId, data),
 });
