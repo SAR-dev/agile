@@ -1,21 +1,41 @@
 "use client";
 
+import { Info, TriangleAlert, Wrench } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { adminCreateAnnouncementAction, adminSetAnnouncementActiveAction } from "@/app/actions/admin";
-import { ANNOUNCEMENT_KIND_LABEL, type AnnouncementKind, announcementToneClass } from "@/components/system/announcement-tone";
+import { type AnnouncementKind, announcementToneClass } from "@/components/system/announcement-tone";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useAdminAction } from "../use-admin-action";
 
 type Status = "live" | "waiting" | "off" | "ended";
 type Row = { id: string; message: string; kind: AnnouncementKind; status: Status; createdAt: string; endsAt: string | null };
+
+const KINDS = [
+  { value: "info", icon: Info, hint: "kindInfoHint" },
+  { value: "warning", icon: TriangleAlert, hint: "kindWarningHint" },
+  { value: "maintenance", icon: Wrench, hint: "kindMaintenanceHint" },
+] as const;
+
+const HOUR = 3_600_000;
+/** How long the banner stays up. `custom` reveals a date and time field. */
+const DURATIONS = [
+  { value: "none", label: "durationNone", ms: null },
+  { value: "hour", label: "durationHour", ms: HOUR },
+  { value: "day", label: "durationDay", ms: 24 * HOUR },
+  { value: "week", label: "durationWeek", ms: 7 * 24 * HOUR },
+  { value: "custom", label: "durationCustom", ms: null },
+] as const;
+type Duration = (typeof DURATIONS)[number]["value"];
+
+const CHOICE =
+  "cursor-pointer border border-border-strong bg-card has-checked:border-primary has-checked:bg-primary-subtle has-checked:text-primary-strong has-focus-visible:ring-2 has-focus-visible:ring-ring/30 has-disabled:opacity-60";
 
 const STATUS = {
   live: { tone: "done", label: "statusLive" },
@@ -38,6 +58,7 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
   const [kind, setKind] = useState<AnnouncementKind>("info");
   const { run, pending } = useAdminAction();
   const trimmed = message.trim();
+  const [duration, setDuration] = useState<Duration>("none");
   const [ends, setEnds] = useState("");
   const [endsError, setEndsError] = useState(false);
   const live = announcements.find((row) => row.status === "live");
@@ -72,12 +93,14 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
       </section>
 
       <form
-        className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4"
+        className="grid gap-5 rounded-lg border border-border bg-card p-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_420px]"
         onSubmit={(event) => {
           event.preventDefault();
           if (!trimmed) return;
-          const end = ends ? new Date(ends) : null;
-          if (end && end.getTime() <= Date.now()) {
+          const ms = DURATIONS.find((option) => option.value === duration)?.ms;
+          const end = duration === "custom" ? new Date(ends) : ms ? new Date(Date.now() + ms) : null;
+          // An empty or past custom time is rejected here; NaN fails the comparison too.
+          if (end && !(end.getTime() > Date.now())) {
             setEndsError(true);
             return;
           }
@@ -86,12 +109,35 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
             t("announcementPublished"),
             () => {
               setMessage("");
+              setDuration("none");
               setEnds("");
             },
           );
         }}
       >
-        <div className="grid items-start gap-3 sm:grid-cols-[1fr_220px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">
+            <legend className="mb-1.5 text-xs font-medium">{t("style")}</legend>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {KINDS.map((option) => (
+                <label key={option.value} className={cn("flex flex-col gap-0.5 rounded-lg p-2.5", CHOICE)}>
+                  <input
+                    type="radio"
+                    name="announcement-kind"
+                    className="sr-only"
+                    checked={kind === option.value}
+                    onChange={() => setKind(option.value)}
+                  />
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <option.icon aria-hidden="true" className="size-4 shrink-0" />
+                    {kindLabel(option.value)}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{t(option.hint)}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="announcement-message" className="text-xs font-medium">
               {t("announcementMessage")}
@@ -110,60 +156,67 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
               {message.length}/{MAX_LENGTH}
             </p>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="announcement-kind" className="text-xs font-medium">
-              {t("style")}
-            </Label>
-            <Select value={kind} disabled={pending} onValueChange={(value) => setKind(value as AnnouncementKind)}>
-              <SelectTrigger id="announcement-kind">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(ANNOUNCEMENT_KIND_LABEL) as AnnouncementKind[]).map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {kindLabel(value)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Label htmlFor="announcement-ends" className="mt-1.5 text-xs font-medium">
-              {t("endsAt")}
-            </Label>
-            <Input
-              id="announcement-ends"
-              type="datetime-local"
-              value={ends}
-              disabled={pending}
-              aria-invalid={endsError || undefined}
-              aria-describedby="announcement-ends-hint"
-              onChange={(event) => {
-                setEnds(event.target.value);
-                setEndsError(false);
-              }}
-            />
-            <p
-              id="announcement-ends-hint"
-              role={endsError ? "alert" : undefined}
-              className={cn("text-xs", endsError ? "text-destructive" : "text-muted-foreground")}
-            >
-              {endsError ? t("endsInPast") : t("endsHint")}
-            </p>
-          </div>
+
+          <fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">
+            <legend className="mb-1.5 text-xs font-medium">{t("showUntil")}</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {DURATIONS.map((option) => (
+                <label key={option.value} className={cn("rounded-full px-3 py-1 text-xs", CHOICE)}>
+                  <input
+                    type="radio"
+                    name="announcement-duration"
+                    className="sr-only"
+                    checked={duration === option.value}
+                    onChange={() => {
+                      setDuration(option.value);
+                      setEndsError(false);
+                    }}
+                  />
+                  {t(option.label)}
+                </label>
+              ))}
+            </div>
+            {duration === "custom" ? (
+              <div className="mt-2 flex max-w-64 flex-col gap-1.5">
+                <Input
+                  type="datetime-local"
+                  aria-label={t("endsAt")}
+                  aria-invalid={endsError || undefined}
+                  aria-describedby="announcement-ends-hint"
+                  value={ends}
+                  onChange={(event) => {
+                    setEnds(event.target.value);
+                    setEndsError(false);
+                  }}
+                />
+                <p
+                  id="announcement-ends-hint"
+                  role={endsError ? "alert" : undefined}
+                  className={cn("text-xs", endsError ? "text-destructive" : "text-muted-foreground")}
+                >
+                  {endsError ? t("endsInPast") : t("endsHint")}
+                </p>
+              </div>
+            ) : null}
+          </fieldset>
         </div>
 
-        {trimmed ? (
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium">{t("preview")}</span>
-            <div aria-hidden="true" className={cn("rounded-lg px-4 py-2 text-center text-sm", announcementToneClass(kind))}>
-              {trimmed}
+        <div className="flex min-w-0 flex-col gap-2 border-border max-lg:border-t max-lg:pt-4 lg:border-l lg:pl-5">
+          <span className="text-xs font-medium">{t("preview")}</span>
+          <div aria-hidden="true" className="overflow-hidden rounded-lg border border-border bg-background">
+            <div className={cn("px-4 py-2 text-center text-sm break-words", announcementToneClass(kind))}>
+              {trimmed || t("previewEmpty")}
+            </div>
+            <div className="flex flex-col gap-2 p-3">
+              <div className="h-2 w-2/5 rounded-full bg-muted" />
+              <div className="h-2 w-4/5 rounded-full bg-muted" />
+              <div className="h-2 w-3/5 rounded-full bg-muted" />
             </div>
           </div>
-        ) : null}
-
-        <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">{t("announcementNote")}</p>
-          <Button type="submit" disabled={pending || !trimmed}>
-            {t("publish")}
+          {live ? <p className="text-xs text-muted-foreground">{t("replacesLive")}</p> : null}
+          <Button type="submit" className="mt-1 w-full" disabled={pending || !trimmed}>
+            {t("publishAnnouncement")}
           </Button>
         </div>
       </form>
