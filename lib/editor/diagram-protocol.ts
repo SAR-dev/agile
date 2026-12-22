@@ -104,12 +104,14 @@ export function parseDiagramMessage(data: unknown): DiagramEditorMessage | null 
   }
 }
 
-export type DiagramLoadMessage = { action: "load"; xml: string; autosave: 1 };
+export type DiagramLoadMessage = { action: "load"; xml?: string; autosave: 1 };
 export type DiagramSaveMessage = { action: "save" };
 export type DiagramExportMessage = { action: "export"; format: "svg" | "png"; xml?: string };
 
-export function loadMessage(xml: string): DiagramLoadMessage {
-  return { action: "load", xml, autosave: 1 };
+export function loadMessage(xml?: string | null): DiagramLoadMessage {
+  // The embed editor stays on its spinner until it receives load, so a blank
+  // diagram sends it without xml.
+  return xml ? { action: "load", xml, autosave: 1 } : { action: "load", autosave: 1 };
 }
 
 export function saveMessage(): DiagramSaveMessage {
