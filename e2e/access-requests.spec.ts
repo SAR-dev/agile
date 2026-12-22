@@ -79,7 +79,8 @@ test("E10: an unlisted member requests access, a lead approves in settings, and 
     await gotoReady(page2, `/w/demo/p/${key}/board`);
     await expect(page2.locator('[data-slot="board-column"]').first()).toBeVisible();
     await gotoReady(page2, "/w/demo/projects");
-    await expect(page2.getByText(name)).toBeVisible();
+    // The rail lists open projects as well, so scope to the page's own list.
+    await expect(page2.locator("#main").getByText(name)).toBeVisible();
 
     // The decision lands in the role-change audit.
     await gotoReady(page, `/w/demo/p/${key}/settings`);
