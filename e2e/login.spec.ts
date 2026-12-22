@@ -1,4 +1,5 @@
 import { expect, test } from "playwright/test";
+import { clearRateLimits } from "./fixtures";
 
 /** Override MAILPIT_URL when the dev stack publishes Mailpit HTTP on another port. */
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:11125";
@@ -61,6 +62,10 @@ test("sign in with an email code", async ({ page }) => {
   }
   expect(code, "the sign-in code email should arrive in Mailpit").not.toBeNull();
 
+  // Every spec shares one verify bucket (the app ignores X-Forwarded-For outside
+  // the proxied stack), and the rate-limit specs deliberately fill it — clear it
+  // so their leftovers cannot decide whether this one may enter its code.
+  await clearRateLimits("verify:ip:");
   const box = page.locator('[data-slot="otp-box"]').first();
   await box.click();
   await page.keyboard.type(code as string, { delay: 30 });

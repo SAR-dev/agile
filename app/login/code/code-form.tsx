@@ -45,6 +45,10 @@ function CodeForm({ email, next, demo = false }: { email: string; next?: string 
     }
     setInvalid(false);
     const target = next ? `?next=${encodeURIComponent(next)}` : "";
+    // Clear the busy flag before navigating: this form stays mounted across the
+    // demo sign-in, so a pending left behind would return as a disabled
+    // "Signing you in…" button on the next visit.
+    setPending(false);
     router.push(result.data.mfaRequired ? `/login/2fa${target}` : (next ?? result.data.homePath ?? "/w"));
   };
 

@@ -41,6 +41,10 @@ function LoginForm({ notice, next, demoRoles }: { notice?: string; next?: string
     // address exists would defeat the API's generic response.
     if (demoRoles && result.data.demoCode) stashDemoCode(value, result.data.demoCode);
     const target = next ? `&next=${encodeURIComponent(next)}` : "";
+    // Clear the busy flag before navigating: the router keeps this page mounted
+    // across the demo sign-in, so a pending left behind would come back as a
+    // disabled "Sending…" form after the next sign-out.
+    setPending(false);
     router.push(`/login/code?email=${encodeURIComponent(value)}${target}`);
   };
 
