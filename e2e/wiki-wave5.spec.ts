@@ -104,6 +104,10 @@ test("C1/C2: review queue lists overdue and stale pages, verify dequeues, stale 
   await staleRow.getByRole("button", { name: "Remind owner" }).click();
   await expect(page.getByText(/Reminder sent to/)).toBeVisible();
   await expect.poll(() => countPageNotifications(MEMBER, "page_review_due", staleId)).toBe(1);
+  // The toast sits over this row, and sonner pauses its timer while the pointer is
+  // on it — step off it so it can fade before the dedupe click.
+  await page.mouse.move(0, 0);
+  await expect(page.getByText(/Reminder sent to/)).toBeHidden({ timeout: 15_000 });
   await staleRow.getByRole("button", { name: "Remind owner" }).click();
   await expect(page.getByText("The owner was already reminded this week")).toBeVisible();
   expect(await countPageNotifications(MEMBER, "page_review_due", staleId)).toBe(1);
