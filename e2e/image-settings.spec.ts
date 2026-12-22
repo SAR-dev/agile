@@ -61,10 +61,10 @@ test("saves per-context upload limits and they survive a reload", async ({ page 
 });
 
 test("virus scanning section saves admin toggles", async ({ page }) => {
-  await page.goto("/admin/settings/images");
+  await page.goto("/admin/settings/virus-scan");
   await page.waitForLoadState("networkidle");
 
-  const section = page.locator("section", { has: page.getByRole("heading", { name: "Virus scanning" }) });
+  const section = page.locator("section", { has: page.getByRole("heading", { name: "Scan settings" }) });
   await expect(section).toBeVisible();
   const toggle = section.getByLabel("Scan uploads");
   const wasEnabled = (await toggle.getAttribute("aria-checked")) === "true";
@@ -78,7 +78,7 @@ test("virus scanning section saves admin toggles", async ({ page }) => {
   if (!wasEnabled) {
     await page.reload();
     await page.waitForLoadState("networkidle");
-    const reloadedSection = page.locator("section", { has: page.getByRole("heading", { name: "Virus scanning" }) });
+    const reloadedSection = page.locator("section", { has: page.getByRole("heading", { name: "Scan settings" }) });
     const reloadedToggle = reloadedSection.getByLabel("Scan uploads");
     await expect(reloadedToggle).toHaveAttribute("aria-checked", "true");
     await reloadedToggle.click();

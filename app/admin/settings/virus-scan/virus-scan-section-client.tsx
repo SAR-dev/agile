@@ -57,7 +57,7 @@ export function VirusScanSection({ initial, masterEnabled, status }: Props) {
     >
       <div>
         <h2 id="virus-scan-title" className="text-base font-semibold">
-          {t("virusScanTitle")}
+          {t("virusScanSettingsTitle")}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("virusScanHint")}</p>
       </div>

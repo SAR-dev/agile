@@ -63,6 +63,7 @@
     "update": "更新"
   },
   "nav": {
+    "virusScanning": "ウイルススキャン",
     "todos": "ToDo",
     "resizeSidebar": "サイドバーの幅を変更",
     "home": "ホーム",
@@ -1271,6 +1272,20 @@
     "undoNamed": "{label} の移動を元に戻す"
   },
   "admin": {
+    "virusScanMeta": "アップロードされるすべてのファイルに適用されます。",
+    "virusScanSettingsTitle": "スキャン設定",
+    "liveNow": "表示中",
+    "nothingLive": "表示中のお知らせはありません。",
+    "noEndTime": "終了日時なし",
+    "takeDown": "取り下げる",
+    "endsAt": "終了日時（任意）",
+    "endsHint": "お使いの端末の時刻です。空欄なら表示し続けます。",
+    "endsInPast": "今より後の日時を指定してください。",
+    "published": "公開日時",
+    "reuse": "再利用",
+    "statusLive": "表示中",
+    "statusWaiting": "待機中",
+    "statusEnded": "終了",
     "hintZeroNoThumbs": "0にするとサムネイルを作成しません。",
     "hintZeroNeverSkip": "0にするとすべて処理します。",
     "hintZeroNoAudio": "0にすると音声を削除します。",
@@ -1521,7 +1536,6 @@
     "imageTestUnchanged": "変更なし — 処理がオフ、対象外の形式、または小さくなりませんでした",
     "imageTestChoose": "サンプル画像を選択",
     "testContext": "コンテキスト",
-    "virusScanTitle": "ウイルススキャン",
     "virusScanHint": "アップロードされたすべてのファイルは、表示される前に確認時に ClamAV でスキャンされます。スキャナサービス自体は運用者がデプロイします（環境設定を参照）。ここではスキャンを実行するか、利用できない場合の動作を設定します。",
     "virusScanEnabled": "アップロードをスキャンする",
     "virusScanFailClosed": "スキャナが利用できない場合はアップロードを拒否する",

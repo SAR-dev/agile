@@ -16,6 +16,7 @@ import {
   type LucideIcon,
   Megaphone,
   MonitorPlay,
+  ScanSearch,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -243,6 +244,7 @@ export function sidebarFor({
         item("announcements", t("announcements"), "/admin/announcements", Megaphone),
         item("settings", t("imageSettings"), "/admin/settings/images", ImageIcon),
         item("video-settings", t("videoSettings"), "/admin/settings/video", MonitorPlay),
+        item("virus-scan", t("virusScanning"), "/admin/settings/virus-scan", ScanSearch),
       ],
     };
   }

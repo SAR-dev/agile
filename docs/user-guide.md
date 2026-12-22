@@ -578,8 +578,8 @@ Project settings cover the project key/name, members and roles, custom
 fields, releases and components; project leads can administer their project,
 while workspace settings stay owner-only.
 
-A **system admin** runs the instance from eight `/admin` sections — Overview,
-Users, Workspaces, Activity, Health, Audit, Announcements and Image processing — and can create new workspaces
+A **system admin** runs the instance from ten `/admin` sections — Overview,
+Users, Workspaces, Activity, Health, Audit, Announcements, Image processing, Video processing and Virus scanning — and can create new workspaces
 with an owner invite. Overview lists what needs attention (service failures,
 failed jobs, stale API tokens, dormant accounts) above the main totals, service
 status and recent admin actions. Under "Your workspaces" they see only workspaces they
