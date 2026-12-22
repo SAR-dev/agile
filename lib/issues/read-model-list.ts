@@ -64,6 +64,17 @@ async function listConditions(
   if (filters.openOnly) conditions.push(ne(ST.category, "done"));
   if (filters.sprintState) conditions.push(eq(S.state, filters.sprintState));
   if (filters.parentId) conditions.push(eq(I.parentId, filters.parentId));
+  if (filters.ancestorId) {
+    // UNION (not UNION ALL) so a loop in stored parent ids still terminates.
+    conditions.push(sql`${I.id} in (
+      with recursive below(id) as (
+        select child.id from "issues" child where child.parent_id = ${filters.ancestorId}
+        union
+        select child.id from "issues" child join below on child.parent_id = below.id
+      )
+      select id from below
+    )`);
+  }
   if (filters.priorities && filters.priorities.length > 0) conditions.push(inArray(I.priority, filters.priorities as Row["priority"][]));
   if (filters.labelIds && filters.labelIds.length > 0) {
     conditions.push(inArray(I.id, db.select({ id: IL.issueId }).from(IL).where(inArray(IL.labelId, filters.labelIds))));

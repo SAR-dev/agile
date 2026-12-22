@@ -13,13 +13,12 @@ type Options = {
   workspaceId: string;
   projectId: string;
   filters: BacklogFilters;
-  epic: string;
   activeViewId: string | undefined;
   setActiveViewId: (id: string | undefined) => void;
 };
 
 /** The save/delete view dialogs and the actions behind them. */
-export function useBacklogSavedViews({ workspaceId, projectId, filters, epic, activeViewId, setActiveViewId }: Options) {
+export function useBacklogSavedViews({ workspaceId, projectId, filters, activeViewId, setActiveViewId }: Options) {
   const router = useRouter();
   const tb = useTranslations("boardPage");
   const terr = useTranslations("errors");
@@ -46,7 +45,7 @@ export function useBacklogSavedViews({ workspaceId, projectId, filters, epic, ac
             assigneeIds: paramValues(filters.assigneeId),
             labels: paramValues(filters.label),
             types: paramValues(filters.type),
-            epics: paramValues(epic),
+            epics: paramValues(filters.epic),
             mine: filters.mine,
             blocked: filters.blocked,
             groupBy: "none",

@@ -4,6 +4,7 @@ import { ProjectIcon } from "@/components/projects/project-icon";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
+import { epicOptions, findEpicOption, listEpics } from "@/lib/issues/epic-options";
 import { buildPageFilters } from "@/lib/issues/page-filters";
 import { countIssues, listIssues } from "@/lib/issues/read-model";
 import { listSavedFilters } from "@/lib/issues/saved-filters";
@@ -63,7 +64,6 @@ function toView(issue: IssueSummary, sprintId: string | null, labels: { untitled
     assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, labels.unassigned)) } : null,
     points: count(r.estimate ?? r.points),
     labels: labelNames,
-    epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     sprintId,
     rank: typeof r.rank === "string" ? r.rank : null,
     updatedAt: issue.updatedAt,
@@ -103,6 +103,10 @@ export default async function BacklogPage({ params, searchParams }: Props) {
     filters.labelIds = [found?.id ?? "00000000-0000-4000-8000-000000000000"];
   }
   if (view.mine) filters.assigneeId = ctx.userId;
+  const epics = await listEpics(ctx, workspace.id, project.key);
+  const epicChoices = epicOptions(project.key, epics);
+  const epic = findEpicOption(epicChoices, epics, view.epics[0]);
+  if (epic) filters.ancestorId = epic.id;
 
   const [unscheduledRows, ...sprintIssueRows] = await Promise.all([
     listIssues(ctx, workspace.id, project.key, { ...filters, sprintId: null, limit: 200 }),
@@ -149,7 +153,9 @@ export default async function BacklogPage({ params, searchParams }: Props) {
   const selectedParam = firstParam(query.selected);
   // Format-only validation: the sheet fetches and authorizes the issue itself.
   const initialSelectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
-  const incomplete = (sprintIssueRows[currentIndex] ?? []).filter((issue) => issue.category !== "done").length;
+  // Counted without the page's filters: completing a sprint moves every unfinished issue.
+  const currentSprint = sprintRows[currentIndex];
+  const incomplete = currentSprint ? await countIssues(ctx, workspace.id, project.key, { sprintId: currentSprint.id, openOnly: true }) : 0;
 
   return (
     <>
@@ -180,17 +186,18 @@ export default async function BacklogPage({ params, searchParams }: Props) {
           sectionTotals={sectionTotals}
           workspaceSlug={ws}
           initialSelectedKey={initialSelectedKey}
-          initialEpic={view.epics[0] ?? null}
           initialFilters={{
             q: view.q,
             assigneeId: view.assigneeIds[0] ?? "",
             label: view.labels[0] ?? "",
             type: view.types[0] ?? "",
+            epic: epic?.value ?? "",
             mine: view.mine,
             blocked: view.blocked,
           }}
           people={members.map((member) => ({ id: member.id, name: member.name }))}
           labelOptions={boardLabels.map((label) => ({ id: label.id, name: label.name }))}
+          epicOptions={epicChoices.map(({ value, label }) => ({ value, label }))}
           savedViews={savedViews.map((saved) => ({
             id: saved.id,
             name: saved.label,

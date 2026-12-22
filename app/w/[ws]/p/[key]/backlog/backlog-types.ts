@@ -18,7 +18,6 @@ export type IssueView = {
   assignee: { id: string; name: string } | null;
   points: number;
   labels: string[];
-  epicTitle: string;
   sprintId: string | null;
   /** Fractional index; the list renders largest first. */
   rank: string | null;
@@ -36,7 +35,7 @@ export type SprintView = {
   state: "active" | "planned";
 };
 
-export type BacklogFilters = { q: string; assigneeId: string; label: string; type: string; mine: boolean; blocked: boolean };
+export type BacklogFilters = { q: string; assigneeId: string; label: string; type: string; epic: string; mine: boolean; blocked: boolean };
 
 export type SavedView = { id: string; name: string; mine: boolean; params: ParamRecord };
 
@@ -50,9 +49,9 @@ export type BacklogProps = {
   sectionTotals?: Record<string, number>;
   workspaceSlug: string;
   initialSelectedKey: string | null;
-  initialEpic: string | null;
   initialFilters: BacklogFilters;
   people: { id: string; name: string }[];
   labelOptions: { id: string; name: string }[];
+  epicOptions: { value: string; label: string }[];
   savedViews: SavedView[];
 };

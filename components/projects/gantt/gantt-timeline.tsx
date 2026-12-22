@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { rescheduleIssueAction } from "@/app/actions/issues";
+import { createIssueAction, createIssueLinkAction, removeIssueLinkAction, rescheduleIssueAction } from "@/app/actions/issues";
+import { IssueSheet } from "@/components/issues/issue-sheet";
+import { useSelectedIssue } from "@/components/issues/use-selected-issue";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,34 +18,53 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import type { RoadmapIssue } from "@/lib/roadmap/read-model";
+import type { LinkRef } from "./dependency-layer";
 import {
   buildGanttRows,
   computeShifts,
+  findOutsideEpic,
+  findViolations,
   formatIsoDate,
-  type GanttIssueInput,
   type GanttLinkInput,
   type GanttReleaseInput,
   type GanttRow,
+  type GanttSprintInput,
   isoAtOffset,
   PX_PER_DAY,
   resizeSpan,
   type Shift,
   type Span,
   shiftSpan,
-  type Zoom,
 } from "./gantt-model";
-import { type Drag, GanttTimelineGrid } from "./gantt-timeline-grid";
+import { type Composing, type Drag, GanttTimelineGrid } from "./gantt-timeline-grid";
+import { LinkPanel } from "./link-panel";
+import { type CreatableType, filterRows, hasRoadmapFilters, type RoadmapFilters, UNASSIGNED, writeRoadmapFilters } from "./roadmap-filters";
+import { type FilterOptions, RoadmapToolbar } from "./roadmap-toolbar";
+import { RoadmapWarnings, type Warning } from "./roadmap-warnings";
+import { useRoadmapView } from "./use-roadmap-view";
 
-export type { GanttIssueInput, GanttLinkInput, GanttReleaseInput };
+export type { GanttLinkInput, GanttReleaseInput, GanttSprintInput };
 
-type Pending = { id: string; rows: GanttRow[]; shifts: Shift[]; from: Span; to: Span };
+/** A click on an empty track schedules this many days. */
+const CLICK_SPAN_DAYS = 7;
+
+type Pending = { id: string; rows: GanttRow[]; shifts: Shift[]; from: Span | null; to: Span };
 
 type Props = {
   workspaceId: string;
   canEdit: boolean;
   todayIso: string;
-  issues: GanttIssueInput[];
+  workspaceSlug: string;
+  projectKey: string;
+  canCreate: boolean;
+  issues: RoadmapIssue[];
+  statuses: { key: string; name: string }[];
+  types: CreatableType[];
+  initialFilters: RoadmapFilters;
+  initialSelectedKey: string | null;
   releases: GanttReleaseInput[];
+  sprints: GanttSprintInput[];
   links: GanttLinkInput[];
 };
 
@@ -53,14 +74,31 @@ type Props = {
  * successor in a confirm dialog; confirming calls the reschedule service,
  * which recomputes successors server-side in one transaction.
  */
-export function GanttTimeline({ workspaceId, canEdit, todayIso, issues, releases, links }: Props) {
+export function GanttTimeline({
+  workspaceId,
+  workspaceSlug,
+  projectKey,
+  canEdit,
+  canCreate,
+  todayIso,
+  issues,
+  statuses,
+  types,
+  initialFilters,
+  initialSelectedKey,
+  releases,
+  sprints,
+  links,
+}: Props) {
   const t = useTranslations("roadmap");
   const locale = useLocale();
   const router = useRouter();
-  const built = React.useMemo(() => buildGanttRows({ issues, releases, links, todayIso }), [issues, releases, links, todayIso]);
+  const built = React.useMemo(
+    () => buildGanttRows({ issues, releases, sprints, links, todayIso }),
+    [issues, releases, sprints, links, todayIso],
+  );
   const [rows, setRows] = React.useState<GanttRow[]>(built.rows);
-  const [zoom, setZoom] = React.useState<Zoom>("week");
-  const [collapsed, setCollapsed] = React.useState<ReadonlySet<string>>(new Set());
+  const { zoom, setZoom, collapsed, setCollapsed } = useRoadmapView(`roadmap:view:${workspaceId}:${projectKey}`);
   const [drag, setDrag] = React.useState<Drag | null>(null);
   const [pending, setPending] = React.useState<Pending | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -69,18 +107,148 @@ export function GanttTimeline({ workspaceId, canEdit, todayIso, issues, releases
     setRows(built.rows);
   }, [built.rows]);
 
+  const [filters, setFilters] = React.useState(initialFilters);
+  const [composing, setComposing] = React.useState<Composing | null>(null);
+  const { selected, openIssue, closeIssue } = useSelectedIssue(initialSelectedKey);
+  // Set while a pointer gesture moved a bar, so the click that ends it opens nothing.
+  const draggedRef = React.useRef(false);
+
+  const issueMap = React.useMemo(() => new Map(issues.map((issue) => [issue.id, issue])), [issues]);
+  const options = React.useMemo<FilterOptions>(() => {
+    const unique = (entries: [string, string][]) => [...new Map(entries)].map(([value, label]) => ({ value, label }));
+    return {
+      epic: issues.filter((i) => i.typeParentRule === "none").map((i) => ({ value: i.id, label: `${i.key} ${i.title}` })),
+      type: unique(types.map((type) => [type.key, type.name])),
+      status: unique(statuses.map((status) => [status.key, status.name])),
+      assignee: [
+        { value: UNASSIGNED, label: t("unassigned") },
+        ...unique(issues.flatMap((i): [string, string][] => (i.assignee ? [[i.assignee.id, i.assignee.name]] : []))),
+      ],
+    };
+  }, [issues, types, statuses, t]);
+  const changeFilters = (next: RoadmapFilters) => {
+    setFilters(next);
+    const url = new URL(window.location.href);
+    url.search = writeRoadmapFilters(url.searchParams, next).toString();
+    window.history.replaceState(null, "", url);
+  };
+
+  const createIssue = async (title: string, type: string) => {
+    try {
+      const result = await createIssueAction({ workspaceId, projectKey, title, type, parentId: composing?.parentId ?? null });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return false;
+      }
+      toast.success(t("createdIssue", { key: result.data.key }));
+      router.refresh();
+      return true;
+    } catch {
+      toast.error(t("createFailed"));
+      return false;
+    }
+  };
+
+  const [selectedLink, setSelectedLink] = React.useState<LinkRef | null>(null);
+  const [linkBusy, setLinkBusy] = React.useState(false);
+  const linkOpenerRef = React.useRef<SVGPathElement | null>(null);
+
+  /** Run a link action and reload; the server's message is shown when it refuses. */
+  const changeLink = async (action: () => ReturnType<typeof createIssueLinkAction>) => {
+    setLinkBusy(true);
+    try {
+      const result = await action();
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return false;
+      }
+      router.refresh();
+      return true;
+    } catch {
+      toast.error(t("linkFailed"));
+      return false;
+    } finally {
+      setLinkBusy(false);
+    }
+  };
+
+  const addLink = async (sourceId: string, targetId: string) => {
+    const source = issueMap.get(sourceId);
+    const target = issueMap.get(targetId);
+    if (!source || !target || linkBusy) return false;
+    const created = await changeLink(() =>
+      createIssueLinkAction({ workspaceId, key: source.key, targetKey: target.key, relation: "blocks" }),
+    );
+    if (created) toast.success(t("linkCreated", { source: source.key, target: target.key }));
+    return created;
+  };
+
+  const closeLink = () => {
+    setSelectedLink(null);
+    linkOpenerRef.current?.focus();
+  };
+
+  const removeLink = async ({ sourceId, targetId }: LinkRef) => {
+    const source = issueMap.get(sourceId);
+    if (!source || linkBusy) return;
+    const removed = await changeLink(() => removeIssueLinkAction({ workspaceId, key: source.key, targetId, relation: "blocks" }));
+    if (!removed) return;
+    setSelectedLink(null);
+    const target = issueMap.get(targetId);
+    toast.success(t("linkRemoved"), {
+      action: target
+        ? {
+            label: t("undo"),
+            onClick: () =>
+              void changeLink(() => createIssueLinkAction({ workspaceId, key: source.key, targetKey: target.key, relation: "blocks" })),
+          }
+        : undefined,
+    });
+  };
+
+  // Warnings describe the saved schedule, over every row, so hidden ones are reported too.
+  const { warnings, rowWarnings } = React.useMemo(() => {
+    const keyOf = (id: string) => issueMap.get(id)?.key ?? "";
+    const found: (Warning & { rowId: string })[] = [
+      ...findViolations(rows).map(({ sourceId, targetId }) => ({
+        id: `${sourceId}:${targetId}`,
+        rowId: targetId,
+        issueKey: keyOf(targetId),
+        text: t("linkViolatedLabel", { source: keyOf(sourceId), target: keyOf(targetId) }),
+      })),
+      ...findOutsideEpic(issues).map(({ id, epicId }) => ({
+        id: `epic:${id}`,
+        rowId: id,
+        issueKey: keyOf(id),
+        text: t("warningOutsideEpic", { key: keyOf(id), epic: keyOf(epicId) }),
+      })),
+    ];
+    const byRow = new Map<string, string>();
+    for (const { rowId, text } of found) byRow.set(rowId, byRow.has(rowId) ? `${byRow.get(rowId)}\n${text}` : text);
+    return { warnings: found, rowWarnings: byRow };
+  }, [rows, issues, issueMap, t]);
+
   const ppd = PX_PER_DAY[zoom];
   const anchorMs = React.useMemo(() => Date.parse(`${built.anchorIso}T00:00:00Z`), [built.anchorIso]);
   const fmtFull = React.useCallback((offset: number) => formatIsoDate(locale, isoAtOffset(anchorMs, offset)), [anchorMs, locale]);
   const fmtRange = React.useCallback((span: Span) => t("ganttRange", { from: fmtFull(span.start), to: fmtFull(span.end) }), [t, fmtFull]);
 
   const displayRows = pending?.rows ?? rows;
+  const shownRows = filterRows(displayRows, issueMap, filters);
+  // Forget the selection once its link is gone or one end is filtered out.
+  const activeLink =
+    selectedLink && shownRows.some((row) => row.id === selectedLink.targetId && row.deps.includes(selectedLink.sourceId))
+      ? selectedLink
+      : null;
+  const violatedLink = activeLink
+    ? findViolations(rows).some((v) => v.sourceId === activeLink.sourceId && v.targetId === activeLink.targetId)
+    : false;
 
   const requestReschedule = (id: string, span: Span) => {
     const { rows: next, shifts } = computeShifts(rows, id, span);
     const original = rows.find((row) => row.id === id);
     if (!original) return;
-    setPending({ id, rows: next, shifts, from: { start: original.start, end: original.end }, to: span });
+    setPending({ id, rows: next, shifts, from: original.dated ? { start: original.start, end: original.end } : null, to: span });
   };
 
   const confirmMove = async () => {
@@ -125,6 +293,7 @@ export function GanttTimeline({ workspaceId, canEdit, todayIso, issues, releases
   };
 
   const beginDrag = (event: React.PointerEvent<HTMLDivElement>, row: GanttRow) => {
+    draggedRef.current = false;
     if (!canEdit || event.button !== 0) return;
     const bar = event.currentTarget;
     const rect = bar.getBoundingClientRect();
@@ -137,6 +306,7 @@ export function GanttTimeline({ workspaceId, canEdit, todayIso, issues, releases
     bar.setPointerCapture(event.pointerId);
     const move = (moveEvent: PointerEvent) => {
       const days = Math.round((moveEvent.clientX - startX) / ppd);
+      if (Math.abs(moveEvent.clientX - startX) > 3) draggedRef.current = true;
       latest = mode === "move" ? shiftSpan(orig, days) : resizeSpan(orig, mode, days);
       setDrag({ id: row.id, mode, span: latest });
     };
@@ -154,7 +324,43 @@ export function GanttTimeline({ workspaceId, canEdit, todayIso, issues, releases
     bar.addEventListener("pointercancel", cancel);
   };
 
+  /** Click or drag on an empty track to give an undated issue its dates. */
+  const beginCreate = (event: React.PointerEvent<HTMLDivElement>, row: GanttRow) => {
+    // Touch keeps panning the grid; dates can be set from the issue sheet.
+    if (!canEdit || event.button !== 0 || event.pointerType === "touch") return;
+    const track = event.currentTarget;
+    const left = track.getBoundingClientRect().left;
+    const dayAt = (x: number) => Math.min(built.rangeDays - 1, Math.max(0, Math.floor((x - left) / ppd)));
+    const startX = event.clientX;
+    const from = dayAt(startX);
+    let latest: Span | null = null;
+    track.setPointerCapture(event.pointerId);
+    const move = (moveEvent: PointerEvent) => {
+      if (!latest && Math.abs(moveEvent.clientX - startX) <= 3) return;
+      const to = dayAt(moveEvent.clientX);
+      latest = { start: Math.min(from, to), end: Math.max(from, to) };
+      setDrag({ id: row.id, mode: "create", span: latest });
+    };
+    const finish = (commit: boolean) => {
+      track.removeEventListener("pointermove", move);
+      track.removeEventListener("pointerup", up);
+      track.removeEventListener("pointercancel", cancel);
+      setDrag(null);
+      if (commit) requestReschedule(row.id, latest ?? { start: from, end: from + CLICK_SPAN_DAYS - 1 });
+    };
+    const up = () => finish(true);
+    const cancel = () => finish(false);
+    track.addEventListener("pointermove", move);
+    track.addEventListener("pointerup", up);
+    track.addEventListener("pointercancel", cancel);
+  };
+
   const onBarKey = (event: React.KeyboardEvent<HTMLDivElement>, row: GanttRow) => {
+    if (event.key === "Enter" && row.issueKey) {
+      event.preventDefault();
+      openIssue(row.issueKey, event.currentTarget);
+      return;
+    }
     if (!canEdit) return;
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
@@ -163,27 +369,83 @@ export function GanttTimeline({ workspaceId, canEdit, todayIso, issues, releases
     requestReschedule(row.id, event.shiftKey ? resizeSpan(orig, "right", step) : shiftSpan(orig, step));
   };
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && built.sprints.length === 0 && built.releases.length === 0 && !canCreate) {
     return <EmptyState title={t("ganttEmpty")} />;
   }
 
   const movedRow = pending ? pending.rows.find((row) => row.id === pending.id) : undefined;
 
   return (
-    <div className="flex flex-col gap-3">
-      <GanttTimelineGrid
-        built={built}
-        zoom={zoom}
-        onZoomChange={setZoom}
-        displayRows={displayRows}
-        collapsed={collapsed}
-        onCollapsedChange={setCollapsed}
-        drag={drag}
-        canEdit={canEdit}
-        onBarPointerDown={beginDrag}
-        onBarKey={onBarKey}
-        fmtFull={fmtFull}
-        fmtRange={fmtRange}
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <RoadmapToolbar filters={filters} options={options} onChange={changeFilters} />
+      {hasRoadmapFilters(filters) && shownRows.length === 0 ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("noMatches")}
+        </p>
+      ) : null}
+      <RoadmapWarnings warnings={warnings} onOpen={openIssue} />
+      <div className="relative flex min-h-0 flex-1 flex-col gap-3">
+        <GanttTimelineGrid
+          built={built}
+          zoom={zoom}
+          onZoomChange={setZoom}
+          displayRows={shownRows}
+          issues={issueMap}
+          // Filtering opens the tree so a match is never hidden inside a collapsed parent.
+          collapsed={hasRoadmapFilters(filters) ? new Set<string>() : collapsed}
+          // The tree is forced open while filtering, so toggles then must not overwrite the saved view.
+          onCollapsedChange={(next) => {
+            if (!hasRoadmapFilters(filters)) setCollapsed(() => next);
+          }}
+          drag={drag}
+          canEdit={canEdit}
+          onBarPointerDown={beginDrag}
+          onBarKey={onBarKey}
+          onTrackPointerDown={beginCreate}
+          onOpen={(key, opener) => {
+            if (opener.dataset.ganttBar === undefined || !draggedRef.current) openIssue(key, opener);
+            draggedRef.current = false;
+          }}
+          issueHref={(key) => `/w/${workspaceSlug}/issues/${key}`}
+          canCreate={canCreate}
+          types={types}
+          composing={composing}
+          onCompose={(next) => {
+            setComposing(next);
+            if (next?.parentId) setCollapsed((current) => new Set([...current].filter((id) => id !== next.parentId)));
+          }}
+          onCreate={createIssue}
+          fmtFull={fmtFull}
+          fmtRange={fmtRange}
+          rowWarnings={rowWarnings}
+          selectedLink={activeLink}
+          onSelectLink={(next, opener) => {
+            linkOpenerRef.current = opener;
+            setSelectedLink(next);
+          }}
+          onLink={(sourceId, targetId) => void addLink(sourceId, targetId)}
+        />
+        {activeLink ? (
+          <LinkPanel
+            key={`${activeLink.sourceId}:${activeLink.targetId}`}
+            source={issueMap.get(activeLink.sourceId)?.key ?? ""}
+            target={issueMap.get(activeLink.targetId)?.key ?? ""}
+            violated={violatedLink}
+            canEdit={canEdit}
+            busy={linkBusy}
+            onRemove={() => void removeLink(activeLink)}
+            onClose={closeLink}
+          />
+        ) : null}
+      </div>
+
+      <IssueSheet
+        workspaceId={workspaceId}
+        issueKey={selected}
+        open={selected !== null}
+        onOpenChange={(open) => {
+          if (!open) closeIssue();
+        }}
       />
 
       <AlertDialog open={pending !== null} onOpenChange={(open) => !open && cancelMove()}>
@@ -198,7 +460,7 @@ export function GanttTimeline({ workspaceId, canEdit, todayIso, issues, releases
                 <li className="rounded-md border border-border px-2 py-1.5">
                   {t("ganttShiftRow", {
                     label: `${movedRow.keyLabel} ${movedRow.label}`,
-                    from: fmtRange(pending.from),
+                    from: pending.from ? fmtRange(pending.from) : t("unscheduled"),
                     to: fmtRange(pending.to),
                   })}
                 </li>
@@ -210,6 +472,7 @@ export function GanttTimeline({ workspaceId, canEdit, todayIso, issues, releases
               ))}
             </ul>
           ) : null}
+          {movedRow?.kind === "epic" ? <p className="text-sm text-muted-foreground">{t("epicMoveNote")}</p> : null}
           <AlertDialogFooter>
             <AlertDialogCancel onClick={cancelMove} disabled={busy}>
               {t("ganttCancel")}

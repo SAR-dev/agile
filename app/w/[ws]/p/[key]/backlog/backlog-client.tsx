@@ -17,7 +17,6 @@ import { useSelectedIssue } from "@/components/issues/use-selected-issue";
 import { EmptyState } from "@/components/ui/empty-state";
 import { sectionOf } from "@/lib/issues/backlog-cards";
 import { formatIssueKey } from "@/lib/utils";
-import { BacklogEpicSidebar } from "./backlog-epic-sidebar";
 import { BacklogSection } from "./backlog-section";
 import { BacklogToolbar } from "./backlog-toolbar";
 import type { BacklogProps, IssueView, SprintView } from "./backlog-types";
@@ -28,7 +27,7 @@ import { useBacklogSavedViews } from "./use-backlog-saved-views";
 
 export type { IssueView, SprintView } from "./backlog-types";
 
-/** Backlog sections with epic filtering, multi-select, dnd-kit moves and the issue panel. */
+/** Backlog sections with filters, multi-select, dnd-kit moves and the issue panel. */
 export function BacklogContent({
   workspaceId,
   projectId,
@@ -38,10 +37,10 @@ export function BacklogContent({
   sectionTotals,
   workspaceSlug,
   initialSelectedKey,
-  initialEpic,
   initialFilters,
   people,
   labelOptions,
+  epicOptions,
   savedViews,
 }: BacklogProps) {
   const router = useRouter();
@@ -59,9 +58,8 @@ export function BacklogContent({
   useEffect(() => setItems(issues), [issues]);
 
   const { selected: selectedKey, openIssue: selectIssue, closeIssue } = useSelectedIssue(initialSelectedKey);
-  const { filters, epic, activeViewId, setActiveViewId, onFiltersChange, setEpicAndSync, applySavedView } = useBacklogFilters({
+  const { filters, activeViewId, setActiveViewId, onFiltersChange, applySavedView } = useBacklogFilters({
     initialFilters,
-    initialEpic,
     selectedKey,
     savedViews,
   });
@@ -76,7 +74,7 @@ export function BacklogContent({
     setDeleteViewTarget,
     saveCurrentView,
     deleteView,
-  } = useBacklogSavedViews({ workspaceId, projectId, filters, epic, activeViewId, setActiveViewId });
+  } = useBacklogSavedViews({ workspaceId, projectId, filters, activeViewId, setActiveViewId });
 
   const { pending, shown, activeIssue, dragHandlers, moveSelected, submit } = useBacklogMoves({
     workspaceId,
@@ -84,8 +82,6 @@ export function BacklogContent({
     items,
     setItems,
   });
-  const epics = [...new Set(items.map((issue) => issue.epicTitle).filter(Boolean))];
-  const filtered = shown.filter((issue) => !epic || issue.epicTitle === epic);
   // From the saved issues, so a section does not vanish while its last row is dragged out.
   const extraSprintIds = [
     ...new Set(items.map((issue) => issue.sprintId).filter((id): id is string => Boolean(id) && !sprints.some((s) => s.id === id))),
@@ -95,7 +91,7 @@ export function BacklogContent({
     ...extraSprintIds.map((id) => ({ id, name: ti("sprint"), sprint: null })),
   ];
   const sectionName = (id: string) => sections.find((section) => section.id === id)?.name ?? tn("backlog");
-  const visibleIds = new Set(filtered.filter((issue) => !collapsed.includes(sectionOf(issue.sprintId))).map((issue) => issue.id));
+  const visibleIds = new Set(shown.filter((issue) => !collapsed.includes(sectionOf(issue.sprintId))).map((issue) => issue.id));
   const hiddenChanges = [...pending.moves.keys()].filter((id) => !visibleIds.has(id)).length;
   const failedChanges = [...pending.moves.values()].filter((move) => move.error).length;
   const pendingFor = (id: string) => {
@@ -148,6 +144,7 @@ export function BacklogContent({
           filters={filters}
           people={people}
           labelOptions={labelOptions}
+          epicOptions={epicOptions}
           savedViews={savedViews}
           activeViewId={activeViewId}
           deletingViewId={deletingViewId}
@@ -165,54 +162,26 @@ export function BacklogContent({
             setSelectedIds([]);
           }}
         />
-        <div className="flex gap-4">
-          <BacklogEpicSidebar epics={epics} epic={epic} onSelect={setEpicAndSync} />
-          <div className="flex min-w-0 flex-1 flex-col gap-4">
-            {filtered.length === 0 ? <EmptyState title={t("empty")} /> : null}
-            {sections.map((section) => (
-              <BacklogSection
-                key={section.id}
-                {...sectionProps(section.id)}
-                header={
-                  <SprintSectionHeader
-                    name={section.name}
-                    startDate={section.sprint?.startsOn ?? "—"}
-                    endDate={section.sprint?.endsOn ?? "—"}
-                    goal={section.sprint?.goal}
-                    issueCount={filtered.filter((issue) => issue.sprintId === section.id).length}
-                    points={filtered.filter((issue) => issue.sprintId === section.id).reduce((sum, issue) => sum + issue.points, 0)}
-                    active={section.sprint?.state === "active"}
-                    startDisabled={startingSprintId === section.id || pending.moves.size > 0}
-                    onStartSprint={
-                      section.sprint && section.sprint.state === "planned" ? () => void startSprint(section.sprint) : undefined
-                    }
-                  />
-                }
-                sectionIssues={filtered.filter((issue) => issue.sprintId === section.id)}
-                allIssues={issues}
-                sectionTotals={sectionTotals}
-                workspaceId={workspaceId}
-                projectKey={projectKey}
-                workspaceSlug={workspaceSlug}
-                selectedIds={selectedIds}
-                setSelectedIds={setSelectedIds}
-                onOpenIssue={openIssue}
-              />
-            ))}
+        <div className="flex min-w-0 flex-col gap-4">
+          {shown.length === 0 ? <EmptyState title={t("empty")} /> : null}
+          {sections.map((section) => (
             <BacklogSection
-              {...sectionProps("backlog")}
+              key={section.id}
+              {...sectionProps(section.id)}
               header={
-                <div className="flex items-center gap-2 border-b border-border pb-2">
-                  <span className="font-semibold">{tn("backlog")}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {t("sectionMeta", {
-                      issues: filtered.filter((issue) => issue.sprintId === null).length,
-                      points: filtered.filter((issue) => issue.sprintId === null).reduce((sum, issue) => sum + issue.points, 0),
-                    })}
-                  </span>
-                </div>
+                <SprintSectionHeader
+                  name={section.name}
+                  startDate={section.sprint?.startsOn ?? "—"}
+                  endDate={section.sprint?.endsOn ?? "—"}
+                  goal={section.sprint?.goal}
+                  issueCount={shown.filter((issue) => issue.sprintId === section.id).length}
+                  points={shown.filter((issue) => issue.sprintId === section.id).reduce((sum, issue) => sum + issue.points, 0)}
+                  active={section.sprint?.state === "active"}
+                  startDisabled={startingSprintId === section.id || pending.moves.size > 0}
+                  onStartSprint={section.sprint && section.sprint.state === "planned" ? () => void startSprint(section.sprint) : undefined}
+                />
               }
-              sectionIssues={filtered.filter((issue) => issue.sprintId === null)}
+              sectionIssues={shown.filter((issue) => issue.sprintId === section.id)}
               allIssues={issues}
               sectionTotals={sectionTotals}
               workspaceId={workspaceId}
@@ -222,7 +191,30 @@ export function BacklogContent({
               setSelectedIds={setSelectedIds}
               onOpenIssue={openIssue}
             />
-          </div>
+          ))}
+          <BacklogSection
+            {...sectionProps("backlog")}
+            header={
+              <div className="flex items-center gap-2 border-b border-border pb-2">
+                <span className="font-semibold">{tn("backlog")}</span>
+                <span className="text-xs text-muted-foreground">
+                  {t("sectionMeta", {
+                    issues: shown.filter((issue) => issue.sprintId === null).length,
+                    points: shown.filter((issue) => issue.sprintId === null).reduce((sum, issue) => sum + issue.points, 0),
+                  })}
+                </span>
+              </div>
+            }
+            sectionIssues={shown.filter((issue) => issue.sprintId === null)}
+            allIssues={issues}
+            sectionTotals={sectionTotals}
+            workspaceId={workspaceId}
+            projectKey={projectKey}
+            workspaceSlug={workspaceSlug}
+            selectedIds={selectedIds}
+            setSelectedIds={setSelectedIds}
+            onOpenIssue={openIssue}
+          />
         </div>
         {pending.moves.size > 0 ? (
           <PendingMovesBar

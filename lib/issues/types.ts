@@ -89,6 +89,8 @@ export type IssueFilters = {
   releaseId?: string | null;
   componentId?: string | null;
   parentId?: string;
+  /** Everything below this issue (children, their subtasks, and so on), not the issue itself. */
+  ancestorId?: string;
   /** Issues carrying at least one of these labels. */
   labelIds?: string[];
   priorities?: string[];
