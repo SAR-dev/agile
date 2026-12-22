@@ -74,6 +74,7 @@
   "rawHex": {
     "app/global-error.tsx": 7,
     "app/manifest.ts": 1,
+    "app/opengraph-image.tsx": 1,
     "app/showcase/issues-demos-extra.tsx": 1,
     "app/showcase/settings-demos.tsx": 1,
     "app/showcase/wiki-demos-extra.tsx": 1,

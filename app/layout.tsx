@@ -21,6 +21,7 @@ import { ServiceWorkerRegister } from "@/components/system/service-worker-regist
 import { Toaster } from "@/components/ui/sonner";
 import { BASE_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { brandColorCss, brandDescription, brandTitle, DEFAULT_PRIMARY_COLOR, getBranding } from "@/lib/branding";
+import { env } from "@/lib/env";
 import "./globals.css";
 
 /** The locale comes from the request (session, cookie, Accept-Language), so the layout is request-specific. */
@@ -28,12 +29,18 @@ export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("common");
+  const title = brandTitle(t("metadata.title"));
+  const description = brandDescription(t("metadata.description"));
   return {
-    title: brandTitle(t("metadata.title")),
-    description: brandDescription(t("metadata.description")),
+    // Absolute URLs — the social image above all — resolve against the public origin.
+    metadataBase: env.APP_URL,
+    title,
+    description,
     applicationName: t("appName"),
     appleWebApp: { capable: true, title: t("appName"), statusBarStyle: "default" },
     formatDetection: { telephone: false },
+    openGraph: { type: "website", url: "/", siteName: t("appName"), title, description },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 
