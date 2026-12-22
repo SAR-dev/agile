@@ -64,7 +64,7 @@ export function FeatureTabs({ layoutId, tabs, variant = "underline", frameInert 
         aria-label={tabs.map((tab) => tab.label).join(" / ")}
         className={cn(
           variant === "underline"
-            ? "h-auto w-fit max-w-full gap-1 overflow-x-auto border-b border-border"
+            ? "h-auto w-full gap-1 overflow-x-auto overflow-y-hidden border-b-0 shadow-[inset_0_-1px_0_var(--border)]"
             : "h-auto w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-border bg-muted p-0.5",
         )}
       >
@@ -75,9 +75,9 @@ export function FeatureTabs({ layoutId, tabs, variant = "underline", frameInert 
               key={tab.id}
               value={tab.id}
               className={cn(
-                "relative shrink-0 whitespace-nowrap",
+                "relative shrink-0 whitespace-nowrap focus-visible:underline focus-visible:underline-offset-4 focus-visible:ring-0",
                 variant === "underline"
-                  ? "h-9 border-b-2 border-transparent px-2.5 text-sm"
+                  ? "mb-0 h-9 border-b-0 px-2.5 text-sm"
                   : "h-7 rounded-full border-0 px-3 text-xs data-[state=active]:text-primary-strong",
               )}
             >
@@ -88,7 +88,7 @@ export function FeatureTabs({ layoutId, tabs, variant = "underline", frameInert 
                   transition={reduced ? { duration: 0 } : { duration: 0.2 }}
                   className={cn(
                     "absolute inset-0",
-                    variant === "underline" ? "-bottom-px top-auto h-0.5 w-full rounded-full bg-primary" : "rounded-full bg-card shadow-xs",
+                    variant === "underline" ? "top-auto h-0.5 w-full rounded-full bg-primary" : "rounded-full bg-card shadow-xs",
                   )}
                 />
               ) : null}
