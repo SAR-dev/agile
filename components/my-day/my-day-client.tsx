@@ -1,0 +1,164 @@
+"use client";
+
+import { ArrowRight, ChevronLeft, ChevronRight, Info } from "lucide-react";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import type { DailyReport } from "@/lib/my-day/types";
+import { MyDayAdd } from "./my-day-add";
+import { MyDayItemRow } from "./my-day-item-row";
+import { MyDayReport } from "./my-day-report";
+import { useMyDay } from "./use-my-day";
+
+/** Shifts a YYYY-MM-DD day string. */
+function shiftDay(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * My day: the day's plan (with meetings and timers), the add box, carryover,
+ * and the day's report with CSV. Every demo action round-trips through the
+ * server and the page re-reads the day from the same service as the report.
+ */
+export function MyDayClient({
+  workspaceId,
+  workspaceSlug,
+  initial,
+  today,
+}: {
+  workspaceId: string;
+  workspaceSlug: string;
+  initial: DailyReport;
+  today: string;
+}) {
+  const t = useTranslations("myDay");
+  const [viewerNoteDismissed, setViewerNoteDismissed] = React.useState(false);
+  const { report, busy, reload, actions } = useMyDay(workspaceId, initial);
+
+  const changeDay = (day: string) => {
+    // Keep the address bar shareable without a server round-trip (the data comes from the action).
+    const url = new URL(window.location.href);
+    url.searchParams.set("day", day);
+    window.history.replaceState(null, "", url);
+    void reload(day);
+  };
+
+  const isToday = report.day === today;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="icon"
+          variant="secondary"
+          aria-label={t("previousDay")}
+          disabled={Boolean(busy)}
+          onClick={() => changeDay(shiftDay(report.day, -1))}
+        >
+          <ChevronLeft className="size-4" />
+        </Button>
+        <Input
+          type="date"
+          aria-label={t("pickDay")}
+          value={report.day}
+          onChange={(event) => event.target.value && changeDay(event.target.value)}
+          className="h-8 w-40"
+        />
+        <Button
+          type="button"
+          size="icon"
+          variant="secondary"
+          aria-label={t("nextDay")}
+          disabled={Boolean(busy)}
+          onClick={() => changeDay(shiftDay(report.day, 1))}
+        >
+          <ChevronRight className="size-4" />
+        </Button>
+        {!isToday ? (
+          <Button type="button" size="sm" variant="ghost" onClick={() => changeDay(today)}>
+            {t("today")}
+          </Button>
+        ) : null}
+        {busy ? (
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Spinner className="size-3" /> {t("working")}
+          </span>
+        ) : null}
+      </div>
+
+      {!viewerNoteDismissed ? (
+        <Alert className="relative pr-10">
+          <Info aria-hidden="true" />
+          <AlertTitle>{t("visibility.title")}</AlertTitle>
+          <AlertDescription>{t("visibility.body")}</AlertDescription>
+          <Button type="button" size="sm" variant="ghost" className="absolute top-1 right-1" onClick={() => setViewerNoteDismissed(true)}>
+            {t("visibility.dismiss")}
+          </Button>
+        </Alert>
+      ) : null}
+
+      {isToday && report.carryover.length > 0 ? (
+        <Alert>
+          <ArrowRight aria-hidden="true" />
+          <AlertTitle>{t("carryover.title", { count: report.carryover.length })}</AlertTitle>
+          <AlertDescription className="flex flex-col gap-2">
+            <span>{t("carryover.body")}</span>
+            <Button
+              type="button"
+              size="sm"
+              className="w-fit"
+              disabled={Boolean(busy)}
+              onClick={() => void actions.carry(shiftDay(report.day, -1), report.day)}
+            >
+              {t("carryover.move")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="flex flex-col gap-3">
+          <MyDayAdd
+            workspaceId={workspaceId}
+            workspaceSlug={workspaceSlug}
+            busy={Boolean(busy)}
+            onAdd={(type, id, hidden) => void actions.add(type, id, hidden)}
+          />
+          {report.items.length === 0 ? (
+            <EmptyState title={t("empty.title")} action={<p className="text-sm text-muted-foreground">{t("empty.body")}</p>} />
+          ) : (
+            <ul aria-label={t("planAria")} className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
+              {report.items.map((item, index) => (
+                <MyDayItemRow
+                  key={item.id}
+                  item={item}
+                  actions={{
+                    first: index === 0,
+                    last: index === report.items.length - 1,
+                    busy: Boolean(busy),
+                    onStart: () => void actions.start(item.id),
+                    onEnd: (sessionId) => void actions.end(sessionId),
+                    onHide: (hidden) => void actions.hide(item.id, hidden),
+                    onRemove: () => void actions.remove(item.id),
+                    onMove: (afterId, beforeId) => void actions.move(item.id, afterId, beforeId),
+                    onNote: (note) => void actions.note(item.id, note),
+                    onEditSession: (sessionId, startedAt, endedAt) => void actions.editSession(sessionId, startedAt, endedAt),
+                    onDeleteSession: (sessionId) => void actions.deleteSession(sessionId),
+                  }}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+        <MyDayReport report={report} />
+      </div>
+    </div>
+  );
+}

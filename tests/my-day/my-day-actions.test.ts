@@ -1,0 +1,111 @@
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { addMyDayItemAction, endMyDaySessionAction, listMyDayAction, startMyDaySessionAction } from "@/app/actions/my-day";
+import { db } from "@/db/index";
+import { workPlanItems } from "@/db/schema/my-day";
+import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
+import { createIssue } from "../factories/issues";
+import { resetTestDb } from "../factories/test-db";
+import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+
+const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
+
+vi.mock("@/db/index", async () => {
+  const { testDb } = await import("../factories/test-db");
+  return { db: testDb };
+});
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (state.jar.has(name) ? { name, value: state.jar.get(name) } : undefined),
+    set: (name: string, value: string) => state.jar.set(name, value),
+    delete: (name: string) => state.jar.delete(name),
+  }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("next-intl/server", () => ({ getLocale: async () => "en", getTranslations: async () => (key: string) => key }));
+
+async function signInAs(userId: string) {
+  const { token } = await createSession(userId);
+  state.jar.clear();
+  state.jar.set(SESSION_COOKIE, token);
+}
+
+const DAY = "2026-12-22";
+
+async function setup() {
+  const owner = await createUser();
+  const member = await createUser();
+  const outsider = await createUser();
+  const workspace = await createWorkspace({ ownerId: owner.id });
+  await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
+  const otherWorkspace = await createWorkspace({ ownerId: outsider.id });
+  const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
+  const issue = await createIssue({ projectId: project.id, title: "Plan me" });
+  return { owner, member, outsider, workspace, otherWorkspace, issue };
+}
+
+const itemCount = async () => (await db.select().from(workPlanItems)).length;
+
+beforeEach(async () => {
+  await resetTestDb();
+  state.jar.clear();
+});
+
+describe("my day actions", () => {
+  it("refuses without a session", async () => {
+    const s = await setup();
+    const result = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "issue", sourceId: s.issue.id });
+    expect(result.ok).toBe(false);
+    expect(await itemCount()).toBe(0);
+  });
+
+  it("refuses a workspace the caller is not a member of, without revealing it", async () => {
+    const s = await setup();
+    await signInAs(s.outsider.id);
+    const result = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "issue", sourceId: s.issue.id });
+    expect(result.ok).toBe(false);
+    expect(await itemCount()).toBe(0);
+  });
+
+  it("lets a member add an item (idempotently), start and end a timer, and list the day", async () => {
+    const s = await setup();
+    await signInAs(s.member.id);
+    const first = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "issue", sourceId: s.issue.id });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const again = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "issue", sourceId: s.issue.id });
+    expect(again.ok && again.data.id === first.data.id).toBe(true);
+
+    const started = await startMyDaySessionAction({ workspaceId: s.workspace.id, itemId: first.data.id });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    const ended = await endMyDaySessionAction({ workspaceId: s.workspace.id, sessionId: started.data.id });
+    expect(ended.ok && ended.data.endedAt !== null).toBe(true);
+
+    const day = await listMyDayAction({ workspaceId: s.workspace.id, day: DAY, timeZone: "UTC" });
+    expect(day.ok && day.data.items.length === 1).toBe(true);
+  });
+
+  it("rejects invalid input", async () => {
+    const s = await setup();
+    await signInAs(s.owner.id);
+    const result = await addMyDayItemAction({ workspaceId: s.workspace.id, day: "nonsense", sourceType: "issue", sourceId: "not-a-uuid" });
+    expect(result.ok).toBe(false);
+    expect(await itemCount()).toBe(0);
+  });
+
+  it("does not let one person end another person's timer", async () => {
+    const s = await setup();
+    await signInAs(s.owner.id);
+    const added = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "issue", sourceId: s.issue.id });
+    if (!added.ok) throw new Error("add failed");
+    const started = await startMyDaySessionAction({ workspaceId: s.workspace.id, itemId: added.data.id });
+    if (!started.ok) throw new Error("start failed");
+
+    await signInAs(s.member.id);
+    const result = await endMyDaySessionAction({ workspaceId: s.workspace.id, sessionId: started.data.id });
+    expect(result.ok).toBe(false);
+    const [row] = await db.select().from(workPlanItems).where(eq(workPlanItems.id, added.data.id));
+    expect(row).toBeDefined();
+  });
+});

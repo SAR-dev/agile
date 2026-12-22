@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { workPlanItems, workSessions } from "@/db/schema/my-day";
 import { isUniqueViolation } from "@/lib/db/unique";
@@ -6,8 +6,8 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
-import { addPlanItemSchema, editSessionSchema, movePlanItemSchema, planSourceTypeSchema } from "./schemas";
-import { itemColumns, MAX_SESSION_SECONDS, scope, toSessionView } from "./shared";
+import { addPlanItemSchema, calendarDaySchema, editSessionSchema, movePlanItemSchema, planSourceTypeSchema } from "./schemas";
+import { itemColumns, MAX_SESSION_SECONDS, scope, timeZoneFor, todayIn, toSessionView } from "./shared";
 import { loadPlanSources, sourceKey } from "./sources";
 import type { addDays } from "./time";
 import type { PlanItemView, SessionView, WorkPlanStatus } from "./types";
@@ -248,3 +248,87 @@ export async function deleteSession(ctx: Ctx, workspaceId: string, sessionId: st
 /** The day's report: the day view plus yesterday's unfinished items ready to carry over. */
 
 export type { addDays };
+
+/** The caller's calendar day right now (their stored timezone). */
+export async function todayFor(ctx: Ctx): Promise<string> {
+  return todayIn(await timeZoneFor(ctx));
+}
+
+/**
+ * The running session on a source for the caller, if any (today's item only):
+ * what the Start/End button in an issue or page header reads.
+ */
+export async function runningForSource(
+  ctx: Ctx,
+  workspaceId: string,
+  input: { day: string; sourceType: string; sourceId: string },
+): Promise<{ itemId: string; session: SessionView } | null> {
+  scope(ctx, workspaceId);
+  const sourceType = planSourceTypeSchema.parse(input.sourceType);
+  const [item] = await db
+    .select({ id: workPlanItems.id })
+    .from(workPlanItems)
+    .where(
+      and(
+        eq(workPlanItems.workspaceId, workspaceId),
+        eq(workPlanItems.userId, ctx.userId),
+        eq(workPlanItems.day, calendarDaySchema.parse(input.day)),
+        eq(workPlanItems.sourceType, sourceType),
+        eq(workPlanItems.sourceId, input.sourceId),
+      ),
+    )
+    .limit(1);
+  if (!item) return null;
+  const [running] = await db
+    .select({ id: workSessions.id, startedAt: workSessions.startedAt, endedAt: workSessions.endedAt })
+    .from(workSessions)
+    .where(and(eq(workSessions.planItemId, item.id), isNull(workSessions.endedAt)))
+    .limit(1);
+  return running ? { itemId: item.id, session: toSessionView(running) } : null;
+}
+
+/** Copies yesterday's unfinished items into a day; unreadable sources are skipped, duplicates are no-ops. */
+export async function carryOver(
+  ctx: Ctx,
+  workspaceId: string,
+  input: { fromDay: string; toDay: string },
+): Promise<{ moved: number; skipped: number }> {
+  scope(ctx, workspaceId);
+  const fromDay = calendarDaySchema.parse(input.fromDay);
+  const toDay = calendarDaySchema.parse(input.toDay);
+  const rows = await db
+    .select({
+      sourceType: workPlanItems.sourceType,
+      sourceId: workPlanItems.sourceId,
+      note: workPlanItems.note,
+      hidden: workPlanItems.hiddenFromOthers,
+    })
+    .from(workPlanItems)
+    .where(
+      and(
+        eq(workPlanItems.workspaceId, workspaceId),
+        eq(workPlanItems.userId, ctx.userId),
+        eq(workPlanItems.day, fromDay),
+        eq(workPlanItems.status, "planned"),
+      ),
+    )
+    .orderBy(asc(workPlanItems.rank));
+  let moved = 0;
+  let skipped = 0;
+  for (const row of rows) {
+    try {
+      await addItem(ctx, workspaceId, {
+        day: toDay,
+        sourceType: row.sourceType,
+        sourceId: row.sourceId,
+        note: row.note ?? undefined,
+        hidden: row.hidden,
+      });
+      moved += 1;
+    } catch {
+      // The source was deleted or is no longer readable: leave it behind.
+      skipped += 1;
+    }
+  }
+  return { moved, skipped };
+}

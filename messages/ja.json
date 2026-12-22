@@ -157,7 +157,8 @@
     "commandKey": "⌘K",
     "ai": "AI",
     "baselines": "ベースライン",
-    "viewProfile": "プロフィールを見る"
+    "viewProfile": "プロフィールを見る",
+    "myDay": "マイデー"
   },
   "shell": {
     "newIssue": "新しい課題",
@@ -5184,5 +5185,86 @@
     "fromIssue": "{target}をフォローアップする",
     "fromPage": "{target}を読む",
     "fromComment": "{target}の{name}さんのコメントに返信する"
+  },
+  "myDay": {
+    "title": "マイデー",
+    "meta": "一日の予定を立て、タイマーを動かし、レポートを読む",
+    "previousDay": "前の日",
+    "nextDay": "次の日",
+    "pickDay": "日付を選ぶ",
+    "today": "今日",
+    "working": "更新中…",
+    "visibility": {
+      "title": "このワークスペースの全員に表示されます",
+      "body": "非表示にしない限り、マイデーに追加した内容は、制限されたプロジェクトやページのタイトルも含めて、このワークスペースの全員に見えます。招待された会議は自動で表示されます。",
+      "dismiss": "了解"
+    },
+    "carryover": {
+      "title": "昨日やり残した項目が {count} 件あります",
+      "body": "今日の予定に移しますか？",
+      "move": "今日に移す"
+    },
+    "empty": {
+      "title": "まだ予定がありません",
+      "body": "上の検索から課題・ページ・コメントを追加してください。"
+    },
+    "planAria": "その日の予定",
+    "unavailable": "閲覧できません",
+    "hidden": "非表示",
+    "hide": "他の人から隠す",
+    "show": "他の人に表示",
+    "start": "開始",
+    "end": "終了",
+    "running": "実行中",
+    "moveUp": "上へ",
+    "moveDown": "下へ",
+    "remove": "削除",
+    "flagged": "12時間超",
+    "notePlaceholder": "メモを追加…",
+    "editSession": "セッションを編集",
+    "sessionDialog": {
+      "title": "セッションを編集",
+      "description": "時刻を修正するか、セッションを削除します。",
+      "startedAt": "開始",
+      "endedAt": "終了",
+      "endedHint": "空欄のままなら実行中のままです。",
+      "invalid": "終了は開始より後にしてください。",
+      "save": "保存",
+      "delete": "削除"
+    },
+    "report": {
+      "title": "日次レポート",
+      "csv": "CSV",
+      "items": "項目の時間",
+      "meetings": "会議",
+      "span": "カバー時間",
+      "spanHint": "重なった作業は一度だけ数えます",
+      "meetingsTitle": "会議",
+      "noMeetings": "この日の会議はありません。",
+      "allDay": "終日",
+      "done": "完了"
+    },
+    "addLabel": "検索して追加",
+    "addPlaceholder": "課題・ページ・コメントを検索…",
+    "add": "追加",
+    "addHidden": "非表示で追加",
+    "noMatches": "一致する項目はありません。",
+    "searching": "検索中…",
+    "source": {
+      "issue": "課題",
+      "page": "ページ",
+      "comment": "コメント",
+      "page_comment": "ページコメント",
+      "meeting": "会議"
+    },
+    "addToMyDay": "マイデーに追加",
+    "startWorking": "作業を開始",
+    "endWorking": "作業を終了",
+    "startedToast": "タイマーを開始しました",
+    "endedToast": "タイマーを終了しました",
+    "addedToast": "マイデーに追加しました",
+    "openPlan": "マイデーを開く",
+    "saveFailed": "保存できませんでした。もう一度お試しください。",
+    "resultsAria": "検索結果"
   }
 }

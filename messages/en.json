@@ -157,7 +157,8 @@
     "reportViewSprintCommitment": "Sprint commitment",
     "reportViewEstimateAccuracy": "Estimate accuracy",
     "docs": "Docs",
-    "viewProfile": "View profile"
+    "viewProfile": "View profile",
+    "myDay": "My day"
   },
   "shell": {
     "newIssue": "New issue",
@@ -5184,5 +5185,86 @@
     "fromIssue": "Follow up on {target}",
     "fromPage": "Read {target}",
     "fromComment": "Reply to {name}'s comment on {target}"
+  },
+  "myDay": {
+    "title": "My day",
+    "meta": "Plan the day, run timers and read the report",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "pickDay": "Pick a day",
+    "today": "Today",
+    "working": "Updating…",
+    "visibility": {
+      "title": "Visible to everyone in this workspace",
+      "body": "Everyone in this workspace can see what you add to My day, including titles from restricted projects and pages, unless you hide an item. Your invited meetings appear automatically.",
+      "dismiss": "Got it"
+    },
+    "carryover": {
+      "title": "{count, plural, one {# item was} other {# items were}} left unfinished yesterday",
+      "body": "Move them into today's plan?",
+      "move": "Move to today"
+    },
+    "empty": {
+      "title": "Nothing planned yet",
+      "body": "Search for an issue, page or comment above to add it."
+    },
+    "planAria": "The day's plan",
+    "unavailable": "Unavailable",
+    "hidden": "Hidden",
+    "hide": "Hide from others",
+    "show": "Show to others",
+    "start": "Start",
+    "end": "End",
+    "running": "running",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "remove": "Remove",
+    "flagged": "over 12h",
+    "notePlaceholder": "Add a note…",
+    "editSession": "Edit session",
+    "sessionDialog": {
+      "title": "Edit session",
+      "description": "Correct the times or delete the session.",
+      "startedAt": "Started",
+      "endedAt": "Ended",
+      "endedHint": "Leave empty to keep it running.",
+      "invalid": "The end must be after the start.",
+      "save": "Save",
+      "delete": "Delete"
+    },
+    "report": {
+      "title": "Daily report",
+      "csv": "CSV",
+      "items": "Item time",
+      "meetings": "Meetings",
+      "span": "Covered",
+      "spanHint": "Overlapping work counted once",
+      "meetingsTitle": "Meetings",
+      "noMeetings": "No meetings this day.",
+      "allDay": "All day",
+      "done": "Done"
+    },
+    "addLabel": "Search to add",
+    "addPlaceholder": "Search issues, pages and comments…",
+    "add": "Add",
+    "addHidden": "Add hidden",
+    "noMatches": "No matches.",
+    "searching": "Searching…",
+    "source": {
+      "issue": "Issue",
+      "page": "Page",
+      "comment": "Comment",
+      "page_comment": "Page comment",
+      "meeting": "Meeting"
+    },
+    "addToMyDay": "Add to my day",
+    "startWorking": "Start working",
+    "endWorking": "End working",
+    "startedToast": "Timer started",
+    "endedToast": "Timer ended",
+    "addedToast": "Added to My day",
+    "openPlan": "Open My day",
+    "saveFailed": "Could not save. Try again.",
+    "resultsAria": "Search results"
   }
 }

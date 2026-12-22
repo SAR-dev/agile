@@ -1,0 +1,51 @@
+import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { MyDayClient } from "@/components/my-day/my-day-client";
+import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { dailyReport } from "@/lib/my-day/reports";
+import { todayFor } from "@/lib/my-day/service";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as workspaceService from "@/lib/workspaces/service";
+
+export const instant = false;
+
+/**
+ * My day: the daily work plan. `?day=YYYY-MM-DD` opens another day (the client
+ * keeps it in the URL); without it the person's today in their timezone.
+ */
+export default async function MyDayPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ ws: string }>;
+  searchParams: Promise<{ day?: string | string[] }>;
+}) {
+  const [{ ws }, { day }] = await Promise.all([params, searchParams]);
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
+  const today = await todayFor(ctx);
+  const selected = typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : today;
+  const [t, nav, report] = await Promise.all([
+    getTranslations("myDay"),
+    getTranslations("nav"),
+    dailyReport(ctx, workspace.id, { day: selected }),
+  ]);
+
+  return (
+    <>
+      <ShellBreadcrumb items={[workspace.name, nav("myDay")]} />
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+        <PageHeader title={t("title")} meta={t("meta")} />
+        <MyDayClient
+          key={`${workspace.id}:${report.userId}`}
+          workspaceId={workspace.id}
+          workspaceSlug={workspace.slug}
+          initial={report}
+          today={today}
+        />
+      </div>
+    </>
+  );
+}

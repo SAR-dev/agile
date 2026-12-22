@@ -3,6 +3,7 @@
 import {
   Archive,
   BadgeCheck,
+  CalendarClock,
   Copy,
   Download,
   History,
@@ -15,9 +16,11 @@ import {
   Minimize2,
   MoreHorizontal,
   Pencil,
+  Play,
   Printer,
   RotateCcw,
   ShieldOff,
+  Square,
   Star,
   UserRound,
 } from "lucide-react";
@@ -40,6 +43,7 @@ import {
   verifyPageAction,
 } from "@/app/actions/wiki-pages";
 import { WatchButton } from "@/components/issues/watch-button";
+import { MyDayMenuItems } from "@/components/my-day/my-day-menu-items";
 import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import {
   AlertDialog,
@@ -62,6 +66,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ClearVerificationDialog } from "@/components/wiki/clear-verification-dialog";
 import { RenamePageDialog } from "@/components/wiki/rename-page-dialog";
 import { cn } from "@/lib/utils";
 import type { PagePermissionView } from "@/lib/wiki/types";
@@ -418,6 +423,7 @@ export function PageActionsClient({
           <DropdownMenuItem disabled={adding} onSelect={() => void addToTodo("page", pageId)}>
             <ListTodo className="size-4" /> {tt("addToTodo")}
           </DropdownMenuItem>
+          <MyDayMenuItems workspaceId={workspaceId} sourceType="page" sourceId={pageId} />
           <DropdownMenuSeparator />
           {canEdit ? (
             <DropdownMenuItem onSelect={openMove}>
@@ -634,34 +640,7 @@ export function PageActionsClient({
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog
-        open={clearOpen}
-        onOpenChange={(open) => {
-          if (!open && actionBusy) return;
-          setClearOpen(open);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("clearVerificationTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("clearVerificationBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={actionBusy}>{t("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={actionBusy}
-              aria-busy={actionBusy || undefined}
-              onClick={(event) => {
-                event.preventDefault();
-                void clearVerification();
-              }}
-            >
-              {t("clearVerification")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ClearVerificationDialog open={clearOpen} onOpenChange={setClearOpen} busy={actionBusy} onConfirm={() => void clearVerification()} />
 
       <RenamePageDialog
         open={renameOpen}

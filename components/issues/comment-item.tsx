@@ -1,6 +1,6 @@
 "use client";
 
-import { FileImage, FileText, Link2, ListTodo, Pencil, Trash2 } from "lucide-react";
+import { CalendarClock, FileImage, FileText, Link2, ListTodo, Pencil, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -13,6 +13,7 @@ import { CHIP, ReactionChip, ReactionEmojiPicker } from "@/components/comments/c
 import { CommentReplyList } from "@/components/comments/comment-reply-list";
 import { CommentRow } from "@/components/comments/comment-row";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
+import { useMyDaySource } from "@/components/my-day/use-my-day-source";
 import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import { ProcessingStatus } from "@/components/uploads/processing-status";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
@@ -165,6 +166,8 @@ function CommentItem({
   const live = Boolean(workspaceId && issueKey);
   const tt = useTranslations("todos");
   const { addToTodo, adding } = useAddToTodo(workspaceId ?? "");
+  const myDay = useMyDaySource(workspaceId ?? "", "comment", comment.id);
+  const tm = useTranslations("myDay");
 
   const cancelEdit = () => {
     setEditOpen(false);
@@ -317,6 +320,13 @@ function CommentItem({
       icon: ListTodo,
       disabled: adding,
       onSelect: () => void addToTodo("comment", comment.id),
+    });
+    menu.push({
+      id: "my-day",
+      label: tm("addToMyDay"),
+      icon: CalendarClock,
+      disabled: myDay.busy,
+      onSelect: () => void myDay.addToMyDay(),
     });
   }
   if (canDelete) menu.push({ id: "delete", label: t("deleteComment"), icon: Trash2, onSelect: () => setConfirmOpen(true), danger: true });
