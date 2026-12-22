@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { type AnnouncementKind, announcementToneClass } from "@/components/system/announcement-tone";
@@ -17,6 +18,7 @@ const ARROW =
  */
 export function AnnouncementBanner() {
   const t = useTranslations("system");
+  const pathname = usePathname();
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [index, setIndex] = useState(0);
   const count = announcements.length;
@@ -24,16 +26,21 @@ export function AnnouncementBanner() {
 
   useEffect(() => {
     let active = true;
+    // Re-read on every navigation: signing out is a client-side move, and the
+    // root layout (with this strip) stays mounted, so a one-time fetch would
+    // keep the signed-in announcement visible on the sign-in pages.
     fetch("/api/announcements/active")
       .then((response) => response.json())
       .then((data: { announcements?: Announcement[] }) => {
-        if (active) setAnnouncements(data.announcements ?? []);
+        if (!active) return;
+        setAnnouncements(data.announcements ?? []);
+        setIndex(0);
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, []);
+  }, [pathname]);
 
   const ref = useRef<HTMLDivElement>(null);
 

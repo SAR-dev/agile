@@ -181,6 +181,16 @@ test("I9: announcements are signed-in only and respect deactivation and end time
       const appPage = await signedIn.newPage();
       await appPage.goto("/w/demo");
       await expect(appPage.getByRole("status").filter({ hasText: message })).toBeVisible();
+
+      // Signing out is a client-side move that keeps the root layout mounted:
+      // the strip must still disappear from the sign-in page.
+      await appPage
+        .getByRole("button", { name: /^Account: / })
+        .first()
+        .click();
+      await appPage.getByRole("menuitem", { name: "Log out" }).click();
+      await appPage.waitForURL(/\/login$/, { timeout: 15_000 });
+      await expect(appPage.getByRole("status").filter({ hasText: message })).toHaveCount(0);
     } finally {
       await signedIn.close();
     }
