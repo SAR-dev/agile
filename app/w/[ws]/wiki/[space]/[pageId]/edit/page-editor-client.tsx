@@ -105,6 +105,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
     baseVersionId: props.baseVersionId,
     editorRef,
     onDiscarded: () => setDiscardOpen(false),
+    onPublished: () => setPublishOpen(false),
   });
   const [publishOpen, setPublishOpen] = React.useState(false);
   // The conflict banner lives in the page, not in the dialog, so the confirm dialog

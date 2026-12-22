@@ -22,6 +22,8 @@ type UsePageDraftOptions = {
   editorRef: React.RefObject<Editor | null>;
   /** Called after a successful discard so the caller can close its dialog. */
   onDiscarded: () => void;
+  /** Called after a successful publish so the caller can close its dialog. */
+  onPublished: () => void;
 };
 
 /**
@@ -38,6 +40,7 @@ export function usePageDraft({
   baseVersionId,
   editorRef,
   onDiscarded,
+  onPublished,
 }: UsePageDraftOptions) {
   const router = useRouter();
   const t = useTranslations("wikiPage");
@@ -157,9 +160,13 @@ export function usePageDraft({
       setVersionMessage("");
       setConflict(false);
       toast.success(t("publishedVersion", { version: result.data.versionNumber }));
+      // Next keeps this page mounted (hidden) after leaving it, so "Edit" brings the
+      // same state back: the dialog and the pending flag have to be cleared here.
+      setPublishing(false);
+      onPublished();
       router.push(`${base}/${pageId}`);
     },
-    [base, workspaceId, spaceKey, pageId, title, versionMessage, baseVersionId, router, t, tc, terr, publishing, editorRef],
+    [base, workspaceId, spaceKey, pageId, title, versionMessage, baseVersionId, router, t, tc, terr, publishing, editorRef, onPublished],
   );
 
   const discardDraft = async () => {
