@@ -65,7 +65,7 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
   const [duration, setDuration] = useState<Duration>("none");
   const [ends, setEnds] = useState<DateTimeValue>(NO_END);
   const [endsError, setEndsError] = useState<"incomplete" | "past" | null>(null);
-  const live = announcements.find((row) => row.status === "live");
+  const live = announcements.filter((row) => row.status === "live");
   const kindLabel = (value: AnnouncementKind) =>
     value === "info"
       ? te("announcementKind.info")
@@ -81,16 +81,18 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
         <h2 id="live-heading" className="text-lg font-semibold">
           {t("liveNow")}
         </h2>
-        {live ? (
-          <div className={cn("flex flex-wrap items-center gap-3 rounded-lg px-4 py-3", announcementToneClass(live.kind))}>
-            <div className="min-w-0 flex-1 basis-60">
-              <p className="break-words">{live.message}</p>
-              <p className="text-xs">{live.endsAt ? t("until", { date: live.endsAt }) : t("noEndTime")}</p>
+        {live.length > 0 ? (
+          live.map((row) => (
+            <div key={row.id} className={cn("flex flex-wrap items-center gap-3 rounded-lg px-4 py-3", announcementToneClass(row.kind))}>
+              <div className="min-w-0 flex-1 basis-60">
+                <p className="break-words">{row.message}</p>
+                <p className="text-xs">{row.endsAt ? t("until", { date: row.endsAt }) : t("noEndTime")}</p>
+              </div>
+              <Button size="sm" variant="secondary" disabled={pending} onClick={() => toggle(row, false)}>
+                {t("takeDown")}
+              </Button>
             </div>
-            <Button size="sm" variant="secondary" disabled={pending} onClick={() => toggle(live, false)}>
-              {t("takeDown")}
-            </Button>
-          </div>
+          ))
         ) : (
           <p className="rounded-lg border border-border bg-card p-3 text-muted-foreground">{t("nothingLive")}</p>
         )}
@@ -231,7 +233,6 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
             </div>
           </div>
           <p className="text-xs text-muted-foreground">{t("announcementNote")}</p>
-          {live ? <p className="text-xs text-muted-foreground">{t("replacesLive")}</p> : null}
           <Button type="submit" className="mt-1 w-full" disabled={pending || !trimmed}>
             {t("publishAnnouncement")}
           </Button>

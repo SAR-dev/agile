@@ -583,7 +583,10 @@
         "moveCard": "持ち上げたカードを移動",
         "cancelDrag": "ドラッグをキャンセル"
       }
-    }
+    },
+    "previousAnnouncement": "前のお知らせ",
+    "nextAnnouncement": "次のお知らせ",
+    "announcementPosition": "{current} / {total}"
   },
   "errors": {
     "todos": {
@@ -1273,7 +1276,6 @@
   },
   "admin": {
     "publishAnnouncement": "お知らせを公開",
-    "replacesLive": "公開すると、表示中のバナーと置き換わります。",
     "previewEmpty": "ここにメッセージが表示されます。",
     "durationCustom": "日時を指定",
     "durationWeek": "1週間",
@@ -1420,7 +1422,7 @@
     "announcementPlaceholder": "本日 22:00 UTC にメンテナンスを予定",
     "style": "スタイル",
     "preview": "プレビュー",
-    "announcementNote": "無効化するまで、サインイン中のすべてのユーザーに表示されます。表示されるお知らせは1件だけです。",
+    "announcementNote": "取り下げるまで、サインインしているすべてのユーザーに表示されます。複数を公開中の場合、ユーザーは矢印で切り替えられます（新しい順、最大10件）。",
     "history": "履歴",
     "noAnnouncements": "お知らせはまだありません。上で公開するとアプリの上部に表示されます。",
     "message": "内容",

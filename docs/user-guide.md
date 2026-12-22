@@ -588,7 +588,8 @@ there. There they can deactivate/reactivate users, revoke sessions, reset 2FA
 (which disables it so the user re-enrolls), archive/restore workspaces, set
 attachment quotas, publish banner messages and set per-context image policies (whether uploaded images are compressed or resized on the server for issues, comments, wiki pages and project icons — off by default, so uploads are stored exactly as sent unless an admin turns a policy on) and per-context upload limits (max file size and max files per issue, comment or wiki page; project icons have their own size limit, up to 5 MB). Announcements are `info`,
 `warning` or `maintenance`, are a single line of text, can have an end time (a preset length, or a date from the calendar and a 24-hour time, in your local time), appear only to signed-in
-users and cannot be dismissed.
+users and cannot be dismissed. When several are live, arrows in the banner switch
+between them, newest first.
 
 Admin roles and 2FA are server-only: `cli.js promote-admin`,
 `cli.js demote-admin` and `cli.js setup-admin-2fa --email <address> [--reset true]`.

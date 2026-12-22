@@ -2,6 +2,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { listAdminAnnouncements } from "@/lib/admin/service";
+import { MAX_LIVE_ANNOUNCEMENTS } from "@/lib/announcements";
 import { formatDateTime } from "@/lib/format/date";
 import { now } from "@/lib/time";
 import { requireAdminPage } from "../_guard";
@@ -15,8 +16,13 @@ export default async function AdminAnnouncementsPage() {
   const rows = await listAdminAnnouncements(ctx);
   const at = now();
   const ended = (row: (typeof rows)[number]) => row.endsAt !== null && row.endsAt <= at;
-  // Same rule as /api/announcements/active: the newest active, started, unexpired row is the one shown.
-  const liveId = rows.find((row) => row.active && row.startsAt <= at && !ended(row))?.id;
+  // Same rule as /api/announcements/active: the newest active, started, unexpired rows are the ones shown.
+  const liveIds = new Set(
+    rows
+      .filter((row) => row.active && row.startsAt <= at && !ended(row))
+      .slice(0, MAX_LIVE_ANNOUNCEMENTS)
+      .map((row) => row.id),
+  );
 
   return (
     <>
@@ -28,7 +34,7 @@ export default async function AdminAnnouncementsPage() {
             id: row.id,
             message: row.message,
             kind: row.kind,
-            status: ended(row) ? "ended" : !row.active ? "off" : row.id === liveId ? "live" : "waiting",
+            status: ended(row) ? "ended" : !row.active ? "off" : liveIds.has(row.id) ? "live" : "waiting",
             createdAt: formatDateTime(row.createdAt.toISOString(), locale),
             endsAt: row.endsAt ? formatDateTime(row.endsAt.toISOString(), locale) : null,
           }))}
