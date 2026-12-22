@@ -16,6 +16,8 @@ type PageEditorPaneProps = {
   /** Space and ancestors, as above the title in the published view. */
   breadcrumb: PageCrumb[];
   initialContentJson: Record<string, unknown> | null;
+  /** True while the draft has unsaved changes, so the editor stops following the stored copy. */
+  contentSyncPaused?: boolean;
   editorRef: EditorRef;
   editable: boolean;
   onChange: () => void;
@@ -43,6 +45,7 @@ export function PageEditorPane({
   pageId,
   breadcrumb,
   initialContentJson,
+  contentSyncPaused,
   editorRef,
   editable,
   onChange,
@@ -68,6 +71,7 @@ export function PageEditorPane({
   return (
     <PageEditor
       content={(initialContentJson ?? undefined) as EditorJson | undefined}
+      pauseContentSync={contentSyncPaused}
       onChange={onChange}
       onReady={(current: Editor) => {
         editorRef.current = current;
