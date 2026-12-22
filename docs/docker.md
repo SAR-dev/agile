@@ -125,7 +125,7 @@ $COMPOSE up -d app     # recreates the app container with the new setting
 
 With `DEMO_MODE=1`:
 
-- The login page shows three buttons above the email form. A yellow **Demo mode** badge is visible on the login page, the code page, the workspace picker and the top bar of the app.
+- The login page shows three buttons above the email form. A yellow **Demo mode** strip is visible at the top of the login page and the code page only.
 - Picking a role fills in its email. **Continue** requests the code as usual; for the three demo accounts the response also carries the code, and the code page fills it in. Press **Sign in**. The normal email form still works for every other account.
 
 | Button         | Account               | Lands on |

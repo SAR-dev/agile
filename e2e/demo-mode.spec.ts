@@ -14,9 +14,9 @@ const BADGE = '[data-slot="demo-badge"]';
 /** React can briefly keep a hidden copy of the streamed page in the DOM; assert the one people see. */
 const visibleBadge = (page: import("playwright/test").Page) => page.locator(BADGE).filter({ visible: true });
 const ROLES = [
-  { button: /^System admin/, email: SEED_EMAILS.admin, home: /\/admin(\/|$)/, shell: true },
-  { button: /^Project admin/, email: SEED_EMAILS.owner, home: /\/w(\/|$)/, shell: false },
-  { button: /^Project member/, email: SEED_EMAILS.member, home: /\/w(\/|$)/, shell: false },
+  { button: /^System admin/, email: SEED_EMAILS.admin, home: /\/admin(\/|$)/ },
+  { button: /^Project admin/, email: SEED_EMAILS.owner, home: /\/w(\/|$)/ },
+  { button: /^Project member/, email: SEED_EMAILS.member, home: /\/w(\/|$)/ },
 ] as const;
 
 test.describe("demo mode on", () => {
@@ -46,21 +46,9 @@ test.describe("demo mode on", () => {
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
       await page.waitForURL(role.home, { timeout: 15_000 });
-      // One strip in the root layout covers every page: exactly one badge, and never inside the shell's top bar.
-      await expect(visibleBadge(page)).toHaveCount(1);
-      await expect(page.locator(`header ${BADGE}`)).toHaveCount(0);
-      if (!role.shell) {
-        // /w is the workspace picker (site navbar); the workspace itself is the app shell.
-        // The landing may already be inside the shell — and the rail links to /w/demo
-        // twice (workspace tile and Home) — so only the picker's own link is clicked.
-        const pickerLink = page.locator("main").locator('a[href="/w/demo"]');
-        if (await pickerLink.count()) {
-          await pickerLink.first().click();
-          await page.waitForURL(/\/w\/demo/);
-        }
-        await expect(visibleBadge(page)).toHaveCount(1);
-        await expect(page.locator(`header ${BADGE}`)).toHaveCount(0);
-      }
+      // The strip stays on the sign-in pages: nothing follows into the app. React can
+      // keep hidden copies of the streamed sign-in pages in the DOM, so assert what people see.
+      await expect(visibleBadge(page)).toHaveCount(0);
     });
   }
 

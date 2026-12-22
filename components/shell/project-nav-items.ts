@@ -116,7 +116,7 @@ export function projectSidebarItems({
       href: `${project}/settings`,
       icon: Settings,
       active: section === "project-settings",
-      footer: true,
+      separated: true,
     },
   ];
 }

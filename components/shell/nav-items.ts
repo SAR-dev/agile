@@ -89,8 +89,8 @@ export type SidebarItem = {
   badge?: number;
   /** Small attention dot instead of a count (unread mentions). */
   dot?: boolean;
-  /** Pinned to the bottom of the sidebar behind a divider (project sidebar: Project settings). */
-  footer?: boolean;
+  /** Draws a divider above this item, setting it apart from the group before (Project settings). */
+  separated?: boolean;
 };
 
 /** Sections that live under one project (they share the project sidebar and the Projects rail item). */

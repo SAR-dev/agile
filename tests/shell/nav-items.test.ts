@@ -241,7 +241,7 @@ describe("sidebarFor", () => {
       "insights", // baselines
       "none", // project settings
     ]);
-    expect(items.filter((item) => item.footer).map((item) => item.id)).toEqual(["project-settings"]);
+    expect(items.filter((item) => item.separated).map((item) => item.id)).toEqual(["project-settings"]);
     expect(items.at(-1)?.id).toBe("project-settings");
   });
 

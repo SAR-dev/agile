@@ -1,6 +1,5 @@
 "use client";
 
-import { LayoutGrid } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Fragment } from "react";
@@ -38,7 +37,7 @@ export function Rail({
   /** Accessible name of the tile; Home is its own rail item, so the tile is named after the workspace. */
   workspaceName: string;
   items: RailItem[];
-  /** Listed from 768px up, where their heading replaces the Projects item. */
+  /** Listed from 768px up, where their heading link replaces the Projects item. */
   projects?: RailProject[];
   /** Account menu, directly under the workspace tile; omitted in signed-out shells. */
   user?: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
@@ -59,7 +58,7 @@ export function Rail({
         "relative flex size-[34px] shrink-0 flex-col items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 md:h-[30px] md:w-full md:shrink-0 md:flex-row md:justify-start md:gap-2 md:rounded-md md:px-2.5 md:text-sm md:text-foreground md:hover:bg-accent [&_svg]:size-4 md:[&_svg]:stroke-2",
         item.active &&
           "bg-card text-primary shadow-sm md:bg-primary-subtle md:font-semibold md:text-primary-strong md:hover:bg-primary-subtle md:shadow-none",
-        // From 768px the "Projects" heading and its icon stand in for this item.
+        // From 768px the "Projects" heading link stands in for this item.
         item.id === "projects" && "md:hidden",
       )}
     >
@@ -76,22 +75,18 @@ export function Rail({
     const onAll = all.active && !projects.some((project) => project.active);
     return (
       <div key="rail-projects" className="hidden min-h-24 w-full shrink flex-col gap-0.5 md:flex">
-        <div className="flex shrink-0 items-center justify-between pt-3 pr-1 pl-2.5 text-xs text-muted-foreground">
-          <span aria-hidden="true">{t("projects")}</span>
-          <Link
-            href={all.href}
-            aria-label={t("allProjects")}
-            title={t("allProjects")}
-            aria-current={onAll ? "page" : undefined}
-            className={cn(
-              "flex size-6 items-center justify-center rounded-md transition-colors hover:bg-accent",
-              onAll && "bg-primary-subtle text-primary-strong hover:bg-primary-subtle",
-            )}
-          >
-            <NavProgress />
-            <LayoutGrid aria-hidden="true" className="size-4" />
-          </Link>
-        </div>
+        <Link
+          href={all.href}
+          title={t("allProjects")}
+          aria-current={onAll ? "page" : undefined}
+          className={cn(
+            "mt-1.5 flex h-[30px] shrink-0 items-center rounded-md px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+            onAll && "bg-primary-subtle font-semibold text-primary-strong hover:bg-primary-subtle hover:text-primary-strong",
+          )}
+        >
+          <NavProgress />
+          {t("projects")}
+        </Link>
         <ul aria-label={t("projects")} className="flex min-h-0 w-full flex-col gap-0.5 overflow-y-auto">
           {projects.map((project) => (
             <li key={project.projectId} className="w-full shrink-0">
