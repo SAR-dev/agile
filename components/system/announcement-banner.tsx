@@ -1,21 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
 import { type AnnouncementKind, announcementToneClass } from "@/components/system/announcement-tone";
 import { cn } from "@/lib/utils";
 
-type Announcement = { message: string; kind: AnnouncementKind };
+type Announcement = { id: string; message: string; kind: AnnouncementKind };
 
-/** Instance-wide strip; must not block or dismiss itself. */
+const ARROW =
+  "flex size-6 shrink-0 items-center justify-center rounded-md outline-none hover:bg-card/60 focus-visible:ring-2 focus-visible:ring-ring/40";
+
+/**
+ * Instance-wide strip; must not block or dismiss itself. It stays at the top of the window and publishes its
+ * height as `--banner-height`, which full-height and sticky layout below it subtracts.
+ */
 export function AnnouncementBanner() {
-  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
+  const t = useTranslations("system");
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [index, setIndex] = useState(0);
+  const count = announcements.length;
+  const announcement = announcements[index];
 
   useEffect(() => {
     let active = true;
     fetch("/api/announcements/active")
       .then((response) => response.json())
-      .then((data: { announcement?: Announcement | null }) => {
-        if (active) setAnnouncement(data.announcement ?? null);
+      .then((data: { announcements?: Announcement[] }) => {
+        if (active) setAnnouncements(data.announcements ?? []);
       })
       .catch(() => undefined);
     return () => {
@@ -23,10 +35,44 @@ export function AnnouncementBanner() {
     };
   }, []);
 
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!announcement || !element) return;
+    const root = document.documentElement;
+    // Measured, not fixed: a long message wraps, more so on a narrow window.
+    const observer = new ResizeObserver(() => root.style.setProperty("--banner-height", `${element.offsetHeight}px`));
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--banner-height");
+    };
+  }, [announcement]);
+
   if (!announcement) return null;
+  const step = (amount: number) => setIndex((current) => (current + amount + count) % count);
   return (
-    <div role="status" className={cn("px-4 py-2 text-center text-sm", announcementToneClass(announcement.kind))}>
-      {announcement.message}
+    // The outer box is opaque so page content does not show through a tinted tone while scrolling.
+    <div ref={ref} className="sticky top-0 z-40 bg-background">
+      <div className={cn("flex items-center gap-2 px-4 text-sm", announcementToneClass(announcement.kind), count > 1 ? "py-1.5" : "py-2")}>
+        {count > 1 ? (
+          <button type="button" aria-label={t("previousAnnouncement")} className={ARROW} onClick={() => step(-1)}>
+            <ChevronLeft aria-hidden="true" className="size-4" />
+          </button>
+        ) : null}
+        <div role="status" className="min-w-0 flex-1 text-center break-words">
+          {announcement.message}
+        </div>
+        {count > 1 ? (
+          <>
+            <span className="shrink-0 text-xs tabular-nums">{t("announcementPosition", { current: index + 1, total: count })}</span>
+            <button type="button" aria-label={t("nextAnnouncement")} className={ARROW} onClick={() => step(1)}>
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </button>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }

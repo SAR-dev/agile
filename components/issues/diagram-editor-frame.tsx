@@ -177,10 +177,10 @@ export function DiagramEditorFrame({ open, onOpenChange, initialXml, caption, di
       switch (msg.event) {
         case "init": {
           clearTimers();
-          if (initialXml) {
-            latestXmlRef.current = initialXml;
-            postToEditor(loadMessage(initialXml));
-          }
+          latestXmlRef.current = initialXml ?? null;
+          // The embed editor stays on its spinner until it gets load, so a new
+          // blank diagram sends it too (without xml).
+          postToEditor(loadMessage(initialXml));
           setPhaseBoth("ready");
           break;
         }

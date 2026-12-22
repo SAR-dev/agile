@@ -58,6 +58,8 @@ export type PageEditorProps = {
    * read the same object instead of testing callbacks one by one.
    */
   capabilities?: Partial<EditorCapabilities>;
+  /** Pauses following the stored document while the draft has unsaved changes. */
+  pauseContentSync?: boolean;
 };
 
 /**
@@ -86,6 +88,7 @@ export function PageEditor({
   aiLabel,
   className,
   capabilities,
+  pauseContentSync,
 }: PageEditorProps) {
   const te = useTranslations("editor");
   const resolved = resolveCapabilities({
@@ -189,6 +192,7 @@ export function PageEditor({
   const editor = useWikiEditor({
     editable,
     content,
+    pauseContentSync,
     placeholder,
     onChange,
     onReady,

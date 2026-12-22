@@ -145,6 +145,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
         pageId={pageId}
         breadcrumb={props.breadcrumb}
         initialContentJson={props.initialContentJson}
+        contentSyncPaused={saveState !== "saved"}
         editorRef={editorRef}
         editable={!discarding}
         onChange={markChanged}

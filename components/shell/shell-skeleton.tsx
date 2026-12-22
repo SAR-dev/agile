@@ -17,9 +17,9 @@ const SIDEBAR_ITEMS = ["a", "b", "c", "d", "e", "f"];
 export function ShellSkeleton({ rail = true }: { /** Admin has no rail. */ rail?: boolean }) {
   const t = useTranslations("common");
   return (
-    <div aria-busy="true" aria-live="polite" className="flex min-h-screen bg-background">
+    <div aria-busy="true" aria-live="polite" className="flex min-h-[calc(100dvh-var(--banner-height))] bg-background">
       <span className="sr-only">{t("loading")}</span>
-      <div className={rail ? "sticky top-0 h-dvh shrink-0 self-start" : "hidden"}>
+      <div className={rail ? "sticky top-[var(--banner-height)] h-[calc(100dvh-var(--banner-height))] shrink-0 self-start" : "hidden"}>
         <div
           aria-hidden="true"
           data-slot="shell-skeleton-rail"
@@ -34,7 +34,7 @@ export function ShellSkeleton({ rail = true }: { /** Admin has no rail. */ rail?
           <Skeleton className="size-[26px] rounded-full" />
         </div>
       </div>
-      <div className="sticky top-0 hidden h-dvh self-start md:flex">
+      <div className="sticky top-[var(--banner-height)] hidden h-[calc(100dvh-var(--banner-height))] self-start md:flex">
         <div
           aria-hidden="true"
           data-slot="shell-skeleton-sidebar"
@@ -50,7 +50,7 @@ export function ShellSkeleton({ rail = true }: { /** Admin has no rail. */ rail?
         <div
           aria-hidden="true"
           data-slot="shell-skeleton-topbar"
-          className="sticky top-0 z-30 flex h-11 shrink-0 items-center gap-2 border-b border-border bg-background px-3 md:gap-3 md:px-5"
+          className="sticky top-[var(--banner-height)] z-30 flex h-11 shrink-0 items-center gap-2 border-b border-border bg-background px-3 md:gap-3 md:px-5"
         >
           <Skeleton className="h-3 w-40" />
           <div className="flex-1" />

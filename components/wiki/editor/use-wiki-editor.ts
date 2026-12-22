@@ -45,6 +45,12 @@ export type UseWikiEditorOptions = {
    * `resolveCapabilities` + `featureEnabled` instead of testing callbacks.
    */
   capabilities?: Partial<EditorCapabilities>;
+  /**
+   * While there are unsaved local changes, do not follow the stored document:
+   * a re-render with an older draft would otherwise replace work the server
+   * cannot know about yet (an in-progress diagram, for one).
+   */
+  pauseContentSync?: boolean;
 };
 
 /**
@@ -63,6 +69,7 @@ export function useWikiEditor({
   onPasteUrl,
   extraExtensions,
   capabilities,
+  pauseContentSync,
 }: UseWikiEditorOptions): Editor | null {
   const te = useTranslations("editor");
   const onChangeRef = React.useRef(onChange);
@@ -167,8 +174,10 @@ export function useWikiEditor({
   const contentKey = typeof content === "string" ? content : stableStringify(pruneEditorJson(content ?? null));
   const contentRef = React.useRef(content);
   contentRef.current = content;
+  const pauseSyncRef = React.useRef(pauseContentSync);
+  pauseSyncRef.current = pauseContentSync;
   React.useEffect(() => {
-    if (!editor) return;
+    if (!editor || pauseSyncRef.current) return;
     if (stableStringify(pruneEditorJson(editor.getJSON())) === contentKey) return;
     editor.commands.setContent(contentRef.current ?? "", { emitUpdate: false });
   }, [editor, contentKey]);

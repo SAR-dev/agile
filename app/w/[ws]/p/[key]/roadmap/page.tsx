@@ -56,7 +56,7 @@ export default async function RoadmapPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("roadmap")]} />
-      <div className="flex h-[calc(100dvh-44px)] min-h-[480px] w-full flex-col gap-3 p-5">
+      <div className="flex h-[calc(100dvh-44px-var(--banner-height))] min-h-[480px] w-full flex-col gap-3 p-5">
         <PageHeader title={nav("roadmap")} meta={project.key} />
         <GanttTimeline
           workspaceId={workspace.id}

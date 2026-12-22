@@ -31,7 +31,7 @@ export function WikiPageFrame({ children, rail, fullWidth = false, className }: 
       <div data-slot="wiki-page-column" className={cn("min-w-0 flex-1", !fullWidth && "max-w-[760px]")}>
         {children}
       </div>
-      <aside className={cn("sticky top-6 hidden shrink-0 xl:block", WIKI_RAIL_WIDTH)}>{rail}</aside>
+      <aside className={cn("sticky top-[calc(1.5rem+var(--banner-height))] hidden shrink-0 xl:block", WIKI_RAIL_WIDTH)}>{rail}</aside>
     </div>
   );
 }

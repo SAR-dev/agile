@@ -21,7 +21,11 @@ export function Outline({ items, activeId, onSelect, variant = "default", classN
   const isSidebar = variant === "sidebar";
   if (items.length === 0) {
     return (
-      <div data-slot="outline" data-variant={variant} className={cn("flex min-w-0 flex-col gap-2", isSidebar && "sticky top-6", className)}>
+      <div
+        data-slot="outline"
+        data-variant={variant}
+        className={cn("flex min-w-0 flex-col gap-2", isSidebar && "sticky top-[calc(1.5rem+var(--banner-height))]", className)}
+      >
         <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
           <ListTree className="size-4" /> {t("onThisPage")}
         </p>
@@ -36,7 +40,8 @@ export function Outline({ items, activeId, onSelect, variant = "default", classN
       aria-label={t("onThisPage")}
       className={cn(
         "flex min-w-0 flex-col gap-2",
-        isSidebar && "sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-lg border border-border bg-card p-3",
+        isSidebar &&
+          "sticky top-[calc(1.5rem+var(--banner-height))] max-h-[calc(100dvh-3rem-var(--banner-height))] overflow-y-auto rounded-lg border border-border bg-card p-3",
         className,
       )}
     >

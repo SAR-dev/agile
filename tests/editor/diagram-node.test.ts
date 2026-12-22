@@ -87,6 +87,8 @@ describe("diagram protocol helpers", () => {
 
   it("builds load/save/export messages", () => {
     expect(loadMessage("<mxfile/>")).toEqual({ action: "load", xml: "<mxfile/>", autosave: 1 });
+    // A blank diagram still sends load: the embed editor waits on it.
+    expect(loadMessage()).toEqual({ action: "load", autosave: 1 });
     expect(saveMessage()).toEqual({ action: "save" });
     expect(exportMessage("svg")).toEqual({ action: "export", format: "svg" });
     expect(exportMessage("svg", "<mxfile/>")).toEqual({ action: "export", format: "svg", xml: "<mxfile/>" });
