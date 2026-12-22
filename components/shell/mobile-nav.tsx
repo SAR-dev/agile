@@ -16,7 +16,19 @@ import { cn } from "@/lib/utils";
  * and the panel lists the same grouped entries as the desktop sidebar (ungrouped Overview first,
  * then Work / Plan / Team / Insights, with Project settings after them below a divider).
  */
-export function MobileNav({ title, items, starred = [] }: { title: string; items: SidebarItem[]; starred?: SidebarItem[] }) {
+export function MobileNav({
+  title,
+  items,
+  starred = [],
+  footer,
+  header,
+}: {
+  title: string;
+  items: SidebarItem[];
+  starred?: SidebarItem[];
+  footer?: React.ReactNode;
+  header?: React.ReactNode;
+}) {
   const t = useTranslations("nav");
   const pathname = usePathname();
   const [open, setOpen] = React.useState(false);
@@ -99,6 +111,7 @@ export function MobileNav({ title, items, starred = [] }: { title: string; items
             aria-label={title}
             className="absolute inset-x-2 top-full z-30 mt-1 flex max-h-[75vh] flex-col gap-0.5 overflow-y-auto rounded-xl border border-border bg-sidebar p-2 shadow-lg"
           >
+            {header}
             {items.map((item, index) => {
               const group = item.group;
               const startsGroup = group !== undefined && group !== items[index - 1]?.group;
@@ -116,6 +129,7 @@ export function MobileNav({ title, items, starred = [] }: { title: string; items
                 {starred.map(link)}
               </>
             ) : null}
+            {footer ? <div className="mt-1 flex flex-col gap-0.5 border-t border-border pt-1">{footer}</div> : null}
           </nav>
         </>
       ) : null}

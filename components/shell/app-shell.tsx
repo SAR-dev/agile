@@ -23,6 +23,8 @@ export function Sidebar({
   items,
   starred,
   tree,
+  footer,
+  header,
 }: {
   /** Heading of the area; for a project it is the project name. */
   title: string;
@@ -33,6 +35,10 @@ export function Sidebar({
   starred?: SidebarItem[];
   /** Wiki spaces: the page tree. Drawn only in the 220px sidebar; below `xl` the content area opens it as a drawer. */
   tree?: React.ReactNode;
+  /** Pinned to the bottom; used where the sidebar is the only navigation column (admin). */
+  footer?: React.ReactNode;
+  /** Replaces the title heading (admin puts the workspace menu here). */
+  header?: React.ReactNode;
 }) {
   const t = useTranslations("nav");
   const tw = useTranslations("wiki");
@@ -75,7 +81,9 @@ export function Sidebar({
         style={{ "--sidebar-width": `${panel.width}px` } as React.CSSProperties}
         className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 xl:w-[var(--sidebar-width)] xl:items-stretch xl:px-2.5"
       >
-        {titleKey ? (
+        {header ? (
+          header
+        ) : titleKey ? (
           // Project header: static, same row metrics as the nav items below. Not a link, not a button.
           <div className="hidden h-[30px] items-center gap-2 px-2.5 pb-0.5 text-sm font-semibold xl:flex">
             {titleIcon ?? <span aria-hidden="true" className="size-4 shrink-0" />}
@@ -114,6 +122,9 @@ export function Sidebar({
             <div aria-hidden="true" className="my-1.5 w-6 border-t border-border xl:hidden" />
             {starred.map(link)}
           </>
+        ) : null}
+        {footer ? (
+          <div className="mt-auto flex w-full shrink-0 flex-col gap-0.5 border-t border-border pt-1.5 max-xl:items-center">{footer}</div>
         ) : null}
       </aside>
       <ResizeHandle label={t("resizeSidebar")} edge="right" panel={panel} className="absolute inset-y-0 -right-1 z-40 hidden xl:flex" />
@@ -204,7 +215,8 @@ export function AppShell({
   mobileNav,
   children,
 }: {
-  rail: React.ReactNode;
+  /** Omitted where the sidebar carries everything (admin). */
+  rail?: React.ReactNode;
   sidebar?: React.ReactNode;
   topbar: React.ReactNode;
   /** Phone-only section tabs shown under the top bar while the sidebar is hidden. */
@@ -220,7 +232,7 @@ export function AppShell({
       >
         {t("skipToContent")}
       </a>
-      <div className="sticky top-0 h-dvh shrink-0 self-start">{rail}</div>
+      {rail ? <div className="sticky top-0 h-dvh shrink-0 self-start">{rail}</div> : null}
       {sidebar ? <div className="sticky top-0 hidden h-dvh self-start md:flex">{sidebar}</div> : null}
       <div className="flex min-w-0 flex-1 flex-col">
         {topbar}

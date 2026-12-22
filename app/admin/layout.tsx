@@ -18,7 +18,7 @@ export const instant = false;
  */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <React.Suspense fallback={<ShellSkeleton />}>
+    <React.Suspense fallback={<ShellSkeleton rail={false} />}>
       <AdminShellLoader>{children}</AdminShellLoader>
     </React.Suspense>
   );

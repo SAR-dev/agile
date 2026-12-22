@@ -6,7 +6,7 @@ import { adminCreateAnnouncementAction, adminSetAnnouncementActiveAction } from 
 import { ANNOUNCEMENT_KIND_LABEL, type AnnouncementKind, announcementToneClass } from "@/components/system/announcement-tone";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -45,19 +45,24 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
           );
         }}
       >
-        <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
+        <div className="grid items-start gap-3 sm:grid-cols-[1fr_180px]">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="announcement-message" className="text-xs font-medium">
               {t("announcementMessage")}
             </Label>
-            <Input
+            <Textarea
               id="announcement-message"
+              rows={3}
+              aria-describedby="announcement-count"
               value={message}
               disabled={pending}
               maxLength={MAX_LENGTH}
               onChange={(event) => setMessage(event.target.value)}
               placeholder={t("announcementPlaceholder")}
             />
+            <p id="announcement-count" className="text-right text-xs text-muted-foreground tabular-nums">
+              {message.length}/{MAX_LENGTH}
+            </p>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="announcement-kind" className="text-xs font-medium">
