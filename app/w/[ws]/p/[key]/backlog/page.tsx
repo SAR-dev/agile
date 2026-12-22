@@ -66,6 +66,7 @@ function toView(issue: IssueSummary, sprintId: string | null, labels: { untitled
     epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     sprintId,
     rank: typeof r.rank === "string" ? r.rank : null,
+    updatedAt: issue.updatedAt,
     blocked: r.blocked === true || count(r.blockedBy ?? r.blockedByCount) > 0,
   };
 }

@@ -18,6 +18,8 @@ type SprintActionsProps = {
   sprints: SprintOption[];
   /** How many issues in the active sprint are not done yet. */
   incompleteCount?: number;
+  /** Disables starting and completing, e.g. while moves are unsaved. */
+  locked?: boolean;
 };
 
 /**
@@ -26,7 +28,7 @@ type SprintActionsProps = {
  * or a new one). Used by the board header and the backlog header so both offer the
  * same state.
  */
-export function SprintActions({ workspaceId, projectKey, sprints, incompleteCount = 0 }: SprintActionsProps) {
+export function SprintActions({ workspaceId, projectKey, sprints, incompleteCount = 0, locked = false }: SprintActionsProps) {
   const router = useRouter();
   const t = useTranslations("board");
   const terr = useTranslations("errors");
@@ -88,18 +90,20 @@ export function SprintActions({ workspaceId, projectKey, sprints, incompleteCoun
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {active ? (
-        <CompleteSprintDialog
-          sprintName={active.name}
-          incompleteCount={incompleteCount}
-          availableSprints={planned}
-          onComplete={(choice) => complete(choice)}
-        />
-      ) : planned.length > 0 ? (
-        <Button type="button" variant="secondary" disabled={busy} aria-busy={busy || undefined} onClick={() => void start()}>
-          {t("startSprintNamed", { name: planned[0].name })}
-        </Button>
-      ) : null}
+      <fieldset disabled={locked} className="contents">
+        {active ? (
+          <CompleteSprintDialog
+            sprintName={active.name}
+            incompleteCount={incompleteCount}
+            availableSprints={planned}
+            onComplete={(choice) => complete(choice)}
+          />
+        ) : planned.length > 0 ? (
+          <Button type="button" variant="secondary" disabled={busy} aria-busy={busy || undefined} onClick={() => void start()}>
+            {t("startSprintNamed", { name: planned[0].name })}
+          </Button>
+        ) : null}
+      </fieldset>
       <StartSprintDialog
         title={t("createSprint")}
         trigger={

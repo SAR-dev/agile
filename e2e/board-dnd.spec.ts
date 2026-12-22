@@ -61,7 +61,8 @@ test("F2: backlog drag reorders issues and survives reload", async ({ page }) =>
 
   const handle = page.getByRole("button", { name: `Drag ${key}` });
   await drag(page, handle, rows.first());
-  await expect(page.getByText(/Moved to backlog|Moved into sprint/).first()).toBeVisible();
+  await submit(page);
+  await expect(page.getByText("1 change saved")).toBeVisible({ timeout: 10_000 });
   await page.reload();
   await page.waitForLoadState("networkidle");
   const after = await page.locator('[data-slot="backlog-row"]').allTextContents();
@@ -181,14 +182,11 @@ test("F7: keyboard drag reorders a backlog row and persists", async ({ page }) =
   await grip.focus();
   await page.keyboard.press("Space");
   await page.waitForTimeout(350);
-  // Two presses: the first moves `over` onto the next row, the second settles
-  // the translated rect (32px rows under closestCorners need the extra step).
-  await page.keyboard.press("ArrowDown");
-  await page.waitForTimeout(400);
   await page.keyboard.press("ArrowDown");
   await page.waitForTimeout(400);
   await page.keyboard.press("Space");
-  await expect(page.getByText(/moved/i).first()).toBeVisible({ timeout: 10_000 });
+  await submit(page);
+  await expect(page.getByText("1 change saved")).toBeVisible({ timeout: 10_000 });
 
   await page.reload();
   await page.waitForLoadState("networkidle");

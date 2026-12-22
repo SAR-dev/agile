@@ -258,8 +258,12 @@ The app is available in English and Japanese.
   checkboxes at the start of their rows (or the box in the header to select the
   whole list); a bar appears where you can change their status or assignee in
   one step. If some issues cannot be updated, a message tells you how many.
-- **Backlog** shows collapsible sprint sections plus the backlog. Drag rows to
-  reorder or move them; fractional ranks keep the order stable.
+- **Backlog** shows collapsible sprint sections plus the backlog. Drag a row by
+  its handle to reorder it or move it between sections; **Move** does the same
+  for the selected rows. Moves are marked **Not saved** until you press
+  **Submit** (**Discard** or **Undo** drops them), and you are warned before
+  leaving with unsaved moves. Starting or completing a sprint is disabled until
+  then.
 - **Sprints**: owners and members can create, start and complete sprints.
   Starting a sprint sets its dates and goal; only one sprint per project can
   be active. Completion lists unfinished issues and moves them to the

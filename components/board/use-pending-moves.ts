@@ -6,18 +6,22 @@ import { updateIssueAction } from "@/app/actions/issues";
 import { moveCard, type PendingMove, type PendingMoves } from "@/lib/issues/pending-moves";
 import { setLeaveGuard } from "@/lib/navigation/leave-guard";
 
+/** What one held move writes; the board sends a status, the backlog a sprint. */
+export type MovePatch = { status?: string; sprintId?: string | null; rank?: string };
+
 export type SavedMove = { id: string; status: string; rank: string | null; updatedAt: string };
 
 type Card = { id: string; status: string; rank: string | null; updatedAt: string };
 
 type Options = {
   workspaceId: string;
+  toPatch: (move: PendingMove) => MovePatch;
   onSaved: (saved: SavedMove) => void;
   messages: { conflict: string; unexpected: string };
 };
 
-/** Holds board moves until they are submitted, and guards against losing them. */
-export function usePendingMoves({ workspaceId, onSaved, messages }: Options) {
+/** Holds drag moves until they are submitted, and guards against losing them. */
+export function usePendingMoves({ workspaceId, toPatch, onSaved, messages }: Options) {
   const router = useRouter();
   const pathname = usePathname();
   const [moves, setMoves] = useState<PendingMoves>(new Map());
@@ -64,8 +68,7 @@ export function usePendingMoves({ workspaceId, onSaved, messages }: Options) {
           const result = await updateIssueAction({
             workspaceId,
             key: entry.key,
-            status: entry.to.status,
-            ...(entry.to.rank ? { rank: entry.to.rank } : {}),
+            ...toPatch(entry),
             expectedUpdatedAt: entry.updatedAt,
           });
           if (result.ok) {
@@ -103,8 +106,8 @@ export function usePendingMoves({ workspaceId, onSaved, messages }: Options) {
       if (event.defaultPrevented || event.button !== 0) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = (event.target as Element | null)?.closest?.("a[href]");
-      // Board cards are links too, but a plain click opens the side panel.
-      if (!(link instanceof HTMLAnchorElement) || link.closest('[data-slot="issue-card"]')) return;
+      // Card and row titles are links too, but a plain click opens the side panel.
+      if (!(link instanceof HTMLAnchorElement) || link.closest('[data-slot="issue-card"], [data-slot="backlog-row-title"]')) return;
       if ((link.target && link.target !== "_self") || link.hasAttribute("download")) return;
       if (link.origin !== window.location.origin || !leaves(link.href)) return;
       event.preventDefault();

@@ -10,11 +10,23 @@ import * as React from "react";
 type LeaveGuard = (href: string, proceed: () => void) => boolean;
 
 let guard: LeaveGuard | null = null;
+const listeners = new Set<() => void>();
+const notify = () => {
+  for (const listener of listeners) listener();
+};
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
 
 export function setLeaveGuard(next: LeaveGuard): () => void {
   guard = next;
+  notify();
   return () => {
     if (guard === next) guard = null;
+    notify();
   };
 }
 
@@ -26,4 +38,13 @@ export function guardedNavigate(href: string, proceed: () => void): void {
 export function useGuardedNavigate() {
   const router = useRouter();
   return React.useCallback((href: string) => guardedNavigate(href, () => router.push(href)), [router]);
+}
+
+/** True while a page holds unsaved work, for controls outside that page's tree. */
+export function useHasUnsavedWork(): boolean {
+  return React.useSyncExternalStore(
+    subscribe,
+    () => guard !== null,
+    () => false,
+  );
 }

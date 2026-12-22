@@ -2939,8 +2939,6 @@
     "scrollRight": "Scroll board right",
     "saveViewTitle": "Save view",
     "cancel": "Cancel",
-    "bulkMoved": "{count, plural, one {# issue moved} other {# issues moved}}",
-    "bulkMoveFailed": "{count, plural, one {# issue could not be moved} other {# issues could not be moved}}",
     "viewName": "View name",
     "viewSaved": "View saved",
     "deleteViewTitle": "Delete this saved view?",
@@ -2963,8 +2961,6 @@
   },
   "backlog": {
     "meta": "{issues, plural, one {# unscheduled issue} other {# unscheduled issues}} · {points, plural, one {# point} other {# points}}",
-    "movedIntoSprint": "Moved into sprint",
-    "movedToBacklog": "Moved to backlog",
     "expand": "Expand {label}",
     "collapse": "Collapse {label}",
     "dropIssues": "Drop issues here",
@@ -2978,7 +2974,9 @@
     "anyLabel": "Any label",
     "anyType": "Any type",
     "myIssues": "My issues",
-    "blocked": "Blocked"
+    "blocked": "Blocked",
+    "leaveBody": "{count, plural, one {# change} other {# changes}} on the backlog will be lost.",
+    "stay": "Stay on backlog"
   },
   "epics": {
     "epicCount": "{count, plural, one {# epic} other {# epics}}",

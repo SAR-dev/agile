@@ -4,8 +4,8 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type Dispatch, type ReactNode, type SetStateAction, useState } from "react";
-import { BacklogRow } from "@/components/board/backlog-row";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
+import { BacklogRow, type BacklogRowProps } from "@/components/board/backlog-row";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { Button } from "@/components/ui/button";
 import { ResultCount } from "@/components/ui/result-count";
@@ -26,6 +26,11 @@ function SectionDropZone({ id, children }: { id: string; children: ReactNode }) 
 type Props = {
   id: string;
   header: ReactNode;
+  collapsed: boolean;
+  onToggle: () => void;
+  /** The row's held move, if it has one. */
+  pendingFor: (id: string) => BacklogRowProps["pending"];
+  dragDisabled: boolean;
   sectionIssues: IssueView[];
   /** Unfiltered issues, used for the honest "shown of total" count. */
   allIssues: IssueView[];
@@ -43,6 +48,10 @@ type Props = {
 export function BacklogSection({
   id,
   header,
+  collapsed: isCollapsed,
+  onToggle,
+  pendingFor,
+  dragDisabled,
   sectionIssues,
   allIssues,
   sectionTotals,
@@ -55,7 +64,6 @@ export function BacklogSection({
 }: Props) {
   const t = useTranslations("backlog");
   const tn = useTranslations("nav");
-  const [isCollapsed, setCollapsed] = useState(false);
   const Icon = isCollapsed ? ChevronRight : ChevronDown;
 
   const renderRows = (rows: IssueView[]) => (
@@ -76,6 +84,8 @@ export function BacklogSection({
           points={issue.points}
           assignee={issue.assignee}
           selected={selectedIds.includes(issue.id)}
+          pending={pendingFor(issue.id)}
+          dragDisabled={dragDisabled}
           onSelectChange={(checked) => setSelectedIds((prev) => (checked ? [...prev, issue.id] : prev.filter((id) => id !== issue.id)))}
           href={`/w/${workspaceSlug}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
           onOpen={(opener) => onOpenIssue(issue, opener)}
@@ -91,7 +101,7 @@ export function BacklogSection({
           type="button"
           aria-label={isCollapsed ? t("expand", { label: id }) : t("collapse", { label: id })}
           aria-expanded={!isCollapsed}
-          onClick={() => setCollapsed((prev) => !prev)}
+          onClick={onToggle}
           className="rounded-md p-0.5 text-muted-foreground hover:bg-accent"
         >
           <Icon className="size-4" />
