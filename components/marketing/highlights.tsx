@@ -16,9 +16,12 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
+import { ConditionBuilder } from "@/components/automations/condition-builder";
 import { UserAvatar } from "@/components/ui/avatar";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TransitionMatrix } from "@/components/ui/transition-matrix";
 import { cn } from "@/lib/utils";
 import { CommandBlock } from "./command-block";
 import { RICH } from "./highlight";
@@ -187,50 +190,85 @@ export function Meetings() {
   );
 }
 
-/** Done is refused while a blocker is open; a lead confirms an override and the history records it. */
+/**
+ * Workflow rules, one tab per rule type: enforced blocking (refused, then a lead
+ * override recorded in history), the status transition matrix, and condition rules.
+ */
 export function Guardrails() {
   const t = useTranslations("landing");
   const te = useTranslations("enums");
   const { ref, step } = useStory(3, 900);
   const done = step >= 3;
+  const statuses = ["todo", "in_progress", "done"];
+  const transitions = [
+    { from: "todo", to: "in_progress" },
+    { from: "in_progress", to: "done", requiredField: t("guardrails.matrix.requiredEstimate") },
+    { from: "done", to: "in_progress" },
+  ];
+  const conditions = [{ id: "c1", field: "status", operator: "equals" as const, value: "done" }];
+  const actions = [{ id: "a1", action: "notify", value: "lead" }];
+
   return (
     <Split id="guardrails" muted pointKeys={["transitions", "blocking", "override"]}>
-      <div ref={ref} aria-hidden="true" className={PANEL}>
-        <div className="flex items-center gap-2">
-          <TypeDot type="story" />
-          <IssueKey projectKey="DEMO" number={8} />
-          <span className="min-w-0 truncate text-xs">{t("sample.dragBacklog")}</span>
-          <span className="ml-auto">
-            <Lozenge tone={done ? "done" : "progress"}>{te(`issueStatus.${done ? "done" : "in_progress"}`)}</Lozenge>
-          </span>
-        </div>
-        <div className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs">
-          <span className="text-muted-foreground">{t("guardrails.demo.blockedBy")}</span>
-          <TypeDot type="task" />
-          <IssueKey projectKey="DEMO" number={12} />
-          <span className="ml-auto">
-            <Lozenge tone="todo">{te("issueStatus.todo")}</Lozenge>
-          </span>
-        </div>
-        <div
-          className={cn(
-            "flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-all duration-300",
-            step === 0 && "opacity-20",
-            done ? "bg-status-done-bg text-status-done-fg" : "bg-danger-subtle text-danger-strong",
-          )}
-        >
-          {done ? <History className="size-4 shrink-0" /> : <ShieldAlert className="size-4 shrink-0" />}
-          {t(done ? "guardrails.demo.recorded" : "guardrails.demo.refused")}
-        </div>
-        <span
-          className={cn(
-            "w-fit rounded-md border border-border px-2 py-1 text-xs font-medium transition-colors duration-300",
-            step < 2 && "opacity-20",
-            step === 2 && "border-primary bg-primary-subtle text-primary-strong",
-          )}
-        >
-          {t("guardrails.demo.override")}
-        </span>
+      <div className={PANEL}>
+        <Tabs defaultValue="blocked" className="flex flex-col gap-3">
+          <TabsList aria-label={t("guardrails.tabs.label")}>
+            <TabsTrigger value="blocked">{t("guardrails.tabs.blocked")}</TabsTrigger>
+            <TabsTrigger value="matrix">{t("guardrails.tabs.matrix")}</TabsTrigger>
+            <TabsTrigger value="conditions">{t("guardrails.tabs.conditions")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="blocked">
+            <div ref={ref} aria-hidden="true" className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <TypeDot type="story" />
+                <IssueKey projectKey="DEMO" number={8} />
+                <span className="min-w-0 truncate text-xs">{t("sample.dragBacklog")}</span>
+                <span className="ml-auto">
+                  <Lozenge tone={done ? "done" : "progress"}>{te(`issueStatus.${done ? "done" : "in_progress"}`)}</Lozenge>
+                </span>
+              </div>
+              <div className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs">
+                <span className="text-muted-foreground">{t("guardrails.demo.blockedBy")}</span>
+                <TypeDot type="task" />
+                <IssueKey projectKey="DEMO" number={12} />
+                <span className="ml-auto">
+                  <Lozenge tone="todo">{te("issueStatus.todo")}</Lozenge>
+                </span>
+              </div>
+              <div
+                className={cn(
+                  "flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-all duration-300",
+                  step === 0 && "opacity-20",
+                  done ? "bg-status-done-bg text-status-done-fg" : "bg-danger-subtle text-danger-strong",
+                )}
+              >
+                {done ? <History className="size-4 shrink-0" /> : <ShieldAlert className="size-4 shrink-0" />}
+                {t(done ? "guardrails.demo.recorded" : "guardrails.demo.refused")}
+              </div>
+              <span
+                className={cn(
+                  "w-fit rounded-md border border-border px-2 py-1 text-xs font-medium transition-colors duration-300",
+                  step < 2 && "opacity-20",
+                  step === 2 && "border-primary bg-primary-subtle text-primary-strong",
+                )}
+              >
+                {t("guardrails.demo.override")}
+              </span>
+            </div>
+          </TabsContent>
+          <TabsContent value="matrix">
+            <TransitionMatrix statuses={statuses} labelFor={(status) => te(`issueStatus.${status}`)} transitions={transitions} disabled />
+          </TabsContent>
+          <TabsContent value="conditions" className="flex flex-col gap-2">
+            <ConditionBuilder
+              conditions={conditions}
+              actions={actions}
+              fieldOptions={[{ value: "status", label: t("guardrails.conditions.field") }]}
+              actionOptions={[{ value: "notify", label: t("guardrails.conditions.action") }]}
+              valueOptions={{ status: statuses.map((status) => ({ value: status, label: te(`issueStatus.${status}`) })) }}
+            />
+          </TabsContent>
+        </Tabs>
       </div>
     </Split>
   );

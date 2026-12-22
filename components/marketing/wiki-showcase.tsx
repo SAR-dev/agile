@@ -1,26 +1,33 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { ConflictDemo, EditorToolsDemo, SpaceAccessDemo, TemplateDemo, VersionsDemo } from "@/app/showcase/demos/wiki-demos";
-import { IssueChip } from "@/components/issues/issue-chip";
+import { ConflictDemo, SpaceAccessDemo, VersionsDemo } from "@/app/showcase/demos/wiki-demos";
 import { DiagramsDemo } from "./diagrams-demo";
 import { FeatureTabs } from "./feature-tabs";
 import { RICH } from "./highlight";
 import { Container, SectionHeading } from "./sections";
 
-/** Issue chips as a page shows them: the status lozenge is the issue's current state. */
-function LiveChipsDemo() {
+/** A read-only page excerpt: real prose styles, a callout and the two diagram engines. */
+function WriteDemo() {
   const t = useTranslations("landing");
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <IssueChip projectKey="DEMO" number={1} title={t("demoIssues.login500")} category="todo" statusName="To do" />
-      <IssueChip projectKey="DEMO" number={2} title={t("demoIssues.boardOverflow")} category="doing" statusName="In progress" />
-      <IssueChip projectKey="DEMO" number={3} title={t("demoIssues.sprintCsv")} category="done" statusName="Done" />
+    <div className="wiki-prose flex max-w-none flex-col">
+      <h2>{t("wikiShowcase.writeDemo.heading")}</h2>
+      <p>{t.rich("wikiShowcase.writeDemo.intro", RICH)}</p>
+      <div data-panel="warning" className="wiki-panel">
+        <p>{t("wikiShowcase.writeDemo.panel")}</p>
+      </div>
+      <ol>
+        <li>{t("wikiShowcase.writeDemo.step1")}</li>
+        <li>{t("wikiShowcase.writeDemo.step2")}</li>
+        <li>{t("wikiShowcase.writeDemo.step3")}</li>
+      </ol>
+      <DiagramsDemo />
     </div>
   );
 }
 
-/** Wiki: one switcher over the real editor components, each demo mounted on first view. */
+/** Wiki: one switcher over the real editor components. */
 export function WikiShowcase() {
   const t = useTranslations("landing");
   return (
@@ -49,18 +56,7 @@ export function WikiShowcase() {
               id: "write",
               label: t("wikiShowcase.tabs.write.label"),
               benefit: t.rich("wikiShowcase.tabs.write.benefit", RICH),
-              demo: (
-                <div className="flex flex-col gap-3">
-                  <TemplateDemo />
-                  <EditorToolsDemo />
-                </div>
-              ),
-            },
-            {
-              id: "chips",
-              label: t("wikiShowcase.tabs.chips.label"),
-              benefit: t.rich("wikiShowcase.tabs.chips.benefit", RICH),
-              demo: <LiveChipsDemo />,
+              demo: <WriteDemo />,
             },
             {
               id: "diagrams",

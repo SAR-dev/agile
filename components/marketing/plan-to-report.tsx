@@ -130,6 +130,9 @@ function BaselinesDemo() {
     { kind: "added" as const, key: "DEMO-4", text: t("planToReport.baselineAdded") },
     { kind: "removed" as const, key: "DEMO-9", text: t("planToReport.baselineRemoved") },
     { kind: "changed" as const, key: "DEMO-2", text: t("planToReport.baselineChanged") },
+    { kind: "added" as const, key: "DEMO-6", text: t("planToReport.baselineAdded2") },
+    { kind: "removed" as const, key: "DEMO-7", text: t("planToReport.baselineRemoved2") },
+    { kind: "changed" as const, key: "DEMO-5", text: t("planToReport.baselineChanged2") },
   ];
   const tone = { added: "text-status-done-fg", removed: "text-destructive", changed: "text-status-progress-fg" } as const;
   const sign = { added: "+", removed: "−", changed: "~" } as const;
@@ -207,7 +210,7 @@ export function PlanToReport() {
           id: "board",
           label: t("planToReport.items.board.label"),
           benefit: t.rich("planToReport.items.board.benefit", RICH),
-          demo: <BoardDragDemo />,
+          demo: <BoardDragDemo showDone showCreate={false} />,
         },
         {
           id: "dashboard",
@@ -232,7 +235,7 @@ export function PlanToReport() {
           id: "roadmap",
           label: t("planToReport.items.roadmap.label"),
           benefit: t.rich("planToReport.items.roadmap.benefit", RICH),
-          demo: <GanttShowcase bare />,
+          demo: <GanttShowcase bare compact />,
         },
         {
           id: "epics",
@@ -280,7 +283,7 @@ export function PlanToReport() {
         <SectionHeading id="features-title" eyebrow={t("nav.features")} title={t("planToReport.heading")}>
           {t.rich("planToReport.intro", RICH)}
         </SectionHeading>
-        <FeatureTabs layoutId="plan-to-report" tabs={groups} />
+        <FeatureTabs layoutId="plan-to-report" tabs={groups} frameInert={false} />
       </Container>
     </section>
   );

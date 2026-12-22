@@ -37,6 +37,7 @@ import {
   type Zoom,
 } from "./gantt-model";
 import { Section } from "./section";
+import { StartDatePickerDemo } from "./start-date-picker-demo";
 
 const INITIAL_ROWS: GanttRow[] = [
   { id: "r1", label: "v1.4 release", key: "REL-1.4", start: 4, end: 44, progress: 35, deps: [] },
@@ -89,7 +90,7 @@ function GanttBarBody({ label, progress }: { label: string; progress: number }) 
 }
 
 /** Showcase Gantt set: timeline with draggable bars, dependency arrows, zoom and reschedule preview. */
-export function GanttShowcase({ bare = false }: { bare?: boolean } = {}) {
+export function GanttShowcase({ bare = false, compact = false }: { bare?: boolean; compact?: boolean } = {}) {
   const t = useTranslations("showcase");
   const locale = useLocale();
   const [rows, setRows] = React.useState<GanttRow[]>(INITIAL_ROWS);
@@ -370,8 +371,12 @@ export function GanttShowcase({ bare = false }: { bare?: boolean } = {}) {
           </div>
         )}
 
-        <GanttStateGallery />
-        <StartDatePickerDemo />
+        {compact ? null : (
+          <>
+            <GanttStateGallery />
+            <StartDatePickerDemo />
+          </>
+        )}
 
         <AlertDialog open={pending !== null} onOpenChange={(open) => !open && cancelMove()}>
           <AlertDialogContent>
@@ -466,34 +471,3 @@ function GanttStateGallery() {
 }
 
 /** Start date beside the shared due-date picker, validated as start ≤ due. */
-function StartDatePickerDemo() {
-  const t = useTranslations("showcase");
-  const locale = useLocale();
-  const [start, setStart] = React.useState("2026-01-12");
-  const [due, setDue] = React.useState("2026-01-30");
-  const invalid = startAfterDue(start, due);
-  return (
-    <div className="flex max-w-md flex-col gap-2 rounded-lg border border-border bg-card p-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <DueDatePicker
-          field="start"
-          value={start}
-          onValueChange={setStart}
-          ariaInvalid={invalid}
-          ariaDescribedBy={invalid ? "demo-start-date-error" : undefined}
-        />
-        <DueDatePicker
-          value={due}
-          onValueChange={setDue}
-          ariaInvalid={invalid}
-          ariaDescribedBy={invalid ? "demo-start-date-error" : undefined}
-        />
-      </div>
-      {invalid ? (
-        <p id="demo-start-date-error" role="alert" className="text-xs text-destructive">
-          {t("ganttStartAfterDue", { start: formatIsoDate(locale, start), due: formatIsoDate(locale, due) })}
-        </p>
-      ) : null}
-    </div>
-  );
-}

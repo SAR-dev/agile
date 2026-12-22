@@ -24,7 +24,8 @@ test("the marketing page shows how to run it locally, and offers Contact us", as
   const section = page.locator("#run-locally");
   await expect(section.getByRole("heading", { level: 2, name: "Run it on your own machine." })).toBeVisible();
   await expect(section).toContainText("bash scripts/quickstart.sh");
-  await expect(section).toContainText("http://localhost:11125");
+  // The follow-up "then open …" line is gone on purpose: the docs cover it.
+  await expect(section).not.toContainText("http://localhost:11125");
 
   // The copy button has a name, copies the command without the decorative prompt, and shows a copied state.
   await section.getByRole("button", { name: "Copy command" }).click();

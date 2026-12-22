@@ -2482,6 +2482,19 @@
         "refused": "Can't move to Done: a blocker is open",
         "override": "Lead override",
         "recorded": "Override recorded in history"
+      },
+      "tabs": {
+        "label": "Rule types",
+        "blocked": "Blocked move",
+        "matrix": "Transition matrix",
+        "conditions": "Conditions"
+      },
+      "matrix": {
+        "requiredEstimate": "needs estimate"
+      },
+      "conditions": {
+        "field": "Status",
+        "action": "Notify the lead"
       }
     },
     "demo": {
@@ -2567,6 +2580,14 @@
           "label": "Trust",
           "benefit": "See what is <mark>verified</mark> and who can edit."
         }
+      },
+      "writeDemo": {
+        "heading": "Checkout latency runbook",
+        "intro": "When p95 passes 800 ms, follow the steps below. The diagram shows <mark>where a request can stall</mark>.",
+        "panel": "Check the database pool before paging anyone.",
+        "step1": "Compare the deploy time with the first slow request.",
+        "step2": "Roll back the last deploy if the pool is healthy.",
+        "step3": "Post the summary in the incidents channel."
       }
     },
     "planToReport": {
@@ -2641,7 +2662,10 @@
       "baselineCaption": "DEMO v3 → v4 · 12 issues",
       "baselineAdded": "Sprint report export",
       "baselineRemoved": "Old duplicate login bug",
-      "baselineChanged": "Status: To do → In progress"
+      "baselineChanged": "Status: To do → In progress",
+      "baselineAdded2": "Two-factor setup guide",
+      "baselineRemoved2": "Duplicate sprint page",
+      "baselineChanged2": "Points: 2 → 5"
     },
     "architectureDiagram": {
       "ariaLabel": "Deployment architecture: browser to Caddy to the app, Postgres and file storage, plus the worker and mail server",

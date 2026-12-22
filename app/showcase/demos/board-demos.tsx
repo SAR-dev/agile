@@ -30,7 +30,7 @@ import type { StatusCategory } from "@/components/ui/lozenge";
  * marketing landing page (real components, local state, demo data only).
  */
 
-type DemoCard = SortableBoardCardProps & { column: "todo" | "in_progress" };
+type DemoCard = SortableBoardCardProps & { column: "todo" | "in_progress" | "done" };
 type BacklogItem = Omit<BacklogRowProps, "selected" | "onSelectChange" | "onOpen" | "className">;
 
 const makeCard = (id: string, number: number, title: string, column: DemoCard["column"], points: number): DemoCard => ({
@@ -90,10 +90,15 @@ const BACKLOG_ITEMS: BacklogItem[] = [
   },
 ];
 
-/** Two draggable board columns with inline create. */
-export function BoardDragDemo() {
+/**
+ * Draggable board columns with inline create. `showDone` adds the Done column
+ * (with one finished card) and `showCreate` can hide the inline create row.
+ */
+export function BoardDragDemo({ showDone = false, showCreate = true }: { showDone?: boolean; showCreate?: boolean } = {}) {
   const te = useTranslations("enums");
-  const [cards, setCards] = useState<DemoCard[]>(INITIAL_CARDS);
+  const [cards, setCards] = useState<DemoCard[]>(
+    showDone ? [...INITIAL_CARDS, makeCard("b4", 46, "Audit log filters", "done", 3)] : INITIAL_CARDS,
+  );
   const [activeId, setActiveId] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const activeCard = cards.find((card) => card.id === activeId) ?? null;
@@ -103,7 +108,7 @@ export function BoardDragDemo() {
     if (!over) return;
     const draggedId = String(active.id);
     const overId = String(over.id);
-    if (overId === "todo" || overId === "in_progress") {
+    if (overId === "todo" || overId === "in_progress" || overId === "done") {
       setCards((prev) => prev.map((card) => (card.id === draggedId ? { ...card, column: overId } : card)));
       return;
     }
@@ -138,11 +143,13 @@ export function BoardDragDemo() {
             />
           ))}
         </SortableContext>
-        <InlineCreateRow
-          onCreate={(title) =>
-            setCards((prev) => [...prev, { ...makeCard(`b${Date.now()}`, 60 + prev.length, title, column, 2), projectKey: "ENG" }])
-          }
-        />
+        {showCreate ? (
+          <InlineCreateRow
+            onCreate={(title) =>
+              setCards((prev) => [...prev, { ...makeCard(`b${Date.now()}`, 60 + prev.length, title, column, 2), projectKey: "ENG" }])
+            }
+          />
+        ) : null}
       </BoardColumn>
     );
   };
@@ -156,9 +163,10 @@ export function BoardDragDemo() {
       onDragCancel={() => setActiveId(null)}
       onDragEnd={endDrag}
     >
-      <div className="flex gap-4 overflow-x-auto">
+      <div className={showDone ? "flex gap-4 overflow-hidden" : "flex gap-4 overflow-x-auto"}>
         {renderColumn("todo", te("issueStatus.todo"), "todo")}
         {renderColumn("in_progress", te("issueStatus.in_progress"), "doing")}
+        {showDone ? renderColumn("done", te("issueStatus.done"), "done") : null}
       </div>
       <DragOverlay>
         {activeCard ? (

@@ -124,7 +124,6 @@ export function RunLocally({ demo, contact }: { demo: boolean; contact: string }
             copiedLabel={t("runLocally.copied")}
           />
         </div>
-        <p className="max-w-[720px] text-sm text-muted-foreground">{t("runLocally.next")}</p>
         <div className="flex flex-wrap items-center gap-3">
           {demo ? (
             <Button asChild>

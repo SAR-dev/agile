@@ -2482,6 +2482,19 @@
         "refused": "完了にできません：ブロッカーが未完了です",
         "override": "リードが上書き",
         "recorded": "上書きを履歴に記録しました"
+      },
+      "tabs": {
+        "label": "ルールの種類",
+        "blocked": "ブロックされた移動",
+        "matrix": "遷移マトリクス",
+        "conditions": "条件"
+      },
+      "matrix": {
+        "requiredEstimate": "見積もりが必要"
+      },
+      "conditions": {
+        "field": "ステータス",
+        "action": "リードに通知"
       }
     },
     "demo": {
@@ -2567,6 +2580,14 @@
           "label": "信頼",
           "benefit": "<mark>確認済み</mark>のページと編集権限が一目でわかります。"
         }
+      },
+      "writeDemo": {
+        "heading": "決済レイテンシの手順書",
+        "intro": "p95 が 800 ms を超えたら、次の手順に従います。図は<mark>リクエストが詰まりうる場所</mark>を示します。",
+        "panel": "誰かを呼び出す前にデータベースのプールを確認してください。",
+        "step1": "デプロイ時刻と最初の遅いリクエストを比べる。",
+        "step2": "プールが正常なら直近のデプロイを切り戻す。",
+        "step3": "障害対応チャンネルに概要を投稿する。"
       }
     },
     "planToReport": {
@@ -2641,7 +2662,10 @@
       "baselineCaption": "DEMO v3 → v4 · 12 件",
       "baselineAdded": "スプリントレポートのエクスポート",
       "baselineRemoved": "重複していたログインの不具合",
-      "baselineChanged": "ステータス: To do → In progress"
+      "baselineChanged": "ステータス: To do → In progress",
+      "baselineAdded2": "二要素認証の設定ガイド",
+      "baselineRemoved2": "重複したスプリントページ",
+      "baselineChanged2": "ポイント: 2 → 5"
     },
     "architectureDiagram": {
       "ariaLabel": "デプロイ構成: ブラウザから Caddy、アプリ、Postgres とファイルストレージ、ワーカーとメールサーバー",

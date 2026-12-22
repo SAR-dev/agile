@@ -25,6 +25,12 @@ type Props = {
   tabs: FeatureTab[];
   /** `underline` for the outer level, `pill` for the inner one. */
   variant?: "underline" | "pill";
+  /**
+   * Whether the demo frame is inert (read-only). False only for an outer level
+   * whose demos are themselves switchers: the nested switcher must stay usable,
+   * and the inner level still makes its own demos inert.
+   */
+  frameInert?: boolean;
   className?: string;
 };
 
@@ -36,7 +42,7 @@ type Props = {
  * visitor pays for the demos they open (the real components are not light).
  * With reduced motion everything switches instantly.
  */
-export function FeatureTabs({ layoutId, tabs, variant = "underline", className }: Props) {
+export function FeatureTabs({ layoutId, tabs, variant = "underline", frameInert = true, className }: Props) {
   const [active, setActive] = React.useState(tabs[0]?.id ?? "");
   const [visited, setVisited] = React.useState<ReadonlySet<string>>(() => new Set([tabs[0]?.id ?? ""]));
   const reduced = usePrefersReducedMotion();
@@ -114,7 +120,12 @@ export function FeatureTabs({ layoutId, tabs, variant = "underline", className }
                 transition={reduced ? { duration: 0 } : { duration: 0.25 }}
                 className="flex flex-col gap-3"
               >
-                <div className="overflow-x-auto rounded-lg border border-border bg-card p-4">{tab.demo}</div>
+                {/* Read-only by design: every demo is for looking, not for using.
+                    `inert` removes the whole demo from the tab order (and from
+                    pointer and keyboard interaction), and nothing in it can be selected. */}
+                <div inert={frameInert} className="overflow-hidden rounded-lg border border-border bg-card p-4 select-none">
+                  {tab.demo}
+                </div>
                 {tab.extra}
               </motion.div>
             ) : null}

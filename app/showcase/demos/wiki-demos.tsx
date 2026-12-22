@@ -24,8 +24,8 @@ const TEMPLATES: WikiTemplate[] = [
 ];
 
 const VERSIONS = [
-  { id: "v4", label: "Version 4", savedAt: "today, 10:42", author: "Rafi Sayed", summary: "Added the access section", current: true },
-  { id: "v3", label: "Version 3", savedAt: "yesterday, 16:08", author: "Ana Novak", summary: "Updated the API contract" },
+  { id: "v4", label: "Version 4", savedAt: "Today, 10:42", author: "Rafi Sayed", summary: "Added the access section", current: true },
+  { id: "v3", label: "Version 3", savedAt: "Yesterday, 16:08", author: "Ana Novak", summary: "Updated the API contract" },
   { id: "v2", label: "Version 2", savedAt: "Dec 2, 09:15", author: "Kenji Tanaka", summary: "Initial draft" },
 ];
 
