@@ -1,6 +1,6 @@
 "use client";
 
-import { Folder } from "lucide-react";
+import { Folder, ShieldCheck } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -24,6 +24,8 @@ import {
   spaceKeyFromPath,
 } from "@/components/shell/shell-nav";
 import { useStarredNav } from "@/components/shell/use-starred-nav";
+import { UserMenu } from "@/components/shell/user-menu";
+import { WorkspaceSwitcher } from "@/components/shell/workspace-switcher";
 import { PageTreeSkeleton } from "@/components/wiki/page-tree-skeleton";
 import { type HomeViewCounts, homeViewFromParam, reportViewFromParam } from "@/lib/nav/views";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
@@ -258,30 +260,42 @@ export function WorkspaceShell({
   // The workspace is already named by the rail tile, so the top bar starts at the project (or page).
   const trail = workspace.slug && breadcrumb[0] === workspace.name ? breadcrumb.slice(1) : breadcrumb;
 
+  // Admin has one navigation column: what its rail held moves to the foot of the sidebar.
+  const merged = section === "admin";
+  const switcher = (variant: "sidebar" | "panel") =>
+    merged ? (
+      <WorkspaceSwitcher
+        initials={workspace.initials}
+        name={workspace.name}
+        href="/admin"
+        variant={variant}
+        icon={<ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />}
+      />
+    ) : undefined;
+  const footer = (variant: "sidebar" | "panel") => (merged && signedIn ? <UserMenu user={user} variant={variant} /> : undefined);
+
   return (
     <ShellContext.Provider value={store}>
       <AppShell
         rail={
-          <Rail
-            workspaceId={workspace.id}
-            workspaceInitials={workspace.initials}
-            workspaceIconKey={workspace.iconKey}
-            workspaceName={workspace.name}
-            items={railItems(t, workspace, section, unread, signedIn)}
-            projects={
-              section === "admin"
-                ? []
-                : railProjects.map((project) => ({
-                    ...project,
-                    href: `/w/${workspace.slug}/p/${project.projectKey}/board`,
-                    active: project.projectKey === projectKey,
-                  }))
-            }
-            user={user}
-            signedIn={signedIn}
-            switchable={Boolean(workspace.slug) && section !== "admin"}
-            workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
-          />
+          merged ? null : (
+            <Rail
+              workspaceId={workspace.id}
+              workspaceInitials={workspace.initials}
+              workspaceIconKey={workspace.iconKey}
+              workspaceName={workspace.name}
+              items={railItems(t, workspace, section, unread, signedIn)}
+              projects={railProjects.map((project) => ({
+                ...project,
+                href: `/w/${workspace.slug}/p/${project.projectKey}/board`,
+                active: project.projectKey === projectKey,
+              }))}
+              user={user}
+              signedIn={signedIn}
+              switchable={Boolean(workspace.slug)}
+              workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
+            />
+          )
         }
         sidebar={
           sidebar ? (
@@ -292,10 +306,22 @@ export function WorkspaceShell({
               items={sidebar.items}
               starred={starredItems}
               tree={treeSlot}
+              footer={footer("sidebar")}
+              header={switcher("sidebar")}
             />
           ) : null
         }
-        mobileNav={sidebar ? <MobileNav title={sidebar.title} items={sidebar.items} starred={starredItems} /> : null}
+        mobileNav={
+          sidebar ? (
+            <MobileNav
+              title={sidebar.title}
+              items={sidebar.items}
+              starred={starredItems}
+              footer={footer("panel")}
+              header={switcher("panel")}
+            />
+          ) : null
+        }
         topbar={
           <Topbar
             breadcrumb={trail}

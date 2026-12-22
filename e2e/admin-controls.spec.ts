@@ -47,7 +47,8 @@ test("publishes an announcement shown in the app shell", async ({ page }) => {
   await page.goto("/admin/announcements");
   await page.getByLabel("Announcement message").fill(message);
   await page.getByRole("button", { name: "Publish" }).click();
-  await expect(page.getByText(message)).toBeVisible();
+  // The textarea keeps the message after publishing, so assert the saved row in history.
+  await expect(page.getByRole("table").getByText(message)).toBeVisible();
 
   await page.goto("/w/demo");
   await page.waitForLoadState("networkidle");

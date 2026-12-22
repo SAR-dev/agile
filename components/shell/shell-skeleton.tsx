@@ -14,12 +14,12 @@ const SIDEBAR_ITEMS = ["a", "b", "c", "d", "e", "f"];
  * It mirrors `AppShell` geometry (52px rail on phones and 180px from 768px, 52px/220px sidebar, 44px top bar) so the real
  * shell replaces it without the page jumping.
  */
-export function ShellSkeleton() {
+export function ShellSkeleton({ rail = true }: { /** Admin has no rail. */ rail?: boolean }) {
   const t = useTranslations("common");
   return (
     <div aria-busy="true" aria-live="polite" className="flex min-h-screen bg-background">
       <span className="sr-only">{t("loading")}</span>
-      <div className="sticky top-0 h-dvh shrink-0 self-start">
+      <div className={rail ? "sticky top-0 h-dvh shrink-0 self-start" : "hidden"}>
         <div
           aria-hidden="true"
           data-slot="shell-skeleton-rail"

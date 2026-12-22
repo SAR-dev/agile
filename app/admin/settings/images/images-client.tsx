@@ -5,7 +5,6 @@ import * as React from "react";
 import { toast } from "sonner";
 import { adminSetImageSettingsAction } from "@/app/actions/admin";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,6 +13,8 @@ import { formatBytes } from "@/lib/format/bytes";
 import { resolveUploadLimits, UPLOAD_CONTEXTS, type UploadContext } from "@/lib/images/context";
 import type { ContextImagePolicy, ImageProcessingSettings } from "@/lib/images/policy";
 import { useAdminAction } from "../../use-admin-action";
+import { FieldGroup, FieldHint } from "../field-layout";
+import { PolicyCheckField, PolicyNumberField } from "./image-policy-fields";
 
 type Contexts = Record<UploadContext, ContextImagePolicy>;
 
@@ -111,99 +112,56 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
     field: "quality" | "maxLongEdge" | "thumbnailWidth" | "thumbnailQuality",
     label: string,
     disabled = false,
-  ) => {
-    const error = fieldErrors[`contexts.${context}.${field}`];
-    const inputId = `img-${context}-${field}`;
-    return (
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={inputId} className="text-xs font-medium">
-          {label}
-        </Label>
-        <Input
-          id={inputId}
-          type="number"
-          disabled={disabled || pending}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${inputId}-error` : undefined}
-          value={contexts[context][field] ?? 0}
-          onChange={(event) => patch(context, { [field]: numberValue(event.target.value) })}
-        />
-        {error ? (
-          <p id={`${inputId}-error`} role="alert" className="text-xs text-destructive">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    );
-  };
+    hint?: string,
+  ) => (
+    <PolicyNumberField
+      id={`img-${context}-${field}`}
+      label={label}
+      value={contexts[context][field] ?? 0}
+      disabled={disabled || pending}
+      error={fieldErrors[`contexts.${context}.${field}`]}
+      hint={hint}
+      onRawChange={(raw) => patch(context, { [field]: numberValue(raw) })}
+    />
+  );
 
   // Upload-limit fields: always active (they apply regardless of the image
   // processing preset), stored on the same per-context policy.
-  const limitError = (context: UploadContext, field: string) => {
-    const error = fieldErrors[`contexts.${context}.${field}`];
-    const inputId = `img-${context}-${field}`;
-    return error ? (
-      <p id={`${inputId}-error`} role="alert" className="text-xs text-destructive">
-        {error}
-      </p>
-    ) : null;
-  };
-
   const uploadSizeField = (
     context: UploadContext,
     field: "maxFileSizeBytes" | "maxImageBytes" | "maxVideoBytes" | "maxAudioBytes",
     label: string,
   ) => {
-    const policy = contexts[context];
-    const limits = resolveUploadLimits(context, policy);
-    const inputId = `img-${context}-${field}`;
-    const error = fieldErrors[`contexts.${context}.${field}`];
+    const limits = resolveUploadLimits(context, contexts[context]);
     return (
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={inputId} className="text-xs font-medium">
-          {label}
-        </Label>
-        <Input
-          id={inputId}
-          type="number"
-          step="0.25"
-          min="0"
-          disabled={pending}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${inputId}-error` : undefined}
-          value={Math.round((limits[field] / (1024 * 1024)) * 100) / 100}
-          onChange={(event) => {
-            const mb = Number.parseFloat(event.target.value);
-            patch(context, { [field]: Number.isFinite(mb) ? Math.round(mb * 1024 * 1024) : 0 });
-          }}
-        />
-        {limitError(context, field)}
-      </div>
+      <PolicyNumberField
+        id={`img-${context}-${field}`}
+        label={label}
+        step="0.25"
+        min="0"
+        disabled={pending}
+        error={fieldErrors[`contexts.${context}.${field}`]}
+        value={Math.round((limits[field] / (1024 * 1024)) * 100) / 100}
+        onRawChange={(raw) => {
+          const mb = Number.parseFloat(raw);
+          patch(context, { [field]: Number.isFinite(mb) ? Math.round(mb * 1024 * 1024) : 0 });
+        }}
+      />
     );
   };
 
   const uploadCountField = (context: UploadContext) => {
-    const policy = contexts[context];
-    const limits = resolveUploadLimits(context, policy);
-    const inputId = `img-${context}-maxFiles`;
-    const error = fieldErrors[`contexts.${context}.maxFiles`];
+    const limits = resolveUploadLimits(context, contexts[context]);
     return (
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={inputId} className="text-xs font-medium">
-          {t("maxFilesPerTarget")}
-        </Label>
-        <Input
-          id={inputId}
-          type="number"
-          min="0"
-          disabled={pending}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${inputId}-error` : undefined}
-          value={limits.maxFiles}
-          onChange={(event) => patch(context, { maxFiles: numberValue(event.target.value) })}
-        />
-        {limitError(context, "maxFiles")}
-      </div>
+      <PolicyNumberField
+        id={`img-${context}-maxFiles`}
+        label={t("maxFilesPerTarget")}
+        min="0"
+        disabled={pending}
+        error={fieldErrors[`contexts.${context}.maxFiles`]}
+        value={limits.maxFiles}
+        onRawChange={(raw) => patch(context, { maxFiles: numberValue(raw) })}
+      />
     );
   };
 
@@ -213,17 +171,13 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
     label: string,
     disabled = false,
   ) => (
-    <div className="flex items-center gap-2">
-      <Checkbox
-        id={`img-${context}-${field}`}
-        checked={contexts[context][field]}
-        disabled={disabled || pending}
-        onCheckedChange={(checked) => patch(context, { [field]: checked === true })}
-      />
-      <Label htmlFor={`img-${context}-${field}`} className="text-xs font-medium">
-        {label}
-      </Label>
-    </div>
+    <PolicyCheckField
+      id={`img-${context}-${field}`}
+      label={label}
+      checked={contexts[context][field]}
+      disabled={disabled || pending}
+      onCheckedChange={(checked) => patch(context, { [field]: checked })}
+    />
   );
 
   return (
@@ -279,7 +233,7 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <FieldGroup title={t("groupProcessing")}>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor={`img-${context}-runAt`} className="text-xs font-medium">
                     {t("runAt")}
@@ -330,6 +284,8 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                     </SelectContent>
                   </Select>
                 </div>
+              </FieldGroup>
+              <FieldGroup title={t("groupOutput")}>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor={`img-${context}-format`} className="text-xs font-medium">
                     {t("imageFormat")}
@@ -375,8 +331,8 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                     </SelectContent>
                   </Select>
                 </div>
-                {numberField(context, "quality", t("quality"), !isCustom)}
-                {numberField(context, "maxLongEdge", t("maxLongEdge"), !isCustom)}
+                {numberField(context, "quality", t("quality"), !isCustom, t("hintRange100"))}
+                {numberField(context, "maxLongEdge", t("maxLongEdge"), !isCustom, t("hintZeroNoLimit"))}
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor={`img-${context}-minSizeKb`} className="text-xs font-medium">
                     {t("minSizeKb")}
@@ -385,15 +341,18 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                     id={`img-${context}-minSizeKb`}
                     type="number"
                     disabled={!isCustom || pending}
+                    aria-describedby={`img-${context}-minSizeKb-hint`}
                     value={Math.round(policy.minSizeBytes / 1024)}
                     onChange={(event) => patch(context, { minSizeBytes: numberValue(event.target.value) * 1024 })}
                   />
+                  <FieldHint id={`img-${context}-minSizeKb-hint`}>{t("hintZeroNeverSkip")}</FieldHint>
                 </div>
-                {numberField(context, "thumbnailWidth", t("thumbnailWidth"))}
-                {numberField(context, "thumbnailQuality", t("thumbnailQuality"))}
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              </FieldGroup>
+              <FieldGroup title={t("groupThumbnails")}>
+                {numberField(context, "thumbnailWidth", t("thumbnailWidth"), false, t("hintZeroNoThumbs"))}
+                {numberField(context, "thumbnailQuality", t("thumbnailQuality"), false, t("hintRange100"))}
+              </FieldGroup>
+              <FieldGroup title={t("groupLimits")}>
                 {context === "project_icon" ? (
                   uploadSizeField(context, "maxFileSizeBytes", t("maxFileSizeMb"))
                 ) : (
@@ -405,13 +364,14 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                     {uploadCountField(context)}
                   </>
                 )}
-              </div>
-
-              <div className="flex flex-wrap gap-x-6 gap-y-2">
-                {checkField(context, "stripMetadata", t("stripMetadata"), !isCustom)}
-                {checkField(context, "keepIfSmaller", t("keepIfSmaller"), !isCustom)}
-                {checkField(context, "replaceOriginal", t("replaceOriginal"), !isCustom)}
-              </div>
+              </FieldGroup>
+              <FieldGroup title={t("groupOptions")}>
+                <div className="flex flex-col gap-2 sm:col-span-full">
+                  {checkField(context, "stripMetadata", t("stripMetadata"), !isCustom)}
+                  {checkField(context, "keepIfSmaller", t("keepIfSmaller"), !isCustom)}
+                  {checkField(context, "replaceOriginal", t("replaceOriginal"), !isCustom)}
+                </div>
+              </FieldGroup>
             </section>
           );
         })}

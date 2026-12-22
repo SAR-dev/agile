@@ -580,7 +580,9 @@ while workspace settings stay owner-only.
 
 A **system admin** runs the instance from eight `/admin` sections — Overview,
 Users, Workspaces, Activity, Health, Audit, Announcements and Image processing — and can create new workspaces
-with an owner invite. Under "Your workspaces" they see only workspaces they
+with an owner invite. Overview lists what needs attention (service failures,
+failed jobs, stale API tokens, dormant accounts) above the main totals, service
+status and recent admin actions. Under "Your workspaces" they see only workspaces they
 actually belong to, with the same member or owner rights as anyone else
 there. There they can deactivate/reactivate users, revoke sessions, reset 2FA
 (which disables it so the user re-enrolls), archive/restore workspaces, set

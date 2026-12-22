@@ -16,6 +16,7 @@ import {
   videoPresetSchema,
 } from "@/lib/videos/context";
 import { useAdminAction } from "../../use-admin-action";
+import { FieldGroup, FieldHint } from "../field-layout";
 
 type Contexts = Record<VideoContext, ContextVideoPolicy>;
 
@@ -39,7 +40,7 @@ export function AdminVideoSettingsClient({ initial }: { initial: VideoProcessing
     context === "issue" ? t("contextIssue") : context === "comment" ? t("contextComment") : t("contextWiki");
 
   /** `kb` fields are stored in bytes but edited in kilobytes. */
-  const numberField = (context: VideoContext, field: keyof ContextVideoPolicy, label: string, min = 0, kb = false) => {
+  const numberField = (context: VideoContext, field: keyof ContextVideoPolicy, label: string, min = 0, kb = false, hint?: string) => {
     const policy = contexts[context];
     const stored = policy[field];
     const value = kb ? Math.round(Number(stored ?? 0) / 1024) : Number(stored ?? 0);
@@ -56,9 +57,11 @@ export function AdminVideoSettingsClient({ initial }: { initial: VideoProcessing
           min={min}
           disabled={pending || policy.runAt === "off"}
           aria-invalid={error ? true : undefined}
+          aria-describedby={hint ? `${inputId}-hint` : undefined}
           value={value}
           onChange={(event) => patch(context, { [field]: numberValue(event.target.value) * (kb ? 1024 : 1) })}
         />
+        <FieldHint id={`${inputId}-hint`}>{hint}</FieldHint>
         {error ? (
           <p role="alert" className="text-xs text-destructive">
             {error}
@@ -113,12 +116,13 @@ export function AdminVideoSettingsClient({ initial }: { initial: VideoProcessing
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {numberField(context, "maxWidth", t("maxWidthPx"))}
-              {numberField(context, "maxHeight", t("maxHeightPx"))}
-              {numberField(context, "crf", t("videoQualityCrf"), 16)}
-              {numberField(context, "audioBitrateKbps", t("audioBitrateKbps"))}
-              {numberField(context, "minSizeBytes", t("minSizeKb"), 0, true)}
+            <FieldGroup title={t("groupSize")}>
+              {numberField(context, "maxWidth", t("maxWidthPx"), 0, false, t("hintZeroNoLimit"))}
+              {numberField(context, "maxHeight", t("maxHeightPx"), 0, false, t("hintZeroNoLimit"))}
+              {numberField(context, "minSizeBytes", t("minSizeKb"), 0, true, t("hintZeroNeverSkip"))}
+            </FieldGroup>
+            <FieldGroup title={t("groupOutput")}>
+              {numberField(context, "crf", t("videoQualityCrf"), 16, false, t("hintLowerBetter"))}
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={`video-${context}-preset`} className="text-xs font-medium">
                   {t("encoderPreset")}
@@ -143,19 +147,19 @@ export function AdminVideoSettingsClient({ initial }: { initial: VideoProcessing
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id={`video-${context}-keepIfSmaller`}
-                checked={policy.keepIfSmaller}
-                disabled={pending || policy.runAt === "off"}
-                onCheckedChange={(checked) => patch(context, { keepIfSmaller: checked === true })}
-              />
-              <Label htmlFor={`video-${context}-keepIfSmaller`} className="text-xs font-normal">
-                {t("keepIfSmaller")}
-              </Label>
-            </div>
+              {numberField(context, "audioBitrateKbps", t("audioBitrateKbps"), 0, false, t("hintZeroNoAudio"))}
+              <div className="flex items-center gap-2 sm:col-span-full">
+                <Checkbox
+                  id={`video-${context}-keepIfSmaller`}
+                  checked={policy.keepIfSmaller}
+                  disabled={pending || policy.runAt === "off"}
+                  onCheckedChange={(checked) => patch(context, { keepIfSmaller: checked === true })}
+                />
+                <Label htmlFor={`video-${context}-keepIfSmaller`} className="text-xs font-normal">
+                  {t("keepIfSmaller")}
+                </Label>
+              </div>
+            </FieldGroup>
           </section>
         );
       })}
