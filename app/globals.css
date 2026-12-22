@@ -171,9 +171,11 @@
   --radius-lg: var(--radius);
   --radius-xl: 12px;
 
-  /* IBM Plex has no Japanese glyphs, so the CJK system stack follows it. No
-     Japanese web font is bundled: a full one is megabytes and the app self-hosts fonts. */
-  --font-sans: "IBM Plex Sans", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", Meiryo, system-ui, sans-serif;
+  /* IBM Plex Sans has no Japanese glyphs, so IBM Plex Sans JP follows it. It is self-hosted and split by
+     unicode-range, so a browser downloads only the slices a page uses. The system CJK stack is the fallback. */
+  --font-sans:
+    "IBM Plex Sans", "IBM Plex Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", Meiryo, system-ui,
+    sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
   /* Type scale (html stays 16px so spacing utilities are true px: h-8 = 32px).
