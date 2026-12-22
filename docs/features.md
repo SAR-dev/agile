@@ -264,7 +264,11 @@ history, see the GitHub releases.
   counts, attachment bytes, background-job counts by name and state.
 - **Audit log** — every privileged admin action (filterable), newest first.
 - **Announcements** — publish/activate/deactivate instance-wide banner
-  messages (info/warning/maintenance, optional end time).
+  messages (info/warning/maintenance) from a composer with a live preview,
+  a hint per style and a "show until" duration (1 hour, 1 day, 1 week, a
+  custom local time, or until taken down); a "Live now" panel shows the
+  current banner with one-click take-down, and history rows carry their
+  status (live, waiting, off, ended).
 - **Image processing** — per-context policies (issues, comments, wiki,
   project icons) for server-side compression/resizing of uploads, off by
   default, with a no-store test panel; changes are audit-logged. Upload size
@@ -289,13 +293,20 @@ history, see the GitHub releases.
   video…" until it is replaced, or a note that the original was kept. Quota is
   charged at the original size until then. Deployments without a worker
   (`JOB_DISPATCH=sweep`) keep originals, including their container metadata.
+- **Virus scanning** — optional ClamAV scanning (INSTREAM over TCP) of
+  uploads, with fail-closed and timeout policy set by admins on their own
+  settings page that also shows the current scan status; the scanner host
+  and the master kill-switch are deployment environment only, so the admin
+  plane can never aim the scanner at another endpoint.
 - **Two-plane model** — the system role alone grants no workspace access;
   tenant access always comes from real membership.
 
 ## Platform and experience
 
 - **English and Japanese** — full interface and email localization (service errors are translated where they carry a catalog key; others fall back to English);
-  user-written content is never translated.
+  user-written content is never translated. Japanese text renders in the
+  self-hosted IBM Plex Sans JP (split by unicode-range, so only the slices a
+  page uses are downloaded), with the system CJK stack as fallback.
 - **Installable app (PWA)** — manifest + service worker for install on
   desktop/mobile; online-only by design (no page/API caching of workspace data).
 - **Keyboard-first** — command palette (`⌘K`), quick-create (`C`), and
@@ -307,6 +318,10 @@ history, see the GitHub releases.
 - **Public pages** — marketing landing page at `/` (the same page in dev and
   Docker builds), `/docs/docker` deployment guide,
   `/showcase`; signed-out visitors never see a signup path.
+- **Social previews** — pages carry Open Graph and Twitter card metadata,
+  and `/opengraph-image` renders a 1200×630 preview card from the runtime
+  branding (app name, tagline, primary colour, host), so a rebranded
+  instance shares the right card.
 - **Self-hosted deployment** — one Docker Compose stack (Caddy terminates
   TLS as the only public entry point; Postgres, RustFS object storage,
   Mailpit for local dev); the published image carries the deployment bundle
