@@ -35,7 +35,7 @@ import { Label } from "@/components/ui/label";
 import { ResultCount } from "@/components/ui/result-count";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { matchesClientFilters } from "@/lib/issues/filter-model";
-import { dropIndex, type Placement, placementAt, projectCards } from "@/lib/issues/pending-moves";
+import { applySaved, dropIndex, type Placement, placementAt, projectCards } from "@/lib/issues/pending-moves";
 import { type BoardViewState, boardViewParams, parseBoardViewParams } from "@/lib/issues/saved-view-params";
 import { toSearchParams } from "@/lib/search-params";
 import { formatIssueKey } from "@/lib/utils";
@@ -90,7 +90,7 @@ export function BoardContent({
   const pending = usePendingMoves({
     workspaceId,
     toPatch: ({ to }) => ({ status: to.status, ...(to.rank ? { rank: to.rank } : {}) }),
-    onSaved: ({ id, ...saved }) => setItems((prev) => prev.map((issue) => (issue.id === id ? { ...issue, ...saved } : issue))),
+    onSaved: ({ id, ...saved }) => setItems((prev) => applySaved(prev, id, saved)),
     messages: { conflict: t("pendingConflict"), unexpected: terr("unexpected") },
   });
   /** Column the dragged card is hovering, so a gap opens there before the drop. */

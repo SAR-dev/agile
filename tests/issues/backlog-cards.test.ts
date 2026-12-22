@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sectionOf, sprintOf, toCard } from "@/lib/issues/backlog-cards";
-import { dropIndex, moveCard, type PendingMoves, projectCards } from "@/lib/issues/pending-moves";
+import { applySaved, dropIndex, moveCard, type PendingMoves, projectCards } from "@/lib/issues/pending-moves";
 import { rankBetween } from "@/lib/rank";
 
 const r1 = rankBetween(null, null);
@@ -40,5 +40,16 @@ describe("backlog moves", () => {
     for (const [index, id] of ["a", "c"].entries()) moves = moveCard(cards, moves, id, `K-${id}`, "s1", index);
     expect(ids(moves, "s1")).toEqual(["a", "c"]);
     expect(ids(moves)).toEqual(["b"]);
+  });
+
+  it("keeps a saved row in its new place before the server list arrives", () => {
+    const moves = drop(new Map(), "a", "b");
+    const to = moves.get("a")?.to;
+    const saved = applySaved(cards, "a", { rank: to?.rank ?? null });
+    expect(saved.map((card) => card.id)).toEqual(["b", "a", "c"]);
+  });
+
+  it("sorts unranked rows first, as the server does", () => {
+    expect(applySaved(cards, "c", { rank: null }).map((card) => card.id)).toEqual(["c", "a", "b"]);
   });
 });
