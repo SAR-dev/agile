@@ -134,7 +134,10 @@ describe("client message slices cover the components that ships them", () => {
   it("app segments (workspace/account/admin + shared components)", async () => {
     const dirs = ["app/w", "app/account", "app/admin", "components"];
     const missing = (await missingNamespaces(dirs, [...APP_NAMESPACES, ...BASE_NAMESPACES])).filter(
-      (entry) => !entry.startsWith("components/marketing/"),
+      // Marketing and showcase content renders only on public pages, whose
+      // slices are checked by their own tests below (showcase ships its
+      // namespaces through the showcase and marketing pages, never the app).
+      (entry) => !entry.startsWith("components/marketing/") && !entry.startsWith("app/showcase/"),
     );
     expect(missing).toEqual([]);
   });

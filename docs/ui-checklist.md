@@ -20,10 +20,13 @@ The sections follow the order you would normally review the app: language, publi
 
 | Done | Surface                                       | Notes                                                                                                 |
 | ---- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| [ ]  | Hero and board sketch                         | Signed-out visitor sees the overview; decorative sketch is `aria-hidden`                              |
-| [ ]  | Feature/shortcut/self-hosting/access sections | Anchors scroll within the page; no signup CTA anywhere                                                |
+| [ ]  | Hero and board carousel                       | Signed-out visitor sees the overview; decorative screens are `aria-hidden`; the carousel has a pause button |
+| [ ]  | Wiki switcher                                 | Six tabs (Publish safely, History, Write, Live chips, Diagrams, Trust); the indicator slides, the demo fades/slides 12px, the frame animates height; arrow keys work; a demo mounts only when first shown; the tab row scrolls sideways at 390px; English and Japanese |
+| [ ]  | Plan-to-report switcher                       | Four stages (Plan, Deliver, Schedule, Report) × three demos each; the pill switcher sits inside the underline one; same animation, keyboard, lazy-mount and phone rules; each tab shows its benefit line with `<mark>` highlights |
+| [ ]  | Self-hosting and architecture diagram         | The path switcher lights one path at a time (Open a page, Upload a file, Send email), a dot travels along it, the caption follows the path; phones get the stacked list; anchors scroll within the page; no signup CTA anywhere |
 | [ ]  | Sign-in CTA                                   | Only `Sign in` (`/login`); signed-in visitors are redirected to `/w`                                  |
-| [ ]  | Run it locally                                | Copy button has a name and a visible copied state; link opens `/docs/docker` signed out; no `mailto:` |
+| [ ]  | Run it locally                                | Copy button has a name and a visible copied state; link opens `/docs/docker` signed out; Contact us is the only `mailto:` |
+| [ ]  | Reduced motion                                | With "reduce motion" on, the switchers swap instantly with no slide or height animation               |
 
 ## Board, list and shell
 

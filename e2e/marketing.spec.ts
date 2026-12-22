@@ -7,7 +7,7 @@ test("a signed-out visitor sees the marketing page and can only sign in", async 
   await page.goto("/");
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Issues, sprints and a wiki");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Jira and Confluence in one app");
 
   // No public signup: the one account call to action is Sign in, never signup.
   await expect(page.getByRole("link", { name: /sign up|create account|get started|register/i })).toHaveCount(0);
@@ -15,14 +15,11 @@ test("a signed-out visitor sees the marketing page and can only sign in", async 
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("the marketing page shows how to run it locally, with no email-for-access path", async ({ page, context }) => {
+test("the marketing page shows how to run it locally, and offers Contact us", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
 
-  // Nobody has to ask a person for access: no mailto link and no personal address anywhere on the page.
-  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
-  await expect(page.getByText(/@gmail\.com/)).toHaveCount(0);
-  await expect(page.getByText(/invitation only\. ask/i)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Contact us" }).first()).toHaveAttribute("href", /^mailto:/);
 
   const section = page.locator("#run-locally");
   await expect(section.getByRole("heading", { level: 2, name: "Run it on your own machine." })).toBeVisible();
@@ -118,4 +115,48 @@ test("the workspace menu links back to the workspace home and the top bar does n
   await page.getByRole("button", { name: /^Workspace menu:/ }).click();
   await page.getByRole("menuitem", { name: /Demo/i }).first().click();
   await expect(page).toHaveURL(/\/w\/demo(\/|$)/);
+});
+
+test("the feature switchers work by keyboard, lazily, in both languages, on a phone and with reduced motion", async ({ page, context }) => {
+  // Reduced motion on: the switcher must still swap the demo instantly.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+
+  const wiki = page.locator("#wiki");
+  const tabs = wiki.getByRole("tab");
+  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+  // Demos mount on first view only: the history demo is not in the DOM yet.
+  await expect(wiki.getByText("Version 4")).toHaveCount(0);
+
+  // Keyboard: focus the selected tab, move with the arrow key.
+  await tabs.first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(tabs.nth(1)).toBeFocused();
+  // The newly shown demo mounted and shows the version list.
+  await expect(wiki.getByText("Version 4").first()).toBeVisible();
+
+  // Japanese: same switcher, translated labels, and it still switches.
+  await context.addCookies([{ name: "NEXT_LOCALE", value: "ja", url: "http://localhost:4000" }]);
+  await page.reload();
+  const jaWiki = page.locator("#wiki");
+  await expect(jaWiki.getByRole("heading", { level: 2 })).toContainText("互いの変更を上書きせずに");
+  const jaTabs = jaWiki.getByRole("tab");
+  await jaTabs.first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(jaTabs.nth(1)).toHaveAttribute("aria-selected", "true");
+
+  // Phone width: nothing sticks out sideways.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+
+  // The second level (the pill switcher inside Plan to report) also switches.
+  const features = page.locator("#features");
+  const triage = features.getByRole("tab", { name: /トリアージ|Triage/ });
+  await expect(triage).toHaveAttribute("aria-selected", "true");
+  const backlog = features.getByRole("tab", { name: /バックログ|Backlog/ });
+  await backlog.click();
+  await expect(backlog).toHaveAttribute("aria-selected", "true");
 });

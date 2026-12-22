@@ -1,4 +1,3 @@
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { BrandLink } from "@/components/shell/site-navbar";
@@ -6,22 +5,15 @@ import { BrandLogo } from "@/components/system/branding";
 import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
-import { BoardPreview } from "./hero-board";
+import { Carousel } from "./carousel";
 import { RICH } from "./highlight";
-import { Ai, Brand, Guardrails, Meetings, Migrate, Security, Wiki } from "./highlights";
+import { Guardrails, Migrate, Security, Uploads } from "./highlights";
 import { PauseButton } from "./motion";
-import { Container, Features, Glance, Plan, Platform, RunLocally, SelfHosting } from "./sections";
+import { PlanToReport } from "./plan-to-report";
+import { Container, Glance, RunLocally, SelfHosting } from "./sections";
+import { WikiShowcase } from "./wiki-showcase";
 
-// The keyboard demo pulls in motion/react; load it lazily so the landing
-// page's initial bundle stays lean.
-const Keyboard = dynamic(() => import("./keyboard").then((mod) => mod.Keyboard), {
-  loading: () => <div aria-hidden="true" className="h-40" />,
-});
-
-// The try-the-editor demo pulls in TipTap; load it lazily like the keyboard demo.
-const TryEditor = dynamic(() => import("./try-editor").then((mod) => mod.TryEditor), {
-  loading: () => <div aria-hidden="true" className="h-[480px]" />,
-});
+const CONTACT = "mailto:sayedarrafi.bd@gmail.com";
 
 function SiteHeader() {
   const t = useTranslations("landing");
@@ -31,30 +23,11 @@ function SiteHeader() {
       <Container className="flex h-14 items-center justify-between gap-4">
         <BrandLink />
         <nav aria-label={t("nav.label")} className="hidden items-center gap-1 lg:flex">
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#features">{t("nav.features")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#wiki">{t("nav.wiki")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#ai">{t("nav.ai")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#security">{t("nav.security")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#self-hosting">{t("nav.selfHosting")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#brand">{t("nav.brand")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#run-locally">{t("nav.runLocally")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/showcase">{t("nav.showcase")}</Link>
-          </Button>
+          {(["wiki", "features", "self-hosting"] as const).map((id) => (
+            <Button key={id} asChild variant="ghost" size="sm">
+              <Link href={`#${id}`}>{t(`nav.${id === "self-hosting" ? "selfHosting" : id}`)}</Link>
+            </Button>
+          ))}
         </nav>
         <div className="flex items-center gap-2">
           <LanguageSwitcher />
@@ -67,36 +40,36 @@ function SiteHeader() {
   );
 }
 
-function Hero() {
+/** On a demo instance (DEMO_MODE) the first action is signing in; otherwise it is contacting us. */
+function Hero({ demo }: { demo: boolean }) {
   const t = useTranslations("landing");
   return (
-    <section aria-labelledby="hero-title" className="border-b border-border">
+    <section aria-labelledby="hero-title" className="border-b border-border bg-linear-to-b from-primary-subtle to-background">
       <Container className="flex flex-col gap-10 py-12 md:py-20">
-        <div className="flex max-w-[720px] flex-col gap-5">
-          <Lozenge tone="neutral" className="self-start">
-            {t("hero.badge")}
-          </Lozenge>
-          <h1 id="hero-title" className="text-[32px] leading-[1.15] font-semibold tracking-tight md:text-[48px]">
+        <div className="mx-auto flex max-w-[820px] flex-col items-center gap-5 text-center">
+          <Lozenge tone="neutral">{t("hero.badge")}</Lozenge>
+          <h1 id="hero-title" className="text-[34px] leading-[1.12] font-semibold tracking-tight text-balance md:text-[56px]">
             {t("hero.title")}
           </h1>
-          <p className="text-lg text-muted-foreground md:text-xl">{t.rich("hero.description", RICH)}</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button asChild>
-              <Link href="#run-locally">{t("hero.primaryCta")}</Link>
+          <p className="max-w-[640px] text-lg text-pretty text-muted-foreground md:text-xl">{t.rich("hero.description", RICH)}</p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {demo ? (
+              <Button asChild>
+                <Link href="/login">{t("demo.cta")}</Link>
+              </Button>
+            ) : null}
+            <Button asChild variant={demo ? "secondary" : "default"}>
+              <a href={CONTACT}>{t("hero.contact")}</a>
             </Button>
             <Button asChild variant="secondary">
-              <Link href="#features">{t("hero.secondaryCta")}</Link>
+              <Link href="#run-locally">{t("hero.runIt")}</Link>
             </Button>
-            <Link
-              href="/showcase"
-              className="rounded-md text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              {t("nav.showcase")} →
-            </Link>
           </div>
-          <p className="text-xs text-muted-foreground">{t("hero.inviteNote")}</p>
+          {demo ? <p className="text-sm text-muted-foreground">{t("demo.note")}</p> : null}
         </div>
-        <BoardPreview />
+        <div className="mx-auto w-full max-w-[920px]">
+          <Carousel />
+        </div>
       </Container>
     </section>
   );
@@ -120,12 +93,6 @@ function SiteFooter() {
             {t("footer.docs")}
           </Link>
           <Link
-            href="/showcase"
-            className="rounded-md font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40"
-          >
-            {t("nav.showcase")}
-          </Link>
-          <Link
             href="/login"
             className="rounded-md font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40"
           >
@@ -137,28 +104,22 @@ function SiteFooter() {
   );
 }
 
-/** Public marketing page for logged-out visitors at `/`. There is no public signup: sign in and run-it-locally are the only calls to action. */
-export function LandingPage() {
+/** Public marketing page for logged-out visitors at `/`. There is no public signup. */
+export function LandingPage({ demo = false }: { demo?: boolean }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
       <main>
-        <Hero />
+        <Hero demo={demo} />
         <Glance />
-        <Features />
-        <TryEditor />
-        <Plan />
-        <Meetings />
+        <WikiShowcase />
+        <PlanToReport />
         <Guardrails />
-        <Keyboard />
-        <Wiki />
-        <Ai />
-        <Security />
-        <Platform />
-        <Migrate />
+        <Uploads />
         <SelfHosting />
-        <Brand />
-        <RunLocally />
+        <Security />
+        <Migrate />
+        <RunLocally demo={demo} contact={CONTACT} />
       </main>
       <SiteFooter />
       <PauseButton />

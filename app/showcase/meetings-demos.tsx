@@ -158,7 +158,7 @@ function MeetingFormDemo({ today }: { today: string }) {
   );
 }
 
-export function MeetingsShowcase() {
+export function MeetingsShowcase({ bare = false }: { bare?: boolean } = {}) {
   const t = useTranslations("showcase.wikiExtra");
   // Fixtures are dated from the browser's today, so they are built after mount (never during SSR).
   const [today, setToday] = React.useState<string | null>(null);
@@ -185,8 +185,8 @@ export function MeetingsShowcase() {
   };
   const caption = "text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 
-  return (
-    <Section title={t("sectionMeetings")} nav={t("sectionMeetingsNav")} group="home">
+  const body = (
+    <>
       {today === null ? null : (
         <div className="grid max-w-4xl gap-6">
           <div className="grid gap-1.5">
@@ -207,6 +207,13 @@ export function MeetingsShowcase() {
           <MeetingAttachmentsDemo />
         </div>
       )}
+    </>
+  );
+  return bare ? (
+    body
+  ) : (
+    <Section title={t("sectionMeetings")} nav={t("sectionMeetingsNav")} group="home">
+      {body}
     </Section>
   );
 }

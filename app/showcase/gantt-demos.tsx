@@ -89,7 +89,7 @@ function GanttBarBody({ label, progress }: { label: string; progress: number }) 
 }
 
 /** Showcase Gantt set: timeline with draggable bars, dependency arrows, zoom and reschedule preview. */
-export function GanttShowcase() {
+export function GanttShowcase({ bare = false }: { bare?: boolean } = {}) {
   const t = useTranslations("showcase");
   const locale = useLocale();
   const [rows, setRows] = React.useState<GanttRow[]>(INITIAL_ROWS);
@@ -191,8 +191,8 @@ export function GanttShowcase() {
     return t("ganttQuarterLabel", { quarter: quarterOf(segment.date), year: segment.date.getUTCFullYear() });
   };
 
-  return (
-    <Section title={t("ganttTitle")} nav={t("ganttNav")} group="board">
+  const body = (
+    <>
       <div className="flex flex-col gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">{t("ganttHint")}</p>
         <div className="flex flex-wrap items-center gap-2">
@@ -396,6 +396,13 @@ export function GanttShowcase() {
           </AlertDialogContent>
         </AlertDialog>
       </div>
+    </>
+  );
+  return bare ? (
+    body
+  ) : (
+    <Section title={t("ganttTitle")} nav={t("ganttNav")} group="board">
+      {body}
     </Section>
   );
 }

@@ -149,7 +149,9 @@ history, see the GitHub releases.
 - **Pages** — hierarchical pages in a TipTap rich-text editor (headings,
   tables, checklists, code, embeds); tree navigation, recents, backlinks.
 - **Drafts and publishing** — explicit publish creates immutable versions;
-  per-user drafts with conflict checks against the published base.
+  per-user drafts with conflict checks against the published base: changes
+  to different paragraphs merge automatically, and editing the same block
+  twice shows both versions to resolve instead of silently overwriting.
 - **Version history** — view, diff-ready history, and restore.
 - **Templates** — built-in templates (blank, how-to, release notes, …) and
   custom per-space templates.
@@ -319,7 +321,8 @@ history, see the GitHub releases.
   static variant galleries (every variant, size and state side by side; the
   page is public, so it uses demo data only).
 - **Public pages** — marketing landing page at `/` (the same page in dev and
-  Docker builds), `/docs/docker` deployment guide,
+  Docker builds, with a product carousel and Contact us; under `DEMO_MODE` it
+  also prompts visitors to sign in and try the demo), `/docs/docker` deployment guide,
   `/showcase`; signed-out visitors never see a signup path.
 - **Social previews** — pages carry Open Graph and Twitter card metadata,
   and `/opengraph-image` renders a 1200×630 preview card from the runtime

@@ -27,7 +27,11 @@ const subscribe = (listener: () => void) => {
     listeners.delete(listener);
   };
 };
-const usePaused = () =>
+export const togglePaused = () => {
+  paused = !paused;
+  notify();
+};
+export const usePaused = () =>
   React.useSyncExternalStore(
     subscribe,
     () => paused,
@@ -179,15 +183,7 @@ export function PauseButton() {
   if (!playing && !isPaused) return null;
   const Icon = isPaused ? Play : Pause;
   return (
-    <Button
-      variant="secondary"
-      size="sm"
-      className="fixed right-3 bottom-3 z-50 motion-reduce:hidden"
-      onClick={() => {
-        paused = !paused;
-        notify();
-      }}
-    >
+    <Button variant="secondary" size="sm" className="fixed right-3 bottom-3 z-50 motion-reduce:hidden" onClick={togglePaused}>
       <Icon className="size-4" aria-hidden="true" />
       {t(isPaused ? "preview.play" : "preview.pause")}
     </Button>

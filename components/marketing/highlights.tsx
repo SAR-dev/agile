@@ -1,6 +1,19 @@
 "use client";
 
-import { ArrowDown, CalendarClock, Check, GitMerge, GitPullRequest, History, Lock, Pencil, ShieldAlert, Sparkles } from "lucide-react";
+import {
+  ArrowDown,
+  CalendarClock,
+  Check,
+  GitMerge,
+  GitPullRequest,
+  History,
+  Image,
+  Lock,
+  Pencil,
+  ScanSearch,
+  ShieldAlert,
+  Video,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -10,7 +23,6 @@ import { cn } from "@/lib/utils";
 import { CommandBlock } from "./command-block";
 import { RICH } from "./highlight";
 import { useStory } from "./motion";
-import { BRAND_ENV_LINES } from "./run-commands";
 
 const PANEL = "flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4";
 const BAR = "h-2 rounded-full bg-border";
@@ -22,7 +34,7 @@ function Split({
   pointKeys,
   children,
 }: {
-  id: "wiki" | "ai" | "security" | "brand" | "migrate" | "meetings" | "guardrails";
+  id: "wiki" | "uploads" | "security" | "migrate" | "meetings" | "guardrails";
   muted?: boolean;
   pointKeys: readonly string[];
   children: React.ReactNode;
@@ -68,7 +80,7 @@ export function Wiki() {
     </>
   );
   return (
-    <Split id="wiki" muted pointKeys={["chips", "diagrams", "collaborate", "review"]}>
+    <Split id="wiki" muted pointKeys={["chips", "diagrams", "drawio", "capture", "collaborate", "ai"]}>
       <div ref={ref} aria-hidden="true" className="flex min-w-0 flex-col gap-3">
         <div className={cn(PANEL, "flex-row items-center gap-2 py-3", step === 1 && "border-primary")}>
           {issue}
@@ -224,45 +236,6 @@ export function Guardrails() {
   );
 }
 
-const DRAFT_WIDTHS = ["w-full", "w-5/6", "w-2/3"];
-
-/** Ask for a draft, review it, insert it. Nothing reaches the description before the last step. */
-export function Ai() {
-  const t = useTranslations("landing");
-  const { ref, step } = useStory(6, 500);
-  const inserted = step >= 6;
-  const button = "flex h-7 w-fit items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors";
-  return (
-    <Split id="ai" pointKeys={["server", "review", "summary"]}>
-      <div ref={ref} aria-hidden="true" className={PANEL}>
-        <span className="text-xs font-semibold">{t("ai.demo.description")}</span>
-        <div className="flex flex-col gap-2 rounded-md border border-border p-3">
-          {DRAFT_WIDTHS.map((width) => (
-            <span key={width} className={cn(BAR, "transition-colors duration-500", width, inserted && "bg-foreground/50")} />
-          ))}
-        </div>
-        <span className={cn(button, "border-border", step === 1 && "border-primary bg-primary-subtle text-primary-strong")}>
-          <Sparkles className="size-3.5" />
-          {t("ai.demo.draft")}
-        </span>
-        <div
-          className={cn(
-            "flex flex-col gap-2 rounded-md border border-dashed border-primary/50 p-3 transition-opacity duration-300",
-            (step < 2 || inserted) && "opacity-30",
-          )}
-        >
-          {DRAFT_WIDTHS.map((width, i) => (
-            <span key={width} className={cn(BAR, "bg-primary/40 transition-opacity", width, step < i + 2 && "opacity-0")} />
-          ))}
-          <span className={cn(button, "self-end border-primary", step >= 5 && "bg-primary text-primary-foreground")}>
-            {t("ai.demo.insert")}
-          </span>
-        </div>
-      </div>
-    </Split>
-  );
-}
-
 const MEMBERS = [
   { name: "Aiko Tanaka", role: "lead" },
   { name: "Sam Lee", role: "member" },
@@ -274,7 +247,7 @@ export function Security() {
   const t = useTranslations("landing");
   const { ref, step } = useStory(4, 600);
   return (
-    <Split id="security" muted pointKeys={["roles", "signIn", "sso", "audit", "virusScan"]}>
+    <Split id="security" muted pointKeys={["roles", "signIn", "sso", "audit"]}>
       <div ref={ref} aria-hidden="true" className={PANEL}>
         <div className="flex items-center gap-2">
           <IssueKey projectKey="ENG" number={1} />
@@ -302,69 +275,6 @@ export function Security() {
   );
 }
 
-/** A sample of what an operator can set, never the operator's own values: the colour is fixed on purpose. */
-const SAMPLE_COLOR = "#2563eb";
-const SWATCHES = ["#0f766e", SAMPLE_COLOR, "#be123c"] as const;
-
-/** A header sketch gains a name, a logo and a colour, then the settings that did it. */
-export function Brand() {
-  const t = useTranslations("landing");
-  const { ref, step } = useStory(3, 700);
-  const coloured = step >= 3;
-  return (
-    <Split id="brand" muted pointKeys={["identity", "colour", "noRebuild", "icons"]}>
-      <div className="flex min-w-0 flex-col gap-3">
-        <div ref={ref} aria-hidden="true" className={PANEL}>
-          <div className="flex items-center gap-2">
-            <span
-              style={coloured ? { backgroundColor: SAMPLE_COLOR } : undefined}
-              className={cn(
-                "flex size-6 shrink-0 items-center justify-center rounded-md bg-border text-xs font-semibold text-primary-foreground transition-colors duration-500",
-                step >= 2 && "bg-primary",
-              )}
-            >
-              {step >= 2 ? t("brand.demo.name").charAt(0) : null}
-            </span>
-            {step >= 1 ? <span className="text-base font-semibold">{t("brand.demo.name")}</span> : <span className={cn(BAR, "h-3 w-24")} />}
-            <span
-              style={coloured ? { backgroundColor: SAMPLE_COLOR } : undefined}
-              className={cn(
-                "ml-auto flex h-7 items-center rounded-md bg-border px-3 text-xs font-medium text-transparent transition-colors duration-500",
-                coloured && "text-primary-foreground",
-              )}
-            >
-              {t("brand.demo.signIn")}
-            </span>
-          </div>
-          <span className={cn("text-xs text-muted-foreground transition-opacity duration-300", step < 2 && "opacity-0")}>
-            {t("brand.demo.tagline")}
-          </span>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold">{t("brand.demo.swatch")}</span>
-            {SWATCHES.map((color) => (
-              <span
-                key={color}
-                style={{ backgroundColor: color }}
-                className={cn(
-                  "size-5 rounded-full ring-offset-2 ring-offset-card transition-shadow",
-                  coloured && color === SAMPLE_COLOR && "ring-2 ring-foreground",
-                )}
-              />
-            ))}
-          </div>
-        </div>
-        <CommandBlock
-          lines={BRAND_ENV_LINES}
-          prompt={false}
-          label={t("brand.commandLabel")}
-          copyLabel={t("brand.copy")}
-          copiedLabel={t("runLocally.copied")}
-        />
-      </div>
-    </Split>
-  );
-}
-
 /** Dry runs from the runbook: they plan the import and write nothing. */
 const IMPORT_LINES = [
   "node cli.js import --source jira --input <dir|csv> --workspace <slug> --dry-run",
@@ -381,6 +291,33 @@ export function Migrate() {
         copyLabel={t("migrate.copy")}
         copiedLabel={t("runLocally.copied")}
       />
+    </Split>
+  );
+}
+
+/** Three optional upload steps, each labelled with what it needs. */
+export function Uploads() {
+  const t = useTranslations("landing");
+  const items = [
+    { key: "scan", Icon: ScanSearch },
+    { key: "image", Icon: Image },
+    { key: "video", Icon: Video },
+  ] as const;
+  return (
+    <Split id="uploads" pointKeys={["off"]}>
+      <ul className="flex min-w-0 flex-col gap-3">
+        {items.map(({ key, Icon }) => (
+          <li key={key} className={cn(PANEL, "flex-row items-start")}>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-strong">
+              <Icon className="size-5" aria-hidden="true" />
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="text-base font-semibold">{t(`uploads.items.${key}.title`)}</span>
+              <span className="text-sm text-muted-foreground">{t(`uploads.items.${key}.body`)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </Split>
   );
 }
