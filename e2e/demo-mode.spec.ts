@@ -51,8 +51,13 @@ test.describe("demo mode on", () => {
       await expect(page.locator(`header ${BADGE}`)).toHaveCount(0);
       if (!role.shell) {
         // /w is the workspace picker (site navbar); the workspace itself is the app shell.
-        await page.locator('a[href="/w/demo"]').click();
-        await page.waitForURL(/\/w\/demo/);
+        // The landing may already be inside the shell — and the rail links to /w/demo
+        // twice (workspace tile and Home) — so only the picker's own link is clicked.
+        const pickerLink = page.locator("main").locator('a[href="/w/demo"]');
+        if (await pickerLink.count()) {
+          await pickerLink.first().click();
+          await page.waitForURL(/\/w\/demo/);
+        }
         await expect(visibleBadge(page)).toHaveCount(1);
         await expect(page.locator(`header ${BADGE}`)).toHaveCount(0);
       }
