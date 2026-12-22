@@ -12,7 +12,6 @@ import { Input, Textarea } from "@/components/ui/input";
 import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
-import { Pagination } from "@/components/ui/pagination";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SetupChecklist } from "@/components/ui/setup-checklist";

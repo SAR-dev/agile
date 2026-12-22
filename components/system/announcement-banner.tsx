@@ -24,11 +24,9 @@ export function AnnouncementBanner() {
   const count = announcements.length;
   const announcement = announcements[index];
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger, not read in the effect: re-read on every navigation because signing out is a client-side move and the root layout (with this strip) stays mounted, so a one-time fetch would keep the signed-in announcement visible on the sign-in pages.
   useEffect(() => {
     let active = true;
-    // Re-read on every navigation: signing out is a client-side move, and the
-    // root layout (with this strip) stays mounted, so a one-time fetch would
-    // keep the signed-in announcement visible on the sign-in pages.
     fetch("/api/announcements/active")
       .then((response) => response.json())
       .then((data: { announcements?: Announcement[] }) => {
