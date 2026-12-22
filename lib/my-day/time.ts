@@ -90,3 +90,22 @@ export function daysBetween(from: Date, to: Date, timeZone = "UTC"): string[] {
   }
   return days;
 }
+
+/** A `datetime-local` value (`YYYY-MM-DDTHH:mm`) for an instant, read on `timeZone`'s wall clock. */
+export function toZonedInput(instant: Date, timeZone = "UTC"): string {
+  const { date, minute } = zonedParts(instant, timeZone);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date}T${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+}
+
+/** The instant a `datetime-local` value names on `timeZone`'s wall clock (the inverse of `toZonedInput`). */
+export function fromZonedInput(value: string, timeZone = "UTC"): Date {
+  const target = Date.parse(`${value}Z`);
+  if (Number.isNaN(target)) return new Date(Number.NaN);
+  let instant = target;
+  for (let pass = 0; pass < 2; pass++) {
+    const wall = Date.parse(`${toZonedInput(new Date(instant), timeZone)}Z`);
+    instant += target - wall;
+  }
+  return new Date(instant);
+}

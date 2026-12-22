@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fromZonedInput, toZonedInput } from "@/lib/my-day/time";
 import type { SessionView } from "@/lib/my-day/types";
-import { toLocalInput } from "./duration";
 
 /** Edits (or deletes) one work session: the times are the person's own local clock. */
 export function MyDaySessionDialog({
@@ -17,6 +17,7 @@ export function MyDaySessionDialog({
   onSave,
   onDelete,
   busy,
+  timeZone,
 }: {
   session: SessionView | null;
   open: boolean;
@@ -24,6 +25,8 @@ export function MyDaySessionDialog({
   onSave: (startedAt: Date, endedAt: Date | null) => void;
   onDelete: () => void;
   busy: boolean;
+  /** The times are read and written on this zone's clock, like the rest of the page. */
+  timeZone: string;
 }) {
   const t = useTranslations("myDay");
   const [start, setStart] = React.useState("");
@@ -32,15 +35,18 @@ export function MyDaySessionDialog({
 
   React.useEffect(() => {
     if (!session || !open) return;
-    setStart(toLocalInput(session.startedAt));
-    setEnd(session.endedAt ? toLocalInput(session.endedAt) : "");
+    setStart(toZonedInput(new Date(session.startedAt), timeZone));
+    setEnd(session.endedAt ? toZonedInput(new Date(session.endedAt), timeZone) : "");
     setInvalid(false);
-  }, [session, open]);
+  }, [session, open, timeZone]);
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
-    const startedAt = new Date(start);
-    const endedAt = end ? new Date(end) : null;
+    // The inputs stop at minutes: an untouched field keeps its exact instant.
+    const read = (value: string, original: string | null | undefined) =>
+      original && value === toZonedInput(new Date(original), timeZone) ? new Date(original) : fromZonedInput(value, timeZone);
+    const startedAt = read(start, session?.startedAt);
+    const endedAt = end ? read(end, session?.endedAt) : null;
     if (Number.isNaN(startedAt.getTime()) || (endedAt && (Number.isNaN(endedAt.getTime()) || endedAt <= startedAt))) {
       setInvalid(true);
       return;

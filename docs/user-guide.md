@@ -532,6 +532,15 @@ If an issue, page or comment is deleted, or you lose access to it, the to-do
 made from it is hidden. Links you type yourself stay in your text, and the page
 they point to checks your access as usual.
 
+## My day
+
+**My day** (in the rail) is your plan for one day. Search for an issue, wiki page or comment to add it, or use **Add to my day** from its menu. Invited meetings appear by themselves.
+
+- **Start** and **End** time your work; several timers can run at once. A timer keeps running if you close the browser, and shows on the next day if it passes midnight. Only 12 hours of one session are counted; correct a flagged session with the pencil.
+- Tick an item when it is done. Items left unfinished yesterday can be moved into today.
+- The daily report on the same page shows totals and downloads as CSV.
+- Everyone in the workspace can see what is in your day, titles included. Use **Hide from others** on an item or meeting to keep it private.
+
 ## Search and shortcuts
 
 The search page and the `⌘K` palette find issues and pages by the words they

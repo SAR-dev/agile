@@ -38,6 +38,10 @@ export type PlanItemView = {
   sessions: SessionView[];
   /** Seconds on this item within the viewed day (sessions are split at midnight). */
   seconds: number;
+  /** Planned for another day; listed here because it was worked on during this one. */
+  carried: boolean;
+  /** The same source was left unfinished on the day before. */
+  rolledOver: boolean;
 };
 
 export type MeetingView = {
@@ -50,6 +54,8 @@ export type MeetingView = {
   seconds: number;
   /** True once the meeting's end time has passed. */
   done: boolean;
+  /** Hidden from others by the person (they never receive hidden meetings). */
+  hidden: boolean;
   href: string;
 };
 

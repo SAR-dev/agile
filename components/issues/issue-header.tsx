@@ -188,7 +188,7 @@ export function IssueHeader({
         workspaceId={workspaceId}
         issueKey={issueKey}
         currentProjectKey={issue.projectKey}
-        onMoved={(newKey) => router.push(`/w/${ws}/issues/$newKey`)}
+        onMoved={(newKey) => router.push(`/w/${ws}/issues/${newKey}`)}
       />
       <AlertDialog
         open={archiveOpen}

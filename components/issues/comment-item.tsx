@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, FileImage, FileText, Link2, ListTodo, Pencil, Trash2 } from "lucide-react";
+import { CalendarClock, EyeOff, FileImage, FileText, Link2, ListTodo, Pencil, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -327,6 +327,13 @@ function CommentItem({
       icon: CalendarClock,
       disabled: myDay.busy,
       onSelect: () => void myDay.addToMyDay(),
+    });
+    menu.push({
+      id: "my-day-hidden",
+      label: tm("addToMyDayHidden"),
+      icon: EyeOff,
+      disabled: myDay.busy,
+      onSelect: () => void myDay.addToMyDay(true),
     });
   }
   if (canDelete) menu.push({ id: "delete", label: t("deleteComment"), icon: Trash2, onSelect: () => setConfirmOpen(true), danger: true });

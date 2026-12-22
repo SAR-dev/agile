@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { dailyReport, listDay, rangeReport } from "@/lib/my-day/reports";
-import { calendarDaySchema, planSourceTypeSchema } from "@/lib/my-day/schemas";
+import { calendarDaySchema, planSourceTypeSchema, timeZoneSchema } from "@/lib/my-day/schemas";
 import { searchPlanSources } from "@/lib/my-day/search";
 import {
   addItem,
@@ -14,6 +14,7 @@ import {
   removeItem,
   runningForSource,
   setItemHidden,
+  setMeetingHidden,
   startForSource,
   startSession,
   todayFor,
@@ -35,7 +36,7 @@ export const listMyDayAction = defineAction({
     ...base,
     day: calendarDaySchema.optional(),
     userId: z.string().uuid().optional(),
-    timeZone: z.string().max(64).optional(),
+    timeZone: timeZoneSchema,
   }),
   authorize: member,
   workspaceId,
@@ -48,7 +49,7 @@ export const myDayReportAction = defineAction({
     ...base,
     day: calendarDaySchema.optional(),
     userId: z.string().uuid().optional(),
-    timeZone: z.string().max(64).optional(),
+    timeZone: timeZoneSchema,
   }),
   authorize: member,
   workspaceId,
@@ -62,7 +63,7 @@ export const myDayRangeReportAction = defineAction({
     from: calendarDaySchema,
     to: calendarDaySchema,
     userId: z.string().uuid().optional(),
-    timeZone: z.string().max(64).optional(),
+    timeZone: timeZoneSchema,
   }),
   authorize: member,
   workspaceId,
@@ -132,6 +133,18 @@ export const hideMyDayItemAction = defineAction({
   },
 });
 
+export const hideMyDayMeetingAction = defineAction({
+  name: "myDay.hideMeeting",
+  schema: z.object({ ...base, meetingId: z.string().uuid(), day: calendarDaySchema, hidden: z.boolean() }),
+  authorize: member,
+  workspaceId,
+  run: async (ctx, data) => {
+    const result = await setMeetingHidden(ctx, data.workspaceId, data);
+    refreshWorkspacePages();
+    return result;
+  },
+});
+
 export const updateMyDayItemAction = defineAction({
   name: "myDay.updateItem",
   schema: z.object({
@@ -181,7 +194,7 @@ export const startMyDayForSourceAction = defineAction({
 
 export const runningMyDaySourceAction = defineAction({
   name: "myDay.runningForSource",
-  schema: z.object({ ...base, day: calendarDaySchema, sourceType: planSourceTypeSchema, sourceId: z.string().uuid() }),
+  schema: z.object({ ...base, sourceType: planSourceTypeSchema, sourceId: z.string().uuid() }),
   authorize: member,
   workspaceId,
   run: (ctx, data) => runningForSource(ctx, data.workspaceId, data),

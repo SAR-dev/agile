@@ -683,7 +683,9 @@
       "editFailed": "Could not update the session.",
       "alreadyRunning": "That item already has a running timer.",
       "personNotFound": "That person was not found.",
-      "addFailed": "Could not add the item to your day."
+      "addFailed": "Could not add the item to your day.",
+      "futureTime": "That time is in the future.",
+      "tooLong": "A session can be at most 12 hours."
     }
   },
   "filters": {
@@ -5195,9 +5197,8 @@
     "today": "Today",
     "working": "Updating…",
     "visibility": {
-      "title": "Visible to everyone in this workspace",
-      "body": "Everyone in this workspace can see what you add to My day, including titles from restricted projects and pages, unless you hide an item. Your invited meetings appear automatically.",
-      "dismiss": "Got it"
+      "title": "Visible to everyone in this workspace unless hidden",
+      "body": "Everyone in this workspace can see what you add to My day, including titles from restricted projects and pages, unless you hide an item. Your invited meetings appear automatically."
     },
     "carryover": {
       "title": "{count, plural, one {# item was} other {# items were}} left unfinished yesterday",
@@ -5265,6 +5266,15 @@
     "addedToast": "Added to My day",
     "openPlan": "Open My day",
     "saveFailed": "Could not save. Try again.",
-    "resultsAria": "Search results"
+    "resultsAria": "Search results",
+    "markDone": "Mark as done",
+    "fromDay": "From {day}",
+    "addToMyDayHidden": "Add to my day (hidden)",
+    "startWorkingHidden": "Start working (hidden)",
+    "removeDialog": {
+      "title": "Remove this item?",
+      "body": "The time recorded on it is deleted too.",
+      "cancel": "Cancel"
+    }
   }
 }

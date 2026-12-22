@@ -38,7 +38,6 @@ export function MyDayClient({
   today: string;
 }) {
   const t = useTranslations("myDay");
-  const [viewerNoteDismissed, setViewerNoteDismissed] = React.useState(false);
   const { report, busy, reload, actions } = useMyDay(workspaceId, initial);
 
   const changeDay = (day: string) => {
@@ -50,6 +49,7 @@ export function MyDayClient({
   };
 
   const isToday = report.day === today;
+  const planned = report.items.filter((item) => !item.carried);
 
   return (
     <div className="flex flex-col gap-4">
@@ -93,16 +93,11 @@ export function MyDayClient({
         ) : null}
       </div>
 
-      {!viewerNoteDismissed ? (
-        <Alert className="relative pr-10">
-          <Info aria-hidden="true" />
-          <AlertTitle>{t("visibility.title")}</AlertTitle>
-          <AlertDescription>{t("visibility.body")}</AlertDescription>
-          <Button type="button" size="sm" variant="ghost" className="absolute top-1 right-1" onClick={() => setViewerNoteDismissed(true)}>
-            {t("visibility.dismiss")}
-          </Button>
-        </Alert>
-      ) : null}
+      <Alert>
+        <Info aria-hidden="true" />
+        <AlertTitle>{t("visibility.title")}</AlertTitle>
+        <AlertDescription>{t("visibility.body")}</AlertDescription>
+      </Alert>
 
       {isToday && report.carryover.length > 0 ? (
         <Alert>
@@ -135,29 +130,38 @@ export function MyDayClient({
             <EmptyState title={t("empty.title")} action={<p className="text-sm text-muted-foreground">{t("empty.body")}</p>} />
           ) : (
             <ul aria-label={t("planAria")} className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
-              {report.items.map((item, index) => (
-                <MyDayItemRow
-                  key={item.id}
-                  item={item}
-                  actions={{
-                    first: index === 0,
-                    last: index === report.items.length - 1,
-                    busy: Boolean(busy),
-                    onStart: () => void actions.start(item.id),
-                    onEnd: (sessionId) => void actions.end(sessionId),
-                    onHide: (hidden) => void actions.hide(item.id, hidden),
-                    onRemove: () => void actions.remove(item.id),
-                    onMove: (afterId, beforeId) => void actions.move(item.id, afterId, beforeId),
-                    onNote: (note) => void actions.note(item.id, note),
-                    onEditSession: (sessionId, startedAt, endedAt) => void actions.editSession(sessionId, startedAt, endedAt),
-                    onDeleteSession: (sessionId) => void actions.deleteSession(sessionId),
-                  }}
-                />
-              ))}
+              {report.items.map((item) => {
+                // Only the day's own items have an order; carried-over work is listed after them.
+                const index = planned.findIndex((entry) => entry.id === item.id);
+                const id = (at: number) => planned[at]?.id ?? null;
+                return (
+                  <MyDayItemRow
+                    key={item.id}
+                    item={item}
+                    timeZone={report.timeZone}
+                    actions={{
+                      first: index <= 0,
+                      last: index === -1 || index === planned.length - 1,
+                      busy: Boolean(busy),
+                      canStart: isToday && !item.carried,
+                      onStart: () => void actions.start(item.id),
+                      onEnd: (sessionId) => void actions.end(sessionId),
+                      onDone: (done) => void actions.status(item.id, done ? "done" : "planned"),
+                      onHide: (hidden) => void actions.hide(item.id, hidden),
+                      onRemove: () => void actions.remove(item.id),
+                      onMoveUp: () => void actions.move(item.id, id(index - 2), id(index - 1)),
+                      onMoveDown: () => void actions.move(item.id, id(index + 1), id(index + 2)),
+                      onNote: (note) => void actions.note(item.id, note),
+                      onEditSession: (sessionId, startedAt, endedAt) => void actions.editSession(sessionId, startedAt, endedAt),
+                      onDeleteSession: (sessionId) => void actions.deleteSession(sessionId),
+                    }}
+                  />
+                );
+              })}
             </ul>
           )}
         </div>
-        <MyDayReport report={report} />
+        <MyDayReport report={report} busy={Boolean(busy)} onHideMeeting={(id, hidden) => void actions.hideMeeting(id, hidden)} />
       </div>
     </div>
   );

@@ -40,6 +40,11 @@ export function todayIn(timeZone: string): string {
   return zonedParts(now(), timeZone).date;
 }
 
+/** Where a session's counted time stops: its end (or now), never more than the cap after its start. */
+export function effectiveEnd(startedAt: Date, endedAt: Date | null): Date {
+  return new Date(Math.min((endedAt ?? now()).getTime(), startedAt.getTime() + MAX_SESSION_SECONDS * 1000));
+}
+
 export function sessionSeconds(startedAt: Date, endedAt: Date | null): number {
   return Math.max(0, Math.round(((endedAt ?? now()).getTime() - startedAt.getTime()) / 1000));
 }

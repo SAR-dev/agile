@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Link2, ListTodo, Pencil, Trash2 } from "lucide-react";
+import { CalendarClock, Check, EyeOff, Link2, ListTodo, Pencil, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -22,6 +22,7 @@ import { useComposerShortcut } from "@/components/comments/use-composer-shortcut
 import { CommentBody } from "@/components/issues/comment-body";
 import { DeleteConfirm } from "@/components/issues/comment-primitives";
 import type { MentionMember } from "@/components/issues/mention-popover";
+import { useMyDaySource } from "@/components/my-day/use-my-day-source";
 import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import { Button } from "@/components/ui/button";
 import { flattenReplies, hasDoc, sortRoots } from "@/components/wiki/comment-tree";
@@ -53,6 +54,8 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
   const terr = useTranslations("errors");
   const tt = useTranslations("todos");
   const { addToTodo, adding } = useAddToTodo(workspaceId);
+  const myDay = useMyDaySource(workspaceId, "page_comment", comment.id);
+  const tm = useTranslations("myDay");
   const root = variant === "root";
   const replies = React.useMemo(() => (root ? flattenReplies(comment) : []), [root, comment]);
   const containsFocus = Boolean(focusId && replies.some((reply) => reply.id === focusId));
@@ -153,6 +156,14 @@ export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) 
     icon: ListTodo,
     disabled: adding,
     onSelect: () => void addToTodo("page_comment", comment.id),
+  });
+  menu.push({ id: "my-day", label: tm("addToMyDay"), icon: CalendarClock, disabled: myDay.busy, onSelect: () => void myDay.addToMyDay() });
+  menu.push({
+    id: "my-day-hidden",
+    label: tm("addToMyDayHidden"),
+    icon: EyeOff,
+    disabled: myDay.busy,
+    onSelect: () => void myDay.addToMyDay(true),
   });
   if (root && modifiable) {
     menu.push({
