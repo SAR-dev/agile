@@ -37,9 +37,6 @@ export function Sidebar({
   const t = useTranslations("nav");
   const tw = useTranslations("wiki");
   const panel = useResizableWidth("layout:sidebar-width", { defaultWidth: 220, min: 180, max: 400 });
-  // Footer items (Project settings) are pinned to the bottom, below any starred entries.
-  const body = items.filter((item) => !item.footer);
-  const footer = items.filter((item) => item.footer);
   const link = (item: SidebarItem) => {
     const Icon = item.icon;
     return (
@@ -87,9 +84,9 @@ export function Sidebar({
         ) : (
           <div className="hidden px-2 pb-2.5 text-base font-semibold xl:block">{title}</div>
         )}
-        {body.map((item, index) => {
+        {items.map((item, index) => {
           const group = item.group;
-          const startsGroup = group !== undefined && group !== body[index - 1]?.group;
+          const startsGroup = group !== undefined && group !== items[index - 1]?.group;
           return (
             <Fragment key={item.id}>
               {startsGroup && group ? (
@@ -98,6 +95,7 @@ export function Sidebar({
                   <div aria-hidden="true" className="my-1 w-6 border-t border-border xl:hidden" />
                 </>
               ) : null}
+              {item.separated ? <div aria-hidden="true" className="my-1.5 w-full border-t border-border max-xl:w-6" /> : null}
               {link(item)}
             </Fragment>
           );
@@ -116,9 +114,6 @@ export function Sidebar({
             <div aria-hidden="true" className="my-1.5 w-6 border-t border-border xl:hidden" />
             {starred.map(link)}
           </>
-        ) : null}
-        {footer.length ? (
-          <div className="mt-auto flex flex-col gap-0.5 border-t border-border pt-2 max-xl:items-center">{footer.map(link)}</div>
         ) : null}
       </aside>
       <ResizeHandle label={t("resizeSidebar")} edge="right" panel={panel} className="absolute inset-y-0 -right-1 z-40 hidden xl:flex" />

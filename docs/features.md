@@ -237,7 +237,7 @@ history, see the GitHub releases.
   instances: the login page offers the seeded admin, owner and member roles,
   and for those three accounts the six-digit code is filled in for the visitor
   (no email is sent and their sign-in rate limits are skipped), with a "Demo
-  mode" badge on the login pages and in the app shell. `pnpm demo:reset`
+  mode" strip on the sign-in and code pages only. `pnpm demo:reset`
   restores a pristine seeded database (it refuses unless `DEMO_MODE=1` and the
   database looks like a demo one) holding the rich demo workspace: `DEMO` plus
   two realistic projects with tickets, active and completed sprints, activity

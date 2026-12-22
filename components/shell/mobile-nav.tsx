@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
  * Phone-only section menu. The 220px sidebar is hidden under md, so its items (and the starred
  * projects/spaces) live in a dropdown panel under the top bar: the bar shows the current page,
  * and the panel lists the same grouped entries as the desktop sidebar (ungrouped Overview first,
- * then Work / Plan / Team / Insights, with the footer item pinned below a divider).
+ * then Work / Plan / Team / Insights, with Project settings after them below a divider).
  */
 export function MobileNav({ title, items, starred = [] }: { title: string; items: SidebarItem[]; starred?: SidebarItem[] }) {
   const t = useTranslations("nav");
@@ -22,8 +22,6 @@ export function MobileNav({ title, items, starred = [] }: { title: string; items
   const [open, setOpen] = React.useState(false);
   const panelId = React.useId();
 
-  const body = items.filter((item) => !item.footer);
-  const footer = items.filter((item) => item.footer);
   const current = [...items, ...starred].find((item) => item.active);
 
   // Close after any navigation, and on Escape.
@@ -101,12 +99,13 @@ export function MobileNav({ title, items, starred = [] }: { title: string; items
             aria-label={title}
             className="absolute inset-x-2 top-full z-30 mt-1 flex max-h-[75vh] flex-col gap-0.5 overflow-y-auto rounded-xl border border-border bg-sidebar p-2 shadow-lg"
           >
-            {body.map((item, index) => {
+            {items.map((item, index) => {
               const group = item.group;
-              const startsGroup = group !== undefined && group !== body[index - 1]?.group;
+              const startsGroup = group !== undefined && group !== items[index - 1]?.group;
               return (
                 <React.Fragment key={item.id}>
                   {startsGroup && group ? groupLabel(t(PROJECT_GROUP_LABEL_KEYS[group])) : null}
+                  {item.separated ? <div aria-hidden="true" className="my-1 border-t border-border" /> : null}
                   {link(item)}
                 </React.Fragment>
               );
@@ -117,7 +116,6 @@ export function MobileNav({ title, items, starred = [] }: { title: string; items
                 {starred.map(link)}
               </>
             ) : null}
-            {footer.length ? <div className="mt-2 flex flex-col gap-0.5 border-t border-border pt-2">{footer.map(link)}</div> : null}
           </nav>
         </>
       ) : null}

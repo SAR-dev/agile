@@ -84,7 +84,8 @@ else, open the workspace name at the top of the rail; **All workspaces** there l
 The left rail holds the global areas. At the top is the workspace menu (your
 workspaces and **All workspaces**), then **Home** and your
 [To-do list](#to-do-list), then the **Workspace** group (Meetings, Reports,
-Wiki), then **Projects** with your project list. **Settings** and your account
+Wiki), then **Projects** with your project list (select the **Projects**
+heading to see them all). **Settings** and your account
 are pinned at the bottom. Admins also reach **System admin**. Exactly one
 rail item is highlighted for the page you are on. The second sidebar is
 specific to the area. Home lists its views (Assigned to me, Watching, Mentions
@@ -97,8 +98,8 @@ Snoozed, Archived) with counts, and the chosen filter is in the URL
 (`?filter=mentions`). Inside a
 project it starts with **Overview**, then **Work** (Board, Backlog, Issues,
 Triage), **Plan** (Epics, Sprints, Roadmap, Releases, Calendar), **Team**
-(Meetings, Docs) and **Insights** (Reports, Baselines), with Project settings
-pinned at the bottom. Triage only appears when the project enables it, with a
+(Meetings, Docs) and **Insights** (Reports, Baselines), then Project settings
+below a divider. Triage only appears when the project enables it, with a
 count of queued items, Docs only when a wiki space is linked to the project,
 and Reports opens the workspace reports already filtered to the project. The wiki sidebar shows All spaces and the current
 space; the settings, account and admin pages have their own groups. Starred

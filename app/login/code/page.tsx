@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
+import { DemoBanner } from "@/components/auth/demo-banner";
 import { isDemoMode } from "@/lib/auth/demo";
 import { safeNext } from "@/lib/auth/redirect";
 import { CodeForm } from "./code-form";
@@ -28,18 +29,21 @@ export default async function LoginCodePage({
   const demo = isDemoMode();
 
   return (
-    <AuthLayout>
-      <AuthCard
-        appName={t("appName")}
-        title={t("checkEmail")}
-        description={t.rich("codeSentTo", {
-          email: address,
-          strong: (chunks: ReactNode) => <span className="font-medium text-foreground">{chunks}</span>,
-        })}
-        footer={t("inviteOnly")}
-      >
-        <CodeForm email={address} next={safeNext(next)} demo={demo} />
-      </AuthCard>
-    </AuthLayout>
+    <>
+      {demo ? <DemoBanner /> : null}
+      <AuthLayout>
+        <AuthCard
+          appName={t("appName")}
+          title={t("checkEmail")}
+          description={t.rich("codeSentTo", {
+            email: address,
+            strong: (chunks: ReactNode) => <span className="font-medium text-foreground">{chunks}</span>,
+          })}
+          footer={t("inviteOnly")}
+        >
+          <CodeForm email={address} next={safeNext(next)} demo={demo} />
+        </AuthCard>
+      </AuthLayout>
+    </>
   );
 }

@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
+import { DemoBanner } from "@/components/auth/demo-banner";
 import { Button } from "@/components/ui/button";
 import { DEMO_ACCOUNTS, isDemoMode } from "@/lib/auth/demo";
 import { oidcConfig } from "@/lib/auth/oidc";
@@ -20,15 +21,18 @@ export default async function LoginPage({
   const demo = isDemoMode();
 
   return (
-    <AuthLayout>
-      <AuthCard appName={t("appName")} title={t("signIn")} footer={t("inviteOnly")}>
-        <LoginForm notice={notice} next={safe} demoRoles={demo ? DEMO_ACCOUNTS : undefined} />
-        {oidcConfig() ? (
-          <Button asChild variant="secondary" className="mt-4 w-full">
-            <a href={`/api/auth/oidc/login${safe ? `?next=${encodeURIComponent(safe)}` : ""}`}>{t("ssoSignIn")}</a>
-          </Button>
-        ) : null}
-      </AuthCard>
-    </AuthLayout>
+    <>
+      {demo ? <DemoBanner /> : null}
+      <AuthLayout>
+        <AuthCard appName={t("appName")} title={t("signIn")} footer={t("inviteOnly")}>
+          <LoginForm notice={notice} next={safe} demoRoles={demo ? DEMO_ACCOUNTS : undefined} />
+          {oidcConfig() ? (
+            <Button asChild variant="secondary" className="mt-4 w-full">
+              <a href={`/api/auth/oidc/login${safe ? `?next=${encodeURIComponent(safe)}` : ""}`}>{t("ssoSignIn")}</a>
+            </Button>
+          ) : null}
+        </AuthCard>
+      </AuthLayout>
+    </>
   );
 }

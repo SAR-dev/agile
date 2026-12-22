@@ -3,12 +3,10 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * The "Demo mode" strip is rendered once, by the root layout, so it looks the same on every page.
- * Any other page or component rendering it again would show it twice, so only the layout and the
- * showcase (which previews the component) may import it.
+ * The "Demo mode" strip belongs to the sign-in and code pages only; the showcase previews the component.
  */
 const ROOT = path.resolve(__dirname, "../..");
-const ALLOWED = new Set(["app/layout.tsx", "app/showcase/auth-demos.tsx", "components/auth/demo-banner.tsx"]);
+const ALLOWED = new Set(["app/login/code/page.tsx", "app/login/page.tsx", "app/showcase/auth-demos.tsx"]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -19,11 +17,10 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe("DemoBanner placement", () => {
-  it("is imported only by the root layout and the showcase", () => {
+  it("is imported only by the sign-in page, the code page and the showcase", () => {
     const users = [...sourceFiles(path.join(ROOT, "app")), ...sourceFiles(path.join(ROOT, "components"))]
       .filter((file) => readFileSync(file, "utf8").includes("auth/demo-banner"))
       .map((file) => path.relative(ROOT, file).split(path.sep).join("/"));
-    expect(users.filter((file) => !ALLOWED.has(file))).toEqual([]);
-    expect(users).toContain("app/layout.tsx");
+    expect(users.sort()).toEqual([...ALLOWED].sort());
   });
 });
