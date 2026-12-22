@@ -114,6 +114,7 @@ export function BoardScroller({ dragging, children }: { dragging: boolean; child
       {arrow(-1)}
       <div
         ref={viewport}
+        data-board-viewport
         onScroll={measure}
         className="flex gap-4 overflow-x-auto pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >

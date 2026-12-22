@@ -1259,7 +1259,11 @@
     "noOtherSprint": "他のスプリントがありません。先に作成するか、バックログへ移動してください。",
     "newSprintName": "新しいスプリント名",
     "followUpName": "{name}の続き",
-    "composerHintCancel": "Enterで作成 · Escでキャンセル"
+    "composerHintCancel": "Enterで作成 · Escでキャンセル",
+    "notSaved": "未保存",
+    "wasStatus": "移動前: {status}",
+    "undo": "元に戻す",
+    "undoNamed": "{label} の移動を元に戻す"
   },
   "admin": {
     "cancel": "キャンセル",
@@ -2903,7 +2907,6 @@
     "points": "{done}/{total}ポイント",
     "keyBoard": "{key}ボード",
     "noActiveSprint": "アクティブなスプリントはありません。スプリントページで計画してください。",
-    "movedTo": "{key}を{status}に移動しました",
     "noEpic": "エピックなし",
     "dropIssues": "ここに課題をドロップ",
     "noIssues": "課題はまだありません。作成してボードを始めましょう。",
@@ -2943,7 +2946,20 @@
     "deleteViewTitle": "この保存済みビューを削除しますか？",
     "deleteViewBody": "保存済みビューが全員から削除されます。この操作は元に戻せません。",
     "viewDeleted": "ビューを削除しました",
-    "saveViewDescription": "このビューに名前を付けてワークスペースに保存します。"
+    "saveViewDescription": "このビューに名前を付けてワークスペースに保存します。",
+    "pendingBar": "未保存の変更",
+    "pendingCount": "{count}件の変更",
+    "pendingFailedCount": "{count}件が未保存",
+    "pendingHidden": "{count}件はフィルターで非表示",
+    "discard": "破棄",
+    "submit": "送信",
+    "changesSaved": "{count}件の変更を保存しました",
+    "changesFailed": "{count}件の変更を保存できませんでした",
+    "pendingConflict": "移動した後にこの課題が更新されました。元に戻して内容を確認してから、もう一度移動してください。",
+    "leaveTitle": "送信せずに移動しますか？",
+    "leaveBody": "ボード上の{count}件の変更は失われます。",
+    "stay": "ボードに残る",
+    "leave": "移動する"
   },
   "backlog": {
     "meta": "{issues}件の未計画課題 · {points}ポイント",

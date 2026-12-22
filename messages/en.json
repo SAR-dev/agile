@@ -1259,7 +1259,11 @@
     "noOtherSprint": "No other sprint yet — create one first, or send them to the backlog.",
     "newSprintName": "New sprint name",
     "followUpName": "{name} follow-up",
-    "composerHintCancel": "Enter to create · Esc to cancel"
+    "composerHintCancel": "Enter to create · Esc to cancel",
+    "notSaved": "Not saved",
+    "wasStatus": "was {status}",
+    "undo": "Undo",
+    "undoNamed": "Undo move of {label}"
   },
   "admin": {
     "cancel": "Cancel",
@@ -2903,7 +2907,6 @@
     "points": "{done}/{total} pts",
     "keyBoard": "{key} board",
     "noActiveSprint": "No active sprint — plan one from the Sprints page.",
-    "movedTo": "{key} moved to {status}",
     "noEpic": "No epic",
     "dropIssues": "Drop issues here",
     "noIssues": "No issues yet. Create one to start the board.",
@@ -2943,7 +2946,20 @@
     "deleteViewTitle": "Delete this saved view?",
     "deleteViewBody": "The saved view will be removed for everyone. This cannot be undone.",
     "viewDeleted": "View deleted",
-    "saveViewDescription": "Name this view to save it for your workspace."
+    "saveViewDescription": "Name this view to save it for your workspace.",
+    "pendingBar": "Unsaved changes",
+    "pendingCount": "{count, plural, one {# change} other {# changes}}",
+    "pendingFailedCount": "{count} not saved",
+    "pendingHidden": "{count} hidden by filters",
+    "discard": "Discard",
+    "submit": "Submit",
+    "changesSaved": "{count, plural, one {# change saved} other {# changes saved}}",
+    "changesFailed": "{count, plural, one {# change could not be saved} other {# changes could not be saved}}",
+    "pendingConflict": "This issue changed after you moved it. Undo, check it, then move it again.",
+    "leaveTitle": "Leave without submitting?",
+    "leaveBody": "{count, plural, one {# change} other {# changes}} on the board will be lost.",
+    "stay": "Stay on board",
+    "leave": "Leave"
   },
   "backlog": {
     "meta": "{issues, plural, one {# unscheduled issue} other {# unscheduled issues}} · {points, plural, one {# point} other {# points}}",

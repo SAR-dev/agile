@@ -228,8 +228,16 @@ The app is available in English and Japanese.
 
 - **Board** shows the active sprint in your workspace's status columns (To
   do, In progress, Done by default — owners can add more under **Settings →
-  Statuses**). Drag any part of a card a few pixels to change its status (the
-  ⋮⋮ grip is for keyboard dragging); cards show key, title, assignee,
+  Statuses**). Drag a card by its ⋮⋮ grip (mouse, touch or keyboard) to change
+  its status or order. **Nothing is saved until you press Submit.** A moved card
+  has a teal outline and a **Not saved** tag (with its old status if the column
+  changed) and an **Undo** link; the bar at the bottom counts the changes and has
+  **Discard** and **Submit**. Cards are saved one at a time: any that fail (for
+  example a blocked issue, a status change your workflow does not allow, or an
+  issue changed since you moved it) stay marked with the reason. The board asks
+  before you reload or leave with unsaved changes; the browser's Back button
+  inside the app does not ask. Edits in the issue panel still save at once.
+  Dragging near the top or bottom scrolls the page. Cards show key, title, assignee,
   priority, points and a blocked badge. **Filters** opens a sheet for assignee,
   label, type, epic, my issues and blocked; the text search stays in the toolbar
   and the applied filters show as chips you can remove. Assignee, label, type

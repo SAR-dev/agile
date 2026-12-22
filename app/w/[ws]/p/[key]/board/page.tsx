@@ -75,6 +75,7 @@ function toView(issue: IssueSummary, labels: { untitled: string; unassigned: str
     checklistDone: issue.checklistDone,
     checklistTotal: issue.checklistTotal,
     rank: str(r.rank) || null,
+    updatedAt: issue.updatedAt,
   };
 }
 

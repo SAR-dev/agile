@@ -27,6 +27,13 @@ const OPEN_PALETTE_EVENT = "agile:open-palette";
 const OPEN_CREATE_EVENT = "agile:open-create";
 
 /** Ask the current page to enter edit mode (issue description, and similar). */
+/** The editor route for the current path, or null when the page has none. */
+export function editPathFor(pathname: string | null | undefined): string | null {
+  const path = pathname ?? "";
+  if (/\/wiki\/[^/]+\/[^/]+$/.test(path) && !path.endsWith("/edit") && !path.endsWith("/settings")) return `${path}/edit`;
+  return null;
+}
+
 export function requestEdit(): void {
   window.dispatchEvent(new Event(EDIT_REQUEST_EVENT));
 }

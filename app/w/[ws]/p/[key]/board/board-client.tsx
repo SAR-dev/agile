@@ -5,6 +5,7 @@ import {
   closestCorners,
   DndContext,
   type DragEndEvent,
+  type DragOverEvent,
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
@@ -18,10 +19,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { deleteSavedFilterAction, saveSavedFilterAction, updateIssueAction } from "@/app/actions/issues";
+import { deleteSavedFilterAction, saveSavedFilterAction } from "@/app/actions/issues";
 import { BoardColumn } from "@/components/board/board-column";
 import { BoardScroller } from "@/components/board/board-scroller";
 import { dragAnnouncements } from "@/components/board/drag-announcements";
+import { PendingMovesBar } from "@/components/board/pending-moves-bar";
 import { SortableBoardCard } from "@/components/board/sortable-board-card";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
 import { SavedViewMenu } from "@/components/issues/saved-view-menu";
@@ -40,62 +42,20 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import type { Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
-import type { StatusCategory } from "@/components/ui/lozenge";
 import { ResultCount } from "@/components/ui/result-count";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { matchesClientFilters } from "@/lib/issues/filter-model";
+import { dropIndex, type Placement, placementAt, projectCards } from "@/lib/issues/pending-moves";
 import { type BoardViewState, boardViewParams, parseBoardViewParams } from "@/lib/issues/saved-view-params";
-import { rankBetween } from "@/lib/rank";
-import { type ParamRecord, toSearchParams } from "@/lib/search-params";
+import { toSearchParams } from "@/lib/search-params";
 import { formatIssueKey } from "@/lib/utils";
 import { BoardOverlays } from "./board-overlays-client";
-import { type BoardFilters, type BoardPerson, BoardToolbar } from "./board-toolbar-client";
+import { type BoardFilters, BoardToolbar } from "./board-toolbar-client";
+import type { BoardContentProps, IssueView } from "./board-types";
+import { usePendingMoves } from "./use-pending-moves";
 
-export type IssueView = {
-  id: string;
-  projectKey: string;
-  number: number;
-  title: string;
-  type: string;
-  typeName: string;
-  typeColor: string;
-  typeParentRule: "none" | "epic_child" | "subtask" | "any";
-  status: string;
-  statusName: string;
-  category: StatusCategory;
-  priority: Priority;
-  assignee: BoardPerson | null;
-  points: number;
-  labels: string[];
-  epicTitle: string;
-  blocked: boolean;
-  /** Checklist rollup (B11) shown as the n/m chip on the card. */
-  checklistDone: number;
-  checklistTotal: number;
-  /** Fractional index inside its column; persisted on drag so reorders survive a reload. */
-  rank: string | null;
-};
-
-type Props = {
-  workspaceId: string;
-  workspaceSlug: string;
-  projectId: string;
-  projectKey: string;
-  issues: IssueView[];
-  statuses: { key: string; name: string; category: StatusCategory }[];
-  people: BoardPerson[];
-  labels: { id: string; name: string }[];
-  issueTypes: { key: string; name: string }[];
-  currentUserId: string;
-  /** Server-side total matching the loaded window (A2a honest counts). */
-  totalIssues?: number;
-  initialSelectedKey: string | null;
-  hasActiveSprint: boolean;
-  initialFilters: BoardFilters;
-  savedViews: { id: string; name: string; mine: boolean; params: ParamRecord }[];
-};
+export type { IssueView } from "./board-types";
 
 /** Pointer position decides the target column; corners are only a fallback. */
 const collisionDetection: CollisionDetection = (args) => {
@@ -120,7 +80,7 @@ export function BoardContent({
   hasActiveSprint,
   initialFilters,
   savedViews,
-}: Props) {
+}: BoardContentProps) {
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("boardPage");
@@ -149,13 +109,21 @@ export function BoardContent({
   useEffect(() => setItems(issues), [issues]);
   useEffect(() => setFilters(initialFilters), [initialFilters]);
   useEffect(() => () => window.clearTimeout(urlTimer.current), []);
+  const pending = usePendingMoves({
+    workspaceId,
+    onSaved: ({ id, ...saved }) => setItems((prev) => prev.map((issue) => (issue.id === id ? { ...issue, ...saved } : issue))),
+    messages: { conflict: t("pendingConflict"), unexpected: terr("unexpected") },
+  });
+  /** Column the dragged card is hovering, so a gap opens there before the drop. */
+  const [preview, setPreview] = useState<(Placement & { id: string }) | null>(null);
+  const shown = projectCards(items, pending.moves, preview);
 
   const statusByKey = new Map(statuses.map((status) => [status.key, status]));
   const statusName = (key: string) => statusByKey.get(key)?.name ?? key;
 
   // Shared filter predicate (lib/issues/filter-model): the board filters its
   // loaded sprint window in the browser with the same model the server runs.
-  const visible = items.filter((issue) =>
+  const visible = shown.filter((issue) =>
     matchesClientFilters(
       {
         key: formatIssueKey(issue.projectKey, issue.number),
@@ -179,6 +147,8 @@ export function BoardContent({
   );
   const epics = [...new Set(items.map((issue) => issue.epicTitle).filter(Boolean))];
   const activeIssue = items.find((issue) => issue.id === activeId) ?? null;
+  const hiddenChanges = [...pending.moves.keys()].filter((id) => !visible.some((issue) => issue.id === id)).length;
+  const failedChanges = [...pending.moves.values()].filter((move) => move.error).length;
 
   const toViewState = (value: BoardFilters): BoardViewState => ({ ...value, q: value.query });
   const urlFor = (next: BoardFilters, key: string | null) => {
@@ -212,7 +182,6 @@ export function BoardContent({
 
   const [deletingViewId, setDeletingViewId] = useState<string | null>(null);
   const [deleteViewTarget, setDeleteViewTarget] = useState<{ id: string; name: string } | null>(null);
-  const movingRef = useRef(false);
 
   const saveCurrentView = async () => {
     if (savingView) return;
@@ -259,67 +228,45 @@ export function BoardContent({
       setDeletingViewId(null);
     }
   };
-  const persistMove = async (issue: IssueView, status: string, rank: string | null, previous: IssueView[]) => {
-    if (movingRef.current) return;
-    movingRef.current = true;
-    try {
-      const key = formatIssueKey(projectKey, issue.number);
-      const result = await updateIssueAction({ workspaceId, key, status, ...(rank ? { rank } : {}) });
-      if (!result.ok) {
-        setItems(previous);
-        toast.error(result.error.message);
-        return;
-      }
-      toast.success(t("movedTo", { key, status: statusName(status) }));
-    } finally {
-      movingRef.current = false;
-    }
+  /** The column and index a drag event points at, or null outside the board. */
+  const dropTarget = ({ active, over }: DragOverEvent | DragEndEvent) => {
+    if (!over) return null;
+    const id = String(active.id);
+    const overId = String(over.id);
+    const status = statusByKey.has(overId) ? overId : shown.find((issue) => issue.id === overId)?.status;
+    if (!status) return null;
+    const columnIds = shown.filter((issue) => issue.status === status).map((issue) => issue.id);
+    const rect = active.rect.current.translated;
+    const below = rect !== null && rect.top + rect.height / 2 > over.rect.top + over.rect.height / 2;
+    return { id, status, index: dropIndex(columnIds, id, overId, below) };
   };
 
-  const endDrag = ({ active, over }: DragEndEvent) => {
+  // Within a column the sortable list opens the gap itself; across columns the
+  // card has to join the target list first.
+  const dragOver = (event: DragOverEvent) => {
+    const target = dropTarget(event);
+    if (!target || shown.find((issue) => issue.id === target.id)?.status === target.status) return;
+    setPreview({ id: target.id, ...placementAt(items, pending.moves, target.id, target.status, target.index) });
+  };
+
+  const clearDrag = () => {
     setActiveId(null);
-    // One move write at a time: a second drag landing mid-flight would be
-    // reverted by the first write's stale rollback snapshot.
-    if (movingRef.current) return;
-    if (!over || String(over.id) === String(active.id)) return;
-    const dragged = items.find((issue) => issue.id === String(active.id));
-    if (!dragged) return;
-    const target = String(over.id);
-    const overIssue = items.find((issue) => issue.id === target);
-    const status = statusByKey.has(target) ? target : overIssue?.status;
-    if (!status) return;
-    // Cards render with the largest rank first, so a rank between `over` (below) and
-    // the card above it puts the dragged card exactly where it was dropped. Without
-    // persisting the rank, same-column reorders would revert on reload.
-    const columnIssues = items.filter((issue) => issue.status === status && issue.id !== dragged.id);
-    let rank: string | null = null;
-    if (overIssue && overIssue.id !== dragged.id) {
-      const index = columnIssues.findIndex((issue) => issue.id === overIssue.id);
-      rank =
-        index >= 0
-          ? rankBetween(columnIssues[index]?.rank ?? null, columnIssues[index - 1]?.rank ?? null)
-          : rankBetween(columnIssues[0]?.rank ?? null, null);
-    } else if (columnIssues.length > 0) {
-      rank = rankBetween(null, columnIssues[columnIssues.length - 1]?.rank ?? null);
-    } else {
-      rank = rankBetween(null, null);
-    }
-    const previous = items;
-    setItems((prev) => {
-      let next = prev.map((issue) => (issue.id === dragged.id ? { ...issue, status, rank: rank ?? issue.rank } : issue));
-      if (overIssue && overIssue.id !== dragged.id) {
-        const from = next.findIndex((issue) => issue.id === dragged.id);
-        const to = next.findIndex((issue) => issue.id === overIssue.id);
-        if (from >= 0 && to >= 0) {
-          const reordered = [...next];
-          const [moved] = reordered.splice(from, 1);
-          if (moved) reordered.splice(to, 0, moved);
-          next = reordered;
-        }
-      }
-      return next;
-    });
-    void persistMove(dragged, status, rank, previous);
+    setPreview(null);
+  };
+
+  /** Dropping only records the move; nothing is saved until Submit. */
+  const endDrag = (event: DragEndEvent) => {
+    const target = dropTarget(event);
+    const dragged = items.find((issue) => issue.id === String(event.active.id));
+    clearDrag();
+    if (!target || !dragged) return;
+    pending.move(items, dragged.id, formatIssueKey(projectKey, dragged.number), target.status, target.index);
+  };
+
+  const submitMoves = async () => {
+    const { saved, failed } = await pending.submit();
+    if (saved > 0) toast.success(t("changesSaved", { count: saved }));
+    if (failed > 0) toast.error(t("changesFailed", { count: failed }));
   };
 
   const renderColumn = (status: string) => {
@@ -367,27 +314,41 @@ export function BoardContent({
               ) : null}
               {collapsed.includes(group.label)
                 ? null
-                : group.items.map((issue) => (
-                    <SortableBoardCard
-                      key={issue.id}
-                      id={issue.id}
-                      projectKey={issue.projectKey}
-                      number={issue.number}
-                      title={issue.title}
-                      type={issue.type}
-                      typeName={issue.typeName}
-                      typeColor={issue.typeColor}
-                      priority={issue.priority}
-                      points={issue.points}
-                      epic={issue.epicTitle || null}
-                      assignee={issue.assignee}
-                      blocked={issue.blocked}
-                      checklist={{ done: issue.checklistDone, total: issue.checklistTotal }}
-                      selected={selected === formatIssueKey(issue.projectKey, issue.number)}
-                      href={`/w/${workspaceSlug}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
-                      onSelect={(opener) => selectIssue(formatIssueKey(issue.projectKey, issue.number), opener)}
-                    />
-                  ))}
+                : group.items.map((issue) => {
+                    const move = pending.moves.get(issue.id);
+                    return (
+                      <SortableBoardCard
+                        key={issue.id}
+                        dragDisabled={pending.submitting}
+                        pending={
+                          move
+                            ? {
+                                fromStatus: move.from.status === move.to.status ? null : statusName(move.from.status),
+                                error: move.error,
+                                disabled: pending.submitting,
+                                onUndo: () => pending.undo(issue.id),
+                              }
+                            : undefined
+                        }
+                        id={issue.id}
+                        projectKey={issue.projectKey}
+                        number={issue.number}
+                        title={issue.title}
+                        type={issue.type}
+                        typeName={issue.typeName}
+                        typeColor={issue.typeColor}
+                        priority={issue.priority}
+                        points={issue.points}
+                        epic={issue.epicTitle || null}
+                        assignee={issue.assignee}
+                        blocked={issue.blocked}
+                        checklist={{ done: issue.checklistDone, total: issue.checklistTotal }}
+                        selected={selected === formatIssueKey(issue.projectKey, issue.number)}
+                        href={`/w/${workspaceSlug}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
+                        onSelect={(opener) => selectIssue(formatIssueKey(issue.projectKey, issue.number), opener)}
+                      />
+                    );
+                  })}
             </div>
           ))}
         </SortableContext>
@@ -403,12 +364,14 @@ export function BoardContent({
   return (
     <DndContext
       id="board-dnd"
-      autoScroll={false}
+      // Up and down only: sideways scrolling belongs to BoardScroller's edge strips.
+      autoScroll={{ threshold: { x: 0, y: 0.15 }, canScroll: (element) => !element.hasAttribute("data-board-viewport") }}
       sensors={sensors}
       collisionDetection={collisionDetection}
       accessibility={{ announcements: dragAnnouncements(td as (key: string, values: Record<string, string>) => string) }}
       onDragStart={({ active }) => setActiveId(String(active.id))}
-      onDragCancel={() => setActiveId(null)}
+      onDragOver={dragOver}
+      onDragCancel={clearDrag}
       onDragEnd={endDrag}
     >
       <div className="flex flex-col gap-3">
@@ -456,6 +419,16 @@ export function BoardContent({
         ) : null}
         <BoardScroller dragging={activeId !== null}>{statuses.map((column) => renderColumn(column.key))}</BoardScroller>
         {totalIssues !== undefined && totalIssues > issues.length ? <ResultCount shown={issues.length} total={totalIssues} /> : null}
+        {pending.moves.size > 0 ? (
+          <PendingMovesBar
+            count={pending.moves.size}
+            hidden={hiddenChanges}
+            failed={failedChanges}
+            submitting={pending.submitting}
+            onDiscard={pending.discard}
+            onSubmit={() => void submitMoves()}
+          />
+        ) : null}
       </div>
       <DragOverlay>
         {activeIssue ? (
@@ -521,6 +494,19 @@ export function BoardContent({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={pending.leaving} onOpenChange={(open) => !open && pending.stay()}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("leaveTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("leaveBody", { count: pending.moves.size })}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={pending.stay}>{t("stay")}</AlertDialogCancel>
+            <AlertDialogAction onClick={pending.confirmLeave}>{t("leave")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={deleteViewTarget !== null}
