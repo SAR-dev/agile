@@ -24,6 +24,9 @@ range**. Work planning only: no office attendance.
 | No group | Sees **nobody else** (only their own work) |
 | Matrix scope | Owners and project leads **bypass** it |
 | Team view | **Running items first, then today's plan**; title + link |
+| Group directory | Visible to **everyone**: group, members, and what each person is doing right now |
+| Naming | It is a **group**, not a team: the project sidebar's "Team" group is unrelated |
+| Team progress graph | **Hours per person**, grouped by group, **stacked bars by source** (issue/page/meeting), on the team view page, **today + range picker**, **respecting the group matrix** |
 | Privacy | **Per-item hide** from others |
 | Daily report | On **My day**, on demand, CSV export |
 | Range report | Any time range |
@@ -65,10 +68,16 @@ work_sessions          id, workspace_id, user_id, plan_item_id,
 2. **Add to my day** on issue / wiki page / comment, next to the existing "Add to to-do".
 3. **Start working / End** on the issue header and wiki page header, closing the same session.
 4. **Team view** (`/w/<ws>/team-now`) grouped by group: running items with live timers first,
-   then each visible person's remaining plan for today.
-5. **Reports**: daily plus any range, per person and per item, meetings vs planned work, CSV.
-6. **Groups admin** (`/admin/...` or workspace settings): groups, membership, visibility matrix.
-7. **Notifications**: morning nudge to plan the day, end-of-day reminder to close timers (via the
+   then each visible person's remaining plan for today. Above the list, the **team progress
+   graph**: hours per person as stacked bars (issue / page / meeting), people clustered by
+   group, today by default with the reports' range picker, limited to what the matrix lets you
+   see.
+5. **Group directory** (`/w/<ws>/groups`): read-only for everyone; each group lists its
+   members and what they are working on right now. Admins edit groups and the matrix from
+   their own screen.
+6. **Reports**: daily plus any range, per person and per item, meetings vs planned work, CSV.
+7. **Groups admin** (`/admin/...` or workspace settings): groups, membership, visibility matrix.
+8. **Notifications**: morning nudge to plan the day, end-of-day reminder to close timers (via the
    existing worker/sweep jobs).
 
 ## Edge cases
@@ -86,7 +95,8 @@ work_sessions          id, workspace_id, user_id, plan_item_id,
    sync, aggregates; unit and integration tests with the permission matrix.
 2. **My day**: page, add search, start/stop, meetings, day selector, carryover, totals, hide
    toggle; en/ja; mobile.
-3. **Groups + team view**: groups admin, matrix, team-now page.
+3. **Groups + team view**: groups admin, matrix, the everyone-visible group directory, the
+   team-now page with the stacked-bar progress graph (hours per person, grouped, range picker).
 4. **Reports + notifications**: daily and range reports with CSV, morning/evening nudges,
    mock-API fixture if a demo needs one.
 
@@ -104,5 +114,7 @@ work_sessions          id, workspace_id, user_id, plan_item_id,
 ## Risks / later
 
 - Timezone handling around midnight sessions.
+- The progress graph must read the same permission resolution as the team view, or the two
+  will disagree about who is visible.
 - Live timers in the team view (poll vs SSE; the app's 60 s poll pattern is probably enough).
 - Whether hidden items stay hidden from owners/leads is a policy call to revisit.
