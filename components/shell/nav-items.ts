@@ -90,7 +90,7 @@ export type SidebarItem = {
   badge?: number;
   /** Small attention dot instead of a count (unread mentions). */
   dot?: boolean;
-  /** Draws a divider above this item, setting it apart from the group before (Project settings). */
+  /** Draws a divider above this item, setting it apart from the group before. */
   separated?: boolean;
 };
 

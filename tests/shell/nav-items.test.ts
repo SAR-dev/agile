@@ -224,7 +224,7 @@ describe("sidebarFor", () => {
     ]);
   });
 
-  it("groups project navigation as Overview, Work, Plan, Team, Insights, then a pinned settings entry", () => {
+  it("groups project navigation as Overview, Work, Plan, Team, Insights, then Settings", () => {
     const items = sidebar("board").items;
     expect(items.map((item) => item.group ?? "none")).toEqual([
       "none", // overview: above the groups, no header
@@ -241,8 +241,10 @@ describe("sidebarFor", () => {
       "insights", // baselines
       "none", // project settings
     ]);
-    expect(items.filter((item) => item.separated).map((item) => item.id)).toEqual(["project-settings"]);
+    // Settings sits with the other entries: no divider, no pinned footer.
+    expect(items.filter((item) => item.separated)).toEqual([]);
     expect(items.at(-1)?.id).toBe("project-settings");
+    expect(items.at(-1)?.label).toBe("Settings");
   });
 
   it("has a header label in both catalogs for every project group", () => {

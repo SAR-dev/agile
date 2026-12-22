@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
  * Phone-only section menu. The 220px sidebar is hidden under md, so its items (and the starred
  * projects/spaces) live in a dropdown panel under the top bar: the bar shows the current page,
  * and the panel lists the same grouped entries as the desktop sidebar (ungrouped Overview first,
- * then Work / Plan / Team / Insights, with Project settings after them below a divider).
+ * then Work / Plan / Team / Insights, with Settings after them).
  */
 export function MobileNav({
   title,

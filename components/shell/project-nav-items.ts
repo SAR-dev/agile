@@ -112,11 +112,10 @@ export function projectSidebarItems({
     },
     {
       id: "project-settings",
-      label: t("projectSettings"),
+      label: t("settings"),
       href: `${project}/settings`,
       icon: Settings,
       active: section === "project-settings",
-      separated: true,
     },
   ];
 }
