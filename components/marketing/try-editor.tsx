@@ -70,7 +70,7 @@ export function TryEditor() {
           {t("tryEditorHint")}
         </SectionHeading>
 
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
             <EditorShell content={EDITOR_CONTENT} onChange={() => undefined} onUploadImage={fakeUploadImage} />
           </div>

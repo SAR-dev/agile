@@ -2242,466 +2242,6 @@
     "addChildIssue": "子課題を追加",
     "addAttachment": "添付ファイルを追加"
   },
-  "landing": {
-    "metadata": {
-      "title": "ワークスペース — 課題、スプリント、Wiki",
-      "description": "JiraとConfluenceをひとつのアプリに。自社サーバーで動かせます。Dockerでセルフホストできます。"
-    },
-    "appName": "ワークスペース",
-    "nav": {
-      "label": "ページ内セクション",
-      "features": "機能",
-      "selfHosting": "セルフホスト",
-      "wiki": "Wiki",
-      "showcase": "ショーケース"
-    },
-    "hero": {
-      "badge": "セルフホスト",
-      "title": "JiraとConfluenceをひとつのアプリに。自社サーバーで。",
-      "description": "中小規模のチーム向け。計画もドキュメントもまとめて、データは<mark>自社で管理するサーバー</mark>に置けます。",
-      "contact": "お問い合わせ",
-      "runIt": "自分で動かす"
-    },
-    "preview": {
-      "pause": "アニメーションを停止",
-      "play": "アニメーションを再生",
-      "sprintName": "スプリント{number}",
-      "sprintMeta": "バックログを完了 · 残り5日",
-      "blocked": "ブロック中",
-      "testing": "テスト中",
-      "ready": "リリース待ち",
-      "boardLabel": "スプリントボード(ドラッグか横スクロール)"
-    },
-    "features": {
-      "title": "計画して、届ける。",
-      "description": "課題・ボード・スプリントと、判断に使える数字。",
-      "items": {
-        "board": {
-          "title": "動かして整理するボード",
-          "body": "カードをドラッグしてステータスを移動。"
-        },
-        "backlog": {
-          "title": "バックログとスプリント",
-          "body": "ドラッグで並べ替えて、スプリントを開始。"
-        },
-        "search": {
-          "title": "ひとつで探せる検索",
-          "body": "課題とページをまとめて検索。"
-        },
-        "burndown": {
-          "title": "スプリントのバーンダウン",
-          "body": "進捗とスコープ変更。CSV出力にも対応。"
-        },
-        "triage": {
-          "title": "トリアージキュー",
-          "body": "APIや連携で届いた課題を、確認してから受け入れ。"
-        }
-      },
-      "andMore": "その他：ベースライン、時間記録、カスタムフィールド、カレンダー、通知、フィルター、独自ワークフロー、課題テンプレート、CSVエクスポート。"
-    },
-    "selfHosting": {
-      "eyebrow": "セルフホスト",
-      "title": "データはあなたのサーバーに。",
-      "description": "PostgreSQL、<mark>S3互換</mark>ストレージ、自前のメールサーバー。",
-      "items": {
-        "docker": "Docker Composeひとつで完結",
-        "search": "検索もPostgreSQLで完結",
-        "backups": "毎晩のバックアップと復元手順",
-        "edge": "入口はひとつ。TLSはCaddyが担当"
-      },
-      "diagram": {
-        "browser": "ブラウザ",
-        "edge": "Caddy · HTTPS",
-        "app": "Next.jsアプリ",
-        "database": "PostgreSQL",
-        "storage": "S3ファイル",
-        "worker": "ワーカー"
-      },
-      "extras": "REST API、Webhook、自動化ルール、チャットやGitとの連携も。名前・ロゴ・色も自由に設定できます。"
-    },
-    "runLocally": {
-      "eyebrow": "はじめる",
-      "title": "自分のマシンで動かしましょう。",
-      "description": "4行のコマンドで公開済みイメージを取得し、同梱のデプロイメントファイルを取り出して、データベース、ファイルストレージ、ローカルのメール受信箱と一緒に Docker でアプリを起動します。<mark>クローンもアカウントも不要</mark>です。",
-      "commandLabel": "ターミナル",
-      "copy": "コマンドをコピー",
-      "copied": "コピーしました",
-      "next": "起動したら http://localhost:4000/login を開き、you@example.test でサインインします。6桁のコードは http://localhost:11125 の Mailpit に届きます。",
-      "docsCta": "セットアップをカスタマイズ",
-      "requirements": "Docker（Compose v2）だけが必要です。"
-    },
-    "footer": {
-      "note": "{appName} · セルフホスト型。自分のマシンで動かせます",
-      "docs": "デプロイガイド"
-    },
-    "plan": {
-      "eyebrow": "計画",
-      "title": "先の道のりを見て、作業の流れを追いましょう。",
-      "description": "依存関係を示すガントチャートと、スプリント履歴から出すベロシティと累積フロー図。",
-      "releases": "リリース",
-      "epicProgress": "エピックの進捗",
-      "childrenDone": "{done}/{total}子課題完了",
-      "velocity": "ベロシティ",
-      "myOpen": "担当中の課題",
-      "points": "{done}/{total}ポイント",
-      "releaseLaunch": "v1.0 Launch",
-      "releaseLaunchDates": "12月1日 → 12月20日",
-      "releaseNext": "v1.1",
-      "releaseNextDates": "1月5日 → 1月30日",
-      "epicName": "アカウントセキュリティ",
-      "keyboard": "キーボード操作に対応。検索、作成、移動をマウスなしで。"
-    },
-    "glance": {
-      "docker": {
-        "title": "Dockerひとつで構築",
-        "body": "アプリ、DB、ファイルをまとめて。"
-      },
-      "languages": {
-        "title": "英語と日本語",
-        "body": "一人ひとりが言語を選べます。"
-      },
-      "migrate": {
-        "title": "Jiraから移行",
-        "body": "まずドライランしてから取り込み。"
-      }
-    },
-    "sample": {
-      "reviewInvite": "招待メールの文面を確認",
-      "exportReport": "スプリントレポートを出力",
-      "dragBacklog": "バックログのドラッグ&ドロップ",
-      "retryUploads": "失敗した添付アップロードを再試行",
-      "codeInput": "貼り付け対応の6桁コード入力",
-      "connectSmtp": "SMTPサーバーを接続",
-      "handbook": "ハンドブック",
-      "onboarding": "オンボーディング",
-      "setupGuide": "セットアップ手順",
-      "releases": "リリース",
-      "searchQuery": "アップロード",
-      "planSprint": "次のスプリントを計画",
-      "auditFilters": "監査ログの絞り込み",
-      "darkLinks": "Wikiのリンク切れを修正",
-      "mentionEmail": "メンション時にメール通知",
-      "burndown": "バーンダウンのツールチップ",
-      "sessionList": "有効なセッションを表示",
-      "webhookRetry": "Webhookの再配信",
-      "jaCopy": "日本語の文言を確認",
-      "searchRank": "検索結果の並び順",
-      "inviteExpiry": "古い招待を失効",
-      "backupDocs": "バックアップ復元を文書化",
-      "healthPage": "ヘルスページを追加",
-      "uploadLimits": "アップロード容量の上限"
-    },
-    "wiki": {
-      "eyebrow": "Wiki",
-      "title": "作業の今がわかるドキュメント。",
-      "description": "仕様書や手順書を、対象の課題のすぐそばに。",
-      "points": {
-        "chips": "ページ内の課題チップに、最新のタイトルとステータスを表示。",
-        "collaborate": "テンプレート、絵文字リアクション付きコメント、きれいな印刷ビュー。",
-        "diagrams": "コードブロックからMermaidとPlantUMLの図を描画。",
-        "drawio": "<mark>draw.io</mark>は任意のエディターで、自社ホストまたは外部サービスを利用します。",
-        "capture": "ページ内でスケッチと画面録画。",
-        "ai": "任意のAI下書きと要約。AIサーバーは自分で選べます。"
-      }
-    },
-    "security": {
-      "eyebrow": "セキュリティ",
-      "title": "誰に何を見せるかを管理。",
-      "description": "基本はワークスペース全体に公開。必要なところだけ制限できます。",
-      "points": {
-        "roles": "<mark>プロジェクトごとのロール</mark>と、ページごとの権限。",
-        "signIn": "<mark>公開サインアップなし。</mark>招待された人がメールのコードでサインイン。",
-        "sso": "シングルサインオン(OIDC)と二要素認証に任意で対応。",
-        "audit": "管理者の特権操作は監査ログに記録。"
-      },
-      "demo": {
-        "restricted": "制限あり",
-        "lead": "リード",
-        "member": "メンバー",
-        "viewer": "閲覧者"
-      }
-    },
-    "migrate": {
-      "eyebrow": "移行",
-      "title": "JiraやConfluenceから移行しますか？",
-      "description": "自分のサーバーでコマンドラインから行う、一度きりの取り込み。",
-      "points": {
-        "fresh": "新しい空のワークスペースから始めます。",
-        "dryRun": "<mark>まずドライラン。</mark>計画を確認するだけで、何も書き込みません。",
-        "import": "その後に取り込み。再実行しても既存のデータは飛ばします。"
-      },
-      "commandLabel": "取り込みの計画",
-      "copy": "取り込みコマンドをコピー"
-    },
-    "triage": {
-      "accept": "受け入れ",
-      "accepted": "受け入れ済み"
-    },
-    "tryEditorEyebrow": "インタラクティブデモ",
-    "tryEditorTitle": "説明エディタを試す",
-    "tryEditorHint": "課題の説明に使う実際のエディタです。入力、書式設定、画像の貼り付けができます — すべてブラウザ内で行われます。",
-    "gitWikiTitle": "GitのようなWikiバージョン管理",
-    "gitWikiHint": "公開するたびにコミットされます。下書きは公開中のページから分岐し、公開時にマージされます — 競合は<mark>黙って上書きされず</mark>、解決すべきブロックとして表面化します。",
-    "gitWikiPointMerge": "公開すると3方向マージされ、異なる段落への変更は自動で結合します。",
-    "gitWikiPointConflict": "同じ段落を両者が編集すると、両方のバージョンを含む競合ブロックが作成されます。",
-    "gitWikiPointRollback": "過去の任意のバージョンをワンクリックで公開・ロールバックできます。",
-    "gitWikiPointHistory": "追記専用の履歴 — すべてのバージョンを復元でき、何も失われません。",
-    "gitWikiMerged": "マージ公開",
-    "gitWikiPublished": "公開済み",
-    "gitWikiCreated": "作成",
-    "meetings": {
-      "eyebrow": "ミーティング",
-      "title": "ミーティングから、マージされたプルリクエストまで。",
-      "description": "その場で決めたことを、作業の現場で追跡。",
-      "points": {
-        "agenda": "ミーティングごとに、Wikiのアジェンダページ、参加者、結論を記録。",
-        "actions": "アクションアイテムを<mark>ワンクリックで課題に変換</mark>。ミーティングへのリンクも保持。",
-        "devLinks": "<mark>GitHub、GitLab、Gitea、Forgejo</mark>のプルリクエストやブランチの状態を課題に表示。"
-      },
-      "demo": {
-        "meeting": "スプリント計画",
-        "convert": "課題に変換",
-        "created": "課題を作成しました",
-        "fromMeeting": "ミーティングから",
-        "pullRequest": "プルリクエスト",
-        "open": "オープン",
-        "merged": "マージ済み"
-      }
-    },
-    "guardrails": {
-      "eyebrow": "ワークフロールール",
-      "title": "ボードが守ってくれる、チームのルール。",
-      "description": "作業の進め方を定義。例外も記録に残ります。",
-      "points": {
-        "transitions": "種別ごとのステータス遷移と必須フィールドを、ワークスペース設定で定義。",
-        "blocking": "<mark>ブロッカーが未完了の間は、課題を完了にできません</mark>。",
-        "override": "リードは確認のうえ上書きでき、課題の履歴に記録されます。"
-      },
-      "demo": {
-        "blockedBy": "ブロック元",
-        "refused": "完了にできません：ブロッカーが未完了です",
-        "override": "リードが上書き",
-        "recorded": "上書きを履歴に記録しました"
-      },
-      "tabs": {
-        "label": "ルールの種類",
-        "blocked": "ブロックされた移動",
-        "matrix": "遷移マトリクス",
-        "conditions": "条件"
-      },
-      "matrix": {
-        "requiredEstimate": "見積もりが必要"
-      },
-      "conditions": {
-        "field": "ステータス",
-        "action": "リードに通知"
-      }
-    },
-    "demo": {
-      "cta": "サインインしてデモを試す",
-      "note": "サインイン画面で役割を選ぶだけ。コードは自動入力され、データはサンプルです。"
-    },
-    "carousel": {
-      "label": "製品画面",
-      "previous": "前のスライド",
-      "next": "次のスライド",
-      "pause": "スライドを一時停止",
-      "play": "スライドを再生",
-      "position": "{total}件中{current}件目",
-      "slides": {
-        "plan": "計画とドキュメントを一か所で",
-        "diagrams": "Mermaid・PlantUML・draw.ioをドキュメント内で",
-        "uploads": "より安全で軽いアップロード",
-        "roadmap": "これからの予定と遅れが見える"
-      },
-      "demo": {
-        "source": "ソース",
-        "preview": "プレビュー",
-        "idea": "アイデア",
-        "issue": "課題",
-        "review": "レビュー",
-        "release": "リリース",
-        "scanning": "スキャン中",
-        "compressing": "圧縮中",
-        "ready": "完了",
-        "clean": "ウイルスは検出されませんでした",
-        "optional": "スキャンと最適化は任意機能で、管理者が有効にします。",
-        "language": "Mermaid"
-      }
-    },
-    "uploads": {
-      "eyebrow": "アップロード",
-      "title": "より安全で、より軽く。",
-      "description": "必要なチェックと圧縮を有効にできます。",
-      "points": {
-        "off": "3つとも任意の設定です。"
-      },
-      "items": {
-        "scan": {
-          "title": "ウイルススキャン",
-          "body": "任意のClamAVスキャン。約1〜2GBのRAMが必要です。"
-        },
-        "image": {
-          "title": "画像の最適化",
-          "body": "管理者が有効にするまでオフです。"
-        },
-        "video": {
-          "title": "動画の最適化",
-          "body": "管理者が有効にするまでオフ。バックグラウンドワーカーが必要です。"
-        }
-      }
-    },
-    "wikiShowcase": {
-      "heading": "互いの変更を上書きせずに、チームで編集できるドキュメント。",
-      "intro": "仕様書や手順書を<mark>課題のすぐそばで</mark>書けます。",
-      "tabs": {
-        "publish": {
-          "label": "安全に公開",
-          "benefit": "別々の段落への変更は<mark>自動でマージ</mark>されます。",
-          "detail": "同じブロックを二度編集したときは両方の版を表示して解決します。<mark>黙って上書きしません</mark>。"
-        },
-        "history": {
-          "label": "履歴",
-          "benefit": "ページは<mark>どの版にも復元</mark>できます。"
-        },
-        "write": {
-          "label": "書く",
-          "benefit": "<mark>テンプレート</mark>から始め、`/` でブロックを追加。"
-        },
-        "chips": {
-          "label": "ライブチップ",
-          "benefit": "課題チップは<mark>最新のステータス</mark>を表示します。"
-        },
-        "diagrams": {
-          "label": "図",
-          "benefit": "コードから<mark>Mermaid と PlantUML</mark> を描画。"
-        },
-        "trust": {
-          "label": "信頼",
-          "benefit": "<mark>確認済み</mark>のページと編集権限が一目でわかります。"
-        }
-      },
-      "writeDemo": {
-        "heading": "アーキテクチャ",
-        "intro": "アプリは Next.js と TypeScript で書かれた<mark>ウェブアプリケーション</mark>です。データは <mark>PostgreSQL</mark> に、ファイルは <mark>S3 互換のオブジェクトストレージ</mark> に保存します。",
-        "panel": "Caddy が唯一の<mark>公開入口</mark>です。TLS を終端し、アプリへ転送します。",
-        "step1": "Next.js がページ、API、サーバーアクションを提供します。",
-        "step2": "独立したワーカーがメール送信と日次処理を担当します。",
-        "step3": "すべて一つの Docker イメージから動きます。",
-        "diagramAlt": "アーキテクチャ図",
-        "diagramCaption": "リクエストからデータ、ファイルへ（draw.io で作成）"
-      }
-    },
-    "planToReport": {
-      "heading": "最初の依頼から、最後のレポートまで。",
-      "intro": "プロジェクト一つで、<mark>受け付けから納品、その後の数字まで</mark>が回ります。",
-      "groups": {
-        "plan": "計画",
-        "deliver": "実行",
-        "schedule": "日程",
-        "report": "レポート"
-      },
-      "items": {
-        "triage": {
-          "label": "トリアージ",
-          "benefit": "API からの依頼は<mark>判断を待ちます</mark>。"
-        },
-        "backlog": {
-          "label": "バックログ",
-          "benefit": "<mark>ドラッグで優先順位</mark>を変更。"
-        },
-        "sprints": {
-          "label": "スプリント",
-          "benefit": "未完了の作業は<mark>次に繰り越し</mark>。"
-        },
-        "board": {
-          "label": "ボード",
-          "benefit": "独自のステータス間で<mark>カードをドラッグ</mark>。"
-        },
-        "dashboard": {
-          "label": "ダッシュボード",
-          "benefit": "<mark>自分の未完了タスク</mark>が最初に見えます。"
-        },
-        "meetings": {
-          "label": "会議",
-          "benefit": "アクション項目を<mark>ワンクリック</mark>で課題に。",
-          "detail": "GitHub・GitLab・Gitea・Forgejo のプルリクエストとブランチは課題上で状態が見えます。"
-        },
-        "roadmap": {
-          "label": "ロードマップ",
-          "benefit": "<mark>ドラッグで日程変更</mark>。後続の作業も動きます。"
-        },
-        "epics": {
-          "label": "エピック",
-          "benefit": "エピックの進捗を<mark>自動で集計</mark>。"
-        },
-        "calendar": {
-          "label": "カレンダー",
-          "benefit": "期日のある課題を<mark>一つのタイムライン</mark>に。"
-        },
-        "sprintReport": {
-          "label": "スプリントレポート",
-          "benefit": "バーンダウンで<mark>スコープ変更</mark>を確認。"
-        },
-        "reports": {
-          "label": "レポート",
-          "benefit": "<mark>滞っている</mark>作業を見つけます。"
-        },
-        "baselines": {
-          "label": "ベースライン",
-          "benefit": "<mark>追加・削除・変更</mark>を確認。"
-        }
-      },
-      "chartLabel": "グラフ",
-      "charts": {
-        "cycleTime": "サイクルタイム",
-        "throughput": "スループット",
-        "workload": "ワークロード",
-        "aging": "滞留",
-        "velocity": "ベロシティ",
-        "cumulativeFlow": "累積フロー"
-      },
-      "baselineCaption": "DEMO v3 → v4 · 12 件",
-      "baselineAdded": "スプリントレポートのエクスポート",
-      "baselineRemoved": "重複していたログインの不具合",
-      "baselineChanged": "ステータス: To do → In progress",
-      "baselineAdded2": "二要素認証の設定ガイド",
-      "baselineRemoved2": "重複したスプリントページ",
-      "baselineChanged2": "ポイント: 2 → 5"
-    },
-    "architectureDiagram": {
-      "ariaLabel": "デプロイ構成: ブラウザから Caddy、アプリ、Postgres とファイルストレージ、ワーカーとメールサーバー",
-      "nodes": {
-        "browser": "ブラウザ",
-        "caddy": "Caddy（TLS）",
-        "app": "Next.js アプリ",
-        "db": "PostgreSQL",
-        "storage": "RustFS ストレージ",
-        "worker": "ワーカー",
-        "smtp": "SMTP サーバー",
-        "ai": "AI サーバー（任意）"
-      },
-      "paths": {
-        "page": {
-          "label": "ページを開く",
-          "caption": "公開する入口は<mark>一つだけ</mark>。Caddy が TLS を終端し、アプリへ転送します。"
-        },
-        "upload": {
-          "label": "ファイルを送る",
-          "caption": "ファイルは<mark>自分のストレージ</mark>に保管され、短命な署名付き URL で配信されます。"
-        },
-        "email": {
-          "label": "メールを送る",
-          "caption": "メールはデータベースのキューを経て<mark>自分のメールサーバー</mark>から送信されます。"
-        }
-      }
-    },
-    "demoIssues": {
-      "login500": "ログイン画面が 500 を返す",
-      "boardOverflow": "モバイルでボードの列がはみ出す",
-      "sprintCsv": "スプリントレポートを CSV で出力"
-    }
-  },
   "workspaces": {
     "pickerMetaAdmin": "システム管理者: 参加中のワークスペース",
     "pickerMetaChoose": "続行するワークスペースを選択",
@@ -5173,5 +4713,393 @@
     "fromIssue": "{target}をフォローアップする",
     "fromPage": "{target}を読む",
     "fromComment": "{target}の{name}さんのコメントに返信する"
+  },
+  "landing": {
+    "metadata": {
+      "title": "ワークスペース — 課題、スプリント、Wiki",
+      "description": "チーム向けの軽量なセルフホスト型JiraとWiki。Dockerで自分のマシンですぐに動かせます。"
+    },
+    "appName": "ワークスペース",
+    "nav": {
+      "label": "ページ内セクション",
+      "features": "機能",
+      "selfHosting": "セルフホスト",
+      "showcase": "ショーケース",
+      "runLocally": "ローカルで動かす",
+      "wiki": "Wiki",
+      "ai": "AI",
+      "security": "セキュリティ",
+      "brand": "ブランド設定"
+    },
+    "hero": {
+      "badge": "セルフホスト",
+      "title": "課題、スプリント、Wikiをひとつの落ち着いたワークスペースに。",
+      "description": "作業を計画し、書き留め、両方をひとつの場所に。<mark>自分たちで管理するサーバー</mark>の上で。",
+      "secondaryCta": "中身を見る",
+      "inviteNote": "自分で動かし、ワークスペースを作って、チームを招待しましょう。",
+      "primaryCta": "ローカルで動かす"
+    },
+    "preview": {
+      "pause": "アニメーションを停止",
+      "play": "アニメーションを再生",
+      "sprintName": "スプリント{number}",
+      "sprintMeta": "バックログを完了 · 残り5日",
+      "blocked": "ブロック中",
+      "testing": "テスト中",
+      "ready": "リリース待ち",
+      "boardLabel": "スプリントボード(ドラッグか横スクロール)"
+    },
+    "features": {
+      "title": "計画して、届ける。",
+      "description": "課題・ボード・スプリントと、判断に使える数字。",
+      "items": {
+        "board": {
+          "title": "動かして整理するボード",
+          "body": "カードをドラッグしてステータスを移動。"
+        },
+        "backlog": {
+          "title": "バックログとスプリント",
+          "body": "ドラッグで並べ替えて、スプリントを開始。"
+        },
+        "issues": {
+          "title": "充実の課題",
+          "body": "添付、コメント、リンク、ウォッチャー。"
+        },
+        "search": {
+          "title": "ひとつで探せる検索",
+          "body": "課題とページをまとめて検索。"
+        },
+        "notifications": {
+          "title": "通知",
+          "body": "メンション、割り当て、返信をアプリとメールで。"
+        },
+        "configure": {
+          "title": "チームに合うワークフロー",
+          "body": "ステータス、種別、フィールドを自由に設定。コード不要。"
+        },
+        "burndown": {
+          "title": "スプリントのバーンダウン",
+          "body": "進捗とスコープ変更。CSV出力にも対応。"
+        },
+        "triage": {
+          "title": "トリアージキュー",
+          "body": "APIや連携で届いた課題を、確認してから受け入れ。"
+        },
+        "calendar": {
+          "title": "カレンダーとiCal",
+          "body": "期日とミーティングを月表示で。個人用iCalフィードにも対応。"
+        },
+        "fields": {
+          "title": "カスタムフィールド",
+          "body": "テキスト、数値、選択、ユーザー、日付、チェックボックスを課題に追加。"
+        },
+        "worklogs": {
+          "title": "作業時間の記録",
+          "body": "課題ごとに時間を記録して、合計を確認。"
+        },
+        "baselines": {
+          "title": "ベースライン",
+          "body": "課題の集合をスナップショットして、追加・削除・変更を比較。"
+        },
+        "filters": {
+          "title": "フィルターと保存ビュー",
+          "body": "assignee:me status:done のような項目指定クエリを保存して、ワークスペースで共有。"
+        }
+      },
+      "andMore": "ほかにも、課題テンプレートとCSV出力。"
+    },
+    "keyboard": {
+      "title": "キーボードのために作られた",
+      "description": "マウスに手を伸ばさずに、作成・検索・移動ができます。どこでも ？ を押すと、すべてのショートカットを確認できます。",
+      "shortcuts": {
+        "search": "検索とジャンプ",
+        "createIssue": "課題を作成",
+        "goToBoard": "ボードへ移動",
+        "goToIssues": "課題へ移動",
+        "goToWiki": "Wikiへ移動"
+      },
+      "hint": "ショートカットを押すか、タップしてください。"
+    },
+    "selfHosting": {
+      "eyebrow": "セルフホスト",
+      "title": "データはあなたのサーバーに。",
+      "description": "PostgreSQL、<mark>S3互換</mark>ストレージ、自前のメールサーバー。",
+      "items": {
+        "docker": "Docker Composeひとつで完結",
+        "search": "検索もPostgreSQLで完結",
+        "backups": "毎晩のバックアップと復元手順",
+        "edge": "入口はひとつ。TLSはCaddyが担当"
+      },
+      "diagram": {
+        "browser": "ブラウザ",
+        "edge": "Caddy · HTTPS",
+        "app": "Next.jsアプリ",
+        "database": "PostgreSQL",
+        "storage": "S3ファイル",
+        "worker": "ワーカー"
+      },
+      "extras": "REST API、Webhook、自動化ルール、チャットやGitとの連携も。名前・ロゴ・色も自由に設定できます。"
+    },
+    "runLocally": {
+      "eyebrow": "ローカルで動かす",
+      "title": "自分のマシンで動かしましょう。",
+      "description": "4行のコマンドで公開済みイメージを取得し、同梱のデプロイメントファイルを取り出して、データベース、ファイルストレージ、ローカルのメール受信箱と一緒に Docker でアプリを起動します。<mark>クローンもアカウントも不要</mark>です。",
+      "commandLabel": "ターミナル",
+      "copy": "コマンドをコピー",
+      "copied": "コピーしました",
+      "next": "起動したら http://localhost:4000/login を開き、you@example.test でサインインします。6桁のコードは http://localhost:11125 の Mailpit に届きます。",
+      "docsCta": "セットアップをカスタマイズ",
+      "requirements": "Docker（Compose v2）だけが必要です。"
+    },
+    "footer": {
+      "note": "{appName} · セルフホスト型。自分のマシンで動かせます",
+      "docs": "デプロイガイド"
+    },
+    "plan": {
+      "eyebrow": "計画",
+      "title": "先の道のりを見て、作業の流れを追いましょう。",
+      "description": "リリースはタイムラインに。ベロシティと累積フローはスプリント履歴から。",
+      "releases": "リリース",
+      "epicProgress": "エピックの進捗",
+      "childrenDone": "{done}/{total}子課題完了",
+      "velocity": "ベロシティ",
+      "myOpen": "担当中の課題",
+      "points": "{done}/{total}ポイント",
+      "releaseLaunch": "v1.0 Launch",
+      "releaseLaunchDates": "12月1日 → 12月20日",
+      "releaseNext": "v1.1",
+      "releaseNextDates": "1月5日 → 1月30日",
+      "epicName": "アカウントセキュリティ"
+    },
+    "platform": {
+      "eyebrow": "プラットフォーム",
+      "title": "周辺ツールと連携できます。",
+      "description": "画面でできることは、スクリプトやサービスからも。",
+      "items": {
+        "api": "REST API v1(OpenAPI対応)",
+        "tokens": "スコープ付きで即時取り消せるトークン",
+        "webhooks": "署名付きWebhookと配信ログ",
+        "automations": "ノーコードの自動化ルール",
+        "integrations": "GitHub、GitLab、Slack、Discord、Teams"
+      },
+      "ruleWhen": "課題が作成されたとき",
+      "ruleCondition": "type = bug",
+      "ruleThen": "優先度を「高」に設定"
+    },
+    "glance": {
+      "docker": {
+        "title": "Dockerひとつで構築",
+        "body": "アプリ、DB、ファイルをまとめて。"
+      },
+      "languages": {
+        "title": "英語と日本語",
+        "body": "一人ひとりが言語を選べます。"
+      },
+      "ai": {
+        "title": "好きなAIサーバーで",
+        "body": "自分のAIサーバーで下書き。確認して使えます。"
+      }
+    },
+    "sample": {
+      "reviewInvite": "招待メールの文面を確認",
+      "exportReport": "スプリントレポートを出力",
+      "dragBacklog": "バックログのドラッグ&ドロップ",
+      "retryUploads": "失敗した添付アップロードを再試行",
+      "codeInput": "貼り付け対応の6桁コード入力",
+      "connectSmtp": "SMTPサーバーを接続",
+      "handbook": "ハンドブック",
+      "onboarding": "オンボーディング",
+      "setupGuide": "セットアップ手順",
+      "releases": "リリース",
+      "searchQuery": "アップロード",
+      "planSprint": "次のスプリントを計画",
+      "auditFilters": "監査ログの絞り込み",
+      "darkLinks": "Wikiのリンク切れを修正",
+      "mentionEmail": "メンション時にメール通知",
+      "burndown": "バーンダウンのツールチップ",
+      "sessionList": "有効なセッションを表示",
+      "webhookRetry": "Webhookの再配信",
+      "jaCopy": "日本語の文言を確認",
+      "searchRank": "検索結果の並び順",
+      "inviteExpiry": "古い招待を失効",
+      "backupDocs": "バックアップ復元を文書化",
+      "healthPage": "ヘルスページを追加",
+      "uploadLimits": "アップロード容量の上限"
+    },
+    "wiki": {
+      "eyebrow": "Wiki",
+      "title": "作業の今がわかるドキュメント。",
+      "description": "仕様書や手順書を、対象の課題のすぐそばに。",
+      "points": {
+        "chips": "ページ内の課題チップに、最新のタイトルとステータスを表示。",
+        "review": "担当者とレビュー期限で、古いページに気づけます。",
+        "collaborate": "テンプレート、絵文字リアクション付きコメント、きれいな印刷ビュー。",
+        "diagrams": "ページや課題で、任意の<mark>draw.io</mark>エディターを使って図を作成。SVGとして保存。"
+      }
+    },
+    "ai": {
+      "eyebrow": "AI",
+      "title": "自分のAIを接続。",
+      "description": "必要な人だけの下書き支援。サーバーは自分で選べます。",
+      "points": {
+        "server": "<mark>OpenAI互換</mark>サーバーをワークスペースごとに接続。<mark>組み込みのプロバイダーはありません。</mark>",
+        "review": "下書きは確認してから挿入します。",
+        "summary": "課題の説明の下書きと、Wikiページの要約。"
+      },
+      "demo": {
+        "description": "説明",
+        "draft": "AIで下書き",
+        "insert": "挿入"
+      }
+    },
+    "security": {
+      "eyebrow": "セキュリティ",
+      "title": "誰に何を見せるかを管理。",
+      "description": "基本はワークスペース全体に公開。必要なところだけ制限できます。",
+      "points": {
+        "roles": "<mark>プロジェクトごとのロール</mark>と、ページごとの権限。",
+        "signIn": "<mark>公開サインアップなし。</mark>招待された人がメールのコードでサインイン。",
+        "sso": "シングルサインオン(OIDC)と二要素認証に任意で対応。",
+        "audit": "管理者の特権操作は監査ログに記録。",
+        "virusScan": "すべてのアップロードでウイルススキャン（管理者が設定可能）。"
+      },
+      "demo": {
+        "restricted": "制限あり",
+        "lead": "リード",
+        "member": "メンバー",
+        "viewer": "閲覧者"
+      }
+    },
+    "brand": {
+      "eyebrow": "自分たちのものに",
+      "title": "あなたの名前、ロゴ、色で。",
+      "description": "環境ファイルで一度設定するだけ。サインインした人に見えるのは、私たちではなくあなたのプロダクトです。",
+      "points": {
+        "identity": "アプリ名、ロゴ、キャッチコピーが、トップページ、サインイン画面、ブラウザのタブ、インストールしたアプリに反映されます。",
+        "colour": "メインカラーをひとつ指定すれば、ボタン、リンク、フォーカスリングなどアプリ全体の色が変わります。",
+        "noRebuild": "公開イメージのまま実行時に設定できます。<mark>再ビルドもフォークもコード変更も不要</mark>です。",
+        "icons": "プロジェクトリードが、プロジェクトごとに内蔵アイコンまたはアップロード画像のアイコンを設定できます。"
+      },
+      "demo": {
+        "name": "Acme Work",
+        "tagline": "Acmeチームの計画ツール",
+        "signIn": "サインイン",
+        "swatch": "メインカラー"
+      },
+      "commandLabel": ".env.production に設定",
+      "copy": "ブランド設定をコピー"
+    },
+    "migrate": {
+      "eyebrow": "移行",
+      "title": "JiraやConfluenceから移行しますか？",
+      "description": "自分のサーバーでコマンドラインから行う、一度きりの取り込み。",
+      "points": {
+        "fresh": "新しい空のワークスペースから始めます。",
+        "dryRun": "<mark>まずドライラン。</mark>計画を確認するだけで、何も書き込みません。",
+        "import": "その後に取り込み。再実行しても既存のデータは飛ばします。"
+      },
+      "commandLabel": "取り込みの計画",
+      "copy": "取り込みコマンドをコピー"
+    },
+    "uploads": {
+      "eyebrow": "アップロード",
+      "title": "より安全で、より軽く。",
+      "description": "必要なチェックと圧縮を有効にできます。",
+      "points": {
+        "off": "3つとも任意の設定です。"
+      },
+      "items": {
+        "scan": {
+          "title": "ウイルススキャン",
+          "body": "任意のClamAVスキャン。約1〜2GBのRAMが必要です。"
+        },
+        "image": {
+          "title": "画像の最適化",
+          "body": "管理者が有効にするまでオフです。"
+        },
+        "video": {
+          "title": "動画の最適化",
+          "body": "管理者が有効にするまでオフ。バックグラウンドワーカーが必要です。"
+        }
+      }
+    },
+    "triage": {
+      "accept": "受け入れ",
+      "accepted": "受け入れ済み"
+    },
+    "tryEditorEyebrow": "インタラクティブデモ",
+    "tryEditorTitle": "説明エディタを試す",
+    "tryEditorHint": "課題の説明に使う実際のエディタです。入力、書式設定、画像の貼り付けができます — すべてブラウザ内で行われます。",
+    "gitWikiTitle": "GitのようなWikiバージョン管理",
+    "gitWikiHint": "公開するたびにコミットされます。下書きは公開中のページから分岐し、公開時にマージされます — 競合は<mark>黙って上書きされず</mark>、解決すべきブロックとして表面化します。",
+    "gitWikiPointMerge": "公開すると3方向マージされ、異なる段落への変更は自動で結合します。",
+    "gitWikiPointConflict": "同じ段落を両者が編集すると、両方のバージョンを含む競合ブロックが作成されます。",
+    "gitWikiPointRollback": "過去の任意のバージョンをワンクリックで公開・ロールバックできます。",
+    "gitWikiPointHistory": "追記専用の履歴 — すべてのバージョンを復元でき、何も失われません。",
+    "gitWikiMerged": "マージ公開",
+    "gitWikiPublished": "公開済み",
+    "gitWikiCreated": "作成",
+    "meetings": {
+      "eyebrow": "ミーティング",
+      "title": "ミーティングから、マージされたプルリクエストまで。",
+      "description": "その場で決めたことを、作業の現場で追跡。",
+      "points": {
+        "agenda": "ミーティングごとに、Wikiのアジェンダページ、参加者、結論を記録。",
+        "actions": "アクションアイテムを<mark>ワンクリックで課題に変換</mark>。ミーティングへのリンクも保持。",
+        "devLinks": "<mark>GitHub、GitLab、Gitea、Forgejo</mark>のプルリクエストやブランチの状態を課題に表示。"
+      },
+      "demo": {
+        "meeting": "スプリント計画",
+        "convert": "課題に変換",
+        "created": "課題を作成しました",
+        "fromMeeting": "ミーティングから",
+        "pullRequest": "プルリクエスト",
+        "open": "オープン",
+        "merged": "マージ済み"
+      }
+    },
+    "guardrails": {
+      "eyebrow": "ワークフロールール",
+      "title": "ボードが守ってくれる、チームのルール。",
+      "description": "作業の進め方を定義。例外も記録に残ります。",
+      "points": {
+        "transitions": "種別ごとのステータス遷移と必須フィールドを、ワークスペース設定で定義。",
+        "blocking": "<mark>ブロッカーが未完了の間は、課題を完了にできません</mark>。",
+        "override": "リードは確認のうえ上書きでき、課題の履歴に記録されます。"
+      },
+      "demo": {
+        "blockedBy": "ブロック元",
+        "refused": "完了にできません：ブロッカーが未完了です",
+        "override": "リードが上書き",
+        "recorded": "上書きを履歴に記録しました"
+      }
+    },
+    "architectureDiagram": {
+      "ariaLabel": "デプロイ構成: ブラウザから Caddy、アプリ、Postgres とファイルストレージ、ワーカーとメールサーバー",
+      "nodes": {
+        "browser": "ブラウザ",
+        "caddy": "Caddy（TLS）",
+        "app": "Next.js アプリ",
+        "db": "PostgreSQL",
+        "storage": "RustFS ストレージ",
+        "worker": "ワーカー",
+        "smtp": "SMTP サーバー",
+        "ai": "AI サーバー（任意）"
+      },
+      "paths": {
+        "page": {
+          "label": "ページを開く",
+          "caption": "公開する入口は<mark>一つだけ</mark>。Caddy が TLS を終端し、アプリへ転送します。"
+        },
+        "upload": {
+          "label": "ファイルを送る",
+          "caption": "ファイルは<mark>自分のストレージ</mark>に保管され、短命な署名付き URL で配信されます。"
+        },
+        "email": {
+          "label": "メールを送る",
+          "caption": "メールはデータベースのキューを経て<mark>自分のメールサーバー</mark>から送信されます。"
+        }
+      }
+    }
   }
 }

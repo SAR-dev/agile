@@ -2242,466 +2242,6 @@
     "addChildIssue": "Add child issue",
     "addAttachment": "Add attachment"
   },
-  "landing": {
-    "metadata": {
-      "title": "Workspace — issues, sprints and a wiki",
-      "description": "Jira and Confluence in one app, on your own server. Self-host it with Docker."
-    },
-    "appName": "Workspace",
-    "nav": {
-      "label": "Page sections",
-      "features": "Features",
-      "selfHosting": "Self-hosting",
-      "wiki": "Wiki",
-      "showcase": "Showcase"
-    },
-    "hero": {
-      "badge": "Self-hosted",
-      "title": "Jira and Confluence in one app, on your own server.",
-      "description": "Built for small and mid-size teams: plan the work, write it down, and keep your data <mark>on a server you control</mark>.",
-      "contact": "Contact us",
-      "runIt": "Run it yourself"
-    },
-    "preview": {
-      "pause": "Pause animations",
-      "play": "Play animations",
-      "sprintName": "Sprint {number}",
-      "sprintMeta": "Ship the backlog · 5 days left",
-      "blocked": "Blocked",
-      "testing": "Testing",
-      "ready": "Ready to ship",
-      "boardLabel": "Sprint board, drag or scroll sideways"
-    },
-    "features": {
-      "title": "Plan and ship the work.",
-      "description": "Issues, boards and sprints, with the numbers to steer them.",
-      "items": {
-        "board": {
-          "title": "Boards that move",
-          "body": "Drag cards between your own statuses."
-        },
-        "backlog": {
-          "title": "Backlog and sprints",
-          "body": "Reorder by dragging, then start the sprint."
-        },
-        "search": {
-          "title": "One search for both",
-          "body": "Issues and pages, found together."
-        },
-        "burndown": {
-          "title": "Sprint burndown",
-          "body": "Progress and scope changes, with CSV export."
-        },
-        "triage": {
-          "title": "Triage queue",
-          "body": "API and integration issues wait for your call."
-        }
-      },
-      "andMore": "Also included: baselines, time tracking, custom fields, calendar, notifications, filters, custom workflows, issue templates and CSV export."
-    },
-    "selfHosting": {
-      "eyebrow": "Self-hosting",
-      "title": "Your data stays on your server.",
-      "description": "PostgreSQL, <mark>S3-compatible</mark> storage and your own mail server.",
-      "items": {
-        "docker": "One Docker Compose stack",
-        "search": "Search runs in PostgreSQL",
-        "backups": "Nightly backups, documented restore",
-        "edge": "One entry point, TLS by Caddy"
-      },
-      "diagram": {
-        "browser": "Browser",
-        "edge": "Caddy · HTTPS",
-        "app": "Next.js app",
-        "database": "PostgreSQL",
-        "storage": "S3 files",
-        "worker": "Worker"
-      },
-      "extras": "Also: a REST API, webhooks, automation rules and chat or Git integrations. Set your own name, logo and colour."
-    },
-    "runLocally": {
-      "eyebrow": "Get started",
-      "title": "Run it on your own machine.",
-      "description": "Four lines pull the published image, unpack the deployment files it carries, and start the app in Docker with its database, file storage and a local mail catcher. <mark>No clone, no account.</mark>",
-      "commandLabel": "Terminal",
-      "copy": "Copy command",
-      "copied": "Copied",
-      "next": "Then open http://localhost:4000/login, sign in as you@example.test and read the six-digit code in Mailpit at http://localhost:11125.",
-      "docsCta": "Customize your setup",
-      "requirements": "Needs Docker with Compose v2. Nothing else."
-    },
-    "footer": {
-      "note": "{appName} · Self-hosted, runs on your own machine",
-      "docs": "Deployment guide"
-    },
-    "plan": {
-      "eyebrow": "Planning",
-      "title": "See the road ahead, then watch the work flow.",
-      "description": "A Gantt roadmap with dependencies, plus velocity and cumulative flow from sprint history.",
-      "releases": "Releases",
-      "epicProgress": "Epic progress",
-      "childrenDone": "{done}/{total} children done",
-      "velocity": "Velocity",
-      "myOpen": "My open issues",
-      "points": "{done}/{total} pts",
-      "releaseLaunch": "v1.0 Launch",
-      "releaseLaunchDates": "Dec 1 → Dec 20",
-      "releaseNext": "v1.1",
-      "releaseNextDates": "Jan 5 → Jan 30",
-      "epicName": "Account security",
-      "keyboard": "Keyboard-friendly: search, create and move around without the mouse."
-    },
-    "glance": {
-      "docker": {
-        "title": "One Docker stack",
-        "body": "App, database and files together."
-      },
-      "languages": {
-        "title": "English and Japanese",
-        "body": "Each person picks their own."
-      },
-      "migrate": {
-        "title": "Moving from Jira?",
-        "body": "Import with a dry run first."
-      }
-    },
-    "sample": {
-      "reviewInvite": "Review invite email wording",
-      "exportReport": "Export the sprint report",
-      "dragBacklog": "Drag and drop on the backlog",
-      "retryUploads": "Retry failed attachment uploads",
-      "codeInput": "Six-box code input with paste support",
-      "connectSmtp": "Connect the SMTP server",
-      "handbook": "Handbook",
-      "onboarding": "Onboarding",
-      "setupGuide": "Setup guide",
-      "releases": "Releases",
-      "searchQuery": "upload",
-      "planSprint": "Plan the next sprint",
-      "auditFilters": "Filter the audit log",
-      "darkLinks": "Fix broken wiki links",
-      "mentionEmail": "Email people on mention",
-      "burndown": "Burndown chart tooltips",
-      "sessionList": "Show active sessions",
-      "webhookRetry": "Retry webhook deliveries",
-      "jaCopy": "Review Japanese copy",
-      "searchRank": "Rank search results",
-      "inviteExpiry": "Expire old invites",
-      "backupDocs": "Document backup restore",
-      "healthPage": "Add a health page",
-      "uploadLimits": "Upload size limits"
-    },
-    "wiki": {
-      "eyebrow": "Wiki",
-      "title": "Docs that know what the work is doing.",
-      "description": "Write specs and runbooks next to the issues they describe.",
-      "points": {
-        "chips": "Issue chips in a page show the current title and status.",
-        "collaborate": "Templates, comments with emoji reactions, and a clean print view.",
-        "diagrams": "Mermaid and PlantUML diagrams drawn from code blocks.",
-        "drawio": "<mark>draw.io</mark> is an optional editor, self-hosted or external.",
-        "capture": "Sketches and screen recording inside pages.",
-        "ai": "Optional AI drafting and summaries on an AI server you choose."
-      }
-    },
-    "security": {
-      "eyebrow": "Security",
-      "title": "Control who sees what.",
-      "description": "Open to the whole workspace by default, restricted where you need it.",
-      "points": {
-        "roles": "<mark>Per-project roles</mark> and per-page permissions.",
-        "signIn": "<mark>No public signup.</mark> Invited people sign in with emailed codes.",
-        "sso": "Optional single sign-on (OIDC) and two-factor authentication.",
-        "audit": "An audit log of privileged admin actions."
-      },
-      "demo": {
-        "restricted": "Restricted",
-        "lead": "Lead",
-        "member": "Member",
-        "viewer": "Viewer"
-      }
-    },
-    "migrate": {
-      "eyebrow": "Migration",
-      "title": "Moving from Jira and Confluence?",
-      "description": "A one-off, command-line import that runs on your server.",
-      "points": {
-        "fresh": "Start with a fresh, empty workspace.",
-        "dryRun": "<mark>Dry-run first</mark>: it plans the import and writes nothing.",
-        "import": "Then import. Running it again skips what already exists."
-      },
-      "commandLabel": "Plan the import",
-      "copy": "Copy import commands"
-    },
-    "triage": {
-      "accept": "Accept",
-      "accepted": "Accepted"
-    },
-    "tryEditorEyebrow": "Interactive demo",
-    "tryEditorTitle": "Try the description editor",
-    "tryEditorHint": "This is the real editor from issue descriptions. Type, format, paste or drop an image — everything happens in your browser.",
-    "gitWikiTitle": "Git-like wiki versioning",
-    "gitWikiHint": "Every publish is a commit. Drafts branch from the published page and merge back on publish — conflicts surface as blocks to resolve, <mark>never silent overwrites</mark>.",
-    "gitWikiPointMerge": "Publish merges your edits three-way — changes to different paragraphs combine automatically.",
-    "gitWikiPointConflict": "Editing the same paragraph twice creates a conflict block holding both versions to resolve in the editor.",
-    "gitWikiPointRollback": "Publish or roll back to any previous version in one click.",
-    "gitWikiPointHistory": "Append-only history — every version stays restorable, nothing is lost.",
-    "gitWikiMerged": "Merged publish",
-    "gitWikiPublished": "Published",
-    "gitWikiCreated": "Created",
-    "meetings": {
-      "eyebrow": "Meetings",
-      "title": "From the meeting to the merged pull request.",
-      "description": "Agree it in the room, then track it where the work happens.",
-      "points": {
-        "agenda": "A wiki agenda page, attendees and outcomes for every meeting.",
-        "actions": "Turn <mark>action items into issues in one click</mark>, linked back to the meeting.",
-        "devLinks": "Pull requests and branches from <mark>GitHub, GitLab, Gitea or Forgejo</mark> show their state on the issue."
-      },
-      "demo": {
-        "meeting": "Sprint planning",
-        "convert": "Convert to issue",
-        "created": "Issue created",
-        "fromMeeting": "From meeting",
-        "pullRequest": "Pull request",
-        "open": "Open",
-        "merged": "Merged"
-      }
-    },
-    "guardrails": {
-      "eyebrow": "Workflow rules",
-      "title": "Rules the board enforces for you.",
-      "description": "Define how work may move. Exceptions stay on the record.",
-      "points": {
-        "transitions": "Per-type status transitions with required fields, set in workspace settings.",
-        "blocking": "An issue <mark>can't move to Done while its blockers are open</mark>.",
-        "override": "Leads can confirm an override, and it is recorded in the issue history."
-      },
-      "demo": {
-        "blockedBy": "Blocked by",
-        "refused": "Can't move to Done: a blocker is open",
-        "override": "Lead override",
-        "recorded": "Override recorded in history"
-      },
-      "tabs": {
-        "label": "Rule types",
-        "blocked": "Blocked move",
-        "matrix": "Transition matrix",
-        "conditions": "Conditions"
-      },
-      "matrix": {
-        "requiredEstimate": "needs estimate"
-      },
-      "conditions": {
-        "field": "Status",
-        "action": "Notify the lead"
-      }
-    },
-    "demo": {
-      "cta": "Sign in and try the demo",
-      "note": "Pick a role on the sign-in page. The code is filled in for you, and the data is sample data."
-    },
-    "carousel": {
-      "label": "Product screens",
-      "previous": "Previous slide",
-      "next": "Next slide",
-      "pause": "Pause slideshow",
-      "play": "Play slideshow",
-      "position": "{current} of {total}",
-      "slides": {
-        "plan": "Plan and document in one place",
-        "diagrams": "Mermaid, PlantUML and draw.io inside your docs",
-        "uploads": "Safer, lighter uploads",
-        "roadmap": "See what's coming and what's slipping"
-      },
-      "demo": {
-        "source": "Source",
-        "preview": "Preview",
-        "idea": "Idea",
-        "issue": "Issue",
-        "review": "Review",
-        "release": "Release",
-        "scanning": "Scanning",
-        "compressing": "Compressing",
-        "ready": "Ready",
-        "clean": "No virus found",
-        "optional": "Scanning and optimization are optional; an admin turns them on.",
-        "language": "Mermaid"
-      }
-    },
-    "uploads": {
-      "eyebrow": "Uploads",
-      "title": "Safer, lighter uploads.",
-      "description": "Turn on the checks and compression your team needs.",
-      "points": {
-        "off": "All three are optional settings."
-      },
-      "items": {
-        "scan": {
-          "title": "Virus scanning",
-          "body": "Optional ClamAV scanning. Needs about 1–2 GB of RAM."
-        },
-        "image": {
-          "title": "Image optimization",
-          "body": "Off until an admin turns it on."
-        },
-        "video": {
-          "title": "Video optimization",
-          "body": "Off until an admin turns it on. Needs the background worker."
-        }
-      }
-    },
-    "wikiShowcase": {
-      "heading": "Docs your team can edit without overwriting each other.",
-      "intro": "Write specs and runbooks <mark>next to the issues</mark> they describe.",
-      "tabs": {
-        "publish": {
-          "label": "Publish safely",
-          "benefit": "Changes to different paragraphs <mark>merge automatically</mark>.",
-          "detail": "Editing the same block twice shows both versions to resolve, <mark>never a silent overwrite</mark>."
-        },
-        "history": {
-          "label": "History",
-          "benefit": "<mark>Restore any version</mark> of a page."
-        },
-        "write": {
-          "label": "Write",
-          "benefit": "Start from a <mark>template</mark> and type / for blocks."
-        },
-        "chips": {
-          "label": "Live chips",
-          "benefit": "Issue chips show the <mark>current status</mark>."
-        },
-        "diagrams": {
-          "label": "Diagrams",
-          "benefit": "Draw <mark>Mermaid and PlantUML</mark> from code."
-        },
-        "trust": {
-          "label": "Trust",
-          "benefit": "See what is <mark>verified</mark> and who can edit."
-        }
-      },
-      "writeDemo": {
-        "heading": "Architecture",
-        "intro": "The app is a <mark>web application</mark> written with Next.js and TypeScript. It stores data in <mark>PostgreSQL</mark> and files in an <mark>S3-compatible object store</mark>.",
-        "panel": "Caddy is the only <mark>public entry point</mark>: it terminates TLS and forwards to the app.",
-        "step1": "Next.js serves the pages, the API and server actions.",
-        "step2": "A separate worker sends email and runs housekeeping.",
-        "step3": "Everything runs from one Docker image.",
-        "diagramAlt": "Architecture diagram",
-        "diagramCaption": "Request to data to files, drawn in draw.io"
-      }
-    },
-    "planToReport": {
-      "heading": "From first request to final report.",
-      "intro": "One project holds the whole loop: <mark>intake, delivery and the numbers afterwards</mark>.",
-      "groups": {
-        "plan": "Plan",
-        "deliver": "Deliver",
-        "schedule": "Schedule",
-        "report": "Report"
-      },
-      "items": {
-        "triage": {
-          "label": "Triage",
-          "benefit": "New API requests <mark>wait for your call</mark>."
-        },
-        "backlog": {
-          "label": "Backlog",
-          "benefit": "<mark>Drag to reprioritize</mark>."
-        },
-        "sprints": {
-          "label": "Sprints",
-          "benefit": "Unfinished work <mark>rolls over</mark>."
-        },
-        "board": {
-          "label": "Board",
-          "benefit": "<mark>Drag cards</mark> between your own statuses."
-        },
-        "dashboard": {
-          "label": "Dashboard",
-          "benefit": "See <mark>your open work</mark> first."
-        },
-        "meetings": {
-          "label": "Meetings",
-          "benefit": "Turn action items into issues <mark>in one click</mark>.",
-          "detail": "Pull requests and branches from GitHub, GitLab, Gitea or Forgejo show their state on the issue."
-        },
-        "roadmap": {
-          "label": "Roadmap",
-          "benefit": "<mark>Drag to reschedule</mark>; dependent work moves too."
-        },
-        "epics": {
-          "label": "Epics",
-          "benefit": "Watch epic progress <mark>add up</mark>."
-        },
-        "calendar": {
-          "label": "Calendar",
-          "benefit": "See every dated issue <mark>on one timeline</mark>."
-        },
-        "sprintReport": {
-          "label": "Sprint report",
-          "benefit": "Spot <mark>scope changes</mark> on the burndown."
-        },
-        "reports": {
-          "label": "Reports",
-          "benefit": "Find work that is <mark>stuck</mark>."
-        },
-        "baselines": {
-          "label": "Baselines",
-          "benefit": "See what was <mark>added, removed or changed</mark>."
-        }
-      },
-      "chartLabel": "Chart",
-      "charts": {
-        "cycleTime": "Cycle time",
-        "throughput": "Throughput",
-        "workload": "Workload",
-        "aging": "Aging",
-        "velocity": "Velocity",
-        "cumulativeFlow": "Cumulative flow"
-      },
-      "baselineCaption": "DEMO v3 → v4 · 12 issues",
-      "baselineAdded": "Sprint report export",
-      "baselineRemoved": "Old duplicate login bug",
-      "baselineChanged": "Status: To do → In progress",
-      "baselineAdded2": "Two-factor setup guide",
-      "baselineRemoved2": "Duplicate sprint page",
-      "baselineChanged2": "Points: 2 → 5"
-    },
-    "architectureDiagram": {
-      "ariaLabel": "Deployment architecture: browser to Caddy to the app, Postgres and file storage, plus the worker and mail server",
-      "nodes": {
-        "browser": "Browser",
-        "caddy": "Caddy (TLS)",
-        "app": "Next.js app",
-        "db": "PostgreSQL",
-        "storage": "RustFS storage",
-        "worker": "Worker",
-        "smtp": "SMTP server",
-        "ai": "Your AI server (optional)"
-      },
-      "paths": {
-        "page": {
-          "label": "Open a page",
-          "caption": "Only <mark>one public entry point</mark>: Caddy terminates TLS and forwards to the app."
-        },
-        "upload": {
-          "label": "Upload a file",
-          "caption": "Files stay <mark>in your own storage</mark>, behind short-lived signed URLs."
-        },
-        "email": {
-          "label": "Send email",
-          "caption": "Email goes through <mark>your mail server</mark>, queued in the database."
-        }
-      }
-    },
-    "demoIssues": {
-      "login500": "Login page returns 500",
-      "boardOverflow": "Board columns overflow on mobile",
-      "sprintCsv": "Export sprint report as CSV"
-    }
-  },
   "workspaces": {
     "pickerMetaAdmin": "System admin: your workspaces",
     "pickerMetaChoose": "Choose a workspace to continue",
@@ -5173,5 +4713,393 @@
     "fromIssue": "Follow up on {target}",
     "fromPage": "Read {target}",
     "fromComment": "Reply to {name}'s comment on {target}"
+  },
+  "landing": {
+    "metadata": {
+      "title": "Workspace — issues, sprints and a wiki",
+      "description": "A lightweight, self-hosted Jira and wiki for teams. Run it on your own machine with Docker."
+    },
+    "appName": "Workspace",
+    "nav": {
+      "label": "Page sections",
+      "features": "Features",
+      "selfHosting": "Self-hosting",
+      "showcase": "Showcase",
+      "runLocally": "Run locally",
+      "wiki": "Wiki",
+      "ai": "AI",
+      "security": "Security",
+      "brand": "Branding"
+    },
+    "hero": {
+      "badge": "Self-hosted",
+      "title": "Issues, sprints and a wiki in one calm workspace.",
+      "description": "Plan the work, write it down, and keep both in one place — <mark>on a server you control</mark>.",
+      "secondaryCta": "See what is inside",
+      "inviteNote": "Run it yourself, create your workspace, then invite your team.",
+      "primaryCta": "Run it locally"
+    },
+    "preview": {
+      "pause": "Pause animations",
+      "play": "Play animations",
+      "sprintName": "Sprint {number}",
+      "sprintMeta": "Ship the backlog · 5 days left",
+      "blocked": "Blocked",
+      "testing": "Testing",
+      "ready": "Ready to ship",
+      "boardLabel": "Sprint board, drag or scroll sideways"
+    },
+    "features": {
+      "title": "Plan and ship the work.",
+      "description": "Issues, boards and sprints, with the numbers to steer them.",
+      "items": {
+        "board": {
+          "title": "Boards that move",
+          "body": "Drag cards between your own statuses."
+        },
+        "backlog": {
+          "title": "Backlog and sprints",
+          "body": "Reorder by dragging, then start the sprint."
+        },
+        "issues": {
+          "title": "Rich issues",
+          "body": "Attachments, comments, links and watchers."
+        },
+        "search": {
+          "title": "One search for both",
+          "body": "Issues and pages, found together."
+        },
+        "notifications": {
+          "title": "Notifications",
+          "body": "Mentions, assignments and replies, in-app and by email."
+        },
+        "configure": {
+          "title": "Your own workflow",
+          "body": "Custom statuses, types and fields. No code."
+        },
+        "burndown": {
+          "title": "Sprint burndown",
+          "body": "Progress and scope changes, with CSV export."
+        },
+        "triage": {
+          "title": "Triage queue",
+          "body": "API and integration issues wait for your call."
+        },
+        "calendar": {
+          "title": "Calendar and iCal",
+          "body": "Due dates and meetings in a month view, plus a personal iCal feed."
+        },
+        "fields": {
+          "title": "Custom fields",
+          "body": "Text, number, select, user, date and checkbox fields on every issue."
+        },
+        "worklogs": {
+          "title": "Time tracking",
+          "body": "Log time on each issue and see the totals."
+        },
+        "baselines": {
+          "title": "Baselines",
+          "body": "Snapshot a set of issues, then see what was added, removed or changed."
+        },
+        "filters": {
+          "title": "Filters and saved views",
+          "body": "Fielded queries like assignee:me status:done, saved and shared with the workspace."
+        }
+      },
+      "andMore": "Also included: issue templates and CSV export."
+    },
+    "keyboard": {
+      "title": "Built for the keyboard",
+      "description": "Create, search and move around without reaching for the mouse. Press ? anywhere to see every shortcut.",
+      "shortcuts": {
+        "search": "Search and jump",
+        "createIssue": "Create an issue",
+        "goToBoard": "Go to the board",
+        "goToIssues": "Go to issues",
+        "goToWiki": "Go to the wiki"
+      },
+      "hint": "Press a shortcut, or tap one."
+    },
+    "selfHosting": {
+      "eyebrow": "Self-hosting",
+      "title": "Your data stays on your server.",
+      "description": "PostgreSQL, <mark>S3-compatible</mark> storage and your own mail server.",
+      "items": {
+        "docker": "One Docker Compose stack",
+        "search": "Search runs in PostgreSQL",
+        "backups": "Nightly backups, documented restore",
+        "edge": "One entry point, TLS by Caddy"
+      },
+      "diagram": {
+        "browser": "Browser",
+        "edge": "Caddy · HTTPS",
+        "app": "Next.js app",
+        "database": "PostgreSQL",
+        "storage": "S3 files",
+        "worker": "Worker"
+      },
+      "extras": "Also: a REST API, webhooks, automation rules and chat or Git integrations. Set your own name, logo and colour."
+    },
+    "runLocally": {
+      "eyebrow": "Run it locally",
+      "title": "Run it on your own machine.",
+      "description": "Four lines pull the published image, unpack the deployment files it carries, and start the app in Docker with its database, file storage and a local mail catcher. <mark>No clone, no account.</mark>",
+      "commandLabel": "Terminal",
+      "copy": "Copy command",
+      "copied": "Copied",
+      "next": "Then open http://localhost:4000/login, sign in as you@example.test and read the six-digit code in Mailpit at http://localhost:11125.",
+      "docsCta": "Customize your setup",
+      "requirements": "Needs Docker with Compose v2. Nothing else."
+    },
+    "footer": {
+      "note": "{appName} · Self-hosted, runs on your own machine",
+      "docs": "Deployment guide"
+    },
+    "plan": {
+      "eyebrow": "Planning",
+      "title": "See the road ahead, then watch the work flow.",
+      "description": "Releases on a timeline, plus velocity and cumulative flow from sprint history.",
+      "releases": "Releases",
+      "epicProgress": "Epic progress",
+      "childrenDone": "{done}/{total} children done",
+      "velocity": "Velocity",
+      "myOpen": "My open issues",
+      "points": "{done}/{total} pts",
+      "releaseLaunch": "v1.0 Launch",
+      "releaseLaunchDates": "Dec 1 → Dec 20",
+      "releaseNext": "v1.1",
+      "releaseNextDates": "Jan 5 → Jan 30",
+      "epicName": "Account security"
+    },
+    "platform": {
+      "eyebrow": "Platform",
+      "title": "Connect the tools around it.",
+      "description": "What the interface can do, your scripts and services can do too.",
+      "items": {
+        "api": "REST API v1 with OpenAPI",
+        "tokens": "Scoped, revocable tokens",
+        "webhooks": "Signed webhooks with delivery log",
+        "automations": "No-code automation rules",
+        "integrations": "GitHub, GitLab, Slack, Discord, Teams"
+      },
+      "ruleWhen": "When an issue is created",
+      "ruleCondition": "type = bug",
+      "ruleThen": "Set priority to High"
+    },
+    "glance": {
+      "docker": {
+        "title": "One Docker stack",
+        "body": "App, database and files together."
+      },
+      "languages": {
+        "title": "English and Japanese",
+        "body": "Each person picks their own."
+      },
+      "ai": {
+        "title": "Bring your own AI",
+        "body": "Drafts you review, from your own AI server."
+      }
+    },
+    "sample": {
+      "reviewInvite": "Review invite email wording",
+      "exportReport": "Export the sprint report",
+      "dragBacklog": "Drag and drop on the backlog",
+      "retryUploads": "Retry failed attachment uploads",
+      "codeInput": "Six-box code input with paste support",
+      "connectSmtp": "Connect the SMTP server",
+      "handbook": "Handbook",
+      "onboarding": "Onboarding",
+      "setupGuide": "Setup guide",
+      "releases": "Releases",
+      "searchQuery": "upload",
+      "planSprint": "Plan the next sprint",
+      "auditFilters": "Filter the audit log",
+      "darkLinks": "Fix broken wiki links",
+      "mentionEmail": "Email people on mention",
+      "burndown": "Burndown chart tooltips",
+      "sessionList": "Show active sessions",
+      "webhookRetry": "Retry webhook deliveries",
+      "jaCopy": "Review Japanese copy",
+      "searchRank": "Rank search results",
+      "inviteExpiry": "Expire old invites",
+      "backupDocs": "Document backup restore",
+      "healthPage": "Add a health page",
+      "uploadLimits": "Upload size limits"
+    },
+    "wiki": {
+      "eyebrow": "Wiki",
+      "title": "Docs that know what the work is doing.",
+      "description": "Write specs and runbooks next to the issues they describe.",
+      "points": {
+        "chips": "Issue chips in a page show the current title and status.",
+        "review": "Page owners and review dates help catch stale content.",
+        "collaborate": "Templates, comments with emoji reactions, and a clean print view.",
+        "diagrams": "Draw diagrams in pages and issues with the optional <mark>draw.io</mark> editor, saved as SVG."
+      }
+    },
+    "ai": {
+      "eyebrow": "AI",
+      "title": "Bring your own AI.",
+      "description": "Optional drafting help, on a server you choose.",
+      "points": {
+        "server": "Any <mark>OpenAI-compatible</mark> server, connected per workspace. <mark>No built-in provider.</mark>",
+        "review": "You preview every draft before inserting it.",
+        "summary": "Draft issue descriptions and summarize wiki pages."
+      },
+      "demo": {
+        "description": "Description",
+        "draft": "Draft with AI",
+        "insert": "Insert"
+      }
+    },
+    "security": {
+      "eyebrow": "Security",
+      "title": "Control who sees what.",
+      "description": "Open to the whole workspace by default, restricted where you need it.",
+      "points": {
+        "roles": "<mark>Per-project roles</mark> and per-page permissions.",
+        "signIn": "<mark>No public signup.</mark> Invited people sign in with emailed codes.",
+        "sso": "Optional single sign-on (OIDC) and two-factor authentication.",
+        "audit": "An audit log of privileged admin actions.",
+        "virusScan": "Virus scanning on every upload, configurable by admins."
+      },
+      "demo": {
+        "restricted": "Restricted",
+        "lead": "Lead",
+        "member": "Member",
+        "viewer": "Viewer"
+      }
+    },
+    "brand": {
+      "eyebrow": "Make it yours",
+      "title": "Your name, your logo, your colour.",
+      "description": "Set it once in your environment file. Everyone who signs in sees your product, not ours.",
+      "points": {
+        "identity": "Your app name, logo and tagline on the landing page, sign-in screens, browser tabs and the installed app.",
+        "colour": "One primary colour restyles buttons, links and focus rings across the whole app.",
+        "noRebuild": "Runtime settings on the published image: <mark>no rebuild, no fork, no code changes</mark>.",
+        "icons": "Project leads give every project its own icon, a built-in one or an uploaded image."
+      },
+      "demo": {
+        "name": "Acme Work",
+        "tagline": "Planning for the Acme team",
+        "signIn": "Sign in",
+        "swatch": "Primary colour"
+      },
+      "commandLabel": "Set it in .env.production",
+      "copy": "Copy branding settings"
+    },
+    "migrate": {
+      "eyebrow": "Migration",
+      "title": "Moving from Jira and Confluence?",
+      "description": "A one-off, command-line import that runs on your server.",
+      "points": {
+        "fresh": "Start with a fresh, empty workspace.",
+        "dryRun": "<mark>Dry-run first</mark>: it plans the import and writes nothing.",
+        "import": "Then import. Running it again skips what already exists."
+      },
+      "commandLabel": "Plan the import",
+      "copy": "Copy import commands"
+    },
+    "uploads": {
+      "eyebrow": "Uploads",
+      "title": "Safer, lighter uploads.",
+      "description": "Turn on the checks and compression your team needs.",
+      "points": {
+        "off": "All three are optional settings."
+      },
+      "items": {
+        "scan": {
+          "title": "Virus scanning",
+          "body": "Optional ClamAV scanning. Needs about 1–2 GB of RAM."
+        },
+        "image": {
+          "title": "Image optimization",
+          "body": "Off until an admin turns it on."
+        },
+        "video": {
+          "title": "Video optimization",
+          "body": "Off until an admin turns it on. Needs the background worker."
+        }
+      }
+    },
+    "triage": {
+      "accept": "Accept",
+      "accepted": "Accepted"
+    },
+    "tryEditorEyebrow": "Interactive demo",
+    "tryEditorTitle": "Try the description editor",
+    "tryEditorHint": "This is the real editor from issue descriptions. Type, format, paste or drop an image — everything happens in your browser.",
+    "gitWikiTitle": "Git-like wiki versioning",
+    "gitWikiHint": "Every publish is a commit. Drafts branch from the published page and merge back on publish — conflicts surface as blocks to resolve, <mark>never silent overwrites</mark>.",
+    "gitWikiPointMerge": "Publish merges your edits three-way — changes to different paragraphs combine automatically.",
+    "gitWikiPointConflict": "Editing the same paragraph twice creates a conflict block holding both versions to resolve in the editor.",
+    "gitWikiPointRollback": "Publish or roll back to any previous version in one click.",
+    "gitWikiPointHistory": "Append-only history — every version stays restorable, nothing is lost.",
+    "gitWikiMerged": "Merged publish",
+    "gitWikiPublished": "Published",
+    "gitWikiCreated": "Created",
+    "meetings": {
+      "eyebrow": "Meetings",
+      "title": "From the meeting to the merged pull request.",
+      "description": "Agree it in the room, then track it where the work happens.",
+      "points": {
+        "agenda": "A wiki agenda page, attendees and outcomes for every meeting.",
+        "actions": "Turn <mark>action items into issues in one click</mark>, linked back to the meeting.",
+        "devLinks": "Pull requests and branches from <mark>GitHub, GitLab, Gitea or Forgejo</mark> show their state on the issue."
+      },
+      "demo": {
+        "meeting": "Sprint planning",
+        "convert": "Convert to issue",
+        "created": "Issue created",
+        "fromMeeting": "From meeting",
+        "pullRequest": "Pull request",
+        "open": "Open",
+        "merged": "Merged"
+      }
+    },
+    "guardrails": {
+      "eyebrow": "Workflow rules",
+      "title": "Rules the board enforces for you.",
+      "description": "Define how work may move. Exceptions stay on the record.",
+      "points": {
+        "transitions": "Per-type status transitions with required fields, set in workspace settings.",
+        "blocking": "An issue <mark>can't move to Done while its blockers are open</mark>.",
+        "override": "Leads can confirm an override, and it is recorded in the issue history."
+      },
+      "demo": {
+        "blockedBy": "Blocked by",
+        "refused": "Can't move to Done: a blocker is open",
+        "override": "Lead override",
+        "recorded": "Override recorded in history"
+      }
+    },
+    "architectureDiagram": {
+      "ariaLabel": "Deployment architecture: browser to Caddy to the app, Postgres and file storage, plus the worker and mail server",
+      "nodes": {
+        "browser": "Browser",
+        "caddy": "Caddy (TLS)",
+        "app": "Next.js app",
+        "db": "PostgreSQL",
+        "storage": "RustFS storage",
+        "worker": "Worker",
+        "smtp": "SMTP server",
+        "ai": "Your AI server (optional)"
+      },
+      "paths": {
+        "page": {
+          "label": "Open a page",
+          "caption": "Only <mark>one public entry point</mark>: Caddy terminates TLS and forwards to the app."
+        },
+        "upload": {
+          "label": "Upload a file",
+          "caption": "Files stay <mark>in your own storage</mark>, behind short-lived signed URLs."
+        },
+        "email": {
+          "label": "Send email",
+          "caption": "Email goes through <mark>your mail server</mark>, queued in the database."
+        }
+      }
+    }
   }
 }
