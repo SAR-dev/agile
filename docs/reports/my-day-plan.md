@@ -26,8 +26,12 @@ range**. Work planning only: no office attendance.
 | Team view | **Running items first, then today's plan**; title + link |
 | Team timeline graph | **One row per user**, their work on a **24-hour line**, one day at a time |
 | Privacy | **Per-item hide** from others, including owners; hidden items are left out of others' lists and graphs |
-| Daily report | On **My day**, on demand, CSV export |
-| Range report | Any time range |
+| Daily report | On **My day**, on demand, CSV export: per item time, meetings attended, the day total, and what rolled over |
+| Range report | Any time range, on **My day**, runnable by anyone for anyone who uses My day |
+| Meeting titles | **Not masked** in shared views, like item titles |
+| Default visibility | Items are **visible** unless hidden on request (at add/start or later) |
+| Forgotten timer | The stored time is **capped at 12 h** and flagged for editing; the timer keeps running |
+| Mock fixtures | **None**: My day is personal data, like todos |
 | Future days | **Yes**: plan tomorrow's day today |
 
 ## Data model (draft)
