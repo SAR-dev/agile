@@ -23,6 +23,8 @@ export type IssueView = {
   /** Fractional index; the list renders largest first. */
   rank: string | null;
   blocked: boolean;
+  /** Save marker: a submitted move is refused if the issue changed since. */
+  updatedAt: string;
 };
 
 export type SprintView = {

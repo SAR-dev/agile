@@ -1,20 +1,7 @@
 "use client";
 
-import {
-  type CollisionDetection,
-  closestCorners,
-  DndContext,
-  type DragEndEvent,
-  type DragOverEvent,
-  DragOverlay,
-  KeyboardSensor,
-  PointerSensor,
-  pointerWithin,
-  TouchSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { DndContext, type DragEndEvent, type DragOverEvent, DragOverlay } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -22,10 +9,12 @@ import { toast } from "sonner";
 import { deleteSavedFilterAction, saveSavedFilterAction } from "@/app/actions/issues";
 import { BoardColumn } from "@/components/board/board-column";
 import { BoardScroller } from "@/components/board/board-scroller";
+import { collisionDetection, useDragSensors } from "@/components/board/dnd-setup";
 import { dragAnnouncements } from "@/components/board/drag-announcements";
 import { PendingMovesBar } from "@/components/board/pending-moves-bar";
 import { SortableBoardCard } from "@/components/board/sortable-board-card";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
+import { usePendingMoves } from "@/components/board/use-pending-moves";
 import { SavedViewMenu } from "@/components/issues/saved-view-menu";
 import { useSelectedIssue } from "@/components/issues/use-selected-issue";
 import {
@@ -53,15 +42,8 @@ import { formatIssueKey } from "@/lib/utils";
 import { BoardOverlays } from "./board-overlays-client";
 import { type BoardFilters, BoardToolbar } from "./board-toolbar-client";
 import type { BoardContentProps, IssueView } from "./board-types";
-import { usePendingMoves } from "./use-pending-moves";
 
 export type { IssueView } from "./board-types";
-
-/** Pointer position decides the target column; corners are only a fallback. */
-const collisionDetection: CollisionDetection = (args) => {
-  const pointer = pointerWithin(args);
-  return pointer.length > 0 ? pointer : closestCorners(args);
-};
 
 /** Client shell for the board: filters, dnd-kit columns, quick create and the issue panel. */
 export function BoardContent({
@@ -100,17 +82,14 @@ export function BoardContent({
   const [createStatus, setCreateStatus] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<string[]>([]);
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
+  const sensors = useDragSensors();
 
   useEffect(() => setItems(issues), [issues]);
   useEffect(() => setFilters(initialFilters), [initialFilters]);
   useEffect(() => () => window.clearTimeout(urlTimer.current), []);
   const pending = usePendingMoves({
     workspaceId,
+    toPatch: ({ to }) => ({ status: to.status, ...(to.rank ? { rank: to.rank } : {}) }),
     onSaved: ({ id, ...saved }) => setItems((prev) => prev.map((issue) => (issue.id === id ? { ...issue, ...saved } : issue))),
     messages: { conflict: t("pendingConflict"), unexpected: terr("unexpected") },
   });

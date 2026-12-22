@@ -2939,8 +2939,6 @@
     "scrollRight": "ボードを右にスクロール",
     "saveViewTitle": "ビューを保存",
     "cancel": "キャンセル",
-    "bulkMoved": "{count} 件の課題を移動しました",
-    "bulkMoveFailed": "{count} 件の課題を移動できませんでした",
     "viewName": "ビュー名",
     "viewSaved": "ビューを保存しました",
     "deleteViewTitle": "この保存済みビューを削除しますか？",
@@ -2963,8 +2961,6 @@
   },
   "backlog": {
     "meta": "{issues}件の未計画課題 · {points}ポイント",
-    "movedIntoSprint": "スプリントに移動しました",
-    "movedToBacklog": "バックログに移動しました",
     "expand": "{label}を展開",
     "collapse": "{label}を折りたたむ",
     "dropIssues": "ここに課題をドロップ",
@@ -2978,7 +2974,9 @@
     "anyLabel": "すべてのラベル",
     "anyType": "すべての種類",
     "myIssues": "自分の課題",
-    "blocked": "ブロック中"
+    "blocked": "ブロック中",
+    "leaveBody": "バックログの{count, plural, other {#件の変更}}は失われます。",
+    "stay": "バックログに留まる"
   },
   "epics": {
     "epicCount": "{count}件のエピック",

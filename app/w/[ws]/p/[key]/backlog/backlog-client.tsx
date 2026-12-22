@@ -1,24 +1,27 @@
 "use client";
 
-import { closestCorners, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
-import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { DndContext, DragOverlay } from "@dnd-kit/core";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { startSprintAction } from "@/app/actions/sprints";
+import { BacklogRow } from "@/components/board/backlog-row";
+import { collisionDetection, useDragSensors } from "@/components/board/dnd-setup";
 import { dragAnnouncements } from "@/components/board/drag-announcements";
 import { MultiSelectToolbar } from "@/components/board/multi-select-toolbar";
+import { PendingMovesBar } from "@/components/board/pending-moves-bar";
 import { SprintSectionHeader } from "@/components/board/sprint-section-header";
 import { IssueSheet } from "@/components/issues/issue-sheet";
 import { useSelectedIssue } from "@/components/issues/use-selected-issue";
 import { EmptyState } from "@/components/ui/empty-state";
+import { sectionOf } from "@/lib/issues/backlog-cards";
 import { formatIssueKey } from "@/lib/utils";
 import { BacklogEpicSidebar } from "./backlog-epic-sidebar";
 import { BacklogSection } from "./backlog-section";
 import { BacklogToolbar } from "./backlog-toolbar";
 import type { BacklogProps, IssueView, SprintView } from "./backlog-types";
-import { DeleteViewDialog, SaveViewDialog } from "./backlog-view-dialogs";
+import { DeleteViewDialog, LeaveMovesDialog, SaveViewDialog } from "./backlog-view-dialogs";
 import { useBacklogFilters } from "./use-backlog-filters";
 import { useBacklogMoves } from "./use-backlog-moves";
 import { useBacklogSavedViews } from "./use-backlog-saved-views";
@@ -50,7 +53,8 @@ export function BacklogContent({
   const [items, setItems] = useState<IssueView[]>(issues);
   const [startingSprintId, setStartingSprintId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const sensors = useDragSensors();
 
   useEffect(() => setItems(issues), [issues]);
 
@@ -74,8 +78,15 @@ export function BacklogContent({
     deleteView,
   } = useBacklogSavedViews({ workspaceId, projectId, filters, epic, activeViewId, setActiveViewId });
 
+  const { pending, shown, activeIssue, dragHandlers, moveSelected, submit } = useBacklogMoves({
+    workspaceId,
+    projectKey,
+    items,
+    setItems,
+  });
   const epics = [...new Set(items.map((issue) => issue.epicTitle).filter(Boolean))];
-  const filtered = items.filter((issue) => !epic || issue.epicTitle === epic);
+  const filtered = shown.filter((issue) => !epic || issue.epicTitle === epic);
+  // From the saved issues, so a section does not vanish while its last row is dragged out.
   const extraSprintIds = [
     ...new Set(items.map((issue) => issue.sprintId).filter((id): id is string => Boolean(id) && !sprints.some((s) => s.id === id))),
   ];
@@ -83,6 +94,27 @@ export function BacklogContent({
     ...sprints.map((sprint) => ({ id: sprint.id, name: sprint.name, sprint })),
     ...extraSprintIds.map((id) => ({ id, name: ti("sprint"), sprint: null })),
   ];
+  const sectionName = (id: string) => sections.find((section) => section.id === id)?.name ?? tn("backlog");
+  const visibleIds = new Set(filtered.filter((issue) => !collapsed.includes(sectionOf(issue.sprintId))).map((issue) => issue.id));
+  const hiddenChanges = [...pending.moves.keys()].filter((id) => !visibleIds.has(id)).length;
+  const failedChanges = [...pending.moves.values()].filter((move) => move.error).length;
+  const pendingFor = (id: string) => {
+    const move = pending.moves.get(id);
+    if (!move) return undefined;
+    return {
+      fromSection: move.from.status === move.to.status ? null : sectionName(move.from.status),
+      error: move.error,
+      disabled: pending.submitting,
+      onUndo: () => pending.undo(id),
+    };
+  };
+  const sectionProps = (id: string) => ({
+    id,
+    collapsed: collapsed.includes(id),
+    onToggle: () => setCollapsed((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id])),
+    pendingFor,
+    dragDisabled: pending.submitting,
+  });
 
   const startSprint = async (sprint: SprintView) => {
     if (startingSprintId) return;
@@ -103,24 +135,13 @@ export function BacklogContent({
   };
 
   const openIssue = (issue: IssueView, opener?: HTMLElement | null) => selectIssue(formatIssueKey(issue.projectKey, issue.number), opener);
-  const { bulkMoving, endDrag, moveSelected } = useBacklogMoves({
-    workspaceId,
-    projectKey,
-    items,
-    setItems,
-    sectionIds: sections.map((section) => section.id),
-    selectedIds,
-    setSelectedIds,
-  });
-
   return (
     <DndContext
       id="backlog-dnd"
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={collisionDetection}
       accessibility={{ announcements: dragAnnouncements(td as (key: string, values: Record<string, string>) => string) }}
-      onDragEnd={endDrag}
-      onDragCancel={() => undefined}
+      {...dragHandlers}
     >
       <div className="flex flex-col gap-3">
         <BacklogToolbar
@@ -137,9 +158,12 @@ export function BacklogContent({
         />
         <MultiSelectToolbar
           count={selectedIds.length}
-          disabled={bulkMoving}
+          disabled={pending.submitting}
           onClear={() => setSelectedIds([])}
-          onMove={() => void moveSelected(sections[0]?.id ?? null)}
+          onMove={() => {
+            moveSelected(selectedIds, sections[0]?.id ?? null);
+            setSelectedIds([]);
+          }}
         />
         <div className="flex gap-4">
           <BacklogEpicSidebar epics={epics} epic={epic} onSelect={setEpicAndSync} />
@@ -148,7 +172,7 @@ export function BacklogContent({
             {sections.map((section) => (
               <BacklogSection
                 key={section.id}
-                id={section.id}
+                {...sectionProps(section.id)}
                 header={
                   <SprintSectionHeader
                     name={section.name}
@@ -158,7 +182,7 @@ export function BacklogContent({
                     issueCount={filtered.filter((issue) => issue.sprintId === section.id).length}
                     points={filtered.filter((issue) => issue.sprintId === section.id).reduce((sum, issue) => sum + issue.points, 0)}
                     active={section.sprint?.state === "active"}
-                    startDisabled={startingSprintId === section.id}
+                    startDisabled={startingSprintId === section.id || pending.moves.size > 0}
                     onStartSprint={
                       section.sprint && section.sprint.state === "planned" ? () => void startSprint(section.sprint) : undefined
                     }
@@ -176,7 +200,7 @@ export function BacklogContent({
               />
             ))}
             <BacklogSection
-              id="backlog"
+              {...sectionProps("backlog")}
               header={
                 <div className="flex items-center gap-2 border-b border-border pb-2">
                   <span className="font-semibold">{tn("backlog")}</span>
@@ -200,7 +224,21 @@ export function BacklogContent({
             />
           </div>
         </div>
+        {pending.moves.size > 0 ? (
+          <PendingMovesBar
+            count={pending.moves.size}
+            hidden={hiddenChanges}
+            failed={failedChanges}
+            submitting={pending.submitting}
+            onDiscard={pending.discard}
+            onSubmit={() => void submit()}
+          />
+        ) : null}
       </div>
+      <DragOverlay>
+        {activeIssue ? <BacklogRow {...activeIssue} selected={selectedIds.includes(activeIssue.id)} isOverlay /> : null}
+      </DragOverlay>
+      <LeaveMovesDialog open={pending.leaving} count={pending.moves.size} onStay={pending.stay} onLeave={pending.confirmLeave} />
       <IssueSheet
         workspaceId={workspaceId}
         issueKey={selectedKey}

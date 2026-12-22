@@ -90,3 +90,33 @@ export function DeleteViewDialog({ open, onOpenChange, deleting, onDelete }: Del
     </AlertDialog>
   );
 }
+
+/** Asked before navigating away from moves that have not been submitted. */
+export function LeaveMovesDialog({
+  open,
+  count,
+  onStay,
+  onLeave,
+}: {
+  open: boolean;
+  count: number;
+  onStay: () => void;
+  onLeave: () => void;
+}) {
+  const t = useTranslations("backlog");
+  const tb = useTranslations("boardPage");
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => !next && onStay()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{tb("leaveTitle")}</AlertDialogTitle>
+          <AlertDialogDescription>{t("leaveBody", { count })}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={onStay}>{t("stay")}</AlertDialogCancel>
+          <AlertDialogAction onClick={onLeave}>{tb("leave")}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
