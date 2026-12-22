@@ -29,7 +29,10 @@ import { formatIssueKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 import { SprintCard } from "./overview/sprint-card";
 
-type Props = { params: Promise<{ ws: string; key: string }> };
+type Props = {
+  params: Promise<{ ws: string; key: string }>;
+  searchParams: Promise<{ view?: string | string[] }>;
+};
 
 const PRIORITY_ORDER = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 } as const;
 
@@ -51,14 +54,17 @@ export const instant = false;
  * "are we on track" (active sprint burndown, velocity) and "what ships next"
  * (next release) in one screen, before a user has to pick a board or backlog.
  */
-export default async function ProjectOverviewPage({ params }: Props) {
+export default async function ProjectOverviewPage({ params, searchParams }: Props) {
   const { ws, key } = await params;
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  // D2: board-first users keep their habit; every link to /p/KEY honors this preference.
-  if ((await getProjectLanding(ctx)) === "board") redirect(`/w/${workspace.slug}/p/${project.key}/board`);
+  // D2: board-first users keep their habit; every bare link to /p/KEY honors this
+  // preference. The sidebar's Overview item carries `view=overview` so it always
+  // opens the overview instead of bouncing to the board.
+  const { view } = await searchParams;
+  if (view !== "overview" && (await getProjectLanding(ctx)) === "board") redirect(`/w/${workspace.slug}/p/${project.key}/board`);
 
   const base = `/w/${workspace.slug}/p/${project.key}`;
   const today = new Date().toISOString().slice(0, 10);

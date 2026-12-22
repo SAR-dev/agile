@@ -42,7 +42,8 @@ export function projectSidebarItems({
   const triageCount = triage?.enabled ? triage.count : 0;
   return [
     // Overview is the project's home: it sits above the groups, with no header of its own.
-    { id: "overview", label: t("overview"), href: project, icon: Gauge, active: section === "overview" },
+    // `view=overview` keeps it on the overview even for people whose project landing is the board.
+    { id: "overview", label: t("overview"), href: `${project}?view=overview`, icon: Gauge, active: section === "overview" },
     { id: "board", label: t("board"), href: `${project}/board`, icon: Columns3, active: section === "board", group: "work" },
     { id: "backlog", label: t("backlog"), href: `${project}/backlog`, icon: ListTodo, active: section === "backlog", group: "work" },
     {

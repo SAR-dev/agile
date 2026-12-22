@@ -54,12 +54,12 @@ test("the Docs page says how to link a space and keeps the sidebar location", as
   await expect(page.locator("aside").getByRole("link", { name: "Docs" })).toHaveAttribute("aria-current", "page");
 });
 
-test("the project sidebar is grouped Work, Plan and Insights with Project settings last", async ({ page }) => {
+test("the project sidebar is grouped Work, Plan and Insights with Settings last", async ({ page }) => {
   await gotoReady(page, OVERVIEW);
   const aside = page.locator("aside");
   // The demo project links no docs, so the Team group (only Docs) is absent.
   for (const group of ["Work", "Plan", "Insights"]) await expect(aside.getByText(group, { exact: true })).toBeVisible();
-  await expect(aside.getByRole("link", { name: "Project settings" })).toBeVisible();
+  await expect(aside.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
   // Epics belongs to Plan and Reports to Insights, so they come after their headers.
   const text = (await aside.textContent()) ?? "";
   expect(text.indexOf("Plan")).toBeLessThan(text.indexOf("Epics"));
@@ -71,6 +71,12 @@ test("the Board landing preference redirects the project root and can be restore
     await setLanding(page, "Board");
     await gotoReady(page, OVERVIEW);
     await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/board$/);
+
+    // The sidebar's Overview item is an explicit target: it must not bounce to
+    // the board just because the landing preference says so.
+    await page.getByRole("link", { name: "Overview" }).first().click();
+    await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\?view=overview$/);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   } finally {
     await setLanding(page, "Overview");
   }
