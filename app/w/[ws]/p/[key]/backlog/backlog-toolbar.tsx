@@ -12,6 +12,7 @@ type Props = {
   filters: BacklogFilters;
   people: { id: string; name: string }[];
   labelOptions: { id: string; name: string }[];
+  epicOptions: { value: string; label: string }[];
   savedViews: SavedView[];
   activeViewId: string | undefined;
   deletingViewId: string | null;
@@ -32,11 +33,12 @@ const TYPE_KEY = {
 } as const;
 const CHIP = "h-7 px-2.5 text-xs";
 
-/** Search and the saved views stay inline; assignee, label, type, mine and blocked are one filter sheet. */
+/** Search and the saved views stay inline; assignee, label, type, epic, mine and blocked are one filter sheet. */
 export function BacklogToolbar({
   filters,
   people,
   labelOptions,
+  epicOptions,
   savedViews,
   activeViewId,
   deletingViewId,
@@ -47,13 +49,16 @@ export function BacklogToolbar({
 }: Props) {
   const t = useTranslations("backlog");
   const tf = useTranslations("filters");
+  const tn = useTranslations("nav");
   const te = useTranslations("enums");
   const assigneeName = people.find((person) => person.id === filters.assigneeId)?.name;
   const typeName = (type: string) => (type in TYPE_KEY ? te(TYPE_KEY[type as keyof typeof TYPE_KEY]) : type);
+  const epicName = epicOptions.find((option) => option.value === filters.epic)?.label ?? filters.epic;
   const active = [
     ...(filters.assigneeId ? [{ key: "assignee", label: tf("chipAssignee", { name: assigneeName ?? filters.assigneeId }) }] : []),
     ...(filters.label ? [{ key: "label", label: tf("chipLabel", { name: filters.label }) }] : []),
     ...(filters.type ? [{ key: "type", label: tf("chipType", { name: typeName(filters.type) }) }] : []),
+    ...(filters.epic ? [{ key: "epic", label: tf("chipEpic", { name: epicName }) }] : []),
     ...(filters.mine ? [{ key: "mine", label: tf("chipMine") }] : []),
     ...(filters.blocked ? [{ key: "blocked", label: tf("chipBlocked") }] : []),
   ];
@@ -61,14 +66,16 @@ export function BacklogToolbar({
     assignee: filters.assigneeId,
     label: filters.label,
     type: filters.type,
+    epic: filters.epic,
     mine: filters.mine ? "1" : "",
     blocked: filters.blocked ? "1" : "",
   };
-  const clearAll = () => onFiltersChange({ assigneeId: "", label: "", type: "", mine: false, blocked: false });
+  const clearAll = () => onFiltersChange({ assigneeId: "", label: "", type: "", epic: "", mine: false, blocked: false });
   const remove = (key: string) => {
     if (key === "assignee") onFiltersChange({ assigneeId: "" });
     else if (key === "label") onFiltersChange({ label: "" });
     else if (key === "type") onFiltersChange({ type: "" });
+    else if (key === "epic") onFiltersChange({ epic: "" });
     else if (key === "mine") onFiltersChange({ mine: false });
     else if (key === "blocked") onFiltersChange({ blocked: false });
   };
@@ -91,6 +98,7 @@ export function BacklogToolbar({
               assigneeId: draft.assignee ?? "",
               label: draft.label ?? "",
               type: draft.type ?? "",
+              epic: draft.epic ?? "",
               mine: draft.mine === "1",
               blocked: draft.blocked === "1",
             })
@@ -138,6 +146,21 @@ export function BacklogToolbar({
                     {TYPES.map((type) => (
                       <SelectItem key={type} value={type}>
                         {te(`issueType.${type}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FilterField>
+              <FilterField id="backlog-filter-epic" label={tn("epics")}>
+                <Select value={draft.epic || ANY} onValueChange={(value) => set("epic", value === ANY ? "" : value)}>
+                  <SelectTrigger id="backlog-filter-epic" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ANY}>{t("allEpics")}</SelectItem>
+                    {epicOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
                       </SelectItem>
                     ))}
                   </SelectContent>

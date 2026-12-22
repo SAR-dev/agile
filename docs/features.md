@@ -83,9 +83,11 @@ history, see the GitHub releases.
   of unfinished work; sprint history is preserved for reporting.
 - **Sprint report** — burndown chart, scope changes, CSV export.
 - **Epics page** — epic progress across child issues.
-- **Roadmap** — interactive Gantt timeline over releases, epics and dated
-  issues (start dates, dependency arrows, drag/resize to reschedule with
-  successor shifting), plus epic child progress.
+- **Roadmap** — full-height Gantt timeline with an epic → issue → subtask
+  tree, sprint and release lanes, week/month/quarter zoom, dependency arrows and
+  drag/resize to reschedule with successor shifting; issue sheet, filters and
+  inline creation on the timeline; drag-to-link and removable dependency arrows,
+  warnings for broken dependencies and work outside its epic's dates.
 - **Calendar** — read-only horizontal timeline of the project's dated issues
   (bars from start to due date, zoomable by day/week/month/quarter, with a
   today marker, assignee/type/sprint/status filters and an overdue filter;

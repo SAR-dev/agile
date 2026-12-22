@@ -24,8 +24,6 @@ const issue = (overrides: Partial<GanttIssueInput> & { id: string }): GanttIssue
   startDate: null,
   dueDate: null,
   releaseId: null,
-  childDone: 0,
-  childTotal: 0,
   updatedAt: "2026-01-01T00:00:00.000Z",
   ...overrides,
 });
@@ -54,8 +52,8 @@ describe("shiftSpan / resizeSpan", () => {
   });
 
   it("resizes edges keeping at least one day", () => {
-    expect(resizeSpan({ start: 2, end: 5 }, "left", 10)).toEqual({ start: 4, end: 5 });
-    expect(resizeSpan({ start: 2, end: 5 }, "right", -10)).toEqual({ start: 2, end: 3 });
+    expect(resizeSpan({ start: 2, end: 5 }, "left", 10)).toEqual({ start: 5, end: 5 });
+    expect(resizeSpan({ start: 2, end: 5 }, "right", -10)).toEqual({ start: 2, end: 2 });
   });
 });
 
@@ -67,6 +65,10 @@ const row = (overrides: Partial<GanttRow> & { id: string }): GanttRow => ({
   end: 4,
   progress: 0,
   deps: [],
+  dated: true,
+  ancestors: [],
+  childDone: 0,
+  childTotal: 0,
   ...overrides,
 });
 
@@ -100,7 +102,7 @@ describe("computeShifts", () => {
 });
 
 describe("buildGanttRows", () => {
-  const epic = issue({ id: "e1", key: "ENG-1", title: "Epic", typeParentRule: "none", childDone: 1, childTotal: 2 });
+  const epic = issue({ id: "e1", key: "ENG-1", title: "Epic", typeParentRule: "none" });
   const childA = issue({ id: "a", key: "ENG-2", parentId: "e1", startDate: "2026-01-05", dueDate: "2026-01-09", category: "done" });
   const childB = issue({ id: "b", key: "ENG-3", parentId: "e1", startDate: "2026-01-09", dueDate: "2026-01-16" });
   const solo = issue({ id: "s", key: "ENG-4", startDate: "2026-01-20", dueDate: "2026-01-20" });
@@ -112,12 +114,14 @@ describe("buildGanttRows", () => {
       { id: "r1", name: "v1.4", state: "planned", startDate: "2026-01-01", releaseDate: "2026-02-01" },
       { id: "r2", name: "undated", state: "planned", startDate: null, releaseDate: null },
     ],
+    sprints: [],
     links: [{ sourceId: "a", targetId: "b" }],
     todayIso: "2026-01-12",
   });
 
-  it("includes releases, the epic group with its children, and standalone dated issues only", () => {
-    expect(built.rows.map((entry) => entry.id)).toEqual(["release:r1", "e1", "a", "b", "s"]);
+  it("lists the epic tree, then other work including undated issues", () => {
+    expect(built.rows.map((entry) => entry.id)).toEqual(["e1", "a", "b", "s", "u"]);
+    expect(built.releases.map((entry) => entry.id)).toEqual(["r1"]);
     const epicRow = built.rows.find((entry) => entry.id === "e1");
     expect(epicRow?.kind).toBe("epic");
     expect(epicRow?.progress).toBe(50);
@@ -129,13 +133,13 @@ describe("buildGanttRows", () => {
   it("wires blocks links as predecessor deps and stamps optimistic markers", () => {
     const bRow = built.rows.find((entry) => entry.id === "b");
     expect(bRow?.deps).toEqual(["a"]);
-    expect(bRow?.groupId).toBe("e1");
+    expect(bRow?.ancestors).toEqual(["e1"]);
     expect(bRow?.issueKey).toBe("ENG-3");
     expect(bRow?.expectedUpdatedAt).toBe(bRow?.expectedUpdatedAt);
   });
 
   it("anchors the range before the earliest date and places today inside it", () => {
-    expect(built.rangeDays).toBeGreaterThanOrEqual(90);
+    expect(built.rangeDays).toBeGreaterThanOrEqual(180);
     expect(built.todayOffset).toBeGreaterThan(0);
     expect(built.todayOffset).toBeLessThan(built.rangeDays);
     expect(isoAtOffset(isoDayMs(built.anchorIso) as number, built.todayOffset)).toBe("2026-01-12");

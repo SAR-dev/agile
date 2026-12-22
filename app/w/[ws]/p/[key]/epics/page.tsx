@@ -59,7 +59,6 @@ function toView(issue: IssueSummary, labels: { untitled: string; unassigned: str
     assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, labels.unassigned)) } : null,
     points: count(r.estimate ?? r.points),
     labels: [],
-    epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     sprintId: str(r.sprintId) || null,
     rank: typeof r.rank === "string" ? r.rank : null,
     updatedAt: issue.updatedAt,

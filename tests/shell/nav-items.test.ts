@@ -112,30 +112,30 @@ describe("railItems", () => {
     expect(railItems(t, empty, "account", false, true).map((item) => item.id)).toEqual(["workspaces"]);
   });
 
-  it("puts the workspace switcher then To-do in the bottom group of the rail", () => {
+  it("pins only Settings to the bottom group and leaves switching to the workspace menu", () => {
     for (const section of SECTIONS.filter((s) => s !== "admin")) {
       const items = railItems(t, workspace, section, false);
       const bottom = items.filter((item) => item.bottom);
       expect(
         bottom.map((item) => item.id),
         section,
-      ).toEqual(["workspaces", "todos"]);
-      expect(items.slice(-2), section).toEqual(bottom);
-      expect(bottom[0]?.href).toBe("/w");
-      expect(bottom[0]?.label).toBe("Switch workspace");
-      expect(bottom[1]?.href).toBe("/w/acme/todos");
+      ).toEqual(["settings"]);
+      expect(items.slice(-1), section).toEqual(bottom);
+      expect(
+        items.map((item) => item.id),
+        section,
+      ).not.toContain("workspaces");
     }
     expect(railItems(t, workspace, "todos", false).find((item) => item.active)?.id).toBe("todos");
   });
 
-  it("puts Meetings after Projects and Reports between Meetings and Wiki, active only on their sections", () => {
-    const ids = railItems(t, workspace, "home", false).map((item) => item.id);
-    expect(ids.indexOf("meetings")).toBe(ids.indexOf("projects") + 1);
-    expect(ids.indexOf("reports")).toBe(ids.indexOf("meetings") + 1);
-    expect(ids.indexOf("wiki")).toBe(ids.indexOf("reports") + 1);
+  it("orders personal entries, then the Workspace group, then Projects", () => {
+    const items = railItems(t, workspace, "home", false);
+    expect(items.map((item) => item.id)).toEqual(["home", "todos", "meetings", "reports", "wiki", "projects", "settings"]);
+    expect(items.filter((item) => item.heading).map((item) => item.id)).toEqual(["meetings"]);
     expect(railItems(t, workspace, "reports", false).find((item) => item.active)?.id).toBe("reports");
     expect(railItems(t, workspace, "meetings", false).find((item) => item.active)?.id).toBe("meetings");
-    expect(railItems(t, workspace, "meetings", false).find((item) => item.id === "meetings")?.href).toBe("/w/acme/meetings/calendar");
+    expect(items.find((item) => item.id === "meetings")?.href).toBe("/w/acme/meetings/calendar");
   });
 
   it("leaves the unread dot to the top bar", () => {

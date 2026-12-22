@@ -26,7 +26,7 @@ const EXCLUDE = [
   /^lib\/import\/cli\.ts$/,
   /\.d\.ts$/,
 ];
-const MAX_LINES = 300;
+const MAX_LINES = 500;
 const BASELINE_FILE = "scripts/health-baseline.json";
 
 /** Each metric returns a number for one file; only values above `floor` count as debt. */

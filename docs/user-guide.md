@@ -76,15 +76,16 @@ deliberately does not reveal who has an account.
 
 After signing in you return to where you left off: the last project you
 opened, or else the last workspace you visited. If you belong to exactly one
-workspace, the workspace picker (`/w`) is skipped entirely. The picker is
-still reachable from the **Switch workspace** icon at the bottom of the rail to switch somewhere else.
+workspace, the workspace picker (`/w`) is skipped entirely. To switch somewhere
+else, open the workspace name at the top of the rail; **All workspaces** there leads to the picker.
 
 ## Finding your way around
 
-The left rail holds the global areas: Home, Projects, Reports, Wiki,
-Notifications, Search and Settings. At the bottom is the **Switch workspace**
-icon (opens the workspace list), with your [To-do list](#to-do-list)
-below it. Admins also reach **System admin**. Exactly one
+The left rail holds the global areas. At the top is the workspace menu (your
+workspaces and **All workspaces**), then **Home** and your
+[To-do list](#to-do-list), then the **Workspace** group (Meetings, Reports,
+Wiki), then **Projects** with your project list. **Settings** and your account
+are pinned at the bottom. Admins also reach **System admin**. Exactly one
 rail item is highlighted for the page you are on. The second sidebar is
 specific to the area. Home lists its views (Assigned to me, Watching, Mentions
 and replies, Active sprints, Recent, Starred, Activity, Saved views) with counts,
@@ -116,8 +117,7 @@ start at the project or page, because the rail tile already names the workspace)
 search (`⌘K`), **+ Create**, the notification bell and the account menu (your
 avatar: Profile, Account settings, Log out). In a project the
 sidebar heading is the project name; to switch project use **Projects** in the
-rail, the Starred list or `⌘K`. The rail also has **Reports** between Projects
-and Wiki.
+rail, the Starred list or `⌘K`.
 
 Useful keys: `C` create an issue, `/` or `⌘K` search, `G O` overview, `G B` board, `G I`
 issues, `G W` wiki, `G H` home, `G D` home (dashboard alias), `G E` epics, `G S` sprints,
@@ -240,7 +240,9 @@ The app is available in English and Japanese.
   Dragging near the top or bottom scrolls the page. Cards show key, title, assignee,
   priority, points and a blocked badge. **Filters** opens a sheet for assignee,
   label, type, epic, my issues and blocked; the text search stays in the toolbar
-  and the applied filters show as chips you can remove. Assignee, label, type
+  and the applied filters show as chips you can remove. On the Backlog, **Epics**
+  in that sheet lists the project's epics; picking one shows everything under it
+  (not the epic itself). Assignee, label, type
   and epic take several values: an issue matches any value within a filter and
   every filter you set (**My issues** counts as one more assignee). When columns
   run off screen, move the pointer to the left or right edge and rest it on the
@@ -301,11 +303,25 @@ Workspaces and projects adapt without code changes:
   archived) and start/release dates; a component is a sub-area of the product
   with an optional lead. Assign them to issues from the fields column — they
   show as columns, filter chips and grouping on the issues list.
-- **Roadmap** (project sidebar): an interactive timeline of releases, epics
-  and dated issues with dependency arrows and a today marker. Drag a bar (or
-  its edges, or use the arrow keys) to reschedule it — successors that would
-  start before their blocker ends shift with it, after a confirmation preview.
-  Epic progress (children done) is listed below.
+- **Roadmap** (project sidebar): a full-height timeline. The left column is a
+  tree of epics, their issues and subtasks, with done/total child counts;
+  undated issues keep a row with an empty track. Drag the column edge to resize
+  it. Sprints and releases sit in lanes under the date header. Zoom by Weeks,
+  Months or Quarters, and use **Today** to jump back. Drag an issue bar (or its
+  edges, or use the arrow keys) to reschedule it — successors that would start
+  before their blocker ends shift with it, after a confirmation preview.
+  Epic bars can be moved too; only the epic's own dates change. Click or drag
+  on an empty track to schedule an undated issue. Click a title or bar to open
+  the issue. Search and filter by epic, type, status or assignee (parents of a
+  match stay visible, and the filters are kept in the address). **Add epic**
+  and the **+** on a row create work in place.
+  To add a dependency, hover a bar and drag the dot after it onto the bar it
+  blocks (from the keyboard, use **Link** in the issue). A link that would form
+  a loop is refused. Click an arrow, or focus it and press Enter, to see it and
+  remove it. A dashed red arrow means the blocked work starts before its blocker
+  ends; these, and work outside its epic's own dates, are listed under
+  **Scheduling warnings** and marked on the row. Zoom and collapsed rows are
+  remembered in this browser for each project.
 - **Calendar** (project sidebar): the same dated issues on a month grid by
   start/due date, with status, overdue, assignee, type and sprint in the
   **Filters** sheet. Undated issues are not shown; click a
@@ -483,7 +499,7 @@ For owners who connect other tools (all under **Settings**, owners only):
 ## To-do list
 
 Each workspace has a to-do list that only you can see. Open it with the
-**To-do** icon near the bottom of the left rail, under the workspace switcher.
+**To-do** entry in the left rail, under Home.
 
 - Type in the box at the top and choose **Add**. You can use bold, italic,
   strikethrough, inline code, links, lists, quotes, code blocks and issue chips.

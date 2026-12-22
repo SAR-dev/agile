@@ -28,6 +28,19 @@ const INVERSE_RELATION: Record<LinkRelation, LinkRelation> = {
 
 type LinkTarget = { id: string; projectId: string; projectKey: string; number: number; title: string };
 
+/** Whether `toId` can be reached from `fromId` by following `blocks` links. UNION makes it stop on loops already stored. */
+async function blocksPathExists(tx: Tx, fromId: string, toId: string): Promise<boolean> {
+  const result = await tx.execute(sql`
+    with recursive downstream(id) as (
+      select ${fromId}::uuid
+      union
+      select l.target_issue_id from issue_links l join downstream d on l.source_issue_id = d.id where l.type = 'blocks'
+    )
+    select 1 from downstream where id = ${toId}::uuid limit 1
+  `);
+  return result.rows.length > 0;
+}
+
 async function issueInWorkspace(q: Tx | typeof db, workspaceId: string, match: { id: string } | { key: string }): Promise<LinkTarget> {
   const conditions = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
   if ("id" in match) conditions.push(eq(I.id, match.id));
@@ -64,6 +77,8 @@ export async function linkIssue(
     let sourceId = storage.source === "self" ? issue.id : target.id;
     let targetId = storage.source === "self" ? target.id : issue.id;
     if (storage.type === "relates" && sourceId > targetId) [sourceId, targetId] = [targetId, sourceId];
+    // One blocks link at a time per workspace, so two concurrent inserts cannot close a loop between them.
+    if (storage.type === "blocks") await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`blocks-links:${workspaceId}`}))`);
     const forward = await one(
       tx
         .select({ id: IK.id })
@@ -84,6 +99,10 @@ export async function linkIssue(
         storage.type === "relates" ? "These issues are already linked" : "The opposite link already exists; remove it first",
         { targetKey: "invalid" },
       );
+    }
+    // Links of deleted issues count too: restoring one must not bring a loop back.
+    if (storage.type === "blocks" && (await blocksPathExists(tx, targetId, sourceId))) {
+      throw new ValidationError({ key: "linkCycle" }, { targetKey: "invalid" });
     }
     const [insertedLink] = await tx
       .insert(IK)

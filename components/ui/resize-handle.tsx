@@ -51,11 +51,13 @@ function ResizeHandle({
   edge,
   panel,
   className,
+  style,
 }: {
   label: string;
   edge: "left" | "right";
   panel: ReturnType<typeof useResizableWidth>;
   className?: string;
+  style?: React.CSSProperties;
 }) {
   const { width, min, max, defaultWidth, resize } = panel;
   const drag = React.useRef<{ x: number; width: number } | null>(null);
@@ -77,6 +79,7 @@ function ResizeHandle({
       aria-valuemax={max}
       tabIndex={0}
       data-slot="resize-handle"
+      style={style}
       className={cn("group w-2 cursor-col-resize touch-none select-none justify-center outline-none", className)}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
