@@ -432,24 +432,23 @@ export function BoardContent({
       </div>
       <DragOverlay>
         {activeIssue ? (
-          <div className="w-64">
-            <SortableBoardCard
-              id={activeIssue.id}
-              projectKey={activeIssue.projectKey}
-              number={activeIssue.number}
-              title={activeIssue.title}
-              type={activeIssue.type}
-              typeName={activeIssue.typeName}
-              typeColor={activeIssue.typeColor}
-              priority={activeIssue.priority}
-              points={activeIssue.points}
-              epic={activeIssue.epicTitle || null}
-              assignee={activeIssue.assignee}
-              blocked={activeIssue.blocked}
-              checklist={{ done: activeIssue.checklistDone, total: activeIssue.checklistTotal }}
-              isOverlay
-            />
-          </div>
+          // No width here: DragOverlay is already the size of the card being dragged.
+          <SortableBoardCard
+            id={activeIssue.id}
+            projectKey={activeIssue.projectKey}
+            number={activeIssue.number}
+            title={activeIssue.title}
+            type={activeIssue.type}
+            typeName={activeIssue.typeName}
+            typeColor={activeIssue.typeColor}
+            priority={activeIssue.priority}
+            points={activeIssue.points}
+            epic={activeIssue.epicTitle || null}
+            assignee={activeIssue.assignee}
+            blocked={activeIssue.blocked}
+            checklist={{ done: activeIssue.checklistDone, total: activeIssue.checklistTotal }}
+            isOverlay
+          />
         ) : null}
       </DragOverlay>
       <BoardOverlays

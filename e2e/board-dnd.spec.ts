@@ -285,3 +285,27 @@ test("F10: shortcuts and reload warn about unsubmitted moves, and Leave goes on"
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await expect(page).toHaveURL(/\/issues/);
 });
+
+test("F11: the dragged card keeps its width and stays under the cursor on a wide screen", async ({ page }) => {
+  const title = `Wide ${Date.now()}`;
+  await createIssueWithKeyboard(page, title);
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+  const card = column(page, "To do").locator('[data-slot="sortable-board-card"]').filter({ hasText: title });
+  await card.hover();
+  const source = await card.boundingBox();
+  const grip = await card.getByRole("button", { name: /^Drag / }).boundingBox();
+  if (!source || !grip) throw new Error("Card has no bounding box");
+  const x = grip.x + grip.width / 2;
+  const y = grip.y + grip.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 100, y + 100, { steps: 10 });
+  // The overlay copy is the last card with this title in the document.
+  const dragged = page.locator('[data-slot="issue-card"]').filter({ hasText: title }).last();
+  await expect.poll(async () => Math.round((await dragged.boundingBox())?.x ?? 0)).toBe(Math.round(source.x + 100));
+  expect(Math.round((await dragged.boundingBox())?.width ?? 0)).toBe(Math.round(source.width));
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+});
