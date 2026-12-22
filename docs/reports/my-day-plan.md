@@ -24,7 +24,7 @@ range**. Work planning only: no office attendance.
 | Groups | **None** |
 | Titles | **System admin assigns** each user's title (the existing `job_title`); users see it but cannot edit it |
 | Team view | **Running items first, then today's plan**; title + link |
-| Team progress graph | **Hours per person**, **stacked bars by source** (issue/page/meeting), on the team view page, **today + range picker** |
+| Team timeline graph | **One row per user**, their work on a **24-hour line**, one day at a time |
 | Privacy | **Per-item hide** from others, including owners; hidden items are left out of others' lists and graphs |
 | Daily report | On **My day**, on demand, CSV export |
 | Range report | Any time range |
@@ -84,69 +84,52 @@ work_sessions       id, workspace_id, user_id, plan_item_id,
 3. **Start working / End** on the issue header and wiki page header, using the same session.
    Start creates today's plan item if there is none.
 4. **Team view** (`/w/<ws>/team-now`): one list of people, each with name and title; running
-   items with live timers first, then the rest of today's plan. Above it, the **team progress
+   items with live timers first, then the rest of today's plan. Above it, the **team timeline
    graph** (below).
 5. **Titles** (`/admin/users`): the system admin sets or clears a user's title, recorded in the
    admin audit log. The title field on the account profile becomes read-only. One title per
    user across all workspaces; existing titles are kept.
 6. **Reports**: daily plus any range, per person and per item, meetings vs planned work, CSV.
 
-## Team progress graph
+## Team timeline graph
 
-Answers one question: **how much time did each person log, and on what kind of work?**
+A timeline of one day: **who worked on what, and when**. One row per user, the user in the
+first column, their work on a 00:00 to 24:00 line.
 
 ```
-Team time            [ Today ]  From [        ]  To [        ]
-■ Issues  ■ Pages  ■ Meetings
-
-Aiko Sato       ████████████▓▓▓▓░░░        6h 10m
-Developer
-Ben Carter      ██████░░░░░░               3h 45m  ●
-Designer
-Chen Wei                                   0h
-QA engineer
-                0h      2h      4h      6h      8h
+                     ◀  Wed, Dec 23  ▶   [Today]
+User                00    03    06    09    12    15    18    21    24
+Aiko Sato                              [ENG-12 ][Sync]  [Docs: Auth ]
+Developer  6h 10m                         [ENG-15 ]
+Ben Carter                               [Sync]  [ENG-20   ▶
+Designer   3h 45m
+Chen Wei
+QA engineer  0h
 ```
 
-**Layout**
-
-- One **horizontal** stacked bar per person, so names stay readable on a phone.
-- Rows are sorted **by name**, in the same order as the list below, so it is not a ranking.
-- Everyone who uses My day has a row, including those with 0h.
-- Segments are always issues, pages, meetings, in that order. Issue comments count as issues
-  and page comments as pages.
-- All rows share one hour scale. The total is at the end of each bar; ● marks a running timer.
-- A tooltip (tap on mobile) shows hours per segment. Selecting a person lists the items behind
-  the bar.
-
-**Counting**
-
-- Time comes from timer sessions, plus the elapsed part of invited meetings. Future meeting
-  time, dropped items and all-day meetings count as zero.
-- Hidden items are removed **first**, for every viewer including their owner.
-- Overlapping time is then split evenly: an issue timer and a meeting both running for one
-  hour add 30 minutes each. A bar's total is therefore never more than the clock time covered.
-- Running timers count up to now. The 12-hour cap applies.
-- **Today** is each person's own local day; a range is the same dates in each person's
-  timezone. Sessions are cut at midnight.
-- Daily and range reports keep raw item times, so their item sum can exceed the graph total.
-
-**States and behaviour**
-
-- Today by default; From and To date fields as on the Reports page. The list below the graph
-  always shows today, whatever the range.
-- Refreshes every 60 s while the page is visible.
-- Nobody uses My day yet: explain how to appear. No time in the range: say so.
-- Loading shows a skeleton; a failed load offers retry.
-
-**Build**
-
-- Recharts (already a dependency), following `components/reports/throughput-chart.tsx`,
-  with a vertical layout and one shared `stackId`.
-- Theme colour tokens: `--type-task` (issues), `--type-story` (pages), `--type-epic`
-  (meetings). The legend and tooltip name each one, so colour is not the only cue.
-- A text summary for screen readers.
-- One server function computes the split, so the graph and its tests agree.
+- **Rows:** everyone who uses My day, sorted by name, with title and the day's total.
+- **Blocks:** one per timer session or meeting, placed at its start and end time, labelled with
+  the issue key, page title or meeting title. Colour shows the kind (issue, page, meeting);
+  issue comments count as issues and page comments as pages.
+- **Overlaps:** blocks that share time go on separate lines (lanes) inside the user's row.
+  Take blocks by start time and put each in the first lane that is free, so lanes are reused
+  and the row is only as tall as the busiest moment. A row shows up to **3 lanes**; further
+  blocks sit behind a "+N more" control that expands the row. Running timers and then longer
+  blocks take priority for the visible lanes. Blocks are never drawn on top of each other.
+- **Details:** hover or tap a block for title, start, end, duration and link. Short blocks
+  have a minimum width and no label.
+- **Running timers** reach the "now" line and are marked ▶. Upcoming meetings are outlined.
+- **Day:** previous / next / date picker, today by default.
+- **Timezone:** the whole axis is in the **viewer's** timezone, so rows line up. Sessions
+  crossing midnight are cut at the edge.
+- **Total:** clock time covered, so overlapping work is not counted twice. Future meeting time
+  and all-day meetings are not counted.
+- **Hidden items** are not drawn or counted, for every viewer including their owner.
+- **Phone:** the user column stays fixed, the timeline scrolls sideways and opens at "now".
+- **States:** skeleton while loading, retry on failure, an explanation when nobody uses My day
+  yet. Refreshes every 60 s while visible.
+- **Build:** positioned HTML blocks (not a Recharts bar chart), theme colour tokens with a
+  legend, and each block reachable by keyboard with a text label.
 
 ## Edge cases
 
@@ -154,7 +137,7 @@ QA engineer
 - Overlapping sessions: exact per-item time; totals show both sum and span.
 - Sources deleted/archived/unreadable: the item shows unavailable; the time stays.
 - Forgotten timer: capped at 12 hours, flagged, and editable.
-- Overlap: see the team progress graph; item detail keeps raw time.
+- Overlap: the timeline draws it on separate lines; item detail keeps raw time.
 - Meeting moved/cancelled: the plan follows it.
 - Nobody has used My day yet: the team view explains how to appear there.
 
@@ -163,7 +146,7 @@ QA engineer
 1. **Personal schema + services**: migrations, item CRUD, start/end/edit, meetings, aggregates.
 2. **My day**: page, add search, timers, session editing, meetings, day selector, carryover,
    totals, hide toggle, daily report with CSV.
-3. **Team view**: visibility notice, team-now page, progress graph.
+3. **Team view**: visibility notice, team-now page, timeline graph.
 4. **Titles**: admin assignment, read-only profile field.
 5. **Range reports**.
 
@@ -171,7 +154,7 @@ Every phase ships with tests, en/ja, mobile and the mock-API decision (`AGENTS.m
 
 ## Testing
 
-- **Unit**: session math (overlap split, midnight split, timezone, 12-hour cap), meeting
+- **Unit**: session math (covered time, midnight split, timezone, 12-hour cap), meeting
   auto-done, hidden items.
 - **Integration**: service layer against Postgres; non-members see nothing; an item added as
   hidden never appears to others; one running session per item.
