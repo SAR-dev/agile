@@ -63,6 +63,7 @@
     "update": "update"
   },
   "nav": {
+    "virusScanning": "Virus scanning",
     "todos": "To-do",
     "resizeSidebar": "Resize sidebar",
     "home": "Home",
@@ -1271,6 +1272,20 @@
     "undoNamed": "Undo move of {label}"
   },
   "admin": {
+    "virusScanMeta": "Applies to every uploaded file.",
+    "virusScanSettingsTitle": "Scan settings",
+    "liveNow": "Live now",
+    "nothingLive": "No announcement is showing.",
+    "noEndTime": "No end time",
+    "takeDown": "Take down",
+    "endsAt": "Ends (optional)",
+    "endsHint": "Your local time. Leave empty to keep it up.",
+    "endsInPast": "Choose a time in the future.",
+    "published": "Published",
+    "reuse": "Reuse",
+    "statusLive": "Live",
+    "statusWaiting": "Waiting",
+    "statusEnded": "Ended",
     "hintZeroNoThumbs": "0 makes no thumbnails.",
     "hintZeroNeverSkip": "0 never skips.",
     "hintZeroNoAudio": "0 removes audio.",
@@ -1521,7 +1536,6 @@
     "imageTestUnchanged": "Unchanged — processing is off, the type is skipped, or nothing smaller came out",
     "imageTestChoose": "Choose a sample image",
     "testContext": "Context",
-    "virusScanTitle": "Virus scanning",
     "virusScanHint": "Every uploaded file is scanned with ClamAV at confirm time, before it becomes visible. The scanner service itself is deployed by operators (see the env settings); these controls decide whether scanning runs and what happens when it cannot.",
     "virusScanEnabled": "Scan uploads",
     "virusScanFailClosed": "Refuse uploads when the scanner is unavailable",

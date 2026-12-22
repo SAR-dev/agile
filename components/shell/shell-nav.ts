@@ -133,15 +133,16 @@ export type AdminPage =
   | "audit"
   | "announcements"
   | "settings"
-  | "video-settings";
+  | "video-settings"
+  | "virus-scan";
 
 /** `/admin/users` → `users` (which admin nav item is active). */
 export function adminPageFromPath(pathname: string): AdminPage {
   const parts = segments(pathname);
   if (parts[0] !== "admin") return "overview";
   const page = parts[1];
-  // Two pages live under /admin/settings, so the sub-path picks the active item.
-  if (page === "settings") return parts[2] === "video" ? "video-settings" : "settings";
+  // Three pages live under /admin/settings, so the sub-path picks the active item.
+  if (page === "settings") return parts[2] === "video" ? "video-settings" : parts[2] === "virus-scan" ? "virus-scan" : "settings";
   return page === "users" ||
     page === "workspaces" ||
     page === "activity" ||
