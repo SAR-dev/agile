@@ -44,6 +44,9 @@ importers:
       '@hookform/resolvers':
         specifier: 7.0.12
         version: 7.0.12(@standard-schema/spec@1.1.0)(react-hook-form@7.93.0(@types/react@19.3.3)(react@19.3.1))(zod@4.6.7)
+      '@plantuml/core':
+        specifier: 1.2026.10
+        version: 1.2026.10
       '@tiptap/core':
         specifier: 3.35.1
         version: 3.35.1(@tiptap/pm@3.35.1)
@@ -1490,6 +1493,9 @@ packages:
 
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
+
+  '@plantuml/core@1.2026.10':
+    resolution: {integrity: sha512-m67zsiUiJGAUfrk7xM2i3b9Y8HPefXder+v7STblGZgW96GUOnJTCBfJAX1d9ElDzV9d7zrEJO9S7/FHfkaGMg==}
 
   '@radix-ui/env-check@0.0.2':
     resolution: {integrity: sha512-5eEzhiA55VIUnlnNZJHIzfeieB5+5h6+RBwaIaX+29S3GDO/eSEBI1vPFGH1xIOFGgxhzuiaWbvEPBiYZvqkQQ==}
@@ -6056,6 +6062,8 @@ snapshots:
       '@parcel/watcher-win32-x64': 2.6.0
 
   '@pinojs/redact@0.4.0': {}
+
+  '@plantuml/core@1.2026.10': {}
 
   '@radix-ui/env-check@0.0.2': {}
 

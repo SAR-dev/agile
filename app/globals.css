@@ -807,7 +807,7 @@
   }
 }
 
-/* Code highlighting and Mermaid blocks (shared editor and published wiki). */
+/* Code highlighting and diagram blocks (shared editor and published wiki). */
 .wiki-prose pre {
   position: relative;
 }
@@ -820,8 +820,27 @@
 .wiki-prose .code-copy::after {
   content: attr(data-label);
 }
-.wiki-prose .mermaid-diagram {
+.wiki-prose :is(.mermaid-diagram, .plantuml-diagram) {
   overflow-x: auto;
+}
+.wiki-prose .plantuml-diagram {
+  margin: 0.5rem 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  padding: 0.75rem;
+}
+.wiki-prose .plantuml-diagram img {
+  margin-inline: auto;
+}
+/* Keep natural size and scroll instead of shrinking text in wide diagrams; fit the paper when printing. */
+.wiki-prose .plantuml-diagram img {
+  max-width: none;
+}
+@media print {
+  .wiki-prose .plantuml-diagram img {
+    max-width: 100%;
+  }
 }
 .wiki-prose :is(.hljs-comment, .hljs-quote) {
   color: var(--muted-foreground);

@@ -48,7 +48,10 @@ history, see the GitHub releases.
 - **Rich editor blocks** — shared by issue descriptions and wiki pages:
   syntax-highlighted code blocks with a language picker and copy button,
   Mermaid diagrams rendered from source (a syntax error is shown instead of a
-  broken diagram), and screenshot annotation on images (arrows, boxes, text,
+  broken diagram), PlantUML diagrams (a `plantuml` code block, drawn in the
+  browser with no PlantUML server, shown as a static image; remote includes and
+  the extra standard libraries such as C4 or AWS are not available; diagrams take the app's
+  colours by default, and `!theme`, `skinparam` or `<style>` override them), and screenshot annotation on images (arrows, boxes, text,
   blur, crop, with undo before saving; blur and crop are burned into the saved
   image and the unredacted original is deleted), video blocks (drop, paste or
   pick a video file: it uploads as an attachment and plays in place in a Vidstack

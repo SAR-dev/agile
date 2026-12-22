@@ -97,7 +97,11 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
   React.useLayoutEffect(() => {
     const root = contentRef.current;
     if (!root || !html) return;
-    decorateCodeBlocks(root, { copy: te("copyCode"), invalid: te("mermaidInvalid"), onCopyError: () => toast.error(copyFailedLabel) });
+    decorateCodeBlocks(root, {
+      copy: te("copyCode"),
+      invalid: { mermaid: te("mermaidInvalid"), plantuml: te("plantumlInvalid") },
+      onCopyError: () => toast.error(copyFailedLabel),
+    });
     // The server renders the video download link in English; relabel it for the reader.
     for (const link of root.querySelectorAll(".wiki-video > a")) link.textContent = te("videoDownload");
     for (const link of root.querySelectorAll(".wiki-audio > a")) link.textContent = te("audioDownload");

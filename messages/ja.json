@@ -1670,6 +1670,7 @@
     "codeLanguage": "コードの言語",
     "copyCode": "コードをコピー",
     "mermaidInvalid": "Mermaid図に構文エラーがあります。",
+    "plantumlInvalid": "PlantUML図を描画できませんでした。",
     "placeholder": "書き始めましょう…",
     "bold": "太字",
     "italic": "斜体",

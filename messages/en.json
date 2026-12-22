@@ -1670,6 +1670,7 @@
     "codeLanguage": "Code language",
     "copyCode": "Copy code",
     "mermaidInvalid": "This Mermaid diagram has a syntax error.",
+    "plantumlInvalid": "This PlantUML diagram could not be drawn.",
     "placeholder": "Start writing…",
     "bold": "Bold",
     "italic": "Italic",

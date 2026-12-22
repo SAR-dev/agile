@@ -5,33 +5,54 @@ import { NodeViewContent, type NodeViewProps, NodeViewWrapper, ReactNodeViewRend
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { CODE_LANGUAGES, lowlight, renderMermaid } from "./code-blocks";
+import { CODE_LANGUAGES, type DiagramLanguage, isDiagramLanguage, lowlight, renderDiagram } from "./code-blocks";
 
-function MermaidPreview({ source }: { source: string }) {
+function DiagramPreview({
+  language,
+  source,
+  onFailedChange,
+}: {
+  language: DiagramLanguage;
+  source: string;
+  onFailedChange: (failed: boolean) => void;
+}) {
   const t = useTranslations("editor");
-  const [result, setResult] = React.useState<{ svg?: string; failed?: boolean }>({});
+  const [result, setResult] = React.useState<{ figure?: HTMLElement; failed?: boolean }>({});
   React.useEffect(() => {
     let stale = false;
     const timer = setTimeout(() => {
-      renderMermaid(source)
-        .then((svg) => !stale && setResult({ svg }))
-        .catch(() => !stale && setResult({ failed: true }));
+      renderDiagram(language, source)
+        .then((figure) => {
+          if (stale) return;
+          setResult({ figure });
+          onFailedChange(false);
+        })
+        .catch(() => {
+          if (stale) return;
+          setResult({ failed: true });
+          onFailedChange(true);
+        });
     }, 300);
     return () => {
       stale = true;
       clearTimeout(timer);
     };
-  }, [source]);
+  }, [language, source, onFailedChange]);
+  const mount = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node && result.figure) node.replaceChildren(result.figure);
+    },
+    [result.figure],
+  );
   if (result.failed) {
     return (
       <p contentEditable={false} className="text-xs text-destructive">
-        {t("mermaidInvalid")}
+        {t(language === "mermaid" ? "mermaidInvalid" : "plantumlInvalid")}
       </p>
     );
   }
-  if (!result.svg) return null;
-  // biome-ignore lint/security/noDangerouslySetInnerHtml: SVG produced by Mermaid in strict mode
-  return <div contentEditable={false} className="mermaid-diagram" dangerouslySetInnerHTML={{ __html: result.svg }} />;
+  if (!result.figure) return null;
+  return <div contentEditable={false} ref={mount} />;
 }
 
 function CodeBlockView({ node, editor, updateAttributes }: NodeViewProps) {
@@ -39,8 +60,9 @@ function CodeBlockView({ node, editor, updateAttributes }: NodeViewProps) {
   const tc = useTranslations("common");
   const language = (node.attrs.language as string | null) ?? "plaintext";
   const source = node.textContent;
-  // In read mode a valid diagram replaces its source.
-  const hideSource = language === "mermaid" && !editor.isEditable;
+  const [failed, setFailed] = React.useState(false);
+  // In read mode a diagram replaces its source, unless it could not be drawn.
+  const hideSource = isDiagramLanguage(language) && !editor.isEditable && !failed;
   return (
     <NodeViewWrapper className="code-block">
       <div contentEditable={false} className="flex justify-end gap-2 text-xs">
@@ -60,7 +82,9 @@ function CodeBlockView({ node, editor, updateAttributes }: NodeViewProps) {
       <pre className={hideSource ? "sr-only" : undefined}>
         <NodeViewContent<"code"> as="code" />
       </pre>
-      {language === "mermaid" && source.trim() ? <MermaidPreview source={source} /> : null}
+      {isDiagramLanguage(language) && source.trim() ? (
+        <DiagramPreview key={language} language={language} source={source} onFailedChange={setFailed} />
+      ) : null}
     </NodeViewWrapper>
   );
 }
