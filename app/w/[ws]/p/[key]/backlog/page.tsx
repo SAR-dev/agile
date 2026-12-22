@@ -97,8 +97,8 @@ export default async function BacklogPage({ params, searchParams }: Props) {
   delete builderParams.scope;
   delete builderParams.mine;
   const { filters } = await buildPageFilters(ctx, workspace.id, project.key, builderParams);
-  if (view.label) {
-    const found = boardLabels.find((label) => label.name === view.label);
+  if (view.labels.length > 0) {
+    const found = boardLabels.find((label) => label.name === view.labels[0]);
     filters.labelIds = [found?.id ?? "00000000-0000-4000-8000-000000000000"];
   }
   if (view.mine) filters.assigneeId = ctx.userId;
@@ -179,12 +179,12 @@ export default async function BacklogPage({ params, searchParams }: Props) {
           sectionTotals={sectionTotals}
           workspaceSlug={ws}
           initialSelectedKey={initialSelectedKey}
-          initialEpic={view.epic || null}
+          initialEpic={view.epics[0] ?? null}
           initialFilters={{
             q: view.q,
-            assigneeId: view.assigneeId,
-            label: view.label,
-            type: view.type,
+            assigneeId: view.assigneeIds[0] ?? "",
+            label: view.labels[0] ?? "",
+            type: view.types[0] ?? "",
             mine: view.mine,
             blocked: view.blocked,
           }}

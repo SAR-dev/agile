@@ -48,7 +48,7 @@ function renderCalendar(extra: Partial<React.ComponentProps<typeof MeetingsCalen
   return render(
     <NextIntlClientProvider
       locale="en"
-      messages={{ meetings: en.meetings, common: en.common, sharedUi: en.sharedUi, calendarView: en.calendarView }}
+      messages={{ meetings: en.meetings, common: en.common, sharedUi: en.sharedUi, calendarView: en.calendarView, filters: en.filters }}
     >
       <MeetingsCalendarClient
         ws="demo"
@@ -129,14 +129,16 @@ describe("MeetingsCalendarClient", () => {
     expect(push).toHaveBeenLastCalledWith("/w/demo/meetings/calendar?month=2027-01");
   });
 
-  it("applies the filters through the URL", () => {
+  it("applies the filters through the sheet", () => {
     renderCalendar({ month: "2027-02" });
-    fireEvent.click(screen.getByRole("button", { name: "Retro" }));
-    expect(push).toHaveBeenLastCalledWith("/w/demo/meetings/calendar?month=2027-02&kind=retro");
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Type" }), { target: { value: "retro" } });
     fireEvent.change(screen.getByRole("combobox", { name: "Filter by project" }), { target: { value: "ENG" } });
-    expect(push).toHaveBeenLastCalledWith("/w/demo/meetings/calendar?month=2027-02&project=ENG");
     fireEvent.click(screen.getByRole("button", { name: "Show archived" }));
-    expect(push).toHaveBeenLastCalledWith("/w/demo/meetings/calendar?month=2027-02&archived=1");
+    // Nothing applies until the sheet is applied.
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(push).toHaveBeenLastCalledWith("/w/demo/meetings/calendar?month=2027-02&kind=retro&project=ENG&archived=1");
   });
 
   it("says so when the month has no meetings", () => {

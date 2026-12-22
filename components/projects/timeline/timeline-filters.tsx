@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
+import { ActiveFilterChips, FilterField, FilterSheet, type FilterValues } from "@/components/ui/filter-sheet";
+import { Toggle } from "@/components/ui/toggle-group";
 import { hasTimelineFilters, TIMELINE_CATEGORIES, type TimelineCategory, type TimelineFilterState, timelineHref } from "./timeline-params";
 
 type Option = { value: string; label: string };
@@ -16,70 +16,123 @@ type Props = {
   options: { assignees: Option[]; types: Option[]; sprints: Option[] };
 };
 
-const PILL =
-  "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 aria-[current=true]:bg-primary-subtle aria-[current=true]:font-medium aria-[current=true]:text-primary-strong";
+const CHIP = "h-7 px-2.5 text-xs";
+const SELECT = "h-8 rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 
-/** Timeline filters. Every choice is a URL, so the page stays shareable and the server does the filtering. */
+/** Timeline filters behind one sheet. Every choice is a URL, so the page stays shareable and the server does the filtering. */
 export function TimelineFilters({ basePath, state, overdueCount, options }: Props) {
   const t = useTranslations("calendarView");
   const te = useTranslations("enums");
+  const tf = useTranslations("filters");
   const router = useRouter();
 
   const categoryLabel = (value: TimelineCategory) =>
     value === "all" ? t("filterAll") : te(value === "doing" ? "issueStatus.in_progress" : (`issueStatus.${value}` as "issueStatus.todo"));
+  const optionName = (entries: Option[], value: string) => entries.find((entry) => entry.value === value)?.label ?? value;
 
-  const select = (id: string, label: string, value: string, entries: Option[], patch: (value: string) => Partial<TimelineFilterState>) => (
-    <select
-      id={id}
-      aria-label={label}
-      value={value}
-      onChange={(event) => router.push(timelineHref(basePath, { ...state, ...patch(event.target.value) }))}
-      className="h-7 rounded-md border border-border bg-card px-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-    >
-      <option value="">{label}</option>
-      {entries.map((entry) => (
-        <option key={entry.value} value={entry.value}>
-          {entry.label}
-        </option>
-      ))}
-    </select>
-  );
+  const active = [
+    ...(state.category !== "all" ? [{ key: "category", label: tf("chipCategory", { name: categoryLabel(state.category) }) }] : []),
+    ...(state.overdue ? [{ key: "overdue", label: tf("chipOverdue") }] : []),
+    ...(state.assignee ? [{ key: "assignee", label: tf("chipAssignee", { name: optionName(options.assignees, state.assignee) }) }] : []),
+    ...(state.type ? [{ key: "type", label: tf("chipType", { name: optionName(options.types, state.type) }) }] : []),
+    ...(state.sprint ? [{ key: "sprint", label: tf("chipSprint", { name: optionName(options.sprints, state.sprint) }) }] : []),
+  ];
+  const initial: FilterValues = {
+    category: state.category === "all" ? "" : state.category,
+    overdue: state.overdue ? "1" : "",
+    assignee: state.assignee,
+    type: state.type,
+    sprint: state.sprint,
+  };
+  const go = (next: TimelineFilterState) => router.push(timelineHref(basePath, next));
+  const remove = (key: string) => {
+    if (key === "category") go({ ...state, category: "all" });
+    else if (key === "overdue") go({ ...state, overdue: false });
+    else if (key === "assignee") go({ ...state, assignee: "" });
+    else if (key === "type") go({ ...state, type: "" });
+    else if (key === "sprint") go({ ...state, sprint: "" });
+  };
 
   return (
-    <div className="flex flex-wrap items-center gap-2" data-slot="timeline-filters">
-      {select("timeline-assignee", t("filterAssignee"), state.assignee, options.assignees, (assignee) => ({ assignee }))}
-      {select("timeline-type", t("filterType"), state.type, options.types, (type) => ({ type }))}
-      {select("timeline-sprint", t("filterSprint"), state.sprint, options.sprints, (sprint) => ({ sprint }))}
-      <fieldset className="m-0 flex flex-wrap gap-1 border-0 p-0">
-        <legend className="sr-only">{t("filterLabel")}</legend>
-        {TIMELINE_CATEGORIES.map((value) => (
-          <Link
-            key={value}
-            href={timelineHref(basePath, { ...state, category: value })}
-            aria-current={state.category === value}
-            className={PILL}
-          >
-            {categoryLabel(value)}
-          </Link>
-        ))}
-      </fieldset>
-      {overdueCount > 0 || state.overdue ? (
-        <Link
-          href={timelineHref(basePath, { ...state, overdue: !state.overdue })}
-          aria-current={state.overdue}
-          className={cn(
-            "rounded-full bg-danger-subtle px-2.5 py-1 text-xs font-medium text-danger-strong outline-none hover:bg-danger-subtle/70 focus-visible:ring-2 focus-visible:ring-ring/40",
-            state.overdue && "ring-1 ring-danger-strong/50",
-          )}
-        >
-          {t("overdue", { count: overdueCount })}
-        </Link>
-      ) : null}
-      {hasTimelineFilters(state) ? (
-        <Link href={basePath} className="text-xs text-muted-foreground underline-offset-2 hover:underline">
-          {t("clearFilters")}
-        </Link>
-      ) : null}
+    <div className="flex flex-col gap-2" data-slot="timeline-filters">
+      <FilterSheet
+        active={active}
+        initial={initial}
+        onApply={(draft) =>
+          go({
+            category: (draft.category as TimelineCategory) || "all",
+            overdue: draft.overdue === "1",
+            assignee: draft.assignee ?? "",
+            type: draft.type ?? "",
+            sprint: draft.sprint ?? "",
+          })
+        }
+      >
+        {(draft, set) => (
+          <>
+            <FilterField id="timeline-category" label={t("filterLabel")}>
+              <select
+                id="timeline-category"
+                value={draft.category ?? ""}
+                onChange={(event) => set("category", event.target.value)}
+                className={SELECT}
+              >
+                {TIMELINE_CATEGORIES.map((value) => (
+                  <option key={value} value={value === "all" ? "" : value}>
+                    {categoryLabel(value)}
+                  </option>
+                ))}
+              </select>
+            </FilterField>
+            <FilterField id="timeline-assignee" label={t("filterAssignee")}>
+              <select
+                id="timeline-assignee"
+                value={draft.assignee ?? ""}
+                onChange={(event) => set("assignee", event.target.value)}
+                className={SELECT}
+              >
+                <option value="">{t("filterAssignee")}</option>
+                {options.assignees.map((entry) => (
+                  <option key={entry.value} value={entry.value}>
+                    {entry.label}
+                  </option>
+                ))}
+              </select>
+            </FilterField>
+            <FilterField id="timeline-type" label={t("filterType")}>
+              <select id="timeline-type" value={draft.type ?? ""} onChange={(event) => set("type", event.target.value)} className={SELECT}>
+                <option value="">{t("filterType")}</option>
+                {options.types.map((entry) => (
+                  <option key={entry.value} value={entry.value}>
+                    {entry.label}
+                  </option>
+                ))}
+              </select>
+            </FilterField>
+            <FilterField id="timeline-sprint" label={t("filterSprint")}>
+              <select
+                id="timeline-sprint"
+                value={draft.sprint ?? ""}
+                onChange={(event) => set("sprint", event.target.value)}
+                className={SELECT}
+              >
+                <option value="">{t("filterSprint")}</option>
+                {options.sprints.map((entry) => (
+                  <option key={entry.value} value={entry.value}>
+                    {entry.label}
+                  </option>
+                ))}
+              </select>
+            </FilterField>
+            {overdueCount > 0 || state.overdue ? (
+              <Toggle pressed={draft.overdue === "1"} onPressedChange={(next) => set("overdue", next ? "1" : "")} className={CHIP}>
+                {t("overdue", { count: overdueCount })}
+              </Toggle>
+            ) : null}
+          </>
+        )}
+      </FilterSheet>
+      {hasTimelineFilters(state) ? <ActiveFilterChips active={active} onRemove={remove} onClear={() => router.push(basePath)} /> : null}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { PROJECT_ICONS_CHANGED } from "@/lib/projects/icons";
 
 /**
  * Project settings → Danger zone: archive the project behind a confirmation.
@@ -42,7 +43,10 @@ export function ArchiveProjectSection({
     try {
       const result = await archiveProjectAction({ workspaceId, key: projectKey });
       if (!result.ok) toast.error(result.error.message);
-      else toast.success(t("projectArchived"));
+      else {
+        toast.success(t("projectArchived"));
+        window.dispatchEvent(new Event(PROJECT_ICONS_CHANGED));
+      }
     } finally {
       setPending(false);
     }

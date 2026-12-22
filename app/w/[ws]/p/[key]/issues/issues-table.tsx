@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { rowToneForIssue } from "@/lib/issues/row-tone";
 import { resolveLabelColor } from "@/lib/projects/constants";
 import { cn } from "@/lib/utils";
-import type { IssueRow } from "./issues-client";
+import type { IssueRow } from "./issues-row";
 
 export type IssueGroup = { label: string; issues: IssueRow[] };
 

@@ -43,6 +43,9 @@ export function TodoRow({
   const name = text.length > 60 ? `${text.slice(0, 60)}…` : text;
 
   const toggleLabel = done ? t("reopen", { name }) : t("markDone", { name });
+  // Items added from the app link back to their source; the link becomes a button, the text stays plain.
+  // A typed item keeps its own links inline and rich.
+  const fromSource = todo.sourceType !== null;
 
   return (
     <li
@@ -68,7 +71,7 @@ export function TodoRow({
           <CommentBody
             doc={todo.bodyJson}
             text={text}
-            plainLinks
+            plainLinks={fromSource}
             className={cn("leading-relaxed", done && "text-muted-foreground line-through")}
           />
           <div className="mt-1.5 flex min-h-8 items-center justify-between gap-2">
@@ -93,13 +96,15 @@ export function TodoRow({
               >
                 {done ? <Undo2 aria-hidden="true" className="size-4" /> : <Check aria-hidden="true" className="size-4" />}
               </Button>
-              {docLinks(todo.bodyJson).map((link) => (
-                <Button key={link.href} asChild variant="ghost" size="icon-sm">
-                  <a href={link.href} target="_blank" rel="noreferrer" aria-label={t("openLink", { name: link.text })} title={link.text}>
-                    <Link2 aria-hidden="true" className="size-4" />
-                  </a>
-                </Button>
-              ))}
+              {fromSource
+                ? docLinks(todo.bodyJson).map((link) => (
+                    <Button key={link.href} asChild variant="ghost" size="icon-sm">
+                      <a href={link.href} aria-label={t("openLink", { name: link.text })} title={link.text}>
+                        <Link2 aria-hidden="true" className="size-4" />
+                      </a>
+                    </Button>
+                  ))
+                : null}
               <Button
                 type="button"
                 variant="ghost"

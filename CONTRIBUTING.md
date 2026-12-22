@@ -50,12 +50,14 @@ pnpm tsc --noEmit
 node scripts/check-health.mjs
 pnpm test
 pnpm build
-pnpm e2e   # with the dev stack running and seeded
+pnpm e2e   # production build + worker + seeded app_e2e database
 ```
 
-`pnpm test` needs the local `app_test` database. `pnpm e2e` needs a running
-app on `localhost:4000`, seeded data and Mailpit (override its URL with
-`MAILPIT_URL`); CI starts all of these itself.
+`pnpm test` needs the local `app_test` database. `pnpm e2e` runs the full
+Playwright suite against the production build on `localhost:4000` (never
+`next dev`), a seeded `app_e2e` database, Mailpit and the worker, with the same
+`AUTH_SECRET`/`TOTP_ENC_KEY` in the server and the helpers. The testing skill
+has the exact environment recipe; CI does not run the e2e suite.
 
 Follow the repository skills in `.claude/skills/`. Use
 `project-conventions` for structure, validation, errors and commits,

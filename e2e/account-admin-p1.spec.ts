@@ -66,7 +66,7 @@ test("H6: profile name and timezone persist, avatar input validates type and siz
     await page.getByRole("combobox", { name: "Timezone" }).click();
     await page.getByRole("option", { name: "Europe/Berlin" }).click();
     await page.getByRole("button", { name: "Save details" }).click();
-    await expect(page.getByText("Profile saved")).toBeVisible();
+    await expect(page.getByText("Details saved")).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(renamed);

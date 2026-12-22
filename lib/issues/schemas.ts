@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isValidRank } from "@/lib/rank";
 import { descriptionJsonSchema } from "./description";
+import { MAX_FILTER_VALUES } from "./saved-view-params";
 
 export const projectKeySchema = z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/);
 export const issueKeySchema = z.string().regex(/^[A-Z][A-Z0-9]*-\d+$/);
@@ -152,7 +153,10 @@ export const labelMutationSchema = keyScope.extend({ labelId: z.uuid() });
 export const savedFilterQuerySchema = z.union([
   z.object({
     version: z.literal(2),
-    params: z.record(z.string().max(64), z.string().max(500)).refine((value) => Object.keys(value).length <= 40, "too many params"),
+    // A list is a filter with several values selected (board).
+    params: z
+      .record(z.string().max(64), z.union([z.string().max(500), z.array(z.string().max(500)).max(MAX_FILTER_VALUES)]))
+      .refine((value) => Object.keys(value).length <= 40, "too many params"),
   }),
   z.object({
     chips: z.array(z.string().min(1).max(64)).max(20),

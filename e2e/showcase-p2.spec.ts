@@ -31,8 +31,9 @@ test("meetings: one-click create flips the action item to its created issue", as
   const meetings = await openSection(page, "Meetings");
   await meetings.getByRole("button", { name: "Create issue" }).click();
   await expect(meetings.getByText("ENG-107")).toBeVisible();
-  // One pre-created item plus the one just created.
-  await expect(meetings.getByText("Created")).toHaveCount(2);
+  // One pre-created item plus the one just created (count the rows, not every
+  // element whose text contains "Created").
+  await expect(meetings.locator('[data-slot="action-item-row"]').filter({ hasText: "Created" })).toHaveCount(2);
 });
 
 test("git activity, chat presets and AI search sections render their states", async ({ page }) => {

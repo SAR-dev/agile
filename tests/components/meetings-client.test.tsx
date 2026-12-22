@@ -48,7 +48,7 @@ function renderList(
   extra: Partial<Omit<React.ComponentProps<typeof MeetingsClient>, "projects">> = {},
 ) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ meetings: en.meetings, common: en.common }}>
+    <NextIntlClientProvider locale="en" messages={{ meetings: en.meetings, common: en.common, filters: en.filters }}>
       <MeetingsClient
         ws="demo"
         workspaceId="33333333-3333-4333-8333-333333333333"
@@ -162,7 +162,11 @@ describe("MeetingsClient paging", () => {
 describe("MeetingsClient filters and grouping", () => {
   it("clears the kind filter when its active chip is pressed again", () => {
     renderList({ items: [item("m1", "First", "2026-12-20")], nextCursor: null }, undefined, { kind: "retro", search: "plan" });
-    fireEvent.click(screen.getByRole("button", { name: en.meetings.kind.retro }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: en.filters.remove.replace("{name}", en.filters.chipKind.replace("{name}", en.meetings.kind.retro)),
+      }),
+    );
     expect(push).toHaveBeenCalledWith(expect.stringContaining("q=plan"));
     expect(push).toHaveBeenCalledWith(expect.stringContaining("project=ENG"));
     expect(push).not.toHaveBeenCalledWith(expect.stringContaining("kind="));

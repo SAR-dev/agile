@@ -143,7 +143,7 @@ test("B1: snoozing parks a queued issue and counts it under the queue", async ({
     await expect(triageRow(page, title, key)).toBeVisible();
     await page.locator(`[data-triage-snooze="${key}"] button`).click();
     await page.getByRole("button", { name: "Tomorrow" }).click();
-    await expect(page.getByText("Snoozed")).toBeVisible();
+    await expect(page.getByText("Snoozed", { exact: true })).toBeVisible();
     await expect(page.getByText(/snoozed/)).toBeVisible();
     await expect(page.getByText(title)).toHaveCount(0);
   } finally {

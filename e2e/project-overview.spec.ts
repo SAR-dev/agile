@@ -11,6 +11,9 @@ async function setLanding(page: import("playwright/test").Page, label: string): 
   await gotoReady(page, "/account/profile");
   await page.locator("#profile-landing").click();
   await page.getByRole("option", { name: label }).click();
+  // The landing choice is part of the profile form: it saves with the same button.
+  await page.getByRole("button", { name: "Save details" }).click();
+  await expect(page.getByText("Details saved")).toBeVisible();
 }
 
 test("the project root renders the Overview with its sections, not a board redirect", async ({ page }) => {
@@ -31,8 +34,10 @@ test("the sidebar header is the project name, not a project switcher", async ({ 
   await expect(aside.getByRole("button", { name: "Switch project" })).toHaveCount(0);
   // Static row: the project key is not repeated next to the name.
   await expect(aside.getByText("DEMO", { exact: true })).toHaveCount(0);
-  // Switching still works through the Projects rail item.
-  await expect(page.getByRole("link", { name: "Projects", exact: true }).first()).toHaveAttribute("href", "/w/demo/projects");
+  // Switching still works through the rail's Projects block: the bare "Projects"
+  // item is hidden from 768px up, where the heading and its "All projects" link
+  // stand in for it.
+  await expect(page.getByRole("link", { name: "All projects", exact: true }).first()).toHaveAttribute("href", "/w/demo/projects");
 });
 
 test("the Releases page lists releases with ship progress", async ({ page }) => {
@@ -49,15 +54,16 @@ test("the Docs page says how to link a space and keeps the sidebar location", as
   await expect(page.locator("aside").getByRole("link", { name: "Docs" })).toHaveAttribute("aria-current", "page");
 });
 
-test("the project sidebar is grouped Work, Plan, Team and Insights with Project settings last", async ({ page }) => {
+test("the project sidebar is grouped Work, Plan and Insights with Project settings last", async ({ page }) => {
   await gotoReady(page, OVERVIEW);
   const aside = page.locator("aside");
-  for (const group of ["Work", "Plan", "Team", "Insights"]) await expect(aside.getByText(group, { exact: true })).toBeVisible();
+  // The demo project links no docs, so the Team group (only Docs) is absent.
+  for (const group of ["Work", "Plan", "Insights"]) await expect(aside.getByText(group, { exact: true })).toBeVisible();
   await expect(aside.getByRole("link", { name: "Project settings" })).toBeVisible();
-  // Epics belongs to Plan and Meetings to Team, so they come after their headers.
+  // Epics belongs to Plan and Reports to Insights, so they come after their headers.
   const text = (await aside.textContent()) ?? "";
   expect(text.indexOf("Plan")).toBeLessThan(text.indexOf("Epics"));
-  expect(text.indexOf("Team")).toBeLessThan(text.indexOf("Meetings"));
+  expect(text.indexOf("Insights")).toBeLessThan(text.indexOf("Reports"));
 });
 
 test("the Board landing preference redirects the project root and can be restored", async ({ page }) => {

@@ -1,10 +1,13 @@
 import type { EditorJson } from "@/lib/editor/validate-content";
+import type { TodoSourceType } from "./sources";
 
 export type TodoStatus = "open" | "done";
 
 export type TodoView = {
   id: string;
   bodyJson: EditorJson;
+  /** Where the item was added from, or null for a typed item. Sourced items show their links as buttons. */
+  sourceType: TodoSourceType | null;
   /** ISO time, or null while open. */
   doneAt: string | null;
   /** ISO time with microseconds; with `id` it gives the list order, newest first. */

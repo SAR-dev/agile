@@ -1,5 +1,6 @@
 import type { Priority } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
+import type { ParamRecord } from "@/lib/search-params";
 
 export type IssueView = {
   id: string;
@@ -35,7 +36,7 @@ export type SprintView = {
 
 export type BacklogFilters = { q: string; assigneeId: string; label: string; type: string; mine: boolean; blocked: boolean };
 
-export type SavedView = { id: string; name: string; mine: boolean; params: Record<string, string> };
+export type SavedView = { id: string; name: string; mine: boolean; params: ParamRecord };
 
 export type BacklogProps = {
   workspaceId: string;

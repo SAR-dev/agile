@@ -228,14 +228,32 @@ The app is available in English and Japanese.
 
 - **Board** shows the active sprint in your workspace's status columns (To
   do, In progress, Done by default — owners can add more under **Settings →
-  Statuses**). Drag any part of a card a few pixels to change its status (the
-  ⋮⋮ grip is for keyboard dragging); cards show key, title, assignee,
-  priority, points and a blocked badge. Quick filters narrow by assignee,
-  label, type, epic and text.
+  Statuses**). Drag a card by its ⋮⋮ grip (mouse, touch or keyboard) to change
+  its status or order. **Nothing is saved until you press Submit.** A moved card
+  has a teal outline and a **Not saved** tag (with its old status if the column
+  changed) and an **Undo** link; the bar at the bottom counts the changes and has
+  **Discard** and **Submit**. Cards are saved one at a time: any that fail (for
+  example a blocked issue, a status change your workflow does not allow, or an
+  issue changed since you moved it) stay marked with the reason. The board asks
+  before you reload or leave with unsaved changes; the browser's Back button
+  inside the app does not ask. Edits in the issue panel still save at once.
+  Dragging near the top or bottom scrolls the page. Cards show key, title, assignee,
+  priority, points and a blocked badge. **Filters** opens a sheet for assignee,
+  label, type, epic, my issues and blocked; the text search stays in the toolbar
+  and the applied filters show as chips you can remove. Assignee, label, type
+  and epic take several values: an issue matches any value within a filter and
+  every filter you set (**My issues** counts as one more assignee). When columns
+  run off screen, move the pointer to the left or right edge and rest it on the
+  arrow to scroll, or click the arrow to move one column; dragging a card to an
+  edge scrolls too.
 - **Issues list** is sortable and groupable (by status, assignee, epic,
   release or component); use **Columns** to hide fields and **Saved** for
   built-in filters (My open issues, Blocked, Bugs) or to save your current
-  filter to your account — tick **Share with everyone** when saving to make it
+  filter to your account. **Filters** opens a sheet with quick toggles (open,
+  mine, watching, blocked, high priority, bugs) and fields for assignee, status,
+  type, sprint, labels (any of them), release, component and a due date range.
+  Each applied filter shows as a chip you can remove; **Clear all** removes them
+  all. A saved view keeps the filters the sheet does not show — tick **Share with everyone** when saving to make it
   visible to the whole workspace. To change several issues at once, tick the
   checkboxes at the start of their rows (or the box in the header to select the
   whole list); a bar appears where you can change their status or assignee in
@@ -285,7 +303,8 @@ Workspaces and projects adapt without code changes:
   start before their blocker ends shift with it, after a confirmation preview.
   Epic progress (children done) is listed below.
 - **Calendar** (project sidebar): the same dated issues on a month grid by
-  start/due date, with a status filter. Undated issues are not shown; click a
+  start/due date, with status, overdue, assignee, type and sprint in the
+  **Filters** sheet. Undated issues are not shown; click a
   chip to open the issue.
 - **Meetings** (project sidebar): lightweight meeting records with attendees
   and outcomes. Creating a meeting also creates its agenda as a wiki page in
@@ -315,9 +334,9 @@ Workspaces and projects adapt without code changes:
   for people who can change them. The list groups upcoming meetings by day
   (**Today**, **Tomorrow**, then the date), with a row per meeting showing its
   time, type, live-link and attachment marks, attendees and action-item
-  progress; past meetings stay behind **Load more**. The search box and type
-  filters run on the server, so they cover the whole list rather than the loaded
-  rows, and **Show archived** stays. When nothing matches, **Clear filters** resets them. Times and day groups follow your saved time zone. The meeting page is a reading view: a
+  progress; past meetings stay behind **Load more**. The search box and the
+  **Filters** sheet (type, project, show archived) run on the server, so they
+  cover the whole list rather than the loaded rows. When nothing matches, **Clear filters** resets them. Times and day groups follow your saved time zone. The meeting page is a reading view: a
   time-state label (Upcoming, Today, Past, Archived), a **Join** button named
   after the provider detected from the link (Zoom, Google Meet, Microsoft Teams),
   archive/restore under the **…** menu, and **Copy invite details**. Attendees
@@ -340,8 +359,8 @@ Workspaces and projects adapt without code changes:
   without a start time sit in an **All day** strip above the grid. A red line
   marks the current time, and the grid opens scrolled to about an hour before it
   (or to 8:00 in another week). The arrows move by a month or a week, **Today**
-  jumps back, and the search, type, project and **Show archived** filters apply
-  to both views. Click a meeting to open it. Times follow your saved time zone.
+  jumps back, and the search plus the **Filters** sheet (type, project, show
+  archived) apply to both views. Click a meeting to open it. Times follow your saved time zone.
   On a phone both views show a day-by-day list instead of a grid.
   Files can be attached to a meeting from its page or from its edit page, the
   same way as on an issue (drop or pick files, with progress, cancel and retry;
@@ -469,9 +488,11 @@ Each workspace has a to-do list that only you can see. Open it with the
 - Open items are listed newest first, each with the date and time it was
   created. Use the check button to mark one done; it moves to the collapsed
   **Done** section, where the undo button marks it undone again.
-- Hover over an item (on a phone, tap it) to show its buttons: the link icon
-  opens what the item links to, the check marks it done, the pencil edits it and the bin deletes it.
-  Deleting an item never changes anything it links to.
+- Hover over an item (on a phone, tap it) to show its buttons: the check marks
+  it done, the pencil edits it and the bin deletes it. Items added from the app
+  (an issue, page or comment) also get a link icon that opens their source, and
+  their text shows the link as plain text; links you type yourself stay inline
+  and clickable. Deleting an item never changes anything it links to.
 
 ### Add something as a to-do
 
@@ -496,7 +517,7 @@ access are never shown. The palette also offers jump actions for projects,
 spaces and boards.
 
 The query box also understands **JQL-lite** filters mixed with plain words:
-`key:ENG-42`, `assignee:me` (or a member's name), `status:done`,
+`key:ENG-42`, `assignee:me` (or a member's name), `status:done`, `priority:high`,
 `category:doing`, `label:urgent`, `sprint:active` (or a sprint name),
 `type:bug`, `release:` and `component:` by name, `parent:` by key or epic
 title, `due:overdue` (also `today`, `week`, `none` or a date), and
@@ -504,6 +525,20 @@ title, `due:overdue` (also `today`, `week`, `none` or a date), and
 `type:bug category:doing assignee:me login`. Words that are not recognized
 filters fall back to full-text search. Values with spaces can be quoted, like
 `label:"needs review"`.
+
+The search box on a project's **Issues list** understands the same filters; the
+**(?)** button beside it shows examples. Plain text filters as you type, and a
+query with `key:value` applies when you press Enter. It combines with the
+**Filters** sheet (both must match). Note that:
+
+- An unknown key or malformed value (`foo:bar`, `due:soon`) is searched as text;
+  a known key with a name that does not exist (`status:nope`) matches nothing.
+- Repeating `label:` requires all of those labels (the sheet matches any).
+- `ENG-42` alone is a text search that also finds `ENG-420`; `key:ENG-42` is exact.
+- `type:` needs the exact type key. Quotes do not turn a filter back into text.
+- In a baseline, `assignee:me` keeps meaning the person who created it.
+
+The Board and Backlog search boxes match text only.
 
 ## Notifications and settings
 

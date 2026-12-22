@@ -17,13 +17,18 @@ test("G5: wiki page comments can be added, replied to and resolved", async ({ pa
   await page.locator("#comments").getByRole("button", { name: "Comment", exact: true }).click();
   await expect(page.getByText("Comment added")).toBeVisible();
 
-  const thread = page.locator("#comments").getByText(comment).locator("..");
+  // Scope to the comment row: the composer and the actions are siblings of the text,
+  // so the text's parent does not contain them.
+  const thread = page.locator('#comments [data-slot="comment-item"]').filter({ hasText: comment });
   await thread.getByRole("button", { name: /^Reply/ }).click();
-  await thread.getByLabel("Reply to comment").fill("A reply");
-  await thread.getByLabel("Send reply").click();
+  await thread.getByRole("textbox", { name: "Write a reply" }).fill("A reply");
+  // The composer's submit carries the reply label, not "Send reply".
+  await thread.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(page.getByText("Reply added")).toBeVisible();
 
-  await thread.getByRole("button", { name: "Resolve" }).click();
+  // Resolve moved into the row's More actions menu (portaled to the body).
+  await thread.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Resolve" }).click();
   await expect(page.getByText("Thread resolved")).toBeVisible();
 });
 
@@ -50,8 +55,9 @@ test("G6: a linked issue shows Mentioned in and the wiki page shows a live chip"
 
   await gotoReady(page, `/w/demo/wiki/DOCS/${pageId}?fresh=${Date.now()}`);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Related issues" })).toBeVisible();
-  const related = page.locator("section", { has: page.getByRole("heading", { name: "Related issues" }) });
+  // Related issues is a collapsible section now: its title is a span, not a heading.
+  const related = page.locator('[data-slot="collapsible-section"]').filter({ hasText: "Related issues" });
+  await expect(related).toBeVisible();
   await expect(related.getByText(key).first()).toBeVisible();
 
   await gotoReady(page, `/w/demo/issues/${key}`);

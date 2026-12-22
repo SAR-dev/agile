@@ -40,6 +40,8 @@ test("enforced blocking: Done is refused behind open blockers; a lead can hand-c
     await gotoReady(page, `/w/demo/issues/${key}`);
     // Link: this issue is blocked by the probe blocker.
     await page.getByRole("button", { name: "Linked issues" }).click();
+    // The form lives behind the section's own add button now.
+    await page.getByRole("button", { name: "Link issue" }).first().click();
     const form = page.locator('[data-slot="link-issue-form"]');
     await form.getByLabel("Search issues").fill(blockerTitle);
     await form.getByLabel("Relation").click();

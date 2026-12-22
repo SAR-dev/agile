@@ -2,17 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import * as React from "react";
-import { Button } from "@/components/ui/button";
+import { ActiveFilterChips, FilterField, FilterSheet, type FilterValues } from "@/components/ui/filter-sheet";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const ALL = "__all__";
 
 type Option = { value: string; label: string };
+type Values = { project: string; type: string; assignee: string; from: string; to: string };
 
-/** Shared report filters (project, type, assignee, date range) as URL params, so views are shareable. */
+/** Shared report filters (project, type, assignee, date range) behind one sheet, kept as URL params so views are shareable. */
 function ReportFilterBar({
   workspaceSlug,
   projects,
@@ -26,29 +25,26 @@ function ReportFilterBar({
   projects: Option[];
   types: Option[];
   people: Option[];
-  initial: { project: string; type: string; assignee: string; from: string; to: string };
+  initial: Values;
   /** Current report view, kept in the URL when filters are applied. */
   view?: string;
-  /** Showcase-only: intercept the submit instead of navigating. */
-  onApply?: (next: typeof initial) => void;
+  /** Showcase-only: intercept the apply instead of navigating. */
+  onApply?: (next: Values) => void;
 }) {
   const router = useRouter();
   const t = useTranslations("reports");
-  const [project, setProject] = React.useState(initial.project || ALL);
-  const [type, setType] = React.useState(initial.type || ALL);
-  const [assignee, setAssignee] = React.useState(initial.assignee || ALL);
-  const [from, setFrom] = React.useState(initial.from);
-  const [to, setTo] = React.useState(initial.to);
+  const tf = useTranslations("filters");
+  const optionName = (entries: Option[], value: string) => entries.find((entry) => entry.value === value)?.label ?? value;
 
-  const apply = (event: React.FormEvent) => {
-    event.preventDefault();
-    const next = {
-      project: project === ALL ? "" : project,
-      type: type === ALL ? "" : type,
-      assignee: assignee === ALL ? "" : assignee,
-      from,
-      to,
-    };
+  const active = [
+    ...(initial.project ? [{ key: "project", label: tf("chipProject", { name: optionName(projects, initial.project) }) }] : []),
+    ...(initial.type ? [{ key: "type", label: tf("chipType", { name: optionName(types, initial.type) }) }] : []),
+    ...(initial.assignee ? [{ key: "assignee", label: tf("chipAssignee", { name: optionName(people, initial.assignee) }) }] : []),
+    ...(initial.from ? [{ key: "from", label: tf("chipFrom", { date: initial.from }) }] : []),
+    ...(initial.to ? [{ key: "to", label: tf("chipTo", { date: initial.to }) }] : []),
+  ];
+
+  const push = (next: Values) => {
     if (onApply) {
       onApply(next);
       return;
@@ -63,43 +59,85 @@ function ReportFilterBar({
     if (next.to) params.set("to", next.to);
     router.push(`/w/${workspaceSlug}/reports${params.size ? `?${params}` : ""}`);
   };
-
-  const field = (id: string, label: string, value: string, options: Option[], onChange: (value: string) => void) => (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className="w-44">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{t("anyOption")}</SelectItem>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
+  const remove = (key: string) => push({ ...initial, [key]: "" });
 
   return (
-    <form onSubmit={apply} className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4" aria-label={t("filters")}>
-      {field("report-project", t("project"), project, projects, setProject)}
-      {field("report-type", t("type"), type, types, setType)}
-      <div className="grid gap-1.5">
-        <Label htmlFor="report-from">{t("from")}</Label>
-        <Input id="report-from" type="date" value={from} className="w-40" onChange={(event) => setFrom(event.target.value)} />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="report-to">{t("to")}</Label>
-        <Input id="report-to" type="date" value={to} className="w-40" onChange={(event) => setTo(event.target.value)} />
-      </div>
-      {field("report-assignee", t("assignee"), assignee, people, setAssignee)}
-      <Button type="submit" size="sm">
-        {t("applyFilters")}
-      </Button>
-    </form>
+    <div className="flex flex-col gap-2" data-slot="report-filter-bar">
+      <FilterSheet
+        active={active}
+        initial={initial}
+        onApply={(draft: FilterValues) =>
+          push({
+            project: draft.project ?? "",
+            type: draft.type ?? "",
+            assignee: draft.assignee ?? "",
+            from: draft.from ?? "",
+            to: draft.to ?? "",
+          })
+        }
+      >
+        {(draft, set) => (
+          <>
+            <FilterField id="report-project" label={t("project")}>
+              <Select value={draft.project || ALL} onValueChange={(value) => set("project", value === ALL ? "" : value)}>
+                <SelectTrigger id="report-project" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>{t("anyOption")}</SelectItem>
+                  {projects.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField id="report-type" label={t("type")}>
+              <Select value={draft.type || ALL} onValueChange={(value) => set("type", value === ALL ? "" : value)}>
+                <SelectTrigger id="report-type" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>{t("anyOption")}</SelectItem>
+                  {types.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField id="report-assignee" label={t("assignee")}>
+              <Select value={draft.assignee || ALL} onValueChange={(value) => set("assignee", value === ALL ? "" : value)}>
+                <SelectTrigger id="report-assignee" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>{t("anyOption")}</SelectItem>
+                  {people.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField id="report-from" label={t("from")}>
+              <Input id="report-from" type="date" value={draft.from ?? ""} onChange={(event) => set("from", event.target.value)} />
+            </FilterField>
+            <FilterField id="report-to" label={t("to")}>
+              <Input id="report-to" type="date" value={draft.to ?? ""} onChange={(event) => set("to", event.target.value)} />
+            </FilterField>
+          </>
+        )}
+      </FilterSheet>
+      <ActiveFilterChips
+        active={active}
+        onRemove={remove}
+        onClear={() => push({ project: "", type: "", assignee: "", from: "", to: "" })}
+      />
+    </div>
   );
 }
 

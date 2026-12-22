@@ -19,40 +19,71 @@ export type ClientIssueLike = {
 
 export type ClientFilterModel = {
   text?: string;
-  assigneeId?: string;
-  label?: string;
-  typeKey?: string;
-  epicTitle?: string;
+  /** Within a list any value matches; the lists and toggles combine with AND. */
+  assigneeIds?: string[];
+  labels?: string[];
+  typeKeys?: string[];
+  epicTitles?: string[];
+  /** "My issues": one more assignee choice, so it widens `assigneeIds`. */
   mineForUserId?: string;
   blockedOnly?: boolean;
 };
 
+/**
+ * The issue-list filter sheet's params, described once: the draft, apply, clear, chips and
+ * saved-view restore all derive from this. A toggle is one value of a URL param, so a toggle
+ * and a field on the same param (mine/assignee, bugs/type) share one draft value.
+ */
+export const ISSUE_SHEET_TOGGLES = [
+  { id: "open", param: "open", value: "1", labelKey: "chipOpen" },
+  { id: "mine", param: "assignee", value: "me", labelKey: "chipMine" },
+  { id: "watching", param: "watching", value: "1", labelKey: "chipWatching" },
+  { id: "blocked", param: "blocked", value: "1", labelKey: "chipBlocked" },
+  { id: "high", param: "priorities", value: "high,highest", labelKey: "chipHigh" },
+  { id: "bug", param: "type", value: "bug", labelKey: "chipBugs" },
+] as const;
+
+/** Params with their own field in the sheet (in sheet order), so the sheet owns every value of them. */
+const ISSUE_SHEET_FIELDS = ["assignee", "status", "type", "sprint", "label", "release", "component", "dueFrom", "dueTo"] as const;
+
+/** Filters with no field: reachable by URL or saved view only, but still chips. Custom fields (`cf_<id>`) join them. */
+const ISSUE_URL_PARAMS = ["category", "priorities", "parent", "dueBefore", "due"];
+
+const ISSUE_SHEET_PARAMS: string[] = [...new Set([...ISSUE_SHEET_TOGGLES.map((toggle) => toggle.param), ...ISSUE_SHEET_FIELDS])];
+
+type ParamValue = { param: string; value: string };
+
+/** The param and value a chip id stands for: a toggle id, or `param:value`. */
+export function chipTarget(chip: string): ParamValue | undefined {
+  const toggle = ISSUE_SHEET_TOGGLES.find((item) => item.id === chip);
+  if (toggle) return toggle;
+  const colon = chip.indexOf(":");
+  if (colon < 0) return undefined;
+  const param = chip.slice(0, colon);
+  const known = ISSUE_SHEET_PARAMS.includes(param) || ISSUE_URL_PARAMS.includes(param) || param.startsWith("cf_");
+  return known ? { param, value: chip.slice(colon + 1) } : undefined;
+}
+
+/** Whether the values already hold the chip's value. "High" is on for any priority list that includes it. */
+function holds(values: Record<string, string>, { param, value }: ParamValue): boolean {
+  if (param === "priorities" && value === "high,highest") return values.priorities?.split(",").includes("high") ?? false;
+  if (param === "label") return values.label?.split(",").includes(value) ?? false;
+  return values[param] === value;
+}
+
 /** Maps a filter chip id to its URL param(s); the server executes the params. */
 export function chipParams(params: Record<string, string>, chip: string, on: boolean): Record<string, string> {
   const next = { ...params };
-  const set = (key: string, value: string) => {
-    if (on) next[key] = value;
-    else delete next[key];
-  };
-  if (chip === "open") set("open", "1");
-  else if (chip === "mine") {
-    if (on) next.assignee = "me";
-    else if (next.assignee === "me") delete next.assignee;
-  } else if (chip === "blocked") set("blocked", "1");
-  else if (chip === "watching") set("watching", "1");
-  else if (chip === "high") set("priorities", "high,highest");
-  else if (chip === "bug") {
-    if (on) next.type = "bug";
-    else if (next.type === "bug") delete next.type;
-  } else if (chip.startsWith("release:")) {
-    const id = chip.slice("release:".length);
-    if (on) next.release = id;
-    else if (next.release === id) delete next.release;
-  } else if (chip.startsWith("component:")) {
-    const id = chip.slice("component:".length);
-    if (on) next.component = id;
-    else if (next.component === id) delete next.component;
-  }
+  const target = chipTarget(chip);
+  if (!target || holds(next, target) === on) return next;
+  const { param, value } = target;
+  if (param === "label") {
+    const ids = (next.label?.split(",") ?? []).filter((id) => id && id !== value);
+    if (on) ids.push(value);
+    if (ids.length > 0) next.label = ids.join(",");
+    else delete next.label;
+  } else if (on) next[param] = value;
+  else delete next[param];
   return next;
 }
 
@@ -61,27 +92,81 @@ export function chipsToParams(chips: string[]): Record<string, string> {
   return chips.reduce<Record<string, string>>((acc, chip) => chipParams(acc, chip, true), {});
 }
 
+/** One chip id per applied filter. A value a toggle stands for is that toggle's chip, not a second one. */
 export function activeChipsFromParams(params: Record<string, string>): string[] {
+  const toggles = ISSUE_SHEET_TOGGLES.filter((toggle) => holds(params, toggle));
+  const custom = Object.keys(params).filter((param) => param.startsWith("cf_"));
   return [
-    ...(params.open === "1" ? ["open"] : []),
-    ...(params.assignee === "me" ? ["mine"] : []),
-    ...(params.blocked === "1" ? ["blocked"] : []),
-    ...(params.watching === "1" ? ["watching"] : []),
-    ...(params.priorities?.includes("high") ? ["high"] : []),
-    ...(params.type === "bug" ? ["bug"] : []),
-    ...(params.release ? [`release:${params.release}`] : []),
-    ...(params.component ? [`component:${params.component}`] : []),
+    ...toggles.map((toggle) => toggle.id),
+    ...[...ISSUE_SHEET_FIELDS, ...ISSUE_URL_PARAMS, ...custom].flatMap((param) => {
+      const value = params[param];
+      if (!value || toggles.some((toggle) => toggle.param === param)) return [];
+      return param === "label"
+        ? value
+            .split(",")
+            .filter(Boolean)
+            .map((id) => `label:${id}`)
+        : [`${param}:${value}`];
+    }),
   ];
+}
+
+/** The sheet's draft: the applied values of the params it edits. */
+export function issueSheetDraft(params: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(ISSUE_SHEET_PARAMS.flatMap((param) => (params[param] ? [[param, params[param]]] : [])));
+}
+
+export function isIssueToggleOn(draft: Record<string, string>, id: (typeof ISSUE_SHEET_TOGGLES)[number]["id"]): boolean {
+  const target = chipTarget(id);
+  return target !== undefined && holds(draft, target);
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Ids from the URL go to SQL, so anything else is ignored. */
+export function isFilterId(value: string): boolean {
+  return UUID_RE.test(value);
+}
+
+/** A real `YYYY-MM-DD` calendar date. */
+export function isFilterDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 }
 
 export function matchesClientFilters(issue: ClientIssueLike, model: ClientFilterModel): boolean {
   const text = (model.text ?? "").trim().toLowerCase();
   if (text && !`${issue.key} ${issue.title} ${issue.labels.join(" ")}`.toLowerCase().includes(text)) return false;
-  if (model.assigneeId && issue.assigneeId !== model.assigneeId) return false;
-  if (model.label && !issue.labels.includes(model.label)) return false;
-  if (model.typeKey && issue.type !== model.typeKey) return false;
-  if (model.epicTitle && issue.epicTitle !== model.epicTitle) return false;
-  if (model.mineForUserId && issue.assigneeId !== model.mineForUserId) return false;
+  const assignees = [...(model.assigneeIds ?? []), ...(model.mineForUserId ? [model.mineForUserId] : [])];
+  if (assignees.length > 0 && !(issue.assigneeId && assignees.includes(issue.assigneeId))) return false;
+  if (model.labels?.length && !model.labels.some((label) => issue.labels.includes(label))) return false;
+  if (model.typeKeys?.length && !model.typeKeys.includes(issue.type)) return false;
+  if (model.epicTitles?.length && !(issue.epicTitle && model.epicTitles.includes(issue.epicTitle))) return false;
   if (model.blockedOnly && !issue.blocked) return false;
   return true;
+}
+
+/**
+ * Applies a filter-sheet draft to a param record. Search, sort, group, custom fields and a
+ * saved view's other filters survive. A toggle-only param is removed only when it held the
+ * toggle's value, so `priorities=low` is kept.
+ */
+export function applyIssueSheetParams(params: Record<string, string>, draft: Record<string, string>): Record<string, string> {
+  const next = { ...params };
+  for (const param of ISSUE_SHEET_PARAMS) {
+    if (draft[param]) next[param] = draft[param];
+    else if (
+      ISSUE_SHEET_FIELDS.some((field) => field === param) ||
+      ISSUE_SHEET_TOGGLES.some((toggle) => toggle.param === param && holds(params, toggle))
+    )
+      delete next[param];
+  }
+  return next;
+}
+
+/** Removes every filter that has a chip, URL-only ones included; search, sort, group and view stay. */
+export function clearIssueFilterParams(params: Record<string, string>): Record<string, string> {
+  const filtered = new Set(activeChipsFromParams(params).map((chip) => chipTarget(chip)?.param));
+  return Object.fromEntries(Object.entries(params).filter(([param]) => !filtered.has(param)));
 }

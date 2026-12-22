@@ -30,7 +30,8 @@ test("D4: an owner renames a workspace and the shell reflects it", async ({ page
   await page.reload();
   await expect(page.getByLabel("Workspace name")).toHaveValue(renamed);
   await page.goto(`/w/${slug}`);
-  await expect(page.getByText(renamed).first()).toBeVisible();
+  // The workspace is named on the rail tile: accessible name and tooltip, no visible text.
+  await expect(page.getByRole("link", { name: renamed })).toBeVisible();
 });
 
 test("D5: project key rules are enforced, and a project can be edited and archived", async ({ page }) => {
@@ -101,14 +102,14 @@ test("D7: the storage page reflects an uploaded attachment", async ({ page }) =>
   await page.goto(`/w/demo/issues/${key}`);
   await page.waitForLoadState("networkidle");
   const filename = `storage-${Date.now()}.txt`;
-  await page
-    .locator('input[type="file"]')
-    .first()
-    .setInputFiles({
-      name: filename,
-      mimeType: "text/plain",
-      buffer: Buffer.from("storage page check"),
-    });
+  // The first file input on the page belongs to the description editor; the
+  // attachment dropzone is behind the Attachments section's own add button.
+  await page.getByRole("button", { name: "Add attachment" }).first().click();
+  await page.locator('[data-slot="attachment-dropzone"] input[type="file"]').setInputFiles({
+    name: filename,
+    mimeType: "text/plain",
+    buffer: Buffer.from("storage page check"),
+  });
   await expect(page.getByText("Uploaded").first()).toBeVisible();
 
   await page.goto("/w/demo/settings/storage");
@@ -135,8 +136,10 @@ test("F7: list sorting, grouping, columns, chips and a saved filter", async ({ p
   await expect(page.getByRole("columnheader", { name: "Updated" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
+  await page.getByRole("button", { name: "Filters" }).click();
   await page.getByRole("button", { name: "Bugs", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Bugs", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByRole("button", { name: "Remove filter: Bugs", exact: true })).toBeVisible();
 
   const savedName = `Saved ${Date.now()}`;
   await page.getByRole("button", { name: "Saved" }).click();
@@ -147,7 +150,7 @@ test("F7: list sorting, grouping, columns, chips and a saved filter", async ({ p
   await page.reload();
   await page.getByRole("button", { name: "Saved" }).click();
   await page.getByRole("button", { name: savedName }).click();
-  await expect(page.getByRole("button", { name: "Bugs", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Remove filter: Bugs", exact: true })).toBeVisible({ timeout: 15_000 });
 });
 
 test("F8: multi-select bulk changes status and assignee", async ({ page }) => {
@@ -229,6 +232,8 @@ test("D11: a project custom field can be set at creation and edited on the issue
   await page.goto("/w/demo/p/DEMO/settings");
   await page.waitForLoadState("networkidle");
   await page.locator("#new-field-label").fill(fieldLabel);
+  // Only required fields are offered in the create dialog; optional ones are set on the issue.
+  await page.locator("#new-field-required").check();
   await page.getByRole("button", { name: "Add field" }).click();
   await expect(page.getByText("Field created")).toBeVisible();
 
@@ -266,6 +271,14 @@ test("D11: a project custom field can be set at creation and edited on the issue
   await page.reload();
   await page.waitForLoadState("networkidle");
   await expect(page.getByLabel(fieldLabel)).toHaveValue("ship it later", { timeout: 10_000 });
+
+  // Leave the project as it was: a required field would block every later
+  // create-dialog test in this shared database.
+  await page.goto("/w/demo/p/DEMO/settings");
+  await page.waitForLoadState("networkidle");
+  const row = page.locator(`input[value="${fieldLabel}"]`).locator("..");
+  await row.getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByText("Field archived")).toBeVisible();
 });
 
 test("D12: a release created in settings can be assigned to an issue and shows on the roadmap", async ({ page }) => {

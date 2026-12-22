@@ -76,7 +76,11 @@ export type IssueFilters = {
   /** Exclude done-category issues (the "open" chip). */
   openOnly?: boolean;
   type?: string;
+  /** Issues of any of these type keys. */
+  types?: string[];
   assigneeId?: string | null;
+  /** Issues assigned to any of these users. */
+  assigneeIds?: string[];
   unassigned?: boolean;
   /** Only issues this user watches (F4 watching chip/widget). */
   watchingUserId?: string;
@@ -103,6 +107,8 @@ export type IssueFilters = {
   /** Custom-field equality checks (typed values, compared as jsonb). */
   customEquals?: { fieldId: string; value: unknown }[];
   search?: string;
+  /** JQL-lite filters typed in the search box; combined with the rest by AND. */
+  jql?: import("@/lib/search/query").ParsedSearch;
   limit?: number;
   before?: string;
   /** Server-side sort for `listIssuesPage` (A2b); ignored by the legacy `listIssues` window. */

@@ -23,6 +23,7 @@ import { EditorConfirmDialogs, InsertTemplateDialog, PublishDialog, SaveTemplate
 import { EditorToolbar } from "./editor-toolbar";
 import { PageEditorPane } from "./page-editor-pane";
 import { usePageDraft } from "./use-draft-lifecycle";
+import { usePicker } from "./use-editor-picker";
 import { useTemplateDialogs } from "./use-template-dialogs";
 
 type PageEditorClientProps = {
@@ -73,34 +74,8 @@ export function PageEditorClient(props: PageEditorClientProps) {
     },
     [workspaceId],
   );
-  const issuePickerResolve = React.useRef<((chip: IssueChipData | null) => void) | null>(null);
-  const [issuePickerOpen, setIssuePickerOpen] = React.useState(false);
-  const pickIssue = React.useCallback(
-    () =>
-      new Promise<IssueChipData | null>((resolve) => {
-        issuePickerResolve.current = resolve;
-        setIssuePickerOpen(true);
-      }),
-    [],
-  );
-  const settleIssuePicker = (chip: IssueChipData | null) => {
-    issuePickerResolve.current?.(chip);
-    issuePickerResolve.current = null;
-  };
-  const pagePickerResolve = React.useRef<((page: LinkablePage | null) => void) | null>(null);
-  const [pagePickerOpen, setPagePickerOpen] = React.useState(false);
-  const pickPage = React.useCallback(
-    () =>
-      new Promise<LinkablePage | null>((resolve) => {
-        pagePickerResolve.current = resolve;
-        setPagePickerOpen(true);
-      }),
-    [],
-  );
-  const settlePagePicker = (page: LinkablePage | null) => {
-    pagePickerResolve.current?.(page);
-    pagePickerResolve.current = null;
-  };
+  const issuePicker = usePicker<IssueChipData>();
+  const pagePicker = usePicker<LinkablePage>();
   const [aiDialog, setAiDialog] = React.useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
   const editorRef = React.useRef<Editor | null>(null);
   const timer = React.useRef<number | undefined>(undefined);
@@ -132,6 +107,12 @@ export function PageEditorClient(props: PageEditorClientProps) {
     onDiscarded: () => setDiscardOpen(false),
   });
   const [publishOpen, setPublishOpen] = React.useState(false);
+  // The conflict banner lives in the page, not in the dialog, so the confirm dialog
+  // has to step aside for it — the pre-split editor closed it on a conflict and the
+  // split into use-draft-lifecycle dropped that call.
+  React.useEffect(() => {
+    if (conflict && !publishing) setPublishOpen(false);
+  }, [conflict, publishing]);
   const [discardOpen, setDiscardOpen] = React.useState(false);
   const [closeConfirmOpen, setCloseConfirmOpen] = React.useState(false);
   const {
@@ -167,10 +148,10 @@ export function PageEditorClient(props: PageEditorClientProps) {
         editorRef={editorRef}
         editable={!discarding}
         onChange={markChanged}
-        onPickIssue={pickIssue}
+        onPickIssue={issuePicker.pick}
         onSearchIssues={searchIssues}
         onSearchMembers={searchMembers}
-        onPickPage={pickPage}
+        onPickPage={pagePicker.pick}
         onSearchPages={searchPages}
         onResolvePages={resolvePages}
         initialPageLinks={props.initialPageLinks}
@@ -241,24 +222,8 @@ export function PageEditorClient(props: PageEditorClientProps) {
         ) : null}
       </PageEditorPane>
 
-      <IssuePicker
-        open={issuePickerOpen}
-        workspaceId={workspaceId}
-        onOpenChange={(open) => {
-          setIssuePickerOpen(open);
-          if (!open) settleIssuePicker(null);
-        }}
-        onPick={settleIssuePicker}
-      />
-      <PagePicker
-        open={pagePickerOpen}
-        search={searchPages}
-        onOpenChange={(open) => {
-          setPagePickerOpen(open);
-          if (!open) settlePagePicker(null);
-        }}
-        onPick={settlePagePicker}
-      />
+      <IssuePicker open={issuePicker.open} workspaceId={workspaceId} onOpenChange={issuePicker.onOpenChange} onPick={issuePicker.settle} />
+      <PagePicker open={pagePicker.open} search={searchPages} onOpenChange={pagePicker.onOpenChange} onPick={pagePicker.settle} />
       <AiAssistSection
         workspaceId={workspaceId}
         spaceKey={spaceKey}

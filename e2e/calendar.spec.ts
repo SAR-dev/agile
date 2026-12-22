@@ -28,8 +28,12 @@ test("calendar: a dated issue is a bar on the timeline; zoom and the status filt
     await expect(page.getByRole("button", { name: "Week", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(bar).toBeVisible();
 
-    // Status filter: DEMO-3 is To do, so filtering to Done hides it and shows the empty state.
-    await page.getByRole("link", { name: "Done", exact: true }).click();
+    // Status filter: DEMO-3 is To do, so filtering to Done hides it and shows the empty
+    // state. Every timeline filter now lives behind one Filters sheet.
+    await page.getByRole("button", { name: "Filters" }).click();
+    const sheet = page.getByRole("dialog", { name: "Filters" });
+    await sheet.locator("#timeline-category").selectOption("done");
+    await sheet.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/category=done/);
     await expect(bar).toBeHidden();
     await expect(page.getByText("No dated issues.")).toBeVisible();

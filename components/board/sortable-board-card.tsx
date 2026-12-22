@@ -27,6 +27,16 @@ type SortableBoardCardProps = {
   checklist?: { done: number; total: number };
   /** Render the card in a DragOverlay: no sortable registration, just the floating face. */
   isOverlay?: boolean;
+  /** Set while the card has an unsaved move. */
+  pending?: {
+    /** Saved status name, when the column changed. */
+    fromStatus: string | null;
+    error?: string;
+    disabled: boolean;
+    onUndo: () => void;
+  };
+  /** Blocks dragging while moves are being saved. */
+  dragDisabled?: boolean;
   onSelect?: (opener: HTMLElement) => void;
   href?: string;
   className?: string;
@@ -75,8 +85,12 @@ function BoardCardFace({
 
 function SortableCard(props: SortableBoardCardProps) {
   const t = useTranslations("board");
-  const { id, onSelect, className } = props;
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, data: { title: props.title } });
+  const { id, onSelect, className, pending, dragDisabled } = props;
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    data: { title: props.title },
+    disabled: { draggable: dragDisabled },
+  });
   // Drag runs from the grip handle only (pointer, touch and keyboard): the card
   // itself keeps its click-to-open behaviour.
   const wasDraggingRef = React.useRef(false);
@@ -97,7 +111,12 @@ function SortableCard(props: SortableBoardCardProps) {
       ref={setNodeRef}
       data-slot="sortable-board-card"
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn("group relative", isDragging && "opacity-40")}
+      data-pending={pending ? "true" : undefined}
+      className={cn(
+        "group relative",
+        pending && "rounded-lg bg-card shadow-md ring-2 ring-primary [&_[data-slot=issue-card]]:border-transparent",
+        isDragging && "opacity-40",
+      )}
     >
       <BoardCardFace {...props} onSelect={handleSelect} className={className} />
       <button
@@ -110,6 +129,24 @@ function SortableCard(props: SortableBoardCardProps) {
       >
         <GripVertical className="size-4" />
       </button>
+      {pending ? (
+        <div className="flex flex-col gap-1 px-3 py-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="rounded bg-primary px-1.5 py-0.5 font-semibold text-primary-foreground">{t("notSaved")}</span>
+            {pending.fromStatus ? <span className="text-muted-foreground">{t("wasStatus", { status: pending.fromStatus })}</span> : null}
+            <button
+              type="button"
+              disabled={pending.disabled}
+              aria-label={t("undoNamed", { label: props.title })}
+              onClick={pending.onUndo}
+              className="ml-auto min-h-6 rounded px-1 font-medium text-primary underline underline-offset-2 disabled:opacity-50"
+            >
+              {t("undo")}
+            </button>
+          </div>
+          {pending.error ? <p className="text-destructive">{pending.error}</p> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

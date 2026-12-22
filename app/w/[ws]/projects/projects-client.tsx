@@ -96,7 +96,6 @@ export function ProjectsClient({
   const [templatePending, setTemplatePending] = useState(false);
 
   const visible = rows.filter((row) => showArchived || !row.archived);
-
   async function toggleStar(row: ProjectRow) {
     if (starBusyRef.current) return;
     starBusyRef.current = true;
@@ -109,6 +108,7 @@ export function ProjectsClient({
         return;
       }
       setStarred((current) => ({ ...current, [row.id]: next }));
+      window.dispatchEvent(new Event(PROJECT_ICONS_CHANGED));
       toast.success(next ? t("starredToast", { name: row.name }) : t("unstarredToast", { name: row.name }));
     } catch {
       toast.error(terr("unexpected"));

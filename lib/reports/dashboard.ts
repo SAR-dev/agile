@@ -6,6 +6,7 @@ import { projects as P } from "@/db/schema/projects";
 import { storedToParams } from "@/lib/issues/saved-filters";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
+import type { ParamRecord } from "@/lib/search-params";
 
 export type DashboardActivity = {
   id: string;
@@ -26,7 +27,7 @@ export type DashboardSavedView = {
   shared: boolean;
   mine: boolean;
   projectKey: string;
-  params: Record<string, string>;
+  params: ParamRecord;
 };
 
 /** Columns every activity feed selects, so the dashboard and project feeds share a shape. */

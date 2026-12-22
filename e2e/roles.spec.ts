@@ -25,7 +25,8 @@ test("an owner manages workspace settings and the wiki space", async ({ context,
 
   await page.goto("/w/demo/wiki/DOCS/settings");
   await page.waitForLoadState("networkidle");
-  await expect(page.getByText("Documentation")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Space settings" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Documentation");
 });
 
 test("a member can work on issues but cannot change workspace settings", async ({ context, page, baseURL }) => {

@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey } from "@/components/ui/issue-meta";
 import { formatDate, formatDateTime } from "@/lib/format/date";
 import type { WorkspaceFeed as WorkspaceFeedData } from "@/lib/reports/dashboard";
+import { toSearchParams } from "@/lib/search-params";
 import { formatIssueKey } from "@/lib/utils";
 
 /** Event type → dashboard verb key; unknown events read as a generic event. */
@@ -74,7 +75,7 @@ export async function SavedViewsCard({ feed, base }: { feed: WorkspaceFeedData; 
       ) : (
         <div className="divide-y divide-border">
           {feed.savedViews.map((view) => {
-            const qs = new URLSearchParams(view.params).toString();
+            const qs = toSearchParams(view.params).toString();
             return (
               <Link
                 key={view.id}

@@ -6,73 +6,14 @@ import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { Fragment } from "react";
 import { ProjectIcon } from "@/components/projects/project-icon";
-import { PROJECT_GROUP_LABEL_KEYS, type RailItem, type SidebarItem } from "@/components/shell/nav-items";
+import { PROJECT_GROUP_LABEL_KEYS, type SidebarItem } from "@/components/shell/nav-items";
 import { NavProgress } from "@/components/shell/nav-progress";
-import { UserMenu } from "@/components/shell/user-menu";
 import { Button } from "@/components/ui/button";
 import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
-import { WorkspaceIcon } from "@/components/workspaces/workspace-icon";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { cn } from "@/lib/utils";
 
 export type { RailItem, SidebarItem } from "@/components/shell/nav-items";
-
-/** 52px light rail: workspace tile and account menu on top, areas, then the workspace switcher at the bottom. */
-export function Rail({
-  workspaceId,
-  workspaceInitials,
-  workspaceIconKey,
-  workspaceName,
-  items,
-  user,
-  signedIn = true,
-  workspaceHref = "/",
-}: {
-  workspaceId?: string;
-  workspaceInitials: string;
-  /** `workspaces.icon_key`: a preset glyph, or null for the workspace's initials. */
-  workspaceIconKey?: string | null;
-  /** Accessible name of the tile; Home is its own rail item, so the tile is named after the workspace. */
-  workspaceName: string;
-  items: RailItem[];
-  /** Account menu, directly under the workspace tile; omitted in signed-out shells. */
-  user?: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
-  signedIn?: boolean;
-  workspaceHref?: string;
-}) {
-  const t = useTranslations("nav");
-  const railLink = (item: RailItem) => (
-    <Link
-      key={item.id}
-      href={item.href}
-      aria-label={item.label}
-      title={item.label}
-      aria-current={item.active ? "page" : undefined}
-      className={cn(
-        "relative flex size-[34px] items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 [&_svg]:size-4",
-        item.active && "bg-card text-primary shadow-sm",
-      )}
-    >
-      <NavProgress />
-      <item.icon aria-hidden="true" strokeWidth={1.5} />
-      {item.dot ? <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-priority-high ring-2 ring-rail" /> : null}
-    </Link>
-  );
-  return (
-    <nav
-      aria-label={t("areas")}
-      className="flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5"
-    >
-      <Link href={workspaceHref} aria-label={workspaceName} title={workspaceName} className="mb-2.5 rounded-lg">
-        <WorkspaceIcon workspaceId={workspaceId} initials={workspaceInitials} iconKey={workspaceIconKey} />
-      </Link>
-      {items.filter((item) => !item.bottom).map(railLink)}
-      <div className="flex-1" />
-      {items.filter((item) => item.bottom).map(railLink)}
-      {signedIn && user ? <UserMenu user={user} /> : null}
-    </nav>
-  );
-}
 
 /** Context sidebar: resizable (220px by default) from 1280px up, a 52px icon strip from 768px. Content changes by area (issues, wiki, settings). */
 export function Sidebar({

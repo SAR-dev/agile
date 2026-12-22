@@ -2,7 +2,7 @@
 
 import { CalendarDays, CircleDot, FileText, Zap } from "lucide-react";
 import dynamic from "next/dynamic";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -19,8 +19,9 @@ import { ShortcutsDialog } from "@/components/system/shortcuts-dialog";
 import { Button } from "@/components/ui/button";
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { isInDialog, isTypingTarget } from "@/lib/client/is-typing-target";
+import { useGuardedNavigate } from "@/lib/navigation/leave-guard";
 import type { PaletteData } from "@/lib/search/service";
-import { goChordForKey, onOpenCreate, onOpenPalette, requestEdit } from "@/lib/shortcuts";
+import { editPathFor, goChordForKey, onOpenCreate, onOpenPalette, requestEdit } from "@/lib/shortcuts";
 import { runGoChord } from "./go-chords";
 import { buildPaletteActions } from "./palette-actions";
 
@@ -37,7 +38,6 @@ const CHORD_TIMEOUT_MS = 1200;
  * (⌘K, /, C, G-chords, E, with `?` listing them).
  */
 export function CommandCenter({ ws }: Props) {
-  const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("shell");
   const tn = useTranslations("nav");
@@ -124,6 +124,8 @@ export function CommandCenter({ ws }: Props) {
     };
   }, [ws]);
 
+  const push = useGuardedNavigate();
+
   const projectFromPath = React.useCallback(() => /^\/w\/[^/]+\/p\/([^/]+)/.exec(pathname ?? "")?.[1] ?? null, [pathname]);
 
   const goProject = React.useCallback(
@@ -133,7 +135,7 @@ export function CommandCenter({ ws }: Props) {
       try {
         const current = projectFromPath();
         if (current) {
-          router.push(suffix ? `${base}/p/${current}/${suffix}` : `${base}/p/${current}`);
+          push(suffix ? `${base}/p/${current}/${suffix}` : `${base}/p/${current}`);
           return;
         }
         let key = data?.firstProjectKey ?? null;
@@ -145,26 +147,23 @@ export function CommandCenter({ ws }: Props) {
           }
           key = result.data.firstProjectKey;
         }
-        if (key) router.push(suffix ? `${base}/p/${key}/${suffix}` : `${base}/p/${key}`);
-        else router.push(`${base}/projects`);
+        if (key) push(suffix ? `${base}/p/${key}/${suffix}` : `${base}/p/${key}`);
+        else push(`${base}/projects`);
       } catch {
         toast.error(terr("unexpected"));
       } finally {
         navigatingRef.current = false;
       }
     },
-    [base, data, projectFromPath, router, ws, terr],
+    [base, data, projectFromPath, push, ws, terr],
   );
 
   // `E`: open the wiki page editor, or focus the issue description editor.
   const editRequest = React.useCallback(() => {
-    const path = pathname ?? "";
-    if (/\/wiki\/[^/]+\/[^/]+$/.test(path) && !path.endsWith("/edit") && !path.endsWith("/settings")) {
-      router.push(`${path}/edit`);
-      return;
-    }
-    if (/\/issues\/[^/]+$/.test(path)) requestEdit();
-  }, [pathname, router]);
+    const target = editPathFor(pathname);
+    if (target) push(target);
+    else if (/\/issues\/[^/]+$/.test(pathname ?? "")) requestEdit();
+  }, [pathname, push]);
 
   React.useEffect(() => {
     let pendingG = false;
@@ -189,7 +188,7 @@ export function CommandCenter({ ws }: Props) {
           event.preventDefault();
           runGoChord(chord, {
             base,
-            go: (path) => router.push(path),
+            go: (path) => push(path),
             goProject: (suffix) => void goProject(suffix),
           });
           return;
@@ -223,14 +222,14 @@ export function CommandCenter({ ws }: Props) {
       document.removeEventListener("keydown", onKeyDown);
       window.clearTimeout(chordTimer);
     };
-  }, [base, editRequest, goProject, paletteOpen, router, ws]);
+  }, [base, editRequest, goProject, paletteOpen, push, ws]);
 
   const needle = query.trim().toLowerCase();
   const actions = buildPaletteActions({
     t,
     base,
     goProject: (suffix) => void goProject(suffix),
-    go: (path) => router.push(path),
+    go: (path) => push(path),
     closePalette: () => setPaletteOpen(false),
     openCreate: () => setCreateOpen(true),
   });
@@ -272,7 +271,7 @@ export function CommandCenter({ ws }: Props) {
                       value={`issue:${issue.id}`}
                       onSelect={() => {
                         setPaletteOpen(false);
-                        router.push(`${base}/issues/${issue.key}`);
+                        push(`${base}/issues/${issue.key}`);
                       }}
                     >
                       <CircleDot className="text-muted-foreground" aria-hidden="true" />
@@ -290,7 +289,7 @@ export function CommandCenter({ ws }: Props) {
                       value={`page:${page.id}`}
                       onSelect={() => {
                         setPaletteOpen(false);
-                        router.push(`${base}/wiki/${page.spaceKey}/${page.id}`);
+                        push(`${base}/wiki/${page.spaceKey}/${page.id}`);
                       }}
                     >
                       <FileText className="text-muted-foreground" aria-hidden="true" />
@@ -308,7 +307,7 @@ export function CommandCenter({ ws }: Props) {
                       value={`meeting:${meeting.id}`}
                       onSelect={() => {
                         setPaletteOpen(false);
-                        router.push(`${base}/meetings/${meeting.id}`);
+                        push(`${base}/meetings/${meeting.id}`);
                       }}
                     >
                       <CalendarDays className="text-muted-foreground" aria-hidden="true" />
@@ -330,7 +329,7 @@ export function CommandCenter({ ws }: Props) {
                         value={`project:${project.key}`}
                         onSelect={() => {
                           setPaletteOpen(false);
-                          router.push(`${base}/p/${project.key}/board`);
+                          push(`${base}/p/${project.key}/board`);
                         }}
                       >
                         <ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} />

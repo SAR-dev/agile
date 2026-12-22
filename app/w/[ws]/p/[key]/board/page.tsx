@@ -16,9 +16,10 @@ import type { IssueSummary } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import { myPendingAccessRequest, projectForAccessRequest } from "@/lib/projects/access-requests";
 import * as projectService from "@/lib/projects/service";
-import { firstParam, searchParamsToRecord } from "@/lib/search-params";
+import { firstParam, searchParamsKeepRepeated, searchParamsToRecord } from "@/lib/search-params";
 import { getActiveSprint, listForProject } from "@/lib/sprints/queries";
 import { daysUntil } from "@/lib/time";
+import { listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
 import { BoardContent, type IssueView } from "./board-client";
@@ -74,6 +75,7 @@ function toView(issue: IssueSummary, labels: { untitled: string; unassigned: str
     checklistDone: issue.checklistDone,
     checklistTotal: issue.checklistTotal,
     rank: str(r.rank) || null,
+    updatedAt: issue.updatedAt,
   };
 }
 
@@ -114,32 +116,37 @@ export default async function BoardPage({ params, searchParams }: Props) {
   const sprintRows = await listForProject(ctx, workspace.id, project.key);
   const hasActiveSprint = sprintRows.some((row) => row.state === "active");
   const rawParams = searchParamsToRecord(query);
-  const view = parseBoardViewParams(rawParams, hasActiveSprint);
+  const view = parseBoardViewParams(searchParamsKeepRepeated(query), hasActiveSprint);
   const boardLabels = await projectService.listLabels(ctx, workspace.id, project.key).catch(() => []);
   const builderParams = { ...rawParams };
+  delete builderParams.assignee;
+  delete builderParams.type;
   delete builderParams.label;
   delete builderParams.epic;
   delete builderParams.group;
   delete builderParams.scope;
   delete builderParams.mine;
   const { filters } = await buildPageFilters(ctx, workspace.id, project.key, builderParams);
-  if (view.label) {
-    const found = boardLabels.find((label) => label.name === view.label);
-    filters.labelIds = [found?.id ?? "00000000-0000-4000-8000-000000000000"];
+  if (view.labels.length > 0) {
+    const found = boardLabels.filter((label) => view.labels.includes(label.name)).map((label) => label.id);
+    // Only unknown names: match nothing, as the browser filter does.
+    filters.labelIds = found.length > 0 ? found : ["00000000-0000-4000-8000-000000000000"];
   }
-  if (view.mine) filters.assigneeId = ctx.userId;
+  filters.assigneeIds = view.mine ? [...view.assigneeIds, ctx.userId] : view.assigneeIds;
+  filters.types = view.types;
   delete filters.sprintId;
   delete filters.sprintState;
   if (view.scope === "backlog") filters.sprintId = null;
   if (view.scope === "active") filters.sprintState = "active";
 
-  const [issueRows, sprint, workspaceStatuses, totalIssues, savedViews, members] = await Promise.all([
+  const [issueRows, sprint, workspaceStatuses, totalIssues, savedViews, members, issueTypes] = await Promise.all([
     listIssues(ctx, workspace.id, project.key, { ...filters, limit: 200 }),
     getActiveSprint(ctx, workspace.id, project.key),
     listStatuses(ctx, workspace.id),
     countIssues(ctx, workspace.id, project.key, filters),
     listSavedFilters(ctx, workspace.id, project.id).catch(() => []),
     workspaceService.listMembers(ctx, ws).catch(() => []),
+    listTypes(ctx, workspace.id),
   ]);
   const openSprints = sprintRows.filter((row) => row.state !== "completed");
   const [t, nav, ti, tc, locale] = await Promise.all([
@@ -236,6 +243,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
           statuses={workspaceStatuses}
           people={people}
           labels={labels}
+          issueTypes={issueTypes.map((type) => ({ key: type.key, name: type.name }))}
           currentUserId={ctx.userId}
           totalIssues={totalIssues}
           initialSelectedKey={initialSelectedKey}
@@ -243,10 +251,10 @@ export default async function BoardPage({ params, searchParams }: Props) {
           initialFilters={{
             scope: view.scope,
             query: view.q,
-            assigneeId: view.assigneeId,
-            label: view.label,
-            type: view.type,
-            epic: view.epic,
+            assigneeIds: view.assigneeIds,
+            labels: view.labels,
+            types: view.types,
+            epics: view.epics,
             mine: view.mine,
             blocked: view.blocked,
             groupBy: view.groupBy,

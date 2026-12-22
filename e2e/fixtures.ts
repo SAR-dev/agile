@@ -77,6 +77,13 @@ export async function insertInvite(slug: string, options: InviteOptions = {}): P
     const invitedBy = inviter.rows[0]?.id;
     const workspaceId = workspace.rows[0]?.id;
     if (!invitedBy || !workspaceId) throw new Error(`Cannot create invite fixture for ${slug}`);
+    // A previous run leaves its invite active (its accept is meant to fail), and the
+    // table allows only one active invite per email: clear the way first.
+    await client.query(
+      `UPDATE invites SET revoked_at = now()
+       WHERE workspace_id = $1 AND email = $2 AND accepted_at IS NULL AND revoked_at IS NULL`,
+      [workspaceId, email],
+    );
     await client.query(
       `INSERT INTO invites (workspace_id, email, role, token_hash, invited_by, expires_at, accepted_at, revoked_at)
        VALUES ($1, $2, $3, $4, $5, now() + ($6 * interval '1 day'), $7, $8)`,
@@ -236,8 +243,8 @@ export async function setIssueDates(key: string, startDate: string | null, dueDa
 export async function createMeetingRow(title: string, meetingDate: string): Promise<string> {
   return withDb(async (client) => {
     const rows = await client.query<{ id: string }>(
-      `insert into meetings (project_id, agenda_page_id, title, meeting_date, created_by)
-       select p.id, pg.id, $1, $2, u.id from projects p
+      `insert into meetings (workspace_id, project_id, agenda_page_id, title, meeting_date, created_by)
+       select p.workspace_id, p.id, pg.id, $1, $2, u.id from projects p
        cross join pages pg cross join users u
        where p.key = 'DEMO' and pg.id = '00000000-0000-4000-8000-000000000071' and u.email = 'owner@example.test'
        returning id`,

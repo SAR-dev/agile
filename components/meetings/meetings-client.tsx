@@ -11,9 +11,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { formatDate } from "@/lib/format/date";
 import { groupMeetingsByDay } from "@/lib/meetings/group";
-import { MEETING_KINDS, type MeetingKind, type MeetingListItemView, type MeetingListPage, type MeetingScope } from "@/lib/meetings/types";
-import { cn } from "@/lib/utils";
+import type { MeetingKind, MeetingListItemView, MeetingListPage, MeetingScope } from "@/lib/meetings/types";
 import { MeetingRow } from "./meeting-list-row";
+import { MeetingsFilters } from "./meetings-filters";
 
 type Props = {
   ws: string;
@@ -180,46 +180,11 @@ export function MeetingsClient({
             onChange={(event) => setQuery(event.target.value)}
           />
         </form>
-        <div className="flex flex-wrap items-center gap-1">
-          {MEETING_KINDS.map((entry) => (
-            <button
-              key={entry}
-              type="button"
-              aria-pressed={kind === entry}
-              onClick={() => applyFilters({ kind: kind === entry ? null : entry })}
-              className={cn(
-                "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
-                kind === entry ? "bg-primary-subtle font-medium text-primary-strong" : "text-muted-foreground",
-              )}
-            >
-              {t(`kind.${entry}`)}
-            </button>
-          ))}
-        </div>
-        <select
-          aria-label={t("filterProject")}
-          value={projectKey ?? ""}
-          onChange={(event) => applyFilters({ project: event.target.value || null })}
-          className="h-8 rounded-lg border border-border bg-card px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-        >
-          <option value="">{t("allProjects")}</option>
-          {projects.map((project) => (
-            <option key={project.key} value={project.key}>
-              {project.name} ({project.key})
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          aria-pressed={showArchived}
-          onClick={() => applyFilters({ archived: !showArchived })}
-          className={cn(
-            "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
-            showArchived ? "bg-primary-subtle font-medium text-primary-strong" : "text-muted-foreground",
-          )}
-        >
-          {t("showArchived")}
-        </button>
+        <MeetingsFilters
+          filters={{ q: search, kind, project: projectKey, archived: showArchived }}
+          projects={projects}
+          onChange={(next) => applyFilters({ kind: next.kind ?? null, project: next.project ?? null, archived: next.archived })}
+        />
         <span className="flex-1" />
         {canCreate && spaces.length === 0 ? <span className="text-xs text-muted-foreground">{t("noEditableSpace")}</span> : null}
         {canCreate ? (

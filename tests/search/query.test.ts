@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activeChipsFromParams, chipParams, matchesClientFilters } from "@/lib/issues/filter-model";
-import { coerceFieldValue, parseSearchQuery } from "@/lib/search/query";
+import { coerceFieldValue, isStructuredQuery, parseSearchQuery, waitsForEnter } from "@/lib/search/query";
 
 describe("parseSearchQuery", () => {
   it("parses the documented JQL-lite example", () => {
@@ -58,6 +58,20 @@ describe("coerceFieldValue", () => {
   });
 });
 
+describe("priority and structured queries", () => {
+  it("parses priority and leaves unknown values as text", () => {
+    expect(parseSearchQuery("priority:HIGH").priority).toBe("high");
+    expect(parseSearchQuery("priority:urgent").text).toBe("priority:urgent");
+  });
+
+  it("tells filters from plain text", () => {
+    expect(isStructuredQuery(parseSearchQuery('"two words" foo:bar'))).toBe(false);
+    expect(isStructuredQuery(parseSearchQuery("label:api"))).toBe(true);
+    expect(waitsForEnter("status:")).toBe(true);
+    expect(waitsForEnter("foo:bar")).toBe(false);
+  });
+});
+
 describe("watching chip params (F4)", () => {
   it("round-trips through chipParams and activeChipsFromParams", () => {
     const on = chipParams({}, "watching", true);
@@ -85,12 +99,12 @@ describe("matchesClientFilters", () => {
   });
 
   it("checks assignee, label, type, epic, mine and blocked", () => {
-    expect(matchesClientFilters(issue, { assigneeId: "u1" })).toBe(true);
-    expect(matchesClientFilters(issue, { assigneeId: "u2" })).toBe(false);
-    expect(matchesClientFilters(issue, { label: "auth" })).toBe(true);
-    expect(matchesClientFilters(issue, { typeKey: "bug" })).toBe(true);
-    expect(matchesClientFilters(issue, { typeKey: "task" })).toBe(false);
-    expect(matchesClientFilters(issue, { epicTitle: "Auth epic" })).toBe(true);
+    expect(matchesClientFilters(issue, { assigneeIds: ["u1"] })).toBe(true);
+    expect(matchesClientFilters(issue, { assigneeIds: ["u2"] })).toBe(false);
+    expect(matchesClientFilters(issue, { labels: ["auth"] })).toBe(true);
+    expect(matchesClientFilters(issue, { typeKeys: ["bug"] })).toBe(true);
+    expect(matchesClientFilters(issue, { typeKeys: ["task"] })).toBe(false);
+    expect(matchesClientFilters(issue, { epicTitles: ["Auth epic"] })).toBe(true);
     expect(matchesClientFilters(issue, { mineForUserId: "u1" })).toBe(true);
     expect(matchesClientFilters(issue, { mineForUserId: "u9" })).toBe(false);
     expect(matchesClientFilters(issue, { blockedOnly: true })).toBe(true);

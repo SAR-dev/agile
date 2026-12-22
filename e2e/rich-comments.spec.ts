@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { expect, test } from "playwright/test";
-import { signIn } from "./helpers";
+import { gotoReady, signIn } from "./helpers";
 
 const PNG_1X1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=", "base64");
 
@@ -9,8 +9,8 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 test("rich comment posts formatted, and its image zooms in the lightbox", async ({ page }) => {
-  await page.goto("/w/demo/issues/DEMO-2");
-  await page.waitForLoadState("networkidle");
+  // gotoReady bounds the idle wait: the issue page holds an SSE stream open.
+  await gotoReady(page, "/w/demo/issues/DEMO-2");
 
   const stamp = Date.now();
   const editor = page.getByRole("textbox", { name: "Write a comment" }).first();

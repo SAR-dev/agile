@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey } from "@/components/ui/issue-meta";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { formatDate } from "@/lib/format/date";
-import { buildPageFilters, toIssueListRow } from "@/lib/issues/page-filters";
+import { buildPageFilters, findParentKey, toIssueListRow } from "@/lib/issues/page-filters";
 import { countIssues, listDeletedIssues, listIssues, listIssuesPage } from "@/lib/issues/read-model";
 import { listSavedFilters } from "@/lib/issues/saved-filters";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -17,9 +17,10 @@ import { listComponents } from "@/lib/projects/components";
 import { listFields } from "@/lib/projects/fields";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
-import { firstParam, searchParamsToRecord } from "@/lib/search-params";
+import { firstParam, firstValues, searchParamsToRecord } from "@/lib/search-params";
 import { listForProject } from "@/lib/sprints/queries";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
+import { listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
 import { IssuesContent } from "./issues-client";
@@ -81,7 +82,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
   // Structured filters arrive as URL params (chips toggle them); execution is
   // server-side through the shared filter model in read-model.
   const filterParams = searchParamsToRecord(query);
-  const { filters } = await buildPageFilters(ctx, workspace.id, project.key, filterParams);
+  const { filters } = await buildPageFilters(ctx, workspace.id, project.key, filterParams, { jql: true });
 
   const [
     issuePage,
@@ -95,6 +96,8 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     totalIssues,
     projectFields,
     triageCount,
+    types,
+    parentKey,
   ] = await Promise.all([
     listIssuesPage(ctx, workspace.id, project.key, { ...filters, limit: 50 }),
     workspaceService.listMembers(ctx, ws),
@@ -103,10 +106,12 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     listComponents(ctx, workspace.id, project.key),
     listForProject(ctx, workspace.id, project.key),
     listSavedFilters(ctx, workspace.id, project.id),
-    listStatuses(ctx, workspace.id),
+    listStatuses(ctx, workspace.id, { includeArchived: true }),
     countIssues(ctx, workspace.id, project.key, filters),
     listFields(ctx, workspace.id, project.key).catch(() => []),
     project.triageEnabled ? countIssues(ctx, workspace.id, project.key, { inTriage: true, triageSnoozed: "visible" }) : Promise.resolve(0),
+    listTypes(ctx, workspace.id, { includeArchived: true }),
+    filterParams.parent ? findParentKey(ctx, workspace.id, project.key, filterParams.parent) : null,
   ]);
   const [t, nav, locale, ti] = await Promise.all([
     getTranslations("issuesPage"),
@@ -157,8 +162,15 @@ export default async function IssuesPage({ params, searchParams }: Props) {
           workspaceId={workspace.id}
           projectId={project.id}
           projectKey={project.key}
-          initialSavedFilters={savedFilters}
-          statuses={workspaceStatuses}
+          // The list's filters are single-choice: a multi-value board view applies its first value.
+          initialSavedFilters={savedFilters.map((saved) => ({ ...saved, params: firstValues(saved.params) }))}
+          statuses={workspaceStatuses.filter((status) => !status.archived)}
+          filterSources={{
+            statuses: workspaceStatuses.map(({ key, name, archived }) => ({ id: key, name, archived })),
+            types: types.map(({ key, name, archived }) => ({ id: key, name, archived })),
+            releases: releases.map(({ id, name, state }) => ({ id, name, archived: state === "archived" })),
+            parentKey,
+          }}
           rows={rows}
           totalIssues={totalIssues}
           initialNextCursor={issuePage.nextCursor}

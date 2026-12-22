@@ -66,8 +66,8 @@ test("inbound receiver: a signed GitHub PR delivery links onto the issue Develop
   const key = await createIssueWithKeyboard(page, `Dev link probe ${stamp}`);
 
   await gotoReady(page, `/w/demo/issues/${key}`);
+  // The development panel is hidden while empty; it appears once the delivery links.
   const panel = page.locator('[data-slot="development-panel"]');
-  await expect(panel).toContainText("No development activity linked yet.");
 
   const secret = await createEndpoint(page, `E2E github ${stamp}`);
   const title = `Fix ${key} login crash`;

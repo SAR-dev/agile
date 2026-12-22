@@ -31,6 +31,8 @@ const projectNavSchema = z.object({ ws: z.string().min(1).max(64), projectKey: z
 export async function starredNavAction(input: unknown): Promise<
   ActionResult<{
     items: { id: string; label: string; href: string; kind: "project" | "space"; project?: ProjectIconData }[];
+    /** Open (not archived) projects the caller can view, for the rail: starred first, then by key. */
+    projects: (ProjectIconData & { name: string })[];
     /** Every visible project, for the sidebar title and breadcrumb icons. */
     icons: ProjectIconData[];
     /** Project name by key for every project the caller can view, for the project sidebar header. */
@@ -58,7 +60,14 @@ export async function starredNavAction(input: unknown): Promise<
         .filter((project) => can(ctx, "project:view", { workspaceId: workspace.id, projectId: project.id }))
         .map((project) => [project.key, project.name]),
     );
+    // `allProjects` is already permission-filtered and ordered by key; the sort is stable.
+    const starredIds = new Set(projects.map((project) => project.id));
+    const railProjects = allProjects
+      .filter((project) => !project.archivedAt)
+      .sort((a, b) => Number(starredIds.has(b.id)) - Number(starredIds.has(a.id)))
+      .map((project) => ({ projectId: project.id, projectKey: project.key, iconKey: project.iconKey, name: project.name }));
     return {
+      projects: railProjects,
       icons,
       names,
       items: [

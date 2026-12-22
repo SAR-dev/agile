@@ -1,4 +1,5 @@
 import { expect, test } from "playwright/test";
+import { clearRateLimits } from "./fixtures";
 
 /** Override MAILPIT_URL when the dev stack publishes Mailpit HTTP on another port. */
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:11125";
@@ -61,13 +62,24 @@ test("sign in with an email code", async ({ page }) => {
   }
   expect(code, "the sign-in code email should arrive in Mailpit").not.toBeNull();
 
+  // Every spec shares one verify bucket (the app ignores X-Forwarded-For outside
+  // the proxied stack), and the rate-limit specs deliberately fill it — clear it
+  // so their leftovers cannot decide whether this one may enter its code.
+  await clearRateLimits("verify:ip:");
   const box = page.locator('[data-slot="otp-box"]').first();
   await box.click();
   await page.keyboard.type(code as string, { delay: 30 });
   // OtpInput auto-submits when the last digit lands; do not click "Continue".
-  // One workspace auto-skips the picker (D4); check the URL without waiting for `load`.
-  await expect(page).toHaveURL(/\/w(\/demo)?$/, { timeout: 15_000 });
-  await expect(page.getByText("Demo Workspace").first()).toBeVisible();
+  // The landing restores the last visited workspace, which another spec may have
+  // just created, so accept any workspace slug rather than only demo.
+  await expect(page).toHaveURL(/\/w\/[^/]+(\/p\/[A-Z0-9-]+)?$/, { timeout: 15_000 });
+  // With nothing remembered the picker is shown again (the single-workspace auto-skip is gone),
+  // so wait for either landing shape, then open the workspace the way a user would.
+  const shell = page.getByRole("button", { name: /^Account: / });
+  const pickerLink = page.getByRole("link", { name: /Demo Workspace/ }).first();
+  await expect(shell.or(pickerLink).first()).toBeVisible({ timeout: 15_000 });
+  if ((await shell.count()) === 0) await pickerLink.click();
+  await expect(shell).toBeVisible();
 });
 
 test("an unknown email reaches the same code page and sends no email", async ({ page }) => {

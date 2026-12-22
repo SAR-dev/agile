@@ -34,7 +34,7 @@ test("page reactions toggle with counts, views show in the meta line, and Print 
   const region = page.getByRole("region", { name: "Reactions" });
   await region.getByRole("button", { name: "React", exact: true }).click();
   await page.locator('[data-slot="popover-content"]').getByRole("button", { name: "React with 👍" }).click();
-  const react = region.getByRole("button", { name: "React with 👍" });
+  const react = region.getByRole("button", { name: /^React 👍/ });
   await expect(react).toHaveAttribute("aria-pressed", "true");
   await expect(react).toContainText("1");
   await react.click();
@@ -121,12 +121,16 @@ test("uploading an attachment to a wiki page lists it, persists across reload, a
   const viewUrl = await publishNewPage(page, `Page files ${stamp}`, `files probe ${stamp}`);
   const name = `notes-${stamp}.txt`;
 
-  // Attachments is a folded section: open it and hand the file to its add control.
+  // Attachments is a folded section whose body always holds the dropzone (a wiki
+  // page has no separate add button): open the section, then feed the input.
   await page.getByRole("button", { name: "Attachments" }).click();
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Add attachment" }).click()]);
-  await chooser.setFiles({ name, mimeType: "text/plain", buffer: Buffer.from("hello wiki") });
-  await expect(page.getByText(`${name} attached`)).toBeVisible();
-  await expect(page.getByRole("link", { name: `Download ${name}` })).toBeVisible();
+  await page
+    .locator('[data-slot="attachment-dropzone"] input[type="file"]')
+    .setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from("hello wiki") });
+  // The queue reports the finished upload; "{name} attached" is an unused string.
+  await expect(page.getByText("Uploaded", { exact: true }).first()).toBeVisible();
+  // The row's download control is a button (aria-label), not a link.
+  await expect(page.getByRole("button", { name: `Download ${name}` })).toBeVisible();
 
   await gotoReady(page, viewUrl);
   await expect(page.getByText(name)).toBeVisible();
@@ -181,12 +185,15 @@ test("Related issues links an issue from the picker, and the page downloads as M
   const marker = `meta marker ${stamp}`;
   const viewUrl = await publishNewPage(page, title, marker);
 
-  // Add an issue without entering the editor.
+  // Add an issue without entering the editor. The section opens from its header and
+  // the search is enabled (and enabled only) once it is open; the field is a combobox.
   await page.getByRole("button", { name: "Related issues" }).click();
   const related = page.locator('[data-slot="collapsible-section"]', { hasText: "Related issues" });
   const search = page.locator('[data-slot="issue-search"]');
-  await search.getByRole("textbox").fill("DEMO-2");
-  await search.getByRole("button").filter({ hasText: "Set up the demo workspace" }).click();
+  // A bare key substring-matches every DEMO-2xx; the title matches only DEMO-2.
+  await search.getByRole("combobox").fill("Set up the demo workspace");
+  // Result rows are role="option" buttons, so they are not role="button".
+  await search.getByRole("option").filter({ hasText: "Set up the demo workspace" }).click();
   await expect(page.getByText(/Linked DEMO-2/)).toBeVisible({ timeout: 10_000 });
   await expect(related.getByText("DEMO-2").first()).toBeVisible();
 

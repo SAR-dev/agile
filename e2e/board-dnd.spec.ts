@@ -10,6 +10,8 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 const column = (page: import("playwright/test").Page, name: string) => page.locator('[data-slot="board-column"]').filter({ hasText: name });
 
+const submit = (page: import("playwright/test").Page) => page.getByRole("button", { name: "Submit", exact: true }).click();
+
 async function drag(page: import("playwright/test").Page, handle: Locator, target: Locator): Promise<void> {
   await handle.scrollIntoViewIfNeeded();
   await target.scrollIntoViewIfNeeded();
@@ -31,7 +33,7 @@ async function drag(page: import("playwright/test").Page, handle: Locator, targe
 
 test("F1: board columns render and dragging a card changes and persists its status", async ({ page }) => {
   const title = `DnD ${Date.now()}`;
-  const key = await createIssueWithKeyboard(page, title);
+  await createIssueWithKeyboard(page, title);
   await expect(column(page, "To do")).toBeVisible();
   await expect(column(page, "In progress")).toBeVisible();
   await expect(column(page, "Done")).toBeVisible();
@@ -41,7 +43,9 @@ test("F1: board columns render and dragging a card changes and persists its stat
   await expect(card).toBeVisible();
   const dropzone = column(page, "In progress").locator('[data-slot="board-column-dropzone"]');
   await drag(page, card.getByRole("button", { name: /^Drag / }), dropzone);
-  await expect(page.getByText(`${key} moved to In progress`)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("1 change", { exact: true })).toBeVisible();
+  await submit(page);
+  await expect(page.getByText("1 change saved")).toBeVisible({ timeout: 10_000 });
 
   await page.reload();
   await expect(column(page, "In progress").locator('[data-slot="issue-card"]').filter({ hasText: title })).toBeVisible();
@@ -132,7 +136,8 @@ test("F5: keyboard drag reorders a card within its column and persists", async (
   await page.keyboard.press("ArrowUp");
   await page.waitForTimeout(200);
   await page.keyboard.press("Space");
-  await expect(page.getByText(/moved to To do/)).toBeVisible({ timeout: 10_000 });
+  await submit(page);
+  await expect(page.getByText(/changes? saved/)).toBeVisible({ timeout: 10_000 });
 
   await page.reload();
   await page.waitForLoadState("networkidle");
@@ -142,7 +147,7 @@ test("F5: keyboard drag reorders a card within its column and persists", async (
 
 test("F6: keyboard drag moves a card across columns and persists", async ({ page }) => {
   const title = `Kb cross ${Date.now()}`;
-  const key = await createIssueWithKeyboard(page, title);
+  await createIssueWithKeyboard(page, title);
   await page.goto("/w/demo/p/DEMO/board");
   await page.waitForLoadState("networkidle");
 
@@ -155,7 +160,8 @@ test("F6: keyboard drag moves a card across columns and persists", async ({ page
   await page.waitForTimeout(300);
   await page.keyboard.press("Space");
 
-  await expect(page.getByText(`${key} moved to In progress`)).toBeVisible({ timeout: 10_000 });
+  await submit(page);
+  await expect(page.getByText("1 change saved")).toBeVisible({ timeout: 10_000 });
   await page.reload();
   await page.waitForLoadState("networkidle");
   await expect(column(page, "In progress").locator('[data-slot="issue-card"]').filter({ hasText: title })).toBeVisible();
@@ -188,4 +194,94 @@ test("F7: keyboard drag reorders a backlog row and persists", async ({ page }) =
   await page.waitForLoadState("networkidle");
   const after = (await page.locator('[data-slot="backlog-row"]').allTextContents()).findIndex((text) => text.includes(key));
   expect(after).toBe(before + 1);
+});
+
+test("F8: an unsubmitted move is not saved, survives filtering and can be discarded", async ({ page }) => {
+  const title = `Pending ${Date.now()}`;
+  await createIssueWithKeyboard(page, title);
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+  const card = (name: string) => column(page, name).locator('[data-slot="sortable-board-card"]').filter({ hasText: title });
+
+  let writes = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.headers()["next-action"]) writes += 1;
+  });
+  await drag(
+    page,
+    card("To do").getByRole("button", { name: /^Drag / }),
+    column(page, "In progress").locator('[data-slot="board-column-dropzone"]'),
+  );
+  await expect(card("In progress")).toHaveAttribute("data-pending", "true");
+  await expect(card("In progress")).toContainText("was To do");
+  expect(writes).toBe(0);
+
+  await page.getByRole("textbox", { name: "Filter issues" }).fill(title);
+  await expect(page).toHaveURL(/q=/);
+  await expect(card("In progress")).toHaveAttribute("data-pending", "true");
+
+  await page.getByRole("link", { name: "Backlog" }).first().click();
+  await expect(page.getByRole("alertdialog")).toContainText("Leave without submitting?");
+  await page.getByRole("button", { name: "Stay on board" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/board/);
+
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(card("To do")).toBeVisible();
+  await expect(page.locator('[data-slot="pending-moves-bar"]')).toHaveCount(0);
+});
+
+test("F9: a card changed by someone else is flagged, not overwritten", async ({ page }) => {
+  const title = `Conflict ${Date.now()}`;
+  await createIssueWithKeyboard(page, title);
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+  const card = (name: string) => column(page, name).locator('[data-slot="sortable-board-card"]').filter({ hasText: title });
+  await drag(
+    page,
+    card("To do").getByRole("button", { name: /^Drag / }),
+    column(page, "In progress").locator('[data-slot="board-column-dropzone"]'),
+  );
+  await expect(card("In progress")).toHaveAttribute("data-pending", "true");
+
+  const client = new Client({ connectionString: TEST_DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query("UPDATE issues SET priority = 'high' WHERE title = $1", [title]);
+  } finally {
+    await client.end();
+  }
+  await submit(page);
+  await expect(card("In progress")).toContainText("changed after you moved it", { timeout: 10_000 });
+  await page.getByRole("button", { name: `Undo move of ${title}` }).click();
+  await expect(card("To do")).toBeVisible();
+});
+
+test("F10: shortcuts and reload warn about unsubmitted moves, and Leave goes on", async ({ page }) => {
+  const title = `Leave ${Date.now()}`;
+  await createIssueWithKeyboard(page, title);
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+  await column(page, "To do")
+    .getByRole("button", { name: `Drag ${title}` })
+    .focus();
+  for (const key of ["Space", "ArrowRight", "Space"]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(350);
+  }
+  await expect(page.locator('[data-slot="pending-moves-bar"]')).toBeVisible();
+
+  const warning = page.waitForEvent("dialog");
+  void page.evaluate(() => window.location.reload());
+  const prompt = await warning;
+  expect(prompt.type()).toBe("beforeunload");
+  await prompt.dismiss();
+
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("g");
+  await page.keyboard.press("i");
+  await expect(page.getByRole("alertdialog")).toContainText("Leave without submitting?");
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await expect(page).toHaveURL(/\/issues/);
 });

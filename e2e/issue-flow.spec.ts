@@ -15,7 +15,10 @@ test("uploads one file with the picker", async ({ page }) => {
   await page.waitForLoadState("networkidle");
 
   const name = `e2e-upload-${Date.now()}.txt`;
-  await page.setInputFiles('input[type="file"]', {
+  // The first file input on the page belongs to the description editor; ask the
+  // Attachments section for its own dropzone first.
+  await page.getByRole("button", { name: "Add attachment" }).first().click();
+  await page.locator('[data-slot="attachment-dropzone"] input[type="file"]').setInputFiles({
     name,
     mimeType: "text/plain",
     buffer: Buffer.from("hello from the end-to-end test"),

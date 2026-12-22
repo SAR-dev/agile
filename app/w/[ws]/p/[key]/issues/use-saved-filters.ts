@@ -6,6 +6,10 @@ import { toast } from "sonner";
 import { deleteSavedFilterAction, saveSavedFilterAction, setSavedFilterSharedAction } from "@/app/actions/issues";
 import type { StoredFilter } from "@/components/issues/filter-bar";
 import { chipsToParams } from "@/lib/issues/filter-model";
+import type { SavedFilterView } from "@/lib/issues/saved-filters";
+import { firstValues } from "@/lib/search-params";
+
+const stored = (view: SavedFilterView): StoredFilter => ({ ...view, params: firstValues(view.params) });
 
 /** Pre-server localStorage shape (legacy chips + query). */
 type LegacyStored = { label: string; chips: string[]; query: string };
@@ -71,7 +75,7 @@ export function useSavedFilters({
           name: item.label,
           query: { version: 2, params: { ...chipsToParams(item.chips), ...(item.query ? { q: item.query } : {}) } },
         });
-        if (result.ok) saved.push(result.data);
+        if (result.ok) saved.push(stored(result.data));
         else failed += 1;
       }
       if (saved.length > 0) setServerSaved((prev) => [...prev.filter((p) => !saved.some((s) => s.label === p.label)), ...saved]);
@@ -98,7 +102,7 @@ export function useSavedFilters({
       shared: filter.shared ?? false,
     });
     if (result.ok) {
-      setServerSaved((prev) => [...prev.filter((p) => !(p.mine !== false && p.label === result.data.label)), result.data]);
+      setServerSaved((prev) => [...prev.filter((p) => !(p.mine !== false && p.label === result.data.label)), stored(result.data)]);
       return true;
     }
     toast.error(result.error.message);
@@ -107,7 +111,7 @@ export function useSavedFilters({
 
   const toggleStoredShared = async (filter: StoredFilter, shared: boolean): Promise<void> => {
     const result = await setSavedFilterSharedAction({ workspaceId, id: filter.id, shared });
-    if (result.ok) setServerSaved((prev) => prev.map((item) => (item.id === result.data.id ? result.data : item)));
+    if (result.ok) setServerSaved((prev) => prev.map((item) => (item.id === result.data.id ? stored(result.data) : item)));
     else toast.error(result.error.message);
   };
 

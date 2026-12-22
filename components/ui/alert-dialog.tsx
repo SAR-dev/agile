@@ -82,8 +82,16 @@ function AlertDialogAction({ className, asChild = false, ...props }: React.Compo
 }
 
 function AlertDialogCancel({ className, asChild = false, ...props }: React.ComponentProps<"button"> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "button";
-  return <Comp data-slot="alert-dialog-cancel" className={cn(buttonVariants({ variant: "secondary" }), className)} {...props} />;
+  // Radix's Cancel closes the dialog on click. A plain button left that to every
+  // caller, and most of them (94 of 106) never wired it — only Escape worked.
+  return (
+    <AlertDialogPrimitive.Cancel
+      data-slot="alert-dialog-cancel"
+      asChild={asChild}
+      className={cn(buttonVariants({ variant: "secondary" }), className)}
+      {...props}
+    />
+  );
 }
 
 export {

@@ -92,10 +92,12 @@ test("the top-bar sign-out button ends the session", async ({ context, page, bas
   await signInAs(context, baseURL ?? "http://localhost:4000", "owner@example.test");
   await page.goto("/w/demo");
 
+  // The workspace shell signs out from the rail's account menu ("Log out").
   await page
-    .getByRole("banner")
-    .getByRole("button", { name: /sign out/i })
+    .getByRole("button", { name: /^Account: / })
+    .first()
     .click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 
   // The session is really gone: a workspace page now redirects back to sign-in.

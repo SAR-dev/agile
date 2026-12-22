@@ -29,10 +29,9 @@ test("G1: an owner creates a space and page, then publishes an edit", async ({ c
   await dialog.getByRole("button", { name: "Create space" }).click();
   await expect(page.getByText(`Space ${key} created`)).toBeVisible();
 
-  await page
-    .getByRole("button", { name: /Open .* space/ })
-    .last()
-    .click();
+  // Spaces are listed in a table now: the space name itself is the link into it.
+  // Earlier runs leave their own spaces behind, so pick the row with this key.
+  await page.locator("tr").filter({ hasText: key }).getByRole("link", { name: "Lifecycle Space" }).click();
   await page.getByRole("button", { name: "Create page" }).first().click();
   const pageDialog = page.getByRole("dialog", { name: "Create a page" });
   await pageDialog.getByLabel("Name").fill("Lifecycle page");

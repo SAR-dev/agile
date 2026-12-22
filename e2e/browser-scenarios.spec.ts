@@ -11,7 +11,9 @@ test("opens the command palette and the shortcut list", async ({ page }) => {
 
   await page.keyboard.press("Control+k");
   await expect(page.locator('[data-slot="command-input"]')).toBeVisible();
-  await page.keyboard.type("DEMO-1");
+  // The palette shows only the top six hits and a bare key matches loosely, so
+  // search the unique title: its option still carries the DEMO-1 key.
+  await page.keyboard.type("Demo launch");
   await expect(page.getByText("DEMO-1").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-slot="command-input"]')).toHaveCount(0);

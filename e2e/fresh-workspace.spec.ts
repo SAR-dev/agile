@@ -33,8 +33,10 @@ test("a fresh workspace shows empty states across home, board, backlog, issues a
   const slug = `fresh-${Date.now()}`;
   await createFreshWorkspace(slug);
 
-  await gotoReady(page, `/w/${slug}`);
+  // Home is one view at a time; recently viewed and starred each have their own.
+  await gotoReady(page, `/w/${slug}?view=recent`);
   await expect(page.getByText("Nothing viewed yet.")).toBeVisible();
+  await gotoReady(page, `/w/${slug}?view=starred`);
   await expect(page.getByText("No starred projects or spaces yet.")).toBeVisible();
 
   await gotoReady(page, `/w/${slug}/p/FRESH/board`);

@@ -41,6 +41,9 @@ For each server action or route handler, test at least:
 
 ## Playwright
 
+- Always run the e2e check against a production build: `pnpm build`, then `pnpm exec next start -p 4000` (stop any dev server first). A `next dev` server compiles routes on demand and makes the suite many times slower.
+- When e2e runs as a check, run it end to end: the full suite, `pnpm e2e`, not a partial set of specs.
+- While fixing failures, use the dev server and run only the failing tests (`pnpm exec playwright test e2e/<spec>.ts -g "<test name>"`). Re-run the full suite against the production build once the fixes are in.
 - Provide a helper `loginAs(page, user)` that goes through the real email-code flow once and reuses stored session state.
 - Prefer role and label selectors (`getByRole`, `getByLabel`); avoid CSS selectors.
 - Critical flows to keep green: invite and register, login with 2FA (including admin 2FA bootstrap), create issue, comment with mention, drag on board, complete sprint, publish wiki page, upload attachment, roles/wiki-space access, marketing page, admin controls.
@@ -64,10 +67,45 @@ For each server action or route handler, test at least:
 ```
 pnpm test                           # all unit and integration tests (needs app_test)
 pnpm vitest run path/to/file.test.ts
-pnpm e2e                            # e2e against a running, seeded dev stack
+pnpm e2e                            # the full e2e suite against the running production build
 ```
 
-E2E requires the app on `localhost:4000`, seeded data and Mailpit; `DATABASE_URL` and `MAILPIT_URL` can override defaults. The Playwright suite is local-only and is not part of CI.
+E2E requires the production build on `localhost:4000` (`pnpm build` then `pnpm exec next start -p 4000`), seeded data and Mailpit; `DATABASE_URL` and `MAILPIT_URL` can override defaults. Keep a separate seeded database (`app_e2e`, `pnpm seed:base`) so runs never touch dev data. The Playwright suite is local-only and is not part of CI.
+
+### Local e2e environment (recreate it, do not guess)
+
+A half-prepared stack produces dozens of failures that look like bugs. Run the server, the worker and the suite with the same values:
+
+```bash
+# once: a private database
+createdb app_e2e && DATABASE_URL=postgres://postgres:dev@localhost:55432/app_e2e pnpm migrate
+DATABASE_URL=postgres://postgres:dev@localhost:55432/app_e2e pnpm seed:base
+
+# server AND worker AND helpers share these
+export DATABASE_URL=postgres://postgres:dev@localhost:55432/app_e2e
+export APP_URL=http://localhost:4000
+export AUTH_SECRET=<32+ chars>          # helpers insert login codes hashed with it
+export TOTP_ENC_KEY=<32+ chars>         # admin helper enrolls 2FA via the CLI with it
+export VIRUS_SCAN_ENABLED=0             # unless ClamAV runs in the local stack
+export SMTP_HOST=localhost SMTP_PORT=11025
+export RUSTFS_ACCESS_KEY=<local RustFS creds> RUSTFS_SECRET_KEY=<local RustFS creds>
+export RUSTFS_ENDPOINT=http://localhost:9000 RUSTFS_PUBLIC_ENDPOINT=http://localhost:9000
+
+pnpm build
+pnpm exec next start -p 4000 &
+node worker.js &                      # email, digest and video jobs
+pnpm e2e
+```
+
+- **Server and helpers must agree on secrets.** A production server that reads different `AUTH_SECRET`/`TOTP_ENC_KEY` values than the helper process cannot verify its codes or decrypt its 2FA secret (`2FA failed: Request could not be completed`).
+- **Run the worker.** Without it, mention and digest emails never reach Mailpit.
+- **Uploads need working storage and scanning.** With ClamAV absent, `VIRUS_SCAN_ENABLED=0`; the RustFS credentials must match the running container.
+- The production secret guard refuses the published dev RustFS credentials. For a local run against the dev container, set `NEXT_PHASE=phase-production-build` on that server only (never on a real deployment), or run RustFS with non-default credentials.
+- `pnpm import:build` and `pnpm video:build` before the run, or the import and video specs fail.
+
+### Keep the suite in step with the UI
+
+E2E is not in CI, so nothing fails when the UI drifts. When a change alters visible text, roles, counts, control placement (a pill becoming a select, a button moving into a menu) or empty states, update the matching spec in the same change. A stale spec is a bug in the change, not a known flake.
 
 ## Reporting
 

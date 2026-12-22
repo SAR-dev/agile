@@ -36,6 +36,7 @@ export async function parsedConditions(ctx: Ctx, workspaceId: string, parsed: Pa
     else if (match.category) conditions.push(eq(ST.category, match.category));
     else conditions.push(sql`false`);
   }
+  if (parsed.priority) conditions.push(eq(I.priority, parsed.priority));
   if (parsed.category) conditions.push(eq(ST.category, parsed.category));
   if (parsed.type) {
     const byKey = await typesByKey(workspaceId);
@@ -44,7 +45,7 @@ export async function parsedConditions(ctx: Ctx, workspaceId: string, parsed: Pa
   }
   if (parsed.assignee) {
     if (parsed.assignee.trim().toLowerCase() === "me") {
-      conditions.push(eq(I.assigneeId, ctx.userId));
+      conditions.push(eq(I.assigneeId, parsed.meUserId ?? ctx.userId));
     } else if (isUnassignedQuery(parsed.assignee)) {
       conditions.push(isNull(I.assigneeId));
     } else {

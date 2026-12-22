@@ -8,8 +8,15 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 const dropzone = (page: import("playwright/test").Page) => page.locator('[data-slot="attachment-dropzone"] input[type="file"]');
 
+// The dropzone lives behind the Attachments section's own add button now.
+const openDropzone = async (page: import("playwright/test").Page) => {
+  await page.getByRole("button", { name: "Add attachment" }).first().click();
+  await expect(dropzone(page)).toBeVisible();
+};
+
 test("E7: files over 25 MB are rejected before upload", async ({ page }) => {
   await gotoReady(page, "/w/demo/issues/DEMO-1");
+  await openDropzone(page);
   await dropzone(page).setInputFiles({
     name: "huge.bin",
     mimeType: "application/octet-stream",
@@ -21,6 +28,7 @@ test("E7: files over 25 MB are rejected before upload", async ({ page }) => {
 
 test("E7: executable extensions are rejected before upload", async ({ page }) => {
   await gotoReady(page, "/w/demo/issues/DEMO-1");
+  await openDropzone(page);
   await dropzone(page).setInputFiles({
     name: "payload.exe",
     mimeType: "application/octet-stream",
@@ -33,6 +41,7 @@ test("E7: a full workspace quota rejects the upload on confirmation", async ({ p
   await setAttachmentQuota("demo", 1);
   try {
     await gotoReady(page, "/w/demo/issues/DEMO-1");
+    await openDropzone(page);
     await dropzone(page).setInputFiles({
       name: "quota.txt",
       mimeType: "text/plain",

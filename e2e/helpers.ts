@@ -175,7 +175,10 @@ export async function createIssueWithKeyboard(page: import("playwright/test").Pa
     await dialog.waitFor({ state: "visible", timeout: 8_000 });
   } catch {
     // The shortcut listener sometimes attaches late during dev HMR.
-    await page.getByRole("button", { name: /\+ Create/ }).click();
+    await page
+      .getByRole("button", { name: /\+ Create/ })
+      .first()
+      .click();
     await dialog.waitFor({ state: "visible" });
   }
   await page.getByLabel("Summary").fill(summary);
