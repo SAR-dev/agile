@@ -1,0 +1,447 @@
+diff --git a/app/globals.css b/app/globals.css
+index 1362f80d..8fde0357 100644
+--- a/app/globals.css
++++ b/app/globals.css
+@@ -808,28 +808,113 @@
+ }
+ 
+ /* Code highlighting and diagram blocks (shared editor and published wiki). */
+-.wiki-prose pre {
++.code-block {
+   position: relative;
++  margin: 0.5rem 0;
++  overflow: hidden;
++  border: 1px solid var(--border);
++  border-radius: var(--radius);
++  background: var(--card);
+ }
+-.wiki-prose .code-copy {
+-  position: absolute;
+-  top: 0.25rem;
+-  right: 0.5rem;
++.code-block-header {
++  display: flex;
++  align-items: center;
++  gap: 0.5rem;
++  padding: 0.25rem 0.375rem;
++  border-bottom: 1px solid var(--border);
++  background: var(--muted);
++  font-family: var(--font-sans);
+   font-size: 0.75rem;
++  line-height: 1rem;
++  user-select: none;
++}
++.code-block-language {
++  height: 1.75rem;
++  padding: 0 0.375rem;
++  border-radius: 6px;
++  background: transparent;
++  color: var(--muted-foreground);
++}
++span.code-block-language {
++  line-height: 1.75rem;
++}
++.code-block-actions {
++  display: flex;
++  gap: 0.125rem;
++  margin-left: auto;
+ }
+-.wiki-prose .code-copy::after {
++.code-block-button {
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  min-width: 1.75rem;
++  height: 1.75rem;
++  padding: 0 0.5rem;
++  border-radius: 6px;
++  color: var(--muted-foreground);
++  font-weight: 500;
++  cursor: pointer;
++}
++.code-block-button:hover {
++  background: var(--accent);
++}
++.code-block-button[aria-pressed="true"] {
++  background: var(--primary-subtle);
++  color: var(--primary-strong);
++}
++.code-block :is(.code-block-language, .code-block-button, .code-block-error)::after {
+   content: attr(data-label);
+ }
+-.wiki-prose :is(.mermaid-diagram, .plantuml-diagram) {
+-  overflow-x: auto;
++.code-block.code-block > pre {
++  margin: 0;
++  border-radius: 0;
++  background: transparent;
+ }
+-.wiki-prose .plantuml-diagram {
+-  margin: 0.5rem 0;
+-  border: 1px solid var(--border);
+-  border-radius: var(--radius);
+-  background: var(--card);
++/* Hidden visually but kept in the DOM, so the editor and inline comments still reach the source. */
++.code-block.code-block[data-view="preview"] > pre {
++  position: absolute;
++  width: 1px;
++  height: 1px;
++  padding: 0;
++  overflow: hidden;
++  clip-path: inset(50%);
++}
++.code-block[data-view="code"] > .code-block-preview {
++  display: none;
++}
++.code-block-preview {
++  min-height: 4rem;
+   padding: 0.75rem;
+ }
++.code-block-preview .mermaid-diagram svg {
++  margin-inline: auto;
++}
++.code-block-error {
++  color: var(--destructive);
++  font-size: 0.75rem;
++  text-align: center;
++}
++@media print {
++  .code-block-header {
++    display: none;
++  }
++  .code-block[data-view="code"]:not([data-failed]) > .code-block-preview {
++    display: block;
++  }
++  .code-block.code-block[data-view="code"]:not([data-failed]) > pre {
++    display: none;
++  }
++  .code-block.code-block[data-failed] > pre {
++    position: static;
++    width: auto;
++    height: auto;
++    padding: 0.75rem;
++    clip-path: none;
++  }
++}
++.wiki-prose :is(.mermaid-diagram, .plantuml-diagram) {
++  overflow-x: auto;
++}
+ .wiki-prose .plantuml-diagram img {
+   margin-inline: auto;
+ }
+diff --git a/components/wiki/editor/code-block-node.tsx b/components/wiki/editor/code-block-node.tsx
+index a0d9e85e..b0eb7f87 100644
+--- a/components/wiki/editor/code-block-node.tsx
++++ b/components/wiki/editor/code-block-node.tsx
+@@ -2,6 +2,7 @@
+ 
+ import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
+ import { NodeViewContent, type NodeViewProps, NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
++import { Copy } from "lucide-react";
+ import { useTranslations } from "next-intl";
+ import * as React from "react";
+ import { toast } from "sonner";
+@@ -44,45 +45,96 @@ function DiagramPreview({
+     },
+     [result.figure],
+   );
+-  if (result.failed) {
+-    return (
+-      <p contentEditable={false} className="text-xs text-destructive">
+-        {t(language === "mermaid" ? "mermaidInvalid" : "plantumlInvalid")}
+-      </p>
+-    );
+-  }
+-  if (!result.figure) return null;
+-  return <div contentEditable={false} ref={mount} />;
++  return (
++    <div contentEditable={false} className="code-block-preview">
++      {result.failed ? (
++        <p className="code-block-error">{t(language === "mermaid" ? "mermaidInvalid" : "plantumlInvalid")}</p>
++      ) : result.figure ? (
++        <div ref={mount} />
++      ) : null}
++    </div>
++  );
+ }
+ 
+-function CodeBlockView({ node, editor, updateAttributes }: NodeViewProps) {
++function CodeBlockView({ node, editor, getPos, updateAttributes }: NodeViewProps) {
+   const t = useTranslations("editor");
+   const tc = useTranslations("common");
+   const language = (node.attrs.language as string | null) ?? "plaintext";
+   const source = node.textContent;
+   const [failed, setFailed] = React.useState(false);
+-  // In read mode a diagram replaces its source, unless it could not be drawn.
+-  const hideSource = isDiagramLanguage(language) && !editor.isEditable && !failed;
++  // Existing content opens as a preview; a new, empty block opens as code.
++  const [view, setView] = React.useState<"preview" | "code">(() => (source.trim() ? "preview" : "code"));
++  const hasPreview = isDiagramLanguage(language) && Boolean(source.trim());
++
++  const cursorInside = React.useCallback(() => {
++    const pos = getPos();
++    if (typeof pos !== "number") return false;
++    const size = editor.state.doc.nodeAt(pos)?.nodeSize ?? 0;
++    const { from, to } = editor.state.selection;
++    return from > pos && to < pos + size;
++  }, [editor, getPos]);
++
++  // Never let someone move or type inside source they cannot see.
++  React.useEffect(() => {
++    const onTransaction = ({ transaction }: { transaction: { selectionSet: boolean; docChanged: boolean } }) => {
++      if ((transaction.selectionSet || transaction.docChanged) && editor.isFocused && cursorInside()) setView("code");
++    };
++    editor.on("transaction", onTransaction);
++    return () => {
++      editor.off("transaction", onTransaction);
++    };
++  }, [editor, cursorInside]);
++
++  const showPreview = () => {
++    if (cursorInside()) editor.commands.blur();
++    setView("preview");
++  };
++
+   return (
+-    <NodeViewWrapper className="code-block">
+-      <div contentEditable={false} className="flex justify-end gap-2 text-xs">
++    <NodeViewWrapper className="code-block" data-view={hasPreview ? view : undefined} data-failed={hasPreview && failed ? "" : undefined}>
++      <div contentEditable={false} className="code-block-header">
+         {editor.isEditable ? (
+-          <select aria-label={t("codeLanguage")} value={language} onChange={(e) => updateAttributes({ language: e.target.value })}>
++          <select
++            className="code-block-language"
++            aria-label={t("codeLanguage")}
++            value={language}
++            onChange={(e) => updateAttributes({ language: e.target.value })}
++          >
+             {CODE_LANGUAGES.map((name) => (
+               <option key={name} value={name}>
+                 {name}
+               </option>
+             ))}
+           </select>
+-        ) : null}
+-        <button type="button" onClick={() => void navigator.clipboard.writeText(source).catch(() => toast.error(tc("copyFailed")))}>
+-          {t("copyCode")}
+-        </button>
++        ) : (
++          <span className="code-block-language">{language}</span>
++        )}
++        <div className="code-block-actions">
++          {hasPreview ? (
++            <>
++              <button type="button" className="code-block-button" aria-pressed={view === "preview"} onClick={showPreview}>
++                {t("codePreview")}
++              </button>
++              <button type="button" className="code-block-button" aria-pressed={view === "code"} onClick={() => setView("code")}>
++                {t("codeSource")}
++              </button>
++            </>
++          ) : null}
++          <button
++            type="button"
++            className="code-block-button"
++            aria-label={t("copyCode")}
++            title={t("copyCode")}
++            onClick={() => void navigator.clipboard.writeText(source).catch(() => toast.error(tc("copyFailed")))}
++          >
++            <Copy className="size-3.5" aria-hidden />
++          </button>
++        </div>
+       </div>
+-      <pre className={hideSource ? "sr-only" : undefined}>
++      <pre>
+         <NodeViewContent<"code"> as="code" />
+       </pre>
+-      {isDiagramLanguage(language) && source.trim() ? (
++      {isDiagramLanguage(language) && hasPreview ? (
+         <DiagramPreview key={language} language={language} source={source} onFailedChange={setFailed} />
+       ) : null}
+     </NodeViewWrapper>
+diff --git a/components/wiki/editor/code-blocks.ts b/components/wiki/editor/code-blocks.ts
+index 245aa03a..a3e6434c 100644
+--- a/components/wiki/editor/code-blocks.ts
++++ b/components/wiki/editor/code-blocks.ts
+@@ -52,11 +52,34 @@ function toDom(node: HastNode): Node {
+   return span;
+ }
+ 
+-/** Highlights code, adds copy buttons and draws diagram blocks in already sanitized, read-only HTML. */
+-export function decorateCodeBlocks(
+-  root: HTMLElement,
+-  labels: { copy: string; invalid: Record<DiagramLanguage, string>; onCopyError: () => void },
+-): void {
++const COPY_ICON_SVG =
++  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
++
++type CodeBlockLabels = {
++  copy: string;
++  preview: string;
++  code: string;
++  invalid: Record<DiagramLanguage, string>;
++  onCopyError: () => void;
++};
++
++// Labels are drawn by CSS from data-label so they add no text nodes (inline comments count text offsets).
++function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, label?: string) {
++  const node = document.createElement(tag);
++  node.className = className;
++  if (label !== undefined) node.dataset.label = label;
++  return node;
++}
++
++function headerButton(name: string, label?: string) {
++  const button = element("button", "code-block-button", label);
++  button.type = "button";
++  button.setAttribute("aria-label", name);
++  return button;
++}
++
++/** Highlights code, adds a header and draws diagram blocks in already sanitized, read-only HTML. */
++export function decorateCodeBlocks(root: HTMLElement, labels: CodeBlockLabels): void {
+   for (const code of root.querySelectorAll<HTMLElement>("pre > code")) {
+     const pre = code.parentElement as HTMLElement;
+     if (pre.dataset.decorated) continue;
+@@ -64,23 +87,41 @@ export function decorateCodeBlocks(
+     const source = code.textContent ?? "";
+     const language = /language-([\w+#-]+)/.exec(code.className)?.[1];
+ 
+-    const button = document.createElement("button");
+-    button.type = "button";
+-    button.className = "code-copy";
+-    button.setAttribute("aria-label", labels.copy);
+-    // The label is drawn by CSS so it adds no text nodes (inline comments count text offsets).
+-    button.dataset.label = labels.copy;
+-    button.addEventListener("click", () => void navigator.clipboard.writeText(source).catch(labels.onCopyError));
+-    pre.append(button);
++    const block = element("div", "code-block");
++    const header = element("div", "code-block-header");
++    const actions = element("div", "code-block-actions");
++    const copy = headerButton(labels.copy);
++    copy.title = labels.copy;
++    copy.innerHTML = COPY_ICON_SVG;
++    copy.addEventListener("click", () => void navigator.clipboard.writeText(source).catch(labels.onCopyError));
++    actions.append(copy);
++    header.append(element("span", "code-block-language", language ?? "plaintext"), actions);
++    pre.before(block);
++    block.append(header, pre);
+ 
+     if (isDiagramLanguage(language)) {
++      const preview = element("div", "code-block-preview");
++      const toggles = (["preview", "code"] as const).map((view) => {
++        const button = headerButton(labels[view], labels[view]);
++        button.addEventListener("click", () => show(view));
++        return [view, button] as const;
++      });
++      const show = (view: "preview" | "code") => {
++        block.dataset.view = view;
++        for (const [name, button] of toggles) button.setAttribute("aria-pressed", String(name === view));
++      };
++      // The source stays visible until the diagram (or its error) is ready.
++      const ready = (child: HTMLElement) => {
++        preview.append(child);
++        block.append(preview);
++        copy.before(...toggles.map(([, button]) => button));
++        show("preview");
++      };
+       void renderDiagram(language, source)
+-        .then((figure) => {
+-          pre.before(figure);
+-          pre.hidden = true;
+-        })
++        .then(ready)
+         .catch(() => {
+-          pre.title = labels.invalid[language];
++          block.dataset.failed = "";
++          ready(element("p", "code-block-error", labels.invalid[language]));
+         });
+     } else if (language && lowlight.registered(language)) {
+       code.replaceChildren(...(lowlight.highlight(language, source).children as HastNode[]).map(toDom));
+diff --git a/components/wiki/use-wiki-page-content.ts b/components/wiki/use-wiki-page-content.ts
+index 78ea5654..44d2a3fd 100644
+--- a/components/wiki/use-wiki-page-content.ts
++++ b/components/wiki/use-wiki-page-content.ts
+@@ -99,6 +99,8 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
+     if (!root || !html) return;
+     decorateCodeBlocks(root, {
+       copy: te("copyCode"),
++      preview: te("codePreview"),
++      code: te("codeSource"),
+       invalid: { mermaid: te("mermaidInvalid"), plantuml: te("plantumlInvalid") },
+       onCopyError: () => toast.error(copyFailedLabel),
+     });
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index 59e90da8..53486d8c 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -467,6 +467,9 @@ For owners who connect other tools (all under **Settings**, owners only):
+   selection menu. Insert blocks with **+ Insert**, the `+` at the start of an
+   empty line, or by typing `/` and picking a block — including **Panel**
+   callouts (info, note, success, warning, error).
++- **Diagrams**: a `mermaid` or `plantuml` code block shows the drawn diagram,
++  with **Preview** / **Code** buttons in its header to switch to the source, in
++  the editor and on the published page. A new, empty block opens as code.
+ - Comments can be attached to selected text (anchored inline comments) or to
+   the page, with replies and resolve. Linking to an issue from a page shows it
+   under the page's **Related issues** and shows the page under **Mentioned in**
+diff --git a/messages/en.json b/messages/en.json
+index d9ef6ba9..2a390e17 100644
+--- a/messages/en.json
++++ b/messages/en.json
+@@ -1669,6 +1669,8 @@
+     "deleteOriginal": "Delete original",
+     "codeLanguage": "Code language",
+     "copyCode": "Copy code",
++    "codePreview": "Preview",
++    "codeSource": "Code",
+     "mermaidInvalid": "This Mermaid diagram has a syntax error.",
+     "plantumlInvalid": "This PlantUML diagram could not be drawn.",
+     "placeholder": "Start writing…",
+diff --git a/messages/ja.json b/messages/ja.json
+index d7d0ba1e..8b9a0cae 100644
+--- a/messages/ja.json
++++ b/messages/ja.json
+@@ -1669,6 +1669,8 @@
+     "deleteOriginal": "元の画像を削除",
+     "codeLanguage": "コードの言語",
+     "copyCode": "コードをコピー",
++    "codePreview": "プレビュー",
++    "codeSource": "コード",
+     "mermaidInvalid": "Mermaid図に構文エラーがあります。",
+     "plantumlInvalid": "PlantUML図を描画できませんでした。",
+     "placeholder": "書き始めましょう…",
+diff --git a/tests/wiki/code-blocks.test.ts b/tests/wiki/code-blocks.test.ts
+index ee8488e7..4712eddb 100644
+--- a/tests/wiki/code-blocks.test.ts
++++ b/tests/wiki/code-blocks.test.ts
+@@ -1,5 +1,6 @@
+ // @vitest-environment jsdom
+ import { describe, expect, it } from "vitest";
++import { decorateCodeBlocks } from "@/components/wiki/editor/code-blocks";
+ import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
+ 
+ describe("code block language class", () => {
+@@ -11,3 +12,22 @@ describe("code block language class", () => {
+     expect(sanitizeHtml('<pre><code class="fixed inset-0">x</code></pre>')).not.toContain("class=");
+   });
+ });
++
++describe("code block decoration", () => {
++  const labels = {
++    copy: "Copy code",
++    preview: "Preview",
++    code: "Code",
++    invalid: { mermaid: "bad", plantuml: "bad" },
++    onCopyError: () => {},
++  };
++
++  it("adds a header without adding text", () => {
++    const root = document.createElement("div");
++    root.innerHTML = '<pre><code class="language-plaintext">hello</code></pre>';
++    decorateCodeBlocks(root, labels);
++    decorateCodeBlocks(root, labels);
++    expect(root.querySelectorAll(".code-block-header")).toHaveLength(1);
++    expect(root.textContent).toBe("hello");
++  });
++});

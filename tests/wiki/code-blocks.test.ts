@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import { decorateCodeBlocks } from "@/components/wiki/editor/code-blocks";
 import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
 
 describe("code block language class", () => {
@@ -9,5 +10,24 @@ describe("code block language class", () => {
 
   it("drops any other class", () => {
     expect(sanitizeHtml('<pre><code class="fixed inset-0">x</code></pre>')).not.toContain("class=");
+  });
+});
+
+describe("code block decoration", () => {
+  const labels = {
+    copy: "Copy code",
+    preview: "Preview",
+    code: "Code",
+    invalid: { mermaid: "bad", plantuml: "bad" },
+    onCopyError: () => {},
+  };
+
+  it("adds a header without adding text", () => {
+    const root = document.createElement("div");
+    root.innerHTML = '<pre><code class="language-plaintext">hello</code></pre>';
+    decorateCodeBlocks(root, labels);
+    decorateCodeBlocks(root, labels);
+    expect(root.querySelectorAll(".code-block-header")).toHaveLength(1);
+    expect(root.textContent).toBe("hello");
   });
 });

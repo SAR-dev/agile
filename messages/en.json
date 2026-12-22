@@ -1669,6 +1669,8 @@
     "deleteOriginal": "Delete original",
     "codeLanguage": "Code language",
     "copyCode": "Copy code",
+    "codePreview": "Preview",
+    "codeSource": "Code",
     "mermaidInvalid": "This Mermaid diagram has a syntax error.",
     "plantumlInvalid": "This PlantUML diagram could not be drawn.",
     "placeholder": "Start writing…",

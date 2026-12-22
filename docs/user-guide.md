@@ -467,6 +467,9 @@ For owners who connect other tools (all under **Settings**, owners only):
   selection menu. Insert blocks with **+ Insert**, the `+` at the start of an
   empty line, or by typing `/` and picking a block — including **Panel**
   callouts (info, note, success, warning, error).
+- **Diagrams**: a `mermaid` or `plantuml` code block shows the drawn diagram,
+  with **Preview** / **Code** buttons in its header to switch to the source, in
+  the editor and on the published page. A new, empty block opens as code.
 - Comments can be attached to selected text (anchored inline comments) or to
   the page, with replies and resolve. Linking to an issue from a page shows it
   under the page's **Related issues** and shows the page under **Mentioned in**

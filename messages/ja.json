@@ -1669,6 +1669,8 @@
     "deleteOriginal": "元の画像を削除",
     "codeLanguage": "コードの言語",
     "copyCode": "コードをコピー",
+    "codePreview": "プレビュー",
+    "codeSource": "コード",
     "mermaidInvalid": "Mermaid図に構文エラーがあります。",
     "plantumlInvalid": "PlantUML図を描画できませんでした。",
     "placeholder": "書き始めましょう…",

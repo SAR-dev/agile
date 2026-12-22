@@ -99,6 +99,8 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
     if (!root || !html) return;
     decorateCodeBlocks(root, {
       copy: te("copyCode"),
+      preview: te("codePreview"),
+      code: te("codeSource"),
       invalid: { mermaid: te("mermaidInvalid"), plantuml: te("plantumlInvalid") },
       onCopyError: () => toast.error(copyFailedLabel),
     });
