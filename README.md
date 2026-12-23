@@ -147,10 +147,11 @@ smoke tests — there is no separate mock-server process.
 # /api/mock/announcements
 ```
 
-Once seeded (`pnpm seed`, see above), the local workspace is `demo`: project
-`DEMO` plus two realistic projects (`ACME` and `MOB`) with tickets, active and
-completed sprints and activity, wiki spaces `DOCS` and `ENG`, and three demo
-users: `owner@example.test` (workspace owner), and
+Once seeded (`pnpm seed`, see above), the local workspace is `MASS`: four
+projects (`LK` LifeKarte, `ALT` Altair/AltairPOS, `FOM` Fomalhaut and
+`KIKU` Kikuchat) with 48 issues, active and completed sprints and activity,
+wiki space `HANDBOOK` (the MASS Handbook), the "MASS weekly" meeting, and
+three demo users: `owner@example.test` (workspace owner), and
 `member@example.test` and `viewer@example.test` (both ordinary members;
 "viewer" is only a name, not a separate role). Login is invitation-only with
 a six-digit email code; the local Mailpit catcher holds those emails.

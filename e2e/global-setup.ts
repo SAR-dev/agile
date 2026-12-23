@@ -11,12 +11,10 @@ export default async function globalSetup() {
   const client = new Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
   try {
-    const demo = await client.query(
-      "SELECT 1 FROM projects p JOIN workspaces w ON w.id = p.workspace_id WHERE w.slug = 'demo' AND p.key = 'ACME' LIMIT 1",
-    );
+    const demo = await client.query("SELECT 1 FROM projects WHERE key IN ('LK', 'ALT', 'FOM', 'KIKU') LIMIT 1");
     if (demo.rowCount) {
       throw new Error(
-        "E2E: this database was seeded with the demo profile (the ACME project exists). Run `pnpm seed:base` on a fresh database before `pnpm e2e`.",
+        "E2E: this database was seeded with the demo profile (a demo project exists). Run `pnpm seed:base` on a fresh database before `pnpm e2e`.",
       );
     }
     await client.query("DELETE FROM rate_limits WHERE key LIKE 'login:%' OR key LIKE 'verify:%'");

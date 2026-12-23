@@ -260,9 +260,9 @@ history, see the GitHub releases.
   (no email is sent and their sign-in rate limits are skipped), with a "Demo
   mode" strip on the sign-in and code pages only. `pnpm demo:reset`
   restores a pristine seeded database (it refuses unless `DEMO_MODE=1` and the
-  database looks like a demo one) holding the rich demo workspace: `DEMO` plus
-  two realistic projects with tickets, active and completed sprints, activity
-  and a second wiki space. `pnpm seed:base` loads the minimal fixture the e2e
+  database looks like a demo one) holding the rich demo workspace: four
+  realistic projects (`LK`, `ALT`, `FOM`, `KIKU`) with 48 issues, active and
+  completed sprints, activity and a handbook wiki space. `pnpm seed:base` loads the minimal fixture the e2e
   specs are written against instead. Off by default; never enable it on a real
   deployment, since anyone who can reach the login endpoint can sign in as
   those accounts.

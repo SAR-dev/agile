@@ -71,9 +71,8 @@ curl -fsS http://127.0.0.1:4000/api/health
 
 A fresh stack starts with an empty database — no workspace, no users (and migrations are not applied automatically). Load the demo data from the host; it creates one fictional workspace you can explore and break safely:
 
-- workspace `demo` with project `DEMO` (an epic with a story and subtask, a sprint, labels, comments and notifications)
-- two more realistic projects, `ACME` (storefront) and `MOB` (mobile app): tickets with rich descriptions, comments and reactions, checklists, worklogs, issue links, an **active** sprint each plus planned and completed ones, and a meeting
-- wiki spaces `DOCS` with a published “Welcome” page and a comment, and `ENG` with a small handbook tree
+- workspace `MASS` (slug `mass`) with four projects — `LK` (LifeKarte), `ALT` (Altair / AltairPOS), `FOM` (Fomalhaut) and `KIKU` (Kikuchat): 48 issues with rich descriptions, comments and reactions, checklists, worklogs, issue links, an **active** sprint in each plus planned and completed ones, and the “MASS weekly” meeting
+- wiki space `HANDBOOK` (the MASS Handbook) with a page tree, a restricted page, backlinks, a star, page comments and issue references
 - four users: `owner@example.test` (workspace owner), `member@example.test` and `viewer@example.test` (ordinary members; “viewer” is only a name), plus `admin@example.test` — a system admin with no workspace membership; it signs in like anyone else (email code) and lands on `/admin` after sign-in
 
 ```bash
@@ -269,8 +268,8 @@ The stack being up is not the finish line — nobody can use an empty install un
 **Local demo stack (Part A, after A3)**
 
 1. Open <http://localhost:4000> and choose **Sign in**.
-2. Enter `owner@example.test`, then read the six-digit code from Mailpit at <http://localhost:11125> and enter it. You land in the `demo` workspace.
-3. Look around: **Projects** shows `DEMO` plus the realistic `ACME` and `MOB` projects (each with a board, backlog, an active sprint and reports), **Wiki** shows spaces `DOCS` (the published “Welcome” page) and `ENG` (the engineering handbook), and **Meetings** has a checkout weekly.
+2. Enter `owner@example.test`, then read the six-digit code from Mailpit at <http://localhost:11125> and enter it. You land in the `MASS` workspace.
+3. Look around: **Projects** shows `LK`, `ALT`, `FOM` and `KIKU` (each with a board, backlog, an active sprint and reports), **Wiki** shows space `HANDBOOK` (the MASS Handbook), and **Meetings** has “MASS weekly”.
 4. Smoke-test freely — it is throwaway data: create an issue with **+ Create** (or press `C`), add a comment, attach a file, and edit + publish the wiki page. Reset everything any time with A4 (`down -v`, then A1 + A3 again).
 5. To try other roles, sign out (avatar menu) and sign in as `member@example.test` or `viewer@example.test`, fetching each code from Mailpit the same way.
 
