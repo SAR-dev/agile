@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Copy, Link2, ListTodo, MoreHorizontal, Play, Square, Zap } from "lucide-react";
+import { Copy, Link2, ListTodo, MoreHorizontal, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -68,7 +68,7 @@ export function IssueHeader({
   const tc = useTranslations("common");
   const tt = useTranslations("todos");
   const { addToTodo, adding } = useAddToTodo(workspaceId);
-  const tm = useTranslations("myDay");
+  const _tm = useTranslations("myDay");
   const router = useRouter();
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);

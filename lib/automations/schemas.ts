@@ -7,6 +7,8 @@ export const ruleInputSchema = z.object({
   conditions: z.array(z.record(z.string(), z.unknown())).max(20).optional(),
   actions: z.array(z.record(z.string(), z.unknown())).min(1).max(20),
   enabled: z.boolean().optional(),
+  projectId: z.uuid().nullable().optional(),
+  actorId: z.uuid().nullable().optional(),
 });
 
 export const scheduleSchema = z.object({
@@ -38,6 +40,7 @@ export const runCustomActionSchema = z.object({
 export const dryRunSchema = z.object({
   slug: slugSchema,
   conditions: z.array(z.record(z.string(), z.unknown())).max(20),
+  projectId: z.uuid().nullable().optional(),
 });
 
 export const createRuleSchema = ruleInputSchema.extend({ slug: slugSchema });

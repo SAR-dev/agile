@@ -1,24 +1,31 @@
 import { and, eq, isNotNull, lt } from "drizzle-orm";
 import { db } from "@/db/index";
-import { automationRules, automationRuns } from "@/db/schema/api";
+import { automationRules } from "@/db/schema/api";
 import { projects as P, issueTemplates as T } from "@/db/schema/projects";
 import { ValidationError } from "@/lib/errors";
 import { isRecord } from "@/lib/guards";
 import { createIssueFromTemplate } from "@/lib/issues/create";
+import { getByKey } from "@/lib/issues/read-model";
 import { logger } from "@/lib/logger";
-import { loadCtxForUser } from "@/lib/permissions/ctx";
+import type { Ctx } from "@/lib/permissions/can";
 import { computeNextRuns, type ScheduleValue } from "@/lib/schedule";
 import { now } from "@/lib/time";
+import { checkActor } from "./actor";
+import { executeRuleActions } from "./engine";
 import type { Condition } from "./evaluate";
+import { recordAutomationRun } from "./record";
+import { selectScheduledIssues } from "./scheduled-issues";
+import { type ConditionEntry, isGroup, MAX_FOR_EACH_ISSUES } from "./tree";
 
 /**
- * Recurring-issue schedules (B4): a `schedule` trigger rule carries its
+ * Schedules (B4): a `schedule` trigger rule carries its
  * cadence in a `{ field: "schedule", op: "eq", value: ScheduleValue }`
  * condition (the same special-condition pattern the due scan uses for
- * `dueWithinDays`) and `create_from_template` actions. The worker scans
- * hourly; each due run date is *claimed* by advancing `next_run_at` before
- * creating, so concurrent scans cannot double-create and a missed date
- * creates one catch-up issue per missed date (capped per scan).
+ * `dueWithinDays`). With `create_from_template` actions it creates issues;
+ * otherwise its other conditions select existing issues to act on. The worker
+ * scans hourly; each due run date is *claimed* by advancing `next_run_at`
+ * first, so concurrent scans cannot run it twice. Missed dates create one
+ * catch-up issue each (capped per scan); rules on existing issues run once.
  */
 export const SCHEDULE_CONDITION_FIELD = "schedule";
 export const SCHEDULE_CATCHUP_CAP = 10;
@@ -51,8 +58,9 @@ export function parseSchedule(raw: unknown): ScheduleValue {
 }
 
 /** The schedule carried by a rule's conditions, or null when it has none. */
-export function scheduleFromConditions(conditions: Condition[]): ScheduleValue | null {
-  const found = conditions.find((condition) => condition.field === SCHEDULE_CONDITION_FIELD);
+export function scheduleFromConditions(conditions: ConditionEntry[]): ScheduleValue | null {
+  // Only a top-level condition: a group cannot hold the schedule.
+  const found = conditions.find((entry): entry is Condition => !isGroup(entry) && entry.field === SCHEDULE_CONDITION_FIELD);
   return found ? parseSchedule(found.value) : null;
 }
 
@@ -72,32 +80,79 @@ function startOfTomorrowUtc(from: Date): Date {
 }
 
 type RuleRow = typeof automationRules.$inferSelect;
+type StoredAction = { type: string; templateId?: unknown };
 
-/** Run-log row for a scheduled creation (A11b), mirroring the engine recorder. */
-async function recordScheduleRun(
-  rule: RuleRow,
-  issueId: string | null,
-  issueKey: string | null,
-  outcomes: { type: string; ok: boolean; error?: string }[],
-) {
-  try {
-    const succeeded = outcomes.filter((outcome) => outcome.ok).length;
-    await db.insert(automationRuns).values({
-      workspaceId: rule.workspaceId,
-      ruleId: rule.id,
-      ruleName: rule.name,
-      trigger: "schedule",
-      issueId,
-      issueKey,
-      status: succeeded === outcomes.length ? "succeeded" : succeeded === 0 ? "failed" : "partial",
-      detail: { actions: outcomes },
-    });
-  } catch (error) {
-    logger.error({ err: error, ruleId: rule.id }, "schedule run log write failed");
-  }
+/**
+ * Claims one run date by advancing `next_run_at` before anything is done, so a
+ * second scan loses the race and cannot run it again.
+ */
+async function claimRun(ruleId: string, due: Date, upcoming: Date | null): Promise<boolean> {
+  const [claimed] = await db
+    .update(automationRules)
+    .set({ lastRunAt: now(), nextRunAt: upcoming })
+    .where(and(eq(automationRules.id, ruleId), eq(automationRules.nextRunAt, due), eq(automationRules.enabled, true)))
+    .returning({ id: automationRules.id });
+  return !!claimed;
 }
 
-/** Runs due schedule rules up to `asOf` (worker → /api/jobs/automation-schedule). Returns created-issue count. */
+/** One occurrence of a recurring-issue rule. Returns the number of issues created. */
+async function createFromTemplates(rule: RuleRow, actorCtx: Ctx): Promise<number> {
+  let created = 0;
+  for (const action of rule.actions as StoredAction[]) {
+    if (action.type !== "create_from_template" || typeof action.templateId !== "string") continue;
+    try {
+      const [template] = await db
+        .select({ projectKey: P.key })
+        .from(T)
+        .innerJoin(P, eq(P.id, T.projectId))
+        .where(eq(T.id, action.templateId))
+        .limit(1);
+      if (!template) {
+        logger.error({ ruleId: rule.id, templateId: action.templateId }, "schedule rule template no longer exists; occurrence skipped");
+        continue;
+      }
+      const issue = await createIssueFromTemplate(actorCtx, rule.workspaceId, template.projectKey, action.templateId);
+      created += 1;
+      await recordAutomationRun(rule.workspaceId, rule, "schedule", issue, [{ type: "create_from_template", ok: true }]);
+    } catch (error) {
+      logger.error({ err: error, ruleId: rule.id, templateId: action.templateId }, "scheduled issue creation failed; occurrence skipped");
+      await recordAutomationRun(rule.workspaceId, rule, "schedule", null, [
+        { type: "create_from_template", ok: false, error: errorText(error) },
+      ]);
+    }
+  }
+  return created;
+}
+
+const errorText = (error: unknown): string => (error instanceof Error ? error.message.slice(0, 200) : "failed");
+
+/** One occurrence of a rule on existing issues. Returns the number of issues acted on. */
+async function actOnIssues(rule: RuleRow, actorCtx: Ctx): Promise<number> {
+  const conditions = (rule.conditions as ConditionEntry[]).filter((entry) => isGroup(entry) || entry.field !== SCHEDULE_CONDITION_FIELD);
+  // Saving requires a condition; never let a stored rule without one act on everything.
+  if (conditions.length === 0) return 0;
+  const { keys, leftOut } = await selectScheduledIssues(actorCtx, rule.workspaceId, rule.projectId, conditions);
+  const budget = { left: MAX_FOR_EACH_ISSUES };
+  let acted = 0;
+  for (const key of keys) {
+    try {
+      const detail = await getByKey(actorCtx, rule.workspaceId, key);
+      await executeRuleActions(rule.workspaceId, rule, detail, "schedule", { budget });
+      acted += 1;
+    } catch (error) {
+      logger.error({ err: error, ruleId: rule.id, issueKey: key }, "scheduled rule failed on an issue");
+      await recordAutomationRun(rule.workspaceId, rule, "schedule", { key }, [{ type: "rule", ok: false, error: errorText(error) }]);
+    }
+  }
+  // A run that touched nothing, or not everything, still shows in history.
+  if (keys.length === 0) await recordAutomationRun(rule.workspaceId, rule, "schedule", null, [{ type: "rule", ok: true, info: "empty" }]);
+  if (leftOut > 0) {
+    await recordAutomationRun(rule.workspaceId, rule, "schedule", null, [{ type: "rule", ok: false, info: "limit", count: leftOut }]);
+  }
+  return acted;
+}
+
+/** Runs due schedule rules up to `asOf` (worker → /api/jobs/automation-schedule). `fired` counts issues created or acted on. */
 export async function scanScheduledRules(asOf = now()): Promise<{ fired: number }> {
   const horizon = startOfTomorrowUtc(asOf);
   const rules = await db
@@ -116,7 +171,7 @@ export async function scanScheduledRules(asOf = now()): Promise<{ fired: number 
     try {
       const schedule = (() => {
         try {
-          return scheduleFromConditions(rule.conditions as Condition[]);
+          return scheduleFromConditions(rule.conditions as ConditionEntry[]);
         } catch {
           return null;
         }
@@ -125,52 +180,22 @@ export async function scanScheduledRules(asOf = now()): Promise<{ fired: number 
         logger.error({ ruleId: rule.id }, "schedule rule has no valid schedule condition; skipping");
         continue;
       }
-      const ownerCtx = await loadCtxForUser(rule.createdBy);
-      if (!ownerCtx.memberships.has(rule.workspaceId)) {
-        logger.error({ ruleId: rule.id }, "schedule rule creator is no longer a workspace member; skipping");
+      const actor = await checkActor(rule, "schedule");
+      if (!actor.ok) continue;
+      const createsIssues = (rule.actions as StoredAction[]).some((action) => action.type === "create_from_template");
+      if (!createsIssues) {
+        // Missed dates are not replayed: acting on the same issues again would only repeat the work.
+        if (rule.nextRunAt && (await claimRun(rule.id, rule.nextRunAt, firstRunOnOrAfter(schedule, horizon)))) {
+          fired += await actOnIssues(rule, actor.ctx);
+        }
         continue;
       }
       let due = rule.nextRunAt;
       for (let step = 0; due && due < horizon && step < SCHEDULE_CATCHUP_CAP; step += 1) {
         const upcoming = nextRunAfter(schedule, due);
-        // Claim first: advance next_run_at atomically (a second scan loses the race).
-        const [claimed] = await db
-          .update(automationRules)
-          .set({ lastRunAt: now(), nextRunAt: upcoming })
-          .where(and(eq(automationRules.id, rule.id), eq(automationRules.nextRunAt, due), eq(automationRules.enabled, true)))
-          .returning({ id: automationRules.id });
-        if (!claimed) break;
-        for (const action of rule.actions as { type: string; templateId?: unknown }[]) {
-          if (action.type !== "create_from_template" || typeof action.templateId !== "string") continue;
-          try {
-            const [template] = await db
-              .select({ projectKey: P.key })
-              .from(T)
-              .innerJoin(P, eq(P.id, T.projectId))
-              .where(eq(T.id, action.templateId))
-              .limit(1);
-            if (!template) {
-              logger.error(
-                { ruleId: rule.id, templateId: action.templateId },
-                "schedule rule template no longer exists; occurrence skipped",
-              );
-              continue;
-            }
-            const created = await createIssueFromTemplate(ownerCtx, rule.workspaceId, template.projectKey, action.templateId);
-            fired += 1;
-            await recordScheduleRun(rule, created.id, created.key, [{ type: "create_from_template", ok: true }]);
-          } catch (error) {
-            logger.error(
-              { err: error, ruleId: rule.id, templateId: action.templateId },
-              "scheduled issue creation failed; occurrence skipped",
-            );
-            await recordScheduleRun(rule, null, null, [
-              { type: "create_from_template", ok: false, error: error instanceof Error ? error.message.slice(0, 200) : "failed" },
-            ]);
-          }
-        }
+        if (!(await claimRun(rule.id, due, upcoming))) break;
+        fired += await createFromTemplates(rule, actor.ctx);
         due = upcoming;
-        if (!due) break;
       }
     } catch (error) {
       logger.error({ err: error, ruleId: rule.id }, "schedule scan failed for rule");

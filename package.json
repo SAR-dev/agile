@@ -25,7 +25,8 @@
     "import:mock": "node --conditions=react-server --import tsx tests/import/mock-atlassian/server.ts",
     "import": "node --conditions=react-server --import tsx lib/import/cli.ts",
     "import:build": "esbuild lib/import/cli.ts --bundle --platform=node --format=cjs --target=node22 --outfile=import.js --external:pg-native --alias:server-only=./tests/stubs/server-only.ts",
-    "import:golden": "node --conditions=react-server --import tsx scripts/import-fixtures/micro.ts"
+    "import:golden": "node --conditions=react-server --import tsx scripts/import-fixtures/micro.ts",
+    "docs:stamp": "node --import tsx scripts/check-doc-translations.ts --update"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1185.0",
@@ -63,6 +64,7 @@
     "fractional-indexing": "4.0.0",
     "lowlight": "3.3.0",
     "lucide-react": "^1.88.0",
+    "marked": "^18.4.4",
     "mermaid": "11.12.0",
     "motion": "^15.0.2",
     "next": "16.5.0",

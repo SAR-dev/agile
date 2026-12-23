@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   Bell,
+  BookOpen,
   Building2,
   CalendarClock,
   FileText,
@@ -169,6 +170,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
       icon: FolderKanban,
       active: isProjectSection(section) || section === "projects",
     },
+    { id: "docs", label: t("docs"), href: "/docs", icon: BookOpen, active: false },
     { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings", bottom: true },
   ];
 }

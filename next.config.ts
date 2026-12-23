@@ -4,6 +4,11 @@ import createNextIntlPlugin from "next-intl/plugin";
 const nextConfig: NextConfig = {
   output: "standalone",
   cacheComponents: true,
+  // The /docs pages read docs/*.md at request time; the standalone output only carries traced files.
+  outputFileTracingIncludes: {
+    "/docs": ["./docs/**/*.md"],
+    "/docs/\\[slug\\]": ["./docs/**/*.md"],
+  },
   async rewrites() {
     return [
       // The print view is a bare document: serve it outside the workspace shell while keeping its URL.

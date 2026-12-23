@@ -1,9 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { automationRules } from "@/db/schema/api";
+import { checkActor } from "@/lib/automations/actor";
 import { type AutomationActionOutcome, executeRuleActions, recordAutomationRun } from "@/lib/automations/engine";
-import { type Condition, type EvaluableIssue, matchesConditions } from "@/lib/automations/evaluate";
+import { type EvaluableIssue, matchesConditions } from "@/lib/automations/evaluate";
+import { rulesForIssue } from "@/lib/automations/scope";
 import type { AutomationAction } from "@/lib/automations/service";
+import type { ConditionEntry } from "@/lib/automations/tree";
 import { isRecord } from "@/lib/guards";
 import { getByKey } from "@/lib/issues/read-model";
 import { logger } from "@/lib/logger";
@@ -68,7 +71,7 @@ export async function dispatchGenericWebhook(input: {
     );
   if (rules.length === 0) return { matched: 0 };
   const evaluable = evaluableForPayload(input.payload.fields);
-  const matched = rules.filter((rule) => matchesConditions(evaluable, rule.conditions as Condition[]));
+  const matched = rules.filter((rule) => matchesConditions(evaluable, rule.conditions as ConditionEntry[]));
   if (matched.length === 0) return { matched: 0 };
 
   let detail = null as Awaited<ReturnType<typeof getByKey>> | null;
@@ -83,10 +86,12 @@ export async function dispatchGenericWebhook(input: {
     }
   }
 
-  for (const rule of matched) {
+  // Without an issue there is no project, so project rules stay out.
+  const inScope = detail ? await rulesForIssue(input.workspaceId, detail, matched) : matched.filter((rule) => !rule.projectId);
+  for (const rule of inScope) {
     const actions = rule.actions as AutomationAction[];
     if (detail) {
-      await executeRuleActions(input.workspaceId, rule, detail, "webhook.received");
+      await executeRuleActions(input.workspaceId, rule, detail, "webhook.received", { facts: input.payload.fields });
       continue;
     }
     if (input.payload.issueKey) {
@@ -95,6 +100,7 @@ export async function dispatchGenericWebhook(input: {
         "generic webhook issueKey did not resolve; re-emit actions only",
       );
     }
+    if (!(await checkActor(rule, "webhook.received")).ok) continue;
     const outcomes: AutomationActionOutcome[] = [];
     for (const action of actions) {
       if (action.type !== "call_webhook") {
@@ -119,5 +125,5 @@ export async function dispatchGenericWebhook(input: {
     }
     await recordAutomationRun(input.workspaceId, rule, "webhook.received", null, outcomes);
   }
-  return { matched: matched.length };
+  return { matched: inScope.length };
 }

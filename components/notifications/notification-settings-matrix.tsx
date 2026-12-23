@@ -15,6 +15,8 @@ export type NotificationSettingRow = {
   description?: string;
   inApp: boolean;
   email: boolean;
+  /** No email exists for this type, so its email cell has no checkbox. */
+  inAppOnly?: boolean;
 };
 
 export type NotificationSettingsMatrixProps = {
@@ -53,6 +55,14 @@ function NotificationSettingsMatrix({ rows = [], onChange, pendingKeys, classNam
             </TableCell>
             {channels.map((channel) => {
               const checkboxId = `${uid}-${row.type}-${channel.key}`;
+              if (channel.key === "email" && row.inAppOnly) {
+                return (
+                  <TableCell key={channel.key} className="text-center text-muted-foreground">
+                    <span aria-hidden="true">—</span>
+                    <span className="sr-only">{t("matrixNoEmail")}</span>
+                  </TableCell>
+                );
+              }
               return (
                 <TableCell key={channel.key} className="text-center">
                   <label id={`${checkboxId}-label`} htmlFor={checkboxId} className="sr-only">

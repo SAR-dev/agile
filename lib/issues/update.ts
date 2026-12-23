@@ -4,7 +4,7 @@ import { users as U } from "@/db/schema/identity";
 import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
 import { labels as L, projects as P, projectMembers as PM, projectFields } from "@/db/schema/projects";
 import { issueTypes as IT, memberships as M, statuses as ST } from "@/db/schema/workspaces";
-import { fireIssueUpdated } from "@/lib/automations/triggers";
+import { fireIssueFieldsChanged, fireIssueUpdated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyIssueMentions } from "@/lib/mentions";
@@ -61,6 +61,7 @@ export async function update(
   // Captured for the mention notifications, which run after the commit (the transaction's `changes` is scoped to it).
   // A holder object, because TypeScript does not track assignments made inside the transaction callback.
   const descriptionChange: { value: { oldContent: unknown; newContent: unknown } | null } = { value: null };
+  const changedFields: string[] = [];
   const updatedKey = await db.transaction(async (tx) => {
     const type = effectiveType.key;
     const parentId = input.parentId === undefined ? issue.parentId : input.parentId;
@@ -280,7 +281,11 @@ export async function update(
       for (const labelId of added) events.push({ type: "label_added", payload: { labelId } });
       for (const labelId of removed) events.push({ type: "label_removed", payload: { labelId } });
     }
-    for (const event of events) await writeEvent(tx, issue.id, ctx.userId, event.type, event.payload);
+    for (const event of events) {
+      await writeEvent(tx, issue.id, ctx.userId, event.type, event.payload);
+      // Label events carry no field name.
+      changedFields.push(event.type.startsWith("label_") ? "label" : String(event.payload.field));
+    }
     return key;
   });
   const recipients: { userId: string; type: "assigned" | "status_changed" }[] = [];
@@ -320,12 +325,14 @@ export async function update(
   const detail = await getByKey(ctx, workspaceId, updatedKey);
   const statusChanged = !!targetStatus && targetStatus.id !== issue.statusId;
   const assigned = input.assigneeId !== undefined && input.assigneeId !== issue.assigneeId && !!input.assigneeId;
+  let rulesChanged = false;
   if (detail.updatedAt !== issue.updatedAt.toISOString()) {
-    const rulesChanged = await fireIssueUpdated(workspaceId, detail, { statusChanged, assigned });
-    // Rules may have adjusted the issue further; only then refetch.
-    return rulesChanged ? getByKey(ctx, workspaceId, updatedKey) : detail;
+    rulesChanged = await fireIssueUpdated(workspaceId, detail, { statusChanged, assigned }, ctx.userId);
   }
-  return detail;
+  // Separate check: a label or custom-field edit leaves the issue row untouched.
+  rulesChanged = (await fireIssueFieldsChanged(workspaceId, detail, changedFields, ctx.userId)) || rulesChanged;
+  // Rules may have adjusted the issue further; only then refetch.
+  return rulesChanged ? getByKey(ctx, workspaceId, updatedKey) : detail;
 }
 
 export async function setStatus(
@@ -455,12 +462,19 @@ async function labelMutation(ctx: Ctx, workspaceId: string, key: string, labelId
       .limit(1),
   );
   if (!label) throw new ValidationError("Label must belong to the issue's project", { labelId: "invalid" });
-  await db.transaction(async (tx) => {
-    if (add) await tx.insert(IL).values({ issueId: issue.id, labelId }).onConflictDoNothing();
-    else await tx.delete(IL).where(and(eq(IL.issueId, issue.id), eq(IL.labelId, labelId)));
+  const changed = await db.transaction(async (tx) => {
+    const rows = add
+      ? await tx.insert(IL).values({ issueId: issue.id, labelId }).onConflictDoNothing().returning({ id: IL.labelId })
+      : await tx
+          .delete(IL)
+          .where(and(eq(IL.issueId, issue.id), eq(IL.labelId, labelId)))
+          .returning({ id: IL.labelId });
     await writeEvent(tx, issue.id, ctx.userId, add ? "label_added" : "label_removed", { labelId });
+    return rows.length > 0;
   });
-  return getByKey(ctx, workspaceId, key);
+  const detail = await getByKey(ctx, workspaceId, key);
+  const rulesChanged = changed && (await fireIssueFieldsChanged(workspaceId, detail, ["label"], ctx.userId));
+  return rulesChanged ? getByKey(ctx, workspaceId, key) : detail;
 }
 
 export async function addLabel(ctx: Ctx, workspaceId: string, key: string, labelId: string): Promise<IssueDetail> {

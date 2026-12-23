@@ -3,6 +3,7 @@ import { db } from "@/db/index";
 import { issues as I, issueLinks as IK } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
+import { fireIssueLinked } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, roleIn } from "@/lib/permissions/can";
@@ -130,7 +131,8 @@ export async function linkIssue(
       relation: INVERSE_RELATION[relation],
     });
   });
-  return getByKey(ctx, workspaceId, key);
+  const detail = await getByKey(ctx, workspaceId, key);
+  return (await fireIssueLinked(workspaceId, detail, ctx.userId)) ? getByKey(ctx, workspaceId, key) : detail;
 }
 
 export async function unlinkIssue(

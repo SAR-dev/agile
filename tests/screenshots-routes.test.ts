@@ -12,6 +12,7 @@ import { ROUTES } from "../scripts/screenshots";
 /** Seeded values for dynamic segments (see db/seed.ts). */
 const SEGMENTS: Record<string, string> = {
   ws: "demo",
+  slug: "docker",
   key: "DEMO",
   "KEY-N": "DEMO-1",
   space: "DOCS",

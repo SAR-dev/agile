@@ -35,6 +35,10 @@ describe("chat webhook body formatting (G11)", () => {
     });
   });
 
+  it("shows an automation's own message after the issue key", () => {
+    expect(summarizeEvent("automation.message", { issueKey: "ENG-12", message: "Ship\nit" })).toBe("[Agile] · ENG-12 · Ship it");
+  });
+
   it("neutralizes user-controlled mass mentions and caps length", () => {
     const hostile = { key: "ENG-1", title: "<!channel> <@U123> & @everyone" };
     expect(JSON.parse(chatBody("slack", "issue.created", hostile)).text).toContain("&lt;!channel&gt; &lt;@U123&gt; &amp;");

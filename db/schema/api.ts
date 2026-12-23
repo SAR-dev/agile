@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { boolean, check, date, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity";
 import { issues } from "./issues";
+import { projects } from "./projects";
 import { workspaces } from "./workspaces";
 
 /**
@@ -177,6 +178,8 @@ export const automationRules = pgTable(
     workspaceId: uuid("workspace_id")
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
+    /** Where the rule runs; null means the whole workspace. */
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     trigger: text("trigger").notNull(),
     conditions: jsonb("conditions").$type<Record<string, unknown>[]>().notNull().default([]),
@@ -185,6 +188,10 @@ export const automationRules = pgTable(
     /** Schedule-trigger bookkeeping (B4): last claimed run and the next due run date (UTC midnight). */
     lastRunAt: timestamp("last_run_at", { withTimezone: true }),
     nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+    /** Whose permissions the rule runs with; null means the creator. */
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "restrict" }),
+    /** Why the system switched the rule off; null when a person did, or it is on. */
+    disabledReason: text("disabled_reason"),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
@@ -196,8 +203,9 @@ export const automationRules = pgTable(
     index("automation_rules_trigger_workspace_idx").on(t.trigger, t.workspaceId).where(sql`${t.enabled} = true`),
     check(
       "automation_rules_trigger_check",
-      sql`${t.trigger} IN ('issue.created', 'issue.status_changed', 'issue.assigned', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')`,
+      sql`${t.trigger} IN ('issue.created', 'issue.status_changed', 'issue.assigned', 'issue.field_changed', 'issue.linked', 'comment.added', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')`,
     ),
+    check("automation_rules_disabled_reason_check", sql`${t.disabledReason} IN ('actor_left', 'actor_deactivated', 'actor_no_access')`),
     check("automation_rules_conditions_array", sql`jsonb_typeof(${t.conditions}) = 'array'`),
     check("automation_rules_actions_array", sql`jsonb_typeof(${t.actions}) = 'array'`),
   ],
@@ -235,7 +243,7 @@ export const automationRuns = pgTable(
     index("automation_runs_rule_created_idx").on(t.ruleId, t.createdAt.desc()),
     check(
       "automation_runs_trigger_check",
-      sql`${t.trigger} IN ('issue.created', 'issue.status_changed', 'issue.assigned', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')`,
+      sql`${t.trigger} IN ('issue.created', 'issue.status_changed', 'issue.assigned', 'issue.field_changed', 'issue.linked', 'comment.added', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')`,
     ),
     check("automation_runs_status_check", sql`${t.status} IN ('succeeded', 'failed', 'partial')`),
     check("automation_runs_detail_object_check", sql`jsonb_typeof(${t.detail}) = 'object'`),

@@ -39,6 +39,8 @@ export async function updateRuleAction(input: unknown): Promise<ActionResult<Rul
       ...(data.conditions !== undefined ? { conditions: data.conditions } : {}),
       ...(data.actions !== undefined ? { actions: data.actions } : {}),
       ...(data.enabled !== undefined ? { enabled: data.enabled } : {}),
+      ...(data.projectId !== undefined ? { projectId: data.projectId } : {}),
+      ...(data.actorId !== undefined ? { actorId: data.actorId } : {}),
     });
     refreshWorkspacePages();
     return updated;
@@ -89,7 +91,7 @@ export async function dryRunAction(input: unknown): Promise<ActionResult<DryRunR
     const data = dryRunSchema.parse(input);
     const ctx = await requireCtx();
     const workspace = await getBySlugScoped(ctx, data.slug);
-    return dryRunConditions(ctx, workspace.id, data.conditions);
+    return dryRunConditions(ctx, workspace.id, data.conditions, data.projectId ?? null);
   });
 }
 

@@ -18,7 +18,8 @@ export type NotificationView = {
     | "meeting_rescheduled"
     | "meeting_reminder"
     | "role_changed"
-    | "page_review_due";
+    | "page_review_due"
+    | "automation";
   issueKey: string | null;
   issueTitle: string | null;
   pageTitle: string | null;
@@ -35,6 +36,9 @@ export type NotificationView = {
 };
 
 export type NotificationTab = "all" | "unread" | "mentions" | "snoozed" | "archived" | "any";
+
+/** Types that are never emailed, immediately or in a digest. */
+export const IN_APP_ONLY_TYPES: ReadonlySet<string> = new Set<NotificationView["type"]>(["automation"]);
 
 /** Mentions and assignments are the high-priority inbox group (B2). */
 export function notificationPriority(type: NotificationView["type"]): NotificationView["priority"] {
@@ -55,6 +59,7 @@ export function notificationKind(type: NotificationView["type"]): NotificationVi
     case "assigned":
       return "assigned";
     case "status_changed":
+    case "automation":
       return "status";
     case "page_commented":
     case "page_review_due":
@@ -111,6 +116,8 @@ export function notificationVerbKey(type: NotificationView["type"]) {
       return "notificationVerb.meetingRescheduled" as const;
     case "meeting_reminder":
       return "notificationVerb.meetingReminder" as const;
+    case "automation":
+      return "notificationVerb.automation" as const;
   }
 }
 

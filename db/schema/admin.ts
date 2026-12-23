@@ -1,7 +1,10 @@
 import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity";
 
-/** Server-admin actions: CLI role changes and cross-workspace access by a system admin. */
+/**
+ * Server-admin actions (CLI role changes, cross-workspace access by a system
+ * admin), plus workspace changes that lend someone's permissions.
+ */
 export const adminAudit = pgTable(
   "admin_audit",
   {

@@ -1,11 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/db/index";
-import { automationRules, automationRuns } from "@/db/schema/api";
+import { automationRules } from "@/db/schema/api";
 import { issues as I } from "@/db/schema/issues";
 import { projects as P, projectFields as PF } from "@/db/schema/projects";
 import { statuses as ST } from "@/db/schema/workspaces";
 import { create as createComment } from "@/lib/comments/mutations";
+import { getByKey } from "@/lib/issues/read-model";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { update as updateIssue } from "@/lib/issues/update";
 import { logger } from "@/lib/logger";
@@ -13,11 +14,17 @@ import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { formatIssueKey } from "@/lib/utils";
 import { emitWebhookEvent } from "@/lib/webhooks/emit";
 import { listStatuses } from "@/lib/workspaces/statuses";
-import { type Condition, type EvaluableIssue, matchesConditions } from "./evaluate";
+import { chatMessageAction, createIssueAction, fill, labelAction, linkIssueAction, notifyAction, type RunContext } from "./actions";
+import { actorIdOf, checkActor } from "./actor";
+import { type EvaluableIssue, matchesConditions } from "./evaluate";
+import { type AutomationActionOutcome, countedSteps, recordAutomationRun } from "./record";
+import { rulesForIssue } from "./scope";
 import { ASSIGN_REPORTER, type AutomationAction } from "./service";
+import { relatedKeys } from "./targets";
+import { type ConditionEntry, type ForEachTarget, MAX_FOR_EACH_ISSUES } from "./tree";
 
 /**
- * Automation execution (roadmap Phase 8). Rules run as their creator through
+ * Automation execution (roadmap Phase 8). Rules run as their actor through
  * the same service validation path as UI writes. Actions never re-trigger
  * rules (AsyncLocalStorage depth guard), so rule chains cannot loop.
  */
@@ -52,9 +59,27 @@ async function evaluableFor(workspaceId: string, detail: IssueDetail): Promise<E
   };
 }
 
-async function applyAction(workspaceId: string, rule: RuleRow, detail: IssueDetail, action: AutomationAction): Promise<void> {
-  const ownerCtx = await loadCtxForUser(rule.createdBy);
+async function applyAction(
+  workspaceId: string,
+  rule: RuleRow,
+  detail: IssueDetail,
+  action: AutomationAction,
+  run: RunContext,
+): Promise<void> {
+  const ownerCtx = await loadCtxForUser(actorIdOf(rule));
+  const scope = { workspaceId, detail, ownerCtx, run };
   switch (action.type) {
+    case "create_issue":
+      return createIssueAction(scope, action);
+    case "add_label":
+    case "remove_label":
+      return labelAction(scope, action);
+    case "notify":
+      return notifyAction(scope, action);
+    case "send_chat_message":
+      return chatMessageAction(scope, action);
+    case "link_issue":
+      return linkIssueAction(scope, action);
     case "set_status":
       await updateIssue(ownerCtx, workspaceId, detail.key, { status: String(action.status) });
       return;
@@ -124,7 +149,7 @@ async function applyAction(workspaceId: string, rule: RuleRow, detail: IssueDeta
       return;
     }
     case "add_comment":
-      await createComment(ownerCtx, workspaceId, detail.key, { body: String(action.body) });
+      await createComment(ownerCtx, workspaceId, detail.key, { body: await fill(scope, String(action.body), "comment", 10000) });
       return;
     case "call_webhook": {
       const extra =
@@ -142,57 +167,100 @@ async function applyAction(workspaceId: string, rule: RuleRow, detail: IssueDeta
   }
 }
 
-export type AutomationActionOutcome = { type: string; ok: boolean; error?: string };
+const errorText = (error: unknown): string => (error instanceof Error ? error.message.slice(0, 200) : "failed");
 
-/** Persists one run-log row (A11b); never throws into the calling flow. */
-export async function recordAutomationRun(
-  workspaceId: string,
-  rule: { id: string; name: string },
-  trigger: string,
-  issue: { id?: string; key?: string } | null,
-  outcomes: AutomationActionOutcome[],
-): Promise<void> {
-  try {
-    const succeeded = outcomes.filter((outcome) => outcome.ok).length;
-    const status = outcomes.length === 0 || succeeded === outcomes.length ? "succeeded" : succeeded === 0 ? "failed" : "partial";
-    await db.insert(automationRuns).values({
-      workspaceId,
-      ruleId: rule.id,
-      ruleName: rule.name,
-      trigger,
-      issueId: issue?.id ?? null,
-      issueKey: issue?.key ?? null,
-      status,
-      detail: { actions: outcomes },
-    });
-  } catch (error) {
-    logger.error({ err: error, ruleId: rule.id, workspaceId }, "automation run log write failed");
+type Execution = {
+  workspaceId: string;
+  rule: RuleRow;
+  /** What the trigger knows beyond the issue: changed fields, the comment, a webhook payload. */
+  facts: Record<string, unknown>;
+  /** Related issues `for_each` may still visit in this run. */
+  budget: RunBudget;
+  outcomes: AutomationActionOutcome[];
+};
+
+/** Shared by every issue of one scheduled run, so the `for_each` limit holds for the run. */
+export type RunBudget = { left: number };
+
+/** One issue's position in a run: the trigger issue, or a related one inside `for_each`. */
+type Frame = { detail: IssueDetail; run: RunContext; issueKey?: string };
+
+async function runSteps(execution: Execution, frame: Frame, actions: AutomationAction[]): Promise<void> {
+  const { workspaceId, rule, outcomes } = execution;
+  const where = frame.issueKey ? { issueKey: frame.issueKey } : {};
+  for (const action of actions) {
+    try {
+      if (action.type === "if") await runIf(execution, frame, action);
+      else if (action.type === "for_each") await runForEach(execution, frame, action);
+      else {
+        await depthStorage.run(1, () => applyAction(workspaceId, rule, frame.detail, action, frame.run));
+        outcomes.push({ type: action.type, ok: true, ...where });
+      }
+    } catch (error) {
+      logger.error({ err: error, ruleId: rule.id, workspaceId }, "automation action failed");
+      outcomes.push({ type: action.type, ok: false, error: errorText(error), ...where });
+    }
+  }
+}
+
+/** Judges the issue as it is now, so earlier actions of this run count. */
+async function runIf(execution: Execution, frame: Frame, action: AutomationAction): Promise<void> {
+  const { workspaceId, rule, facts, outcomes } = execution;
+  const current = await getByKey(await loadCtxForUser(actorIdOf(rule)), workspaceId, frame.detail.key);
+  // Issue fields win over a webhook payload key of the same name.
+  const evaluable: EvaluableIssue = { ...facts, ...(await evaluableFor(workspaceId, current)) };
+  const matched = matchesConditions(evaluable, action.conditions as ConditionEntry[]);
+  const branch = (matched ? action.then : action.else) as AutomationAction[] | undefined;
+  const info = branch?.length ? (matched ? "then" : "else") : "skipped";
+  outcomes.push({ type: "if", ok: true, info, ...(frame.issueKey ? { issueKey: frame.issueKey } : {}) });
+  if (branch?.length) await runSteps(execution, { ...frame, detail: current }, branch);
+}
+
+async function runForEach(execution: Execution, frame: Frame, action: AutomationAction): Promise<void> {
+  const { workspaceId, rule, outcomes } = execution;
+  const where = frame.issueKey ? { issueKey: frame.issueKey } : {};
+  const keys = await relatedKeys(workspaceId, frame.detail.id, action.target as ForEachTarget);
+  // Claimed up front, so a nested loop draws on what is left.
+  const visit = keys.slice(0, execution.budget.left);
+  execution.budget.left -= visit.length;
+  if (keys.length === 0) outcomes.push({ type: "for_each", ok: true, info: "empty", ...where });
+  else if (visit.length > 0) outcomes.push({ type: "for_each", ok: true, info: "each", count: visit.length, ...where });
+  if (visit.length < keys.length) {
+    const count = keys.length - visit.length;
+    outcomes.push({ type: "for_each", ok: false, info: "limit", count, ...where });
+  }
+  for (const key of visit) {
+    let detail: IssueDetail;
+    try {
+      detail = await getByKey(await loadCtxForUser(actorIdOf(rule)), workspaceId, key);
+    } catch (error) {
+      outcomes.push({ type: "for_each", ok: false, error: errorText(error), issueKey: key });
+      continue;
+    }
+    // A copy of the context: `link_issue` must mean the issue created for this one.
+    await runSteps(execution, { detail, run: { ...frame.run }, issueKey: key }, action.actions as AutomationAction[]);
   }
 }
 
 /**
- * Runs one rule's actions as its creator, without re-triggering rules, and
- * records the run (A11b). Never throws; per-action failures are logged and
- * returned as outcomes.
+ * Runs one rule's actions as its actor, without re-triggering rules, and
+ * records the run (A11b). Never throws for a failed action; failures are
+ * logged and returned as outcomes. Callers check the rule's project scope.
  */
 export async function executeRuleActions(
   workspaceId: string,
   rule: RuleRow,
   detail: IssueDetail,
   trigger = "manual",
+  event: { actorId?: string | undefined; facts?: Record<string, unknown>; budget?: RunBudget } = {},
 ): Promise<AutomationActionOutcome[]> {
-  const outcomes: AutomationActionOutcome[] = [];
-  for (const action of rule.actions as AutomationAction[]) {
-    try {
-      await depthStorage.run(1, () => applyAction(workspaceId, rule, detail, action));
-      outcomes.push({ type: action.type, ok: true });
-    } catch (error) {
-      logger.error({ err: error, ruleId: rule.id, workspaceId }, "automation action failed");
-      outcomes.push({ type: action.type, ok: false, error: error instanceof Error ? error.message.slice(0, 200) : "failed" });
-    }
-  }
-  await recordAutomationRun(workspaceId, rule, trigger, detail, outcomes);
-  return outcomes;
+  const actor = await checkActor(rule, trigger, detail);
+  if (!actor.ok) return actor.outcomes;
+  const budget = event.budget ?? { left: MAX_FOR_EACH_ISSUES };
+  const execution: Execution = { workspaceId, rule, facts: event.facts ?? {}, budget, outcomes: [] };
+  await runSteps(execution, { detail, run: { actorId: event.actorId } }, rule.actions as AutomationAction[]);
+  await recordAutomationRun(workspaceId, rule, trigger, detail, execution.outcomes);
+  return execution.outcomes;
 }
 
 /** Evaluable snapshot from a list summary (dry runs; custom-field conditions read as unset). */
@@ -213,25 +281,43 @@ export function evaluableFromSummary(issue: IssueSummary): EvaluableIssue {
   };
 }
 
+const enabledRules = (workspaceId: string, trigger: string) =>
+  db
+    .select()
+    .from(automationRules)
+    .where(and(eq(automationRules.workspaceId, workspaceId), eq(automationRules.trigger, trigger), eq(automationRules.enabled, true)));
+
+/**
+ * Lets a caller skip loading the issue when nothing would run, including
+ * inside a rule's own actions.
+ */
+export async function hasRules(workspaceId: string, trigger: string): Promise<boolean> {
+  if ((depthStorage.getStore() ?? 0) > 0) return false;
+  return (await enabledRules(workspaceId, trigger).limit(1)).length > 0;
+}
+
 /**
  * Evaluates enabled rules for one trigger against an issue snapshot. Never
  * throws. Returns true when at least one action succeeded, so callers can
  * skip a refetch of the issue detail when automation changed nothing.
  */
-export async function runAutomations(trigger: string, workspaceId: string, detail: IssueDetail): Promise<boolean> {
+export async function runAutomations(
+  trigger: string,
+  workspaceId: string,
+  detail: IssueDetail,
+  event: Pick<EvaluableIssue, "changedFields" | "commentAuthor" | "commentText"> & { actorId?: string } = {},
+): Promise<boolean> {
   if ((depthStorage.getStore() ?? 0) > 0) return false;
   try {
-    const rules = await db
-      .select()
-      .from(automationRules)
-      .where(and(eq(automationRules.workspaceId, workspaceId), eq(automationRules.trigger, trigger), eq(automationRules.enabled, true)));
+    const rules = await rulesForIssue(workspaceId, detail, await enabledRules(workspaceId, trigger));
     if (rules.length === 0) return false;
-    const evaluable = await evaluableFor(workspaceId, detail);
+    const { actorId, ...facts } = event;
+    const evaluable = { ...(await evaluableFor(workspaceId, detail)), ...facts };
     let changed = false;
     for (const rule of rules) {
-      if (!matchesConditions(evaluable, rule.conditions as Condition[])) continue;
-      const outcomes = await executeRuleActions(workspaceId, rule, detail, trigger);
-      if (outcomes.some((outcome) => outcome.ok)) changed = true;
+      if (!matchesConditions(evaluable, rule.conditions as ConditionEntry[])) continue;
+      const outcomes = await executeRuleActions(workspaceId, rule, detail, trigger, { actorId, facts });
+      if (countedSteps(outcomes).some((outcome) => outcome.ok)) changed = true;
     }
     return changed;
   } catch (error) {
@@ -240,4 +326,5 @@ export async function runAutomations(trigger: string, workspaceId: string, detai
   }
 }
 
-export { evaluableFor };
+export type { AutomationActionOutcome };
+export { countedSteps, evaluableFor, recordAutomationRun };

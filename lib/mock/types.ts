@@ -1,6 +1,7 @@
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import type { StatusKey } from "@/components/ui/lozenge";
 import type { SystemHealth } from "@/lib/admin/health";
+import type { RuleView } from "@/lib/automations/service";
 
 export type Role = "owner" | "member";
 export type SystemRole = "user" | "admin";
@@ -410,7 +411,7 @@ export interface WebhookDelivery {
   createdAt: string;
 }
 
-export interface AutomationRule {
+export interface AutomationRule extends Pick<RuleView, "actorId" | "projectId" | "disabledReason" | "lastRunAt" | "nextRunAt"> {
   id: string;
   workspaceId: string;
   name: string;
@@ -420,9 +421,6 @@ export interface AutomationRule {
   enabled: boolean;
   createdBy: Person;
   createdAt: string;
-  /** Schedule-run bookkeeping (B4), mirroring `RuleView` in lib/automations/service. */
-  lastRunAt: string | null;
-  nextRunAt: string | null;
 }
 
 /** Automation run log row (A11b), mirroring `AutomationRunView` in lib/automations/runs. */

@@ -16,6 +16,20 @@ export async function enqueueDelivery(deliveryId: string): Promise<void> {
   }
 }
 
+/** Records one delivery for one subscription and queues it. */
+export async function queueDelivery(
+  subscriptionId: string,
+  workspaceId: string,
+  event: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  const [row] = await db
+    .insert(webhookDeliveries)
+    .values({ subscriptionId, workspaceId, event, payload, status: "pending" })
+    .returning({ id: webhookDeliveries.id });
+  if (row) await enqueueDelivery(row.id);
+}
+
 /**
  * Records a webhook event for every matching subscription and queues its
  * delivery. Called from the service layer after the originating transaction
@@ -28,13 +42,7 @@ export async function emitWebhookEvent(workspaceId: string, event: string, paylo
       .from(webhookSubscriptions)
       .where(eq(webhookSubscriptions.workspaceId, workspaceId));
     const matching = subscriptions.filter((sub) => sub.events.includes("*") || sub.events.includes(event));
-    for (const sub of matching) {
-      const [row] = await db
-        .insert(webhookDeliveries)
-        .values({ subscriptionId: sub.id, workspaceId, event, payload, status: "pending" })
-        .returning({ id: webhookDeliveries.id });
-      if (row) await enqueueDelivery(row.id);
-    }
+    for (const sub of matching) await queueDelivery(sub.id, workspaceId, event, payload);
   } catch (error) {
     logger.error({ err: error, workspaceId, event }, "webhook emit failed");
   }

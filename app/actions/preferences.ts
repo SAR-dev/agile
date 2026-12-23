@@ -16,7 +16,17 @@ import { confirmAvatarUploadSchema, requestAvatarUploadSchema } from "@/lib/prof
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 const preferenceSchema = z.object({
-  type: z.enum(["assigned", "mentioned", "replied", "commented", "status_changed", "page_commented", "due_soon", "role_changed"]),
+  type: z.enum([
+    "assigned",
+    "mentioned",
+    "replied",
+    "commented",
+    "status_changed",
+    "page_commented",
+    "due_soon",
+    "role_changed",
+    "automation",
+  ]),
   channel: z.enum(["inApp", "email"]),
   enabled: z.boolean(),
 });

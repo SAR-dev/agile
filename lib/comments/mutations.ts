@@ -8,6 +8,7 @@ import { projects } from "@/db/schema/projects";
 import { fireCommentAdded } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { getByKey } from "@/lib/issues/read-model";
 import { projectViewerIds } from "@/lib/issues/viewers";
 import type { Ctx } from "@/lib/permissions/can";
 import { normalizeReactionEmojis } from "@/lib/projects/reaction-emojis";
@@ -110,7 +111,11 @@ export async function create(
   if (written.parentAuthor) notices.push({ userId: written.parentAuthor, type: "replied" });
   for (const userId of written.watchers) if (!notified.has(userId)) notices.push({ userId, type: "commented" });
   await notifyAll(workspaceId, ctx.userId, issue.id, written.id, resolved.bodyText, notices);
-  await fireCommentAdded(workspaceId, { issueKey: key, commentId: written.id, authorId: ctx.userId });
+  await fireCommentAdded(
+    workspaceId,
+    { issueKey: key, commentId: written.id, authorId: ctx.userId },
+    { text: resolved.bodyText, loadDetail: () => getByKey(ctx, workspaceId, key) },
+  );
   return singleNode(written.id);
 }
 

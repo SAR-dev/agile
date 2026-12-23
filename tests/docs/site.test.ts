@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { headingSlug, renderDocMarkdown } from "@/lib/docs/render";
+import { docSlugs, listDocs, readDoc } from "@/lib/docs/site";
+
+describe("docs site", () => {
+  it("lists only the user-facing docs with a title", () => {
+    const docs = listDocs();
+    const slugs = docSlugs();
+    expect(slugs).toEqual(["architecture", "docker", "features", "glossary", "notifications", "runbook", "user-guide"]);
+    expect(docs.every((doc) => doc.title.length > 0)).toBe(true);
+  });
+
+  it("serves English, the Japanese translation when present, and refuses unknown or non-public slugs", () => {
+    expect(readDoc("features", "en")?.translated).toBe(false);
+    const ja = readDoc("features", "ja");
+    expect(ja?.translated).toBe(true);
+    // JA translations remain for the user-facing set but may lag after EN rewrites.
+    expect(typeof ja?.stale).toBe("boolean");
+    // Internal/operator docs exist in the repo but are not hosted under /docs.
+    expect(readDoc("env", "en")).toBeNull();
+    expect(readDoc("decisions", "en")).toBeNull();
+    expect(readDoc("no-such-doc", "en")).toBeNull();
+    expect(readDoc("..", "en")).toBeNull();
+    expect(readDoc("ja", "en")).toBeNull();
+  });
+
+  it("renders markdown to sanitized html with heading ids and rewritten doc links", () => {
+    const html = renderDocMarkdown("# Hello world\n\nSee [env](env.md#top) and <script>alert(1)</script>.");
+    expect(html).toContain('<h1 id="hello-world">');
+    expect(html).toContain('href="/docs/env#top"');
+    expect(html).not.toContain("<script");
+    expect(headingSlug("Running with Docker")).toBe("running-with-docker");
+    expect(headingSlug("API、Webhook、自動化")).toBe("apiwebhook自動化");
+  });
+});

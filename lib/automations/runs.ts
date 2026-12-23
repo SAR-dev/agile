@@ -1,11 +1,15 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { automationRuns } from "@/db/schema/api";
+import { projects } from "@/db/schema/projects";
+import { ValidationError } from "@/lib/errors";
 import { listIssues } from "@/lib/issues/read-model";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { evaluableFromSummary } from "./engine";
-import { matchesConditions } from "./evaluate";
+import { EVENT_CONDITION_FIELDS, matchesConditions } from "./evaluate";
+import { SCHEDULE_CONDITION_FIELD } from "./schedule";
 import { normalizeConditions } from "./service";
+import { conditionLeaves, isGroup } from "./tree";
 
 /**
  * Automation run history + dry runs (A11b). Runs are recorded by the engine
@@ -46,6 +50,8 @@ export type DryRunResult = {
   total: number;
   sample: { key: string; title: string }[];
   skippedCustom: boolean;
+  /** Conditions about the event (changed field, comment) were left out. */
+  skippedEvent: boolean;
 };
 
 /**
@@ -53,15 +59,34 @@ export type DryRunResult = {
  * window, like every list surface). Custom-field conditions cannot be
  * evaluated from summaries, so they read as unset and are flagged honestly.
  */
-export async function dryRunConditions(ctx: Ctx, workspaceId: string, conditionsRaw: unknown): Promise<DryRunResult> {
+export async function dryRunConditions(
+  ctx: Ctx,
+  workspaceId: string,
+  conditionsRaw: unknown,
+  projectId: string | null = null,
+): Promise<DryRunResult> {
   assertCan(ctx, "workspace:manage", { workspaceId });
-  const conditions = normalizeConditions(conditionsRaw);
-  const summaries = await listIssues(ctx, workspaceId, undefined, { limit: 200 });
+  const all = normalizeConditions(conditionsRaw);
+  // There is no event to test against, so judge the issue conditions alone.
+  // A group with an event condition is left out whole: dropping one alternative would narrow it.
+  // The schedule says when to run, not which issues.
+  const issueOnly = all.filter((entry) => isGroup(entry) || entry.field !== SCHEDULE_CONDITION_FIELD);
+  const conditions = issueOnly.filter((entry) => !conditionLeaves([entry]).some((condition) => condition.field in EVENT_CONDITION_FIELDS));
+  const [project] = projectId
+    ? await db
+        .select({ key: projects.key })
+        .from(projects)
+        .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)))
+        .limit(1)
+    : [];
+  if (projectId && !project) throw new ValidationError("Unknown project", { projectId: "invalid" });
+  const summaries = await listIssues(ctx, workspaceId, project?.key, { limit: 200 });
   const matched = summaries.filter((issue) => matchesConditions(evaluableFromSummary(issue), conditions));
   return {
     matched: matched.length,
     total: summaries.length,
     sample: matched.slice(0, 10).map((issue) => ({ key: issue.key, title: issue.title })),
-    skippedCustom: conditions.some((condition) => condition.field.startsWith("custom:")),
+    skippedEvent: conditions.length < issueOnly.length,
+    skippedCustom: conditionLeaves(conditions).some((condition) => condition.field.startsWith("custom:")),
   };
 }

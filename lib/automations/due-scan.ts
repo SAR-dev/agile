@@ -6,16 +6,17 @@ import { projects as P } from "@/db/schema/projects";
 import { statuses as ST } from "@/db/schema/workspaces";
 import { getByKey } from "@/lib/issues/read-model";
 import { logger } from "@/lib/logger";
-import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { formatIssueKey } from "@/lib/utils";
+import { checkActor } from "./actor";
 import { evaluableFor, executeRuleActions } from "./engine";
 import { type Condition, matchesConditions } from "./evaluate";
+import { type ConditionEntry, isGroup } from "./tree";
 
 /**
  * Daily due-date scan (worker → /api/jobs/automation-due): for each enabled
  * `due_date_approaching` rule, evaluate its conditions against open issues
  * due within the rule's window (`dueWithinDays` condition, default 3) and
- * run its actions as the rule owner. Each (rule, issue, due date) fires at
+ * run its actions as the rule's actor. Each (rule, issue, due date) fires at
  * most once — claims live in `automation_rule_fires` (A11a) — while a changed
  * due date refires. Returns how many rule/issue pairs fired.
  */
@@ -27,18 +28,19 @@ export async function scanDueDateRules(today = new Date()): Promise<{ fired: num
   let fired = 0;
   for (const rule of rules) {
     try {
-      const conditions = rule.conditions as Condition[];
-      const windowCondition = conditions.find((condition) => condition.field === "dueWithinDays");
+      const conditions = rule.conditions as ConditionEntry[];
+      const isWindow = (entry: ConditionEntry): entry is Condition => !isGroup(entry) && entry.field === "dueWithinDays";
+      const windowCondition = conditions.find(isWindow);
       const withinDays = typeof windowCondition?.value === "number" && windowCondition.value >= 0 ? windowCondition.value : 3;
-      const rest = conditions.filter((condition) => condition.field !== "dueWithinDays");
+      const rest = conditions.filter((entry) => !isWindow(entry));
 
       const start = today.toISOString().slice(0, 10);
       const endDate = new Date(today);
       endDate.setUTCDate(endDate.getUTCDate() + withinDays);
       const end = endDate.toISOString().slice(0, 10);
 
-      const ownerCtx = await loadCtxForUser(rule.createdBy);
-      if (!ownerCtx.memberships.has(rule.workspaceId)) continue;
+      const actor = await checkActor(rule, "due_date_approaching");
+      if (!actor.ok) continue;
 
       const candidates = await db
         .select({ id: I.id, projectKey: P.key, number: I.number, dueDate: I.dueDate })
@@ -48,6 +50,7 @@ export async function scanDueDateRules(today = new Date()): Promise<{ fired: num
         .where(
           and(
             eq(P.workspaceId, rule.workspaceId),
+            rule.projectId ? eq(P.id, rule.projectId) : undefined,
             isNull(I.deletedAt),
             ne(ST.category, "done"),
             gte(I.dueDate, start),
@@ -57,7 +60,7 @@ export async function scanDueDateRules(today = new Date()): Promise<{ fired: num
       for (const candidate of candidates) {
         if (!candidate.dueDate) continue;
         const key = formatIssueKey(candidate.projectKey, candidate.number);
-        const detail = await getByKey(ownerCtx, rule.workspaceId, key).catch(() => null);
+        const detail = await getByKey(actor.ctx, rule.workspaceId, key).catch(() => null);
         if (!detail) continue;
         const evaluable = await evaluableFor(rule.workspaceId, detail);
         if (!matchesConditions(evaluable, rest)) continue;
