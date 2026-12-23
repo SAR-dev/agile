@@ -2,10 +2,13 @@ import {
   Bell,
   Braces,
   CalendarDays,
+  Check,
   Container as ContainerIcon,
   DatabaseBackup,
   GitCompare,
+  GitMerge,
   Hash,
+  History,
   Inbox,
   KanbanSquare,
   KeyRound,
@@ -14,6 +17,7 @@ import {
   ListFilter,
   ListTodo,
   Plug,
+  RotateCcw,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -284,6 +288,55 @@ export function SelfHosting() {
         </div>
         <ArchitectureDiagram />
         <p className="text-sm text-muted-foreground md:col-span-2">{t("selfHosting.extras")}</p>
+      </Container>
+    </section>
+  );
+}
+
+/** Git-like wiki versioning: every publish is a commit, and the timeline below is one page's history. */
+export function GitWiki() {
+  const t = useTranslations("landing");
+  return (
+    <section id="git-wiki" aria-labelledby="git-wiki-title" className="scroll-mt-4 border-b border-border">
+      <Container className="grid grid-cols-1 gap-8 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
+        <div className="flex flex-col gap-6">
+          <SectionHeading id="git-wiki-title" eyebrow={t("nav.wiki")} title={t("gitWikiTitle")}>
+            {t.rich("gitWikiHint", RICH)}
+          </SectionHeading>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {[
+              { key: "gitWikiPointMerge", Icon: GitMerge },
+              { key: "gitWikiPointConflict", Icon: Check },
+              { key: "gitWikiPointRollback", Icon: RotateCcw },
+              { key: "gitWikiPointHistory", Icon: History },
+            ].map(({ key, Icon }) => (
+              <li key={key} className="flex items-start gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm">
+                <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <span>{t(key)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div aria-hidden="true" className="relative flex flex-col gap-5 rounded-xl border border-border bg-card p-6">
+          <span className="absolute top-8 bottom-8 left-[22px] w-px bg-border" />
+          {[
+            { version: "v3", label: t("gitWikiMerged"), current: true },
+            { version: "v2", label: t("gitWikiPublished"), current: false },
+            { version: "v1", label: t("gitWikiCreated"), current: false },
+          ].map(({ version, label, current }) => (
+            <div key={version} className="relative flex items-center gap-3">
+              <span
+                className={
+                  current
+                    ? "z-10 flex size-4 shrink-0 items-center justify-center rounded-full bg-primary ring-4 ring-primary-subtle"
+                    : "z-10 flex size-4 shrink-0 items-center justify-center rounded-full border border-border-strong bg-background"
+                }
+              />
+              <span className="font-mono text-sm font-semibold">{version}</span>
+              <span className="text-sm text-muted-foreground">{label}</span>
+            </div>
+          ))}
+        </div>
       </Container>
     </section>
   );

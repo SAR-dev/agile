@@ -5028,8 +5028,8 @@
       "accepted": "Accepted"
     },
     "tryEditorEyebrow": "Interactive demo",
-    "tryEditorTitle": "Try the description editor",
-    "tryEditorHint": "This is the real editor from issue descriptions. Type, format, paste or drop an image — everything happens in your browser.",
+    "tryEditorTitle": "Try the editor",
+    "tryEditorHint": "This is the real editor from issues and wiki pages. Type, format, paste or drop an image on the left — on the right, the same editor draws Mermaid and PlantUML diagrams from plain code blocks. Everything happens in your browser.",
     "gitWikiTitle": "Git-like wiki versioning",
     "gitWikiHint": "Every publish is a commit. Drafts branch from the published page and merge back on publish — conflicts surface as blocks to resolve, <mark>never silent overwrites</mark>.",
     "gitWikiPointMerge": "Publish merges your edits three-way — changes to different paragraphs combine automatically.",

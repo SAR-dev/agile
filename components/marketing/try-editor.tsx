@@ -1,10 +1,8 @@
 "use client";
 
-import { Check, GitBranch, GitMerge, History, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { type EditorJson, EditorShell } from "@/components/wiki/editor-shell";
-import { RICH } from "./highlight";
 import { SectionHeading } from "./sections";
 
 const SAMPLE_IMAGE_URL = "/showcase/sample-upload.svg";
@@ -40,9 +38,41 @@ const EDITOR_CONTENT: EditorJson = {
 };
 
 /**
- * Interactive landing demo: the real description editor (left) with a
- * browser-local fake image pipeline (object URLs only — nothing is
- * uploaded), beside a Git-like wiki versioning promotion (right).
+ * Sample wiki page for the right-hand editor: the same editor renders
+ * Mermaid and PlantUML from plain code blocks. Module-level for the same
+ * reason as EDITOR_CONTENT.
+ */
+const DIAGRAM_CONTENT: EditorJson = {
+  type: "doc",
+  content: [
+    { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Checkout flow" }] },
+    {
+      type: "codeBlock",
+      attrs: { language: "mermaid" },
+      content: [
+        {
+          type: "text",
+          text: "flowchart LR\n  A[Cart] --> B[Checkout]\n  B --> C{Payment}\n  C -->|ok| D[Order placed]\n  C -->|declined| E[Another card]",
+        },
+      ],
+    },
+    {
+      type: "codeBlock",
+      attrs: { language: "plantuml" },
+      content: [
+        {
+          type: "text",
+          text: "@startuml\nUser -> Web: open checkout\nWeb -> API: create order\nAPI --> Web: 201 created\nWeb --> User: confirmation screen\n@enduml",
+        },
+      ],
+    },
+  ],
+};
+
+/**
+ * Interactive landing demo: the real description editor (left) beside the
+ * same editor drawing Mermaid and PlantUML diagrams from plain code blocks
+ * (right). Browser-local only — nothing is uploaded.
  */
 export function TryEditor() {
   const t = useTranslations("landing");
@@ -70,55 +100,13 @@ export function TryEditor() {
           {t("tryEditorHint")}
         </SectionHeading>
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-2">
           <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
             <EditorShell content={EDITOR_CONTENT} onChange={() => undefined} onUploadImage={fakeUploadImage} />
           </div>
-
-          <aside aria-labelledby="git-wiki-title" className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-sm">
-            <div className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-md bg-primary-subtle text-primary-strong">
-                <GitBranch className="size-4" aria-hidden="true" />
-              </span>
-              <h3 id="git-wiki-title" className="text-base font-semibold">
-                {t("gitWikiTitle")}
-              </h3>
-            </div>
-            <p className="text-sm text-muted-foreground">{t.rich("gitWikiHint", RICH)}</p>
-            <ul className="flex flex-col gap-2.5 text-sm">
-              {[
-                { icon: GitMerge, text: t("gitWikiPointMerge") },
-                { icon: Check, text: t("gitWikiPointConflict") },
-                { icon: RotateCcw, text: t("gitWikiPointRollback") },
-                { icon: History, text: t("gitWikiPointHistory") },
-              ].map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-start gap-2">
-                  <Icon className="mt-0.5 size-4 shrink-0 text-primary-strong" aria-hidden="true" />
-                  <span>{text}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="relative mt-1 flex flex-col gap-3 border-t border-border pt-4" aria-hidden="true">
-              <span className="absolute top-6 bottom-2 left-[7px] w-px bg-border" />
-              {[
-                { version: "v3", label: t("gitWikiMerged"), current: true },
-                { version: "v2", label: t("gitWikiPublished"), current: false },
-                { version: "v1", label: t("gitWikiCreated"), current: false },
-              ].map(({ version, label, current }) => (
-                <div key={version} className="relative flex items-center gap-3 pl-0.5">
-                  <span
-                    className={
-                      current
-                        ? "z-10 flex size-3.5 shrink-0 items-center justify-center rounded-full bg-primary ring-4 ring-primary-subtle"
-                        : "z-10 flex size-3.5 shrink-0 items-center justify-center rounded-full border border-border-strong bg-background"
-                    }
-                  />
-                  <span className="font-mono text-xs font-semibold">{version}</span>
-                  <span className="text-xs text-muted-foreground">{label}</span>
-                </div>
-              ))}
-            </div>
-          </aside>
+          <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
+            <EditorShell content={DIAGRAM_CONTENT} onChange={() => undefined} />
+          </div>
         </div>
       </div>
     </section>

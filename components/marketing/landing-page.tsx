@@ -10,7 +10,7 @@ import { BoardPreview } from "./hero-board";
 import { RICH } from "./highlight";
 import { Ai, Brand, Guardrails, Meetings, Migrate, Security, Uploads, Wiki } from "./highlights";
 import { PauseButton } from "./motion";
-import { Container, Features, Glance, Plan, Platform, RunLocally, SelfHosting } from "./sections";
+import { Container, Features, GitWiki, Glance, Plan, Platform, RunLocally, SelfHosting } from "./sections";
 
 // The keyboard demo pulls in motion/react; load it lazily so the landing
 // page's initial bundle stays lean.
@@ -147,6 +147,7 @@ export function LandingPage() {
         <Glance />
         <Features />
         <TryEditor />
+        <GitWiki />
         <Plan />
         <Meetings />
         <Guardrails />
