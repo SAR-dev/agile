@@ -4887,6 +4887,7 @@
       "eyebrow": "計画",
       "title": "先の道のりを見て、作業の流れを追いましょう。",
       "description": "リリースはタイムラインに。ベロシティと累積フローはスプリント履歴から。",
+      "roadmapDemo": "ロードマップを試す",
       "releases": "リリース",
       "epicProgress": "エピックの進捗",
       "childrenDone": "{done}/{total}子課題完了",

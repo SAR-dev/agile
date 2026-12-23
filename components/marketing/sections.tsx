@@ -52,6 +52,7 @@ import {
   TriageGraphic,
   WorklogsChipGraphic,
 } from "./lazy-graphics";
+import { RoadmapDemo } from "./roadmap-demo";
 import { RUN_LINES } from "./run-commands";
 
 function Container({ className, ...props }: React.ComponentProps<"div">) {
@@ -212,7 +213,7 @@ export function Features() {
   );
 }
 
-/** Decorative roadmap + reports sketches (copy around them carries the meaning). */
+/** Planning: the decorative roadmap + reports sketches, then the real roadmap (Gantt) from the showcase. */
 export function Plan() {
   const t = useTranslations("landing");
   return (
@@ -224,6 +225,7 @@ export function Plan() {
           </SectionHeading>
         </div>
         <PlanPreview />
+        <RoadmapDemo />
       </Container>
     </section>
   );

@@ -22,6 +22,18 @@ export type GanttRow = Span & {
 
 export type Shift = { id: string; label: string; from: Span; to: Span };
 
+/** The showcase roadmap dataset: one release, two epics with their tasks. */
+export const INITIAL_ROWS: GanttRow[] = [
+  { id: "r1", label: "v1.4 release", key: "REL-1.4", start: 4, end: 44, progress: 35, deps: [] },
+  { id: "e1", label: "Checkout revamp", key: "ENG-101", group: "epic-a", start: 2, end: 64, progress: 55, deps: [] },
+  { id: "a1", label: "Cart API rework", key: "ENG-102", group: "epic-a", start: 2, end: 20, progress: 100, deps: [] },
+  { id: "a2", label: "Payment retry flow", key: "ENG-103", group: "epic-a", start: 20, end: 40, progress: 40, deps: ["a1"] },
+  { id: "a3", label: "Confirmation emails", key: "ENG-104", group: "epic-a", start: 40, end: 64, progress: 0, deps: ["a2"] },
+  { id: "e2", label: "Mobile app", key: "ENG-201", group: "epic-b", start: 30, end: 88, progress: 20, deps: [] },
+  { id: "b1", label: "Offline queue", key: "ENG-202", group: "epic-b", start: 30, end: 52, progress: 45, deps: [] },
+  { id: "b2", label: "Push notifications", key: "ENG-203", group: "epic-b", start: 52, end: 88, progress: 0, deps: ["b1"] },
+];
+
 /** Day offset (from `DEMO_START`) to a UTC date. */
 export function dateAt(offset: number): Date {
   return new Date(DEMO_START + offset * DAY_MS);

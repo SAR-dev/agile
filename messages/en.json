@@ -4887,6 +4887,7 @@
       "eyebrow": "Planning",
       "title": "See the road ahead, then watch the work flow.",
       "description": "Releases on a timeline, plus velocity and cumulative flow from sprint history.",
+      "roadmapDemo": "Try the roadmap",
       "releases": "Releases",
       "epicProgress": "Epic progress",
       "childrenDone": "{done}/{total} children done",
