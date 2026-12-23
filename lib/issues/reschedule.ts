@@ -3,11 +3,12 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { issues as I, issueLinks as IK } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
+import { fireIssueFieldsChanged } from "@/lib/automations/triggers";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
 import { issueByKey } from "./lookup";
-import { writeEvent } from "./read-model";
+import { getByKey, writeEvent } from "./read-model";
 import { isPlausibleIsoDate, type RescheduleIssueInput } from "./schemas";
 
 const DAY_MS = 86_400_000;
@@ -80,7 +81,8 @@ export async function rescheduleIssue(
   const expectedMoved = new Date(input.expectedUpdatedAt);
   if (Number.isNaN(expectedMoved.getTime())) throw new ValidationError("Invalid save marker");
 
-  return db.transaction(async (tx) => {
+  const dateChanges = new Map<string, string[]>();
+  const result = await db.transaction(async (tx) => {
     const movedRows = await tx
       .select()
       .from(I)
@@ -233,6 +235,11 @@ export async function rescheduleIssue(
       if (updated.length === 0) {
         throw new ConflictError("This issue changed while you were editing. Reload to see the other change, then try again.");
       }
+      const changed = [
+        ...(write.fromStart !== write.startDate ? ["startDate"] : []),
+        ...(write.fromDue !== write.dueDate ? ["dueDate"] : []),
+      ];
+      dateChanges.set(write.key, changed);
       if (write.fromStart !== write.startDate) {
         await writeEvent(tx, write.id, ctx.userId, "field_changed", { field: "startDate", from: write.fromStart, to: write.startDate });
       }
@@ -242,4 +249,8 @@ export async function rescheduleIssue(
     }
     return { key, shiftedKeys: writes.slice(1).map((write) => write.key) };
   });
+  for (const [changedKey, fields] of dateChanges) {
+    if (fields.length > 0) await fireIssueFieldsChanged(workspaceId, await getByKey(ctx, workspaceId, changedKey), fields, ctx.userId);
+  }
+  return result;
 }

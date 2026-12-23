@@ -140,6 +140,7 @@ describe("railItems", () => {
       "reports",
       "wiki",
       "projects",
+      "docs",
       "settings",
     ]);
     expect(items.filter((item) => item.heading).map((item) => item.id)).toEqual(["meetings"]);

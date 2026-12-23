@@ -4,6 +4,7 @@ import type { NotificationSettingRow } from "@/components/notifications/notifica
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { hasFeedToken } from "@/lib/feeds/service";
+import { IN_APP_ONLY_TYPES } from "@/lib/notifications/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import type { Digest } from "@/lib/preferences/service";
 import * as preferencesService from "@/lib/preferences/service";
@@ -69,6 +70,7 @@ export default async function NotificationSettingsPage() {
       label: enums("notificationType.meeting_reminder.label"),
       description: enums("notificationType.meeting_reminder.description"),
     },
+    automation: { label: enums("notificationType.automation.label"), description: enums("notificationType.automation.description") },
   };
 
   const preferences = await preferencesService.listPreferences(ctx);
@@ -81,6 +83,7 @@ export default async function NotificationSettingsPage() {
       description: meta.description,
       inApp: channels.inApp,
       email: channels.email,
+      inAppOnly: IN_APP_ONLY_TYPES.has(type),
     };
   });
   const digest: Digest = preferences.emailDigest === "daily" ? "daily" : "off";

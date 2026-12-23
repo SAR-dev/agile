@@ -1,29 +1,25 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/index";
+import { adminAudit } from "@/db/schema/admin";
 import { automationRules } from "@/db/schema/api";
-import { issueTemplates as T } from "@/db/schema/projects";
+import { projects as P, issueTemplates as T } from "@/db/schema/projects";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { projectByKey } from "@/lib/issues/lookup";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import type { ScheduleValue } from "@/lib/schedule";
 import { now } from "@/lib/time";
-import type { Condition } from "./evaluate";
+import { validateActionRefs } from "./action-validation";
+import { ACTOR_PROBLEMS, actorProblem } from "./actor";
+import { isMisplacedField } from "./evaluate";
+import { AUTOMATION_ACTION_TYPES, normalizeActions, normalizeConditions } from "./normalize";
 import { firstRunOnOrAfter, parseSchedule, SCHEDULE_CONDITION_FIELD, scheduleFromConditions } from "./schedule";
+import { blockConditions, type ConditionEntry, conditionLeaves, flattenActions, isGroup } from "./tree";
 
 export { AUTOMATION_TRIGGERS, type AutomationTrigger } from "./evaluate";
+export { AUTOMATION_ACTION_TYPES, normalizeActions, normalizeConditions };
 
 import { AUTOMATION_TRIGGERS, type AutomationTrigger } from "./evaluate";
 
-export const AUTOMATION_ACTION_TYPES = [
-  "set_status",
-  "set_field",
-  "assign",
-  "add_comment",
-  "call_webhook",
-  "complete_children",
-  "rollup_estimate",
-  "create_from_template",
-] as const;
 /** `assign` sentinel: assign the issue to its reporter (recipe affordance, B5). */
 export const ASSIGN_REPORTER = "reporter";
 export type AutomationAction = { type: (typeof AUTOMATION_ACTION_TYPES)[number]; [key: string]: unknown };
@@ -32,10 +28,15 @@ export type RuleView = {
   id: string;
   name: string;
   trigger: string;
-  conditions: Condition[];
+  conditions: ConditionEntry[];
   actions: AutomationAction[];
   enabled: boolean;
   createdBy: string;
+  /** Null runs as the creator. */
+  actorId: string | null;
+  /** Null runs in the whole workspace. */
+  projectId: string | null;
+  disabledReason: string | null;
   createdAt: string;
   lastRunAt: string | null;
   nextRunAt: string | null;
@@ -51,80 +52,42 @@ function toView(row: RuleRow): RuleView {
     id: row.id,
     name: row.name,
     trigger: row.trigger,
-    conditions: row.conditions as Condition[],
+    conditions: row.conditions as ConditionEntry[],
     actions: row.actions as AutomationAction[],
     enabled: row.enabled,
     createdBy: row.createdBy,
+    actorId: row.actorId,
+    projectId: row.projectId,
+    disabledReason: row.disabledReason,
     createdAt: row.createdAt.toISOString(),
     lastRunAt: row.lastRunAt?.toISOString() ?? null,
     nextRunAt: row.nextRunAt?.toISOString() ?? null,
   };
 }
 
-const OPS = ["eq", "neq", "contains", "before", "after"] as const;
-
-export function normalizeConditions(raw: unknown): Condition[] {
-  if (!Array.isArray(raw)) throw new ValidationError("Conditions must be an array", { conditions: "invalid" });
-  return raw.map((entry, index) => {
-    const condition = entry as Record<string, unknown>;
-    const field = typeof condition.field === "string" ? condition.field.trim() : "";
-    const op = condition.op;
-    if (!field) throw new ValidationError(`Condition ${index + 1} needs a field`, { conditions: "invalid" });
-    if (!(OPS as readonly unknown[]).includes(op)) {
-      throw new ValidationError(`Condition ${index + 1} has an unknown operator`, { conditions: "invalid" });
-    }
-    return { field, op: op as Condition["op"], value: condition.value ?? null };
-  });
-}
-
-export function normalizeActions(raw: unknown): AutomationAction[] {
-  if (!Array.isArray(raw) || raw.length === 0) throw new ValidationError("A rule needs at least one action", { actions: "required" });
-  return raw.map((entry, index) => {
-    const action = entry as Record<string, unknown>;
-    const type = action.type;
-    if (!(AUTOMATION_ACTION_TYPES as readonly unknown[]).includes(type)) {
-      throw new ValidationError(`Action ${index + 1} has an unknown type`, { actions: "invalid" });
-    }
-    const kind = type as AutomationAction["type"];
-    const need = (key: string) => {
-      if (action[key] === undefined || action[key] === "") {
-        throw new ValidationError(`Action ${index + 1} (${kind}) needs ${key}`, { actions: "invalid" });
-      }
-    };
-    if (kind === "set_status") need("status");
-    if (kind === "set_field") {
-      need("field");
-      if (!("value" in action)) need("value");
-      const field = String(action.field);
-      const allowed = ["priority", "sprintId", "releaseId", "componentId", "dueDate", "assigneeId"];
-      if (!allowed.includes(field) && !field.startsWith("custom:")) {
-        throw new ValidationError(`Action ${index + 1} (set_field) cannot set ${field}`, { actions: "invalid" });
-      }
-    }
-    if (kind === "assign") need("assigneeId");
-    if (kind === "add_comment") need("body");
-    if (kind === "create_from_template") {
-      need("templateId");
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(action.templateId))) {
-        throw new ValidationError(`Action ${index + 1} (create_from_template) needs a template id`, { actions: "invalid" });
-      }
-    }
-    return action as AutomationAction;
-  });
+function validateEventFields(trigger: AutomationTrigger, conditions: ConditionEntry[], actions: AutomationAction[]) {
+  const misplaced = conditionLeaves([...conditions, ...blockConditions(actions)]).find((condition) =>
+    isMisplacedField(condition.field, trigger),
+  );
+  if (misplaced) {
+    throw new ValidationError(`A ${misplaced.field} condition does not work with the ${trigger} trigger`, { conditions: "invalid" });
+  }
 }
 
 /**
  * Cross-field schedule rules (B4): a `schedule` trigger must carry a valid
- * schedule condition and only `create_from_template` actions naming templates
- * in this workspace; other triggers may not use that action.
+ * schedule condition. It either only creates issues from templates of this
+ * workspace (or of the rule's project), or it has conditions selecting the
+ * existing issues to act on. Other triggers may not create from templates.
  */
 async function validateScheduleShape(
   workspaceId: string,
   trigger: AutomationTrigger,
-  conditions: Condition[],
+  conditions: ConditionEntry[],
   actions: AutomationAction[],
+  projectId: string | null,
 ) {
-  const creates = actions.filter((action) => action.type === "create_from_template");
+  const creates = flattenActions(actions).filter((action) => action.type === "create_from_template");
   if (trigger !== "schedule") {
     if (creates.length > 0) {
       throw new ValidationError("create_from_template actions only run on schedule rules", { actions: "invalid" });
@@ -134,20 +97,61 @@ async function validateScheduleShape(
   if (!scheduleFromConditions(conditions)) {
     throw new ValidationError("A schedule rule needs a schedule condition", { conditions: "invalid" });
   }
-  if (creates.length === 0 || creates.length !== actions.length) {
+  if (creates.length === 0) {
+    const selection = conditions.filter((entry) => isGroup(entry) || entry.field !== SCHEDULE_CONDITION_FIELD);
+    if (selection.length === 0) {
+      throw new ValidationError("A schedule rule needs a condition that selects issues", { conditions: "invalid" });
+    }
+    if (conditionLeaves(selection).some((condition) => condition.field === "dueWithinDays")) {
+      throw new ValidationError("dueWithinDays only works with the due date trigger", { conditions: "invalid" });
+    }
+    return;
+  }
+  // Top level only: the scheduler does not look inside blocks for templates.
+  if (actions.some((action) => action.type !== "create_from_template")) {
     throw new ValidationError("A schedule rule needs only create_from_template actions", { actions: "invalid" });
   }
   const templateIds = creates.map((action) => String(action.templateId));
   const found = await db
     .select({ id: T.id })
     .from(T)
-    .where(and(eq(T.workspaceId, workspaceId), inArray(T.id, templateIds)));
+    .where(and(eq(T.workspaceId, workspaceId), inArray(T.id, templateIds), projectId ? eq(T.projectId, projectId) : undefined));
   if (found.length !== new Set(templateIds).size) {
-    throw new ValidationError("A schedule rule names a template outside this workspace", { actions: "invalid" });
+    throw new ValidationError("A schedule rule names a template outside this workspace or project", { actions: "invalid" });
   }
 }
 
-function firstScheduleRun(conditions: Condition[]): Date | null {
+async function assertProject(workspaceId: string, projectId: string | null) {
+  if (!projectId) return;
+  const [project] = await db
+    .select({ id: P.id })
+    .from(P)
+    .where(and(eq(P.id, projectId), eq(P.workspaceId, workspaceId)))
+    .limit(1);
+  if (!project) throw new ValidationError("Unknown project", { projectId: "invalid" });
+}
+
+async function assertActorCanRun(workspaceId: string, userId: string, projectId: string | null) {
+  const problem = await actorProblem(workspaceId, userId, projectId);
+  if (problem) throw new ValidationError(ACTOR_PROBLEMS[problem], { actorId: "invalid" });
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** A chosen actor lends the rule their permissions, so every change of who that is gets audited. */
+async function auditActorChange(tx: Tx, ctx: Ctx, rule: RuleRow, from: string) {
+  const to = rule.actorId ?? rule.createdBy;
+  if (from === to) return;
+  await tx.insert(adminAudit).values({
+    actorId: ctx.userId,
+    action: "automation:actor-change",
+    targetType: "automation_rule",
+    targetId: rule.id,
+    detail: { workspaceId: rule.workspaceId, ruleName: rule.name, from, to },
+  });
+}
+
+function firstScheduleRun(conditions: ConditionEntry[]): Date | null {
   const schedule = scheduleFromConditions(conditions);
   return schedule ? firstRunOnOrAfter(schedule, now()) : null;
 }
@@ -182,46 +186,83 @@ export async function listRules(ctx: Ctx, workspaceId: string): Promise<RuleView
 export async function createRule(
   ctx: Ctx,
   workspaceId: string,
-  input: { name: string; trigger: string; conditions?: unknown; actions: unknown; enabled?: boolean },
+  input: {
+    name: string;
+    trigger: string;
+    conditions?: unknown;
+    actions: unknown;
+    enabled?: boolean;
+    projectId?: string | null | undefined;
+    actorId?: string | null | undefined;
+  },
 ): Promise<RuleView> {
   assertCan(ctx, "workspace:manage", { workspaceId });
   const trigger = normalizeTrigger(input.trigger);
   const conditions = normalizeConditions(input.conditions ?? []);
   const actions = normalizeActions(input.actions);
-  await validateScheduleShape(workspaceId, trigger, conditions, actions);
-  const [row] = await db
-    .insert(automationRules)
-    .values({
-      workspaceId,
-      name: input.name,
-      trigger,
-      conditions,
-      actions,
-      enabled: input.enabled ?? true,
-      nextRunAt: trigger === "schedule" ? firstScheduleRun(conditions) : null,
-      createdBy: ctx.userId,
-    })
-    .returning();
-  if (!row) throw new ValidationError("Rule could not be created");
-  return toView(row);
+  validateEventFields(trigger, conditions, actions);
+  const projectId = input.projectId ?? null;
+  const actorId = input.actorId && input.actorId !== ctx.userId ? input.actorId : null;
+  await assertProject(workspaceId, projectId);
+  await validateScheduleShape(workspaceId, trigger, conditions, actions, projectId);
+  await validateActionRefs(workspaceId, actions);
+  await assertActorCanRun(workspaceId, actorId ?? ctx.userId, projectId);
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(automationRules)
+      .values({
+        workspaceId,
+        projectId,
+        actorId,
+        name: input.name,
+        trigger,
+        conditions,
+        actions,
+        enabled: input.enabled ?? true,
+        nextRunAt: trigger === "schedule" ? firstScheduleRun(conditions) : null,
+        createdBy: ctx.userId,
+      })
+      .returning();
+    if (!row) throw new ValidationError("Rule could not be created");
+    await auditActorChange(tx, ctx, row, ctx.userId);
+    return toView(row);
+  });
 }
 
 export async function updateRule(
   ctx: Ctx,
   workspaceId: string,
   ruleId: string,
-  input: { name?: string; trigger?: string; conditions?: unknown; actions?: unknown; enabled?: boolean },
+  input: {
+    name?: string;
+    trigger?: string;
+    conditions?: unknown;
+    actions?: unknown;
+    enabled?: boolean;
+    projectId?: string | null | undefined;
+    actorId?: string | null | undefined;
+  },
 ): Promise<RuleView> {
   assertCan(ctx, "workspace:manage", { workspaceId });
   const row = await scopedRule(workspaceId, ruleId);
   const nextTrigger = input.trigger !== undefined ? normalizeTrigger(input.trigger) : (row.trigger as AutomationTrigger);
-  const nextConditions = input.conditions !== undefined ? normalizeConditions(input.conditions) : (row.conditions as Condition[]);
+  const nextConditions = input.conditions !== undefined ? normalizeConditions(input.conditions) : (row.conditions as ConditionEntry[]);
   const nextActions = input.actions !== undefined ? normalizeActions(input.actions) : (row.actions as AutomationAction[]);
-  await validateScheduleShape(workspaceId, nextTrigger, nextConditions, nextActions);
+  validateEventFields(nextTrigger, nextConditions, nextActions);
+  const projectId = input.projectId !== undefined ? input.projectId : row.projectId;
+  const chosen = input.actorId !== undefined ? input.actorId : row.actorId;
+  const actorId = chosen === row.createdBy ? null : chosen;
+  const scopeChanged = projectId !== row.projectId;
+  const actorChanged = actorId !== row.actorId;
+  if (scopeChanged) await assertProject(workspaceId, projectId);
+  await validateScheduleShape(workspaceId, nextTrigger, nextConditions, nextActions, projectId);
+  // Only when actions are sent: a rule whose chat channel was deleted can still be paused or renamed.
+  if (input.actions !== undefined) await validateActionRefs(workspaceId, nextActions);
   // Editing the schedule, switching to/from it, or resuming a paused rule
   // recomputes the next run from now (a resumed rule must not back-fill the
   // days it was paused); a plain name edit leaves the claimed cadence alone.
   const resuming = input.enabled === true && !row.enabled;
+  if (resuming || scopeChanged || actorChanged) await assertActorCanRun(workspaceId, actorId ?? row.createdBy, projectId);
   const scheduleTouched = input.trigger !== undefined || input.conditions !== undefined || resuming;
   const nextRunPatch =
     nextTrigger === "schedule"
@@ -231,21 +272,28 @@ export async function updateRule(
       : row.trigger === "schedule"
         ? { nextRunAt: null }
         : {};
-  const [updated] = await db
-    .update(automationRules)
-    .set({
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.trigger !== undefined ? { trigger: nextTrigger } : {}),
-      ...(input.conditions !== undefined ? { conditions: nextConditions } : {}),
-      ...(input.actions !== undefined ? { actions: nextActions } : {}),
-      ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
-      ...nextRunPatch,
-      updatedAt: now(),
-    })
-    .where(eq(automationRules.id, row.id))
-    .returning();
-  if (!updated) throw new NotFoundError("Rule not found");
-  return toView(updated);
+  return db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(automationRules)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.trigger !== undefined ? { trigger: nextTrigger } : {}),
+        ...(input.conditions !== undefined ? { conditions: nextConditions } : {}),
+        ...(input.actions !== undefined ? { actions: nextActions } : {}),
+        ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
+        ...(scopeChanged ? { projectId } : {}),
+        ...(actorChanged ? { actorId } : {}),
+        // The stored reason is about the old setup, or a person has now decided.
+        ...(input.enabled !== undefined || scopeChanged || actorChanged ? { disabledReason: null } : {}),
+        ...nextRunPatch,
+        updatedAt: now(),
+      })
+      .where(eq(automationRules.id, row.id))
+      .returning();
+    if (!updated) throw new NotFoundError("Rule not found");
+    await auditActorChange(tx, ctx, updated, row.actorId ?? row.createdBy);
+    return toView(updated);
+  });
 }
 
 export async function deleteRule(ctx: Ctx, workspaceId: string, ruleId: string): Promise<{ id: string }> {

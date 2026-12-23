@@ -20,7 +20,6 @@
     "app/w/[ws]/p/[key]/triage/triage-client.tsx": 322,
     "app/w/[ws]/projects/projects-client.tsx": 520,
     "app/w/[ws]/search/search-client.tsx": 555,
-    "app/w/[ws]/settings/automations/automations-client.tsx": 458,
     "app/w/[ws]/settings/webhooks/webhooks-client.tsx": 346,
     "app/w/[ws]/wiki/[space]/[pageId]/history/history-client.tsx": 351,
     "app/w/[ws]/wiki/[space]/settings/space-templates-section.tsx": 359,

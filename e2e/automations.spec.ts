@@ -64,7 +64,7 @@ test("D16: webhook subscriptions and automation rules can be managed and fire", 
     .filter({ hasText: `Bugs are high ${stamp}` })
     .filter({ hasText: key })
     .last();
-  await expect(runRow).toContainText("issue.created");
+  await expect(runRow).toContainText("Issue created");
   await expect(runRow.getByRole("link", { name: key })).toBeVisible();
   await expect(runRow).toContainText("Succeeded");
 });
@@ -87,13 +87,43 @@ test("automations: dry run reports a match count without creating a rule", async
   await expect(page.getByText("Delete", { exact: true })).toHaveCount(ruleRowsBefore);
 });
 
+test("automations: a rule can be edited, saved and reopened with its changes", async ({ page }) => {
+  const stamp = Date.now();
+  const ruleName = `Editable rule ${stamp}`;
+  const renamed = `Renamed rule ${stamp}`;
+  await gotoReady(page, "/w/demo/settings/automations");
+  await page.locator("#new-rule-name").fill(ruleName);
+  await page.getByRole("button", { name: "Create rule" }).click();
+  await expect(page.getByText("Rule created")).toBeVisible();
+
+  // Reopen the rule in the form and save a change (Phase 1: edit reuses the create form).
+  const row = page.locator("li").filter({ hasText: ruleName });
+  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  const form = page.getByRole("form", { name: "Edit rule" });
+  await expect(form).toBeVisible();
+  await expect(page.locator("#new-rule-name")).toHaveValue(ruleName);
+  await page.locator("#new-rule-name").fill(renamed);
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Rule saved")).toBeVisible();
+
+  // The new name survives a reload, and reopening still round-trips the form.
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  const saved = page.locator("li").filter({ hasText: renamed });
+  await expect(saved).toBeVisible();
+  await expect(page.locator("li").filter({ hasText: ruleName })).toHaveCount(0);
+  await saved.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.locator("#new-rule-name")).toHaveValue(renamed);
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeVisible();
+});
+
 test("automations: a manual rule runs as a custom action from the issue page", async ({ page }) => {
   const stamp = Date.now();
   const ruleName = `Start work ${stamp}`;
   await gotoReady(page, "/w/demo/settings/automations");
   await page.locator("#new-rule-name").fill(ruleName);
   await page.locator("#new-rule-trigger").click();
-  await page.getByRole("option", { name: "manual" }).click();
+  await page.getByRole("option", { name: "Manual (run from the issue)" }).click();
   await page.getByRole("button", { name: "Create rule" }).click();
   await expect(page.getByText("Rule created")).toBeVisible();
 

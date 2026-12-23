@@ -11,6 +11,7 @@ const ACTION_LABELS: Record<string, string> = {
   "workspace:restore": "Restored a workspace",
   "workspace:quota": "Changed attachment quota",
   "workspace:view": "Opened a workspace",
+  "automation:actor-change": "Changed who an automation runs as",
   "announcement:create": "Published an announcement",
   "announcement:activate": "Activated an announcement",
   "announcement:deactivate": "Deactivated an announcement",

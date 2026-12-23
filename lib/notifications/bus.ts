@@ -16,7 +16,7 @@ import { now } from "@/lib/time";
 import { pageAccessOf } from "@/lib/wiki/shared";
 import { notificationDetails, notificationMessage } from "./email-details";
 import { publishNotification } from "./realtime";
-import type { NotificationView } from "./types";
+import { IN_APP_ONLY_TYPES, type NotificationView } from "./types";
 
 export type NotifyInput = {
   userId: string;
@@ -173,7 +173,7 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
     .from(userSettings)
     .where(eq(userSettings.userId, input.userId))
     .limit(1);
-  const emailEnabled = pref?.email ?? true;
+  const emailEnabled = !IN_APP_ONLY_TYPES.has(input.type) && (pref?.email ?? true);
   if (!(pref?.inApp ?? true) && !emailEnabled) return;
 
   const subject = input.coalesce ? input.payload?.[input.coalesce.key] : undefined;

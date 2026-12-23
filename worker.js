@@ -397,6 +397,9 @@ function chatTextField(data, key) {
 }
 
 function chatSummary(event, data) {
+  if (event === "automation.message") {
+    return ["[Agile]", chatTextField(data, "issueKey"), chatTextField(data, "message")].filter(Boolean).join(" · ").slice(0, 1900);
+  }
   const parts = [`[Agile] ${event}`];
   for (const part of [
     chatTextField(data, "key") ?? chatTextField(data, "issueKey"),

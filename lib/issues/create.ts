@@ -221,7 +221,7 @@ export async function finishCreate(ctx: Ctx, workspaceId: string, staged: Staged
       newContent: detail.descriptionJson,
     });
   }
-  const rulesChanged = await fireIssueCreated(workspaceId, detail);
+  const rulesChanged = await fireIssueCreated(workspaceId, detail, ctx.userId);
   if (subtaskFailures > 0) {
     throw new ValidationError(`Created ${key}, but ${subtaskFailures} template subtask(s) could not be created`, {
       templateId: "subtasks_failed",

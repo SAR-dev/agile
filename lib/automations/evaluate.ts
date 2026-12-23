@@ -1,15 +1,21 @@
 /**
  * Pure condition evaluation for automation rules (roadmap Phase 8). Rules
- * carry JSON conditions `[{ field, op, value }]` (all must match); the
- * engine resolves an issue into an `EvaluableIssue` and checks them here.
+ * carry JSON conditions `[{ field, op, value }]` (all must match); an entry
+ * may instead be `{ any: [...] }`, matching when one of its conditions does.
+ * The engine resolves an issue into an `EvaluableIssue` and checks them here.
  * The worker's due-date scan mirrors this logic in plain JS.
  */
+
+import { type ConditionEntry, isGroup } from "./tree";
 
 /** Automation trigger catalogue (client-safe: no server imports). */
 export const AUTOMATION_TRIGGERS = [
   "issue.created",
   "issue.status_changed",
   "issue.assigned",
+  "issue.field_changed",
+  "issue.linked",
+  "comment.added",
   "due_date_approaching",
   "schedule",
   "manual",
@@ -26,6 +32,43 @@ export type ConditionOp = "eq" | "neq" | "contains" | "before" | "after";
 
 export type Condition = { field: string; op: ConditionOp; value: unknown };
 
+/**
+ * Condition fields that describe the event, not the issue, with the only
+ * trigger that supplies each. Elsewhere they could never match.
+ */
+export const EVENT_CONDITION_FIELDS: Record<string, AutomationTrigger> = {
+  changedField: "issue.field_changed",
+  commentAuthor: "comment.added",
+  commentText: "comment.added",
+};
+
+/** True when a condition on this field can never match under this trigger. */
+export function isMisplacedField(field: string, trigger: string): boolean {
+  // Generic webhook conditions name payload keys, which may be called anything.
+  const only = EVENT_CONDITION_FIELDS[field];
+  return !!only && trigger !== only && trigger !== "webhook.received";
+}
+
+/**
+ * What `issue.field_changed` can watch, besides custom fields (`custom:<key>`).
+ * Status has its own trigger, and rank only orders cards.
+ */
+export const WATCHABLE_FIELDS = [
+  "title",
+  "description",
+  "type",
+  "priority",
+  "assigneeId",
+  "sprintId",
+  "releaseId",
+  "componentId",
+  "parentId",
+  "estimate",
+  "startDate",
+  "dueDate",
+  "label",
+] as const;
+
 export type EvaluableIssue = {
   status: string;
   category: string;
@@ -41,6 +84,11 @@ export type EvaluableIssue = {
   labelIds: string[];
   /** Custom field values by field key. */
   custom: Record<string, unknown>;
+  /** Fields the triggering edit changed (`issue.field_changed`). */
+  changedFields?: string[];
+  /** The new comment (`comment.added`). */
+  commentAuthor?: string;
+  commentText?: string;
   /** Extra payload fields (generic webhooks, G9): condition fields fall back to these. */
   [key: string]: unknown;
 };
@@ -69,11 +117,15 @@ function equals(left: unknown, right: unknown): boolean {
 
 export function matchesCondition(issue: EvaluableIssue, condition: Condition): boolean {
   const actual = fieldValue(issue, condition.field);
-  if (actual === undefined) return false;
+  if (actual === undefined && condition.field !== "changedField") return false;
   if (condition.field === "label") {
     const wanted = String(condition.value ?? "");
     const present = issue.labels.includes(wanted) || issue.labelIds.includes(wanted);
     return condition.op === "neq" ? !present : present;
+  }
+  if (condition.field === "changedField") {
+    const changed = (issue.changedFields ?? []).includes(String(condition.value ?? ""));
+    return condition.op === "neq" ? !changed : changed;
   }
   switch (condition.op) {
     case "before":
@@ -90,6 +142,8 @@ export function matchesCondition(issue: EvaluableIssue, condition: Condition): b
   }
 }
 
-export function matchesConditions(issue: EvaluableIssue, conditions: Condition[]): boolean {
-  return conditions.every((condition) => matchesCondition(issue, condition));
+export function matchesConditions(issue: EvaluableIssue, conditions: ConditionEntry[]): boolean {
+  return conditions.every((entry) =>
+    isGroup(entry) ? entry.any.some((condition) => matchesCondition(issue, condition)) : matchesCondition(issue, entry),
+  );
 }
