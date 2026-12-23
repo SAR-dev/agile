@@ -189,6 +189,15 @@ Comments support:
 - Newest threads appear first; long threads can be expanded/collapsed.
 - Each comment has a permalink you can copy and share.
 
+**Keeping a discussion easy to read:**
+
+- **Close a thread** when it is finished (**More actions → Close thread**). It leaves the list, and one **"N threads closed"** line at the end brings it back, showing who closed it and when.
+- **Reopen thread** puts it back. Replying to a closed thread also reopens it.
+- **Pin as summary** keeps one thread, such as the decision, at the top of the discussion, showing who pinned it. Pinning another thread moves the pin, and **Unpin** puts the thread back in the list.
+- Closing a pinned thread unpins it. Reopen a closed thread before pinning it.
+- You can close and reopen your own threads. Closing other people's threads and pinning are open to every member except project viewers.
+- Only the first comment of a thread can be closed or pinned. The **Activity** tab records each close, reopen, pin and unpin.
+
 ### Links, watchers, and subtasks
 
 - **Links** connect related work (blocks / is blocked by / relates to / duplicates). Blocked issues show a badge.
@@ -354,6 +363,15 @@ The wiki is your team's shared knowledge base.
 - Live issue chips (`#` / issue picker)
 - Diagrams (Mermaid/PlantUML/Draw.io depending on setup)
 - Page labels, stars, print view, and page-level restrictions
+
+### Page comments
+
+Comments under a page work like [issue comments](#comments): you can close and reopen threads, and pin one as the page's summary. Two things differ:
+
+- You can close and reopen your own threads. Closing other people's threads and pinning are for space admins.
+- A page has no activity list. The "Closed by" and "Pinned by" lines show who did it.
+
+If a closed thread is attached to text on the page, select the highlighted text to open it.
 
 ## Your to-do list
 

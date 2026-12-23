@@ -3,10 +3,13 @@ export const EVENT_WINDOW = 200;
 
 /** Which records an issue event's payload points at, so their names can be looked up in one batch. */
 
-export type EventRefKind = "user" | "sprint" | "release" | "component" | "label" | "issue";
+export type EventRefKind = "user" | "sprint" | "release" | "component" | "label" | "issue" | "comment";
 export type EventRef = { kind: EventRefKind; id: string };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Tidying a discussion: shown in the issue's activity, left out of the home and project feeds. */
+export const COMMENT_EVENT_TYPES = ["comment_resolved", "comment_reopened", "comment_pinned", "comment_unpinned"] as const;
 
 const FIELD_KIND: Record<string, EventRefKind> = {
   assigneeId: "user",
@@ -37,6 +40,10 @@ export function eventRefs(type: string, payload: Record<string, unknown>): Event
   };
   if (type === "label_added" || type === "label_removed") {
     add("label", payload.labelId);
+    return refs;
+  }
+  if (COMMENT_EVENT_TYPES.some((commentType) => commentType === type)) {
+    add("comment", payload.commentId);
     return refs;
   }
   const field = eventField(type, payload);

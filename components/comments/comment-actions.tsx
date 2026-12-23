@@ -1,6 +1,6 @@
 "use client";
 
-import { CornerUpLeft, type LucideIcon, MoreHorizontal } from "lucide-react";
+import { CornerUpLeft, type LucideIcon, MoreHorizontal, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -33,18 +33,23 @@ export type CommentMenuItem = {
  */
 export function CommentActions({
   onReply,
+  onReopen,
+  reopenDisabled,
   react,
   menu = [],
   className,
 }: {
   onReply?: () => void;
+  /** Closed threads show this beside Reply, not tucked in the menu. */
+  onReopen?: () => void;
+  reopenDisabled?: boolean;
   /** A `ReactionEmojiPicker` (or anything that renders a quiet action). */
   react?: React.ReactNode;
   menu?: CommentMenuItem[];
   className?: string;
 }) {
   const t = useTranslations("issues");
-  if (!onReply && !react && menu.length === 0) return null;
+  if (!onReply && !onReopen && !react && menu.length === 0) return null;
   const normal = menu.filter((item) => !item.danger);
   const danger = menu.filter((item) => item.danger);
   return (
@@ -58,6 +63,11 @@ export function CommentActions({
       {onReply ? (
         <Button type="button" variant="ghost" size="sm" aria-label={t("replyToComment")} className={ACTION_BUTTON} onClick={onReply}>
           <CornerUpLeft className="size-3.5" /> {t("reply")}
+        </Button>
+      ) : null}
+      {onReopen ? (
+        <Button type="button" variant="ghost" size="sm" disabled={reopenDisabled} className={ACTION_BUTTON} onClick={onReopen}>
+          <RotateCcw className="size-3.5" /> {t("reopenThread")}
         </Button>
       ) : null}
       {react}

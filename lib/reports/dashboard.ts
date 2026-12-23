@@ -1,8 +1,9 @@
-import { and, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, notInArray, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueEvents as IE, savedFilters as SF } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
+import { COMMENT_EVENT_TYPES } from "@/lib/issues/event-refs";
 import { storedToParams } from "@/lib/issues/saved-filters";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
@@ -86,7 +87,12 @@ export type WorkspaceFeed = {
 /** Home's activity and saved-view widgets (folded in from the retired dashboard), in two bounded queries. */
 export async function getWorkspaceFeed(ctx: Ctx, workspaceId: string): Promise<WorkspaceFeed> {
   assertCan(ctx, "issue:view", { workspaceId });
-  const activityConditions = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt), visibleProjectCondition(ctx, workspaceId)];
+  const activityConditions = [
+    eq(P.workspaceId, workspaceId),
+    isNull(I.deletedAt),
+    notInArray(IE.type, [...COMMENT_EVENT_TYPES]),
+    visibleProjectCondition(ctx, workspaceId),
+  ];
 
   const [activityRows, savedRows] = await Promise.all([
     db
@@ -137,7 +143,15 @@ export async function recentProjectActivity(ctx: Ctx, workspaceId: string, proje
     .innerJoin(I, eq(I.id, IE.issueId))
     .innerJoin(P, eq(P.id, I.projectId))
     .innerJoin(U, eq(U.id, IE.actorId))
-    .where(and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey), isNull(I.deletedAt), visibleProjectCondition(ctx, workspaceId)))
+    .where(
+      and(
+        eq(P.workspaceId, workspaceId),
+        eq(P.key, projectKey),
+        isNull(I.deletedAt),
+        notInArray(IE.type, [...COMMENT_EVENT_TYPES]),
+        visibleProjectCondition(ctx, workspaceId),
+      ),
+    )
     .orderBy(desc(IE.id))
     .limit(limit);
   return rows.map(toActivity);

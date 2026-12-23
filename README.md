@@ -125,6 +125,7 @@ smoke tests — there is no separate mock-server process.
 # /api/mock/workspaces/demo/issue/ENG-42/checklists
 # /api/mock/workspaces/demo/issue/ENG-42/devlinks
 # /api/mock/workspaces/demo/issue/ENG-42/comments
+# /api/mock/workspaces/demo/issue/ENG-42/comments/closed
 # /api/mock/workspaces/demo/issue/ENG-42/comments/c-eng42-23/replies
 # /api/mock/workspaces/demo/templates
 # /api/mock/workspaces/demo/automation-runs

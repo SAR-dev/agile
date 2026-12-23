@@ -130,6 +130,12 @@ Main areas:
 
 ## A few important domain flows
 
+### Closing comment threads
+Root comments on issues and wiki pages can be closed (`resolved_at`, `resolved_by`); replying reopens the thread. The default list returns open threads plus `closedCount`; closed threads are a separate paged read, filtered in the database. The UI reads them only when the disclosure opens; wiki pages also receive the closed threads' text anchors, so inline markers stay and open their thread. Each issue close, reopen, pin or unpin writes an issue event (moving the pin or closing a pinned thread writes one), which the home and project activity feeds leave out.
+
+### Pinned summaries
+One root comment per issue or page can be pinned (`pinned_at`, `pinned_by`): anyone with `issue:edit` on issues, space admins on wiki pages. The pinned thread is in neither the open nor the closed list; the first page returns it as `pinned`, and a `?comment=` link into it is flagged `focus.pinned`. Pinning locks the issue or page row, so simultaneous pins cannot collide on the unique index. A closed thread cannot be pinned; closing or deleting a pinned comment unpins it. In the UI it renders once, above the list, in the shared `PinnedComment` block; the client filters its id out of the lists it already holds, and on the wiki keeps an unpinned or displaced thread on screen by fetching it by id. The plan and later phases are in `docs/reports/comment-threads-plan.md`.
+
 ### Attachments
 Uploads use a two-phase flow:
 1. request a presigned upload

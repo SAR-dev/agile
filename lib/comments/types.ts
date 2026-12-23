@@ -18,6 +18,12 @@ export type CommentData = CommentReply & {
   bodyJson?: Record<string, unknown>;
   editedAt?: string | null;
   deletedAt?: string | null;
+  /** Set on a closed root thread. */
+  resolvedAt?: string | null;
+  resolvedBy?: { id: string; name: string } | null;
+  /** Set on the root thread pinned as the summary. */
+  pinnedAt?: string | null;
+  pinnedBy?: { id: string; name: string } | null;
   reactions?: CommentReaction[];
   /** Files linked to the comment; they are stored under the comment, not the issue. */
   attachments?: CommentAttachment[];
@@ -29,4 +35,5 @@ export type CommentData = CommentReply & {
 };
 
 /** Resolved `?comment=` permalink: the root thread and the comment to reveal. */
-export type CommentFocus = { rootId: string; commentId: string };
+/** `closed` or `pinned` is set when the thread is not in the default list. */
+export type CommentFocus = { rootId: string; commentId: string; closed?: boolean; pinned?: boolean };

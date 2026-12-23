@@ -69,6 +69,11 @@ type Props = {
     canModerate: boolean;
     nextCursor?: string | null;
     focus?: import("@/lib/comments/types").CommentFocus | null;
+    closedCount?: number;
+    canCloseOwn?: boolean;
+    canCloseOthers?: boolean;
+    pinned?: CommentData | null;
+    canPin?: boolean;
   };
   /** Set by the full page: edge-to-edge layout with a resizable details column. */
   fullPage?: boolean;
@@ -111,7 +116,8 @@ export function IssueView({
   discussion,
   fullPage = false,
 }: Props) {
-  const { comments, members, viewerId, canModerate, nextCursor, focus } = discussion;
+  const { comments, members, viewerId, canModerate, nextCursor, focus, closedCount, canCloseOwn, canCloseOthers, pinned, canPin } =
+    discussion;
   const t = useTranslations("issues");
   const te = useTranslations("enums");
   const ts = useTranslations("sharedUi.checklist");
@@ -336,6 +342,11 @@ export function IssueView({
             maxFiles={commentMaxFiles}
             nextCursor={nextCursor}
             focus={focus}
+            closedCount={closedCount}
+            canCloseOwn={canCloseOwn}
+            canCloseOthers={canCloseOthers}
+            pinned={pinned}
+            canPin={canPin}
             events={events}
             hasMoreEvents={hasMoreEvents}
             loadOlderEvents={loadOlderEvents}

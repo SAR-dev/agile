@@ -678,6 +678,7 @@
     },
     "commentInvalidFormat": "This comment contains unsupported formatting.",
     "commentTooLong": "Comments can be at most {max} characters.",
+    "commentClosedCannotPin": "Reopen the thread before pinning it.",
     "virusDetected": "Virus detected ({name}). Upload refused.",
     "virusScanUnavailable": "Virus scanner unavailable — upload refused. Try again later.",
     "wikiLabelLimit": "A page can have at most {max} labels",
@@ -2203,6 +2204,11 @@
     "activityAddedNamedLabel": "added label {name}",
     "activityRemovedNamedLabel": "removed label {name}",
     "activityCommented": "commented",
+    "activityCommentResolved": "closed a comment thread",
+    "activityCommentReopened": "reopened a comment thread",
+    "activityCommentPinned": "pinned a comment as the summary",
+    "activityCommentUnpinned": "unpinned the summary comment",
+    "activityDeletedComment": "a deleted comment",
     "activityDeleted": "deleted this issue",
     "activityRestored": "restored this issue",
     "activityViaRule": "via {name}",
@@ -2347,7 +2353,23 @@
     "timeSpentSummary": "Spent {time} · {count, plural, one {# entry} other {# entries}}",
     "viewProfile": "View profile",
     "addChildIssue": "Add child issue",
-    "addAttachment": "Add attachment"
+    "addAttachment": "Add attachment",
+    "closeThread": "Close thread",
+    "reopenThread": "Reopen thread",
+    "closedBy": "Closed by {name}",
+    "closedByUnknown": "Closed",
+    "closedThreadsCount": "{count, plural, one {# thread closed} other {# threads closed}}",
+    "loadingClosedThreads": "Loading closed threads…",
+    "showOlderClosedThreads": "Show older closed threads",
+    "pinComment": "Pin as summary",
+    "unpinComment": "Unpin",
+    "pinnedLabel": "Pinned",
+    "pinnedBy": "Pinned by {name}",
+    "pinnedByUnknown": "Pinned by a deleted user",
+    "threadPinned": "Pinned as summary",
+    "threadUnpinned": "Summary unpinned",
+    "threadClosed": "Thread closed",
+    "threadReopened": "Thread reopened"
   },
   "workspaces": {
     "pickerMetaAdmin": "System admin: your workspaces",
@@ -3231,10 +3253,6 @@
     "publishing": "Publishing…",
     "discardTitle": "Discard this draft?",
     "discardDescription": "Your unpublished edits will be removed. The published page stays unchanged.",
-    "showThread": "Show thread ({count})",
-    "hideThread": "Hide thread",
-    "threadReopened": "Thread reopened",
-    "threadResolved": "Thread resolved",
     "commentDeleted": "Comment deleted",
     "deleteCommentTitle": "Delete this comment?",
     "deleteCommentBody": "This cannot be undone.",
@@ -3949,7 +3967,9 @@
       "setupStep1": "Create a project",
       "setupStep2": "Invite a teammate",
       "setupStep3": "Plan a sprint",
-      "setupStep4": "Connect a repository"
+      "setupStep4": "Connect a repository",
+      "pinnedCommentSample": "Sample pinned summary",
+      "closedThreadSample": "Sample closed thread"
     }
   },
   "emails": {
@@ -5398,6 +5418,22 @@
           }
         }
       },
+      "discussions": {
+        "title": "Find the decision without rereading the thread",
+        "description": "Works on issue comments and wiki pages.",
+        "before": "Without it: you scroll through every reply to find what was agreed.",
+        "cards": {
+          "one": {
+            "title": "Pin the summary"
+          },
+          "two": {
+            "title": "Close finished threads"
+          },
+          "three": {
+            "title": "Bring them back anytime"
+          }
+        }
+      },
       "automation": {
         "title": "Let tickets update themselves",
         "description": "Start from a ready-made recipe, or build your own rule.",
@@ -5438,7 +5474,11 @@
         "report": "Daily report",
         "hidden": "Hidden items stay private",
         "opened": "Pull request opened",
-        "merged": "Pull request merged"
+        "merged": "Pull request merged",
+        "decision": "Decided: save the order on drop.",
+        "openQuestion": "Should viewers be able to drag?",
+        "finishedOne": "The drop marker is fixed.",
+        "finishedTwo": "Tested on a phone."
       }
     }
   },

@@ -13,6 +13,8 @@ export type CommentRowProps = {
   createdAt: string;
   editedLabel?: string | null;
   resolvedLabel?: string | null;
+  /** A status line under the meta, e.g. who closed the thread. */
+  note?: React.ReactNode;
   /** Shows "(deleted)" next to the time; the tombstone text is `deletedText`. */
   deletedLabel?: string | null;
   /** Tombstone: shows this text instead of the body and hides everything below it. */
@@ -47,6 +49,7 @@ export function CommentRow({
   createdAt,
   editedLabel,
   resolvedLabel,
+  note,
   deletedLabel,
   deletedText,
   quote,
@@ -80,6 +83,7 @@ export function CommentRow({
             deletedLabel={deletedLabel}
             resolvedLabel={resolvedLabel}
           />
+          {note}
           {deletedText ? (
             <p className="mt-1 text-sm text-muted-foreground italic">{deletedText}</p>
           ) : (

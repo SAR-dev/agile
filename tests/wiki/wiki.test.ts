@@ -20,6 +20,7 @@ import { discardDraft, getDraft, listDrafts, publish, publishDraft, saveDraft } 
 import {
   addPageComment,
   deletePageComment,
+  listClosedPageComments,
   listPageComments,
   resolvePageComment,
   togglePageCommentReaction,
@@ -657,7 +658,8 @@ describe("page comments", () => {
     const reply = await addPageComment(ownerCtx, workspace.id, space.key, page.id, { parentCommentId: second.id, bodyText: "r" });
     await expect(resolvePageComment(ownerCtx, workspace.id, space.key, page.id, reply.id, true)).rejects.toThrow(ValidationError);
     await resolvePageComment(memberCtx, workspace.id, space.key, page.id, second.id, true);
-    expect((await listPageComments(ownerCtx, workspace.id, space.key, page.id)).roots[0]?.resolved).toBe(true);
+    expect((await listPageComments(ownerCtx, workspace.id, space.key, page.id)).roots).toHaveLength(0);
+    expect((await listClosedPageComments(ownerCtx, workspace.id, space.key, page.id)).roots[0]?.resolved).toBe(true);
     await resolvePageComment(ownerCtx, workspace.id, space.key, page.id, second.id, false);
     expect((await listPageComments(ownerCtx, workspace.id, space.key, page.id)).roots[0]?.resolved).toBe(false);
   });

@@ -192,7 +192,23 @@ export type TemplateView = {
   createdAt: string;
 };
 
-export type PageCommentPage = { roots: PageCommentView[]; nextCursor: string | null };
+export type ClosedPageCommentPage = {
+  roots: PageCommentView[];
+  nextCursor: string | null;
+  /** Resolved `?comment=` target; `closed` or `pinned` is set when its thread is not in the default list. */
+  focus: { rootId: string; commentId: string; closed?: boolean; pinned?: boolean } | null;
+};
+
+/** `closedCount` covers the whole wiki page, not just the loaded threads. */
+export type PageCommentPage = ClosedPageCommentPage & {
+  /** The pinned summary thread, on the first page only; it is in neither list. */
+  pinned: PageCommentView | null;
+  closedCount: number;
+  /** Text anchors of the closed threads, so their markers stay in the page while the threads are folded. */
+  closedAnchors: ClosedPageCommentAnchor[];
+};
+
+export type ClosedPageCommentAnchor = { id: string; anchor: { from: number; to: number; quote: string }; resolved: true };
 
 export type PageCommentReaction = { emoji: string; count: number; reacted?: boolean };
 
@@ -206,6 +222,10 @@ export type PageCommentView = {
   bodyJson: Record<string, unknown>;
   anchor: { from: number; to: number; quote: string } | null;
   resolved: boolean;
+  resolvedAt: string | null;
+  resolvedBy: { id: string; name: string } | null;
+  pinnedAt: string | null;
+  pinnedBy: { id: string; name: string } | null;
   createdAt: string;
   editedAt: string | null;
   reactions: PageCommentReaction[];

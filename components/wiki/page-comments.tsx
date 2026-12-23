@@ -1,310 +1,29 @@
 "use client";
 
-import { CalendarClock, Check, EyeOff, Link2, ListTodo, Pencil, Trash2 } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import {
-  addPageCommentAction,
-  deletePageCommentAction,
-  listPageCommentsAction,
-  resolvePageCommentAction,
-  togglePageCommentReactionAction,
-  updatePageCommentAction,
-} from "@/app/actions/wiki-comments";
-import { CommentActions, type CommentMenuItem } from "@/components/comments/comment-actions";
+import { addPageCommentAction, listClosedPageCommentsAction, listPageCommentsAction } from "@/app/actions/wiki-comments";
+import { ClosedThreadsSummary } from "@/components/comments/closed-threads-summary";
 import { CommentEmpty } from "@/components/comments/comment-empty";
-import { ReactionChip, ReactionEmojiPicker } from "@/components/comments/comment-reactions";
-import { CommentReplyList } from "@/components/comments/comment-reply-list";
-import { CommentRow } from "@/components/comments/comment-row";
+import { PinnedComment } from "@/components/comments/pinned-comment";
+import { newestFirst, useClosedThreads } from "@/components/comments/use-closed-threads";
 import { useComposerShortcut } from "@/components/comments/use-composer-shortcut";
-import { CommentBody } from "@/components/issues/comment-body";
-import { DeleteConfirm } from "@/components/issues/comment-primitives";
 import type { MentionMember } from "@/components/issues/mention-popover";
-import { useMyDaySource } from "@/components/my-day/use-my-day-source";
-import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import { Button } from "@/components/ui/button";
-import { flattenReplies, hasDoc, sortRoots } from "@/components/wiki/comment-tree";
 import { WikiCommentComposer } from "@/components/wiki/page-comment-composer";
-import { commentDocFromText } from "@/lib/comments/rich-text";
+import { WikiPageCommentThread } from "@/components/wiki/page-comment-thread";
 import type { EditorJson } from "@/lib/editor/validate-content";
-import { DEFAULT_REACTION_EMOJIS } from "@/lib/projects/reaction-emojis";
-import type { PageCommentView } from "@/lib/wiki/types";
-
-type RowProps = {
-  comment: PageCommentView;
-  workspaceId: string;
-  spaceKey: string;
-  pageId: string;
-  currentUserId: string;
-  canManage: boolean;
-  members?: MentionMember[];
-  variant?: "root" | "reply";
-};
-
-/** One wiki comment, rendered through the shared kit. Root rows own the reply list and reply composer. */
-export function WikiPageCommentThread({ variant = "root", ...props }: RowProps) {
-  const { comment, workspaceId, spaceKey, pageId, currentUserId, canManage, members = [] } = props;
-  const router = useRouter();
-  const focusId = useSearchParams().get("comment");
-  const t = useTranslations("wikiPage");
-  const tw = useTranslations("wiki");
-  const ti = useTranslations("issues");
-  const terr = useTranslations("errors");
-  const tt = useTranslations("todos");
-  const { addToTodo, adding } = useAddToTodo(workspaceId);
-  const myDay = useMyDaySource(workspaceId, "page_comment", comment.id);
-  const tm = useTranslations("myDay");
-  const root = variant === "root";
-  const replies = React.useMemo(() => (root ? flattenReplies(comment) : []), [root, comment]);
-  const containsFocus = Boolean(focusId && replies.some((reply) => reply.id === focusId));
-  const [replyOpen, setReplyOpen] = React.useState(false);
-  const [editOpen, setEditOpen] = React.useState(false);
-  const [confirmOpen, setConfirmOpen] = React.useState(false);
-  const [showThread, setShowThread] = React.useState(containsFocus);
-  const [repliesExpanded, setRepliesExpanded] = React.useState(containsFocus);
-  const [busy, setBusy] = React.useState(false);
-  const own = comment.authorId === currentUserId;
-  const modifiable = own || canManage;
-  const resolved = root && comment.resolved;
-
-  // A permalink to this comment (or to a reply hidden in a collapsed thread) scrolls it into view.
-  React.useEffect(() => {
-    if (focusId === comment.id) document.getElementById(`comment-${comment.id}`)?.scrollIntoView({ block: "center" });
-  }, [focusId, comment.id]);
-
-  const run = async (action: () => Promise<{ ok: boolean; error?: { message: string } }>, message: string): Promise<boolean> => {
-    if (busy) return false;
-    setBusy(true);
-    try {
-      const result = await action();
-      if (!result.ok) {
-        toast.error(result.error?.message ?? terr("internal"));
-        return false;
-      }
-      toast.success(message);
-      router.refresh();
-      return true;
-    } catch {
-      toast.error(terr("unexpected"));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const submitReply = async (bodyText: string, bodyJson: EditorJson, attachmentIds: string[]): Promise<string | null> => {
-    const result = await addPageCommentAction({
-      workspaceId,
-      spaceKey,
-      pageId,
-      parentCommentId: comment.id,
-      bodyText,
-      bodyJson,
-      attachmentIds,
-    });
-    if (!result.ok) return result.error?.fields?.body ?? result.error?.message ?? terr("internal");
-    toast.success(t("replyAdded"));
-    setReplyOpen(false);
-    router.refresh();
-    return null;
-  };
-
-  const submitEdit = async (bodyText: string, bodyJson: EditorJson): Promise<string | null> => {
-    const result = await updatePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id, bodyText, bodyJson });
-    if (!result.ok) return result.error?.fields?.body ?? result.error?.message ?? terr("internal");
-    toast.success(ti("commentUpdated"));
-    setEditOpen(false);
-    router.refresh();
-    return null;
-  };
-
-  const copyLink = async () => {
-    try {
-      const url = `${window.location.origin}${window.location.pathname}?comment=${comment.id}#comment-${comment.id}`;
-      await navigator.clipboard.writeText(url);
-      toast.success(ti("commentLinkCopied"));
-    } catch {
-      toast.error(terr("unexpected"));
-    }
-  };
-
-  const react = async (emoji: string) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const result = await togglePageCommentReactionAction({ workspaceId, spaceKey, pageId, commentId: comment.id, emoji });
-      if (!result.ok) {
-        toast.error(result.error?.message ?? terr("internal"));
-        return;
-      }
-      router.refresh();
-    } catch {
-      toast.error(terr("unexpected"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const menu: CommentMenuItem[] = [];
-  if (own) menu.push({ id: "edit", label: ti("editComment"), icon: Pencil, onSelect: () => setEditOpen(true) });
-  menu.push({ id: "link", label: ti("copyCommentLink"), icon: Link2, onSelect: () => void copyLink() });
-  menu.push({
-    id: "todo",
-    label: tt("addToTodo"),
-    icon: ListTodo,
-    disabled: adding,
-    onSelect: () => void addToTodo("page_comment", comment.id),
-  });
-  menu.push({ id: "my-day", label: tm("addToMyDay"), icon: CalendarClock, disabled: myDay.busy, onSelect: () => void myDay.addToMyDay() });
-  menu.push({
-    id: "my-day-hidden",
-    label: tm("addToMyDayHidden"),
-    icon: EyeOff,
-    disabled: myDay.busy,
-    onSelect: () => void myDay.addToMyDay(true),
-  });
-  if (root && modifiable) {
-    menu.push({
-      id: "resolve",
-      label: comment.resolved ? tw("reopen") : tw("resolve"),
-      icon: Check,
-      disabled: busy,
-      onSelect: () =>
-        void run(
-          () => resolvePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id, resolved: !comment.resolved }),
-          comment.resolved ? t("threadReopened") : t("threadResolved"),
-        ),
-    });
-  }
-  if (modifiable) menu.push({ id: "delete", label: ti("deleteComment"), icon: Trash2, danger: true, onSelect: () => setConfirmOpen(true) });
-
-  const threadVisible = !resolved || showThread;
-  const visibleReplies = repliesExpanded ? replies : replies.slice(-2);
-  const editDoc = hasDoc(comment.bodyJson) ? comment.bodyJson : commentDocFromText(comment.bodyText);
-
-  return (
-    <>
-      <CommentRow
-        id={comment.id}
-        variant={variant}
-        author={{ id: comment.authorId, name: comment.author, avatarUrl: comment.authorAvatarUrl }}
-        createdAt={comment.createdAt}
-        editedLabel={comment.editedAt ? ti("editedMarker") : null}
-        resolvedLabel={resolved ? tw("resolved") : null}
-        quote={comment.anchor?.quote ?? null}
-        highlighted={focusId === comment.id}
-        muted={resolved}
-        extras={
-          <>
-            {comment.reactions.length > 0 ? (
-              <div className="mt-2 flex flex-wrap gap-1">
-                {comment.reactions.map((reaction) => (
-                  <ReactionChip key={reaction.emoji} reaction={reaction} disabled={busy} onReact={(emoji) => void react(emoji)} />
-                ))}
-              </div>
-            ) : null}
-            {resolved && replies.length > 0 ? (
-              <button
-                type="button"
-                aria-expanded={showThread}
-                className="mt-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                onClick={() => setShowThread(!showThread)}
-              >
-                {showThread ? t("hideThread") : t("showThread", { count: replies.length })}
-              </button>
-            ) : null}
-          </>
-        }
-        actions={
-          editOpen ? null : (
-            <CommentActions
-              onReply={root && threadVisible && !replyOpen ? () => setReplyOpen(true) : undefined}
-              react={<ReactionEmojiPicker emojis={DEFAULT_REACTION_EMOJIS} disabled={busy} onReact={(emoji) => void react(emoji)} />}
-              menu={menu}
-            />
-          )
-        }
-        composer={
-          root && threadVisible && replyOpen ? (
-            <WikiCommentComposer
-              compact
-              autoFocus
-              resetOnSubmit
-              canAttach
-              pageId={pageId}
-              workspaceId={workspaceId}
-              members={members}
-              placeholder={ti("writeReplyPlaceholder")}
-              ariaLabel={ti("writeReplyAria")}
-              submitLabel={ti("reply")}
-              onSubmit={submitReply}
-              onCancel={() => setReplyOpen(false)}
-            />
-          ) : null
-        }
-        replies={
-          root && threadVisible && replies.length > 0 ? (
-            <CommentReplyList
-              total={replies.length}
-              loaded={replies.length}
-              expanded={repliesExpanded}
-              hasOlder={false}
-              onToggle={() => setRepliesExpanded(!repliesExpanded)}
-            >
-              {visibleReplies.map((reply) => (
-                <WikiPageCommentThread
-                  key={reply.id}
-                  variant="reply"
-                  comment={{ ...reply, replies: [] }}
-                  workspaceId={workspaceId}
-                  spaceKey={spaceKey}
-                  pageId={pageId}
-                  currentUserId={currentUserId}
-                  canManage={canManage}
-                  members={members}
-                />
-              ))}
-            </CommentReplyList>
-          ) : null
-        }
-      >
-        {editOpen ? (
-          <WikiCommentComposer
-            compact
-            autoFocus
-            pageId={pageId}
-            workspaceId={workspaceId}
-            members={members}
-            initialDoc={editDoc}
-            placeholder={ti("leaveComment")}
-            ariaLabel={ti("editComment")}
-            submitLabel={ti("save")}
-            onSubmit={submitEdit}
-            onCancel={() => setEditOpen(false)}
-          />
-        ) : (
-          <CommentBody doc={comment.bodyJson} text={comment.bodyText} />
-        )}
-      </CommentRow>
-      <DeleteConfirm
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        busy={busy}
-        onConfirm={() =>
-          void run(() => deletePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id }), t("commentDeleted")).then(() =>
-            setConfirmOpen(false),
-          )
-        }
-      />
-    </>
-  );
-}
+import type { PageCommentPage, PageCommentView } from "@/lib/wiki/types";
 
 export function WikiPageCommentsSection({
   comments,
   nextCursor,
+  closedCount = 0,
+  focus = null,
+  pinned = null,
+  reveal = null,
   workspaceId,
   spaceKey,
   pageId,
@@ -315,6 +34,14 @@ export function WikiPageCommentsSection({
   comments: PageCommentView[];
   /** Cursor for the earlier root comments, when the first page was not the last. */
   nextCursor?: string | null;
+  /** Closed root threads on the whole page. */
+  closedCount?: number;
+  /** Resolved `?comment=` target; a closed one opens the disclosure. */
+  focus?: PageCommentPage["focus"];
+  /** The pinned summary thread, which is not in `comments`. */
+  pinned?: PageCommentView | null;
+  /** Set by an inline marker whose thread is closed; a new object asks again. */
+  reveal?: { id: string } | null;
   workspaceId: string;
   spaceKey: string;
   pageId: string;
@@ -327,12 +54,127 @@ export function WikiPageCommentsSection({
   const ti = useTranslations("issues");
   const terr = useTranslations("errors");
   // Roots newest-first, like issue comments; replies stay oldest-first inside each thread.
-  const [roots, setRoots] = React.useState(() => sortRoots(comments));
+  const [loaded, setRoots] = React.useState(() => newestFirst(comments));
   const [cursor, setCursor] = React.useState(nextCursor ?? null);
   const [loadingOlder, setLoadingOlder] = React.useState(false);
   useComposerShortcut("#comments");
-  React.useEffect(() => setRoots(sortRoots(comments)), [comments]);
-  React.useEffect(() => setCursor(nextCursor ?? null), [nextCursor]);
+  // A refresh goes back to the first page, so the cursor has to go back with it.
+  React.useEffect(() => {
+    setRoots(newestFirst(comments));
+    setCursor(nextCursor ?? null);
+  }, [comments, nextCursor]);
+
+  // A refresh reads only the first page of open threads, so an old thread that
+  // was just reopened or unpinned is fetched by id to stay on screen.
+  const [keptIds, setKeptIds] = React.useState<ReadonlySet<string>>(new Set());
+  const [kept, setKept] = React.useState<PageCommentView[]>([]);
+  React.useEffect(() => {
+    let stale = false;
+    const missing = [...keptIds].filter((id) => !comments.some((comment) => comment.id === id));
+    void Promise.all(
+      missing.map(async (commentId) => {
+        const result = await listPageCommentsAction({ workspaceId, spaceKey, pageId, commentId });
+        return result.ok ? result.data.roots.find((comment) => comment.id === commentId) : undefined;
+      }),
+    )
+      .then((found) => {
+        if (!stale) setKept(found.filter((comment) => comment !== undefined));
+      })
+      .catch(() => {
+        if (!stale) toast.error(terr("unexpected"));
+      });
+    return () => {
+      stale = true;
+    };
+  }, [comments, keptIds, workspaceId, spaceKey, pageId, terr]);
+  const pinnedId = pinned?.id;
+  const roots = React.useMemo(() => {
+    const seen = new Set(loaded.map((comment) => comment.id));
+    // The pinned thread renders once, at the top, even if an older page still holds it.
+    return newestFirst([...loaded, ...kept.filter((comment) => !seen.has(comment.id))].filter((comment) => comment.id !== pinnedId));
+  }, [loaded, kept, pinnedId]);
+
+  const closed = useClosedThreads<PageCommentView>({
+    fetchPage: ({ cursor: from, commentId }) =>
+      listClosedPageCommentsAction({
+        workspaceId,
+        spaceKey,
+        pageId,
+        ...(from ? { cursor: from } : {}),
+        ...(commentId ? { commentId } : {}),
+      }),
+    // `router.refresh()` hands down a new `comments` array.
+    revision: comments,
+    unexpectedMessage: terr("unexpected"),
+  });
+  const revealClosed = closed.reveal;
+  const closedFocusId = focus?.closed ? focus.commentId : null;
+  React.useEffect(() => {
+    if (closedFocusId) revealClosed(closedFocusId);
+  }, [closedFocusId, revealClosed]);
+
+  /** The thread a marker asked for, until it is on screen. */
+  const wantedRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!reveal) return;
+    wantedRef.current = reveal.id;
+    revealClosed(reveal.id);
+  }, [reveal, revealClosed]);
+
+  const toggleRef = React.useRef<HTMLButtonElement>(null);
+  /** Where keyboard focus goes once a thread has moved between the two lists. */
+  const pendingFocusRef = React.useRef<{ to: "summary" } | { to: "thread"; id: string; pinned?: boolean } | null>(null);
+  React.useEffect(() => {
+    const wanted = wantedRef.current;
+    if (wanted && closed.open && closed.roots.some((comment) => comment.id === wanted)) {
+      const element = document.getElementById(`comment-${wanted}`);
+      if (element) {
+        wantedRef.current = null;
+        element.scrollIntoView({ block: "center" });
+        element.tabIndex = -1;
+        element.focus({ preventScroll: true });
+      }
+    }
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    // Wait until the thread is where it is going, or focus lands on the copy about to unmount.
+    if (pending.to === "thread" && !(pending.pinned ? pinnedId === pending.id : roots.some((comment) => comment.id === pending.id))) return;
+    const element = pending.to === "summary" ? toggleRef.current : document.getElementById(`comment-${pending.id}`);
+    if (!element) return;
+    if (pending.to === "thread") element.tabIndex = -1;
+    element.focus();
+    pendingFocusRef.current = null;
+  });
+
+  const resolvedChanged = (comment: PageCommentView, resolved: boolean) => {
+    if (resolved) {
+      setKeptIds((current) => new Set([...current].filter((id) => id !== comment.id)));
+      setKept((current) => current.filter((item) => item.id !== comment.id));
+      pendingFocusRef.current = { to: "summary" };
+    } else {
+      closed.remove(comment.id);
+      setKeptIds((current) => new Set(current).add(comment.id));
+      pendingFocusRef.current = { to: "thread", id: comment.id };
+    }
+  };
+
+  /** Show a thread that is leaving the pinned block, even when page one does not hold it. */
+  const keep = (thread: PageCommentView) => {
+    setKeptIds((current) => new Set(current).add(thread.id));
+    setKept((current) => [...current.filter((item) => item.id !== thread.id), { ...thread, pinnedAt: null, pinnedBy: null }]);
+  };
+
+  const pinnedChanged = (comment: PageCommentView, isPinned: boolean) => {
+    if (isPinned) {
+      setKeptIds((current) => new Set([...current].filter((id) => id !== comment.id)));
+      setKept((current) => current.filter((item) => item.id !== comment.id));
+      // There is one pin: the thread that held it goes back into the list.
+      if (pinned && pinned.id !== comment.id) keep(pinned);
+    } else {
+      keep(comment);
+    }
+    pendingFocusRef.current = { to: "thread", id: comment.id, pinned: isPinned };
+  };
 
   const loadOlder = async () => {
     if (!cursor || loadingOlder) return;
@@ -345,7 +187,7 @@ export function WikiPageCommentsSection({
       }
       setRoots((current) => {
         const seen = new Set(current.map((comment) => comment.id));
-        return sortRoots([...current, ...result.data.roots.filter((comment) => !seen.has(comment.id))]);
+        return newestFirst([...current, ...result.data.roots.filter((comment) => !seen.has(comment.id))]);
       });
       setCursor(result.data.nextCursor);
     } catch {
@@ -363,11 +205,28 @@ export function WikiPageCommentsSection({
     return null;
   };
 
+  const renderThread = (comment: PageCommentView) => (
+    <WikiPageCommentThread
+      key={comment.id}
+      comment={comment}
+      workspaceId={workspaceId}
+      spaceKey={spaceKey}
+      pageId={pageId}
+      currentUserId={currentUserId}
+      canManage={canManage}
+      members={members}
+      onResolvedChange={resolvedChanged}
+      onPinnedChange={pinnedChanged}
+    />
+  );
+
+  const shown = roots.length + (pinned ? 1 : 0);
+
   return (
     <section id="comments" className="flex flex-col gap-3">
       <h2 className="flex items-baseline gap-2 text-base font-semibold">
         {ti("comments")}
-        {roots.length > 0 ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{roots.length}</span> : null}
+        {shown > 0 ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{shown}</span> : null}
       </h2>
       <WikiCommentComposer
         resetOnSubmit
@@ -380,23 +239,13 @@ export function WikiPageCommentsSection({
         submitLabel={ti("comment")}
         onSubmit={post}
       />
-      {roots.length === 0 ? <CommentEmpty title={t("noComments")} /> : null}
-      {roots.length > 0 ? (
-        <div className="flex flex-col">
-          {roots.map((comment) => (
-            <WikiPageCommentThread
-              key={comment.id}
-              comment={comment}
-              workspaceId={workspaceId}
-              spaceKey={spaceKey}
-              pageId={pageId}
-              currentUserId={currentUserId}
-              canManage={canManage}
-              members={members}
-            />
-          ))}
-        </div>
+      {shown === 0 && closedCount === 0 ? <CommentEmpty title={t("noComments")} /> : null}
+      {pinned?.pinnedAt ? (
+        <PinnedComment name={pinned.pinnedBy?.name} pinnedAt={pinned.pinnedAt}>
+          {renderThread(pinned)}
+        </PinnedComment>
       ) : null}
+      {roots.length > 0 ? <div className="flex flex-col">{roots.map(renderThread)}</div> : null}
       {cursor ? (
         <div>
           <Button
@@ -411,6 +260,17 @@ export function WikiPageCommentsSection({
           </Button>
         </div>
       ) : null}
+      <ClosedThreadsSummary
+        count={closedCount}
+        open={closed.open}
+        onToggle={closed.toggle}
+        loading={closed.loading}
+        hasMore={closed.hasMore}
+        onLoadMore={closed.loadMore}
+        toggleRef={toggleRef}
+      >
+        {closed.roots.filter((comment) => comment.id !== pinnedId).map(renderThread)}
+      </ClosedThreadsSummary>
     </section>
   );
 }

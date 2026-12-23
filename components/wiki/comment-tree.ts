@@ -9,6 +9,3 @@ export function flattenReplies(comment: PageCommentView): PageCommentView[] {
 export function hasDoc(doc: Record<string, unknown> | null | undefined): doc is EditorJson {
   return Boolean(doc && doc.type === "doc" && Array.isArray(doc.content) && doc.content.length > 0);
 }
-
-/** Roots newest-first, like issue comments; replies stay oldest-first inside each thread. */
-export const sortRoots = (list: PageCommentView[]) => [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));

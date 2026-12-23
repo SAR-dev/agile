@@ -121,3 +121,10 @@ test("the My day section says what it does, down to the daily report", async ({ 
   await expect(section.getByRole("heading", { level: 2 })).toContainText("get your daily report");
   await expect(section.getByRole("listitem")).toContainText(["Add your tasks", "Press Start", "Get your report"]);
 });
+
+test("the discussions section says how to keep the decision findable", async ({ page }) => {
+  await page.goto("/");
+  const section = page.locator("#discussions");
+  await expect(section.getByRole("heading", { level: 2 })).toHaveText("Find the decision without rereading the thread");
+  await expect(section.getByRole("listitem")).toContainText(["Pin the summary", "Close finished threads", "Bring them back anytime"]);
+});

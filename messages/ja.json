@@ -678,6 +678,7 @@
     },
     "commentInvalidFormat": "このコメントには対応していない書式が含まれています。",
     "commentTooLong": "コメントは最大{max}文字です。",
+    "commentClosedCannotPin": "固定する前にスレッドを再開してください。",
     "virusDetected": "ウイルスが検出されました（{name}）。アップロードを拒否しました。",
     "virusScanUnavailable": "ウイルススキャナに接続できません — アップロードを拒否しました。後でもう一度お試しください。",
     "wikiLabelLimit": "ページに付けられるラベルは最大{max}個です",
@@ -2203,6 +2204,11 @@
     "activityAddedNamedLabel": "ラベル「{name}」を追加しました",
     "activityRemovedNamedLabel": "ラベル「{name}」を削除しました",
     "activityCommented": "コメントしました",
+    "activityCommentResolved": "コメントスレッドを閉じました",
+    "activityCommentReopened": "コメントスレッドを再開しました",
+    "activityCommentPinned": "コメントをまとめとして固定しました",
+    "activityCommentUnpinned": "まとめコメントの固定を解除しました",
+    "activityDeletedComment": "削除されたコメント",
     "activityDeleted": "この課題を削除しました",
     "activityRestored": "この課題を復元しました",
     "activityViaRule": "（{name} 経由）",
@@ -2347,7 +2353,23 @@
     "timeSpentSummary": "記録合計 {time} · {count}件",
     "viewProfile": "プロフィールを見る",
     "addChildIssue": "子課題を追加",
-    "addAttachment": "添付ファイルを追加"
+    "addAttachment": "添付ファイルを追加",
+    "closeThread": "スレッドを閉じる",
+    "reopenThread": "スレッドを再開",
+    "closedBy": "{name}さんが閉じました",
+    "closedByUnknown": "クローズ済み",
+    "closedThreadsCount": "閉じたスレッド {count}件",
+    "loadingClosedThreads": "閉じたスレッドを読み込み中…",
+    "showOlderClosedThreads": "以前の閉じたスレッドを表示",
+    "pinComment": "まとめとして固定",
+    "unpinComment": "固定を解除",
+    "pinnedLabel": "固定",
+    "pinnedBy": "{name}さんが固定しました",
+    "pinnedByUnknown": "削除されたユーザーが固定しました",
+    "threadPinned": "まとめとして固定しました",
+    "threadUnpinned": "固定を解除しました",
+    "threadClosed": "スレッドを閉じました",
+    "threadReopened": "スレッドを再開しました"
   },
   "workspaces": {
     "pickerMetaAdmin": "システム管理者: 参加中のワークスペース",
@@ -3231,10 +3253,6 @@
     "publishing": "公開中…",
     "discardTitle": "この下書きを破棄しますか？",
     "discardDescription": "未公開の編集は削除されます。公開済みのページは変わりません。",
-    "showThread": "スレッドを表示（{count}）",
-    "hideThread": "スレッドを隠す",
-    "threadReopened": "スレッドを再開しました",
-    "threadResolved": "スレッドを解決しました",
     "commentDeleted": "コメントを削除しました",
     "deleteCommentTitle": "このコメントを削除しますか？",
     "deleteCommentBody": "この操作は元に戻せません。",
@@ -3949,7 +3967,9 @@
       "setupStep1": "プロジェクトを作成",
       "setupStep2": "メンバーを招待",
       "setupStep3": "スプリントを計画",
-      "setupStep4": "リポジトリを接続"
+      "setupStep4": "リポジトリを接続",
+      "pinnedCommentSample": "固定されたまとめのサンプル",
+      "closedThreadSample": "閉じたスレッドのサンプル"
     }
   },
   "emails": {
@@ -5398,6 +5418,22 @@
           }
         }
       },
+      "discussions": {
+        "title": "スレッドを読み返さずに、決定事項がわかる",
+        "description": "課題のコメントと Wiki ページで使えます。",
+        "before": "これがないと：合意した内容を探して、返信をすべて読むことになります。",
+        "cards": {
+          "one": {
+            "title": "まとめを固定する"
+          },
+          "two": {
+            "title": "終わったスレッドを閉じる"
+          },
+          "three": {
+            "title": "いつでも再表示できる"
+          }
+        }
+      },
       "automation": {
         "title": "課題の更新は自動で",
         "description": "用意されたレシピから始めるか、独自のルールを作れます。",
@@ -5438,7 +5474,11 @@
         "report": "日報",
         "hidden": "非表示の項目は公開されません",
         "opened": "プルリクエストを作成",
-        "merged": "プルリクエストをマージ"
+        "merged": "プルリクエストをマージ",
+        "decision": "決定：ドロップ時に順序を保存します。",
+        "openQuestion": "閲覧者もドラッグできるべきですか？",
+        "finishedOne": "ドロップ位置の表示を修正しました。",
+        "finishedTwo": "スマートフォンで確認しました。"
       }
     }
   },

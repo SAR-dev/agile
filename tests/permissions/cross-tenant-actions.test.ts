@@ -135,6 +135,11 @@ describe("K8: comment actions reject foreign ids", () => {
     await denied("updateComment", () =>
       comments.updateCommentAction({ workspaceId: A(), key: "BBB-1", commentId: s.commentB.id, body: "Hacked", bodyJson: {} }),
     );
+    await denied("resolveComment", () =>
+      comments.resolveCommentAction({ workspaceId: A(), key: "BBB-1", commentId: s.commentB.id, resolved: true }),
+    );
+    await denied("pinComment", () => comments.pinCommentAction({ workspaceId: A(), key: "BBB-1", commentId: s.commentB.id, pinned: true }));
+    await denied("listClosedComments", () => comments.listClosedCommentsPageAction({ workspaceId: A(), key: "BBB-1" }));
     await denied("deleteComment", () => comments.deleteCommentAction({ workspaceId: A(), key: "BBB-1", commentId: s.commentB.id }));
     await denied("toggleReaction", () =>
       comments.toggleReactionAction({ workspaceId: A(), key: "BBB-1", commentId: s.commentB.id, emoji: "thumbsup" }),
@@ -228,6 +233,7 @@ describe("K8: wiki actions reject foreign ids", () => {
     await denied("listTemplates", () => wiki.listTemplatesAction({ workspaceId: B() }));
     await denied("createTemplate", () => wiki.createTemplateAction({ workspaceId: B(), name: "Hacked" }));
     await denied("listPageComments", () => wiki.listPageCommentsAction(scope));
+    await denied("listClosedPageComments", () => wiki.listClosedPageCommentsAction(scope));
     await denied("addPageComment", () =>
       wiki.addPageCommentAction({ ...scope, bodyText: "Hacked", bodyJson: {}, parentCommentId: null, attachmentIds: [] }),
     );
@@ -236,6 +242,7 @@ describe("K8: wiki actions reject foreign ids", () => {
     );
     await denied("deletePageComment", () => wiki.deletePageCommentAction({ ...scope, commentId: s.pageCommentB.id }));
     await denied("resolvePageComment", () => wiki.resolvePageCommentAction({ ...scope, commentId: s.pageCommentB.id, resolved: true }));
+    await denied("pinPageComment", () => wiki.pinPageCommentAction({ ...scope, commentId: s.pageCommentB.id, pinned: true }));
   });
 });
 

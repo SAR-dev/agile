@@ -4,13 +4,15 @@ import type { ActionResult } from "@/lib/action-result";
 import {
   addPageComment,
   deletePageComment,
+  listClosedPageComments,
   listPageComments,
+  pinPageComment,
   resolvePageComment,
   togglePageCommentReaction,
   updatePageComment,
 } from "@/lib/wiki/page-comments";
 import * as schemas from "@/lib/wiki/schemas";
-import type { PageCommentPage, PageCommentView } from "@/lib/wiki/types";
+import type { ClosedPageCommentPage, PageCommentPage, PageCommentView } from "@/lib/wiki/types";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 /* -------------------------------- page comments ------------------------------- */
@@ -19,7 +21,15 @@ export async function listPageCommentsAction(input: unknown): Promise<ActionResu
   return runAction(async () => {
     const data = schemas.listPageCommentsSchema.parse(input);
     const ctx = await requireCtx();
-    return listPageComments(ctx, data.workspaceId, data.spaceKey, data.pageId, { cursor: data.cursor });
+    return listPageComments(ctx, data.workspaceId, data.spaceKey, data.pageId, { cursor: data.cursor, commentId: data.commentId });
+  });
+}
+
+export async function listClosedPageCommentsAction(input: unknown): Promise<ActionResult<ClosedPageCommentPage>> {
+  return runAction(async () => {
+    const data = schemas.listPageCommentsSchema.parse(input);
+    const ctx = await requireCtx();
+    return listClosedPageComments(ctx, data.workspaceId, data.spaceKey, data.pageId, { cursor: data.cursor, commentId: data.commentId });
   });
 }
 
@@ -57,6 +67,16 @@ export async function resolvePageCommentAction(input: unknown): Promise<ActionRe
     const data = schemas.resolvePageCommentSchema.parse(input);
     const ctx = await requireCtx();
     await resolvePageComment(ctx, data.workspaceId, data.spaceKey, data.pageId, data.commentId, data.resolved);
+    refreshWorkspacePages();
+    return null;
+  });
+}
+
+export async function pinPageCommentAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = schemas.pinPageCommentSchema.parse(input);
+    const ctx = await requireCtx();
+    await pinPageComment(ctx, data.workspaceId, data.spaceKey, data.pageId, data.commentId, data.pinned);
     refreshWorkspacePages();
     return null;
   });

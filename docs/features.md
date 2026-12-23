@@ -23,6 +23,7 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 - **Custom statuses and issue types** (workspace-managed).
 - **Custom fields** per project (text, number, select, user, date, checkbox).
 - **Comments and reactions** with threaded replies, mentions, and rich text.
+- **Tidy discussions**: close and reopen finished threads, and pin one thread per issue as the summary.
 - **Checklists** and **worklogs**.
 - **Attachments** on issues, comments, pages, and meetings (permission-checked, S3-compatible storage).
 - **Issue links** (blocks/relates/duplicates) and dev links (PRs/branches from supported Git providers).
@@ -54,6 +55,7 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 - **Version history** with restore.
 - **Templates** (built-in and custom per space).
 - **Page links, backlinks, issue refs, labels, comments, reactions, attachments**.
+- **Closed and pinned comment threads** on pages, the same as on issues.
 - **Page-level permissions** (optional) on top of space access.
 - **Print view** and page view counters.
 - **Verification/review tools** (page owners, review due dates, stale-content views).

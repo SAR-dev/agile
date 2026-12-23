@@ -1,13 +1,16 @@
 "use server";
 
-import { create, remove, toggleReaction, update } from "@/lib/comments/mutations";
-import { listForIssuePage, listRepliesPage } from "@/lib/comments/read-model";
+import { create, pin, remove, resolve, toggleReaction, update } from "@/lib/comments/mutations";
+import { listClosedForIssuePage, listForIssuePage, listRepliesPage } from "@/lib/comments/read-model";
 import {
   createCommentSchema,
   deleteCommentSchema,
+  listClosedCommentsPageSchema,
   listCommentsPageSchema,
   listRepliesPageSchema,
+  pinCommentSchema,
   reactionSchema,
+  resolveCommentSchema,
   updateCommentSchema,
 } from "@/lib/comments/schemas";
 import { commentDataFrom } from "@/lib/comments/to-data";
@@ -43,6 +46,22 @@ export const deleteCommentAction = defineAction({
   run: (ctx, data) => remove(ctx, data.workspaceId, data.key, data.commentId),
 });
 
+export const resolveCommentAction = defineAction({
+  name: "comments.resolve",
+  schema: resolveCommentSchema,
+  workspaceId: (data) => data.workspaceId,
+  authorize: (ctx, data) => assertCan(ctx, "issue:comment", { workspaceId: data.workspaceId }),
+  run: (ctx, data) => resolve(ctx, data.workspaceId, data.key, data.commentId, data.resolved),
+});
+
+export const pinCommentAction = defineAction({
+  name: "comments.pin",
+  schema: pinCommentSchema,
+  workspaceId: (data) => data.workspaceId,
+  authorize: (ctx, data) => assertCan(ctx, "issue:edit", { workspaceId: data.workspaceId }),
+  run: (ctx, data) => pin(ctx, data.workspaceId, data.key, data.commentId, data.pinned),
+});
+
 export const toggleReactionAction = defineAction({
   name: "comments.reaction",
   schema: reactionSchema,
@@ -58,6 +77,24 @@ export const listCommentsPageAction = defineAction({
   authorize: (ctx, data) => assertCan(ctx, "issue:view", { workspaceId: data.workspaceId }),
   run: async (ctx, data) => {
     const page = await listForIssuePage(ctx, data.workspaceId, data.key, { cursor: data.cursor });
+    return {
+      roots: page.roots.map((node) => commentDataFrom(node, ctx.userId)),
+      nextCursor: page.nextCursor,
+      hasMore: page.hasMore,
+      focus: page.focus,
+      closedCount: page.closedCount,
+      pinned: page.pinned ? commentDataFrom(page.pinned, ctx.userId) : null,
+    };
+  },
+});
+
+export const listClosedCommentsPageAction = defineAction({
+  name: "comments.listClosed",
+  schema: listClosedCommentsPageSchema,
+  workspaceId: (data) => data.workspaceId,
+  authorize: (ctx, data) => assertCan(ctx, "issue:view", { workspaceId: data.workspaceId }),
+  run: async (ctx, data) => {
+    const page = await listClosedForIssuePage(ctx, data.workspaceId, data.key, { cursor: data.cursor, commentId: data.commentId });
     return {
       roots: page.roots.map((node) => commentDataFrom(node, ctx.userId)),
       nextCursor: page.nextCursor,

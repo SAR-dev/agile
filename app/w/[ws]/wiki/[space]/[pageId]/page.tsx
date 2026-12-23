@@ -23,8 +23,16 @@ import * as workspaceService from "@/lib/workspaces/service";
 
 export const instant = false;
 
-export default async function WikiPageView({ params }: { params: Promise<{ ws: string; space: string; pageId: string }> }) {
+export default async function WikiPageView({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ ws: string; space: string; pageId: string }>;
+  searchParams: Promise<{ comment?: string | string[] }>;
+}) {
   const { ws, space: spaceParam, pageId } = await params;
+  const { comment } = await searchParams;
+  const commentId = typeof comment === "string" ? comment : undefined;
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
@@ -33,7 +41,14 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
     getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
     listForPage(ctx, pageId).catch(() => [] as AttachmentView[]),
-    listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => ({ roots: [] as PageCommentView[], nextCursor: null })),
+    listPageComments(ctx, workspace.id, spaceParam, pageId, { commentId }).catch(() => ({
+      roots: [] as PageCommentView[],
+      nextCursor: null,
+      closedCount: 0,
+      closedAnchors: [],
+      pinned: null,
+      focus: null,
+    })),
     workspaceService.listMembers(ctx, ws).catch(() => []),
   ]);
   const [nav, tc, t, locale, watch, linkTargets, backlinks, labels, starred, childPages, spaceLabels, uploadLimits] = await Promise.all([
@@ -116,6 +131,10 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         commentMaxFiles={uploadLimits.maxFiles}
         comments={comments.roots}
         commentsNextCursor={comments.nextCursor}
+        commentsClosedCount={comments.closedCount}
+        commentsClosedAnchors={comments.closedAnchors}
+        commentsFocus={comments.focus}
+        commentsPinned={comments.pinned}
         currentUserId={ctx.userId}
       />
     </>

@@ -21,6 +21,11 @@ export function IssueDiscussionTabs({
   maxFiles,
   nextCursor,
   focus,
+  closedCount,
+  canCloseOwn,
+  canCloseOthers,
+  pinned,
+  canPin,
   events,
   hasMoreEvents,
   loadOlderEvents,
@@ -37,6 +42,12 @@ export function IssueDiscussionTabs({
   maxFiles?: number;
   nextCursor?: string | null;
   focus?: CommentFocus | null;
+  closedCount?: number;
+  canCloseOwn?: boolean;
+  canCloseOthers?: boolean;
+  /** The pinned summary thread, which is not in `comments`. */
+  pinned?: CommentData | null;
+  canPin?: boolean;
   events: ActivityEvent[];
   /** Older history exists past `events`. */
   hasMoreEvents?: boolean;
@@ -69,6 +80,11 @@ export function IssueDiscussionTabs({
           maxFiles={maxFiles}
           nextCursor={nextCursor}
           focus={focus}
+          closedCount={closedCount}
+          canCloseOwn={canCloseOwn}
+          canCloseOthers={canCloseOthers}
+          pinned={pinned}
+          canPin={canPin}
         />
       </TabsContent>
       <TabsContent value="activity" className="pt-3">

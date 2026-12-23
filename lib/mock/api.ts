@@ -1,3 +1,4 @@
+import { commentReads } from "@/lib/mock/comment-pages";
 import {
   ADMIN_ACTIVITY,
   ADMIN_AUDIT,
@@ -9,7 +10,6 @@ import {
   SESSIONS,
   STORAGE_FILES,
 } from "@/lib/mock/data/admin";
-import { COMMENTS, type CommentFixture } from "@/lib/mock/data/comments";
 import { ISSUE_CHECKLISTS, ISSUE_DEV_LINKS, ISSUE_WATCHERS, ISSUES } from "@/lib/mock/data/issues";
 import { NOTIFICATIONS } from "@/lib/mock/data/notifications";
 import { CURRENT_USER, PEOPLE } from "@/lib/mock/data/people";
@@ -47,9 +47,6 @@ import type {
   AutomationRun,
   Baseline,
   ChecklistItem,
-  Comment,
-  CommentPage,
-  CommentRepliesPage,
   Component,
   DevLink,
   IntegrationEndpoint,
@@ -87,7 +84,18 @@ import type {
 // Formatting and key parsing live with the real code (`lib/format/date`, `lib/utils`);
 // the demo re-exports them so fixtures and screens share one implementation.
 export { formatDate, formatDateTime } from "@/lib/format/date";
-export type { Comment, CommentPage, CommentRepliesPage, Issue, Person, Project, Space, WikiPage, Workspace } from "@/lib/mock/types";
+export type {
+  ClosedCommentPage,
+  Comment,
+  CommentPage,
+  CommentRepliesPage,
+  Issue,
+  Person,
+  Project,
+  Space,
+  WikiPage,
+  Workspace,
+} from "@/lib/mock/types";
 export { parseIssueKey } from "@/lib/utils";
 
 import { highlightTerms, snippetPartsOf } from "@/lib/search/snippet";
@@ -112,58 +120,7 @@ function spaceKey(key: string): string {
   return SPACE_ALIASES[upper] ?? upper;
 }
 
-// Comment pages mirror the real keyset cursor (opaque base64url `{at,id}`) and
-// the 20 roots / 20 replies / latest-2 preview window of lib/comments/read-model.ts.
-const COMMENTS_PAGE_SIZE = 20;
-const REPLIES_PAGE_SIZE = 20;
-const REPLIES_PREVIEW = 2;
-
-type MockCursor = { at: string; id: string };
-
-function encodeCommentCursor(cursor: MockCursor): string {
-  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
-}
-
-function decodeCommentCursor(raw: string | null | undefined): MockCursor | null {
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Record<string, unknown>;
-    return typeof parsed.at === "string" && typeof parsed.id === "string" ? { at: parsed.at, id: parsed.id } : null;
-  } catch {
-    return null;
-  }
-}
-
-function tuple(comment: Comment): string {
-  return `${comment.createdAt}|${comment.id}`;
-}
-
-function olderThan<T extends Comment>(items: T[], cursor: MockCursor | null): T[] {
-  const bound = cursor ? `${cursor.at}|${cursor.id}` : null;
-  return bound ? items.filter((item) => tuple(item) < bound) : items;
-}
-
-function descending(a: Comment, b: Comment): number {
-  return b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
-}
-
-/** One root with its latest-2 preview, plus an optional deep-linked reply. */
-function pageRoot(fixture: CommentFixture, focusReply?: Comment): Comment {
-  const { workspaceId: _ws, issueId: _issue, ...comment } = fixture;
-  const ordered = [...fixture.replies].sort((a, b) => -descending(a, b));
-  const previews = ordered.slice(-REPLIES_PREVIEW);
-  const loaded =
-    focusReply && !previews.some((reply) => reply.id === focusReply.id)
-      ? [focusReply, ...previews].sort((a, b) => -descending(a, b))
-      : previews;
-  const oldest = previews[0];
-  return {
-    ...comment,
-    replies: loaded,
-    replyCount: ordered.length,
-    repliesNextCursor: ordered.length > previews.length && oldest ? encodeCommentCursor({ at: oldest.createdAt, id: oldest.id }) : null,
-  };
-}
+const issueFor = (workspaceId: string, key: string): Promise<Issue | undefined> => mockApi.issue(workspaceId, key);
 
 export const mockApi = {
   currentUser: async (): Promise<Person> => CURRENT_USER,
@@ -343,66 +300,8 @@ export const mockApi = {
     return issue ? (ISSUE_WATCHERS[issue.id] ?? []) : [];
   },
 
-  /** Newest-first page of comment roots with a keyset cursor (mirrors `listCommentsPageAction`). */
-  comments: async (
-    workspaceId: string,
-    issueKey: string,
-    opts: { cursor?: string | null; commentId?: string | null } = {},
-  ): Promise<CommentPage | undefined> => {
-    const issue = await mockApi.issue(workspaceId, issueKey);
-    if (!issue) return undefined;
-    const fixtures = COMMENTS.filter((item) => item.workspaceId === workspaceId && item.issueId === issue.id).sort(descending);
-    const cursor = decodeCommentCursor(opts.cursor);
-    const rows = olderThan(fixtures, cursor);
-    const fetched = rows.slice(0, COMMENTS_PAGE_SIZE + 1);
-    const hasMore = fetched.length > COMMENTS_PAGE_SIZE;
-    const roots = fetched.slice(0, COMMENTS_PAGE_SIZE);
-
-    let focus: CommentPage["focus"] = null;
-    let focusReply: Comment | undefined;
-    if (opts.commentId) {
-      const holder = fixtures.find((item) => item.id === opts.commentId || item.replies.some((reply) => reply.id === opts.commentId));
-      if (holder) {
-        const reply = holder.replies.find((item) => item.id === opts.commentId);
-        focus = { rootId: holder.id, commentId: opts.commentId };
-        focusReply = reply;
-        if (!roots.some((item) => item.id === holder.id)) {
-          roots.push(holder);
-          roots.sort(descending);
-        }
-      }
-    }
-    const pages = roots.map((item) => pageRoot(item, item.id === focus?.rootId ? focusReply : undefined));
-    const last = roots.at(-1);
-    return {
-      roots: pages,
-      nextCursor: hasMore && last ? encodeCommentCursor({ at: last.createdAt, id: last.id }) : null,
-      hasMore,
-      focus,
-    };
-  },
-
-  /** Older chunk of one root's replies, ascending (mirrors `listRepliesPageAction`). */
-  commentReplies: async (
-    workspaceId: string,
-    issueKey: string,
-    rootId: string,
-    opts: { cursor?: string | null } = {},
-  ): Promise<CommentRepliesPage | undefined> => {
-    const issue = await mockApi.issue(workspaceId, issueKey);
-    const fixture = issue && COMMENTS.find((item) => item.workspaceId === workspaceId && item.issueId === issue.id && item.id === rootId);
-    if (!fixture) return undefined;
-    const rows = [...fixture.replies].sort(descending);
-    const fetched = olderThan(rows, decodeCommentCursor(opts.cursor)).slice(0, REPLIES_PAGE_SIZE + 1);
-    const hasMore = fetched.length > REPLIES_PAGE_SIZE;
-    const chunk = fetched.slice(0, REPLIES_PAGE_SIZE).reverse();
-    const oldest = chunk[0];
-    return {
-      replies: chunk,
-      nextCursor: hasMore && oldest ? encodeCommentCursor({ at: oldest.createdAt, id: oldest.id }) : null,
-      hasMore,
-    };
-  },
+  /** Comment reads: open (with the pinned thread and closed count), closed, and older replies. */
+  ...commentReads(issueFor),
 
   templates: async (workspaceId: string): Promise<WikiTemplate[]> => byWorkspace(TEMPLATES, workspaceId),
 

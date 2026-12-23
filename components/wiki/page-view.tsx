@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { addPageCommentAction } from "@/app/actions/wiki-comments";
 import { linkIssueToPageAction, restorePageAction } from "@/app/actions/wiki-pages";
 import { CollapsibleSection, CollapsibleSectionGroup } from "@/components/disclosure/collapsible-section";
 import { IssueAttachmentsSection } from "@/components/issues/issue-attachments-section";
@@ -15,8 +14,7 @@ import { useFileDrop } from "@/components/issues/use-issue-file-drop";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/input";
+import { AnchorCommentDialog } from "@/components/wiki/anchor-comment-dialog";
 import { InlineCommentAnchors } from "@/components/wiki/inline-comment-anchors";
 import { Outline } from "@/components/wiki/outline";
 import { PageBacklinks } from "@/components/wiki/page-backlinks";
@@ -31,7 +29,14 @@ import { useWikiPageContent } from "@/components/wiki/use-wiki-page-content";
 import { VerificationBadge } from "@/components/wiki/verification-badge";
 import { WikiPageMeta } from "@/components/wiki/wiki-page-meta";
 import type { AttachmentView } from "@/lib/attachments/types";
-import type { PageCommentView, PagePermissionView, PageReactionView, RelatedIssue } from "@/lib/wiki/types";
+import type {
+  ClosedPageCommentAnchor,
+  PageCommentPage,
+  PageCommentView,
+  PagePermissionView,
+  PageReactionView,
+  RelatedIssue,
+} from "@/lib/wiki/types";
 import type { VerificationState } from "@/lib/wiki/verification-state";
 
 // Page management dialogs (move/archive/permissions) are only needed by
@@ -90,8 +95,17 @@ type PageViewClientProps = {
   comments: PageCommentView[];
   /** Cursor for the earlier root comments, when the first page was not the last. */
   commentsNextCursor?: string | null;
+  /** Closed root threads on the whole page. */
+  commentsClosedCount?: number;
+  commentsClosedAnchors?: ClosedPageCommentAnchor[];
+  /** Resolved `?comment=` target. */
+  commentsFocus?: PageCommentPage["focus"];
+  /** The pinned summary thread, which is not in `comments`. */
+  commentsPinned?: PageCommentView | null;
   currentUserId: string;
 };
+
+const NO_ANCHORS: ClosedPageCommentAnchor[] = [];
 
 export function PageViewClient(props: PageViewClientProps) {
   const {
@@ -134,15 +148,25 @@ export function PageViewClient(props: PageViewClientProps) {
     attachments,
     comments,
     commentsNextCursor,
+    commentsClosedCount = 0,
+    commentsClosedAnchors = NO_ANCHORS,
+    commentsFocus = null,
+    commentsPinned = null,
     currentUserId,
   } = props;
   const router = useRouter();
+  const anchored = React.useMemo(
+    () => [...(commentsPinned ? [commentsPinned] : []), ...comments, ...commentsClosedAnchors],
+    [commentsPinned, comments, commentsClosedAnchors],
+  );
+  // A marker whose thread is folded away asks the comment list to open it.
+  const [reveal, setReveal] = React.useState<{ id: string } | null>(null);
+  const revealThread = React.useCallback((id: string) => setReveal({ id }), []);
   // Labels, related issues and attachments are edited here; an archived page is read-only until it is restored.
   const canEditPage = canEdit && !archived;
   const t = useTranslations("wikiPage");
   const ti = useTranslations("issues");
   const terr = useTranslations("errors");
-  const [posting, setPosting] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [fullWidth, setFullWidth] = React.useState(false);
   const [linkingIssue, setLinkingIssue] = React.useState(false);
@@ -224,34 +248,6 @@ export function PageViewClient(props: PageViewClientProps) {
     const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     document.getElementById(id)?.scrollIntoView({ behavior, block: "start" });
     window.history.pushState(null, "", `#${id}`);
-  };
-
-  const addAnchoredComment = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const body = anchorDraft.trim();
-    const selected = anchor;
-    if (!body || !selected) return;
-    setPosting(true);
-    void (async () => {
-      const result = await addPageCommentAction({
-        workspaceId,
-        spaceKey,
-        pageId,
-        bodyText: body,
-        anchor: { from: selected.from, to: selected.to, quote: selected.quote },
-      });
-      setPosting(false);
-      if (!result.ok) {
-        toast.error(result.error?.message ?? terr("internal"));
-        return;
-      }
-      setAnchorOpen(false);
-      setAnchor(null);
-      setAnchorDraft("");
-      window.getSelection()?.removeAllRanges();
-      toast.success(ti("commentAdded"));
-      router.refresh();
-    })();
   };
 
   const { uploads, dropActive, onDragEnter, onDragOver, onDragLeave, onDrop } = useFileDrop({ pageId }, canEdit && !archived);
@@ -362,7 +358,7 @@ export function PageViewClient(props: PageViewClientProps) {
                   {/* biome-ignore lint/security/noDangerouslySetInnerHtml: html is TipTap-generated and passed through sanitizeHtml() above */}
                   <div ref={contentRefCallback} className="wiki-prose" dangerouslySetInnerHTML={{ __html: html }} />
                 </div>
-                <InlineCommentAnchors containerRef={contentRef} comments={comments} html={html} />
+                <InlineCommentAnchors containerRef={contentRef} comments={anchored} html={html} onOpenClosed={revealThread} />
               </>
             ) : (
               <p className="text-sm text-muted-foreground">{t("noContent")}</p>
@@ -463,6 +459,10 @@ export function PageViewClient(props: PageViewClientProps) {
             <WikiPageCommentsSection
               comments={comments}
               nextCursor={commentsNextCursor}
+              closedCount={commentsClosedCount}
+              focus={commentsFocus}
+              pinned={commentsPinned}
+              reveal={reveal}
               workspaceId={workspaceId}
               spaceKey={spaceKey}
               pageId={pageId}
@@ -474,41 +474,17 @@ export function PageViewClient(props: PageViewClientProps) {
         </div>
       </div>
 
-      <Dialog
+      <AnchorCommentDialog
+        workspaceId={workspaceId}
+        spaceKey={spaceKey}
+        pageId={pageId}
+        anchor={anchor}
+        setAnchor={setAnchor}
         open={anchorOpen}
-        onOpenChange={(open) => {
-          if (!open && posting) return;
-          setAnchorOpen(open);
-          if (!open) setAnchor(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("commentOnSelection")}</DialogTitle>
-            <DialogDescription>
-              <span className="border-l-2 border-primary pl-2 text-xs text-muted-foreground italic">“{anchor?.quote}”</span>
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={addAnchoredComment}>
-            <Textarea
-              aria-label={t("commentOnSelectedText")}
-              placeholder={t("anchorPlaceholder")}
-              value={anchorDraft}
-              disabled={posting}
-              onChange={(event) => setAnchorDraft(event.target.value)}
-              autoFocus
-            />
-            <DialogFooter>
-              <Button type="button" variant="secondary" disabled={posting} onClick={() => setAnchorOpen(false)}>
-                {t("cancel")}
-              </Button>
-              <Button type="submit" disabled={!anchorDraft.trim() || posting}>
-                {posting ? t("posting") : ti("comment")}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        setOpen={setAnchorOpen}
+        draft={anchorDraft}
+        setDraft={setAnchorDraft}
+      />
     </WikiPageFrame>
   );
 }

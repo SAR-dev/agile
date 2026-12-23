@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, index, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, check, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity";
 import { issues } from "./issues";
 
@@ -16,6 +16,12 @@ export const comments = pgTable(
     parentCommentId: uuid("parent_comment_id").references((): AnyPgColumn => comments.id, { onDelete: "cascade" }),
     bodyJson: jsonb("body_json").$type<Record<string, unknown>>().notNull(),
     bodyText: text("body_text").notNull(),
+    /** Set while a root thread is closed; replies never carry it. */
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolvedBy: uuid("resolved_by").references(() => users.id, { onDelete: "set null" }),
+    /** Set while a root thread is pinned as the issue's summary (at most one per issue). */
+    pinnedAt: timestamp("pinned_at", { withTimezone: true }),
+    pinnedBy: uuid("pinned_by").references(() => users.id, { onDelete: "set null" }),
     editedAt: timestamp("edited_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -28,6 +34,13 @@ export const comments = pgTable(
     // Bounded latest-reply previews, reply pages and reply counts all walk
     // one parent's replies in (created_at, id) DESC order.
     index("comments_parent_page_idx").on(t.parentCommentId, t.createdAt.desc(), t.id.desc()),
+    // The closed-thread list and its count.
+    index("comments_closed_root_idx")
+      .on(t.issueId, t.createdAt.desc(), t.id.desc())
+      .where(sql`${t.resolvedAt} is not null and ${t.parentCommentId} is null`),
+    uniqueIndex("comments_one_pin_idx").on(t.issueId).where(sql`${t.pinnedAt} is not null and ${t.deletedAt} is null`),
+    check("comments_resolved_root_check", sql`${t.resolvedAt} is null or ${t.parentCommentId} is null`),
+    check("comments_pinned_root_check", sql`${t.pinnedAt} is null or ${t.parentCommentId} is null`),
   ],
 );
 

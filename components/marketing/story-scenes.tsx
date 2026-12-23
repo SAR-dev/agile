@@ -2,6 +2,7 @@
 
 import {
   Check,
+  ChevronRight,
   FileImage,
   FileText,
   FileVideo,
@@ -10,6 +11,7 @@ import {
   GitPullRequest,
   Lock,
   MousePointer2,
+  Pin,
   ShieldCheck,
   Zap,
 } from "lucide-react";
@@ -322,6 +324,99 @@ const Wiki: Scene = ({ step }) => {
   );
 };
 
+/** Folds its content away without leaving a gap behind. */
+function Fold({ open, children }: { open: boolean; children: React.ReactNode }) {
+  return (
+    <div className={cn(MOVE, "grid shrink-0", open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
+      <div className="min-h-0 overflow-hidden">
+        <div className="pb-2">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** One thread on one line. `action` shows the button being pressed; `note` is the line under a closed thread. */
+function Thread({ who, text, action, note }: { who: number; text: string; action?: string | false; note?: React.ReactNode }) {
+  return (
+    <div className={cn(BOX, note ? "bg-muted text-muted-foreground" : null)}>
+      <span className="flex h-6 items-center gap-2">
+        <UserAvatar name={PEOPLE[who] ?? ""} />
+        <span className="min-w-0 flex-1 truncate">{text}</span>
+        {action ? (
+          <span className="shrink-0 rounded-md border border-primary bg-primary px-2 py-0.5 font-medium text-primary-foreground">
+            {action}
+          </span>
+        ) : null}
+      </span>
+      {note}
+    </div>
+  );
+}
+
+/** The decision is pinned, two finished threads are closed, shown once more, and folded away. */
+const Discussions: Scene = ({ step }) => {
+  const t = useTranslations("landing");
+  const ti = useTranslations("issues");
+  const pinned = step >= 2;
+  const folded = step >= 4;
+  const expanded = step === 5;
+  const decision = t("story.scene.decision");
+  const finished = [
+    [0, t("story.scene.finishedOne")],
+    [1, t("story.scene.finishedTwo")],
+  ] as const;
+  return (
+    // One fixed height, so the page does not move as threads fold.
+    <div className="flex h-80 flex-col">
+      <div className="flex items-center justify-between gap-2 pb-3 text-xs font-medium">
+        <Issue number={8} title={t("sample.dragBacklog")} />
+        <Status at={1} />
+      </div>
+      <Fold open={pinned}>
+        <div className="flex flex-col gap-1 rounded-lg bg-primary-subtle p-2">
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Pin className="size-3.5 shrink-0 text-primary-strong" />
+            <span className="mr-1 font-medium text-primary-strong">{ti("pinnedLabel")}</span>
+            <span className="truncate">{ti("pinnedBy", { name: PEOPLE[0] })}</span>
+          </span>
+          <Thread who={2} text={decision} />
+        </div>
+      </Fold>
+      <Fold open={!pinned}>
+        <Thread who={2} text={decision} action={step === 1 && ti("pinComment")} />
+      </Fold>
+      <Fold open>
+        <Thread who={1} text={t("story.scene.openQuestion")} />
+      </Fold>
+      {finished.map(([who, text]) => (
+        <Fold key={who} open={!folded}>
+          <Thread who={who} text={text} action={step === 3 && ti("closeThread")} />
+        </Fold>
+      ))}
+      <Fold open={folded}>
+        <span className="flex items-center gap-1 border-t border-border pt-2 text-xs text-muted-foreground">
+          <ChevronRight className={cn(MOVE, "size-3.5", expanded && "rotate-90")} />
+          {ti("closedThreadsCount", { count: finished.length })}
+        </span>
+      </Fold>
+      {finished.map(([who, text]) => (
+        <Fold key={who} open={expanded}>
+          <Thread
+            who={who}
+            text={text}
+            note={
+              <span className="flex items-center gap-1 pt-1">
+                <Check className="size-3.5 shrink-0" />
+                <span className="truncate">{ti("closedBy", { name: PEOPLE[1] })}</span>
+              </span>
+            }
+          />
+        </Fold>
+      ))}
+    </div>
+  );
+};
+
 /** A rule fires and the card moves on its own. */
 const Automation: Scene = ({ step }) => {
   const t = useTranslations("landing");
@@ -371,7 +466,7 @@ const Files: Scene = ({ step }) => (
   </>
 );
 
-/** `marks` are the steps at which the second and third caption light up. */
+/** `marks` are the steps at which the second and third caption light up; `ms` slows a scene whose steps need reading. */
 export const SCENES = {
   tickets: { scene: Tickets, last: 5, marks: [2, 4] },
   planning: { scene: Planning, last: 5, marks: [2, 3] },
@@ -380,6 +475,7 @@ export const SCENES = {
   "my-day": { scene: MyDay, last: 7, marks: [2, 5] },
   team: { scene: Team, last: 4, marks: [2, 4] },
   wiki: { scene: Wiki, last: 5, marks: [3, 4] },
+  discussions: { scene: Discussions, last: 6, marks: [2, 4], ms: 1200 },
   automation: { scene: Automation, last: 5, marks: [2, 5] },
   files: { scene: Files, last: 6, marks: [5, 6] },
 } as const;
