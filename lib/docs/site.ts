@@ -13,6 +13,17 @@ const DOCS_DIR = path.join(process.cwd(), "docs");
 const JA_DIR = path.join(DOCS_DIR, "ja");
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;
 
+/** User-facing docs hosted under /docs (keep in sync with the product's public surface). */
+const PUBLIC_DOC_SLUGS = new Set([
+  "architecture",
+  "docker",
+  "features",
+  "glossary",
+  "notifications",
+  "runbook",
+  "user-guide",
+]);
+
 export type DocEntry = { slug: string; title: string; summary: string };
 
 export type DocContent = {
@@ -25,16 +36,17 @@ export type DocContent = {
   stale: boolean;
 };
 
-/** Every top-level docs/*.md file, by slug (file name without .md). */
+/** Public top-level docs/*.md files exposed under /docs. */
 export function docSlugs(): string[] {
   return readdirSync(DOCS_DIR)
     .filter((name) => name.endsWith(".md"))
     .map((name) => name.slice(0, -3))
+    .filter((slug) => PUBLIC_DOC_SLUGS.has(slug))
     .sort();
 }
 
 export function isDocSlug(slug: string): boolean {
-  return /^[a-z0-9-]+$/.test(slug) && docSlugs().includes(slug);
+  return /^[a-z0-9-]+$/.test(slug) && PUBLIC_DOC_SLUGS.has(slug) && existsSync(path.join(DOCS_DIR, `${slug}.md`));
 }
 
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");

@@ -32,17 +32,19 @@ export default async function DocsPage() {
             <span className="text-sm text-muted-foreground">{t("dockerGuideBody")}</span>
           </Link>
         </li>
-        {docs.map((doc) => (
-          <li key={doc.slug}>
-            <Link
-              href={`/docs/${doc.slug}`}
-              className="flex h-full flex-col gap-1 rounded-lg border border-border bg-card p-4 outline-none hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              <span className="font-medium">{doc.title}</span>
-              {doc.summary ? <span className="line-clamp-2 text-sm text-muted-foreground">{doc.summary}</span> : null}
-            </Link>
-          </li>
-        ))}
+        {docs
+          .filter((doc) => doc.slug !== "docker")
+          .map((doc) => (
+            <li key={doc.slug}>
+              <Link
+                href={`/docs/${doc.slug}`}
+                className="flex h-full flex-col gap-1 rounded-lg border border-border bg-card p-4 outline-none hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                <span className="font-medium">{doc.title}</span>
+                {doc.summary ? <span className="line-clamp-2 text-sm text-muted-foreground">{doc.summary}</span> : null}
+              </Link>
+            </li>
+          ))}
       </ul>
     </main>
   );
