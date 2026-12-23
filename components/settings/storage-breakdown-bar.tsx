@@ -39,6 +39,11 @@ export function StorageBreakdownBar({
   const t = useTranslations("workspace");
   const used = segments.reduce((sum, segment) => sum + segment.bytes, 0);
   const percent = total > 0 ? Math.min(100, (used / total) * 100) : 0;
+  // Widths are shares of the LIMIT (so 0 MB is an empty bar and over-limit caps at 100%),
+  // scaled down together when the total is exceeded so the proportions stay true.
+  const rawWidths = segments.map((segment) => (total > 0 ? (segment.bytes / total) * 100 : 0));
+  const rawSum = rawWidths.reduce((sum, width) => sum + width, 0);
+  const scale = rawSum > 100 ? 100 / rawSum : 1;
 
   return (
     <div data-slot="storage-breakdown-bar" className="rounded-lg border border-border bg-card p-4">
@@ -53,11 +58,11 @@ export function StorageBreakdownBar({
         role="img"
         aria-label={t("storagePercentAria", { percent: Math.round(percent) })}
       >
-        {segments.map((segment) => (
+        {segments.map((segment, index) => (
           <div
             key={segment.key}
             className={cn("h-full", SEGMENT_STYLES[segment.key])}
-            style={{ width: `${used > 0 ? (segment.bytes / used) * 100 : 0}%` }}
+            style={{ width: `${(rawWidths[index] ?? 0) * scale}%` }}
             title={t("segmentTitle", { label: segment.label, size: formatBytes(segment.bytes) })}
           />
         ))}

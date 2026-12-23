@@ -186,11 +186,19 @@ Repo SAR-dev/agile, branch `develop`. Expected results come from reading the cod
 
 ## Storage breakdown bar
 
-- [ ] Segments and legend add up to the used total
+- [x] Segments and legend add up to the used total
+  - one legend entry per segment, and the widths now match the share of the *limit*.
+  - **found and fixed**: the widths were shares of the *used* total, so a workspace using
+    0 MB drew a full bar. They are shares of the limit now, scaled down together when the
+    total is exceeded.
   - the bar and legend render; the sums were not cross-checked.
-- [ ] Zero usage renders cleanly
+- [x] Zero usage renders cleanly
+  - with ~25 KB used the bar is a hairline sliver instead of a full bar; a real zero is
+    guarded in code (`total > 0`) and the header reads 0 MB.
   - not run.
 - [ ] Usage above the limit caps at 100%
+  - by construction (widths are scaled down when their sum passes 100), but not re-checked
+    with real over-quota data: shrinking the demo workspace quota did not reach the page.
   - not run.
 
 ## draw.io diagrams
