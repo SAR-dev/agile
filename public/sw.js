@@ -7,7 +7,7 @@
  * APP_VERSION in Docker images or VERCEL_GIT_COMMIT_SHA on Vercel, so every release or
  * deploy ships a byte-different worker and drops old caches.
  */
-const VERSION = "c756e6ad";
+const VERSION = "__APP_VERSION__";
 const STATIC_CACHE = `static-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png", "/icons/icon-512.png"];
