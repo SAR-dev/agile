@@ -40,3 +40,23 @@ files.{$DOMAIN:localhost} {
 
 	reverse_proxy rustfs:9000
 }
+
+# Self-hosted draw.io sidecar (start with `docker compose --profile diagrams up -d diagrams`).
+# Point DNS for `diagrams.<DOMAIN>` here and set DIAGRAMS_URL=https://diagrams.<DOMAIN>
+# in .env.production. Caddy terminates HTTPS and proxies to the sidecar over the
+# Compose network (its published port is host-loopback only).
+#
+# The app embeds this origin in an iframe, so do NOT set X-Frame-Options: DENY
+# (or frame-ancestors 'none') here. CSP frame-ancestors allows only the app
+# origin to frame the editor; the app's own CSP sets frame-src for DIAGRAMS_URL.
+diagrams.{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	header {
+		Content-Security-Policy "frame-ancestors https://{$DOMAIN:localhost}"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	reverse_proxy diagrams:8080
+}

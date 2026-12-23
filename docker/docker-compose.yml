@@ -135,13 +135,17 @@ services:
 
   # Optional draw.io editor sidecar (profile-gated; never runs by default).
   # Start with: docker compose --profile diagrams up -d diagrams
-  # then set DIAGRAMS_URL to the public https URL that reaches it (route a
-  # subdomain such as diagrams.<domain> to this service in Caddy); for local
-  # development DIAGRAMS_URL=http://localhost:8081 works (http is accepted in
-  # development only, see lib/env.ts). Pin the image tag/digest for production.
+  # then point DNS for diagrams.<DOMAIN> at this host (Caddyfile already routes
+  # that subdomain to diagrams:8080 with HTTPS) and set
+  # DIAGRAMS_URL=https://diagrams.<DOMAIN> in .env.production. The published
+  # host-loopback port is only for local development, where
+  # DIAGRAMS_URL=http://localhost:8081 works (http is accepted in development
+  # only, see lib/env.ts). Pin the image tag/digest for production.
   diagrams:
-    image: jgraph/drawio
+    image: jgraph/drawio@sha256:2501a8a47aa0e4900dffb47803baccc2695d10d62d6ebc1180a6f8c18c0d3eb8
     profiles: ["diagrams"]
+    expose:
+      - "8080"
     ports:
       - "127.0.0.1:${DIAGRAMS_PORT:-8081}:8080"
     restart: unless-stopped

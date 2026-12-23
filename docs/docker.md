@@ -273,6 +273,17 @@ $COMPOSE up -d app worker caddy
 $COMPOSE ps
 ```
 
+For diagram editing, also start the draw.io sidecar (Caddyfile already routes
+`diagrams.<DOMAIN>` to it over the Compose network):
+
+```bash
+$COMPOSE --profile diagrams up -d diagrams
+```
+
+Point DNS for `diagrams.<DOMAIN>` at this server (Caddy provisions HTTPS for it)
+and set `DIAGRAMS_URL=https://diagrams.<DOMAIN>` in `.env.production`, then
+`$COMPOSE up -d app`. Without `DIAGRAMS_URL`, diagram editing stays disabled.
+
 ### B9. Verify
 
 ```bash
@@ -370,7 +381,8 @@ Use the same `$COMPOSE` prefix from Part B.
 | `postgres` unhealthy / password auth failed | `secrets/pg_password` changed after volume creation. Restore original value, or recreate volumes (data loss). |
 | Image not found / pull denied | `APP_IMAGE` is missing or wrong. Confirm with `grep '^APP_IMAGE=' .env.production` and pull again. |
 | Port already allocated (`80/443/4000`) | Another process/stack is using the port. Stop it or adjust ports. |
-| HTTPS/cert errors | DNS for app and `files.` host must point to the server, and ports 80/443 must be reachable. `DOMAIN` must match `APP_URL`. |
+| HTTPS/cert errors | DNS for app, `files.` and `diagrams.` hosts must point to the server, and ports 80/443 must be reachable. `DOMAIN` must match `APP_URL`. |
+| Diagrams won't open in the editor | Start the sidecar (`$COMPOSE --profile diagrams up -d diagrams`), point DNS for `diagrams.<DOMAIN>` at the server, and set `DIAGRAMS_URL=https://diagrams.<DOMAIN>` in `.env.production` (then `$COMPOSE up -d app`). Internal hostnames like `http://diagrams:8080` are rejected in production and cannot be reached by the browser. |
 | Attachments fail with 403 | `RUSTFS_PUBLIC_ENDPOINT` is wrong or `files.` DNS is missing. Do not strip paths in Caddy for the files host. |
 | Login emails never arrive | Check `SMTP_*` values; test with `cli.js test-email`. In local dev, use Mailpit. |
 | Worker stopped after update | You restarted `app` but not `worker`. Run `up -d app worker` together. |

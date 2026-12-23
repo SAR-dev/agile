@@ -1,6 +1,6 @@
 ---
 source: docker.md
-source_hash: 8b1dbf6d0f3715b4dac4b0032f268a29e4eb8b34ee9fc270b22cb1b04316fb12
+source_hash: 53c0fcaad3f098ffdff6d3e1210964018fc46517dcf59c0a9da1968f2a6a4e6c
 ---
 
 # Docker で Agile を動かす
@@ -282,6 +282,14 @@ $COMPOSE up -d app worker caddy
 $COMPOSE ps
 ```
 
+図の編集を使う場合は、draw.io のサイドカーも起動します（Caddyfile は Compose ネットワーク経由で `diagrams.<DOMAIN>` をこのサービスにルーティングします）。
+
+```bash
+$COMPOSE --profile diagrams up -d diagrams
+```
+
+`diagrams.<DOMAIN>` の DNS をこのサーバーに向け（Caddy が HTTPS 証明書を発行します）、`.env.production` に `DIAGRAMS_URL=https://diagrams.<DOMAIN>` を設定してから `$COMPOSE up -d app` を実行します。`DIAGRAMS_URL` が未設定の場合、図の編集は無効のままです。
+
 ### B9. 検証する
 
 ```bash
@@ -383,7 +391,8 @@ $COMPOSE up -d app
 | `postgres` unhealthy、またはパスワード認証に失敗 | ボリュームの作成後に `secrets/pg_password` を変えた。元の値に戻すか、ボリュームを作り直す（データは失われる）。 |
 | イメージが見つからない / pull denied | `APP_IMAGE` が未設定か間違っている。`grep '^APP_IMAGE=' .env.production` で確認してもう一度 pull する。 |
 | ポートがすでに使用中（`80/443/4000`） | 別のプロセス/スタックがそのポートを使っている。それを停止するか、ポートを変える。 |
-| HTTPS/証明書のエラー | アプリと `files.` のホストの DNS がサーバーを指し、ポート 80/443 に届く必要がある。`DOMAIN` は `APP_URL` と一致させること。 |
+| HTTPS/証明書のエラー | アプリ、`files.`、`diagrams.` のホストの DNS がサーバーを指し、ポート 80/443 に届く必要がある。`DOMAIN` は `APP_URL` と一致させること。 |
+| 図のエディターが開かない | サイドカーを起動し（`$COMPOSE --profile diagrams up -d diagrams`）、`diagrams.<DOMAIN>` の DNS をサーバーに向け、`.env.production` に `DIAGRAMS_URL=https://diagrams.<DOMAIN>` を設定して `$COMPOSE up -d app` を実行する。`http://diagrams:8080` のような内部ホスト名は本番では拒否され、ブラウザからも到達できない。 |
 | 添付ファイルが 403 で失敗する | `RUSTFS_PUBLIC_ENDPOINT` が間違っているか、`files.` の DNS がない。files ホストのパスを Caddy で取り除かないこと。 |
 | ログインのメールが届かない | `SMTP_*` の値を確認し、`cli.js test-email` でテストする。ローカル開発では Mailpit を使う。 |
 | 更新後にワーカーが止まる | `app` は再起動したが `worker` を再起動していない。`up -d app worker` を一緒に実行する。 |
