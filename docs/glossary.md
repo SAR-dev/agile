@@ -12,6 +12,8 @@ a maintainer so this page can be fixed.
 | **Project**         | A collection of related issues, such as one product or one team's work. Each project has a short key (for example `ENG`).                                                                           |
 | **Issue**           | A single piece of work: a task, bug or story. Issues are identified by the project key and a number, such as `ENG-42`.                                                                              |
 | **Epic**            | A large piece of work that groups several smaller issues.                                                                                                                                           |
+| **My day**         | A person's daily work plan: issues, pages, comments and meetings for a day, with start/end timers and a daily report. |
+| **Group**          | A workspace-wide team unit (planned): one per person, edited by a system admin, visible to everyone; it decides whose work detail crosses between groups. |
 | **Subtask**         | A smaller issue that belongs to a parent issue.                                                                                                                                                     |
 | **Board**           | A visual view of the active sprint with columns for To do, In progress and Done. Dragging a card changes its status.                                                                                |
 | **Backlog**         | The list of work that is not yet in a sprint, plus the upcoming sprints, ordered by priority.                                                                                                       |

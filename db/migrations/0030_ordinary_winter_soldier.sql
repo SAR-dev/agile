@@ -1,0 +1,1 @@
+ALTER TABLE "user_settings" ADD COLUMN "my_day_notice_seen" boolean DEFAULT false NOT NULL;

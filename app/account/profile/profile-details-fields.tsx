@@ -54,7 +54,15 @@ export function ProfileDetailsFields({
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold">{t("aboutYou")}</h2>
-      {field("jobTitle", <Input {...bind("jobTitle")} maxLength={80} />)}
+      {field(
+        "jobTitle",
+        <div className="flex flex-col gap-1">
+          <Input {...bind("jobTitle")} disabled aria-describedby="profile-jobTitle-hint" />
+          <p id="profile-jobTitle-hint" className="text-xs text-muted-foreground">
+            {t("jobTitleAdminHint")}
+          </p>
+        </div>,
+      )}
       {field("bio", <Textarea {...bind("bio")} maxLength={500} rows={4} />)}
       {field("team", <Input {...bind("team")} maxLength={80} />)}
       {field("location", <Input {...bind("location")} maxLength={80} />)}

@@ -17,9 +17,15 @@ The app runs on one server with Docker Compose. Keep it boring and recoverable: 
 | `worker`   | same image as `app`, command `node worker.js` | pg-boss jobs: email, cleanup                                                     |
 | `postgres` | `postgres:16`                                 | Data volume; not exposed publicly                                                |
 | `rustfs`   | `rustfs/rustfs` (pin a version tag)           | S3-compatible object store; private bucket for attachments; not exposed publicly |
+| `diagrams` | `jgraph/drawio` (pin a version tag)           | draw.io embed editor for diagram blocks in issues and wiki pages; **required**   |
 | `mailpit`  | `axllent/mailpit`                             | **Development only**                                                             |
 
 Internal services talk over the Compose network; Caddy is the only service with public interface ports. The app binds loopback and dev Mailpit publishes loopback ports.
+
+**draw.io is part of every deployment.** Diagram editing is a product feature, so
+`diagrams` is not an optional profile: run it in production, route it through Caddy and set
+`DIAGRAMS_URL`. Without it the diagram block shows its unconfigured state and people cannot
+edit diagrams.
 
 ## Compose skeleton (production)
 
@@ -68,6 +74,9 @@ services:
       RUSTFS_ROOT_PASSWORD: ${RUSTFS_SECRET_KEY}
     volumes: [rustfs_data:/data]
     restart: unless-stopped
+  diagrams:
+    image: jgraph/drawio:<pinned>
+    restart: unless-stopped
 volumes: { caddy_data: {}, caddy_config: {}, pg_data: {}, rustfs_data: {} }
 secrets:
   pg_password: { file: ./secrets/pg_password }
@@ -87,12 +96,24 @@ app.example.com {
   }
 }
 ```
+The diagram editor is framed by the app, so it gets its own host forwarded unchanged:
+
+```
+diagrams.example.com {
+  encode zstd gzip
+  reverse_proxy diagrams:8080
+}
+```
+
+Set `DIAGRAMS_URL=https://diagrams.example.com`; the app allows exactly that origin in `frame-src`.
+
 Caddy also sets `X-Frame-Options`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` and a framing-only CSP (`frame-ancestors none`). Add the full Content-Security-Policy in the app (so it can use nonces), not here.
 
 ## Environment and secrets
 
 - `.env.production` and `secrets/` are never committed. Commit `.env.example` with every variable name and a safe placeholder.
 - Required secrets: database password, `AUTH_SECRET` (code HMAC), `TOTP_ENC_KEY` (32 bytes), SMTP credentials, RustFS keys.
+- Required settings: `APP_URL`, `DATABASE_URL`, `RUSTFS_*` storage values and `DIAGRAMS_URL` (the https URL of the `diagrams` host).
 - Rotating a secret is a documented step in the runbook; changing `TOTP_ENC_KEY` requires re-encrypting stored secrets.
 
 ## Release procedure
@@ -101,7 +122,7 @@ Caddy also sets `X-Frame-Options`, `Permissions-Policy`, `Cross-Origin-Opener-Po
 2. On the server: take a database backup (`scripts/backup.sh`).
 3. Pull the new image, run migrations as a one-off container: `docker compose -f docker/docker-compose.yml run --rm app node migrate.js`.
 4. `docker compose -f docker/docker-compose.yml up -d app worker`; wait for the health check to pass.
-5. Smoke test: log in, open the board, create and delete a test issue.
+5. Smoke test: log in, open the board, create and delete a test issue, then open a wiki page, insert a diagram, save it and reopen it.
 6. If it fails: set `APP_IMAGE` back to the previous tag and `up -d`. If a migration was destructive, restore from the backup instead.
 
 Migrations must be backward compatible with the previous app version when possible (add columns before using them; remove them one release later).
@@ -123,7 +144,8 @@ Migrations must be backward compatible with the previous app version when possib
 ## Do not
 
 - Run `docker compose down -v`, `docker volume rm`, `DROP`, or `TRUNCATE` on a server without explicit approval from the user.
-- Expose Postgres or RustFS ports publicly.
+- Expose Postgres, RustFS or draw.io ports publicly (draw.io goes through Caddy).
+- Deploy without the `diagrams` service and `DIAGRAMS_URL`: diagram editing is a required feature.
 - Put secrets in the Dockerfile, the image, or the compose file.
 - Deploy `latest` to production; it is published for convenience, but pin `APP_IMAGE` to an immutable tag.
 - Run migrations automatically on app start in production.

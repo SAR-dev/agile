@@ -21,7 +21,7 @@ test("the landing PauseButton appears while a story plays and toggles to Play", 
 
 test("the Run it locally copy button shows a Copied state", async ({ page }) => {
   await gotoReady(page, "/");
-  await page.getByRole("heading", { name: "Run it on your own machine." }).scrollIntoViewIfNeeded();
+  await page.getByRole("heading", { name: "See it running on your machine." }).scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: "Copy command" }).first().click();
   await expect(page.getByText("Copied", { exact: true }).first()).toBeVisible();
 });

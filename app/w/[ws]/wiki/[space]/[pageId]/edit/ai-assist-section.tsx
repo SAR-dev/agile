@@ -28,7 +28,8 @@ export function AiAssistSection({ workspaceId, spaceKey, pageId, editorRef, open
 
   const replaceAiDraft = (text: string) => {
     const current = editorRef.current;
-    if (!current) return;
+    // The dialog awaits the AI request; the page can unmount before the result lands.
+    if (!current || current.isDestroyed) return;
     current.commands.setContent({ type: "doc", content: draftParagraphs(text) });
   };
 

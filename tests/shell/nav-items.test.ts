@@ -131,7 +131,17 @@ describe("railItems", () => {
 
   it("orders personal entries, then the Workspace group, then Projects", () => {
     const items = railItems(t, workspace, "home", false);
-    expect(items.map((item) => item.id)).toEqual(["home", "todos", "meetings", "reports", "wiki", "projects", "settings"]);
+    expect(items.map((item) => item.id)).toEqual([
+      "home",
+      "my-day",
+      "todos",
+      "meetings",
+      "team",
+      "reports",
+      "wiki",
+      "projects",
+      "settings",
+    ]);
     expect(items.filter((item) => item.heading).map((item) => item.id)).toEqual(["meetings"]);
     expect(railItems(t, workspace, "reports", false).find((item) => item.active)?.id).toBe("reports");
     expect(railItems(t, workspace, "meetings", false).find((item) => item.active)?.id).toBe("meetings");

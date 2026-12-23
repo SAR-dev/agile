@@ -210,7 +210,10 @@ export function PageEditorClient(props: PageEditorClientProps) {
                 // works after a reload; it republishes MY version, not the merge.
                 const draft = await getDraftAction({ workspaceId, spaceKey, pageId }).catch(() => null);
                 const stash = draft?.ok ? draft.data?.premergeContentJson : null;
-                if (stash) editorRef.current?.commands.setContent(stash as EditorJson, { emitUpdate: false });
+                // `getDraftAction` awaits the server; the editor can be destroyed before it resolves.
+                if (stash && editorRef.current && !editorRef.current.isDestroyed) {
+                  editorRef.current.commands.setContent(stash as EditorJson, { emitUpdate: false });
+                }
                 await publish(true);
               })();
             }}

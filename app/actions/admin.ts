@@ -10,6 +10,7 @@ import {
   imageSettingsSchema,
   quotaSchema,
   targetUserSchema,
+  userTitleSchema,
   videoSettingsSchema,
 } from "@/lib/admin/schemas";
 import * as service from "@/lib/admin/service";
@@ -24,6 +25,16 @@ export async function adminSetUserActiveAction(input: unknown): Promise<ActionRe
     const data = targetUserSchema.parse(input);
     const ctx = await requireCtx();
     const result = await service.setUserActive(ctx, data.userId, data.active ?? true);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+export async function adminSetUserTitleAction(input: unknown): Promise<ActionResult<{ userId: string; jobTitle: string | null }>> {
+  return runAction(async () => {
+    const data = userTitleSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await service.setUserTitle(ctx, data.userId, data.title);
     refreshWorkspacePages();
     return result;
   });

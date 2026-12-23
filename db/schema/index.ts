@@ -9,6 +9,7 @@ export * from "./identity";
 export * from "./import";
 export * from "./issues";
 export * from "./meetings";
+export * from "./my-day";
 export * from "./notifications";
 export * from "./projects";
 export * from "./rank";

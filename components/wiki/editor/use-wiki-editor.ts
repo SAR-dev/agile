@@ -177,7 +177,9 @@ export function useWikiEditor({
   const pauseSyncRef = React.useRef(pauseContentSync);
   pauseSyncRef.current = pauseContentSync;
   React.useEffect(() => {
-    if (!editor || pauseSyncRef.current) return;
+    // A destroyed editor is still a non-null object (TipTap v3 destroys it in a
+    // 1 ms timer after unmount); `getJSON()` survives but `commands` throws.
+    if (!editor || editor.isDestroyed || pauseSyncRef.current) return;
     if (stableStringify(pruneEditorJson(editor.getJSON())) === contentKey) return;
     editor.commands.setContent(contentRef.current ?? "", { emitUpdate: false });
   }, [editor, contentKey]);
@@ -186,7 +188,9 @@ export function useWikiEditor({
   readyRef.current = onReady;
 
   React.useEffect(() => {
-    if (editor) readyRef.current?.(editor);
+    // Same use-after-destroy trap as the sync effect: on a back/forward restore the
+    // effect can re-run while its `editor` is the destroyed wrapper.
+    if (editor && !editor.isDestroyed) readyRef.current?.(editor);
   }, [editor]);
 
   /**

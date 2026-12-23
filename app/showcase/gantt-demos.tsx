@@ -22,6 +22,7 @@ import {
   formatOffset,
   type GanttRow,
   headerSegments,
+  INITIAL_ROWS,
   PX_PER_DAY,
   quarterOf,
   RANGE_DAYS,
@@ -35,17 +36,6 @@ import {
 } from "./gantt-model";
 import { Section } from "./section";
 import { StartDatePickerDemo } from "./start-date-picker-demo";
-
-const INITIAL_ROWS: GanttRow[] = [
-  { id: "r1", label: "v1.4 release", key: "REL-1.4", start: 4, end: 44, progress: 35, deps: [] },
-  { id: "e1", label: "Checkout revamp", key: "ENG-101", group: "epic-a", start: 2, end: 64, progress: 55, deps: [] },
-  { id: "a1", label: "Cart API rework", key: "ENG-102", group: "epic-a", start: 2, end: 20, progress: 100, deps: [] },
-  { id: "a2", label: "Payment retry flow", key: "ENG-103", group: "epic-a", start: 20, end: 40, progress: 40, deps: ["a1"] },
-  { id: "a3", label: "Confirmation emails", key: "ENG-104", group: "epic-a", start: 40, end: 64, progress: 0, deps: ["a2"] },
-  { id: "e2", label: "Mobile app", key: "ENG-201", group: "epic-b", start: 30, end: 88, progress: 20, deps: [] },
-  { id: "b1", label: "Offline queue", key: "ENG-202", group: "epic-b", start: 30, end: 52, progress: 45, deps: [] },
-  { id: "b2", label: "Push notifications", key: "ENG-203", group: "epic-b", start: 52, end: 88, progress: 0, deps: ["b1"] },
-];
 
 const GROUPS = [
   { id: "epic-a", label: "Checkout revamp" },
@@ -87,10 +77,21 @@ function GanttBarBody({ label, progress }: { label: string; progress: number }) 
 }
 
 /** Showcase Gantt set: timeline with draggable bars, dependency arrows, zoom and reschedule preview. */
-export function GanttShowcase({ bare = false, compact = false }: { bare?: boolean; compact?: boolean } = {}) {
+export function GanttShowcase({
+  bare = false,
+  compact = false,
+  initialRows = INITIAL_ROWS,
+  weekOnly = false,
+}: {
+  bare?: boolean;
+  compact?: boolean;
+  initialRows?: GanttRow[];
+  /** Drop the zoom and state controls and stay at week zoom (the landing-page demo). */
+  weekOnly?: boolean;
+} = {}) {
   const t = useTranslations("showcase");
   const locale = useLocale();
-  const [rows, setRows] = React.useState<GanttRow[]>(INITIAL_ROWS);
+  const [rows, setRows] = React.useState<GanttRow[]>(initialRows);
   const [zoom, setZoom] = React.useState<Zoom>("week");
   const [collapsed, setCollapsed] = React.useState<ReadonlySet<string>>(new Set());
   const [drag, setDrag] = React.useState<Drag | null>(null);
@@ -193,38 +194,40 @@ export function GanttShowcase({ bare = false, compact = false }: { bare?: boolea
     <>
       <div className="flex flex-col gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">{t("ganttHint")}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <fieldset className="m-0 flex items-center gap-0.5 rounded-lg border border-border bg-card p-0.5">
-            <legend className="sr-only">{t("ganttZoom")}</legend>
-            {(Object.keys(PX_PER_DAY) as Zoom[]).map((level) => (
-              <button
-                key={level}
+        {!weekOnly && (
+          <div className="flex flex-wrap items-center gap-2">
+            <fieldset className="m-0 flex items-center gap-0.5 rounded-lg border border-border bg-card p-0.5">
+              <legend className="sr-only">{t("ganttZoom")}</legend>
+              {(Object.keys(PX_PER_DAY) as Zoom[]).map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  aria-pressed={zoom === level}
+                  onClick={() => setZoom(level)}
+                  className={cn(
+                    "rounded-md px-2 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
+                    zoom === level && "bg-primary-subtle text-primary-strong",
+                  )}
+                >
+                  {t(`ganttZoom_${level}`)}
+                </button>
+              ))}
+            </fieldset>
+            <div className="flex-1" />
+            {(["full", "empty", "loading"] as const).map((value) => (
+              <Button
+                key={value}
                 type="button"
-                aria-pressed={zoom === level}
-                onClick={() => setZoom(level)}
-                className={cn(
-                  "rounded-md px-2 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40",
-                  zoom === level && "bg-primary-subtle text-primary-strong",
-                )}
+                size="sm"
+                variant={state === value ? "default" : "secondary"}
+                aria-pressed={state === value}
+                onClick={() => setState(value)}
               >
-                {t(`ganttZoom_${level}`)}
-              </button>
+                {t(`ganttState_${value}`)}
+              </Button>
             ))}
-          </fieldset>
-          <div className="flex-1" />
-          {(["full", "empty", "loading"] as const).map((value) => (
-            <Button
-              key={value}
-              type="button"
-              size="sm"
-              variant={state === value ? "default" : "secondary"}
-              aria-pressed={state === value}
-              onClick={() => setState(value)}
-            >
-              {t(`ganttState_${value}`)}
-            </Button>
-          ))}
-        </div>
+          </div>
+        )}
 
         {state === "empty" ? (
           <EmptyState title={t("ganttEmpty")} />

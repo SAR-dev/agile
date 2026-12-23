@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { rankBetween } from "../lib/rank";
 import { db } from "./index";
@@ -22,6 +22,7 @@ import {
   pageLabels,
   pagePermissions,
   pages,
+  pageTemplates,
   pageVersions,
   projectComponents,
   projectReleases,
@@ -31,7 +32,9 @@ import {
   sprintIssueHistory,
   sprints,
   stars,
+  users,
   worklogs,
+  workspaces,
 } from "./schema";
 import { dayString, daysAgo, doc, seedNow } from "./seed";
 import { SEED_IDS, seedId } from "./seed-ids";
@@ -47,7 +50,6 @@ const epicType = SEED_IDS.typeEpic;
 const storyType = SEED_IDS.typeStory;
 const taskType = SEED_IDS.typeTask;
 const bugType = SEED_IDS.typeBug;
-const subtaskType = SEED_IDS.typeSubtask;
 
 type Priority = "highest" | "high" | "medium" | "low" | "lowest";
 
@@ -95,6 +97,10 @@ const linkEmbed = (url: string, title: string, description: string) => ({
   attrs: { url, title, description, image: null },
 });
 
+// ---------------------------------------------------------------------------------------------
+// The MASS demo: one workspace, four projects (LifeKarte, Altair/AltairPOS, Fomalhaut, Kikuchat),
+// a handbook wiki and a weekly meeting. The story and every issue are specified in
+// docs/demo-scenarios/ - keep both in sync.
 // ---------------------------------------------------------------------------------------------
 
 type DemoIssue = {
@@ -351,33 +357,35 @@ async function seedWorklogs(
   }
 }
 
-/** The ACME storefront: two epics, an active sprint with history, completed sprints and activity. */
-async function seedAcme(): Promise<string[]> {
-  const key = "ACME";
+/** LifeKarte: the salon storefront - CloudSign onboarding, DGFT + Sagawa COD payments, member loyalty. */
+async function seedLifeKarte(): Promise<string[]> {
+  const key = "LK";
   const project: DemoProject = {
     key,
-    name: "Acme Storefront",
-    description: "Customer-facing storefront: catalog, cart and checkout.",
-    leadId: member,
+    name: "LifeKarte",
+    description: "Online storefront where partner salons sell cosmetics, hair care and beauty products to their members.",
+    leadId: owner,
     labels: [
-      { name: "frontend", color: "blue" },
+      { name: "onboarding", color: "blue" },
       { name: "payment", color: "green" },
-      { name: "regression", color: "red" },
-      { name: "needs-design", color: "purple" },
+      { name: "member", color: "purple" },
+      { name: "entity-change", color: "red" },
+      { name: "notation", color: "teal" },
+      { name: "regression", color: "amber" },
     ],
     releases: [
-      { name: "v2.4 Checkout", state: "active", startDays: -21, releaseDays: 14 },
-      { name: "v2.5 Holiday", state: "planned", startDays: 14, releaseDays: 45 },
+      { name: "v2.4 Onboarding", state: "active", startDays: -21, releaseDays: 14 },
+      { name: "v2.5 Loyalty", state: "planned", startDays: 14, releaseDays: 45 },
     ],
     components: [
-      { name: "Checkout", leadId: member },
-      { name: "Catalog", leadId: owner },
+      { name: "Storefront", leadId: owner },
+      { name: "Payments", leadId: member },
     ],
     issues: [
       {
         number: 1,
-        title: "Checkout redesign",
-        releaseName: "v2.4 Checkout",
+        title: "Salon onboarding revamp",
+        releaseName: "v2.4 Onboarding",
         typeId: epicType,
         statusId: doing,
         priority: "high",
@@ -386,345 +394,435 @@ async function seedAcme(): Promise<string[]> {
         createdDaysAgo: 40,
         updatedDaysAgo: 1,
         description: richDoc(
-          panel("success", "Goal: one-page checkout with saved cards and clearer totals."),
-          para("Tracks the checkout work for the v2.4 release."),
+          panel("success", "Goal: a salon can take its first order within two days of signing."),
+          table([
+            ["Step", "Before", "Now"],
+            ["Estimate + contract", "CloudSign, manual follow-up", "CloudSign e-sign, auto-activate"],
+            ["Setup", "5 manual steps", "2 guided steps"],
+            ["First listing", "Next business day", "Same day"],
+          ]),
+          para("Tracks the v2.4 Onboarding release."),
         ),
       },
       {
         number: 2,
-        title: "Catalog performance",
+        title: "Payments and settlements",
         typeId: epicType,
         statusId: todo,
         priority: "medium",
         assigneeId: owner,
+        estimate: "13.0",
         createdDaysAgo: 35,
         updatedDaysAgo: 3,
+        description: richDoc(
+          panel(
+            "info",
+            "DGFT online payments and Sagawa cash on delivery must settle cleanly — every yen a member pays has to match the settlement we receive.",
+          ),
+        ),
       },
       {
         number: 3,
-        title: "One-page checkout",
-        releaseName: "v2.4 Checkout",
+        title: "CloudSign contract signing flow",
+        releaseName: "v2.4 Onboarding",
         typeId: storyType,
-        statusId: doing,
-        priority: "high",
+        statusId: done,
+        priority: "medium",
         assigneeId: member,
         parentNumber: 1,
         estimate: "5.0",
-        sprintKey: "Checkout hardening",
-        labels: ["frontend"],
-        createdDaysAgo: 18,
-        updatedDaysAgo: 1,
+        sprintKey: "Contract flow",
+        labels: ["onboarding"],
+        createdDaysAgo: 46,
+        updatedDaysAgo: 33,
         description: richDoc(
-          panel("info", "Merge the address, shipping and payment steps into one page."),
+          panel(
+            "info",
+            "The salon reviews the estimate and contract application, signs in CloudSign, and the account activates automatically.",
+          ),
           table([
-            ["Step", "Today", "After"],
-            ["Address", "Separate page", "Inline"],
-            ["Payment", "Separate page", "Inline"],
+            ["Step", "Actor"],
+            ["Estimate review", "Salon admin"],
+            ["Contract application", "Salon admin"],
+            ["Signature captured", "CloudSign webhook"],
+            ["Activation", "Ops automation"],
           ]),
           taskList([
-            ["Keep the existing validation messages", true],
-            ["Mobile layout at 390px", false],
-            ["Update the e2e checkout flow", false],
+            ["Webhook retry on 5xx", true],
+            ["Idempotent activation (duplicate webhooks)", true],
+            ["Notify ops when a signing fails", false],
           ]),
         ),
       },
       {
         number: 4,
-        title: "Saved cards in checkout",
+        title: "Estimate and contract application form",
+        releaseName: "v2.4 Onboarding",
         typeId: storyType,
-        statusId: todo,
+        statusId: done,
         priority: "medium",
-        assigneeId: member,
+        assigneeId: owner,
         parentNumber: 1,
         estimate: "3.0",
-        sprintKey: "Checkout hardening",
-        labels: ["payment"],
-        createdDaysAgo: 15,
-        updatedDaysAgo: 2,
+        sprintKey: "Contract flow",
+        labels: ["onboarding"],
+        createdDaysAgo: 45,
+        updatedDaysAgo: 34,
+        description: richDoc(
+          panel(
+            "note",
+            "One form carries the estimate line items and the contract application; the numbers shown at signing must be the numbers billed.",
+          ),
+          para("Tax is shown per line item; the total is recomputed server-side."),
+        ),
       },
       {
         number: 5,
-        title: "Checkout address validation",
-        typeId: taskType,
-        statusId: done,
-        priority: "medium",
-        assigneeId: member,
-        parentNumber: 1,
-        estimate: "2.0",
-        sprintKey: "Checkout hardening",
-        createdDaysAgo: 14,
-        updatedDaysAgo: 4,
-      },
-      {
-        number: 6,
-        title: "Cart totals off by a cent",
+        title: "Contract stuck in 'agreed' state when the estimate changes",
         typeId: bugType,
         statusId: doing,
         priority: "highest",
         assigneeId: owner,
-        estimate: "1.0",
-        sprintKey: "Checkout hardening",
-        labels: ["regression", "payment"],
+        reporterId: viewer,
+        parentNumber: 1,
+        estimate: "2.0",
+        sprintKey: "Core fixes",
+        labels: ["onboarding", "regression"],
         dueInDays: -2,
-        createdDaysAgo: 12,
+        createdDaysAgo: 20,
         updatedDaysAgo: 1,
         description: richDoc(
-          panel("warning", "Rounding happens per line item, so the tax total drifts by one cent."),
-          para("Repro: add two items priced 0.99 and one at 1.01, then open the cart."),
-          linkEmbed("https://example.com/acme/rounding", "Money rounding notes", "How the storefront rounds line totals and tax."),
+          panel(
+            "error",
+            "If the estimate changes after the salon has signed, the contract stays 'agreed' but the signed copy is the old estimate.",
+          ),
+          para(
+            "Repro: 1. The salon signs estimate v1 via CloudSign. 2. Ops edits the estimate. 3. The contract state remains agreed; the portal shows estimate v2 while the signed PDF is v1.",
+          ),
+          para(
+            "Expected: the contract returns to draft (or the salon is asked to re-sign) whenever the signed estimate no longer matches.",
+          ),
+          linkEmbed("https://example.test/webhooks/cloudsign", "CloudSign webhook log", "Signing v1 accepted, estimate lock not checked."),
         ),
       },
       {
-        number: 7,
-        title: "Order confirmation email",
+        number: 6,
+        title: "佐川代引き (Sagawa COD) orders",
         typeId: storyType,
-        statusId: todo,
-        priority: "high",
-        assigneeId: viewer,
-        estimate: "2.0",
-        sprintKey: "Checkout hardening",
-        labels: ["frontend"],
-        createdDaysAgo: 11,
-        updatedDaysAgo: 2,
-      },
-      {
-        number: 8,
-        title: "Guest checkout",
-        typeId: storyType,
-        statusId: todo,
-        priority: "high",
-        assigneeId: member,
-        estimate: "8.0",
-        sprintKey: "Catalog polish",
-        createdDaysAgo: 30,
-        updatedDaysAgo: 3,
-      },
-      {
-        number: 9,
-        title: "Apple Pay button",
-        typeId: taskType,
-        statusId: todo,
-        priority: "medium",
-        assigneeId: owner,
-        estimate: "3.0",
-        sprintKey: "Catalog polish",
-        labels: ["payment"],
-        createdDaysAgo: 28,
-        updatedDaysAgo: 5,
-      },
-      {
-        number: 10,
-        title: "Coupon codes",
-        typeId: storyType,
-        statusId: done,
-        priority: "medium",
-        assigneeId: member,
-        estimate: "3.0",
-        createdDaysAgo: 33,
-        updatedDaysAgo: 19,
-        sprintKey: "Checkout foundations",
-      },
-      {
-        number: 11,
-        title: "Shipping estimate widget",
-        typeId: taskType,
-        statusId: done,
-        priority: "low",
-        assigneeId: viewer,
-        estimate: "2.0",
-        createdDaysAgo: 32,
-        updatedDaysAgo: 20,
-        sprintKey: "Checkout foundations",
-      },
-      {
-        number: 12,
-        title: "Tax rounding on refunds",
-        typeId: bugType,
-        statusId: done,
-        priority: "high",
-        assigneeId: owner,
-        estimate: "2.0",
-        createdDaysAgo: 48,
-        updatedDaysAgo: 45,
-        sprintKey: "Storefront alpha",
-      },
-      {
-        number: 13,
-        title: "Search filters slow on large catalogs",
-        typeId: bugType,
         statusId: doing,
         priority: "high",
         assigneeId: member,
         parentNumber: 2,
-        estimate: "3.0",
-        sprintKey: "Checkout hardening",
-        dueInDays: 3,
-        createdDaysAgo: 20,
+        estimate: "5.0",
+        sprintKey: "Core fixes",
+        labels: ["payment"],
+        createdDaysAgo: 18,
         updatedDaysAgo: 1,
         description: richDoc(
-          panel("note", "The facet query scans the whole catalog table; measured 1.8s on 200k rows."),
+          panel("info", "Members can pay on delivery via Sagawa. A COD fee of ¥330 is added per order."),
           table([
-            ["Rows", "Before", "Target"],
-            ["50k", "420ms", "< 100ms"],
-            ["200k", "1.8s", "< 200ms"],
+            ["Carrier", "COD", "COD fee"],
+            ["Sagawa", "Yes", "¥330"],
+            ["Yamato", "No", "—"],
+          ]),
+          taskList([
+            ["COD flag on the order", true],
+            ["COD total shown in cart and checkout", true],
+            ["Settlement import from the Sagawa feed", false],
           ]),
         ),
       },
       {
-        number: 14,
-        title: "Product images lazy-load",
+        number: 7,
+        title: "COD settlement off by rounding on multi-item orders",
+        typeId: bugType,
+        statusId: doing,
+        priority: "highest",
+        assigneeId: owner,
+        reporterId: member,
+        parentNumber: 2,
+        estimate: "2.0",
+        sprintKey: "Core fixes",
+        labels: ["payment", "regression"],
+        dueInDays: -2,
+        createdDaysAgo: 12,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel(
+            "warning",
+            "Tax is rounded per line item, so the COD total we show differs from the Sagawa settlement by 1–2 yen on multi-item orders.",
+          ),
+          para("Repro: order of two ¥990 items and one ¥1,010 item, COD selected — checkout total ¥3,025, Sagawa settlement ¥3,024."),
+          table([
+            ["Item", "Price", "Tax (rounded)"],
+            ["Shampoo", "¥990", "¥81"],
+            ["Conditioner", "¥990", "¥81"],
+            ["Hair mask", "¥1,010", "¥92"],
+          ]),
+          linkEmbed("https://example.test/notes/cod-rounding", "COD rounding notes", "Why per-line rounding drifted from the settlement."),
+        ),
+      },
+      {
+        number: 8,
+        title: "DGFT suspension flow",
         typeId: taskType,
         statusId: todo,
-        priority: "low",
+        priority: "medium",
+        assigneeId: member,
+        parentNumber: 2,
+        estimate: "2.0",
+        sprintKey: "Core fixes",
+        labels: ["payment"],
+        createdDaysAgo: 10,
+        updatedDaysAgo: 2,
+        description: richDoc(
+          panel(
+            "note",
+            "A salon can suspend DGFT (online payments) while keeping COD available; members should see a clear message at checkout.",
+          ),
+          taskList([
+            ["Block new DGFT charges", false],
+            ["Refund or reverse in-flight charges", false],
+            ["Notify ops on suspension", false],
+          ]),
+        ),
+      },
+      {
+        number: 9,
+        title: "DGFT cancellation edge cases",
+        typeId: storyType,
+        statusId: todo,
+        priority: "medium",
         assigneeId: owner,
         parentNumber: 2,
-        estimate: "1.0",
+        estimate: "3.0",
+        sprintKey: "Core fixes",
+        labels: ["payment"],
+        createdDaysAgo: 10,
+        updatedDaysAgo: 3,
+        description: richDoc(
+          panel(
+            "note",
+            "Cancellation, unlike suspension, is final. In-flight refunds and member balances must be verified before it completes.",
+          ),
+          para("Open question: do points earned on a cancelled payment's order survive? (LK-12)"),
+        ),
+      },
+      {
+        number: 10,
+        title: "Member management and loyalty",
+        releaseName: "v2.5 Loyalty",
+        typeId: epicType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: member,
+        estimate: "8.0",
+        createdDaysAgo: 28,
+        updatedDaysAgo: 4,
+        description: richDoc(
+          panel("info", "Members, purchase history, points and coupons — the reason a member keeps buying from their salon."),
+        ),
+      },
+      {
+        number: 11,
+        title: "Member purchase history",
+        releaseName: "v2.5 Loyalty",
+        typeId: storyType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: member,
+        parentNumber: 10,
+        estimate: "5.0",
+        sprintKey: "Loyalty",
+        labels: ["member"],
+        createdDaysAgo: 15,
+        updatedDaysAgo: 3,
+        description: richDoc(
+          panel("info", "A member can see every past order: status, items, carrier and tracking number."),
+          table([
+            ["Column", "Source"],
+            ["Order number", "LifeKarte"],
+            ["Items", "Cart snapshot"],
+            ["Payment", "DGFT / COD + settlement date"],
+            ["Carrier + tracking", "Fomalhaut handoff"],
+          ]),
+        ),
+      },
+      {
+        number: 12,
+        title: "Points earning on COD orders",
+        releaseName: "v2.5 Loyalty",
+        typeId: storyType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: owner,
+        parentNumber: 10,
+        estimate: "3.0",
+        sprintKey: "Loyalty",
+        labels: ["member", "payment"],
+        createdDaysAgo: 15,
+        updatedDaysAgo: 4,
+        description: richDoc(
+          panel("warning", "Points are only awarded on online payments today; COD orders earn nothing until settlement clears."),
+          taskList([
+            ["Award points when COD settlement confirms", false],
+            ["Per-order points cap", false],
+          ]),
+        ),
+      },
+      {
+        number: 13,
+        title: "Coupon settings per salon",
+        releaseName: "v2.5 Loyalty",
+        typeId: storyType,
+        statusId: todo,
+        priority: "low",
+        assigneeId: viewer,
+        parentNumber: 10,
+        estimate: "3.0",
+        sprintKey: "Loyalty",
+        labels: ["member"],
+        createdDaysAgo: 14,
+        updatedDaysAgo: 5,
+        description: richDoc(
+          panel(
+            "note",
+            "Each salon defines its own point and coupon settings; a corporate parent cannot override its child salons' settings.",
+          ),
+        ),
+      },
+      {
+        number: 14,
+        title: "Entity move A法人 → B法人 (keep the salon code)",
+        typeId: storyType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: owner,
+        reporterId: viewer,
+        estimate: "5.0",
+        sprintKey: "Core fixes",
+        labels: ["entity-change"],
         createdDaysAgo: 16,
-        updatedDaysAgo: 6,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("info", "A salon can move to a new legal entity while keeping its salon code; members and history must follow."),
+          table([
+            ["Data", "Carries over?"],
+            ["Salon code", "Yes"],
+            ["Members", "Yes"],
+            ["Purchase history", "Yes"],
+            ["DGFT contract", "No — re-sign via CloudSign"],
+            ["AltairPOS login", "Yes — ALT-7"],
+          ]),
+        ),
       },
       {
         number: 15,
-        title: "Catalog pagination",
+        title: "Change the 法人親コード / 子コード relationship",
         typeId: storyType,
-        statusId: done,
+        statusId: todo,
         priority: "medium",
         assigneeId: member,
-        parentNumber: 2,
-        estimate: "2.0",
-        createdDaysAgo: 46,
-        updatedDaysAgo: 45,
-        sprintKey: "Storefront alpha",
+        estimate: "3.0",
+        sprintKey: "Core fixes",
+        labels: ["entity-change"],
+        createdDaysAgo: 9,
+        updatedDaysAgo: 2,
+        description: richDoc(
+          panel(
+            "note",
+            "Changing which codes are parent and child changes who can operate which salons; AltairPOS visibility follows the new relationship (ALT).",
+          ),
+        ),
       },
       {
         number: 16,
-        title: "Facet counts",
-        typeId: storyType,
-        statusId: todo,
-        priority: "medium",
-        assigneeId: viewer,
-        parentNumber: 2,
-        estimate: "3.0",
-        sprintKey: "Catalog polish",
-        createdDaysAgo: 25,
-        updatedDaysAgo: 4,
-      },
-      {
-        number: 17,
-        title: "Inventory sync job",
-        typeId: taskType,
-        statusId: doing,
-        priority: "high",
-        assigneeId: member,
-        estimate: "5.0",
-        startDaysAgo: 6,
-        dueInDays: 5,
-        createdDaysAgo: 21,
-        updatedDaysAgo: 1,
-      },
-      {
-        number: 18,
-        title: "Duplicate SKU validation",
-        typeId: bugType,
-        statusId: todo,
-        priority: "medium",
-        assigneeId: owner,
-        createdDaysAgo: 9,
-        updatedDaysAgo: 2,
-      },
-      {
-        number: 19,
-        title: "Write release notes v2.4",
+        title: "特定商取引法表記 on the shopping page",
+        releaseName: "v2.5 Loyalty",
         typeId: taskType,
         statusId: todo,
         priority: "low",
         assigneeId: viewer,
         estimate: "1.0",
-        createdDaysAgo: 7,
-        updatedDaysAgo: 7,
+        sprintKey: "Loyalty",
+        labels: ["notation"],
+        createdDaysAgo: 8,
+        updatedDaysAgo: 6,
+        description: richDoc(
+          panel(
+            "note",
+            "The shopping page shows the 特定商取引法に基づく表記: the responsible legal entity, contact, payment methods (incl. 佐川代引き) and delivery conditions.",
+          ),
+        ),
       },
       {
-        number: 20,
-        title: "Checkout telemetry",
-        releaseName: "v2.4 Checkout",
+        number: 17,
+        title: "Shopping page notation shows the old legal entity after a transition",
+        typeId: bugType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: member,
+        reporterId: viewer,
+        sprintKey: "Core fixes",
+        labels: ["notation", "entity-change"],
+        dueInDays: 3,
+        createdDaysAgo: 6,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("warning", "After an A→B transition the notation can list the old entity for up to 24 hours — the page is cached."),
+          para(
+            "Repro: move a salon to the new entity, open its shopping page, the notation still names the old entity. Expected: the notation follows the current entity immediately.",
+          ),
+        ),
+      },
+      {
+        number: 18,
+        title: "Sales performance report for salons",
+        releaseName: "v2.5 Loyalty",
         typeId: taskType,
-        statusId: done,
+        statusId: todo,
         priority: "medium",
         assigneeId: owner,
-        estimate: "2.0",
-        createdDaysAgo: 26,
-        updatedDaysAgo: 10,
-      },
-      {
-        number: 21,
-        title: "Mobile cart drawer",
-        typeId: storyType,
-        statusId: todo,
-        priority: "medium",
-        assigneeId: member,
         estimate: "3.0",
-        labels: ["frontend", "needs-design"],
-        createdDaysAgo: 5,
+        sprintKey: "Loyalty",
+        labels: ["member"],
+        createdDaysAgo: 7,
         updatedDaysAgo: 5,
-      },
-      {
-        number: 22,
-        title: "Extract payment step",
-        typeId: subtaskType,
-        statusId: todo,
-        priority: "medium",
-        assigneeId: member,
-        parentNumber: 3,
-        estimate: "1.0",
-        createdDaysAgo: 10,
-        updatedDaysAgo: 3,
+        description: richDoc(panel("note", "A salon sees monthly sales by product category: cosmetics, hair care, beauty.")),
       },
     ],
   };
 
   const sprintDefs: DemoSprint[] = [
     {
-      name: "Storefront alpha",
-      goal: "First shippable storefront",
-      state: "completed",
-      startDays: -61,
-      endDays: -47,
-      startedDaysAgo: 61,
-      completedDaysAgo: 47,
-      issues: [
-        { number: 12, outcome: "completed" },
-        { number: 15, outcome: "completed" },
-      ],
-    },
-    {
-      name: "Checkout foundations",
-      goal: "Payment and totals building blocks",
+      name: "Contract flow",
+      goal: "Salons sign and start selling",
       state: "completed",
       startDays: -47,
       endDays: -33,
       startedDaysAgo: 47,
       completedDaysAgo: 33,
       issues: [
-        { number: 10, outcome: "completed" },
-        { number: 11, outcome: "completed" },
-        { number: 7, outcome: "incomplete_to_backlog" },
+        { number: 3, outcome: "completed" },
+        { number: 4, outcome: "completed" },
       ],
     },
     {
-      name: "Checkout hardening",
-      goal: "Make the checkout flow trustworthy",
+      name: "Core fixes",
+      goal: "Payment reliability and entity transitions",
       state: "active",
       startDays: -5,
       endDays: 9,
       startedDaysAgo: 5,
-      issues: [{ number: 3 }, { number: 4 }, { number: 5 }, { number: 6 }, { number: 7 }, { number: 13 }],
+      issues: [{ number: 5 }, { number: 6 }, { number: 7 }, { number: 8 }, { number: 9 }, { number: 14 }, { number: 15 }, { number: 17 }],
     },
     {
-      name: "Catalog polish",
-      goal: "Faster catalog browsing",
+      name: "Loyalty",
+      goal: "Members keep buying",
       state: "planned",
       startDays: 9,
       endDays: 23,
-      issues: [{ number: 8 }, { number: 9 }, { number: 16 }],
+      issues: [{ number: 11 }, { number: 12 }, { number: 13 }, { number: 16 }, { number: 18 }],
     },
   ];
   // Issues reference their sprint, so sprint rows go in first; history needs the issues.
@@ -735,58 +833,75 @@ async function seedAcme(): Promise<string[]> {
 
   await seedCommentThreads(key, [
     {
-      number: 6,
-      root: "I can reproduce this on the cart page - the tax line rounds down.",
-      reply: "Nice catch. The fix is in the totals helper, I'll take it.",
+      number: 5,
+      root: "Reproduced on the staging salon — the signed PDF is v1, the portal shows v2.",
+      rootAuthorId: viewer,
       reaction: "👀",
+      reply: "The webhook marks the contract agreed before the estimate lock is checked. Adding a version check on the webhook path.",
+      replyAuthorId: owner,
     },
-    { number: 3, root: "The mobile layout is still two columns at 390px.", rootAuthorId: viewer, reaction: "👍" },
-    { number: 13, root: "Profiled it: the facet query is the bottleneck.", reply: "Index on (catalog_id, facet) should fix it." },
+    {
+      number: 7,
+      root: "Repro'd: 990×2 + 1010 with COD. Checkout shows 3,025, the Sagawa feed settles 3,024.",
+      rootAuthorId: member,
+      reaction: "👍",
+      reply: "Rounding happens per line item in the cart; it should round once, at the total. Fixing in the settlement mapper.",
+      replyAuthorId: owner,
+    },
+    { number: 6, root: "Sagawa's feed includes the COD fee per order — confirming it matches our ¥330 exactly.", rootAuthorId: owner },
+    {
+      number: 14,
+      root: "Do members follow the salon automatically, or do they re-register?",
+      rootAuthorId: viewer,
+      reply: "They follow. Only the DGFT contract needs re-signing (LK-14 table).",
+      replyAuthorId: member,
+    },
   ]);
 
   await seedChecklists(key, [
     {
       number: 3,
       items: [
-        ["Address and payment on one page", true],
-        ["Keyboard order is sensible", false],
-        ["Error messages keep the field", true],
+        ["Estimate review step", true],
+        ["CloudSign webhook retry", true],
+        ["Idempotent activation", true],
+        ["Notify ops on signing failure", false],
       ],
     },
     {
       number: 6,
       items: [
-        ["Add a failing cart fixture", true],
-        ["Round once, at the end", false],
+        ["COD flag on the order", true],
+        ["COD total in cart", true],
+        ["Settlement import from the Sagawa feed", false],
       ],
     },
   ]);
 
   await seedWorklogs(key, [
-    { number: 3, userId: member, minutes: 300, daysAgo: 2, comment: "Checkout layout" },
-    { number: 3, userId: member, minutes: 120, daysAgo: 1, comment: "Review fixes" },
-    { number: 6, userId: owner, minutes: 90, daysAgo: 1, comment: "Reproduced and traced the rounding" },
-    { number: 13, userId: member, minutes: 240, daysAgo: 3, comment: "Profiling the facet query" },
-    { number: 17, userId: member, minutes: 180, daysAgo: 1, comment: "Inventory sync retries" },
+    { number: 5, userId: owner, minutes: 150, daysAgo: 1, comment: "Tracing the contract state machine" },
+    { number: 7, userId: owner, minutes: 180, daysAgo: 1, comment: "Reproducing the COD rounding" },
+    { number: 6, userId: member, minutes: 240, daysAgo: 2, comment: "Mapping the Sagawa settlement feed" },
+    { number: 14, userId: owner, minutes: 120, daysAgo: 3, comment: "Auditing what carries over" },
   ]);
 
   await db
     .insert(issueLinks)
     .values([
       {
-        id: seedId(`${key}:link:6-blocks-3`),
-        sourceIssueId: issueId(key, 6),
-        targetIssueId: issueId(key, 3),
-        type: "blocks",
-        createdBy: owner,
-      },
-      {
         // `relates` is stored in canonical order: source id before target id.
-        id: seedId(`${key}:link:2-relates-13`),
-        sourceIssueId: issueId(key, 2),
-        targetIssueId: issueId(key, 13),
+        id: seedId(`${key}:link:7-relates-12`),
+        sourceIssueId: [issueId(key, 7), issueId(key, 12)].sort()[0],
+        targetIssueId: [issueId(key, 7), issueId(key, 12)].sort()[1],
         type: "relates",
         createdBy: member,
+      },
+      {
+        id: seedId(`${key}:link:14-relates-17`),
+        sourceIssueId: [issueId(key, 14), issueId(key, 17)].sort()[0],
+        targetIssueId: [issueId(key, 14), issueId(key, 17)].sort()[1],
+        type: "relates",
+        createdBy: owner,
       },
     ])
     .onConflictDoNothing();
@@ -794,9 +909,9 @@ async function seedAcme(): Promise<string[]> {
   await db
     .insert(issueWatchers)
     .values([
-      { issueId: issueId(key, 6), userId: member, reason: "manual" },
-      { issueId: issueId(key, 6), userId: viewer, reason: "mentioned" },
-      { issueId: issueId(key, 3), userId: owner, reason: "assignee" },
+      { issueId: issueId(key, 5), userId: member, reason: "manual" },
+      { issueId: issueId(key, 5), userId: viewer, reason: "mentioned" },
+      { issueId: issueId(key, 7), userId: member, reason: "manual" },
     ])
     .onConflictDoNothing();
 
@@ -804,227 +919,262 @@ async function seedAcme(): Promise<string[]> {
   return inserted;
 }
 
-/** The mobile app: one epic with children, an active sprint, a completed one and a couple of bug reports. */
-async function seedMob(): Promise<string[]> {
-  const key = "MOB";
+/** Altair/AltairPOS: chain salons see LifeKarte sales across their linked salons from one login. */
+async function seedAltair(): Promise<string[]> {
+  const key = "ALT";
   const project: DemoProject = {
     key,
-    name: "Mobile App",
-    description: "iOS and Android client for the storefront.",
+    name: "Altair / AltairPOS",
+    description: "Sales visibility for corporate-parent salon chains: parent codes see all linked salons, child codes see their own.",
     leadId: owner,
     labels: [
-      { name: "ios", color: "blue" },
-      { name: "android", color: "green" },
+      { name: "pos", color: "blue" },
+      { name: "sales", color: "green" },
+      { name: "access", color: "purple" },
+      { name: "transition", color: "red" },
+      { name: "notation", color: "teal" },
+      { name: "regression", color: "amber" },
     ],
-    releases: [{ name: "v3.0 Store", state: "active", startDays: -14, releaseDays: 21 }],
-    components: [{ name: "Sync", leadId: member }],
+    releases: [{ name: "AltairPOS 2.0", state: "active", startDays: -14, releaseDays: 21 }],
+    components: [
+      { name: "Sales sync", leadId: member },
+      { name: "Access", leadId: owner },
+    ],
     issues: [
       {
         number: 1,
-        title: "Mobile 3.0",
+        title: "AltairPOS sales visibility",
         typeId: epicType,
         statusId: doing,
         priority: "high",
         assigneeId: owner,
         estimate: "13.0",
-        createdDaysAgo: 30,
+        createdDaysAgo: 45,
         updatedDaysAgo: 1,
+        description: richDoc(
+          panel("info", "A chain sees LifeKarte sales across its whole salon network from one login."),
+          table([
+            ["Login", "Sees"],
+            ["法人親コード (parent code)", "All linked salons"],
+            ["子コード (child code)", "Own salon only"],
+          ]),
+        ),
       },
       {
         number: 2,
-        title: "Offline issue list",
+        title: "Parent code sees all linked salon sales",
         typeId: storyType,
-        statusId: doing,
+        statusId: done,
         priority: "high",
-        assigneeId: member,
-        parentNumber: 1,
+        assigneeId: owner,
         estimate: "5.0",
-        sprintKey: "Mobile 3.0",
-        labels: ["ios", "android"],
-        createdDaysAgo: 16,
-        updatedDaysAgo: 1,
+        sprintKey: "Sales visibility",
+        labels: ["sales", "pos"],
+        createdDaysAgo: 48,
+        updatedDaysAgo: 34,
+        description: richDoc(
+          panel("info", "Salon A is parent of B and C: logging in with A shows A+B+C sales, with a per-salon breakdown."),
+          taskList([
+            ["Join on 法人親コード", true],
+            ["Per-salon breakdown", true],
+            ["Drill down to an individual order", false],
+          ]),
+        ),
       },
       {
         number: 3,
-        title: "Push notification deep links",
-        typeId: storyType,
-        statusId: todo,
-        priority: "medium",
-        assigneeId: member,
-        parentNumber: 1,
-        estimate: "3.0",
-        sprintKey: "Mobile 3.0",
-        labels: ["android"],
-        createdDaysAgo: 14,
-        updatedDaysAgo: 2,
-      },
-      {
-        number: 4,
-        title: "Crash on cold start",
+        title: "Child code can see sibling salon sales",
         typeId: bugType,
         statusId: doing,
         priority: "highest",
         assigneeId: owner,
-        parentNumber: 1,
+        reporterId: viewer,
         estimate: "2.0",
-        sprintKey: "Mobile 3.0",
-        labels: ["ios"],
+        sprintKey: "Access control",
+        labels: ["access", "pos"],
         dueInDays: -1,
-        createdDaysAgo: 10,
+        createdDaysAgo: 9,
         updatedDaysAgo: 1,
         description: richDoc(
-          panel("error", "Crash on launch when the last workspace was archived."),
-          para("Stack trace points at the workspace cache read."),
+          panel("error", "A child code's sales breakdown is missing its child-code filter — it shows sibling salons' sales."),
+          para("Repro: 1. Log in as child code B. 2. Open Sales → Breakdown. 3. Rows for A and C appear. Expected: B only."),
+          linkEmbed("https://example.test/notes/altair-access", "Access review notes", "Where the child-code filter is missing."),
+        ),
+      },
+      {
+        number: 4,
+        title: "Sales sync from LifeKarte",
+        typeId: storyType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: member,
+        estimate: "5.0",
+        sprintKey: "Access control",
+        labels: ["sales"],
+        createdDaysAgo: 12,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("note", "Sales arrive in 15-minute batches from LifeKarte; COD orders sync when their settlement clears."),
+          table([
+            ["Source", "Sync"],
+            ["DGFT online orders", "15-minute batch"],
+            ["COD orders", "On Sagawa settlement"],
+          ]),
+          para("Cross-project: the same feed area Fomalhaut's Yamato gap hits (FOM-7 / ALT-5)."),
         ),
       },
       {
         number: 5,
-        title: "Biometric sign-in",
-        typeId: taskType,
-        statusId: done,
-        priority: "medium",
+        title: "Yamato-shipped orders missing from the sales sync",
+        typeId: bugType,
+        statusId: todo,
+        priority: "high",
         assigneeId: member,
+        reporterId: member,
         estimate: "2.0",
-        sprintKey: "Mobile 3.0",
-        createdDaysAgo: 12,
-        updatedDaysAgo: 4,
+        sprintKey: "Access control",
+        labels: ["sales", "regression"],
+        createdDaysAgo: 7,
+        updatedDaysAgo: 2,
+        description: richDoc(
+          panel("warning", "The LifeKarte feed field for Yamato shipments changed; the sync silently drops those orders."),
+          para("Repro: place a Yamato-shipped order in LifeKarte, wait one sync cycle, the order is absent from AltairPOS."),
+          para("Cross-project: same Yamato breakage family as FOM-7, filed on both sides."),
+        ),
       },
       {
         number: 6,
-        title: "Compact issue list",
-        typeId: storyType,
+        title: "Entity transition support",
+        typeId: epicType,
         statusId: todo,
-        priority: "low",
-        assigneeId: viewer,
-        estimate: "3.0",
-        sprintKey: "Mobile 3.1",
-        createdDaysAgo: 9,
-        updatedDaysAgo: 3,
+        priority: "medium",
+        assigneeId: member,
+        estimate: "8.0",
+        createdDaysAgo: 25,
+        updatedDaysAgo: 4,
+        description: richDoc(
+          panel("info", "AltairPOS logins and registrations carry over when a salon changes entity or goes independent."),
+          para("Pairs with LK-14 (the LifeKarte side of the move)."),
+        ),
       },
       {
         number: 7,
-        title: "Tablet layout",
-        typeId: taskType,
-        statusId: todo,
+        title: "Carry over AltairPOS login on entity transition",
+        typeId: storyType,
+        statusId: doing,
         priority: "medium",
-        assigneeId: member,
-        estimate: "2.0",
-        sprintKey: "Mobile 3.1",
-        createdDaysAgo: 8,
-        updatedDaysAgo: 2,
+        assigneeId: owner,
+        parentNumber: 6,
+        estimate: "3.0",
+        sprintKey: "Access control",
+        labels: ["transition"],
+        createdDaysAgo: 10,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel(
+            "note",
+            "After an A→B legal-entity move, the salon's existing AltairPOS login must keep working under the new entity; the salon code is unchanged.",
+          ),
+          table([
+            ["Item", "Behavior"],
+            ["Login", "Carries over"],
+            ["Registration info", "Carries over"],
+            ["法人親コード/子コード relationship", "Re-verified after the move"],
+          ]),
+        ),
       },
       {
         number: 8,
-        title: "Attachment preview",
+        title: "Registration carry-over on independence",
         typeId: storyType,
-        statusId: done,
+        statusId: todo,
         priority: "medium",
         assigneeId: member,
+        parentNumber: 6,
         estimate: "3.0",
-        sprintKey: "Mobile 2.9",
-        createdDaysAgo: 38,
-        updatedDaysAgo: 20,
+        sprintKey: "Transition and settings",
+        labels: ["transition"],
+        createdDaysAgo: 6,
+        updatedDaysAgo: 4,
+        description: richDoc(
+          panel(
+            "note",
+            "When a child salon goes independent (leaves the parent), its registration carries over and its visibility narrows to its own salon.",
+          ),
+        ),
       },
       {
         number: 9,
-        title: "Swipe actions on the board",
-        typeId: taskType,
-        statusId: done,
+        title: "Edit 特定商取引法表記 from AltairPOS settings",
+        typeId: storyType,
+        statusId: todo,
         priority: "low",
-        assigneeId: owner,
-        estimate: "1.0",
-        sprintKey: "Mobile 2.9",
-        createdDaysAgo: 36,
-        updatedDaysAgo: 21,
+        assigneeId: viewer,
+        estimate: "2.0",
+        sprintKey: "Transition and settings",
+        labels: ["notation", "pos"],
+        createdDaysAgo: 5,
+        updatedDaysAgo: 3,
+        description: richDoc(
+          panel(
+            "note",
+            "Salons edit the 特定商取引法に基づく表記 from AltairPOS settings; changes must reach the LifeKarte shopping page (LK-16/LK-17) without the 24-hour cache lag.",
+          ),
+        ),
       },
       {
         number: 10,
-        title: "Calendar widget",
+        title: "Dashboard: sales by salon and carrier",
         typeId: storyType,
-        statusId: todo,
+        statusId: done,
         priority: "medium",
-        assigneeId: owner,
-        createdDaysAgo: 7,
-        updatedDaysAgo: 1,
-      },
-      {
-        number: 11,
-        title: "Japanese keyboard fixes",
-        typeId: bugType,
-        statusId: todo,
-        priority: "medium",
-        assigneeId: member,
-        dueInDays: 4,
-        createdDaysAgo: 6,
-        updatedDaysAgo: 1,
-      },
-      {
-        number: 12,
-        title: "Reduce app size",
-        typeId: taskType,
-        statusId: doing,
-        priority: "low",
         assigneeId: member,
         estimate: "3.0",
-        startDaysAgo: 3,
-        createdDaysAgo: 5,
-        updatedDaysAgo: 1,
-      },
-      {
-        number: 13,
-        title: "Settings page rewrite",
-        typeId: storyType,
-        statusId: todo,
-        priority: "medium",
-        assigneeId: viewer,
-        estimate: "5.0",
-        createdDaysAgo: 4,
-        updatedDaysAgo: 4,
-      },
-      {
-        number: 14,
-        title: "Validate email input",
-        typeId: subtaskType,
-        statusId: todo,
-        priority: "medium",
-        assigneeId: member,
-        parentNumber: 4,
-        estimate: "0.5",
-        createdDaysAgo: 3,
-        updatedDaysAgo: 3,
+        sprintKey: "Sales visibility",
+        labels: ["sales"],
+        createdDaysAgo: 44,
+        updatedDaysAgo: 33,
+        description: richDoc(
+          panel("info", "One screen: revenue per salon, split by online (DGFT) and 佐川代引き, and by carrier (Sagawa / Yamato)."),
+          table([
+            ["Row", "Columns"],
+            ["Per salon", "Online, COD, total, carrier mix"],
+          ]),
+        ),
       },
     ],
   };
+
   const sprintDefs: DemoSprint[] = [
     {
-      name: "Mobile 2.9",
-      goal: "Store release",
+      name: "Sales visibility",
+      goal: "Chains see their network's sales",
       state: "completed",
       startDays: -49,
       endDays: -35,
       startedDaysAgo: 49,
       completedDaysAgo: 35,
       issues: [
-        { number: 8, outcome: "completed" },
-        { number: 9, outcome: "completed" },
+        { number: 2, outcome: "completed" },
+        { number: 10, outcome: "completed" },
       ],
     },
     {
-      name: "Mobile 3.0",
-      goal: "Offline first",
+      name: "Access control",
+      goal: "Each code sees exactly its own salons",
       state: "active",
       startDays: -4,
       endDays: 10,
       startedDaysAgo: 4,
-      issues: [{ number: 2 }, { number: 3 }, { number: 4 }, { number: 5 }],
+      issues: [{ number: 3 }, { number: 4 }, { number: 5 }, { number: 7 }],
     },
     {
-      name: "Mobile 3.1",
-      goal: "Tablet and polish",
+      name: "Transition and settings",
+      goal: "Entity moves and the notation settings",
       state: "planned",
       startDays: 10,
       endDays: 24,
-      issues: [{ number: 6 }, { number: 7 }],
+      issues: [{ number: 8 }, { number: 9 }],
     },
   ];
   await seedProjectShell(project);
@@ -1034,63 +1184,791 @@ async function seedMob(): Promise<string[]> {
 
   await seedCommentThreads(key, [
     {
-      number: 4,
-      root: "Also happens on Android 14 when the cache is empty.",
-      reply: "Reproduced, fixing in the cache loader.",
-      reaction: "🚀",
+      number: 3,
+      root: "Logged in as child B on staging — A's and C's rows are in the breakdown. This is a data leak, elevating to highest.",
+      rootAuthorId: viewer,
+      reaction: "👀",
+      reply:
+        "Confirmed: the breakdown query joins the salon tree but only applies the parent filter. Fix scopes it to the logged-in code's own subtree.",
+      replyAuthorId: owner,
     },
-    { number: 2, root: "Should this queue writes while offline?", rootAuthorId: viewer },
+    {
+      number: 5,
+      root: "The feed renamed the carrier field for Yamato rows; we key on the old name. Dropped rows, not corrupted rows — safe to backfill.",
+      rootAuthorId: member,
+    },
+    { number: 7, root: "Waiting on the LK-14 move script before I can test carry-over end to end.", rootAuthorId: owner },
   ]);
+
+  await seedChecklists(key, [
+    {
+      number: 2,
+      items: [
+        ["Join on 法人親コード", true],
+        ["Per-salon breakdown", true],
+        ["Drill down to an individual order", false],
+      ],
+    },
+  ]);
+
   await seedWorklogs(key, [
-    { number: 2, userId: member, minutes: 240, daysAgo: 1, comment: "Offline queue" },
-    { number: 4, userId: owner, minutes: 60, daysAgo: 1, comment: "Stack trace" },
+    { number: 3, userId: owner, minutes: 120, daysAgo: 1, comment: "Fixing the breakdown scoping" },
+    { number: 4, userId: member, minutes: 200, daysAgo: 2, comment: "Sync batch hardening" },
+    { number: 7, userId: owner, minutes: 90, daysAgo: 4, comment: "Mapping login carry-over" },
   ]);
+
+  await db
+    .insert(issueWatchers)
+    .values([
+      { issueId: issueId(key, 3), userId: member, reason: "manual" },
+      { issueId: issueId(key, 3), userId: viewer, reason: "mentioned" },
+    ])
+    .onConflictDoNothing();
+
+  logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
+  return inserted;
+}
+
+/** Fomalhaut: the Kikuya Bisyodo warehouse - LifeKarte order import, picking, packing, stock. */
+async function seedFomalhaut(): Promise<string[]> {
+  const key = "FOM";
+  const project: DemoProject = {
+    key,
+    name: "Fomalhaut",
+    description: "Warehouse management for the Kikuya Bisyodo warehouse: LifeKarte order import, picking, packing, receiving and stock.",
+    leadId: member,
+    labels: [
+      { name: "orders", color: "blue" },
+      { name: "picking", color: "green" },
+      { name: "packing", color: "amber" },
+      { name: "stock", color: "purple" },
+      { name: "regression", color: "teal" },
+    ],
+    releases: [{ name: "Fomalhaut 3.0", state: "active", startDays: -21, releaseDays: 14 }],
+    components: [
+      { name: "Fulfillment", leadId: member },
+      { name: "Stock", leadId: owner },
+    ],
+    issues: [
+      {
+        number: 1,
+        title: "Order fulfillment from LifeKarte",
+        typeId: epicType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: member,
+        estimate: "13.0",
+        createdDaysAgo: 38,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("info", "Every LifeKarte order becomes one warehouse job: import → pick → pack → hand off to Sagawa or Yamato."),
+          table([
+            ["Stage", "Owner on shift"],
+            ["Import", "Night batch"],
+            ["Picking", "Day shift, by zone"],
+            ["Packing", "Day shift"],
+            ["Hand-off", "Carrier pickup times"],
+          ]),
+        ),
+      },
+      {
+        number: 2,
+        title: "Import orders from LifeKarte",
+        typeId: storyType,
+        statusId: done,
+        priority: "high",
+        assigneeId: member,
+        parentNumber: 1,
+        estimate: "5.0",
+        sprintKey: "Order import",
+        labels: ["orders"],
+        createdDaysAgo: 39,
+        updatedDaysAgo: 25,
+        description: richDoc(
+          panel(
+            "info",
+            "Orders are pulled from LifeKarte in a night batch; the import is idempotent — re-running it never creates duplicates.",
+          ),
+          table([
+            ["LifeKarte field", "Fomalhaut field"],
+            ["Order number", "Order ref"],
+            ["Items + quantities", "Pick lines"],
+            ["Payment (DGFT / 佐川代引き)", "COD flag"],
+            ["Carrier preference", "Carrier"],
+          ]),
+          taskList([
+            ["Map LifeKarte fields", true],
+            ["Idempotent re-import", true],
+            ["Import log visible to ops", false],
+          ]),
+        ),
+      },
+      {
+        number: 3,
+        title: "Re-import duplicates partially-paid COD orders",
+        typeId: bugType,
+        statusId: doing,
+        priority: "highest",
+        assigneeId: owner,
+        reporterId: viewer,
+        parentNumber: 1,
+        estimate: "2.0",
+        sprintKey: "Picking and packing",
+        labels: ["orders", "regression"],
+        dueInDays: -3,
+        createdDaysAgo: 11,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel(
+            "error",
+            "A COD order that paid in two parts gets a new LifeKarte order number on the second payment — the import sees it as a new order and duplicates the pick.",
+          ),
+          para(
+            "Repro: 1. A member splits a COD payment. 2. LifeKarte issues order #2 for the remainder. 3. The night import creates a second warehouse job; the same box is picked twice.",
+          ),
+          para("Expected: dedupe on the LifeKarte reservation id, not the order number."),
+        ),
+      },
+      {
+        number: 4,
+        title: "Picking lists grouped by zone",
+        typeId: storyType,
+        statusId: doing,
+        priority: "medium",
+        assigneeId: member,
+        parentNumber: 1,
+        estimate: "3.0",
+        sprintKey: "Picking and packing",
+        labels: ["picking"],
+        createdDaysAgo: 9,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("info", "One picker walks one zone; lists are grouped so nobody crosses the aisle twice."),
+          table([
+            ["Zone", "Stocks"],
+            ["A", "Cosmetics"],
+            ["B", "Hair care"],
+            ["C", "Beauty devices"],
+            ["D", "Returns / hold"],
+          ]),
+        ),
+      },
+      {
+        number: 5,
+        title: "Scan-based pick verification",
+        typeId: storyType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: member,
+        parentNumber: 1,
+        estimate: "5.0",
+        sprintKey: "Picking and packing",
+        labels: ["picking"],
+        createdDaysAgo: 8,
+        updatedDaysAgo: 3,
+        description: richDoc(
+          panel("note", "The scanner confirms item + bin at every pick; a mismatch blocks the pick instead of ending up in the box."),
+          taskList([
+            ["Scan item barcode", false],
+            ["Scan bin location", false],
+            ["Block pick on mismatch", false],
+          ]),
+        ),
+      },
+      {
+        number: 6,
+        title: "Packing: Sagawa / Yamato carrier selection",
+        typeId: storyType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: member,
+        parentNumber: 1,
+        estimate: "3.0",
+        sprintKey: "Picking and packing",
+        labels: ["packing", "orders"],
+        createdDaysAgo: 7,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("info", "Packing prints the carrier label; the rules below decide the carrier."),
+          table([
+            ["Rule", "Carrier"],
+            ["佐川代引き (COD) orders", "Sagawa — default (LK-6)"],
+            ["Salon requests Yamato", "Yamato"],
+            ["Both available", "Cheapest service level"],
+          ]),
+          para("Cross-project: the COD default mirrors LK-6's fee table."),
+        ),
+      },
+      {
+        number: 7,
+        title: "Yamato label print cuts off the tracking number",
+        typeId: bugType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: owner,
+        parentNumber: 1,
+        estimate: "2.0",
+        sprintKey: "Picking and packing",
+        labels: ["packing", "regression"],
+        dueInDays: 2,
+        createdDaysAgo: 6,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel(
+            "warning",
+            "The Yamato label template wraps the tracking number onto a second line that the printer clips — and the same broken Yamato branch omits the tracking field from the ship-out record. The sales side is missing Yamato rows too (ALT-5); the Yamato integration broke in two places.",
+          ),
+          para("Repro: pack a Yamato order, the printed label ends mid-number; the ship-out record has an empty tracking field."),
+        ),
+      },
+      {
+        number: 8,
+        title: "Stock management",
+        typeId: epicType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: owner,
+        estimate: "8.0",
+        createdDaysAgo: 22,
+        updatedDaysAgo: 4,
+        description: richDoc(
+          panel("info", "Know what is on the shelf, when it expires, and when to reorder — cosmetics have short shelf lives."),
+        ),
+      },
+      {
+        number: 9,
+        title: "Stock levels and reorder thresholds",
+        typeId: storyType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: owner,
+        parentNumber: 8,
+        estimate: "3.0",
+        sprintKey: "Stock control",
+        labels: ["stock"],
+        createdDaysAgo: 5,
+        updatedDaysAgo: 4,
+        description: richDoc(panel("note", "Low-stock flags per SKU; cosmetics reorder before the shelf empties, not after.")),
+      },
+      {
+        number: 10,
+        title: "Stock count discrepancy after returns",
+        typeId: bugType,
+        statusId: todo,
+        priority: "high",
+        assigneeId: member,
+        reporterId: viewer,
+        parentNumber: 8,
+        estimate: "3.0",
+        sprintKey: "Stock control",
+        labels: ["stock", "regression"],
+        createdDaysAgo: 5,
+        updatedDaysAgo: 3,
+        description: richDoc(
+          panel(
+            "warning",
+            "Returned opened cosmetics are logged as 'return received' but not written back to sellable stock — counts drift down week over week.",
+          ),
+          para("Repro: return a used shampoo, the receiving screen accepts it, stock count unchanged, sellable count unchanged."),
+        ),
+      },
+      {
+        number: 11,
+        title: "Receiving: match ASN to order",
+        typeId: storyType,
+        statusId: todo,
+        priority: "medium",
+        assigneeId: member,
+        parentNumber: 8,
+        estimate: "5.0",
+        sprintKey: "Stock control",
+        labels: ["stock"],
+        createdDaysAgo: 4,
+        updatedDaysAgo: 3,
+        description: richDoc(
+          panel(
+            "info",
+            "Supplier deliveries carry an ASN; receiving matches line by line and flags over/short against the purchase order.",
+          ),
+        ),
+      },
+      {
+        number: 12,
+        title: "Cycle counts for beauty products (expiry dates)",
+        typeId: storyType,
+        statusId: todo,
+        priority: "low",
+        assigneeId: viewer,
+        parentNumber: 8,
+        estimate: "3.0",
+        sprintKey: "Stock control",
+        labels: ["stock"],
+        createdDaysAgo: 3,
+        updatedDaysAgo: 3,
+        description: richDoc(
+          panel(
+            "note",
+            "Monthly cycle counts, FEFO (first-expiry-first-out) for beauty products; expired stock moves to zone D automatically.",
+          ),
+        ),
+      },
+    ],
+  };
+
+  const sprintDefs: DemoSprint[] = [
+    {
+      name: "Order import",
+      goal: "LifeKarte orders become warehouse jobs",
+      state: "completed",
+      startDays: -40,
+      endDays: -26,
+      startedDaysAgo: 40,
+      completedDaysAgo: 26,
+      issues: [{ number: 2, outcome: "completed" }],
+    },
+    {
+      name: "Picking and packing",
+      goal: "Faster, verifiable fulfillment",
+      state: "active",
+      startDays: -3,
+      endDays: 11,
+      startedDaysAgo: 3,
+      issues: [{ number: 3 }, { number: 4 }, { number: 5 }, { number: 6 }, { number: 7 }],
+    },
+    {
+      name: "Stock control",
+      goal: "Honest shelves, honest counts",
+      state: "planned",
+      startDays: 11,
+      endDays: 25,
+      issues: [{ number: 9 }, { number: 10 }, { number: 11 }, { number: 12 }],
+    },
+  ];
+  await seedProjectShell(project);
+  await seedSprintRows(key, sprintDefs);
+  const inserted = await seedProjectIssues(project);
+  await seedSprintHistory(key, sprintDefs);
+
+  await seedCommentThreads(key, [
+    {
+      number: 3,
+      root: "The night import created a second job for a split COD order — we picked the same box twice. Elevated to highest.",
+      rootAuthorId: viewer,
+      reaction: "👀",
+      reply:
+        "We dedupe on the LifeKarte order number, but partial payments issue a new number. Keying on the reservation id instead; backfilling the duplicates.",
+      replyAuthorId: owner,
+    },
+    {
+      number: 6,
+      root: "COD defaults to Sagawa per the LK-6 fee table; Yamato only on salon request. Documented on the packing screen.",
+      rootAuthorId: owner,
+    },
+    {
+      number: 7,
+      root: "The tracking number wraps and gets clipped. Same Yamato branch also drops tracking from the ship-out record — filed ALT-5 on the sales side.",
+      rootAuthorId: member,
+      reaction: "👍",
+      reply: "One fix covers both symptoms: regenerate the Yamato label from the carrier API response instead of the local template.",
+      replyAuthorId: owner,
+    },
+  ]);
+
+  await seedChecklists(key, [
+    {
+      number: 2,
+      items: [
+        ["Map LifeKarte fields", true],
+        ["Idempotent re-import", true],
+        ["Import log visible to ops", false],
+      ],
+    },
+    {
+      number: 5,
+      items: [
+        ["Scan item barcode", false],
+        ["Scan bin location", false],
+        ["Block pick on mismatch", false],
+      ],
+    },
+  ]);
+
+  await seedWorklogs(key, [
+    { number: 3, userId: owner, minutes: 150, daysAgo: 1, comment: "Tracing the duplicate import" },
+    { number: 4, userId: member, minutes: 180, daysAgo: 2, comment: "Zone grouping" },
+    { number: 6, userId: member, minutes: 120, daysAgo: 3, comment: "Carrier rule table" },
+  ]);
+
+  await db
+    .insert(issueWatchers)
+    .values([
+      { issueId: issueId(key, 3), userId: member, reason: "manual" },
+      { issueId: issueId(key, 3), userId: viewer, reason: "mentioned" },
+      { issueId: issueId(key, 7), userId: member, reason: "manual" },
+    ])
+    .onConflictDoNothing();
+
+  logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
+  return inserted;
+}
+
+/** Kikuchat: the internal AI agent - live for all staff, still in development. */
+async function seedKikuchat(): Promise<string[]> {
+  const key = "KIKU";
+  const project: DemoProject = {
+    key,
+    name: "Kikuchat",
+    description:
+      "The internal AI agent of Kikuya Bisyodo: staff ask it company questions; answers must be grounded on the company knowledge base.",
+    leadId: owner,
+    labels: [
+      { name: "agent", color: "blue" },
+      { name: "knowledge-base", color: "teal" },
+      { name: "access", color: "red" },
+      { name: "quality", color: "purple" },
+      { name: "ja-en", color: "green" },
+    ],
+    releases: [{ name: "Kikuchat internal GA", state: "active", startDays: -28, releaseDays: 21 }],
+    components: [
+      { name: "Agent", leadId: owner },
+      { name: "Knowledge base", leadId: member },
+    ],
+    issues: [
+      {
+        number: 1,
+        title: "Kikuchat rollout",
+        typeId: epicType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: owner,
+        estimate: "8.0",
+        createdDaysAgo: 42,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("info", "Kikuchat is live for all staff; development continues in small sprints. No external access, ever."),
+        ),
+      },
+      {
+        number: 5,
+        title: "Grounding on the company knowledge base",
+        typeId: epicType,
+        statusId: doing,
+        priority: "medium",
+        assigneeId: member,
+        estimate: "5.0",
+        createdDaysAgo: 30,
+        updatedDaysAgo: 2,
+        description: richDoc(
+          panel("info", "Answers must come from the MASS Handbook and the company knowledge base — not the model's prior knowledge."),
+          para("If the handbook doesn't cover it, Kikuchat says so instead of guessing."),
+        ),
+      },
+      {
+        number: 2,
+        title: "Japanese/English conversation quality",
+        typeId: storyType,
+        statusId: doing,
+        priority: "medium",
+        assigneeId: member,
+        parentNumber: 1,
+        estimate: "5.0",
+        sprintKey: "Grounding and quality",
+        labels: ["ja-en"],
+        createdDaysAgo: 18,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("note", "Staff ask in Japanese and English; Kikuchat answers in the language asked, keeping business terms in Japanese."),
+          taskList([
+            ["Answer in the language asked", true],
+            ["Keep business terms (特定商取引法, 法人親コード) untranslated", false],
+            ["Weekly JA/EN eval set", false],
+          ]),
+        ),
+      },
+      {
+        number: 3,
+        title: "Agent answers from the stale knowledge base after a doc update",
+        typeId: bugType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: owner,
+        reporterId: member,
+        parentNumber: 5,
+        estimate: "2.0",
+        sprintKey: "Grounding and quality",
+        labels: ["knowledge-base", "quality"],
+        dueInDays: -2,
+        createdDaysAgo: 10,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel(
+            "warning",
+            "After a handbook page is updated, Kikuchat keeps answering from the previous version until the nightly reindex — hours of stale answers.",
+          ),
+          para(
+            "Repro: 1. Update 'LifeKarte onboarding (CloudSign)' in the MASS Handbook. 2. Ask Kikuchat about onboarding. 3. It recites the pre-revamp steps. Expected: fresh answers within minutes, or a visible 'last synced' stamp.",
+          ),
+          linkEmbed(
+            "https://example.test/notes/kikuchat-reindex",
+            "Reindex schedule",
+            "Nightly reindex, why, and the 15-minute batch proposal.",
+          ),
+        ),
+      },
+      {
+        number: 4,
+        title: "Internal-only access control",
+        typeId: storyType,
+        statusId: done,
+        priority: "medium",
+        assigneeId: viewer,
+        parentNumber: 1,
+        estimate: "3.0",
+        sprintKey: "Internal pilot",
+        labels: ["access"],
+        createdDaysAgo: 39,
+        updatedDaysAgo: 25,
+        description: richDoc(
+          panel("success", "Only staff accounts inside the company domain reach Kikuchat; nothing is exposed externally."),
+          taskList([
+            ["Staff-domain SSO gate", true],
+            ["No public endpoint", true],
+            ["Audit log of sessions", true],
+          ]),
+        ),
+      },
+      {
+        number: 6,
+        title: "RAG retrieval over handbook pages",
+        typeId: storyType,
+        statusId: doing,
+        priority: "medium",
+        assigneeId: member,
+        parentNumber: 5,
+        estimate: "5.0",
+        sprintKey: "Grounding and quality",
+        labels: ["knowledge-base"],
+        createdDaysAgo: 12,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("info", "Retrieval searches the MASS Handbook pages and cites the page in the answer."),
+          table([
+            ["Source page", "Answers about"],
+            ["LifeKarte onboarding (CloudSign)", "Contracts, estimates"],
+            ["Payments and COD", "佐川代引き, DGFT"],
+            ["Fomalhaut warehouse runbook", "Picking, packing, carriers"],
+            ["Legal entity transitions", "A→B moves, 法人親コード"],
+          ]),
+        ),
+      },
+      {
+        number: 7,
+        title: "Feedback thumbs and weekly quality review",
+        typeId: storyType,
+        statusId: todo,
+        priority: "low",
+        assigneeId: viewer,
+        parentNumber: 1,
+        estimate: "2.0",
+        sprintKey: "Rollout polish",
+        labels: ["quality"],
+        createdDaysAgo: 4,
+        updatedDaysAgo: 3,
+        description: richDoc(
+          panel("note", "Every answer gets 👍/👎; the team reviews the worst 20 of the week every Friday and files follow-ups here."),
+        ),
+      },
+      {
+        number: 8,
+        title: "Guardrails: customer PII can leak into answers",
+        typeId: bugType,
+        statusId: doing,
+        priority: "high",
+        assigneeId: owner,
+        reporterId: viewer,
+        parentNumber: 1,
+        estimate: "3.0",
+        sprintKey: "Grounding and quality",
+        labels: ["access", "quality"],
+        dueInDays: 4,
+        createdDaysAgo: 8,
+        updatedDaysAgo: 1,
+        description: richDoc(
+          panel("error", "If a member's email appears in an imported document, Kikuchat can repeat it in an answer."),
+          para("Repro: ask about a COD order using a pasted order export; the answer echoes the member's email address."),
+          taskList([
+            ["PII filter on retrieval", false],
+            ["PII filter on generation", false],
+            ["Log guardrail hits for review", false],
+          ]),
+        ),
+      },
+    ],
+  };
+
+  const sprintDefs: DemoSprint[] = [
+    {
+      name: "Internal pilot",
+      goal: "Safe for every staff account",
+      state: "completed",
+      startDays: -40,
+      endDays: -26,
+      startedDaysAgo: 40,
+      completedDaysAgo: 26,
+      issues: [{ number: 4, outcome: "completed" }],
+    },
+    {
+      name: "Grounding and quality",
+      goal: "Answers staff can trust",
+      state: "active",
+      startDays: -5,
+      endDays: 9,
+      startedDaysAgo: 5,
+      issues: [{ number: 2 }, { number: 3 }, { number: 6 }, { number: 8 }],
+    },
+    {
+      name: "Rollout polish",
+      goal: "Feedback loop and small wins",
+      state: "planned",
+      startDays: 9,
+      endDays: 23,
+      issues: [{ number: 7 }],
+    },
+  ];
+  await seedProjectShell(project);
+  await seedSprintRows(key, sprintDefs);
+  const inserted = await seedProjectIssues(project);
+  await seedSprintHistory(key, sprintDefs);
+
+  await seedCommentThreads(key, [
+    {
+      number: 3,
+      root: "The onboarding page was updated yesterday; Kikuchat still recites the pre-revamp steps. It's the nightly reindex.",
+      rootAuthorId: member,
+      reaction: "👀",
+      reply: "Reindexing on every save is too heavy — going to 15-minute batches and stamping answers with 'last synced'.",
+      replyAuthorId: owner,
+    },
+    {
+      number: 8,
+      root: "Asked about a COD fee with a pasted order export — it echoed a member's email back. Blocking before the next all-staff push.",
+      rootAuthorId: viewer,
+      reaction: "👀",
+      reply: "Filtering on retrieval first, generation second; the log of hits feeds the Friday review (KIKU-7).",
+      replyAuthorId: member,
+    },
+    { number: 2, root: "The eval set now has 40 JA/EN question pairs from real Friday review feedback.", rootAuthorId: member },
+  ]);
+
+  await seedChecklists(key, [
+    {
+      number: 4,
+      items: [
+        ["Staff-domain SSO gate", true],
+        ["No public endpoint", true],
+        ["Audit log of sessions", true],
+      ],
+    },
+  ]);
+
+  await seedWorklogs(key, [
+    { number: 3, userId: owner, minutes: 150, daysAgo: 1, comment: "Reindex pipeline batching" },
+    { number: 2, userId: member, minutes: 120, daysAgo: 2, comment: "JA/EN eval set" },
+  ]);
+
+  await db
+    .insert(issueWatchers)
+    .values([
+      { issueId: issueId(key, 3), userId: member, reason: "manual" },
+      { issueId: issueId(key, 8), userId: member, reason: "manual" },
+      { issueId: issueId(key, 8), userId: viewer, reason: "mentioned" },
+    ])
+    .onConflictDoNothing();
 
   logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
   return inserted;
 }
 
 /**
- * The ENG wiki space: a small page tree where every page has a version, one
- * restricted page, labels, page links with their backlinks, and macros in the
- * root content - the shape the redesigned wiki renders.
+ * The MASS Handbook: the wiki space the four projects share, with a restricted Kikuchat
+ * status page - the shape the wiki renders (versions, page links, macros, backlinks).
  */
-async function seedEngWiki(): Promise<void> {
-  const spaceId = seedId("space:ENG");
+async function seedMassHandbook(): Promise<void> {
+  const spaceId = seedId("space:HANDBOOK");
   await db
     .insert(spaces)
     .values({
       id: spaceId,
       workspaceId: workspace,
-      // The handbook documents ACME, so it shows up in that project's Docs group.
-      projectId: seedId("project:ACME"),
-      key: "ENG",
-      name: "Engineering Handbook",
-      description: "How we build and run the storefront.",
+      // The handbook documents LifeKarte first, so it shows in that project's Docs group.
+      projectId: seedId("project:LK"),
+      key: "HANDBOOK",
+      name: "MASS Handbook",
+      description: "How LifeKarte, AltairPOS, Fomalhaut and Kikuchat work together.",
       createdBy: owner,
     })
     .onConflictDoNothing();
-  await db.insert(spaceMembers).values({ spaceId, userId: member, access: "edit" }).onConflictDoNothing();
+  await db
+    .insert(spaceMembers)
+    .values([
+      { spaceId, userId: owner, access: "admin" },
+      { spaceId, userId: member, access: "edit" },
+    ])
+    .onConflictDoNothing();
 
-  const rootTitle = "Engineering handbook";
+  const rootTitle = "MASS handbook";
   const tree = [
     {
       title: rootTitle,
       parent: null as string | null,
-      text: "Start here: conventions, runbooks and on-call notes.",
-      labels: ["handbook", "onboarding"],
+      text: "Start here: onboarding, payments, entity transitions, the warehouse and Kikuchat.",
+      labels: ["handbook"],
     },
     {
-      title: "Conventions",
+      title: "LifeKarte onboarding (CloudSign)",
       parent: rootTitle,
-      text: "Branches are short, commits are conventional, docs change with the code.",
-      labels: ["conventions"],
+      text: "Estimate + contract application → CloudSign signature → auto-activate.",
+      labels: ["lifekarte", "onboarding"],
     },
-    { title: "Runbooks", parent: rootTitle, text: "Checkout on-call: read the dashboard, then the payment runbook.", labels: ["on-call"] },
-    { title: "Weekly sync agenda", parent: rootTitle, text: "Standing agenda for the checkout weekly.", labels: [] },
-    { title: "On-call rotation", parent: rootTitle, text: "Restricted to the on-call members.", labels: [], restricted: true },
+    {
+      title: "Payments and COD",
+      parent: rootTitle,
+      text: "DGFT online payments and 佐川代引き (Sagawa COD, ¥330/order).",
+      labels: ["payments"],
+    },
+    {
+      title: "Legal entity transitions",
+      parent: rootTitle,
+      text: "A法人 → B法人 keeps the salon code; members and history follow.",
+      labels: ["entity-change"],
+    },
+    {
+      title: "特定商取引法表記",
+      parent: rootTitle,
+      text: "What the shopping page notation must show, and where it is edited.",
+      labels: ["notation"],
+    },
+    {
+      title: "AltairPOS guide",
+      parent: rootTitle,
+      text: "Login with the 法人親コード to see all linked salons' LifeKarte sales.",
+      labels: ["altair"],
+    },
+    {
+      title: "Fomalhaut warehouse runbook",
+      parent: rootTitle,
+      text: "Receiving, picking, packing and stock - shift by shift.",
+      labels: ["fomalhaut", "runbook"],
+    },
+    {
+      title: "Kikuchat status",
+      parent: rootTitle,
+      text: "Live for all staff; what is in progress.",
+      labels: ["kikuchat"],
+      restricted: true,
+    },
   ];
-  const pageIdOf = (title: string) => seedId(`page:ENG:${title}`);
+  const pageIdOf = (title: string) => seedId(`page:HANDBOOK:${title}`);
   const childRanks = ranks(tree.length - 1);
   for (const [index, item] of tree.entries()) {
     const id = pageIdOf(item.title);
@@ -1114,7 +1992,13 @@ async function seedEngWiki(): Promise<void> {
         .onConflictDoNothing();
     }
     if (item.restricted) {
-      await db.insert(pagePermissions).values({ pageId: id, userId: member, access: "view" }).onConflictDoNothing();
+      await db
+        .insert(pagePermissions)
+        .values([
+          { pageId: id, userId: owner, access: "view" },
+          { pageId: id, userId: member, access: "view" },
+        ])
+        .onConflictDoNothing();
     }
   }
 
@@ -1123,15 +2007,17 @@ async function seedEngWiki(): Promise<void> {
   const rootContent = {
     type: "doc",
     content: [
-      { type: "paragraph", content: [{ type: "text", text: "Start here: conventions, runbooks and on-call notes." }] },
-      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Conventions" }] },
-      { type: "paragraph", content: [{ type: "text", text: "Branches are short, commits are conventional, docs change with the code." }] },
+      {
+        type: "paragraph",
+        content: [{ type: "text", text: "Start here: onboarding, payments, entity transitions, the warehouse and Kikuchat." }],
+      },
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Payments" }] },
       {
         type: "paragraph",
         content: [
-          { type: "text", text: "See also " },
-          { type: "pageLink", attrs: { pageId: pageIdOf("Conventions") } },
-          { type: "text", text: " for the details." },
+          { type: "text", text: "See " },
+          { type: "pageLink", attrs: { pageId: pageIdOf("Payments and COD") } },
+          { type: "text", text: " for 佐川代引き and DGFT." },
         ],
       },
       { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "On this page" }] },
@@ -1140,14 +2026,14 @@ async function seedEngWiki(): Promise<void> {
     ],
   };
   const versions = [
-    { number: 1, contentJson: doc("Start here: conventions and runbooks.") },
+    { number: 1, contentJson: doc("Start here: the MASS handbook.") },
     { number: 2, contentJson: rootContent },
   ];
   for (const version of versions) {
     await db
       .insert(pageVersions)
       .values({
-        id: seedId(`page-version:ENG:${version.number}`),
+        id: seedId(`page-version:HANDBOOK:root:${version.number}`),
         pageId: rootId,
         versionNumber: version.number,
         title: rootTitle,
@@ -1157,26 +2043,98 @@ async function seedEngWiki(): Promise<void> {
       })
       .onConflictDoNothing();
   }
-  const latestVersionId = seedId(`page-version:ENG:${versions.length}`);
+  const latestVersionId = seedId(`page-version:HANDBOOK:root:${versions.length}`);
   await db
     .update(pages)
-    .set({ currentVersionId: latestVersionId, contentText: "Start here: conventions, runbooks and on-call notes." })
+    .set({
+      currentVersionId: latestVersionId,
+      contentText: "Start here: onboarding, payments, entity transitions, the warehouse and Kikuchat.",
+    })
     .where(eq(pages.id, rootId));
   // A starred page for the owner, so the wiki home's starred section shows both kinds.
   await db.insert(stars).values({ userId: owner, targetType: "page", targetId: rootId }).onConflictDoNothing();
 
-  // The root's page link makes Conventions list it under Linked from.
+  // The root's page link makes the payments page list it under Linked from.
   await db
     .insert(pageBacklinks)
-    .values({ sourcePageId: rootId, targetPageId: pageIdOf("Conventions") })
+    .values([
+      { sourcePageId: rootId, targetPageId: pageIdOf("Payments and COD") },
+      { sourcePageId: rootId, targetPageId: pageIdOf("Fomalhaut warehouse runbook") },
+    ])
     .onConflictDoNothing();
 
+  const richPageContent: Record<string, { contentJson: Record<string, unknown>; authorId: string }> = {
+    "LifeKarte onboarding (CloudSign)": {
+      contentJson: richDoc(
+        panel("info", "Estimate + contract application → CloudSign signature → auto-activate."),
+        table([
+          ["Step", "Actor"],
+          ["Estimate review", "Salon admin"],
+          ["Contract application", "Salon admin"],
+          ["Signature captured", "CloudSign webhook"],
+          ["Activation", "Ops automation"],
+        ]),
+        taskList([
+          ["Webhook retry on 5xx", true],
+          ["Idempotent activation (duplicate webhooks)", true],
+          ["Notify ops when a signing fails", false],
+        ]),
+        panel("note", "Known issue: the contract can stay 'agreed' after the estimate changes (LK-5)."),
+      ),
+      authorId: member,
+    },
+    "Fomalhaut warehouse runbook": {
+      contentJson: richDoc(
+        taskList([
+          ["Receiving: match ASN to order", false],
+          ["Receiving: flag over/short", false],
+        ]),
+        taskList([
+          ["Picking: lists by zone", true],
+          ["Picking: scan verification", false],
+        ]),
+        table([
+          ["Packing rule", "Carrier"],
+          ["佐川代引き (COD) orders", "Sagawa — default"],
+          ["Salon requests Yamato", "Yamato"],
+        ]),
+        taskList([
+          ["Stock: low-stock flags", false],
+          ["Stock: FEFO cycle counts", false],
+          ["Stock: expired → zone D", false],
+        ]),
+      ),
+      authorId: owner,
+    },
+    "Kikuchat status": {
+      contentJson: richDoc(
+        panel("success", "Live for all staff, internal-only."),
+        table([
+          ["Area", "State"],
+          ["JA/EN quality", "In progress"],
+          ["KB grounding (15-minute reindex)", "In progress"],
+          ["PII guardrails", "In progress"],
+          ["Feedback review", "Planned"],
+        ]),
+      ),
+      authorId: owner,
+    },
+  };
   for (const item of tree.filter((entry) => entry.parent !== null)) {
     const id = pageIdOf(item.title);
-    const versionId = seedId(`page-version:ENG:${item.title}:1`);
+    const rich = richPageContent[item.title];
+    const contentJson = rich?.contentJson ?? doc(item.text);
+    const versionId = seedId(`page-version:HANDBOOK:${item.title}:1`);
     await db
       .insert(pageVersions)
-      .values({ id: versionId, pageId: id, versionNumber: 1, title: item.title, contentJson: doc(item.text), authorId: owner })
+      .values({
+        id: versionId,
+        pageId: id,
+        versionNumber: 1,
+        title: item.title,
+        contentJson,
+        authorId: rich?.authorId ?? owner,
+      })
       .onConflictDoNothing();
     await db.update(pages).set({ currentVersionId: versionId }).where(eq(pages.id, id));
   }
@@ -1184,34 +2142,37 @@ async function seedEngWiki(): Promise<void> {
   await db
     .insert(pageComments)
     .values({
-      id: seedId("page-comment:ENG:root"),
-      pageId: rootId,
+      id: seedId("page-comment:HANDBOOK:payments"),
+      pageId: pageIdOf("Payments and COD"),
       authorId: member,
-      bodyJson: doc("Worth adding the incident channel here."),
-      bodyText: "Worth adding the incident channel here.",
+      bodyJson: doc("COD fee updated to ¥330 after the Sagawa contract renewal."),
+      bodyText: "COD fee updated to ¥330 after the Sagawa contract renewal.",
     })
     .onConflictDoNothing();
 
   await db
     .insert(pageIssueRefs)
-    .values({ pageId: rootId, issueId: issueId("ACME", 3) })
+    .values([
+      { pageId: rootId, issueId: issueId("LK", 5) },
+      { pageId: pageIdOf("LifeKarte onboarding (CloudSign)"), issueId: issueId("LK", 14) },
+    ])
     .onConflictDoNothing();
 }
 
-/** The ACME weekly: an agenda page from the handbook, two attendees and two action items. */
-async function seedAcmeMeeting(): Promise<void> {
-  const meetingId = seedId("meeting:ACME:weekly");
-  const agendaPageId = seedId("page:ENG:Weekly sync agenda");
+/** The MASS weekly: an agenda page from the handbook, two attendees and two action items. */
+async function seedMassWeekly(): Promise<void> {
+  const meetingId = seedId("meeting:MASS:weekly");
+  const agendaPageId = seedId("page:HANDBOOK:MASS handbook");
   await db
     .insert(meetings)
     .values({
       id: meetingId,
       workspaceId: workspace,
-      projectId: seedId("project:ACME"),
+      projectId: seedId("project:LK"),
       agendaPageId,
-      title: "Checkout weekly",
+      title: "MASS weekly",
       meetingDate: seedNow().toISOString().slice(0, 10),
-      outcomes: "One-page checkout stays in the sprint; the rounding bug blocks it.",
+      outcomes: "COD settlement drift stays the top fix; the child-code access fix is in review.",
       createdBy: owner,
     })
     .onConflictDoNothing();
@@ -1226,8 +2187,8 @@ async function seedAcmeMeeting(): Promise<void> {
   await db
     .insert(meetingActionItems)
     .values([
-      { id: seedId("meeting-item:ACME:1"), meetingId, label: "Fix the cart rounding bug", rank: itemRanks[0], assigneeId: owner },
-      { id: seedId("meeting-item:ACME:2"), meetingId, label: "Write v2.4 release notes", rank: itemRanks[1], assigneeId: viewer },
+      { id: seedId("meeting-item:MASS:1"), meetingId, label: "Trace the COD settlement drift", rank: itemRanks[0], assigneeId: owner },
+      { id: seedId("meeting-item:MASS:2"), meetingId, label: "Review the child-code access fix", rank: itemRanks[1], assigneeId: member },
     ])
     .onConflictDoNothing();
 }
@@ -1239,40 +2200,66 @@ async function seedAcmeMeeting(): Promise<void> {
  */
 async function seedActivity(insertedIssueIds: string[]): Promise<void> {
   const fresh = new Set(insertedIssueIds);
+  const statusEvent = (key: string, number: number, actorId: string, days: number) => ({
+    issueId: issueId(key, number),
+    actorId,
+    type: "status_changed" as const,
+    payload: { field: "status", from: "todo", to: "in_progress", fromCategory: "todo", toCategory: "doing" },
+    createdAt: daysAgo(days),
+  });
   const events = [
+    statusEvent("LK", 5, owner, 6),
+    statusEvent("LK", 17, member, 2),
     {
-      issueId: issueId("ACME", 6),
+      issueId: issueId("LK", 14),
       actorId: owner,
-      type: "status_changed" as const,
-      payload: { field: "status", from: "todo", to: "in_progress", fromCategory: "todo", toCategory: "doing" },
-      createdAt: daysAgo(6),
+      type: "field_changed" as const,
+      payload: { field: "assigneeId", from: null, to: owner },
+      createdAt: daysAgo(3),
     },
     {
-      issueId: issueId("ACME", 3),
+      issueId: issueId("LK", 6),
       actorId: member,
-      type: "status_changed" as const,
-      payload: { field: "status", from: "in_progress", to: "todo", fromCategory: "doing", toCategory: "todo" },
+      type: "worklog_added" as const,
+      payload: { worklogId: seedId("LK:worklog:6:2"), minutes: 240, startedOn: dayString(-2) },
+      createdAt: daysAgo(2),
+    },
+    statusEvent("ALT", 3, owner, 5),
+    {
+      issueId: issueId("ALT", 5),
+      actorId: member,
+      type: "field_changed" as const,
+      payload: { field: "priority", from: "medium", to: "high" },
       createdAt: daysAgo(4),
     },
     {
-      issueId: issueId("ACME", 13),
+      issueId: issueId("ALT", 7),
       actorId: owner,
+      type: "field_changed" as const,
+      payload: { field: "assigneeId", from: null, to: owner },
+      createdAt: daysAgo(4),
+    },
+    statusEvent("FOM", 3, owner, 4),
+    {
+      issueId: issueId("FOM", 7),
+      actorId: member,
+      type: "field_changed" as const,
+      payload: { field: "priority", from: "medium", to: "high" },
+      createdAt: daysAgo(2),
+    },
+    {
+      issueId: issueId("FOM", 6),
+      actorId: member,
       type: "field_changed" as const,
       payload: { field: "assigneeId", from: null, to: member },
       createdAt: daysAgo(3),
     },
+    statusEvent("KIKU", 3, owner, 6),
     {
-      issueId: issueId("ACME", 6),
+      issueId: issueId("KIKU", 2),
       actorId: owner,
-      type: "worklog_added" as const,
-      payload: { worklogId: seedId("ACME:worklog:6:2"), minutes: 90, startedOn: dayString(-1) },
-      createdAt: daysAgo(1),
-    },
-    {
-      issueId: issueId("MOB", 4),
-      actorId: owner,
-      type: "status_changed" as const,
-      payload: { field: "status", from: "todo", to: "in_progress", fromCategory: "todo", toCategory: "doing" },
+      type: "field_changed" as const,
+      payload: { field: "assigneeId", from: null, to: member },
       createdAt: daysAgo(2),
     },
   ].filter((event) => fresh.has(event.issueId));
@@ -1282,41 +2269,209 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
     .insert(notifications)
     .values([
       {
-        id: seedId("notification:ACME:assigned"),
+        id: seedId("notification:LK:assigned"),
         userId: member,
         actorId: owner,
         workspaceId: workspace,
         type: "assigned",
-        issueId: issueId("ACME", 6),
-        payload: { issueKey: "ACME-6" },
+        issueId: issueId("LK", 7),
+        payload: { issueKey: "LK-7" },
       },
       {
-        id: seedId("notification:ACME:mentioned"),
-        userId: owner,
+        id: seedId("notification:LK:mentioned"),
+        userId: viewer,
         actorId: member,
         workspaceId: workspace,
         type: "mentioned",
-        issueId: issueId("ACME", 3),
-        payload: { issueKey: "ACME-3" },
+        issueId: issueId("LK", 5),
+        payload: { issueKey: "LK-5" },
       },
       {
-        id: seedId("notification:MOB:commented"),
+        id: seedId("notification:LK:commented"),
         userId: member,
         actorId: owner,
         workspaceId: workspace,
         type: "commented",
-        issueId: issueId("MOB", 4),
-        payload: { issueKey: "MOB-4" },
+        issueId: issueId("LK", 6),
+        payload: { issueKey: "LK-6" },
+      },
+      {
+        id: seedId("notification:ALT:assigned"),
+        userId: member,
+        actorId: owner,
+        workspaceId: workspace,
+        type: "assigned",
+        issueId: issueId("ALT", 5),
+        payload: { issueKey: "ALT-5" },
+      },
+      {
+        id: seedId("notification:ALT:mentioned"),
+        userId: viewer,
+        actorId: owner,
+        workspaceId: workspace,
+        type: "mentioned",
+        issueId: issueId("ALT", 3),
+        payload: { issueKey: "ALT-3" },
+      },
+      {
+        id: seedId("notification:ALT:commented"),
+        userId: owner,
+        actorId: member,
+        workspaceId: workspace,
+        type: "commented",
+        issueId: issueId("ALT", 7),
+        payload: { issueKey: "ALT-7" },
+      },
+      {
+        id: seedId("notification:FOM:assigned"),
+        userId: member,
+        actorId: owner,
+        workspaceId: workspace,
+        type: "assigned",
+        issueId: issueId("FOM", 3),
+        payload: { issueKey: "FOM-3" },
+      },
+      {
+        id: seedId("notification:FOM:mentioned"),
+        userId: viewer,
+        actorId: owner,
+        workspaceId: workspace,
+        type: "mentioned",
+        issueId: issueId("FOM", 3),
+        payload: { issueKey: "FOM-3" },
+      },
+      {
+        id: seedId("notification:FOM:commented"),
+        userId: owner,
+        actorId: member,
+        workspaceId: workspace,
+        type: "commented",
+        issueId: issueId("FOM", 7),
+        payload: { issueKey: "FOM-7" },
+      },
+      {
+        id: seedId("notification:KIKU:assigned"),
+        userId: member,
+        actorId: owner,
+        workspaceId: workspace,
+        type: "assigned",
+        issueId: issueId("KIKU", 8),
+        payload: { issueKey: "KIKU-8" },
+      },
+      {
+        id: seedId("notification:KIKU:mentioned"),
+        userId: member,
+        actorId: viewer,
+        workspaceId: workspace,
+        type: "mentioned",
+        issueId: issueId("KIKU", 8),
+        payload: { issueKey: "KIKU-8" },
+      },
+      {
+        id: seedId("notification:KIKU:commented"),
+        userId: owner,
+        actorId: member,
+        workspaceId: workspace,
+        type: "commented",
+        issueId: issueId("KIKU", 3),
+        payload: { issueKey: "KIKU-3" },
       },
     ])
     .onConflictDoNothing();
 }
 
+/**
+ * The demo workspace is MASS, not the base fixture: rename the workspace and the demo
+ * people, and remove the base DEMO project, DOCS space, Weekly sync meeting and base
+ * notification. Demo profile only - the base profile (e2e, tests) keeps the fixture as-is.
+ * Idempotent: every statement is an update or a delete by fixed id.
+ */
+async function cleanBaseFixtureForMass(): Promise<void> {
+  // Renames: the workspace and the four demo people (display names only; emails are fixed).
+  await db.update(workspaces).set({ name: "MASS", slug: "mass" }).where(eq(workspaces.id, workspace));
+  await db.update(users).set({ name: "Kenji Sato" }).where(eq(users.id, owner));
+  await db.update(users).set({ name: "Yui Tanaka" }).where(eq(users.id, member));
+  await db.update(users).set({ name: "Haruto Suzuki" }).where(eq(users.id, viewer));
+  await db.update(users).set({ name: "Aoi Takahashi" }).where(eq(users.id, SEED_IDS.admin));
+
+  const baseProjectId = SEED_IDS.project;
+  const baseIssueIds = [SEED_IDS.epic, SEED_IDS.story, SEED_IDS.subtask];
+  const baseCommentIds = [SEED_IDS.comment, SEED_IDS.reply];
+  const baseSpaceId = SEED_IDS.space;
+  const basePageId = SEED_IDS.page;
+
+  // Base meeting tree (the meeting points at the DOCS page, so it goes first).
+  await db.delete(meetingAttendees).where(eq(meetingAttendees.meetingId, SEED_IDS.meeting));
+  await db.delete(meetingActionItems).where(eq(meetingActionItems.meetingId, SEED_IDS.meeting));
+  await db.delete(meetings).where(eq(meetings.id, SEED_IDS.meeting));
+
+  // Base wiki tree (the DOCS space and its single page).
+  await db.delete(pageVersions).where(eq(pageVersions.pageId, basePageId));
+  await db.delete(pageBacklinks).where(inArray(pageBacklinks.sourcePageId, [basePageId]));
+  await db.delete(pageBacklinks).where(inArray(pageBacklinks.targetPageId, [basePageId]));
+  await db.delete(pageLabels).where(eq(pageLabels.pageId, basePageId));
+  await db.delete(pageComments).where(eq(pageComments.pageId, basePageId));
+  await db.delete(pageIssueRefs).where(eq(pageIssueRefs.pageId, basePageId));
+  await db.delete(stars).where(eq(stars.targetId, basePageId));
+  await db.delete(pages).where(eq(pages.spaceId, baseSpaceId));
+  await db.delete(spaceMembers).where(eq(spaceMembers.spaceId, baseSpaceId));
+  await db.delete(spaces).where(eq(spaces.id, baseSpaceId));
+  await db.delete(pageTemplates).where(eq(pageTemplates.id, SEED_IDS.template));
+
+  // Base notification, then the DEMO project tree (children before parents).
+  await db.delete(notifications).where(eq(notifications.id, SEED_IDS.notification));
+  await db.delete(issueEvents).where(inArray(issueEvents.issueId, baseIssueIds));
+  await db.delete(issueLinks).where(inArray(issueLinks.sourceIssueId, baseIssueIds));
+  await db.delete(issueLinks).where(inArray(issueLinks.targetIssueId, baseIssueIds));
+  await db.delete(issueWatchers).where(inArray(issueWatchers.issueId, baseIssueIds));
+  await db.delete(issueChecklistItems).where(inArray(issueChecklistItems.issueId, baseIssueIds));
+  await db.delete(worklogs).where(inArray(worklogs.issueId, baseIssueIds));
+  await db.delete(sprintIssueHistory).where(inArray(sprintIssueHistory.issueId, baseIssueIds));
+  await db.delete(comments).where(inArray(comments.id, baseCommentIds));
+  await db.delete(commentReactions).where(inArray(commentReactions.commentId, baseCommentIds));
+  await db.delete(issueLabels).where(inArray(issueLabels.issueId, baseIssueIds));
+  await db.delete(issues).where(inArray(issues.id, baseIssueIds));
+  await db.delete(sprints).where(eq(sprints.projectId, baseProjectId));
+  await db.delete(projectReleases).where(eq(projectReleases.projectId, baseProjectId));
+  await db.delete(projectComponents).where(eq(projectComponents.projectId, baseProjectId));
+  await db.delete(labels).where(eq(labels.projectId, baseProjectId));
+  await db.delete(projects).where(eq(projects.id, baseProjectId));
+
+  // The e2e-leftover cleanup in seedBase() targets the deleted DEMO project; keep the
+  // journal honest by no-op'ing anything that would still match on a re-run.
+  logger.info("Base fixture removed for the MASS demo");
+}
+
+/** Cross-project links run last: both ends must exist, and projects seed in LK → ALT → FOM → KIKU order. */
+async function seedCrossProjectLinks(): Promise<void> {
+  const pairs: [string, string, string, string][] = [
+    [issueId("ALT", 7), issueId("LK", 14), "ALT:link:7-relates:LK-14", owner],
+    [issueId("ALT", 5), issueId("FOM", 7), "ALT:link:5-relates:FOM-7", member],
+    [issueId("FOM", 6), issueId("LK", 6), "FOM:link:6-relates:LK-6", owner],
+  ];
+  await db
+    .insert(issueLinks)
+    .values(
+      pairs.map(([a, b, idKey, createdBy]) => ({
+        id: seedId(idKey),
+        sourceIssueId: [a, b].sort()[0],
+        targetIssueId: [a, b].sort()[1],
+        type: "relates" as const,
+        createdBy,
+      })),
+    )
+    .onConflictDoNothing();
+}
+
 export async function seedDemoData(): Promise<void> {
-  const acme = await seedAcme();
-  const mob = await seedMob();
-  await seedEngWiki();
-  await seedAcmeMeeting();
-  await seedActivity([...acme, ...mob]);
+  await cleanBaseFixtureForMass();
+  const lifekarte = await seedLifeKarte();
+  const altair = await seedAltair();
+  const fomalhaut = await seedFomalhaut();
+  const kikuchat = await seedKikuchat();
+  await seedCrossProjectLinks();
+  await seedMassHandbook();
+  await seedMassWeekly();
+  await seedActivity([...lifekarte, ...altair, ...fomalhaut, ...kikuchat]);
   logger.info("Seed complete (demo)");
 }

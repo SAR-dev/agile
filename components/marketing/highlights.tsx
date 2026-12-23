@@ -12,20 +12,20 @@ import {
   Pencil,
   ScanSearch,
   ShieldAlert,
+  Sparkles,
   Video,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
-import { ConditionBuilder } from "@/components/automations/condition-builder";
 import { UserAvatar } from "@/components/ui/avatar";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { TransitionMatrix } from "@/components/ui/transition-matrix";
 import { cn } from "@/lib/utils";
 import { CommandBlock } from "./command-block";
 import { RICH } from "./highlight";
+import { MyDayGraphic } from "./lazy-graphics";
 import { useStory } from "./motion";
+import { BRAND_ENV_LINES } from "./run-commands";
 
 const PANEL = "flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4";
 const BAR = "h-2 rounded-full bg-border";
@@ -37,7 +37,7 @@ function Split({
   pointKeys,
   children,
 }: {
-  id: "wiki" | "uploads" | "security" | "migrate" | "meetings" | "guardrails";
+  id: "wiki" | "uploads" | "ai" | "security" | "brand" | "migrate" | "meetings" | "guardrails" | "my-day";
   muted?: boolean;
   pointKeys: readonly string[];
   children: React.ReactNode;
@@ -51,7 +51,7 @@ function Split({
           <h2 id={`${id}-title`} className="text-xl font-semibold md:text-[28px] md:leading-tight">
             {t(`${id}.title`)}
           </h2>
-          <p className="text-base text-muted-foreground">{t(`${id}.description`)}</p>
+          <p className="text-base text-muted-foreground">{t.rich(`${id}.description`, RICH)}</p>
           <ul className="mt-3 flex flex-col gap-2">
             {pointKeys.map((key) => (
               <li key={key} className="flex items-start gap-2 text-sm">
@@ -83,7 +83,7 @@ export function Wiki() {
     </>
   );
   return (
-    <Split id="wiki" muted pointKeys={["chips", "diagrams", "drawio", "capture", "collaborate", "ai"]}>
+    <Split id="wiki" muted pointKeys={["chips", "diagrams", "collaborate", "review"]}>
       <div ref={ref} aria-hidden="true" className="flex min-w-0 flex-col gap-3">
         <div className={cn(PANEL, "flex-row items-center gap-2 py-3", step === 1 && "border-primary")}>
           {issue}
@@ -190,85 +190,100 @@ export function Meetings() {
   );
 }
 
-/**
- * Workflow rules, one tab per rule type: enforced blocking (refused, then a lead
- * override recorded in history), the status transition matrix, and condition rules.
- */
+/** Plan the day from the work, time it, and see the team's day add up. */
+export function MyDay() {
+  return (
+    <Split id="my-day" pointKeys={["plan", "timers", "team"]}>
+      <div className="flex min-w-0 flex-col gap-2">
+        <MyDayGraphic />
+      </div>
+    </Split>
+  );
+}
+
+/** Done is refused while a blocker is open; a lead confirms an override and the history records it. */
 export function Guardrails() {
   const t = useTranslations("landing");
   const te = useTranslations("enums");
   const { ref, step } = useStory(3, 900);
   const done = step >= 3;
-  const statuses = ["todo", "in_progress", "done"];
-  const transitions = [
-    { from: "todo", to: "in_progress" },
-    { from: "in_progress", to: "done", requiredField: t("guardrails.matrix.requiredEstimate") },
-    { from: "done", to: "in_progress" },
-  ];
-  const conditions = [{ id: "c1", field: "status", operator: "equals" as const, value: "done" }];
-  const actions = [{ id: "a1", action: "notify", value: "lead" }];
-
   return (
     <Split id="guardrails" muted pointKeys={["transitions", "blocking", "override"]}>
-      <div className={PANEL}>
-        <Tabs defaultValue="blocked" className="flex flex-col gap-3">
-          <TabsList aria-label={t("guardrails.tabs.label")}>
-            <TabsTrigger value="blocked">{t("guardrails.tabs.blocked")}</TabsTrigger>
-            <TabsTrigger value="matrix">{t("guardrails.tabs.matrix")}</TabsTrigger>
-            <TabsTrigger value="conditions">{t("guardrails.tabs.conditions")}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="blocked">
-            <div ref={ref} aria-hidden="true" className="flex flex-col gap-2">
-              <div className="flex items-center gap-2">
-                <TypeDot type="story" />
-                <IssueKey projectKey="DEMO" number={8} />
-                <span className="min-w-0 truncate text-xs">{t("sample.dragBacklog")}</span>
-                <span className="ml-auto">
-                  <Lozenge tone={done ? "done" : "progress"}>{te(`issueStatus.${done ? "done" : "in_progress"}`)}</Lozenge>
-                </span>
-              </div>
-              <div className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs">
-                <span className="text-muted-foreground">{t("guardrails.demo.blockedBy")}</span>
-                <TypeDot type="task" />
-                <IssueKey projectKey="DEMO" number={12} />
-                <span className="ml-auto">
-                  <Lozenge tone="todo">{te("issueStatus.todo")}</Lozenge>
-                </span>
-              </div>
-              <div
-                className={cn(
-                  "flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-all duration-300",
-                  step === 0 && "opacity-20",
-                  done ? "bg-status-done-bg text-status-done-fg" : "bg-danger-subtle text-danger-strong",
-                )}
-              >
-                {done ? <History className="size-4 shrink-0" /> : <ShieldAlert className="size-4 shrink-0" />}
-                {t(done ? "guardrails.demo.recorded" : "guardrails.demo.refused")}
-              </div>
-              <span
-                className={cn(
-                  "w-fit rounded-md border border-border px-2 py-1 text-xs font-medium transition-colors duration-300",
-                  step < 2 && "opacity-20",
-                  step === 2 && "border-primary bg-primary-subtle text-primary-strong",
-                )}
-              >
-                {t("guardrails.demo.override")}
-              </span>
-            </div>
-          </TabsContent>
-          <TabsContent value="matrix">
-            <TransitionMatrix statuses={statuses} labelFor={(status) => te(`issueStatus.${status}`)} transitions={transitions} disabled />
-          </TabsContent>
-          <TabsContent value="conditions" className="flex flex-col gap-2">
-            <ConditionBuilder
-              conditions={conditions}
-              actions={actions}
-              fieldOptions={[{ value: "status", label: t("guardrails.conditions.field") }]}
-              actionOptions={[{ value: "notify", label: t("guardrails.conditions.action") }]}
-              valueOptions={{ status: statuses.map((status) => ({ value: status, label: te(`issueStatus.${status}`) })) }}
-            />
-          </TabsContent>
-        </Tabs>
+      <div ref={ref} aria-hidden="true" className={PANEL}>
+        <div className="flex items-center gap-2">
+          <TypeDot type="story" />
+          <IssueKey projectKey="DEMO" number={8} />
+          <span className="min-w-0 truncate text-xs">{t("sample.dragBacklog")}</span>
+          <span className="ml-auto">
+            <Lozenge tone={done ? "done" : "progress"}>{te(`issueStatus.${done ? "done" : "in_progress"}`)}</Lozenge>
+          </span>
+        </div>
+        <div className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs">
+          <span className="text-muted-foreground">{t("guardrails.demo.blockedBy")}</span>
+          <TypeDot type="task" />
+          <IssueKey projectKey="DEMO" number={12} />
+          <span className="ml-auto">
+            <Lozenge tone="todo">{te("issueStatus.todo")}</Lozenge>
+          </span>
+        </div>
+        <div
+          className={cn(
+            "flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-all duration-300",
+            step === 0 && "opacity-20",
+            done ? "bg-status-done-bg text-status-done-fg" : "bg-danger-subtle text-danger-strong",
+          )}
+        >
+          {done ? <History className="size-4 shrink-0" /> : <ShieldAlert className="size-4 shrink-0" />}
+          {t(done ? "guardrails.demo.recorded" : "guardrails.demo.refused")}
+        </div>
+        <span
+          className={cn(
+            "w-fit rounded-md border border-border px-2 py-1 text-xs font-medium transition-colors duration-300",
+            step < 2 && "opacity-20",
+            step === 2 && "border-primary bg-primary-subtle text-primary-strong",
+          )}
+        >
+          {t("guardrails.demo.override")}
+        </span>
+      </div>
+    </Split>
+  );
+}
+
+const DRAFT_WIDTHS = ["w-full", "w-5/6", "w-2/3"];
+
+/** Ask for a draft, review it, insert it. Nothing reaches the description before the last step. */
+export function Ai() {
+  const t = useTranslations("landing");
+  const { ref, step } = useStory(6, 500);
+  const inserted = step >= 6;
+  const button = "flex h-7 w-fit items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors";
+  return (
+    <Split id="ai" pointKeys={["server", "review", "summary"]}>
+      <div ref={ref} aria-hidden="true" className={PANEL}>
+        <span className="text-xs font-semibold">{t("ai.demo.description")}</span>
+        <div className="flex flex-col gap-2 rounded-md border border-border p-3">
+          {DRAFT_WIDTHS.map((width) => (
+            <span key={width} className={cn(BAR, "transition-colors duration-500", width, inserted && "bg-foreground/50")} />
+          ))}
+        </div>
+        <span className={cn(button, "border-border", step === 1 && "border-primary bg-primary-subtle text-primary-strong")}>
+          <Sparkles className="size-3.5" />
+          {t("ai.demo.draft")}
+        </span>
+        <div
+          className={cn(
+            "flex flex-col gap-2 rounded-md border border-dashed border-primary/50 p-3 transition-opacity duration-300",
+            (step < 2 || inserted) && "opacity-30",
+          )}
+        >
+          {DRAFT_WIDTHS.map((width, i) => (
+            <span key={width} className={cn(BAR, "bg-primary/40 transition-opacity", width, step < i + 2 && "opacity-0")} />
+          ))}
+          <span className={cn(button, "self-end border-primary", step >= 5 && "bg-primary text-primary-foreground")}>
+            {t("ai.demo.insert")}
+          </span>
+        </div>
       </div>
     </Split>
   );
@@ -285,7 +300,7 @@ export function Security() {
   const t = useTranslations("landing");
   const { ref, step } = useStory(4, 600);
   return (
-    <Split id="security" muted pointKeys={["roles", "signIn", "sso", "audit"]}>
+    <Split id="security" muted pointKeys={["roles", "signIn", "sso", "audit", "virusScan"]}>
       <div ref={ref} aria-hidden="true" className={PANEL}>
         <div className="flex items-center gap-2">
           <IssueKey projectKey="ENG" number={1} />
@@ -313,6 +328,69 @@ export function Security() {
   );
 }
 
+/** A sample of what an operator can set, never the operator's own values: the colour is fixed on purpose. */
+const SAMPLE_COLOR = "#2563eb";
+const SWATCHES = ["#0f766e", SAMPLE_COLOR, "#be123c"] as const;
+
+/** A header sketch gains a name, a logo and a colour, then the settings that did it. */
+export function Brand() {
+  const t = useTranslations("landing");
+  const { ref, step } = useStory(3, 700);
+  const coloured = step >= 3;
+  return (
+    <Split id="brand" muted pointKeys={["identity", "colour", "noRebuild", "icons"]}>
+      <div className="flex min-w-0 flex-col gap-3">
+        <div ref={ref} aria-hidden="true" className={PANEL}>
+          <div className="flex items-center gap-2">
+            <span
+              style={coloured ? { backgroundColor: SAMPLE_COLOR } : undefined}
+              className={cn(
+                "flex size-6 shrink-0 items-center justify-center rounded-md bg-border text-xs font-semibold text-primary-foreground transition-colors duration-500",
+                step >= 2 && "bg-primary",
+              )}
+            >
+              {step >= 2 ? t("brand.demo.name").charAt(0) : null}
+            </span>
+            {step >= 1 ? <span className="text-base font-semibold">{t("brand.demo.name")}</span> : <span className={cn(BAR, "h-3 w-24")} />}
+            <span
+              style={coloured ? { backgroundColor: SAMPLE_COLOR } : undefined}
+              className={cn(
+                "ml-auto flex h-7 items-center rounded-md bg-border px-3 text-xs font-medium text-transparent transition-colors duration-500",
+                coloured && "text-primary-foreground",
+              )}
+            >
+              {t("brand.demo.signIn")}
+            </span>
+          </div>
+          <span className={cn("text-xs text-muted-foreground transition-opacity duration-300", step < 2 && "opacity-0")}>
+            {t("brand.demo.tagline")}
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold">{t("brand.demo.swatch")}</span>
+            {SWATCHES.map((color) => (
+              <span
+                key={color}
+                style={{ backgroundColor: color }}
+                className={cn(
+                  "size-5 rounded-full ring-offset-2 ring-offset-card transition-shadow",
+                  coloured && color === SAMPLE_COLOR && "ring-2 ring-foreground",
+                )}
+              />
+            ))}
+          </div>
+        </div>
+        <CommandBlock
+          lines={BRAND_ENV_LINES}
+          prompt={false}
+          label={t("brand.commandLabel")}
+          copyLabel={t("brand.copy")}
+          copiedLabel={t("runLocally.copied")}
+        />
+      </div>
+    </Split>
+  );
+}
+
 /** Dry runs from the runbook: they plan the import and write nothing. */
 const IMPORT_LINES = [
   "node cli.js import --source jira --input <dir|csv> --workspace <slug> --dry-run",
@@ -333,7 +411,6 @@ export function Migrate() {
   );
 }
 
-/** Three optional upload steps, each labelled with what it needs. */
 export function Uploads() {
   const t = useTranslations("landing");
   const items = [

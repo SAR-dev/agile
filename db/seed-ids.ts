@@ -69,7 +69,7 @@ function hash128(value: string): [number, number, number, number] {
 }
 
 /**
- * Stable UUID for one demo row, derived from its key (`seedId("ACME-12")`), so
+ * Stable UUID for one demo row, derived from its key (`seedId("LK-12")`), so
  * extended demo data stays idempotent without a constant per row. The bits are
  * shaped like a v4 UUID (version nibble 4, variant 8..b) because the app
  * validates ids with `z.uuid()`; a raw hash would pass Postgres and fail routes.

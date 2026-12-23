@@ -4,6 +4,7 @@ import {
   BarChart3,
   Bell,
   Building2,
+  CalendarClock,
   FileText,
   Folder,
   FolderKanban,
@@ -147,6 +148,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
   // Personal entries, then the workspace's own areas, then Projects (its list follows it), then Settings.
   return [
     { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" || section === "dashboard" },
+    { id: "my-day", label: t("myDay"), href: `${base}/my-day`, icon: CalendarClock, active: section === "my-day" },
     { id: "todos", label: t("todos"), href: `${base}/todos`, icon: ListTodo, active: section === "todos" },
     // Meetings are workspace-level: their own rail item, no sidebar. The rail opens the calendar by default.
     {
@@ -157,6 +159,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
       active: section === "meetings",
       heading: t("groupWorkspace"),
     },
+    { id: "team", label: t("team"), href: `${base}/team-now`, icon: Users, active: section === "team" },
     { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
     { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
     {

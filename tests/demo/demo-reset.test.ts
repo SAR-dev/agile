@@ -7,7 +7,7 @@ import { loginCodes, rateLimits, sessions, users } from "@/db/schema/identity";
 import { issues } from "@/db/schema/issues";
 import { memberships, workspaces } from "@/db/schema/workspaces";
 import { seed } from "@/db/seed";
-import { SEED_IDS } from "@/db/seed-ids";
+import { SEED_IDS, seedId } from "@/db/seed-ids";
 import { newSessionValues } from "@/lib/auth/session";
 import { env } from "@/lib/env";
 import { createActiveUser, resetAuthDb } from "../auth/helpers";
@@ -44,12 +44,13 @@ describe("demo reset", () => {
 
   it("restores the rich demo profile by default after visitor edits", async () => {
     await seed("demo");
-    await db.update(issues).set({ title: "Edited by a visitor" }).where(eq(issues.id, SEED_IDS.story));
+    const lkFiveId = seedId("LK-5");
+    await db.update(issues).set({ title: "Edited by a visitor" }).where(eq(issues.id, lkFiveId));
     await resetDemo();
-    const [story] = await db.select({ title: issues.title }).from(issues).where(eq(issues.id, SEED_IDS.story));
-    expect(story?.title).toBe("Set up the demo workspace");
+    const [edited] = await db.select({ title: issues.title }).from(issues).where(eq(issues.id, lkFiveId));
+    expect(edited?.title).toBe("Contract stuck in 'agreed' state when the estimate changes");
     const projectKeys = (await db.execute<{ key: string }>(sql`select key from projects order by key`)).rows.map((row) => row.key);
-    expect(projectKeys).toEqual(["ACME", "DEMO", "MOB"]);
+    expect(projectKeys).toEqual(["ALT", "FOM", "KIKU", "LK"]);
   });
 
   it("restores the seeded state and removes everything visitors added", async () => {

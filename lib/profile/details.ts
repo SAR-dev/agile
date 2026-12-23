@@ -21,3 +21,12 @@ export const profileDetailsSchema = z.object({
 });
 
 export type ProfileDetails = z.infer<typeof profileDetailsSchema>;
+
+/**
+ * What a profile save may write. The title (`jobTitle`) is assigned by a system admin
+ * on /admin/users, so it is never part of the caller's own edit.
+ */
+export function editableProfileFields(data: ProfileDetails): Omit<ProfileDetails, "jobTitle"> {
+  const { jobTitle: _title, ...editable } = data;
+  return editable;
+}

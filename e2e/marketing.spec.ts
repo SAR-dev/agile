@@ -7,7 +7,7 @@ test("a signed-out visitor sees the marketing page and can only sign in", async 
   await page.goto("/");
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Jira and Confluence in one app");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Plan, ship and document");
 
   // No public signup: the one account call to action is Sign in, never signup.
   await expect(page.getByRole("link", { name: /sign up|create account|get started|register/i })).toHaveCount(0);
@@ -15,17 +15,14 @@ test("a signed-out visitor sees the marketing page and can only sign in", async 
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("the marketing page shows how to run it locally, and offers Contact us", async ({ page, context }) => {
+test("the marketing page shows how to run it locally", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
 
-  await expect(page.getByRole("link", { name: "Contact us" }).first()).toHaveAttribute("href", /^mailto:/);
-
   const section = page.locator("#run-locally");
-  await expect(section.getByRole("heading", { level: 2, name: "Run it on your own machine." })).toBeVisible();
+  await expect(section.getByRole("heading", { level: 2, name: "See it running on your machine." })).toBeVisible();
   await expect(section).toContainText("bash scripts/quickstart.sh");
-  // The follow-up "then open …" line is gone on purpose: the docs cover it.
-  await expect(section).not.toContainText("http://localhost:11125");
+  await expect(section).toContainText("http://localhost:11125");
 
   // The copy button has a name, copies the command without the decorative prompt, and shows a copied state.
   await section.getByRole("button", { name: "Copy command" }).click();
@@ -65,7 +62,7 @@ test("section links scroll within the page and do not leave it", async ({ page }
   await page.goto("/");
   await page.getByRole("navigation", { name: "Page sections" }).getByRole("link", { name: "Self-hosting" }).click();
   await expect(page).toHaveURL(/\/#self-hosting$/);
-  await expect(page.getByRole("heading", { name: "Your data stays on your server." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your data never has to leave home." })).toBeVisible();
 });
 
 test("a signed-in person skips the marketing page", async ({ context, page, baseURL }) => {
@@ -118,46 +115,13 @@ test("the workspace menu links back to the workspace home and the top bar does n
   await expect(page).toHaveURL(/\/w\/demo(\/|$)/);
 });
 
-test("the feature switchers work by keyboard, lazily, in both languages, on a phone and with reduced motion", async ({ page, context }) => {
-  // Reduced motion on: the switcher must still swap the demo instantly.
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("the My day section explains the plan, the timer and the team view", async ({ page }) => {
   await page.goto("/");
-
-  const wiki = page.locator("#wiki");
-  const tabs = wiki.getByRole("tab");
-  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
-  // Demos mount on first view only: the history demo is not in the DOM yet.
-  await expect(wiki.getByText("Version 4")).toHaveCount(0);
-
-  // Keyboard: focus the selected tab, move with the arrow key.
-  await tabs.first().focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-  await expect(tabs.nth(1)).toBeFocused();
-  // The newly shown demo mounted and shows the version list.
-  await expect(wiki.getByText("Version 4").first()).toBeVisible();
-
-  // Japanese: same switcher, translated labels, and it still switches.
-  await context.addCookies([{ name: "NEXT_LOCALE", value: "ja", url: "http://localhost:4000" }]);
-  await page.reload();
-  const jaWiki = page.locator("#wiki");
-  await expect(jaWiki.getByRole("heading", { level: 2 })).toContainText("互いの変更を上書きせずに");
-  const jaTabs = jaWiki.getByRole("tab");
-  await jaTabs.first().focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(jaTabs.nth(1)).toHaveAttribute("aria-selected", "true");
-
-  // Phone width: nothing sticks out sideways.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(300);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(1);
-
-  // The second level (the pill switcher inside Plan to report) also switches.
-  const features = page.locator("#features");
-  const triage = features.getByRole("tab", { name: /トリアージ|Triage/ });
-  await expect(triage).toHaveAttribute("aria-selected", "true");
-  const backlog = features.getByRole("tab", { name: /バックログ|Backlog/ });
-  await backlog.click();
-  await expect(backlog).toHaveAttribute("aria-selected", "true");
+  const section = page.locator("#my-day");
+  await expect(section.getByRole("heading", { level: 2 })).toContainText("Start every day knowing what matters.");
+  // The sketch is decorative and needs no interaction.
+  await expect(section.locator('[aria-hidden="true"]').first()).toBeVisible();
+  // Highlight marks render as marks, never as literal tags.
+  await expect(section.locator("mark").first()).toBeVisible();
+  await expect(section).not.toContainText("<mark>");
 });

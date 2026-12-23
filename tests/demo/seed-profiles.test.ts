@@ -14,7 +14,8 @@ import { resetTestDatabase } from "../factories/database";
 /**
  * The two seed profiles: `base` is the fixture every other test and e2e spec
  * relies on (its row counts are pinned here so it cannot drift), `demo` is the
- * rich workspace people explore and must stay idempotent and strictly additive.
+ * rich MASS workspace people explore; it must stay idempotent and remove the
+ * base fixture rows (DEMO project, DOCS space, Weekly sync, Demo template).
  */
 
 /** Exact row counts of the base profile, per table with at least one row (snapshot 2026-12-18). */
@@ -74,13 +75,15 @@ describe("seed profiles", () => {
     expect(await tableCounts()).toEqual(EXPECTED_BASE);
   });
 
+  // Two full seeds: past the 5s default on slow machines.
   it("demo is idempotent: a second run changes no row counts", async () => {
     await seed("demo");
     const first = await tableCounts();
     await seed("demo");
     expect(await tableCounts()).toEqual(first);
-  });
+  }, 30_000);
 
+  // Three full seeds plus a reset: well past the 5s default.
   it("upgrading base to demo equals a fresh demo", async () => {
     await seed("base");
     await seed("demo");
@@ -88,7 +91,7 @@ describe("seed profiles", () => {
     await resetTestDatabase(pool);
     await seed("demo");
     expect(await tableCounts()).toEqual(upgraded);
-  });
+  }, 30_000);
 
   it("demo respects the invariants the schema does not fully enforce", async () => {
     await seed("demo");
@@ -121,10 +124,10 @@ describe("seed profiles", () => {
         sql`select count(*)::int as n from projects p where p.next_issue_number <= (select coalesce(max(number), 0) from issues i where i.project_id = p.id)`,
       ),
     ).toBe(0);
-    // The two extra projects are open to every member: one row would restrict them.
+    // The demo projects are open to every member: one row would restrict them.
     expect(
       await scalar(
-        sql`select count(*)::int as n from project_members pm join projects p on p.id = pm.project_id where p.key in ('ACME', 'MOB')`,
+        sql`select count(*)::int as n from project_members pm join projects p on p.id = pm.project_id where p.key in ('ALT', 'FOM', 'KIKU', 'LK')`,
       ),
     ).toBe(0);
 
@@ -141,12 +144,12 @@ describe("seed profiles", () => {
 
   it("every seeded id is a valid UUID, including generated ones", () => {
     for (const id of Object.values(SEED_IDS)) expect(z.uuid().safeParse(id).success, id).toBe(true);
-    const generated = seedId("ACME-12");
-    expect(seedId("ACME-12")).toBe(generated);
+    const generated = seedId("LK-12");
+    expect(seedId("LK-12")).toBe(generated);
     expect(z.uuid().safeParse(generated).success).toBe(true);
     expect(generated[14]).toBe("4");
     expect("89ab").toContain(generated[19]);
-    expect(seedId("ACME-13")).not.toBe(generated);
+    expect(seedId("LK-13")).not.toBe(generated);
   });
 
   it("every seeded rich-text document passes the content validator", async () => {

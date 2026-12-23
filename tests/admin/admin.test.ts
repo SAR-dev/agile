@@ -208,3 +208,55 @@ describe("admin controls", () => {
     expect(rows.length).toBe(0);
   });
 });
+
+describe("user titles", () => {
+  it("sets and clears a title as a system admin, and audits both", async () => {
+    const admin = await makeAdmin();
+    const user = await createUser();
+    const set = await adminService.setUserTitle(admin.ctx, user.id, "  Staff engineer  ");
+    expect(set.jobTitle).toBe("Staff engineer");
+    const [row] = await db.select({ jobTitle: users.jobTitle }).from(users).where(eq(users.id, user.id));
+    expect(row?.jobTitle).toBe("Staff engineer");
+    const auditActions = async () =>
+      (await db.select({ action: adminAudit.action }).from(adminAudit).where(eq(adminAudit.targetId, user.id))).map(
+        (entry) => entry.action,
+      );
+    expect(await auditActions()).toContain("user:setTitle");
+
+    await adminService.setUserTitle(admin.ctx, user.id, "");
+    const [cleared] = await db.select({ jobTitle: users.jobTitle }).from(users).where(eq(users.id, user.id));
+    expect(cleared?.jobTitle).toBeNull();
+    expect(await auditActions()).toContain("user:clearTitle");
+  });
+
+  it("audits only real changes, and keeps the previous title", async () => {
+    const admin = await makeAdmin();
+    const user = await createUser();
+    const rows = () => db.select().from(adminAudit).where(eq(adminAudit.targetId, user.id));
+
+    await adminService.setUserTitle(admin.ctx, user.id, null);
+    expect(await rows()).toHaveLength(0);
+
+    await adminService.setUserTitle(admin.ctx, user.id, "Designer");
+    await adminService.setUserTitle(admin.ctx, user.id, " Designer ");
+    expect(await rows()).toHaveLength(1);
+
+    await adminService.setUserTitle(admin.ctx, user.id, "Lead designer");
+    const details = (await rows()).map((row) => row.detail);
+    expect(details).toContainEqual({ email: user.email, title: "Lead designer", previousTitle: "Designer" });
+  });
+
+  it("refuses non-admins and unknown users", async () => {
+    const admin = await makeAdmin();
+    const user = await createUser();
+    const plain: Ctx = {
+      userId: user.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
+    await expect(adminService.setUserTitle(plain, user.id, "X")).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(adminService.setUserTitle(admin.ctx, "00000000-0000-4000-8000-000000000000", "X")).rejects.toBeInstanceOf(NotFoundError);
+  });
+});

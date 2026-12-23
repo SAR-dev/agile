@@ -95,3 +95,36 @@ test("deactivates and reactivates a user", async ({ page }) => {
   await row.getByRole("button", { name: "Reactivate" }).click();
   await expect(row.getByText("Deactivated")).toHaveCount(0);
 });
+
+test("sets and clears a user's title, and the profile title is read-only", async ({ page }) => {
+  const email = `title-target-${Date.now()}@example.test`;
+  await createForeignMember(email);
+
+  await page.goto("/admin/users");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Search users").fill(email);
+  await page.getByRole("main").getByRole("button", { name: "Search", exact: true }).click();
+  const row = page.locator(`[data-user-email="${email}"]`);
+  await expect(row).toBeVisible();
+
+  // Set a title.
+  await row.getByRole("button", { name: /more actions/i }).click();
+  await page.getByRole("menuitem", { name: "Set title" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Title").fill("Staff engineer");
+  await dialog.getByRole("button", { name: "Save title" }).click();
+  await expect(row.getByText("Staff engineer")).toBeVisible();
+
+  // Clear it again.
+  await row.getByRole("button", { name: /more actions/i }).click();
+  await page.getByRole("menuitem", { name: "Set title" }).click();
+  await dialog.getByLabel("Title").fill("");
+  await dialog.getByRole("button", { name: "Save title" }).click();
+  await expect(row.getByText("Staff engineer")).toHaveCount(0);
+
+  // On the profile the title is shown but cannot be edited.
+  await page.goto("/account/profile");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByLabel("Title")).toBeDisabled();
+  await expect(page.getByText("Your title is set by a system admin.")).toBeVisible();
+});

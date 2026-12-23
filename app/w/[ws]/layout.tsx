@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import * as React from "react";
+import { MyDayNoticeHost } from "@/components/my-day/my-day-notice-host";
 import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
@@ -61,6 +62,7 @@ async function WorkspaceShellLoader({ params, children }: { params: Promise<{ ws
         }}
       >
         {children}
+        <MyDayNoticeHost />
       </WorkspaceShell>
     </NextIntlClientProvider>
   );

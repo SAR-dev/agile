@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Link2, ListTodo, MoreHorizontal, Zap } from "lucide-react";
+import { CalendarClock, Copy, Link2, ListTodo, MoreHorizontal, Play, Square, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { InlineTitle } from "@/components/issues/inline-title";
 import { MoveIssueDialog } from "@/components/issues/move-issue-dialog";
 import { WatchButton } from "@/components/issues/watch-button";
+import { MyDayMenuItems } from "@/components/my-day/my-day-menu-items";
 import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import {
   AlertDialog,
@@ -67,6 +68,7 @@ export function IssueHeader({
   const tc = useTranslations("common");
   const tt = useTranslations("todos");
   const { addToTodo, adding } = useAddToTodo(workspaceId);
+  const tm = useTranslations("myDay");
   const router = useRouter();
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
@@ -167,6 +169,7 @@ export function IssueHeader({
             <DropdownMenuItem disabled={adding} onSelect={() => void addToTodo("issue", issue.id)}>
               <ListTodo className="size-4" /> {tt("addToTodo")}
             </DropdownMenuItem>
+            <MyDayMenuItems workspaceId={workspaceId} sourceType="issue" sourceId={issue.id} />
             <DropdownMenuSeparator />
             {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
             <DropdownMenuItem disabled={busy} onSelect={() => void cloneIssue()}>

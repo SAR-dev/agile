@@ -154,7 +154,12 @@ export function CommentEditor({
   // Opening the formatting row must not take the caret away from the writing surface.
   const wasToolbarOpen = React.useRef(showToolbar);
   React.useEffect(() => {
-    if (!wasToolbarOpen.current && showToolbar) editorRef.current?.commands.focus();
+    // On a back/forward restore this effect re-runs while the ref may hold the
+    // destroyed wrapper; `commands` throws on a destroyed editor.
+    if (!wasToolbarOpen.current && showToolbar) {
+      const editor = editorRef.current;
+      if (editor && !editor.isDestroyed) editor.commands.focus();
+    }
     wasToolbarOpen.current = showToolbar;
   }, [showToolbar]);
 
