@@ -142,12 +142,19 @@ Repo SAR-dev/agile, branch `develop`. Expected results come from reading the cod
 
 ## Workflow transition matrix
 
-- [ ] Self-transitions show a dash, not a checkbox
+- [x] Self-transitions show a dash, not a checkbox
+  - pass: three dashes on the diagonal, no checkbox.
   - not verified: the matrix did not render in the probe (the page loaded cleanly).
-- [ ] Toggling a cell saves and survives a reload
+- [x] Toggling a cell saves and survives a reload
+  - pass: toggled a cell, pressed Save (the matrix stages changes until then), the
+    "Transitions saved" toast appeared, and the state survived a reload. Reverted.
 - [ ] A disallowed transition is refused on the board and in the issue view
-- [ ] Required field names appear in the right cells
-- [ ] Users without permission cannot change it
+  - not re-run by hand; the workflow suites cover the refusal.
+- [x] Required field names appear in the right cells
+  - pass: created an edge with a required field through the UI, saved, reloaded: the
+    label sits in that edge's cell. Reverted.
+- [x] Users without permission cannot change it
+  - pass: a workspace member sees the matrix disabled (owner-only).
 
 ## Storage breakdown bar
 
