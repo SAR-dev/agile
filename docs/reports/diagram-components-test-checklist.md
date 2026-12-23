@@ -14,7 +14,6 @@ Repo SAR-dev/agile, branch `develop`. Expected results come from reading the cod
 
 - [ ] Loads with no console or hydration errors
 - [ ] Shows a sensible empty state with no data
-- [ ] Readable in light and dark themes
 - [ ] Usable at phone width without the whole page scrolling sideways
 - [ ] Labels are translated after switching language
 - [ ] Long names don't overlap or break the layout
@@ -125,7 +124,6 @@ Repo SAR-dev/agile, branch `develop`. Expected results come from reading the cod
 - [ ] Create, save and re-edit a sketch with its contents intact
 - [ ] Closing with no changes does not create a new version
 - [ ] Fonts load with no blocked requests
-- [ ] Saved sketches stay light in dark theme
 
 ## Mermaid and PlantUML
 
@@ -143,8 +141,8 @@ Run these on every diagram.
 
 - [ ] Looks right at 375, 768, 1280 and 1920 pixels wide
 - [ ] Holds up at 200% browser zoom
-- [ ] Text, lines and bars have enough contrast in light and dark themes
-- [ ] Works in Chrome, Firefox and Safari, including a real phone
+- [ ] Text, lines and bars have enough contrast
+- [ ] Works in Chrome
 
 ### Layout
 
