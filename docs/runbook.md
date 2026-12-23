@@ -57,6 +57,11 @@ The image contains `server.js`, `worker.js`, `cli.js`, `migrate.js` and the bund
 
 > **Breaking change at v1.0.0 — squashed migration history.** Databases created before v1.0.0 carry the old 67-entry Drizzle journal and cannot apply the new four-file baseline in place (`migrate.js` fails on existing tables). To upgrade such a database: take the backup, create a fresh empty database, apply the new migrations (`$COMPOSE run --rm app node migrate.js` against the empty database — or, on Vercel, deploy against an emptied/new Neon database, since `vercel-build` migrates at build time), restore a data-only dump of the old database **excluding** the `drizzle.__drizzle_migrations` table, then start the app and re-check `/api/health`. Fresh installs need none of this.
 
+
+## draw.io (diagram editing)
+
+Diagram editing is a required feature: every deployment runs the `diagrams` service (the draw.io image) behind Caddy at its own host, and sets `DIAGRAMS_URL` to that https URL (see `.claude/skills/deploy-selfhost/SKILL.md`). If diagrams fail to open, check that the container is up, that the host resolves and that `DIAGRAMS_URL` matches it exactly: the app only frames that origin.
+
 ## First setup
 
 Step-by-step launch (env file, image, migrations, first workspace, verify) is in [`docker.md`](docker.md) Part B. The same steps condensed, using the `$COMPOSE` prefix defined in the quick start above:
