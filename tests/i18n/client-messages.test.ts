@@ -110,10 +110,12 @@ async function missingNamespaces(dirs: string[], allowed: readonly string[]): Pr
   for (const file of await clientClosure(entries)) {
     const text = await readFile(path.join(root, file), "utf8");
     const { namespaces, dynamicRoot } = referencedNamespaces(text);
+    // Normalise the separators so the callers' "dir/" prefix filters work on every platform.
+    const rel = file.split(path.sep).join("/");
     for (const ns of namespaces) {
-      if (!allowedSet.has(ns)) missing.push(`${file} -> ${ns}`);
+      if (!allowedSet.has(ns)) missing.push(`${rel} -> ${ns}`);
     }
-    if (dynamicRoot && !allowedSet.has("enums")) missing.push(`${file} -> dynamic-keys(enums)`);
+    if (dynamicRoot && !allowedSet.has("enums")) missing.push(`${rel} -> dynamic-keys(enums)`);
   }
   return missing;
 }
