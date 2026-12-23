@@ -1,45 +1,77 @@
 # Comment threads: close/reopen, a pinned summary, and activity entries
 
-Plan for keeping discussions from getting lost, in **both** issue comments and wiki page comments. Two features, one migration:
+Plan for keeping discussions from getting lost, in **both** issue comments and wiki page comments.
 
 1. **Close a thread** so it leaves the default view, with a quiet "N threads closed" line to bring it back.
 2. **Pin one summary comment per conversation** at the top of the discussion.
 
-Every close, reopen, pin and unpin is also attributable: who did it, to which thread, and when.
+Every close, reopen, pin and unpin records who did it and when.
 
 ## Where we are today
 
 | Area | Today |
 | --- | --- |
-| Issue comments (`comments`) | Threaded (one reply level), reactions, mentions, pagination. No resolve, no pin. |
-| Wiki page comments (`page_comments`) | Already have `resolved_at` / `resolved_by`, a Resolve/Reopen action and a show-thread toggle (`components/wiki/page-comments.tsx`, `lib/wiki/page-comments.ts`). No pin, no collapsed summary. |
-| Activity | `issue_events` + `issue_event_type` enum, worded in `components/issues/issue-activity.ts`, grouped by `activity-groups.ts`, paged through `lib/issues/read-model-detail.ts`. Wiki has no activity timeline. |
-| Mock API | `lib/mock/types.ts` mirrors the client comment shapes, so it must follow every shape change. |
+| Issue comments (`comments`) | One reply level, reactions, mentions, keyset paging of 20 roots, `?comment=` focus. Deleted roots stay as tombstones. No resolve, no pin. |
+| Wiki comments (`page_comments`) | `resolved_at` / `resolved_by`, Resolve/Reopen, show-thread toggle. 20 roots per page. Deleted roots are not returned. No pin. |
+| Shapes | `CommentData` (`lib/comments/types.ts`), `CommentNode` (read model), `PageCommentView` (wiki, only `resolved: boolean`), mirrored for issues in `lib/mock/types.ts`. |
+| Activity | `issue_events`, worded in `issue-activity.ts`. The home and project "recent activity" feeds read the same table **without a type filter**. |
+| Permissions | `issue:edit` is allowed to every member except project viewers. Wiki resolve: author, or space admin. |
 
-## UX (identical on both surfaces)
-
-The same components live in `components/comments/` and are used by issue comments and wiki comments.
+## Behaviour (identical on both surfaces)
 
 ### Close a thread
 
-- Root comment action: **Close thread** / **Reopen thread**. Replies have no such action.
-- A closed thread is hidden by default and rendered muted ("Closed" label) when shown.
-- At the end of the discussion, one quiet disclosure: **"N threads closed"** with a chevron. Expanding it shows the closed threads, each with **Reopen**.
-- A closed thread header shows **"Closed by <name> · <time>"** so the record is visible on the wiki too, which has no activity list.
-- Closing a thread that is pinned also unpins it.
+- Root comments only: **Close thread** / **Reopen thread**.
+- Closed threads are not in the default list. One disclosure at the end, **"N threads closed"**, loads them, muted, each with **Reopen**.
+- A closed thread shows **"Closed by <name> · <time>"**.
+- **Replying to a closed thread reopens it** (records a reopen). A reply must never land somewhere nobody looks.
+- A `?comment=` link to a closed thread, or to a reply in one, expands the disclosure and scrolls to it.
+- Closing a pinned thread unpins it.
 
 ### Pin a summary
 
-- Root comment action: **Pin as summary** / **Unpin**.
-- At most one pinned comment per issue and per wiki page; pinning another moves the pin.
-- The pinned comment renders at the top in a tinted block with a "Pinned" label, and is excluded from the normal thread list.
-- The pinned comment can be edited like any comment; the pin stays.
+- Root comments only: **Pin as summary** / **Unpin**. A closed thread must be reopened first.
+- One pin per issue and per page. Pinning another moves it.
+- The pinned thread renders once, at the top, with its replies, a "Pinned" label and "Pinned by <name> · <time>".
+- Editing keeps the pin. Deleting the comment clears it.
+
+## Design rules
+
+**Filtering happens in the database, not in the UI.** Collapsing after a page loads would make the count cover only the loaded 20 roots, and a page of closed threads would look empty. So:
+
+- The default root list is `resolved_at is null and pinned_at is null`.
+- The first page also returns `closedCount` and `pinned` (or null).
+- Closed roots are a separate paged read, fetched when the disclosure opens.
+- Paging cursors apply within one list (open or closed).
+
+**Changes are idempotent.** Update only when the state actually differs (`where resolved_at is null` to close). A repeat click writes no event and does not overwrite who closed it.
+
+**Pinning is serialised.** Lock the issue or page row (`for update`), clear the old pin, set the new one. Without the lock, two simultaneous pins hit the unique index and one user gets an error.
+
+**Writes need a write action.** `issueByKey` currently accepts only `issue:view` and `issue:comment`. Widen it, and assert a write action for every mutation so a read-scoped token cannot close or pin.
+
+## Permissions
+
+| Action | Issues | Wiki |
+| --- | --- | --- |
+| Close / reopen own thread | Author with `issue:comment` | Author |
+| Close / reopen others' | `issue:edit` | Space admin (`space:access`) |
+| Pin / unpin | `issue:edit` | Space admin |
+| Reopen by replying | Anyone who can reply | Anyone who can reply |
+
+Note: on issues, `issue:edit` means **any project member except viewers**, not only managers. If pinning should be restricted to project leads, that needs a new rule (see decisions).
+
+## Data model (migration 0034)
+
+`comments`: `resolved_at`, `resolved_by`, `pinned_at`, `pinned_by` (users, `on delete set null`).
+`page_comments`: `pinned_at`, `pinned_by`.
+
+- Unique `(issue_id)` and `(page_id)` where `pinned_at is not null and deleted_at is null`.
+- Partial index for closed roots: `(issue_id | page_id, created_at desc, id desc)` where `resolved_at is not null and parent_comment_id is null`.
+- Check constraints: `pinned_at` and `resolved_at` only where `parent_comment_id is null`.
+- `issue_event_type` gains `comment_resolved`, `comment_reopened`, `comment_pinned`, `comment_unpinned`.
 
 ## Activity
-
-### Issues
-
-New `issue_events` rows, written in the same transaction as the change:
 
 | Type | Sentence |
 | --- | --- |
@@ -48,100 +80,109 @@ New `issue_events` rows, written in the same transaction as the change:
 | `comment_pinned` | pinned a comment as the summary |
 | `comment_unpinned` | unpinned the summary comment |
 
-- The actor is `issue_events.actor_id`; the time is `created_at`; the thread is `payload.commentId`.
-- The activity row resolves a short excerpt of the comment at read time (workspace-scoped). A soft-deleted comment shows a generic label, so deleted text is never persisted into the activity log.
-- These entries are `standalone` (never folded into a same-person edit group).
+- Written in the same transaction as the change, with `payload.commentId`. Entries are `standalone`.
+- A move of the pin writes one `comment_pinned`. Closing a pinned thread writes `comment_resolved` only.
+- The excerpt is resolved at read time; a deleted comment shows a generic label.
+- **Home and project feeds exclude these four types**, so tidying a discussion does not push real work out of the last 10 entries.
+- No notifications and no automation triggers.
+- The wiki has no activity list; the "Closed by" and "Pinned by" lines are its record.
 
-### Wiki
+## Phases
 
-There is no page activity timeline today. The closed/pinned thread itself carries `resolved_by` / `pinned_by` and the timestamp, shown as "Closed by <name> · <time>" (and "Pinned by …"). A page activity list would be a separate feature; this plan does not invent one.
+Each phase can be merged and released on its own. Run `pnpm biome ci .`, `pnpm tsc --noEmit` and the phase's tests before moving on.
 
-## Data model (one migration, 0034)
+### Phase 1: close/reopen, server side
 
-In `comments`:
+- Migration 0034 (all columns, indexes, constraints and enum values).
+- `resolve()` in `lib/comments/mutations.ts`; extend `resolvePageComment` to be idempotent.
+- Reply-reopens in `create()` and `addPageComment`, inside the insert transaction.
+- Read models: open-only default list, `closedCount`, closed-list read, `resolvedAt` / `resolvedBy {id,name}` on all shapes; focus handling for closed threads (the wiki has no server-side focus today, so add it).
+- Schemas and actions (`comments.resolve`).
+- Issue activity wording (en + ja) and the feed filter, so no event ever renders as "updated".
 
-```
-resolved_at  timestamptz
-resolved_by  uuid references users(id) on delete set null
-pinned_at    timestamptz
-pinned_by    uuid references users(id) on delete set null
-```
+**Done when:** integration tests cover close/reopen, repeat calls, reply rejected, reply-reopens, permission matrix, other workspace, read-scoped token, and a count over more than 20 threads.
 
-In `page_comments` (resolve exists already):
+### Phase 2: close/reopen, UI
 
-```
-pinned_at    timestamptz
-pinned_by    uuid references users(id) on delete set null
-```
+- `ClosedThreadsSummary` in `components/comments/`, used by both surfaces.
+- Close/Reopen menu action and "Closed by" line.
+- Replace the wiki's in-place show-thread toggle with the shared disclosure.
+- Keep inline-anchored wiki comments reachable: clicking the anchor of a closed thread expands it.
 
-- Partial unique indexes: one live pin per issue and one per page
-  `unique (issue_id) where pinned_at is not null and deleted_at is null`
-  `unique (page_id) where pinned_at is not null and deleted_at is null`.
-- New enum values on `issue_event_type`: `comment_resolved`, `comment_reopened`, `comment_pinned`, `comment_unpinned` (`ALTER TYPE ... ADD VALUE`; follow migration 0032, which added `automation`).
-- No new index for resolve: the existing comment indexes still serve reads; collapsing happens in the UI after the page loads.
+**Done when:** component tests cover expand/collapse and deep links; checked by keyboard, in Japanese and at phone width.
 
-## Backend
+### Phase 3: pin, server side
 
-- `lib/comments/mutations.ts`
-  - `resolve(ctx, workspaceId, key, commentId, resolved)`: top-level roots only (reject replies), workspace-scoped through `issueByKey`, sets or clears both columns and inserts the activity event in one transaction.
-  - `pin(ctx, workspaceId, key, commentId, pinned)`: same shape; pinning clears any other pin for the issue in the same transaction.
-- `lib/wiki/page-comments.ts`
-  - Keep `resolvePageComment`; extend it to share the same permission rule as issues (see below).
-  - Add `pinPageComment` with the same one-pin rule and the same record fields.
-- `lib/comments/read-model.ts`: `CommentNode` gains `resolvedAt`, `resolvedBy` (id + name), `pinned`. `pinnedForIssue()` returns the pinned node; `comments.list` includes it on the first page so an old pinned comment is never missed by pagination. Wiki comment reads return the same fields.
-- `app/actions/comments.ts`: `comments.resolve` and `comments.pin` through `defineAction`, schemas in `lib/comments/schemas.ts`; `app/actions/wiki-comments.ts`: `wiki.pinComment` (resolve exists).
-- Permissions:
-  - Proposed unified rule: the thread author may always close/reopen their own thread; anyone else needs a manager role.
-  - Issues: `issue:edit` for managers (today all members pass it; project roles can narrow it).
-  - Wiki: the existing rule, author or space admin (`space:access`), stays.
-  - Pin: managers only (`issue:edit` / `space:access`).
-- Cross-workspace access returns not found, as with every other comment action.
+- `pin()` and `pinPageComment` with the row lock.
+- `pinned` on the first page; excluded from both root lists.
+- Close unpins; delete clears the pin (both delete functions).
+- `comment_pinned` / `comment_unpinned` wording.
 
-## UI
+**Done when:** tests cover moving the pin, two concurrent pins, pinning a closed or deleted comment (rejected), and an old pinned comment appearing on page one.
 
-- Shared in `components/comments/`: `ClosedThreadsSummary` ("N threads closed"), `PinnedComment`, and the close/pin actions for `CommentRow`.
-- `components/issues/comment-item.tsx` and `components/wiki/page-comments.tsx` both render the shared pieces; the wiki's existing resolve toggle is replaced by the shared summary (same behavior, one implementation).
-- `components/issues/issue-activity.ts`: word the four new event types.
-- `messages/en.json` + `messages/ja.json`: all new strings.
+### Phase 4: pin, UI
 
-## Mock API
+- `PinnedComment` block and Pin/Unpin menu action on both surfaces.
+- After pin or unpin, refresh the client list so the thread never shows twice.
 
-- `lib/mock/types.ts`: add `resolvedAt` / `pinned` to the mirrored issue and page comment shapes.
-- One closed thread and one pinned comment fixture for issues, and the same for wiki comments if the mock serves them.
-- The mock stays read-only: no endpoint for resolving or pinning.
+**Done when:** component tests show one copy of the pinned thread, including after "Show older comments".
 
-## Docs
+### Phase 5: mock, docs, end to end
 
-- `docs/user-guide.md` comments section (+ `docs/ja/user-guide.md`, then `pnpm docs:stamp`).
-- `docs/features.md` one line about closing threads and pinning a summary.
+- `lib/mock/types.ts` and issue fixtures: one closed, one pinned. The mock stays read-only and serves no wiki comments.
+- `docs/user-guide.md`, `docs/ja/user-guide.md` (`pnpm docs:stamp`), `docs/features.md`.
+- One e2e path per surface: pin, close, reply to reopen.
+- Full `pnpm vitest run`, migration and health scripts.
 
-## Tests
+### Phase 6: animated homepage section
 
-- Integration (`tests/comments/comments.test.ts`, `tests/wiki/wiki.test.ts`):
-  - Close and reopen a root; the columns are set and cleared; the author and a manager can do it, an outsider cannot.
-  - A reply cannot be closed.
-  - One pin per issue/page: pinning a second moves it; closing a pinned thread unpins.
-  - Activity rows (issues) are written with the right actor, type and `commentId` payload; wiki threads carry `resolved_by`/`pinned_by`.
-  - Authorization matrix on both surfaces: unauthenticated, other workspace (not found, nothing written), member, owner.
-- Activity wording: unit test for the new event types, including the deleted-comment fallback.
-- Component: "N threads closed" collapses and expands on both surfaces; the pinned row renders once at the top.
-- Update the comments e2e spec if visible text changes.
-- Full check: `pnpm biome ci .`, `pnpm tsc --noEmit`, `pnpm vitest run`, migrations and health scripts.
+Starts only after Phases 1 to 4 are released, so the page never shows something people cannot use.
 
-## Decisions (proposed defaults, confirm before implementation)
+**Where:** a `discussions` story in the landing page, after `wiki`.
+
+- `components/marketing/story.tsx`: add `"discussions"` to `IDS` and `WITH_BEFORE`.
+- `components/marketing/story-scenes.tsx`: add a `Discussions` scene and `discussions: { scene: Discussions, last: 6, marks: [2, 4] }` to `SCENES`.
+
+| Step | What the scene shows | Lit caption |
+| --- | --- | --- |
+| 0 | Three open threads on a ticket | 1 |
+| 1 | **Pin as summary** is pressed on the decision | 1 |
+| 2 | It moves to the top in a tinted "Pinned" block | 2 |
+| 3 | **Close thread** is pressed on two finished threads | 2 |
+| 4 | They fold into "2 threads closed" | 3 |
+| 5 | The line opens and shows "Closed by Sam Lee" | 3 |
+| 6 | It folds again: the summary and one open thread remain | 3 |
+
+Copy (`landing.story.discussions`, plus sample comment text under `landing.story.scene`):
+
+| Key | English | Japanese |
+| --- | --- | --- |
+| `title` | Find the decision without rereading the thread | スレッドを読み返さずに、決定事項がわかる |
+| `description` | Works on issue comments and wiki pages. | 課題のコメントと Wiki ページで使えます。 |
+| `before` | Without it: you scroll through every reply to find what was agreed. | これがないと：合意した内容を探して、返信をすべて読むことになります。 |
+| `cards.one.title` | Pin the summary | まとめを固定する |
+| `cards.two.title` | Close finished threads | 終わったスレッドを閉じる |
+| `cards.three.title` | Bring them back anytime | いつでも再表示できる |
+
+Rules, the same as the other scenes:
+
+- Driven by `useStory`, one `step` in, no timers of its own. The pause button and reduced motion then work unchanged; step 6 is the still frame.
+- Decorative (`aria-hidden`); the heading and captions carry the meaning.
+- Reuse the product's `Lozenge`, `UserAvatar` and labels, with no data fetching.
+- No layout jump: the scene keeps one height as threads fold.
+
+**Done when:** `e2e/marketing.spec.ts` checks the heading and the three captions; English and Japanese keys match; checked at 390 px with no sideways scroll, with reduced motion, and with a short recording attached to the PR.
+
+## Decisions to confirm before Phase 1
 
 | Question | Proposed |
 | --- | --- |
-| Who can close a thread? | Author always; otherwise a manager (`issue:edit` on issues, space admin on wiki) |
-| Who can pin? | Managers only |
-| Collapsed display | One global "N threads closed" disclosure |
-| Second pin | Moves the pin to the new comment |
-| Closing a pinned thread | Unpins it |
-| Wiki activity | Inline "Closed by … · time"; no page activity list in this change |
+| Does a reply reopen a closed thread? | Yes |
+| Who can pin on issues? | Anyone with `issue:edit` (all non-viewer members) |
+| Can a closed thread be pinned? | No, reopen first |
+| Show these events in home and project feeds? | No, issue activity only |
+| Collapsed display | One "N threads closed" line per discussion |
 
-## Commit plan
+## Out of scope
 
-1. `feat(comments): close and reopen comment threads on issues and wiki pages` (schema + migration + shared UI + tests)
-2. `feat(comments): pin one summary comment per issue and wiki page`
-3. `feat(activity): record thread close/reopen and pin changes` (issue events + wording)
-4. `docs: document closed threads and the pinned summary`
+A wiki page activity list, several pins, closing replies, bulk close, and automatic closing.
