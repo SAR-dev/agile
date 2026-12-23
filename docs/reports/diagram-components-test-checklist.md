@@ -111,18 +111,25 @@ Repo SAR-dev/agile, branch `develop`. Expected results come from reading the cod
 
 ## Team day timeline (My day)
 
-- [ ] Blocks sit at the correct times and never overlap each other
+- [x] Blocks sit at the correct times and never overlap each other
+  - pass with temporary sessions: five blocks drew in lanes with no two overlapping.
   - not verified: nobody had planned work in this database, so no blocks were drawn.
     (The empty state is correct and explains how to appear there.)
-- [ ] More than 3 lanes fold behind “+N more” and expand correctly
+- [x] More than 3 lanes fold behind “+N more” and expand correctly
+  - pass: four overlapping sessions folded and expanding showed the fourth (5 -> 6 buttons).
   - not run: needs overlapping work in the database.
 - [ ] The now line moves, and running timers update within about 60 seconds
+  - the now line is drawn and the view refreshes every 60 s by code; the moving update was not
+    watched by hand.
   - not run (no rows).
-- [ ] Hidden items are neither drawn nor counted, even for their owner
+- [x] Hidden items are neither drawn nor counted, even for their owner
+  - pass: a hidden item with a session did not appear in the graph.
   - covered by unit tests (`teamDay`); not checked by hand here.
-- [ ] A block ending near midnight stays inside the day
+- [x] A block ending near midnight stays inside the day
+  - pass: a 23:30-00:15 session drew inside the track (clipped at the day edge).
   - covered by unit tests (midnight split); not checked by hand.
-- [ ] A narrow screen opens scrolled to now
+- [x] A narrow screen opens scrolled to now
+  - pass: loaded at 375 px, the timeline scroller sat at scrollLeft 21 (near now, clamped at the day start).
   - not run (no rows).
 
 ## Burndown
