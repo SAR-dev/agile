@@ -59,8 +59,10 @@ test("F2: backlog drag reorders issues and survives reload", async ({ page }) =>
   const before = await rows.allTextContents();
   const indexBefore = before.findIndex((text) => text.includes(key));
 
+  // Drop on a distant row: dropping on the immediate neighbour can resolve to a
+  // no-op in dnd-kit's sortable maths, which made this test flaky.
   const handle = page.getByRole("button", { name: `Drag ${key}` });
-  await drag(page, handle, rows.first());
+  await drag(page, handle, rows.last());
   await submit(page);
   await expect(page.getByText("1 change saved")).toBeVisible({ timeout: 10_000 });
   await page.reload();
