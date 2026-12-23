@@ -1,10 +1,9 @@
 "use client";
 
-import { CalendarClock, Download, Eye, EyeOff, ListChecks, Timer } from "lucide-react";
+import { Download, Eye, EyeOff } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
-import { StatTile } from "@/components/ui/stat-tile";
 import { downloadCsv, toCsv } from "@/lib/export/csv";
 import type { DailyReport } from "@/lib/my-day/types";
 import { formatDuration } from "./duration";
@@ -44,29 +43,30 @@ export function MyDayReport({
 
   return (
     <section aria-labelledby="my-day-report" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="my-day-report" className="text-sm font-semibold">
-          {t("report.title")}
-        </h2>
-        <Button type="button" size="sm" variant="secondary" onClick={download}>
-          <Download className="size-3.5" /> {t("report.csv")}
-        </Button>
-      </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <StatTile label={t("report.items")} value={formatDuration(report.totals.itemSeconds)} icon={<ListChecks />} className="w-full" />
-        <StatTile
-          label={t("report.meetings")}
-          value={formatDuration(report.totals.meetingSeconds)}
-          icon={<CalendarClock />}
-          className="w-full"
-        />
-        <StatTile
-          label={t("report.span")}
-          value={formatDuration(report.totals.spanSeconds)}
-          hint={t("report.spanHint")}
-          icon={<Timer />}
-          className="w-full"
-        />
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="my-day-report" className="text-sm font-semibold">
+            {t("report.title")}
+          </h2>
+          <Button type="button" size="sm" variant="secondary" onClick={download}>
+            <Download className="size-3.5" /> {t("report.csv")}
+          </Button>
+        </div>
+        <dl className="flex flex-col gap-1 text-sm">
+          <div className="flex items-baseline justify-between gap-2">
+            <dt className="text-muted-foreground">{t("report.span")}</dt>
+            <dd className="text-2xl font-semibold tabular-nums">{formatDuration(report.totals.spanSeconds)}</dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">{t("report.items")}</dt>
+            <dd className="tabular-nums">{formatDuration(report.totals.itemSeconds)}</dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">{t("report.meetings")}</dt>
+            <dd className="tabular-nums">{formatDuration(report.totals.meetingSeconds)}</dd>
+          </div>
+        </dl>
+        <p className="text-xs text-muted-foreground">{t("report.spanHint")}</p>
       </div>
 
       <div className="flex flex-col gap-1.5">

@@ -5178,11 +5178,11 @@
     "working": "Updating…",
     "visibility": {
       "title": "Visible to everyone in this workspace unless hidden",
-      "body": "Everyone in this workspace can see what you add to My day, including titles from restricted projects and pages, unless you hide an item. Your invited meetings appear automatically."
+      "body": "Everyone in this workspace can see what you add to My day, including titles from restricted projects and pages, unless you hide an item. Your invited meetings appear automatically.",
+      "short": "Visible to your workspace"
     },
     "carryover": {
       "title": "{count, plural, one {# item was} other {# items were}} left unfinished yesterday",
-      "body": "Move them into today's plan?",
       "move": "Move to today"
     },
     "empty": {
@@ -5299,6 +5299,17 @@
       "empty": "No work recorded in this range.",
       "showing": "{name}, {from} to {to}",
       "reversed": "The end date is before the start date."
+    },
+    "runningNow": "Running",
+    "moreActions": "More actions",
+    "addNote": "Add note",
+    "editNote": "Edit note",
+    "showSessions": "Show sessions ({count})",
+    "hideSessions": "Hide sessions",
+    "teamLink": "See team’s day",
+    "tabs": {
+      "day": "Day",
+      "reports": "Reports"
     }
   }
 }

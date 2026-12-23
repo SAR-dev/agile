@@ -1,6 +1,19 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Play, Square, Trash2, TriangleAlert } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Clock,
+  Eye,
+  EyeOff,
+  MoreHorizontal,
+  Pencil,
+  Play,
+  Square,
+  StickyNote,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import * as React from "react";
 import {
@@ -15,6 +28,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Lozenge } from "@/components/ui/lozenge";
 import type { PlanItemView, SessionView } from "@/lib/my-day/types";
@@ -39,7 +53,7 @@ type Actions = {
   canStart: boolean;
 };
 
-/** One plan item: its source, hide state, note, sessions with start/end, and the edit/delete of each session. */
+/** One plan item on a compact row. Note editing, sessions, hide, order and removal sit behind its menu. */
 export function MyDayItemRow({ item, timeZone, actions }: { item: PlanItemView; timeZone: string; actions: Actions }) {
   const t = useTranslations("myDay");
   const format = useFormatter();
@@ -49,106 +63,146 @@ export function MyDayItemRow({ item, timeZone, actions }: { item: PlanItemView; 
   const [confirmRemove, setConfirmRemove] = React.useState(false);
   const [note, setNote] = React.useState(item.note ?? "");
 
+  const [noteOpen, setNoteOpen] = React.useState(false);
+  const [sessionsOpen, setSessionsOpen] = React.useState(false);
+  // Set when the menu opens the note field, so closing the menu does not take focus back from it.
+  const focusNote = React.useRef(false);
+  const noteRef = React.useRef<HTMLInputElement>(null);
+  // A session over 12 hours needs correcting, so it is never tucked away.
+  const flagged = item.sessions.some((session) => session.flagged);
+  const showSessions = item.sessions.length > 0 && (sessionsOpen || flagged);
+
   React.useEffect(() => setNote(item.note ?? ""), [item.note]);
+  React.useEffect(() => {
+    if (noteOpen) noteRef.current?.focus();
+  }, [noteOpen]);
 
   const runningSeconds = running ? Math.min(Math.max(0, Math.round((now - Date.parse(running.startedAt)) / 1000)), 12 * 60 * 60) : 0;
   const saveNote = () => {
     const value = note.trim();
     if ((item.note ?? "") !== value) actions.onNote(value || null);
+    setNoteOpen(false);
   };
 
   const time = (value: string) => format.dateTime(new Date(value), { hour: "2-digit", minute: "2-digit", timeZone });
 
   return (
-    <li className="flex flex-col gap-2 px-3 py-2">
-      <div className="flex flex-wrap items-center gap-2">
-        {!item.carried ? (
+    <li className="flex flex-col gap-2 px-3 py-2.5">
+      <div className="flex items-center gap-3">
+        {item.carried ? (
+          <span aria-hidden="true" className="size-4 shrink-0" />
+        ) : (
           <Checkbox
             aria-label={t("markDone")}
             checked={item.status === "done"}
             disabled={actions.busy}
             onCheckedChange={(checked) => actions.onDone(checked === true)}
           />
-        ) : null}
-        <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", item.status === "done" && "text-muted-foreground line-through")}>
-          {item.source ? (
-            <a href={item.source.href} className="outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40">
-              {item.source.target}
-            </a>
-          ) : (
-            <span className="text-muted-foreground">{t("unavailable")}</span>
-          )}
-        </span>
-        {item.carried ? <Lozenge tone="neutral">{t("fromDay", { day: item.day })}</Lozenge> : null}
-        {item.hidden ? <Lozenge tone="neutral">{t("hidden")}</Lozenge> : null}
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className={cn("truncate text-sm font-medium", item.status === "done" && "text-muted-foreground line-through")}>
+            {item.source ? (
+              <a href={item.source.href} className="outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40">
+                {item.source.target}
+              </a>
+            ) : (
+              <span className="text-muted-foreground">{t("unavailable")}</span>
+            )}
+          </span>
+          <span className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>{t(`source.${item.sourceType}`)}</span>
+            {item.carried ? <Lozenge tone="neutral">{t("fromDay", { day: item.day })}</Lozenge> : null}
+            {item.hidden ? <Lozenge tone="neutral">{t("hidden")}</Lozenge> : null}
+            {item.note && !noteOpen ? (
+              <button type="button" className="max-w-full truncate hover:underline" onClick={() => setNoteOpen(true)}>
+                {item.note}
+              </button>
+            ) : null}
+            {flagged ? (
+              <span className="flex items-center gap-1 text-destructive">
+                <TriangleAlert className="size-3" /> {t("flagged")}
+              </span>
+            ) : null}
+          </span>
+        </div>
         {item.seconds > 0 ? <span className="text-xs text-muted-foreground tabular-nums">{formatDuration(item.seconds)}</span> : null}
         {running ? (
           <Button type="button" size="sm" variant="secondary" disabled={actions.busy} onClick={() => actions.onEnd(running.id)}>
-            <Square className="size-3.5" /> {t("end")} <span suppressHydrationWarning>{formatDuration(runningSeconds)}</span>
+            <Square className="size-3.5" /> {t("end")}
           </Button>
         ) : actions.canStart ? (
           <Button type="button" size="sm" variant="secondary" disabled={actions.busy} onClick={actions.onStart}>
             <Play className="size-3.5" /> {t("start")}
           </Button>
         ) : null}
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label={item.hidden ? t("show") : t("hide")}
-          title={item.hidden ? t("show") : t("hide")}
-          disabled={actions.busy}
-          onClick={() => actions.onHide(!item.hidden)}
-        >
-          {item.hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label={t("moveUp")}
-          disabled={actions.busy || actions.first}
-          onClick={actions.onMoveUp}
-        >
-          <ArrowUp className="size-4" />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label={t("moveDown")}
-          disabled={actions.busy || actions.last}
-          onClick={actions.onMoveDown}
-        >
-          <ArrowDown className="size-4" />
-        </Button>
-        {!item.carried ? (
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            aria-label={t("remove")}
-            disabled={actions.busy}
-            // Removing drops the recorded time too, so ask first when there is any.
-            onClick={() => (item.sessions.length > 0 ? setConfirmRemove(true) : actions.onRemove())}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" size="icon" variant="ghost" aria-label={t("moreActions")}>
+              <MoreHorizontal className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              if (!focusNote.current) return;
+              focusNote.current = false;
+              event.preventDefault();
+              noteRef.current?.focus();
+            }}
           >
-            <Trash2 className="size-4" />
-          </Button>
-        ) : null}
+            <DropdownMenuItem
+              disabled={actions.busy}
+              onSelect={() => {
+                focusNote.current = true;
+                setNoteOpen(true);
+              }}
+            >
+              <StickyNote /> {item.note ? t("editNote") : t("addNote")}
+            </DropdownMenuItem>
+            {item.sessions.length > 0 && !flagged ? (
+              <DropdownMenuItem onSelect={() => setSessionsOpen((open) => !open)}>
+                <Clock /> {sessionsOpen ? t("hideSessions") : t("showSessions", { count: item.sessions.length })}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem disabled={actions.busy} onSelect={() => actions.onHide(!item.hidden)}>
+              {item.hidden ? <Eye /> : <EyeOff />} {item.hidden ? t("show") : t("hide")}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={actions.busy || actions.first} onSelect={actions.onMoveUp}>
+              <ArrowUp /> {t("moveUp")}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={actions.busy || actions.last} onSelect={actions.onMoveDown}>
+              <ArrowDown /> {t("moveDown")}
+            </DropdownMenuItem>
+            {!item.carried ? (
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={actions.busy}
+                // Removing drops the recorded time too, so ask first when there is any.
+                onSelect={() => (item.sessions.length > 0 ? setConfirmRemove(true) : actions.onRemove())}
+              >
+                <Trash2 /> {t("remove")}
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
-      <Input
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-        onBlur={saveNote}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-        }}
-        placeholder={t("notePlaceholder")}
-        className="h-7 text-xs"
-      />
+      {noteOpen ? (
+        <Input
+          ref={noteRef}
+          aria-label={t("notePlaceholder")}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          onBlur={saveNote}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          }}
+          placeholder={t("notePlaceholder")}
+          className="h-7 text-xs"
+        />
+      ) : null}
 
-      {item.sessions.length > 0 ? (
+      {showSessions ? (
         <ul className="flex flex-col gap-1">
           {item.sessions.map((session) => (
             <li key={session.id} className="flex items-center gap-2 text-xs text-muted-foreground">

@@ -55,7 +55,8 @@ test("a planned issue can be started, ended and read in the daily report", async
   await expect(page.locator("#my-day-report")).toBeVisible();
   await expect(page.getByRole("region", { name: "Daily report" }).getByRole("button", { name: "CSV" })).toBeVisible();
 
-  // The range report re-reads the same work for a date range.
+  // The range report re-reads the same work for a date range, on its own tab.
+  await page.getByRole("tab", { name: "Reports" }).click();
   const range = page.getByRole("region", { name: "Range report" });
   await expect(range).toBeVisible();
   await range.getByRole("button", { name: "Run report" }).click();
