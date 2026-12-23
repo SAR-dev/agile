@@ -1,4 +1,3 @@
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { BrandLink } from "@/components/shell/site-navbar";
@@ -6,23 +5,12 @@ import { BrandLogo } from "@/components/system/branding";
 import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
-import { DEMO_HREF, DemoInvite, DemoStrip } from "./demo-prompt";
+import { DEMO_HREF, DemoInvite } from "./demo-prompt";
 import { BoardPreview } from "./hero-board";
 import { RICH } from "./highlight";
-import { Ai, Brand, Guardrails, Meetings, Migrate, MyDay, Security, Uploads, Wiki } from "./highlights";
 import { PauseButton } from "./motion";
-import { Container, Features, GitWiki, Glance, Plan, Platform, RunLocally, SelfHosting } from "./sections";
-
-// The keyboard demo pulls in motion/react; load it lazily so the landing
-// page's initial bundle stays lean.
-const Keyboard = dynamic(() => import("./keyboard").then((mod) => mod.Keyboard), {
-  loading: () => <div aria-hidden="true" className="h-40" />,
-});
-
-// The try-the-editor demo pulls in TipTap; load it lazily like the keyboard demo.
-const TryEditor = dynamic(() => import("./try-editor").then((mod) => mod.TryEditor), {
-  loading: () => <div aria-hidden="true" className="h-[480px]" />,
-});
+import { Container, RunLocally, SelfHosting } from "./sections";
+import { Story } from "./story";
 
 function SiteHeader({ demo }: { demo: boolean }) {
   const t = useTranslations("landing");
@@ -31,33 +19,15 @@ function SiteHeader({ demo }: { demo: boolean }) {
     <header className="border-b border-border bg-background">
       <Container className="flex h-14 items-center justify-between gap-4">
         <BrandLink />
-        <nav aria-label={t("nav.label")} className="hidden items-center gap-1 lg:flex">
+        <nav aria-label={t("nav.label")} className="hidden items-center gap-1 md:flex">
           <Button asChild variant="ghost" size="sm">
-            <Link href="/docs">{t("nav.docs")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#features">{t("nav.features")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#wiki">{t("nav.wiki")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#ai">{t("nav.ai")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#security">{t("nav.security")}</Link>
+            <Link href="#tickets">{t("nav.features")}</Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
             <Link href="#self-hosting">{t("nav.selfHosting")}</Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
-            <Link href="#brand">{t("nav.brand")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#run-locally">{t("nav.runLocally")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/showcase">{t("nav.showcase")}</Link>
+            <Link href="/docs">{t("nav.docs")}</Link>
           </Button>
         </nav>
         <div className="flex items-center gap-2">
@@ -94,15 +64,11 @@ function Hero({ demo }: { demo: boolean }) {
             <Button asChild variant={demo ? "secondary" : "default"}>
               <Link href="#run-locally">{t("hero.primaryCta")}</Link>
             </Button>
-            <Button asChild variant="secondary">
-              <Link href="#features">{t("hero.secondaryCta")}</Link>
-            </Button>
-            <Link
-              href="/showcase"
-              className="rounded-md text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              {t("nav.showcase")} →
-            </Link>
+            {demo ? null : (
+              <Button asChild variant="secondary">
+                <Link href="#tickets">{t("hero.secondaryCta")}</Link>
+              </Button>
+            )}
           </div>
           <p className="text-xs text-muted-foreground">{t(demo ? "demo.note" : "hero.inviteNote")}</p>
         </div>
@@ -151,27 +117,11 @@ function SiteFooter() {
 export function LandingPage({ demo = false }: { demo?: boolean }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {demo ? <DemoStrip /> : null}
       <SiteHeader demo={demo} />
       <main>
         <Hero demo={demo} />
-        <Glance />
-        <Features />
-        <TryEditor />
-        <GitWiki />
-        <Plan />
-        <MyDay />
-        <Meetings />
-        <Guardrails />
-        <Keyboard />
-        <Wiki />
-        <Ai />
-        <Security />
-        <Platform />
-        <Migrate />
-        <Uploads />
+        <Story />
         <SelfHosting />
-        <Brand />
         <RunLocally />
         {demo ? <DemoInvite /> : null}
       </main>
