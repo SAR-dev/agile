@@ -17,8 +17,8 @@ export function MyDayGraphic() {
   return (
     <div ref={ref} aria-hidden="true" className="relative flex flex-col gap-2 overflow-hidden rounded-lg border border-border bg-muted p-3">
       <div className="flex items-center justify-between text-xs">
-        <span className="font-medium">{t("myDay.demo.planTitle")}</span>
-        <span className="text-muted-foreground tabular-nums">{running ? t("myDay.demo.totalRunning") : t("myDay.demo.totalIdle")}</span>
+        <span className="font-medium">{t("my-day.demo.planTitle")}</span>
+        <span className="text-muted-foreground tabular-nums">{running ? t("my-day.demo.totalRunning") : t("my-day.demo.totalIdle")}</span>
       </div>
       <div className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5">
         <TypeDot type="story" />
@@ -30,7 +30,7 @@ export function MyDayGraphic() {
             running ? "border-status-progress-bar bg-status-progress-bg text-status-progress-fg" : "border-border text-muted-foreground",
           )}
         >
-          {running ? t("myDay.demo.end") : t("myDay.demo.start")}
+          {running ? t("my-day.demo.end") : t("my-day.demo.start")}
         </span>
       </div>
       <div className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5">
@@ -38,18 +38,18 @@ export function MyDayGraphic() {
         <IssueKey projectKey="DEMO" number={12} />
         <span className="min-w-0 flex-1 truncate text-xs">{t("sample.setupGuide")}</span>
         <span className="rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-          {t("myDay.demo.start")}
+          {t("my-day.demo.start")}
         </span>
       </div>
       <div className="flex items-center gap-1.5 rounded-md border border-dashed border-border bg-card px-2 py-1.5 text-xs">
         <CalendarClock className="size-3.5 text-primary" />
-        <span className="min-w-0 flex-1 truncate">{t("myDay.demo.meeting")}</span>
-        <Lozenge tone="neutral">{t("myDay.demo.upcoming")}</Lozenge>
+        <span className="min-w-0 flex-1 truncate">{t("my-day.demo.meeting")}</span>
+        <Lozenge tone="neutral">{t("my-day.demo.upcoming")}</Lozenge>
       </div>
       <div className={cn("mt-1 flex flex-col gap-1 transition-opacity duration-300", !team && "opacity-30")}>
         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>{t("myDay.demo.teamTitle")}</span>
-          <span className="tabular-nums">{team ? t("myDay.demo.covered") : t("myDay.demo.coveredIdle")}</span>
+          <span>{t("my-day.demo.teamTitle")}</span>
+          <span className="tabular-nums">{team ? t("my-day.demo.covered") : t("my-day.demo.coveredIdle")}</span>
         </div>
         <div className="relative h-6 overflow-hidden rounded-md bg-muted">
           <span className="absolute inset-y-1 left-[28%] w-[18%] rounded-sm bg-primary/80" />

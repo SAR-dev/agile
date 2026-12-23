@@ -5132,7 +5132,7 @@
         }
       }
     },
-    "myDay": {
+    "my-day": {
       "eyebrow": "My day",
       "title": "Your day, planned from the work itself.",
       "description": "Pull issues, pages and comments into one plan, run a timer as you work, and read the day back as a report.",
