@@ -293,7 +293,10 @@ export function SelfHosting() {
   );
 }
 
-/** Git-like wiki versioning: every publish is a commit, and the timeline below is one page's history. */
+/** Decorative page name in the history sketch; sample content, never translated. */
+const GIT_WIKI_PAGE = "onboarding.md";
+
+/** Git-like wiki versioning: every publish is a commit, and the panel on the right is one page's history. */
 export function GitWiki() {
   const t = useTranslations("landing");
   return (
@@ -310,32 +313,42 @@ export function GitWiki() {
               { key: "gitWikiPointRollback", Icon: RotateCcw },
               { key: "gitWikiPointHistory", Icon: History },
             ].map(({ key, Icon }) => (
-              <li key={key} className="flex items-start gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm">
+              <li key={key} className="flex items-start gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm">
                 <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                 <span>{t(key)}</span>
               </li>
             ))}
           </ul>
         </div>
-        <div aria-hidden="true" className="relative flex flex-col gap-5 rounded-xl border border-border bg-card p-6">
-          <span className="absolute top-8 bottom-8 left-[22px] w-px bg-border" />
-          {[
-            { version: "v3", label: t("gitWikiMerged"), current: true },
-            { version: "v2", label: t("gitWikiPublished"), current: false },
-            { version: "v1", label: t("gitWikiCreated"), current: false },
-          ].map(({ version, label, current }) => (
-            <div key={version} className="relative flex items-center gap-3">
-              <span
-                className={
-                  current
-                    ? "z-10 flex size-4 shrink-0 items-center justify-center rounded-full bg-primary ring-4 ring-primary-subtle"
-                    : "z-10 flex size-4 shrink-0 items-center justify-center rounded-full border border-border-strong bg-background"
-                }
-              />
-              <span className="font-mono text-sm font-semibold">{version}</span>
-              <span className="text-sm text-muted-foreground">{label}</span>
-            </div>
-          ))}
+        {/* Decorative git-log sketch: a header, then the page's versions, newest first. The connector
+            line is centred on the commit dots (px-6 + half of the 16px dot = 32px). */}
+        <div aria-hidden="true" className="rounded-xl border border-border bg-card shadow-sm">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+            <span className="text-sm font-semibold">{t("gitWikiHistoryLabel")}</span>
+            <span className="font-mono text-xs text-muted-foreground">{GIT_WIKI_PAGE}</span>
+          </div>
+          <ol className="relative flex flex-col px-6 py-4">
+            <span className="absolute top-8 bottom-8 left-[31.5px] w-px bg-border" />
+            {[
+              { version: "v5", label: t("gitWikiMerged"), current: true },
+              { version: "v4", label: t("gitWikiPublished"), current: false },
+              { version: "v3", label: t("gitWikiEdited"), current: false },
+              { version: "v2", label: t("gitWikiPublished"), current: false },
+              { version: "v1", label: t("gitWikiCreated"), current: false },
+            ].map(({ version, label, current }) => (
+              <li key={version} className="relative flex items-center gap-3 py-2">
+                <span
+                  className={
+                    current
+                      ? "z-10 size-4 shrink-0 rounded-full bg-primary ring-4 ring-primary-subtle"
+                      : "z-10 size-4 shrink-0 rounded-full border border-border-strong bg-card"
+                  }
+                />
+                <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold">{version}</span>
+                <span className={current ? "text-sm font-medium" : "text-sm text-muted-foreground"}>{label}</span>
+              </li>
+            ))}
+          </ol>
         </div>
       </Container>
     </section>
