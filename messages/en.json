@@ -5131,6 +5131,28 @@
           "caption": "Email goes through <mark>your mail server</mark>, queued in the database."
         }
       }
+    },
+    "myDay": {
+      "eyebrow": "My day",
+      "title": "Your day, planned from the work itself.",
+      "description": "Pull issues, pages and comments into one plan, run a timer as you work, and read the day back as a report.",
+      "points": {
+        "plan": "One plan for the day, from <mark>any issue, wiki page or comment</mark>; meetings add themselves.",
+        "timers": "A timer per item, started from the plan or the issue itself. <mark>Overlapping work is allowed</mark> and shown honestly.",
+        "team": "The team view shows <mark>who is working on what</mark> on a 24-hour line, and the report adds up a day or any range."
+      },
+      "demo": {
+        "planTitle": "My day",
+        "totalIdle": "Nothing running",
+        "totalRunning": "12m running",
+        "start": "Start",
+        "end": "End 12m",
+        "meeting": "Sprint planning",
+        "upcoming": "Upcoming",
+        "teamTitle": "Team",
+        "covered": "3h 10m covered",
+        "coveredIdle": "…"
+      }
     }
   },
   "myDay": {

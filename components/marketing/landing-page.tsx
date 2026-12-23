@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { BoardPreview } from "./hero-board";
 import { RICH } from "./highlight";
-import { Ai, Brand, Guardrails, Meetings, Migrate, Security, Uploads, Wiki } from "./highlights";
+import { Ai, Brand, Guardrails, Meetings, Migrate, MyDay, Security, Uploads, Wiki } from "./highlights";
 import { PauseButton } from "./motion";
 import { Container, Features, GitWiki, Glance, Plan, Platform, RunLocally, SelfHosting } from "./sections";
 
@@ -149,6 +149,7 @@ export function LandingPage() {
         <TryEditor />
         <GitWiki />
         <Plan />
+        <MyDay />
         <Meetings />
         <Guardrails />
         <Keyboard />

@@ -177,6 +177,22 @@ history, see the GitHub releases.
 - **Add to to-do** — one click from an issue, wiki page or comment, with a link
   back; hidden if the source is deleted or no longer accessible.
 
+## My day
+
+- **Daily work plan** (`/w/<ws>/my-day`) - plan a day from issues, wiki pages and comments
+  (searched through the access-aware search), with invited meetings added automatically. Items
+  carry server-side start/end timers (several may run at once; a forgotten timer is capped at 12
+  hours and flagged), a hide-from-others toggle, notes, session editing, a carryover prompt and
+  per-item time totals.
+- **Team view** (`/w/<ws>/team-now`) - one 24-hour line per person who uses My day, blocks placed
+  by time and labelled, running timers marked, upcoming meetings outlined, hidden items left out
+  for every viewer; below it, running work first and then the day's plan per person.
+- **Reports** - a daily report (item time, meetings, covered span, carryover) and a range report
+  for any two dates and any person, both with CSV export.
+- **First-use notice** - before the first item or timer, a confirmation says the workspace can see
+  what is planned; it is acknowledged once per person.
+- No mock fixtures: personal data, like to-dos.
+
 ## Notifications, feeds, and digests
 
 - **In-app inbox** — mentions, assignments, replies, watcher and page events,

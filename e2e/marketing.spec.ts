@@ -161,3 +161,14 @@ test("the feature switchers work by keyboard, lazily, in both languages, on a ph
   await backlog.click();
   await expect(backlog).toHaveAttribute("aria-selected", "true");
 });
+
+test("the My day section explains the plan, the timer and the team view", async ({ page }) => {
+  await page.goto("/");
+  const section = page.locator("#my-day");
+  await expect(section.getByRole("heading", { level: 2 })).toContainText("Your day, planned from the work itself.");
+  // The sketch is decorative and needs no interaction.
+  await expect(section.locator('[aria-hidden="true"]').first()).toBeVisible();
+  // Highlight marks render as marks, never as literal tags.
+  await expect(section.locator("mark").first()).toBeVisible();
+  await expect(section).not.toContainText("<mark>");
+});

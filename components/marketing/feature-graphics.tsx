@@ -3,6 +3,7 @@
 import {
   Bell,
   BookOpen,
+  CalendarClock,
   Check,
   ChevronRight,
   ChevronsUpDown,
