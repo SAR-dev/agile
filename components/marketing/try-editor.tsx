@@ -100,12 +100,19 @@ export function TryEditor() {
           {t("tryEditorHint")}
         </SectionHeading>
 
-        <div className="grid items-start gap-5 lg:grid-cols-2">
-          <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
-            <EditorShell content={EDITOR_CONTENT} onChange={() => undefined} onUploadImage={fakeUploadImage} />
+        {/* Equal heights: the cards stretch to the taller editor, and each shell fills its card,
+            so the spare space lands in the shorter editor's content area instead of under its footer. */}
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="flex flex-col rounded-xl border border-border bg-card p-3 shadow-sm">
+            <EditorShell
+              className="min-h-0 flex-1 [&>.wiki-prose]:flex-1"
+              content={EDITOR_CONTENT}
+              onChange={() => undefined}
+              onUploadImage={fakeUploadImage}
+            />
           </div>
-          <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
-            <EditorShell content={DIAGRAM_CONTENT} onChange={() => undefined} />
+          <div className="flex flex-col rounded-xl border border-border bg-card p-3 shadow-sm">
+            <EditorShell className="min-h-0 flex-1 [&>.wiki-prose]:flex-1" content={DIAGRAM_CONTENT} onChange={() => undefined} />
           </div>
         </div>
       </div>
