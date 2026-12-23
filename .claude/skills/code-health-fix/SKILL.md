@@ -24,7 +24,7 @@ Templates live in `references/` next to this file. They were tested against this
 
 ## Run procedure
 
-1. **Preconditions.** Working tree clean, on `develop`, `pnpm install` done, test database up (`bash scripts/dev-up.sh`). If the tree is dirty, stop and ask.
+1. **Preconditions.** Working tree clean, on `develop`, `pnpm install` done, test database up (`bash scripts/stack.sh dev up`). If the tree is dirty, stop and ask.
 2. **Branch.** `git switch -c chore/code-health-fix-$(date +%F)`. Remember the base: `BASE=$(git merge-base HEAD develop)`.
 3. **Baseline.** All three must pass before you change anything:
 
@@ -192,7 +192,7 @@ The payload shape (`tool_input.file_path`) and the rule that exit code 2 sends s
    ```
 2. Wrap each registration: `await boss.work("email.send", traced("email.send", handleEmail));`. Do this for every `boss.work(` call in `main` and `startVideoWorkers`, keeping the options argument where there is one.
 
-**Verify:** `node --check worker.js`, `pnpm biome ci worker.js`, and `pnpm vitest run tests/worker`. `tests/worker/handlers.test.ts` needs RustFS on port 9000 (`bash scripts/dev-up.sh`); if it fails with `ECONNREFUSED 127.0.0.1:9000`, run it once with your change stashed. If it fails the same way, it is the environment, not this upgrade, and the report says so.
+**Verify:** `node --check worker.js`, `pnpm biome ci worker.js`, and `pnpm vitest run tests/worker`. `tests/worker/handlers.test.ts` needs RustFS on port 9000 (`bash scripts/stack.sh dev up`); if it fails with `ECONNREFUSED 127.0.0.1:9000`, run it once with your change stashed. If it fails the same way, it is the environment, not this upgrade, and the report says so.
 
 **Commit:** `chore(worker): log failed jobs with queue name and job ids`
 
@@ -220,7 +220,7 @@ Copy `references/pull-request-template.md` to `.github/pull_request_template.md`
 
   Confirm the schema name is still `pgboss` (`new PgBoss(databaseUrl)` in `worker.js` sets none).
 - **Slow queries, development or a scratch copy only:** `ALTER DATABASE app SET log_min_duration_statement = '200ms';` applies to new connections and Postgres then logs `duration: ... statement:`. Statements are logged with bound values unless you also set `log_parameter_max_length = 0`, so never enable it on production data. Undo with `ALTER DATABASE app RESET log_min_duration_statement;`.
-- **Reproducing:** `bash scripts/dev-up.sh`, `pnpm migrate`, `pnpm seed`, and the read-only mock API in `README.md`; one test file with `pnpm vitest run tests/<path>`.
+- **Reproducing:** `bash scripts/stack.sh dev up`, `pnpm migrate`, `pnpm seed`, and the read-only mock API in `README.md`; one test file with `pnpm vitest run tests/<path>`.
 
 Write for an operator, lead with the most common task, and link instead of copying. **Commit:** `docs(runbook): add a debugging section`
 

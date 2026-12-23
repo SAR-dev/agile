@@ -62,7 +62,7 @@ $COMPOSE run --rm app node cli.js promote-admin --email you@example.com
 $COMPOSE run --rm app node cli.js setup-admin-2fa --email you@example.com   # optional
 
 # 5) Start the app
-$COMPOSE up -d app worker caddy
+$COMPOSE up -d app worker
 ```
 
 Open `https://<domain>` (Caddy provisions TLS once DNS points to the server). Without `DOMAIN`, it serves localhost over plain HTTP.
@@ -104,7 +104,7 @@ For the full step-by-step first install, use [Run Agile with Docker](docker.md) 
 3. Pull the image and pin `APP_IMAGE` to an immutable release tag.
 4. Run migrations: `$COMPOSE run --rm app node migrate.js`.
 5. Create the first workspace: `cli.js create-workspace ...`
-6. Start services: `$COMPOSE up -d app worker caddy`.
+6. Start services: `$COMPOSE up -d app worker`.
 7. Promote the first system admin: `cli.js promote-admin --email ...`
 8. (Optional) Pre-enroll admin 2FA: `cli.js setup-admin-2fa --email ...`
 

@@ -74,7 +74,7 @@ export function originGuard(request: Request) {
 
 /**
  * Rate-limit identity. X-Forwarded-For is only trustworthy when the app is
- * exclusively behind Caddy (TRUST_PROXY=1), which overwrites it with the real
+ * exclusively behind your own proxy (TRUST_PROXY=1), which overwrites it with the real
  * client IP. Next.js otherwise leaves a client-sent value in place, so in
  * local/unproxied deployments all such requests share one bucket — a forged
  * header cannot buy a fresh rate-limit window.
@@ -85,7 +85,7 @@ export function clientIp(request: Request): string {
     const hops = (forwarded ?? "")
       .split(",")
       .map((value) => value.trim().replace(/^\[|\]$/g, ""))
-      // Use the rightmost hop: Caddy writes a single value, and a chain left by
+      // Use the rightmost hop: the proxy writes a single value, and a chain left by
       // another proxy must not let the client's first value win.
       .reverse();
     for (const hop of hops) {

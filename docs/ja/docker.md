@@ -1,6 +1,6 @@
 ---
 source: docker.md
-source_hash: 53c0fcaad3f098ffdff6d3e1210964018fc46517dcf59c0a9da1968f2a6a4e6c
+source_hash: fc8eb299cab64e93450c30e23ea336704f4fda4dfcebb2e7b0d3a9080a6572b5
 ---
 
 # Docker で Agile を動かす
@@ -278,7 +278,7 @@ $COMPOSE run --rm app node cli.js setup-admin-2fa --email you@example.com
 ### B8. アプリを起動する
 
 ```bash
-$COMPOSE up -d app worker caddy
+$COMPOSE up -d app worker
 $COMPOSE ps
 ```
 
@@ -370,7 +370,7 @@ $COMPOSE up -d app
 | 作業 | コマンド |
 | --- | --- |
 | ステータス / ヘルス | `$COMPOSE ps` · `curl -fsS https://<domain>/api/health` |
-| ログ | `$COMPOSE logs -f app worker caddy` |
+| ログ | `$COMPOSE logs -f app worker` |
 | あるサービスを再起動 | `$COMPOSE restart app` |
 | すべて停止 | `$COMPOSE down`（ボリューム/データは残る） |
 | 更新 | バックアップ、新しいタグを取得、`APP_IMAGE` を設定、マイグレーションを実行、そのあと `up -d app worker` |
@@ -406,3 +406,15 @@ $COMPOSE up -d app
 - [アーキテクチャ](architecture.md) — アプリの構成
 - [用語集](glossary.md) — わかりやすい言葉の定義
 - `docs/env.md`（リポジトリ内） — 環境変数の完全なリファレンス
+
+## 1台で3つのスタックを動かす
+
+| | 開発 | ローカルビルド | 本番 |
+| --- | --- | --- | --- |
+| 起動 | `scripts/stack.sh dev up` の後に `pnpm dev` | `scripts/stack.sh local up` | `scripts/stack.sh prod up` |
+| アプリ | `http://localhost:4000` | `http://127.0.0.1:4100` | `http://prod.localhost:4200` |
+| env ファイル | `.env` | `.env.docker-local` | `.env.production` |
+| ファイルストレージ | `9000` | `9100` | `9200` |
+| メール画面 | `11125` | `11126` | お使いの SMTP サービス |
+
+Compose プロジェクトとボリュームはそれぞれ別です。ブラウザのセッション Cookie が上書きし合わないように、ホスト名も分けています。本番にサインインする前に、`.env.production` の SMTP の値を設定してください。

@@ -100,7 +100,7 @@ const schema = z.object({
       .trim()
       .regex(/^#[0-9a-fA-F]{6}$/),
   ),
-  // Only enable when the app is exclusively behind Caddy, which overwrites
+  // Only enable when the app is exclusively behind your own proxy, which overwrites
   // X-Forwarded-For. Otherwise the app ignores the client-controllable header.
   TRUST_PROXY: z
     .string()

@@ -8,13 +8,13 @@ services:
   app:
     image: ${APP_IMAGE:-jira-wiki:dev}
     ports:
-      - "127.0.0.1:4000:4000"
+      - "127.0.0.1:${APP_PORT:-4000}:4000"
     env_file:
-      - path: ../.env.production
+      - path: ${ENV_FILE:-../.env.production}
         required: false
     environment:
-      # Caddy is the only public entry point and overwrites X-Forwarded-For.
-      TRUST_PROXY: "1"
+      # Set to 1 only behind your own proxy that overwrites X-Forwarded-For.
+      TRUST_PROXY: "${TRUST_PROXY:-0}"
       VIRUS_SCAN_HOST: "clamav"
       VIRUS_SCAN_PORT: "3310"
     volumes:
@@ -40,27 +40,6 @@ services:
         max-size: "10m"
         max-file: "5"
 
-  # The only service with public ports. HTTPS and the security headers in
-  # docker/Caddyfile are not deployed unless this service is started.
-  caddy:
-    image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
-    environment:
-      # Caddyfile uses {$DOMAIN:localhost}; set DOMAIN in .env.production.
-      DOMAIN: ${DOMAIN:-localhost}
-    ports:
-      # Host ports are overridable for machines where 80/443 are unavailable
-      # (e.g. Windows/WSL2 excludes port 80): set CADDY_HTTP_PORT / CADDY_HTTPS_PORT.
-      - "${CADDY_HTTP_PORT:-80}:80"
-      - "${CADDY_HTTPS_PORT:-443}:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - app
-    restart: unless-stopped
-    logging: *logging
-
   worker:
     image: ${APP_IMAGE:-jira-wiki:dev}
     command: ["node", "worker.js"]
@@ -71,7 +50,7 @@ services:
       retries: 3
       start_period: 60s
     env_file:
-      - path: ../.env.production
+      - path: ${ENV_FILE:-../.env.production}
         required: false
     depends_on:
       postgres:
@@ -104,6 +83,9 @@ services:
     # RustFS (https://rustfs.com) is the drop-in replacement we pin to.
     image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     command: server /data
+    # Browsers upload/download here; put your HTTPS proxy in front on a server.
+    ports:
+      - "127.0.0.1:${RUSTFS_PORT:-9000}:9000"
     environment:
       RUSTFS_ROOT_USER: ${RUSTFS_ACCESS_KEY:?RUSTFS_ACCESS_KEY must be set in .env.production (see docs/env.md)}
       RUSTFS_ROOT_PASSWORD: ${RUSTFS_SECRET_KEY:?RUSTFS_SECRET_KEY must be set in .env.production (see docs/env.md)}
@@ -135,8 +117,8 @@ services:
 
   # Optional draw.io editor sidecar (profile-gated; never runs by default).
   # Start with: docker compose --profile diagrams up -d diagrams
-  # then point DNS for diagrams.<DOMAIN> at this host (Caddyfile already routes
-  # that subdomain to diagrams:8080 with HTTPS) and set
+  # then point DNS for diagrams.<DOMAIN> at this host (route it through your
+  # HTTPS proxy to 127.0.0.1:8081) and set
   # DIAGRAMS_URL=https://diagrams.<DOMAIN> in .env.production. The published
   # host-loopback port is only for local development, where
   # DIAGRAMS_URL=http://localhost:8081 works (http is accepted in development
@@ -155,18 +137,16 @@ services:
     image: axllent/mailpit@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     profiles: [dev]
     ports:
-      - "127.0.0.1:11025:1025"
-      - "127.0.0.1:11125:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-11025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-11125}:8025"
     restart: unless-stopped
     logging: *logging
 
 volumes:
   clamav_data: {}
-  caddy_data: {}
-  caddy_config: {}
   pg_data: {}
   rustfs_data: {}
 
 secrets:
   pg_password:
-    file: ../secrets/pg_password
+    file: ${PG_SECRET_FILE:-../secrets/pg_password}

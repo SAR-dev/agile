@@ -20,7 +20,7 @@ worker.js       pg-boss job handlers (no jobs/ directory)
 emails/         email templates
 tests/          unit, integration and factories
 e2e/            Playwright browser specs
-docker/         Dockerfile, compose, Caddyfile
+docker/         Dockerfile, compose files (run via scripts/stack.sh)
 ```
 Put business logic in `lib/` (plain functions that take a context and input). Server actions and route handlers stay thin: parse, authorize, call the function, return.
 Dependencies point downwards: `app` → `components` → `lib` → `db`. `lib/` does not import `app/` or `components/` (enforced by Biome's `noRestrictedImports` overrides in `biome.json`).

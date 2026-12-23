@@ -21,7 +21,7 @@ describe("clientIp rate-limit identity", () => {
     expect(await clientIpWith("false", "203.0.113.9")).toBe("0.0.0.0");
   });
 
-  it("uses Caddy's forwarded IP when TRUST_PROXY is enabled", async () => {
+  it("uses the proxy's forwarded IP when TRUST_PROXY is enabled", async () => {
     expect(await clientIpWith("1", "203.0.113.9")).toBe("203.0.113.9");
   });
 

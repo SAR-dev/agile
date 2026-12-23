@@ -269,7 +269,7 @@ $COMPOSE run --rm app node cli.js setup-admin-2fa --email you@example.com
 ### B8. Start the app
 
 ```bash
-$COMPOSE up -d app worker caddy
+$COMPOSE up -d app worker
 $COMPOSE ps
 ```
 
@@ -360,7 +360,7 @@ Use the same `$COMPOSE` prefix from Part B.
 | Task | Command(s) |
 | --- | --- |
 | Status / health | `$COMPOSE ps` · `curl -fsS https://<domain>/api/health` |
-| Logs | `$COMPOSE logs -f app worker caddy` |
+| Logs | `$COMPOSE logs -f app worker` |
 | Restart one service | `$COMPOSE restart app` |
 | Stop everything | `$COMPOSE down` (keeps volumes/data) |
 | Update | Back up, pull new tag, set `APP_IMAGE`, run migrations, then `up -d app worker` |
@@ -396,3 +396,17 @@ Use the same `$COMPOSE` prefix from Part B.
 - [Architecture](architecture.md) — how the app is built
 - [Glossary](glossary.md) — plain-language definitions
 - `docs/env.md` (in the repository) — full environment variable reference
+
+## Three stacks on one machine
+
+| | dev | local build | production |
+| --- | --- | --- | --- |
+| Start | `scripts/stack.sh dev up`, then `pnpm dev` | `scripts/stack.sh local up` | `scripts/stack.sh prod up` |
+| App | `http://localhost:4000` | `http://127.0.0.1:4100` | `http://prod.localhost:4200` |
+| Env file | `.env` | `.env.docker-local` | `.env.production` |
+| File storage | `9000` | `9100` | `9200` |
+| Mail UI | `11125` | `11126` | your SMTP provider |
+
+Each has its own Compose project and volumes. The host names differ so browser
+session cookies do not overwrite each other. Set the SMTP values in
+`.env.production` before signing in to production.

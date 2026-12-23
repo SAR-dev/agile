@@ -94,7 +94,7 @@ export const SERVER_STEPS: readonly {
   {
     id: "start",
     blocks: [
-      { label: "start", lines: ["$COMPOSE up -d app worker caddy", "$COMPOSE ps"] },
+      { label: "start", lines: ["$COMPOSE up -d app worker", "$COMPOSE ps"] },
       { label: "verify", lines: ["curl -fsS http://127.0.0.1:4000/api/health", "curl -I https://example.com"] },
     ],
   },

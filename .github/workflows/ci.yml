@@ -182,7 +182,7 @@ jobs:
           # The deployment bundle ships inside the image so installs need no
           # checkout: present, executable where needed, and extractable to a
           # bind-mounted directory exactly as docs/docker.md Part B does it.
-          docker run --rm "$IMAGE" sh -c 'test -f /deploy/docker/docker-compose.yml && test -f /deploy/docker/Caddyfile && test -f /deploy/.env.example && test -x /deploy/scripts/quickstart.sh'
+          docker run --rm "$IMAGE" sh -c 'test -f /deploy/docker/docker-compose.yml && test -f /deploy/.env.example && test -x /deploy/scripts/quickstart.sh'
           mkdir -p "$RUNNER_TEMP/deploy-extract"
           docker run --rm --user root -v "$RUNNER_TEMP/deploy-extract:/out" "$IMAGE" cp -rp /deploy/. /out/
           test -f "$RUNNER_TEMP/deploy-extract/docker/docker-compose.yml"
@@ -291,7 +291,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  # The deployment Compose file, Caddyfile and the operator backup/restore
+  # The deployment Compose file and the operator backup/restore
   # scripts are what a self-host actually runs, so execute them here instead
   # of only checking the files exist. Boots the real Postgres service from
   # the base Compose file, migrates it, then proves backup.sh -> restore.sh
@@ -344,9 +344,6 @@ jobs:
       - name: Validate deployment Compose file
         run: docker compose --env-file .env.production -f docker/docker-compose.yml config -q
 
-      - name: Validate Caddyfile
-        run: docker run --rm -v "$PWD/docker/Caddyfile:/etc/caddy/Caddyfile:ro" -e DOMAIN=ci.example.test caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-
       - name: Boot Postgres from the deployment Compose file
         run: docker compose --env-file .env.production -f docker/docker-compose.yml -f docker/dev-host-ports.yml up -d --wait postgres
 
@@ -374,12 +371,8 @@ jobs:
       - name: Boot the full Compose stack
         run: docker compose --env-file .env.production -f docker/docker-compose.yml up -d --wait
 
-      - name: App reachable through Caddy
-        run: |
-          curl -kfsS https://localhost/api/health
-          code="$(curl -k -o /dev/null -s -w '%{http_code}' https://files.localhost/)"
-          echo "files host responded with HTTP $code"
-          test "$code" != "000"
+      - name: App reachable
+        run: curl -fsS http://localhost:4000/api/health
 
       - name: Worker ready under Compose env
         run: docker compose --env-file .env.production -f docker/docker-compose.yml logs worker | grep -q "worker ready"

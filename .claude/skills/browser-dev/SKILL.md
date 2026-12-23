@@ -10,21 +10,16 @@ Commands first. Everything below is verified against this repo (`package.json`, 
 
 ## 1. Start the stack
 
-Prerequisites: Node 22+, pnpm 10 (`corepack enable`), Docker (for Postgres/Mailpit/RustFS). Copy `.env.example` to `.env` on a fresh checkout (`.env` already exists in the usual dev env), then either:
+Prerequisites: Node 22+, pnpm 10 (`corepack enable`), Docker (for Postgres/Mailpit/RustFS). Copy `.env.example` to `.env` on a fresh checkout (`.env` already exists in the usual dev env), then then:
 
 ```bash
-# Option A — full Docker stack (app in a container; good for e2e/screenshots as-is)
-bash scripts/dev-up.sh        # Postgres, RustFS, Mailpit, app (dev profile)
-pnpm install                  # once, for host-side tooling
+bash scripts/stack.sh dev up  # Postgres, RustFS, Mailpit (the app runs on the host)
+pnpm install                  # once
 pnpm migrate && pnpm seed     # demo data into the dev DB (host port 55432)
-
-# Option B — host dev server against the local containers (good while editing; hot reload)
-bash scripts/dev-up.sh        # containers only needed for Postgres/Mailpit/RustFS
-pnpm migrate && pnpm seed
-pnpm dev                      # next dev --port 4000
+pnpm dev                      # next dev --port 4000, hot reload
 ```
 
-Do not run both on port 4000 at once. `pnpm dev` alone is not enough on a fresh checkout — it needs Postgres up and the demo data seeded.
+To check a container build, use `bash scripts/stack.sh local up` (`http://127.0.0.1:4100`, Mailpit on 11126). It has its own database. `pnpm dev` alone is not enough on a fresh checkout: it needs Postgres up and the demo data seeded.
 
 Ports (host defaults):
 
@@ -173,8 +168,8 @@ pnpm exec playwright test e2e/login.spec.ts -g "sign in with an email code"   # 
 ## 8. Troubleshooting (observed in this repo)
 
 - **Port 4000 already in use / second `next dev` fails:** a server is already running. Check `curl -fs http://localhost:4000/api/health`; if 200, reuse it (§2). Two instances cannot share one project directory.
-- **Health returns 503 or the page 500s:** Postgres is down or `DATABASE_URL` is wrong — `/api/health` does `SELECT 1`, so 503 means DB, not app. Check the stack (`bash scripts/dev-up.sh`) and `.env` port (55432 host vs 5432 inside Compose).
-- **Edits not showing:** `pnpm dev` hot-reloads; if a screenshot looks stale, hard-reload in the script (`page.reload()`) and wait for `networkidle` + no `[aria-busy]`. If you are on Option A (Docker app), host edits are _not_ live — use Option B.
+- **Health returns 503 or the page 500s:** Postgres is down or `DATABASE_URL` is wrong — `/api/health` does `SELECT 1`, so 503 means DB, not app. Check the stack (`bash scripts/stack.sh dev up`) and `.env` port (55432 host vs 5432 inside Compose).
+- **Edits not showing:** `pnpm dev` hot-reloads; if a screenshot looks stale, hard-reload in the script (`page.reload()`) and wait for `networkidle` + no `[aria-busy]`. The `local` container stack does not pick up host edits.
 - **Login code never arrives:** you are probably reading the wrong Mailpit port — SMTP is 11025, the HTTP API/UI is 11125. Or the worker isn't running (the code is sent by the pg-boss worker). The repo's own specs poll Mailpit for up to 30s (`e2e/login.spec.ts`) — do the same, don't screenshot after 2s.
 - **Sign-in rate-limited after many runs:** clear `login:%`/`verify:%` rows from `rate_limits` in the dev DB (what `e2e/global-setup.ts` does), or use the DB-inserted-code flow (§3.2).
 - **Build/prerender log noise about Postgres DNS:** harmless in local builds when the DB host only resolves inside Compose; judge the build by its exit code and `/api/health`, not by log lines.

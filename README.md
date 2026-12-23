@@ -53,7 +53,7 @@ a running app is the local Docker stack (step-by-step in
 [`docs/docker.md`](docs/docker.md), Part A):
 
 ```bash
-bash scripts/dev-up.sh   # Postgres, RustFS, Mailpit and the app, via Docker
+bash scripts/stack.sh dev up   # Postgres, RustFS and Mailpit, via Docker
 pnpm install             # once, for host-side tooling (migrate/seed/tests)
 pnpm migrate && pnpm seed  # load the rich demo workspace (see docs/docker.md A3)
 ```
@@ -166,19 +166,16 @@ while programmatic callers default to `base`.
 ## Local services
 
 Postgres 16, RustFS (S3-compatible object store) and Mailpit run via Docker
-Compose. `scripts/dev-up.sh` creates development-only secrets and starts the
-stack with the `dev` profile. The full step-by-step for both the local stack
-and a production server (including loading the sample data, and what to do
-after the first launch) is in [`docs/docker.md`](docs/docker.md):
+Compose. `scripts/stack.sh dev up` starts them, and the app runs on the host with
+`pnpm dev`. `scripts/stack.sh local up` and `prod up` run full stacks with their
+own ports, volumes and env files. See [`docs/docker.md`](docs/docker.md).
 
 ```bash
-bash scripts/dev-up.sh
+bash scripts/stack.sh dev up
+pnpm migrate && pnpm seed
+pnpm dev
 # Mailpit UI: http://localhost:11125
 ```
-
-To run the app directly against local containers instead, `lib/env.ts`
-defaults to Postgres on `localhost:55432` and SMTP on `localhost:11025`.
-Apply migrations and seed demo data with `pnpm migrate` and `pnpm seed`.
 
 ## Screenshots
 
@@ -215,7 +212,7 @@ Playwright suite is local-only and is not part of CI.
   `main`; once `CI passed` is green, `publish-image` uses `scripts/release.sh`
   to build and push `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable
   releases). The image carries the deployment bundle at `/deploy` (Compose
-  files, `Caddyfile`, `.env.example`, operator scripts), so installs work from
+  files, `.env.example`, operator scripts), so installs work from
   the published image alone — no checkout needed (see `docs/docker.md` Part B).
 - Actions are pinned to commit SHAs; bump a pin by hand when a release needs
   it.
