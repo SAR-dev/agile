@@ -2,26 +2,33 @@
 
 import {
   Bell,
+  BookOpen,
   Check,
   ChevronRight,
   ChevronsUpDown,
   Clock,
   Eye,
+  GripVertical,
   Hash,
   Link as LinkIcon,
   MessageSquare,
   Minus,
+  MousePointer2,
   Paperclip,
   Pencil,
   Plus,
   Search,
 } from "lucide-react";
+import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
+import { Kbd } from "@/components/ui/kbd";
+import { Lozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 import { useStory } from "./motion";
+import { SPRINT } from "./sample-sprint";
 
 /**
  * Decorative graphics for the Features section (bento cards and chips).
@@ -47,7 +54,7 @@ type SampleKey =
   | "searchQuery";
 
 const FRAME = "relative overflow-hidden rounded-lg border border-border bg-muted p-3 md:min-h-48";
-const _CURSOR = "absolute z-20 size-4 fill-foreground text-card";
+const CURSOR = "absolute z-20 size-4 fill-foreground text-card";
 const CHIP_FRAME = "flex h-14 items-center justify-center gap-2 rounded-md bg-muted px-3";
 
 type MiniCardData = { number: number; titleKey: SampleKey; type: IssueType; assignee: string };
@@ -69,13 +76,13 @@ function MiniCard({ card, className, style }: { card: MiniCardData; className?: 
 }
 
 /** A dashed outline with the same size as `card`: the empty slot a dragged card leaves or lands in. */
-function _Slot({ card }: { card: MiniCardData }) {
+function Slot({ card }: { card: MiniCardData }) {
   return <MiniCard card={card} className="border-dashed bg-transparent [&>*]:invisible" />;
 }
 
-const _MOVING_CARD: MiniCardData = { number: 15, titleKey: "exportReport" as const, type: "story", assignee: "Sam Lee" };
+const MOVING_CARD: MiniCardData = { number: 15, titleKey: "exportReport" as const, type: "story", assignee: "Sam Lee" };
 
-const _BOARD_COLUMNS: { status: "todo" | "in_progress" | "done"; bar: string; cards: MiniCardData[] }[] = [
+const BOARD_COLUMNS: { status: "todo" | "in_progress" | "done"; bar: string; cards: MiniCardData[] }[] = [
   {
     status: "todo",
     bar: "border-status-todo-bar",
@@ -94,16 +101,119 @@ const _BOARD_COLUMNS: { status: "todo" | "in_progress" | "done"; bar: string; ca
 ];
 
 /** A card is picked up in To do, dragged to In progress and dropped. */
+export function BoardGraphic() {
+  const te = useTranslations("enums");
+  const { ref, step, run } = useStory(3, 650);
+  const at = step < 2 ? "todo" : "in_progress";
+  const lifted = step === 1 || step === 2;
+  return (
+    <div ref={ref} aria-hidden="true" className={FRAME}>
+      <div className="grid h-full grid-cols-2 gap-2 sm:grid-cols-3">
+        {BOARD_COLUMNS.map((col) => (
+          <div
+            key={col.status}
+            className={cn("min-w-0 flex-col gap-2 border-t-[3px] pt-1.5", col.status === "done" ? "hidden sm:flex" : "flex", col.bar)}
+          >
+            <div className="flex items-center gap-1.5 text-[11px]">
+              <span className="font-semibold">{te(`issueStatus.${col.status}`)}</span>
+            </div>
+            {col.cards.map((card) => (
+              <MiniCard key={card.number} card={card} />
+            ))}
+            {col.status === at ? (
+              <motion.div key={run} layoutId={`mini-${run}`} className="relative z-10" transition={{ duration: 0.55 }}>
+                <motion.div animate={{ rotate: lifted ? -4 : 0, scale: lifted ? 1.06 : 1 }}>
+                  <MiniCard card={MOVING_CARD} className={cn("border-primary/40", lifted ? "shadow-lg" : "shadow-sm")} />
+                </motion.div>
+                <MousePointer2 className={cn(CURSOR, "right-3 -bottom-2", !lifted && "opacity-0")} />
+              </motion.div>
+            ) : col.status !== "done" ? (
+              <Slot card={MOVING_CARD} />
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
-const _SPRINT_ROWS: { titleKey: SampleKey; points: number; type: IssueType }[] = [
+const SPRINT_ROWS: { titleKey: SampleKey; points: number; type: IssueType }[] = [
   { titleKey: "dragBacklog" as const, points: 5, type: "story" },
   { titleKey: "retryUploads" as const, points: 2, type: "bug" },
   { titleKey: "codeInput" as const, points: 3, type: "story" },
 ];
 
 /** The last backlog row is picked up by its grip and dragged to the top. */
+export function SprintGraphic() {
+  const t = useTranslations("landing");
+  const { ref, step, run } = useStory(3, 650);
+  const lifted = step === 1 || step === 2;
+  const rows = step < 2 ? SPRINT_ROWS : [...SPRINT_ROWS.slice(-1), ...SPRINT_ROWS.slice(0, -1)];
+  return (
+    <div ref={ref} aria-hidden="true" className={cn(FRAME, "flex flex-col gap-3")}>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-semibold">{t("preview.sprintName", { number: 4 })}</span>
+          <span className="text-muted-foreground">{t("plan.points", SPRINT)}</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-border">
+          <div className="h-full rounded-full bg-primary" style={{ width: `${(SPRINT.done / SPRINT.total) * 100}%` }} />
+        </div>
+      </div>
+      <div key={run} className="flex flex-col gap-1.5">
+        {rows.map((row) => {
+          const picked = row === SPRINT_ROWS.at(-1);
+          return (
+            <motion.div
+              layout="position"
+              animate={{ x: picked && lifted ? 8 : 0 }}
+              key={row.titleKey}
+              className={cn(
+                "relative flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5",
+                picked && step > 0 && "z-10 border-primary/40 shadow-sm",
+                picked && lifted && "shadow-lg",
+              )}
+            >
+              <GripVertical className={cn("size-3.5 shrink-0 text-muted-foreground", picked && lifted && "text-primary")} />
+              {picked && lifted ? <MousePointer2 className={cn(CURSOR, "-bottom-2 left-3")} /> : null}
+              <TypeDot type={row.type} />
+              <span className="min-w-0 flex-1 truncate text-xs">{t(`sample.${row.titleKey}`)}</span>
+              <Lozenge>{row.points}</Lozenge>
+            </motion.div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 /** Sprint burndown: the remaining work draws itself against the ideal line. */
+export function BurndownGraphic() {
+  const { ref, step } = useStory(4, 400);
+  return (
+    <div ref={ref} aria-hidden="true" className={FRAME}>
+      <div className="relative h-full min-h-32">
+        <svg aria-hidden="true" viewBox="0 0 200 100" preserveAspectRatio="none" className="absolute inset-0 size-full fill-none">
+          <path d="M0 8 L200 92" className="stroke-muted-foreground/50" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 200 100"
+          preserveAspectRatio="none"
+          className="absolute inset-0 size-full fill-none transition-[clip-path] duration-500"
+          style={{ clipPath: `inset(0 ${100 - step * 25}% 0 0)` }}
+        >
+          <path
+            d="M0 8 H40 V26 H75 V20 H110 V52 H150 V66 H200 V88"
+            className="stroke-primary"
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      </div>
+    </div>
+  );
+}
 
 const TRIAGE_ROWS = [
   { titleKey: "retryUploads", type: "bug" },
@@ -143,9 +253,9 @@ export function TriageGraphic() {
   );
 }
 
-const _SEARCH_SHORTCUT = "⌘K";
+const SEARCH_SHORTCUT = "⌘K";
 
-const _SEARCH_RESULTS: { titleKey: SampleKey; type?: IssueType }[] = [
+const SEARCH_RESULTS: { titleKey: SampleKey; type?: IssueType }[] = [
   { titleKey: "connectSmtp", type: "task" },
   { titleKey: "setupGuide" },
   { titleKey: "retryUploads", type: "bug" },
@@ -153,6 +263,49 @@ const _SEARCH_RESULTS: { titleKey: SampleKey; type?: IssueType }[] = [
 ];
 
 /** Command-palette sketch: each typed letter narrows the results, then the top one is selected. */
+export function SearchGraphic() {
+  const t = useTranslations("landing");
+  const query = [...t("sample.searchQuery")];
+  const { ref, step, run } = useStory(query.length + 1, 280);
+  const typed = query.slice(0, step).join("");
+  const results = SEARCH_RESULTS.map((result) => ({ ...result, title: t(`sample.${result.titleKey}`) })).filter((result) =>
+    result.title.toLowerCase().includes(typed.toLowerCase()),
+  );
+  return (
+    <div ref={ref} aria-hidden="true" className={cn(FRAME, "flex flex-col gap-2")}>
+      <div className="flex h-8 items-center gap-2 rounded-md border border-primary/40 bg-card px-2.5">
+        <Search className="size-3.5 shrink-0 text-primary" />
+        <span className="flex min-w-0 items-center gap-px font-mono text-xs whitespace-nowrap">
+          {typed}
+          <span className="h-3.5 w-px shrink-0 bg-foreground" />
+        </span>
+        <Kbd className="ml-auto">{SEARCH_SHORTCUT}</Kbd>
+      </div>
+      <div key={run} className="flex h-35 flex-col gap-1">
+        {results.map(({ titleKey, title, type }, index) => {
+          const at = title.toLowerCase().indexOf(typed.toLowerCase());
+          return (
+            <motion.div
+              layout="position"
+              key={titleKey}
+              className={cn(
+                "flex h-8 items-center gap-2 rounded-md px-2.5 text-xs",
+                index === 0 && step > query.length && "bg-primary-subtle",
+              )}
+            >
+              {type ? <TypeDot type={type} /> : <BookOpen className="size-3.5 shrink-0 text-muted-foreground" />}
+              <span className="min-w-0 truncate">
+                {title.slice(0, at)}
+                <span className="font-semibold text-primary-strong">{title.slice(at, at + typed.length)}</span>
+                {title.slice(at + typed.length)}
+              </span>
+            </motion.div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 const ISSUE_DETAIL_ICONS = [
   { key: "attachment", icon: Paperclip },

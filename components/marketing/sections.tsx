@@ -1,4 +1,32 @@
-import { ArrowRightLeft, Container as ContainerIcon, DatabaseBackup, Languages, Search, ShieldCheck } from "lucide-react";
+import {
+  Bell,
+  Braces,
+  CalendarDays,
+  Check,
+  Container as ContainerIcon,
+  DatabaseBackup,
+  GitCompare,
+  GitMerge,
+  Hash,
+  History,
+  Inbox,
+  KanbanSquare,
+  KeyRound,
+  Languages,
+  ListChecks,
+  ListFilter,
+  ListTodo,
+  Plug,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Timer,
+  TrendingDown,
+  Webhook,
+  Workflow,
+} from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
@@ -7,6 +35,23 @@ import { cn } from "@/lib/utils";
 import { ArchitectureDiagram } from "./architecture-diagram";
 import { CommandBlock } from "./command-block";
 import { RICH } from "./highlight";
+import {
+  BaselinesChipGraphic,
+  BoardGraphic,
+  BurndownGraphic,
+  CalendarChipGraphic,
+  ConfigureChipGraphic,
+  FieldsChipGraphic,
+  FiltersChipGraphic,
+  IssuesChipGraphic,
+  NotificationsChipGraphic,
+  PlanPreview,
+  PlatformPreview,
+  SearchGraphic,
+  SprintGraphic,
+  TriageGraphic,
+  WorklogsChipGraphic,
+} from "./lazy-graphics";
 import { RUN_LINES } from "./run-commands";
 
 function Container({ className, ...props }: React.ComponentProps<"div">) {
@@ -37,11 +82,55 @@ export function SectionHeading({
 
 type IconComponent = React.ComponentType<{ className?: string }>;
 
-const GLANCE: { icon: IconComponent; key: "docker" | "languages" | "migrate" }[] = [
+type FeatureKey =
+  | "board"
+  | "backlog"
+  | "burndown"
+  | "triage"
+  | "search"
+  | "issues"
+  | "notifications"
+  | "filters"
+  | "configure"
+  | "fields"
+  | "calendar"
+  | "worklogs"
+  | "baselines";
+
+/** Bento cards: a large sketch of the real product above a short title and one line. Widths are columns of a 6-column grid. */
+const FEATURED_FEATURES: { icon: IconComponent; key: FeatureKey; graphic: React.ComponentType; className: string }[] = [
+  { icon: KanbanSquare, key: "board", graphic: BoardGraphic, className: "md:col-span-2 lg:col-span-4" },
+  { icon: Search, key: "search", graphic: SearchGraphic, className: "lg:col-span-2" },
+  { icon: ListTodo, key: "backlog", graphic: SprintGraphic, className: "lg:col-span-2" },
+  { icon: TrendingDown, key: "burndown", graphic: BurndownGraphic, className: "lg:col-span-2" },
+  { icon: Inbox, key: "triage", graphic: TriageGraphic, className: "lg:col-span-2" },
+];
+
+/** Chips: a tiny graphic and a short title. The one-line description stays available to assistive tech. */
+const FEATURE_CHIPS: { icon: IconComponent; key: FeatureKey; graphic: React.ComponentType }[] = [
+  { icon: ListChecks, key: "issues", graphic: IssuesChipGraphic },
+  { icon: Bell, key: "notifications", graphic: NotificationsChipGraphic },
+  { icon: SlidersHorizontal, key: "configure", graphic: ConfigureChipGraphic },
+  { icon: ListFilter, key: "filters", graphic: FiltersChipGraphic },
+  { icon: Hash, key: "fields", graphic: FieldsChipGraphic },
+  { icon: CalendarDays, key: "calendar", graphic: CalendarChipGraphic },
+  { icon: Timer, key: "worklogs", graphic: WorklogsChipGraphic },
+  { icon: GitCompare, key: "baselines", graphic: BaselinesChipGraphic },
+];
+
+const GLANCE: { icon: IconComponent; key: "docker" | "languages" | "ai" }[] = [
   { icon: ContainerIcon, key: "docker" },
   { icon: Languages, key: "languages" },
-  { icon: ArrowRightLeft, key: "migrate" },
+  { icon: Sparkles, key: "ai" },
 ];
+
+const PLATFORM_ICONS: Record<(typeof PLATFORM_KEYS)[number], IconComponent> = {
+  api: Braces,
+  tokens: KeyRound,
+  webhooks: Webhook,
+  automations: Workflow,
+  integrations: Plug,
+};
 
 const SELF_HOSTING_ICONS: Record<(typeof SELF_HOSTING_KEYS)[number], IconComponent> = {
   docker: ContainerIcon,
@@ -51,6 +140,8 @@ const SELF_HOSTING_ICONS: Record<(typeof SELF_HOSTING_KEYS)[number], IconCompone
 };
 
 const SELF_HOSTING_KEYS = ["docker", "search", "backups", "edge"] as const;
+
+const PLATFORM_KEYS = ["api", "tokens", "webhooks", "automations", "integrations"] as const;
 
 /** Three facts under the hero, so the value is clear before anyone scrolls. */
 export function Glance() {
@@ -71,6 +162,101 @@ export function Glance() {
             </li>
           ))}
         </ul>
+      </Container>
+    </section>
+  );
+}
+
+export function Features() {
+  const t = useTranslations("landing");
+  return (
+    <section id="features" aria-labelledby="features-title" className="scroll-mt-4 border-b border-border">
+      <Container className="flex flex-col gap-8 py-12 md:py-16">
+        <SectionHeading id="features-title" eyebrow={t("nav.features")} title={t("features.title")}>
+          {t("features.description")}
+        </SectionHeading>
+        <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
+          {FEATURED_FEATURES.map(({ icon: Icon, key, graphic: Graphic, className }) => (
+            <li key={key} className={cn("flex flex-col gap-4 rounded-lg border border-border bg-card p-4", className)}>
+              <Graphic />
+              <div className="flex items-start gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-strong">
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <h3 className="text-lg leading-snug font-semibold">{t(`features.items.${key}.title`)}</h3>
+                  <p className="text-sm text-muted-foreground">{t(`features.items.${key}.body`)}</p>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {FEATURE_CHIPS.map(({ icon: Icon, key, graphic: Graphic }) => (
+            <li
+              key={key}
+              className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 motion-safe:[&>*:first-child>*]:transition-transform motion-safe:[&:hover>*:first-child>*]:-translate-y-0.5"
+            >
+              <Graphic />
+              <div className="flex items-center gap-2">
+                <Icon className="size-4 shrink-0 text-primary-strong" aria-hidden="true" />
+                <h3 className="text-base leading-snug font-semibold">{t(`features.items.${key}.title`)}</h3>
+              </div>
+              <p className="sr-only">{t(`features.items.${key}.body`)}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm text-muted-foreground">{t("features.andMore")}</p>
+      </Container>
+    </section>
+  );
+}
+
+/** Decorative roadmap + reports sketches (copy around them carries the meaning). */
+export function Plan() {
+  const t = useTranslations("landing");
+  return (
+    <section id="plan" aria-labelledby="plan-title" className="scroll-mt-4 border-b border-border bg-muted">
+      <Container className="flex flex-col gap-8 py-12 md:py-16">
+        <div className="grid items-end gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <SectionHeading id="plan-title" eyebrow={t("plan.eyebrow")} title={t("plan.title")}>
+            {t("plan.description")}
+          </SectionHeading>
+        </div>
+        <PlanPreview />
+      </Container>
+    </section>
+  );
+}
+
+export function Platform() {
+  const t = useTranslations("landing");
+  return (
+    <section id="platform" aria-labelledby="platform-title" className="scroll-mt-4 border-b border-border">
+      <Container className="grid gap-8 py-12 md:grid-cols-2 md:gap-12 md:py-16">
+        <div className="flex flex-col gap-6">
+          <SectionHeading id="platform-title" eyebrow={t("platform.eyebrow")} title={t("platform.title")}>
+            {t("platform.description")}
+          </SectionHeading>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {PLATFORM_KEYS.map((key) => {
+              const Icon = PLATFORM_ICONS[key];
+              return (
+                <li
+                  key={key}
+                  className={cn(
+                    "flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm",
+                    key === "integrations" && "sm:col-span-2",
+                  )}
+                >
+                  <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span>{t(`platform.items.${key}`)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <PlatformPreview />
       </Container>
     </section>
   );
@@ -107,8 +293,70 @@ export function SelfHosting() {
   );
 }
 
+/** Decorative page name in the history sketch; sample content, never translated. */
+const GIT_WIKI_PAGE = "onboarding.md";
+
+/** Git-like wiki versioning: every publish is a commit, and the panel on the right is one page's history. */
+export function GitWiki() {
+  const t = useTranslations("landing");
+  return (
+    <section id="git-wiki" aria-labelledby="git-wiki-title" className="scroll-mt-4 border-b border-border">
+      <Container className="grid grid-cols-1 gap-8 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
+        <div className="flex flex-col gap-6">
+          <SectionHeading id="git-wiki-title" eyebrow={t("nav.wiki")} title={t("gitWikiTitle")}>
+            {t.rich("gitWikiHint", RICH)}
+          </SectionHeading>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {[
+              { key: "gitWikiPointMerge", Icon: GitMerge },
+              { key: "gitWikiPointConflict", Icon: Check },
+              { key: "gitWikiPointRollback", Icon: RotateCcw },
+              { key: "gitWikiPointHistory", Icon: History },
+            ].map(({ key, Icon }) => (
+              <li key={key} className="flex items-start gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm">
+                <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <span>{t(key)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        {/* Decorative git-log sketch: a header, then the page's versions, newest first. The connector
+            line is centred on the commit dots (px-6 + half of the 16px dot = 32px). */}
+        <div aria-hidden="true" className="rounded-xl border border-border bg-card shadow-sm">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+            <span className="text-sm font-semibold">{t("gitWikiHistoryLabel")}</span>
+            <span className="font-mono text-xs text-muted-foreground">{GIT_WIKI_PAGE}</span>
+          </div>
+          <ol className="relative flex flex-col px-6 py-4">
+            <span className="absolute top-8 bottom-8 left-[31.5px] w-px bg-border" />
+            {[
+              { version: "v5", label: t("gitWikiMerged"), current: true },
+              { version: "v4", label: t("gitWikiPublished"), current: false },
+              { version: "v3", label: t("gitWikiEdited"), current: false },
+              { version: "v2", label: t("gitWikiPublished"), current: false },
+              { version: "v1", label: t("gitWikiCreated"), current: false },
+            ].map(({ version, label, current }) => (
+              <li key={version} className="relative flex items-center gap-3 py-2">
+                <span
+                  className={
+                    current
+                      ? "z-10 size-4 shrink-0 rounded-full bg-primary ring-4 ring-primary-subtle"
+                      : "z-10 size-4 shrink-0 rounded-full border border-border-strong bg-card"
+                  }
+                />
+                <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold">{version}</span>
+                <span className={current ? "text-sm font-medium" : "text-sm text-muted-foreground"}>{label}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </Container>
+    </section>
+  );
+}
+
 /** Last step before the footer: the command to run the app on your own machine, and the docs page for customizing it. */
-export function RunLocally({ demo, contact }: { demo: boolean; contact: string }) {
+export function RunLocally() {
   const t = useTranslations("landing");
   return (
     <section id="run-locally" aria-labelledby="run-locally-title" className="scroll-mt-4 border-b border-border">
@@ -124,16 +372,9 @@ export function RunLocally({ demo, contact }: { demo: boolean; contact: string }
             copiedLabel={t("runLocally.copied")}
           />
         </div>
+        <p className="max-w-[720px] text-sm text-muted-foreground">{t("runLocally.next")}</p>
         <div className="flex flex-wrap items-center gap-3">
-          {demo ? (
-            <Button asChild>
-              <Link href="/login">{t("demo.cta")}</Link>
-            </Button>
-          ) : null}
-          <Button asChild variant={demo ? "secondary" : "default"}>
-            <a href={contact}>{t("hero.contact")}</a>
-          </Button>
-          <Button asChild variant="secondary">
+          <Button asChild>
             <Link href="/docs/docker">{t("runLocally.docsCta")}</Link>
           </Button>
           <span className="text-xs text-muted-foreground">{t("runLocally.requirements")}</span>

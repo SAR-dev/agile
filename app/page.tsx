@@ -4,7 +4,6 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { LandingPage } from "@/components/marketing/landing-page";
 import { MARKETING_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
-import { isDemoMode } from "@/lib/auth/demo";
 import { brandDescription, brandTitle } from "@/lib/branding";
 import { rememberedPath } from "@/lib/navigation/last-visited";
 import { isSystemAdmin } from "@/lib/permissions/can";
@@ -30,7 +29,7 @@ export default async function Home() {
   const locale = await getLocale();
   return (
     <NextIntlClientProvider locale={locale} messages={pickMessages(locale, MARKETING_NAMESPACES)}>
-      <LandingPage demo={isDemoMode()} />
+      <LandingPage />
     </NextIntlClientProvider>
   );
 }
