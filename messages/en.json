@@ -5317,6 +5317,20 @@
     },
     "teamPersonColumn": "Person",
     "teamListAria": "What everyone is working on",
-    "teamNoPlan": "Nothing planned for this day."
+    "teamNoPlan": "Nothing planned for this day.",
+    "range": {
+      "title": "Range report",
+      "from": "From",
+      "to": "To",
+      "person": "Person",
+      "run": "Run report",
+      "csv": "CSV",
+      "items": "Item time",
+      "meetings": "Meetings",
+      "span": "Covered",
+      "source": "Source",
+      "time": "Time",
+      "empty": "No work recorded in this range."
+    }
   }
 }

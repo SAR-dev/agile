@@ -4,9 +4,11 @@ import { MyDayClient } from "@/components/my-day/my-day-client";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { myDayNoticeSeen } from "@/lib/my-day/notice";
-import { dailyReport } from "@/lib/my-day/reports";
+import { dailyReport, rangeReport } from "@/lib/my-day/reports";
 import { calendarDaySchema } from "@/lib/my-day/schemas";
 import { todayFor } from "@/lib/my-day/service";
+import { peopleUsingMyDay } from "@/lib/my-day/team";
+import { addDays } from "@/lib/my-day/time";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
 
@@ -30,12 +32,15 @@ export default async function MyDayPage({
   const today = await todayFor(ctx);
   const requested = calendarDaySchema.safeParse(day);
   const selected = requested.success ? requested.data : today;
-  const [t, nav, report, noticeSeen] = await Promise.all([
+  const [t, nav, report, noticeSeen, people] = await Promise.all([
     getTranslations("myDay"),
     getTranslations("nav"),
     dailyReport(ctx, workspace.id, { day: selected }),
     myDayNoticeSeen(ctx),
+    peopleUsingMyDay(workspace.id),
   ]);
+  // The range report opens on the selected day and the six before it.
+  const range = await rangeReport(ctx, workspace.id, { from: addDays(selected, -6), to: selected });
 
   return (
     <>
@@ -49,6 +54,8 @@ export default async function MyDayPage({
           initial={report}
           today={today}
           noticeSeen={noticeSeen}
+          people={people}
+          initialRange={range}
         />
       </div>
     </>

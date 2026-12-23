@@ -96,8 +96,7 @@ test("deactivates and reactivates a user", async ({ page }) => {
   await expect(row.getByText("Deactivated")).toHaveCount(0);
 });
 
-test("sets and clears a user's title, and the profile title is read-only", async ({ page, baseURL }) => {
-  const url = baseURL ?? "http://localhost:4000";
+test("sets and clears a user's title, and the profile title is read-only", async ({ page }) => {
   const email = `title-target-${Date.now()}@example.test`;
   await createForeignMember(email);
 
@@ -128,5 +127,4 @@ test("sets and clears a user's title, and the profile title is read-only", async
   await page.waitForLoadState("networkidle");
   await expect(page.getByLabel("Title")).toBeDisabled();
   await expect(page.getByText("Your title is set by a system admin.")).toBeVisible();
-  void url;
 });

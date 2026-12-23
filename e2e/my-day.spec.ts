@@ -53,7 +53,13 @@ test("a planned issue can be started, ended and read in the daily report", async
 
   // The daily report sits on the same page with its CSV export.
   await expect(page.locator("#my-day-report")).toBeVisible();
-  await expect(page.getByRole("button", { name: "CSV" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Daily report" }).getByRole("button", { name: "CSV" })).toBeVisible();
+
+  // The range report re-reads the same work for a date range.
+  const range = page.getByRole("region", { name: "Range report" });
+  await expect(range).toBeVisible();
+  await range.getByRole("button", { name: "Run report" }).click();
+  await expect(range).toContainText(text);
 });
 
 test("hiding an item keeps it for its owner and takes it out of another member's view", async ({ browser, baseURL }) => {

@@ -85,8 +85,15 @@ export async function setUserTitle(ctx: Ctx, userId: string, title: string | nul
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user) throw new NotFoundError("User not found");
   const value = title?.trim().slice(0, 80) || null;
+  // Saving the dialog unchanged is not a change: nothing to write or audit.
+  if (value === user.jobTitle) return { userId, jobTitle: value };
   await db.update(users).set({ jobTitle: value, updatedAt: now() }).where(eq(users.id, userId));
-  await logAdminAction(ctx, value ? "user:setTitle" : "user:clearTitle", "user", userId, { email: user.email, title: value ?? "" });
+  // The previous title stays in the audit row, so a mistaken overwrite can be undone.
+  await logAdminAction(ctx, value ? "user:setTitle" : "user:clearTitle", "user", userId, {
+    email: user.email,
+    title: value ?? "",
+    previousTitle: user.jobTitle ?? "",
+  });
   return { userId, jobTitle: value };
 }
 

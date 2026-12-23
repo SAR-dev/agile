@@ -238,7 +238,7 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
         </div>
       )}
 
-      <Dialog open={titleUser !== null} onOpenChange={(open) => !open && setTitleUser(null)}>
+      <Dialog open={titleUser !== null} onOpenChange={(open) => !open && !pending && setTitleUser(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("titleDialog.title", { name: titleUser?.name ?? "" })}</DialogTitle>

@@ -39,6 +39,20 @@ export type TeamRow = {
   plan: PlanItemView[];
 };
 
+/**
+ * The people a workspace shares My day with: members who have planned at
+ * least one item, by name, with their title.
+ */
+export async function peopleUsingMyDay(workspaceId: string): Promise<{ userId: string; name: string; title: string | null }[]> {
+  return db
+    .selectDistinct({ userId: workPlanItems.userId, name: users.name, title: users.jobTitle })
+    .from(workPlanItems)
+    .innerJoin(users, eq(users.id, workPlanItems.userId))
+    .innerJoin(memberships, and(eq(memberships.userId, workPlanItems.userId), eq(memberships.workspaceId, workPlanItems.workspaceId)))
+    .where(and(eq(workPlanItems.workspaceId, workspaceId), isNull(users.deactivatedAt)))
+    .orderBy(asc(users.name));
+}
+
 export type TeamDay = {
   day: string;
   timeZone: string;
@@ -123,13 +137,7 @@ export async function teamDay(ctx: Ctx, workspaceId: string, input: { day?: stri
   const timeZone = await timeZoneFor(ctx, timeZoneSchema.parse(input.timeZone));
   const day = calendarDaySchema.parse(input.day ?? todayIn(timeZone));
 
-  const people = await db
-    .selectDistinct({ userId: workPlanItems.userId, name: users.name, title: users.jobTitle })
-    .from(workPlanItems)
-    .innerJoin(users, eq(users.id, workPlanItems.userId))
-    .innerJoin(memberships, and(eq(memberships.userId, workPlanItems.userId), eq(memberships.workspaceId, workPlanItems.workspaceId)))
-    .where(and(eq(workPlanItems.workspaceId, workspaceId), isNull(users.deactivatedAt)))
-    .orderBy(asc(users.name));
+  const people = await peopleUsingMyDay(workspaceId);
 
   const days = await loadDays(ctx, workspaceId, { day, timeZone, userIds: people.map((person) => person.userId), ownHidden: false });
   return {

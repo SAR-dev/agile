@@ -9,10 +9,11 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import type { DailyReport } from "@/lib/my-day/types";
+import type { DailyReport, RangeReport } from "@/lib/my-day/types";
 import { MyDayAdd } from "./my-day-add";
 import { MyDayItemRow } from "./my-day-item-row";
 import { MyDayNoticeDialog } from "./my-day-notice-dialog";
+import { MyDayRange } from "./my-day-range";
 import { MyDayReport } from "./my-day-report";
 import { useMyDay } from "./use-my-day";
 
@@ -34,12 +35,16 @@ export function MyDayClient({
   initial,
   today,
   noticeSeen,
+  people,
+  initialRange,
 }: {
   workspaceId: string;
   workspaceSlug: string;
   initial: DailyReport;
   today: string;
   noticeSeen: boolean;
+  people: { userId: string; name: string; title: string | null }[];
+  initialRange: RangeReport;
 }) {
   const t = useTranslations("myDay");
   const router = useRouter();
@@ -176,6 +181,7 @@ export function MyDayClient({
         </div>
         <MyDayReport report={report} busy={Boolean(busy)} onHideMeeting={(id, hidden) => void actions.hideMeeting(id, hidden)} />
       </div>
+      <MyDayRange workspaceId={workspaceId} people={people} initial={initialRange} />
     </div>
   );
 }

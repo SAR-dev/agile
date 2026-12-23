@@ -57,8 +57,10 @@ export function ProfileDetailsFields({
       {field(
         "jobTitle",
         <div className="flex flex-col gap-1">
-          <Input {...bind("jobTitle")} maxLength={80} disabled />
-          <p className="text-xs text-muted-foreground">{t("jobTitleAdminHint")}</p>
+          <Input {...bind("jobTitle")} disabled aria-describedby="profile-jobTitle-hint" />
+          <p id="profile-jobTitle-hint" className="text-xs text-muted-foreground">
+            {t("jobTitleAdminHint")}
+          </p>
         </div>,
       )}
       {field("bio", <Textarea {...bind("bio")} maxLength={500} rows={4} />)}

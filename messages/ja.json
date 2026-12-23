@@ -5317,6 +5317,20 @@
     },
     "teamPersonColumn": "メンバー",
     "teamListAria": "各自の作業内容",
-    "teamNoPlan": "この日の予定はありません。"
+    "teamNoPlan": "この日の予定はありません。",
+    "range": {
+      "title": "期間レポート",
+      "from": "開始",
+      "to": "終了",
+      "person": "対象",
+      "run": "レポートを表示",
+      "csv": "CSV",
+      "items": "項目の時間",
+      "meetings": "会議",
+      "span": "カバー時間",
+      "source": "対象",
+      "time": "時間",
+      "empty": "この期間の記録はありません。"
+    }
   }
 }
