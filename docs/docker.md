@@ -23,6 +23,7 @@ There are two different setups. Do not mix their env files:
 | `postgres` | `postgres:16`                | Database                                                   | — (internal `postgres:5432`)                                                                                                                         |
 | `rustfs`   | `rustfs/rustfs:1.0.7`        | S3-compatible attachment storage                           | — (internal `rustfs:9000`)                                                                                                                           |
 | `clamav`   | `clamav/clamav` (pinned)     | Optional virus scanner for uploads (`--profile security`)  | — (internal `clamav:3310`)                                                                                                                           |
+| `drawio`   | `jgraph/drawio` (pinned)     | Diagram editor (`--profile diagrams`); **required in production** | — (internal `drawio:8080`)                                                                                                                  |
 | `mailpit`  | `axllent/mailpit` (dev only) | Catches outgoing email instead of sending it               | `11025` (SMTP), `11125` (web UI), loopback                                                                                                           |
 
 Data lives in named volumes (`pg_data`, `rustfs_data`, `clamav_data`, `caddy_data`, `caddy_config`) so it survives `docker compose down`. The `app` service also bind-mounts `./branding` (next to `.env.production`) read-only at `/app/public/branding`; it holds your logo file if you use [branding](#branding-make-it-your-own) and is otherwise unused. The app/worker image is selected by `APP_IMAGE` in `.env.production`; the default `jira-wiki:dev` is built from this repo. The base `docker/docker-compose.yml` has no `build:` section, so it runs from a published image alone; local source builds layer `docker/docker-compose.build.yml` on top. The published image also carries the deployment bundle (this Compose file, `Caddyfile`, `.env.example`, operator scripts) under `/deploy`, so a server never needs a checkout of this repo (Part B, B1).
@@ -196,6 +197,7 @@ Edit the file and replace at least these values (full list in [`env.md`](env.md)
 | `RUSTFS_ENDPOINT`                                                   | `http://rustfs:9000` (server-side, inside Compose)                                             |
 | `RUSTFS_PUBLIC_ENDPOINT`                                            | `https://files.example.com` (browser-facing, for upload URLs)                                  |
 | `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`                           | Strong credentials (the `rustfs` service reads the same values)                                |
+| `DIAGRAMS_URL`                                                      | `https://diagrams.example.com` — the draw.io host; required for diagram editing               |
 
 The `APP_NAME`, `APP_TAGLINE`, `APP_LOGO_URL` and `APP_PRIMARY_COLOR` lines are optional and can stay empty for now; [Branding](#branding-make-it-your-own) below shows how to use them.
 
