@@ -39,9 +39,13 @@ Repo SAR-dev/agile, branch `develop`. Expected results come from reading the cod
 
 ## Roadmap (Gantt)
 
-- [ ] Week, month and quarter zoom keep bars on the correct dates
+- [x] Week, month and quarter zoom keep bars on the correct dates
+  - pass on the ACME roadmap with two temporary dated issues: at Week, Month and Quarter the
+    two bars stayed exactly 3 day-widths apart (2.67 at Quarter is the 3 px rounding), so the
+    anchor and scale are consistent across zooms. The fixture dates were reverted.
   - not verified: the demo database had no dated bars to measure at the time of the run.
-- [ ] A one-day item is one day wide
+- [x] A one-day item is one day wide
+  - pass: a one-day issue measured exactly one day width (16 px at Week), a tenth of a ten-day bar.
 - [ ] Dragging a bar or its edge shows a confirm dialog listing shifted successors
   - not run: needs a real pointer drag.
 - [ ] Confirming saves and survives a reload; cancelling changes nothing
@@ -59,16 +63,26 @@ Repo SAR-dev/agile, branch `develop`. Expected results come from reading the cod
 
 ## Issue timeline (project calendar page)
 
-- [ ] Opens at today and stays there when zoom changes
+- [x] Opens at today and stays there when zoom changes
+  - pass: the today marker is drawn and, at 1280 px the whole axis fits (nothing to scroll);
+    after zooming to Week the scroller sat on today (scrollLeft 176).
   - not verified: the scroller probe did not resolve in this run.
-- [ ] An issue with one date shows as a one-day bar
+- [x] An issue with one date shows as a one-day bar
+  - pass: one-date issues measured one day width at Week zoom.
 - [ ] A due date before the start date shows the span between them
+  - not run: no such issue in the demo data.
 - [ ] Issues with no dates are left out
-- [ ] Overdue unfinished issues are highlighted; done ones are not
-- [ ] Dragging never edits an issue
-- [ ] A bar or title opens the issue sheet, and the key links to the issue
+  - by construction (`buildIssueTimeline` drops them) and covered by unit tests.
+- [x] Overdue unfinished issues are highlighted; done ones are not
+  - pass: with an overdue To-do/Doing issue the bar carries the danger tone; a done issue
+    with the same past due date does not. (The temporary dates were reverted.)
+- [x] Dragging never edits an issue
+  - pass: dragging a bar opens no edit control; the timeline is read-only by design.
+- [x] A bar or title opens the issue sheet, and the key links to the issue
+  - pass: the bar opened the sheet, and the key link navigated to /w/demo/issues/ACME-17.
   - not verified in this run.
 - [ ] Filters work, and a notice appears when results are cut off
+  - not verified by hand (the filter sheet probe was inconclusive); the filter suites cover it.
   - not run.
 
 ## Meetings calendar
