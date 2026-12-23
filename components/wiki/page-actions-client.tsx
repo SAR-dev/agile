@@ -3,7 +3,6 @@
 import {
   Archive,
   BadgeCheck,
-  CalendarClock,
   Copy,
   Download,
   History,
@@ -16,11 +15,9 @@ import {
   Minimize2,
   MoreHorizontal,
   Pencil,
-  Play,
   Printer,
   RotateCcw,
   ShieldOff,
-  Square,
   Star,
   UserRound,
 } from "lucide-react";

@@ -4757,7 +4757,8 @@
       "wiki": "Wiki",
       "ai": "AI",
       "security": "セキュリティ",
-      "brand": "ブランド設定"
+      "brand": "ブランド設定",
+      "docs": "ドキュメント"
     },
     "hero": {
       "badge": "セルフホスト · 招待制",
@@ -5311,5 +5312,18 @@
       "day": "日",
       "reports": "レポート"
     }
+  },
+  "docsSite": {
+    "metadata": {
+      "title": "ドキュメント",
+      "description": "アプリの使い方、運用、配備のガイド。"
+    },
+    "title": "ドキュメント",
+    "body": "アプリの使い方、動かし方、配備、開発のガイドです。日本語版があるものは自動で表示されます。",
+    "dockerGuide": "Docker 配備ガイド",
+    "dockerGuideBody": "Compose スタックの図付きの手順書。",
+    "backToIndex": "ドキュメント一覧",
+    "englishOnly": "このページは英語版のみです。",
+    "staleTranslation": "日本語版は英語版より古い可能性があります。"
   }
 }

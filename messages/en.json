@@ -4757,7 +4757,8 @@
       "wiki": "Wiki",
       "ai": "AI",
       "security": "Security",
-      "brand": "Branding"
+      "brand": "Branding",
+      "docs": "Docs"
     },
     "hero": {
       "badge": "Self-hosted · Invitation only",
@@ -5311,5 +5312,18 @@
       "day": "Day",
       "reports": "Reports"
     }
+  },
+  "docsSite": {
+    "metadata": {
+      "title": "Documentation",
+      "description": "Guides for using, running and deploying the app."
+    },
+    "title": "Documentation",
+    "body": "How to use the app, run it, deploy it and work on it. Japanese versions are shown automatically where they exist.",
+    "dockerGuide": "Docker deployment guide",
+    "dockerGuideBody": "The illustrated walkthrough of the Compose stack.",
+    "backToIndex": "All documentation",
+    "englishOnly": "This page is available in English only.",
+    "staleTranslation": "The Japanese version may be older than the English one."
   }
 }

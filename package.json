@@ -64,6 +64,7 @@
     "fractional-indexing": "4.0.0",
     "lowlight": "3.3.0",
     "lucide-react": "^1.88.0",
+    "marked": "^18.4.4",
     "mermaid": "11.12.0",
     "motion": "^15.0.2",
     "next": "16.5.0",

@@ -33,6 +33,9 @@ function SiteHeader({ demo }: { demo: boolean }) {
         <BrandLink />
         <nav aria-label={t("nav.label")} className="hidden items-center gap-1 lg:flex">
           <Button asChild variant="ghost" size="sm">
+            <Link href="/docs">{t("nav.docs")}</Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
             <Link href="#features">{t("nav.features")}</Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
@@ -121,7 +124,7 @@ function SiteFooter() {
         </span>
         <span className="flex items-center gap-4">
           <Link
-            href="/docs/docker"
+            href="/docs"
             className="rounded-md font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40"
           >
             {t("footer.docs")}

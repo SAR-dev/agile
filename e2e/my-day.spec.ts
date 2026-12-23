@@ -18,7 +18,7 @@ const results = (page: import("playwright/test").Page) => page.getByRole("list",
 
 /** The linked text of a search hit (`DEMO-12 · Title`), which is what the plan row shows too. */
 async function hitText(hit: import("playwright/test").Locator): Promise<string> {
-  const lines = (await hit.innerText())
+  const lines = ((await hit.textContent()) ?? "")
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
