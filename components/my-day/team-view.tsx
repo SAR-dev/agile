@@ -8,29 +8,17 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { zonedParts } from "@/lib/calendar/zoned";
+import { assignLanes, drawnSpan, VISIBLE_LANES } from "@/lib/my-day/lanes";
 import type { TeamBlock, TeamDay, TeamRow } from "@/lib/my-day/team";
 import { formatDuration } from "./duration";
 
-/** Lanes drawn per person before the rest folds behind "+N more". */
-const LANES = 3;
 const LANE_H = 20;
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21, 24];
-
-/** Greedy lane assignment: a block takes the first lane whose last block already ended. */
-function lanesOf(blocks: TeamBlock[]): Map<string, number> {
-  const laneEnds: number[] = [];
-  const out = new Map<string, number>();
-  for (const block of blocks) {
-    let lane = laneEnds.findIndex((end) => end <= block.startMinute);
-    if (lane === -1) {
-      lane = laneEnds.length;
-      laneEnds.push(0);
-    }
-    laneEnds[lane] = Math.max(laneEnds[lane] ?? 0, block.endMinute);
-    out.set(block.id, lane);
-  }
-  return out;
-}
+/** Width of the sticky name column (`w-40`). */
+const NAME_W = 160;
+/** Shorter blocks are too narrow to read: they keep their details, not a label. */
+const LABEL_MINUTES = 45;
 
 /** Issue comments read as issues, page comments as pages. */
 function kindFamily(kind: TeamBlock["kind"]): "issue" | "page" | "meeting" {
@@ -65,9 +53,9 @@ function PersonRow({
   onSelect: (block: TeamBlock) => void;
 }) {
   const t = useTranslations("myDay");
-  const lanes = lanesOf(row.blocks);
-  const folded = row.blocks.filter((block) => (lanes.get(block.id) ?? 0) >= LANES);
-  const shown = expanded ? row.blocks : row.blocks.filter((block) => (lanes.get(block.id) ?? 0) < LANES);
+  const lanes = assignLanes(row.blocks);
+  const folded = row.blocks.filter((block) => (lanes.get(block.id) ?? 0) >= VISIBLE_LANES);
+  const shown = expanded ? row.blocks : row.blocks.filter((block) => (lanes.get(block.id) ?? 0) < VISIBLE_LANES);
   const laneCount = Math.max(1, ...shown.map((block) => (lanes.get(block.id) ?? 0) + 1));
   return (
     <div data-team-row className="flex border-b border-border last:border-0">
@@ -76,7 +64,10 @@ function PersonRow({
         <span className="truncate text-xs text-muted-foreground">{row.title ?? t("teamNoTitle")}</span>
         <span className="text-xs text-muted-foreground tabular-nums">{formatDuration(row.seconds)}</span>
       </div>
-      <div className="relative min-w-[620px] flex-1" style={{ height: laneCount * LANE_H + 12 }}>
+      <div
+        className="relative min-w-[620px] flex-1" // The fold control gets its own strip under the lanes, so it covers no block.
+        style={{ height: laneCount * LANE_H + 12 + (folded.length > 0 ? 14 : 0) }}
+      >
         {HOURS.slice(1, -1).map((hour) => (
           <div
             key={hour}
@@ -95,23 +86,26 @@ function PersonRow({
         {shown.map((block) => {
           const lane = lanes.get(block.id) ?? 0;
           const minutes = Math.max(block.endMinute - block.startMinute, 1);
-          const left = (block.startMinute / 1440) * 100;
-          const width = (minutes / 1440) * 100;
+          const drawn = drawnSpan(block);
+          const left = (drawn.start / 1440) * 100;
+          const width = ((drawn.end - drawn.start) / 1440) * 100;
+          const label = block.label || t("unavailable");
           return (
             <button
               key={block.id}
               type="button"
-              title={`${block.label} · ${minuteLabel(block.startMinute)}–${minuteLabel(block.endMinute)}`}
-              aria-label={`${block.label}, ${minuteLabel(block.startMinute)} to ${minuteLabel(block.endMinute)}, ${formatDuration(minutes * 60)}`}
+              title={`${label} · ${minuteLabel(block.startMinute)}–${minuteLabel(block.endMinute)}`}
+              aria-label={`${block.running ? `${t("running")}, ` : ""}${label}, ${minuteLabel(block.startMinute)} to ${minuteLabel(block.endMinute)}, ${formatDuration(minutes * 60)}`}
               onMouseEnter={() => onSelect(block)}
               onFocus={() => onSelect(block)}
               onClick={() => onSelect(block)}
               className={`absolute overflow-hidden rounded-sm px-1 text-left text-[10px] leading-4 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${TONE[kindFamily(block.kind)]} ${
                 block.upcoming ? "border-dashed text-muted-foreground" : ""
               } ${block.running ? "ring-1 ring-primary" : ""}`}
-              style={{ left: `${left}%`, width: `${Math.max(width, 0.4)}%`, top: lane * LANE_H + 6, height: LANE_H - 3 }}
+              style={{ left: `${left}%`, width: `${width}%`, top: lane * LANE_H + 6, height: LANE_H - 3 }}
             >
-              {block.label}
+              {minutes >= LABEL_MINUTES ? label : null}
+              {block.running ? <span aria-hidden="true"> ▶</span> : null}
             </button>
           );
         })}
@@ -151,19 +145,31 @@ export function TeamView({ workspaceId, initial, today }: { workspaceId: string;
   const [failed, setFailed] = React.useState(false);
   const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = React.useState<TeamBlock | null>(null);
+  // The day last asked for, and a sequence number so a slow answer never replaces a newer one.
+  const wanted = React.useRef(initial.day);
+  const latest = React.useRef(0);
+  const scroller = React.useRef<HTMLDivElement>(null);
 
+  /** `quiet` is the background refresh: it keeps what is on screen when it fails. */
   const reload = React.useCallback(
-    async (day: string) => {
-      setBusy(true);
-      setFailed(false);
+    async (day: string, quiet = false) => {
+      wanted.current = day;
+      const request = ++latest.current;
+      if (!quiet) {
+        setBusy(true);
+        setFailed(false);
+      }
       try {
         const result = await teamDayAction({ workspaceId, day });
-        if (result.ok) setTeam(result.data);
-        else setFailed(true);
+        if (request !== latest.current) return;
+        if (result.ok) {
+          setTeam(result.data);
+          setFailed(false);
+        } else if (!quiet) setFailed(true);
       } catch {
-        setFailed(true);
+        if (request === latest.current && !quiet) setFailed(true);
       } finally {
-        setBusy(false);
+        if (request === latest.current) setBusy(false);
       }
     },
     [workspaceId],
@@ -171,10 +177,32 @@ export function TeamView({ workspaceId, initial, today }: { workspaceId: string;
 
   React.useEffect(() => {
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void reload(team.day);
+      if (document.visibilityState === "visible") void reload(wanted.current, true);
     }, 60_000);
     return () => window.clearInterval(timer);
-  }, [reload, team.day]);
+  }, [reload]);
+
+  // Set after mount (the server's clock would not match on hydration), then every minute.
+  const [nowMinute, setNowMinute] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    const update = () => {
+      const parts = zonedParts(new Date(), team.timeZone);
+      setNowMinute(parts.date === team.day ? parts.minute : null);
+    };
+    update();
+    const timer = window.setInterval(update, 60_000);
+    return () => window.clearInterval(timer);
+  }, [team.day, team.timeZone]);
+
+  // On a narrow screen the line scrolls: open each day at "now".
+  const opened = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const box = scroller.current;
+    if (!box || nowMinute === null || opened.current === team.day) return;
+    opened.current = team.day;
+    const line = box.scrollWidth - NAME_W;
+    box.scrollLeft = Math.max(0, (nowMinute / 1440) * line - (box.clientWidth - NAME_W) / 2);
+  }, [nowMinute, team.day]);
 
   const changeDay = (day: string) => {
     const url = new URL(window.location.href);
@@ -187,21 +215,6 @@ export function TeamView({ workspaceId, initial, today }: { workspaceId: string;
     date.setUTCDate(date.getUTCDate() + days);
     changeDay(date.toISOString().slice(0, 10));
   };
-  const nowMinute = (() => {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: team.timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).formatToParts(new Date());
-    const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "0";
-    const date = `${get("year")}-${get("month")}-${get("day")}`;
-    return date === team.day ? (Number(get("hour")) % 24) * 60 + Number(get("minute")) : null;
-  })();
-
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -230,13 +243,15 @@ export function TeamView({ workspaceId, initial, today }: { workspaceId: string;
       </div>
 
       {failed ? (
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 text-sm">
+        <div role="alert" className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 text-sm">
           {t("teamError")}
-          <Button type="button" size="sm" variant="secondary" onClick={() => void reload(team.day)}>
+          <Button type="button" size="sm" variant="secondary" onClick={() => void reload(wanted.current)}>
             {t("teamRetry")}
           </Button>
         </div>
-      ) : busy && team.rows.length === 0 ? (
+      ) : null}
+
+      {busy && team.rows.length === 0 ? (
         <Skeleton className="h-40 w-full" />
       ) : team.rows.length === 0 ? (
         <EmptyState title={t("teamEmptyTitle")} action={<p className="text-sm text-muted-foreground">{t("teamEmptyBody")}</p>} />
@@ -255,10 +270,10 @@ export function TeamView({ workspaceId, initial, today }: { workspaceId: string;
             </span>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-border bg-card">
+          <div ref={scroller} className="overflow-x-auto rounded-lg border border-border bg-card">
             <div className="min-w-[820px]">
               <div className="flex border-b border-border">
-                <div className="w-40 shrink-0 border-r border-border px-3 py-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                <div className="sticky left-0 z-10 w-40 shrink-0 border-r border-border bg-card px-3 py-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                   {t("teamPersonColumn")}
                 </div>
                 <div className="relative min-w-[620px] flex-1">
@@ -296,7 +311,7 @@ export function TeamView({ workspaceId, initial, today }: { workspaceId: string;
           <p aria-live="polite" className="min-h-5 text-xs text-muted-foreground">
             {selected ? (
               <span className="flex flex-wrap items-center gap-2">
-                <strong className="text-foreground">{selected.label}</strong>
+                <strong className="text-foreground">{selected.label || t("unavailable")}</strong>
                 <span className="tabular-nums">
                   {minuteLabel(selected.startMinute)}–{minuteLabel(selected.endMinute)} ·{" "}
                   {formatDuration((selected.endMinute - selected.startMinute) * 60)}

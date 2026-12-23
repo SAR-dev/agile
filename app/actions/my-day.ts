@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { acknowledgeMyDayNotice, myDayNoticeSeen } from "@/lib/my-day/notice";
+import { acknowledgeMyDayNotice, assertMyDayNotice, myDayNoticeSeen } from "@/lib/my-day/notice";
 import { dailyReport, listDay, rangeReport } from "@/lib/my-day/reports";
 import { calendarDaySchema, planSourceTypeSchema, timeZoneSchema } from "@/lib/my-day/schemas";
 import { searchPlanSources } from "@/lib/my-day/search";
@@ -93,6 +93,7 @@ export const addMyDayItemAction = defineAction({
   authorize: member,
   workspaceId,
   run: async (ctx, data) => {
+    await assertMyDayNotice(ctx);
     const item = await addItem(ctx, data.workspaceId, { ...data, day: data.day ?? (await todayFor(ctx)) });
     refreshWorkspacePages();
     return item;
@@ -170,6 +171,7 @@ export const startMyDaySessionAction = defineAction({
   authorize: member,
   workspaceId,
   run: async (ctx, data) => {
+    await assertMyDayNotice(ctx);
     const session = await startSession(ctx, data.workspaceId, data.itemId);
     refreshWorkspacePages();
     return session;
@@ -188,6 +190,7 @@ export const startMyDayForSourceAction = defineAction({
   authorize: member,
   workspaceId,
   run: async (ctx, data) => {
+    await assertMyDayNotice(ctx);
     const result = await startForSource(ctx, data.workspaceId, { ...data, day: data.day ?? (await todayFor(ctx)) });
     refreshWorkspacePages();
     return result;
@@ -249,6 +252,7 @@ export const carryOverMyDayAction = defineAction({
   authorize: member,
   workspaceId,
   run: async (ctx, data) => {
+    await assertMyDayNotice(ctx);
     const result = await carryOver(ctx, data.workspaceId, data);
     refreshWorkspacePages();
     return result;
@@ -273,7 +277,7 @@ export const acknowledgeMyDayNoticeAction = defineAction({
 /** The team view's day for anyone in the workspace (hidden items stay out). */
 export const teamDayAction = defineAction({
   name: "myDay.teamDay",
-  schema: z.object({ ...base, day: calendarDaySchema.optional(), timeZone: z.string().max(64).optional() }),
+  schema: z.object({ ...base, day: calendarDaySchema.optional(), timeZone: timeZoneSchema }),
   authorize: member,
   workspaceId,
   run: (ctx, data) => teamDay(ctx, data.workspaceId, data),

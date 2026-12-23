@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { TeamView } from "@/components/my-day/team-view";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { calendarDaySchema } from "@/lib/my-day/schemas";
 import { todayFor } from "@/lib/my-day/service";
 import { teamDay } from "@/lib/my-day/team";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -23,7 +24,8 @@ export default async function TeamNowPage({
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const today = await todayFor(ctx);
-  const selected = typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : today;
+  const requested = calendarDaySchema.safeParse(day);
+  const selected = requested.success ? requested.data : today;
   const [t, nav, team] = await Promise.all([
     getTranslations("myDay"),
     getTranslations("nav"),

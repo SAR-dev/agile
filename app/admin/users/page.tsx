@@ -34,6 +34,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
             avatarUrl: row.avatarUrl,
             systemRole: row.systemRole,
             totpEnabled: row.totpEnabled,
+            jobTitle: row.jobTitle,
             deactivated: Boolean(row.deactivatedAt),
             workspaces: workspaceCounts.get(row.id) ?? 0,
           }))}

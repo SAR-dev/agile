@@ -6,6 +6,7 @@ import {
   endMyDaySessionAction,
   listMyDayAction,
   myDayNoticeAction,
+  startMyDayForSourceAction,
   startMyDaySessionAction,
 } from "@/app/actions/my-day";
 import { db } from "@/db/index";
@@ -77,6 +78,7 @@ describe("my day actions", () => {
   it("lets a member add an item (idempotently), start and end a timer, and list the day", async () => {
     const s = await setup();
     await signInAs(s.member.id);
+    await acknowledgeMyDayNoticeAction({});
     const first = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "issue", sourceId: s.issue.id });
     expect(first.ok).toBe(true);
     if (!first.ok) return;
@@ -93,6 +95,17 @@ describe("my day actions", () => {
     expect(day.ok && day.data.items.length === 1).toBe(true);
   });
 
+  it("refuses to add or start until the visibility notice is confirmed", async () => {
+    const s = await setup();
+    await signInAs(s.member.id);
+    const input = { workspaceId: s.workspace.id, day: DAY, sourceType: "issue" as const, sourceId: s.issue.id };
+    expect((await addMyDayItemAction(input)).ok).toBe(false);
+    expect((await startMyDayForSourceAction(input)).ok).toBe(false);
+    expect(await itemCount()).toBe(0);
+    await acknowledgeMyDayNoticeAction({});
+    expect((await addMyDayItemAction(input)).ok).toBe(true);
+  });
+
   it("rejects invalid input", async () => {
     const s = await setup();
     await signInAs(s.owner.id);
@@ -104,6 +117,7 @@ describe("my day actions", () => {
   it("does not let one person end another person's timer", async () => {
     const s = await setup();
     await signInAs(s.owner.id);
+    await acknowledgeMyDayNoticeAction({});
     const added = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "issue", sourceId: s.issue.id });
     if (!added.ok) throw new Error("add failed");
     const started = await startMyDaySessionAction({ workspaceId: s.workspace.id, itemId: added.data.id });

@@ -1,10 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addItem, editSession, setItemHidden, startSession } from "@/lib/my-day/service";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { memberships } from "@/db/schema/workspaces";
+import { createMeeting } from "@/lib/meetings/service";
+import { addItem, editSession, setItemHidden, setMeetingHidden, startSession } from "@/lib/my-day/service";
 import { teamDay } from "@/lib/my-day/team";
 import type { Ctx } from "@/lib/permissions/can";
 import { setNow } from "@/lib/time";
+import { createSpace } from "@/lib/wiki/spaces";
 import { createIssue } from "../factories/issues";
-import { resetTestDb } from "../factories/test-db";
+import { resetTestDb, testDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -129,5 +133,77 @@ describe("teamDay", () => {
     } finally {
       setNow(null);
     }
+  });
+});
+
+describe("teamDay follows the day view's rules", () => {
+  afterEach(() => setNow(null));
+  const NEXT = "2026-12-23";
+  const at = (value: string) => setNow(new Date(value));
+  type Setup = Awaited<ReturnType<typeof setup>>;
+
+  async function ownerItem(s: Setup, hidden = false) {
+    const issue = await createIssue({ projectId: s.project.id, title: "Team work" });
+    return addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issue.id, hidden });
+  }
+  async function meeting(s: Setup, startsAt: string) {
+    await createSpace(s.ownerCtx, s.workspace.id, { key: "DOCS", name: "Docs" });
+    await createMeeting(s.ownerCtx, s.workspace.id, {
+      spaceKey: "DOCS",
+      title: "1:1",
+      meetingDate: DAY,
+      startsAt,
+      durationMinutes: 60,
+      attendeeIds: [s.owner.id],
+    });
+  }
+  const ownerRow = async (s: Setup, day = DAY, timeZone = "UTC", ctx = s.memberCtx) =>
+    (await teamDay(ctx, s.workspace.id, { day, timeZone })).rows.find((row) => row.userId === s.owner.id);
+
+  it("leaves hidden meetings out, and unhiding adds no plan item", async () => {
+    const s = await setup();
+    at(`${DAY}T12:00:00Z`);
+    await ownerItem(s);
+    await meeting(s, `${DAY}T09:00:00Z`);
+    const meetingId = (await ownerRow(s))?.blocks[0]?.id.replace("meeting:", "") ?? "";
+    await setMeetingHidden(s.ownerCtx, s.workspace.id, { meetingId, day: DAY, hidden: true });
+    for (const viewer of [s.ownerCtx, s.memberCtx]) {
+      expect(await ownerRow(s, DAY, "UTC", viewer)).toMatchObject({ blocks: [], seconds: 0 });
+    }
+    await setMeetingHidden(s.ownerCtx, s.workspace.id, { meetingId, day: DAY, hidden: false });
+    expect((await ownerRow(s))?.plan.map((item) => item.sourceType)).toEqual(["issue"]);
+  });
+
+  it("places a meeting on the viewer's day and does not count it before it happens", async () => {
+    const s = await setup();
+    at(`${DAY}T00:00:00Z`);
+    await ownerItem(s);
+    await meeting(s, `${DAY}T20:00:00Z`);
+    expect((await ownerRow(s))?.seconds).toBe(0);
+    expect((await ownerRow(s, DAY, "Asia/Tokyo"))?.blocks).toEqual([]);
+    expect((await ownerRow(s, NEXT, "Asia/Tokyo"))?.blocks).toMatchObject([{ startMinute: 300, endMinute: 360, upcoming: true }]);
+  });
+
+  it("keeps a timer across midnight, caps it, and reads restricted titles", async () => {
+    const s = await setup();
+    const item = await ownerItem(s);
+    at(`${DAY}T20:00:00Z`);
+    await startSession(s.ownerCtx, s.workspace.id, item.id);
+    at(`${NEXT}T01:00:00Z`);
+    const viewer: Ctx = { ...s.memberCtx, restrictedProjects: new Set([s.project.id]) };
+    const next = await ownerRow(s, NEXT, "UTC", viewer);
+    expect(next).toMatchObject({ seconds: 3600, running: 1, blocks: [{ startMinute: 0, endMinute: 60 }] });
+    expect(next?.blocks[0]?.label).toContain("Team work");
+
+    at("2026-12-24T12:00:00Z");
+    expect((await ownerRow(s, NEXT))?.seconds).toBe(8 * 3600);
+  });
+
+  it("drops people who left the workspace", async () => {
+    const s = await setup();
+    const issue = await createIssue({ projectId: s.project.id });
+    await addItem(s.memberCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issue.id });
+    await testDb.delete(memberships).where(eq(memberships.userId, s.member.id));
+    expect((await teamDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" })).rows).toEqual([]);
   });
 });

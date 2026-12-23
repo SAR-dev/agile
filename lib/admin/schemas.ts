@@ -49,3 +49,6 @@ export const announcementToggleSchema = z.object({
   id: z.uuid(),
   active: z.boolean(),
 });
+
+/** A user's title, set instance-wide by a system admin; null clears it. */
+export const userTitleSchema = z.object({ userId: z.string().uuid(), title: z.string().max(80).nullable() });

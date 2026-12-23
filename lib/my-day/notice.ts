@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { userSettings } from "@/db/schema/identity";
+import { ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 
 /**
@@ -15,6 +16,11 @@ export async function myDayNoticeSeen(ctx: Ctx): Promise<boolean> {
     .where(eq(userSettings.userId, ctx.userId))
     .limit(1);
   return row?.seen ?? false;
+}
+
+/** Refuses to add or start anything for someone who has not confirmed the notice. */
+export async function assertMyDayNotice(ctx: Ctx): Promise<void> {
+  if (!(await myDayNoticeSeen(ctx))) throw new ValidationError({ key: "myDay.noticeRequired" });
 }
 
 export async function acknowledgeMyDayNotice(ctx: Ctx): Promise<{ seen: true }> {

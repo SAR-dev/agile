@@ -1,10 +1,10 @@
 "use client";
 
-import { KeyRound, LogOut, MoreHorizontal } from "lucide-react";
+import { BadgePlus, KeyRound, LogOut, MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { adminResetTotpAction, adminRevokeSessionsAction, adminSetUserActiveAction } from "@/app/actions/admin";
+import { adminResetTotpAction, adminRevokeSessionsAction, adminSetUserActiveAction, adminSetUserTitleAction } from "@/app/actions/admin";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,9 +17,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAdminAction } from "../use-admin-action";
@@ -28,6 +30,7 @@ type Row = {
   id: string;
   name: string;
   email: string;
+  jobTitle: string | null;
   avatarUrl?: string | null;
   systemRole: "user" | "admin";
   deactivated: boolean;
@@ -43,7 +46,26 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
   const nav = useTranslations("nav");
   const [search, setSearch] = useState(query);
   const [confirm, setConfirm] = useState<Confirm>(null);
+  // The title dialog works on one person at a time; an empty value clears it.
+  const [titleUser, setTitleUser] = useState<Row | null>(null);
+  const [titleValue, setTitleValue] = useState("");
   const { run, pending } = useAdminAction();
+
+  function openTitle(user: Row) {
+    setTitleUser(user);
+    setTitleValue(user.jobTitle ?? "");
+  }
+
+  function saveTitle() {
+    if (!titleUser) return;
+    const user = titleUser;
+    const title = titleValue.trim() || null;
+    void run(
+      () => adminSetUserTitleAction({ userId: user.id, title }),
+      title ? t("titleSetFor", { name: user.name, title }) : t("titleClearedFor", { name: user.name }),
+      () => setTitleUser(null),
+    );
+  }
 
   function submitSearch(value: string) {
     router.push(value.trim() ? `/admin/users?q=${encodeURIComponent(value.trim())}` : "/admin/users");
@@ -151,6 +173,7 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
                             {isSelf ? <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t("you")}</span> : null}
                           </p>
                           <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                          {user.jobTitle ? <p className="truncate text-xs text-muted-foreground">{user.jobTitle}</p> : null}
                         </div>
                       </div>
                     </TableCell>
@@ -199,6 +222,10 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
                               <KeyRound aria-hidden="true" />
                               {t("reset2fa")}
                             </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => openTitle(user)}>
+                              <BadgePlus aria-hidden="true" />
+                              {t("setTitle")}
+                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
@@ -210,6 +237,42 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
           </Table>
         </div>
       )}
+
+      <Dialog open={titleUser !== null} onOpenChange={(open) => !open && setTitleUser(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("titleDialog.title", { name: titleUser?.name ?? "" })}</DialogTitle>
+            <DialogDescription>{t("titleDialog.description")}</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveTitle();
+            }}
+            className="flex flex-col gap-3"
+          >
+            <div className="grid gap-1.5">
+              <Label htmlFor="admin-user-title">{t("titleDialog.label")}</Label>
+              <Input
+                id="admin-user-title"
+                value={titleValue}
+                onChange={(event) => setTitleValue(event.target.value)}
+                maxLength={80}
+                placeholder={t("titleDialog.placeholder")}
+                disabled={pending}
+              />
+            </div>
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="secondary" disabled={pending} onClick={() => setTitleUser(null)}>
+                {t("titleDialog.cancel")}
+              </Button>
+              <Button type="submit" disabled={pending}>
+                {t("titleDialog.save")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog
         open={confirm !== null}

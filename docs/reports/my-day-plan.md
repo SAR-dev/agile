@@ -1,6 +1,6 @@
 # My day: daily work plan, sessions and reports
 
-Status: phases 1-2 built on `feat/my-day`; phases 3-5 planned.
+Status: phases 1-3 built on `feat/my-day`; phases 4-5 planned.
 Decisions recorded 2026-12-22, revised 2026-12-23 (visibility matrix removed, review
 findings added), open questions answered 2026-12-23.
 

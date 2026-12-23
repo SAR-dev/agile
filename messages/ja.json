@@ -342,7 +342,8 @@
     "editProfile": "プロフィールを編集",
     "deactivated": "無効化されています",
     "about": "自己紹介",
-    "noAbout": "まだ何もありません。"
+    "noAbout": "まだ何もありません。",
+    "jobTitleAdminHint": "役職はシステム管理者が設定します。"
   },
   "enums": {
     "notificationType": {
@@ -686,7 +687,8 @@
       "personNotFound": "そのユーザーは見つかりませんでした。",
       "addFailed": "項目を今日の予定に追加できませんでした。",
       "futureTime": "未来の時刻は指定できません。",
-      "tooLong": "セッションは最長12時間です。"
+      "tooLong": "セッションは最長12時間です。",
+      "noticeRequired": "先にマイデーの公開範囲の説明を確認してください。"
     }
   },
   "filters": {
@@ -1573,7 +1575,18 @@
     "virusScanUnreachable": "スキャナに接続できません — アップロードは上記の失敗ポリシーに従います",
     "virusScanEnvDisabled": "サーバー環境（VIRUS_SCAN_ENABLED=0）でスキャンが無効化されているため、有効化されるまでこれらの設定は反映されません。",
     "virusScanSave": "ウイルススキャン設定を保存",
-    "endsIncomplete": "日付を選び、時刻をHH:mm（24時間表記）で入力してください。"
+    "endsIncomplete": "日付を選び、時刻をHH:mm（24時間表記）で入力してください。",
+    "setTitle": "役職を設定",
+    "titleSetFor": "{name} の役職を設定しました",
+    "titleClearedFor": "{name} の役職を解除しました",
+    "titleDialog": {
+      "title": "{name} の役職",
+      "description": "役職はチームビューとプロフィールに表示されます。空欄にすると解除されます。",
+      "label": "役職",
+      "placeholder": "例: スタッフエンジニア",
+      "save": "役職を保存",
+      "cancel": "キャンセル"
+    }
   },
   "wiki": {
     "pagesHeading": "ページ",
@@ -5280,7 +5293,8 @@
     "notice": {
       "title": "追加する前に",
       "body": "マイデーに追加した内容は、制限されたプロジェクトやページのタイトルも含めて、このワークスペースの全員に見えます。招待された会議は自動で表示されます。非公開にしたいものは、非表示にするか記録しないでください。",
-      "confirm": "理解しました"
+      "confirm": "理解しました",
+      "cancel": "今はしない"
     },
     "teamTitle": "チーム",
     "teamMeta": "誰が何をしているかを 24 時間のラインで",

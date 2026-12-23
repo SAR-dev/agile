@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -14,6 +13,7 @@ import {
 } from "@/app/actions/my-day";
 import { buttonVariants } from "@/components/ui/button";
 import type { SessionView } from "@/lib/my-day/types";
+import { requestNotice } from "./notice-request";
 
 /**
  * The "Add to my day" and "Start working / End" actions used by issues, wiki
@@ -27,7 +27,6 @@ export function useMyDaySource(
   { trackRunning = false }: { trackRunning?: boolean } = {},
 ) {
   const t = useTranslations("myDay");
-  const router = useRouter();
   const [adding, setAdding] = React.useState(false);
   const [running, setRunning] = React.useState<SessionView | null>(null);
 
@@ -44,15 +43,19 @@ export function useMyDaySource(
 
   const slug = () => window.location.pathname.split("/")[2] ?? "";
 
-  // Before the first item or timer the notice must be confirmed; the menus send
-  // people to My day, where it is shown, instead of adding behind their back.
+  // Before the first item or timer the notice must be confirmed (the server refuses otherwise).
   const ensureNotice = async () => {
-    const result = await myDayNoticeAction({});
-    if (result.ok && !result.data.seen) {
-      router.push(`/w/${slug()}/my-day`);
+    try {
+      const result = await myDayNoticeAction({});
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return false;
+      }
+      return result.data.seen || (await requestNotice());
+    } catch {
+      toast.error(t("saveFailed"));
       return false;
     }
-    return true;
   };
 
   const addToMyDay = async (hidden = false) => {

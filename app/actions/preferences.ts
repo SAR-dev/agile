@@ -11,7 +11,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { rotateFeedToken } from "@/lib/feeds/service";
 import * as service from "@/lib/preferences/service";
 import { confirmAvatarUpload, removeAvatar, requestAvatarUpload } from "@/lib/profile/avatar-service";
-import { profileDetailsSchema } from "@/lib/profile/details";
+import { editableProfileFields, profileDetailsSchema } from "@/lib/profile/details";
 import { confirmAvatarUploadSchema, requestAvatarUploadSchema } from "@/lib/profile/schemas";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -142,9 +142,11 @@ export async function updateProfileDetailsAction(input: unknown): Promise<Action
   return runAction(async () => {
     const data = profileDetailsSchema.parse(input);
     const ctx = await requireCtx();
+    // The title is assigned by a system admin (/admin/users); a profile save never changes it.
+    const editable = editableProfileFields(data);
     await db
       .update(users)
-      .set({ ...data, updatedAt: new Date() })
+      .set({ ...editable, updatedAt: new Date() })
       .where(eq(users.id, ctx.userId));
     refreshWorkspacePages();
     return null;

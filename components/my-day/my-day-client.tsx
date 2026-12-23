@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, ChevronLeft, ChevronRight, Info } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -41,6 +42,7 @@ export function MyDayClient({
   noticeSeen: boolean;
 }) {
   const t = useTranslations("myDay");
+  const router = useRouter();
   // The first-use notice is acknowledged once; after confirming, the page works as usual.
   const [noticeOpen, setNoticeOpen] = React.useState(!noticeSeen);
   const { report, busy, reload, actions } = useMyDay(workspaceId, initial);
@@ -58,7 +60,12 @@ export function MyDayClient({
 
   return (
     <div className="flex flex-col gap-4">
-      <MyDayNoticeDialog open={noticeOpen} onConfirmed={() => setNoticeOpen(false)} />
+      <MyDayNoticeDialog
+        open={noticeOpen}
+        onConfirmed={() => setNoticeOpen(false)}
+        // Declining leaves My day: nothing here may be used unconfirmed.
+        onCancel={() => router.push(`/w/${workspaceSlug}`)}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"

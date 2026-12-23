@@ -76,6 +76,20 @@ export async function setUserActive(ctx: Ctx, userId: string, active: boolean) {
   return { userId, active };
 }
 
+/**
+ * Sets or clears a user's title (`job_title`). The title is instance-wide (shown in the
+ * team view), so only a system admin changes it, and the change is audited.
+ */
+export async function setUserTitle(ctx: Ctx, userId: string, title: string | null) {
+  requireAdmin(ctx);
+  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (!user) throw new NotFoundError("User not found");
+  const value = title?.trim().slice(0, 80) || null;
+  await db.update(users).set({ jobTitle: value, updatedAt: now() }).where(eq(users.id, userId));
+  await logAdminAction(ctx, value ? "user:setTitle" : "user:clearTitle", "user", userId, { email: user.email, title: value ?? "" });
+  return { userId, jobTitle: value };
+}
+
 export async function revokeUserSessions(ctx: Ctx, userId: string) {
   requireAdmin(ctx);
   const result = await db
@@ -272,6 +286,7 @@ export async function listAdminUsers(ctx: Ctx) {
         systemRole: users.systemRole,
         deactivatedAt: users.deactivatedAt,
         totpEnabled: users.totpEnabled,
+        jobTitle: users.jobTitle,
       })
       .from(users)
       .orderBy(users.name),

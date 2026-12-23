@@ -342,7 +342,8 @@
     "editProfile": "Edit profile",
     "deactivated": "Deactivated",
     "about": "About",
-    "noAbout": "Nothing here yet."
+    "noAbout": "Nothing here yet.",
+    "jobTitleAdminHint": "Your title is set by a system admin."
   },
   "enums": {
     "notificationType": {
@@ -686,7 +687,8 @@
       "personNotFound": "That person was not found.",
       "addFailed": "Could not add the item to your day.",
       "futureTime": "That time is in the future.",
-      "tooLong": "A session can be at most 12 hours."
+      "tooLong": "A session can be at most 12 hours.",
+      "noticeRequired": "Confirm the My day visibility notice first."
     }
   },
   "filters": {
@@ -1573,7 +1575,18 @@
     "virusScanUnreachable": "Scanner unreachable — uploads follow the fail policy above",
     "virusScanEnvDisabled": "Scanning is disabled by the server environment (VIRUS_SCAN_ENABLED=0); these controls have no effect until it is switched on.",
     "virusScanSave": "Save virus scanning settings",
-    "endsIncomplete": "Pick a date and enter the time as HH:mm (24-hour)."
+    "endsIncomplete": "Pick a date and enter the time as HH:mm (24-hour).",
+    "setTitle": "Set title",
+    "titleSetFor": "Title set for {name}",
+    "titleClearedFor": "Title cleared for {name}",
+    "titleDialog": {
+      "title": "Title for {name}",
+      "description": "The title shows in the team view and on profiles. Leave it empty to clear it.",
+      "label": "Title",
+      "placeholder": "e.g. Staff engineer",
+      "save": "Save title",
+      "cancel": "Cancel"
+    }
   },
   "wiki": {
     "pagesHeading": "Pages",
@@ -5280,7 +5293,8 @@
     "notice": {
       "title": "Before you add anything",
       "body": "Everyone in this workspace can see what you add to My day, including titles from restricted projects and pages. Your invited meetings appear automatically. To keep something private, hide it or don't log it.",
-      "confirm": "I understand"
+      "confirm": "I understand",
+      "cancel": "Not now"
     },
     "teamTitle": "Team",
     "teamMeta": "Who is working on what, on a 24-hour line",

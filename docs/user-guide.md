@@ -541,6 +541,16 @@ they point to checks your access as usual.
 - The daily report on the same page shows totals and downloads as CSV.
 - Everyone in the workspace can see what is in your day, titles included. Use **Hide from others** on an item or meeting to keep it private.
 
+## Team view
+
+**Team** (in the rail) shows what everyone who uses My day is working on, one day at a time.
+
+- Each person has a 24-hour line in your timezone, with their timers and timed meetings. ▶ marks a running timer. Hover, focus or tap a block for its details and link.
+- When more than three things overlap, **+N more** expands the row.
+- The number beside a name is the clock time covered so far: overlaps count once and future meetings are left out.
+- Below the graph is each person's plan, running items first.
+- Hidden items and meetings do not appear, not even your own.
+
 ## Search and shortcuts
 
 The search page and the `⌘K` palette find issues and pages by the words they
