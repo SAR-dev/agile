@@ -7,7 +7,7 @@ test("a signed-out visitor sees the marketing page and can only sign in", async 
   await page.goto("/");
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Issues, sprints and a wiki");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Plan, ship and document");
 
   // No public signup: the one account call to action is Sign in, never signup.
   await expect(page.getByRole("link", { name: /sign up|create account|get started|register/i })).toHaveCount(0);
@@ -20,7 +20,7 @@ test("the marketing page shows how to run it locally", async ({ page, context })
   await page.goto("/");
 
   const section = page.locator("#run-locally");
-  await expect(section.getByRole("heading", { level: 2, name: "Run it on your own machine." })).toBeVisible();
+  await expect(section.getByRole("heading", { level: 2, name: "See it running on your machine." })).toBeVisible();
   await expect(section).toContainText("bash scripts/quickstart.sh");
   await expect(section).toContainText("http://localhost:11125");
 
@@ -62,7 +62,7 @@ test("section links scroll within the page and do not leave it", async ({ page }
   await page.goto("/");
   await page.getByRole("navigation", { name: "Page sections" }).getByRole("link", { name: "Self-hosting" }).click();
   await expect(page).toHaveURL(/\/#self-hosting$/);
-  await expect(page.getByRole("heading", { name: "Your data stays on your server." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your data never has to leave home." })).toBeVisible();
 });
 
 test("a signed-in person skips the marketing page", async ({ context, page, baseURL }) => {
@@ -118,7 +118,7 @@ test("the workspace menu links back to the workspace home and the top bar does n
 test("the My day section explains the plan, the timer and the team view", async ({ page }) => {
   await page.goto("/");
   const section = page.locator("#my-day");
-  await expect(section.getByRole("heading", { level: 2 })).toContainText("Your day, planned from the work itself.");
+  await expect(section.getByRole("heading", { level: 2 })).toContainText("Start every day knowing what matters.");
   // The sketch is decorative and needs no interaction.
   await expect(section.locator('[aria-hidden="true"]').first()).toBeVisible();
   // Highlight marks render as marks, never as literal tags.

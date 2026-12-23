@@ -51,7 +51,7 @@ function Split({
           <h2 id={`${id}-title`} className="text-xl font-semibold md:text-[28px] md:leading-tight">
             {t(`${id}.title`)}
           </h2>
-          <p className="text-base text-muted-foreground">{t(`${id}.description`)}</p>
+          <p className="text-base text-muted-foreground">{t.rich(`${id}.description`, RICH)}</p>
           <ul className="mt-3 flex flex-col gap-2">
             {pointKeys.map((key) => (
               <li key={key} className="flex items-start gap-2 text-sm">

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { type EditorJson, EditorShell } from "@/components/wiki/editor-shell";
+import { RICH } from "./highlight";
 import { SectionHeading } from "./sections";
 
 const SAMPLE_IMAGE_URL = "/showcase/sample-upload.svg";
@@ -97,12 +98,12 @@ export function TryEditor() {
     <section aria-labelledby="try-editor-title" className="border-b border-border py-14 md:py-20">
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-8 px-5">
         <SectionHeading id="try-editor-title" eyebrow={t("tryEditorEyebrow")} title={t("tryEditorTitle")}>
-          {t("tryEditorHint")}
+          {t.rich("tryEditorHint", RICH)}
         </SectionHeading>
 
         {/* Equal heights: the cards stretch to the taller editor, and each shell fills its card,
             so the spare space lands in the shorter editor's content area instead of under its footer. */}
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <div className="flex flex-col rounded-xl border border-border bg-card p-3 shadow-sm">
             <EditorShell
               className="min-h-0 flex-1 [&>.wiki-prose]:flex-1"

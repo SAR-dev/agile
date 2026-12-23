@@ -174,7 +174,7 @@ export function Features() {
     <section id="features" aria-labelledby="features-title" className="scroll-mt-4 border-b border-border">
       <Container className="flex flex-col gap-8 py-12 md:py-16">
         <SectionHeading id="features-title" eyebrow={t("nav.features")} title={t("features.title")}>
-          {t("features.description")}
+          {t.rich("features.description", RICH)}
         </SectionHeading>
         <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
           {FEATURED_FEATURES.map(({ icon: Icon, key, graphic: Graphic, className }) => (
@@ -221,7 +221,7 @@ export function Plan() {
       <Container className="flex flex-col gap-8 py-12 md:py-16">
         <div className="grid items-end gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <SectionHeading id="plan-title" eyebrow={t("plan.eyebrow")} title={t("plan.title")}>
-            {t("plan.description")}
+            {t.rich("plan.description", RICH)}
           </SectionHeading>
         </div>
         <PlanPreview />
@@ -238,7 +238,7 @@ export function Platform() {
       <Container className="grid gap-8 py-12 md:grid-cols-2 md:gap-12 md:py-16">
         <div className="flex flex-col gap-6">
           <SectionHeading id="platform-title" eyebrow={t("platform.eyebrow")} title={t("platform.title")}>
-            {t("platform.description")}
+            {t.rich("platform.description", RICH)}
           </SectionHeading>
           <ul className="grid gap-2 sm:grid-cols-2">
             {PLATFORM_KEYS.map((key) => {
