@@ -15,12 +15,17 @@ import type { DailyReport, DayTotals, DayView, RangeReport } from "./types";
 
 /** Day views and reports: what a person did on a day and in a range, with the totals both share. */
 
-/** Another person is readable only while they belong to the workspace. */
+/**
+ * Another person is readable only while they belong to the workspace and use
+ * My day (have planned something): someone who never did has agreed to nothing,
+ * and their meetings must not show up in a report.
+ */
 async function assertPerson(ctx: Ctx, workspaceId: string, userId: string): Promise<void> {
   if (userId === ctx.userId) return;
   const [row] = await db
     .select({ userId: memberships.userId })
     .from(memberships)
+    .innerJoin(workPlanItems, and(eq(workPlanItems.userId, memberships.userId), eq(workPlanItems.workspaceId, memberships.workspaceId)))
     .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.userId, userId)))
     .limit(1);
   if (!row) throw new NotFoundError({ key: "myDay.personNotFound" });

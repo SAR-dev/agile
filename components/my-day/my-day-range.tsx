@@ -3,31 +3,33 @@
 import { Download } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { toast } from "sonner";
 import { myDayRangeReportAction } from "@/app/actions/my-day";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { downloadCsv, toCsv } from "@/lib/export/csv";
 import type { RangeReport } from "@/lib/my-day/types";
 import { formatDuration } from "./duration";
 
 /** CSV of a range report: the person's totals first, then one line per source. */
 export function rangeCsv(report: RangeReport): string {
-  const cell = (value: string) => (/[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
-  const rows: string[][] = [
+  return toCsv(
     ["from", report.from],
-    ["to", report.to],
-    ["person", report.person.name],
-    ["time_zone", report.timeZone],
-    ["item_seconds", String(report.person.itemSeconds)],
-    ["meeting_seconds", String(report.person.meetingSeconds)],
-    ["span_seconds", String(report.person.spanSeconds)],
-    [],
-    ["kind", "title", "seconds"],
-    ...report.items.map((item) => [item.sourceType, item.source?.target ?? item.sourceId, String(item.seconds)]),
-  ];
-  return rows.map((row) => row.map(cell).join(",")).join("\n");
+    [
+      ["to", report.to],
+      ["person", report.person.name],
+      ["time_zone", report.timeZone],
+      ["item_seconds", String(report.person.itemSeconds)],
+      ["meeting_seconds", String(report.person.meetingSeconds)],
+      ["span_seconds", String(report.person.spanSeconds)],
+      [],
+      ["kind", "title", "seconds"],
+      ...report.items.map((item) => [item.sourceType, item.source?.target ?? item.sourceId, String(item.seconds)]),
+    ],
+  );
 }
 
 /**
@@ -51,25 +53,23 @@ export function MyDayRange({
   const [report, setReport] = React.useState(initial);
   const [busy, setBusy] = React.useState(false);
 
+  const reversed = from !== "" && to !== "" && to < from;
+  const ready = from !== "" && to !== "" && !reversed;
+
   const run = async () => {
     setBusy(true);
     try {
       const result = await myDayRangeReportAction({ workspaceId, from, to, userId });
       if (result.ok) setReport(result.data);
+      else toast.error(result.error.message);
+    } catch {
+      toast.error(t("saveFailed"));
     } finally {
       setBusy(false);
     }
   };
 
-  const download = () => {
-    const blob = new Blob([rangeCsv(report)], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `my-day-${report.from}_${report.to}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const download = () => downloadCsv(`my-day-${report.from}_${report.to}.csv`, rangeCsv(report));
 
   return (
     <section aria-labelledby="my-day-range" className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
@@ -101,7 +101,7 @@ export function MyDayRange({
             ))}
           </SelectContent>
         </Select>
-        <Button type="button" size="sm" disabled={busy} onClick={() => void run()}>
+        <Button type="button" size="sm" disabled={busy || !ready} onClick={() => void run()}>
           {busy ? <Spinner className="size-3.5" /> : null}
           {t("range.run")}
         </Button>
@@ -109,6 +109,15 @@ export function MyDayRange({
           <Download className="size-3.5" /> {t("range.csv")}
         </Button>
       </div>
+
+      {reversed ? (
+        <p role="alert" className="text-xs text-destructive">
+          {t("range.reversed")}
+        </p>
+      ) : null}
+
+      {/* The inputs can be changed without running: say what the numbers below belong to. */}
+      <p className="text-xs text-muted-foreground">{t("range.showing", { name: report.person.name, from: report.from, to: report.to })}</p>
 
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
         <div className="flex items-baseline gap-1.5">

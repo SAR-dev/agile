@@ -5330,7 +5330,9 @@
       "span": "Covered",
       "source": "Source",
       "time": "Time",
-      "empty": "No work recorded in this range."
+      "empty": "No work recorded in this range.",
+      "showing": "{name}, {from} to {to}",
+      "reversed": "The end date is before the start date."
     }
   }
 }

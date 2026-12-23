@@ -32,15 +32,19 @@ export default async function MyDayPage({
   const today = await todayFor(ctx);
   const requested = calendarDaySchema.safeParse(day);
   const selected = requested.success ? requested.data : today;
-  const [t, nav, report, noticeSeen, people] = await Promise.all([
+  const [t, nav, report, noticeSeen, users, range] = await Promise.all([
     getTranslations("myDay"),
     getTranslations("nav"),
     dailyReport(ctx, workspace.id, { day: selected }),
     myDayNoticeSeen(ctx),
     peopleUsingMyDay(workspace.id),
+    // The range report opens on the selected day and the six before it.
+    rangeReport(ctx, workspace.id, { from: addDays(selected, -6), to: selected }),
   ]);
-  // The range report opens on the selected day and the six before it.
-  const range = await rangeReport(ctx, workspace.id, { from: addDays(selected, -6), to: selected });
+  // You can always report on yourself, also before your first item.
+  const people = users.some((person) => person.userId === ctx.userId)
+    ? users
+    : [{ userId: ctx.userId, name: range.person.name, title: null }, ...users];
 
   return (
     <>

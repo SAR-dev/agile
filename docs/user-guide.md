@@ -539,6 +539,7 @@ they point to checks your access as usual.
 - **Start** and **End** time your work; several timers can run at once. A timer keeps running if you close the browser, and shows on the next day if it passes midnight. Only 12 hours of one session are counted; correct a flagged session with the pencil.
 - Tick an item when it is done. Items left unfinished yesterday can be moved into today.
 - The daily report on the same page shows totals and downloads as CSV.
+- The **Range report** below it does the same for any two dates, for yourself or anyone who uses My day, with the time per source. Other people's hidden items and meetings are left out. Press **Run report** after changing the dates or the person; the CSV holds what is on screen.
 - Everyone in the workspace can see what is in your day, titles included. Use **Hide from others** on an item or meeting to keep it private.
 
 ## Team view
