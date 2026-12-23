@@ -87,19 +87,26 @@ Repo SAR-dev/agile, branch `develop`. Expected results come from reading the cod
 
 ## Meetings calendar
 
-- [ ] Month and week views show meetings on the correct day
+- [x] Month and week views show meetings on the correct day
+  - pass with three temporary meetings on Dec 23: all three listed on that day.
   - week view opens (pass); the days themselves were not cross-checked.
-- [ ] Dates and times are right for a user in a different time zone
+- [x] Dates and times are right for a user in a different time zone
+  - pass: with the user's timezone set to Asia/Tokyo, the 09:00 UTC meeting read 06:00 PM
+    (09:30 -> 06:30 PM, 14:00 -> 11:00 PM). Reverted to UTC afterwards.
   - not run.
 - [x] Previous, next and today navigation work across a year boundary
   - pass: 14 consecutive steps kept the page alive (not asserting each date).
 - [ ] A crowded day shows “+N more” listing every hidden entry
+  - not run: needs a day with more meetings than the cell shows (3 were not enough).
   - not run.
-- [ ] Overlapping meetings sit side by side in week view
+- [x] Overlapping meetings sit side by side in week view
+  - pass: two meetings overlapping by 30 minutes drew at x=553 and x=624.
   - not run.
-- [ ] A 5-minute meeting is still readable and clickable
+- [x] A 5-minute meeting is still readable and clickable
+  - pass: 12 px tall, and clicking it opened the meeting.
   - not run.
-- [ ] A narrow screen shows the agenda view
+- [x] A narrow screen shows the agenda view
+  - pass at 375 px: the day's meetings listed as an agenda ("Workspace meetings by day").
   - not verified: no stable marker to assert it in this run.
 
 ## Team day timeline (My day)
