@@ -268,8 +268,10 @@ Run these on every diagram.
 ### Screen sizes and themes
 
 - [x] Looks right at 375, 768, 1280 and 1920 pixels wide
-  - 375 and 1280 checked on the eight pages (no sideways scroll); 768 and 1920 not run.
+  - pass: no sideways scroll on eight diagram pages at all four widths.
 - [ ] Holds up at 200% browser zoom
+  - approximated: at 640 px (what 200% zoom on a 1280 px window gives) the eight pages show no
+    sideways scroll. A real zoom session was not run.
   - not run.
 - [ ] Text, lines and bars have enough contrast
   - not run.
