@@ -183,7 +183,11 @@ export function usePageDraft({
       window.clearTimeout(timer.current);
       dirtyRef.current = false;
       saveSeqRef.current += 1;
-      editorRef.current?.commands.setContent((publishedContentJson ?? "") as EditorJson);
+      // The discard awaits a server action; the editor may have been destroyed by
+      // the time it resolves, and `commands` throws on a destroyed editor.
+      if (editorRef.current && !editorRef.current.isDestroyed) {
+        editorRef.current.commands.setContent((publishedContentJson ?? "") as EditorJson);
+      }
       setTitle(savedTitle);
       requestAnimationFrame(() => growTitle(titleAreaRef.current));
       setSaveState("saved");

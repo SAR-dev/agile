@@ -64,7 +64,11 @@ export function useIssueDescriptionDraft({
   // opens the description and puts the caret in it, so the person can type straight away.
   const startEditing = useCallback(() => {
     setEditing(true);
-    window.requestAnimationFrame(() => editorRef.current?.commands.focus("end"));
+    window.requestAnimationFrame(() => {
+      // The frame can land after the editor unmounted; `commands` throws on a destroyed editor.
+      const editor = editorRef.current;
+      if (editor && !editor.isDestroyed) editor.commands.focus("end");
+    });
   }, []);
   useEffect(() => onEditRequest(startEditing), [startEditing]);
 
@@ -143,6 +147,9 @@ export function useIssueDescriptionDraft({
   };
 
   const handleEditorReady = (editor: Editor) => {
+    // Never store the destroyed wrapper: the onReady effect can deliver it on a
+    // back/forward restore, and a dead ref would crash every later `commands` use.
+    if (editor.isDestroyed) return;
     editorRef.current = editor;
     const draft = readDescriptionDraft(issue.id);
     // Compared in the stored (pruned) form: raw editor JSON carries empty attrs for optional extensions.
@@ -197,7 +204,8 @@ export function useIssueDescriptionDraft({
 
   const replaceAiDraft = (text: string) => {
     const editor = editorRef.current;
-    if (!editor) return;
+    // The dialog awaits the AI request; the section can unmount before the result lands.
+    if (!editor || editor.isDestroyed) return;
     editor.commands.setContent({ type: "doc", content: draftParagraphs(text) });
   };
 
