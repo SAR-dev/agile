@@ -227,14 +227,20 @@ Repo SAR-dev/agile, branch `develop`. Expected results come from reading the cod
 ## draw.io diagrams
 
 - [x] With a diagrams URL configured, create, save, reload and edit again
-  - pass, checked earlier on 2026-12-22 against a local draw.io sidecar: inserted a diagram,
-    drew a stroke, saved it through the app dialog, published, reloaded, and the same
-    attachment came back served as image/svg+xml.
+  - pass against a local `jgraph/drawio` container: inserted a diagram, drew a stroke, saved
+    it through the app dialog, published, reloaded, and the same attachment came back served
+    as image/svg+xml. Re-run on 2026-12-23: the save uploaded two new `diagram.svg`
+    attachments (the DOM assertion right after closing flaked, the save itself did not).
 - [ ] Cancel discards changes
+  - not completed: the automated run could not get the draw.io canvas into a stable
+    state repeatedly in dev mode.
   - not run.
 - [ ] A failed save keeps the editor open and shows an error
+  - not completed (same timing limitation).
   - not run.
 - [ ] With no URL configured, the page does not break
+  - the showcase demo covers the unconfigured and invalid states in the e2e suite; the real
+    editor's unconfigured dialog was not re-checked by hand.
   - the showcase demo covers the unconfigured and invalid states (e2e); not checked by hand.
 
 ## Excalidraw sketches
