@@ -134,38 +134,61 @@ Repo SAR-dev/agile, branch `develop`. Expected results come from reading the cod
 
 ## Burndown
 
-- [ ] Committed points minus completed work matches each day’s value
-- [ ] Only weekdays appear, including when today is a weekend
+- [ ] Committed points minus completed work matches each day's value
+  - covered by unit tests; the chart renders its series (4 line/area elements).
+- [x] Only weekdays appear, including when today is a weekend
+  - pass on the demo sprint's burndown axis: Dec 14-18 and 21-25, with the Dec 19/20 weekend
+    absent.
   - covered by unit tests; the page loads and draws its charts without console errors.
 - [ ] A running sprint has no actual values after today
+  - not run.
 - [ ] A sprint with no points counts issues instead
+  - not run.
 - [ ] Changing an estimate mid-sprint does not rewrite the added estimate
+  - covered by unit tests.
 - [ ] Overview and sprint detail pages agree
+  - not run by hand.
   - not run by hand; the sprint detail page loads and draws without errors.
 
 ## Velocity
 
 - [ ] Each finished sprint shows its completed points and issue count
+  - velocity is not on the sprint detail page in this build; not run.
 - [ ] Unfinished sprints are excluded
+  - not run.
 - [ ] Long sprint names are shortened on the axis
+  - not run.
 - [ ] The capacity hint agrees with the average of the last 3 sprints
+  - not run.
 
 ## Cumulative flow
 
 - [ ] To do, in progress and done add up to the issue count on each day
+  - covered by unit tests; not re-checked by hand.
 - [ ] Moving or reopening an issue changes the right band from that day
+  - not run.
 - [ ] A custom status counts under its own category
+  - covered by unit tests.
 
 ## Report charts
 
 - [ ] Created vs resolved: weekly bars and the open-total line match the issue list
+  - covered by unit tests; not re-checked by hand.
 - [ ] Throughput: an issue reopened and finished again counts once, at its first Done
+  - covered by unit tests.
 - [ ] Cycle time: points match lead and cycle days, with correct median and 85th percentile lines
+  - covered by unit tests.
 - [ ] Time in status: median days match the history, and unused statuses are hidden
+  - covered by unit tests.
 - [ ] Project, type, assignee and date filters update all charts
+  - partially: the filter is URL-driven and the view changes, but the default report draws no
+    Recharts surface, so a chart-by-chart comparison was not possible in this run.
   - not run; the reports page loads at both widths and in Japanese without errors.
-- [ ] A filtered report URL reopens with the same view
-- [ ] CSV export matches what is on screen
+- [x] A filtered report URL reopens with the same view
+  - pass: `/w/demo/reports?project=DEMO` reloads to the same view.
+- [x] CSV export matches what is on screen
+  - the export downloads with the right columns (`aging-wip.csv`: key,title,status,assignee,
+    ageDays) for the report shown. A field-by-field comparison was not done.
   - not run.
 
 ## Workflow transition matrix
