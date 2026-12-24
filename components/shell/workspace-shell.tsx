@@ -1,6 +1,7 @@
 "use client";
 
-import { Folder, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Folder, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -25,11 +26,14 @@ import {
 } from "@/components/shell/shell-nav";
 import { useStarredNav } from "@/components/shell/use-starred-nav";
 import { UserMenu } from "@/components/shell/user-menu";
+import { Button } from "@/components/ui/button";
 import { PageTreeSkeleton } from "@/components/wiki/page-tree-skeleton";
+import { parseListQuery } from "@/lib/feedback/query";
 import { type HomeViewCounts, homeViewFromParam, reportViewFromParam } from "@/lib/nav/views";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
 import { PROJECT_NAV_CHANGED } from "@/lib/projects/icons";
 import { openCreate, openPalette } from "@/lib/shortcuts";
+import { cn } from "@/lib/utils";
 
 export type { ShellWorkspace } from "@/components/shell/nav-items";
 
@@ -233,6 +237,8 @@ export function WorkspaceShell({
     homeCounts,
     reportView,
     reportQuery,
+    // Only the list has an active type; a single post highlights nothing.
+    feedbackQuery: pathname === "/feedback" ? parseListQuery(Object.fromEntries(searchParams)) : undefined,
   });
   const unread = (bell?.unreadCount ?? 0) > 0;
   const currentProject = icons.find((icon) => icon.projectKey === projectKey);
@@ -259,11 +265,12 @@ export function WorkspaceShell({
   // The workspace is already named by the rail tile, so the top bar starts at the project (or page).
   const trail = workspace.slug && breadcrumb[0] === workspace.name ? breadcrumb.slice(1) : breadcrumb;
 
-  // Admin has one navigation column: what its rail held moves to the foot of the sidebar.
-  const merged = section === "admin";
+  // Admin and the feedback board have one navigation column, with the account menu at the foot of the sidebar.
+  const feedback = section === "feedback";
+  const merged = section === "admin" || feedback;
   // System admins manage every workspace, so the title tile names the area and opens nothing.
-  const header = (variant: "sidebar" | "panel") =>
-    merged ? (
+  const adminHeader = (variant: "sidebar" | "panel") =>
+    section === "admin" ? (
       <div
         title={workspace.name}
         className={
@@ -278,6 +285,24 @@ export function WorkspaceShell({
         </span>
       </div>
     ) : undefined;
+  // The board belongs to no workspace, so its sidebar leads back to the app. `/` picks the right place per user.
+  const feedbackHeader = (variant: "sidebar" | "panel") => (
+    <div className="mb-2.5 flex w-full shrink-0 flex-col gap-2.5 max-xl:items-center">
+      <Link
+        href="/"
+        title={t("backToApp")}
+        className={cn(
+          "flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none",
+          variant === "sidebar" ? "h-9 max-xl:size-8 max-xl:justify-center max-xl:px-0" : "h-10",
+        )}
+      >
+        <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
+        <span className={variant === "sidebar" ? "truncate max-xl:sr-only" : "truncate"}>{t("backToApp")}</span>
+      </Link>
+      {variant === "sidebar" ? <div className="px-2 text-base font-semibold max-xl:hidden">{t("feedback")}</div> : null}
+    </div>
+  );
+  const header = feedback ? feedbackHeader : adminHeader;
   const footer = (variant: "sidebar" | "panel") => (merged && signedIn ? <UserMenu user={user} variant={variant} /> : undefined);
 
   return (
@@ -332,14 +357,26 @@ export function WorkspaceShell({
           <Topbar
             breadcrumb={trail}
             breadcrumbProject={currentProject}
-            homeHref={workspace.slug ? undefined : "/"}
+            homeHref={workspace.slug ? undefined : feedback ? "/feedback" : "/"}
             onSearch={workspace.slug ? openPalette : undefined}
             onCreate={workspace.slug ? openCreate : undefined}
             actions={
-              <NotificationBell
-                data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
-                live={workspace.slug ? liveState : undefined}
-              />
+              feedback ? (
+                // Phones hide the sidebar, so the way back and the account menu sit in the top bar.
+                <div className="flex items-center gap-1 md:hidden">
+                  <Button asChild variant="ghost" size="icon">
+                    <Link href="/" aria-label={t("backToApp")}>
+                      <ArrowLeft aria-hidden="true" className="size-4" />
+                    </Link>
+                  </Button>
+                  <UserMenu user={user} />
+                </div>
+              ) : (
+                <NotificationBell
+                  data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
+                  live={workspace.slug ? liveState : undefined}
+                />
+              )
             }
           />
         }

@@ -4,6 +4,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Bug,
   Building2,
   CalendarClock,
   FileText,
@@ -14,9 +15,11 @@ import {
   Home,
   Image as ImageIcon,
   LayoutGrid,
+  Lightbulb,
   ListTodo,
   type LucideIcon,
   Megaphone,
+  MessageSquare,
   MonitorPlay,
   ScanSearch,
   ScrollText,
@@ -31,6 +34,7 @@ import { projectSidebarItems } from "@/components/shell/project-nav-items";
 import { settingsSidebarItems } from "@/components/shell/settings-nav-items";
 import type { AdminPage, FrameSection, NotificationFilter } from "@/components/shell/shell-nav";
 import { type HomeViewCounts, homeSidebar, reportsSidebar } from "@/components/shell/view-nav-items";
+import { type ListQuery, listHref } from "@/lib/feedback/query";
 import type { HomeView, ReportView } from "@/lib/nav/views";
 import type { ProjectIconData } from "@/lib/projects/icons";
 /**
@@ -200,6 +204,8 @@ export type SidebarInput = {
   reportView?: ReportView;
   /** Current Reports filter query (without `view`), kept when switching report. */
   reportQuery?: string;
+  /** Feedback list only: keeps status and sort when switching type. */
+  feedbackQuery?: ListQuery;
 };
 
 /**
@@ -223,6 +229,7 @@ export function sidebarFor({
   homeCounts,
   reportView,
   reportQuery,
+  feedbackQuery,
 }: SidebarInput): {
   title: string;
   titleKey?: string;
@@ -275,6 +282,21 @@ export function sidebarFor({
     return {
       title: t("notifications"),
       items: notificationSidebarItems({ t, workspaceSlug: workspace.slug, filter: notificationFilter, counts: notificationCounts }),
+    };
+  }
+  if (section === "feedback") {
+    const kinds = [
+      { id: "all", kind: undefined, label: t("allPosts"), icon: MessageSquare },
+      { id: "bug", kind: "bug" as const, label: t("bugs"), icon: Bug },
+      { id: "feature", kind: "feature" as const, label: t("features"), icon: Lightbulb },
+    ];
+    return {
+      title: t("feedback"),
+      items: kinds.map(({ kind, ...item }) => ({
+        ...item,
+        href: listHref({ status: feedbackQuery?.status, sort: feedbackQuery?.sort, kind }),
+        active: Boolean(feedbackQuery) && feedbackQuery?.kind === kind,
+      })),
     };
   }
   if (section === "home") return homeSidebar(t, workspace.slug, homeView, homeCounts);
