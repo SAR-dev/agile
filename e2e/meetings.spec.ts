@@ -151,7 +151,7 @@ test("meetings: the calendar shows a meeting on its day and filters by title", a
 
   // The week view is part of the URL. A meeting without a start time sits in the All day strip, above a
   // 24-hour grid with seven day columns.
-  await page.getByRole("button", { name: "Week" }).click();
+  await page.getByRole("button", { name: "Week", exact: true }).click();
   await expect(page).toHaveURL(/view=week&date=\d{4}-\d{2}-\d{2}/);
   const week = page.locator('[data-slot="week-calendar"]');
   await expect(week.locator('[data-slot="week-all-day"]').getByRole("button", { name: title })).toBeVisible();

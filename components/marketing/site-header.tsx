@@ -17,11 +17,13 @@ export function SiteHeader({ demo = false }: { demo?: boolean }) {
       <Container className="flex h-14 items-center justify-between gap-4">
         <BrandLink />
         <div className="flex items-center gap-3">
-          <Link href="/docs" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
+          <Link href="/docs" className="hidden text-sm text-muted-foreground hover:text-foreground hover:underline sm:block">
             {nav("docs")}
           </Link>
           <LanguageSwitcher />
-          <ThemeSwitcher />
+          <div className="hidden sm:block">
+            <ThemeSwitcher />
+          </div>
           {/* In demo mode both "sign in" and "try the demo" lead to /login, so one button does both. */}
           <Button asChild size="sm">
             <Link href={demo ? DEMO_HREF : "/login"}>{demo ? t("demo.headerCta") : ta("signIn")}</Link>

@@ -116,7 +116,7 @@ test("slash Ticket inserts a live ticket chip that publishes with title and stat
   await gotoReady(page, page.url());
 
   await page.locator(".ProseMirror").click();
-  await page.keyboard.type("/iss");
+  await page.keyboard.type("/tic");
   await expect(page.getByRole("option", { name: "Ticket" })).toBeVisible();
   await page.keyboard.press("Enter");
 
