@@ -127,6 +127,10 @@
     {
       "name": "todos_set_updated_at",
       "file": "0025_todos_updated_at.sql"
+    },
+    {
+      "name": "feedback_posts_set_updated_at",
+      "file": "0036_feedback_updated_at.sql"
     }
   ],
   "expression_indexes": [

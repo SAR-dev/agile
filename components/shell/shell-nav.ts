@@ -35,6 +35,7 @@ export type FrameSection =
   | "wiki-space"
   | "settings"
   | "account"
+  | "feedback"
   | "admin";
 
 function segments(pathname: string): string[] {
@@ -46,6 +47,7 @@ export function sectionFromPath(pathname: string): FrameSection {
   const parts = segments(pathname);
   if (parts[0] === "account") return "account";
   if (parts[0] === "admin") return "admin";
+  if (parts[0] === "feedback") return "feedback";
   if (parts[0] !== "w" || !parts[1]) return "home";
 
   const [area, second, third] = parts.slice(2);

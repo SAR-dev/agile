@@ -2,7 +2,7 @@
 
 This page explains why the app works the way it does. You will find the reasoning behind choices that are not obvious from the code. When a new decision changes one of these rules, update this file in the same commit.
 
-The decisions are grouped by area: product scope, the installable app, application structure, data and storage, security and operations, system admin controls, branding and project icons, and what is deliberately out of scope.
+The decisions are grouped by area: product scope, the installable app, application structure, data and storage, security and operations, system admin controls, branding and project icons, the feedback board, and what is deliberately out of scope.
 
 ## Product scope
 
@@ -128,6 +128,13 @@ Decided for Phase 1a of the wiki redesign. Based on reading `components/shell/*`
 - **Page labels: see above.** Labels are per-space browseable and ACL-filtered; a label that only exists on restricted pages is not listed at all.
 - **One `stars` table, a new target.** Starred pages are `stars` rows with `target_type = 'page'`; the migration adding the enum value is its own commit because Postgres cannot use a new enum value in the transaction that adds it.
 - **No foreign key on `target_id`, so reads never trust it.** Lists join `stars` through `pages` and `spaces`, filter the workspace and live rows, then apply the page ACL; a hard-deleted page leaves an orphan row that no read returns. The toggle re-checks access to the page (a restricted page cannot be starred without a grant) and a page star is per user, like project and space stars.
+
+## Feedback board
+
+- **One board for the whole instance, outside every workspace.** `/feedback` collects bug reports and feature requests about the app itself, so its tables carry no `workspace_id` and `can()` (which authorizes against a workspace) does not apply. Every signed-in user reads, posts, replies and votes; authors delete their own posts and replies; system admins delete any and set the status (`lib/feedback/access.ts`). This is the one place where the system role reaches user content, and each such admin action is written to `admin_audit`.
+- **Plain text only.** No HTML or Markdown. `http` and `https` URLs are linked at render time, as React nodes, with no previews.
+- **Its own photo table and limits.** Attachments require a workspace, so feedback photos have `feedback_photos`, a `feedback` image-policy context and a per-user storage cap (Admin → Settings → Images). Only JPEG, PNG, WebP and GIF are accepted. GIFs are stored as uploaded, metadata included, to keep their animation.
+- **No mock fixtures.** The mock API is workspace-scoped and read-only; the board is neither.
 
 ## Scope notes
 

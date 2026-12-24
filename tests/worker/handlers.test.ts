@@ -154,6 +154,31 @@ describe("worker handleOrphanAttachments", () => {
   });
 });
 
+describe("worker feedback photo cleanup", () => {
+  it("removes stale pending rows and marks old unposted photos as deleted", async () => {
+    const owner = await createUser();
+    const { feedbackPhotos } = await import("@/db/schema/feedback");
+    const photo = (name: string, status: "pending" | "ready", hoursAgo: number) => ({
+      uploaderId: owner.id,
+      filename: name,
+      mimeType: "image/png",
+      sizeBytes: 10,
+      storageKey: `feedback/${owner.id}/${name}`,
+      status,
+      createdAt: new Date(Date.now() - hoursAgo * 3_600_000),
+    });
+    await db.insert(feedbackPhotos).values([photo("stale", "pending", 2), photo("fresh", "pending", 0), photo("unposted", "ready", 25)]);
+
+    await worker.handleOrphanAttachments();
+
+    const rows = await db.select().from(feedbackPhotos);
+    expect(rows.map((row) => [row.filename, row.deletedAt !== null]).sort()).toEqual([
+      ["fresh", false],
+      ["unposted", true],
+    ]);
+  });
+});
+
 describe("worker assertWebhookUrl", () => {
   it("rejects non-http schemes and credentialed URLs", async () => {
     await expect(worker.assertWebhookUrl("ftp://127.0.0.1/hook")).rejects.toThrow("http or https");

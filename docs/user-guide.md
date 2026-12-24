@@ -20,6 +20,7 @@ Welcome! This guide is for anyone using Agile day to day. You don't need a techn
 - [Wiki](#wiki)
 - [Your to-do list](#your-to-do-list)
 - [My day and the team view](#my-day-and-the-team-view)
+- [Feedback](#feedback)
 - [Search and shortcuts](#search-and-shortcuts)
 - [Notifications and settings](#notifications-and-settings)
 - [Install the app on your device](#install-the-app-on-your-device)
@@ -401,6 +402,16 @@ Each workspace has a **private to-do list** just for you (open it from the rail)
 - See blocks for timed work/meetings in your saved time zone.
 - Running timers are marked.
 - Hidden items are never shown to others.
+
+## Feedback
+
+Open the menu on your avatar and choose **Feedback** to report a bug or suggest a feature for the app. The board is shared by everyone who can sign in, so do not put private or confidential data in text or photos.
+
+- **Post:** choose **New post**, pick Bug or Feature, and write a title and a description. Text is plain; web links become clickable.
+- **Photos:** use **Add photo** on a post or a reply (JPEG, PNG, WebP or GIF). Your administrator sets how many and how large.
+- **Vote and reply:** each person has one upvote per post. Select it again to remove it.
+- **Find:** filter by type and status, and sort by most votes or newest.
+- **Delete:** you can delete your own posts and replies. System admins can delete any, and set a post to Open, Planned, Done or Declined.
 
 ## Search and shortcuts
 

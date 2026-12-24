@@ -258,9 +258,32 @@ async function handleOrphanAttachments() {
       }
     }
     logger.info({ objects, rows }, "orphan attachments cleaned");
+    await removeStaleFeedbackPhotos(client);
   } finally {
     client.release();
   }
+}
+
+/** Mirrors runFeedbackPhotoCleanup in lib/jobs/cleanup.ts; keep the two in sync. */
+async function removeStaleFeedbackPhotos(client) {
+  await client.query(
+    "UPDATE feedback_photos SET deleted_at = now() WHERE status = 'ready' AND post_id IS NULL AND reply_id IS NULL AND deleted_at IS NULL AND created_at < now() - interval '1 day'",
+  );
+  const stale = await client.query(
+    "SELECT id, storage_key FROM feedback_photos WHERE (status = 'pending' AND created_at < now() - interval '1 hour') OR deleted_at < now() - interval '1 day' LIMIT 500",
+  );
+  let removed = 0;
+  for (const row of stale.rows) {
+    try {
+      await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: row.storage_key }));
+      await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: `${row.storage_key}.thumb.webp` })).catch(() => {});
+      await client.query("DELETE FROM feedback_photos WHERE id = $1", [row.id]);
+      removed += 1;
+    } catch (error) {
+      logger.warn({ err: error, photoId: row.id }, "feedback photo cleanup failed for one row");
+    }
+  }
+  logger.info({ removed }, "feedback photos cleaned");
 }
 
 /**

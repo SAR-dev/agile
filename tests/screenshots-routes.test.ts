@@ -25,6 +25,7 @@ const SEGMENTS: Record<string, string> = {
 
 /** Pages the screenshot job cannot visit and why. Keep this list short. */
 const EXCLUDED = new Map<string, string>([
+  ["/feedback/00000000-0000-4000-8000-000000000050", "the seed has no feedback post"],
   ["/admin", "needs a system-admin session"],
   ["/admin/users", "needs a system-admin session"],
   ["/admin/workspaces", "needs a system-admin session"],

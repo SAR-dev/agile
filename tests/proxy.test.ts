@@ -67,3 +67,10 @@ describe("proxy CSP", () => {
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
 });
+
+describe("proxy sign-in guard", () => {
+  it("sends a signed-out visitor to sign in and back to the feedback board", () => {
+    const response = proxy(fakeRequest("https://example.test/feedback?kind=bug"));
+    expect(response.headers.get("location")).toContain("/login?next=%2Ffeedback%3Fkind%3Dbug");
+  });
+});

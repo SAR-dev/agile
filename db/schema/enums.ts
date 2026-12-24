@@ -76,3 +76,5 @@ export const digestFrequency = pgEnum("digest_frequency", ["off", "daily"]);
 export const systemRole = pgEnum("system_role", ["user", "admin"]);
 /** What a to-do was made from. */
 export const todoSourceType = pgEnum("todo_source_type", ["issue", "page", "comment", "page_comment"]);
+export const feedbackKind = pgEnum("feedback_kind", ["bug", "feature"]);
+export const feedbackStatus = pgEnum("feedback_status", ["open", "planned", "done", "declined"]);

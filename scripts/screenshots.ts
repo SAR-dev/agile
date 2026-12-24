@@ -40,6 +40,7 @@ export const ROUTES: readonly string[] = [
   "/auth/magic/magic-demo-token",
   "/auth/magic/expired",
   "/account/profile",
+  "/feedback",
   "/account/security",
   "/account/workspaces",
   "/account/notifications",

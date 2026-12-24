@@ -16,7 +16,7 @@ import { useAdminAction } from "../../use-admin-action";
 import { FieldGroup, FieldHint } from "../field-layout";
 import { PolicyCheckField, PolicyNumberField } from "./image-policy-fields";
 
-type Contexts = Record<UploadContext, ContextImagePolicy>;
+type Contexts = ImageProcessingSettings["contexts"];
 
 const PRESETS = ["off", "light", "balanced", "aggressive", "custom"] as const;
 const RUN_ATS = [
@@ -67,7 +67,8 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
   const copyFrom = (target: UploadContext, source: string) => {
     if (!UPLOAD_CONTEXTS.includes(source as UploadContext)) return;
     const from = source as UploadContext;
-    setContexts((prev) => ({ ...prev, [target]: { ...prev[from] } }));
+    // Merged, so copying into Feedback keeps its per-user storage limit, which the others do not have.
+    setContexts((prev) => ({ ...prev, [target]: { ...prev[target], ...prev[from] } }));
   };
 
   const onTestFile = (file: File | null) => {
@@ -105,7 +106,9 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
         ? t("contextComment")
         : context === "wiki"
           ? t("contextWiki")
-          : t("contextProjectIcon");
+          : context === "feedback"
+            ? t("contextFeedback")
+            : t("contextProjectIcon");
 
   const numberField = (
     context: UploadContext,
@@ -150,12 +153,28 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
     );
   };
 
+  const userStorageField = () => (
+    <PolicyNumberField
+      id="img-feedback-maxUserStorageBytes"
+      label={t("feedbackUserStorageMb")}
+      min="1"
+      disabled={pending}
+      error={fieldErrors["contexts.feedback.maxUserStorageBytes"]}
+      value={Math.round(contexts.feedback.maxUserStorageBytes / (1024 * 1024))}
+      onRawChange={(raw) => {
+        setContexts((prev) => ({ ...prev, feedback: { ...prev.feedback, maxUserStorageBytes: numberValue(raw) * 1024 * 1024 } }));
+        setFieldErrors(({ "contexts.feedback.maxUserStorageBytes": _, ...rest }) => rest);
+      }}
+    />
+  );
+
   const uploadCountField = (context: UploadContext) => {
     const limits = resolveUploadLimits(context, contexts[context]);
     return (
       <PolicyNumberField
         id={`img-${context}-maxFiles`}
-        label={t("maxFilesPerTarget")}
+        label={context === "feedback" ? t("feedbackMaxPhotos") : t("maxFilesPerTarget")}
+        hint={context === "feedback" ? t("hintZeroNoUploads") : undefined}
         min="0"
         disabled={pending}
         error={fieldErrors[`contexts.${context}.maxFiles`]}
@@ -214,9 +233,12 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
               aria-labelledby={`img-${context}-title`}
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 id={`img-${context}-title`} className="text-base font-semibold">
-                  {contextLabel(context)}
-                </h2>
+                <div className="flex flex-col gap-0.5">
+                  <h2 id={`img-${context}-title`} className="text-base font-semibold">
+                    {contextLabel(context)}
+                  </h2>
+                  {context === "feedback" ? <p className="text-xs text-muted-foreground">{t("feedbackImagesHint")}</p> : null}
+                </div>
                 <div className="w-56">
                   <Select disabled={pending} onValueChange={(value) => copyFrom(context, value)}>
                     <SelectTrigger aria-label={t("copyFrom")}>
@@ -355,6 +377,13 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
               <FieldGroup title={t("groupLimits")}>
                 {context === "project_icon" ? (
                   uploadSizeField(context, "maxFileSizeBytes", t("maxFileSizeMb"))
+                ) : context === "feedback" ? (
+                  // Photos only, so the file, video and audio limits do not apply.
+                  <>
+                    {uploadSizeField(context, "maxImageBytes", t("feedbackMaxPhotoMb"))}
+                    {uploadCountField(context)}
+                    {userStorageField()}
+                  </>
                 ) : (
                   <>
                     {uploadSizeField(context, "maxFileSizeBytes", t("maxOtherFileSizeMb"))}

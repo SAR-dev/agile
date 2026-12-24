@@ -159,7 +159,8 @@
     "docs": "Docs",
     "viewProfile": "View profile",
     "myDay": "My day",
-    "team": "Team"
+    "team": "Team",
+    "feedback": "Feedback"
   },
   "shell": {
     "newIssue": "New issue",
@@ -598,6 +599,14 @@
     "announcementPosition": "{current} / {total}"
   },
   "errors": {
+    "feedback": {
+      "uploadsOff": "Photo uploads are turned off",
+      "photoType": "Only JPEG, PNG, WebP and GIF photos are allowed",
+      "storageFull": "Your photo storage limit of {limit} MB is full",
+      "photoUnavailable": "A photo is no longer available; add it again",
+      "photoFailed": "That photo could not be processed",
+      "notReceived": "The photo was not received; please try again"
+    },
     "todos": {
       "sourceNotFound": "You can't add this to your to-do list",
       "notFound": "To-do not found",
@@ -1666,7 +1675,13 @@
       "placeholder": "e.g. Staff engineer",
       "save": "Save title",
       "cancel": "Cancel"
-    }
+    },
+    "contextFeedback": "Feedback",
+    "feedbackImagesHint": "Photos on feedback posts and replies. GIFs are not compressed and keep their metadata. Changes apply to new uploads.",
+    "feedbackMaxPhotoMb": "Max size per photo (MB)",
+    "feedbackMaxPhotos": "Max photos per post or reply",
+    "hintZeroNoUploads": "0 turns uploads off",
+    "feedbackUserStorageMb": "Photo storage per user (MB)"
   },
   "wiki": {
     "pagesHeading": "Pages",
@@ -5355,5 +5370,75 @@
     "backToIndex": "All documentation",
     "englishOnly": "This page is available in English only.",
     "staleTranslation": "The Japanese version may be older than the English one."
+  },
+  "feedback": {
+    "title": "Feedback",
+    "meta": "Report bugs and suggest features for this app.",
+    "privacyNotice": "Everyone who can sign in sees this board. Do not share private or confidential data in text or photos.",
+    "newPost": "New post",
+    "kindLabel": "Type",
+    "kind": {
+      "bug": "Bug",
+      "feature": "Feature"
+    },
+    "statusLabel": "Status",
+    "status": {
+      "open": "Open",
+      "planned": "Planned",
+      "done": "Done",
+      "declined": "Declined"
+    },
+    "titleLabel": "Title",
+    "bodyLabel": "Description",
+    "bodyHint": "Plain text. Web links become clickable.",
+    "submitPost": "Post",
+    "cancel": "Cancel",
+    "posted": "Posted",
+    "sortLabel": "Sort",
+    "sortVotes": "Most votes",
+    "sortNewest": "Newest",
+    "allKinds": "All types",
+    "allStatuses": "All statuses",
+    "listLabel": "Feedback posts",
+    "empty": "No feedback yet.",
+    "emptyHint": "Be the first to report a bug or suggest a feature.",
+    "emptyFiltered": "No posts match these filters",
+    "clearFilters": "Clear filters",
+    "previous": "Previous",
+    "next": "Next",
+    "pageNumber": "Page {page}",
+    "byline": "{author} · {date}",
+    "photoCount": "{count, plural, one {# photo} other {# photos}}",
+    "adminBadge": "Admin",
+    "replyCount": "{count, plural, one {# reply} other {# replies}}",
+    "vote": "Upvote",
+    "unvote": "Remove upvote",
+    "voteNamed": "{action}: {title} ({count, plural, one {# vote} other {# votes}})",
+    "back": "Back to feedback",
+    "repliesHeading": "Replies ({count})",
+    "noReplies": "No replies yet.",
+    "replyLabel": "Write a reply",
+    "submitReply": "Reply",
+    "replied": "Reply added",
+    "statusUpdated": "Status updated",
+    "delete": "Delete",
+    "deletePost": "Delete post",
+    "deleteReply": "Delete reply",
+    "deletePostTitle": "Delete this post?",
+    "deletePostBody": "Its replies and photos are deleted too. This cannot be undone.",
+    "deleteReplyTitle": "Delete this reply?",
+    "deleteReplyBody": "Its photos are deleted too. This cannot be undone.",
+    "postDeleted": "Post deleted",
+    "replyDeleted": "Reply deleted",
+    "addPhoto": "Add photo",
+    "photosHint": "JPEG, PNG, WebP or GIF, up to {size} each. {count} of {max} added.",
+    "uploading": "Uploading {name}…",
+    "removePhoto": "Remove {name}",
+    "viewPhoto": "View {name}",
+    "photos": "Photos",
+    "uploadFailed": "Could not upload {name}",
+    "wrongType": "{name}: only JPEG, PNG, WebP and GIF photos are allowed",
+    "tooBig": "{name} is larger than {size}",
+    "tooMany": "You can add up to {max} photos"
   }
 }

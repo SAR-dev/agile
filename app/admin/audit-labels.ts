@@ -19,6 +19,9 @@ const ACTION_LABELS: Record<string, string> = {
   "admin:demote": "Demoted a system admin",
   "admin:2fa-setup": "Set up two-factor",
   "settings:image-processing": "Changed image processing settings",
+  "feedback:set-status": "Changed a feedback status",
+  "feedback:delete-post": "Deleted a feedback post",
+  "feedback:delete-reply": "Deleted a feedback reply",
 };
 
 export function auditActionLabel(action: string): string {

@@ -133,7 +133,7 @@ describe("pickMessages", () => {
 
 describe("client message slices cover the components that ships them", () => {
   it("app segments (workspace/account/admin + shared components)", async () => {
-    const dirs = ["app/w", "app/account", "app/admin", "components"];
+    const dirs = ["app/w", "app/account", "app/admin", "app/feedback", "components"];
     const missing = (await missingNamespaces(dirs, [...APP_NAMESPACES, ...BASE_NAMESPACES])).filter(
       // Marketing and showcase content renders only on public pages, whose
       // slices are checked by their own tests below (showcase ships its

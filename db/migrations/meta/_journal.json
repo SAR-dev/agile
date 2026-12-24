@@ -246,6 +246,20 @@
       "when": 1798028574158,
       "tag": "0034_comment_threads",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798081584439,
+      "tag": "0035_feedback_board",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798081586246,
+      "tag": "0036_feedback_updated_at",
+      "breakpoints": true
     }
   ]
 }

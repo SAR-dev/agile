@@ -49,7 +49,7 @@ function contentSecurityPolicy(): string {
 }
 
 const CSP = contentSecurityPolicy();
-const GUARDED = /^\/(w|admin|account)(\/|$)/;
+const GUARDED = /^\/(w|admin|account|feedback)(\/|$)/;
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

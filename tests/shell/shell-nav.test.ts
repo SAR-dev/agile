@@ -61,3 +61,10 @@ describe("people profiles", () => {
     expect(sectionFromPath("/w/acme/people/0f8fad5b-d9cb-469f-a165-70867728950e")).toBe("people");
   });
 });
+
+describe("feedback board", () => {
+  it("has its own shell section, outside any workspace", () => {
+    expect(sectionFromPath("/feedback")).toBe("feedback");
+    expect(sectionFromPath("/feedback/0b7c1f7e-6a52-4a55-9d1e-2f6f3a1c9d10")).toBe("feedback");
+  });
+});

@@ -159,7 +159,8 @@
     "baselines": "ベースライン",
     "viewProfile": "プロフィールを見る",
     "myDay": "マイデー",
-    "team": "チーム"
+    "team": "チーム",
+    "feedback": "フィードバック"
   },
   "shell": {
     "newIssue": "新しい課題",
@@ -598,6 +599,14 @@
     "announcementPosition": "{current} / {total}"
   },
   "errors": {
+    "feedback": {
+      "uploadsOff": "写真のアップロードは無効になっています",
+      "photoType": "写真は JPEG、PNG、WebP、GIF のみ使用できます",
+      "storageFull": "写真の保存容量の上限（{limit} MB）に達しています",
+      "photoUnavailable": "利用できなくなった写真があります。もう一度追加してください",
+      "photoFailed": "この写真は処理できませんでした",
+      "notReceived": "写真を受信できませんでした。もう一度お試しください"
+    },
     "todos": {
       "sourceNotFound": "この項目はToDoに追加できません",
       "notFound": "ToDoが見つかりません",
@@ -1666,7 +1675,13 @@
       "placeholder": "例: スタッフエンジニア",
       "save": "役職を保存",
       "cancel": "キャンセル"
-    }
+    },
+    "contextFeedback": "フィードバック",
+    "feedbackImagesHint": "フィードバックの投稿と返信の写真。GIF は圧縮されず、メタデータも残ります。変更は新しいアップロードに適用されます。",
+    "feedbackMaxPhotoMb": "写真1枚の最大サイズ（MB）",
+    "feedbackMaxPhotos": "投稿・返信ごとの最大写真数",
+    "hintZeroNoUploads": "0 でアップロードを無効化",
+    "feedbackUserStorageMb": "ユーザーごとの写真容量（MB）"
   },
   "wiki": {
     "pagesHeading": "ページ",
@@ -5355,5 +5370,75 @@
     "backToIndex": "ドキュメント一覧",
     "englishOnly": "このページは英語版のみです。",
     "staleTranslation": "日本語版は英語版より古い可能性があります。"
+  },
+  "feedback": {
+    "title": "フィードバック",
+    "meta": "このアプリの不具合報告や機能の提案ができます。",
+    "privacyNotice": "このボードはサインインできる全員が閲覧できます。本文や写真で個人情報や機密情報を共有しないでください。",
+    "newPost": "新規投稿",
+    "kindLabel": "種類",
+    "kind": {
+      "bug": "不具合",
+      "feature": "機能要望"
+    },
+    "statusLabel": "ステータス",
+    "status": {
+      "open": "受付中",
+      "planned": "対応予定",
+      "done": "完了",
+      "declined": "見送り"
+    },
+    "titleLabel": "タイトル",
+    "bodyLabel": "説明",
+    "bodyHint": "プレーンテキストです。URL はリンクになります。",
+    "submitPost": "投稿する",
+    "cancel": "キャンセル",
+    "posted": "投稿しました",
+    "sortLabel": "並び順",
+    "sortVotes": "投票の多い順",
+    "sortNewest": "新しい順",
+    "allKinds": "すべての種類",
+    "allStatuses": "すべてのステータス",
+    "listLabel": "フィードバック一覧",
+    "empty": "フィードバックはまだありません。",
+    "emptyHint": "最初の不具合報告や機能の提案を投稿しましょう。",
+    "emptyFiltered": "条件に一致する投稿はありません",
+    "clearFilters": "絞り込みを解除",
+    "previous": "前へ",
+    "next": "次へ",
+    "pageNumber": "{page} ページ",
+    "byline": "{author} · {date}",
+    "photoCount": "{count, plural, other {写真#枚}}",
+    "adminBadge": "管理者",
+    "replyCount": "返信 {count} 件",
+    "vote": "投票する",
+    "unvote": "投票を取り消す",
+    "voteNamed": "{action}: {title}（{count} 票）",
+    "back": "フィードバック一覧へ戻る",
+    "repliesHeading": "返信（{count}）",
+    "noReplies": "返信はまだありません。",
+    "replyLabel": "返信を書く",
+    "submitReply": "返信する",
+    "replied": "返信しました",
+    "statusUpdated": "ステータスを更新しました",
+    "delete": "削除",
+    "deletePost": "投稿を削除",
+    "deleteReply": "返信を削除",
+    "deletePostTitle": "この投稿を削除しますか？",
+    "deletePostBody": "返信と写真も削除されます。元に戻せません。",
+    "deleteReplyTitle": "この返信を削除しますか？",
+    "deleteReplyBody": "写真も削除されます。元に戻せません。",
+    "postDeleted": "投稿を削除しました",
+    "replyDeleted": "返信を削除しました",
+    "addPhoto": "写真を追加",
+    "photosHint": "JPEG・PNG・WebP・GIF、1枚 {size} まで。{max} 枚中 {count} 枚を追加済み。",
+    "uploading": "{name} をアップロード中…",
+    "removePhoto": "{name} を削除",
+    "viewPhoto": "{name} を表示",
+    "photos": "写真",
+    "uploadFailed": "{name} をアップロードできませんでした",
+    "wrongType": "{name}: JPEG・PNG・WebP・GIF の写真のみ使用できます",
+    "tooBig": "{name} は {size} を超えています",
+    "tooMany": "写真は {max} 枚まで追加できます"
   }
 }

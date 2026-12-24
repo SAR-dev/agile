@@ -1,7 +1,8 @@
-import { and, eq, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/db/index";
 import { webhookReceipts } from "@/db/schema/api";
 import { attachments } from "@/db/schema/attachments";
+import { feedbackPhotos } from "@/db/schema/feedback";
 import { loginCodes, rateLimits, sessions } from "@/db/schema/identity";
 import { pageDailyViews } from "@/db/schema/wiki";
 import { thumbKeyFor } from "@/lib/attachments/thumbnail";
@@ -87,4 +88,52 @@ export async function runOrphanAttachmentCleanup(
   }
   logger.info({ objects, rows }, "orphan attachments cleaned");
   return { objects, rows };
+}
+
+/**
+ * The same housekeeping for feedback photos, plus one case attachments do not
+ * have: a photo uploaded to a post or reply that was never submitted. After a day
+ * it is soft-deleted here (which also stops it being attached), and removed with
+ * the other deleted photos a day later. Mirrored in worker.js.
+ */
+export async function runFeedbackPhotoCleanup(
+  at: Date = now(),
+  removeObject: (key: string) => Promise<void> = deleteObject,
+  cap = 500,
+): Promise<{ feedbackPhotos: number }> {
+  await db
+    .update(feedbackPhotos)
+    .set({ deletedAt: at })
+    .where(
+      and(
+        eq(feedbackPhotos.status, "ready"),
+        isNull(feedbackPhotos.postId),
+        isNull(feedbackPhotos.replyId),
+        isNull(feedbackPhotos.deletedAt),
+        lt(feedbackPhotos.createdAt, new Date(at.getTime() - DAY_MS)),
+      ),
+    );
+  const stale = await db
+    .select({ id: feedbackPhotos.id, storageKey: feedbackPhotos.storageKey })
+    .from(feedbackPhotos)
+    .where(
+      or(
+        and(eq(feedbackPhotos.status, "pending"), lt(feedbackPhotos.createdAt, new Date(at.getTime() - 3_600_000))),
+        and(isNotNull(feedbackPhotos.deletedAt), lt(feedbackPhotos.deletedAt, new Date(at.getTime() - DAY_MS))),
+      ),
+    )
+    .limit(cap);
+  let removed = 0;
+  for (const row of stale) {
+    try {
+      await removeObject(row.storageKey);
+      await removeObject(thumbKeyFor(row.storageKey)).catch(() => undefined);
+      await db.delete(feedbackPhotos).where(eq(feedbackPhotos.id, row.id));
+      removed += 1;
+    } catch (error) {
+      logger.warn({ err: error, photoId: row.id }, "feedback photo cleanup failed for one row");
+    }
+  }
+  logger.info({ removed }, "feedback photos cleaned");
+  return { feedbackPhotos: removed };
 }

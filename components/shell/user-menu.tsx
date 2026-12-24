@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, ShieldCheck, User } from "lucide-react";
+import { LogOut, MessageSquarePlus, ShieldCheck, User } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -27,8 +27,8 @@ const TRIGGER = {
 const NAME = { rail: "hidden md:block", sidebar: "max-xl:sr-only", panel: "" };
 
 /**
- * Top-bar account menu (section 8): the avatar opens Profile, Account settings and
- * Log out. Replaces the text sign-out button and the rail's avatar.
+ * Top-bar account menu (section 8): the avatar opens Profile, Account settings,
+ * Feedback and Log out. Replaces the text sign-out button and the rail's avatar.
  */
 export function UserMenu({
   user,
@@ -96,6 +96,12 @@ export function UserMenu({
           <Link href="/account/security">
             <ShieldCheck aria-hidden="true" className="size-4" />
             {t("accountSettings")}
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/feedback">
+            <MessageSquarePlus aria-hidden="true" className="size-4" />
+            {nav("feedback")}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

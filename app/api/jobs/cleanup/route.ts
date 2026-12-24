@@ -1,5 +1,5 @@
 import { authorizedJob } from "@/lib/jobs/authorize";
-import { runCleanup, runOrphanAttachmentCleanup } from "@/lib/jobs/cleanup";
+import { runCleanup, runFeedbackPhotoCleanup, runOrphanAttachmentCleanup } from "@/lib/jobs/cleanup";
 import { jobRequestId, withJobRequestId } from "@/lib/jobs/correlation";
 import { logger } from "@/lib/logger";
 
@@ -9,7 +9,8 @@ async function run(request: Request, requestId: string) {
   try {
     const expired = await runCleanup();
     const orphans = await runOrphanAttachmentCleanup();
-    return Response.json({ ...expired, ...orphans });
+    const feedback = await runFeedbackPhotoCleanup();
+    return Response.json({ ...expired, ...orphans, ...feedback });
   } catch (error) {
     logger.error({ err: error, requestId }, "cleanup job failed");
     return Response.json({ error: "Job failed" }, { status: 500 });

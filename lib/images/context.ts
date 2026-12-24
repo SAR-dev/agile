@@ -6,7 +6,7 @@ import { MAX_PROJECT_ICON_UPLOAD_BYTES } from "@/lib/projects/icons";
  * dependency-free module so client code (upload queue, schemas) can refer
  * to contexts without importing the server-side policy/DB layer.
  */
-export const UPLOAD_CONTEXTS = ["issue", "comment", "wiki", "project_icon"] as const;
+export const UPLOAD_CONTEXTS = ["issue", "comment", "wiki", "project_icon", "feedback"] as const;
 export type UploadContext = (typeof UPLOAD_CONTEXTS)[number];
 export const uploadContextSchema = z.enum(UPLOAD_CONTEXTS);
 
@@ -27,6 +27,8 @@ export const UPLOAD_LIMIT_DEFAULTS: Record<UploadContext, { maxFileSizeBytes: nu
   comment: { maxFileSizeBytes: 25 * 1024 * 1024, maxFiles: 10 },
   wiki: { maxFileSizeBytes: 25 * 1024 * 1024, maxFiles: 25 },
   project_icon: { maxFileSizeBytes: 256 * 1024, maxFiles: 1 },
+  // Photos per post or reply. Unlike the other contexts, 0 turns uploads off here.
+  feedback: { maxFileSizeBytes: 5 * 1024 * 1024, maxFiles: 4 },
 };
 
 /**
@@ -73,7 +75,7 @@ type StoredLimits = {
   maxFiles?: number | null;
 };
 
-/** Stored policy values over the context defaults (`maxFiles: 0` = unlimited). */
+/** Stored policy values over the context defaults (`maxFiles: 0` = unlimited, except `feedback` where it means none). */
 export function resolveUploadLimits(context: UploadContext, stored?: StoredLimits | null): UploadLimits {
   const defaults = UPLOAD_LIMIT_DEFAULTS[context];
   // Icons are decoded in memory and the request schema caps them, so a larger

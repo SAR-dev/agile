@@ -48,7 +48,11 @@ assertCan(ctx, action, resource): void   // throws NotFoundError or ForbiddenErr
 | View pages                                                     | per space access | per space access         |
 | Edit pages and page comments                                   | per space access | per space access         |
 
-A system admin follows this exact matrix from their real membership (member, owner, or none → not found); the system role adds nothing in the tenant plane. Admin-only UI is gated by `app/admin/_guard.ts`, not by a `can()` action.
+A system admin follows this exact matrix from their real membership (member, owner, or none → not found); the system role adds nothing in the tenant plane (the feedback board below is not tenant data). Admin-only UI is gated by `app/admin/_guard.ts`, not by a `can()` action.
+
+## The feedback board (the exception)
+
+`/feedback` belongs to no workspace, so `can()` does not apply. Use `lib/feedback/access.ts`: any signed-in user reads, posts, replies and votes (`signedInOnly`); `assertCanDelete` allows the author or a system admin; `assertCanSetStatus` allows system admins only. A photo that is not yet posted is visible to its uploader alone. Do not copy this pattern for anything that holds workspace data.
 
 ## The access flow for every action
 
