@@ -75,7 +75,7 @@ The app resolves the locale (user setting, cookie, `Accept-Language`, fallback t
 
 Important design rule:
 - **Workspace/project/wiki access is membership-based.**
-- **System admin is not a shortcut into workspace content.** It only applies to installation admin features (`/admin`).
+- **System admin is not a shortcut into workspace content.** It only applies to installation admin features (`/admin`); system admins hold no workspace memberships at all, so in the tenant plane they see exactly what an outsider sees.
 
 ### 5) Data is queried with workspace scoping
 Services scope reads/writes to the correct workspace/project and apply permission checks.
@@ -109,7 +109,7 @@ For implementation details, see the code in `lib/auth/*` and the `auth-and-sessi
 | Workspace | `owner` / `member` membership |
 | Project | Open to workspace members unless restricted; restricted projects use `lead` / `member` / `viewer` |
 | Wiki space | `none` / `view` / `edit` / `admin` (with space defaults + explicit grants) |
-| System admin | Installation-wide admin only (`/admin`), no implicit workspace access |
+| System admin | Installation-wide admin only (`/admin`); admins hold no workspace membership |
 | Attachments | Access is checked against the parent object before upload/download |
 
 The key rule to remember: **always check permissions on the server**.

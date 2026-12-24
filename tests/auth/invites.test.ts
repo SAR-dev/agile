@@ -118,6 +118,22 @@ describe("invite acceptance", () => {
     await expect(acceptInvite(token, "Name")).rejects.toBeInstanceOf(ForbiddenError);
   });
 
+  it("refuses a system admin account and leaves the invite pending", async () => {
+    const { user, workspace } = await createActiveUser();
+    const token = newToken();
+    const adminEmail = randomEmail("admin");
+    await insertInvite(workspace.id, user.id, token, { email: adminEmail });
+    const [admin] = await db.insert(users).values({ email: adminEmail, name: "The Admin", systemRole: "admin" }).returning();
+    if (!admin) throw new Error("Could not create admin");
+
+    await expect(acceptInvite(token, "Name")).rejects.toBeInstanceOf(ForbiddenError);
+
+    // Nothing was written: no membership, no acceptance, no session.
+    expect(await db.select().from(memberships).where(eq(memberships.userId, admin.id))).toHaveLength(0);
+    expect(await getPendingInvite(token)).toMatchObject({ email: adminEmail });
+    expect(await db.select().from(sessions).where(eq(sessions.userId, admin.id))).toHaveLength(0);
+  });
+
   it("starts the invitee's language from the invite unless they already chose one", async () => {
     const { user, workspace } = await createActiveUser();
     const email = randomEmail("invitee");

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { userSettings, users } from "@/db/schema/identity";
 import { invites } from "@/db/schema/workspaces";
@@ -34,6 +34,17 @@ export async function invite(ctx: Ctx, slug: string, emails: string[], role: Wor
   assertCan(ctx, "member:invite", { workspaceId: workspace.id });
   const uniqueEmails = [...new Set(emails.map((email) => email.toLowerCase()))];
   if (uniqueEmails.length === 0) throw new ValidationError("At least one email is required", { emails: "required" });
+
+  // System admins hold no memberships, so inviting one would either be
+  // refused at acceptance or leave a row the DB triggers reject.
+  const adminAccounts = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(and(inArray(users.email, uniqueEmails), eq(users.systemRole, "admin")))
+    .limit(uniqueEmails.length);
+  if (adminAccounts.length > 0) {
+    throw new ValidationError("A system admin can't be invited to a workspace", { emails: "system-admin" });
+  }
 
   const expiresAt = new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
   const locale = await inviterLocale(ctx.userId);

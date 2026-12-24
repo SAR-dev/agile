@@ -33,6 +33,20 @@ const loadCtxForUserUncached = async (userId: string, workspaceId?: string): Pro
     };
   }
 
+  // System admins hold no memberships (docs/decisions.md, "System admins
+  // never hold memberships"): the system role governs only /admin, so a
+  // leftover membership row must not open the tenant plane either. The DB
+  // triggers keep the table clean; this is the second guard.
+  if (account?.systemRole === "admin") {
+    return {
+      userId,
+      memberships: new Map(),
+      systemRole: "admin",
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+    };
+  }
+
   // Archived workspaces must disappear from every query that goes through the
   // context, not just from page/list helpers: server actions and download
   // endpoints authorize with ctx.memberships.

@@ -6,7 +6,12 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { adminCreateWorkspaceAction, adminSetWorkspaceArchivedAction, adminSetWorkspaceQuotaAction } from "@/app/actions/admin";
+import {
+  adminCreateWorkspaceAction,
+  adminResendSetupEmailAction,
+  adminSetWorkspaceArchivedAction,
+  adminSetWorkspaceQuotaAction,
+} from "@/app/actions/admin";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +23,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -37,6 +41,7 @@ type Row = {
   archived: boolean;
   canOpen: boolean;
   quotaBytes: number | null;
+  owners: Array<{ name: string; email: string }>;
   members: number;
   projects: number;
   issues: number;
@@ -52,7 +57,8 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
   const [editingQuota, setEditingQuota] = useState<Row | null>(null);
   const [quotaMb, setQuotaMb] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
-  const [created, setCreated] = useState<{ slug: string; name: string; setupUrl: string } | null>(null);
+  const [created, setCreated] = useState<{ slug: string; name: string; emailed: boolean } | null>(null);
+  const [resendPending, startResend] = useTransition();
   const [wsName, setWsName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [ownerName, setOwnerName] = useState("");
@@ -93,6 +99,24 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
     setEditingQuota(workspace);
   }
 
+  // The setup link exists only in the owner's inbox: showing it here would
+  // hand over the owner account. When delivery fails, a fresh link is emailed.
+  function resendSetup() {
+    if (!created || resendPending) return;
+    startResend(async () => {
+      const result = await adminResendSetupEmailAction({ slug: created.slug });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      if (!result.data.emailed) {
+        toast.error(t("setupEmailFailed"));
+        return;
+      }
+      setCreated({ ...created, emailed: true });
+    });
+  }
+
   const quotaValue = Number(quotaMb);
   const quotaInvalid = quotaMb.trim() !== "" && (!Number.isFinite(quotaValue) || quotaValue < 1);
 
@@ -112,6 +136,7 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="pl-3">{t("workspace")}</TableHead>
+                <TableHead className="min-w-36 max-md:hidden">{t("owners")}</TableHead>
                 <TableHead className="text-right max-md:hidden">{t("members")}</TableHead>
                 <TableHead className="text-right max-lg:hidden">{t("projects")}</TableHead>
                 <TableHead className="text-right max-lg:hidden">{t("issues")}</TableHead>
@@ -138,6 +163,23 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                       </Link>
                     ) : (
                       <span className="font-mono text-xs text-muted-foreground">{workspace.slug}</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="max-md:hidden">
+                    {workspace.owners.length > 0 ? (
+                      <ul className="flex flex-col gap-0.5">
+                        {workspace.owners.map((owner) => (
+                          <li
+                            key={owner.email}
+                            className="truncate text-sm"
+                            title={t("ownerContact", { name: owner.name, email: owner.email })}
+                          >
+                            {owner.name}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <span className="text-sm text-destructive">{t("noOwner")}</span>
                     )}
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground tabular-nums max-md:hidden">{workspace.members}</TableCell>
@@ -297,19 +339,21 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
             <div className="grid gap-4">
               <DialogHeader>
                 <DialogTitle>{t("setupLinkTitle", { workspace: created.name })}</DialogTitle>
-                <DialogDescription>{t("setupLinkHint")}</DialogDescription>
+                {created.emailed ? (
+                  <DialogDescription>{t("setupLinkHint")}</DialogDescription>
+                ) : (
+                  <p role="alert" className="text-sm text-destructive">
+                    {t("setupEmailFailed")}
+                  </p>
+                )}
               </DialogHeader>
-              <div className="flex items-center gap-2">
-                <Input
-                  readOnly
-                  value={created.setupUrl}
-                  aria-label={t("setupLinkTitle", { workspace: created.name })}
-                  className="min-w-0 flex-1 font-mono text-xs"
-                />
-                <CopyButton value={created.setupUrl} />
-              </div>
               <p className="text-xs text-muted-foreground">{t("createdSlug", { slug: created.slug })}</p>
               <DialogFooter>
+                {created.emailed ? null : (
+                  <Button type="button" variant="secondary" disabled={resendPending} onClick={resendSetup}>
+                    {t("resendSetup")}
+                  </Button>
+                )}
                 <Button onClick={() => setCreateOpen(false)}>{t("done")}</Button>
               </DialogFooter>
             </div>

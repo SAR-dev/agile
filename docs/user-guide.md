@@ -34,7 +34,7 @@ Agile uses three roles. What you can see and do depends on your role.
 | --- | --- | --- |
 | **Member** | Someone invited to a workspace. | View projects in the workspace, create and edit issues, comment, run sprints, and use the wiki (based on each space's access). |
 | **Owner** | A member with extra workspace rights. | Everything a member can do, plus manage members, invites, storage, and workspace settings, and create wiki spaces and set access. |
-| **System admin** | The person who runs the whole installation. | Use **System admin** to manage users, workspaces, health, audit logs, and announcements. This role does **not** automatically give access to workspace content — admins still need workspace membership like anyone else. |
+| **System admin** | The person who runs the whole installation. | Use **System admin** to manage users, workspaces, health, audit logs, announcements, and instance settings (image/video processing, virus scanning, reaction emojis). This role does **not** give access to workspace content — system admins hold no workspace membership at all, so use a member account to open a workspace. |
 
 **Good to know:** If something is missing or read-only, it's usually about your role or wiki space access. A workspace owner can help.
 

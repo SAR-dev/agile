@@ -6,7 +6,7 @@ import { adminAudit } from "@/db/schema/admin";
 import { users } from "@/db/schema/identity";
 import { env } from "@/lib/env";
 import { resetTestDb } from "../factories/test-db";
-import { createUser } from "../factories/workspaces";
+import { createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
@@ -96,5 +96,14 @@ describe("cli promote-admin / demote-admin", () => {
     expect(await systemRole(missing)).toBeUndefined();
     const audits = await db.select({ id: adminAudit.id }).from(adminAudit);
     expect(audits).toHaveLength(0);
+  });
+
+  it("refuses to promote a user who still holds workspace memberships", async () => {
+    const member = await createUser({ name: "Workspace Member" });
+    await createWorkspace({ ownerId: member.id });
+
+    expect(runCliExpectFailure("promote-admin", "--email", member.email)).toMatch(/memberships first/);
+    expect(await systemRole(member.email)).toBe("user");
+    expect(await auditActionsFor(member.id)).toHaveLength(0);
   });
 });

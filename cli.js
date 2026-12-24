@@ -121,8 +121,9 @@ async function createWorkspace(args) {
 
   try {
     await client.query("BEGIN");
-    const found = await client.query("SELECT id, deactivated_at FROM users WHERE email = $1", [email]);
+    const found = await client.query("SELECT id, system_role, deactivated_at FROM users WHERE email = $1", [email]);
     if (found.rows[0]?.deactivated_at) throw new Error("Owner account is deactivated");
+    if (found.rows[0]?.system_role === "admin") throw new Error("A system admin can't be a workspace owner");
 
     let userId = found.rows[0]?.id;
     if (!userId) {
@@ -205,6 +206,12 @@ async function setSystemAdmin(args, role) {
       if (found.rows[0].system_role !== "admin") throw new Error("Not a system admin");
       const admins = await client.query("SELECT count(*)::int AS n FROM users WHERE system_role = 'admin' AND deactivated_at IS NULL");
       if (admins.rows[0].n <= 1) throw new Error("The last system admin cannot be demoted");
+    }
+    if (role === "admin" && found.rows[0].system_role !== "admin") {
+      // System admins hold no memberships; promoting a member would leave the
+      // forbidden rows behind (db/migrations/0037_admin_no_memberships.sql).
+      const held = await client.query("SELECT count(*)::int AS n FROM memberships WHERE user_id = $1", [found.rows[0].id]);
+      if (held.rows[0].n > 0) throw new Error("Remove this user's workspace memberships first: system admins hold none");
     }
 
     await client.query("UPDATE users SET system_role = $1, updated_at = now() WHERE id = $2", [role, found.rows[0].id]);

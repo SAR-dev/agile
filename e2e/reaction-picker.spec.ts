@@ -30,10 +30,9 @@ test("comment reaction picker opens horizontally on a mobile viewport", async ({
   expect(b?.x ?? 0).toBeGreaterThan(a?.x ?? 0);
 });
 
-test("system admin configures the project's reaction emojis in settings", async ({ context, page }) => {
-  // A dedicated system admin who is also a demo-workspace owner (the settings
-  // page itself still requires membership; the editor additionally requires
-  // the system role).
+test("system admin configures a project's reaction emojis on the admin page", async ({ context, page }) => {
+  // The editor lives on the system plane (/admin/settings/reactions): the
+  // account needs the system role and no workspace membership at all.
   const email = "reaction-admin@example.test";
   const client = new Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
@@ -42,22 +41,17 @@ test("system admin configures the project's reaction emojis in settings", async 
       "INSERT INTO users (email, name, system_role) VALUES ($1, 'Reaction Admin', 'admin') ON CONFLICT (email) DO UPDATE SET system_role = 'admin'",
       [email],
     );
-    await client.query(
-      `INSERT INTO memberships (workspace_id, user_id, role, joined_at)
-       SELECT w.id, u.id, 'owner', now() FROM workspaces w JOIN users u ON u.email = $1 WHERE w.slug = 'demo'
-       ON CONFLICT (workspace_id, user_id) DO NOTHING`,
-      [email],
-    );
   } finally {
     await client.end();
   }
 
   await signInAs(context, "http://localhost:4000", email);
-  await page.goto("/w/demo/p/DEMO/settings");
-  const section = page.locator("section", { hasText: "Comment reaction emojis" });
+  await page.goto("/admin/settings/reactions?ws=demo");
+  // Each project is its own card, headed by its key.
+  const section = page.locator("section", { hasText: "DEMO" });
   await expect(section).toBeVisible();
 
   await section.getByRole("button", { name: "React with 🔥" }).click();
-  await section.getByRole("button", { name: "Save changes" }).click();
+  await section.getByRole("button", { name: "Save reaction emojis" }).click();
   await expect(page.getByText("Reaction emojis saved")).toBeVisible();
 });

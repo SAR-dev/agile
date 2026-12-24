@@ -25,6 +25,7 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  SmilePlus,
   User,
   UserCog,
   Users,
@@ -257,6 +258,7 @@ export function sidebarFor({
         item("settings", t("imageSettings"), "/admin/settings/images", ImageIcon),
         item("video-settings", t("videoSettings"), "/admin/settings/video", MonitorPlay),
         item("virus-scan", t("virusScanning"), "/admin/settings/virus-scan", ScanSearch),
+        item("reactions", t("reactionSettings"), "/admin/settings/reactions", SmilePlus),
       ],
     };
   }

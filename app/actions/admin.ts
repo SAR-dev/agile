@@ -9,6 +9,8 @@ import {
   createWorkspaceSchema,
   imageSettingsSchema,
   quotaSchema,
+  reactionEmojisSchema,
+  resendSetupSchema,
   targetUserSchema,
   userTitleSchema,
   videoSettingsSchema,
@@ -84,24 +86,57 @@ export async function adminSetWorkspaceQuotaAction(
   });
 }
 
+/**
+ * The setup link travels by email only. Returning it to the browser would let
+ * any system admin open it in a private window and claim the owner account —
+ * accepting needs no proof of owning the address. On delivery failure the
+ * dialog offers `adminResendSetupEmailAction`, which rotates the token and
+ * emails a fresh link.
+ */
 export async function adminCreateWorkspaceAction(
   input: unknown,
-): Promise<ActionResult<{ id: string; slug: string; name: string; setupUrl: string }>> {
+): Promise<ActionResult<{ id: string; slug: string; name: string; emailed: boolean }>> {
   return runAction(async () => {
     const data = createWorkspaceSchema.parse(input);
     const ctx = await requireCtx();
     const created = await service.createWorkspace(ctx, data);
-    const setupUrl = `${env.APP_URL}/invite/${created.setupToken}`;
-    const admin = await findUserById(ctx.userId);
-    await sendInviteEmail(created.ownerEmail, {
+    const emailed = await emailSetupLink(ctx.userId, created.ownerEmail, {
       workspaceName: created.name,
-      inviterName: admin?.name ?? "A teammate",
-      inviteUrl: setupUrl,
-      expiresInDays: 7,
-      locale: resolveLocale({ userLocale: created.locale }),
+      setupToken: created.setupToken,
+      locale: created.locale,
     });
     refreshWorkspacePages();
-    return { id: created.id, slug: created.slug, name: created.name, setupUrl };
+    return { id: created.id, slug: created.slug, name: created.name, emailed };
+  });
+}
+
+export async function adminResendSetupEmailAction(input: unknown): Promise<ActionResult<{ emailed: boolean }>> {
+  return runAction(async () => {
+    const data = resendSetupSchema.parse(input);
+    const ctx = await requireCtx();
+    const resent = await service.resendWorkspaceSetup(ctx, data.slug);
+    const emailed = await emailSetupLink(ctx.userId, resent.ownerEmail, {
+      workspaceName: resent.name,
+      setupToken: resent.setupToken,
+      locale: resent.locale,
+    });
+    return { emailed };
+  });
+}
+
+/** Emails the one-time setup link; `false` means delivery failed (the caller offers a resend). */
+async function emailSetupLink(
+  actorId: string,
+  ownerEmail: string,
+  input: { workspaceName: string; setupToken: string; locale: string | null },
+): Promise<boolean> {
+  const actor = await findUserById(actorId);
+  return sendInviteEmail(ownerEmail, {
+    workspaceName: input.workspaceName,
+    inviterName: actor?.name ?? "A teammate",
+    inviteUrl: `${env.APP_URL}/invite/${input.setupToken}`,
+    expiresInDays: 7,
+    locale: resolveLocale({ userLocale: input.locale }),
   });
 }
 
@@ -122,6 +157,16 @@ export async function adminSetImageSettingsAction(input: unknown) {
     const result = await service.setImageSettings(ctx, data);
     refreshWorkspacePages();
     return result;
+  });
+}
+
+export async function adminSetReactionEmojisAction(input: unknown): Promise<ActionResult<string[]>> {
+  return runAction(async () => {
+    const data = reactionEmojisSchema.parse(input);
+    const ctx = await requireCtx();
+    const emojis = await service.setReactionEmojis(ctx, data.workspaceId, data.key, data.emojis);
+    refreshWorkspacePages();
+    return emojis;
   });
 }
 

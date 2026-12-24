@@ -1,28 +1,48 @@
 import { execFileSync } from "node:child_process";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as admin from "@/app/actions/admin";
 import { db } from "@/db/index";
 import { adminAudit } from "@/db/schema/admin";
 import { announcements } from "@/db/schema/announcements";
 import { loginCodes, recoveryCodes, sessions, users } from "@/db/schema/identity";
+import { projects } from "@/db/schema/projects";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
 import { getSystemHealth } from "@/lib/admin/health";
 import * as adminService from "@/lib/admin/service";
 import { verifyLoginCode } from "@/lib/auth/codes";
 import { codeHash, newToken, sha256Hex } from "@/lib/auth/crypto";
 import { generateTotpCode } from "@/lib/auth/totp";
+import { sendInviteEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
+import { DEFAULT_REACTION_EMOJIS } from "@/lib/projects/reaction-emojis";
 import * as workspaceService from "@/lib/workspaces/service";
 import { insertSession } from "../auth/helpers";
 import { resetTestDb } from "../factories/test-db";
-import { createUser, createWorkspace } from "../factories/workspaces";
+import { createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
   return { db: testDb };
 });
+
+/** Session for the server actions under test; each test points it at its own user. */
+const { mockGetSession } = vi.hoisted(() => ({ mockGetSession: vi.fn() }));
+vi.mock("@/lib/auth/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth/session")>()),
+  getSession: mockGetSession,
+}));
+
+/** Emails are asserted, never sent: the SMTP default points at a live Mailpit. */
+vi.mock("@/lib/email", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email")>()),
+  sendInviteEmail: vi.fn(),
+}));
+
+/** No render scope in a test worker, so revalidating paths is a no-op. */
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
 async function makeAdmin(): Promise<{ ctx: Ctx; email: string; userId: string }> {
   const user = await createUser();
@@ -59,6 +79,8 @@ beforeEach(async () => {
   await resetTestDb();
   await db.delete(adminAudit);
   await db.delete(announcements);
+  vi.mocked(sendInviteEmail).mockReset().mockResolvedValue(true);
+  mockGetSession.mockReset();
 });
 
 describe("admin controls", () => {
@@ -130,6 +152,102 @@ describe("admin controls", () => {
     await expect(adminService.createWorkspace(ctx, { name: "Ghost", ownerEmail: deactivated.email, ownerName: "Ghost" })).rejects.toThrow(
       ValidationError,
     );
+  });
+
+  it("sends the setup link by email only and rotates it on resend", async () => {
+    const { ctx, userId } = await makeAdmin();
+    mockGetSession.mockResolvedValue({ userId });
+    const ownerEmail = `setup-${Date.now()}@example.test`;
+    const sent: Array<{ to: Parameters<typeof sendInviteEmail>[0]; inviteUrl: string }> = [];
+    vi.mocked(sendInviteEmail).mockImplementation(async (to, input) => {
+      sent.push({ to, inviteUrl: input.inviteUrl });
+      return true;
+    });
+
+    const result = await admin.adminCreateWorkspaceAction({ name: "Email Only", ownerEmail, ownerName: "Owner Name" });
+
+    // Accepting a setup invite proves nothing about owning the address, so the
+    // link must reach only the owner's inbox — never a client response.
+    expect(result).toMatchObject({ ok: true });
+    expect(JSON.stringify(result)).not.toContain("/invite/");
+    expect(result.ok && result.data).toEqual({
+      id: expect.any(String),
+      slug: expect.any(String),
+      name: "Email Only",
+      emailed: true,
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.to).toBe(ownerEmail);
+
+    const id = result.ok ? result.data.id : "";
+    const slug = result.ok ? result.data.slug : "";
+    const prefix = `${env.APP_URL}/invite/`;
+    const firstToken = (sent[0]?.inviteUrl ?? "").slice(prefix.length);
+    const [original] = await db.select().from(invites).where(eq(invites.workspaceId, id));
+
+    // Resending goes through the action: a fresh token is stored and emailed,
+    // and the original link dies with the rotation.
+    sent.length = 0;
+    const resent = await admin.adminResendSetupEmailAction({ slug });
+    expect(resent).toMatchObject({ ok: true, data: { emailed: true } });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.to).toBe(ownerEmail);
+    const resentToken = (sent[0]?.inviteUrl ?? "").slice(prefix.length);
+    expect(resentToken).not.toBe("");
+    const [rotated] = await db.select().from(invites).where(eq(invites.workspaceId, id));
+    expect(rotated?.tokenHash).toBe(sha256Hex(resentToken));
+    expect(rotated?.tokenHash).not.toBe(original?.tokenHash);
+    expect(
+      await db
+        .select()
+        .from(invites)
+        .where(eq(invites.tokenHash, sha256Hex(firstToken))),
+    ).toHaveLength(0);
+
+    await expect(adminService.resendWorkspaceSetup(ctx, "no-such-workspace")).rejects.toThrow(NotFoundError);
+    expect((await admin.adminResendSetupEmailAction({ slug: "no-such-workspace" })).ok).toBe(false);
+
+    // A failed delivery still returns no link: the dialog offers a resend instead.
+    vi.mocked(sendInviteEmail).mockResolvedValue(false);
+    const failed = await admin.adminCreateWorkspaceAction({
+      name: "No Mail",
+      ownerEmail: `nomail-${Date.now()}@example.test`,
+      ownerName: "Owner Name",
+    });
+    expect(failed.ok && failed.data.emailed).toBe(false);
+    expect(JSON.stringify(failed)).not.toContain("/invite/");
+  });
+
+  it("lists workspaces with their owners and refuses non-admins", async () => {
+    const { ctx } = await makeAdmin();
+    const owner = await createUser({ name: "Grace Hopper" });
+    const workspace = await createWorkspace({ ownerId: owner.id, name: "Owners Test" });
+
+    const listed = await adminService.listAdminWorkspaces(ctx);
+    expect(listed.owners.get(workspace.id)).toEqual([{ name: "Grace Hopper", email: owner.email }]);
+
+    const plainCtx: Ctx = {
+      userId: owner.id,
+      memberships: new Map([[workspace.id, "owner"] as const]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+    };
+    await expect(adminService.listAdminWorkspaces(plainCtx)).rejects.toThrow(ForbiddenError);
+  });
+
+  it("refuses to make a system admin the owner", async () => {
+    const { ctx, email, userId } = await makeAdmin();
+    mockGetSession.mockResolvedValue({ userId });
+
+    await expect(adminService.createWorkspace(ctx, { name: "Admin Owned", ownerEmail: email, ownerName: "Admin" })).rejects.toThrow(
+      "A system admin can't be a workspace owner",
+    );
+    const result = await admin.adminCreateWorkspaceAction({ name: "Admin Owned", ownerEmail: email, ownerName: "Admin" });
+    expect(result.ok).toBe(false);
+    expect(result.ok === false && result.error.message).toContain("system admin can't be a workspace owner");
+
+    const plainCtx: Ctx = { userId, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set() };
+    await expect(adminService.resendWorkspaceSetup(plainCtx, "anything")).rejects.toThrow(ForbiddenError);
   });
 
   it("deactivates users, revokes sessions and resets 2FA with an audit trail", async () => {
@@ -258,5 +376,50 @@ describe("user titles", () => {
     };
     await expect(adminService.setUserTitle(plain, user.id, "X")).rejects.toBeInstanceOf(ForbiddenError);
     await expect(adminService.setUserTitle(admin.ctx, "00000000-0000-4000-8000-000000000000", "X")).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe("reaction emoji settings", () => {
+  it("lists a workspace's projects from the system plane and saves one with an audit entry", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
+    const { ctx } = await makeAdmin();
+
+    // No membership anywhere: the read is a pure system-plane query.
+    const targets = await adminService.listReactionTargets(ctx, workspace.slug);
+    expect(targets.workspaces.map((row) => row.slug)).toContain(workspace.slug);
+    expect(targets.selected?.slug).toBe(workspace.slug);
+    expect(targets.projects).toEqual([{ key: "ENG", name: project.name, archived: false, emojis: [...DEFAULT_REACTION_EMOJIS] }]);
+
+    const saved = await adminService.setReactionEmojis(ctx, workspace.id, "ENG", ["🔥", "👍"]);
+    expect(saved).toEqual(["🔥", "👍"]);
+    const [stored] = await db.select().from(projects).where(eq(projects.id, project.id));
+    expect(stored?.reactionEmojis).toEqual(["🔥", "👍"]);
+
+    const [audit] = await db.select().from(adminAudit).where(eq(adminAudit.action, "settings:reaction-emojis"));
+    expect(audit?.targetType).toBe("project");
+    expect(audit?.detail).toMatchObject({ workspaceId: workspace.id, key: "ENG", emojis: ["🔥", "👍"] });
+  });
+
+  it("defaults to the first workspace, falls back on an unknown slug, and refuses non-admins", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    await createProject({ workspaceId: workspace.id, key: "ENG" });
+    const { ctx } = await makeAdmin();
+
+    expect((await adminService.listReactionTargets(ctx)).selected?.slug).toBe(workspace.slug);
+    expect((await adminService.listReactionTargets(ctx, "no-such-workspace")).selected?.slug).toBe(workspace.slug);
+    await expect(adminService.setReactionEmojis(ctx, workspace.id, "NOPE", ["👍"])).rejects.toBeInstanceOf(NotFoundError);
+
+    const plain: Ctx = {
+      userId: owner.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
+    await expect(adminService.listReactionTargets(plain)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(adminService.setReactionEmojis(plain, workspace.id, "ENG", ["👍"])).rejects.toBeInstanceOf(ForbiddenError);
   });
 });

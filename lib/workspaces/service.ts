@@ -12,7 +12,15 @@ import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import type { MemberRow, WorkspaceRow } from "./types";
 
+/**
+ * Workspaces the caller can see. Scoped by `ctx.memberships`, never by a raw
+ * user id: a system admin (or anyone else) with a leftover membership row
+ * must not appear here, because ctx is the authorization surface
+ * (lib/permissions/ctx.ts).
+ */
 export async function listForUser(ctx: Ctx) {
+  const ids = [...ctx.memberships.keys()];
+  if (ids.length === 0) return [];
   return db
     .select({
       id: workspaces.id,
@@ -24,7 +32,7 @@ export async function listForUser(ctx: Ctx) {
     })
     .from(memberships)
     .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
-    .where(and(eq(memberships.userId, ctx.userId), isNull(workspaces.archivedAt)))
+    .where(and(inArray(memberships.workspaceId, ids), eq(memberships.userId, ctx.userId), isNull(workspaces.archivedAt)))
     .orderBy(workspaces.name);
 }
 

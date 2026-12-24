@@ -62,6 +62,9 @@ export async function acceptInvite(
     const email = invite.email.toLowerCase();
     const [existing] = await tx.select().from(users).where(eq(users.email, email)).limit(1);
     if (existing?.deactivatedAt) throw new ForbiddenError("This account is deactivated");
+    // A system admin never joins a workspace: refusing here also covers
+    // invites issued before the guard existed (bootstrap CLI, older releases).
+    if (existing?.systemRole === "admin") throw new ForbiddenError("A system admin can't join a workspace");
 
     let userId = existing?.id;
     if (!userId) {

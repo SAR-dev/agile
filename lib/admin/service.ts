@@ -32,6 +32,8 @@ import {
 import { processImage } from "@/lib/images/process";
 import { type Ctx, isSystemAdmin } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
+import { normalizeReactionEmojis } from "@/lib/projects/reaction-emojis";
+import { setProjectReactionEmojis } from "@/lib/projects/reaction-emojis-service";
 import { now } from "@/lib/time";
 import {
   invalidateVideoPolicyCache,
@@ -195,8 +197,11 @@ async function uniqueWorkspaceSlug(name: string, executor: Executor = db): Promi
 /**
  * Creates a workspace with its first owner, mirroring `cli.js create-workspace`:
  * the owner user is found or created, made owner-member, and issued a 7-day
- * setup invite. The raw setup token is returned once for the caller to email
- * (and show to the creating admin as a fallback); only its hash is stored.
+ * setup invite. The raw setup token is returned once, in this process only, so
+ * the caller can email it; only its hash is stored. It must never reach a
+ * client response — accepting a setup link proves nothing about email
+ * ownership, so showing it would let a system admin take over the owner
+ * account (see docs/decisions.md, "System admins never hold memberships").
  */
 export async function createWorkspace(
   ctx: Ctx,
@@ -208,11 +213,17 @@ export async function createWorkspace(
   const email = input.ownerEmail.trim().toLowerCase();
   const setupToken = newToken();
   const [existing] = await db
-    .select({ id: users.id, deactivatedAt: users.deactivatedAt, locale: userSettings.locale })
+    .select({ id: users.id, deactivatedAt: users.deactivatedAt, systemRole: users.systemRole, locale: userSettings.locale })
     .from(users)
     .leftJoin(userSettings, eq(userSettings.userId, users.id))
     .where(eq(users.email, email))
     .limit(1);
+  // A system admin holds no memberships, so making one the owner would leave
+  // the workspace ownerless (docs/decisions.md, "System admins never hold
+  // memberships").
+  if (existing?.systemRole === "admin") {
+    throw new ForbiddenError("A system admin can't be a workspace owner");
+  }
   if (existing?.deactivatedAt) throw new ValidationError("Owner account is deactivated", { ownerEmail: "deactivated" });
 
   const created = await db.transaction(async (tx) => {
@@ -245,6 +256,39 @@ export async function createWorkspace(
 
   await logAdminAction(ctx, "workspace:create", "workspace", created.workspace.id, { slug: created.workspace.slug, email });
   return { ...created.workspace, ownerEmail: email, setupToken, locale: existing?.locale ?? null };
+}
+
+/**
+ * Rotates the pending owner setup invite so a failed or lost setup email can
+ * be sent again: a fresh raw token (the stored hash cannot be reversed) with
+ * a fresh 7-day expiry, invalidating the previous link.
+ */
+export async function resendWorkspaceSetup(
+  ctx: Ctx,
+  slug: string,
+): Promise<{ id: string; name: string; ownerEmail: string; setupToken: string; locale: string | null }> {
+  requireAdmin(ctx);
+  const [workspace] = await db.select().from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
+  if (!workspace) throw new NotFoundError("Workspace not found");
+  const [pending] = await db
+    .select()
+    .from(invites)
+    .where(and(eq(invites.workspaceId, workspace.id), eq(invites.role, "owner"), isNull(invites.acceptedAt), isNull(invites.revokedAt)))
+    .orderBy(desc(invites.createdAt))
+    .limit(1);
+  if (!pending) throw new ValidationError("This workspace has no pending setup invite", { slug: "no-invite" });
+
+  const setupToken = newToken();
+  await db
+    .update(invites)
+    .set({
+      tokenHash: sha256Hex(setupToken),
+      expiresAt: new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000),
+      revokedAt: null,
+    })
+    .where(eq(invites.id, pending.id));
+  await logAdminAction(ctx, "workspace:setup-resend", "workspace", workspace.id, { slug });
+  return { id: workspace.id, name: workspace.name, ownerEmail: pending.email, setupToken, locale: pending.locale };
 }
 
 /** Overview counters + recent audit rows for the admin home page. */
@@ -311,11 +355,17 @@ export async function listAdminAnnouncements(ctx: Ctx) {
   return db.select().from(announcements).orderBy(desc(announcements.createdAt)).limit(50);
 }
 
-/** All workspaces plus per-workspace member/project/issue counts and storage bytes. */
+/** All workspaces plus per-workspace owner names, member/project/issue counts and storage bytes. */
 export async function listAdminWorkspaces(ctx: Ctx) {
   requireAdmin(ctx);
-  const [rows, memberCounts, projectCounts, issueCounts, storage] = await Promise.all([
+  const [rows, owners, memberCounts, projectCounts, issueCounts, storage] = await Promise.all([
     db.select().from(workspaces).orderBy(workspaces.name),
+    db
+      .select({ workspaceId: memberships.workspaceId, name: users.name, email: users.email })
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(eq(memberships.role, "owner"))
+      .orderBy(users.name),
     db.select({ id: memberships.workspaceId, n: count() }).from(memberships).groupBy(memberships.workspaceId),
     db.select({ id: projects.workspaceId, n: count() }).from(projects).groupBy(projects.workspaceId),
     db
@@ -331,8 +381,15 @@ export async function listAdminWorkspaces(ctx: Ctx) {
       .groupBy(attachments.workspaceId),
   ]);
   const toMap = (rowsIn: { id: string; n: number }[]) => new Map(rowsIn.map((item) => [item.id, item.n]));
+  const ownersByWorkspace = new Map<string, { name: string; email: string }[]>();
+  for (const owner of owners) {
+    const list = ownersByWorkspace.get(owner.workspaceId) ?? [];
+    list.push({ name: owner.name, email: owner.email });
+    ownersByWorkspace.set(owner.workspaceId, list);
+  }
   return {
     workspaces: rows,
+    owners: ownersByWorkspace,
     memberCounts: toMap(memberCounts),
     projectCounts: toMap(projectCounts),
     issueCounts: toMap(issueCounts),
@@ -428,6 +485,52 @@ export type ImageProcessingTestResult = {
 
 const MAX_TEST_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_TEST_PREVIEW_BYTES = 1_500_000;
+
+/**
+ * Workspaces plus the projects of one of them, with their effective comment
+ * reaction emojis. Read from the system plane (`/admin/settings/reactions`),
+ * so it never goes through a membership: `slug` picks the workspace to edit
+ * (an unknown slug falls back to the first workspace, and with no workspaces
+ * at all `selected` is null).
+ */
+export async function listReactionTargets(ctx: Ctx, slug?: string) {
+  requireAdmin(ctx);
+  const rows = await db
+    .select({ id: workspaces.id, slug: workspaces.slug, name: workspaces.name })
+    .from(workspaces)
+    .orderBy(workspaces.name);
+  const selected = rows.find((row) => row.slug === slug) ?? rows[0] ?? null;
+  const projectRows = selected
+    ? await db
+        .select({
+          key: projects.key,
+          name: projects.name,
+          reactionEmojis: projects.reactionEmojis,
+          archivedAt: projects.archivedAt,
+        })
+        .from(projects)
+        .where(eq(projects.workspaceId, selected.id))
+        .orderBy(projects.key)
+    : [];
+  return {
+    workspaces: rows,
+    selected,
+    projects: projectRows.map((row) => ({
+      key: row.key,
+      name: row.name,
+      archived: Boolean(row.archivedAt),
+      emojis: normalizeReactionEmojis(row.reactionEmojis),
+    })),
+  };
+}
+
+/** Change one project's reaction emojis from the system plane, with an audit entry. */
+export async function setReactionEmojis(ctx: Ctx, workspaceId: string, key: string, emojis: unknown): Promise<string[]> {
+  requireAdmin(ctx);
+  const saved = await setProjectReactionEmojis(ctx, workspaceId, key, emojis);
+  await logAdminAction(ctx, "settings:reaction-emojis", "project", null, { workspaceId, key, emojis: saved });
+  return saved;
+}
 
 /**
  * Runs one context policy against sample bytes for the admin test panel.

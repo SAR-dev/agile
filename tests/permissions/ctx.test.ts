@@ -40,16 +40,20 @@ describe("getCtx archived workspace scoping", () => {
     expect(ctx?.systemRole).toBe("user");
   });
 
-  it("omits archived workspaces for system admins too (restore is a system-plane action)", async () => {
-    const user = await createUser();
-    const workspace = await createWorkspace({ ownerId: user.id });
-    await db.update(workspaces).set({ archivedAt: new Date() }).where(eq(workspaces.id, workspace.id));
-    await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, user.id));
-    mocks.getSession.mockResolvedValue(sessionFor(user.id));
+  it("gives system admins no memberships at all, archived or not (two-plane model)", async () => {
+    const owner = await createUser();
+    const active = await createWorkspace({ ownerId: owner.id });
+    const archived = await createWorkspace({ ownerId: owner.id });
+    await db.update(workspaces).set({ archivedAt: new Date() }).where(eq(workspaces.id, archived.id));
+    const admin = await createUser();
+    await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, admin.id));
+    mocks.getSession.mockResolvedValue(sessionFor(admin.id));
 
     const ctx = await getCtx();
 
-    expect(ctx?.memberships.has(workspace.id)).toBe(false);
+    expect(ctx?.memberships.size).toBe(0);
+    expect(ctx?.memberships.has(active.id)).toBe(false);
+    expect(ctx?.memberships.has(archived.id)).toBe(false);
     expect(ctx?.systemRole).toBe("admin");
   });
 

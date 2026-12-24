@@ -6,14 +6,13 @@ import { listRecurringRules } from "@/lib/automations/service";
 import { formatDate } from "@/lib/format/date";
 import { getUploadLimits } from "@/lib/images/policy";
 import { listIssueTemplates } from "@/lib/issues/templates";
-import { can, isProjectLead, isSystemAdmin } from "@/lib/permissions/can";
+import { can, isProjectLead } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listAccessRequests } from "@/lib/projects/access-requests";
 import { listComponents } from "@/lib/projects/components";
 import { listProjectSpaces } from "@/lib/projects/docs";
 import { listAllFields } from "@/lib/projects/fields";
 import { listMemberChanges, listProjectMembers } from "@/lib/projects/members";
-import { normalizeReactionEmojis } from "@/lib/projects/reaction-emojis";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import { listSpaces } from "@/lib/wiki/spaces";
@@ -26,7 +25,6 @@ import { IssueTemplatesClient } from "./issue-templates-client";
 import { ProjectMembersClient } from "./members-client";
 import { ProjectSettingsContent } from "./project-settings-client";
 import { ProjectSpacesClient } from "./project-spaces-client";
-import { ProjectReactionEmojisClient } from "./reaction-emojis-client";
 import { ReleasesClient } from "./releases-client";
 
 type Props = { params: Promise<{ ws: string; key: string }> };
@@ -94,13 +92,6 @@ export default async function ProjectSettingsPage({ params }: Props) {
           canManage={canManageProject}
           maxBytes={(await getUploadLimits("project_icon")).maxFileSizeBytes}
         />
-        {isSystemAdmin(ctx) ? (
-          <ProjectReactionEmojisClient
-            workspaceId={workspace.id}
-            projectKey={project.key}
-            initialEmojis={normalizeReactionEmojis(project.reactionEmojis)}
-          />
-        ) : null}
         <ProjectMembersClient
           workspaceId={workspace.id}
           projectKey={project.key}

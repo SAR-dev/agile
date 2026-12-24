@@ -36,6 +36,7 @@ const EXCLUDED = new Map<string, string>([
   ["/admin/settings/images", "needs a system-admin session"],
   ["/admin/settings/video", "needs a system-admin session"],
   ["/admin/settings/virus-scan", "needs a system-admin session"],
+  ["/admin/settings/reactions", "needs a system-admin session"],
   ["/print/demo/DOCS/00000000-0000-4000-8000-000000000071", "opens the print dialog; the same page is captured at its view route"],
 ]);
 

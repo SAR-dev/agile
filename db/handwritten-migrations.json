@@ -131,6 +131,14 @@
     {
       "name": "feedback_posts_set_updated_at",
       "file": "0036_feedback_updated_at.sql"
+    },
+    {
+      "name": "forbid_admin_membership",
+      "file": "0037_admin_no_memberships.sql"
+    },
+    {
+      "name": "forbid_member_promotion",
+      "file": "0037_admin_no_memberships.sql"
     }
   ],
   "expression_indexes": [

@@ -260,6 +260,13 @@
       "when": 1798081586246,
       "tag": "0036_feedback_updated_at",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798097596620,
+      "tag": "0037_admin_no_memberships",
+      "breakpoints": true
     }
   ]
 }

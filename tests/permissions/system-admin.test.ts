@@ -1,6 +1,6 @@
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { adminAudit } from "@/db/schema/admin";
@@ -113,42 +113,81 @@ describe("system admin", () => {
     await expect(getByKey(ctx, workspace.id, `ADM-${issue.number}`)).rejects.toThrow(NotFoundError);
   });
 
-  it("acts as an ordinary member or owner where it actually holds membership", async () => {
+  it("ignores a leftover membership row, so the tenant plane stays closed", async () => {
     const owner = await createUser();
     const workspace = await createWorkspace({ ownerId: owner.id });
     const project = await createProject({ workspaceId: workspace.id, key: "ADM" });
     const issue = await createIssue({ projectId: project.id, reporterId: owner.id, number: 1 });
     const admin = await makeAdmin();
-    await createMembership({ workspaceId: workspace.id, userId: admin.id, role: "member" });
-    const memberAdminCtx: Ctx = {
-      userId: admin.id,
-      memberships: new Map([[workspace.id, "member"]]),
-      projectRoles: new Map(),
-      restrictedProjects: new Set(),
-      systemRole: "admin",
-    };
 
-    const listed = await workspaceService.listForUser(memberAdminCtx);
-    expect(listed.map((row) => row.role)).toEqual(["member"]);
-    expect((await workspaceService.getBySlugScoped(memberAdminCtx, workspace.slug)).role).toBe("member");
-    expect((await getByKey(memberAdminCtx, workspace.id, `ADM-${issue.number}`)).id).toBe(issue.id);
+    // The DB trigger refuses to create this row (see the trigger test below);
+    // disabling it simulates data written before the migration existed.
+    await db.execute(sql`ALTER TABLE memberships DISABLE TRIGGER memberships_no_system_admin`);
+    await createMembership({ workspaceId: workspace.id, userId: admin.id, role: "owner" });
+    await db.execute(sql`ALTER TABLE memberships ENABLE TRIGGER memberships_no_system_admin`);
 
-    // Member rights only: no owner actions, and restricted projects stay shut.
-    expect(can(memberAdminCtx, "workspace:manage", { workspaceId: workspace.id })).toBe(false);
-    const restrictedCtx: Ctx = { ...memberAdminCtx, restrictedProjects: new Set([project.id]) };
-    expect(can(restrictedCtx, "issue:view", { workspaceId: workspace.id, projectId: project.id })).toBe(false);
-    expect(() => assertCan(restrictedCtx, "issue:view", { workspaceId: workspace.id, projectId: project.id })).toThrow(NotFoundError);
+    const ctx = await loadCtxForUser(admin.id);
 
-    // A real owner membership still confers owner rights — in that workspace only.
-    const ownerAdminCtx: Ctx = {
-      userId: admin.id,
-      memberships: new Map([[workspace.id, "owner"]]),
-      projectRoles: new Map(),
-      restrictedProjects: new Set(),
-      systemRole: "admin",
-    };
-    expect(can(ownerAdminCtx, "workspace:manage", { workspaceId: workspace.id })).toBe(true);
-    expect(can(ownerAdminCtx, "issue:view", { workspaceId: workspace.id, projectId: project.id })).toBe(true);
+    expect(ctx.memberships.size).toBe(0);
+    expect((await workspaceService.listForUser(ctx)).map((row) => row.slug)).not.toContain(workspace.slug);
+    await expect(workspaceService.getBySlugScoped(ctx, workspace.slug)).rejects.toThrow(NotFoundError);
+    await expect(getByKey(ctx, workspace.id, `ADM-${issue.number}`)).rejects.toThrow(NotFoundError);
+    expect(
+      pageAccessOf(ctx, workspace.id, {
+        space: { defaultAccess: "none" as const },
+        memberAccess: null,
+        inheritSpaceAccess: true,
+        grantAccess: null,
+      }),
+    ).toBe("none");
+  });
+
+  it("refuses memberships and promotions that would break the two-plane model (DB triggers)", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    const admin = await makeAdmin();
+
+    const membershipError = await createMembership({ workspaceId: workspace.id, userId: admin.id, role: "member" }).then(
+      () => null,
+      (error: { cause?: { code?: string; message?: string } }) => error.cause,
+    );
+    expect(membershipError?.code).toBe("23514");
+    expect(membershipError?.message).toContain("system admins hold no workspace memberships");
+
+    const member = await createUser();
+    await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
+    const promotionError = await db
+      .update(users)
+      .set({ systemRole: "admin" })
+      .where(eq(users.id, member.id))
+      .then(
+        () => null,
+        (error: { cause?: { code?: string; message?: string } }) => error.cause,
+      );
+    expect(promotionError?.code).toBe("23514");
+    expect(promotionError?.message).toContain("still holds workspace memberships");
+
+    // A membership-free account promotes fine: that is the supported path.
+    const outsider = await createUser();
+    await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, outsider.id));
+    expect((await loadCtxForUser(outsider.id)).memberships.size).toBe(0);
+  });
+
+  it("cannot mint API tokens without a membership", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    const admin = await makeAdmin();
+
+    await expect(createToken(admin.ctx, workspace.id, { name: "nope", scopes: ["read"] })).rejects.toThrow(NotFoundError);
+
+    // A real member's token lives and dies with their membership.
+    const ownerCtx = await loadCtxForUser(owner.id);
+    const { plainToken } = await createToken(ownerCtx, workspace.id, { name: "ci", scopes: ["read"] });
+    const bearer = new Request("http://localhost/api/v1/x", { headers: { authorization: `Bearer ${plainToken}` } });
+    expect((await getApiCtx(bearer))?.memberships.get(workspace.id)).toBe("owner");
+
+    await db.delete(memberships).where(eq(memberships.userId, owner.id));
+    expect(await getApiCtx(bearer)).toBeNull();
   });
 
   it("gets no wiki access beyond its membership: none spaces and restricted pages stay closed", async () => {
@@ -161,70 +200,41 @@ describe("system admin", () => {
     expect(pageAccessOf(admin.ctx, workspace.id, { space, memberAccess: null, inheritSpaceAccess: true, grantAccess: null })).toBe("none");
     expect(pageAccessOf(admin.ctx, workspace.id, { space, memberAccess: null, inheritSpaceAccess: false, grantAccess: null })).toBe("none");
 
-    // Member admin: only what the space/page grants say.
-    const memberAdmin: Ctx = {
+    // A plain member: only what the space/page grants say, never the system role.
+    const member: Ctx = {
       userId: admin.id,
       memberships: new Map([[workspace.id, "member"]]),
       projectRoles: new Map(),
       restrictedProjects: new Set(),
-      systemRole: "admin",
+      systemRole: "user",
     };
-    expect(pageAccessOf(memberAdmin, workspace.id, { space, memberAccess: null, inheritSpaceAccess: true, grantAccess: null })).toBe(
-      "none",
-    );
-    expect(pageAccessOf(memberAdmin, workspace.id, { space, memberAccess: null, inheritSpaceAccess: false, grantAccess: "view" })).toBe(
-      "view",
-    );
+    expect(pageAccessOf(member, workspace.id, { space, memberAccess: null, inheritSpaceAccess: true, grantAccess: null })).toBe("none");
+    expect(pageAccessOf(member, workspace.id, { space, memberAccess: null, inheritSpaceAccess: false, grantAccess: "view" })).toBe("view");
   });
 
   it("is not a viewer of restricted projects unless listed or a workspace owner", async () => {
     const owner = await createUser();
+    const member = await createUser();
     const workspace = await createWorkspace({ ownerId: owner.id });
     const project = await createProject({ workspaceId: workspace.id, key: "ADM" });
-    const admin = await makeAdmin();
-    await createMembership({ workspaceId: workspace.id, userId: admin.id, role: "member" });
+    await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
     await db.insert(projectMembers).values({ projectId: project.id, userId: owner.id, role: "lead" });
 
-    expect(await projectViewerIds(db, workspace.id, project.id, [admin.id, owner.id])).toEqual([owner.id]);
-    await db.insert(projectMembers).values({ projectId: project.id, userId: admin.id, role: "member" });
-    expect(await projectViewerIds(db, workspace.id, project.id, [admin.id, owner.id])).toEqual([admin.id, owner.id]);
+    expect(await projectViewerIds(db, workspace.id, project.id, [member.id, owner.id])).toEqual([owner.id]);
+    await db.insert(projectMembers).values({ projectId: project.id, userId: member.id, role: "member" });
+    expect(await projectViewerIds(db, workspace.id, project.id, [member.id, owner.id])).toEqual([member.id, owner.id]);
   });
 
-  it("does not see archived workspaces, even as a member", async () => {
+  it("sees nothing of a workspace whether it is active or archived", async () => {
     const owner = await createUser();
     const workspace = await createWorkspace({ ownerId: owner.id });
     const admin = await makeAdmin();
-    await createMembership({ workspaceId: workspace.id, userId: admin.id, role: "owner" });
-    expect((await loadCtxForUser(admin.id)).memberships.has(workspace.id)).toBe(true);
+    expect((await loadCtxForUser(admin.id)).memberships.has(workspace.id)).toBe(false);
 
     await db.update(workspaces).set({ archivedAt: new Date() }).where(eq(workspaces.id, workspace.id));
     const ctx = await loadCtxForUser(admin.id);
     expect(ctx.memberships.has(workspace.id)).toBe(false);
     await expect(workspaceService.getBySlugScoped(ctx, workspace.slug)).rejects.toThrow(NotFoundError);
-  });
-
-  it("cannot mint or keep using API tokens without a membership", async () => {
-    const owner = await createUser();
-    const workspace = await createWorkspace({ ownerId: owner.id });
-    const admin = await makeAdmin();
-
-    await expect(createToken(admin.ctx, workspace.id, { name: "nope", scopes: ["read"] })).rejects.toThrow(NotFoundError);
-
-    // A token minted while the admin was an owner dies with the membership.
-    await createMembership({ workspaceId: workspace.id, userId: admin.id, role: "owner" });
-    const ownerCtx: Ctx = {
-      userId: admin.id,
-      memberships: new Map([[workspace.id, "owner"]]),
-      projectRoles: new Map(),
-      restrictedProjects: new Set(),
-      systemRole: "admin",
-    };
-    const { plainToken } = await createToken(ownerCtx, workspace.id, { name: "ci", scopes: ["read"] });
-    const bearer = new Request("http://localhost/api/v1/x", { headers: { authorization: `Bearer ${plainToken}` } });
-    expect((await getApiCtx(bearer))?.memberships.get(workspace.id)).toBe("owner");
-
-    await db.delete(memberships).where(eq(memberships.userId, admin.id));
-    expect(await getApiCtx(bearer)).toBeNull();
   });
 
   it("promotes and demotes through the CLI with an audit trail", async () => {

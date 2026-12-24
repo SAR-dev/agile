@@ -105,8 +105,8 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 ## System admin tools
 
 - Overview, users, workspaces, activity, health, audit, announcements.
-- Image/video processing settings and virus scanning settings.
-- Admin-only controls are separate from workspace membership.
+- Image/video processing, virus scanning and reaction emoji settings.
+- Admin-only controls are separate from workspace membership: admins hold none.
 
 ## Platform and experience
 
