@@ -2,9 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
-import { diffBaseline, listBaselines } from "@/lib/issues/baselines";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
+import { diffBaseline, listBaselines } from "@/lib/tickets/baselines";
 import * as workspaceService from "@/lib/workspaces/service";
 import { BaselinesClient } from "./baselines-client";
 
@@ -15,7 +15,7 @@ type Props = {
 
 export const instant = false;
 
-/** Baselines (D4): snapshots of filtered issue sets with added/removed/changed diffs. */
+/** Baselines (D4): snapshots of filtered ticket sets with added/removed/changed diffs. */
 export default async function BaselinesPage({ params, searchParams }: Props) {
   const { ws, key } = await params;
   const ctx = await getCtx();
@@ -25,7 +25,7 @@ export default async function BaselinesPage({ params, searchParams }: Props) {
   const [baselines, nav, t] = await Promise.all([
     listBaselines(ctx, workspace.id, key),
     getTranslations("nav"),
-    getTranslations("issuesPage"),
+    getTranslations("ticketsPage"),
   ]);
   const rawSelected = (await searchParams).baseline;
   const selectedId = Array.isArray(rawSelected) ? (rawSelected[0] ?? null) : (rawSelected ?? null);

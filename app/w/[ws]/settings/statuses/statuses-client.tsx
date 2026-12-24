@@ -22,10 +22,10 @@ import { cn } from "@/lib/utils";
 import type { StatusCategory, StatusColor, StatusView } from "@/lib/workspaces/statuses";
 
 const CATEGORIES: StatusCategory[] = ["todo", "doing", "done"];
-const CATEGORY_LABELS: Record<StatusCategory, "issueStatus.todo" | "issueStatus.in_progress" | "issueStatus.done"> = {
-  todo: "issueStatus.todo",
-  doing: "issueStatus.in_progress",
-  done: "issueStatus.done",
+const CATEGORY_LABELS: Record<StatusCategory, "ticketStatus.todo" | "ticketStatus.in_progress" | "ticketStatus.done"> = {
+  todo: "ticketStatus.todo",
+  doing: "ticketStatus.in_progress",
+  done: "ticketStatus.done",
 };
 const COLORS: StatusColor[] = ["todo", "progress", "done"];
 

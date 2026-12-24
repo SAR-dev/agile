@@ -55,7 +55,7 @@ export default async function AdminHealthPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <StatTile label={nav("users")} value={health.counts.users} />
             <StatTile label={nav("workspaces")} value={health.counts.workspaces} />
-            <StatTile label={nav("issues")} value={health.counts.issues} hint={t("notCountingDeleted")} />
+            <StatTile label={nav("tickets")} value={health.counts.tickets} hint={t("notCountingDeleted")} />
             <StatTile label={t("attachments")} value={formatBytes(health.storageBytes)} hint={t("readyFilesOnly")} />
           </div>
         </section>

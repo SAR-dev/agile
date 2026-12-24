@@ -1,7 +1,7 @@
 import { and, count, eq, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { projects as P } from "@/db/schema/projects";
-import { sprintIssueHistory as H, sprints as S } from "@/db/schema/sprints";
+import { sprintTicketHistory as H, sprints as S } from "@/db/schema/sprints";
 import type { Ctx } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
 
@@ -11,7 +11,7 @@ export type VelocityPoint = {
   completedAt: string | null;
   /** Points completed in the sprint (history rows closed with outcome=completed). */
   points: number;
-  issues: number;
+  tickets: number;
 };
 
 /** Mean completed points over the most recent `count` finished sprints, in whole points (0 when history is empty). */
@@ -31,7 +31,7 @@ export async function getVelocity(ctx: Ctx, workspaceId: string, projectKey: str
       name: S.name,
       completedAt: S.completedAt,
       points: sql<number>`coalesce(sum(${H.estimateAtEnd}), 0)`.mapWith(Number),
-      issues: count(H.issueId),
+      tickets: count(H.ticketId),
     })
     .from(S)
     .innerJoin(P, eq(P.id, S.projectId))
@@ -44,6 +44,6 @@ export async function getVelocity(ctx: Ctx, workspaceId: string, projectKey: str
     name: row.name,
     completedAt: row.completedAt ? row.completedAt.toISOString() : null,
     points: row.points,
-    issues: row.issues,
+    tickets: row.tickets,
   }));
 }

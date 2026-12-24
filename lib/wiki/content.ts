@@ -38,7 +38,7 @@ function inlineText(children: JsonNode[]): string {
       text += typeof name === "string" ? `@${name}` : "";
       continue;
     }
-    if (n.type === "issue") {
+    if (n.type === "ticket") {
       const attrs = n.attrs as { projectKey?: unknown; number?: unknown } | undefined;
       text += typeof attrs?.projectKey === "string" && typeof attrs?.number === "number" ? `${attrs.projectKey}-${attrs.number}` : "";
       continue;
@@ -59,7 +59,7 @@ export function textFromJson(json: unknown): string {
   return out.join("\n");
 }
 
-export type IssueRef = { projectKey: string; number: number };
+export type TicketRef = { projectKey: string; number: number };
 
 /** A page reference is a UUID; anything else is not a link this app can resolve. */
 export const PAGE_LINK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -88,15 +88,15 @@ export function pageLinkIdsFromJson(json: unknown): string[] {
   return ids;
 }
 
-const ISSUE_LINK = /^\/issues\/([A-Z][A-Z0-9]{0,9})-(\d+)$/;
+const TICKET_LINK = /^\/tickets\/([A-Z][A-Z0-9]{0,9})-(\d+)$/;
 
 /**
- * Issue references found in a document. A reference is either an `issue` chip
- * node with `projectKey`/`number` attrs, or a link to an issue such as
- * `/issues/ENG-42`. Order is preserved; duplicates are collapsed.
+ * Ticket references found in a document. A reference is either an `ticket` chip
+ * node with `projectKey`/`number` attrs, or a link to an ticket such as
+ * `/tickets/ENG-42`. Order is preserved; duplicates are collapsed.
  */
-export function issueRefsFromJson(json: unknown): IssueRef[] {
-  const refs: IssueRef[] = [];
+export function ticketRefsFromJson(json: unknown): TicketRef[] {
+  const refs: TicketRef[] = [];
   const seen = new Set<string>();
   const add = (projectKey: string, number: number) => {
     const key = `${projectKey}:${number}`;
@@ -109,11 +109,11 @@ export function issueRefsFromJson(json: unknown): IssueRef[] {
     const n = asNode(node);
     if (!n) return;
     const attrs = n.attrs ?? {};
-    if (n.type === "issue" && typeof attrs.projectKey === "string" && typeof attrs.number === "number" && Number.isInteger(attrs.number)) {
+    if (n.type === "ticket" && typeof attrs.projectKey === "string" && typeof attrs.number === "number" && Number.isInteger(attrs.number)) {
       add(attrs.projectKey.toUpperCase(), attrs.number);
     }
     if (n.type === "link" && typeof attrs.href === "string") {
-      const match = ISSUE_LINK.exec(attrs.href);
+      const match = TICKET_LINK.exec(attrs.href);
       if (match) add(match[1], Number(match[2]));
     }
     // TipTap stores links as marks on text, not as a link node. Marks can also
@@ -127,7 +127,7 @@ export function issueRefsFromJson(json: unknown): IssueRef[] {
         href = undefined;
       }
       if (typeof href !== "string") continue;
-      const match = ISSUE_LINK.exec(href);
+      const match = TICKET_LINK.exec(href);
       if (match) add(match[1], Number(match[2]));
     }
     for (const child of n.content ?? []) walk(child);

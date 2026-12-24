@@ -20,8 +20,8 @@ export type NotificationView = {
     | "role_changed"
     | "page_review_due"
     | "automation";
-  issueKey: string | null;
-  issueTitle: string | null;
+  ticketKey: string | null;
+  ticketTitle: string | null;
   pageTitle: string | null;
   excerpt: string | null;
   createdAt: string;
@@ -121,12 +121,12 @@ export function notificationVerbKey(type: NotificationView["type"]) {
   }
 }
 
-/** Issue and wiki deep links use the same routes as the app shell. */
+/** Ticket and wiki deep links use the same routes as the app shell. */
 export function notificationHref(input: {
   workspaceSlug: string;
-  issueId: string | null;
+  ticketId: string | null;
   pageId: string | null;
-  issueKey: string | null;
+  ticketKey: string | null;
   spaceKey: string | null;
   commentId: string | null;
   meetingId?: string | null;
@@ -134,7 +134,7 @@ export function notificationHref(input: {
   const base = `/w/${input.workspaceSlug}`;
   const anchor = input.commentId ? `#comment-${input.commentId}` : "";
   if (input.meetingId) return `${base}/meetings/${input.meetingId}`;
-  if (input.issueId && input.issueKey) return `${base}/issues/${input.issueKey}${anchor}`;
+  if (input.ticketId && input.ticketKey) return `${base}/tickets/${input.ticketKey}${anchor}`;
   if (input.pageId && input.spaceKey) return `${base}/wiki/${input.spaceKey}/${input.pageId}${anchor}`;
   return `${base}/notifications`;
 }

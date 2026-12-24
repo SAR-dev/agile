@@ -57,8 +57,8 @@ function Fixture() {
       <Section title="Page tree" group="wiki">
         <p>tree body</p>
       </Section>
-      <Section title="Issue card" group="issues">
-        <p>issue body</p>
+      <Section title="Ticket card" group="tickets">
+        <p>ticket body</p>
       </Section>
     </ShowcaseLayout>
   );
@@ -77,7 +77,7 @@ describe("showcase side nav groups", () => {
     await waitFor(() => expect(sideNav(container)).toBeTruthy());
     const nav = sideNav(container);
     const headings = [...nav.querySelectorAll("p")].map((p) => p.textContent);
-    expect(headings).toEqual(["Foundations", "Issues", "Wiki"]);
+    expect(headings).toEqual(["Foundations", "Tickets", "Wiki"]);
     const wiki = nav.querySelector("ul[aria-labelledby='showcase-nav-wiki']");
     expect([...(wiki?.querySelectorAll("a") ?? [])].map((a) => a.textContent)).toEqual(["Versions and diff", "Page tree"]);
   });

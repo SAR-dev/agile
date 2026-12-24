@@ -9,7 +9,7 @@ import { z } from "zod";
 
 export const VIDEO_PROCESSING_KEY = "video_processing";
 
-export const VIDEO_CONTEXTS = ["issue", "comment", "wiki"] as const;
+export const VIDEO_CONTEXTS = ["ticket", "comment", "wiki"] as const;
 export type VideoContext = (typeof VIDEO_CONTEXTS)[number];
 export const videoContextSchema = z.enum(VIDEO_CONTEXTS);
 
@@ -44,7 +44,7 @@ export const contextVideoPolicySchema = z.object({
 export type ContextVideoPolicy = z.infer<typeof contextVideoPolicySchema>;
 
 const contextsSchema = z.object({
-  issue: contextVideoPolicySchema.prefault({}),
+  ticket: contextVideoPolicySchema.prefault({}),
   comment: contextVideoPolicySchema.prefault({}),
   wiki: contextVideoPolicySchema.prefault({}),
 });

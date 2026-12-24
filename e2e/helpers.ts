@@ -19,7 +19,7 @@ export async function signInAs(context: BrowserContext, baseURL: string, email: 
   await client.connect();
   try {
     await client.query("DELETE FROM login_codes WHERE email = $1", [email]);
-    // Issue the fixture code a while ago so it does not block a later real
+    // Ticket the fixture code a while ago so it does not block a later real
     // login-code request from the login spec via the 60-second resend cooldown.
     const issuedAt = new Date(now().getTime() - 2 * 60 * 1000);
     await client.query(
@@ -163,14 +163,14 @@ export async function createForeignMember(email: string): Promise<void> {
   }
 }
 
-/** Create an issue with `C`, a summary and Enter; returns the new key. */
-export async function createIssueWithKeyboard(page: import("playwright/test").Page, summary: string): Promise<string> {
+/** Create an ticket with `C`, a summary and Enter; returns the new key. */
+export async function createTicketWithKeyboard(page: import("playwright/test").Page, summary: string): Promise<string> {
   await page.goto("/w/demo/p/DEMO/board");
   // The shortcut listener attaches during hydration; wait for the shell to be live.
   await page.waitForLoadState("networkidle");
   await page.keyboard.press("c");
 
-  const dialog = page.getByRole("dialog", { name: /New issue in/ });
+  const dialog = page.getByRole("dialog", { name: /New ticket in/ });
   try {
     await dialog.waitFor({ state: "visible", timeout: 8_000 });
   } catch {
@@ -187,6 +187,6 @@ export async function createIssueWithKeyboard(page: import("playwright/test").Pa
 
   const toast = (await page.getByText(/DEMO-\d+ created/).textContent()) ?? "";
   const key = toast.match(/DEMO-\d+/)?.[0];
-  if (!key) throw new Error(`No issue key in "${toast}"`);
+  if (!key) throw new Error(`No ticket key in "${toast}"`);
   return key;
 }

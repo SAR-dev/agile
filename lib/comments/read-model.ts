@@ -8,7 +8,7 @@ import type { AttachmentView } from "@/lib/attachments/types";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { avatarUrlFor } from "@/lib/profile/avatar";
-import { issueByKey } from "./shared";
+import { ticketByKey } from "./shared";
 import { byAscending, type Row, threadExtras } from "./thread-extras";
 import type { CommentFocus } from "./types";
 
@@ -16,7 +16,7 @@ export type { CommentFocus };
 
 export type CommentNode = {
   id: string;
-  issueId: string;
+  ticketId: string;
   parentId: string | null;
   author: { id: string; name: string; avatarUrl?: string | null };
   body: string;
@@ -27,7 +27,7 @@ export type CommentNode = {
   /** Set on a closed root thread. */
   resolvedAt: string | null;
   resolvedBy: { id: string; name: string } | null;
-  /** Set on the root thread pinned as the issue's summary. */
+  /** Set on the root thread pinned as the ticket's summary. */
   pinnedAt: string | null;
   pinnedBy: { id: string; name: string } | null;
   reactions: Record<string, string[]>;
@@ -80,7 +80,7 @@ const pinner = alias(users, "pinner");
 
 const FIELDS = {
   id: comments.id,
-  issueId: comments.issueId,
+  ticketId: comments.ticketId,
   authorId: comments.authorId,
   parentCommentId: comments.parentCommentId,
   bodyText: comments.bodyText,
@@ -127,7 +127,7 @@ function toNode(row: Row, reactions: ReactionMap, files: Map<string, AttachmentV
   const deleted = row.deletedAt !== null;
   return {
     id: row.id,
-    issueId: row.issueId,
+    ticketId: row.ticketId,
     parentId: row.parentCommentId,
     author: {
       id: row.authorId,
@@ -160,30 +160,30 @@ function inState(state: ThreadState) {
   return and(state === "closed" ? isNotNull(comments.resolvedAt) : isNull(comments.resolvedAt), isNull(comments.pinnedAt));
 }
 
-async function pinnedRow(issueId: string): Promise<Row | null> {
+async function pinnedRow(ticketId: string): Promise<Row | null> {
   const [row] = await selectRows()
-    .where(and(eq(comments.issueId, issueId), isNotNull(comments.pinnedAt), isNull(comments.deletedAt)))
+    .where(and(eq(comments.ticketId, ticketId), isNotNull(comments.pinnedAt), isNull(comments.deletedAt)))
     .limit(1);
   return row ?? null;
 }
 
-async function rootRows(issueId: string, state: ThreadState, cursor: Cursor | null, limit: number): Promise<Row[]> {
+async function rootRows(ticketId: string, state: ThreadState, cursor: Cursor | null, limit: number): Promise<Row[]> {
   return selectRows()
-    .where(and(eq(comments.issueId, issueId), isNull(comments.parentCommentId), inState(state), olderThan(cursor)))
+    .where(and(eq(comments.ticketId, ticketId), isNull(comments.parentCommentId), inState(state), olderThan(cursor)))
     .orderBy(desc(comments.createdAt), desc(comments.id))
     .limit(limit);
 }
 
-async function rootRow(issueId: string, rootId: string): Promise<Row | null> {
+async function rootRow(ticketId: string, rootId: string): Promise<Row | null> {
   const [row] = await selectRows()
-    .where(and(eq(comments.id, rootId), eq(comments.issueId, issueId), isNull(comments.parentCommentId)))
+    .where(and(eq(comments.id, rootId), eq(comments.ticketId, ticketId), isNull(comments.parentCommentId)))
     .limit(1);
   return row ?? null;
 }
 
-async function replyRow(issueId: string, rootId: string, replyId: string): Promise<Row | null> {
+async function replyRow(ticketId: string, rootId: string, replyId: string): Promise<Row | null> {
   const [row] = await selectRows()
-    .where(and(eq(comments.id, replyId), eq(comments.issueId, issueId), eq(comments.parentCommentId, rootId)))
+    .where(and(eq(comments.id, replyId), eq(comments.ticketId, ticketId), eq(comments.parentCommentId, rootId)))
     .limit(1);
   return row ?? null;
 }
@@ -220,7 +220,7 @@ export type ClosedCommentPage = {
 export type CommentPage = ClosedCommentPage & {
   /** The pinned summary thread, on the first page only; it is in neither list. */
   pinned: CommentNode | null;
-  /** Closed root threads on the whole issue, not just the loaded ones. */
+  /** Closed root threads on the whole ticket, not just the loaded ones. */
   closedCount: number;
 };
 
@@ -239,15 +239,15 @@ type PageOptions = { cursor?: string | null; limit?: number; commentId?: string 
 async function threadPage(
   ctx: Ctx,
   workspaceId: string,
-  issueId: string,
+  ticketId: string,
   state: ThreadState,
   opts: PageOptions,
 ): Promise<Omit<CommentPage, "closedCount">> {
   const limit = Math.min(Math.max(opts.limit ?? COMMENTS_PAGE_SIZE, 1), 100);
-  const fetched = await rootRows(issueId, state, decodeCursor(opts.cursor), limit + 1);
+  const fetched = await rootRows(ticketId, state, decodeCursor(opts.cursor), limit + 1);
   const hasMore = fetched.length > limit;
   const roots = fetched.slice(0, limit);
-  const pinned = state === "open" && !opts.cursor ? await pinnedRow(issueId) : null;
+  const pinned = state === "open" && !opts.cursor ? await pinnedRow(ticketId) : null;
 
   let focus: CommentFocus | null = null;
   let focusedReply: Row | null = null;
@@ -255,21 +255,21 @@ async function threadPage(
     const [target] = await db
       .select({ id: comments.id, parentCommentId: comments.parentCommentId })
       .from(comments)
-      .where(and(eq(comments.id, opts.commentId), eq(comments.issueId, issueId)))
+      .where(and(eq(comments.id, opts.commentId), eq(comments.ticketId, ticketId)))
       .limit(1);
     const rootId = target ? (target.parentCommentId ?? target.id) : null;
-    const root = rootId ? (roots.find((row) => row.id === rootId) ?? (await rootRow(issueId, rootId))) : null;
+    const root = rootId ? (roots.find((row) => row.id === rootId) ?? (await rootRow(ticketId, rootId))) : null;
     if (target && root?.pinnedAt) {
       if (state === "open") {
         focus = { rootId: root.id, commentId: target.id, pinned: true };
-        if (target.parentCommentId) focusedReply = await replyRow(issueId, root.id, target.id);
+        if (target.parentCommentId) focusedReply = await replyRow(ticketId, root.id, target.id);
       }
     } else if (target && root) {
       const closed = root.resolvedAt !== null;
       if (closed === (state === "closed")) {
         focus = { rootId: root.id, commentId: target.id, ...(closed ? { closed } : {}) };
         if (!roots.some((row) => row.id === root.id)) insertSorted(roots, root);
-        if (target.parentCommentId) focusedReply = await replyRow(issueId, root.id, target.id);
+        if (target.parentCommentId) focusedReply = await replyRow(ticketId, root.id, target.id);
       } else if (closed) {
         focus = { rootId: root.id, commentId: target.id, closed };
       }
@@ -314,30 +314,30 @@ async function threadPage(
   };
 }
 
-async function closedCount(issueId: string): Promise<number> {
+async function closedCount(ticketId: string): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(comments)
-    .where(and(eq(comments.issueId, issueId), isNull(comments.parentCommentId), inState("closed")));
+    .where(and(eq(comments.ticketId, ticketId), isNull(comments.parentCommentId), inState("closed")));
   return row?.count ?? 0;
 }
 
 /** The default discussion: the pinned thread, open threads, and how many are closed. */
-export async function listForIssuePage(ctx: Ctx, workspaceId: string, key: string, opts: PageOptions = {}): Promise<CommentPage> {
-  const issue = await issueByKey(ctx, workspaceId, key, "issue:view");
-  const [page, closed] = await Promise.all([threadPage(ctx, workspaceId, issue.id, "open", opts), closedCount(issue.id)]);
+export async function listForTicketPage(ctx: Ctx, workspaceId: string, key: string, opts: PageOptions = {}): Promise<CommentPage> {
+  const ticket = await ticketByKey(ctx, workspaceId, key, "ticket:view");
+  const [page, closed] = await Promise.all([threadPage(ctx, workspaceId, ticket.id, "open", opts), closedCount(ticket.id)]);
   return { ...page, closedCount: closed };
 }
 
 /** Closed threads, paged on their own cursor and read only when asked for. */
-export async function listClosedForIssuePage(
+export async function listClosedForTicketPage(
   ctx: Ctx,
   workspaceId: string,
   key: string,
   opts: PageOptions = {},
 ): Promise<ClosedCommentPage> {
-  const issue = await issueByKey(ctx, workspaceId, key, "issue:view");
-  const { pinned: _pinned, ...page } = await threadPage(ctx, workspaceId, issue.id, "closed", opts);
+  const ticket = await ticketByKey(ctx, workspaceId, key, "ticket:view");
+  const { pinned: _pinned, ...page } = await threadPage(ctx, workspaceId, ticket.id, "closed", opts);
   return page;
 }
 
@@ -349,16 +349,16 @@ export async function listRepliesPage(
   rootId: string,
   opts: { cursor?: string | null; limit?: number } = {},
 ): Promise<{ replies: CommentNode[]; nextCursor: string | null; hasMore: boolean }> {
-  const issue = await issueByKey(ctx, workspaceId, key, "issue:view");
+  const ticket = await ticketByKey(ctx, workspaceId, key, "ticket:view");
   const [root] = await db
     .select({ id: comments.id })
     .from(comments)
-    .where(and(eq(comments.id, rootId), eq(comments.issueId, issue.id), isNull(comments.parentCommentId)))
+    .where(and(eq(comments.id, rootId), eq(comments.ticketId, ticket.id), isNull(comments.parentCommentId)))
     .limit(1);
   if (!root) throw new NotFoundError("Comment not found");
   const limit = Math.min(Math.max(opts.limit ?? REPLIES_PAGE_SIZE, 1), 100);
   const fetched = await selectRows()
-    .where(and(eq(comments.issueId, issue.id), eq(comments.parentCommentId, rootId), olderThan(decodeCursor(opts.cursor))))
+    .where(and(eq(comments.ticketId, ticket.id), eq(comments.parentCommentId, rootId), olderThan(decodeCursor(opts.cursor))))
     .orderBy(desc(comments.createdAt), desc(comments.id))
     .limit(limit + 1);
   const hasMore = fetched.length > limit;
@@ -385,6 +385,6 @@ export async function listRepliesPage(
 }
 
 /** Back-compat wrapper: the first page of open, unpinned roots (newest-first). */
-export async function listForIssue(ctx: Ctx, workspaceId: string, key: string): Promise<CommentNode[]> {
-  return (await listForIssuePage(ctx, workspaceId, key)).roots;
+export async function listForTicket(ctx: Ctx, workspaceId: string, key: string): Promise<CommentNode[]> {
+  return (await listForTicketPage(ctx, workspaceId, key)).roots;
 }

@@ -1,12 +1,12 @@
 /** Shared client-side events for global shortcuts. */
 
 /** Destinations reachable with a `G` chord (B10a): press `G`, then the letter. */
-export type GoChord = "overview" | "board" | "issues" | "wiki" | "home" | "dashboard" | "epics" | "sprints" | "roadmap" | "notifications";
+export type GoChord = "overview" | "board" | "tickets" | "wiki" | "home" | "dashboard" | "epics" | "sprints" | "roadmap" | "notifications";
 
 const GO_CHORDS: Record<string, GoChord> = {
   o: "overview",
   b: "board",
-  i: "issues",
+  i: "tickets",
   w: "wiki",
   h: "home",
   d: "dashboard",
@@ -26,7 +26,7 @@ const EDIT_REQUEST_EVENT = "agile:edit-request";
 const OPEN_PALETTE_EVENT = "agile:open-palette";
 const OPEN_CREATE_EVENT = "agile:open-create";
 
-/** Ask the current page to enter edit mode (issue description, and similar). */
+/** Ask the current page to enter edit mode (ticket description, and similar). */
 /** The editor route for the current path, or null when the page has none. */
 export function editPathFor(pathname: string | null | undefined): string | null {
   const path = pathname ?? "";
@@ -55,7 +55,7 @@ export function onOpenPalette(handler: () => void): () => void {
   return () => window.removeEventListener(OPEN_PALETTE_EVENT, handler);
 }
 
-/** Open the global create-issue dialog (top-bar + Create button). */
+/** Open the global create-ticket dialog (top-bar + Create button). */
 export function openCreate(): void {
   window.dispatchEvent(new Event(OPEN_CREATE_EVENT));
 }

@@ -28,7 +28,7 @@ type FixturePage = {
 };
 type Fixtures = {
   project: { key: string };
-  issues: Array<{ key: string; id: string; fields: Record<string, unknown> }>;
+  tickets: Array<{ key: string; id: string; fields: Record<string, unknown> }>;
   sprints: Array<{ id: number; name: string; state: string; startDate?: string; endDate?: string; goal?: string }>;
   space: { key: string; name: string };
   pages: FixturePage[];
@@ -58,7 +58,7 @@ async function loadFixtures(fixturesDir: string): Promise<Fixtures> {
   const read = async (file: string) => JSON.parse(await readFile(path.join(fixturesDir, file), "utf8"));
   return {
     project: await read("jira/project.json"),
-    issues: await read("jira/issues.json"),
+    tickets: await read("jira/tickets.json"),
     sprints: await read("jira/sprints.json"),
     space: await read("confluence/space.json"),
     pages: await read("confluence/pages.json"),
@@ -69,11 +69,11 @@ export async function createMockAtlassianServer(options: MockOptions): Promise<S
   const fixtures = await loadFixtures(options.fixturesDir);
   const faults = [...(options.faults ?? [])];
   const pageSize = options.pageSize ?? 2;
-  const serveIssue = (issue: Fixtures["issues"][number]) => ({
-    ...issue,
+  const serveTicket = (ticket: Fixtures["tickets"][number]) => ({
+    ...ticket,
     fields: {
-      ...issue.fields,
-      attachment: ((issue.fields as { attachment?: { id: string }[] }).attachment ?? []).map((attachment) => ({
+      ...ticket.fields,
+      attachment: ((ticket.fields as { attachment?: { id: string }[] }).attachment ?? []).map((attachment) => ({
         ...attachment,
         content: `/rest/api/3/attachment/content/${attachment.id}`,
       })),
@@ -121,24 +121,24 @@ export async function createMockAtlassianServer(options: MockOptions): Promise<S
       if (parts[3] === "search" && parts[4] === "jql") {
         const startAt = Number(url.searchParams.get("startAt") ?? 0);
         const maxResults = Number(url.searchParams.get("maxResults") ?? 50);
-        const slice = fixtures.issues.slice(startAt, startAt + maxResults).map(serveIssue);
+        const slice = fixtures.tickets.slice(startAt, startAt + maxResults).map(serveTicket);
         return send(
           json(200, {
-            issues: slice,
+            tickets: slice,
             startAt,
             maxResults,
-            total: fixtures.issues.length,
-            ...(startAt + maxResults < fixtures.issues.length ? {} : { isLast: true }),
+            total: fixtures.tickets.length,
+            ...(startAt + maxResults < fixtures.tickets.length ? {} : { isLast: true }),
           }),
         );
       }
-      if (parts[3] === "issue" && parts[4]) {
-        const issue = fixtures.issues.find((item) => item.key === parts[4] || item.id === parts[4]);
-        return issue ? send(json(200, serveIssue(issue))) : send(json(404, errorBody("Issue does not exist")));
+      if (parts[3] === "ticket" && parts[4]) {
+        const ticket = fixtures.tickets.find((item) => item.key === parts[4] || item.id === parts[4]);
+        return ticket ? send(json(200, serveTicket(ticket))) : send(json(404, errorBody("Ticket does not exist")));
       }
       if (parts[3] === "attachment" && parts[4] === "content" && parts[5]) {
-        const attachment = fixtures.issues
-          .flatMap((issue) => (issue.fields as { attachment?: { id: string; filename: string }[] }).attachment ?? [])
+        const attachment = fixtures.tickets
+          .flatMap((ticket) => (ticket.fields as { attachment?: { id: string; filename: string }[] }).attachment ?? [])
           .find((item) => item.id === parts[5]);
         if (!attachment) return send(json(404, errorBody("Attachment does not exist")));
         const body = attachment.filename.endsWith(".png") ? TINY_PNG : Buffer.from(`attachment ${attachment.filename}\n`);
@@ -158,14 +158,16 @@ export async function createMockAtlassianServer(options: MockOptions): Promise<S
       if (parts[3] === "board" && parts[5] === "sprint") {
         return send(json(200, { values: fixtures.sprints, isLast: true }));
       }
-      if (parts[3] === "sprint" && parts[4] && parts[5] === "issue") {
+      if (parts[3] === "sprint" && parts[4] && parts[5] === "ticket") {
         const sprintId = Number(parts[4]);
         // Deterministic membership: first sprint gets the first half, the second the rest.
-        const half = Math.ceil(fixtures.issues.length / 2);
-        const keys = (sprintId === fixtures.sprints[0]?.id ? fixtures.issues.slice(0, half) : fixtures.issues.slice(half)).map((issue) => ({
-          key: issue.key,
-        }));
-        return send(json(200, { issues: keys }));
+        const half = Math.ceil(fixtures.tickets.length / 2);
+        const keys = (sprintId === fixtures.sprints[0]?.id ? fixtures.tickets.slice(0, half) : fixtures.tickets.slice(half)).map(
+          (ticket) => ({
+            key: ticket.key,
+          }),
+        );
+        return send(json(200, { tickets: keys }));
       }
       return send(json(404, errorBody(`Unknown Agile path ${url.pathname}`)));
     }

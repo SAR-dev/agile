@@ -36,7 +36,7 @@ export type ActionRow = {
   conditions?: ConditionRow[];
   then?: ActionRow[];
   else?: ActionRow[];
-  /** `for_each`: what to do on each issue. */
+  /** `for_each`: what to do on each ticket. */
   actions?: ActionRow[];
 };
 
@@ -290,7 +290,7 @@ export function conditionRowLeaves(conditions: ConditionRow[], actions: ActionRo
 
 /**
  * Only the parts that differ. Sending unchanged conditions would make a
- * schedule rule recompute its next run, which could create today's issue twice.
+ * schedule rule recompute its next run, which could create today's ticket twice.
  */
 export function changedRuleFields(original: RuleDraft, next: RuleDraft): Partial<RuleDraft> {
   const patch: Partial<RuleDraft> = {};

@@ -14,7 +14,7 @@ import { users } from "@/db/schema/identity";
 import { getCtx, loadCtxForUser } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
 import { importConfluence } from "./import-confluence";
-import { importJiraIssues, verifyJiraImport } from "./import-jira";
+import { importJiraTickets, verifyJiraImport } from "./import-jira";
 import type { JiraReadResult } from "./jira-model";
 import type { NormalizedPage, NormalizedSpace } from "./normalized";
 import { planSource } from "./plan";
@@ -229,14 +229,14 @@ export async function runImport(argv: string[]): Promise<number> {
   } else {
     const csvText = await csvInput(inputDir);
     if (!csvText) {
-      console.error(`No Jira CSV found at ${inputDir}. Export issues as CSV, pass a .csv file, or use --base-url.`);
+      console.error(`No Jira CSV found at ${inputDir}. Export tickets as CSV, pass a .csv file, or use --base-url.`);
       return 2;
     }
     sourceResult = readJiraCsv(csvText);
   }
-  console.log(`Read ${sourceResult.issues.length} issues (${sourceResult.warnings.length} warnings).`);
+  console.log(`Read ${sourceResult.tickets.length} tickets (${sourceResult.warnings.length} warnings).`);
 
-  const outcome = await importJiraIssues(
+  const outcome = await importJiraTickets(
     {
       ctx,
       workspace: { id: workspace.id, slug: workspace.slug, name: workspace.name },
@@ -264,9 +264,9 @@ export async function runImport(argv: string[]): Promise<number> {
   if (args.verify) {
     const manifest = await manifestAt(inputDir);
     const verified = await verifyJiraImport(workspace.id, sourceResult.projectKey);
-    console.log(`Verify: ${verified.issues} issues and ${verified.comments} comments in ${sourceResult.projectKey}.`);
-    if (manifest?.jira?.issues !== undefined && verified.issues < manifest.jira.issues) {
-      console.error(`Verify failed: expected at least ${manifest.jira.issues} issues.`);
+    console.log(`Verify: ${verified.tickets} tickets and ${verified.comments} comments in ${sourceResult.projectKey}.`);
+    if (manifest?.jira?.tickets !== undefined && verified.tickets < manifest.jira.tickets) {
+      console.error(`Verify failed: expected at least ${manifest.jira.tickets} tickets.`);
       return 1;
     }
   }

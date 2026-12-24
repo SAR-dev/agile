@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dryRunConditions, listAutomationRuns } from "@/lib/automations/runs";
 import { createRule } from "@/lib/automations/service";
 import { ForbiddenError } from "@/lib/errors";
-import { create } from "@/lib/issues/create";
 import type { Ctx } from "@/lib/permissions/can";
+import { create } from "@/lib/tickets/create";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -34,17 +34,17 @@ beforeEach(async () => {
 });
 
 describe("automation runs + dry run (A11b)", () => {
-  it("records successful and failed executions with the issue key", async () => {
+  it("records successful and failed executions with the ticket key", async () => {
     const s = await setup();
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Bugs are high priority",
-      trigger: "issue.created",
+      trigger: "ticket.created",
       conditions: [{ field: "type", op: "eq", value: "bug" }],
       actions: [{ type: "set_field", field: "priority", value: "highest" }],
     });
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Broken status",
-      trigger: "issue.created",
+      trigger: "ticket.created",
       conditions: [{ field: "type", op: "eq", value: "bug" }],
       actions: [{ type: "set_status", status: "nope-status" }],
     });
@@ -55,7 +55,7 @@ describe("automation runs + dry run (A11b)", () => {
     const runs = await listAutomationRuns(s.ownerCtx, s.workspace.id);
     expect(runs).toHaveLength(2);
     const byName = new Map(runs.map((run) => [run.ruleName, run]));
-    expect(byName.get("Bugs are high priority")).toMatchObject({ status: "succeeded", issueKey: bug.key, trigger: "issue.created" });
+    expect(byName.get("Bugs are high priority")).toMatchObject({ status: "succeeded", ticketKey: bug.key, trigger: "ticket.created" });
     expect(byName.get("Broken status")?.status).toBe("failed");
     const failedDetail = byName.get("Broken status")?.detail.actions as { ok: boolean }[] | undefined;
     expect(failedDetail?.[0]?.ok).toBe(false);
@@ -63,7 +63,7 @@ describe("automation runs + dry run (A11b)", () => {
     await expect(listAutomationRuns(s.memberCtx, s.workspace.id)).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("dry-runs conditions against current issues without executing", async () => {
+  it("dry-runs conditions against current tickets without executing", async () => {
     const s = await setup();
     await create(s.memberCtx, s.workspace.id, { projectKey: "ENG", title: "Buggy", type: "bug" });
     await create(s.memberCtx, s.workspace.id, { projectKey: "ENG", title: "Tasky", type: "task", dueDate: "2026-12-20" });

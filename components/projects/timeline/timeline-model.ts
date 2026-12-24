@@ -1,8 +1,8 @@
 import { DAY_MS, dayOffset, isoDayMs, msToIso, spanDates } from "@/components/projects/gantt/gantt-model";
 import type { StatusCategory } from "@/components/ui/lozenge";
 
-/** The issue fields the read-only project timeline needs. */
-export type TimelineIssueInput = {
+/** The ticket fields the read-only project timeline needs. */
+export type TimelineTicketInput = {
   id: string;
   key: string;
   title: string;
@@ -23,7 +23,7 @@ export type TimelineRow = {
   /** Day offsets from the anchor; `end >= start` even when the due date precedes the start date. */
   start: number;
   end: number;
-  /** Due date already passed while the issue is not done. */
+  /** Due date already passed while the ticket is not done. */
   overdue: boolean;
 };
 
@@ -40,22 +40,22 @@ const PAD_BEFORE_DAYS = 7;
 const PAD_AFTER_DAYS = 14;
 
 /**
- * Turns dated issues into timeline rows on a shared day axis. The axis always includes today,
+ * Turns dated tickets into timeline rows on a shared day axis. The axis always includes today,
  * so the today marker stays meaningful for projects that sit entirely in the past or future.
- * Issues with no usable date are skipped; a lone date is a one-day span, and a due date before
+ * Tickets with no usable date are skipped; a lone date is a one-day span, and a due date before
  * the start date is drawn as the span between the two.
  */
-export function buildIssueTimeline(issues: TimelineIssueInput[], todayIso: string): BuiltTimeline {
-  type Dated = { issue: TimelineIssueInput; startIso: string; endIso: string; startMs: number; endMs: number };
+export function buildTicketTimeline(tickets: TimelineTicketInput[], todayIso: string): BuiltTimeline {
+  type Dated = { ticket: TimelineTicketInput; startIso: string; endIso: string; startMs: number; endMs: number };
   const dated: Dated[] = [];
-  for (const issue of issues) {
-    const span = spanDates(issue.startDate, issue.dueDate);
+  for (const ticket of tickets) {
+    const span = spanDates(ticket.startDate, ticket.dueDate);
     const a = span ? isoDayMs(span.startIso) : null;
     const b = span ? isoDayMs(span.endIso) : null;
     if (!span || a === null || b === null) continue;
     const startMs = Math.min(a, b);
     const endMs = Math.max(a, b);
-    dated.push({ issue, startMs, endMs, startIso: msToIso(startMs), endIso: msToIso(endMs) });
+    dated.push({ ticket, startMs, endMs, startIso: msToIso(startMs), endIso: msToIso(endMs) });
   }
 
   const todayMs = isoDayMs(todayIso) ?? 0;
@@ -65,17 +65,17 @@ export function buildIssueTimeline(issues: TimelineIssueInput[], todayIso: strin
 
   const rows = dated
     .map(
-      ({ issue, startIso, endIso }): TimelineRow => ({
-        id: issue.id,
-        key: issue.key,
-        title: issue.title,
-        category: issue.category,
-        statusName: issue.statusName,
+      ({ ticket, startIso, endIso }): TimelineRow => ({
+        id: ticket.id,
+        key: ticket.key,
+        title: ticket.title,
+        category: ticket.category,
+        statusName: ticket.statusName,
         startIso,
         endIso,
         start: dayOffset(startIso, anchorMs),
         end: dayOffset(endIso, anchorMs),
-        overdue: Boolean(issue.dueDate && issue.dueDate < todayIso && issue.category !== "done"),
+        overdue: Boolean(ticket.dueDate && ticket.dueDate < todayIso && ticket.category !== "done"),
       }),
     )
     .sort((a, b) => a.start - b.start || a.end - b.end || a.key.localeCompare(b.key, "en", { numeric: true }));

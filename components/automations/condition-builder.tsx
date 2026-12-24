@@ -26,7 +26,7 @@ export type ConditionBuilderProps = {
   actionValueOptions?: Record<string, BuilderOption[]>;
   /** Fields `set_field` can write; values come from `valueOptions`. */
   setFieldOptions?: BuilderOption[];
-  /** Pickable values for the settings of actions that have several (`create_issue`, `notify`, …). */
+  /** Pickable values for the settings of actions that have several (`create_ticket`, `notify`, …). */
   paramOptions?: Record<string, BuilderOption[]>;
   /** What `for_each` can loop over. */
   targetOptions?: BuilderOption[];

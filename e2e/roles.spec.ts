@@ -29,11 +29,11 @@ test("an owner manages workspace settings and the wiki space", async ({ context,
   await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Documentation");
 });
 
-test("a member can work on issues but cannot change workspace settings", async ({ context, page, baseURL }) => {
+test("a member can work on tickets but cannot change workspace settings", async ({ context, page, baseURL }) => {
   const url = baseURL ?? "http://localhost:4000";
   await signInAs(context, url, "member@example.test");
 
-  await page.goto("/w/demo/issues/DEMO-1");
+  await page.goto("/w/demo/tickets/DEMO-1");
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("button", { name: /^Status:/ }).first()).toBeVisible();
   await page.getByLabel("Write a comment").fill(`member comment ${Date.now()}`);
@@ -56,7 +56,7 @@ test("a member with view-only space access can read but not edit a page", async 
   await expect(page.getByRole("link", { name: "Edit", exact: true })).toHaveCount(0);
 });
 
-test("a user denied space access cannot open its pages but can still use issues", async ({ context, page, baseURL }) => {
+test("a user denied space access cannot open its pages but can still use tickets", async ({ context, page, baseURL }) => {
   const url = baseURL ?? "http://localhost:4000";
   await setWikiAccess("viewer@example.test", "none");
   await signInAs(context, url, "viewer@example.test");
@@ -67,7 +67,7 @@ test("a user denied space access cannot open its pages but can still use issues"
   expect(denied?.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 
-  await page.goto("/w/demo/p/DEMO/issues");
+  await page.goto("/w/demo/p/DEMO/tickets");
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("table")).toBeVisible();
 });

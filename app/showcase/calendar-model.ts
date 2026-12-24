@@ -1,15 +1,15 @@
 import type { StatusCategory } from "@/components/ui/lozenge";
 import type { MonthCalendarDay, MonthCalendarEntry } from "@/components/ui/month-calendar";
 
-/** One issue placed on the calendar by its start/due dates (the P1 Gantt `start_date` foundation). */
-export type CalendarSpanIssue = {
+/** One ticket placed on the calendar by its start/due dates (the P1 Gantt `start_date` foundation). */
+export type CalendarSpanTicket = {
   id: string;
   label: string;
   projectKey?: string;
   number?: number;
   category: StatusCategory;
   statusName?: string;
-  kind?: "issue" | "meeting";
+  kind?: "ticket" | "meeting";
   startDate: string;
   /** Due date; omitted means a single-day entry on `startDate`. */
   endDate?: string;
@@ -27,24 +27,24 @@ export function nextISODate(iso: string): string {
  * `[from, to]` so a span crossing the month boundary only fills the visible days.
  * The first day carries the full chip; later days render as continuation bars.
  */
-export function expandCalendarDays(issues: readonly CalendarSpanIssue[], bounds: { from: string; to: string }): MonthCalendarDay[] {
+export function expandCalendarDays(tickets: readonly CalendarSpanTicket[], bounds: { from: string; to: string }): MonthCalendarDay[] {
   const byDate = new Map<string, MonthCalendarEntry[]>();
-  for (const issue of issues) {
-    const start = issue.startDate.localeCompare(bounds.from) > 0 ? issue.startDate : bounds.from;
-    const endUnclamped = issue.endDate ?? issue.startDate;
+  for (const ticket of tickets) {
+    const start = ticket.startDate.localeCompare(bounds.from) > 0 ? ticket.startDate : bounds.from;
+    const endUnclamped = ticket.endDate ?? ticket.startDate;
     const end = endUnclamped.localeCompare(bounds.to) < 0 ? endUnclamped : bounds.to;
     if (end < start) continue;
     for (let date = start; ; date = nextISODate(date)) {
       const entry: MonthCalendarEntry = {
-        id: issue.id,
-        label: issue.label,
-        projectKey: issue.projectKey,
-        number: issue.number,
-        category: issue.category,
-        statusName: issue.statusName,
-        startDate: issue.startDate,
-        endDate: issue.endDate,
-        kind: issue.kind ?? "issue",
+        id: ticket.id,
+        label: ticket.label,
+        projectKey: ticket.projectKey,
+        number: ticket.number,
+        category: ticket.category,
+        statusName: ticket.statusName,
+        startDate: ticket.startDate,
+        endDate: ticket.endDate,
+        kind: ticket.kind ?? "ticket",
       };
       const list = byDate.get(date);
       if (list) list.push(entry);

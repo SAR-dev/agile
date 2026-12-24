@@ -1,15 +1,15 @@
 import { sql } from "drizzle-orm";
 import { type AnyPgColumn, check, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity";
-import { issues } from "./issues";
+import { tickets } from "./tickets";
 
 export const comments = pgTable(
   "comments",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    issueId: uuid("issue_id")
+    ticketId: uuid("ticket_id")
       .notNull()
-      .references(() => issues.id, { onDelete: "cascade" }),
+      .references(() => tickets.id, { onDelete: "cascade" }),
     authorId: uuid("author_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
@@ -19,7 +19,7 @@ export const comments = pgTable(
     /** Set while a root thread is closed; replies never carry it. */
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
     resolvedBy: uuid("resolved_by").references(() => users.id, { onDelete: "set null" }),
-    /** Set while a root thread is pinned as the issue's summary (at most one per issue). */
+    /** Set while a root thread is pinned as the ticket's summary (at most one per ticket). */
     pinnedAt: timestamp("pinned_at", { withTimezone: true }),
     pinnedBy: uuid("pinned_by").references(() => users.id, { onDelete: "set null" }),
     editedAt: timestamp("edited_at", { withTimezone: true }),
@@ -28,17 +28,17 @@ export const comments = pgTable(
   },
   (t) => [
     // Root pages are keyset-paged newest-first and include tombstones, so the
-    // index must NOT exclude soft-deleted rows (`comments_issue_created_idx`
+    // index must NOT exclude soft-deleted rows (`comments_ticket_created_idx`
     // was partial on deleted_at and could never serve these reads).
-    index("comments_root_page_idx").on(t.issueId, t.createdAt.desc(), t.id.desc()).where(sql`${t.parentCommentId} is null`),
+    index("comments_root_page_idx").on(t.ticketId, t.createdAt.desc(), t.id.desc()).where(sql`${t.parentCommentId} is null`),
     // Bounded latest-reply previews, reply pages and reply counts all walk
     // one parent's replies in (created_at, id) DESC order.
     index("comments_parent_page_idx").on(t.parentCommentId, t.createdAt.desc(), t.id.desc()),
     // The closed-thread list and its count.
     index("comments_closed_root_idx")
-      .on(t.issueId, t.createdAt.desc(), t.id.desc())
+      .on(t.ticketId, t.createdAt.desc(), t.id.desc())
       .where(sql`${t.resolvedAt} is not null and ${t.parentCommentId} is null`),
-    uniqueIndex("comments_one_pin_idx").on(t.issueId).where(sql`${t.pinnedAt} is not null and ${t.deletedAt} is null`),
+    uniqueIndex("comments_one_pin_idx").on(t.ticketId).where(sql`${t.pinnedAt} is not null and ${t.deletedAt} is null`),
     check("comments_resolved_root_check", sql`${t.resolvedAt} is null or ${t.parentCommentId} is null`),
     check("comments_pinned_root_check", sql`${t.pinnedAt} is null or ${t.parentCommentId} is null`),
   ],

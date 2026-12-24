@@ -11,7 +11,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { SourceSearchHit } from "@/lib/my-day/search";
 
 /**
- * The "add to my day" box: searches issues, pages and comments the viewer can
+ * The "add to my day" box: searches tickets, pages and comments the viewer can
  * open, and adds a hit to the day (optionally already hidden from others).
  */
 export function MyDayAdd({

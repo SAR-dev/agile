@@ -12,7 +12,7 @@ Welcome! This guide is for anyone using Agile day to day. You don't need a techn
 - [Finding your way around](#finding-your-way-around)
 - [Managing members (owners)](#managing-members-owners)
 - [System administration](#system-administration)
-- [Working with issues](#working-with-issues)
+- [Working with tickets](#working-with-tickets)
 - [AI help (optional)](#ai-help-optional)
 - [Language](#language)
 - [Theme](#theme)
@@ -35,7 +35,7 @@ Agile uses three roles. What you can see and do depends on your role.
 
 | Role | What it means | What they can usually do |
 | --- | --- | --- |
-| **Member** | Someone invited to a workspace. | View projects in the workspace, create and edit issues, comment, run sprints, and use the wiki (based on each space's access). |
+| **Member** | Someone invited to a workspace. | View projects in the workspace, create and edit tickets, comment, run sprints, and use the wiki (based on each space's access). |
 | **Owner** | A member with extra workspace rights. | Everything a member can do, plus manage members, invites, storage, and workspace settings, and create wiki spaces and set access. |
 | **System admin** | The person who runs the whole installation. | Use **System admin** to manage users, workspaces, health, audit logs, announcements, and instance settings (image/video processing, virus scanning, reaction emojis). This role does **not** give access to workspace content — system admins hold no workspace membership at all, so use a member account to open a workspace. |
 
@@ -53,7 +53,7 @@ Restricted project roles:
 | Project role | What they can do |
 | --- | --- |
 | **Lead** | Administer the project (settings, members, fields, releases/components). |
-| **Member** | Work on issues as usual. |
+| **Member** | Work on tickets as usual. |
 | **Viewer** | Look around, but can't change anything. |
 
 Workspace owners are always project leads. Project leads manage the list in **Project settings → Project members**. If you're not listed on a restricted project, it won't appear for you.
@@ -139,7 +139,7 @@ The rail highlights where you are. The second sidebar changes based on the area 
 - **Home** shows views like Assigned to me, Watching, Mentions and replies, Active sprints, Recent, Starred, Activity, and Saved views.
 - **Reports** groups reports by Flow, Team, and Plan.
 - **Notifications** has filters (All, Unread, Mentions, Snoozed, Archived) and keeps the selected filter in the URL.
-- **Inside a project**, the sidebar includes Overview, Work (Board, Backlog, Issues, Triage), Plan (Epics, Sprints, Roadmap, Releases, Calendar), Team (Meetings, Docs), Insights (Reports, Baselines), and Project settings.
+- **Inside a project**, the sidebar includes Overview, Work (Board, Backlog, Tickets, Triage), Plan (Epics, Sprints, Roadmap, Releases, Calendar), Team (Meetings, Docs), Insights (Reports, Baselines), and Project settings.
 - **Docs** appears only when a wiki space is linked to the project.
 - **Triage** appears only when enabled for the project.
 
@@ -153,37 +153,37 @@ The top bar gives you breadcrumbs, search (`⌘K` / `Ctrl+K`), **+ Create**, not
 
 | Shortcut | Action |
 | --- | --- |
-| `C` | Create an issue |
+| `C` | Create an ticket |
 | `/` or `⌘K` / `Ctrl+K` | Search |
 | `G` then `O` | Overview |
 | `G` then `B` | Board |
-| `G` then `I` | Issues |
+| `G` then `I` | Tickets |
 | `G` then `W` | Wiki |
 | `G` then `H` | Home |
 | `G` then `E` | Epics |
 | `G` then `S` | Sprints |
 | `G` then `R` | Roadmap |
 | `G` then `N` | Notifications |
-| `E` | Edit issue description (on an issue) |
-| `M` | Write a comment (on an issue) |
+| `E` | Edit ticket description (on an ticket) |
+| `M` | Write a comment (on an ticket) |
 | `?` | Show shortcuts |
 | `Esc` | Close a dialog or panel |
 
 Shortcuts are ignored while you're typing in a field. In the wiki editor, `/` opens the block menu instead of search.
 
-## Working with issues
+## Working with tickets
 
-Issues are the heart of Agile — tasks, bugs, stories, and more.
+Tickets are the heart of Agile — tasks, bugs, stories, and more.
 
-### Create an issue
+### Create an ticket
 
-You can create an issue from the top bar, a project page, the board's **+ Create** button, or by pressing `C`.
+You can create an ticket from the top bar, a project page, the board's **+ Create** button, or by pressing `C`.
 
-The create form asks for the basics (project, type, summary, description, assignee, priority, sprint, due date) and any required custom fields. You can fill in the rest on the issue page.
+The create form asks for the basics (project, type, summary, description, assignee, priority, sprint, due date) and any required custom fields. You can fill in the rest on the ticket page.
 
 **Tips:**
 - Press `Enter` in the summary (or `Ctrl/Cmd+Enter` anywhere) to create.
-- **Quick create** (under the issue list) is great for fast entry: type a title and press `Enter`. Use **More options** to open the full form with the title prefilled.
+- **Quick create** (under the ticket list) is great for fast entry: type a title and press `Enter`. Use **More options** to open the full form with the title prefilled.
 
 ### Descriptions
 
@@ -193,13 +193,13 @@ Descriptions use rich text: headings, lists, task lists, quotes, code, tables, l
 - Draft edits are kept locally until you press **Save**.
 - If someone else changed the description first, Agile warns you instead of overwriting their work.
 
-### Issue fields
+### Ticket fields
 
-On the right side of an issue you can edit fields like status, assignee, priority, type, sprint, release, component, estimate, labels, due date, parent, watchers, and any project custom fields. Most inline changes save right away.
+On the right side of an ticket you can edit fields like status, assignee, priority, type, sprint, release, component, estimate, labels, due date, parent, watchers, and any project custom fields. Most inline changes save right away.
 
 ### Attachments
 
-- Drop files anywhere on the issue page, or use the **Attachments** section.
+- Drop files anywhere on the ticket page, or use the **Attachments** section.
 - Uploads show progress and can be retried or cancelled if something goes wrong.
 - Image attachments show a preview.
 
@@ -230,15 +230,15 @@ Comments support:
 
 ### Links, watchers, and subtasks
 
-- **Links** connect related work (blocks / is blocked by / relates to / duplicates). Blocked issues show a badge.
+- **Links** connect related work (blocks / is blocked by / relates to / duplicates). Blocked tickets show a badge.
 - **Watchers** get notified about changes. Use the eye button to watch/unwatch, or manage watchers from the watcher list.
 - **Subtasks** inherit their parent's sprint unless you choose another.
 
-Deleting an issue is a soft delete (it's removed from normal views, but history is kept).
+Deleting an ticket is a soft delete (it's removed from normal views, but history is kept).
 
 ### Quick view (side panel)
 
-Clicking an issue card or row opens it in a side panel so you can keep your place. The URL updates, so Back/Forward works and the link is shareable. Use `Ctrl/Cmd+click` (or middle-click) to open the full issue page in a new tab.
+Clicking an ticket card or row opens it in a side panel so you can keep your place. The URL updates, so Back/Forward works and the link is shareable. Use `Ctrl/Cmd+click` (or middle-click) to open the full ticket page in a new tab.
 
 ## AI help (optional)
 
@@ -256,13 +256,13 @@ Then use **Save changes**, **Test connection**, and turn **Enabled** on.
 
 Saved keys are masked. Leave the key field empty to keep the current key, or remove it explicitly.
 
-### For members: draft an issue description
+### For members: draft an ticket description
 
-On an issue, open the description editor (pencil button, double-click the description, or press `E`) and choose the **AI draft** (sparkle) button.
+On an ticket, open the description editor (pencil button, double-click the description, or press `E`) and choose the **AI draft** (sparkle) button.
 
 You can add an optional instruction like “focus on steps to reproduce”, then generate a draft. You can **Insert below**, **Replace description**, or **Discard**. Nothing is saved until you click **Save**.
 
-**Privacy note:** When you use AI features, the relevant issue/page content is sent to the workspace's configured AI server.
+**Privacy note:** When you use AI features, the relevant ticket/page content is sent to the workspace's configured AI server.
 
 ## Language
 
@@ -271,7 +271,7 @@ Agile supports **English** and **Japanese**.
 - **Signed in:** go to **Account → Profile** and choose your language.
 - **Signed out:** use the language links on the sign-in page.
 
-The interface, dates, emails, and supported messages follow your language. Content people write (issues, comments, pages, labels, names) is never auto-translated.
+The interface, dates, emails, and supported messages follow your language. Content people write (tickets, comments, pages, labels, names) is never auto-translated.
 
 ## Boards, backlog, and sprints
 
@@ -284,18 +284,18 @@ The board shows the active sprint in status columns (for example To do, In progr
 - If some moves can't be saved (permissions, workflow rules, blockers, stale data), Agile keeps them marked with a reason.
 - Filters help you focus (assignee, label, type, epic, blocked, and more).
 
-### Issues list
+### Tickets list
 
-The issues list is great for scanning and bulk work.
+The tickets list is great for scanning and bulk work.
 
 - Sort and group (status, assignee, epic, release, component).
 - Show/hide columns.
 - Save and reuse views (including shared views, if enabled).
-- Use bulk actions to update several issues at once.
+- Use bulk actions to update several tickets at once.
 
 ### Backlog and sprints
 
-- **Backlog**: prioritize work and move issues into/out of sprints.
+- **Backlog**: prioritize work and move tickets into/out of sprints.
 - **Sprints**: create, start, and complete sprints (one active sprint per project).
 - When completing a sprint, you can move unfinished work to the backlog or another sprint.
 - Sprint reports include progress, burndown, scope changes, and velocity/cumulative flow charts.
@@ -305,7 +305,7 @@ The issues list is great for scanning and bulk work.
 Workspaces can adapt Agile to their process (without code changes).
 
 - **Statuses** (**Settings → Statuses**, owners): rename, recolor, reorder, add, or archive statuses. Each status belongs to a category (To do / In progress / Done).
-- **Issue types** (**Settings → Issue types**, owners): configure type names/colors and parent rules (for example subtasks must have a parent).
+- **Ticket types** (**Settings → Ticket types**, owners): configure type names/colors and parent rules (for example subtasks must have a parent).
 - **Custom fields** (**Project settings → Custom fields**, project leads): add text, number, select, user, date, or checkbox fields. Required fields are enforced in forms.
 
 ## Releases, components, roadmap, and reports
@@ -317,20 +317,20 @@ Project leads can manage:
 - **Releases** (planned → active → released, or archived) with dates
 - **Components** (product areas, optionally with a lead)
 
-You can assign both to issues and use them in filters/grouping.
+You can assign both to tickets and use them in filters/grouping.
 
 ### Roadmap
 
 The roadmap is a timeline view for planning.
 
-- See epics/issues/subtasks in a tree with progress counts.
+- See epics/tickets/subtasks in a tree with progress counts.
 - Zoom by weeks/months/quarters and jump to today.
 - Drag bars or edges to reschedule (with dependency-aware shifts when needed).
 - Create or link work directly from the timeline.
 
 ### Calendar
 
-The calendar shows dated issues on a month view (with filters). Click an item to open the issue. (Date editing is done from the roadmap/issue fields.)
+The calendar shows dated tickets on a month view (with filters). Click an item to open the ticket. (Date editing is done from the roadmap/ticket fields.)
 
 ### Meetings
 
@@ -338,7 +338,7 @@ Meetings help teams track agendas, outcomes, and action items.
 
 - Meetings can include time, duration, location/video link, type, and attendees.
 - A meeting can create/link an agenda wiki page.
-- Action items can be assigned, dated, reordered, and converted into issues.
+- Action items can be assigned, dated, reordered, and converted into tickets.
 - The meetings calendar supports month/week views and respects your saved time zone.
 
 ### Reports and home/project overview
@@ -359,14 +359,14 @@ Workspace owners can connect Agile to other tools in **Settings**.
 
 ### Webhooks
 
-- Send signed webhook events (issue, comment, sprint, page, meeting events) to your endpoint.
+- Send signed webhook events (ticket, comment, sprint, page, meeting events) to your endpoint.
 - Deliveries are signed (HMAC-SHA256), retried with backoff, and visible in delivery history.
 
 ### Automations
 
 Automations let you build no-code rules: **trigger + conditions + actions**.
 
-Examples of actions include setting fields/status, assigning, commenting, creating issues, linking issues, notifying in app, sending chat messages, and calling webhooks.
+Examples of actions include setting fields/status, assigning, commenting, creating tickets, linking tickets, notifying in app, sending chat messages, and calling webhooks.
 
 Rules run with the selected actor's permissions and are designed to be safe (automation changes don't trigger more automation loops).
 
@@ -390,13 +390,13 @@ The wiki is your team's shared knowledge base.
 
 - `[[` page links (kept up to date when titles change)
 - Table of contents and child-pages macros
-- Live issue chips (`#` / issue picker)
+- Live ticket chips (`#` / ticket picker)
 - Diagrams (Mermaid/PlantUML/Draw.io depending on setup)
 - Page labels, stars, print view, and page-level restrictions
 
 ### Page comments
 
-Comments under a page work like [issue comments](#comments): you can close and reopen threads, and pin one as the page's summary. Two things differ:
+Comments under a page work like [ticket comments](#comments): you can close and reopen threads, and pin one as the page's summary. Two things differ:
 
 - You can close and reopen your own threads. Closing other people's threads and pinning are for space admins.
 - A page has no activity list. The "Closed by" and "Pinned by" lines show who did it.
@@ -409,7 +409,7 @@ Each workspace has a **private to-do list** just for you (open it from the rail)
 
 - Add items quickly from the top input.
 - Mark items done/undone, edit, or delete.
-- Add issues/pages/comments to your to-do list from their menus.
+- Add tickets/pages/comments to your to-do list from their menus.
 - To-do items created from app objects include a link back to the source (when you still have access).
 
 ## My day and the team view
@@ -420,7 +420,7 @@ Open **My day** from the left rail. The first time, a notice explains who can se
 
 **My day** helps you plan a single day.
 
-- Add issues, wiki pages, or comments (and see invited meetings).
+- Add tickets, wiki pages, or comments (and see invited meetings).
 - Start/end timers to track time (timers keep running on the server).
 - Add notes, review sessions, and carry unfinished items forward.
 - View a daily report and export CSV.
@@ -451,7 +451,7 @@ Open the menu on your avatar and choose **Feedback** to report a bug or suggest 
 ### Search
 
 - Use the search page or `⌘K` / `Ctrl+K` command palette.
-- Typing a full issue key like `ENG-42` jumps directly to the issue.
+- Typing a full ticket key like `ENG-42` jumps directly to the ticket.
 - Search supports plain text and JQL-lite filters (for example `assignee:me status:done type:bug`).
 
 ### Tips

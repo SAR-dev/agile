@@ -64,6 +64,6 @@ CI and releases: `.github/workflows/ci.yml` (one workflow: checks, then the rele
 ## Working loop
 
 Plan the change in a few lines and wait for approval for anything large, then build in small tasks,
-one commit each (conventional commits: `feat(issues): ...`). After each task run biome, tsc and tests,
+one commit each (conventional commits: `feat(tickets): ...`). After each task run biome, tsc and tests,
 then review your own diff against the golden rules (workspace scope, `can()`, validation, tests).
 When you make the same mistake twice, propose an update to the matching skill.

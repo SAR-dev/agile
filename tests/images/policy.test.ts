@@ -5,7 +5,7 @@ import { contextImagePolicySchema, DEFAULT_IMAGE_POLICY, imageProcessingSettings
 describe("image policy schema", () => {
   it("defaults every context to off with today's thumbnail settings", () => {
     const settings = imageProcessingSettingsSchema.parse({});
-    for (const context of ["issue", "comment", "wiki", "project_icon"] as const) {
+    for (const context of ["ticket", "comment", "wiki", "project_icon"] as const) {
       expect(settings.contexts[context].runAt).toBe("off");
       expect(settings.contexts[context].preset).toBe("off");
       expect(settings.contexts[context].thumbnailWidth).toBe(640);
@@ -51,7 +51,7 @@ const ALL_25MB = {
 
 describe("upload limits", () => {
   it("defaults per context preserve today's behavior", () => {
-    expect(resolveUploadLimits("issue")).toEqual({ ...ALL_25MB, maxFiles: 25 });
+    expect(resolveUploadLimits("ticket")).toEqual({ ...ALL_25MB, maxFiles: 25 });
     expect(resolveUploadLimits("comment")).toEqual({ ...ALL_25MB, maxFiles: 10 });
     expect(resolveUploadLimits("wiki")).toEqual({ ...ALL_25MB, maxFiles: 25 });
     expect(resolveUploadLimits("project_icon")).toEqual({
@@ -64,20 +64,20 @@ describe("upload limits", () => {
   });
 
   it("stored values win, and maxFiles 0 means unlimited", () => {
-    expect(resolveUploadLimits("issue", { maxFileSizeBytes: 2048, maxFiles: 3 })).toEqual({
+    expect(resolveUploadLimits("ticket", { maxFileSizeBytes: 2048, maxFiles: 3 })).toEqual({
       maxFileSizeBytes: 2048,
       maxFiles: 3,
       maxImageBytes: 2048,
       maxVideoBytes: 2048,
       maxAudioBytes: 2048,
     });
-    expect(resolveUploadLimits("issue", { maxFiles: 0 })).toEqual({ ...ALL_25MB, maxFiles: 0 });
-    expect(resolveUploadLimits("issue", { maxFileSizeBytes: 0 })).toEqual({ ...ALL_25MB, maxFiles: 25 });
-    expect(resolveUploadLimits("issue", null)).toEqual({ ...ALL_25MB, maxFiles: 25 });
+    expect(resolveUploadLimits("ticket", { maxFiles: 0 })).toEqual({ ...ALL_25MB, maxFiles: 0 });
+    expect(resolveUploadLimits("ticket", { maxFileSizeBytes: 0 })).toEqual({ ...ALL_25MB, maxFiles: 25 });
+    expect(resolveUploadLimits("ticket", null)).toEqual({ ...ALL_25MB, maxFiles: 25 });
   });
 
   it("per-kind limits override the general limit only where stored", () => {
-    const limits = resolveUploadLimits("issue", { maxFileSizeBytes: 10 * 1024 * 1024, maxVideoBytes: 500 * 1024 * 1024 });
+    const limits = resolveUploadLimits("ticket", { maxFileSizeBytes: 10 * 1024 * 1024, maxVideoBytes: 500 * 1024 * 1024 });
     expect(limits.maxFileSizeBytes).toBe(10 * 1024 * 1024);
     expect(limits.maxVideoBytes).toBe(500 * 1024 * 1024);
     expect(limits.maxImageBytes).toBe(10 * 1024 * 1024);
@@ -85,7 +85,11 @@ describe("upload limits", () => {
   });
 
   it("picks the limit by the file's kind", () => {
-    const limits = resolveUploadLimits("issue", { maxImageBytes: 1024 * 1024, maxVideoBytes: 2048 * 1024, maxAudioBytes: 3 * 1024 * 1024 });
+    const limits = resolveUploadLimits("ticket", {
+      maxImageBytes: 1024 * 1024,
+      maxVideoBytes: 2048 * 1024,
+      maxAudioBytes: 3 * 1024 * 1024,
+    });
     expect(maxBytesForMimeType(limits, "image/png")).toBe(1024 * 1024);
     expect(maxBytesForMimeType(limits, "video/mp4")).toBe(2048 * 1024);
     expect(maxBytesForMimeType(limits, "audio/webm")).toBe(3 * 1024 * 1024);

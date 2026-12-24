@@ -14,8 +14,8 @@ export type ForEachTarget = (typeof FOR_EACH_TARGETS)[number];
 export const MAX_RULE_ITEMS = 20;
 /** A block inside a block is allowed, a third level is not. */
 export const MAX_BLOCK_DEPTH = 2;
-/** Related issues one run may visit, over all its `for_each` blocks. */
-export const MAX_FOR_EACH_ISSUES = 100;
+/** Related tickets one run may visit, over all its `for_each` blocks. */
+export const MAX_FOR_EACH_TICKETS = 100;
 
 type ActionNode = { type: string; [key: string]: unknown };
 

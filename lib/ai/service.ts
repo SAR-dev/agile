@@ -3,7 +3,7 @@ import { logger } from "@/lib/logger";
 import { chatCompletion } from "./client";
 import { DRAFT_MAX_TOKENS } from "./constants";
 import { getInternalSettings } from "./settings-service";
-import { buildIssueDraftPrompt, buildPageSummaryPrompt, type IssueDraftInput, type PageSummaryInput } from "./tasks";
+import { buildPageSummaryPrompt, buildTicketDraftPrompt, type PageSummaryInput, type TicketDraftInput } from "./tasks";
 
 function hostOf(baseUrl: string): string | null {
   try {
@@ -54,9 +54,9 @@ async function complete(workspaceId: string, prompt: { system: string; user: str
   }
 }
 
-/** Drafts an issue description. */
-export async function draftIssueDescription(workspaceId: string, input: IssueDraftInput): Promise<{ text: string }> {
-  const { system, user } = buildIssueDraftPrompt(input);
+/** Drafts an ticket description. */
+export async function draftTicketDescription(workspaceId: string, input: TicketDraftInput): Promise<{ text: string }> {
+  const { system, user } = buildTicketDraftPrompt(input);
   return complete(workspaceId, { system, user }, DRAFT_MAX_TOKENS[input.outputLocale]);
 }
 

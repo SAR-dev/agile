@@ -106,7 +106,7 @@ export const PROJECT_SECTIONS: readonly FrameSection[] = [
   "overview",
   "board",
   "backlog",
-  "issues",
+  "tickets",
   "triage",
   "epics",
   "sprints",
@@ -117,7 +117,7 @@ export const PROJECT_SECTIONS: readonly FrameSection[] = [
   "calendar",
   "baselines",
   "project-settings",
-  "issue",
+  "ticket",
 ];
 
 export function isProjectSection(section: FrameSection): boolean {

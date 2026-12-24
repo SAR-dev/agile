@@ -2,8 +2,8 @@
 
 import { CalendarClock } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
+import { TicketKey, TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 import { useStory } from "./motion";
 
@@ -22,7 +22,7 @@ export function MyDayGraphic() {
       </div>
       <div className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5">
         <TypeDot type="story" />
-        <IssueKey projectKey="DEMO" number={3} />
+        <TicketKey projectKey="DEMO" number={3} />
         <span className="min-w-0 flex-1 truncate text-xs">{t("sample.handbook")}</span>
         <span
           className={cn(
@@ -35,7 +35,7 @@ export function MyDayGraphic() {
       </div>
       <div className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5">
         <TypeDot type="task" />
-        <IssueKey projectKey="DEMO" number={12} />
+        <TicketKey projectKey="DEMO" number={12} />
         <span className="min-w-0 flex-1 truncate text-xs">{t("sample.setupGuide")}</span>
         <span className="rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
           {t("my-day.demo.start")}

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { POST as createIssue } from "@/app/api/v1/workspaces/[ws]/projects/[key]/issues/route";
+import { POST as createTicket } from "@/app/api/v1/workspaces/[ws]/projects/[key]/tickets/route";
 import { POST as createProject, GET as listProjects } from "@/app/api/v1/workspaces/[ws]/projects/route";
 import { getApiCtx } from "@/lib/api/auth";
 import { createToken, listTokens, revokeToken, verifyToken } from "@/lib/api/tokens";
@@ -100,14 +100,14 @@ describe("token contexts enforce scopes inside can()", () => {
     expect(readCtx).not.toBeNull();
     if (!readCtx) throw new Error("expected ctx");
     expect(readCtx.memberships.size).toBe(1);
-    expect(can(readCtx, "issue:view", { workspaceId: s.workspace.id })).toBe(true);
-    expect(can(readCtx, "issue:create", { workspaceId: s.workspace.id })).toBe(false);
-    expect(can(readCtx, "issue:view", { workspaceId: s.otherWorkspace.id })).toBe(false);
+    expect(can(readCtx, "ticket:view", { workspaceId: s.workspace.id })).toBe(true);
+    expect(can(readCtx, "ticket:create", { workspaceId: s.workspace.id })).toBe(false);
+    expect(can(readCtx, "ticket:view", { workspaceId: s.otherWorkspace.id })).toBe(false);
 
     const writeCtx = await getApiCtx(bearer(write.plainToken));
     if (!writeCtx) throw new Error("expected ctx");
-    expect(can(writeCtx, "issue:create", { workspaceId: s.workspace.id })).toBe(true);
-    expect(can(writeCtx, "issue:view", { workspaceId: s.workspace.id })).toBe(true);
+    expect(can(writeCtx, "ticket:create", { workspaceId: s.workspace.id })).toBe(true);
+    expect(can(writeCtx, "ticket:view", { workspaceId: s.workspace.id })).toBe(true);
   });
 
   it("rejects missing and unknown bearer tokens", async () => {
@@ -141,7 +141,7 @@ describe("v1 route handlers", () => {
     const read = await createToken(s.ownerCtx, s.workspace.id, { name: "reader", scopes: ["read"] });
     const write = await createToken(s.ownerCtx, s.workspace.id, { name: "writer", scopes: ["write"] });
     const post = (plain: string) =>
-      createIssue(
+      createTicket(
         new Request("http://localhost/api/v1/x", {
           method: "POST",
           headers: { authorization: `Bearer ${plain}`, "content-type": "application/json" },

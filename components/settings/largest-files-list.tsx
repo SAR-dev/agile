@@ -33,7 +33,7 @@ const SAMPLE_FILES: readonly LargestFile[] = [
   {
     id: "f3",
     name: "q3-financials.xlsx",
-    location: "Issue ENG-204",
+    location: "Ticket ENG-204",
     owner: "Rafi Sayed",
     changed: "2 weeks ago",
     size: "12.6 MB",
@@ -42,7 +42,7 @@ const SAMPLE_FILES: readonly LargestFile[] = [
   {
     id: "f4",
     name: "customer-call.mp3",
-    location: "Issue ENG-188",
+    location: "Ticket ENG-188",
     owner: "Kenji Tanaka",
     changed: "3 weeks ago",
     size: "9.4 MB",

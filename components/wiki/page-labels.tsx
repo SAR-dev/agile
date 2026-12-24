@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { addPageLabelAction, removePageLabelAction } from "@/app/actions/wiki-pages";
-import { LabelsPicker } from "@/components/issues/pickers/labels-picker";
+import { LabelsPicker } from "@/components/tickets/pickers/labels-picker";
 import { lozengeVariants } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 import { labelProblem, MAX_LABEL_LENGTH, MAX_PAGE_LABELS, normalizeLabel } from "@/lib/wiki/label-format";

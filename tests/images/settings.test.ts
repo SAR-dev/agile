@@ -51,7 +51,7 @@ describe("image processing settings service", () => {
     const wiki = contextImagePolicySchema.parse({ runAt: "server", preset: "balanced" });
     const saved = await setImageSettings(ctx, imageProcessingSettingsSchema.parse({ contexts: { wiki } }));
     expect(saved.contexts.wiki.runAt).toBe("server");
-    expect(saved.contexts.issue.runAt).toBe("off");
+    expect(saved.contexts.ticket.runAt).toBe("off");
 
     const policy = await getImagePolicy("wiki");
     expect(policy.format).toBe("webp");
@@ -69,9 +69,9 @@ describe("image processing settings service", () => {
   it("validates stored values and falls back to defaults when invalid", async () => {
     const admin = await createUser();
     const ctx = ctxFor(admin.id, "admin");
-    await db.insert(instanceSettings).values({ key: "image_processing", value: { contexts: { issue: { quality: 999 } } } });
+    await db.insert(instanceSettings).values({ key: "image_processing", value: { contexts: { ticket: { quality: 999 } } } });
     invalidateImagePolicyCache();
     const settings = await getImageSettings(ctx);
-    expect(settings.contexts.issue.runAt).toBe("off");
+    expect(settings.contexts.ticket.runAt).toBe("off");
   });
 });

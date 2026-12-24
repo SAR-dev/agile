@@ -24,7 +24,7 @@ function format(value: string, formatter: Intl.DateTimeFormat): string {
   return Number.isFinite(timestamp) ? formatter.format(timestamp) : "";
 }
 
-function parseIssueKey(value: string): { projectKey: string; number: number } | null {
+function parseTicketKey(value: string): { projectKey: string; number: number } | null {
   const match = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(value.trim().toUpperCase());
   return match ? { projectKey: match[1], number: Number(match[2]) } : null;
 }
@@ -52,7 +52,7 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
   const items = notifications.map((notification) => {
     const createdAt = toIso(notification.createdAt);
     const snoozedUntil = toIso(notification.snoozedUntil);
-    const issueKey = asText(notification.issueKey);
+    const ticketKey = asText(notification.ticketKey);
     return {
       id: notification.id,
       actor: {
@@ -62,9 +62,9 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
       },
       type: asText(notification.type),
       kind: asText(notification.kind),
-      issueKey,
-      parsed: parseIssueKey(issueKey),
-      issueTitle: asText(notification.issueTitle),
+      ticketKey,
+      parsed: parseTicketKey(ticketKey),
+      ticketTitle: asText(notification.ticketTitle),
       pageTitle: asText(notification.pageTitle),
       excerpt: asText(notification.excerpt),
       createdAt,

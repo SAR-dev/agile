@@ -19,13 +19,13 @@ describe("demo fixtures", () => {
 
   it("differs when the seed or size changes", () => {
     expect(JSON.stringify(buildModel("small", 42))).not.toBe(JSON.stringify(buildModel("small", 43)));
-    expect(String(renderFixtures(buildModel("small", 42))["manifest.json"])).toContain('"issues": 25');
+    expect(String(renderFixtures(buildModel("small", 42))["manifest.json"])).toContain('"tickets": 25');
   });
 
   it("keeps the manifest counts consistent with the generated sources", () => {
     const model = buildModel("small", 42);
     const manifest = JSON.parse(String(renderFixtures(model)["manifest.json"] ?? "{}"));
-    expect(manifest.jira.issues).toBe(model.jira.issues.length);
+    expect(manifest.jira.tickets).toBe(model.jira.tickets.length);
     expect(manifest.confluence.pages).toBe(model.confluence.pages.length);
     expect(manifest.confluence.comments).toBe(model.confluence.pages.reduce((sum, page) => sum + page.comments.length, 0));
   });

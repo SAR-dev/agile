@@ -6,14 +6,14 @@ import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { AudioRecordButton } from "@/components/issues/audio-recorder";
+import { AudioRecordButton } from "@/components/tickets/audio-recorder";
 import { attachmentDownloadUrl, attachmentIdFromDownloadUrl, forceDownloadUrl } from "@/lib/attachments/urls";
 import { type AudioAttrs, AudioNodeBase } from "./audio-node-base";
 import { ToolButton } from "./tool-button";
 
 // @vidstack/react reads window.requestAnimationFrame while evaluating; the block only
 // renders inside the browser-created editor, so keep it out of the server bundle.
-const AudioBlock = dynamic(() => import("@/components/issues/audio-block").then((mod) => mod.AudioBlock), { ssr: false });
+const AudioBlock = dynamic(() => import("@/components/tickets/audio-block").then((mod) => mod.AudioBlock), { ssr: false });
 
 export type { AudioAttrs };
 
@@ -30,7 +30,7 @@ export function insertAudioBlock(editor: Editor, attachmentId: string): void {
 /**
  * Uploads each file through the surface's upload callback and inserts an audio
  * block for it. A null result means the surface keeps the file as a plain
- * attachment (a new issue that does not exist yet), so nothing is inserted.
+ * attachment (a new ticket that does not exist yet), so nothing is inserted.
  */
 export async function uploadAndInsertAudio(
   editor: Editor,

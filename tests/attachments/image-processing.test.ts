@@ -7,8 +7,8 @@ import { instanceSettings } from "@/db/schema/settings";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { contextImagePolicySchema, IMAGE_PROCESSING_KEY, invalidateImagePolicyCache } from "@/lib/images/policy";
 import { ensureBucket } from "@/lib/storage/s3";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
@@ -52,8 +52,8 @@ async function setup() {
   const workspace = await createWorkspace({ ownerId: owner.id });
   await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-  const issue = await createIssue({ projectId: project.id, reporterId: owner.id });
-  return { owner, member, workspaceId: workspace.id, issueId: issue.id };
+  const ticket = await createTicket({ projectId: project.id, reporterId: owner.id });
+  return { owner, member, workspaceId: workspace.id, ticketId: ticket.id };
 }
 
 async function login(user: { id: string }) {
@@ -61,7 +61,7 @@ async function login(user: { id: string }) {
   state.jar.set(SESSION_COOKIE, token);
 }
 
-async function setPolicy(context: "issue" | "comment" | "wiki" | "project_icon", policy: Record<string, unknown>) {
+async function setPolicy(context: "ticket" | "comment" | "wiki" | "project_icon", policy: Record<string, unknown>) {
   const parsed = contextImagePolicySchema.parse(policy);
   await db
     .insert(instanceSettings)
@@ -73,14 +73,14 @@ async function setPolicy(context: "issue" | "comment" | "wiki" | "project_icon",
 /** Request, PUT real bytes to the presigned URL, then confirm. */
 async function uploadAndConfirm(
   user: { id: string },
-  issueId: string,
+  ticketId: string,
   filename: string,
   bytes: Buffer,
   mimeType: string,
   context?: string,
 ) {
   await login(user);
-  const requested = await requestUploadAction({ issueId, filename, sizeBytes: bytes.length, mimeType, context });
+  const requested = await requestUploadAction({ ticketId, filename, sizeBytes: bytes.length, mimeType, context });
   if (!requested.ok) throw new Error(`request failed: ${JSON.stringify(requested)}`);
   const put = await fetch(requested.data.uploadUrl, {
     method: "PUT",
@@ -110,17 +110,17 @@ describe("confirmUpload image processing", () => {
   it("stores the original unchanged while the policy is off", async () => {
     const s = await setup();
     const bytes = await pngPhoto(48, 48);
-    const view = await uploadAndConfirm(s.owner, s.issueId, "shot.png", bytes, "image/png", "issue");
+    const view = await uploadAndConfirm(s.owner, s.ticketId, "shot.png", bytes, "image/png", "ticket");
     expect(view.mimeType).toBe("image/png");
     expect(view.sizeBytes).toBe(bytes.length);
     const [row] = await db.select().from(attachments);
-    expect(row?.uploadContext).toBe("issue");
+    expect(row?.uploadContext).toBe("ticket");
     expect(row?.originalSizeBytes).toBe(bytes.length);
   });
 
-  it("applies the issue policy at confirm: smaller WebP, original size recorded, quota on final size", async () => {
+  it("applies the ticket policy at confirm: smaller WebP, original size recorded, quota on final size", async () => {
     const s = await setup();
-    await setPolicy("issue", {
+    await setPolicy("ticket", {
       runAt: "server",
       preset: "custom",
       format: "webp",
@@ -130,7 +130,7 @@ describe("confirmUpload image processing", () => {
       pngMode: "convert",
     });
     const bytes = await pngPhoto(240, 240);
-    const view = await uploadAndConfirm(s.owner, s.issueId, "big.png", bytes, "image/png", "issue");
+    const view = await uploadAndConfirm(s.owner, s.ticketId, "big.png", bytes, "image/png", "ticket");
     expect(view.mimeType).toBe("image/webp");
     expect(view.name).toBe("big.webp");
     expect(view.sizeBytes).toBeLessThan(bytes.length);
@@ -139,11 +139,11 @@ describe("confirmUpload image processing", () => {
     expect(row?.sizeBytes).toBe(view.sizeBytes);
   });
 
-  it("applies the comment policy separately from the issue policy", async () => {
+  it("applies the comment policy separately from the ticket policy", async () => {
     const s = await setup();
     await setPolicy("comment", { runAt: "server", preset: "balanced" });
     const bytes = await pngPhoto(800, 400);
-    const view = await uploadAndConfirm(s.member, s.issueId, "paste.png", bytes, "image/png", "comment");
+    const view = await uploadAndConfirm(s.member, s.ticketId, "paste.png", bytes, "image/png", "comment");
     // Balanced preserves PNG but caps the long edge at 1920 (no-op here), so
     // the stored context is the assertion that matters plus a sane size.
     const [row] = await db.select().from(attachments);
@@ -156,7 +156,7 @@ describe("confirmUpload image processing", () => {
     const s = await setup();
     await login(s.owner);
     const result = await requestUploadAction({
-      issueId: s.issueId,
+      ticketId: s.ticketId,
       filename: "a.png",
       sizeBytes: 10,
       mimeType: "image/png",
@@ -169,8 +169,8 @@ describe("confirmUpload image processing", () => {
 
   it("never processes GIF uploads", async () => {
     const s = await setup();
-    await setPolicy("issue", { runAt: "server", preset: "aggressive" });
-    const view = await uploadAndConfirm(s.owner, s.issueId, "anim.gif", GIF_1x1, "image/gif", "issue");
+    await setPolicy("ticket", { runAt: "server", preset: "aggressive" });
+    const view = await uploadAndConfirm(s.owner, s.ticketId, "anim.gif", GIF_1x1, "image/gif", "ticket");
     expect(view.mimeType).toBe("image/gif");
     expect(view.sizeBytes).toBe(GIF_1x1.length);
   });

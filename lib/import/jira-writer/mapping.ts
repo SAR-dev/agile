@@ -1,11 +1,11 @@
 import { htmlToTiptap } from "@/lib/import/convert/html-to-tiptap";
 import { wikiMarkupToHtml } from "@/lib/import/convert/wiki-markup";
 
-type IssueStatus = "todo" | "in_progress" | "done";
-type IssuePriority = "highest" | "high" | "medium" | "low" | "lowest";
-type IssueType = "epic" | "story" | "task" | "bug" | "subtask";
+type TicketStatus = "todo" | "in_progress" | "done";
+type TicketPriority = "highest" | "high" | "medium" | "low" | "lowest";
+type TicketType = "epic" | "story" | "task" | "bug" | "subtask";
 
-export const STATUS: Record<string, IssueStatus> = {
+export const STATUS: Record<string, TicketStatus> = {
   "to do": "todo",
   open: "todo",
   backlog: "todo",
@@ -15,7 +15,7 @@ export const STATUS: Record<string, IssueStatus> = {
   closed: "done",
   resolved: "done",
 };
-export const PRIORITY: Record<string, IssuePriority> = {
+export const PRIORITY: Record<string, TicketPriority> = {
   highest: "highest",
   blocker: "highest",
   critical: "highest",
@@ -28,7 +28,7 @@ export const PRIORITY: Record<string, IssuePriority> = {
   lowest: "lowest",
   trivial: "lowest",
 };
-export const TYPE: Record<string, IssueType> = {
+export const TYPE: Record<string, TicketType> = {
   epic: "epic",
   story: "story",
   bug: "bug",

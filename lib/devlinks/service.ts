@@ -1,19 +1,19 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issueDevLinks as DL } from "@/db/schema/api";
-import { issues as I, issueEvents } from "@/db/schema/issues";
+import { ticketDevLinks as DL } from "@/db/schema/api";
 import { projects as P } from "@/db/schema/projects";
+import { tickets as I, ticketEvents } from "@/db/schema/tickets";
 import { one } from "@/lib/db/one";
-import { issueByKey } from "@/lib/issues/lookup";
 import type { Ctx } from "@/lib/permissions/can";
+import { ticketByKey } from "@/lib/tickets/lookup";
 import { now } from "@/lib/time";
-import { parseIssueKey } from "@/lib/utils";
+import { parseTicketKey } from "@/lib/utils";
 
 /**
- * External dev links on issues (G1): the storage + upsert core inbound
- * webhooks (G2) and auto-linking (G3) write through, and the issue
+ * External dev links on tickets (G1): the storage + upsert core inbound
+ * webhooks (G2) and auto-linking (G3) write through, and the ticket
  * Development panel reads. Upserts are idempotent per
- * (provider, external, issue); timeline events fire only on first sight or
+ * (provider, external, ticket); timeline events fire only on first sight or
  * a real state/title change, so re-deliveries stay silent.
  */
 export const DEV_LINK_KINDS = ["branch", "pr", "mr", "commit", "deployment"] as const;
@@ -29,7 +29,7 @@ export type DevLinkView = {
   url: string | null;
   state: DevLinkState;
   detail: Record<string, unknown> | null;
-  issueKey: string;
+  ticketKey: string;
   lastSeenAt: string;
   createdAt: string;
 };
@@ -39,7 +39,7 @@ export type UpsertDevLinkInput = {
   provider: string;
   kind: DevLinkKind;
   externalId: string;
-  issueKey: string;
+  ticketKey: string;
   /** Optional on updates: omit (or blank) to keep the existing title. */
   title?: string;
   url?: string | null;
@@ -52,7 +52,7 @@ export type UpsertDevLinkInput = {
 
 type DevLinkRow = typeof DL.$inferSelect;
 
-function toView(row: DevLinkRow, issueKey: string): DevLinkView {
+function toView(row: DevLinkRow, ticketKey: string): DevLinkView {
   return {
     id: row.id,
     provider: row.provider,
@@ -61,21 +61,21 @@ function toView(row: DevLinkRow, issueKey: string): DevLinkView {
     url: row.url,
     state: (DEV_LINK_STATES as readonly string[]).includes(row.state) ? (row.state as DevLinkState) : "unknown",
     detail: row.detail ?? null,
-    issueKey,
+    ticketKey,
     lastSeenAt: row.lastSeenAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
   };
 }
 
 /**
- * Creates or updates one dev link for an issue key in this workspace.
+ * Creates or updates one dev link for an ticket key in this workspace.
  * Returns null when the key does not resolve inside the workspace (callers
  * count and log; delivery must never fail on unknown keys).
  */
 export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: DevLinkView; created: boolean; changed: boolean } | null> {
-  const parsed = parseIssueKey(input.issueKey);
+  const parsed = parseTicketKey(input.ticketKey);
   if (!parsed) return null;
-  const issue = await one(
+  const ticket = await one(
     db
       .select({ id: I.id })
       .from(I)
@@ -83,7 +83,7 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
       .where(and(eq(P.workspaceId, input.workspaceId), eq(P.key, parsed.projectKey), eq(I.number, parsed.number), isNull(I.deletedAt)))
       .limit(1),
   );
-  if (!issue) return null;
+  if (!ticket) return null;
 
   const stamp = now();
   const state: DevLinkState = input.state ?? "unknown";
@@ -95,7 +95,7 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
       const [row] = await tx
         .select()
         .from(DL)
-        .where(and(eq(DL.provider, input.provider), eq(DL.externalId, input.externalId), eq(DL.issueId, issue.id)))
+        .where(and(eq(DL.provider, input.provider), eq(DL.externalId, input.externalId), eq(DL.ticketId, ticket.id)))
         .for("update")
         .limit(1);
       return row;
@@ -109,7 +109,7 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
         .insert(DL)
         .values({
           workspaceId: input.workspaceId,
-          issueId: issue.id,
+          ticketId: ticket.id,
           provider: input.provider,
           kind: input.kind,
           externalId: input.externalId,
@@ -120,12 +120,12 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
           createdBy: input.actorId ?? null,
           lastSeenAt: stamp,
         })
-        .onConflictDoNothing({ target: [DL.provider, DL.externalId, DL.issueId] })
+        .onConflictDoNothing({ target: [DL.provider, DL.externalId, DL.ticketId] })
         .returning();
       if (created) {
         if (input.actorId) {
-          await tx.insert(issueEvents).values({
-            issueId: issue.id,
+          await tx.insert(ticketEvents).values({
+            ticketId: ticket.id,
             actorId: input.actorId,
             type: "dev_link_added",
             payload: {
@@ -138,7 +138,7 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
             },
           });
         }
-        return { link: toView(created, input.issueKey), created: true, changed: true };
+        return { link: toView(created, input.ticketKey), created: true, changed: true };
       }
       existing = await findExisting();
       if (!existing) return null;
@@ -165,8 +165,8 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
       .returning();
     if (!updated) return null;
     if (changed && input.actorId) {
-      await tx.insert(issueEvents).values({
-        issueId: issue.id,
+      await tx.insert(ticketEvents).values({
+        ticketId: ticket.id,
         actorId: input.actorId,
         type: "dev_link_updated",
         payload: {
@@ -180,13 +180,13 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
         },
       });
     }
-    return { link: toView(updated, input.issueKey), created: false, changed };
+    return { link: toView(updated, input.ticketKey), created: false, changed };
   });
 }
 
-/** Dev links for one issue, most recently seen first (callers need issue:view). */
+/** Dev links for one ticket, most recently seen first (callers need ticket:view). */
 export async function listDevLinks(ctx: Ctx, workspaceId: string, key: string): Promise<DevLinkView[]> {
-  const { issue } = await issueByKey(ctx, workspaceId, key, "issue:view");
-  const rows = await db.select().from(DL).where(eq(DL.issueId, issue.id)).orderBy(desc(DL.lastSeenAt), desc(DL.createdAt));
+  const { ticket } = await ticketByKey(ctx, workspaceId, key, "ticket:view");
+  const rows = await db.select().from(DL).where(eq(DL.ticketId, ticket.id)).orderBy(desc(DL.lastSeenAt), desc(DL.createdAt));
   return rows.map((row) => toView(row, key));
 }

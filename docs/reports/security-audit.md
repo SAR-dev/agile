@@ -13,7 +13,7 @@ No application code was changed for this audit.
 | S1 | **Critical** | A workspace owner can sign in as another tenant's user | Reproduced |
 | S2 | Medium | Removing the last listed person opens a restricted project to everyone | Reproduced |
 | S3 | Medium | Old access comes back when a removed member is re-invited | Reproduced (project role) |
-| S4 | Medium | Any project member can archive others' issues through triage decline | Reproduced |
+| S4 | Medium | Any project member can archive others' tickets through triage decline | Reproduced |
 | S5 | Medium | With the default `TRUST_PROXY=0`, all clients share one sign-in rate limit | Code reading |
 | S6 | Low | Some checks skip the project | Code reading |
 | S7 | Low | Titles stay visible after access is removed | Code reading |
@@ -56,9 +56,9 @@ A project is restricted only while it has `project_members` rows. `setProjectMem
 
 ### S4. Triage decline bypasses the delete rule (Medium)
 
-`issue:delete` is limited to the owner, a project lead or the reporter. `declineTriage` (`lib/issues/triage.ts`) sets `deletedAt` after checking only `issue:edit`. A plain member archived an owner's issue this way. It applies to issues waiting in triage.
+`ticket:delete` is limited to the owner, a project lead or the reporter. `declineTriage` (`lib/tickets/triage.ts`) sets `deletedAt` after checking only `ticket:edit`. A plain member archived an owner's ticket this way. It applies to tickets waiting in triage.
 
-**Fix:** either require `issue:delete` to decline, or decide that any member may triage and document it (see P6).
+**Fix:** either require `ticket:delete` to decline, or decide that any member may triage and document it (see P6).
 
 ### S5. Shared rate-limit bucket (Medium)
 
@@ -70,15 +70,15 @@ A project is restricted only while it has `project_members` rows. `setProjectMem
 
 `assertCan` applies viewer and restricted-project rules only when given `projectId`.
 
-- `assistIssueDescriptionAction` (`app/actions/ai.ts`): a project viewer can use AI drafting.
+- `assistTicketDescriptionAction` (`app/actions/ai.ts`): a project viewer can use AI drafting.
 - `linkToComment` (`lib/attachments/link.ts`) and attachment removal (`lib/attachments/download.ts`): a person removed from a restricted project can still act on their own comment or file.
-- `listBlocksBetween` (`lib/issues/reschedule.ts`): does not filter restricted projects (ids only).
+- `listBlocksBetween` (`lib/tickets/reschedule.ts`): does not filter restricted projects (ids only).
 
-**Fix:** pass `projectId`. Consider making it required for `issue:*`, `comment:*` and `attachment:*` at type level.
+**Fix:** pass `projectId`. Consider making it required for `ticket:*`, `comment:*` and `attachment:*` at type level.
 
 ### S7. Titles after access is removed (Low)
 
-The notification list and emails join the **current** issue or page title without an access check (`lib/notifications/service.ts`, `email-details.ts`). Someone removed from a project can see later renames in old notifications.
+The notification list and emails join the **current** ticket or page title without an access check (`lib/notifications/service.ts`, `email-details.ts`). Someone removed from a project can see later renames in old notifications.
 
 **Fix:** filter by current access when reading, or show the key only.
 
@@ -86,7 +86,7 @@ The notification list and emails join the **current** issue or page title withou
 
 `pnpm audit --prod`: 11 advisories (9 moderate, 2 low).
 
-| Package | Issue | Fixed in |
+| Package | Ticket | Fixed in |
 |---------|-------|----------|
 | mermaid (9 advisories) | HTML and CSS injection, prototype pollution, denial of service | >= 11.16.1 |
 | katex (through excalidraw's mermaid) | prototype pollution | >= 0.18.2 |
@@ -105,7 +105,7 @@ These are product decisions, not holes. Each has a suggested change.
 | P3 | Viewers cannot comment | Reviewers and stakeholders usually need to give feedback | Allow viewers to comment, or add a "commenter" role |
 | P4 | Only `owner` and `member` at workspace level; inviting, creating projects and spaces are owner-only | Teams must hand out full ownership, which also grants member removal and workspace settings | Add an `admin` role, or workspace settings for who may invite and create |
 | P5 | Any member can start and complete sprints and manage labels | Easy to close a sprint by mistake, while other project settings are strict | Limit start and complete to leads, as an option per project |
-| P6 | Only reporter, lead or owner can archive an issue | Duplicates and stale issues pile up when the reporter is away; triage already allows it (S4) | Let project members archive, since it is reversible; keep the audit event |
+| P6 | Only reporter, lead or owner can archive an ticket | Duplicates and stale tickets pile up when the reporter is away; triage already allows it (S4) | Let project members archive, since it is reversible; keep the audit event |
 | P7 | Removing someone from one workspace signs them out everywhere | Disrupts their work in other workspaces | Keep sessions: membership is already re-checked per request |
 | P8 | My Day team view shows titles resolved with the item owner's access | Members can read titles from restricted projects and pages | Mask titles the viewer cannot open |
 | P9 | Meetings are visible and editable by all members, even when tagged to a restricted project | Sensitive meeting notes are not protected by the project restriction | Add a "private meeting" option, or warn when tagging |
@@ -143,10 +143,10 @@ Every finding was re-checked against the current tree with exact code locations,
 
 - **S1 (Critical) — confirmed and broader.** `lib/workspaces/invites.ts:21-24,68,74,108,141` creates and returns raw tokens in `SentInvite` (`lib/workspaces/types.ts:24`); `app/actions/invites.ts:43,58` returns them to the browser (the comment at `:40` is wrong); `app/api/auth/invite/route.ts:11-26` + `lib/auth/invites.ts:63-74,133-137` sign the token holder in as the existing user. Additional nuances: owner-role invites are allowed (`lib/workspaces/schemas.ts:6,47-51`); `app/api/auth/invite/route.ts:23` and `lib/auth/http.ts:52-59` echo `mfaPending` and distinct error messages, letting an attacker profile a victim (2FA, active/deactivated, admin, membership); `resendInvite` (`lib/workspaces/invites.ts:97-113`) ignores `expiresAt`/`revokedAt` and clears `revokedAt`, bypassing the 20/day limit; `sendInvite()` (`app/actions/invites.ts:20-30`) ignores `sendInviteEmail`'s boolean, so once the token is withheld a mail failure silently leaves an unusable invite. All other secret lifecycles (setup tokens, login codes, magic links, TOTP/recovery, API and feed tokens, sessions, OIDC state/nonce, job secrets) were mapped and show **no other leak to action/API responses**; `lib/logger.ts:6-36` and `cli.js:13` redact secret paths.
 - **S2 — confirmed, two more paths.** `lib/projects/members.ts:168-174` skips the last-lead guard when no rows remain, and `lib/permissions/can.ts:214-223` treats zero `project_members` rows as unrestricted. Also reachable via user-deletion cascade (`db/schema/projects.ts:302-304`) and `applyRolePreset("open")` (`lib/projects/presets.ts:32,41-53`).
-- **S3 — confirmed, wider residual set.** `removeMember`/`leaveWorkspace` (`lib/workspaces/service.ts:243-266`) delete only `memberships`, leaving `project_members`, `space_members`, `page_permissions`, `issueWatchers`, `pageWatchers`, `spaceWatchers`, `stars`, `api_tokens`, `integrationEndpoints.createdBy`, `webhookSubscriptions.createdBy`, `automationRules.actorId`, and `issues.assignee_id`; re-inviting restores old grants and tokens.
-- **S4 — confirmed, two paths.** `declineTriage` (`lib/issues/triage.ts:53-62`) and `mergeTriageDuplicate` (`:64-82`) both check only `issue:edit` before setting `deletedAt`.
-- **S6 — confirmed with nuances.** `assistIssueDescriptionAction` (`app/actions/ai.ts:102-104`) does check `issue:view` with `projectId` via `getByKey`, so non-listed users get 404; the real bypass is listed **project viewers** passing `issue:edit` without `projectId` (`lib/permissions/can.ts:239-257`). `linkToComment` (`lib/attachments/link.ts:27,63`) and removal (`lib/attachments/download.ts:68,112-116`) concern the caller's own comment/upload but can delete S3 bytes after removal from a restricted project; `listBlocksBetween` (`lib/issues/reschedule.ts:40-57`) leaks only issue UUID pairs.
-- **S7 — partially inaccurate / stale.** In-app **issue** notifications are already filtered for restricted projects (`lib/notifications/service.ts:76-81,156-160,177-181`), and digest/catch-up emails re-check via `filterViewableByUser` (`lib/notifications/digest.ts:129`, `lib/notifications/bus.ts:325`). The live leak is **wiki page notifications** (no space/page ACL filter in `lib/notifications/service.ts:74-136`, exposing `pages.title` at `:114,125` and `payload.excerpt` at `:54`), immediate email (`bus.ts:251-257`) on revocation races, rows with no `issueId`/`pageId` (`bus.ts:143-145`), and `listMyDrafts` (`lib/wiki/read-model.ts:256-282`).
+- **S3 — confirmed, wider residual set.** `removeMember`/`leaveWorkspace` (`lib/workspaces/service.ts:243-266`) delete only `memberships`, leaving `project_members`, `space_members`, `page_permissions`, `ticketWatchers`, `pageWatchers`, `spaceWatchers`, `stars`, `api_tokens`, `integrationEndpoints.createdBy`, `webhookSubscriptions.createdBy`, `automationRules.actorId`, and `tickets.assignee_id`; re-inviting restores old grants and tokens.
+- **S4 — confirmed, two paths.** `declineTriage` (`lib/tickets/triage.ts:53-62`) and `mergeTriageDuplicate` (`:64-82`) both check only `ticket:edit` before setting `deletedAt`.
+- **S6 — confirmed with nuances.** `assistTicketDescriptionAction` (`app/actions/ai.ts:102-104`) does check `ticket:view` with `projectId` via `getByKey`, so non-listed users get 404; the real bypass is listed **project viewers** passing `ticket:edit` without `projectId` (`lib/permissions/can.ts:239-257`). `linkToComment` (`lib/attachments/link.ts:27,63`) and removal (`lib/attachments/download.ts:68,112-116`) concern the caller's own comment/upload but can delete S3 bytes after removal from a restricted project; `listBlocksBetween` (`lib/tickets/reschedule.ts:40-57`) leaks only ticket UUID pairs.
+- **S7 — partially inaccurate / stale.** In-app **ticket** notifications are already filtered for restricted projects (`lib/notifications/service.ts:76-81,156-160,177-181`), and digest/catch-up emails re-check via `filterViewableByUser` (`lib/notifications/digest.ts:129`, `lib/notifications/bus.ts:325`). The live leak is **wiki page notifications** (no space/page ACL filter in `lib/notifications/service.ts:74-136`, exposing `pages.title` at `:114,125` and `payload.excerpt` at `:54`), immediate email (`bus.ts:251-257`) on revocation races, rows with no `ticketId`/`pageId` (`bus.ts:143-145`), and `listMyDrafts` (`lib/wiki/read-model.ts:256-282`).
 - **P1 — confirmed (functional bug).** `app/actions/projects.ts:147,159` omit `projectId`, so listed project leads pass `getScoped` but always fail the second `assertCan` (`lib/permissions/can.ts:260`); no privilege escalation.
 
 ### Additional auth and session findings
@@ -165,8 +165,8 @@ Every finding was re-checked against the current tree with exact code locations,
 
 | # | Severity | Finding & evidence |
 |---|---|---|
-| N1 | Medium | Restricted-project issue titles leak through meeting action items: `lib/meetings/read.ts:120-141,169-178` selects `I.title`/`I.number`/`IP.key` with no project check; meetings are visible to all workspace members (`lib/meetings/access.ts:23-33`). |
-| N2 | Medium | Restricted issue title oracle: `linkIssueToPageAction` (`app/actions/wiki-pages.ts:259-267` → `lib/wiki/pages.ts:450-456,476-478`) selects `issues.title` by key without `assertCan(ctx, "issue:view", ...)`, then publishes a chip. |
+| N1 | Medium | Restricted-project ticket titles leak through meeting action items: `lib/meetings/read.ts:120-141,169-178` selects `I.title`/`I.number`/`IP.key` with no project check; meetings are visible to all workspace members (`lib/meetings/access.ts:23-33`). |
+| N2 | Medium | Restricted ticket title oracle: `linkTicketToPageAction` (`app/actions/wiki-pages.ts:259-267` → `lib/wiki/pages.ts:450-456,476-478`) selects `tickets.title` by key without `assertCan(ctx, "ticket:view", ...)`, then publishes a chip. |
 | N3 | Medium-Low | `recentProjectDocs` (`lib/projects/docs.ts:82-108`) selects page titles without page-level ACL (`inheritSpaceAccess`, `page_permissions`), unlike `recentPages` (`lib/wiki/read-model.ts:204-253`). |
 | N4 | Low | `lib/wiki/paths.ts:9-35` loads ancestor titles with no workspace/ACL check, surfaced in search breadcrumbs (`lib/search/service.ts:417,457`). |
 | N5 | Low | `lib/wiki/spaces.ts:33-71` and `app/w/[ws]/wiki/[space]/settings/page.tsx` expose `space.members` and all archived page titles to any space viewer. |

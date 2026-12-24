@@ -309,7 +309,7 @@ export async function todayFor(ctx: Ctx): Promise<string> {
   return todayIn(await timeZoneFor(ctx));
 }
 
-/** The caller's running session on a source, if any: what the Start/End entry of an issue or page reads. */
+/** The caller's running session on a source, if any: what the Start/End entry of an ticket or page reads. */
 export async function runningForSource(
   ctx: Ctx,
   workspaceId: string,

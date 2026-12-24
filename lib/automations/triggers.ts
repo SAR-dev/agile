@@ -1,15 +1,15 @@
-import type { IssueDetail } from "@/lib/issues/types";
 import { logger } from "@/lib/logger";
+import type { TicketDetail } from "@/lib/tickets/types";
 import { emitWebhookEvent } from "@/lib/webhooks/emit";
 
 /**
  * Post-commit emission points shared by services (roadmap Phase 8): one call
  * fires the webhook event and evaluates matching automation rules. The
  * engine is imported lazily to avoid a module cycle (it writes through the
- * same issue/comment services that fire triggers).
+ * same ticket/comment services that fire triggers).
  */
 
-function issuePayload(detail: IssueDetail): Record<string, unknown> {
+function ticketPayload(detail: TicketDetail): Record<string, unknown> {
   return {
     key: detail.key,
     projectKey: detail.projectKey,
@@ -31,7 +31,7 @@ function issuePayload(detail: IssueDetail): Record<string, unknown> {
 
 type RuleEvent = { actorId?: string; changedFields?: string[]; commentAuthor?: string; commentText?: string };
 
-async function runRules(trigger: string, workspaceId: string, detail: IssueDetail, event?: RuleEvent): Promise<boolean> {
+async function runRules(trigger: string, workspaceId: string, detail: TicketDetail, event?: RuleEvent): Promise<boolean> {
   try {
     const { runAutomations } = await import("./engine");
     return await runAutomations(trigger, workspaceId, detail, event);
@@ -41,51 +41,51 @@ async function runRules(trigger: string, workspaceId: string, detail: IssueDetai
   }
 }
 
-/** Returns true when automation actions changed the issue (callers refetch then). */
-export async function fireIssueCreated(workspaceId: string, detail: IssueDetail, actorId: string): Promise<boolean> {
-  await emitWebhookEvent(workspaceId, "issue.created", issuePayload(detail));
-  return runRules("issue.created", workspaceId, detail, { actorId });
+/** Returns true when automation actions changed the ticket (callers refetch then). */
+export async function fireTicketCreated(workspaceId: string, detail: TicketDetail, actorId: string): Promise<boolean> {
+  await emitWebhookEvent(workspaceId, "ticket.created", ticketPayload(detail));
+  return runRules("ticket.created", workspaceId, detail, { actorId });
 }
 
-export async function fireIssueUpdated(
+export async function fireTicketUpdated(
   workspaceId: string,
-  detail: IssueDetail,
+  detail: TicketDetail,
   flags: { statusChanged: boolean; assigned: boolean },
   actorId: string,
 ): Promise<boolean> {
-  const payload = issuePayload(detail);
-  await emitWebhookEvent(workspaceId, "issue.updated", payload);
+  const payload = ticketPayload(detail);
+  await emitWebhookEvent(workspaceId, "ticket.updated", payload);
   let changed = false;
   if (flags.statusChanged) {
-    await emitWebhookEvent(workspaceId, "issue.status_changed", payload);
-    changed = (await runRules("issue.status_changed", workspaceId, detail, { actorId })) || changed;
+    await emitWebhookEvent(workspaceId, "ticket.status_changed", payload);
+    changed = (await runRules("ticket.status_changed", workspaceId, detail, { actorId })) || changed;
   }
-  if (flags.assigned) changed = (await runRules("issue.assigned", workspaceId, detail, { actorId })) || changed;
+  if (flags.assigned) changed = (await runRules("ticket.assigned", workspaceId, detail, { actorId })) || changed;
   return changed;
 }
 
-/** Rules only: the `issue.updated` webhook is already sent by {@link fireIssueUpdated}. */
-export async function fireIssueFieldsChanged(
+/** Rules only: the `ticket.updated` webhook is already sent by {@link fireTicketUpdated}. */
+export async function fireTicketFieldsChanged(
   workspaceId: string,
-  detail: IssueDetail,
+  detail: TicketDetail,
   changedFields: string[],
   actorId: string,
 ): Promise<boolean> {
   // Status has its own trigger and rank only orders cards.
   const watched = [...new Set(changedFields)].filter((field) => field !== "status" && field !== "rank");
   if (watched.length === 0) return false;
-  return runRules("issue.field_changed", workspaceId, detail, { changedFields: watched, actorId });
+  return runRules("ticket.field_changed", workspaceId, detail, { changedFields: watched, actorId });
 }
 
-export async function fireIssueLinked(workspaceId: string, detail: IssueDetail, actorId: string): Promise<boolean> {
-  return runRules("issue.linked", workspaceId, detail, { actorId });
+export async function fireTicketLinked(workspaceId: string, detail: TicketDetail, actorId: string): Promise<boolean> {
+  return runRules("ticket.linked", workspaceId, detail, { actorId });
 }
 
 /** `loadDetail` is only called when a rule is waiting for comments. */
 export async function fireCommentAdded(
   workspaceId: string,
-  payload: { issueKey: string; commentId: string; authorId: string },
-  comment: { text: string; loadDetail: () => Promise<IssueDetail> },
+  payload: { ticketKey: string; commentId: string; authorId: string },
+  comment: { text: string; loadDetail: () => Promise<TicketDetail> },
 ): Promise<void> {
   await emitWebhookEvent(workspaceId, "comment.added", payload);
   try {

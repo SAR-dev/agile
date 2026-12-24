@@ -7,35 +7,35 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 vi.mock("@/app/actions/comments", () => ({ createCommentAction: vi.fn() }));
 vi.mock("@/app/actions/attachments", () => ({ linkCommentAttachmentsAction: vi.fn() }));
 vi.mock("@/lib/attachments/upload-client", () => ({
-  uploadIssueFile: vi.fn(),
+  uploadTicketFile: vi.fn(),
   uploadFile: vi.fn(),
   namedCopy: vi.fn(),
   screenshotFileName: vi.fn(),
 }));
 
-import { CommentComposer } from "@/components/issues/comment-composer";
+import { CommentComposer } from "@/components/tickets/comment-composer";
 import en from "@/messages/en.json";
 
 afterEach(() => cleanup());
 
 function ui(props: Partial<React.ComponentProps<typeof CommentComposer>> = {}) {
   return (
-    <NextIntlClientProvider locale="en" messages={{ issues: en.issues, uploads: en.uploads, common: en.common }}>
+    <NextIntlClientProvider locale="en" messages={{ tickets: en.tickets, uploads: en.uploads, common: en.common }}>
       <CommentComposer onSubmit={vi.fn()} {...props} />
     </NextIntlClientProvider>
   );
 }
 
-const cancelButton = () => screen.queryByRole("button", { name: en.issues.cancel });
-const field = async () => screen.findByLabelText(en.issues.writeCommentAria);
+const cancelButton = () => screen.queryByRole("button", { name: en.tickets.cancel });
+const field = async () => screen.findByLabelText(en.tickets.writeCommentAria);
 
 describe("CommentComposer resting state", () => {
   it("is one quiet line with no action row until it is used", async () => {
     render(ui());
     await field();
     expect(cancelButton()).toBeNull();
-    expect(screen.queryByRole("button", { name: en.issues.attachFile })).toBeNull();
-    expect(screen.queryByRole("button", { name: en.issues.comment })).toBeNull();
+    expect(screen.queryByRole("button", { name: en.tickets.attachFile })).toBeNull();
+    expect(screen.queryByRole("button", { name: en.tickets.comment })).toBeNull();
   });
 
   it("shows the action row, with a visible Cancel, while focused", async () => {
@@ -45,8 +45,8 @@ describe("CommentComposer resting state", () => {
       fireEvent.focus(editor);
     });
     expect(cancelButton()).toBeTruthy();
-    expect(screen.getByRole("button", { name: en.issues.comment })).toBeTruthy();
-    expect(screen.getByRole("button", { name: en.issues.attachFile })).toBeTruthy();
+    expect(screen.getByRole("button", { name: en.tickets.comment })).toBeTruthy();
+    expect(screen.getByRole("button", { name: en.tickets.attachFile })).toBeTruthy();
   });
 
   it("goes quiet again when focus leaves an empty composer", async () => {
@@ -68,7 +68,7 @@ describe("CommentComposer resting state", () => {
     act(() => {
       fireEvent.focus(editor);
     });
-    const attach = screen.getByRole("button", { name: en.issues.attachFile });
+    const attach = screen.getByRole("button", { name: en.tickets.attachFile });
     act(() => {
       fireEvent.blur(editor, { relatedTarget: attach });
       fireEvent.focus(attach);
@@ -82,11 +82,11 @@ describe("CommentComposer resting state", () => {
     act(() => {
       fireEvent.focus(editor);
     });
-    fireEvent.click(screen.getByRole("button", { name: en.issues.formatting }));
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.formatting }));
     act(() => {
       fireEvent.blur(editor, { relatedTarget: document.body });
     });
-    expect(screen.getByRole("toolbar", { name: en.issues.formatting })).toBeTruthy();
+    expect(screen.getByRole("toolbar", { name: en.tickets.formatting })).toBeTruthy();
     expect(cancelButton()).toBeTruthy();
   });
 
@@ -96,9 +96,9 @@ describe("CommentComposer resting state", () => {
     act(() => {
       fireEvent.focus(editor);
     });
-    fireEvent.click(screen.getByRole("button", { name: en.issues.formatting }));
-    fireEvent.click(screen.getByRole("button", { name: en.issues.cancel }));
-    expect(screen.queryByRole("toolbar", { name: en.issues.formatting })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.formatting }));
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.cancel }));
+    expect(screen.queryByRole("toolbar", { name: en.tickets.formatting })).toBeNull();
     expect(cancelButton()).toBeNull();
   });
 
@@ -116,7 +116,7 @@ describe("CommentComposer resting state", () => {
     expect(hint()).toBeTruthy();
     expect(hint()?.getAttribute("aria-hidden")).toBe("true");
     act(() => {
-      fireEvent.focus(screen.getByLabelText(en.issues.writeCommentAria));
+      fireEvent.focus(screen.getByLabelText(en.tickets.writeCommentAria));
     });
     expect(hint()).toBeNull();
     rerender(ui({ compact: true, onCancel: vi.fn() }));

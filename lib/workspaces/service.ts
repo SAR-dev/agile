@@ -113,7 +113,7 @@ export async function pickerStats(ctx: Ctx, workspaceIds: string[]): Promise<Rec
   return stats;
 }
 
-/** Same rule as `getBySlugScoped`, for callers that already hold the id (the issue sheet). */
+/** Same rule as `getBySlugScoped`, for callers that already hold the id (the ticket sheet). */
 export async function getByIdScoped(ctx: Ctx, workspaceId: string): Promise<WorkspaceRow & { role: WorkspaceRole }> {
   const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
   if (!workspace || workspace.archivedAt) throw new NotFoundError("Workspace not found");

@@ -11,12 +11,12 @@ export const MEETING_KINDS = ["standup", "planning", "retro", "review", "other"]
 export type MeetingActionItemView = {
   id: string;
   label: string;
-  /** Assignee carried onto the created issue (idea E), once set. */
+  /** Assignee carried onto the created ticket (idea E), once set. */
   assignee: { id: string; name: string; avatarUrl?: string | null } | null;
   dueDate: string | null;
   rank: string;
-  /** The issue created from this item, once converted. */
-  issue: { key: string; projectKey: string; number: number; title: string; category: "todo" | "doing" | "done" } | null;
+  /** The ticket created from this item, once converted. */
+  ticket: { key: string; projectKey: string; number: number; title: string; category: "todo" | "doing" | "done" } | null;
 };
 
 export type MeetingAgendaView = {
@@ -69,5 +69,5 @@ export type MeetingListPage = { items: MeetingListItemView[]; nextCursor: string
 /** `updateMeeting` result: `agendaSynced` is false when the agenda page could not be brought in step with a rename/reschedule. */
 export type MeetingUpdateResult = MeetingDetailView & { agendaSynced: boolean };
 
-/** `createIssueFromActionItem` result: `assigneeDropped` when the item's assignee was no longer eligible at conversion. */
+/** `createTicketFromActionItem` result: `assigneeDropped` when the item's assignee was no longer eligible at conversion. */
 export type MeetingConversionResult = MeetingDetailView & { assigneeDropped?: boolean };

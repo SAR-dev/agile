@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "playwright/test";
-import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
+import { createTicketWithKeyboard, gotoReady, signIn } from "./helpers";
 
 const TYPES_URL = "/w/demo/settings/types";
 
@@ -66,13 +66,13 @@ test("D2: a type with configured edges blocks illegal moves and required-field m
     await gotoReady(page, TYPES_URL);
     await page.locator("#new-type-name").fill(typeName);
     await page.getByRole("button", { name: "Add type" }).click();
-    await expect(page.getByText("Issue type created")).toBeVisible();
+    await expect(page.getByText("Ticket type created")).toBeVisible();
 
     await toggleCell(page, typeName, "Allow To do to In progress");
     await saveTransitions(page);
 
-    const key = await createIssueWithKeyboard(page, `Gated probe ${stamp}`);
-    await gotoReady(page, `/w/demo/issues/${key}`);
+    const key = await createTicketWithKeyboard(page, `Gated probe ${stamp}`);
+    await gotoReady(page, `/w/demo/tickets/${key}`);
     await choose(page, /^Type:/, typeName);
     await expect(page.getByRole("button", { name: /^Type:/ }).first()).toContainText(typeName);
 
@@ -93,8 +93,8 @@ test("D2: a type with configured edges blocks illegal moves and required-field m
     await edgeRow.getByRole("checkbox", { name: "assignee", exact: true }).click();
     await saveTransitions(page);
 
-    const key2 = await createIssueWithKeyboard(page, `Gated required ${stamp}`);
-    await gotoReady(page, `/w/demo/issues/${key2}`);
+    const key2 = await createTicketWithKeyboard(page, `Gated required ${stamp}`);
+    await gotoReady(page, `/w/demo/tickets/${key2}`);
     await choose(page, /^Type:/, typeName);
     await choose(page, /^Status:/, "In progress");
     await expect(page.getByText(/This transition requires a value for/)).toBeVisible();

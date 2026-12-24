@@ -24,7 +24,7 @@ test("D15: an owner-minted read token lists projects, cannot write, and dies on 
   const projects = (await list.json()) as { key: string }[];
   expect(projects.map((project) => project.key)).toContain("DEMO");
 
-  const write = await page.request.post("/api/v1/workspaces/demo/projects/DEMO/issues", {
+  const write = await page.request.post("/api/v1/workspaces/demo/projects/DEMO/tickets", {
     headers,
     data: { title: `should fail ${stamp}` },
   });

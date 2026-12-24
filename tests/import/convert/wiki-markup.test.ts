@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { htmlToTiptap } from "@/lib/import/convert/html-to-tiptap";
 import { wikiMarkupToHtml } from "@/lib/import/convert/wiki-markup";
-import { descriptionJsonSchema } from "@/lib/issues/description";
+import { descriptionJsonSchema } from "@/lib/tickets/description";
 
 function convert(markup: string) {
   const { html, warnings: wikiWarnings } = wikiMarkupToHtml(markup);
@@ -38,13 +38,13 @@ describe("Jira wiki markup", () => {
     expect(table?.content?.[1]?.content?.map((cell) => cell.type)).toEqual(["tableCell", "tableCell"]);
   });
 
-  it("maps links, issue keys and attachments", () => {
+  it("maps links, ticket keys and attachments", () => {
     const { json } = convert("[docs|https://example.test] see ENG-42 !diagram.png!");
     const paragraph = json.content[0];
     const link = paragraph?.content?.find((node) => node.marks?.[0]?.type === "link");
     expect(link?.marks?.[0]?.attrs).toEqual({ href: "https://example.test" });
     const text = JSON.stringify(paragraph);
-    expect(text).toContain("/issues/ENG-42");
+    expect(text).toContain("/tickets/ENG-42");
   });
 
   it("maps block macros", () => {

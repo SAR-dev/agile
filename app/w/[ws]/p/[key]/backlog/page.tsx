@@ -4,26 +4,26 @@ import { ProjectIcon } from "@/components/projects/project-icon";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
-import { epicOptions, findEpicOption, listEpics } from "@/lib/issues/epic-options";
-import { buildPageFilters } from "@/lib/issues/page-filters";
-import { countIssues, listIssues } from "@/lib/issues/read-model";
-import { listSavedFilters } from "@/lib/issues/saved-filters";
-import { parseBoardViewParams } from "@/lib/issues/saved-view-params";
-import type { IssueSummary } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { firstParam, searchParamsToRecord } from "@/lib/search-params";
 import { listForProject } from "@/lib/sprints/queries";
+import { epicOptions, findEpicOption, listEpics } from "@/lib/tickets/epic-options";
+import { buildPageFilters } from "@/lib/tickets/page-filters";
+import { countTickets, listTickets } from "@/lib/tickets/read-model";
+import { listSavedFilters } from "@/lib/tickets/saved-filters";
+import { parseBoardViewParams } from "@/lib/tickets/saved-view-params";
+import type { TicketSummary } from "@/lib/tickets/types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { BacklogActions } from "./backlog-actions-client";
-import { BacklogContent, type IssueView } from "./backlog-client";
+import { BacklogContent, type TicketView } from "./backlog-client";
 
 type Props = {
   params: Promise<{ ws: string; key: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
 
-const ISSUE_KEY = /^[A-Z][A-Z0-9]{1,9}-\d+$/;
+const TICKET_KEY = /^[A-Z][A-Z0-9]{1,9}-\d+$/;
 
 function row(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
@@ -40,8 +40,8 @@ function count(value: unknown): number {
 }
 
 /** Normalize a service row into the plain shape the client backlog renders. */
-function toView(issue: IssueSummary, sprintId: string | null, labels: { untitled: string; unassigned: string }): IssueView {
-  const r = row(issue);
+function toView(ticket: TicketSummary, sprintId: string | null, labels: { untitled: string; unassigned: string }): TicketView {
+  const r = row(ticket);
   const a = row(r.assignee);
   const keyMatch = /^([A-Z][A-Z0-9]{1,9})-(\d+)$/.exec(str(r.key));
   const assigneeId = str(a.id) || str(r.assigneeId);
@@ -53,20 +53,20 @@ function toView(issue: IssueSummary, sprintId: string | null, labels: { untitled
     projectKey: str(r.projectKey) || keyMatch?.[1] || "",
     number: count(r.number) || Number(keyMatch?.[2] ?? 0),
     title: str(r.title, labels.untitled),
-    type: issue.type,
-    typeName: issue.typeName,
-    typeColor: issue.typeColor,
-    typeParentRule: issue.typeParentRule,
-    status: issue.status,
-    statusName: issue.statusName,
-    category: issue.category,
+    type: ticket.type,
+    typeName: ticket.typeName,
+    typeColor: ticket.typeColor,
+    typeParentRule: ticket.typeParentRule,
+    status: ticket.status,
+    statusName: ticket.statusName,
+    category: ticket.category,
     priority: priority === "highest" || priority === "high" || priority === "low" ? priority : "medium",
     assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, labels.unassigned)) } : null,
     points: count(r.estimate ?? r.points),
     labels: labelNames,
     sprintId,
     rank: typeof r.rank === "string" ? r.rank : null,
-    updatedAt: issue.updatedAt,
+    updatedAt: ticket.updatedAt,
     blocked: r.blocked === true || count(r.blockedBy ?? r.blockedByCount) > 0,
   };
 }
@@ -84,7 +84,7 @@ export default async function BacklogPage({ params, searchParams }: Props) {
   // Summaries expose the sprint name, not its id, so load each section by filter.
   const sprintRows = (await listForProject(ctx, workspace.id, project.key)).filter((sprint) => sprint.state !== "completed");
 
-  // Persisted filters (A9): same URL params + server filter model as board/issues.
+  // Persisted filters (A9): same URL params + server filter model as board/tickets.
   const rawParams = searchParamsToRecord(query);
   const view = parseBoardViewParams(
     rawParams,
@@ -108,13 +108,13 @@ export default async function BacklogPage({ params, searchParams }: Props) {
   const epic = findEpicOption(epicChoices, epics, view.epics[0]);
   if (epic) filters.ancestorId = epic.id;
 
-  const [unscheduledRows, ...sprintIssueRows] = await Promise.all([
-    listIssues(ctx, workspace.id, project.key, { ...filters, sprintId: null, limit: 200 }),
-    ...sprintRows.map((sprint) => listIssues(ctx, workspace.id, project.key, { ...filters, sprintId: sprint.id, limit: 200 })),
+  const [unscheduledRows, ...sprintTicketRows] = await Promise.all([
+    listTickets(ctx, workspace.id, project.key, { ...filters, sprintId: null, limit: 200 }),
+    ...sprintRows.map((sprint) => listTickets(ctx, workspace.id, project.key, { ...filters, sprintId: sprint.id, limit: 200 })),
   ]);
   const [backlogTotal, ...sprintTotals] = await Promise.all([
-    countIssues(ctx, workspace.id, project.key, { ...filters, sprintId: null }),
-    ...sprintRows.map((sprint) => countIssues(ctx, workspace.id, project.key, { ...filters, sprintId: sprint.id })),
+    countTickets(ctx, workspace.id, project.key, { ...filters, sprintId: null }),
+    ...sprintRows.map((sprint) => countTickets(ctx, workspace.id, project.key, { ...filters, sprintId: sprint.id })),
   ]);
   const [savedViews, members] = await Promise.all([
     listSavedFilters(ctx, workspace.id, project.id).catch(() => []),
@@ -128,7 +128,7 @@ export default async function BacklogPage({ params, searchParams }: Props) {
     getTranslations("backlog"),
     getTranslations("nav"),
     getTranslations("common"),
-    getTranslations("issues"),
+    getTranslations("tickets"),
     getLocale(),
   ]);
   const labels = { untitled: tc("untitled"), unassigned: ti("unassigned") };
@@ -140,9 +140,9 @@ export default async function BacklogPage({ params, searchParams }: Props) {
     goal: sprint.goal ?? "",
     state: sprint.state === "active" ? ("active" as const) : ("planned" as const),
   }));
-  const issues = [
-    ...unscheduledRows.map((issue) => toView(issue, null, labels)),
-    ...sprintIssueRows.flatMap((rows, index) => rows.map((issue) => toView(issue, sprintRows[index]?.id ?? null, labels))),
+  const tickets = [
+    ...unscheduledRows.map((ticket) => toView(ticket, null, labels)),
+    ...sprintTicketRows.flatMap((rows, index) => rows.map((ticket) => toView(ticket, sprintRows[index]?.id ?? null, labels))),
   ];
   // The sprint the header's incomplete count applies to: the active one, else the first planned.
   const currentIndex = Math.max(
@@ -151,11 +151,11 @@ export default async function BacklogPage({ params, searchParams }: Props) {
   );
 
   const selectedParam = firstParam(query.selected);
-  // Format-only validation: the sheet fetches and authorizes the issue itself.
-  const initialSelectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
-  // Counted without the page's filters: completing a sprint moves every unfinished issue.
+  // Format-only validation: the sheet fetches and authorizes the ticket itself.
+  const initialSelectedKey = selectedParam && TICKET_KEY.test(selectedParam) ? selectedParam : null;
+  // Counted without the page's filters: completing a sprint moves every unfinished ticket.
   const currentSprint = sprintRows[currentIndex];
-  const incomplete = currentSprint ? await countIssues(ctx, workspace.id, project.key, { sprintId: currentSprint.id, openOnly: true }) : 0;
+  const incomplete = currentSprint ? await countTickets(ctx, workspace.id, project.key, { sprintId: currentSprint.id, openOnly: true }) : 0;
 
   return (
     <>
@@ -165,8 +165,8 @@ export default async function BacklogPage({ params, searchParams }: Props) {
           icon={<ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} className="size-6" />}
           title={nav("backlog")}
           meta={t("meta", {
-            issues: unscheduledRows.length,
-            points: unscheduledRows.reduce((sum, issue) => sum + (issue.points ?? 0), 0),
+            tickets: unscheduledRows.length,
+            points: unscheduledRows.reduce((sum, ticket) => sum + (ticket.points ?? 0), 0),
           })}
           actions={
             <BacklogActions
@@ -182,7 +182,7 @@ export default async function BacklogPage({ params, searchParams }: Props) {
           projectId={project.id}
           projectKey={project.key}
           sprints={sprints}
-          issues={issues}
+          tickets={tickets}
           sectionTotals={sectionTotals}
           workspaceSlug={ws}
           initialSelectedKey={initialSelectedKey}

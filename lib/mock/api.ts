@@ -10,7 +10,6 @@ import {
   SESSIONS,
   STORAGE_FILES,
 } from "@/lib/mock/data/admin";
-import { ISSUE_CHECKLISTS, ISSUE_DEV_LINKS, ISSUE_WATCHERS, ISSUES } from "@/lib/mock/data/issues";
 import { NOTIFICATIONS } from "@/lib/mock/data/notifications";
 import { CURRENT_USER, PEOPLE } from "@/lib/mock/data/people";
 import {
@@ -21,8 +20,6 @@ import {
   BASELINES,
   COMPONENTS,
   INTEGRATION_ENDPOINTS,
-  ISSUE_TEMPLATES,
-  ISSUE_TYPES,
   MEETINGS,
   PROJECT_FIELDS,
   PROJECT_MEMBERS,
@@ -30,11 +27,14 @@ import {
   RELEASES,
   SAVED_FILTERS,
   STATUSES,
+  TICKET_TEMPLATES,
+  TICKET_TYPES,
   WEBHOOK_DELIVERIES,
   WEBHOOK_SUBSCRIPTIONS,
   WORKLOGS,
 } from "@/lib/mock/data/planning";
 import { PROJECTS } from "@/lib/mock/data/projects";
+import { TICKET_CHECKLISTS, TICKET_DEV_LINKS, TICKET_WATCHERS, TICKETS } from "@/lib/mock/data/tickets";
 import { PAGE_VERSIONS, PAGES, SPACES, TEMPLATES } from "@/lib/mock/data/wiki";
 import { WORKSPACES } from "@/lib/mock/data/workspaces";
 import type {
@@ -51,9 +51,6 @@ import type {
   DevLink,
   IntegrationEndpoint,
   Invite,
-  Issue,
-  IssueTemplate,
-  IssueTypeDef,
   Meeting,
   Member,
   NotificationItem,
@@ -72,6 +69,9 @@ import type {
   Space,
   Sprint,
   StorageFile,
+  Ticket,
+  TicketTemplate,
+  TicketTypeDef,
   WebhookDelivery,
   WebhookSubscription,
   WikiPage,
@@ -89,17 +89,17 @@ export type {
   Comment,
   CommentPage,
   CommentRepliesPage,
-  Issue,
   Person,
   Project,
   Space,
+  Ticket,
   WikiPage,
   Workspace,
 } from "@/lib/mock/types";
-export { parseIssueKey } from "@/lib/utils";
+export { parseTicketKey } from "@/lib/utils";
 
 import { highlightTerms, snippetPartsOf } from "@/lib/search/snippet";
-import { parseIssueKey } from "@/lib/utils";
+import { parseTicketKey } from "@/lib/utils";
 
 function byWorkspace<T extends { workspaceId: string }>(items: T[], workspaceId: string) {
   return items.filter((item) => item.workspaceId === workspaceId);
@@ -120,7 +120,7 @@ function spaceKey(key: string): string {
   return SPACE_ALIASES[upper] ?? upper;
 }
 
-const issueFor = (workspaceId: string, key: string): Promise<Issue | undefined> => mockApi.issue(workspaceId, key);
+const ticketFor = (workspaceId: string, key: string): Promise<Ticket | undefined> => mockApi.ticket(workspaceId, key);
 
 export const mockApi = {
   currentUser: async (): Promise<Person> => CURRENT_USER,
@@ -142,18 +142,18 @@ export const mockApi = {
 
   project: async (workspaceId: string, key: string): Promise<Project | undefined> => {
     // Aliased keys (DEMO) resolve to the fixture project and keep its canonical key, so the sidebar,
-    // breadcrumbs and issue keys (ENG-42) read the same on every route.
+    // breadcrumbs and ticket keys (ENG-42) read the same on every route.
     return byWorkspace(PROJECTS, workspaceId).find((item) => item.key === projectKey(key));
   },
 
-  issues: async (workspaceId: string, key?: string): Promise<Issue[]> =>
-    byWorkspace(ISSUES, workspaceId).filter((item) => !key || item.projectKey === projectKey(key)),
+  tickets: async (workspaceId: string, key?: string): Promise<Ticket[]> =>
+    byWorkspace(TICKETS, workspaceId).filter((item) => !key || item.projectKey === projectKey(key)),
 
-  issue: async (workspaceId: string, key: string): Promise<Issue | undefined> => {
-    const parsed = parseIssueKey(key);
+  ticket: async (workspaceId: string, key: string): Promise<Ticket | undefined> => {
+    const parsed = parseTicketKey(key);
     if (!parsed) return undefined;
     const canonical = projectKey(parsed.projectKey);
-    return byWorkspace(ISSUES, workspaceId).find((item) => item.projectKey === canonical && item.number === parsed.number);
+    return byWorkspace(TICKETS, workspaceId).find((item) => item.projectKey === canonical && item.number === parsed.number);
   },
 
   spaces: async (workspaceId: string): Promise<Space[]> => byWorkspace(SPACES, workspaceId),
@@ -187,11 +187,11 @@ export const mockApi = {
 
   /** `/admin` overview: the counts and the two panels the real page shows. */
   adminOverview: async (): Promise<{
-    counts: { users: number; workspaces: number; issues: number };
+    counts: { users: number; workspaces: number; tickets: number };
     audit: AdminAuditEntry[];
     health: AdminHealth;
   }> => ({
-    counts: { users: PEOPLE.length, workspaces: WORKSPACES.length, issues: ISSUES.length },
+    counts: { users: PEOPLE.length, workspaces: WORKSPACES.length, tickets: TICKETS.length },
     audit: ADMIN_AUDIT,
     health: ADMIN_HEALTH,
   }),
@@ -216,12 +216,12 @@ export const mockApi = {
 
   statuses: async (workspaceId: string): Promise<WorkspaceStatus[]> => byWorkspace(STATUSES, workspaceId),
 
-  issueTypes: async (workspaceId: string): Promise<IssueTypeDef[]> => byWorkspace(ISSUE_TYPES, workspaceId),
+  ticketTypes: async (workspaceId: string): Promise<TicketTypeDef[]> => byWorkspace(TICKET_TYPES, workspaceId),
 
-  /** Issue templates of one project (B3); unknown projects serve an empty list. */
-  issueTemplates: async (workspaceId: string, key: string): Promise<IssueTemplate[]> => {
+  /** Ticket templates of one project (B3); unknown projects serve an empty list. */
+  ticketTemplates: async (workspaceId: string, key: string): Promise<TicketTemplate[]> => {
     const project = await mockApi.project(workspaceId, key);
-    return project ? ISSUE_TEMPLATES.filter((template) => template.projectKey === project.key) : [];
+    return project ? TICKET_TEMPLATES.filter((template) => template.projectKey === project.key) : [];
   },
 
   /**
@@ -270,38 +270,38 @@ export const mockApi = {
       (row) => row.projectKey === projectKey(key) && byWorkspace(PROJECTS, workspaceId).some((p) => p.key === row.projectKey),
     ),
 
-  worklogs: async (workspaceId: string, issueKey: string): Promise<Worklog[]> => {
-    const issue = await mockApi.issue(workspaceId, issueKey);
-    return issue ? WORKLOGS.filter((log) => log.issueId === issue.id) : [];
+  worklogs: async (workspaceId: string, ticketKey: string): Promise<Worklog[]> => {
+    const ticket = await mockApi.ticket(workspaceId, ticketKey);
+    return ticket ? WORKLOGS.filter((log) => log.ticketId === ticket.id) : [];
   },
 
-  /** Storage files attached to the issue (fixtures key `attachedTo` by issue key, e.g. "ENG-42"). */
-  issueAttachments: async (workspaceId: string, issueKey: string): Promise<StorageFile[]> => {
-    const issue = await mockApi.issue(workspaceId, issueKey);
-    if (!issue) return [];
-    const key = `${issue.projectKey}-${issue.number}`;
+  /** Storage files attached to the ticket (fixtures key `attachedTo` by ticket key, e.g. "ENG-42"). */
+  ticketAttachments: async (workspaceId: string, ticketKey: string): Promise<StorageFile[]> => {
+    const ticket = await mockApi.ticket(workspaceId, ticketKey);
+    if (!ticket) return [];
+    const key = `${ticket.projectKey}-${ticket.number}`;
     return STORAGE_FILES.filter((file) => file.attachedTo === key);
   },
 
-  /** Checklist items in display order (B11); unknown issues serve an empty list. */
-  issueChecklists: async (workspaceId: string, issueKey: string): Promise<ChecklistItem[]> => {
-    const issue = await mockApi.issue(workspaceId, issueKey);
-    return issue ? (ISSUE_CHECKLISTS[issue.id] ?? []) : [];
+  /** Checklist items in display order (B11); unknown tickets serve an empty list. */
+  ticketChecklists: async (workspaceId: string, ticketKey: string): Promise<ChecklistItem[]> => {
+    const ticket = await mockApi.ticket(workspaceId, ticketKey);
+    return ticket ? (TICKET_CHECKLISTS[ticket.id] ?? []) : [];
   },
 
-  /** Dev links for one issue (G1); unknown issues serve an empty list. */
-  issueDevLinks: async (workspaceId: string, issueKey: string): Promise<DevLink[]> => {
-    const issue = await mockApi.issue(workspaceId, issueKey);
-    return issue ? (ISSUE_DEV_LINKS[issue.id] ?? []) : [];
+  /** Dev links for one ticket (G1); unknown tickets serve an empty list. */
+  ticketDevLinks: async (workspaceId: string, ticketKey: string): Promise<DevLink[]> => {
+    const ticket = await mockApi.ticket(workspaceId, ticketKey);
+    return ticket ? (TICKET_DEV_LINKS[ticket.id] ?? []) : [];
   },
 
-  issueWatchers: async (workspaceId: string, issueKey: string): Promise<Person[]> => {
-    const issue = await mockApi.issue(workspaceId, issueKey);
-    return issue ? (ISSUE_WATCHERS[issue.id] ?? []) : [];
+  ticketWatchers: async (workspaceId: string, ticketKey: string): Promise<Person[]> => {
+    const ticket = await mockApi.ticket(workspaceId, ticketKey);
+    return ticket ? (TICKET_WATCHERS[ticket.id] ?? []) : [];
   },
 
   /** Comment reads: open (with the pinned thread and closed count), closed, and older replies. */
-  ...commentReads(issueFor),
+  ...commentReads(ticketFor),
 
   templates: async (workspaceId: string): Promise<WikiTemplate[]> => byWorkspace(TEMPLATES, workspaceId),
 
@@ -329,11 +329,11 @@ export const mockApi = {
 
   /** Phase 3 roadmap: release bars plus epic child progress derived from the fixtures. */
   roadmap: async (workspaceId: string, key: string) => {
-    const projectIssues = await mockApi.issues(workspaceId, key);
-    const epics = projectIssues
-      .filter((issue) => issue.type === "epic")
+    const projectTickets = await mockApi.tickets(workspaceId, key);
+    const epics = projectTickets
+      .filter((ticket) => ticket.type === "epic")
       .map((epic) => {
-        const children = projectIssues.filter((issue) => issue.epic === epic.title);
+        const children = projectTickets.filter((ticket) => ticket.epic === epic.title);
         return {
           id: epic.id,
           key: `${epic.projectKey}-${epic.number}`,
@@ -345,9 +345,11 @@ export const mockApi = {
     return { releases: await mockApi.releases(workspaceId, key), epics };
   },
 
-  /** Phase 6 dashboard aggregate: my open issues, active sprints, recent activity, saved views. */
+  /** Phase 6 dashboard aggregate: my open tickets, active sprints, recent activity, saved views. */
   dashboard: async (workspaceId: string) => ({
-    myOpenIssues: byWorkspace(ISSUES, workspaceId).filter((issue) => issue.assignee?.id === CURRENT_USER.id && issue.status !== "done"),
+    myOpenTickets: byWorkspace(TICKETS, workspaceId).filter(
+      (ticket) => ticket.assignee?.id === CURRENT_USER.id && ticket.status !== "done",
+    ),
     sprints: byWorkspace(PROJECTS, workspaceId).flatMap((project) =>
       project.sprints.filter((sprint) => sprint.state === "active").map((sprint) => ({ ...sprint, projectKey: project.key })),
     ),
@@ -355,22 +357,22 @@ export const mockApi = {
     savedViews: byWorkspace(SAVED_FILTERS, workspaceId),
   }),
 
-  /** Phase 5 search: case-insensitive substring over issue/page titles (JQL-lite keys are not parsed in the mock). */
+  /** Phase 5 search: case-insensitive substring over ticket/page titles (JQL-lite keys are not parsed in the mock). */
   search: async (workspaceId: string, q: string) => {
     const needle = q.trim().toLowerCase();
-    const issues = needle
-      ? byWorkspace(ISSUES, workspaceId).filter((issue) =>
-          `${issue.projectKey}-${issue.number} ${issue.title}`.toLowerCase().includes(needle),
+    const tickets = needle
+      ? byWorkspace(TICKETS, workspaceId).filter((ticket) =>
+          `${ticket.projectKey}-${ticket.number} ${ticket.title}`.toLowerCase().includes(needle),
         )
-      : byWorkspace(ISSUES, workspaceId);
+      : byWorkspace(TICKETS, workspaceId);
     const pages = needle
       ? byWorkspace(PAGES, workspaceId).filter((page) => `${page.title} ${page.snippet}`.toLowerCase().includes(needle))
       : byWorkspace(PAGES, workspaceId);
     const terms = highlightTerms(q.trim());
     return {
-      issues: issues.map((issue) => ({ ...issue, snippetParts: snippetPartsOf(issue.description, terms) })),
+      tickets: tickets.map((ticket) => ({ ...ticket, snippetParts: snippetPartsOf(ticket.description, terms) })),
       pages: pages.map((page) => ({ ...page, snippetParts: snippetPartsOf(page.snippet, terms) })),
-      issueTotal: issues.length,
+      ticketTotal: tickets.length,
       pageTotal: pages.length,
     };
   },

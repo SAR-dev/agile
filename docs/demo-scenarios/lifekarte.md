@@ -1,6 +1,6 @@
 # LK — LifeKarte (salon storefront & member CRM)
 
-**Project**: key `LK`, name `LifeKarte`. 18 issues, `LK-1…18`.
+**Project**: key `LK`, name `LifeKarte`. 18 tickets, `LK-1…18`.
 
 ## The story
 
@@ -29,7 +29,7 @@ now in a **payment-reliability + entity-transition fix cycle** (sprint "Core fix
   - `Core fixes` — active, −5…+9 → LK-5, LK-6, LK-7, LK-8, LK-9, LK-14, LK-15, LK-17
   - `Loyalty` — planned, +9…+23 → LK-11, LK-12, LK-13, LK-16, LK-18
 
-## Issues
+## Tickets
 
 Format: `KEY — type — "title" | status | priority | estimate | assignee | sprint | labels |
 created | due | parent`. "Description content" lists the rich-doc blocks in order.
@@ -133,7 +133,7 @@ created | due | parent`. "Description content" lists the rich-doc blocks in orde
   LK-6 (COD flag on order ✓, COD total in cart ✓, Settlement import from Sagawa feed ✗).
 - Worklogs: LK-5 Kenji 150 min −1d "Tracing the contract state machine"; LK-7 Kenji 180 min −1d "Reproducing the COD rounding";
   LK-6 Yui 240 min −2d "Mapping the Sagawa settlement feed"; LK-14 Kenji 120 min −3d "Auditing what carries over".
-- Issue links: `LK-7 relates LK-12` (points on COD depend on correct settlement); `LK-17 relates LK-14` — always insert in canonical id order.
+- Ticket links: `LK-7 relates LK-12` (points on COD depend on correct settlement); `LK-17 relates LK-14` — always insert in canonical id order.
 - Watchers: LK-5 → Yui (manual) + Haruto (mentioned); LK-7 → Yui (manual).
 - Activity events (this run): LK-5 status todo→in_progress (Kenji, −6d); LK-17 status todo→in_progress (Yui, −2d);
   LK-14 assignee → Kenji (−3d); LK-6 worklog added (Yui, −2d).

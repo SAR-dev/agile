@@ -1,7 +1,7 @@
 import { and, desc, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issues as I } from "@/db/schema/issues";
-import { sprintIssueHistory as H, sprints as S } from "@/db/schema/sprints";
+import { sprintTicketHistory as H, sprints as S } from "@/db/schema/sprints";
+import { tickets as I } from "@/db/schema/tickets";
 import type { AnalyticsInputs } from "./analytics-context";
 import type { SprintCommitmentRow } from "./analytics-types";
 
@@ -13,7 +13,7 @@ import type { SprintCommitmentRow } from "./analytics-types";
  */
 export async function sprintCommitmentReport({
   canView,
-  issues,
+  tickets,
   statusById,
   projectKeyById,
 }: AnalyticsInputs): Promise<SprintCommitmentRow[]> {
@@ -39,7 +39,7 @@ export async function sprintCommitmentReport({
     const historyRows = await db
       .select({
         sprintId: H.sprintId,
-        issueId: H.issueId,
+        ticketId: H.ticketId,
         addedAt: H.addedAt,
         removedAt: H.removedAt,
         outcome: H.outcome,
@@ -54,13 +54,13 @@ export async function sprintCommitmentReport({
         ),
       );
     // Current category for active-sprint completions (outcome not stamped yet).
-    const historyIssueIds = [...new Set(historyRows.map((row) => row.issueId))];
-    const categoryByIssue = new Map<string, string>();
-    if (historyIssueIds.length > 0) {
-      const memberRows = await db.select({ id: I.id, statusId: I.statusId }).from(I).where(inArray(I.id, historyIssueIds));
-      for (const member of memberRows) categoryByIssue.set(member.id, statusById.get(member.statusId)?.category ?? "todo");
+    const historyTicketIds = [...new Set(historyRows.map((row) => row.ticketId))];
+    const categoryByTicket = new Map<string, string>();
+    if (historyTicketIds.length > 0) {
+      const memberRows = await db.select({ id: I.id, statusId: I.statusId }).from(I).where(inArray(I.id, historyTicketIds));
+      for (const member of memberRows) categoryByTicket.set(member.id, statusById.get(member.statusId)?.category ?? "todo");
     }
-    const inScopeIssue = new Set(issues.map((row) => row.id));
+    const inScopeTicket = new Set(tickets.map((row) => row.id));
     for (const sprint of sprintRows) {
       const boundary = sprint.startedAt ?? (sprint.startDate ? new Date(`${sprint.startDate}T00:00:00Z`) : new Date(0));
       const row: SprintCommitmentRow = {
@@ -77,7 +77,7 @@ export async function sprintCommitmentReport({
         completedPoints: 0,
       };
       for (const history of historyRows.filter((h) => h.sprintId === sprint.id)) {
-        if (!inScopeIssue.has(history.issueId)) continue;
+        if (!inScopeTicket.has(history.ticketId)) continue;
         const points = (value: string | null) => (value ? Number(value) : 0);
         if (history.addedAt < boundary) {
           row.planned += 1;
@@ -88,7 +88,7 @@ export async function sprintCommitmentReport({
         if (history.removedAt && history.outcome === null) row.removed += 1;
         const completed =
           history.outcome === "completed" ||
-          (sprint.state === "active" && !history.removedAt && categoryByIssue.get(history.issueId) === "done");
+          (sprint.state === "active" && !history.removedAt && categoryByTicket.get(history.ticketId) === "done");
         if (completed) {
           row.completed += 1;
           row.completedPoints += points(history.estimateAtEnd ?? history.estimateAtAdd);
@@ -97,7 +97,7 @@ export async function sprintCommitmentReport({
       }
       sprintCommitment.push(row);
     }
-    // Sprints with no in-scope history (e.g. sprints whose issues were all
+    // Sprints with no in-scope history (e.g. sprints whose tickets were all
     // deleted) carry no commitment signal — skip zero rows.
     sprintCommitment = sprintCommitment.filter((row) => row.planned + row.added + row.removed + row.completed + row.carriedOver > 0);
   }

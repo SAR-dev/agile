@@ -103,7 +103,7 @@ export function ShowcaseNav({ contentId }: { contentId: string }) {
 
   const labels: Record<ShowcaseGroupId, string> = {
     foundations: t("groupFoundations"),
-    issues: t("groupIssues"),
+    tickets: t("groupTickets"),
     board: t("groupBoard"),
     wiki: t("groupWiki"),
     home: t("groupHome"),

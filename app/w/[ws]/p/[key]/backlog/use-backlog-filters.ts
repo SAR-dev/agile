@@ -2,8 +2,8 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { boardViewParams, parseBoardViewParams } from "@/lib/issues/saved-view-params";
 import { paramValues, toSearchParams } from "@/lib/search-params";
+import { boardViewParams, parseBoardViewParams } from "@/lib/tickets/saved-view-params";
 import type { BacklogFilters, SavedView } from "./backlog-types";
 
 type Options = {

@@ -13,7 +13,7 @@ import {
   updateRuleSchema,
 } from "@/lib/automations/schemas";
 import { createRecurringRule, createRule, deleteRule, type RecurringRuleView, type RuleView, updateRule } from "@/lib/automations/service";
-import type { IssueDetail } from "@/lib/issues/types";
+import type { TicketDetail } from "@/lib/tickets/types";
 import { getBySlugScoped } from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -47,7 +47,7 @@ export async function updateRuleAction(input: unknown): Promise<ActionResult<Rul
   });
 }
 
-/** Create a recurring-issue rule for a template (B4). */
+/** Create a recurring-ticket rule for a template (B4). */
 export async function createRecurringRuleAction(input: unknown): Promise<ActionResult<RecurringRuleView>> {
   return runAction(async () => {
     const data = createRecurringRuleSchema.parse(input);
@@ -74,8 +74,8 @@ export async function recurringRuleAction(input: unknown): Promise<ActionResult<
   });
 }
 
-/** Run a manual custom action against an issue (D3); returns the fresh issue. */
-export async function runCustomActionAction(input: unknown): Promise<ActionResult<IssueDetail>> {
+/** Run a manual custom action against an ticket (D3); returns the fresh ticket. */
+export async function runCustomActionAction(input: unknown): Promise<ActionResult<TicketDetail>> {
   return runAction(async () => {
     const data = runCustomActionSchema.parse(input);
     const ctx = await requireCtx();
@@ -85,7 +85,7 @@ export async function runCustomActionAction(input: unknown): Promise<ActionResul
   });
 }
 
-/** Dry-run a condition set against current issues without executing (A11b). */
+/** Dry-run a condition set against current tickets without executing (A11b). */
 export async function dryRunAction(input: unknown): Promise<ActionResult<DryRunResult>> {
   return runAction(async () => {
     const data = dryRunSchema.parse(input);

@@ -54,7 +54,7 @@ async function makeAdmin(): Promise<{ ctx: Ctx; email: string; userId: string }>
   };
 }
 
-async function issueCode(email: string, code: string) {
+async function ticketCode(email: string, code: string) {
   await db.insert(loginCodes).values({
     email,
     codeHash: codeHash(email, code),
@@ -86,11 +86,11 @@ beforeEach(async () => {
 describe("admin controls", () => {
   it("lets a system admin sign in without 2FA, and gates sign-in once 2FA is set up", async () => {
     const { email, userId } = await makeAdmin();
-    await issueCode(email, "123456");
+    await ticketCode(email, "123456");
     await expect(verifyLoginCode(email, "123456", "203.0.113.4")).resolves.toMatchObject({ ok: true, mfaPending: false });
 
     const secret = setupAdmin2fa(email);
-    await issueCode(email, "654321");
+    await ticketCode(email, "654321");
     const result = await verifyLoginCode(email, "654321", "203.0.113.4");
     expect(result).toMatchObject({ ok: true, mfaPending: true });
 

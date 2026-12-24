@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IssueKey } from "@/components/ui/issue-meta";
+import { TicketKey } from "@/components/ui/ticket-meta";
 import type { AgingGroup } from "@/lib/reports/analytics";
 import { cn } from "@/lib/utils";
 
@@ -78,7 +78,7 @@ function AgingList({ groups = SAMPLE, agingDays = 14 }: { groups?: AgingGroup[];
               return (
                 <li key={item.key} className="flex h-9 items-center gap-2 px-3 text-sm">
                   <Link href={item.href} className="min-w-0 flex-1 truncate hover:underline">
-                    <IssueKey projectKey={item.projectKey} number={item.number} />{" "}
+                    <TicketKey projectKey={item.projectKey} number={item.number} />{" "}
                     <span className="text-muted-foreground">{item.title}</span>
                   </Link>
                   {item.assignee ? (

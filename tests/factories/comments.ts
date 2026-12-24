@@ -5,7 +5,7 @@ import { mentions, notifications } from "@/db/schema/notifications";
 import { now } from "@/lib/time";
 
 export async function createComment(input: {
-  issueId: string;
+  ticketId: string;
   authorId: string;
   body?: string;
   bodyJson?: Record<string, unknown>;
@@ -15,7 +15,7 @@ export async function createComment(input: {
   const [row] = await db
     .insert(comments)
     .values({
-      issueId: input.issueId,
+      ticketId: input.ticketId,
       authorId: input.authorId,
       parentCommentId: input.parentId ?? null,
       bodyText: input.body ?? "Test comment",

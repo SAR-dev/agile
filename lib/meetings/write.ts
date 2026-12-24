@@ -2,9 +2,9 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { meetingActionItems, meetingAttendees, meetingReminders, meetings } from "@/db/schema/meetings";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
-import { createWithin, finishCreate, type StagedIssue } from "@/lib/issues/create";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
+import { createWithin, finishCreate, type StagedTicket } from "@/lib/tickets/create";
 import { now } from "@/lib/time";
 import {
   assertCanArchiveMeeting,
@@ -165,20 +165,20 @@ export async function restoreMeeting(ctx: Ctx, workspaceId: string, input: { mee
 }
 
 /**
- * One-click conversion: create the issue and stamp the item. The target is the
+ * One-click conversion: create the ticket and stamp the item. The target is the
  * meeting's project tag; an untagged meeting needs `projectKey` from the caller
- * (`meetings.projectRequired` otherwise). The item row is locked (SELECT ... FOR UPDATE) and the issue is
- * inserted inside that same transaction, so the issue and the stamp commit
+ * (`meetings.projectRequired` otherwise). The item row is locked (SELECT ... FOR UPDATE) and the ticket is
+ * inserted inside that same transaction, so the ticket and the stamp commit
  * together or not at all: a crash or a failed stamp can no longer leave an
- * unlinked issue behind (and a retry can no longer create a second one).
+ * unlinked ticket behind (and a retry can no longer create a second one).
  * Concurrent double-submits serialize on the row lock: the second caller
- * unblocks only after the first stamps issueId and returns the same issue.
+ * unblocks only after the first stamps ticketId and returns the same ticket.
  * Template subtasks, the read-back and automations need the committed row, so
  * they run after the commit; their failure never un-does the conversion.
- * The item's assignee/due date carry onto the issue (idea E); an assignee who
+ * The item's assignee/due date carry onto the ticket (idea E); an assignee who
  * is no longer eligible converts unassigned and is reported via `assigneeDropped`.
  */
-export async function createIssueFromActionItem(
+export async function createTicketFromActionItem(
   ctx: Ctx,
   workspaceId: string,
   input: { meetingId: string; actionItemId: string; projectKey?: string },
@@ -188,7 +188,7 @@ export async function createIssueFromActionItem(
   // The tag wins when there is one; otherwise the caller must choose a project.
   const projectKey = tagKey ?? input.projectKey;
   if (!projectKey) throw new ValidationError({ key: "meetings.projectRequired" }, { projectKey: "required" });
-  const staged: { issue?: StagedIssue; assigneeDropped?: boolean } = {};
+  const staged: { ticket?: StagedTicket; assigneeDropped?: boolean } = {};
   await db.transaction(async (tx) => {
     const [item] = await tx
       .select()
@@ -197,7 +197,7 @@ export async function createIssueFromActionItem(
       .limit(1)
       .for("update");
     if (!item) throw new NotFoundError({ key: "meetings.actionItemNotFound" });
-    if (item.issueId) return;
+    if (item.ticketId) return;
     let assigneeId = item.assigneeId;
     if (assigneeId) {
       try {
@@ -208,7 +208,7 @@ export async function createIssueFromActionItem(
         staged.assigneeDropped = true;
       }
     }
-    staged.issue = await createWithin(
+    staged.ticket = await createWithin(
       tx,
       ctx,
       workspaceId,
@@ -220,13 +220,13 @@ export async function createIssueFromActionItem(
       },
       { createdFromMeeting: meeting.id },
     );
-    await tx.update(meetingActionItems).set({ issueId: staged.issue.id }).where(eq(meetingActionItems.id, item.id));
+    await tx.update(meetingActionItems).set({ ticketId: staged.ticket.id }).where(eq(meetingActionItems.id, item.id));
   });
-  if (staged.issue) {
+  if (staged.ticket) {
     try {
-      await finishCreate(ctx, workspaceId, staged.issue);
+      await finishCreate(ctx, workspaceId, staged.ticket);
     } catch (error) {
-      // The issue exists and is linked; a failing automation must not make the conversion look failed.
+      // The ticket exists and is linked; a failing automation must not make the conversion look failed.
       logger.warn({ err: error, meetingId: meeting.id }, "meetings: post-create steps failed after conversion");
     }
   }

@@ -6,10 +6,10 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getUploadLimitsSafe } from "@/lib/images/policy";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { listForComments } from "./list";
-import { issueWorkspace } from "./shared";
+import { ticketWorkspace } from "./shared";
 import type { AttachmentView } from "./types";
 
-/** Attach already-uploaded (pending/ready, issue-scoped) files to a comment. */
+/** Attach already-uploaded (pending/ready, ticket-scoped) files to a comment. */
 export async function linkToComment(
   ctx: Ctx,
   commentId: string,
@@ -17,14 +17,14 @@ export async function linkToComment(
 ): Promise<{ linked: number; attachments: AttachmentView[] }> {
   if (attachmentIds.length === 0) return { linked: 0, attachments: [] };
   const comment = await db
-    .select({ issueId: C.issueId, authorId: C.authorId })
+    .select({ ticketId: C.ticketId, authorId: C.authorId })
     .from(C)
     .where(and(eq(C.id, commentId), isNull(C.deletedAt)))
     .limit(1);
   if (!comment[0]) throw new NotFoundError("Not found");
-  const issue = await issueWorkspace(comment[0].issueId);
-  if (!issue) throw new NotFoundError("Not found");
-  assertCan(ctx, "issue:comment", { workspaceId: issue.workspaceId });
+  const ticket = await ticketWorkspace(comment[0].ticketId);
+  if (!ticket) throw new NotFoundError("Not found");
+  assertCan(ctx, "ticket:comment", { workspaceId: ticket.workspaceId });
   // Anyone who may comment could otherwise re-parent somebody else's upload: the
   // caller must own the comment, own the files, and have finished uploading them.
   if (comment[0].authorId !== ctx.userId) throw new ForbiddenError("You can only attach files to your own comment");
@@ -43,13 +43,13 @@ export async function linkToComment(
       }
     }
     // An attachment has exactly one parent (schema check), so linking to a
-    // comment moves it from the issue scope to the comment.
+    // comment moves it from the ticket scope to the comment.
     const rows = await tx
       .update(A)
-      .set({ commentId, issueId: null })
+      .set({ commentId, ticketId: null })
       .where(
         and(
-          eq(A.issueId, comment[0].issueId),
+          eq(A.ticketId, comment[0].ticketId),
           isNull(A.commentId),
           eq(A.uploaderId, ctx.userId),
           eq(A.status, "ready"),
@@ -60,6 +60,6 @@ export async function linkToComment(
     if (rows.length !== attachmentIds.length) throw new ValidationError("Some of those files are not ready to attach");
     return rows.length;
   });
-  const grouped = await listForComments(ctx, issue.workspaceId, [commentId]);
+  const grouped = await listForComments(ctx, ticket.workspaceId, [commentId]);
   return { linked, attachments: grouped.get(commentId) ?? [] };
 }

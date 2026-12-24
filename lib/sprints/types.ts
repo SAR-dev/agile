@@ -29,7 +29,7 @@ export type SprintStats = {
   startDate: string | null;
   endDate: string | null;
   state: "planned" | "active" | "completed";
-  issueCount: number;
+  ticketCount: number;
   openCount: number;
   pointsCommitted: number;
   pointsCompleted: number;
@@ -44,7 +44,7 @@ export type SprintInput = {
 };
 
 export type CompleteSprintInput = {
-  /** Where unfinished issues go when the sprint closes. */
+  /** Where unfinished tickets go when the sprint closes. */
   destination: "backlog" | "next_sprint" | "new_sprint";
   /** Required for `next_sprint`. */
   nextSprintId?: string;
@@ -54,11 +54,11 @@ export type CompleteSprintInput = {
 
 export type CompleteSprintResult = {
   sprintId: string;
-  /** Issues that were already done and stay in this sprint's history. */
+  /** Tickets that were already done and stay in this sprint's history. */
   completed: number;
-  /** Unfinished issues that were moved. */
+  /** Unfinished tickets that were moved. */
   moved: number;
-  /** The sprint the unfinished issues now belong to, when there is one. */
+  /** The sprint the unfinished tickets now belong to, when there is one. */
   targetSprintId: string | null;
 };
 

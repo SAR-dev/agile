@@ -2,7 +2,7 @@
  * Pure condition evaluation for automation rules (roadmap Phase 8). Rules
  * carry JSON conditions `[{ field, op, value }]` (all must match); an entry
  * may instead be `{ any: [...] }`, matching when one of its conditions does.
- * The engine resolves an issue into an `EvaluableIssue` and checks them here.
+ * The engine resolves an ticket into an `EvaluableTicket` and checks them here.
  * The worker's due-date scan mirrors this logic in plain JS.
  */
 
@@ -10,11 +10,11 @@ import { type ConditionEntry, isGroup } from "./tree";
 
 /** Automation trigger catalogue (client-safe: no server imports). */
 export const AUTOMATION_TRIGGERS = [
-  "issue.created",
-  "issue.status_changed",
-  "issue.assigned",
-  "issue.field_changed",
-  "issue.linked",
+  "ticket.created",
+  "ticket.status_changed",
+  "ticket.assigned",
+  "ticket.field_changed",
+  "ticket.linked",
   "comment.added",
   "due_date_approaching",
   "schedule",
@@ -33,11 +33,11 @@ export type ConditionOp = "eq" | "neq" | "contains" | "before" | "after";
 export type Condition = { field: string; op: ConditionOp; value: unknown };
 
 /**
- * Condition fields that describe the event, not the issue, with the only
+ * Condition fields that describe the event, not the ticket, with the only
  * trigger that supplies each. Elsewhere they could never match.
  */
 export const EVENT_CONDITION_FIELDS: Record<string, AutomationTrigger> = {
-  changedField: "issue.field_changed",
+  changedField: "ticket.field_changed",
   commentAuthor: "comment.added",
   commentText: "comment.added",
 };
@@ -50,7 +50,7 @@ export function isMisplacedField(field: string, trigger: string): boolean {
 }
 
 /**
- * What `issue.field_changed` can watch, besides custom fields (`custom:<key>`).
+ * What `ticket.field_changed` can watch, besides custom fields (`custom:<key>`).
  * Status has its own trigger, and rank only orders cards.
  */
 export const WATCHABLE_FIELDS = [
@@ -69,7 +69,7 @@ export const WATCHABLE_FIELDS = [
   "label",
 ] as const;
 
-export type EvaluableIssue = {
+export type EvaluableTicket = {
   status: string;
   category: string;
   type: string;
@@ -84,7 +84,7 @@ export type EvaluableIssue = {
   labelIds: string[];
   /** Custom field values by field key. */
   custom: Record<string, unknown>;
-  /** Fields the triggering edit changed (`issue.field_changed`). */
+  /** Fields the triggering edit changed (`ticket.field_changed`). */
   changedFields?: string[];
   /** The new comment (`comment.added`). */
   commentAuthor?: string;
@@ -93,20 +93,20 @@ export type EvaluableIssue = {
   [key: string]: unknown;
 };
 
-function fieldValue(issue: EvaluableIssue, field: string): unknown {
-  if (field.startsWith("custom:")) return issue.custom[field.slice("custom:".length)] ?? null;
-  if (field === "label") return issue.labels;
-  if (field === "status") return issue.status;
-  if (field === "category") return issue.category;
-  if (field === "type") return issue.type;
-  if (field === "priority") return issue.priority;
-  if (field === "assigneeId" || field === "assignee") return issue.assigneeId;
-  if (field === "sprintId" || field === "sprint") return issue.sprintId;
-  if (field === "releaseId" || field === "release") return issue.releaseId;
-  if (field === "componentId" || field === "component") return issue.componentId;
-  if (field === "dueDate" || field === "due") return issue.dueDate;
+function fieldValue(ticket: EvaluableTicket, field: string): unknown {
+  if (field.startsWith("custom:")) return ticket.custom[field.slice("custom:".length)] ?? null;
+  if (field === "label") return ticket.labels;
+  if (field === "status") return ticket.status;
+  if (field === "category") return ticket.category;
+  if (field === "type") return ticket.type;
+  if (field === "priority") return ticket.priority;
+  if (field === "assigneeId" || field === "assignee") return ticket.assigneeId;
+  if (field === "sprintId" || field === "sprint") return ticket.sprintId;
+  if (field === "releaseId" || field === "release") return ticket.releaseId;
+  if (field === "componentId" || field === "component") return ticket.componentId;
+  if (field === "dueDate" || field === "due") return ticket.dueDate;
   // Generic webhook payloads (G9): condition fields read payload keys.
-  return issue[field];
+  return ticket[field];
 }
 
 function equals(left: unknown, right: unknown): boolean {
@@ -115,16 +115,16 @@ function equals(left: unknown, right: unknown): boolean {
   return String(left) === String(right);
 }
 
-export function matchesCondition(issue: EvaluableIssue, condition: Condition): boolean {
-  const actual = fieldValue(issue, condition.field);
+export function matchesCondition(ticket: EvaluableTicket, condition: Condition): boolean {
+  const actual = fieldValue(ticket, condition.field);
   if (actual === undefined && condition.field !== "changedField") return false;
   if (condition.field === "label") {
     const wanted = String(condition.value ?? "");
-    const present = issue.labels.includes(wanted) || issue.labelIds.includes(wanted);
+    const present = ticket.labels.includes(wanted) || ticket.labelIds.includes(wanted);
     return condition.op === "neq" ? !present : present;
   }
   if (condition.field === "changedField") {
-    const changed = (issue.changedFields ?? []).includes(String(condition.value ?? ""));
+    const changed = (ticket.changedFields ?? []).includes(String(condition.value ?? ""));
     return condition.op === "neq" ? !changed : changed;
   }
   switch (condition.op) {
@@ -142,8 +142,8 @@ export function matchesCondition(issue: EvaluableIssue, condition: Condition): b
   }
 }
 
-export function matchesConditions(issue: EvaluableIssue, conditions: ConditionEntry[]): boolean {
+export function matchesConditions(ticket: EvaluableTicket, conditions: ConditionEntry[]): boolean {
   return conditions.every((entry) =>
-    isGroup(entry) ? entry.any.some((condition) => matchesCondition(issue, condition)) : matchesCondition(issue, entry),
+    isGroup(entry) ? entry.any.some((condition) => matchesCondition(ticket, condition)) : matchesCondition(ticket, entry),
   );
 }

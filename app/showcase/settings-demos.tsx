@@ -60,11 +60,11 @@ function WebhookPresetPicker({ value, onChange }: { value: ChatTarget; onChange:
 /** Sample message for the selected preset: the rendered one-liner plus the exact JSON body that would be POSTed. */
 function PresetPayloadPreview({ target }: { target: ChatTarget }) {
   const t = useTranslations("showcase.settings");
-  const body = JSON.parse(chatBody(target, "issue.created", SAMPLE_EVENT)) as Record<string, unknown>;
+  const body = JSON.parse(chatBody(target, "ticket.created", SAMPLE_EVENT)) as Record<string, unknown>;
   return (
     <div className="flex flex-col gap-2" data-slot="preset-payload-preview">
       <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("chatPresetPreview")}</p>
-      <p className="rounded-lg border border-border bg-card px-3 py-2 text-sm">{summarizeEvent("issue.created", SAMPLE_EVENT)}</p>
+      <p className="rounded-lg border border-border bg-card px-3 py-2 text-sm">{summarizeEvent("ticket.created", SAMPLE_EVENT)}</p>
       <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("chatPresetPayload")}</p>
       <pre className="w-full min-w-0 overflow-x-auto rounded-lg border border-border bg-muted p-3 font-mono text-xs">
         {JSON.stringify(body, null, 2)}

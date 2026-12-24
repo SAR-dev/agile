@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
-import { create } from "@/lib/issues/create";
-import { getByKey, listIssues } from "@/lib/issues/read-model";
-import { update } from "@/lib/issues/update";
 import type { Ctx } from "@/lib/permissions/can";
 import { createComponent, deleteComponent, listComponents, updateComponent } from "@/lib/projects/components";
-import { createRelease, listReleases, releaseIssueCounts, updateRelease } from "@/lib/projects/releases";
+import { createRelease, listReleases, releaseTicketCounts, updateRelease } from "@/lib/projects/releases";
+import { create } from "@/lib/tickets/create";
+import { getByKey, listTickets } from "@/lib/tickets/read-model";
+import { update } from "@/lib/tickets/update";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -119,7 +119,7 @@ describe("project components", () => {
     );
   });
 
-  it("updates the lead and deleting a component unassigns its issues", async () => {
+  it("updates the lead and deleting a component unassigns its tickets", async () => {
     const s = await setup();
     const component = await createComponent(s.ownerCtx, s.workspace.id, "ENG", { name: "Onboarding" });
     const updated = await updateComponent(s.ownerCtx, s.workspace.id, "ENG", component.id, { leadId: s.owner.id });
@@ -143,7 +143,7 @@ describe("project components", () => {
     await expect(createComponent(s.memberCtx, s.workspace.id, "ENG", { name: "Nope" })).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("counts done and total issues per release in one grouped query", async () => {
+  it("counts done and total tickets per release in one grouped query", async () => {
     const s = await setup();
     const release = await createRelease(s.ownerCtx, s.workspace.id, "ENG", { name: "v1.0" });
     const empty = await createRelease(s.ownerCtx, s.workspace.id, "ENG", { name: "v2.0" });
@@ -151,14 +151,14 @@ describe("project components", () => {
     await create(s.ownerCtx, s.workspace.id, { title: "Open one", projectKey: "ENG", type: "task", releaseId: release.id });
     await create(s.ownerCtx, s.workspace.id, { title: "Untracked", projectKey: "ENG", type: "task" });
 
-    const counts = await releaseIssueCounts(s.memberCtx, s.workspace.id, "ENG");
+    const counts = await releaseTicketCounts(s.memberCtx, s.workspace.id, "ENG");
     expect(counts.get(release.id)).toEqual({ total: 2, done: 1 });
-    // Releases with no issues are absent; the page defaults them to zero.
+    // Releases with no tickets are absent; the page defaults them to zero.
     expect(counts.has(empty.id)).toBe(false);
   });
 });
 
-describe("issues carry releases and components", () => {
+describe("tickets carry releases and components", () => {
   it("assigns on create/update, rejects cross-project refs, and filters lists", async () => {
     const s = await setup();
     const release = await createRelease(s.ownerCtx, s.workspace.id, "ENG", { name: "v1.0" });
@@ -181,9 +181,9 @@ describe("issues carry releases and components", () => {
     expect(created).toMatchObject({ releaseId: release.id, releaseName: "v1.0", componentId: component.id, componentName: "Billing" });
 
     await create(s.ownerCtx, s.workspace.id, { title: "Untracked", projectKey: "ENG", type: "task" });
-    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG", { releaseId: release.id })).map((i) => i.title)).toEqual(["Tracked"]);
-    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG", { componentId: component.id })).map((i) => i.title)).toEqual(["Tracked"]);
-    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG", { releaseId: null })).map((i) => i.title)).toEqual(["Untracked"]);
+    expect((await listTickets(s.ownerCtx, s.workspace.id, "ENG", { releaseId: release.id })).map((i) => i.title)).toEqual(["Tracked"]);
+    expect((await listTickets(s.ownerCtx, s.workspace.id, "ENG", { componentId: component.id })).map((i) => i.title)).toEqual(["Tracked"]);
+    expect((await listTickets(s.ownerCtx, s.workspace.id, "ENG", { releaseId: null })).map((i) => i.title)).toEqual(["Untracked"]);
 
     const updated = await update(s.ownerCtx, s.workspace.id, created.key, { releaseId: null });
     expect(updated.releaseId).toBeNull();

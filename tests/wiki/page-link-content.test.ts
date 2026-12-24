@@ -170,7 +170,7 @@ describe("round trip of every node type", () => {
       },
       { type: "image", attrs: { src: "/api/attachments/33333333-4444-4555-8666-777777777777/download", alt: "img" } },
       { type: "panel", attrs: { kind: "info" }, content: [{ type: "paragraph", content: [{ type: "text", text: "Panel" }] }] },
-      { type: "issue", attrs: { projectKey: "ENG", number: 1, title: "Chip", status: "todo" } },
+      { type: "ticket", attrs: { projectKey: "ENG", number: 1, title: "Chip", status: "todo" } },
       { type: "linkEmbed", attrs: { url: "https://example.com/page", title: "Embed" } },
       { type: "mention", attrs: { userId: "44444444-5555-4666-8777-888888888888", name: "Ana" } },
       { type: "collapsible", attrs: { title: "Section" }, content: [{ type: "paragraph", content: [{ type: "text", text: "Inside" }] }] },
@@ -191,7 +191,7 @@ describe("round trip of every node type", () => {
     const html = renderWikiHtml(fullDoc, { pageLinks: new Map([[PAGE, { label: "Target", state: "ok" as const }]]) });
     expect(html).toContain("Heading");
     expect(html).toContain("Target");
-    expect(html).toContain("data-issue");
+    expect(html).toContain("data-ticket");
     expect(html).toContain("data-panel");
     expect(html).toContain("data-link-embed");
     expect(html).toContain("<table");

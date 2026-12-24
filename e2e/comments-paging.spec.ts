@@ -8,15 +8,15 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 /** Seed roots (and one threaded root) on DEMO-2 directly; returns cleanup SQL ids. */
-async function seedThreads(marker: string): Promise<{ issueId: string; cleanupIds: string[]; threadedId: string; firstReplyId: string }> {
+async function seedThreads(marker: string): Promise<{ ticketId: string; cleanupIds: string[]; threadedId: string; firstReplyId: string }> {
   const client = new Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
   try {
-    const issue = await client.query<{ id: string }>(
-      "SELECT i.id FROM issues i JOIN projects p ON p.id = i.project_id WHERE p.key = 'DEMO' AND i.number = 2",
+    const ticket = await client.query<{ id: string }>(
+      "SELECT i.id FROM tickets i JOIN projects p ON p.id = i.project_id WHERE p.key = 'DEMO' AND i.number = 2",
     );
     const author = await client.query<{ id: string }>("SELECT id FROM users WHERE email = 'owner@example.test'");
-    const issueId = issue.rows[0]?.id ?? "";
+    const ticketId = ticket.rows[0]?.id ?? "";
     const authorId = author.rows[0]?.id ?? "";
     const cleanupIds: string[] = [];
     const base = Date.now();
@@ -24,8 +24,8 @@ async function seedThreads(marker: string): Promise<{ issueId: string; cleanupId
     let firstReplyId = "";
     for (let i = 0; i < 25; i += 1) {
       const inserted = await client.query<{ id: string }>(
-        "INSERT INTO comments (issue_id, author_id, body_text, body_json, created_at) VALUES ($1,$2,$3,'{}'::jsonb,$4) RETURNING id",
-        [issueId, authorId, `${marker} root ${i}`, new Date(base + i * 1000)],
+        "INSERT INTO comments (ticket_id, author_id, body_text, body_json, created_at) VALUES ($1,$2,$3,'{}'::jsonb,$4) RETURNING id",
+        [ticketId, authorId, `${marker} root ${i}`, new Date(base + i * 1000)],
       );
       if (inserted.rows[0]) {
         cleanupIds.push(inserted.rows[0].id);
@@ -34,15 +34,15 @@ async function seedThreads(marker: string): Promise<{ issueId: string; cleanupId
     }
     for (let i = 0; i < 4; i += 1) {
       const inserted = await client.query<{ id: string }>(
-        "INSERT INTO comments (issue_id, author_id, parent_comment_id, body_text, body_json, created_at) VALUES ($1,$2,$3,$4,'{}'::jsonb,$5) RETURNING id",
-        [issueId, authorId, threadedId, `${marker} reply ${i}`, new Date(base + (100 + i) * 1000)],
+        "INSERT INTO comments (ticket_id, author_id, parent_comment_id, body_text, body_json, created_at) VALUES ($1,$2,$3,$4,'{}'::jsonb,$5) RETURNING id",
+        [ticketId, authorId, threadedId, `${marker} reply ${i}`, new Date(base + (100 + i) * 1000)],
       );
       if (inserted.rows[0]) {
         cleanupIds.push(inserted.rows[0].id);
         if (i === 0) firstReplyId = inserted.rows[0].id;
       }
     }
-    return { issueId, cleanupIds, threadedId, firstReplyId };
+    return { ticketId, cleanupIds, threadedId, firstReplyId };
   } finally {
     await client.end();
   }
@@ -63,7 +63,7 @@ test("older comments load on demand and long threads collapse replies", async ({
   const marker = `paging-${Date.now()}`;
   const { cleanupIds } = await seedThreads(marker);
   try {
-    await gotoReady(page, "/w/demo/issues/DEMO-2");
+    await gotoReady(page, "/w/demo/tickets/DEMO-2");
     await expect(page.getByText(`${marker} root 24`)).toBeVisible();
     await expect(page.getByText(`${marker} root 0`)).toBeHidden();
 
@@ -84,7 +84,7 @@ test("a permalink reveals an older reply in a long thread", async ({ page }) => 
   const marker = `deep-${Date.now()}`;
   const { cleanupIds, firstReplyId } = await seedThreads(marker);
   try {
-    await page.goto(`/w/demo/issues/DEMO-2?comment=${firstReplyId}#comment-${firstReplyId}`);
+    await page.goto(`/w/demo/tickets/DEMO-2?comment=${firstReplyId}#comment-${firstReplyId}`);
     const target = page.locator(`#comment-${firstReplyId}`);
     await expect(target).toBeVisible();
     // The highlight is an attribute-driven CSS animation now, not a ring class.
@@ -96,8 +96,8 @@ test("a permalink reveals an older reply in a long thread", async ({ page }) => 
 });
 
 test("a posted comment appears at the top without a reload", async ({ page }) => {
-  // gotoReady bounds the idle wait: the issue page holds an SSE stream open.
-  await gotoReady(page, "/w/demo/issues/DEMO-2");
+  // gotoReady bounds the idle wait: the ticket page holds an SSE stream open.
+  await gotoReady(page, "/w/demo/tickets/DEMO-2");
   const body = `paging-posted-${Date.now()}`;
   await page.getByLabel("Write a comment").fill(body);
   await page.getByRole("button", { name: "Comment", exact: true }).click();

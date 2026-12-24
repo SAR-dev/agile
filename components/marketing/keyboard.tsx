@@ -4,21 +4,21 @@ import { Command, Search } from "lucide-react";
 import { motion, useInView, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { Kbd } from "@/components/ui/kbd";
+import { TicketKey, TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 
 const SHORTCUTS = [
   { keys: ["⌘K"], key: "search" },
-  { keys: ["C"], key: "createIssue" },
+  { keys: ["C"], key: "createTicket" },
   { keys: ["G", "B"], key: "goToBoard" },
-  { keys: ["G", "I"], key: "goToIssues" },
+  { keys: ["G", "I"], key: "goToTickets" },
   { keys: ["G", "W"], key: "goToWiki" },
 ] as const;
 
 type ShortcutKey = (typeof SHORTCUTS)[number]["key"];
 
-const GO: Record<string, ShortcutKey> = { b: "goToBoard", i: "goToIssues", w: "goToWiki" };
+const GO: Record<string, ShortcutKey> = { b: "goToBoard", i: "goToTickets", w: "goToWiki" };
 const BAR = "h-2 rounded-full bg-border";
 
 /** Tiny sketches of where each shortcut takes you. */
@@ -33,7 +33,7 @@ function Sketch({ name }: { name: ShortcutKey }) {
         <span className={cn(BAR, "w-1/2")} />
       </div>
     );
-  if (name === "createIssue")
+  if (name === "createTicket")
     return (
       <div className="mx-auto flex w-3/4 flex-col gap-2 rounded-lg border border-border p-2 shadow-sm">
         <span className={cn(BAR, "w-1/2 bg-foreground/70")} />
@@ -52,13 +52,13 @@ function Sketch({ name }: { name: ShortcutKey }) {
         ))}
       </div>
     );
-  if (name === "goToIssues")
+  if (name === "goToTickets")
     return (
       <div className="flex flex-col gap-1.5">
         {(["story", "bug", "task"] as const).map((type, i) => (
           <span key={type} className="flex items-center gap-2">
             <TypeDot type={type} />
-            <IssueKey projectKey="DEMO" number={8 + i} />
+            <TicketKey projectKey="DEMO" number={8 + i} />
             <span className={cn(BAR, "flex-1")} />
           </span>
         ))}
@@ -112,7 +112,7 @@ export function Keyboard() {
         event.preventDefault();
         show("search");
       } else if (pending.current && GO[key]) show(GO[key]);
-      else if (key === "c") show("createIssue");
+      else if (key === "c") show("createTicket");
       else if (key === "g") {
         show(null, true);
         clearTimeout(timer);

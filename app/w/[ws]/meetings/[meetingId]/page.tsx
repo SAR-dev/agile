@@ -33,14 +33,14 @@ export default async function MeetingPage({ params }: Props) {
   const [spaces, members, projects] = await Promise.all([
     listSpaces(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
-    // Offered when an untagged meeting converts an action item: only projects the viewer can create issues in.
+    // Offered when an untagged meeting converts an action item: only projects the viewer can create tickets in.
     projectService.listForWorkspace(ctx, workspace.id),
   ]);
   const editableSpaces = spaces
     .filter((space) => space.access === "edit" || space.access === "admin")
     .map((space) => ({ key: space.key, name: space.name }));
-  const issueProjects = projects
-    .filter((project) => !project.archivedAt && can(ctx, "issue:create", { workspaceId: workspace.id, projectId: project.id }))
+  const ticketProjects = projects
+    .filter((project) => !project.archivedAt && can(ctx, "ticket:create", { workspaceId: workspace.id, projectId: project.id }))
     .map((project) => ({ key: project.key, name: project.name }));
 
   return (
@@ -56,7 +56,7 @@ export default async function MeetingPage({ params }: Props) {
           canArchive={canArchiveMeeting(ctx, workspace.id, { createdBy: meeting.createdBy.id })}
           members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}
           spaces={editableSpaces}
-          projects={issueProjects}
+          projects={ticketProjects}
           timeZone={await getUserTimeZone(ctx.userId)}
         />
       </div>

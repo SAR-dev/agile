@@ -1,31 +1,31 @@
 import { and, eq, isNotNull, lt } from "drizzle-orm";
 import { db } from "@/db/index";
 import { automationRules } from "@/db/schema/api";
-import { projects as P, issueTemplates as T } from "@/db/schema/projects";
+import { projects as P, ticketTemplates as T } from "@/db/schema/projects";
 import { ValidationError } from "@/lib/errors";
 import { isRecord } from "@/lib/guards";
-import { createIssueFromTemplate } from "@/lib/issues/create";
-import { getByKey } from "@/lib/issues/read-model";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { computeNextRuns, type ScheduleValue } from "@/lib/schedule";
+import { createTicketFromTemplate } from "@/lib/tickets/create";
+import { getByKey } from "@/lib/tickets/read-model";
 import { now } from "@/lib/time";
 import { checkActor } from "./actor";
 import { executeRuleActions } from "./engine";
 import type { Condition } from "./evaluate";
 import { recordAutomationRun } from "./record";
-import { selectScheduledIssues } from "./scheduled-issues";
-import { type ConditionEntry, isGroup, MAX_FOR_EACH_ISSUES } from "./tree";
+import { selectScheduledTickets } from "./scheduled-tickets";
+import { type ConditionEntry, isGroup, MAX_FOR_EACH_TICKETS } from "./tree";
 
 /**
  * Schedules (B4): a `schedule` trigger rule carries its
  * cadence in a `{ field: "schedule", op: "eq", value: ScheduleValue }`
  * condition (the same special-condition pattern the due scan uses for
- * `dueWithinDays`). With `create_from_template` actions it creates issues;
- * otherwise its other conditions select existing issues to act on. The worker
+ * `dueWithinDays`). With `create_from_template` actions it creates tickets;
+ * otherwise its other conditions select existing tickets to act on. The worker
  * scans hourly; each due run date is *claimed* by advancing `next_run_at`
  * first, so concurrent scans cannot run it twice. Missed dates create one
- * catch-up issue each (capped per scan); rules on existing issues run once.
+ * catch-up ticket each (capped per scan); rules on existing tickets run once.
  */
 export const SCHEDULE_CONDITION_FIELD = "schedule";
 export const SCHEDULE_CATCHUP_CAP = 10;
@@ -95,7 +95,7 @@ async function claimRun(ruleId: string, due: Date, upcoming: Date | null): Promi
   return !!claimed;
 }
 
-/** One occurrence of a recurring-issue rule. Returns the number of issues created. */
+/** One occurrence of a recurring-ticket rule. Returns the number of tickets created. */
 async function createFromTemplates(rule: RuleRow, actorCtx: Ctx): Promise<number> {
   let created = 0;
   for (const action of rule.actions as StoredAction[]) {
@@ -111,11 +111,11 @@ async function createFromTemplates(rule: RuleRow, actorCtx: Ctx): Promise<number
         logger.error({ ruleId: rule.id, templateId: action.templateId }, "schedule rule template no longer exists; occurrence skipped");
         continue;
       }
-      const issue = await createIssueFromTemplate(actorCtx, rule.workspaceId, template.projectKey, action.templateId);
+      const ticket = await createTicketFromTemplate(actorCtx, rule.workspaceId, template.projectKey, action.templateId);
       created += 1;
-      await recordAutomationRun(rule.workspaceId, rule, "schedule", issue, [{ type: "create_from_template", ok: true }]);
+      await recordAutomationRun(rule.workspaceId, rule, "schedule", ticket, [{ type: "create_from_template", ok: true }]);
     } catch (error) {
-      logger.error({ err: error, ruleId: rule.id, templateId: action.templateId }, "scheduled issue creation failed; occurrence skipped");
+      logger.error({ err: error, ruleId: rule.id, templateId: action.templateId }, "scheduled ticket creation failed; occurrence skipped");
       await recordAutomationRun(rule.workspaceId, rule, "schedule", null, [
         { type: "create_from_template", ok: false, error: errorText(error) },
       ]);
@@ -126,13 +126,13 @@ async function createFromTemplates(rule: RuleRow, actorCtx: Ctx): Promise<number
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message.slice(0, 200) : "failed");
 
-/** One occurrence of a rule on existing issues. Returns the number of issues acted on. */
-async function actOnIssues(rule: RuleRow, actorCtx: Ctx): Promise<number> {
+/** One occurrence of a rule on existing tickets. Returns the number of tickets acted on. */
+async function actOnTickets(rule: RuleRow, actorCtx: Ctx): Promise<number> {
   const conditions = (rule.conditions as ConditionEntry[]).filter((entry) => isGroup(entry) || entry.field !== SCHEDULE_CONDITION_FIELD);
   // Saving requires a condition; never let a stored rule without one act on everything.
   if (conditions.length === 0) return 0;
-  const { keys, leftOut } = await selectScheduledIssues(actorCtx, rule.workspaceId, rule.projectId, conditions);
-  const budget = { left: MAX_FOR_EACH_ISSUES };
+  const { keys, leftOut } = await selectScheduledTickets(actorCtx, rule.workspaceId, rule.projectId, conditions);
+  const budget = { left: MAX_FOR_EACH_TICKETS };
   let acted = 0;
   for (const key of keys) {
     try {
@@ -140,7 +140,7 @@ async function actOnIssues(rule: RuleRow, actorCtx: Ctx): Promise<number> {
       await executeRuleActions(rule.workspaceId, rule, detail, "schedule", { budget });
       acted += 1;
     } catch (error) {
-      logger.error({ err: error, ruleId: rule.id, issueKey: key }, "scheduled rule failed on an issue");
+      logger.error({ err: error, ruleId: rule.id, ticketKey: key }, "scheduled rule failed on an ticket");
       await recordAutomationRun(rule.workspaceId, rule, "schedule", { key }, [{ type: "rule", ok: false, error: errorText(error) }]);
     }
   }
@@ -152,7 +152,7 @@ async function actOnIssues(rule: RuleRow, actorCtx: Ctx): Promise<number> {
   return acted;
 }
 
-/** Runs due schedule rules up to `asOf` (worker → /api/jobs/automation-schedule). `fired` counts issues created or acted on. */
+/** Runs due schedule rules up to `asOf` (worker → /api/jobs/automation-schedule). `fired` counts tickets created or acted on. */
 export async function scanScheduledRules(asOf = now()): Promise<{ fired: number }> {
   const horizon = startOfTomorrowUtc(asOf);
   const rules = await db
@@ -182,11 +182,11 @@ export async function scanScheduledRules(asOf = now()): Promise<{ fired: number 
       }
       const actor = await checkActor(rule, "schedule");
       if (!actor.ok) continue;
-      const createsIssues = (rule.actions as StoredAction[]).some((action) => action.type === "create_from_template");
-      if (!createsIssues) {
-        // Missed dates are not replayed: acting on the same issues again would only repeat the work.
+      const createsTickets = (rule.actions as StoredAction[]).some((action) => action.type === "create_from_template");
+      if (!createsTickets) {
+        // Missed dates are not replayed: acting on the same tickets again would only repeat the work.
         if (rule.nextRunAt && (await claimRun(rule.id, rule.nextRunAt, firstRunOnOrAfter(schedule, horizon)))) {
-          fired += await actOnIssues(rule, actor.ctx);
+          fired += await actOnTickets(rule, actor.ctx);
         }
         continue;
       }

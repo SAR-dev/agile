@@ -1,5 +1,5 @@
-import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import type { StatusKey } from "@/components/ui/lozenge";
+import type { Priority, TicketType } from "@/components/ui/ticket-meta";
 import type { SystemHealth } from "@/lib/admin/health";
 import type { RuleView } from "@/lib/automations/service";
 
@@ -55,8 +55,8 @@ export interface AdminWikiActivity {
 }
 
 export interface AdminContentActivity {
-  weeks: { week: string; issues: number; comments: number }[];
-  workspaceRanking: { id: string; name: string; slug: string; archived: boolean; issues: number; members: number }[];
+  weeks: { week: string; tickets: number; comments: number }[];
+  workspaceRanking: { id: string; name: string; slug: string; archived: boolean; tickets: number; members: number }[];
 }
 
 export interface AdminStorageActivity {
@@ -111,7 +111,7 @@ export interface Sprint {
   goal: string;
   pointsCommitted: number;
   pointsCompleted: number;
-  issueCount: number;
+  ticketCount: number;
   daysLeft: number;
 }
 
@@ -131,7 +131,7 @@ export interface Project {
   lead: Person;
   cycleEnabled: boolean;
   cycleWeeks: number;
-  openIssues: number;
+  openTickets: number;
   lastUpdated: string;
   archived: boolean;
   starred: boolean;
@@ -143,13 +143,13 @@ import type { Comment } from "./comment-types";
 
 export type * from "./comment-types";
 
-export interface Issue {
+export interface Ticket {
   id: string;
   workspaceId: string;
   projectKey: string;
   number: number;
   title: string;
-  type: IssueType;
+  type: TicketType;
   status: StatusKey;
   priority: Priority;
   assignee?: Person;
@@ -158,18 +158,18 @@ export interface Issue {
   labels: string[];
   epic?: string;
   sprintId?: string;
-  /** Planned start (ISO date), mirroring `IssueSummary.startDate` in lib/issues/types. */
+  /** Planned start (ISO date), mirroring `TicketSummary.startDate` in lib/tickets/types. */
   startDate?: string;
   dueDate?: string;
   createdAt: string;
   updatedAt: string;
   description: string;
-  /** Highlight parts for the search snippet, mirroring `IssueHit.snippetParts`. */
+  /** Highlight parts for the search snippet, mirroring `TicketHit.snippetParts`. */
   snippetParts?: { text: string; highlight: boolean; offset: number }[];
   blocked?: boolean;
   childDone: number;
   childTotal: number;
-  /** Checklist rollup (B11), mirroring `IssueSummary` in lib/issues/types. */
+  /** Checklist rollup (B11), mirroring `TicketSummary` in lib/tickets/types. */
   checklistDone: number;
   checklistTotal: number;
   comments: Comment[];
@@ -177,7 +177,7 @@ export interface Issue {
   componentId?: string;
   /** Custom field values by field id (Phase 2). */
   customFields?: Record<string, unknown>;
-  /** Meeting this issue was created from (idea D), mirroring `IssueDetail.meeting`. */
+  /** Meeting this ticket was created from (idea D), mirroring `TicketDetail.meeting`. */
   meeting?: { id: string; title: string; archived: boolean } | null;
 }
 
@@ -192,7 +192,7 @@ export interface WorkspaceStatus {
   archived: boolean;
 }
 
-export interface IssueTypeDef {
+export interface TicketTypeDef {
   id: string;
   workspaceId: string;
   key: string;
@@ -233,15 +233,15 @@ export interface Component {
   lead?: Person;
 }
 
-/** One checklist item (B11), mirroring `ChecklistItemView` in lib/issues/types. */
+/** One checklist item (B11), mirroring `ChecklistItemView` in lib/tickets/types. */
 export interface ChecklistItem {
   id: string;
   label: string;
   done: boolean;
 }
 
-/** Issue template (B3), mirroring `IssueTemplateView` in lib/issues/templates. */
-export interface IssueTemplate {
+/** Ticket template (B3), mirroring `TicketTemplateView` in lib/tickets/templates. */
+export interface TicketTemplate {
   id: string;
   workspaceId: string;
   projectKey: string;
@@ -284,7 +284,7 @@ export interface DevLink {
   title: string;
   url: string | null;
   state: string;
-  issueKey: string;
+  ticketKey: string;
   lastSeenAt: string;
   createdAt: string;
 }
@@ -292,7 +292,7 @@ export interface DevLink {
 /** Project meeting (roadmap P3), mirroring `MeetingListItemView` in lib/meetings/types. */
 export type { Meeting } from "./meeting-types";
 
-/** Baseline snapshot (D4), mirroring `BaselineView` in lib/issues/baselines. */
+/** Baseline snapshot (D4), mirroring `BaselineView` in lib/tickets/baselines. */
 export interface Baseline {
   id: string;
   workspaceId: string;
@@ -316,7 +316,7 @@ export interface ProjectTemplate {
 
 export interface Worklog {
   id: string;
-  issueId: string;
+  ticketId: string;
   author: Person;
   minutes: number;
   startedOn: string;
@@ -387,7 +387,7 @@ export interface AutomationRun {
   workspaceId: string;
   ruleName: string;
   trigger: string;
-  issueKey: string | null;
+  ticketKey: string | null;
   status: string;
   detail: Record<string, unknown>;
   createdAt: string;

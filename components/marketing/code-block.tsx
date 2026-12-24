@@ -10,7 +10,7 @@ const K = ({ children }: { children: string }) => <span className="text-type-epi
 const CMD_CURL = "curl";
 const CMD_FLAG = "-H";
 const CMD_AUTH = '"Authorization: Bearer agt_…"';
-const CMD_URL = '"https://agile.example.com/api/v1/workspaces/acme/projects/ENG/issues?open=1"';
+const CMD_URL = '"https://agile.example.com/api/v1/workspaces/acme/projects/ENG/tickets?open=1"';
 
 const RESPONSE = [
   ["key", "ENG-42"],

@@ -3,8 +3,8 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
-import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
+import { PriorityIcon, TicketKey, TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 import { SPRINT, SPRINT_COLUMNS } from "./sample-sprint";
 
@@ -77,7 +77,7 @@ export function BoardPreview() {
               <div key={col.status} className={cn("flex w-60 flex-col gap-2.5 border-t-[3px] pt-2", col.bar)}>
                 <div className="flex items-center gap-2 text-xs">
                   <span className="font-semibold">
-                    {col.status === "testing" || col.status === "ready" ? t(`preview.${col.status}`) : te(`issueStatus.${col.status}`)}
+                    {col.status === "testing" || col.status === "ready" ? t(`preview.${col.status}`) : te(`ticketStatus.${col.status}`)}
                   </span>
                   <span className="text-muted-foreground">{col.cards.length}</span>
                 </div>
@@ -86,7 +86,7 @@ export function BoardPreview() {
                     <p className="line-clamp-2 min-h-10 text-sm font-medium">{t(`sample.${card.titleKey}`)}</p>
                     <div className="flex items-center gap-2">
                       <TypeDot type={card.type} />
-                      <IssueKey projectKey="DEMO" number={card.number} />
+                      <TicketKey projectKey="DEMO" number={card.number} />
                       {card.blocked ? <Lozenge tone="danger">{t("preview.blocked")}</Lozenge> : null}
                       <span className="ml-auto flex items-center gap-2">
                         <PriorityIcon priority={card.priority} />

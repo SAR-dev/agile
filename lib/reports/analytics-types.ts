@@ -1,11 +1,11 @@
 import type { StatusCategory } from "@/lib/workspaces/statuses";
 
 export type AnalyticsFilters = {
-  /** Workspace slug for issue links (`/w/<slug>/issues/...`). */
+  /** Workspace slug for ticket links (`/w/<slug>/tickets/...`). */
   workspaceSlug: string;
   /** Restrict to one project key (visibility still applies). */
   projectKey?: string | null;
-  /** Restrict to one issue-type key. */
+  /** Restrict to one ticket-type key. */
   typeKey?: string | null;
   /** Restrict to one assignee (user id). */
   assigneeId?: string | null;
@@ -17,13 +17,13 @@ export type AnalyticsFilters = {
   agingDays?: number;
 };
 
-export type IssueRef = { key: string; projectKey: string; number: number; title: string; href: string };
+export type TicketRef = { key: string; projectKey: string; number: number; title: string; href: string };
 
 export type AgingGroup = {
   statusKey: string;
   statusName: string;
   category: StatusCategory;
-  items: (IssueRef & {
+  items: (TicketRef & {
     assignee: { id: string; name: string; avatarUrl?: string | null } | null;
     /** Days since work first started (or creation) — the sort order. */
     ageDays: number;
@@ -37,7 +37,7 @@ export type AgingGroup = {
 export type CycleLeadStats = {
   count: number;
   doneWithoutDoing: number;
-  /** Finished issues with no done-entry event whose completion came from resolved_at/updated_at. */
+  /** Finished tickets with no done-entry event whose completion came from resolved_at/updated_at. */
   partialHistory: number;
   cycleMedian: number | null;
   cycleP85: number | null;
@@ -55,11 +55,11 @@ export type TimeInStatusRow = {
   category: StatusCategory;
   totalDays: number;
   medianDays: number | null;
-  issues: number;
+  tickets: number;
   archived?: boolean;
 };
 
-export type LongestWait = IssueRef & { statusName: string; days: number; assigneeName: string | null };
+export type LongestWait = TicketRef & { statusName: string; days: number; assigneeName: string | null };
 
 export type WorkloadRow = {
   userId: string | null;
@@ -85,14 +85,14 @@ export type SprintCommitmentRow = {
   completedPoints: number;
 };
 
-export type EstimateRow = IssueRef & { typeName: string; estimate: number | null; loggedHours: number };
+export type EstimateRow = TicketRef & { typeName: string; estimate: number | null; loggedHours: number };
 
 export type EstimateVariance = {
   rows: EstimateRow[];
   byType: {
     typeKey: string;
     typeName: string;
-    issues: number;
+    tickets: number;
     withBoth: number;
     avgEstimate: number | null;
     avgLoggedHours: number | null;
@@ -102,7 +102,7 @@ export type EstimateVariance = {
 };
 
 export type AnalyticsData = {
-  filters: { from: string; to: string; agingDays: number; totalIssues: number; truncated: boolean };
+  filters: { from: string; to: string; agingDays: number; totalTickets: number; truncated: boolean };
   aging: AgingGroup[];
   cycleLead: CycleLeadStats;
   throughput: { types: { key: string; name: string }[]; points: ThroughputPoint[] };

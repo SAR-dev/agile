@@ -1,9 +1,9 @@
 import { useTranslations } from "next-intl";
-import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
+import { TicketKey, TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 
-export type IssueListRow = {
+export type TicketListRow = {
   id: string;
   projectKey: string;
   number: number;
@@ -17,15 +17,15 @@ export type IssueListRow = {
   meta?: string;
 };
 
-type IssueRowsProps = {
-  items: readonly IssueListRow[];
+type TicketRowsProps = {
+  items: readonly TicketListRow[];
   slot: string;
   emptyLabel: string;
   metaLabel: string;
   className?: string;
 };
 
-function IssueRows({ items, slot, emptyLabel, metaLabel, className }: IssueRowsProps) {
+function TicketRows({ items, slot, emptyLabel, metaLabel, className }: TicketRowsProps) {
   const t = useTranslations("home");
   return (
     <div data-slot={slot} className={cn("divide-y divide-border", className)}>
@@ -33,11 +33,11 @@ function IssueRows({ items, slot, emptyLabel, metaLabel, className }: IssueRowsP
       {items.map((row) => (
         <div
           key={row.id}
-          data-slot="issue-row"
+          data-slot="ticket-row"
           className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 transition-colors hover:bg-accent/60 sm:h-8 sm:flex-nowrap sm:py-0"
         >
           <TypeDot type={row.type ?? "task"} color={row.typeColor} label={row.typeName} />
-          <IssueKey projectKey={row.projectKey} number={row.number} className="mr-auto sm:mr-0" />
+          <TicketKey projectKey={row.projectKey} number={row.number} className="mr-auto sm:mr-0" />
           <span className="order-last line-clamp-2 basis-full pl-4 text-sm break-words sm:order-none sm:block sm:min-w-0 sm:flex-1 sm:basis-auto sm:truncate sm:pl-0">
             {row.title}
           </span>
@@ -56,17 +56,17 @@ function IssueRows({ items, slot, emptyLabel, metaLabel, className }: IssueRowsP
   );
 }
 
-/** Recently viewed issues for the Home page. */
-function RecentRows({ items, className }: { items: readonly IssueListRow[]; className?: string }) {
+/** Recently viewed tickets for the Home page. */
+function RecentRows({ items, className }: { items: readonly TicketListRow[]; className?: string }) {
   const t = useTranslations("home");
-  return <IssueRows items={items} slot="recent-rows" emptyLabel={t("noRecentIssues")} metaLabel={t("viewed")} className={className} />;
+  return <TicketRows items={items} slot="recent-rows" emptyLabel={t("noRecentTickets")} metaLabel={t("viewed")} className={className} />;
 }
 
-/** Starred issues for the Home page. */
-function StarredRows({ items, className }: { items: readonly IssueListRow[]; className?: string }) {
+/** Starred tickets for the Home page. */
+function StarredRows({ items, className }: { items: readonly TicketListRow[]; className?: string }) {
   const t = useTranslations("home");
-  return <IssueRows items={items} slot="starred-rows" emptyLabel={t("noStarredIssues")} metaLabel={t("starred")} className={className} />;
+  return <TicketRows items={items} slot="starred-rows" emptyLabel={t("noStarredTickets")} metaLabel={t("starred")} className={className} />;
 }
 
-export type { IssueRowsProps };
+export type { TicketRowsProps };
 export { RecentRows, StarredRows };

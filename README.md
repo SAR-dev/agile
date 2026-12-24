@@ -1,25 +1,25 @@
 # Agile — Jira + wiki workspace
 
 Agile is a self-hosted, invitation-only workspace where your team plans work
-and keeps its knowledge in one place. Think of a Jira-style issue tracker and
+and keeps its knowledge in one place. Think of a Jira-style ticket tracker and
 a wiki in a single app, running on your own server so your data stays with
 you.
 
 ## What it does
 
-- **Issues and projects.** Create tasks, bugs and stories, assign them,
+- **Tickets and projects.** Create tasks, bugs and stories, assign them,
   comment, attach files and link related work.
 - **Boards, backlog and sprints.** Plan sprints, drag cards between To do, In
   progress and Done, and review sprint reports with a burndown chart.
 - **Wiki.** Write pages in shared spaces with version history, inline
-  comments and links to issues.
-- **Search and notifications.** Find issues and pages quickly (`⌘K`), and get
+  comments and links to tickets.
+- **Search and notifications.** Find tickets and pages quickly (`⌘K`), and get
   notified about mentions, assignments and replies, in the app and by email.
 - **Dev-tool integrations.** Link pull requests and branches from GitHub,
-  GitLab, Gitea or Forgejo to issues, and send notifications to Slack, Discord
+  GitLab, Gitea or Forgejo to tickets, and send notifications to Slack, Discord
   or Teams.
 - **AI assistance (bring your own server).** Connect an OpenAI-compatible AI
-  server per workspace to draft issue descriptions; the API key is encrypted
+  server per workspace to draft ticket descriptions; the API key is encrypted
   at rest.
 - **English and Japanese.** The interface and emails are translated (service error messages are translated where they carry a catalog key;
   others fall back to English); what people write is never translated.
@@ -91,10 +91,10 @@ smoke tests — there is no separate mock-server process.
 # /api/mock/me
 # /api/mock/workspaces/demo/projects
 # /api/mock/workspaces/demo/projects/ENG
-# /api/mock/workspaces/demo/issues?project=DEMO
+# /api/mock/workspaces/demo/tickets?project=DEMO
 # /api/mock/workspaces/demo/meetings
 # /api/mock/workspaces/demo/meetings?project=ENG
-# /api/mock/workspaces/demo/issue/ENG-42
+# /api/mock/workspaces/demo/ticket/ENG-42
 # /api/mock/workspaces/demo/spaces
 # /api/mock/workspaces/demo/spaces/AUTH
 # /api/mock/workspaces/demo/pages/DOCS
@@ -115,18 +115,18 @@ smoke tests — there is no separate mock-server process.
 # /api/mock/workspaces/demo/projects/ENG/sprints
 # /api/mock/workspaces/demo/projects/ENG/members
 # /api/mock/workspaces/demo/projects/ENG/roadmap
-# /api/mock/workspaces/demo/projects/ENG/issue-templates
+# /api/mock/workspaces/demo/projects/ENG/ticket-templates
 # /api/mock/workspaces/demo/projects/ENG/baselines
 # /api/mock/workspaces/demo/projects/ENG/meetings
 # /api/mock/workspaces/demo/projects/ENG/access-requests
-# /api/mock/workspaces/demo/issue/ENG-42/worklogs
-# /api/mock/workspaces/demo/issue/ENG-42/attachments
-# /api/mock/workspaces/demo/issue/ENG-42/watchers
-# /api/mock/workspaces/demo/issue/ENG-42/checklists
-# /api/mock/workspaces/demo/issue/ENG-42/devlinks
-# /api/mock/workspaces/demo/issue/ENG-42/comments
-# /api/mock/workspaces/demo/issue/ENG-42/comments/closed
-# /api/mock/workspaces/demo/issue/ENG-42/comments/c-eng42-23/replies
+# /api/mock/workspaces/demo/ticket/ENG-42/worklogs
+# /api/mock/workspaces/demo/ticket/ENG-42/attachments
+# /api/mock/workspaces/demo/ticket/ENG-42/watchers
+# /api/mock/workspaces/demo/ticket/ENG-42/checklists
+# /api/mock/workspaces/demo/ticket/ENG-42/devlinks
+# /api/mock/workspaces/demo/ticket/ENG-42/comments
+# /api/mock/workspaces/demo/ticket/ENG-42/comments/closed
+# /api/mock/workspaces/demo/ticket/ENG-42/comments/c-eng42-23/replies
 # /api/mock/workspaces/demo/templates
 # /api/mock/workspaces/demo/automation-runs
 # /api/mock/workspaces/demo/project-templates
@@ -150,7 +150,7 @@ smoke tests — there is no separate mock-server process.
 
 Once seeded (`pnpm seed`, see above), the local workspace is `MASS`: four
 projects (`LK` LifeKarte, `ALT` Altair/AltairPOS, `FOM` Fomalhaut and
-`KIKU` Kikuchat) with 48 issues, active and completed sprints and activity,
+`KIKU` Kikuchat) with 48 tickets, active and completed sprints and activity,
 wiki space `HANDBOOK` (the MASS Handbook), the "MASS weekly" meeting, and
 three demo users: `owner@example.test` (workspace owner), and
 `member@example.test` and `viewer@example.test` (both ordinary members;

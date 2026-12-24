@@ -26,10 +26,10 @@ test("calendar: +N more popover lists the hidden entries and filters apply", asy
   await expect(calendar.getByRole("button", { name: "In progress" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("meetings: one-click create flips the action item to its created issue", async ({ page }) => {
+test("meetings: one-click create flips the action item to its created ticket", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const meetings = await openSection(page, "Meetings");
-  await meetings.getByRole("button", { name: "Create issue" }).click();
+  await meetings.getByRole("button", { name: "Create ticket" }).click();
   await expect(meetings.getByText("ENG-107")).toBeVisible();
   // One pre-created item plus the one just created (count the rows, not every
   // element whose text contains "Created").

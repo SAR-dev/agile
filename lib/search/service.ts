@@ -1,22 +1,22 @@
 import { and, desc, eq, ilike, isNull, or, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
-import { issues as I } from "@/db/schema/issues";
 import { meetings as MT } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
+import { tickets as I } from "@/db/schema/tickets";
 import { pages as PG, pageVersions as PV, spaceMembers as SM, spaces as SP } from "@/db/schema/wiki";
-import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
+import { ticketTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
-import { ms } from "@/lib/issues/cursor-sql";
-import { cursorFromRow, decodeIssueCursor, encodeIssueCursor, type IssueSort, parseIssueSort } from "@/lib/issues/pagination";
 import { assertCan, type Ctx, can, isOwnerIn } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
-import { formatIssueKey } from "@/lib/utils";
+import { ms } from "@/lib/tickets/cursor-sql";
+import { cursorFromRow, decodeTicketCursor, encodeTicketCursor, parseTicketSort, type TicketSort } from "@/lib/tickets/pagination";
+import { formatTicketKey } from "@/lib/utils";
 import { buildPagePaths } from "@/lib/wiki/paths";
 import { verificationStateFor } from "@/lib/wiki/verification-state";
-import { typesByKey } from "@/lib/workspaces/issue-types";
 import type { StatusCategory } from "@/lib/workspaces/statuses";
+import { typesByKey } from "@/lib/workspaces/ticket-types";
 import { parsedConditions } from "./conditions";
 import { parseSearchQuery } from "./query";
 import { highlightTerms, type SnippetPart, snippetPartsOf } from "./snippet";
@@ -36,10 +36,10 @@ export type SearchFilters = {
 export type SearchInput = {
   q?: string;
   filters?: SearchFilters;
-  issueLimit?: number;
+  ticketLimit?: number;
   pageLimit?: number;
   meetingLimit?: number;
-  /** Server sort (A2b): "relevance" (default) or an issue sort; cursor paginates in that order. */
+  /** Server sort (A2b): "relevance" (default) or an ticket sort; cursor paginates in that order. */
   sort?: string;
   cursor?: string;
   /** Run the two count(*) queries for "Showing X of N" (search page). The palette passes false. */
@@ -48,7 +48,7 @@ export type SearchInput = {
   includeSnippets?: boolean;
 };
 
-export type IssueHit = {
+export type TicketHit = {
   id: string;
   projectKey: string;
   number: number;
@@ -57,7 +57,7 @@ export type IssueHit = {
   status: string;
   statusName: string;
   category: StatusCategory;
-  /** Issue type key (stable slug). */
+  /** Ticket type key (stable slug). */
   type: string;
   typeName: string;
   typeColor: string;
@@ -103,7 +103,7 @@ export type PaletteData = {
   projects: { id: string; key: string; name: string; iconKey: string | null }[];
   people: { id: string; name: string }[];
   firstProjectKey: string | null;
-  issues: { id: string; key: string; title: string; status: string }[];
+  tickets: { id: string; key: string; title: string; status: string }[];
   pages: { id: string; title: string; spaceKey: string }[];
   meetings: { id: string; title: string; projectKey: string | null; meetingDate: string }[];
 };
@@ -134,7 +134,7 @@ function tsQuerySql(q: string): string | null {
  * rendered key (`ENG-42`). The substring branches are what make Japanese work:
  * the `simple` configuration cannot segment it into words.
  */
-function issueMatchSql(q: string): SQL | undefined {
+function ticketMatchSql(q: string): SQL | undefined {
   const tsq = tsQuerySql(q);
   const parts: SQL[] = [];
   if (tsq) parts.push(sql`${I}."search_vector" @@ to_tsquery('simple', ${tsq})`);
@@ -143,7 +143,7 @@ function issueMatchSql(q: string): SQL | undefined {
 }
 
 /** Key matches rank above title matches, which rank above body-only matches. */
-function issueRankSql(q: string): SQL {
+function ticketRankSql(q: string): SQL {
   const tsq = tsQuerySql(q);
   const title = ilike(I.title, `%${q}%`);
   const key = ilike(sql`${P.key} || '-' || ${I.number}::text`, `%${q}%`);
@@ -184,7 +184,7 @@ function limitOf(value: number | undefined, fallback: number): number {
 }
 
 /**
- * Workspace-scoped full-text search across issues and wiki pages.
+ * Workspace-scoped full-text search across tickets and wiki pages.
  * Uses the generated `search_vector` columns (GIN indexed) with a substring
  * fallback on title and body so partial words and Japanese match (trigram
  * indexed). Pages are filtered by space access.
@@ -194,14 +194,14 @@ export async function globalSearch(
   workspaceId: string,
   input: SearchInput = {},
 ): Promise<{
-  issues: IssueHit[];
+  tickets: TicketHit[];
   pages: PageHit[];
   meetings: MeetingHit[];
-  issueTotal: number;
+  ticketTotal: number;
   pageTotal: number;
-  nextIssueCursor: string | null;
+  nextTicketCursor: string | null;
 }> {
-  assertCan(ctx, "issue:view", { workspaceId });
+  assertCan(ctx, "ticket:view", { workspaceId });
   const q = (input.q ?? "").trim();
   const parsed = parseSearchQuery(q);
   const text = parsed.text;
@@ -209,46 +209,46 @@ export async function globalSearch(
   const owner = isOwnerIn(ctx, workspaceId);
   const canViewMeetings = can(ctx, "meeting:view", { workspaceId });
 
-  const issueConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt), eq(I.inTriage, false)];
+  const ticketConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt), eq(I.inTriage, false)];
   // Restricted projects (Phase 11) stay invisible to unlisted members.
   if (!owner) {
-    issueConditions.push(
+    ticketConditions.push(
       sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`,
     );
   }
-  if (text) issueConditions.push(issueMatchSql(text));
-  issueConditions.push(...(await parsedConditions(ctx, workspaceId, parsed)));
-  if (filters.project) issueConditions.push(eq(P.key, filters.project));
+  if (text) ticketConditions.push(ticketMatchSql(text));
+  ticketConditions.push(...(await parsedConditions(ctx, workspaceId, parsed)));
+  if (filters.project) ticketConditions.push(eq(P.key, filters.project));
   if (filters.type) {
     const byKey = await typesByKey(workspaceId);
     const found = byKey.get(filters.type);
-    issueConditions.push(found ? eq(I.typeId, found.id) : sql`false`);
+    ticketConditions.push(found ? eq(I.typeId, found.id) : sql`false`);
   }
   if (filters.status) {
-    issueConditions.push(eq(ST.key, filters.status));
+    ticketConditions.push(eq(ST.key, filters.status));
   }
-  if (filters.assignee && UUID.test(filters.assignee)) issueConditions.push(eq(I.assigneeId, filters.assignee));
+  if (filters.assignee && UUID.test(filters.assignee)) ticketConditions.push(eq(I.assigneeId, filters.assignee));
 
   // Server sort + cursor (A2b): relevance stays the default FTS order; any
   // explicit sort pages deterministically by (sort key, updatedAt, id).
-  const requestedSort = input.sort && input.sort !== "relevance" ? parseIssueSort(input.sort) : null;
-  const effectiveSort: IssueSort | null = requestedSort === "rank" ? "updated" : requestedSort;
+  const requestedSort = input.sort && input.sort !== "relevance" ? parseTicketSort(input.sort) : null;
+  const effectiveSort: TicketSort | null = requestedSort === "rank" ? "updated" : requestedSort;
   if (effectiveSort && input.cursor) {
-    const cursor = decodeIssueCursor(input.cursor, effectiveSort);
+    const cursor = decodeTicketCursor(input.cursor, effectiveSort);
     if (!cursor) throw new ValidationError("Invalid pagination cursor", { cursor: "invalid" });
     const prioExpr = sql`case ${I.priority} when 'highest' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 when 'lowest' then 4 else 2 end`;
     if (effectiveSort === "updated")
-      issueConditions.push(sql`(${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`);
+      ticketConditions.push(sql`(${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`);
     else if (effectiveSort === "created")
-      issueConditions.push(sql`(${ms(I.createdAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`);
+      ticketConditions.push(sql`(${ms(I.createdAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`);
     else if (effectiveSort === "due")
-      issueConditions.push(
+      ticketConditions.push(
         cursor.due === null
           ? sql`(${I.dueDate} is null and (${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid))`
           : sql`(${I.dueDate} > ${cursor.due} or (${I.dueDate} = ${cursor.due} and (${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)) or ${I.dueDate} is null)`,
       );
     else if (effectiveSort === "priority")
-      issueConditions.push(
+      ticketConditions.push(
         sql`(${prioExpr} > ${cursor.prio ?? 2} or (${prioExpr} = ${cursor.prio ?? 2} and (${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)))`,
       );
   }
@@ -277,10 +277,10 @@ export async function globalSearch(
   }
   if (filters.project) meetingConditions.push(eq(P.key, filters.project));
 
-  const issueOrder =
+  const ticketOrder =
     effectiveSort === null
       ? text
-        ? [issueRankSql(text), sql`${ms(I.updatedAt)} desc`]
+        ? [ticketRankSql(text), sql`${ms(I.updatedAt)} desc`]
         : [sql`${ms(I.updatedAt)} desc`]
       : effectiveSort === "created"
         ? [sql`${ms(I.createdAt)} desc`, desc(I.id)]
@@ -293,10 +293,10 @@ export async function globalSearch(
                 desc(I.id),
               ]
             : [sql`${ms(I.updatedAt)} desc`, desc(I.id)];
-  const issueLimit = limitOf(input.issueLimit, 20);
+  const ticketLimit = limitOf(input.ticketLimit, 20);
   const pageOrder = q ? [pageRankSql(q), desc(PG.updatedAt)] : [desc(PG.updatedAt)];
 
-  const [issueRows, pageRows] = await Promise.all([
+  const [ticketRows, pageRows] = await Promise.all([
     db
       .select({
         id: I.id,
@@ -326,9 +326,9 @@ export async function globalSearch(
       .innerJoin(IT, eq(IT.id, I.typeId))
       .leftJoin(S, eq(S.id, I.sprintId))
       .leftJoin(U, eq(U.id, I.assigneeId))
-      .where(and(...issueConditions))
-      .orderBy(...issueOrder)
-      .limit(effectiveSort ? issueLimit + 1 : issueLimit),
+      .where(and(...ticketConditions))
+      .orderBy(...ticketOrder)
+      .limit(effectiveSort ? ticketLimit + 1 : ticketLimit),
     db
       .select({
         id: PG.id,
@@ -352,12 +352,12 @@ export async function globalSearch(
       .limit(limitOf(input.pageLimit, 20)),
   ]);
 
-  // Meetings have no status, assignee, type, labels, sprint, etc., so a search narrowed by any issue-only
+  // Meetings have no status, assignee, type, labels, sprint, etc., so a search narrowed by any ticket-only
   // filter (URL filter or a `status:done`-style token) must not list them as if they matched it.
-  const issueOnlySearch =
+  const ticketOnlySearch =
     Boolean(filters.status || filters.assignee || filters.type) ||
     Boolean(
-      parsed.issueKey ||
+      parsed.ticketKey ||
         parsed.assignee ||
         parsed.status ||
         parsed.category ||
@@ -371,7 +371,7 @@ export async function globalSearch(
         parsed.fields.length > 0,
     );
   const meetingRows =
-    text && !issueOnlySearch && canViewMeetings
+    text && !ticketOnlySearch && canViewMeetings
       ? await db
           .select({
             id: MT.id,
@@ -396,7 +396,7 @@ export async function globalSearch(
   // Honest totals for "Showing X of N" (A2a): same conditions, no window.
   // Skipped when the caller does not display totals (command palette).
   const includeCounts = input.includeCounts !== false;
-  const [issueCountRows, pageCountRows] = includeCounts
+  const [ticketCountRows, pageCountRows] = includeCounts
     ? await Promise.all([
         db
           .select({ value: sql<number>`count(*)::int` })
@@ -404,7 +404,7 @@ export async function globalSearch(
           .innerJoin(P, eq(I.projectId, P.id))
           .innerJoin(ST, eq(ST.id, I.statusId))
           .leftJoin(S, eq(S.id, I.sprintId))
-          .where(and(...issueConditions)),
+          .where(and(...ticketConditions)),
         db
           .select({ value: sql<number>`count(*)::int` })
           .from(PG)
@@ -416,20 +416,22 @@ export async function globalSearch(
 
   const paths = await buildPagePaths(pageRows.map((row) => ({ id: row.id, title: row.title, parentId: row.parentId })));
 
-  const pageIssueRows = effectiveSort ? issueRows.slice(0, issueLimit) : issueRows;
-  const lastIssueRow = pageIssueRows.at(-1);
-  const nextIssueCursor =
-    effectiveSort && issueRows.length > issueLimit && lastIssueRow ? encodeIssueCursor(cursorFromRow(effectiveSort, lastIssueRow)) : null;
+  const pageTicketRows = effectiveSort ? ticketRows.slice(0, ticketLimit) : ticketRows;
+  const lastTicketRow = pageTicketRows.at(-1);
+  const nextTicketCursor =
+    effectiveSort && ticketRows.length > ticketLimit && lastTicketRow
+      ? encodeTicketCursor(cursorFromRow(effectiveSort, lastTicketRow))
+      : null;
 
   const terms = highlightTerms(text);
   return {
-    issues: pageIssueRows.map((row) => {
+    tickets: pageTicketRows.map((row) => {
       const snippet = snippetOf(row.descriptionText, text);
       return {
         id: row.id,
         projectKey: row.projectKey,
         number: row.number,
-        key: formatIssueKey(row.projectKey, row.number),
+        key: formatTicketKey(row.projectKey, row.number),
         title: row.title,
         status: row.status,
         statusName: row.statusName,
@@ -476,8 +478,8 @@ export async function globalSearch(
         updatedAt: row.updatedAt,
       };
     }),
-    issueTotal: issueCountRows[0]?.value ?? 0,
+    ticketTotal: ticketCountRows[0]?.value ?? 0,
     pageTotal: pageCountRows[0]?.value ?? 0,
-    nextIssueCursor,
+    nextTicketCursor,
   };
 }

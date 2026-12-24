@@ -11,7 +11,7 @@ import { formatCommentTime } from "./comment-time";
  * label and "Pinned by <name> · <time>". The name is missing once that account is deleted.
  */
 export function PinnedComment({ name, pinnedAt, children }: { name?: string | null; pinnedAt: string; children: React.ReactNode }) {
-  const t = useTranslations("issues");
+  const t = useTranslations("tickets");
   const locale = useLocale();
   return (
     <div data-slot="pinned-comment" className="rounded-lg bg-primary-subtle/50 px-3 pt-2">

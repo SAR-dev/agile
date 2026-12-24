@@ -7,8 +7,8 @@ import { teamDay } from "@/lib/my-day/team";
 import type { Ctx } from "@/lib/permissions/can";
 import { setNow } from "@/lib/time";
 import { createSpace } from "@/lib/wiki/spaces";
-import { createIssue } from "../factories/issues";
 import { resetTestDb, testDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -45,11 +45,11 @@ async function setup() {
 }
 
 async function planWithSession(ctx: Ctx, workspaceId: string, projectId: string, times: { start: string; end: string }, title: string) {
-  const issue = await createIssue({ projectId, title });
-  const item = await addItem(ctx, workspaceId, { day: DAY, sourceType: "issue", sourceId: issue.id });
+  const ticket = await createTicket({ projectId, title });
+  const item = await addItem(ctx, workspaceId, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
   const session = await startSession(ctx, workspaceId, item.id);
   await editSession(ctx, workspaceId, session.id, { startedAt: new Date(times.start), endedAt: new Date(times.end) });
-  return { issue, item, session };
+  return { ticket, item, session };
 }
 
 beforeEach(async () => {
@@ -124,8 +124,8 @@ describe("teamDay", () => {
     const s = await setup();
     setNow(new Date(`${DAY}T10:00:00Z`));
     try {
-      const issue = await createIssue({ projectId: s.project.id });
-      const item = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issue.id });
+      const ticket = await createTicket({ projectId: s.project.id });
+      const item = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
       await startSession(s.ownerCtx, s.workspace.id, item.id);
       const team = await teamDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
       expect(team.rows[0]?.running).toBe(1);
@@ -143,8 +143,8 @@ describe("teamDay follows the day view's rules", () => {
   type Setup = Awaited<ReturnType<typeof setup>>;
 
   async function ownerItem(s: Setup, hidden = false) {
-    const issue = await createIssue({ projectId: s.project.id, title: "Team work" });
-    return addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issue.id, hidden });
+    const ticket = await createTicket({ projectId: s.project.id, title: "Team work" });
+    return addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id, hidden });
   }
   async function meeting(s: Setup, startsAt: string) {
     await createSpace(s.ownerCtx, s.workspace.id, { key: "DOCS", name: "Docs" });
@@ -171,7 +171,7 @@ describe("teamDay follows the day view's rules", () => {
       expect(await ownerRow(s, DAY, "UTC", viewer)).toMatchObject({ blocks: [], seconds: 0 });
     }
     await setMeetingHidden(s.ownerCtx, s.workspace.id, { meetingId, day: DAY, hidden: false });
-    expect((await ownerRow(s))?.plan.map((item) => item.sourceType)).toEqual(["issue"]);
+    expect((await ownerRow(s))?.plan.map((item) => item.sourceType)).toEqual(["ticket"]);
   });
 
   it("places a meeting on the viewer's day and does not count it before it happens", async () => {
@@ -201,8 +201,8 @@ describe("teamDay follows the day view's rules", () => {
 
   it("drops people who left the workspace", async () => {
     const s = await setup();
-    const issue = await createIssue({ projectId: s.project.id });
-    await addItem(s.memberCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issue.id });
+    const ticket = await createTicket({ projectId: s.project.id });
+    await addItem(s.memberCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
     await testDb.delete(memberships).where(eq(memberships.userId, s.member.id));
     expect((await teamDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" })).rows).toEqual([]);
   });

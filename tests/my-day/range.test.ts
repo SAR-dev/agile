@@ -8,8 +8,8 @@ import type { RangeReport } from "@/lib/my-day/types";
 import type { Ctx } from "@/lib/permissions/can";
 import { setNow } from "@/lib/time";
 import { createSpace } from "@/lib/wiki/spaces";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -39,8 +39,8 @@ async function setup() {
 }
 
 async function work(s: Awaited<ReturnType<typeof setup>>, day: string, from: string, to: string, hidden = false) {
-  const issue = await createIssue({ projectId: s.project.id, title: `Work ${day} ${from}` });
-  const item = await addItem(s.ownerCtx, s.workspace.id, { day, sourceType: "issue", sourceId: issue.id, hidden });
+  const ticket = await createTicket({ projectId: s.project.id, title: `Work ${day} ${from}` });
+  const item = await addItem(s.ownerCtx, s.workspace.id, { day, sourceType: "ticket", sourceId: ticket.id, hidden });
   at(`${day}T${from}:00Z`);
   const session = await startSession(s.ownerCtx, s.workspace.id, item.id);
   at(`${day}T${to}:00Z`);

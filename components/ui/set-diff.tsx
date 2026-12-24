@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IssueKey } from "@/components/ui/issue-meta";
+import { TicketKey } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 
 export type SetDiffEntry = {
@@ -39,7 +39,7 @@ function DiffGroup({
           {entries.map((entry) => (
             <li key={entry.id} className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-card px-2 py-1.5 text-sm">
               {entry.projectKey && entry.number != null ? (
-                <IssueKey projectKey={entry.projectKey} number={entry.number} className="shrink-0" />
+                <TicketKey projectKey={entry.projectKey} number={entry.number} className="shrink-0" />
               ) : null}
               <span className="min-w-0 flex-1 truncate">{entry.title}</span>
               {entry.note ? <span className="shrink-0 truncate text-xs text-muted-foreground">{entry.note}</span> : null}
@@ -51,7 +51,7 @@ function DiffGroup({
   );
 }
 
-/** Added / removed / changed issue list between two snapshots (Wave 0). Pairs with `diffIssueSets` in lib/sharedUi. */
+/** Added / removed / changed ticket list between two snapshots (Wave 0). Pairs with `diffTicketSets` in lib/sharedUi. */
 function SetDiff({ added = [], removed = [], changed = [], className }: SetDiffProps) {
   const t = useTranslations("sharedUi.setDiff");
   const hasChanges = added.length + removed.length + changed.length > 0;

@@ -160,7 +160,7 @@ export type Env = z.infer<typeof schema>;
 const parsed = schema.safeParse(process.env);
 
 if (!parsed.success) {
-  throw new Error(`Invalid environment configuration: ${parsed.error.issues.map((issue) => issue.path.join(".")).join(", ")}`);
+  throw new Error(`Invalid environment configuration: ${parsed.error.issues.map((ticket) => ticket.path.join(".")).join(", ")}`);
 }
 
 export const env: Env = parsed.data;

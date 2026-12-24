@@ -4,10 +4,10 @@
  * preview and the save check agree with the engine.
  */
 export const PLACEHOLDERS = [
-  "issue.key",
-  "issue.title",
-  "issue.status",
-  "issue.priority",
+  "ticket.key",
+  "ticket.title",
+  "ticket.status",
+  "ticket.priority",
   "reporter.name",
   "assignee.name",
   "actor.name",
@@ -19,7 +19,7 @@ export type PlaceholderValues = Record<Placeholder, string>;
 /** The action settings that are filled in; every other setting is used as written. */
 const PLACEHOLDER_SETTINGS: Record<string, readonly string[]> = {
   add_comment: ["body"],
-  create_issue: ["title", "description"],
+  create_ticket: ["title", "description"],
   notify: ["message"],
   send_chat_message: ["message"],
 };

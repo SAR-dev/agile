@@ -7,9 +7,6 @@ import { BoardColumn } from "@/components/board/board-column";
 import { EpicRow } from "@/components/board/epic-row";
 import { ScopeChangeList } from "@/components/board/scope-change-list";
 import { StartSprintDialog } from "@/components/board/start-sprint-dialog";
-import { BulkActionBar } from "@/components/issues/bulk-action-bar";
-import { IssueCard } from "@/components/issues/issue-card";
-import { WatchButton } from "@/components/issues/watch-button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { NotificationItem } from "@/components/notifications/notification-item";
 import { AgingList } from "@/components/reports/aging-list";
@@ -23,6 +20,9 @@ import { LongestWaitsList, TimeInStatusChart } from "@/components/reports/time-i
 import { WorkloadTable } from "@/components/reports/workload-table";
 import { MembersTable } from "@/components/settings/members-table";
 import { NoAccessPage } from "@/components/system/no-access-page";
+import { BulkActionBar } from "@/components/tickets/bulk-action-bar";
+import { TicketCard } from "@/components/tickets/ticket-card";
+import { WatchButton } from "@/components/tickets/watch-button";
 import { Button } from "@/components/ui/button";
 import { Outline } from "@/components/wiki/outline";
 import { TemplatePicker } from "@/components/wiki/template-picker";
@@ -53,7 +53,7 @@ export default function ExtensionsShowcase() {
         <TemplatePicker
           templates={[
             { id: "t1", title: t("samples.pageTitle"), description: t("samples.statusUpdate"), kind: "wiki", icon: "page" },
-            { id: "t2", title: t("samples.issueOne"), description: t("samples.recipeOneDesc"), kind: "issue", icon: "decision" },
+            { id: "t2", title: t("samples.ticketOne"), description: t("samples.recipeOneDesc"), kind: "ticket", icon: "decision" },
             { id: "t3", title: t("samples.spaceName"), description: t("samples.recipeTwoDesc"), kind: "wiki", icon: "meeting" },
           ]}
           selectedId={templateId}
@@ -80,7 +80,7 @@ export default function ExtensionsShowcase() {
           onClear={() => undefined}
           results={[
             { id: "b1", label: "ENG-41", status: "success" },
-            { id: "b2", label: t("samples.issueOne"), status: "failed", message: t("samples.eventDetail") },
+            { id: "b2", label: t("samples.ticketOne"), status: "failed", message: t("samples.eventDetail") },
           ]}
           onRetryFailed={() => undefined}
         />
@@ -93,7 +93,7 @@ export default function ExtensionsShowcase() {
               items={[
                 { id: "ext-1", title: t("samples.heading"), level: 1 },
                 { id: "ext-2", title: t("samples.longEventTitle"), level: 2 },
-                { id: "ext-3", title: t("samples.issueThree"), level: 2 },
+                { id: "ext-3", title: t("samples.ticketThree"), level: 2 },
               ]}
               onSelect={() => undefined}
             />
@@ -112,7 +112,7 @@ export default function ExtensionsShowcase() {
             action={te("notificationVerb.mentioned")}
             projectKey="ENG"
             number={42}
-            issueTitle={t("samples.issueOne")}
+            ticketTitle={t("samples.ticketOne")}
             excerpt={t("samples.eventDetail")}
             time="2m"
             unread
@@ -126,10 +126,10 @@ export default function ExtensionsShowcase() {
 
         <div className="grid gap-3 md:grid-cols-2">
           <div className="max-w-xs">
-            <IssueCard
+            <TicketCard
               projectKey="ENG"
               number={42}
-              title={t("samples.issueOne")}
+              title={t("samples.ticketOne")}
               type="story"
               priority="high"
               points={5}
@@ -140,12 +140,12 @@ export default function ExtensionsShowcase() {
           </div>
           <DndContext>
             <div className="px-1">
-              <BoardColumn id="todo" name={te("issueStatus.todo")} category="todo" count={7} points={21} wipLimit={5}>
+              <BoardColumn id="todo" name={te("ticketStatus.todo")} category="todo" count={7} points={21} wipLimit={5}>
                 <div className="max-w-xs">
-                  <IssueCard
+                  <TicketCard
                     projectKey="ENG"
                     number={42}
-                    title={t("samples.issueThree")}
+                    title={t("samples.ticketThree")}
                     type="task"
                     priority="low"
                     toneClassName="border-l-2 border-l-destructive"
@@ -159,7 +159,7 @@ export default function ExtensionsShowcase() {
         <div className="grid gap-3 md:grid-cols-2">
           <ScopeChangeList
             partialHistory
-            changes={[{ id: "s1", projectKey: "ENG", number: 44, title: t("samples.issueOne"), change: "added", points: 2, when: "Tue" }]}
+            changes={[{ id: "s1", projectKey: "ENG", number: 44, title: t("samples.ticketOne"), change: "added", points: 2, when: "Tue" }]}
           />
           <div className="flex flex-col gap-2">
             <ScopeChangeList changes={[]} />
@@ -171,7 +171,7 @@ export default function ExtensionsShowcase() {
           projectKey="ENG"
           number={10}
           title={t("samples.longEventTitle")}
-          issueCount={8}
+          ticketCount={8}
           points={8}
           completedPoints={3}
           partialHistory

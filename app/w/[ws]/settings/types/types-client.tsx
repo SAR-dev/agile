@@ -6,14 +6,14 @@ import * as React from "react";
 import { archiveTypeAction, createTypeAction, reorderTypesAction, restoreTypeAction, updateTypeAction } from "@/app/actions/workspaces";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { TypeDot } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TypeDot } from "@/components/ui/ticket-meta";
 import type { ActionResult } from "@/lib/action-result";
 import { useActionFeedback } from "@/lib/client/use-action-feedback";
 import { cn } from "@/lib/utils";
-import type { IssueTypeView, ParentRule } from "@/lib/workspaces/issue-types";
+import type { ParentRule, TicketTypeView } from "@/lib/workspaces/ticket-types";
 
 const RULES: ParentRule[] = ["none", "epic_child", "subtask", "any"];
 const RULE_LABELS: Record<ParentRule, string> = {
@@ -25,8 +25,8 @@ const RULE_LABELS: Record<ParentRule, string> = {
 const COLORS = ["story", "bug", "task", "epic"] as const;
 type TypeColor = (typeof COLORS)[number];
 
-/** Owner-managed issue types: rename, recolor, change the parent rule, reorder, archive. */
-export function TypesClient({ slug, initial, canManage }: { slug: string; initial: IssueTypeView[]; canManage: boolean }) {
+/** Owner-managed ticket types: rename, recolor, change the parent rule, reorder, archive. */
+export function TypesClient({ slug, initial, canManage }: { slug: string; initial: TicketTypeView[]; canManage: boolean }) {
   const t = useTranslations("workspace");
   const te = useTranslations("enums");
   const [rows, setRows] = React.useState(initial);
@@ -39,9 +39,9 @@ export function TypesClient({ slug, initial, canManage }: { slug: string; initia
 
   const ruleLabel = (value: ParentRule) => t(RULE_LABELS[value] as "parentRuleNone");
   const colorLabel = (value: string) =>
-    value === "story" || value === "bug" || value === "task" || value === "epic" ? te(`issueType.${value}`) : value;
+    value === "story" || value === "bug" || value === "task" || value === "epic" ? te(`ticketType.${value}`) : value;
 
-  const replace = (updated: IssueTypeView) => setRows((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
+  const replace = (updated: TicketTypeView) => setRows((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
 
   // Boolean adapter over the shared feedback runner: `pending` drives
   // `busy`, returned and thrown failures toast, success toasts `message`.
@@ -57,7 +57,7 @@ export function TypesClient({ slug, initial, canManage }: { slug: string; initia
     setName("");
   };
 
-  const saveField = async (row: IssueTypeView, patch: { name?: string; color?: string; parentRule?: ParentRule }): Promise<boolean> => {
+  const saveField = async (row: TicketTypeView, patch: { name?: string; color?: string; parentRule?: ParentRule }): Promise<boolean> => {
     const ok = await run(() => updateTypeAction({ slug, typeId: row.id, ...patch }), t("typeSaved"));
     if (ok) replace({ ...row, ...patch });
     return ok;
@@ -76,7 +76,7 @@ export function TypesClient({ slug, initial, canManage }: { slug: string; initia
     });
   };
 
-  const toggleArchive = (row: IssueTypeView) => {
+  const toggleArchive = (row: TicketTypeView) => {
     void run(
       () => (row.archived ? restoreTypeAction({ slug, typeId: row.id }) : archiveTypeAction({ slug, typeId: row.id })),
       row.archived ? t("typeRestored") : t("typeArchivedToast"),
@@ -88,7 +88,7 @@ export function TypesClient({ slug, initial, canManage }: { slug: string; initia
   const activeRows = rows.filter((row) => !row.archived);
   const archivedRows = rows.filter((row) => row.archived);
 
-  const rowLine = (row: IssueTypeView, activeIndex: number | null) => (
+  const rowLine = (row: TicketTypeView, activeIndex: number | null) => (
     <TableRow key={row.id} className={cn("h-11", row.archived && "opacity-60")}>
       <TableCell>
         <TypeDot type={row.key} color={row.color} label={row.name} />

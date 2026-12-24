@@ -8,7 +8,7 @@ import { CollapsibleSection, CollapsibleSectionGroup } from "@/components/disclo
 import { CountPopover } from "@/components/disclosure/count-popover";
 import { EditableValue } from "@/components/disclosure/editable-value";
 import { SummaryList } from "@/components/disclosure/summary-list";
-import { WatcherList } from "@/components/issues/watcher-list";
+import { WatcherList } from "@/components/tickets/watcher-list";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Lozenge } from "@/components/ui/lozenge";

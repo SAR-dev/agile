@@ -159,7 +159,7 @@ Omit `--push` for a local build. Set `IMAGE_NAME` / `REGISTRY` if needed.
    docker compose --env-file .env.production -f docker/docker-compose.yml up -d app worker
    ```
 5. Wait for `/api/health` to return `200`.
-6. Smoke test: sign in, open a board, create/delete a test issue.
+6. Smoke test: sign in, open a board, create/delete a test ticket.
 7. Verify email (for example `node cli.js test-email --to <address>`).
 
 ---
@@ -197,7 +197,7 @@ Builds without `release.sh` are stamped `dev`.
 | `sw.js` shows `__APP_VERSION__` | Image wasn't built via the normal Docker build path; rebuild with `scripts/release.sh` |
 | `sw.js` shows `dev` in production | Built without `APP_VERSION`; rebuild with a release tag |
 | Users see old version | `/sw.js` may be cached by a proxy/CDN; users can close/reopen the app |
-| User reports stale data | SW doesn't cache workspace data; investigate normal app/data issues |
+| User reports stale data | SW doesn't cache workspace data; investigate normal app/data tickets |
 
 ### PWA rollback/removal notes
 
@@ -235,7 +235,7 @@ node cli.js import --source jira --base-url https://site.atlassian.net --project
 1. Restore a production-shaped backup into a scratch DB.
 2. Run a full import into a fresh workspace.
 3. Record timing, object storage growth, and the generated report.
-4. Verify counts and spot-check issues/pages/attachments.
+4. Verify counts and spot-check tickets/pages/attachments.
 5. Repeat until two runs produce consistent results.
 
 ### Cutover checklist
@@ -273,7 +273,7 @@ The replace flow stops app/worker, restores, then starts them again.
 
 A backup you never restored is not a backup. Test monthly:
 - Restore latest dump to scratch
-- Check login, issues, and an attachment restored from RustFS mirror
+- Check login, tickets, and an attachment restored from RustFS mirror
 - Record the result
 
 ---
@@ -288,15 +288,15 @@ A backup you never restored is not a backup. Test monthly:
 Example:
 
 ```bash
-curl -H "Authorization: Bearer $TOKEN" https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/issues?open=1
+curl -H "Authorization: Bearer $TOKEN" https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/tickets?open=1
 ```
 
-Create issue example:
+Create ticket example:
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"title":"From CI","type":"task","priority":"high"}' \
-  https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/issues
+  https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/tickets
 ```
 
 ---
@@ -383,7 +383,7 @@ Run this on an isolated Compose project before a major release (in addition to a
 
 | Check | Expected result |
 | --- | --- |
-| Runbook smoke | Migrate + CLI bootstrap + admin login + invite/accept + issue create/archive works |
+| Runbook smoke | Migrate + CLI bootstrap + admin login + invite/accept + ticket create/archive works |
 | Headers | Security headers/CSP present on app pages and API routes |
 | `files.` host | Upload/download via signed URLs works through the HTTPS proxy with path and `Host` unchanged |
 | Worker restart | Queued job is delivered after worker restart |

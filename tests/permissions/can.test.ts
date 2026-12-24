@@ -38,7 +38,7 @@ const OWNER_ACTIONS: Action[] = [
   "space:create",
 ];
 
-const MEMBER_ACTIONS: Action[] = ["workspace:view", "project:view", "label:manage", "issue:create", "issue:edit", "issue:comment"];
+const MEMBER_ACTIONS: Action[] = ["workspace:view", "project:view", "label:manage", "ticket:create", "ticket:edit", "ticket:comment"];
 
 describe("can() role matrix", () => {
   it("allows owners every owner-only action", () => {
@@ -61,10 +61,10 @@ describe("can() role matrix", () => {
     for (const action of [...OWNER_ACTIONS, ...MEMBER_ACTIONS]) expect(can(ctx, action, resource)).toBe(false);
   });
 
-  it("lets only the owner or reporter delete an issue", () => {
-    expect(can(ctxFor(OWNER), "issue:delete", { ...resource, ownerId: OTHER })).toBe(true);
-    expect(can(ctxFor(MEMBER), "issue:delete", { ...resource, ownerId: MEMBER })).toBe(true);
-    expect(can(ctxFor(MEMBER), "issue:delete", { ...resource, ownerId: OTHER })).toBe(false);
+  it("lets only the owner or reporter delete an ticket", () => {
+    expect(can(ctxFor(OWNER), "ticket:delete", { ...resource, ownerId: OTHER })).toBe(true);
+    expect(can(ctxFor(MEMBER), "ticket:delete", { ...resource, ownerId: MEMBER })).toBe(true);
+    expect(can(ctxFor(MEMBER), "ticket:delete", { ...resource, ownerId: OTHER })).toBe(false);
   });
 });
 

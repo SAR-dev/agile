@@ -22,29 +22,29 @@ import {
 import { pickAndInsertAudio } from "./audio-node";
 import { type EditorCapabilities, type EditorFeature, featureEnabled } from "./capabilities";
 import { insertCollapsible } from "./collapsible-node";
-import type { IssueChipData } from "./issue-node";
 import { insertPageLink } from "./page-link-node";
+import type { TicketChipData } from "./ticket-node";
 import type { InsertCommand } from "./toolbar";
 import { pickAndInsertVideos } from "./video-node";
 
 /**
- * The insertable blocks every full editor offers, built once so the issue
- * description, the create-issue dialog and the wiki page cannot drift apart.
- * An entry is left out when its capability is missing (no uploader, no issue
+ * The insertable blocks every full editor offers, built once so the ticket
+ * description, the create-ticket dialog and the wiki page cannot drift apart.
+ * An entry is left out when its capability is missing (no uploader, no ticket
  * search), so the menu never lists an insert that cannot work.
  */
 export function insertCommandsFor({
   capabilities,
   t,
   onUploadImage,
-  onPickIssue,
+  onPickTicket,
   onPickPage,
 }: {
   capabilities: EditorCapabilities;
   /** Translator for the `editor` namespace. */
   t: (key: string) => string;
   onUploadImage?: (file: File) => Promise<string | null>;
-  onPickIssue?: () => Promise<IssueChipData | null>;
+  onPickTicket?: () => Promise<TicketChipData | null>;
   onPickPage?: () => Promise<{ id: string } | null>;
 }): InsertCommand[] {
   const enabled = (feature: EditorFeature) => featureEnabled(capabilities, feature);
@@ -106,14 +106,14 @@ export function insertCommandsFor({
       },
     });
   }
-  if (enabled("issueChip") && onPickIssue) {
+  if (enabled("ticketChip") && onPickTicket) {
     commands.push({
-      id: "issue",
-      title: t("insertIssue"),
+      id: "ticket",
+      title: t("insertTicket"),
       icon: CircleDot,
       run: (current: Editor) => {
-        void onPickIssue().then((chip) => {
-          if (chip) current.chain().focus().insertContent({ type: "issue", attrs: chip }).run();
+        void onPickTicket().then((chip) => {
+          if (chip) current.chain().focus().insertContent({ type: "ticket", attrs: chip }).run();
         });
       },
     });

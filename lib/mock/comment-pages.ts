@@ -1,7 +1,7 @@
 import { COMMENTS, type CommentFixture } from "@/lib/mock/data/comments";
-import type { ClosedCommentPage, Comment, CommentPage, CommentRepliesPage, Issue } from "@/lib/mock/types";
+import type { ClosedCommentPage, Comment, CommentPage, CommentRepliesPage, Ticket } from "@/lib/mock/types";
 
-type FindIssue = (workspaceId: string, key: string) => Promise<Issue | undefined>;
+type FindTicket = (workspaceId: string, key: string) => Promise<Ticket | undefined>;
 
 // Comment pages mirror the real keyset cursor (opaque base64url `{at,id}`) and
 // the 20 roots / 20 replies / latest-2 preview window of lib/comments/read-model.ts.
@@ -40,7 +40,7 @@ function descending(a: Comment, b: Comment): number {
 
 /** One root with its latest-2 preview, plus an optional deep-linked reply. */
 function pageRoot(fixture: CommentFixture, focusReply?: Comment): Comment {
-  const { workspaceId: _ws, issueId: _issue, ...comment } = fixture;
+  const { workspaceId: _ws, ticketId: _ticket, ...comment } = fixture;
   const ordered = [...fixture.replies].sort((a, b) => -descending(a, b));
   const previews = ordered.slice(-REPLIES_PREVIEW);
   const loaded =
@@ -56,10 +56,10 @@ function pageRoot(fixture: CommentFixture, focusReply?: Comment): Comment {
   };
 }
 
-async function issueComments(findIssue: FindIssue, workspaceId: string, issueKey: string): Promise<CommentFixture[] | undefined> {
-  const issue = await findIssue(workspaceId, issueKey);
-  if (!issue) return undefined;
-  return COMMENTS.filter((item) => item.workspaceId === workspaceId && item.issueId === issue.id).sort(descending);
+async function ticketComments(findTicket: FindTicket, workspaceId: string, ticketKey: string): Promise<CommentFixture[] | undefined> {
+  const ticket = await findTicket(workspaceId, ticketKey);
+  if (!ticket) return undefined;
+  return COMMENTS.filter((item) => item.workspaceId === workspaceId && item.ticketId === ticket.id).sort(descending);
 }
 
 /** One page of the open or closed list; the pinned thread is in neither. Same focus rules as the read model. */
@@ -104,8 +104,8 @@ function commentThreadPage(
   };
 }
 
-/** The comment reads of `mockApi`; the issue lookup (with its demo aliases) is passed in. */
-export const commentReads = (findIssue: FindIssue) => ({
+/** The comment reads of `mockApi`; the ticket lookup (with its demo aliases) is passed in. */
+export const commentReads = (findTicket: FindTicket) => ({
   /**
    * The default discussion (mirrors `listCommentsPageAction`): newest-first open
    * roots with a keyset cursor, the pinned thread on the first page, and how many
@@ -113,10 +113,10 @@ export const commentReads = (findIssue: FindIssue) => ({
    */
   comments: async (
     workspaceId: string,
-    issueKey: string,
+    ticketKey: string,
     opts: { cursor?: string | null; commentId?: string | null } = {},
   ): Promise<CommentPage | undefined> => {
-    const fixtures = await issueComments(findIssue, workspaceId, issueKey);
+    const fixtures = await ticketComments(findTicket, workspaceId, ticketKey);
     if (!fixtures) return undefined;
     const pinned = decodeCommentCursor(opts.cursor) ? undefined : fixtures.find((item) => item.pinnedAt);
     const page = commentThreadPage(fixtures, "open", opts);
@@ -135,22 +135,23 @@ export const commentReads = (findIssue: FindIssue) => ({
   /** Closed threads on their own cursor (mirrors `listClosedCommentsPageAction`). */
   closedComments: async (
     workspaceId: string,
-    issueKey: string,
+    ticketKey: string,
     opts: { cursor?: string | null; commentId?: string | null } = {},
   ): Promise<ClosedCommentPage | undefined> => {
-    const fixtures = await issueComments(findIssue, workspaceId, issueKey);
+    const fixtures = await ticketComments(findTicket, workspaceId, ticketKey);
     return fixtures && commentThreadPage(fixtures, "closed", opts);
   },
 
   /** Older chunk of one root's replies, ascending (mirrors `listRepliesPageAction`). */
   commentReplies: async (
     workspaceId: string,
-    issueKey: string,
+    ticketKey: string,
     rootId: string,
     opts: { cursor?: string | null } = {},
   ): Promise<CommentRepliesPage | undefined> => {
-    const issue = await findIssue(workspaceId, issueKey);
-    const fixture = issue && COMMENTS.find((item) => item.workspaceId === workspaceId && item.issueId === issue.id && item.id === rootId);
+    const ticket = await findTicket(workspaceId, ticketKey);
+    const fixture =
+      ticket && COMMENTS.find((item) => item.workspaceId === workspaceId && item.ticketId === ticket.id && item.id === rootId);
     if (!fixture) return undefined;
     const rows = [...fixture.replies].sort(descending);
     const fetched = olderThan(rows, decodeCommentCursor(opts.cursor)).slice(0, REPLIES_PAGE_SIZE + 1);

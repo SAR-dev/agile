@@ -54,7 +54,7 @@ export function WebhooksClient({
   const [rows, setRows] = React.useState(initial);
   const [deliveryRows, setDeliveryRows] = React.useState(deliveries);
   const [url, setUrl] = React.useState("");
-  const [selected, setSelected] = React.useState<string[]>(["issue.created"]);
+  const [selected, setSelected] = React.useState<string[]>(["ticket.created"]);
   const [busy, setBusy] = React.useState(false);
   const [secretReveal, setSecretReveal] = React.useState<{ subscriptionId: string; secret: string } | null>(null);
 

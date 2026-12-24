@@ -18,10 +18,10 @@ import { CommentActions, type CommentMenuItem } from "@/components/comments/comm
 import { ReactionChip, ReactionEmojiPicker } from "@/components/comments/comment-reactions";
 import { CommentReplyList } from "@/components/comments/comment-reply-list";
 import { CommentRow } from "@/components/comments/comment-row";
-import { CommentBody } from "@/components/issues/comment-body";
-import { DeleteConfirm } from "@/components/issues/comment-primitives";
-import type { MentionMember } from "@/components/issues/mention-popover";
 import { useMyDaySource } from "@/components/my-day/use-my-day-source";
+import { CommentBody } from "@/components/tickets/comment-body";
+import { DeleteConfirm } from "@/components/tickets/comment-primitives";
+import type { MentionMember } from "@/components/tickets/mention-popover";
 import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import { flattenReplies, hasDoc } from "@/components/wiki/comment-tree";
 import { WikiCommentComposer } from "@/components/wiki/page-comment-composer";
@@ -53,7 +53,7 @@ export function WikiPageCommentThread({ variant = "root", muted = false, onResol
   const router = useRouter();
   const focusId = useSearchParams().get("comment");
   const t = useTranslations("wikiPage");
-  const ti = useTranslations("issues");
+  const ti = useTranslations("tickets");
   const terr = useTranslations("errors");
   const tt = useTranslations("todos");
   const { addToTodo, adding } = useAddToTodo(workspaceId);

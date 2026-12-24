@@ -7,13 +7,13 @@ export type DigestItem = {
   type: string;
   target: string;
   href: string;
-  /** Issue/page identity for grouping repeated updates about one target; defaults to `target`. */
+  /** Ticket/page identity for grouping repeated updates about one target; defaults to `target`. */
   groupKey?: string;
 };
 
 export type DigestItemGroup = { groupKey: string; target: string; href: string; items: DigestItem[] };
 
-/** Collapse repeated updates about the same issue/page into one group (F8), first-seen order. */
+/** Collapse repeated updates about the same ticket/page into one group (F8), first-seen order. */
 export function groupDigestItems(items: readonly DigestItem[]): DigestItemGroup[] {
   const groups = new Map<string, DigestItemGroup>();
   for (const item of items) {
@@ -29,7 +29,7 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-/** One batched email for a day's unread notifications, grouped by issue/page. All user text is escaped. */
+/** One batched email for a day's unread notifications, grouped by ticket/page. All user text is escaped. */
 export function digestEmail(input: { items: DigestItem[]; total: number; inboxHref: string; locale: Locale }): EmailMessage {
   const t = createEmailTranslator(input.locale, "digest");
   const hidden = Math.max(0, input.total - input.items.length);

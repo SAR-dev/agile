@@ -5,12 +5,6 @@ import { db } from "./index";
 import {
   commentReactions,
   comments,
-  issueChecklistItems,
-  issueEvents,
-  issueLabels,
-  issueLinks,
-  issues,
-  issueWatchers,
   labels,
   meetingActionItems,
   meetingAttendees,
@@ -18,20 +12,26 @@ import {
   notifications,
   pageBacklinks,
   pageComments,
-  pageIssueRefs,
   pageLabels,
   pagePermissions,
   pages,
   pageTemplates,
+  pageTicketRefs,
   pageVersions,
   projectComponents,
   projectReleases,
   projects,
   spaceMembers,
   spaces,
-  sprintIssueHistory,
   sprints,
+  sprintTicketHistory,
   stars,
+  ticketChecklistItems,
+  ticketEvents,
+  ticketLabels,
+  ticketLinks,
+  tickets,
+  ticketWatchers,
   users,
   worklogs,
   workspaces,
@@ -99,11 +99,11 @@ const linkEmbed = (url: string, title: string, description: string) => ({
 
 // ---------------------------------------------------------------------------------------------
 // The MASS demo: one workspace, four projects (LifeKarte, Altair/AltairPOS, Fomalhaut, Kikuchat),
-// a handbook wiki and a weekly meeting. The story and every issue are specified in
+// a handbook wiki and a weekly meeting. The story and every ticket are specified in
 // docs/demo-scenarios/ - keep both in sync.
 // ---------------------------------------------------------------------------------------------
 
-type DemoIssue = {
+type DemoTicket = {
   number: number;
   title: string;
   typeId: string;
@@ -114,7 +114,7 @@ type DemoIssue = {
   estimate?: string | null;
   parentNumber?: number | null;
   sprintKey?: string | null;
-  /** Release name from DemoProject.releases; omitted issues are unreleased. */
+  /** Release name from DemoProject.releases; omitted tickets are unreleased. */
   releaseName?: string | null;
   description?: Record<string, unknown>;
   labels?: string[];
@@ -132,21 +132,21 @@ type DemoProject = {
   labels: { name: string; color: string }[];
   releases: { name: string; state: "planned" | "active" | "released"; startDays: number | null; releaseDays: number }[];
   components: { name: string; leadId: string | null }[];
-  issues: DemoIssue[];
+  tickets: DemoTicket[];
 };
 
-/** Id of one demo issue, shared by every row that points at it. */
-const issueKey = (projectKey: string, number: number) => `${projectKey}-${number}`;
-const issueId = (projectKey: string, number: number) => seedId(issueKey(projectKey, number));
+/** Id of one demo ticket, shared by every row that points at it. */
+const ticketKey = (projectKey: string, number: number) => `${projectKey}-${number}`;
+const ticketId = (projectKey: string, number: number) => seedId(ticketKey(projectKey, number));
 
 /**
  * Inserts one project and everything that hangs off it: releases, components, labels,
- * issues with their ranks, labels, checklists and watchers. Returns the newly inserted
- * issue ids so activity rows can be added only once (they have generated ids).
+ * tickets with their ranks, labels, checklists and watchers. Returns the newly inserted
+ * ticket ids so activity rows can be added only once (they have generated ids).
  */
 async function seedProjectShell(project: DemoProject): Promise<void> {
   const projectId = seedId(`project:${project.key}`);
-  const nextIssueNumber = project.issues.reduce((max, issue) => Math.max(max, issue.number), 0) + 1;
+  const nextTicketNumber = project.tickets.reduce((max, ticket) => Math.max(max, ticket.number), 0) + 1;
   await db
     .insert(projects)
     .values({
@@ -156,7 +156,7 @@ async function seedProjectShell(project: DemoProject): Promise<void> {
       name: project.name,
       description: project.description,
       leadId: project.leadId,
-      nextIssueNumber,
+      nextTicketNumber,
     })
     .onConflictDoNothing();
 
@@ -187,45 +187,45 @@ async function seedProjectShell(project: DemoProject): Promise<void> {
   }
 }
 
-/** Issues go in after the shell and the sprint rows: they reference both. */
-async function seedProjectIssues(project: DemoProject): Promise<string[]> {
+/** Tickets go in after the shell and the sprint rows: they reference both. */
+async function seedProjectTickets(project: DemoProject): Promise<string[]> {
   const projectId = seedId(`project:${project.key}`);
-  const issueRanks = ranks(project.issues.length);
+  const ticketRanks = ranks(project.tickets.length);
   // One rank list per project: the backlog and the board both order by it.
   const inserted = await db
-    .insert(issues)
+    .insert(tickets)
     .values(
-      project.issues.map((issue, index) => ({
-        id: issueId(project.key, issue.number),
+      project.tickets.map((ticket, index) => ({
+        id: ticketId(project.key, ticket.number),
         projectId,
-        number: issue.number,
-        typeId: issue.typeId,
-        title: issue.title,
-        descriptionJson: issue.description ?? doc(issue.title),
-        descriptionText: issue.title,
-        statusId: issue.statusId,
-        priority: issue.priority ?? "medium",
-        reporterId: issue.reporterId ?? owner,
-        assigneeId: issue.assigneeId ?? null,
-        parentId: issue.parentNumber ? issueId(project.key, issue.parentNumber) : null,
-        sprintId: issue.sprintKey ? seedId(`${project.key}:sprint:${issue.sprintKey}`) : null,
-        releaseId: issue.releaseName ? seedId(`${project.key}:release:${issue.releaseName}`) : null,
-        estimate: issue.estimate ?? null,
-        rank: issueRanks[index],
-        startDate: issue.startDaysAgo === null || issue.startDaysAgo === undefined ? null : dayString(-issue.startDaysAgo),
-        dueDate: issue.dueInDays === null || issue.dueInDays === undefined ? null : dayString(issue.dueInDays),
-        createdAt: daysAgo(issue.createdDaysAgo),
-        updatedAt: daysAgo(issue.updatedDaysAgo ?? Math.min(issue.createdDaysAgo, 1)),
+        number: ticket.number,
+        typeId: ticket.typeId,
+        title: ticket.title,
+        descriptionJson: ticket.description ?? doc(ticket.title),
+        descriptionText: ticket.title,
+        statusId: ticket.statusId,
+        priority: ticket.priority ?? "medium",
+        reporterId: ticket.reporterId ?? owner,
+        assigneeId: ticket.assigneeId ?? null,
+        parentId: ticket.parentNumber ? ticketId(project.key, ticket.parentNumber) : null,
+        sprintId: ticket.sprintKey ? seedId(`${project.key}:sprint:${ticket.sprintKey}`) : null,
+        releaseId: ticket.releaseName ? seedId(`${project.key}:release:${ticket.releaseName}`) : null,
+        estimate: ticket.estimate ?? null,
+        rank: ticketRanks[index],
+        startDate: ticket.startDaysAgo === null || ticket.startDaysAgo === undefined ? null : dayString(-ticket.startDaysAgo),
+        dueDate: ticket.dueInDays === null || ticket.dueInDays === undefined ? null : dayString(ticket.dueInDays),
+        createdAt: daysAgo(ticket.createdDaysAgo),
+        updatedAt: daysAgo(ticket.updatedDaysAgo ?? Math.min(ticket.createdDaysAgo, 1)),
       })),
     )
     .onConflictDoNothing()
-    .returning({ id: issues.id });
+    .returning({ id: tickets.id });
 
-  for (const issue of project.issues) {
-    for (const labelName of issue.labels ?? []) {
+  for (const ticket of project.tickets) {
+    for (const labelName of ticket.labels ?? []) {
       await db
-        .insert(issueLabels)
-        .values({ issueId: issueId(project.key, issue.number), labelId: seedId(`${project.key}:label:${labelName}`) })
+        .insert(ticketLabels)
+        .values({ ticketId: ticketId(project.key, ticket.number), labelId: seedId(`${project.key}:label:${labelName}`) })
         .onConflictDoNothing();
     }
   }
@@ -240,10 +240,10 @@ type DemoSprint = {
   endDays: number;
   startedDaysAgo?: number;
   completedDaysAgo?: number;
-  issues: { number: number; outcome?: "completed" | "incomplete_to_backlog" | "incomplete_to_sprint" | "removed" }[];
+  tickets: { number: number; outcome?: "completed" | "incomplete_to_backlog" | "incomplete_to_sprint" | "removed" }[];
 };
 
-/** Sprint rows first: issues reference their sprint, so these run before the issues are inserted. */
+/** Sprint rows first: tickets reference their sprint, so these run before the tickets are inserted. */
 async function seedSprintRows(projectKey: string, list: DemoSprint[]) {
   for (const sprint of list) {
     await db
@@ -263,27 +263,27 @@ async function seedSprintRows(projectKey: string, list: DemoSprint[]) {
   }
 }
 
-/** One history row per issue and sprint: open for issues still in a sprint, closed with an outcome once it completes. */
+/** One history row per ticket and sprint: open for tickets still in a sprint, closed with an outcome once it completes. */
 async function seedSprintHistory(projectKey: string, list: DemoSprint[]) {
   for (const sprint of list) {
     const open = sprint.state !== "completed";
-    for (const issue of sprint.issues) {
+    for (const ticket of sprint.tickets) {
       await db
-        .insert(sprintIssueHistory)
+        .insert(sprintTicketHistory)
         .values({
-          id: seedId(`${projectKey}:sprint-history:${sprint.name}:${issue.number}`),
+          id: seedId(`${projectKey}:sprint-history:${sprint.name}:${ticket.number}`),
           sprintId: seedId(`${projectKey}:sprint:${sprint.name}`),
-          issueId: issueId(projectKey, issue.number),
+          ticketId: ticketId(projectKey, ticket.number),
           addedAt: daysAgo(sprint.startedDaysAgo ?? Math.max(sprint.startDays, 1)),
           removedAt: open ? null : daysAgo(sprint.completedDaysAgo ?? 1),
-          outcome: open ? null : (issue.outcome ?? "completed"),
+          outcome: open ? null : (ticket.outcome ?? "completed"),
         })
         .onConflictDoNothing();
     }
   }
 }
 
-/** A thread (root + reply) on one issue, with reactions, paged like a real comment. */
+/** A thread (root + reply) on one ticket, with reactions, paged like a real comment. */
 async function seedCommentThreads(
   projectKey: string,
   threads: { number: number; root: string; reply?: string; rootAuthorId?: string; replyAuthorId?: string; reaction?: string }[],
@@ -294,7 +294,7 @@ async function seedCommentThreads(
       .insert(comments)
       .values({
         id: rootId,
-        issueId: issueId(projectKey, thread.number),
+        ticketId: ticketId(projectKey, thread.number),
         authorId: thread.rootAuthorId ?? member,
         bodyJson: doc(thread.root),
         bodyText: thread.root,
@@ -309,7 +309,7 @@ async function seedCommentThreads(
       .insert(comments)
       .values({
         id: seedId(`${projectKey}:comment:${thread.number}:${index}:reply`),
-        issueId: issueId(projectKey, thread.number),
+        ticketId: ticketId(projectKey, thread.number),
         parentCommentId: rootId,
         authorId: thread.replyAuthorId ?? owner,
         bodyJson: doc(thread.reply),
@@ -325,10 +325,10 @@ async function seedChecklists(projectKey: string, lists: { number: number; items
     const itemRanks = ranks(list.items.length);
     for (const [index, [label, checked]] of list.items.entries()) {
       await db
-        .insert(issueChecklistItems)
+        .insert(ticketChecklistItems)
         .values({
           id: seedId(`${projectKey}:checklist:${list.number}:${index}`),
-          issueId: issueId(projectKey, list.number),
+          ticketId: ticketId(projectKey, list.number),
           label,
           done: checked,
           rank: itemRanks[index],
@@ -347,7 +347,7 @@ async function seedWorklogs(
       .insert(worklogs)
       .values({
         id: seedId(`${projectKey}:worklog:${entry.number}:${index}`),
-        issueId: issueId(projectKey, entry.number),
+        ticketId: ticketId(projectKey, entry.number),
         userId: entry.userId,
         minutes: entry.minutes,
         startedOn: dayString(-entry.daysAgo),
@@ -381,7 +381,7 @@ async function seedLifeKarte(): Promise<string[]> {
       { name: "Storefront", leadId: owner },
       { name: "Payments", leadId: member },
     ],
-    issues: [
+    tickets: [
       {
         number: 1,
         title: "Salon onboarding revamp",
@@ -802,7 +802,7 @@ async function seedLifeKarte(): Promise<string[]> {
       endDays: -33,
       startedDaysAgo: 47,
       completedDaysAgo: 33,
-      issues: [
+      tickets: [
         { number: 3, outcome: "completed" },
         { number: 4, outcome: "completed" },
       ],
@@ -814,7 +814,7 @@ async function seedLifeKarte(): Promise<string[]> {
       startDays: -5,
       endDays: 9,
       startedDaysAgo: 5,
-      issues: [{ number: 5 }, { number: 6 }, { number: 7 }, { number: 8 }, { number: 9 }, { number: 14 }, { number: 15 }, { number: 17 }],
+      tickets: [{ number: 5 }, { number: 6 }, { number: 7 }, { number: 8 }, { number: 9 }, { number: 14 }, { number: 15 }, { number: 17 }],
     },
     {
       name: "Loyalty",
@@ -822,13 +822,13 @@ async function seedLifeKarte(): Promise<string[]> {
       state: "planned",
       startDays: 9,
       endDays: 23,
-      issues: [{ number: 11 }, { number: 12 }, { number: 13 }, { number: 16 }, { number: 18 }],
+      tickets: [{ number: 11 }, { number: 12 }, { number: 13 }, { number: 16 }, { number: 18 }],
     },
   ];
-  // Issues reference their sprint, so sprint rows go in first; history needs the issues.
+  // Tickets reference their sprint, so sprint rows go in first; history needs the tickets.
   await seedProjectShell(project);
   await seedSprintRows(key, sprintDefs);
-  const inserted = await seedProjectIssues(project);
+  const inserted = await seedProjectTickets(project);
   await seedSprintHistory(key, sprintDefs);
 
   await seedCommentThreads(key, [
@@ -886,20 +886,20 @@ async function seedLifeKarte(): Promise<string[]> {
   ]);
 
   await db
-    .insert(issueLinks)
+    .insert(ticketLinks)
     .values([
       {
         // `relates` is stored in canonical order: source id before target id.
         id: seedId(`${key}:link:7-relates-12`),
-        sourceIssueId: [issueId(key, 7), issueId(key, 12)].sort()[0],
-        targetIssueId: [issueId(key, 7), issueId(key, 12)].sort()[1],
+        sourceTicketId: [ticketId(key, 7), ticketId(key, 12)].sort()[0],
+        targetTicketId: [ticketId(key, 7), ticketId(key, 12)].sort()[1],
         type: "relates",
         createdBy: member,
       },
       {
         id: seedId(`${key}:link:14-relates-17`),
-        sourceIssueId: [issueId(key, 14), issueId(key, 17)].sort()[0],
-        targetIssueId: [issueId(key, 14), issueId(key, 17)].sort()[1],
+        sourceTicketId: [ticketId(key, 14), ticketId(key, 17)].sort()[0],
+        targetTicketId: [ticketId(key, 14), ticketId(key, 17)].sort()[1],
         type: "relates",
         createdBy: owner,
       },
@@ -907,15 +907,15 @@ async function seedLifeKarte(): Promise<string[]> {
     .onConflictDoNothing();
 
   await db
-    .insert(issueWatchers)
+    .insert(ticketWatchers)
     .values([
-      { issueId: issueId(key, 5), userId: member, reason: "manual" },
-      { issueId: issueId(key, 5), userId: viewer, reason: "mentioned" },
-      { issueId: issueId(key, 7), userId: member, reason: "manual" },
+      { ticketId: ticketId(key, 5), userId: member, reason: "manual" },
+      { ticketId: ticketId(key, 5), userId: viewer, reason: "mentioned" },
+      { ticketId: ticketId(key, 7), userId: member, reason: "manual" },
     ])
     .onConflictDoNothing();
 
-  logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
+  logger.info({ project: key, tickets: inserted.length }, "Demo project seeded");
   return inserted;
 }
 
@@ -940,7 +940,7 @@ async function seedAltair(): Promise<string[]> {
       { name: "Sales sync", leadId: member },
       { name: "Access", leadId: owner },
     ],
-    issues: [
+    tickets: [
       {
         number: 1,
         title: "AltairPOS sales visibility",
@@ -1154,7 +1154,7 @@ async function seedAltair(): Promise<string[]> {
       endDays: -35,
       startedDaysAgo: 49,
       completedDaysAgo: 35,
-      issues: [
+      tickets: [
         { number: 2, outcome: "completed" },
         { number: 10, outcome: "completed" },
       ],
@@ -1166,7 +1166,7 @@ async function seedAltair(): Promise<string[]> {
       startDays: -4,
       endDays: 10,
       startedDaysAgo: 4,
-      issues: [{ number: 3 }, { number: 4 }, { number: 5 }, { number: 7 }],
+      tickets: [{ number: 3 }, { number: 4 }, { number: 5 }, { number: 7 }],
     },
     {
       name: "Transition and settings",
@@ -1174,12 +1174,12 @@ async function seedAltair(): Promise<string[]> {
       state: "planned",
       startDays: 10,
       endDays: 24,
-      issues: [{ number: 8 }, { number: 9 }],
+      tickets: [{ number: 8 }, { number: 9 }],
     },
   ];
   await seedProjectShell(project);
   await seedSprintRows(key, sprintDefs);
-  const inserted = await seedProjectIssues(project);
+  const inserted = await seedProjectTickets(project);
   await seedSprintHistory(key, sprintDefs);
 
   await seedCommentThreads(key, [
@@ -1218,14 +1218,14 @@ async function seedAltair(): Promise<string[]> {
   ]);
 
   await db
-    .insert(issueWatchers)
+    .insert(ticketWatchers)
     .values([
-      { issueId: issueId(key, 3), userId: member, reason: "manual" },
-      { issueId: issueId(key, 3), userId: viewer, reason: "mentioned" },
+      { ticketId: ticketId(key, 3), userId: member, reason: "manual" },
+      { ticketId: ticketId(key, 3), userId: viewer, reason: "mentioned" },
     ])
     .onConflictDoNothing();
 
-  logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
+  logger.info({ project: key, tickets: inserted.length }, "Demo project seeded");
   return inserted;
 }
 
@@ -1249,7 +1249,7 @@ async function seedFomalhaut(): Promise<string[]> {
       { name: "Fulfillment", leadId: member },
       { name: "Stock", leadId: owner },
     ],
-    issues: [
+    tickets: [
       {
         number: 1,
         title: "Order fulfillment from LifeKarte",
@@ -1324,7 +1324,7 @@ async function seedFomalhaut(): Promise<string[]> {
             "A COD order that paid in two parts gets a new LifeKarte order number on the second payment — the import sees it as a new order and duplicates the pick.",
           ),
           para(
-            "Repro: 1. A member splits a COD payment. 2. LifeKarte issues order #2 for the remainder. 3. The night import creates a second warehouse job; the same box is picked twice.",
+            "Repro: 1. A member splits a COD payment. 2. LifeKarte tickets order #2 for the remainder. 3. The night import creates a second warehouse job; the same box is picked twice.",
           ),
           para("Expected: dedupe on the LifeKarte reservation id, not the order number."),
         ),
@@ -1524,7 +1524,7 @@ async function seedFomalhaut(): Promise<string[]> {
       endDays: -26,
       startedDaysAgo: 40,
       completedDaysAgo: 26,
-      issues: [{ number: 2, outcome: "completed" }],
+      tickets: [{ number: 2, outcome: "completed" }],
     },
     {
       name: "Picking and packing",
@@ -1533,7 +1533,7 @@ async function seedFomalhaut(): Promise<string[]> {
       startDays: -3,
       endDays: 11,
       startedDaysAgo: 3,
-      issues: [{ number: 3 }, { number: 4 }, { number: 5 }, { number: 6 }, { number: 7 }],
+      tickets: [{ number: 3 }, { number: 4 }, { number: 5 }, { number: 6 }, { number: 7 }],
     },
     {
       name: "Stock control",
@@ -1541,12 +1541,12 @@ async function seedFomalhaut(): Promise<string[]> {
       state: "planned",
       startDays: 11,
       endDays: 25,
-      issues: [{ number: 9 }, { number: 10 }, { number: 11 }, { number: 12 }],
+      tickets: [{ number: 9 }, { number: 10 }, { number: 11 }, { number: 12 }],
     },
   ];
   await seedProjectShell(project);
   await seedSprintRows(key, sprintDefs);
-  const inserted = await seedProjectIssues(project);
+  const inserted = await seedProjectTickets(project);
   await seedSprintHistory(key, sprintDefs);
 
   await seedCommentThreads(key, [
@@ -1556,7 +1556,7 @@ async function seedFomalhaut(): Promise<string[]> {
       rootAuthorId: viewer,
       reaction: "👀",
       reply:
-        "We dedupe on the LifeKarte order number, but partial payments issue a new number. Keying on the reservation id instead; backfilling the duplicates.",
+        "We dedupe on the LifeKarte order number, but partial payments ticket a new number. Keying on the reservation id instead; backfilling the duplicates.",
       replyAuthorId: owner,
     },
     {
@@ -1600,15 +1600,15 @@ async function seedFomalhaut(): Promise<string[]> {
   ]);
 
   await db
-    .insert(issueWatchers)
+    .insert(ticketWatchers)
     .values([
-      { issueId: issueId(key, 3), userId: member, reason: "manual" },
-      { issueId: issueId(key, 3), userId: viewer, reason: "mentioned" },
-      { issueId: issueId(key, 7), userId: member, reason: "manual" },
+      { ticketId: ticketId(key, 3), userId: member, reason: "manual" },
+      { ticketId: ticketId(key, 3), userId: viewer, reason: "mentioned" },
+      { ticketId: ticketId(key, 7), userId: member, reason: "manual" },
     ])
     .onConflictDoNothing();
 
-  logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
+  logger.info({ project: key, tickets: inserted.length }, "Demo project seeded");
   return inserted;
 }
 
@@ -1633,7 +1633,7 @@ async function seedKikuchat(): Promise<string[]> {
       { name: "Agent", leadId: owner },
       { name: "Knowledge base", leadId: member },
     ],
-    issues: [
+    tickets: [
       {
         number: 1,
         title: "Kikuchat rollout",
@@ -1815,7 +1815,7 @@ async function seedKikuchat(): Promise<string[]> {
       endDays: -26,
       startedDaysAgo: 40,
       completedDaysAgo: 26,
-      issues: [{ number: 4, outcome: "completed" }],
+      tickets: [{ number: 4, outcome: "completed" }],
     },
     {
       name: "Grounding and quality",
@@ -1824,7 +1824,7 @@ async function seedKikuchat(): Promise<string[]> {
       startDays: -5,
       endDays: 9,
       startedDaysAgo: 5,
-      issues: [{ number: 2 }, { number: 3 }, { number: 6 }, { number: 8 }],
+      tickets: [{ number: 2 }, { number: 3 }, { number: 6 }, { number: 8 }],
     },
     {
       name: "Rollout polish",
@@ -1832,12 +1832,12 @@ async function seedKikuchat(): Promise<string[]> {
       state: "planned",
       startDays: 9,
       endDays: 23,
-      issues: [{ number: 7 }],
+      tickets: [{ number: 7 }],
     },
   ];
   await seedProjectShell(project);
   await seedSprintRows(key, sprintDefs);
-  const inserted = await seedProjectIssues(project);
+  const inserted = await seedProjectTickets(project);
   await seedSprintHistory(key, sprintDefs);
 
   await seedCommentThreads(key, [
@@ -1877,15 +1877,15 @@ async function seedKikuchat(): Promise<string[]> {
   ]);
 
   await db
-    .insert(issueWatchers)
+    .insert(ticketWatchers)
     .values([
-      { issueId: issueId(key, 3), userId: member, reason: "manual" },
-      { issueId: issueId(key, 8), userId: member, reason: "manual" },
-      { issueId: issueId(key, 8), userId: viewer, reason: "mentioned" },
+      { ticketId: ticketId(key, 3), userId: member, reason: "manual" },
+      { ticketId: ticketId(key, 8), userId: member, reason: "manual" },
+      { ticketId: ticketId(key, 8), userId: viewer, reason: "mentioned" },
     ])
     .onConflictDoNothing();
 
-  logger.info({ project: key, issues: inserted.length }, "Demo project seeded");
+  logger.info({ project: key, tickets: inserted.length }, "Demo project seeded");
   return inserted;
 }
 
@@ -2079,7 +2079,7 @@ async function seedMassHandbook(): Promise<void> {
           ["Idempotent activation (duplicate webhooks)", true],
           ["Notify ops when a signing fails", false],
         ]),
-        panel("note", "Known issue: the contract can stay 'agreed' after the estimate changes (LK-5)."),
+        panel("note", "Known ticket: the contract can stay 'agreed' after the estimate changes (LK-5)."),
       ),
       authorId: member,
     },
@@ -2151,10 +2151,10 @@ async function seedMassHandbook(): Promise<void> {
     .onConflictDoNothing();
 
   await db
-    .insert(pageIssueRefs)
+    .insert(pageTicketRefs)
     .values([
-      { pageId: rootId, issueId: issueId("LK", 5) },
-      { pageId: pageIdOf("LifeKarte onboarding (CloudSign)"), issueId: issueId("LK", 14) },
+      { pageId: rootId, ticketId: ticketId("LK", 5) },
+      { pageId: pageIdOf("LifeKarte onboarding (CloudSign)"), ticketId: ticketId("LK", 14) },
     ])
     .onConflictDoNothing();
 }
@@ -2195,13 +2195,13 @@ async function seedMassWeekly(): Promise<void> {
 
 /**
  * Activity on the demo projects. Events have generated ids, so they are written only
- * for issues this run inserted - a second seed adds none and the feed never doubles.
- * Payloads copy the shapes the app writes (lib/issues/update.ts, worklogs.ts).
+ * for tickets this run inserted - a second seed adds none and the feed never doubles.
+ * Payloads copy the shapes the app writes (lib/tickets/update.ts, worklogs.ts).
  */
-async function seedActivity(insertedIssueIds: string[]): Promise<void> {
-  const fresh = new Set(insertedIssueIds);
+async function seedActivity(insertedTicketIds: string[]): Promise<void> {
+  const fresh = new Set(insertedTicketIds);
   const statusEvent = (key: string, number: number, actorId: string, days: number) => ({
-    issueId: issueId(key, number),
+    ticketId: ticketId(key, number),
     actorId,
     type: "status_changed" as const,
     payload: { field: "status", from: "todo", to: "in_progress", fromCategory: "todo", toCategory: "doing" },
@@ -2211,14 +2211,14 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
     statusEvent("LK", 5, owner, 6),
     statusEvent("LK", 17, member, 2),
     {
-      issueId: issueId("LK", 14),
+      ticketId: ticketId("LK", 14),
       actorId: owner,
       type: "field_changed" as const,
       payload: { field: "assigneeId", from: null, to: owner },
       createdAt: daysAgo(3),
     },
     {
-      issueId: issueId("LK", 6),
+      ticketId: ticketId("LK", 6),
       actorId: member,
       type: "worklog_added" as const,
       payload: { worklogId: seedId("LK:worklog:6:2"), minutes: 240, startedOn: dayString(-2) },
@@ -2226,14 +2226,14 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
     },
     statusEvent("ALT", 3, owner, 5),
     {
-      issueId: issueId("ALT", 5),
+      ticketId: ticketId("ALT", 5),
       actorId: member,
       type: "field_changed" as const,
       payload: { field: "priority", from: "medium", to: "high" },
       createdAt: daysAgo(4),
     },
     {
-      issueId: issueId("ALT", 7),
+      ticketId: ticketId("ALT", 7),
       actorId: owner,
       type: "field_changed" as const,
       payload: { field: "assigneeId", from: null, to: owner },
@@ -2241,14 +2241,14 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
     },
     statusEvent("FOM", 3, owner, 4),
     {
-      issueId: issueId("FOM", 7),
+      ticketId: ticketId("FOM", 7),
       actorId: member,
       type: "field_changed" as const,
       payload: { field: "priority", from: "medium", to: "high" },
       createdAt: daysAgo(2),
     },
     {
-      issueId: issueId("FOM", 6),
+      ticketId: ticketId("FOM", 6),
       actorId: member,
       type: "field_changed" as const,
       payload: { field: "assigneeId", from: null, to: member },
@@ -2256,14 +2256,14 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
     },
     statusEvent("KIKU", 3, owner, 6),
     {
-      issueId: issueId("KIKU", 2),
+      ticketId: ticketId("KIKU", 2),
       actorId: owner,
       type: "field_changed" as const,
       payload: { field: "assigneeId", from: null, to: member },
       createdAt: daysAgo(2),
     },
-  ].filter((event) => fresh.has(event.issueId));
-  if (events.length > 0) await db.insert(issueEvents).values(events);
+  ].filter((event) => fresh.has(event.ticketId));
+  if (events.length > 0) await db.insert(ticketEvents).values(events);
 
   await db
     .insert(notifications)
@@ -2274,8 +2274,8 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
         actorId: owner,
         workspaceId: workspace,
         type: "assigned",
-        issueId: issueId("LK", 7),
-        payload: { issueKey: "LK-7" },
+        ticketId: ticketId("LK", 7),
+        payload: { ticketKey: "LK-7" },
       },
       {
         id: seedId("notification:LK:mentioned"),
@@ -2283,8 +2283,8 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
         actorId: member,
         workspaceId: workspace,
         type: "mentioned",
-        issueId: issueId("LK", 5),
-        payload: { issueKey: "LK-5" },
+        ticketId: ticketId("LK", 5),
+        payload: { ticketKey: "LK-5" },
       },
       {
         id: seedId("notification:LK:commented"),
@@ -2292,8 +2292,8 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
         actorId: owner,
         workspaceId: workspace,
         type: "commented",
-        issueId: issueId("LK", 6),
-        payload: { issueKey: "LK-6" },
+        ticketId: ticketId("LK", 6),
+        payload: { ticketKey: "LK-6" },
       },
       {
         id: seedId("notification:ALT:assigned"),
@@ -2301,8 +2301,8 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
         actorId: owner,
         workspaceId: workspace,
         type: "assigned",
-        issueId: issueId("ALT", 5),
-        payload: { issueKey: "ALT-5" },
+        ticketId: ticketId("ALT", 5),
+        payload: { ticketKey: "ALT-5" },
       },
       {
         id: seedId("notification:ALT:mentioned"),
@@ -2310,8 +2310,8 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
         actorId: owner,
         workspaceId: workspace,
         type: "mentioned",
-        issueId: issueId("ALT", 3),
-        payload: { issueKey: "ALT-3" },
+        ticketId: ticketId("ALT", 3),
+        payload: { ticketKey: "ALT-3" },
       },
       {
         id: seedId("notification:ALT:commented"),
@@ -2319,8 +2319,8 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
         actorId: member,
         workspaceId: workspace,
         type: "commented",
-        issueId: issueId("ALT", 7),
-        payload: { issueKey: "ALT-7" },
+        ticketId: ticketId("ALT", 7),
+        payload: { ticketKey: "ALT-7" },
       },
       {
         id: seedId("notification:FOM:assigned"),
@@ -2328,8 +2328,8 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
         actorId: owner,
         workspaceId: workspace,
         type: "assigned",
-        issueId: issueId("FOM", 3),
-        payload: { issueKey: "FOM-3" },
+        ticketId: ticketId("FOM", 3),
+        payload: { ticketKey: "FOM-3" },
       },
       {
         id: seedId("notification:FOM:mentioned"),
@@ -2337,8 +2337,8 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
         actorId: owner,
         workspaceId: workspace,
         type: "mentioned",
-        issueId: issueId("FOM", 3),
-        payload: { issueKey: "FOM-3" },
+        ticketId: ticketId("FOM", 3),
+        payload: { ticketKey: "FOM-3" },
       },
       {
         id: seedId("notification:FOM:commented"),
@@ -2346,8 +2346,8 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
         actorId: member,
         workspaceId: workspace,
         type: "commented",
-        issueId: issueId("FOM", 7),
-        payload: { issueKey: "FOM-7" },
+        ticketId: ticketId("FOM", 7),
+        payload: { ticketKey: "FOM-7" },
       },
       {
         id: seedId("notification:KIKU:assigned"),
@@ -2355,8 +2355,8 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
         actorId: owner,
         workspaceId: workspace,
         type: "assigned",
-        issueId: issueId("KIKU", 8),
-        payload: { issueKey: "KIKU-8" },
+        ticketId: ticketId("KIKU", 8),
+        payload: { ticketKey: "KIKU-8" },
       },
       {
         id: seedId("notification:KIKU:mentioned"),
@@ -2364,8 +2364,8 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
         actorId: viewer,
         workspaceId: workspace,
         type: "mentioned",
-        issueId: issueId("KIKU", 8),
-        payload: { issueKey: "KIKU-8" },
+        ticketId: ticketId("KIKU", 8),
+        payload: { ticketKey: "KIKU-8" },
       },
       {
         id: seedId("notification:KIKU:commented"),
@@ -2373,8 +2373,8 @@ async function seedActivity(insertedIssueIds: string[]): Promise<void> {
         actorId: member,
         workspaceId: workspace,
         type: "commented",
-        issueId: issueId("KIKU", 3),
-        payload: { issueKey: "KIKU-3" },
+        ticketId: ticketId("KIKU", 3),
+        payload: { ticketKey: "KIKU-3" },
       },
     ])
     .onConflictDoNothing();
@@ -2395,7 +2395,7 @@ async function cleanBaseFixtureForMass(): Promise<void> {
   await db.update(users).set({ name: "Aoi Takahashi" }).where(eq(users.id, SEED_IDS.admin));
 
   const baseProjectId = SEED_IDS.project;
-  const baseIssueIds = [SEED_IDS.epic, SEED_IDS.story, SEED_IDS.subtask];
+  const baseTicketIds = [SEED_IDS.epic, SEED_IDS.story, SEED_IDS.subtask];
   const baseCommentIds = [SEED_IDS.comment, SEED_IDS.reply];
   const baseSpaceId = SEED_IDS.space;
   const basePageId = SEED_IDS.page;
@@ -2411,7 +2411,7 @@ async function cleanBaseFixtureForMass(): Promise<void> {
   await db.delete(pageBacklinks).where(inArray(pageBacklinks.targetPageId, [basePageId]));
   await db.delete(pageLabels).where(eq(pageLabels.pageId, basePageId));
   await db.delete(pageComments).where(eq(pageComments.pageId, basePageId));
-  await db.delete(pageIssueRefs).where(eq(pageIssueRefs.pageId, basePageId));
+  await db.delete(pageTicketRefs).where(eq(pageTicketRefs.pageId, basePageId));
   await db.delete(stars).where(eq(stars.targetId, basePageId));
   await db.delete(pages).where(eq(pages.spaceId, baseSpaceId));
   await db.delete(spaceMembers).where(eq(spaceMembers.spaceId, baseSpaceId));
@@ -2420,17 +2420,17 @@ async function cleanBaseFixtureForMass(): Promise<void> {
 
   // Base notification, then the DEMO project tree (children before parents).
   await db.delete(notifications).where(eq(notifications.id, SEED_IDS.notification));
-  await db.delete(issueEvents).where(inArray(issueEvents.issueId, baseIssueIds));
-  await db.delete(issueLinks).where(inArray(issueLinks.sourceIssueId, baseIssueIds));
-  await db.delete(issueLinks).where(inArray(issueLinks.targetIssueId, baseIssueIds));
-  await db.delete(issueWatchers).where(inArray(issueWatchers.issueId, baseIssueIds));
-  await db.delete(issueChecklistItems).where(inArray(issueChecklistItems.issueId, baseIssueIds));
-  await db.delete(worklogs).where(inArray(worklogs.issueId, baseIssueIds));
-  await db.delete(sprintIssueHistory).where(inArray(sprintIssueHistory.issueId, baseIssueIds));
+  await db.delete(ticketEvents).where(inArray(ticketEvents.ticketId, baseTicketIds));
+  await db.delete(ticketLinks).where(inArray(ticketLinks.sourceTicketId, baseTicketIds));
+  await db.delete(ticketLinks).where(inArray(ticketLinks.targetTicketId, baseTicketIds));
+  await db.delete(ticketWatchers).where(inArray(ticketWatchers.ticketId, baseTicketIds));
+  await db.delete(ticketChecklistItems).where(inArray(ticketChecklistItems.ticketId, baseTicketIds));
+  await db.delete(worklogs).where(inArray(worklogs.ticketId, baseTicketIds));
+  await db.delete(sprintTicketHistory).where(inArray(sprintTicketHistory.ticketId, baseTicketIds));
   await db.delete(comments).where(inArray(comments.id, baseCommentIds));
   await db.delete(commentReactions).where(inArray(commentReactions.commentId, baseCommentIds));
-  await db.delete(issueLabels).where(inArray(issueLabels.issueId, baseIssueIds));
-  await db.delete(issues).where(inArray(issues.id, baseIssueIds));
+  await db.delete(ticketLabels).where(inArray(ticketLabels.ticketId, baseTicketIds));
+  await db.delete(tickets).where(inArray(tickets.id, baseTicketIds));
   await db.delete(sprints).where(eq(sprints.projectId, baseProjectId));
   await db.delete(projectReleases).where(eq(projectReleases.projectId, baseProjectId));
   await db.delete(projectComponents).where(eq(projectComponents.projectId, baseProjectId));
@@ -2445,17 +2445,17 @@ async function cleanBaseFixtureForMass(): Promise<void> {
 /** Cross-project links run last: both ends must exist, and projects seed in LK → ALT → FOM → KIKU order. */
 async function seedCrossProjectLinks(): Promise<void> {
   const pairs: [string, string, string, string][] = [
-    [issueId("ALT", 7), issueId("LK", 14), "ALT:link:7-relates:LK-14", owner],
-    [issueId("ALT", 5), issueId("FOM", 7), "ALT:link:5-relates:FOM-7", member],
-    [issueId("FOM", 6), issueId("LK", 6), "FOM:link:6-relates:LK-6", owner],
+    [ticketId("ALT", 7), ticketId("LK", 14), "ALT:link:7-relates:LK-14", owner],
+    [ticketId("ALT", 5), ticketId("FOM", 7), "ALT:link:5-relates:FOM-7", member],
+    [ticketId("FOM", 6), ticketId("LK", 6), "FOM:link:6-relates:LK-6", owner],
   ];
   await db
-    .insert(issueLinks)
+    .insert(ticketLinks)
     .values(
       pairs.map(([a, b, idKey, createdBy]) => ({
         id: seedId(idKey),
-        sourceIssueId: [a, b].sort()[0],
-        targetIssueId: [a, b].sort()[1],
+        sourceTicketId: [a, b].sort()[0],
+        targetTicketId: [a, b].sort()[1],
         type: "relates" as const,
         createdBy,
       })),

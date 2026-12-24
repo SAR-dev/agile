@@ -32,7 +32,7 @@ describe("import CLI", () => {
     const code = await runImport(["--source", "jira", "--input", FIXTURES, "--workspace", "demo", "--dry-run"]);
     expect(code).toBe(0);
     const output = log.mock.calls.map((call) => call.join(" ")).join("\n");
-    expect(output).toContain("issues: 25");
+    expect(output).toContain("tickets: 25");
     expect(output).toContain("users:");
     expect(output).toContain("Dry run: nothing was written.");
     const { importRefs } = await import("@/db/schema/import");

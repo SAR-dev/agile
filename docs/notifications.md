@@ -53,17 +53,17 @@ If you choose **daily digest**, Agile groups unread notification emails into a d
 
 Notifications are created by product events (and filtered so people don't get notified about their own actions). Access checks also apply.
 
-### Issue updates
+### Ticket updates
 
 Examples:
 - **Assignee changed** → new assignee gets notified
-- **Status changed** → issue watchers get notified
+- **Status changed** → ticket watchers get notified
 
 Notes:
-- Assigning someone during issue creation does not create the same "assigned" notification event.
+- Assigning someone during ticket creation does not create the same "assigned" notification event.
 - Automation-driven updates can trigger the same notifications as manual updates.
 
-### Issue comments
+### Ticket comments
 
 Examples:
 - **Mentions** in a comment notify mentioned users
@@ -116,7 +116,7 @@ In **Account → Notifications**, you can control delivery by event type (in-app
 
 Some actions do not create notification rows (even though they may appear in activity/history elsewhere), for example:
 
-- Issue creation
+- Ticket creation
 - Toggling a watcher
 - Reactions
 - Sprint create/start/complete

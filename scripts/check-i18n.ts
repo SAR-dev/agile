@@ -48,7 +48,7 @@ export function compareCatalogs(en: Catalog, ja: Catalog): CatalogProblem[] {
   return problems;
 }
 
-/** English strings that are deliberately not translated (issue keys, symbols, the brand). */
+/** English strings that are deliberately not translated (ticket keys, symbols, the brand). */
 const ALLOWED_TEXT = [/^[A-Z][A-Z0-9]*-\d+$/, /^[\d\s.,:;!?()[\]{}<>/\\|•·–—-]+$/, /^Agile$/, /^[^\p{L}]+$/u];
 
 function isAllowed(text: string): boolean {

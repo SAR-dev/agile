@@ -23,7 +23,7 @@ function ShortcutsDialog({ className, hideTrigger = false }: { className?: strin
         { label: t("shortcuts.items.showShortcuts"), keys: ["?"] },
         { label: ts("searchOrJump"), keys: ["⌘", "K"] },
         { label: ts("searchOrJump"), keys: ["/"] },
-        { label: ts("createIssue"), keys: ["C"] },
+        { label: ts("createTicket"), keys: ["C"] },
         { label: t("shortcuts.items.editPage"), keys: ["E"] },
         { label: t("shortcuts.items.comment"), keys: ["M"] },
         { label: t("shortcuts.items.closeDialog"), keys: ["Esc"] },
@@ -34,7 +34,7 @@ function ShortcutsDialog({ className, hideTrigger = false }: { className?: strin
       shortcuts: [
         { label: ts("goToHome"), keys: ["G", "H"] },
         { label: ts("goToBoard"), keys: ["G", "B"] },
-        { label: ts("goToIssues"), keys: ["G", "I"] },
+        { label: ts("goToTickets"), keys: ["G", "I"] },
         { label: ts("goToEpics"), keys: ["G", "E"] },
         { label: ts("goToSprints"), keys: ["G", "S"] },
         { label: ts("goToRoadmap"), keys: ["G", "R"] },

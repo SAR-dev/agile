@@ -1,6 +1,6 @@
 ## What and why
 
-<!-- One or two sentences. Link the issue key if there is one. -->
+<!-- One or two sentences. Link the ticket key if there is one. -->
 
 ## Checks
 

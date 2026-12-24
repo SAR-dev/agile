@@ -5,7 +5,7 @@ test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
 });
 
-test("meetings: create a meeting with an agenda page, add an action item and convert it to an issue", async ({ page }) => {
+test("meetings: create a meeting with an agenda page, add an action item and convert it to an ticket", async ({ page }) => {
   test.setTimeout(240_000);
   const stamp = Date.now();
   const title = `Weekly sync ${stamp}`;
@@ -62,17 +62,17 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   await expect(page.getByText("Action item deleted")).toBeVisible();
   await expect(fixedRow).toHaveCount(0);
 
-  // Action item → one-click issue conversion stamps the new key chip.
+  // Action item → one-click ticket conversion stamps the new key chip.
   await page.getByPlaceholder("New action item").fill(itemLabel);
   await page.getByRole("button", { name: "Add item" }).click();
   const row = page.locator('[data-slot="action-item-row"]', { hasText: itemLabel });
   await expect(row).toBeVisible();
-  // An untagged meeting asks which project the issue goes to before the button enables.
+  // An untagged meeting asks which project the ticket goes to before the button enables.
   await page.locator("#action-item-project").selectOption("DEMO");
-  await row.getByRole("button", { name: "Create issue" }).click();
-  await expect(page.getByText("Issue created")).toBeVisible();
+  await row.getByRole("button", { name: "Create ticket" }).click();
+  await expect(page.getByText("Ticket created")).toBeVisible();
   await expect(row.getByText("Created")).toBeVisible();
-  await expect(row.locator('[data-slot="issue-chip"]')).toBeVisible();
+  await expect(row.locator('[data-slot="ticket-chip"]')).toBeVisible();
 });
 
 test("meetings: leaving a meeting with unsaved edits asks for confirmation", async ({ page }) => {

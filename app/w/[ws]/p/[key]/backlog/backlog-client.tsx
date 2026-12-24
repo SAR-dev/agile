@@ -12,28 +12,28 @@ import { dragAnnouncements } from "@/components/board/drag-announcements";
 import { MultiSelectToolbar } from "@/components/board/multi-select-toolbar";
 import { PendingMovesBar } from "@/components/board/pending-moves-bar";
 import { SprintSectionHeader } from "@/components/board/sprint-section-header";
-import { IssueSheet } from "@/components/issues/issue-sheet";
-import { useSelectedIssue } from "@/components/issues/use-selected-issue";
+import { TicketSheet } from "@/components/tickets/ticket-sheet";
+import { useSelectedTicket } from "@/components/tickets/use-selected-ticket";
 import { EmptyState } from "@/components/ui/empty-state";
-import { sectionOf } from "@/lib/issues/backlog-cards";
-import { formatIssueKey } from "@/lib/utils";
+import { sectionOf } from "@/lib/tickets/backlog-cards";
+import { formatTicketKey } from "@/lib/utils";
 import { BacklogSection } from "./backlog-section";
 import { BacklogToolbar } from "./backlog-toolbar";
-import type { BacklogProps, IssueView, SprintView } from "./backlog-types";
+import type { BacklogProps, SprintView, TicketView } from "./backlog-types";
 import { DeleteViewDialog, LeaveMovesDialog, SaveViewDialog } from "./backlog-view-dialogs";
 import { useBacklogFilters } from "./use-backlog-filters";
 import { useBacklogMoves } from "./use-backlog-moves";
 import { useBacklogSavedViews } from "./use-backlog-saved-views";
 
-export type { IssueView, SprintView } from "./backlog-types";
+export type { SprintView, TicketView } from "./backlog-types";
 
-/** Backlog sections with filters, multi-select, dnd-kit moves and the issue panel. */
+/** Backlog sections with filters, multi-select, dnd-kit moves and the ticket panel. */
 export function BacklogContent({
   workspaceId,
   projectId,
   projectKey,
   sprints,
-  issues,
+  tickets,
   sectionTotals,
   workspaceSlug,
   initialSelectedKey,
@@ -46,18 +46,18 @@ export function BacklogContent({
   const router = useRouter();
   const t = useTranslations("backlog");
   const terr = useTranslations("errors");
-  const ti = useTranslations("issues");
+  const ti = useTranslations("tickets");
   const tn = useTranslations("nav");
   const td = useTranslations("board");
-  const [items, setItems] = useState<IssueView[]>(issues);
+  const [items, setItems] = useState<TicketView[]>(tickets);
   const [startingSprintId, setStartingSprintId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const sensors = useDragSensors();
 
-  useEffect(() => setItems(issues), [issues]);
+  useEffect(() => setItems(tickets), [tickets]);
 
-  const { selected: selectedKey, openIssue: selectIssue, closeIssue } = useSelectedIssue(initialSelectedKey);
+  const { selected: selectedKey, openTicket: selectTicket, closeTicket } = useSelectedTicket(initialSelectedKey);
   const { filters, activeViewId, setActiveViewId, onFiltersChange, applySavedView } = useBacklogFilters({
     initialFilters,
     selectedKey,
@@ -76,22 +76,22 @@ export function BacklogContent({
     deleteView,
   } = useBacklogSavedViews({ workspaceId, projectId, filters, activeViewId, setActiveViewId });
 
-  const { pending, shown, activeIssue, dragHandlers, moveSelected, submit } = useBacklogMoves({
+  const { pending, shown, activeTicket, dragHandlers, moveSelected, submit } = useBacklogMoves({
     workspaceId,
     projectKey,
     items,
     setItems,
   });
-  // From the saved issues, so a section does not vanish while its last row is dragged out.
+  // From the saved tickets, so a section does not vanish while its last row is dragged out.
   const extraSprintIds = [
-    ...new Set(items.map((issue) => issue.sprintId).filter((id): id is string => Boolean(id) && !sprints.some((s) => s.id === id))),
+    ...new Set(items.map((ticket) => ticket.sprintId).filter((id): id is string => Boolean(id) && !sprints.some((s) => s.id === id))),
   ];
   const sections = [
     ...sprints.map((sprint) => ({ id: sprint.id, name: sprint.name, sprint })),
     ...extraSprintIds.map((id) => ({ id, name: ti("sprint"), sprint: null })),
   ];
   const sectionName = (id: string) => sections.find((section) => section.id === id)?.name ?? tn("backlog");
-  const visibleIds = new Set(shown.filter((issue) => !collapsed.includes(sectionOf(issue.sprintId))).map((issue) => issue.id));
+  const visibleIds = new Set(shown.filter((ticket) => !collapsed.includes(sectionOf(ticket.sprintId))).map((ticket) => ticket.id));
   const hiddenChanges = [...pending.moves.keys()].filter((id) => !visibleIds.has(id)).length;
   const failedChanges = [...pending.moves.values()].filter((move) => move.error).length;
   const pendingFor = (id: string) => {
@@ -130,7 +130,8 @@ export function BacklogContent({
     }
   };
 
-  const openIssue = (issue: IssueView, opener?: HTMLElement | null) => selectIssue(formatIssueKey(issue.projectKey, issue.number), opener);
+  const openTicket = (ticket: TicketView, opener?: HTMLElement | null) =>
+    selectTicket(formatTicketKey(ticket.projectKey, ticket.number), opener);
   return (
     <DndContext
       id="backlog-dnd"
@@ -174,22 +175,22 @@ export function BacklogContent({
                   startDate={section.sprint?.startsOn ?? "—"}
                   endDate={section.sprint?.endsOn ?? "—"}
                   goal={section.sprint?.goal}
-                  issueCount={shown.filter((issue) => issue.sprintId === section.id).length}
-                  points={shown.filter((issue) => issue.sprintId === section.id).reduce((sum, issue) => sum + issue.points, 0)}
+                  ticketCount={shown.filter((ticket) => ticket.sprintId === section.id).length}
+                  points={shown.filter((ticket) => ticket.sprintId === section.id).reduce((sum, ticket) => sum + ticket.points, 0)}
                   active={section.sprint?.state === "active"}
                   startDisabled={startingSprintId === section.id || pending.moves.size > 0}
                   onStartSprint={section.sprint && section.sprint.state === "planned" ? () => void startSprint(section.sprint) : undefined}
                 />
               }
-              sectionIssues={shown.filter((issue) => issue.sprintId === section.id)}
-              allIssues={issues}
+              sectionTickets={shown.filter((ticket) => ticket.sprintId === section.id)}
+              allTickets={tickets}
               sectionTotals={sectionTotals}
               workspaceId={workspaceId}
               projectKey={projectKey}
               workspaceSlug={workspaceSlug}
               selectedIds={selectedIds}
               setSelectedIds={setSelectedIds}
-              onOpenIssue={openIssue}
+              onOpenTicket={openTicket}
             />
           ))}
           <BacklogSection
@@ -199,21 +200,21 @@ export function BacklogContent({
                 <span className="font-semibold">{tn("backlog")}</span>
                 <span className="text-xs text-muted-foreground">
                   {t("sectionMeta", {
-                    issues: shown.filter((issue) => issue.sprintId === null).length,
-                    points: shown.filter((issue) => issue.sprintId === null).reduce((sum, issue) => sum + issue.points, 0),
+                    tickets: shown.filter((ticket) => ticket.sprintId === null).length,
+                    points: shown.filter((ticket) => ticket.sprintId === null).reduce((sum, ticket) => sum + ticket.points, 0),
                   })}
                 </span>
               </div>
             }
-            sectionIssues={shown.filter((issue) => issue.sprintId === null)}
-            allIssues={issues}
+            sectionTickets={shown.filter((ticket) => ticket.sprintId === null)}
+            allTickets={tickets}
             sectionTotals={sectionTotals}
             workspaceId={workspaceId}
             projectKey={projectKey}
             workspaceSlug={workspaceSlug}
             selectedIds={selectedIds}
             setSelectedIds={setSelectedIds}
-            onOpenIssue={openIssue}
+            onOpenTicket={openTicket}
           />
         </div>
         {pending.moves.size > 0 ? (
@@ -228,15 +229,15 @@ export function BacklogContent({
         ) : null}
       </div>
       <DragOverlay>
-        {activeIssue ? <BacklogRow {...activeIssue} selected={selectedIds.includes(activeIssue.id)} isOverlay /> : null}
+        {activeTicket ? <BacklogRow {...activeTicket} selected={selectedIds.includes(activeTicket.id)} isOverlay /> : null}
       </DragOverlay>
       <LeaveMovesDialog open={pending.leaving} count={pending.moves.size} onStay={pending.stay} onLeave={pending.confirmLeave} />
-      <IssueSheet
+      <TicketSheet
         workspaceId={workspaceId}
-        issueKey={selectedKey}
+        ticketKey={selectedKey}
         open={selectedKey !== null}
         onOpenChange={(next) => {
-          if (!next) closeIssue();
+          if (!next) closeTicket();
         }}
       />
       <SaveViewDialog

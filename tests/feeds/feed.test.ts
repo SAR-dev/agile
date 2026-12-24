@@ -2,17 +2,17 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings } from "@/db/schema/identity";
-import { issues as I } from "@/db/schema/issues";
-import { issueDueAlerts, notifications } from "@/db/schema/notifications";
+import { notifications, ticketDueAlerts } from "@/db/schema/notifications";
 import { projectMembers } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
+import { tickets as I } from "@/db/schema/tickets";
 import { sha256Hex } from "@/lib/auth/crypto";
 import { scanDueAlerts } from "@/lib/feeds/due-alerts";
 import { buildFeedEvents, hasFeedToken, resolveFeedUserId, rotateFeedToken } from "@/lib/feeds/service";
 import type { Ctx } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -71,23 +71,23 @@ describe("feed tokens", () => {
 });
 
 describe("feed events", () => {
-  it("includes the owner's open due issues and sprint boundaries, nothing else", async () => {
+  it("includes the owner's open due tickets and sprint boundaries, nothing else", async () => {
     const s = await setup();
-    await createIssue({
+    await createTicket({
       projectId: s.project.id,
       reporterId: s.member.id,
       assigneeId: s.owner.id,
       title: "Mine due soon",
       dueDate: "2026-12-14",
     });
-    await createIssue({
+    await createTicket({
       projectId: s.project.id,
       reporterId: s.member.id,
       assigneeId: s.member.id,
-      title: "Member's issue",
+      title: "Member's ticket",
       dueDate: "2026-12-14",
     });
-    await createIssue({
+    await createTicket({
       projectId: s.project.id,
       reporterId: s.member.id,
       assigneeId: s.owner.id,
@@ -95,7 +95,7 @@ describe("feed events", () => {
       dueDate: "2026-12-14",
       status: "done",
     });
-    await createIssue({
+    await createTicket({
       projectId: s.project.id,
       reporterId: s.member.id,
       assigneeId: s.owner.id,
@@ -114,20 +114,20 @@ describe("feed events", () => {
     const events = await buildFeedEvents(s.ownerCtx, TODAY);
     const summaries = events.map((event) => event.summary);
     expect(summaries).toContain("ENG-1: Mine due soon");
-    expect(summaries).not.toContain("ENG-2: Member's issue");
+    expect(summaries).not.toContain("ENG-2: Member's ticket");
     expect(summaries.some((summary) => summary.includes("Already done"))).toBe(false);
     expect(summaries.some((summary) => summary.includes("Too far out"))).toBe(false);
     expect(summaries).toContain("Sprint 9 starts");
     expect(summaries).toContain("Sprint 9 ends");
     const due = events.find((event) => event.summary.includes("Mine due soon"));
-    expect(due).toMatchObject({ startDate: "2026-12-14", url: expect.stringContaining("/issues/ENG-1") });
+    expect(due).toMatchObject({ startDate: "2026-12-14", url: expect.stringContaining("/tickets/ENG-1") });
   });
 
-  it("hides restricted-project issues from members who are not listed", async () => {
+  it("hides restricted-project tickets from members who are not listed", async () => {
     const s = await setup();
     const restricted = await createProject({ workspaceId: s.workspace.id, key: "SEC" });
     await db.insert(projectMembers).values({ projectId: restricted.id, userId: s.owner.id, role: "lead" });
-    await createIssue({
+    await createTicket({
       projectId: restricted.id,
       reporterId: s.member.id,
       assigneeId: s.owner.id,
@@ -145,24 +145,24 @@ describe("feed events", () => {
 });
 
 describe("personal due alerts (D7)", () => {
-  it("notifies once per user+issue+due date and refires when the date moves", async () => {
+  it("notifies once per user+ticket+due date and refires when the date moves", async () => {
     const s = await setup();
     await db.insert(notificationPrefs).values({ userId: s.member.id, type: "due_soon", inApp: true, email: false });
-    const todayIssue = await createIssue({
+    const todayTicket = await createTicket({
       projectId: s.project.id,
       reporterId: s.owner.id,
       assigneeId: s.member.id,
       title: "Due today",
       dueDate: "2026-12-11",
     });
-    const tomorrowIssue = await createIssue({
+    const tomorrowTicket = await createTicket({
       projectId: s.project.id,
       reporterId: s.owner.id,
       assigneeId: s.member.id,
       title: "Due tomorrow",
       dueDate: "2026-12-12",
     });
-    await createIssue({
+    await createTicket({
       projectId: s.project.id,
       reporterId: s.owner.id,
       assigneeId: s.member.id,
@@ -170,7 +170,7 @@ describe("personal due alerts (D7)", () => {
       dueDate: "2026-12-11",
       status: "done",
     });
-    await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Unassigned", dueDate: "2026-12-11" });
+    await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "Unassigned", dueDate: "2026-12-11" });
 
     const at = (iso: string) => new Date(`${iso}T08:00:00Z`);
     expect(await scanDueAlerts(at("2026-12-11"))).toEqual({ alerted: 2 });
@@ -178,20 +178,20 @@ describe("personal due alerts (D7)", () => {
 
     const rows = await db.select().from(notifications).where(eq(notifications.userId, s.member.id));
     expect(rows.map((row) => row.type)).toEqual(["due_soon", "due_soon"]);
-    expect(new Set(rows.map((row) => row.issueId))).toEqual(new Set([todayIssue.id, tomorrowIssue.id]));
+    expect(new Set(rows.map((row) => row.ticketId))).toEqual(new Set([todayTicket.id, tomorrowTicket.id]));
 
-    // Move today's issue to the 13th: on the 12th it refires once under its new date,
-    // while tomorrow's issue (already claimed for the 12th) stays silent.
-    await db.update(I).set({ dueDate: "2026-12-13" }).where(eq(I.id, todayIssue.id));
+    // Move today's ticket to the 13th: on the 12th it refires once under its new date,
+    // while tomorrow's ticket (already claimed for the 12th) stays silent.
+    await db.update(I).set({ dueDate: "2026-12-13" }).where(eq(I.id, todayTicket.id));
     expect(await scanDueAlerts(at("2026-12-12"))).toEqual({ alerted: 1 });
     expect(await scanDueAlerts(at("2026-12-12"))).toEqual({ alerted: 0 });
     expect(await db.select().from(notifications).where(eq(notifications.userId, s.member.id))).toHaveLength(3);
   });
 
-  it("the database itself enforces one alert per user+issue+due date", async () => {
+  it("the database itself enforces one alert per user+ticket+due date", async () => {
     const s = await setup();
-    const issue = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, assigneeId: s.member.id, dueDate: "2026-12-11" });
-    await db.insert(issueDueAlerts).values({ userId: s.member.id, issueId: issue.id, dueDate: "2026-12-11" });
-    await expect(db.insert(issueDueAlerts).values({ userId: s.member.id, issueId: issue.id, dueDate: "2026-12-11" })).rejects.toThrow();
+    const ticket = await createTicket({ projectId: s.project.id, reporterId: s.owner.id, assigneeId: s.member.id, dueDate: "2026-12-11" });
+    await db.insert(ticketDueAlerts).values({ userId: s.member.id, ticketId: ticket.id, dueDate: "2026-12-11" });
+    await expect(db.insert(ticketDueAlerts).values({ userId: s.member.id, ticketId: ticket.id, dueDate: "2026-12-11" })).rejects.toThrow();
   });
 });

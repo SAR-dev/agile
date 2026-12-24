@@ -105,8 +105,8 @@ test("selection bubble menu bolds, the slash menu inserts a divider, and + Inser
   await expect(page.locator(".wiki-prose table")).toBeVisible();
 });
 
-test("slash Issue inserts a live issue chip that publishes with title and status", async ({ page }) => {
-  const title = `Issue macro ${Date.now()}`;
+test("slash Ticket inserts a live ticket chip that publishes with title and status", async ({ page }) => {
+  const title = `Ticket macro ${Date.now()}`;
   await gotoReady(page, "/w/demo/wiki/DOCS");
   await page.getByRole("button", { name: "Create page" }).first().click();
   const createDialog = page.getByRole("dialog", { name: "Create a page" });
@@ -117,24 +117,24 @@ test("slash Issue inserts a live issue chip that publishes with title and status
 
   await page.locator(".ProseMirror").click();
   await page.keyboard.type("/iss");
-  await expect(page.getByRole("option", { name: "Issue" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Ticket" })).toBeVisible();
   await page.keyboard.press("Enter");
 
-  const picker = page.getByRole("dialog", { name: "Insert issue" });
+  const picker = page.getByRole("dialog", { name: "Insert ticket" });
   // A bare key substring-matches every DEMO-2xx and DEMO-2 sorts out of the capped
-  // result list; the title matches only the issue this test means.
-  await picker.getByLabel("Search issues by key or title").fill("Set up the demo workspace");
+  // result list; the title matches only the ticket this test means.
+  await picker.getByLabel("Search tickets by key or title").fill("Set up the demo workspace");
   // The picker is a combobox: results are listbox options, not buttons.
   const row = picker.getByRole("option", { name: /Set up the demo workspace/ });
   await expect(row).toBeVisible({ timeout: 10_000 });
   await row.click();
-  await expect(page.locator(".ProseMirror [data-issue]")).toBeVisible();
-  await expect(page.locator(".ProseMirror [data-issue]")).toContainText("DEMO-2");
+  await expect(page.locator(".ProseMirror [data-ticket]")).toBeVisible();
+  await expect(page.locator(".ProseMirror [data-ticket]")).toContainText("DEMO-2");
 
   await page.getByRole("button", { name: "Publish" }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
   await expect(page).not.toHaveURL(/\/edit$/, { timeout: 15_000 });
-  const chip = page.locator(".wiki-prose [data-issue]");
+  const chip = page.locator(".wiki-prose [data-ticket]");
   await expect(chip).toBeVisible();
   await expect(chip).toContainText("DEMO-2");
   await expect(chip).toContainText("Set up the demo workspace");

@@ -3,25 +3,25 @@ import { db } from "@/db/index";
 import { automationRules } from "@/db/schema/api";
 import { checkActor } from "@/lib/automations/actor";
 import { type AutomationActionOutcome, executeRuleActions, recordAutomationRun } from "@/lib/automations/engine";
-import { type EvaluableIssue, matchesConditions } from "@/lib/automations/evaluate";
-import { rulesForIssue } from "@/lib/automations/scope";
+import { type EvaluableTicket, matchesConditions } from "@/lib/automations/evaluate";
+import { rulesForTicket } from "@/lib/automations/scope";
 import type { AutomationAction } from "@/lib/automations/service";
 import type { ConditionEntry } from "@/lib/automations/tree";
 import { isRecord } from "@/lib/guards";
-import { getByKey } from "@/lib/issues/read-model";
 import { logger } from "@/lib/logger";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
+import { getByKey } from "@/lib/tickets/read-model";
 import { emitWebhookEvent } from "@/lib/webhooks/emit";
 
 /**
  * Generic inbound webhook trigger (G9): `webhook.received` rules whose
- * conditions match flattened payload fields. Actions that need an issue
- * (status, comment, assign, fields) run only when the payload's `issueKey`
- * resolves inside the workspace; issue-less deliveries can still re-emit
+ * conditions match flattened payload fields. Actions that need an ticket
+ * (status, comment, assign, fields) run only when the payload's `ticketKey`
+ * resolves inside the workspace; ticket-less deliveries can still re-emit
  * via `call_webhook`. Every execution lands in the run log.
  */
 export type GenericPayload = {
-  issueKey: string | null;
+  ticketKey: string | null;
   fields: Record<string, unknown>;
 };
 
@@ -32,11 +32,11 @@ export function parseGenericPayload(payload: unknown): GenericPayload | null {
   for (const [key, value] of Object.entries(payload)) {
     if (value === null || ["string", "number", "boolean"].includes(typeof value)) fields[key] = value;
   }
-  const issueKey = typeof payload.issueKey === "string" ? payload.issueKey : null;
-  return { issueKey, fields };
+  const ticketKey = typeof payload.ticketKey === "string" ? payload.ticketKey : null;
+  return { ticketKey, fields };
 }
 
-function evaluableForPayload(fields: Record<string, unknown>): EvaluableIssue {
+function evaluableForPayload(fields: Record<string, unknown>): EvaluableTicket {
   return {
     status: "",
     category: "todo",
@@ -51,7 +51,7 @@ function evaluableForPayload(fields: Record<string, unknown>): EvaluableIssue {
     labelIds: [],
     custom: {},
     ...fields,
-  } as EvaluableIssue;
+  } as EvaluableTicket;
 }
 
 export async function dispatchGenericWebhook(input: {
@@ -75,36 +75,36 @@ export async function dispatchGenericWebhook(input: {
   if (matched.length === 0) return { matched: 0 };
 
   let detail = null as Awaited<ReturnType<typeof getByKey>> | null;
-  if (input.payload.issueKey) {
+  if (input.payload.ticketKey) {
     try {
       const ctx = await loadCtxForUser(input.actorUserId);
       if (ctx.memberships.has(input.workspaceId)) {
-        detail = await getByKey(ctx, input.workspaceId, input.payload.issueKey).catch(() => null);
+        detail = await getByKey(ctx, input.workspaceId, input.payload.ticketKey).catch(() => null);
       }
     } catch (error) {
-      logger.error({ err: error, workspaceId: input.workspaceId }, "generic webhook issue resolution failed");
+      logger.error({ err: error, workspaceId: input.workspaceId }, "generic webhook ticket resolution failed");
     }
   }
 
-  // Without an issue there is no project, so project rules stay out.
-  const inScope = detail ? await rulesForIssue(input.workspaceId, detail, matched) : matched.filter((rule) => !rule.projectId);
+  // Without an ticket there is no project, so project rules stay out.
+  const inScope = detail ? await rulesForTicket(input.workspaceId, detail, matched) : matched.filter((rule) => !rule.projectId);
   for (const rule of inScope) {
     const actions = rule.actions as AutomationAction[];
     if (detail) {
       await executeRuleActions(input.workspaceId, rule, detail, "webhook.received", { facts: input.payload.fields });
       continue;
     }
-    if (input.payload.issueKey) {
+    if (input.payload.ticketKey) {
       logger.error(
-        { workspaceId: input.workspaceId, issueKey: input.payload.issueKey },
-        "generic webhook issueKey did not resolve; re-emit actions only",
+        { workspaceId: input.workspaceId, ticketKey: input.payload.ticketKey },
+        "generic webhook ticketKey did not resolve; re-emit actions only",
       );
     }
     if (!(await checkActor(rule, "webhook.received")).ok) continue;
     const outcomes: AutomationActionOutcome[] = [];
     for (const action of actions) {
       if (action.type !== "call_webhook") {
-        outcomes.push({ type: action.type, ok: false, error: "requires an issue" });
+        outcomes.push({ type: action.type, ok: false, error: "requires an ticket" });
         continue;
       }
       try {

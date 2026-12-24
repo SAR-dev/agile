@@ -38,7 +38,7 @@ test("K2: a restrictive CSP is served on app, auth and API routes", async ({ req
   }
 });
 
-test("F9/K9: a 500-issue project stays usable on board, list, backlog and search", async ({ context, page, baseURL }) => {
+test("F9/K9: a 500-ticket project stays usable on board, list, backlog and search", async ({ context, page, baseURL }) => {
   test.setTimeout(120_000);
   const key = `S${Date.now().toString().slice(-6)}`;
   await seedScaleProject(key);
@@ -46,9 +46,9 @@ test("F9/K9: a 500-issue project stays usable on board, list, backlog and search
     await signIn(context, baseURL ?? "http://localhost:4000");
     for (const route of [
       `/w/demo/p/${key}/board`,
-      `/w/demo/p/${key}/issues`,
+      `/w/demo/p/${key}/tickets`,
       `/w/demo/p/${key}/backlog`,
-      "/w/demo/search?q=Scale%20issue%20499",
+      "/w/demo/search?q=Scale%20ticket%20499",
     ]) {
       const started = Date.now();
       const response = await page.goto(route);

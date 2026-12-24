@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { adfToHtml } from "@/lib/import/convert/adf";
 import { htmlToTiptap } from "@/lib/import/convert/html-to-tiptap";
-import type { JiraReadResult, JiraSourceIssue, JiraSourceLink, JiraSourceSprint } from "@/lib/import/jira-model";
+import type { JiraReadResult, JiraSourceLink, JiraSourceSprint, JiraSourceTicket } from "@/lib/import/jira-model";
 import type { AtlassianClient } from "./atlassian";
 
 const User = z.object({ accountId: z.string().optional(), displayName: z.string().default("Unknown"), emailAddress: z.string().nullish() });
@@ -28,8 +28,8 @@ const Fields = z
       .array(
         z.object({
           type: z.object({ name: z.string(), inward: z.string().optional(), outward: z.string().optional() }),
-          inwardIssue: z.object({ key: z.string() }).optional(),
-          outwardIssue: z.object({ key: z.string() }).optional(),
+          inwardTicket: z.object({ key: z.string() }).optional(),
+          outwardTicket: z.object({ key: z.string() }).optional(),
         }),
       )
       .default([]),
@@ -61,9 +61,9 @@ const Fields = z
     updated: z.string().nullish(),
   })
   .loose();
-const Issue = z.object({ id: z.string(), key: z.string(), fields: Fields });
+const Ticket = z.object({ id: z.string(), key: z.string(), fields: Fields });
 const Search = z.object({
-  issues: z.array(Issue).default([]),
+  tickets: z.array(Ticket).default([]),
   nextPageToken: z.string().optional(),
   isLast: z.boolean().optional(),
 });
@@ -99,7 +99,7 @@ export async function readJiraRest(client: AtlassianClient, projectKey: string, 
     ...(options.storyPointsField ? [options.storyPointsField] : []),
   ].join(",");
 
-  const raw: z.infer<typeof Issue>[] = [];
+  const raw: z.infer<typeof Ticket>[] = [];
   let startAt = 0;
   let nextPageToken: string | undefined;
   for (;;) {
@@ -111,19 +111,19 @@ export async function readJiraRest(client: AtlassianClient, projectKey: string, 
         ...(nextPageToken ? { nextPageToken } : { startAt }),
       }),
     );
-    raw.push(...search.issues);
+    raw.push(...search.tickets);
     if (search.nextPageToken) {
       nextPageToken = search.nextPageToken;
       continue;
     }
-    if (search.isLast || search.issues.length === 0) break;
-    startAt += search.issues.length;
+    if (search.isLast || search.tickets.length === 0) break;
+    startAt += search.tickets.length;
   }
 
-  const issues: JiraSourceIssue[] = [];
-  for (const issue of raw) {
-    const f = issue.fields;
-    const number = Number(issue.key.split("-").at(-1));
+  const tickets: JiraSourceTicket[] = [];
+  for (const ticket of raw) {
+    const f = ticket.fields;
+    const number = Number(ticket.key.split("-").at(-1));
     const description = f.description ? convert(adfToHtml(f.description)) : null;
 
     const comments = [];
@@ -146,23 +146,23 @@ export async function readJiraRest(client: AtlassianClient, projectKey: string, 
 
     const links: JiraSourceLink[] = [];
     for (const link of options.includeLinks === false ? [] : f.issuelinks) {
-      const other = link.outwardIssue?.key ?? link.inwardIssue?.key;
+      const other = link.outwardTicket?.key ?? link.inwardTicket?.key;
       if (!other) continue;
-      const outward = Boolean(link.outwardIssue);
+      const outward = Boolean(link.outwardTicket);
       const name = link.type.name.toLowerCase();
       if (outward && name === "blocks") links.push({ type: "blocks", targetKey: other });
       else if (!outward && name === "blocks") links.push({ type: "blocks", targetKey: other, reverse: true });
       else if (outward && name === "duplicates") links.push({ type: "duplicates", targetKey: other });
       else if (!outward && name === "duplicates") links.push({ type: "duplicates", targetKey: other, reverse: true });
       else if (!outward && name === "relates") links.push({ type: "relates", targetKey: other });
-      else warnings.push({ code: "link.unsupported", message: `Link type "${link.type.name}" imported as relates`, item: issue.key });
+      else warnings.push({ code: "link.unsupported", message: `Link type "${link.type.name}" imported as relates`, item: ticket.key });
     }
 
     const attachments = [];
     if (options.includeAttachments !== false) {
       for (const attachment of f.attachment) {
         if (!attachment.content) {
-          warnings.push({ code: "attachment.no-content", message: `${attachment.filename} has no download URL`, item: issue.key });
+          warnings.push({ code: "attachment.no-content", message: `${attachment.filename} has no download URL`, item: ticket.key });
           continue;
         }
         const url = new URL(attachment.content, client.baseUrl);
@@ -172,7 +172,7 @@ export async function readJiraRest(client: AtlassianClient, projectKey: string, 
           warnings.push({
             code: "attachment.failed",
             message: `Could not download ${attachment.filename}: ${(error as Error).message.slice(0, 120)}`,
-            item: issue.key,
+            item: ticket.key,
           });
         }
       }
@@ -180,8 +180,8 @@ export async function readJiraRest(client: AtlassianClient, projectKey: string, 
 
     const storyPoints = options.storyPointsField ? Number((f as Record<string, unknown>)[options.storyPointsField]) : Number.NaN;
 
-    issues.push({
-      key: issue.key,
+    tickets.push({
+      key: ticket.key,
       projectKey: project.key,
       number,
       summary: f.summary,
@@ -218,15 +218,15 @@ export async function readJiraRest(client: AtlassianClient, projectKey: string, 
   if (options.includeSprints) {
     const agile = await readSprints(client, project.id, warnings);
     sprintList = agile.sprints;
-    for (const [issueKey, sprintExternalId] of agile.membership) {
-      const issue = issues.find((item) => item.key === issueKey);
-      if (!issue) continue;
-      issue.sprintExternalId = sprintExternalId;
-      issue.sprintName = sprintList.find((sprint) => sprint.externalId === sprintExternalId)?.name ?? null;
+    for (const [ticketKey, sprintExternalId] of agile.membership) {
+      const ticket = tickets.find((item) => item.key === ticketKey);
+      if (!ticket) continue;
+      ticket.sprintExternalId = sprintExternalId;
+      ticket.sprintName = sprintList.find((sprint) => sprint.externalId === sprintExternalId)?.name ?? null;
     }
   }
 
-  return { projectKey: project.key, issues, sprints: sprintList, warnings };
+  return { projectKey: project.key, tickets, sprints: sprintList, warnings };
 }
 
 const Boards = z.object({ values: z.array(z.object({ id: z.number().int() })).default([]) });
@@ -245,7 +245,7 @@ const Sprints = z.object({
     )
     .default([]),
 });
-const SprintIssues = z.object({ issues: z.array(z.object({ key: z.string() })).default([]) });
+const SprintTickets = z.object({ tickets: z.array(z.object({ key: z.string() })).default([]) });
 
 /** Boards → sprints → membership through the Agile API (Jira Software). */
 async function readSprints(
@@ -275,15 +275,17 @@ async function readSprints(
             completeDate: sprint.completeDate,
             goal: sprint.goal,
           });
-          const sprintIssues = SprintIssues.parse(await client.getJson(`/rest/agile/1.0/sprint/${sprint.id}/issue`, { maxResults: 1000 }));
-          for (const issue of sprintIssues.issues) membership.set(issue.key, externalId);
+          const sprintTickets = SprintTickets.parse(
+            await client.getJson(`/rest/agile/1.0/sprint/${sprint.id}/ticket`, { maxResults: 1000 }),
+          );
+          for (const ticket of sprintTickets.tickets) membership.set(ticket.key, externalId);
         }
         if (page.isLast || page.values.length === 0) break;
         startAt += page.values.length;
       }
     }
   } catch (error) {
-    // A Jira Core instance has no Agile API; issues still import without sprints.
+    // A Jira Core instance has no Agile API; tickets still import without sprints.
     warnings.push({ code: "sprint.unavailable", message: `Sprint data unavailable: ${(error as Error).message.slice(0, 120)}` });
   }
   return { sprints, membership };

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
-import { create } from "@/lib/issues/create";
-import { getByKey } from "@/lib/issues/read-model";
-import { update } from "@/lib/issues/update";
 import type { Ctx } from "@/lib/permissions/can";
 import { archiveField, createField, listAllFields, listFields, reorderFields, restoreField, updateField } from "@/lib/projects/fields";
+import { create } from "@/lib/tickets/create";
+import { getByKey } from "@/lib/tickets/read-model";
+import { update } from "@/lib/tickets/update";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -68,7 +68,7 @@ describe("project custom fields", () => {
     expect(updated).toMatchObject({ key: "size", kind: "select", label: "T-Shirt size", required: true, options: ["S", "M", "L"] });
   });
 
-  it("validates custom values on issue create/update and reads them back", async () => {
+  it("validates custom values on ticket create/update and reads them back", async () => {
     const s = await setup();
     const score = await createField(s.ownerCtx, s.workspace.id, "ENG", { label: "Score", kind: "number", required: true });
     const flag = await createField(s.ownerCtx, s.workspace.id, "ENG", { label: "Flagged", kind: "checkbox" });
@@ -130,7 +130,7 @@ describe("project custom fields", () => {
     expect(detail.customFields).toMatchObject({ [ownerField.id]: s.member.id, [dueSometime.id]: "2026-12-24" });
   });
 
-  it("archived fields disappear from issue forms and reject new values", async () => {
+  it("archived fields disappear from ticket forms and reject new values", async () => {
     const s = await setup();
     const field = await createField(s.ownerCtx, s.workspace.id, "ENG", { label: "Notes", kind: "text" });
     const archived = await archiveField(s.ownerCtx, s.workspace.id, "ENG", field.id);

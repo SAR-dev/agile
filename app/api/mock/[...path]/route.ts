@@ -20,8 +20,8 @@ function maybe(data: unknown): Response {
 /**
  * Read-only fixture API used by demos and the screenshot smoke job.
  * Paths mirror the documented list in README.md:
- *   /workspaces, /workspaces/:slug[/projects[/:key[/fields|/releases|/components|/labels|/sprints|/members|/roadmap|/issue-templates|/baselines|/meetings|/access-requests]]|
- *     /meetings[?project=KEY]|/issues|/issue/:key[/worklogs|/attachments|/watchers|/checklists|/devlinks|/comments[/closed|/:rootId/replies]]|/spaces[/:key]|/pages[/:space[/:page[/versions]]]|
+ *   /workspaces, /workspaces/:slug[/projects[/:key[/fields|/releases|/components|/labels|/sprints|/members|/roadmap|/ticket-templates|/baselines|/meetings|/access-requests]]|
+ *     /meetings[?project=KEY]|/tickets|/ticket/:key[/worklogs|/attachments|/watchers|/checklists|/devlinks|/comments[/closed|/:rootId/replies]]|/spaces[/:key]|/pages[/:space[/:page[/versions]]]|
  *     /templates|/project-templates|/integrations|/automation-runs|/notifications|/members|/invites|/sessions|/storage|/people|/statuses|/types|
  *     /saved-filters|/dashboard|/search|/tokens|/webhooks|/deliveries|/automations]
  *   /invites/:token, /admin[/users|/workspaces|/audit|/health|/activity], /announcements, /me
@@ -68,8 +68,8 @@ export async function GET(request: Request, { params }: RouteContext) {
               return ok(await mockApi.projectMembers(workspace.id, tail[0]));
             case "roadmap":
               return ok(await mockApi.roadmap(workspace.id, tail[0]));
-            case "issue-templates":
-              return ok(await mockApi.issueTemplates(workspace.id, tail[0]));
+            case "ticket-templates":
+              return ok(await mockApi.ticketTemplates(workspace.id, tail[0]));
             case "baselines":
               return ok(await mockApi.baselines(workspace.id, tail[0]));
             case "meetings":
@@ -82,15 +82,15 @@ export async function GET(request: Request, { params }: RouteContext) {
         }
         case "meetings":
           return ok(await mockApi.workspaceMeetings(workspace.id, url.searchParams.get("project") ?? undefined));
-        case "issues":
-          return ok(await mockApi.issues(workspace.id, url.searchParams.get("project") ?? undefined));
-        case "issue": {
+        case "tickets":
+          return ok(await mockApi.tickets(workspace.id, url.searchParams.get("project") ?? undefined));
+        case "ticket": {
           if (!tail[0]) return notFound();
           if (tail[1] === "worklogs") return ok(await mockApi.worklogs(workspace.id, tail[0]));
-          if (tail[1] === "checklists") return ok(await mockApi.issueChecklists(workspace.id, tail[0]));
-          if (tail[1] === "devlinks") return ok(await mockApi.issueDevLinks(workspace.id, tail[0]));
-          if (tail[1] === "attachments") return ok(await mockApi.issueAttachments(workspace.id, tail[0]));
-          if (tail[1] === "watchers") return ok(await mockApi.issueWatchers(workspace.id, tail[0]));
+          if (tail[1] === "checklists") return ok(await mockApi.ticketChecklists(workspace.id, tail[0]));
+          if (tail[1] === "devlinks") return ok(await mockApi.ticketDevLinks(workspace.id, tail[0]));
+          if (tail[1] === "attachments") return ok(await mockApi.ticketAttachments(workspace.id, tail[0]));
+          if (tail[1] === "watchers") return ok(await mockApi.ticketWatchers(workspace.id, tail[0]));
           if (tail[1] === "comments") {
             if (tail[2] === undefined) {
               return maybe(
@@ -113,7 +113,7 @@ export async function GET(request: Request, { params }: RouteContext) {
             }
             return notFound();
           }
-          return tail[1] ? notFound() : maybe(await mockApi.issue(workspace.id, tail[0]));
+          return tail[1] ? notFound() : maybe(await mockApi.ticket(workspace.id, tail[0]));
         }
         case "templates":
           return ok(await mockApi.templates(workspace.id));
@@ -126,7 +126,7 @@ export async function GET(request: Request, { params }: RouteContext) {
         case "statuses":
           return ok(await mockApi.statuses(workspace.id));
         case "types":
-          return ok(await mockApi.issueTypes(workspace.id));
+          return ok(await mockApi.ticketTypes(workspace.id));
         case "saved-filters":
           return ok(await mockApi.savedFilters(workspace.id));
         case "dashboard":

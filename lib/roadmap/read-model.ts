@@ -1,17 +1,17 @@
 import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
-import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
-import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
+import { tickets as I } from "@/db/schema/tickets";
+import { ticketTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { avatarUrlFor } from "@/lib/profile/avatar";
-import { formatIssueKey } from "@/lib/utils";
+import { formatTicketKey } from "@/lib/utils";
 
-export const ROADMAP_ISSUE_LIMIT = 2000;
+export const ROADMAP_TICKET_LIMIT = 2000;
 
-export type RoadmapIssue = {
+export type RoadmapTicket = {
   id: string;
   key: string;
   title: string;
@@ -31,23 +31,23 @@ export type RoadmapIssue = {
 };
 
 /**
- * Every live, triaged issue of one project with only the fields the timeline
- * draws. Epics come first, then child issues, so a capped result never drops an
+ * Every live, triaged ticket of one project with only the fields the timeline
+ * draws. Epics come first, then child tickets, so a capped result never drops an
  * epic in favour of unrelated work.
  */
-export async function listRoadmapIssues(
+export async function listRoadmapTickets(
   ctx: Ctx,
   workspaceId: string,
   projectKey: string,
-): Promise<{ issues: RoadmapIssue[]; total: number }> {
-  assertCan(ctx, "issue:view", { workspaceId });
+): Promise<{ tickets: RoadmapTicket[]; total: number }> {
+  assertCan(ctx, "ticket:view", { workspaceId });
   const [project] = await db
     .select({ id: P.id, key: P.key })
     .from(P)
     .where(and(eq(P.key, projectKey), eq(P.workspaceId, workspaceId)))
     .limit(1);
   if (!project) throw new NotFoundError("Project not found");
-  assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
+  assertCan(ctx, "ticket:view", { workspaceId, projectId: project.id });
 
   const where = and(eq(I.projectId, project.id), isNull(I.deletedAt), eq(I.inTriage, false));
   const [rows, totals] = await Promise.all([
@@ -78,18 +78,18 @@ export async function listRoadmapIssues(
       .leftJoin(U, eq(U.id, I.assigneeId))
       .where(where)
       .orderBy(sql`case when ${IT.parentRule} = 'none' then 0 when ${I.parentId} is not null then 1 else 2 end`, desc(I.rank), desc(I.id))
-      .limit(ROADMAP_ISSUE_LIMIT),
+      .limit(ROADMAP_TICKET_LIMIT),
     db.select({ value: count() }).from(I).where(where),
   ]);
 
   return {
-    issues: rows.map(({ number, updatedAt, assigneeId, assigneeName, avatarKey, ...row }) => ({
+    tickets: rows.map(({ number, updatedAt, assigneeId, assigneeName, avatarKey, ...row }) => ({
       ...row,
       assignee:
         assigneeId && assigneeName !== null
           ? { id: assigneeId, name: assigneeName, avatarUrl: avatarUrlFor({ id: assigneeId, avatarKey }) }
           : null,
-      key: formatIssueKey(project.key, number),
+      key: formatTicketKey(project.key, number),
       updatedAt: updatedAt.toISOString(),
     })),
     total: totals[0]?.value ?? rows.length,

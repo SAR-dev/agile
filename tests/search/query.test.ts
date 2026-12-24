@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { activeChipsFromParams, chipParams, matchesClientFilters } from "@/lib/issues/filter-model";
 import { coerceFieldValue, isStructuredQuery, parseSearchQuery, waitsForEnter } from "@/lib/search/query";
+import { activeChipsFromParams, chipParams, matchesClientFilters } from "@/lib/tickets/filter-model";
 
 describe("parseSearchQuery", () => {
   it("parses the documented JQL-lite example", () => {
     const parsed = parseSearchQuery(
       "key:DEMO-42 assignee:me status:done category:doing label:urgent sprint:active type:bug field_severity:high login broken",
     );
-    expect(parsed.issueKey).toEqual({ projectKey: "DEMO", number: 42 });
+    expect(parsed.ticketKey).toEqual({ projectKey: "DEMO", number: 42 });
     expect(parsed.assignee).toBe("me");
     expect(parsed.status).toBe("done");
     expect(parsed.category).toBe("doing");
@@ -23,7 +23,7 @@ describe("parseSearchQuery", () => {
     expect(parsed.text).toBe("foo:bar category:sideways due:soon key:notakey");
     expect(parsed.category).toBeUndefined();
     expect(parsed.due).toBeUndefined();
-    expect(parsed.issueKey).toBeUndefined();
+    expect(parsed.ticketKey).toBeUndefined();
   });
 
   it("keeps quoted phrases together and accepts quoted values", () => {
@@ -82,7 +82,7 @@ describe("watching chip params (F4)", () => {
 });
 
 describe("matchesClientFilters", () => {
-  const issue = {
+  const ticket = {
     key: "ENG-1",
     title: "Login broken",
     labels: ["urgent", "auth"],
@@ -93,21 +93,21 @@ describe("matchesClientFilters", () => {
   };
 
   it("matches text against key, title and labels", () => {
-    expect(matchesClientFilters(issue, { text: "eng-1" })).toBe(true);
-    expect(matchesClientFilters(issue, { text: "URGENT" })).toBe(true);
-    expect(matchesClientFilters(issue, { text: "missing" })).toBe(false);
+    expect(matchesClientFilters(ticket, { text: "eng-1" })).toBe(true);
+    expect(matchesClientFilters(ticket, { text: "URGENT" })).toBe(true);
+    expect(matchesClientFilters(ticket, { text: "missing" })).toBe(false);
   });
 
   it("checks assignee, label, type, epic, mine and blocked", () => {
-    expect(matchesClientFilters(issue, { assigneeIds: ["u1"] })).toBe(true);
-    expect(matchesClientFilters(issue, { assigneeIds: ["u2"] })).toBe(false);
-    expect(matchesClientFilters(issue, { labels: ["auth"] })).toBe(true);
-    expect(matchesClientFilters(issue, { typeKeys: ["bug"] })).toBe(true);
-    expect(matchesClientFilters(issue, { typeKeys: ["task"] })).toBe(false);
-    expect(matchesClientFilters(issue, { epicTitles: ["Auth epic"] })).toBe(true);
-    expect(matchesClientFilters(issue, { mineForUserId: "u1" })).toBe(true);
-    expect(matchesClientFilters(issue, { mineForUserId: "u9" })).toBe(false);
-    expect(matchesClientFilters(issue, { blockedOnly: true })).toBe(true);
-    expect(matchesClientFilters({ ...issue, blocked: false }, { blockedOnly: true })).toBe(false);
+    expect(matchesClientFilters(ticket, { assigneeIds: ["u1"] })).toBe(true);
+    expect(matchesClientFilters(ticket, { assigneeIds: ["u2"] })).toBe(false);
+    expect(matchesClientFilters(ticket, { labels: ["auth"] })).toBe(true);
+    expect(matchesClientFilters(ticket, { typeKeys: ["bug"] })).toBe(true);
+    expect(matchesClientFilters(ticket, { typeKeys: ["task"] })).toBe(false);
+    expect(matchesClientFilters(ticket, { epicTitles: ["Auth epic"] })).toBe(true);
+    expect(matchesClientFilters(ticket, { mineForUserId: "u1" })).toBe(true);
+    expect(matchesClientFilters(ticket, { mineForUserId: "u9" })).toBe(false);
+    expect(matchesClientFilters(ticket, { blockedOnly: true })).toBe(true);
+    expect(matchesClientFilters({ ...ticket, blocked: false }, { blockedOnly: true })).toBe(false);
   });
 });

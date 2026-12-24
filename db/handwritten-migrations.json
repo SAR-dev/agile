@@ -13,7 +13,7 @@
   "generated_columns": [
     {
       "name": "search_vector tsvector GENERATED ALWAYS AS",
-      "table": "issues",
+      "table": "tickets",
       "file": "0002_custom_objects.sql"
     },
     {
@@ -24,7 +24,7 @@
   ],
   "gin_indexes_sql_only": [
     {
-      "name": "issues_search_idx",
+      "name": "tickets_search_idx",
       "file": "0002_custom_objects.sql"
     },
     {
@@ -32,7 +32,7 @@
       "file": "0002_custom_objects.sql"
     },
     {
-      "name": "issues_title_trgm_idx",
+      "name": "tickets_title_trgm_idx",
       "file": "0002_custom_objects.sql"
     },
     {
@@ -40,7 +40,7 @@
       "file": "0002_custom_objects.sql"
     },
     {
-      "name": "issues_description_trgm_idx",
+      "name": "tickets_description_trgm_idx",
       "file": "0002_custom_objects.sql"
     },
     {
@@ -55,7 +55,7 @@
       "schema": "db/schema/identity.ts"
     },
     {
-      "name": "sprint_issue_history_open_idx",
+      "name": "sprint_ticket_history_open_idx",
       "file": "0001_initial_schema.sql",
       "schema": "db/schema/sprints.ts"
     },
@@ -81,11 +81,11 @@
       "file": "0002_custom_objects.sql"
     },
     {
-      "name": "issues_validate_parent",
+      "name": "tickets_validate_parent",
       "file": "0002_custom_objects.sql"
     },
     {
-      "name": "issues_set_resolved_at",
+      "name": "tickets_set_resolved_at",
       "file": "0002_custom_objects.sql"
     },
     {
@@ -109,7 +109,7 @@
       "file": "0002_custom_objects.sql"
     },
     {
-      "name": "issue_templates_set_updated_at",
+      "name": "ticket_templates_set_updated_at",
       "file": "0002_custom_objects.sql"
     },
     {
@@ -117,11 +117,11 @@
       "file": "0002_custom_objects.sql"
     },
     {
-      "name": "issue_dev_links_set_updated_at",
+      "name": "ticket_dev_links_set_updated_at",
       "file": "0002_custom_objects.sql"
     },
     {
-      "name": "issue_checklist_items_set_updated_at",
+      "name": "ticket_checklist_items_set_updated_at",
       "file": "0002_custom_objects.sql"
     },
     {
@@ -143,7 +143,7 @@
   ],
   "expression_indexes": [
     {
-      "name": "issue_links_symmetric_pair_uq",
+      "name": "ticket_links_symmetric_pair_uq",
       "file": "0002_custom_objects.sql"
     }
   ]

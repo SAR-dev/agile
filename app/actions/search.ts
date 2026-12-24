@@ -20,7 +20,7 @@ export async function paletteSearchAction(input: unknown): Promise<ActionResult<
     const [hits, projects, members] = await Promise.all([
       globalSearch(ctx, workspace.id, {
         q: data.q,
-        issueLimit: 6,
+        ticketLimit: 6,
         pageLimit: 6,
         meetingLimit: 6,
         includeCounts: false,
@@ -35,7 +35,7 @@ export async function paletteSearchAction(input: unknown): Promise<ActionResult<
       projects: active.map((project) => ({ id: project.id, key: project.key, name: project.name, iconKey: project.iconKey })),
       people: members.map((member) => ({ id: member.id, name: member.name })),
       firstProjectKey: active[0]?.key ?? null,
-      issues: hits.issues.map((issue) => ({ id: issue.id, key: issue.key, title: issue.title, status: issue.status })),
+      tickets: hits.tickets.map((ticket) => ({ id: ticket.id, key: ticket.key, title: ticket.title, status: ticket.status })),
       pages: hits.pages.map((page) => ({ id: page.id, title: page.title, spaceKey: page.spaceKey })),
       meetings: hits.meetings.map((meeting) => ({
         id: meeting.id,
@@ -48,7 +48,7 @@ export async function paletteSearchAction(input: unknown): Promise<ActionResult<
 }
 
 export type SearchPageResult = {
-  issues: {
+  tickets: {
     id: string;
     projectKey: string;
     number: number;
@@ -62,12 +62,12 @@ export type SearchPageResult = {
     assignee: { id: string; name: string } | null;
     projectName: string;
   }[];
-  nextIssueCursor: string | null;
-  issueTotal: number;
+  nextTicketCursor: string | null;
+  ticketTotal: number;
 };
 
-/** Next cursor page of issue hits for the search page load-more (A2b). */
-export async function searchIssuesPageAction(input: unknown): Promise<ActionResult<SearchPageResult>> {
+/** Next cursor page of ticket hits for the search page load-more (A2b). */
+export async function searchTicketsPageAction(input: unknown): Promise<ActionResult<SearchPageResult>> {
   return runAction(async () => {
     const data = searchPageSchema.parse(input);
     const ctx = await requireCtx();
@@ -75,27 +75,27 @@ export async function searchIssuesPageAction(input: unknown): Promise<ActionResu
     const hits = await globalSearch(ctx, workspace.id, {
       q: data.q,
       filters: data.filters,
-      issueLimit: 50,
+      ticketLimit: 50,
       sort: data.sort,
       cursor: data.cursor ?? undefined,
     });
     return {
-      issues: hits.issues.map((issue) => ({
-        id: issue.id,
-        projectKey: issue.projectKey,
-        number: issue.number,
-        key: issue.key,
-        title: issue.title,
-        snippet: issue.snippet,
-        snippetParts: issue.snippetParts,
-        status: issue.status,
-        statusName: issue.statusName,
-        category: issue.category,
-        assignee: issue.assignee,
-        projectName: issue.projectName,
+      tickets: hits.tickets.map((ticket) => ({
+        id: ticket.id,
+        projectKey: ticket.projectKey,
+        number: ticket.number,
+        key: ticket.key,
+        title: ticket.title,
+        snippet: ticket.snippet,
+        snippetParts: ticket.snippetParts,
+        status: ticket.status,
+        statusName: ticket.statusName,
+        category: ticket.category,
+        assignee: ticket.assignee,
+        projectName: ticket.projectName,
       })),
-      nextIssueCursor: hits.nextIssueCursor,
-      issueTotal: hits.issueTotal,
+      nextTicketCursor: hits.nextTicketCursor,
+      ticketTotal: hits.ticketTotal,
     };
   });
 }

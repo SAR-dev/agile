@@ -17,8 +17,8 @@ import { fromZonedInput, toZonedInput } from "@/lib/my-day/time";
 import type { Ctx } from "@/lib/permissions/can";
 import { setNow } from "@/lib/time";
 import { createSpace } from "@/lib/wiki/spaces";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -66,15 +66,15 @@ const at = (value: string) => setNow(new Date(value));
 const utc = { timeZone: "UTC" };
 
 async function planned(s: Awaited<ReturnType<typeof setup>>, title: string, day = DAY, hidden = false) {
-  const issue = await createIssue({ projectId: s.project.id, title });
-  const item = await addItem(s.ownerCtx, s.workspace.id, { day, sourceType: "issue", sourceId: issue.id, hidden });
-  return { issue, item };
+  const ticket = await createTicket({ projectId: s.project.id, title });
+  const item = await addItem(s.ownerCtx, s.workspace.id, { day, sourceType: "ticket", sourceId: ticket.id, hidden });
+  return { ticket, item };
 }
 
 describe("a timer that runs past midnight", () => {
-  it("shows on the next day, and is the same timer from the issue", async () => {
+  it("shows on the next day, and is the same timer from the ticket", async () => {
     const s = await setup();
-    const { issue, item } = await planned(s, "Night shift");
+    const { ticket, item } = await planned(s, "Night shift");
     at(`${DAY}T23:00:00Z`);
     const session = await startSession(s.ownerCtx, s.workspace.id, item.id);
     at(`${NEXT}T01:00:00Z`);
@@ -83,7 +83,7 @@ describe("a timer that runs past midnight", () => {
     expect(day.items).toMatchObject([{ id: item.id, carried: true, seconds: 3600 }]);
     expect(day.totals.spanSeconds).toBe(3600);
 
-    const source = { sourceType: "issue", sourceId: issue.id };
+    const source = { sourceType: "ticket", sourceId: ticket.id };
     expect((await runningForSource(s.ownerCtx, s.workspace.id, source))?.session.id).toBe(session.id);
     const again = await startForSource(s.ownerCtx, s.workspace.id, { day: NEXT, ...source });
     expect(again.session.id).toBe(session.id);
@@ -142,8 +142,8 @@ describe("what other members see", () => {
 
   it("hides an item that was already planned when asked to add it hidden", async () => {
     const s = await setup();
-    const { issue } = await planned(s, "Later hidden");
-    const again = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issue.id, hidden: true });
+    const { ticket } = await planned(s, "Later hidden");
+    const again = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id, hidden: true });
     expect(again.hidden).toBe(true);
   });
 

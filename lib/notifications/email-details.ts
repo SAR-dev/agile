@@ -1,15 +1,15 @@
 import { and, eq, type SQL } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
 import { projects } from "@/db/schema/projects";
+import { tickets } from "@/db/schema/tickets";
 import { pages, spaces } from "@/db/schema/wiki";
 import { workspaces } from "@/db/schema/workspaces";
 import type { NotificationEmailInput } from "@/emails/notification";
 import { pickMessages } from "@/i18n/pick-messages";
 import { resolveLocale } from "@/i18n/resolve";
-import { formatIssueKey } from "@/lib/utils";
+import { formatTicketKey } from "@/lib/utils";
 import { type NotificationView, notificationHref, payloadString } from "./types";
 
 export type DetailRow = {
@@ -18,10 +18,10 @@ export type DetailRow = {
   type: NotificationView["type"];
   workspaceSlug: string;
   actorName: string | null;
-  issueId: string | null;
-  issueNumber: number | null;
+  ticketId: string | null;
+  ticketNumber: number | null;
   projectKey: string | null;
-  issueTitle: string | null;
+  ticketTitle: string | null;
   pageId: string | null;
   pageTitle: string | null;
   spaceKey: string | null;
@@ -38,10 +38,10 @@ export function notificationDetails(condition: SQL): Promise<DetailRow[]> {
       type: notifications.type,
       workspaceSlug: workspaces.slug,
       actorName: users.name,
-      issueId: notifications.issueId,
-      issueNumber: issues.number,
+      ticketId: notifications.ticketId,
+      ticketNumber: tickets.number,
       projectKey: projects.key,
-      issueTitle: issues.title,
+      ticketTitle: tickets.title,
       pageId: notifications.pageId,
       pageTitle: pages.title,
       spaceKey: spaces.key,
@@ -51,8 +51,8 @@ export function notificationDetails(condition: SQL): Promise<DetailRow[]> {
     .from(notifications)
     .innerJoin(workspaces, eq(notifications.workspaceId, workspaces.id))
     .leftJoin(users, eq(notifications.actorId, users.id))
-    .leftJoin(issues, eq(notifications.issueId, issues.id))
-    .leftJoin(projects, and(eq(issues.projectId, projects.id), eq(projects.workspaceId, notifications.workspaceId)))
+    .leftJoin(tickets, eq(notifications.ticketId, tickets.id))
+    .leftJoin(projects, and(eq(tickets.projectId, projects.id), eq(projects.workspaceId, notifications.workspaceId)))
     .leftJoin(pages, eq(notifications.pageId, pages.id))
     .leftJoin(spaces, and(eq(pages.spaceId, spaces.id), eq(spaces.workspaceId, notifications.workspaceId)))
     .where(condition);
@@ -64,22 +64,22 @@ function someoneText(locale?: string | null): string {
 }
 
 export function notificationMessage(row: DetailRow, locale?: string | null): Omit<NotificationEmailInput, "locale"> {
-  const issueKey = row.issueId && row.projectKey && row.issueNumber !== null ? formatIssueKey(row.projectKey, row.issueNumber) : null;
+  const ticketKey = row.ticketId && row.projectKey && row.ticketNumber !== null ? formatTicketKey(row.projectKey, row.ticketNumber) : null;
   const excerpt =
-    payloadString(row.payload, "excerpt") ?? payloadString(row.payload, "bodyText") ?? row.issueTitle ?? row.pageTitle ?? null;
+    payloadString(row.payload, "excerpt") ?? payloadString(row.payload, "bodyText") ?? row.ticketTitle ?? row.pageTitle ?? null;
   return {
     actorName: row.actorName ?? someoneText(locale),
     type: row.type,
-    issueKey,
-    issueTitle: row.issueTitle ?? payloadString(row.payload, "issueTitle"),
+    ticketKey,
+    ticketTitle: row.ticketTitle ?? payloadString(row.payload, "ticketTitle"),
     pageTitle: row.pageTitle ?? payloadString(row.payload, "pageTitle") ?? payloadString(row.payload, "meetingTitle"),
     targetLabel: payloadString(row.payload, "targetLabel"),
     excerpt,
     href: notificationHref({
       workspaceSlug: row.workspaceSlug,
-      issueId: row.issueId,
+      ticketId: row.ticketId,
       pageId: row.pageId,
-      issueKey,
+      ticketKey,
       spaceKey: row.spaceKey,
       commentId: row.commentId,
       meetingId: payloadString(row.payload, "meetingId"),

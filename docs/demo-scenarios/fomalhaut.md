@@ -1,6 +1,6 @@
 # FOM — Fomalhaut (Kikuya Bisyodo warehouse management)
 
-**Project**: key `FOM`, name `Fomalhaut`. 12 issues, `FOM-1…12`.
+**Project**: key `FOM`, name `Fomalhaut`. 12 tickets, `FOM-1…12`.
 
 ## The story
 
@@ -24,7 +24,7 @@ planned.
   - `Picking and packing` — active, −3…+11 → FOM-3, FOM-4, FOM-5, FOM-6, FOM-7
   - `Stock control` — planned, +11…+25 → FOM-9, FOM-10, FOM-11, FOM-12
 
-## Issues
+## Tickets
 
 ### Epics
 
@@ -46,7 +46,7 @@ planned.
 
 4. **FOM-3 — bug — "Re-import duplicates partially-paid COD orders"** | in_progress | highest | 2 | Kenji | Picking and packing | `orders`, `regression` | −11d | due **−3 (overdue)**
    - error panel: "A COD order that paid in two parts gets a new LifeKarte order number on the second payment — the import sees it as a new order and duplicates the pick."
-   - para "Repro": 1. Member splits a COD payment. 2. LifeKarte issues order #2 for the remainder. 3. Night import creates a second warehouse job; the same box is picked twice.
+   - para "Repro": 1. Member splits a COD payment. 2. LifeKarte tickets order #2 for the remainder. 3. Night import creates a second warehouse job; the same box is picked twice.
    - para "Expected": dedupe on the LifeKarte reservation id, not the order number.
 
 5. **FOM-4 — story — "Picking lists grouped by zone"** | in_progress | medium | 3 | Yui | Picking and packing | `picking` | −9d
@@ -84,7 +84,7 @@ planned.
 ## Comments
 
 - **FOM-3** — root (Haruto, −7d, 👀): "The night import created a second job for a split COD order — we picked the same box twice. Elevated to highest."
-  reply (Kenji, −6d): "We dedupe on the LifeKarte order number, but partial payments issue a new number. Keying on the reservation id instead; backfilling the duplicates."
+  reply (Kenji, −6d): "We dedupe on the LifeKarte order number, but partial payments ticket a new number. Keying on the reservation id instead; backfilling the duplicates."
 - **FOM-6** — root (Kenji, −3d): "COD defaults to Sagawa per the LK-6 fee table; Yamato only on salon request. Documented on the packing screen."
 - **FOM-7** — root (Yui, −2d, 👍): "The tracking number wraps and gets clipped. Same Yamato branch also drops tracking from the hand-off feed — filed ALT-5 on the sales side."
   reply (Kenji, −2d): "One fix covers both symptoms: regenerate the Yamato label from the carrier API response instead of the local template."
@@ -95,7 +95,7 @@ planned.
   FOM-5 (Scan item barcode ✗, Scan bin location ✗, Block pick on mismatch ✗).
 - Worklogs: FOM-3 Kenji 150 min −1d "Tracing the duplicate import"; FOM-4 Yui 180 min −2d "Zone grouping";
   FOM-6 Yui 120 min −3d "Carrier rule table".
-- Issue links: `FOM-6 relates LK-6` (canonical id order at insert). `FOM-7 relates ALT-5` is defined once, on the
+- Ticket links: `FOM-6 relates LK-6` (canonical id order at insert). `FOM-7 relates ALT-5` is defined once, on the
   ALT side, and inserted in the cross-project pass after all projects exist.
 - Watchers: FOM-3 → Yui (manual) + Haruto (mentioned); FOM-7 → Yui (manual).
 - Activity events (this run): FOM-3 status todo→in_progress (Kenji, −4d); FOM-7 priority → high (Yui, −2d);

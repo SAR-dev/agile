@@ -43,12 +43,12 @@ import {
   ConfigureChipGraphic,
   FieldsChipGraphic,
   FiltersChipGraphic,
-  IssuesChipGraphic,
   NotificationsChipGraphic,
   PlanPreview,
   PlatformPreview,
   SearchGraphic,
   SprintGraphic,
+  TicketsChipGraphic,
   TriageGraphic,
   WorklogsChipGraphic,
 } from "./lazy-graphics";
@@ -89,7 +89,7 @@ type FeatureKey =
   | "burndown"
   | "triage"
   | "search"
-  | "issues"
+  | "tickets"
   | "notifications"
   | "filters"
   | "configure"
@@ -109,7 +109,7 @@ const FEATURED_FEATURES: { icon: IconComponent; key: FeatureKey; graphic: React.
 
 /** Chips: a tiny graphic and a short title. The one-line description stays available to assistive tech. */
 const FEATURE_CHIPS: { icon: IconComponent; key: FeatureKey; graphic: React.ComponentType }[] = [
-  { icon: ListChecks, key: "issues", graphic: IssuesChipGraphic },
+  { icon: ListChecks, key: "tickets", graphic: TicketsChipGraphic },
   { icon: Bell, key: "notifications", graphic: NotificationsChipGraphic },
   { icon: SlidersHorizontal, key: "configure", graphic: ConfigureChipGraphic },
   { icon: ListFilter, key: "filters", graphic: FiltersChipGraphic },

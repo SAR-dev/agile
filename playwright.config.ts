@@ -40,7 +40,7 @@ export default defineConfig({
           {
             name: "webkit",
             use: { browserName: "webkit" as const },
-            testMatch: ["e2e/login.spec.ts", "e2e/issue-flow-p0.spec.ts", "e2e/sprint-cycle.spec.ts"],
+            testMatch: ["e2e/login.spec.ts", "e2e/ticket-flow-p0.spec.ts", "e2e/sprint-cycle.spec.ts"],
           },
         ]
       : []),

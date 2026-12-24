@@ -9,7 +9,6 @@ import { AudioNodeBase } from "./audio-node-base";
 import { CollapsibleNodeBase } from "./collapsible-node-base";
 import { DiagramNodeBase } from "./diagram-node-base";
 import { SafeHighlight } from "./highlight";
-import { IssueNodeBase } from "./issue-node-base";
 import { LinkEmbedNodeBase } from "./link-embed-node-base";
 import { ChildPagesMacroNodeBase, TocMacroNodeBase } from "./macro-node-bases";
 import { MentionNodeBase } from "./mention-node-base";
@@ -17,6 +16,7 @@ import { PageLinkNodeBase } from "./page-link-node-base";
 import { Panel } from "./panel";
 import { SafeTableCell, SafeTableHeader } from "./safe-table";
 import { SketchNodeBase } from "./sketch-node-base";
+import { TicketNodeBase } from "./ticket-node-base";
 import { VideoNodeBase } from "./video-node-base";
 
 /**
@@ -37,7 +37,7 @@ export const contentExtensions: Extensions = [
   TextAlign.configure({ types: ["heading", "paragraph"], defaultAlignment: undefined }),
   Image,
   Panel,
-  IssueNodeBase,
+  TicketNodeBase,
   MentionNodeBase,
   PageLinkNodeBase,
   LinkEmbedNodeBase,

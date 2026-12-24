@@ -1,7 +1,7 @@
-Issue key,Summary,Issue Type,Status,Priority,Assignee,Reporter,Created,Updated,Labels,Comment,Comment,Comment
+Ticket key,Summary,Ticket Type,Status,Priority,Assignee,Reporter,Created,Updated,Labels,Comment,Comment,Comment
 ENG-1,Epic 1: migrate demo data,Epic,In Progress,High,Demo Dev,Demo Admin,2026-11-07T10:00:00.000Z,2026-11-08T12:00:00.000Z,demo,,,
 ENG-2,Task 2: migrate demo data,Task,Done,Blocker,Demo Dev,Demo Admin,2026-11-08T11:00:00.000Z,2026-11-09T12:00:00.000Z,demo,,,
-ENG-3,"Trap: trap-issue with an emoji 🚀, RTL שלום, CJK 漢字 and a very long title xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",Bug,To Do,Low,Demo Admin,Demo Admin,2026-11-09T12:00:00.000Z,2026-11-10T12:00:00.000Z,demo,Comment 3,,
+ENG-3,"Trap: trap-ticket with an emoji 🚀, RTL שלום, CJK 漢字 and a very long title xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",Bug,To Do,Low,Demo Admin,Demo Admin,2026-11-09T12:00:00.000Z,2026-11-10T12:00:00.000Z,demo,Comment 3,,
 ENG-4,Task 4: migrate demo data,Task,In Progress,Lowest,Former Colleague,Demo Admin,2026-11-10T13:00:00.000Z,2026-11-11T12:00:00.000Z,imported;demo,,,
 ENG-5,Task 5: migrate demo data,Task,Done,Highest,Demo Dev,Demo Admin,2026-11-11T14:00:00.000Z,2026-11-12T12:00:00.000Z,demo,Reply 5,Reply to reply 5,
 ENG-6,Sub-task 6: migrate demo data,Sub-task,To Do,High,Demo Admin,Demo Admin,2026-11-12T15:00:00.000Z,2026-11-13T12:00:00.000Z,demo,Comment 6,,

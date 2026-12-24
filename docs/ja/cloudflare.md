@@ -1,6 +1,6 @@
 ---
 source: cloudflare.md
-source_hash: 80e964fca722cc423d4f3bbc97e38e3f3358af4ced853954811a0341448e59a6
+source_hash: efa75aac00c9658a4d308aed87d57a361bd2e1d4224316d7b8a3085f415dc5a1
 ---
 
 # Cloudflare Tunnel で Agile を公開する
@@ -123,7 +123,7 @@ curl -sI https://agile.<DOMAIN>/ | grep -i '^content-security-policy:'
 curl -sI https://diagrams.<DOMAIN>/ | head -1
 ```
 
-ヘルスチェックでは `database`、`migrations`、`storage` が `true` と報告される必要があります。CSP には `https://files.<DOMAIN>` と `frame-src 'self' https://diagrams.<DOMAIN>` が含まれている必要があります。そのうえで `https://agile.<DOMAIN>/login` を開き、メールで送られたコードでサインインし、添付ファイル付きの課題を作成し、Wiki ページに図表を挿入してください。
+ヘルスチェックでは `database`、`migrations`、`storage` が `true` と報告される必要があります。CSP には `https://files.<DOMAIN>` と `frame-src 'self' https://diagrams.<DOMAIN>` が含まれている必要があります。そのうえで `https://agile.<DOMAIN>/login` を開き、メールで送られたコードでサインインし、添付ファイル付きのチケットを作成し、Wiki ページに図表を挿入してください。
 
 覚えておくべき Cloudflare の設定:
 

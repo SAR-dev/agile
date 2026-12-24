@@ -12,12 +12,12 @@ import type { LinkablePage, PageLinkTarget } from "@/lib/wiki/page-links";
 import { EditorBubbleMenu } from "./bubble-menu";
 import { can, type EditorCapabilities, featureEnabled, resolveCapabilities } from "./capabilities";
 import { insertCommandsFor } from "./insert-commands";
-import type { IssueChipData } from "./issue-node";
-import { createIssueSuggestion, type SearchIssues } from "./issue-suggest";
 import { createMentionSuggestion, type SearchMembers } from "./mention-suggest";
 import { insertPageLink, PageLinkTargetsContext } from "./page-link-node";
 import { createPageLinkSuggestion } from "./page-link-suggest";
 import { createSlashSuggestion } from "./slash-menu";
+import type { TicketChipData } from "./ticket-node";
+import { createTicketSuggestion, type SearchTickets } from "./ticket-suggest";
 import { EditorToolbar } from "./toolbar";
 import type { SearchPages } from "./use-page-search";
 import { type UseWikiEditorOptions, useWikiEditor } from "./use-wiki-editor";
@@ -33,10 +33,10 @@ export type PageEditorProps = {
   onChange?: (html: string) => void;
   onReady?: (editor: Editor) => void;
   onUploadImage?: (file: File) => Promise<string | null>;
-  /** Opens the caller's issue picker; resolves with the picked issue or null on cancel. */
-  onPickIssue?: () => Promise<IssueChipData | null>;
-  /** Issue search behind the `#` shortcut; the caller scopes it to the workspace. */
-  onSearchIssues?: SearchIssues;
+  /** Opens the caller's ticket picker; resolves with the picked ticket or null on cancel. */
+  onPickTicket?: () => Promise<TicketChipData | null>;
+  /** Ticket search behind the `#` shortcut; the caller scopes it to the workspace. */
+  onSearchTickets?: SearchTickets;
   /** Member search behind the `@` picker; the caller scopes it to the workspace. */
   onSearchMembers?: SearchMembers;
   /** Page search behind `[[` and the page picker; the caller scopes it to the workspace. */
@@ -76,8 +76,8 @@ export function PageEditor({
   onChange,
   onReady,
   onUploadImage,
-  onPickIssue,
-  onSearchIssues,
+  onPickTicket,
+  onSearchTickets,
   onSearchMembers,
   onSearchPages,
   onPickPage: onPickPageProp,
@@ -94,7 +94,7 @@ export function PageEditor({
   const resolved = resolveCapabilities({
     ...capabilities,
     upload: capabilities?.upload ?? Boolean(onUploadImage),
-    searchIssues: capabilities?.searchIssues ?? Boolean(onSearchIssues),
+    searchTickets: capabilities?.searchTickets ?? Boolean(onSearchTickets),
     searchMembers: capabilities?.searchMembers ?? Boolean(onSearchMembers),
     searchPages: capabilities?.searchPages ?? Boolean(onSearchPages),
     fetchLinkEmbed: capabilities?.fetchLinkEmbed ?? Boolean(onFetchLinkEmbed),
@@ -158,7 +158,7 @@ export function PageEditor({
     capabilities: resolved,
     t: te,
     onUploadImage,
-    onPickIssue,
+    onPickTicket,
     onPickPage,
   });
 
@@ -176,9 +176,12 @@ export function PageEditor({
       ),
     [],
   );
-  const searchIssuesRef = React.useRef(onSearchIssues);
-  searchIssuesRef.current = onSearchIssues;
-  const issueExtension = React.useMemo(() => createIssueSuggestion((query) => searchIssuesRef.current?.(query) ?? Promise.resolve([])), []);
+  const searchTicketsRef = React.useRef(onSearchTickets);
+  searchTicketsRef.current = onSearchTickets;
+  const ticketExtension = React.useMemo(
+    () => createTicketSuggestion((query) => searchTicketsRef.current?.(query) ?? Promise.resolve([])),
+    [],
+  );
   const searchMembersRef = React.useRef(onSearchMembers);
   searchMembersRef.current = onSearchMembers;
   const mentionExtension = React.useMemo(
@@ -200,7 +203,7 @@ export function PageEditor({
     onPasteUrl: can(resolved, "fetchLinkEmbed") ? onFetchLinkEmbed : undefined,
     extraExtensions: [
       slashExtension,
-      ...(can(resolved, "searchIssues") ? [issueExtension] : []),
+      ...(can(resolved, "searchTickets") ? [ticketExtension] : []),
       ...(can(resolved, "searchMembers") ? [mentionExtension] : []),
       ...(featureEnabled(resolved, "pageLink") && onSearchPages ? [pageLinkExtension] : []),
       ...(featureEnabled(resolved, "pageLink") && onPickPage ? [pageLinkShortcut] : []),
@@ -261,7 +264,7 @@ export function PageEditor({
         capabilities={resolved}
         insertCommands={insertCommands}
         onUploadImage={onUploadImage}
-        onPickIssue={onPickIssue}
+        onPickTicket={onPickTicket}
         onAiAssist={onAiAssist}
         aiLabel={aiLabel}
         fullWidth={fullWidth}

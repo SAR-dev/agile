@@ -20,8 +20,8 @@ pnpm demo:reset     ->  db/demo-reset.ts  (TRUNCATE public schema, then reseed d
   (`cleanBaseFixtureForMass`); everything it inserts on top is idempotent.
 - Idempotency: every row gets a **deterministic id** from `seedId(key)` (cyrb128 hash of
   `agile-demo:<key>`, shaped like a v4 UUID so `z.uuid()` accepts it) — see `db/seed-ids.ts`.
-  Inserts use `.onConflictDoNothing()`. `issueEvents` are the one exception: they have generated
-  ids, so they are only written for issues this run actually inserted (see `seedActivity`).
+  Inserts use `.onConflictDoNothing()`. `ticketEvents` are the one exception: they have generated
+  ids, so they are only written for tickets this run actually inserted (see `seedActivity`).
 - Timestamps are relative to seed time (`daysAgo`, `dayString` in `db/seed.ts`), so boards always
   look alive. `SEED_NOW_ISO=<iso>` freezes the clock for reproducible screenshots.
 
@@ -59,16 +59,16 @@ One workspace `demo` (`slug: demo`) and its minimal fixture. Tables touched:
 | `user_settings` | 4 | one per user |
 | `workspaces` | 1 | `demo` |
 | `memberships` | 3 | owner + member + viewer (admin deliberately has none) |
-| `projects` | 1 | `DEMO`, `nextIssueNumber: 4` |
+| `projects` | 1 | `DEMO`, `nextTicketNumber: 4` |
 | `statuses` | 3 | todo / in_progress / done |
-| `issue_types` | 5 | epic, story, task, bug, subtask |
+| `ticket_types` | 5 | epic, story, task, bug, subtask |
 | `labels` | 2 | frontend (blue), backend (green) |
 | `project_releases` | 1 | `v1.0 Launch` |
 | `project_components` | 1 | `Onboarding` |
 | `sprints` | 2 | `Demo Sprint 1` (planned), `Demo Sprint 0` (completed) |
-| `issues` | 3 | DEMO-1 epic -> DEMO-2 story -> DEMO-3 subtask |
-| `issue_labels` | 2 | |
-| `sprint_issue_history` | 2 | |
+| `tickets` | 3 | DEMO-1 epic -> DEMO-2 story -> DEMO-3 subtask |
+| `ticket_labels` | 2 | |
+| `sprint_ticket_history` | 2 | |
 | `comments` | 2 | thread on DEMO-2 |
 | `spaces` | 1 | `DOCS` |
 | `space_members` | 1 | member = edit |
@@ -76,7 +76,7 @@ One workspace `demo` (`slug: demo`) and its minimal fixture. Tables touched:
 | `page_versions` | 1 | |
 | `page_templates` | 1 | `Demo template` |
 | `page_comments` | 1 | |
-| `page_issue_refs` | 1 | |
+| `page_ticket_refs` | 1 | |
 | `meetings` | 1 | `Weekly sync` (agenda = Welcome page) |
 | `meeting_attendees` | 2 | |
 | `meeting_action_items` | 1 | |
@@ -87,26 +87,26 @@ Also: `seedBase()` deletes e2e leftovers in project `DEMO` whose titles match
 
 ## Profile `demo` additions — `db/seed-demo.ts` (`seedDemoData()`)
 
-One workspace **MASS** (`slug: mass`) with four projects (48 issues), one wiki space and one
+One workspace **MASS** (`slug: mass`) with four projects (48 tickets), one wiki space and one
 weekly meeting. The per-project scenario details (titles, rich-doc blocks, comments, worklogs,
 events) are specified in `docs/demo-scenarios/` — keep those docs and the seed in sync.
 
 Built around three data shapes declared at the top of the file:
 
-- **`DemoProject`** (`key`, `name`, `labels`, `releases`, `components`, `issues: DemoIssue[]`) —
+- **`DemoProject`** (`key`, `name`, `labels`, `releases`, `components`, `tickets: DemoTicket[]`) —
   one object per project; `seedProjectShell` inserts project/releases/components/labels,
-  `seedProjectIssues` inserts issues + issue labels.
-- **`DemoSprint`** (`name`, dates, `issues[]` with `outcome`) — `seedSprintRows` runs before issues
-  (issues reference their sprint), `seedSprintHistory` after.
-- **`DemoIssue`** — all per-issue fields, including `parentNumber` (epic tree),
+  `seedProjectTickets` inserts tickets + ticket labels.
+- **`DemoSprint`** (`name`, dates, `tickets[]` with `outcome`) — `seedSprintRows` runs before tickets
+  (tickets reference their sprint), `seedSprintHistory` after.
+- **`DemoTicket`** — all per-ticket fields, including `parentNumber` (epic tree),
   `sprintKey`, `releaseName`, `labels`, `description` (rich-doc), date offsets.
 
 Helpers: `seedCommentThreads` (root + optional reply + emoji reaction), `seedChecklists`,
-`seedWorklogs`, `seedCrossProjectLinks`, `seedActivity` (issue events + notifications).
+`seedWorklogs`, `seedCrossProjectLinks`, `seedActivity` (ticket events + notifications).
 
 ### Projects
 
-**LK — "LifeKarte"** (`seedLifeKarte()`, 18 issues, `LK-1…18`) — salon storefront & member CRM
+**LK — "LifeKarte"** (`seedLifeKarte()`, 18 tickets, `LK-1…18`) — salon storefront & member CRM
 (CloudSign onboarding, DGFT + 佐川代引き payments, A法人→B法人 entity moves).
 - Labels: onboarding, payment, member, entity-change, notation, regression
 - Releases: `v2.4 Onboarding` (active), `v2.5 Loyalty` (planned)
@@ -114,21 +114,21 @@ Helpers: `seedCommentThreads` (root + optional reply + emoji reaction), `seedChe
 - Sprints: `Contract flow` (completed), `Core fixes` (active), `Loyalty` (planned)
 - All rich-text shapes live here: every panel kind, tables, task lists, linkEmbed (repro +
   expected on the bugs, carrier/COD tables on the payment stories)
-- Intra-project issue links: LK-7 relates LK-12, LK-14 relates LK-17
+- Intra-project ticket links: LK-7 relates LK-12, LK-14 relates LK-17
 
-**ALT — "Altair / AltairPOS"** (`seedAltair()`, 10 issues, `ALT-1…10`) — sales visibility for
+**ALT — "Altair / AltairPOS"** (`seedAltair()`, 10 tickets, `ALT-1…10`) — sales visibility for
 corporate-parent salon chains (法人親コード sees all linked salons, 子コード its own).
 - Labels: pos, sales, access, transition, notation, regression
 - Release `AltairPOS 2.0` (active); components Sales sync (lead member), Access (lead owner)
 - Sprints: `Sales visibility` (completed), `Access control` (active), `Transition and settings` (planned)
 
-**FOM — "Fomalhaut"** (`seedFomalhaut()`, 12 issues, `FOM-1…12`) — warehouse management: order
+**FOM — "Fomalhaut"** (`seedFomalhaut()`, 12 tickets, `FOM-1…12`) — warehouse management: order
 import from LifeKarte, picking, packing, receiving, stock.
 - Labels: orders, picking, packing, stock, regression
 - Release `Fomalhaut 3.0` (active); components Fulfillment (lead member), Stock (lead owner)
 - Sprints: `Order import` (completed), `Picking and packing` (active), `Stock control` (planned)
 
-**KIKU — "Kikuchat"** (`seedKikuchat()`, 8 issues, `KIKU-1…8`) — the company's internal AI chat
+**KIKU — "Kikuchat"** (`seedKikuchat()`, 8 tickets, `KIKU-1…8`) — the company's internal AI chat
 agent (live internally, still in development; JA/EN quality, handbook grounding, guardrails).
 - Labels: agent, knowledge-base, access, quality, ja-en
 - Release `Kikuchat internal GA` (active); components Agent (lead owner), Knowledge base (lead member)
@@ -148,7 +148,7 @@ that project's Docs group). Space members: owner = admin, member = edit. 8 pages
 Root page has **two versions** (v1 plain, v2 with heading + pageLink + tocMacro +
 childPagesMacro); every child page gets v1. Also: `stars` (owner starred root),
 `pageBacklinks` (root -> Payments and COD, root -> Fomalhaut warehouse runbook), `pageComments`
-(on Payments and COD), `pageIssueRefs` (root -> LK-5, onboarding page -> LK-14). No page
+(on Payments and COD), `pageTicketRefs` (root -> LK-5, onboarding page -> LK-14). No page
 templates — the base "Demo template" is removed with the DOCS space.
 
 ### Meetings
@@ -158,8 +158,8 @@ templates — the base "Demo template" is removed with the DOCS space.
 
 ### Activity
 
-**`seedActivity()`** — 12 `issueEvents` (status changes, assignee/priority field changes, one
-worklog; only for issues this run inserted, generated ids) + 12 `notifications`
+**`seedActivity()`** — 12 `ticketEvents` (status changes, assignee/priority field changes, one
+worklog; only for tickets this run inserted, generated ids) + 12 `notifications`
 (assigned / mentioned / commented, three per project).
 
 ## Tables the demo data does NOT touch
@@ -177,10 +177,10 @@ Everything else in `db/schema/`: identity (invites, sessions, login codes, rate 
 2. **Idempotency matters.** Keep using `seedId("<stable key>")` + `onConflictDoNothing`. Renaming a
    seed key changes the row's id (safe on a fresh DB, orphaning children on an existing one —
    in that case `pnpm demo:reset` is the clean path).
-3. **Insertion order.** Per project: shell -> sprint rows -> issues -> sprint history -> comments/
+3. **Insertion order.** Per project: shell -> sprint rows -> tickets -> sprint history -> comments/
    checklists/worklogs/links/watchers -> activity. Wiki/meetings last. Two rules inside a project:
-   epics must appear **before their children** in the single multi-row `issues` insert (the
-   `issues_validate_parent()` trigger fires per row), and **cross-project links run last** in
+   epics must appear **before their children** in the single multi-row `tickets` insert (the
+   `tickets_validate_parent()` trigger fires per row), and **cross-project links run last** in
    `seedCrossProjectLinks()` — a link can only be inserted once both ends exist (projects seed
    LK → ALT → FOM → KIKU).
 4. **e2e uses the base profile.** The e2e setup refuses a demo-profile database; use
@@ -190,13 +190,13 @@ Everything else in `db/schema/`: identity (invites, sessions, login codes, rate 
 
 ## Do not confuse with
 
-- `app/showcase/demo-issue-data.ts` and `app/showcase/gantt-model.ts` (`INITIAL_ROWS`) — static
+- `app/showcase/demo-ticket-data.ts` and `app/showcase/gantt-model.ts` (`INITIAL_ROWS`) — static
   landing/showcase demo data compiled into the bundle, **not** in the database.
 - The marketing page never reads the seeded database; it renders these static fixtures.
 
 ## Changing the data — workflow
 
-1. Edit the `DemoProject`/`DemoSprint`/issue objects (or wiki/meeting sections) in `db/seed-demo.ts`.
+1. Edit the `DemoProject`/`DemoSprint`/ticket objects (or wiki/meeting sections) in `db/seed-demo.ts`.
 2. If the dev DB already has demo rows: `DEMO_MODE=1 pnpm demo:reset` (truncate + reseed). On a
    clean dev DB, `pnpm seed` suffices; for e2e, `pnpm seed:base`.
 3. Run `pnpm vitest run` (seed-profile validation, demo-reset tests) — and e2e if you touched

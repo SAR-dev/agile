@@ -2,8 +2,8 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
-import { IssueKey, PriorityIcon } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
+import { PriorityIcon, TicketKey } from "@/components/ui/ticket-meta";
 import { formatDate } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +20,7 @@ export type AgendaEntry = {
   projectKey?: string;
   number?: number;
   category?: StatusCategory;
-  kind?: "issue" | "meeting";
+  kind?: "ticket" | "meeting";
   timeLabel?: string;
   startDate?: string;
   endDate?: string;
@@ -32,7 +32,7 @@ export type AgendaEntry = {
 /**
  * Agenda view: a day-grouped list of what the calendar holds. Each span is
  * listed once (on its first visible day) with its date range, so a week-long
- * issue is one row instead of five.
+ * ticket is one row instead of five.
  */
 export function AgendaCalendar({ days, onSelect }: { days: { date: string; entries?: AgendaEntry[] }[]; onSelect: (id: string) => void }) {
   const locale = useLocale();
@@ -71,7 +71,7 @@ export function AgendaCalendar({ days, onSelect }: { days: { date: string; entri
                   >
                     <span className="w-14 shrink-0 font-mono text-xs text-muted-foreground">{entry.timeLabel ?? ""}</span>
                     <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category ?? "todo"])} />
-                    {entry.projectKey && entry.number ? <IssueKey projectKey={entry.projectKey} number={entry.number} /> : null}
+                    {entry.projectKey && entry.number ? <TicketKey projectKey={entry.projectKey} number={entry.number} /> : null}
                     <span className="min-w-0 flex-1 truncate text-sm">{entry.label}</span>
                     {range ? <span className="shrink-0 text-[11px] text-muted-foreground">{range}</span> : null}
                     {entry.blocked ? (

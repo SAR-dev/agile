@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { IssueTimeline } from "@/components/projects/timeline/issue-timeline";
+import { TicketTimeline } from "@/components/projects/timeline/ticket-timeline";
 import { TimelineFilters } from "@/components/projects/timeline/timeline-filters";
-import { buildIssueTimeline } from "@/components/projects/timeline/timeline-model";
+import { buildTicketTimeline } from "@/components/projects/timeline/timeline-model";
 import {
   hasTimelineFilters,
   TIMELINE_CATEGORIES,
@@ -15,13 +15,13 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { getUserTimeZone } from "@/lib/auth/user";
 import { todayISO } from "@/lib/format/date";
-import { countIssues } from "@/lib/issues/read-model";
 import { getCtx } from "@/lib/permissions/ctx";
-import { collectCalendarIssues } from "@/lib/projects/calendar-query";
+import { collectCalendarTickets } from "@/lib/projects/calendar-query";
 import * as projectService from "@/lib/projects/service";
 import { listForProject } from "@/lib/sprints/queries";
-import { listTypes } from "@/lib/workspaces/issue-types";
+import { countTickets } from "@/lib/tickets/read-model";
 import * as workspaceService from "@/lib/workspaces/service";
+import { listTypes } from "@/lib/workspaces/ticket-types";
 
 type Props = {
   params: Promise<{ ws: string; key: string }>;
@@ -40,7 +40,7 @@ function parseCategory(raw: string | string[] | undefined): TimelineCategory {
 }
 
 /**
- * Project calendar: a read-only timeline of the project's dated issues. Every filter lives in the
+ * Project calendar: a read-only timeline of the project's dated tickets. Every filter lives in the
  * URL and runs in SQL; editing dates stays on the Roadmap.
  */
 export default async function CalendarPage({ params, searchParams }: Props) {
@@ -71,28 +71,28 @@ export default async function CalendarPage({ params, searchParams }: Props) {
     sprintId: state.sprint || undefined,
   };
   const [collected, overdueCount, members, types, sprints] = await Promise.all([
-    collectCalendarIssues(ctx, workspace.id, project.key, {
+    collectCalendarTickets(ctx, workspace.id, project.key, {
       ...scopeFilters,
       dated: true,
       category: state.category === "all" ? undefined : state.category,
       ...(state.overdue ? { dueBefore: today, openOnly: true } : {}),
     }),
     // Overdue is a project-wide signal, so it ignores the status pills and the overdue toggle itself.
-    countIssues(ctx, workspace.id, project.key, { ...scopeFilters, dueBefore: today, openOnly: true }),
+    countTickets(ctx, workspace.id, project.key, { ...scopeFilters, dueBefore: today, openOnly: true }),
     workspaceService.listMembers(ctx, ws),
     listTypes(ctx, workspace.id).catch(() => []),
     listForProject(ctx, workspace.id, project.key).catch(() => []),
   ]);
 
-  const timeline = buildIssueTimeline(
-    collected.items.map((issue) => ({
-      id: issue.id,
-      key: issue.key,
-      title: issue.title,
-      category: issue.category,
-      statusName: issue.statusName,
-      startDate: issue.startDate ?? null,
-      dueDate: issue.dueDate ?? null,
+  const timeline = buildTicketTimeline(
+    collected.items.map((ticket) => ({
+      id: ticket.id,
+      key: ticket.key,
+      title: ticket.title,
+      category: ticket.category,
+      statusName: ticket.statusName,
+      startDate: ticket.startDate ?? null,
+      dueDate: ticket.dueDate ?? null,
     })),
     today,
   );
@@ -117,7 +117,7 @@ export default async function CalendarPage({ params, searchParams }: Props) {
                 sprints: sprints.map((entry) => ({ value: entry.id, label: entry.name })),
               }}
             />
-            <IssueTimeline
+            <TicketTimeline
               ws={workspace.slug}
               workspaceId={workspace.id}
               timeline={timeline}

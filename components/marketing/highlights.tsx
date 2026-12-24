@@ -18,8 +18,8 @@ import {
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
-import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
+import { TicketKey, TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 import { CommandBlock } from "./command-block";
 import { RICH } from "./highlight";
@@ -73,12 +73,12 @@ export function Wiki() {
   const te = useTranslations("enums");
   const { ref, step } = useStory(3, 800);
   const status = (moved: boolean) => (
-    <Lozenge tone={moved ? "progress" : "neutral"}>{te(`issueStatus.${moved ? "in_progress" : "todo"}`)}</Lozenge>
+    <Lozenge tone={moved ? "progress" : "neutral"}>{te(`ticketStatus.${moved ? "in_progress" : "todo"}`)}</Lozenge>
   );
-  const issue = (
+  const ticket = (
     <>
       <TypeDot type="story" />
-      <IssueKey projectKey="DEMO" number={8} />
+      <TicketKey projectKey="DEMO" number={8} />
       <span className="min-w-0 truncate text-xs">{t("sample.dragBacklog")}</span>
     </>
   );
@@ -86,7 +86,7 @@ export function Wiki() {
     <Split id="wiki" muted pointKeys={["chips", "diagrams", "collaborate", "review"]}>
       <div ref={ref} aria-hidden="true" className="flex min-w-0 flex-col gap-3">
         <div className={cn(PANEL, "flex-row items-center gap-2 py-3", step === 1 && "border-primary")}>
-          {issue}
+          {ticket}
           <span className="ml-auto">{status(step > 0)}</span>
         </div>
         <div className={PANEL}>
@@ -99,7 +99,7 @@ export function Wiki() {
               step >= 2 && "border-primary bg-primary-subtle",
             )}
           >
-            {issue}
+            {ticket}
             {status(step >= 2)}
           </span>
           <span className={cn(BAR, "w-3/4")} />
@@ -123,7 +123,7 @@ export function Wiki() {
   );
 }
 
-/** An action item becomes an issue, then the pull request linked to it merges and the issue follows. */
+/** An action item becomes an ticket, then the pull request linked to it merges and the ticket follows. */
 export function Meetings() {
   const t = useTranslations("landing");
   const te = useTranslations("enums");
@@ -163,10 +163,10 @@ export function Meetings() {
         <div className={cn(PANEL, "gap-2", fade(step >= 2))}>
           <div className="flex items-center gap-2">
             <TypeDot type="story" />
-            <IssueKey projectKey="DEMO" number={15} />
+            <TicketKey projectKey="DEMO" number={15} />
             <span className="min-w-0 truncate text-xs">{t("sample.exportReport")}</span>
             <span className="ml-auto">
-              <Lozenge tone={step >= 3 ? "done" : "todo"}>{te(`issueStatus.${step >= 3 ? "done" : "todo"}`)}</Lozenge>
+              <Lozenge tone={step >= 3 ? "done" : "todo"}>{te(`ticketStatus.${step >= 3 ? "done" : "todo"}`)}</Lozenge>
             </span>
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -212,18 +212,18 @@ export function Guardrails() {
       <div ref={ref} aria-hidden="true" className={PANEL}>
         <div className="flex items-center gap-2">
           <TypeDot type="story" />
-          <IssueKey projectKey="DEMO" number={8} />
+          <TicketKey projectKey="DEMO" number={8} />
           <span className="min-w-0 truncate text-xs">{t("sample.dragBacklog")}</span>
           <span className="ml-auto">
-            <Lozenge tone={done ? "done" : "progress"}>{te(`issueStatus.${done ? "done" : "in_progress"}`)}</Lozenge>
+            <Lozenge tone={done ? "done" : "progress"}>{te(`ticketStatus.${done ? "done" : "in_progress"}`)}</Lozenge>
           </span>
         </div>
         <div className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs">
           <span className="text-muted-foreground">{t("guardrails.demo.blockedBy")}</span>
           <TypeDot type="task" />
-          <IssueKey projectKey="DEMO" number={12} />
+          <TicketKey projectKey="DEMO" number={12} />
           <span className="ml-auto">
-            <Lozenge tone="todo">{te("issueStatus.todo")}</Lozenge>
+            <Lozenge tone="todo">{te("ticketStatus.todo")}</Lozenge>
           </span>
         </div>
         <div
@@ -303,7 +303,7 @@ export function Security() {
     <Split id="security" muted pointKeys={["roles", "signIn", "sso", "audit", "virusScan"]}>
       <div ref={ref} aria-hidden="true" className={PANEL}>
         <div className="flex items-center gap-2">
-          <IssueKey projectKey="ENG" number={1} />
+          <TicketKey projectKey="ENG" number={1} />
           <span
             className={cn(
               "ml-auto flex items-center gap-1.5 text-xs font-medium transition-colors",

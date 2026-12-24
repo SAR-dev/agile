@@ -10,7 +10,7 @@ import { loadSpace, spaceResource } from "./shared";
  * The all-pages index of a space (and of the whole wiki): one query, the same
  * page ACL as everywhere else, then search, sort and pagination.
  *
- * The ACL runs in code (pageAccessOf), so the query is bounded like the issue
+ * The ACL runs in code (pageAccessOf), so the query is bounded like the ticket
  * lists; a space larger than that is served by the tree, not by this index.
  */
 

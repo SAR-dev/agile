@@ -15,10 +15,10 @@ import { storageToHtml } from "../../lib/import/convert/storage";
 
 export type Size = "small" | "medium" | "large";
 
-const SIZES: Record<Size, { jiraIssues: number; confluencePages: number }> = {
-  small: { jiraIssues: 25, confluencePages: 8 },
-  medium: { jiraIssues: 300, confluencePages: 80 },
-  large: { jiraIssues: 2500, confluencePages: 400 },
+const SIZES: Record<Size, { jiraTickets: number; confluencePages: number }> = {
+  small: { jiraTickets: 25, confluencePages: 8 },
+  medium: { jiraTickets: 300, confluencePages: 80 },
+  large: { jiraTickets: 2500, confluencePages: 400 },
 };
 
 const BASE_TIME = Date.parse("2026-12-01T09:00:00Z");
@@ -65,7 +65,7 @@ const CONFLUENCE_USERS = {
   writer: { accountId: "acc-writer", displayName: "Docs Writer", emailAddress: "writer@example.test" },
 } satisfies Record<string, ConfluenceUser>;
 
-export type JiraIssue = {
+export type JiraTicket = {
   id: string;
   key: string;
   fields: {
@@ -85,8 +85,8 @@ export type JiraIssue = {
     issuelinks?: {
       id: string;
       type: { name: string; inward: string; outward: string };
-      inwardIssue?: { key: string };
-      outwardIssue?: { key: string };
+      inwardTicket?: { key: string };
+      outwardTicket?: { key: string };
     }[];
     attachment?: { id: string; filename: string; mimeType: string; size: number; author: JiraUser; created: string }[];
     comment?: { comments: { id: string; author: JiraUser; body: AdfDoc; created: string }[] };
@@ -109,7 +109,7 @@ export type DemoModel = {
   size: Size;
   jira: {
     project: { id: string; key: string; name: string; description: string };
-    issues: JiraIssue[];
+    tickets: JiraTicket[];
     sprints: { id: number; name: string; state: string; startDate?: string; endDate?: string; goal?: string }[];
   };
   confluence: { space: { id: string; key: string; name: string; description: string }; pages: ConfluencePage[] };
@@ -135,7 +135,7 @@ const DESCRIPTIONS: AdfDoc[] = [
   ),
   doc(
     paragraph(text("Run the query below.")),
-    { type: "codeBlock", attrs: { language: "sql" }, content: [text("select 1 from issues;")] },
+    { type: "codeBlock", attrs: { language: "sql" }, content: [text("select 1 from tickets;")] },
     { type: "panel", attrs: { panelType: "warning" }, content: [paragraph(text("This panel becomes a blockquote."))] },
   ),
   doc(
@@ -191,7 +191,7 @@ const STORAGE_BODIES = [
   `<p>Unknown macro follows:</p><ac:structured-macro ac:name="widget" />`,
 ];
 
-const TRAP_SUMMARY = `Trap: trap-issue with an emoji 🚀, RTL שלום, CJK 漢字 and a very long title ${"x".repeat(240)}`;
+const TRAP_SUMMARY = `Trap: trap-ticket with an emoji 🚀, RTL שלום, CJK 漢字 and a very long title ${"x".repeat(240)}`;
 const TRAP_BODY = `<p>Long page body: ${"lorem ipsum ".repeat(2000)}</p>`;
 
 export function buildModel(size: Size, seed: number): DemoModel {
@@ -200,7 +200,7 @@ export function buildModel(size: Size, seed: number): DemoModel {
   const count = SIZES[size];
   const project = { id: "10000", key: "ENG", name: "Demo Corp Engineering", description: "Generated demo project" };
 
-  const issues: JiraIssue[] = [];
+  const tickets: JiraTicket[] = [];
   const types = ["Epic", "Story", "Task", "Bug", "Task", "Task", "Sub-task"];
   const priorities = ["Highest", "High", "Medium", "Low", "Lowest"];
   const statuses = [
@@ -208,35 +208,35 @@ export function buildModel(size: Size, seed: number): DemoModel {
     { name: "In Progress", statusCategory: { key: "indeterminate" as const } },
     { name: "Done", statusCategory: { key: "done" as const } },
   ];
-  for (let i = 1; i <= count.jiraIssues; i += 1) {
+  for (let i = 1; i <= count.jiraTickets; i += 1) {
     const type = i === 1 ? "Epic" : types[i % types.length];
     const isSubtask = type === "Sub-task";
     // One sub-task deliberately has another sub-task as its parent (a trap).
     const parentIndex = i % 14 === 6 && i > 7 ? i - 7 : i - 2;
     const parentKey = isSubtask ? `ENG-${Math.max(1, parentIndex)}` : undefined;
-    // Deliberate traps in the first few issues.
+    // Deliberate traps in the first few tickets.
     const priority = i === 2 ? "Blocker" : priorities[i % priorities.length];
     const summary = i === 3 ? TRAP_SUMMARY : `${type} ${i}: migrate demo data`;
     const assignee = i === 4 ? JIRA_USERS.gone : pick([JIRA_USERS.admin, JIRA_USERS.dev]);
-    const created = iso(i - count.jiraIssues, i % 8);
+    const created = iso(i - count.jiraTickets, i % 8);
     const comments =
       i % 3 === 0 ? [{ id: `c-${i}-1`, author: JIRA_USERS.dev, body: doc(paragraph(text(`Comment ${i}`))), created: iso(i - 10) }] : [];
     if (i % 5 === 0) {
       comments.push({ id: `c-${i}-2`, author: JIRA_USERS.admin, body: doc(paragraph(text(`Reply ${i}`))), created: iso(i - 9) });
       comments.push({ id: `c-${i}-3`, author: JIRA_USERS.dev, body: doc(paragraph(text(`Reply to reply ${i}`))), created: iso(i - 8) });
     }
-    issues.push({
+    tickets.push({
       id: String(10000 + i),
       key: `ENG-${i}`,
       fields: {
         summary,
         issuetype: { name: type },
-        status: statuses[i % statuses.length] as JiraIssue["fields"]["status"],
+        status: statuses[i % statuses.length] as JiraTicket["fields"]["status"],
         priority: { name: priority },
         assignee: i % 7 === 0 ? null : assignee,
         reporter: JIRA_USERS.admin,
         created,
-        updated: iso(i - count.jiraIssues + 1, 3),
+        updated: iso(i - count.jiraTickets + 1, 3),
         labels: i % 4 === 0 ? ["imported", "demo"] : ["demo"],
         description: pick(DESCRIPTIONS),
         ...(parentKey ? { parent: { key: parentKey } } : {}),
@@ -245,17 +245,17 @@ export function buildModel(size: Size, seed: number): DemoModel {
         issuelinks:
           i === 5
             ? [
-                { id: "l-1", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, outwardIssue: { key: "ENG-1" } },
-                { id: "l-2", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, inwardIssue: { key: "ENG-1" } },
-                { id: "l-3", type: { name: "Relates", inward: "relates to", outward: "relates to" }, outwardIssue: { key: "ENG-5" } },
-                { id: "l-4", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, outwardIssue: { key: "ENG-5" } },
+                { id: "l-1", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, outwardTicket: { key: "ENG-1" } },
+                { id: "l-2", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, inwardTicket: { key: "ENG-1" } },
+                { id: "l-3", type: { name: "Relates", inward: "relates to", outward: "relates to" }, outwardTicket: { key: "ENG-5" } },
+                { id: "l-4", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, outwardTicket: { key: "ENG-5" } },
               ]
             : i === 6
               ? [
                   {
                     id: "l-self",
                     type: { name: "Relates", inward: "relates to", outward: "relates to" },
-                    outwardIssue: { key: `ENG-${i}` },
+                    outwardTicket: { key: `ENG-${i}` },
                   },
                 ]
               : undefined,
@@ -324,7 +324,7 @@ export function buildModel(size: Size, seed: number): DemoModel {
     size,
     jira: {
       project,
-      issues,
+      tickets,
       sprints: [
         { id: 1, name: "Demo Sprint 1", state: "closed", startDate: iso(-20), endDate: iso(-6), goal: "Finish the demo import" },
         { id: 2, name: "Demo Sprint 2", state: "active", startDate: iso(-5), endDate: iso(9), goal: "Ship it" },
@@ -344,24 +344,24 @@ function csvCell(value: string): string {
 /** Serialise the model into source-native files. Returns a path → content map. */
 export function renderFixtures(model: DemoModel): Record<string, string | Buffer> {
   const { jira, confluence } = model;
-  const maxComments = Math.max(...jira.issues.map((issue) => issue.fields.comment?.comments.length ?? 0), 0);
-  const csvHeader = ["Issue key", "Summary", "Issue Type", "Status", "Priority", "Assignee", "Reporter", "Created", "Updated", "Labels"];
+  const maxComments = Math.max(...jira.tickets.map((ticket) => ticket.fields.comment?.comments.length ?? 0), 0);
+  const csvHeader = ["Ticket key", "Summary", "Ticket Type", "Status", "Priority", "Assignee", "Reporter", "Created", "Updated", "Labels"];
   for (let i = 0; i < maxComments; i += 1) csvHeader.push("Comment");
-  const csvRows = jira.issues.map((issue) => {
+  const csvRows = jira.tickets.map((ticket) => {
     const cells = [
-      issue.key,
-      issue.fields.summary,
-      issue.fields.issuetype.name,
-      issue.fields.status.name,
-      issue.fields.priority.name,
-      issue.fields.assignee?.displayName ?? "",
-      issue.fields.reporter.displayName,
-      issue.fields.created,
-      issue.fields.updated,
-      issue.fields.labels.join(";"),
+      ticket.key,
+      ticket.fields.summary,
+      ticket.fields.issuetype.name,
+      ticket.fields.status.name,
+      ticket.fields.priority.name,
+      ticket.fields.assignee?.displayName ?? "",
+      ticket.fields.reporter.displayName,
+      ticket.fields.created,
+      ticket.fields.updated,
+      ticket.fields.labels.join(";"),
     ];
     for (let i = 0; i < maxComments; i += 1) {
-      const comment = issue.fields.comment?.comments[i];
+      const comment = ticket.fields.comment?.comments[i];
       cells.push(
         comment ? comment.body.content.map((node) => node.content?.map((child) => child.text ?? "").join("") ?? "").join(" ") : "",
       );
@@ -375,9 +375,9 @@ export function renderFixtures(model: DemoModel): Record<string, string | Buffer
     size: model.size,
     jira: {
       projects: 1,
-      issues: jira.issues.length,
-      comments: jira.issues.reduce((sum, issue) => sum + (issue.fields.comment?.comments.length ?? 0), 0),
-      attachments: jira.issues.reduce((sum, issue) => sum + (issue.fields.attachment?.length ?? 0), 0),
+      tickets: jira.tickets.length,
+      comments: jira.tickets.reduce((sum, ticket) => sum + (ticket.fields.comment?.comments.length ?? 0), 0),
+      attachments: jira.tickets.reduce((sum, ticket) => sum + (ticket.fields.attachment?.length ?? 0), 0),
       sprints: jira.sprints.length,
     },
     confluence: {
@@ -388,13 +388,13 @@ export function renderFixtures(model: DemoModel): Record<string, string | Buffer
       attachments: confluence.pages.reduce((sum, page) => sum + page.attachments.length, 0),
     },
     samples: {
-      jiraIssue: { key: jira.issues[0]?.key, summary: jira.issues[0]?.fields.summary },
+      jiraTicket: { key: jira.tickets[0]?.key, summary: jira.tickets[0]?.fields.summary },
       confluencePage: { id: confluence.pages[0]?.id, title: confluence.pages[0]?.title },
     },
     traps: [
       "unknown priority 'Blocker'",
       "title over 255 characters",
-      "issue whose assignee has no visible email",
+      "ticket whose assignee has no visible email",
       "sub-task under a sub-task",
       "self link and the same link stored from both sides",
       "reply to a reply",
@@ -441,7 +441,7 @@ export function renderFixtures(model: DemoModel): Record<string, string | Buffer
 
   return {
     "jira/project.json": `${JSON.stringify(jira.project, null, 2)}\n`,
-    "jira/issues.json": `${JSON.stringify(jira.issues, null, 2)}\n`,
+    "jira/tickets.json": `${JSON.stringify(jira.tickets, null, 2)}\n`,
     "jira/sprints.json": `${JSON.stringify(jira.sprints, null, 2)}\n`,
     "jira/csv/export.csv": `${[csvHeader.join(","), ...csvRows].join("\n")}\n`,
     "confluence/space.json": `${JSON.stringify(confluence.space, null, 2)}\n`,

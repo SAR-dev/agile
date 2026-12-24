@@ -20,9 +20,9 @@ import * as service from "@/lib/notifications/service";
 import { computeSnoozeUntil } from "@/lib/notifications/snooze";
 import type { Ctx } from "@/lib/permissions/can";
 import * as preferences from "@/lib/preferences/service";
-import { formatIssueKey } from "@/lib/utils";
-import { createIssue } from "../factories/issues";
+import { formatTicketKey } from "@/lib/utils";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 type SentEmail = { to: string; subject: string; href: string };
@@ -69,11 +69,11 @@ async function setup() {
   const workspace = await createWorkspace({ ownerId: owner.id });
   await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-  const issue = await createIssue({ projectId: project.id, reporterId: owner.id, title: "Mentioned issue", number: 1 });
+  const ticket = await createTicket({ projectId: project.id, reporterId: owner.id, title: "Mentioned ticket", number: 1 });
   const otherWorkspace = await createWorkspace({ ownerId: outsider.id });
   const otherProject = await createProject({ workspaceId: otherWorkspace.id, key: "EXT" });
-  const otherIssue = await createIssue({ projectId: otherProject.id, reporterId: outsider.id, title: "Foreign issue", number: 1 });
-  return { owner, member, outsider, actor, workspace, otherWorkspace, project, issue, otherIssue };
+  const otherTicket = await createTicket({ projectId: otherProject.id, reporterId: outsider.id, title: "Foreign ticket", number: 1 });
+  return { owner, member, outsider, actor, workspace, otherWorkspace, project, ticket, otherTicket };
 }
 
 const ctxFor = (user: { id: string }, ws: string): Ctx => ({
@@ -93,7 +93,7 @@ type InsertInput = {
   workspaceId: string;
   actorId: string;
   type: NoticeType;
-  issueId?: string;
+  ticketId?: string;
   readAt?: Date | null;
   payload?: Record<string, unknown>;
 };
@@ -105,7 +105,7 @@ async function insert(input: InsertInput) {
       workspaceId: input.workspaceId,
       actorId: input.actorId,
       type: input.type,
-      issueId: input.issueId ?? null,
+      ticketId: input.ticketId ?? null,
       readAt: input.readAt ?? null,
       payload: input.payload ?? null,
       createdAt: new Date(),
@@ -115,7 +115,7 @@ async function insert(input: InsertInput) {
   return row;
 }
 function add(s: Setup, userId: string, type: InsertInput["type"], extra: Partial<InsertInput> = {}) {
-  return insert({ userId, workspaceId: s.workspace.id, actorId: s.actor.id, issueId: s.issue.id, type, ...extra });
+  return insert({ userId, workspaceId: s.workspace.id, actorId: s.actor.id, ticketId: s.ticket.id, type, ...extra });
 }
 async function unread(userId: string, workspaceId: string): Promise<number> {
   const scoped = and(eq(notifications.userId, userId), eq(notifications.workspaceId, workspaceId), isNull(notifications.readAt));
@@ -187,22 +187,22 @@ describe("notification actions: five cases", () => {
 });
 
 describe("notification service", () => {
-  it("returns serializable views joined to actor, issue and workspace", async () => {
+  it("returns serializable views joined to actor, ticket and workspace", async () => {
     const s = await setup();
     const n = await add(s, s.member.id, "mentioned", { payload: { excerpt: "hello @Member" } });
     const [view] = await service.listForWorkspace(ctxFor(s.member, s.workspace.id), s.workspace.id);
-    const key = formatIssueKey(s.project.key, s.issue.number);
+    const key = formatTicketKey(s.project.key, s.ticket.number);
     expect(view).toMatchObject({
       id: n.id,
       actor: { id: s.actor.id, name: "Actor" },
       type: "mentioned",
       kind: "mention",
-      issueKey: key,
-      issueTitle: s.issue.title,
+      ticketKey: key,
+      ticketTitle: s.ticket.title,
       excerpt: "hello @Member",
       read: false,
     });
-    expect(view?.targetHref).toContain(`/issues/${key}`);
+    expect(view?.targetHref).toContain(`/tickets/${key}`);
     expect(typeof view?.createdAt).toBe("string");
     expect(await service.listRecent(ctxFor(s.member, s.workspace.id), s.workspace.id, 2)).toHaveLength(1);
   });
@@ -241,7 +241,7 @@ describe("notification service", () => {
       workspaceId: s.otherWorkspace.id,
       actorId: s.actor.id,
       type: "assigned",
-      issueId: s.otherIssue.id,
+      ticketId: s.otherTicket.id,
     });
     const mine = await service.listForWorkspace(ctxFor(s.member, s.workspace.id), s.workspace.id);
     expect(mine).toHaveLength(1);
@@ -263,13 +263,13 @@ describe("notification bus and preferences", () => {
       workspaceId: s.workspace.id,
       actorId: s.actor.id,
       type: "mentioned",
-      issueId: s.issue.id,
+      ticketId: s.ticket.id,
       commentId,
       payload: { excerpt: "@Member please review" },
     });
     const rows = await db.select().from(notifications);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ type: "mentioned", emailPending: true, actorId: s.actor.id, issueId: s.issue.id });
+    expect(rows[0]).toMatchObject({ type: "mentioned", emailPending: true, actorId: s.actor.id, ticketId: s.ticket.id });
     expect(state.jobs).toHaveLength(1);
     expect(state.jobs[0]).toMatchObject({ name: "email.send" });
     expect(state.jobs[0]?.data.to).toBe(s.member.email);
@@ -281,7 +281,7 @@ describe("notification bus and preferences", () => {
   it("does not queue an email when the type's email preference is off", async () => {
     const s = await setup();
     await db.insert(notificationPrefs).values({ userId: s.member.id, type: "mentioned", email: false, inApp: true });
-    await notifyUser({ userId: s.member.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "mentioned", issueId: s.issue.id });
+    await notifyUser({ userId: s.member.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "mentioned", ticketId: s.ticket.id });
     expect((await db.select().from(notifications))[0]?.emailPending).toBe(false);
     expect(state.jobs).toHaveLength(0);
     expect(state.emails).toHaveLength(0);
@@ -302,7 +302,7 @@ describe("notification bus and preferences", () => {
       types: { mentioned: { inApp: true, email: false } },
     });
     expect((await db.select().from(userSettings))[0]?.emailDigest).toBe("daily");
-    await notifyUser({ userId: s.member.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "assigned", issueId: s.issue.id });
+    await notifyUser({ userId: s.member.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "assigned", ticketId: s.ticket.id });
     expect(state.jobs).toHaveLength(0);
     expect((await db.select().from(notifications))[0]?.emailPending).toBe(true);
     // The catch-up pass leaves digest users alone; the scheduled job batches them.
@@ -429,7 +429,7 @@ describe("priority inbox, snooze and archive (B2)", () => {
     await ensureNotificationListener();
     const seen: string[] = [];
     const unsubscribe = subscribeNotifications(s.member.id, (event) => seen.push(event.id));
-    await notifyUser({ userId: s.member.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "assigned", issueId: s.issue.id });
+    await notifyUser({ userId: s.member.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "assigned", ticketId: s.ticket.id });
     await vi.waitFor(() => expect(seen).toHaveLength(1));
     unsubscribe();
     expect(seen[0]).toBeTruthy();

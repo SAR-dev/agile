@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { create } from "@/lib/issues/create";
-import { saveSavedFilter } from "@/lib/issues/saved-filters";
-import { update } from "@/lib/issues/update";
 import type { Ctx } from "@/lib/permissions/can";
 import { cumulativeFlow, getCumulativeFlow } from "@/lib/reports/cumulative-flow";
 import { getWorkspaceFeed } from "@/lib/reports/dashboard";
 import { getVelocity } from "@/lib/reports/velocity";
 import { completeSprint, createSprint, startSprint } from "@/lib/sprints/lifecycle";
-import { createIssue } from "../factories/issues";
+import { create } from "@/lib/tickets/create";
+import { saveSavedFilter } from "@/lib/tickets/saved-filters";
+import { update } from "@/lib/tickets/update";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -75,8 +75,8 @@ describe("velocity", () => {
     const s = await setup();
     const sprint = await createSprint(s.ownerCtx, s.workspace.id, "ENG", { name: "Sprint A" });
     await startSprint(s.ownerCtx, s.workspace.id, "ENG", sprint.id);
-    const done = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Done work", estimate: 5 });
-    const open = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Open work", estimate: 3 });
+    const done = await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "Done work", estimate: 5 });
+    const open = await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "Open work", estimate: 3 });
     await update(s.ownerCtx, s.workspace.id, `ENG-${done.number}`, { sprintId: sprint.id });
     await update(s.ownerCtx, s.workspace.id, `ENG-${done.number}`, { status: "done" });
     await update(s.ownerCtx, s.workspace.id, `ENG-${open.number}`, { sprintId: sprint.id });
@@ -84,7 +84,7 @@ describe("velocity", () => {
 
     const velocity = await getVelocity(s.ownerCtx, s.workspace.id, "ENG");
     expect(velocity).toHaveLength(1);
-    expect(velocity[0]).toMatchObject({ name: "Sprint A", points: 5, issues: 1 });
+    expect(velocity[0]).toMatchObject({ name: "Sprint A", points: 5, tickets: 1 });
   });
 });
 

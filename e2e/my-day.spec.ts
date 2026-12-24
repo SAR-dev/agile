@@ -18,15 +18,15 @@ const results = (page: import("playwright/test").Page) => page.getByRole("list",
 
 /** The linked text of a search hit (`DEMO-12 · Title`), which is what the plan row shows too. */
 async function hitText(hit: import("playwright/test").Locator): Promise<string> {
-  // The hit's other text is the "Issue" badge and the Add/Add hidden buttons.
+  // The hit's other text is the "Ticket" badge and the Add/Add hidden buttons.
   return ((await hit.locator("span.min-w-0").textContent()) ?? "").trim();
 }
 
-test("a planned issue can be started, ended and read in the daily report", async ({ page }) => {
+test("a planned ticket can be started, ended and read in the daily report", async ({ page }) => {
   await gotoReady(page, "/w/demo/my-day");
   await confirmNotice(page);
 
-  // Add the first issue the search returns.
+  // Add the first ticket the search returns.
   await page.getByLabel("Search to add").fill("DEMO");
   // Wait for a real hit (the list shows "No matches." while the search is pending).
   const hit = results(page)

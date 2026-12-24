@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { SavedViewMenu } from "@/components/issues/saved-view-menu";
+import { SavedViewMenu } from "@/components/tickets/saved-view-menu";
 import { ActiveFilterChips, FilterField, FilterSheet, type FilterValues } from "@/components/ui/filter-sheet";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -26,10 +26,10 @@ type Props = {
 const ANY = "__any";
 const TYPES = ["story", "task", "bug", "epic"] as const;
 const TYPE_KEY = {
-  story: "issueType.story",
-  task: "issueType.task",
-  bug: "issueType.bug",
-  epic: "issueType.epic",
+  story: "ticketType.story",
+  task: "ticketType.task",
+  bug: "ticketType.bug",
+  epic: "ticketType.epic",
 } as const;
 const CHIP = "h-7 px-2.5 text-xs";
 
@@ -84,8 +84,8 @@ export function BacklogToolbar({
     <div data-slot="backlog-toolbar" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          aria-label={t("filterIssues")}
-          placeholder={t("filterIssues")}
+          aria-label={t("filterTickets")}
+          placeholder={t("filterTickets")}
           value={filters.q}
           onChange={(event) => onFiltersChange({ q: event.target.value })}
           className="h-7 w-48 text-xs"
@@ -145,7 +145,7 @@ export function BacklogToolbar({
                     <SelectItem value={ANY}>{t("anyType")}</SelectItem>
                     {TYPES.map((type) => (
                       <SelectItem key={type} value={type}>
-                        {te(`issueType.${type}`)}
+                        {te(`ticketType.${type}`)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -168,7 +168,7 @@ export function BacklogToolbar({
               </FilterField>
               <div className="flex flex-wrap gap-2">
                 <Toggle pressed={draft.mine === "1"} onPressedChange={(mine) => set("mine", mine ? "1" : "")} className={CHIP}>
-                  {t("myIssues")}
+                  {t("myTickets")}
                 </Toggle>
                 <Toggle pressed={draft.blocked === "1"} onPressedChange={(blocked) => set("blocked", blocked ? "1" : "")} className={CHIP}>
                   {t("blocked")}

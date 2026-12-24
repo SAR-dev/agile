@@ -55,7 +55,7 @@ First check whether a server is already running (it may be — in this environme
 
 `pnpm seed` (`db/seed.ts`, idempotent) creates:
 
-- Workspace `demo` ("Demo Workspace"), project `DEMO`, issues DEMO-1…3, a planned + a completed sprint, wiki space `DOCS` with a "Welcome" page.
+- Workspace `demo` ("Demo Workspace"), project `DEMO`, tickets DEMO-1…3, a planned + a completed sprint, wiki space `DOCS` with a "Welcome" page.
 - Users: `owner@example.test` (workspace owner), `member@example.test`, `viewer@example.test` (both ordinary members; "viewer" is only a name).
 
 Sign-in is invitation-only, passwordless: a 6-digit code is emailed. Three ways in, fastest first:
@@ -68,7 +68,7 @@ Rate limits: repeated sign-ins can exhaust the login-code budget. E2E global set
 
 ## 4. `/showcase` — no login, no seeded rows needed
 
-http://localhost:4000/showcase is the component catalogue: every `components/ui` component, board/issue/wiki/auth/settings/system demos, rendered from in-file fixtures (`app/showcase/demo-issue-data.ts`) and client components. It needs a running server but **no sign-in and no seeded data**, so it is the fastest visual check for component/style work. Sections are `<section data-showcase-section>` blocks with an `<h2>` title (en titles include "Buttons", "Fields", "Issue card", "Table", "Overlays", …). Two `next dev` notes: it is a client page, so first paint may stream — wait for `[aria-busy]` to clear before screenshotting (pattern in `scripts/screenshots.ts`).
+http://localhost:4000/showcase is the component catalogue: every `components/ui` component, board/ticket/wiki/auth/settings/system demos, rendered from in-file fixtures (`app/showcase/demo-ticket-data.ts`) and client components. It needs a running server but **no sign-in and no seeded data**, so it is the fastest visual check for component/style work. Sections are `<section data-showcase-section>` blocks with an `<h2>` title (en titles include "Buttons", "Fields", "Ticket card", "Table", "Overlays", …). Two `next dev` notes: it is a client page, so first paint may stream — wait for `[aria-busy]` to clear before screenshotting (pattern in `scripts/screenshots.ts`).
 
 ## 5. Playwright/Chromium screenshots and probes
 

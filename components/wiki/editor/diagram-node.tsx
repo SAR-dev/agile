@@ -5,8 +5,8 @@ import { Extension, type NodeViewProps, NodeViewWrapper, ReactNodeViewRenderer }
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { DiagramBlock } from "@/components/issues/diagram-block";
-import { DiagramEditorFrame } from "@/components/issues/diagram-editor-frame";
+import { DiagramBlock } from "@/components/tickets/diagram-block";
+import { DiagramEditorFrame } from "@/components/tickets/diagram-editor-frame";
 import { attachmentDownloadUrl, attachmentIdFromDownloadUrl } from "@/lib/attachments/urls";
 import { MAX_DIAGRAM_XML_CHARS } from "@/lib/editor/diagram-protocol";
 import { type DiagramAttrs, DiagramNodeBase } from "./diagram-node-base";
@@ -21,7 +21,7 @@ export type DiagramStorage = {
 /**
  * Editor storage extension carrying the diagram upload callback. Installed by
  * useWikiEditor, which derives it from the surface's existing onUploadImage
- * (two-phase upload already scoped to the current page/issue parent), so the
+ * (two-phase upload already scoped to the current page/ticket parent), so the
  * node view needs no new endpoint and no caller changes. Storage-only: it
  * adds no nodes/marks, so schema parity with the server list is unaffected.
  */

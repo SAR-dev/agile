@@ -4,24 +4,24 @@
  */
 export const NOTIFY_TARGETS = ["assignee", "reporter", "watchers"] as const;
 export const LINK_SOURCES = ["trigger", "created"] as const;
-/** What a `link_issue` action means when it leaves these out. */
+/** What a `link_ticket` action means when it leaves these out. */
 export const DEFAULT_LINK = { source: "trigger", relation: "relates to" } as const;
 
 /** The settings the builder edits, in the order they are written. */
 export const PARAM_KEYS = {
-  create_issue: ["issueType", "title", "description", "priority", "assigneeId", "asSubtask"],
+  create_ticket: ["ticketType", "title", "description", "priority", "assigneeId", "asSubtask"],
   notify: ["to", "message"],
   send_chat_message: ["subscriptionId", "message"],
-  link_issue: ["source", "relation", "targetKey"],
+  link_ticket: ["source", "relation", "targetKey"],
 } as const;
 
 export type ParamActionType = keyof typeof PARAM_KEYS;
 
 const REQUIRED: Record<ParamActionType, readonly string[]> = {
-  create_issue: ["issueType", "title"],
+  create_ticket: ["ticketType", "title"],
   notify: ["to", "message"],
   send_chat_message: ["subscriptionId", "message"],
-  link_issue: ["targetKey"],
+  link_ticket: ["targetKey"],
 };
 
 export function isParamAction(type: string): type is ParamActionType {
@@ -49,6 +49,6 @@ export function decodeParams(value: string): Record<string, unknown> {
 
 export function hasRequiredParams(type: ParamActionType, params: Record<string, unknown>): boolean {
   const filled = REQUIRED[type].every((key) => String(params[key] ?? "").trim() !== "");
-  if (type !== "link_issue" || !filled) return filled;
+  if (type !== "link_ticket" || !filled) return filled;
   return /^[A-Z][A-Z0-9]*-\d+$/.test(String(params.targetKey));
 }

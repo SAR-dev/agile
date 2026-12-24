@@ -4,9 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SketchBlock } from "@/components/issues/sketch-block";
-import type { SketchCanvasProps } from "@/components/issues/sketch-canvas";
-import { SketchEditorDialog } from "@/components/issues/sketch-editor-dialog";
+import { SketchBlock } from "@/components/tickets/sketch-block";
+import type { SketchCanvasProps } from "@/components/tickets/sketch-canvas";
+import { SketchEditorDialog } from "@/components/tickets/sketch-editor-dialog";
 import en from "@/messages/en.json";
 
 /**
@@ -16,7 +16,7 @@ import en from "@/messages/en.json";
  * and when work is protected from being thrown away.
  */
 const canvasProps: { current: SketchCanvasProps | null } = { current: null };
-vi.mock("@/components/issues/sketch-canvas", () => ({
+vi.mock("@/components/tickets/sketch-canvas", () => ({
   default: (props: SketchCanvasProps) => {
     canvasProps.current = props;
     const { onReady } = props;

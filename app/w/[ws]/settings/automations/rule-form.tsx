@@ -94,7 +94,7 @@ export function RuleForm({
   // Under another trigger a schedule could never match, so it is not saved.
   const usedConditions = trigger === "schedule" ? conditions : shownConditions;
 
-  // A rule that creates issues from a template keeps its trigger: it only works there.
+  // A rule that creates tickets from a template keeps its trigger: it only works there.
   const fixedTrigger = start.trigger === "schedule" && start.actions.some((row) => row.action === "create_from_template");
   const selectsNothing = trigger === "schedule" && !fixedTrigger && shownConditions.length === 0;
   const badSchedule = !!schedule && (!schedule.startDate || (schedule.cadence === "weekly" && schedule.weekdays.length === 0));

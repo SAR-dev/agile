@@ -1,8 +1,8 @@
-import type { Priority } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
+import type { Priority } from "@/components/ui/ticket-meta";
 import type { ParamRecord } from "@/lib/search-params";
 
-export type IssueView = {
+export type TicketView = {
   id: string;
   projectKey: string;
   number: number;
@@ -22,7 +22,7 @@ export type IssueView = {
   /** Fractional index; the list renders largest first. */
   rank: string | null;
   blocked: boolean;
-  /** Save marker: a submitted move is refused if the issue changed since. */
+  /** Save marker: a submitted move is refused if the ticket changed since. */
   updatedAt: string;
 };
 
@@ -44,7 +44,7 @@ export type BacklogProps = {
   projectId: string;
   projectKey: string;
   sprints: SprintView[];
-  issues: IssueView[];
+  tickets: TicketView[];
   /** Server totals per section id ("backlog" or sprint id) for honest counts (A2a). */
   sectionTotals?: Record<string, number>;
   workspaceSlug: string;

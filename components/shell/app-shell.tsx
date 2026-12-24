@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 export type { RailItem, SidebarItem } from "@/components/shell/nav-items";
 
-/** Context sidebar: resizable (220px by default) from 1280px up, a 52px icon strip from 768px. Content changes by area (issues, wiki, settings). */
+/** Context sidebar: resizable (220px by default) from 1280px up, a 52px icon strip from 768px. Content changes by area (tickets, wiki, settings). */
 export function Sidebar({
   title,
   titleKey,
@@ -197,9 +197,9 @@ export function Topbar({
         </button>
       ) : null}
       {onCreate ? (
-        <Button size="default" onClick={onCreate} aria-label={t("createIssue")} className="max-sm:size-8 max-sm:px-0">
+        <Button size="default" onClick={onCreate} aria-label={t("createTicket")} className="max-sm:size-8 max-sm:px-0">
           <Plus className="size-4" aria-hidden="true" />
-          <span className="max-sm:sr-only">{t("createIssue")}</span>
+          <span className="max-sm:sr-only">{t("createTicket")}</span>
         </Button>
       ) : null}
       {actions}

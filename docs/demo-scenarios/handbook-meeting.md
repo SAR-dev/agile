@@ -22,7 +22,7 @@ Extras (mirror the old ENG space shapes):
 - **Backlinks**: root → `LifeKarte onboarding (CloudSign)`, root → `Fomalhaut warehouse runbook`.
 - **Stars**: Kenji stars the root.
 - **Page comments**: on `Payments and COD` (Yui, −4d): "COD fee updated to ¥330 after the Sagawa contract renewal."
-- **Page issue refs**: root → `LK-5`; `LifeKarte onboarding (CloudSign)` → `LK-14`.
+- **Page ticket refs**: root → `LK-5`; `LifeKarte onboarding (CloudSign)` → `LK-14`.
 - **Page templates**: none (the base "Demo template" is removed with the DOCS space).
 
 ## Meeting — "MASS weekly"

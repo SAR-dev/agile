@@ -27,7 +27,7 @@ const REQUIRED_LABEL_KEYS = {
 } as const;
 
 /**
- * Legal status transitions per issue type (D2): the Wave 0 matrix edits the
+ * Legal status transitions per ticket type (D2): the Wave 0 matrix edits the
  * edge set for the selected type; required fields are chosen per edge below.
  * Saving an empty set restores unrestricted movement for that type.
  */
@@ -45,7 +45,7 @@ export function TransitionsClient({
   canManage: boolean;
 }) {
   const t = useTranslations("workspace");
-  const ti = useTranslations("issues");
+  const ti = useTranslations("tickets");
   const [typeId, setTypeId] = React.useState(types[0]?.id ?? "");
   const [busy, setBusy] = React.useState(false);
   const [edgesByType, setEdgesByType] = React.useState<Record<string, EdgeDraft[]>>(() => {

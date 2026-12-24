@@ -4,8 +4,8 @@ import { apiTokens } from "@/db/schema/api";
 import { attachments } from "@/db/schema/attachments";
 import { comments } from "@/db/schema/comments";
 import { sessions, users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
 import { projects } from "@/db/schema/projects";
+import { tickets } from "@/db/schema/tickets";
 import { pageDailyViews, pages, spaces } from "@/db/schema/wiki";
 import { memberships, workspaces } from "@/db/schema/workspaces";
 import { NotFoundError } from "@/lib/errors";
@@ -189,22 +189,22 @@ export async function getWikiActivity(ctx: Ctx, asOf: Date = now()): Promise<Wik
 }
 
 export type ContentActivity = {
-  weeks: { week: string; issues: number; comments: number }[];
-  workspaceRanking: { id: string; name: string; slug: string; archived: boolean; issues: number; members: number }[];
+  weeks: { week: string; tickets: number; comments: number }[];
+  workspaceRanking: { id: string; name: string; slug: string; archived: boolean; tickets: number; members: number }[];
 };
 
 export async function getContentActivity(ctx: Ctx, asOf: Date = now()): Promise<ContentActivity> {
   assertAdmin(ctx);
   const since = daysAgo(asOf, 8 * 7);
-  const weekOf = (table: typeof issues | typeof comments) => sql<Date>`date_trunc('week', ${table.createdAt})`;
+  const weekOf = (table: typeof tickets | typeof comments) => sql<Date>`date_trunc('week', ${table.createdAt})`;
 
-  const [issueWeeks, commentWeeks, workspaceRows, memberCounts, issueCounts] = await Promise.all([
+  const [ticketWeeks, commentWeeks, workspaceRows, memberCounts, ticketCounts] = await Promise.all([
     db
-      .select({ week: weekOf(issues), n: sql<number>`count(*)::int` })
-      .from(issues)
-      .where(and(gte(issues.createdAt, since), isNull(issues.deletedAt)))
-      .groupBy(weekOf(issues))
-      .orderBy(weekOf(issues)),
+      .select({ week: weekOf(tickets), n: sql<number>`count(*)::int` })
+      .from(tickets)
+      .where(and(gte(tickets.createdAt, since), isNull(tickets.deletedAt)))
+      .groupBy(weekOf(tickets))
+      .orderBy(weekOf(tickets)),
     db
       .select({ week: weekOf(comments), n: sql<number>`count(*)::int` })
       .from(comments)
@@ -216,35 +216,35 @@ export async function getContentActivity(ctx: Ctx, asOf: Date = now()): Promise<
     db
       .select({ workspaceId: projects.workspaceId, n: sql<number>`count(*)::int` })
       .from(projects)
-      .innerJoin(issues, and(eq(issues.projectId, projects.id), isNull(issues.deletedAt)))
+      .innerJoin(tickets, and(eq(tickets.projectId, projects.id), isNull(tickets.deletedAt)))
       .groupBy(projects.workspaceId),
   ]);
 
-  const byWeek = new Map<string, { week: string; issues: number; comments: number }>();
+  const byWeek = new Map<string, { week: string; tickets: number; comments: number }>();
   const keyOf = (week: Date | string) => new Date(week).toISOString().slice(0, 10);
-  for (const row of issueWeeks) {
+  for (const row of ticketWeeks) {
     const key = keyOf(row.week);
-    byWeek.set(key, { week: key, issues: Number(row.n), comments: 0 });
+    byWeek.set(key, { week: key, tickets: Number(row.n), comments: 0 });
   }
   for (const row of commentWeeks) {
     const key = keyOf(row.week);
-    const existing = byWeek.get(key) ?? { week: key, issues: 0, comments: 0 };
+    const existing = byWeek.get(key) ?? { week: key, tickets: 0, comments: 0 };
     existing.comments = Number(row.n);
     byWeek.set(key, existing);
   }
 
   const membersByWorkspace = new Map(memberCounts.map((row) => [row.workspaceId, Number(row.n)]));
-  const issuesByWorkspace = new Map(issueCounts.map((row) => [row.workspaceId, Number(row.n)]));
+  const ticketsByWorkspace = new Map(ticketCounts.map((row) => [row.workspaceId, Number(row.n)]));
   const workspaceRanking = workspaceRows
     .map((row) => ({
       id: row.id,
       name: row.name,
       slug: row.slug,
       archived: row.archivedAt !== null,
-      issues: issuesByWorkspace.get(row.id) ?? 0,
+      tickets: ticketsByWorkspace.get(row.id) ?? 0,
       members: membersByWorkspace.get(row.id) ?? 0,
     }))
-    .sort((a, b) => b.issues - a.issues)
+    .sort((a, b) => b.tickets - a.tickets)
     .slice(0, 10);
 
   return { weeks: [...byWeek.values()].sort((a, b) => a.week.localeCompare(b.week)), workspaceRanking };

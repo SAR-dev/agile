@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { automationRuns } from "@/db/schema/api";
 import { comments } from "@/db/schema/comments";
-import { issues } from "@/db/schema/issues";
+import { tickets } from "@/db/schema/tickets";
 import { memberships } from "@/db/schema/workspaces";
 import { executeRuleActions } from "@/lib/automations/engine";
 import { matchesConditions } from "@/lib/automations/evaluate";
@@ -11,11 +11,11 @@ import { changedRuleFields, fromActionRows, fromConditionRows, toActionRows, toC
 import { dryRunConditions } from "@/lib/automations/runs";
 import { createRule, normalizeActions, normalizeConditions } from "@/lib/automations/service";
 import { ValidationError } from "@/lib/errors";
-import { create } from "@/lib/issues/create";
-import { linkIssue } from "@/lib/issues/links";
-import { getByKey } from "@/lib/issues/read-model";
-import { update } from "@/lib/issues/update";
 import type { Ctx } from "@/lib/permissions/can";
+import { create } from "@/lib/tickets/create";
+import { linkTicket } from "@/lib/tickets/links";
+import { getByKey } from "@/lib/tickets/read-model";
+import { update } from "@/lib/tickets/update";
 import { resetTestDb } from "../factories/test-db";
 import { createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -26,7 +26,7 @@ vi.mock("@/db/index", async () => {
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/jobs/boss", () => ({ sendJob: vi.fn() }));
 
-type Step = { type: string; ok: boolean; info?: string; count?: number; issueKey?: string; error?: string };
+type Step = { type: string; ok: boolean; info?: string; count?: number; ticketKey?: string; error?: string };
 
 async function setup() {
   const owner = await createUser();
@@ -41,20 +41,20 @@ async function setup() {
   };
   const rule = (actions: unknown[], trigger = "manual", conditions: unknown[] = []) =>
     createRule(ctx, workspace.id, { name: "rule", trigger, conditions, actions });
-  const issue = (title: string, extra: Record<string, unknown> = {}) =>
+  const ticket = (title: string, extra: Record<string, unknown> = {}) =>
     create(ctx, workspace.id, { projectKey: "ENG", title, type: "story", ...extra });
-  const child = (parentId: string, title: string) => issue(title, { type: "subtask", parentId });
-  /** Runs a manual rule on one issue and returns its steps. */
+  const child = (parentId: string, title: string) => ticket(title, { type: "subtask", parentId });
+  /** Runs a manual rule on one ticket and returns its steps. */
   const run = async (key: string, actions: unknown[]) => {
     const view = await rule(actions);
     const detail = await getByKey(ctx, workspace.id, key);
     const row = { ...view, workspaceId: workspace.id } as unknown as Parameters<typeof executeRuleActions>[1];
     return executeRuleActions(workspace.id, row, detail) as Promise<Step[]>;
   };
-  const bodies = async (issueId: string) =>
-    (await db.select().from(comments).where(eq(comments.issueId, issueId))).map((row) => row.bodyText).sort();
+  const bodies = async (ticketId: string) =>
+    (await db.select().from(comments).where(eq(comments.ticketId, ticketId))).map((row) => row.bodyText).sort();
   const lastRun = async () => (await db.select().from(automationRuns)).at(-1);
-  return { owner, workspace, ctx, rule, issue, child, run, bodies, lastRun };
+  return { owner, workspace, ctx, rule, ticket, child, run, bodies, lastRun };
 }
 
 const comment = (body: string) => ({ type: "add_comment", body });
@@ -104,7 +104,7 @@ describe("any groups and limits", () => {
     const { rule } = await setup();
     await expect(rule([loop("parent", [comment("{{nope}}")])])).rejects.toThrow(/placeholder/);
     const event = { field: "commentText", op: "contains", value: "x" };
-    await expect(rule([when([event], [comment("x")])], "issue.created")).rejects.toThrow(/commentText/);
+    await expect(rule([when([event], [comment("x")])], "ticket.created")).rejects.toThrow(/commentText/);
   });
 
   it("round-trips groups and blocks through the builder", () => {
@@ -122,18 +122,18 @@ describe("any groups and limits", () => {
   });
 
   it("dry runs a group", async () => {
-    const { ctx, workspace, issue } = await setup();
-    await issue("a", { priority: "highest" });
-    await issue("b", { priority: "low" });
+    const { ctx, workspace, ticket } = await setup();
+    await ticket("a", { priority: "highest" });
+    await ticket("b", { priority: "low" });
     const result = await dryRunConditions(ctx, workspace.id, [{ any: [priority("highest"), priority("lowest")] }]);
     expect(result).toMatchObject({ matched: 1, total: 2 });
   });
 });
 
 describe("if and for_each", () => {
-  it("takes the branch matching the issue as it is now, and records skipped ones", async () => {
-    const { issue, run, bodies, lastRun } = await setup();
-    const story = await issue("s");
+  it("takes the branch matching the ticket as it is now, and records skipped ones", async () => {
+    const { ticket, run, bodies, lastRun } = await setup();
+    const story = await ticket("s");
     const steps = await run(story.key, [
       { type: "set_field", field: "priority", value: "highest" },
       when([priority("highest")], [comment("yes")], [comment("no")]),
@@ -144,15 +144,15 @@ describe("if and for_each", () => {
     expect((await lastRun())?.status).toBe("succeeded");
   });
 
-  it("acts on children, the parent and linked issues", async () => {
-    const { ctx, workspace, issue, child, run, bodies } = await setup();
-    const story = await issue("story");
+  it("acts on children, the parent and linked tickets", async () => {
+    const { ctx, workspace, ticket, child, run, bodies } = await setup();
+    const story = await ticket("story");
     const one = await child(story.id, "one");
     const two = await child(story.id, "two");
-    const other = await issue("other");
-    await linkIssue(ctx, workspace.id, other.key, story.key, "blocks");
+    const other = await ticket("other");
+    await linkTicket(ctx, workspace.id, other.key, story.key, "blocks");
 
-    const steps = await run(story.key, [loop("subtasks", [comment("under {{issue.title}}")]), loop("linked", [comment("linked")])]);
+    const steps = await run(story.key, [loop("subtasks", [comment("under {{ticket.title}}")]), loop("linked", [comment("linked")])]);
     expect(await bodies(one.id)).toEqual(["under one"]);
     expect(await bodies(two.id)).toEqual(["under two"]);
     expect(await bodies(other.id)).toEqual(["linked"]);
@@ -164,37 +164,37 @@ describe("if and for_each", () => {
     expect(await run(other.key, [loop("parent", [comment("x")])])).toEqual([{ type: "for_each", ok: true, info: "empty" }]);
   });
 
-  it("links each issue to the one created for it", async () => {
-    const { issue, child, run } = await setup();
-    const story = await issue("story");
+  it("links each ticket to the one created for it", async () => {
+    const { ticket, child, run } = await setup();
+    const story = await ticket("story");
     await child(story.id, "one");
     await child(story.id, "two");
-    const target = await issue("target");
+    const target = await ticket("target");
     const steps = await run(story.key, [
       loop("subtasks", [
-        { type: "create_issue", issueType: "task", title: "follow {{issue.title}}" },
-        { type: "link_issue", source: "created", relation: "relates to", targetKey: target.key },
+        { type: "create_ticket", ticketType: "task", title: "follow {{ticket.title}}" },
+        { type: "link_ticket", source: "created", relation: "relates to", targetKey: target.key },
       ]),
     ]);
     expect(steps.filter((step) => !step.ok)).toEqual([]);
   });
 
   it("does not let changes made in a loop trigger rules", async () => {
-    const { ctx, workspace, issue, child, rule, bodies } = await setup();
-    const story = await issue("story");
+    const { ctx, workspace, ticket, child, rule, bodies } = await setup();
+    const story = await ticket("story");
     const sub = await child(story.id, "one");
-    await rule([loop("subtasks", [{ type: "set_status", status: "done" }])], "issue.status_changed");
-    await rule([comment("fired")], "issue.status_changed", [{ field: "type", op: "eq", value: "subtask" }]);
+    await rule([loop("subtasks", [{ type: "set_status", status: "done" }])], "ticket.status_changed");
+    await rule([comment("fired")], "ticket.status_changed", [{ field: "type", op: "eq", value: "subtask" }]);
     await update(ctx, workspace.id, story.key, { status: "done" });
-    const [row] = await db.select().from(issues).where(eq(issues.id, sub.id));
+    const [row] = await db.select().from(tickets).where(eq(tickets.id, sub.id));
     expect(row?.statusId).not.toBe(undefined);
     expect((await getByKey(ctx, workspace.id, sub.key)).status).toBe("done");
     expect(await bodies(sub.id)).toEqual([]);
   });
 
-  it("stops at 100 related issues across loops and says so", async () => {
-    const { issue, child, run, lastRun } = await setup();
-    const story = await issue("story");
+  it("stops at 100 related tickets across loops and says so", async () => {
+    const { ticket, child, run, lastRun } = await setup();
+    const story = await ticket("story");
     for (let index = 0; index < 51; index += 1) await child(story.id, `c${index}`);
     const touch = [{ type: "call_webhook", event: "e" }];
     const steps = await run(story.key, [loop("subtasks", touch), loop("subtasks", touch)]);
@@ -204,8 +204,8 @@ describe("if and for_each", () => {
   }, 60_000);
 
   it("runs nothing, visibly, once the rule owner has left the workspace", async () => {
-    const { owner, workspace, issue, child, rule, ctx, lastRun } = await setup();
-    const story = await issue("story");
+    const { owner, workspace, ticket, child, rule, ctx, lastRun } = await setup();
+    const story = await ticket("story");
     await child(story.id, "one");
     const view = await rule([loop("subtasks", [comment("x")]), when([priority("low")], [comment("y")])]);
     const detail = await getByKey(ctx, workspace.id, story.key);

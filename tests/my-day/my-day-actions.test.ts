@@ -12,8 +12,8 @@ import {
 import { db } from "@/db/index";
 import { workPlanItems } from "@/db/schema/my-day";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
@@ -48,8 +48,8 @@ async function setup() {
   await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
   const otherWorkspace = await createWorkspace({ ownerId: outsider.id });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-  const issue = await createIssue({ projectId: project.id, title: "Plan me" });
-  return { owner, member, outsider, workspace, otherWorkspace, issue };
+  const ticket = await createTicket({ projectId: project.id, title: "Plan me" });
+  return { owner, member, outsider, workspace, otherWorkspace, ticket };
 }
 
 const itemCount = async () => (await db.select().from(workPlanItems)).length;
@@ -62,7 +62,7 @@ beforeEach(async () => {
 describe("my day actions", () => {
   it("refuses without a session", async () => {
     const s = await setup();
-    const result = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "issue", sourceId: s.issue.id });
+    const result = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "ticket", sourceId: s.ticket.id });
     expect(result.ok).toBe(false);
     expect(await itemCount()).toBe(0);
   });
@@ -70,7 +70,7 @@ describe("my day actions", () => {
   it("refuses a workspace the caller is not a member of, without revealing it", async () => {
     const s = await setup();
     await signInAs(s.outsider.id);
-    const result = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "issue", sourceId: s.issue.id });
+    const result = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "ticket", sourceId: s.ticket.id });
     expect(result.ok).toBe(false);
     expect(await itemCount()).toBe(0);
   });
@@ -79,10 +79,10 @@ describe("my day actions", () => {
     const s = await setup();
     await signInAs(s.member.id);
     await acknowledgeMyDayNoticeAction({});
-    const first = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "issue", sourceId: s.issue.id });
+    const first = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "ticket", sourceId: s.ticket.id });
     expect(first.ok).toBe(true);
     if (!first.ok) return;
-    const again = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "issue", sourceId: s.issue.id });
+    const again = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "ticket", sourceId: s.ticket.id });
     expect(again.ok && again.data.id === first.data.id).toBe(true);
 
     const started = await startMyDaySessionAction({ workspaceId: s.workspace.id, itemId: first.data.id });
@@ -98,7 +98,7 @@ describe("my day actions", () => {
   it("refuses to add or start until the visibility notice is confirmed", async () => {
     const s = await setup();
     await signInAs(s.member.id);
-    const input = { workspaceId: s.workspace.id, day: DAY, sourceType: "issue" as const, sourceId: s.issue.id };
+    const input = { workspaceId: s.workspace.id, day: DAY, sourceType: "ticket" as const, sourceId: s.ticket.id };
     expect((await addMyDayItemAction(input)).ok).toBe(false);
     expect((await startMyDayForSourceAction(input)).ok).toBe(false);
     expect(await itemCount()).toBe(0);
@@ -109,7 +109,7 @@ describe("my day actions", () => {
   it("rejects invalid input", async () => {
     const s = await setup();
     await signInAs(s.owner.id);
-    const result = await addMyDayItemAction({ workspaceId: s.workspace.id, day: "nonsense", sourceType: "issue", sourceId: "not-a-uuid" });
+    const result = await addMyDayItemAction({ workspaceId: s.workspace.id, day: "nonsense", sourceType: "ticket", sourceId: "not-a-uuid" });
     expect(result.ok).toBe(false);
     expect(await itemCount()).toBe(0);
   });
@@ -118,7 +118,7 @@ describe("my day actions", () => {
     const s = await setup();
     await signInAs(s.owner.id);
     await acknowledgeMyDayNoticeAction({});
-    const added = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "issue", sourceId: s.issue.id });
+    const added = await addMyDayItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "ticket", sourceId: s.ticket.id });
     if (!added.ok) throw new Error("add failed");
     const started = await startMyDaySessionAction({ workspaceId: s.workspace.id, itemId: added.data.id });
     if (!started.ok) throw new Error("start failed");

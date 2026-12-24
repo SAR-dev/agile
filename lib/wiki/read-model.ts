@@ -2,18 +2,18 @@ import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
 import { projects, stars } from "@/db/schema/projects";
-import { pageDailyViews, pageDrafts, pageIssueRefs, pagePermissions, pages, pageVersions, spaceMembers, spaces } from "@/db/schema/wiki";
+import { tickets } from "@/db/schema/tickets";
+import { pageDailyViews, pageDrafts, pagePermissions, pages, pageTicketRefs, pageVersions, spaceMembers, spaces } from "@/db/schema/wiki";
 import { statuses as ST } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx, can, isOwnerIn, type Resource } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
-import { issueRefsFromJson } from "./content";
+import { ticketRefsFromJson } from "./content";
 import { pageReactionCounts } from "./reactions";
 import { pageAccessOf, resolvePageAccess, spaceResource } from "./shared";
-import type { MyDraftView, PageBacklinkView, PagePermissionView, PageView, RecentPageView, RelatedIssue } from "./types";
+import type { MyDraftView, PageBacklinkView, PagePermissionView, PageView, RecentPageView, RelatedTicket } from "./types";
 import { verificationStateFor } from "./verification-state";
 
 const PageOwner = alias(users, "page_owner");
@@ -131,32 +131,32 @@ export async function getPage(
     .from(pageDrafts)
     .where(and(eq(pageDrafts.pageId, row.p.id), eq(pageDrafts.userId, ctx.userId)));
 
-  const refs = issueRefsFromJson(row.contentJson ?? {});
-  let related: RelatedIssue[] = [];
+  const refs = ticketRefsFromJson(row.contentJson ?? {});
+  let related: RelatedTicket[] = [];
   if (refs.length) {
     const rows = await db
       .select({
         projectKey: projects.key,
-        number: issues.number,
-        title: issues.title,
+        number: tickets.number,
+        title: tickets.title,
         statusKey: ST.key,
         statusName: ST.name,
         category: ST.category,
       })
-      .from(issues)
-      .innerJoin(projects, eq(projects.id, issues.projectId))
-      .innerJoin(ST, eq(ST.id, issues.statusId))
+      .from(tickets)
+      .innerJoin(projects, eq(projects.id, tickets.projectId))
+      .innerJoin(ST, eq(ST.id, tickets.statusId))
       .where(
         and(
           eq(projects.workspaceId, workspaceId),
-          isNull(issues.deletedAt),
+          isNull(tickets.deletedAt),
           // Restricted projects stay invisible to unlisted members.
           ...(isOwnerIn(ctx, workspaceId)
             ? []
             : [
-                sql`not exists (select 1 from "project_members" r where r.project_id = ${issues.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${issues.projectId} and pm.user_id = ${ctx.userId})`,
+                sql`not exists (select 1 from "project_members" r where r.project_id = ${tickets.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${tickets.projectId} and pm.user_id = ${ctx.userId})`,
               ]),
-          or(...refs.slice(0, 50).map((ref) => and(eq(projects.key, ref.projectKey), eq(issues.number, ref.number)))),
+          or(...refs.slice(0, 50).map((ref) => and(eq(projects.key, ref.projectKey), eq(tickets.number, ref.number)))),
         ),
       );
     related = rows.map((r) => ({
@@ -192,8 +192,8 @@ export async function getPage(
     canEdit: can(ctx, "page:edit", resource),
     hasDraft: Boolean(draft),
     ancestors,
-    issueRefs: refs,
-    issues: related,
+    ticketRefs: refs,
+    tickets: related,
     inheritSpaceAccess: row.p.inheritSpaceAccess,
     pagePermissions: pagePermissionsList,
     viewCount,
@@ -291,15 +291,15 @@ export async function starredSpaceIds(ctx: Ctx, workspaceId: string): Promise<st
   return rows.map((row) => row.id);
 }
 
-export async function issueBacklinks(ctx: Ctx, workspaceId: string, issueId: string): Promise<PageBacklinkView[]> {
-  const [issue] = await db
-    .select({ id: issues.id, projectId: issues.projectId })
-    .from(issues)
-    .innerJoin(projects, eq(issues.projectId, projects.id))
-    .where(and(eq(issues.id, issueId), eq(projects.workspaceId, workspaceId)))
+export async function ticketBacklinks(ctx: Ctx, workspaceId: string, ticketId: string): Promise<PageBacklinkView[]> {
+  const [ticket] = await db
+    .select({ id: tickets.id, projectId: tickets.projectId })
+    .from(tickets)
+    .innerJoin(projects, eq(tickets.projectId, projects.id))
+    .where(and(eq(tickets.id, ticketId), eq(projects.workspaceId, workspaceId)))
     .limit(1);
-  if (!issue) throw new NotFoundError("Issue not found");
-  assertCan(ctx, "issue:view", { workspaceId, projectId: issue.projectId });
+  if (!ticket) throw new NotFoundError("Ticket not found");
+  assertCan(ctx, "ticket:view", { workspaceId, projectId: ticket.projectId });
   const rows = await db
     .select({
       pageId: pages.id,
@@ -310,12 +310,12 @@ export async function issueBacklinks(ctx: Ctx, workspaceId: string, issueId: str
       inheritSpaceAccess: pages.inheritSpaceAccess,
       grantAccess: pagePermissions.access,
     })
-    .from(pageIssueRefs)
-    .innerJoin(pages, eq(pageIssueRefs.pageId, pages.id))
+    .from(pageTicketRefs)
+    .innerJoin(pages, eq(pageTicketRefs.pageId, pages.id))
     .innerJoin(spaces, eq(pages.spaceId, spaces.id))
     .leftJoin(spaceMembers, and(eq(spaceMembers.spaceId, spaces.id), eq(spaceMembers.userId, ctx.userId)))
     .leftJoin(pagePermissions, and(eq(pagePermissions.pageId, pages.id), eq(pagePermissions.userId, ctx.userId)))
-    .where(and(eq(pageIssueRefs.issueId, issueId), isNull(pages.deletedAt), isNull(pages.archivedAt)));
+    .where(and(eq(pageTicketRefs.ticketId, ticketId), isNull(pages.deletedAt), isNull(pages.archivedAt)));
   return rows
     .filter(
       (row) =>

@@ -41,7 +41,7 @@ export async function requestLoginCode(email: string, ip: string, locale: Locale
   if (!user) return;
   if (await inResendCooldown(address)) return;
 
-  const { code, magicToken } = await issueLoginCode(address, ip);
+  const { code, magicToken } = await ticketLoginCode(address, ip);
   const deliver = () => sendLoginCode(address, code, magicToken, locale);
   try {
     // Route-handler context: respond first, mail after (equalizes timing
@@ -58,7 +58,7 @@ export async function requestLoginCode(email: string, ip: string, locale: Locale
  * invalidates the older unused ones; demo sign-in keeps them so two people can pick the same
  * shared demo account at once without invalidating each other's code.
  */
-async function issueLoginCode(address: string, ip: string, options: { replacePrevious?: boolean } = {}) {
+async function ticketLoginCode(address: string, ip: string, options: { replacePrevious?: boolean } = {}) {
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   const magicToken = newToken();
   await db.transaction(async (tx) => {
@@ -80,7 +80,7 @@ async function issueLoginCode(address: string, ip: string, options: { replacePre
 }
 
 /**
- * Demo mode only: issues a code for a demo account and returns it so the login page can fill it in.
+ * Demo mode only: tickets a code for a demo account and returns it so the login page can fill it in.
  * No mail is sent, and the resend cooldown and request rate limits do not apply. Returns null (and
  * writes nothing) when demo mode is off, the address is not a demo account, or that account is not
  * seeded or cannot sign in, so the caller falls back to the normal flow.
@@ -89,7 +89,7 @@ export async function requestDemoLoginCode(email: string, ip: string): Promise<s
   const address = normalize(email);
   if (!isDemoLogin(address)) return null;
   if (!(await findLoginUserByEmail(address))) return null;
-  const { code } = await issueLoginCode(address, ip, { replacePrevious: false });
+  const { code } = await ticketLoginCode(address, ip, { replacePrevious: false });
   return code;
 }
 
@@ -116,7 +116,7 @@ export async function verifyLoginCode(email: string, code: string, ip: string): 
   if (!/^\d{6}$/.test(code)) return INVALID;
 
   // Normally only the newest code counts. Demo sign-in may have several live codes at once (see
-  // issueLoginCode), so it looks the submitted code up directly instead.
+  // ticketLoginCode), so it looks the submitted code up directly instead.
   const [row] = await db
     .select()
     .from(loginCodes)

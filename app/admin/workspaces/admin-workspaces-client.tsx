@@ -47,7 +47,7 @@ type Row = {
   setupPending: boolean;
   members: number;
   projects: number;
-  issues: number;
+  tickets: number;
   storageBytes: number;
 };
 
@@ -190,7 +190,7 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                 <TableHead className="min-w-36 max-md:hidden">{t("owners")}</TableHead>
                 <TableHead className="text-right max-md:hidden">{t("members")}</TableHead>
                 <TableHead className="text-right max-lg:hidden">{t("projects")}</TableHead>
-                <TableHead className="text-right max-lg:hidden">{t("issues")}</TableHead>
+                <TableHead className="text-right max-lg:hidden">{t("tickets")}</TableHead>
                 <TableHead className="min-w-40 max-sm:hidden">{t("attachments")}</TableHead>
                 <TableHead className="pr-3 text-right">
                   <span className="sr-only">{t("actions")}</span>
@@ -232,7 +232,7 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground tabular-nums max-md:hidden">{workspace.members}</TableCell>
                   <TableCell className="text-right text-muted-foreground tabular-nums max-lg:hidden">{workspace.projects}</TableCell>
-                  <TableCell className="text-right text-muted-foreground tabular-nums max-lg:hidden">{workspace.issues}</TableCell>
+                  <TableCell className="text-right text-muted-foreground tabular-nums max-lg:hidden">{workspace.tickets}</TableCell>
                   <TableCell className="max-sm:hidden">
                     <div className="flex flex-col gap-1">
                       <span className="text-xs text-muted-foreground">

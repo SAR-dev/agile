@@ -18,7 +18,7 @@ export type AutomationRecipe = {
 export const AUTOMATION_RECIPES: AutomationRecipe[] = [
   {
     id: "assign-to-creator",
-    trigger: "issue.created",
+    trigger: "ticket.created",
     conditions: [],
     actions: [{ type: "assign", assigneeId: "reporter" }],
   },
@@ -30,7 +30,7 @@ export const AUTOMATION_RECIPES: AutomationRecipe[] = [
   },
   {
     id: "epic-done-cascade",
-    trigger: "issue.status_changed",
+    trigger: "ticket.status_changed",
     conditions: [
       { field: "category", op: "eq", value: "done" },
       { field: "type", op: "eq", value: "epic" },
@@ -39,7 +39,7 @@ export const AUTOMATION_RECIPES: AutomationRecipe[] = [
   },
   {
     id: "subtask-estimate-rollup",
-    trigger: "issue.created",
+    trigger: "ticket.created",
     conditions: [{ field: "type", op: "eq", value: "subtask" }],
     actions: [{ type: "rollup_estimate" }],
   },
@@ -78,7 +78,7 @@ export const AUTOMATION_RECIPES: AutomationRecipe[] = [
   },
   {
     id: "hot-bug-comment",
-    trigger: "issue.created",
+    trigger: "ticket.created",
     conditions: [
       { field: "type", op: "eq", value: "bug" },
       { field: "priority", op: "eq", value: "highest" },

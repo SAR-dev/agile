@@ -3,7 +3,7 @@
 import { TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-export type Warning = { id: string; issueKey: string; text: string };
+export type Warning = { id: string; ticketKey: string; text: string };
 
 /** Every scheduling problem in words, including ones on rows that are collapsed or filtered out. */
 export function RoadmapWarnings({ warnings, onOpen }: { warnings: Warning[]; onOpen: (key: string, opener: HTMLElement) => void }) {
@@ -21,7 +21,7 @@ export function RoadmapWarnings({ warnings, onOpen }: { warnings: Warning[]; onO
             <button
               type="button"
               className="w-full rounded-md px-2 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
-              onClick={(event) => onOpen(warning.issueKey, event.currentTarget)}
+              onClick={(event) => onOpen(warning.ticketKey, event.currentTarget)}
             >
               {warning.text}
             </button>

@@ -87,7 +87,7 @@ function toRow(
     count(session.start, session.end);
     return {
       id: session.id,
-      kind: item?.sourceType ?? "issue",
+      kind: item?.sourceType ?? "ticket",
       label: item?.source?.target ?? "",
       href: item?.source?.href ?? null,
       startMinute: minuteOf(session.start),

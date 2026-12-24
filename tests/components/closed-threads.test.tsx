@@ -42,15 +42,15 @@ vi.mock("@/app/actions/wiki-comments", () => ({
   togglePageCommentReactionAction: vi.fn(),
   updatePageCommentAction: vi.fn(),
 }));
-vi.mock("@/components/issues/comment-composer", () => ({ CommentComposer: () => null }));
+vi.mock("@/components/tickets/comment-composer", () => ({ CommentComposer: () => null }));
 vi.mock("@/components/wiki/page-comment-composer", () => ({ WikiCommentComposer: () => null }));
 
-import { CommentThread } from "@/components/issues/comment-thread";
+import { CommentThread } from "@/components/tickets/comment-thread";
 import { InlineCommentAnchors } from "@/components/wiki/inline-comment-anchors";
 import { WikiPageCommentsSection } from "@/components/wiki/page-comments";
 
 const messages = {
-  issues: en.issues,
+  tickets: en.tickets,
   common: en.common,
   errors: en.errors,
   todos: en.todos,
@@ -60,7 +60,7 @@ const messages = {
 const ONE_CLOSED = "1 thread closed";
 const AT = "2026-01-03T00:00:00.000Z";
 
-const issueNode = (id: string, body: string, extra: Partial<CommentData> = {}): CommentData => ({
+const ticketNode = (id: string, body: string, extra: Partial<CommentData> = {}): CommentData => ({
   id,
   author: { id: "u1", name: "Ana" },
   body,
@@ -68,7 +68,7 @@ const issueNode = (id: string, body: string, extra: Partial<CommentData> = {}): 
   replies: [],
   ...extra,
 });
-const closedIssueNode = issueNode("closed-1", "settled question", { resolvedAt: AT, resolvedBy: { id: "u2", name: "Sam Lee" } });
+const closedTicketNode = ticketNode("closed-1", "settled question", { resolvedAt: AT, resolvedBy: { id: "u2", name: "Sam Lee" } });
 
 const wikiNode = (id: string, bodyText: string, extra: Partial<PageCommentView> = {}): PageCommentView => ({
   id,
@@ -104,7 +104,7 @@ const wrap = (ui: React.ReactNode) => (
 );
 const summary = (name = ONE_CLOSED) => screen.getByRole("button", { name });
 const openMenu = async () => {
-  fireEvent.keyDown(screen.getByRole("button", { name: en.issues.moreActions }), { key: "Enter" });
+  fireEvent.keyDown(screen.getByRole("button", { name: en.tickets.moreActions }), { key: "Enter" });
   return screen.findByRole("menu");
 };
 
@@ -116,14 +116,14 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-describe("closed threads on an issue", () => {
+describe("closed threads on an ticket", () => {
   const thread = (props: Partial<ComponentProps<typeof CommentThread>> = {}) =>
-    wrap(<CommentThread comments={[]} workspaceId="ws-1" issueKey="ENG-1" viewerId="u1" canCloseOwn {...props} />);
+    wrap(<CommentThread comments={[]} workspaceId="ws-1" ticketKey="ENG-1" viewerId="u1" canCloseOwn {...props} />);
 
   it("reads closed threads only when the line is opened, and folds them again", async () => {
-    listClosedCommentsPageAction.mockResolvedValue(closedPage([closedIssueNode]));
+    listClosedCommentsPageAction.mockResolvedValue(closedPage([closedTicketNode]));
     render(thread({ closedCount: 1 }));
-    expect(screen.queryByText(en.issues.noComments)).toBeNull();
+    expect(screen.queryByText(en.tickets.noComments)).toBeNull();
     expect(listClosedCommentsPageAction).not.toHaveBeenCalled();
     expect(summary().getAttribute("aria-expanded")).toBe("false");
 
@@ -137,7 +137,7 @@ describe("closed threads on an issue", () => {
   });
 
   it("opens the line and scrolls to a permalink in a closed thread", async () => {
-    const focused = { ...closedIssueNode, replies: [issueNode("reply-1", "the linked reply")], replyCount: 1 };
+    const focused = { ...closedTicketNode, replies: [ticketNode("reply-1", "the linked reply")], replyCount: 1 };
     listClosedCommentsPageAction.mockResolvedValue(closedPage([focused]));
     render(thread({ closedCount: 1, focus: { rootId: "closed-1", commentId: "reply-1", closed: true } }));
     expect(await screen.findByText("the linked reply")).toBeTruthy();
@@ -148,18 +148,18 @@ describe("closed threads on an issue", () => {
 
   it("closes from the menu, moves focus to the line, and reopens", async () => {
     resolveCommentAction.mockResolvedValueOnce({ ok: true, data: { resolvedAt: AT, resolvedBy: { id: "u1", name: "Ana" } } });
-    listClosedCommentsPageAction.mockResolvedValue(closedPage([{ ...closedIssueNode, id: "root-1", body: "open question" }]));
-    render(thread({ comments: [issueNode("root-1", "open question")] }));
+    listClosedCommentsPageAction.mockResolvedValue(closedPage([{ ...closedTicketNode, id: "root-1", body: "open question" }]));
+    render(thread({ comments: [ticketNode("root-1", "open question")] }));
 
     const menu = await openMenu();
-    fireEvent.click(within(menu).getByRole("menuitem", { name: en.issues.closeThread }));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: en.tickets.closeThread }));
     await waitFor(() => expect(screen.queryByText("open question")).toBeNull());
     expect(resolveCommentAction).toHaveBeenCalledWith({ workspaceId: "ws-1", key: "ENG-1", commentId: "root-1", resolved: true });
     await waitFor(() => expect(document.activeElement).toBe(summary()));
 
     fireEvent.click(summary());
     resolveCommentAction.mockResolvedValueOnce({ ok: true, data: { resolvedAt: null, resolvedBy: null } });
-    fireEvent.click(await screen.findByRole("button", { name: en.issues.reopenThread }));
+    fireEvent.click(await screen.findByRole("button", { name: en.tickets.reopenThread }));
     await waitFor(() => expect(screen.queryByRole("button", { name: ONE_CLOSED })).toBeNull());
     expect(screen.getByText("open question")).toBeTruthy();
     expect(screen.queryByText(/Closed by/)).toBeNull();
@@ -167,14 +167,14 @@ describe("closed threads on an issue", () => {
   });
 
   it("offers neither close nor reopen to someone who may not", async () => {
-    listClosedCommentsPageAction.mockResolvedValue(closedPage([closedIssueNode]));
-    render(thread({ comments: [issueNode("root-1", "open question")], closedCount: 1, viewerId: "u9" }));
+    listClosedCommentsPageAction.mockResolvedValue(closedPage([closedTicketNode]));
+    render(thread({ comments: [ticketNode("root-1", "open question")], closedCount: 1, viewerId: "u9" }));
     const menu = await openMenu();
-    expect(within(menu).queryByRole("menuitem", { name: en.issues.closeThread })).toBeNull();
+    expect(within(menu).queryByRole("menuitem", { name: en.tickets.closeThread })).toBeNull();
     fireEvent.keyDown(menu, { key: "Escape" });
     fireEvent.click(summary());
     expect(await screen.findByText("settled question")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: en.issues.reopenThread })).toBeNull();
+    expect(screen.queryByRole("button", { name: en.tickets.reopenThread })).toBeNull();
   });
 });
 
@@ -198,7 +198,7 @@ describe("closed threads on a wiki page", () => {
     fireEvent.click(summary());
     expect(await screen.findByText("settled question")).toBeTruthy();
     expect(screen.getByText("Closed by Sam Lee")).toBeTruthy();
-    expect(screen.getByRole("button", { name: en.issues.reopenThread })).toBeTruthy();
+    expect(screen.getByRole("button", { name: en.tickets.reopenThread })).toBeTruthy();
     fireEvent.click(summary());
     expect(screen.queryByText("settled question")).toBeNull();
   });
@@ -231,7 +231,7 @@ describe("closed threads on a wiki page", () => {
     listPageCommentsAction.mockResolvedValue(closedPage([wikiNode("closed-1", "settled question")]));
     const view = render(section({ closedCount: 1 }));
     fireEvent.click(summary());
-    fireEvent.click(await screen.findByRole("button", { name: en.issues.reopenThread }));
+    fireEvent.click(await screen.findByRole("button", { name: en.tickets.reopenThread }));
     // What `router.refresh()` brings: an empty first page and no closed threads.
     await waitFor(() => expect(resolvePageCommentAction).toHaveBeenCalled());
     listClosedPageCommentsAction.mockResolvedValue(closedPage([]));

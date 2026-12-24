@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import type { Editor } from "@tiptap/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { VideoBlock } from "@/components/issues/video-block";
+import { VideoBlock } from "@/components/tickets/video-block";
 import { EditorShell } from "@/components/wiki/editor-shell";
 import { plainEditorJson } from "@/lib/editor/plain-json";
 import en from "@/messages/en.json";

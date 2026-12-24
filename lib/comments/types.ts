@@ -1,7 +1,7 @@
-import type { IssuePerson } from "@/components/issues/pickers/types";
+import type { TicketPerson } from "@/components/tickets/pickers/types";
 
 export type CommentReaction = { emoji: string; count: number; reacted?: boolean };
-export type CommentReply = { id: string; author: IssuePerson; body: string; createdAt: string; edited?: boolean; deleted?: boolean };
+export type CommentReply = { id: string; author: TicketPerson; body: string; createdAt: string; edited?: boolean; deleted?: boolean };
 export type CommentAttachment = {
   id: string;
   name: string;
@@ -25,7 +25,7 @@ export type CommentData = CommentReply & {
   pinnedAt?: string | null;
   pinnedBy?: { id: string; name: string } | null;
   reactions?: CommentReaction[];
-  /** Files linked to the comment; they are stored under the comment, not the issue. */
+  /** Files linked to the comment; they are stored under the comment, not the ticket. */
   attachments?: CommentAttachment[];
   replies?: CommentData[];
   /** Total replies under a root (roots only; replies loaded may be a subset). */

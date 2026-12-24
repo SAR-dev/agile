@@ -5,8 +5,8 @@ import { sprints } from "@/db/schema/sprints";
 import type { Ctx } from "@/lib/permissions/can";
 import { createField } from "@/lib/projects/fields";
 import { globalSearch } from "@/lib/search/service";
-import { attachLabel, createIssue, createLabel, createSprint } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { attachLabel, createLabel, createSprint, createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -31,7 +31,7 @@ async function setup() {
   return { owner, member, workspace, project, ownerCtx };
 }
 
-const titles = (hits: { issues: { title: string }[] }) => hits.issues.map((hit) => hit.title).sort();
+const titles = (hits: { tickets: { title: string }[] }) => hits.tickets.map((hit) => hit.title).sort();
 
 beforeEach(async () => {
   await resetTestDb();
@@ -41,7 +41,7 @@ describe("globalSearch JQL-lite", () => {
   it("filters by type, category, status, assignee:me and label", async () => {
     const s = await setup();
     const label = await createLabel({ projectId: s.project.id, name: "urgent" });
-    const bug = await createIssue({
+    const bug = await createTicket({
       projectId: s.project.id,
       reporterId: s.owner.id,
       title: "Login bug",
@@ -50,7 +50,7 @@ describe("globalSearch JQL-lite", () => {
       assigneeId: s.owner.id,
     });
     await attachLabel(bug.id, label.id);
-    await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Login task", type: "task", status: "done" });
+    await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "Login task", type: "task", status: "done" });
 
     expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "type:bug" }))).toEqual(["Login bug"]);
     expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "category:doing" }))).toEqual(["Login bug"]);
@@ -61,15 +61,15 @@ describe("globalSearch JQL-lite", () => {
     expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "type:bug category:done" }))).toEqual([]);
   });
 
-  it("filters by sprint state, due windows, issue key and custom fields", async () => {
+  it("filters by sprint state, due windows, ticket key and custom fields", async () => {
     const s = await setup();
     const sprint = await createSprint({ projectId: s.project.id, name: "Sprint 7" });
     await db.update(sprints).set({ state: "active" }).where(eq(sprints.id, sprint.id));
     const severity = await createField(s.ownerCtx, s.workspace.id, "ENG", { label: "Severity", kind: "select", options: ["High", "Low"] });
 
-    const { create } = await import("@/lib/issues/create");
+    const { create } = await import("@/lib/tickets/create");
     const created = await create(s.ownerCtx, s.workspace.id, {
-      title: "Fielded issue",
+      title: "Fielded ticket",
       projectKey: "ENG",
       type: "task",
       sprintId: sprint.id,
@@ -77,17 +77,17 @@ describe("globalSearch JQL-lite", () => {
       customFields: { [severity.id]: "High" },
     });
 
-    expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "sprint:active" }))).toEqual(["Fielded issue"]);
-    expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "due:overdue" }))).toEqual(["Fielded issue"]);
-    expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: `key:${created.key}` }))).toEqual(["Fielded issue"]);
-    expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "field_severity:High" }))).toEqual(["Fielded issue"]);
+    expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "sprint:active" }))).toEqual(["Fielded ticket"]);
+    expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "due:overdue" }))).toEqual(["Fielded ticket"]);
+    expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: `key:${created.key}` }))).toEqual(["Fielded ticket"]);
+    expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "field_severity:High" }))).toEqual(["Fielded ticket"]);
     expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "field_severity:Low" }))).toEqual([]);
   });
 
   it("treats unknown keys as full text", async () => {
     const s = await setup();
-    await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "weird:thing happens" });
-    await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "ordinary happens" });
+    await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "weird:thing happens" });
+    await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "ordinary happens" });
     expect(titles(await globalSearch(s.ownerCtx, s.workspace.id, { q: "weird:thing" }))).toEqual(["weird:thing happens"]);
   });
 });

@@ -39,8 +39,8 @@ import {
   togglePageWatchAction,
   verifyPageAction,
 } from "@/app/actions/wiki-pages";
-import { WatchButton } from "@/components/issues/watch-button";
 import { MyDayMenuItems } from "@/components/my-day/my-day-menu-items";
+import { WatchButton } from "@/components/tickets/watch-button";
 import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import {
   AlertDialog,

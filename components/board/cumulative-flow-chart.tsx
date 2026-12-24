@@ -27,7 +27,7 @@ const SERIES = [
   { key: "done", labelKey: "flowDone", color: "var(--status-done-bar)" },
 ] as const;
 
-/** Issues per status category over time, stacked. Colors come from CSS variables so the chart follows the tokens. */
+/** Tickets per status category over time, stacked. Colors come from CSS variables so the chart follows the tokens. */
 function CumulativeFlowChart({ data = SAMPLE, className }: CumulativeFlowChartProps) {
   const t = useTranslations("sprints");
   const last = data.at(-1);

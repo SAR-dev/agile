@@ -29,7 +29,7 @@ Kikuchat improvements queue up next.
 | owner | owner@example.test | Kenji Sato | Platform lead: payments, contracts, entity transitions, Altair access |
 | member | member@example.test | Yui Tanaka | Backend: imports, sync, stock, onboarding flows |
 | viewer | viewer@example.test | Haruto Suzuki | QA / product: writes bugs, comments, watches; assigned to small tasks |
-| admin | admin@example.test | Aoi Takahashi | System admin only — **never appears on issues** (no workspace membership) |
+| admin | admin@example.test | Aoi Takahashi | System admin only — **never appears on tickets** (no workspace membership) |
 
 The names are set by the demo profile after the base seed (e2e/unit tests assert the base
 "Demo Owner/…" names, so the base seed itself keeps those).
@@ -37,7 +37,7 @@ The names are set by the demo profile after the base seed (e2e/unit tests assert
 ## Shared conventions
 
 - **Workspace**: name `MASS`, slug `mass` (renamed by the demo profile from the base `demo`).
-- **Issue titles**: English, with Japanese proper nouns kept where they are the real term
+- **Ticket titles**: English, with Japanese proper nouns kept where they are the real term
   (特定商取引法に基づく表記, 法人親コード, 子コード, 佐川代引き, A法人→B法人).
 - **Descriptions**: rich TipTap docs built from the `db/seed-demo.ts` builders — `richDoc`,
   `panel(kind, text)` (info/note/success/warning/error), `table(rows)` (first row = header),
@@ -48,7 +48,7 @@ The names are set by the demo profile after the base seed (e2e/unit tests assert
 - **Sprints**: each project gets one completed, one active, one planned (Kikuchat: two active-ish
   is fine if the story needs it). Epics are never placed in sprints.
 - **Ranks**: generated sequentially (`ranks(n)`), never hand-typed.
-- **Ids**: `seedId("<stable key>")` everywhere; stable keys are the issue keys (`LK-5`),
+- **Ids**: `seedId("<stable key>")` everywhere; stable keys are the ticket keys (`LK-5`),
   `<PROJ>:sprint:<name>`, `<PROJ>:label:<name>`, `<PROJ>:release:<name>`, `page:<SPACE>:<title>`,
   etc. (renaming a key changes the row id — fine on a fresh reseed, requires `pnpm demo:reset`).
 - **Labels** must use the palette: `neutral`, `teal`, `blue`, `green`, `amber`, `red`, `purple`.
@@ -56,17 +56,17 @@ The names are set by the demo profile after the base seed (e2e/unit tests assert
   - LifeKarte COD → Fomalhaut packing/carrier labels,
   - LifeKarte entity transition (A→B) → AltairPOS login carry-over + notation fix,
   - Fomalhaut Yamato gap → AltairPOS "Yamato orders missing from sales sync".
-- **Activity**: issue events only for issues this run inserted; a few notifications at the end.
+- **Activity**: ticket events only for tickets this run inserted; a few notifications at the end.
 
 ## Base-fixture cleanup (demo profile only)
 
 After `seedBase()` the demo profile removes the base fixture that doesn't belong in MASS:
-project `DEMO` (and its issues, comments, sprints, history, release, component, labels),
+project `DEMO` (and its tickets, comments, sprints, history, release, component, labels),
 space `DOCS` (and its page/version/member/template/comment), the `Weekly sync` meeting (and
 attendees/action item), and the base notification. Required for: exactly one workspace with
 exactly the four projects. e2e is unaffected (it uses the base profile on its own database).
 
-## Issue counts
+## Ticket counts
 
 LK 18 · ALT 10 · FOM 12 · KIKU 8 = **48** (user asked for ~40; the four cross-project threads
 and the "rich" requirement justify the small overshoot — trim from KIKU/FOM if it must be ≤40).

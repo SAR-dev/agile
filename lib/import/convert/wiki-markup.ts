@@ -39,7 +39,7 @@ export function wikiMarkupToHtml(input: string): { html: string; warnings: WikiW
     text = text.replace(/\[([^\]|]+)\|([^\]]+)\]/g, (_match, label: string, url: string) =>
       keep(`<a href="${escapeAttribute(url.trim())}">${escapeHtml(label)}</a>`),
     );
-    text = text.replace(/\[([A-Z][A-Z0-9]*-\d+)\]/g, (_match, key: string) => keep(`<a href="/issues/${key}">${key}</a>`));
+    text = text.replace(/\[([A-Z][A-Z0-9]*-\d+)\]/g, (_match, key: string) => keep(`<a href="/tickets/${key}">${key}</a>`));
     text = text.replace(/\[([^\]]+)\]/g, (_match, url: string) => keep(`<a href="${escapeAttribute(url)}">${escapeHtml(url)}</a>`));
     text = text.replace(/\{\{([^}]+)\}\}/g, (_match, code: string) => keep(`<code>${escapeHtml(code)}</code>`));
     text = text.replace(
@@ -52,9 +52,9 @@ export function wikiMarkupToHtml(input: string): { html: string; warnings: WikiW
     text = text.replace(/\\\\/g, () => keep("<br>"));
 
     text = escapeHtml(text);
-    // Bare issue keys become links, which is what Jira renders and what our
-    // issue-ref extractor understands.
-    text = text.replace(/\b([A-Z][A-Z0-9]*-\d+)\b/g, (key) => `<a href="/issues/${key}">${key}</a>`);
+    // Bare ticket keys become links, which is what Jira renders and what our
+    // ticket-ref extractor understands.
+    text = text.replace(/\b([A-Z][A-Z0-9]*-\d+)\b/g, (key) => `<a href="/tickets/${key}">${key}</a>`);
     return text.replace(/\uE000(\d+)\uE001/g, (_match, index: string) => tokens[Number(index)] ?? "");
   };
 

@@ -39,7 +39,7 @@ export const FiltersChipGraphic = dynamic(() => import("./feature-graphics").the
   ssr: false,
   loading,
 });
-export const IssuesChipGraphic = dynamic(() => import("./feature-graphics").then((m) => m.IssuesChipGraphic), {
+export const TicketsChipGraphic = dynamic(() => import("./feature-graphics").then((m) => m.TicketsChipGraphic), {
   ssr: false,
   loading,
 });

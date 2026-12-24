@@ -16,13 +16,13 @@ import type { SessionView } from "@/lib/my-day/types";
 import { requestNotice } from "./notice-request";
 
 /**
- * The "Add to my day" and "Start working / End" actions used by issues, wiki
+ * The "Add to my day" and "Start working / End" actions used by tickets, wiki
  * pages and comments. The running session is read from the server, so the same
  * timer is shown (and ended) from every surface.
  */
 export function useMyDaySource(
   workspaceId: string,
-  sourceType: "issue" | "page" | "comment" | "page_comment",
+  sourceType: "ticket" | "page" | "comment" | "page_comment",
   sourceId: string,
   { trackRunning = false }: { trackRunning?: boolean } = {},
 ) {

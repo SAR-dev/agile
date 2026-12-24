@@ -3,9 +3,9 @@ import { workspaces } from "./workspaces";
 
 /**
  * Maps an external Atlassian object to the row it was imported as, per
- * workspace: the same source issue may be imported into a rehearsal workspace
+ * workspace: the same source ticket may be imported into a rehearsal workspace
  * and later into the final one. `entityId` is polymorphic (user, project,
- * issue, comment, page, attachment, sprint), so there is no foreign key on it;
+ * ticket, comment, page, attachment, sprint), so there is no foreign key on it;
  * the importer is the only writer.
  */
 export const importRefs = pgTable(

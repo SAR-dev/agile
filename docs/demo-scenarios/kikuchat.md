@@ -1,6 +1,6 @@
 # KIKU — Kikuchat (internal AI agent)
 
-**Project**: key `KIKU`, name `Kikuchat`. 8 issues, `KIKU-1…8`.
+**Project**: key `KIKU`, name `Kikuchat`. 8 tickets, `KIKU-1…8`.
 
 ## The story
 
@@ -24,7 +24,7 @@ handbook, PII guardrails; feedback + review cadence is planned.
   - `Grounding and quality` — active, −5…+9 → KIKU-2, KIKU-3, KIKU-6, KIKU-8
   - `Rollout polish` — planned, +9…+23 → KIKU-7
 
-## Issues
+## Tickets
 
 ### Epics
 
@@ -78,7 +78,7 @@ handbook, PII guardrails; feedback + review cadence is planned.
 
 - Checklists: KIKU-4 (Staff-domain SSO gate ✓, No public endpoint ✓, Audit log of sessions ✓).
 - Worklogs: KIKU-3 Kenji 150 min −1d "Reindex pipeline batching"; KIKU-2 Yui 120 min −2d "JA/EN eval set".
-- Issue links: none (the handbook connection lives in the wiki, not issue links).
+- Ticket links: none (the handbook connection lives in the wiki, not ticket links).
 - Watchers: KIKU-3 → Yui (manual); KIKU-8 → Yui (manual) + Haruto (mentioned).
 - Activity events (this run): KIKU-3 status todo→in_progress (Kenji, −6d); KIKU-8 priority → high (Haruto, −2d);
   KIKU-2 assignee → Yui (−2d).

@@ -10,8 +10,8 @@ test.beforeEach(async ({ context, baseURL }) => {
 test("comment reaction picker opens horizontally on a mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   // The seeded comments live on DEMO-2.
-  // gotoReady bounds the idle wait: the issue page holds an SSE stream open.
-  await gotoReady(page, "/w/demo/issues/DEMO-2");
+  // gotoReady bounds the idle wait: the ticket page holds an SSE stream open.
+  await gotoReady(page, "/w/demo/tickets/DEMO-2");
 
   const trigger = page.getByRole("button", { name: "React to comment" }).first();
   await expect(trigger).toBeVisible();

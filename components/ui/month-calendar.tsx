@@ -4,9 +4,9 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { IssueKey } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { TicketKey } from "@/components/ui/ticket-meta";
 import type { MonthCalendarDay, MonthCalendarEntry } from "@/lib/calendar/model";
 import { monthGrid, toISODate } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
@@ -77,7 +77,7 @@ function CalendarDayOverflowPopover({
                 className="flex min-h-8 w-full min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-left text-[11px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
               >
                 {entry.projectKey && entry.number != null ? (
-                  <IssueKey projectKey={entry.projectKey} number={entry.number} className="shrink-0 text-[11px]" />
+                  <TicketKey projectKey={entry.projectKey} number={entry.number} className="shrink-0 text-[11px]" />
                 ) : null}
                 {entry.category ? (
                   <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category])} />
@@ -93,7 +93,7 @@ function CalendarDayOverflowPopover({
   );
 }
 
-/** Month grid with issue chips per day, overflow "+n" and a drag/select target per day (Wave 0). */
+/** Month grid with ticket chips per day, overflow "+n" and a drag/select target per day (Wave 0). */
 function MonthCalendar({
   month,
   today,
@@ -291,7 +291,7 @@ function MonthCalendar({
                     )}
                   >
                     {entry.projectKey && entry.number != null && !isContinuation ? (
-                      <IssueKey projectKey={entry.projectKey} number={entry.number} className="shrink-0 text-[11px]" />
+                      <TicketKey projectKey={entry.projectKey} number={entry.number} className="shrink-0 text-[11px]" />
                     ) : null}
                     {entry.category ? (
                       <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category])} />
@@ -330,7 +330,7 @@ function MonthCalendar({
                   onClick={() => onSelectEntry?.(entry.id)}
                   className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md bg-secondary px-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
-                  {entry.projectKey && entry.number != null ? <IssueKey projectKey={entry.projectKey} number={entry.number} /> : null}
+                  {entry.projectKey && entry.number != null ? <TicketKey projectKey={entry.projectKey} number={entry.number} /> : null}
                   {entry.overdue ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-destructive" /> : null}
                   <span className="min-w-0 truncate">{entry.label}</span>
                 </button>

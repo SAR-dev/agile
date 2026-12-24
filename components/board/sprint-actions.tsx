@@ -16,7 +16,7 @@ type SprintActionsProps = {
   projectKey: string;
   /** Sprints that are not completed yet. */
   sprints: SprintOption[];
-  /** How many issues in the active sprint are not done yet. */
+  /** How many tickets in the active sprint are not done yet. */
   incompleteCount?: number;
   /** Disables starting and completing, e.g. while moves are unsaved. */
   locked?: boolean;
@@ -24,7 +24,7 @@ type SprintActionsProps = {
 
 /**
  * The whole sprint cycle in one place: plan a sprint, start the planned one, and
- * complete the active one (moving unfinished issues to the backlog, another sprint
+ * complete the active one (moving unfinished tickets to the backlog, another sprint
  * or a new one). Used by the board header and the backlog header so both offer the
  * same state.
  */

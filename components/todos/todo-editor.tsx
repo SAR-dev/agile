@@ -5,12 +5,12 @@ import { Type } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { CommentComposerFrame } from "@/components/comments/comment-composer-frame";
-import { CommentEditor } from "@/components/issues/comment-editor";
-import { InlineError } from "@/components/issues/comment-primitives";
+import { CommentEditor } from "@/components/tickets/comment-editor";
+import { InlineError } from "@/components/tickets/comment-primitives";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ToolButton } from "@/components/wiki/editor/tool-button";
-import { useIssueChipSearch } from "@/components/wiki/editor/use-issue-chip-search";
+import { useTicketChipSearch } from "@/components/wiki/editor/use-ticket-chip-search";
 import { hasCommentContent, plainTextFromCommentJson } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";
 import { TODO_MAX_TEXT } from "@/lib/todos/rich-text";
@@ -38,14 +38,14 @@ export function TodoEditor({
   onCancel?: () => void;
 }) {
   const t = useTranslations("todos");
-  const ti = useTranslations("issues");
+  const ti = useTranslations("tickets");
   const [doc, setDoc] = React.useState<EditorJson>(initialDoc ?? EMPTY_DOC);
   const [resetNonce, setResetNonce] = React.useState(0);
   const [toolbarOpen, setToolbarOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const editorRef = React.useRef<Editor | null>(null);
-  const searchIssues = useIssueChipSearch(workspaceId);
+  const searchTickets = useTicketChipSearch(workspaceId);
   const length = plainTextFromCommentJson(doc).trim().length;
   const canSave = hasCommentContent(doc) && length <= TODO_MAX_TEXT;
 
@@ -85,7 +85,7 @@ export function TodoEditor({
           editorRef.current = editor;
         }}
         onSubmitShortcut={() => void save()}
-        onSearchIssues={searchIssues}
+        onSearchTickets={searchTickets}
       />
       <InlineError message={error} />
       <div className="flex items-center gap-1">

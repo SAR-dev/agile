@@ -20,14 +20,14 @@ const NAME_W = 160;
 /** Shorter blocks are too narrow to read: they keep their details, not a label. */
 const LABEL_MINUTES = 45;
 
-/** Issue comments read as issues, page comments as pages. */
-function kindFamily(kind: TeamBlock["kind"]): "issue" | "page" | "meeting" {
+/** Ticket comments read as tickets, page comments as pages. */
+function kindFamily(kind: TeamBlock["kind"]): "ticket" | "page" | "meeting" {
   if (kind === "meeting") return "meeting";
-  return kind === "page" || kind === "page_comment" ? "page" : "issue";
+  return kind === "page" || kind === "page_comment" ? "page" : "ticket";
 }
 
 const TONE = {
-  issue: "bg-primary/85 text-primary-foreground",
+  ticket: "bg-primary/85 text-primary-foreground",
   page: "bg-status-progress-bar/85 text-foreground",
   meeting: "border border-border bg-muted text-foreground",
 } as const;
@@ -258,7 +258,7 @@ export function TeamView({ workspaceId, initial, today }: { workspaceId: string;
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-            {(["issue", "page", "meeting"] as const).map((kind) => (
+            {(["ticket", "page", "meeting"] as const).map((kind) => (
               <span key={kind} className="flex items-center gap-1.5">
                 <span aria-hidden="true" className={`size-2.5 rounded-sm ${TONE[kind]}`} />
                 {t(`teamLegend.${kind}`)}

@@ -29,7 +29,7 @@ async function createFreshWorkspace(slug: string): Promise<void> {
   }
 }
 
-test("a fresh workspace shows empty states across home, board, backlog, issues and wiki", async ({ page }) => {
+test("a fresh workspace shows empty states across home, board, backlog, tickets and wiki", async ({ page }) => {
   const slug = `fresh-${Date.now()}`;
   await createFreshWorkspace(slug);
 
@@ -43,13 +43,13 @@ test("a fresh workspace shows empty states across home, board, backlog, issues a
   for (const name of ["To do", "In progress", "Done"]) {
     await expect(page.locator('[data-slot="board-column"]').filter({ hasText: name })).toBeVisible();
   }
-  await expect(page.locator('[data-slot="issue-card"]')).toHaveCount(0);
+  await expect(page.locator('[data-slot="ticket-card"]')).toHaveCount(0);
 
   await gotoReady(page, `/w/${slug}/p/FRESH/backlog`);
-  await expect(page.getByText("Backlog is empty. Add an issue to start planning.")).toBeVisible();
+  await expect(page.getByText("Backlog is empty. Add an ticket to start planning.")).toBeVisible();
 
-  await gotoReady(page, `/w/${slug}/p/FRESH/issues`);
-  await expect(page.getByText("No issues match these filters")).toBeVisible();
+  await gotoReady(page, `/w/${slug}/p/FRESH/tickets`);
+  await expect(page.getByText("No tickets match these filters")).toBeVisible();
 
   await gotoReady(page, `/w/${slug}/wiki`);
   await expect(page.getByText("No spaces yet.")).toBeVisible();

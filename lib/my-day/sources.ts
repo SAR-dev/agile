@@ -20,7 +20,7 @@ async function meetingSources(workspaceId: string, ids: string[]): Promise<PlanS
 }
 
 /**
- * Resolves plan sources to titles and links for one viewer. Issues, pages and
+ * Resolves plan sources to titles and links for one viewer. Tickets, pages and
  * comments go through the same access-aware loaders as todo sources; meetings
  * are scoped to the workspace. A source that is gone or unreadable is simply
  * absent from the map, and its item renders as unavailable.
@@ -31,7 +31,7 @@ export async function loadPlanSources(
   refs: { sourceType: WorkPlanSourceType; sourceId: string }[],
 ): Promise<Map<string, PlanSourceRef>> {
   const out = new Map<string, PlanSourceRef>();
-  for (const type of ["issue", "page", "comment", "page_comment"] as const) {
+  for (const type of ["ticket", "page", "comment", "page_comment"] as const) {
     const ids = refs.filter((ref) => ref.sourceType === type).map((ref) => ref.sourceId);
     if (ids.length === 0) continue;
     for (const source of await loadSources(ctx, workspaceId, type, ids)) out.set(sourceKey(type, source.id), source);

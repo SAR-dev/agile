@@ -1,4 +1,4 @@
-/** Source-independent Jira issue shape shared by the CSV and REST readers. */
+/** Source-independent Jira ticket shape shared by the CSV and REST readers. */
 
 export type JiraSourceAuthor = { externalId?: string; displayName: string; email?: string };
 
@@ -11,7 +11,7 @@ export type JiraSourceComment = {
 };
 
 export type JiraSourceLink = {
-  /** Our direction: blocks = this issue blocks the target (unless reverse). */
+  /** Our direction: blocks = this ticket blocks the target (unless reverse). */
   type: "blocks" | "relates" | "duplicates";
   targetKey: string;
   /** The target is the source of the relation, e.g. "is blocked by". */
@@ -30,7 +30,7 @@ export type JiraSourceSprint = {
   goal?: string | null;
 };
 
-export type JiraSourceIssue = {
+export type JiraSourceTicket = {
   key: string;
   projectKey: string;
   number: number;
@@ -62,7 +62,7 @@ export type JiraSourceIssue = {
 
 export type JiraReadResult = {
   projectKey: string;
-  issues: JiraSourceIssue[];
+  tickets: JiraSourceTicket[];
   sprints?: JiraSourceSprint[];
   warnings: { code: string; message: string; item?: string }[];
 };

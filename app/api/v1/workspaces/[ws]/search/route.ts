@@ -21,7 +21,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ ws: 
         status: search.get("status") ?? undefined,
         assignee: search.get("assignee") ?? undefined,
       },
-      issueLimit: search.get("issueLimit") ? Number(search.get("issueLimit")) : undefined,
+      ticketLimit: search.get("ticketLimit") ? Number(search.get("ticketLimit")) : undefined,
       pageLimit: search.get("pageLimit") ? Number(search.get("pageLimit")) : undefined,
     });
     return apiOk(hits);

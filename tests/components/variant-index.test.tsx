@@ -7,8 +7,8 @@ import {
   CompositeVariants,
   FeedbackVariants,
   FieldVariants,
-  IssueCardVariants,
   StatusVariants,
+  TicketCardVariants,
   VARIANT_INDEX,
   VariantIndex,
 } from "@/app/showcase/variant-demos";
@@ -26,7 +26,7 @@ function renderPage(locale: "en" | "ja") {
       <StatusVariants />
       <FeedbackVariants />
       <CompositeVariants />
-      <IssueCardVariants />
+      <TicketCardVariants />
     </NextIntlClientProvider>,
   );
 }

@@ -9,24 +9,24 @@ If a term feels unclear or inconsistent in the product, it's worth fixing — th
 | Term | What it means |
 | --- | --- |
 | **Workspace** | The top-level home for a team or organization. Projects, wiki spaces, members, and settings live inside it. |
-| **Project** | A collection of related issues (for example one product or team). Projects have a short key like `ENG`. |
-| **Issue** | A single piece of work (task, bug, story, etc.). Issues are numbered like `ENG-42`. |
-| **Epic** | A larger issue that groups related work. |
-| **Subtask** | A smaller issue that belongs to a parent issue. |
+| **Project** | A collection of related tickets (for example one product or team). Projects have a short key like `ENG`. |
+| **Ticket** | A single piece of work (task, bug, story, etc.). Tickets are numbered like `ENG-42`. |
+| **Epic** | A larger ticket that groups related work. |
+| **Subtask** | A smaller ticket that belongs to a parent ticket. |
 | **Board** | A column view of work (usually by status) for an active sprint. |
 | **Backlog** | Work that isn't in the active sprint yet, plus upcoming sprints. |
-| **Sprint** | A time-boxed period where a team commits to a set of issues. |
-| **Status** | Where an issue is in its workflow (for example To do, In progress, Done). |
-| **Issue type** | The kind of issue (Story, Task, Bug, Epic, Subtask, etc.). |
+| **Sprint** | A time-boxed period where a team commits to a set of tickets. |
+| **Status** | Where an ticket is in its workflow (for example To do, In progress, Done). |
+| **Ticket type** | The kind of ticket (Story, Task, Bug, Epic, Subtask, etc.). |
 | **Custom field** | An extra project field (text, number, select, user, date, checkbox). |
 | **Release** | A named delivery target (for example `v1.0`) in a project. |
 | **Component** | A product area within a project (for example Billing). |
-| **Label** | A free-form tag used to group/filter issues. |
-| **Watcher** | Someone who gets notifications about an issue. |
+| **Label** | A free-form tag used to group/filter tickets. |
+| **Watcher** | Someone who gets notifications about an ticket. |
 | **Burndown chart** | A sprint chart showing remaining work over time. |
 | **Velocity** | How much work a team completes per sprint (often in points). |
-| **Cumulative flow** | A chart showing how many issues sit in each status category over time. |
-| **My day** | A personal daily plan (issues/pages/comments/meetings, timers, notes). |
+| **Cumulative flow** | A chart showing how many tickets sit in each status category over time. |
+| **My day** | A personal daily plan (tickets/pages/comments/meetings, timers, notes). |
 
 ## Wiki
 
@@ -86,7 +86,7 @@ The Japanese UI uses terms aligned with common Atlassian/Jira/Confluence wording
 | --- | --- | --- | --- |
 | Workspace | ワークスペース | Wiki | Wiki |
 | Project | プロジェクト | Space | スペース |
-| Issue | 課題 | Page | ページ |
+| Ticket | チケット | Page | ページ |
 | Epic | エピック | Page version | ページの版 |
 | Subtask | サブタスク | Draft | 下書き |
 | Board | ボード | Publish | 公開 |

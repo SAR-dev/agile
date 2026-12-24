@@ -5,7 +5,7 @@
  */
 export const SHOWCASE_GROUPS = [
   { id: "foundations", labelKey: "groupFoundations" },
-  { id: "issues", labelKey: "groupIssues" },
+  { id: "tickets", labelKey: "groupTickets" },
   { id: "board", labelKey: "groupBoard" },
   { id: "wiki", labelKey: "groupWiki" },
   { id: "home", labelKey: "groupHome" },

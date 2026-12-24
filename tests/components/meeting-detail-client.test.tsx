@@ -18,7 +18,7 @@ const { deleteActionItemAction, reorderActionItemAction, deleteAttachmentAction,
 
 vi.mock("@/app/actions/meetings", () => ({
   addActionItemAction: vi.fn(),
-  createIssueFromActionItemAction: vi.fn(),
+  createTicketFromActionItemAction: vi.fn(),
   deleteActionItemAction: (...args: unknown[]) => deleteActionItemAction(...args),
   recreateAgendaAction: vi.fn(),
   reorderActionItemAction: (...args: unknown[]) => reorderActionItemAction(...args),
@@ -44,7 +44,7 @@ vi.mock("@dnd-kit/core", async (importOriginal) => {
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useParams: () => ({ ws: "demo" }), useRouter: () => ({ refresh, push: vi.fn() }) }));
 vi.mock("next/link", () => ({ default: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a> }));
-vi.mock("@/components/issues/issue-chip", () => ({ IssueChip: () => <span data-slot="issue-chip" /> }));
+vi.mock("@/components/tickets/ticket-chip", () => ({ TicketChip: () => <span data-slot="ticket-chip" /> }));
 
 import { MeetingDetailClient } from "@/components/meetings/meeting-detail-client";
 
@@ -75,7 +75,7 @@ const meeting: MeetingDetailView = {
       assignee: null,
       dueDate: null,
       rank: "a0",
-      issue: null,
+      ticket: null,
     },
   ],
   createdBy: { id: "u1", name: "Owner" },
@@ -86,7 +86,7 @@ function renderDetail(overrides: Partial<{ canEdit: boolean; canArchive: boolean
   return render(
     <NextIntlClientProvider
       locale="en"
-      messages={{ meetings: en.meetings, common: en.common, board: en.board, issues: en.issues, uploads: en.uploads }}
+      messages={{ meetings: en.meetings, common: en.common, board: en.board, tickets: en.tickets, uploads: en.uploads }}
     >
       <MeetingDetailClient
         ws="demo"
@@ -146,13 +146,13 @@ describe("MeetingDetailClient", () => {
     expect(screen.queryByRole("link", { name: en.meetings.editMeeting })).toBeNull();
   });
   describe("drag-and-drop reorder", () => {
-    const item = (id: string, label: string, rank: string, issue: MeetingDetailView["actionItems"][number]["issue"] = null) => ({
+    const item = (id: string, label: string, rank: string, ticket: MeetingDetailView["actionItems"][number]["ticket"] = null) => ({
       id,
       label,
       assignee: null,
       dueDate: null,
       rank,
-      issue,
+      ticket,
     });
     const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -234,7 +234,7 @@ describe("MeetingDetailClient", () => {
       renderDetail({ meeting: withFile });
       expect(screen.getByText(`${en.meetings.attachments} (1)`)).toBeTruthy();
       expect(screen.getByText("notes.pdf")).toBeTruthy();
-      expect(screen.getByText(en.issues.dropFiles)).toBeTruthy();
+      expect(screen.getByText(en.tickets.dropFiles)).toBeTruthy();
       expect(screen.getByRole("button", { name: "Delete notes.pdf" })).toBeTruthy();
     });
 
@@ -255,14 +255,14 @@ describe("MeetingDetailClient", () => {
       renderDetail({ meeting: withFile, canEdit: false });
       expect(screen.getByText("notes.pdf")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Download notes.pdf" })).toBeTruthy();
-      expect(screen.queryByText(en.issues.dropFiles)).toBeNull();
+      expect(screen.queryByText(en.tickets.dropFiles)).toBeNull();
       expect(screen.queryByRole("button", { name: "Delete notes.pdf" })).toBeNull();
     });
 
     it("is read-only once the meeting is archived", () => {
       renderDetail({ meeting: { ...withFile, archivedAt: "2026-12-17T00:00:00.000Z" } });
       expect(screen.getByText("notes.pdf")).toBeTruthy();
-      expect(screen.queryByText(en.issues.dropFiles)).toBeNull();
+      expect(screen.queryByText(en.tickets.dropFiles)).toBeNull();
       expect(screen.queryByRole("button", { name: "Delete notes.pdf" })).toBeNull();
     });
 

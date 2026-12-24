@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/db/index";
 import { announcements } from "@/db/schema/announcements";
 import { attachments } from "@/db/schema/attachments";
-import { issueLinks } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
 import { labels } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
+import { ticketLinks } from "@/db/schema/tickets";
 import { pageComments, pageDrafts, pages, pageTemplates, pageVersions, spaceMembers, spaces } from "@/db/schema/wiki";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { createComment } from "./comments";
-import { createIssue } from "./issues";
+import { createTicket } from "./tickets";
 import { createInvite, createProject, createUser, createWorkspace } from "./workspaces";
 
 /**
@@ -25,15 +25,15 @@ export async function setupCrossTenant() {
 
   const projectA = await createProject({ workspaceId: workspaceA.id, key: "AAA" });
   const projectB = await createProject({ workspaceId: workspaceB.id, key: "BBB" });
-  const issueA = await createIssue({ projectId: projectA.id, reporterId: userA.id, title: "Issue A", number: 1 });
-  const issueB = await createIssue({ projectId: projectB.id, reporterId: userB.id, title: "Issue B", number: 1 });
-  const issueB2 = await createIssue({ projectId: projectB.id, reporterId: userB.id, title: "Issue B2", number: 2 });
-  const [firstId, secondId] = [issueB.id, issueB2.id].sort();
+  const ticketA = await createTicket({ projectId: projectA.id, reporterId: userA.id, title: "Ticket A", number: 1 });
+  const ticketB = await createTicket({ projectId: projectB.id, reporterId: userB.id, title: "Ticket B", number: 1 });
+  const ticketB2 = await createTicket({ projectId: projectB.id, reporterId: userB.id, title: "Ticket B2", number: 2 });
+  const [firstId, secondId] = [ticketB.id, ticketB2.id].sort();
   const [linkB] = await db
-    .insert(issueLinks)
-    .values({ sourceIssueId: firstId, targetIssueId: secondId, type: "relates", createdBy: userB.id })
+    .insert(ticketLinks)
+    .values({ sourceTicketId: firstId, targetTicketId: secondId, type: "relates", createdBy: userB.id })
     .returning();
-  const commentB = await createComment({ issueId: issueB.id, authorId: userB.id, body: "Foreign comment" });
+  const commentB = await createComment({ ticketId: ticketB.id, authorId: userB.id, body: "Foreign comment" });
   const inviteB = await createInvite({ workspaceId: workspaceB.id, invitedBy: userB.id });
 
   const [labelB] = await db.insert(labels).values({ projectId: projectB.id, name: "foreign-label", color: "#123456" }).returning();
@@ -43,7 +43,7 @@ export async function setupCrossTenant() {
     .values({
       workspaceId: workspaceB.id,
       uploaderId: userB.id,
-      issueId: issueB.id,
+      ticketId: ticketB.id,
       filename: "foreign.txt",
       mimeType: "text/plain",
       sizeBytes: 10,
@@ -112,9 +112,9 @@ export async function setupCrossTenant() {
     workspaceB,
     projectA,
     projectB,
-    issueA,
-    issueB,
-    issueB2,
+    ticketA,
+    ticketB,
+    ticketB2,
     linkB,
     commentB,
     inviteB,

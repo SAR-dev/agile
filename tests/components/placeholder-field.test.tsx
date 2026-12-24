@@ -27,13 +27,13 @@ describe("PlaceholderField", () => {
     setup("See  now");
     input().setSelectionRange(4, 4);
     fireEvent.keyDown(screen.getByRole("button", { name: "Insert placeholder" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: /Issue key/ }));
-    expect(input().value).toBe("See {{issue.key}} now");
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Ticket key/ }));
+    expect(input().value).toBe("See {{ticket.key}} now");
     expect(screen.getByText("Preview:").parentElement?.textContent).toBe("Preview: See ENG-12 now");
   });
 
   it("names an unknown placeholder", () => {
-    setup("{{issue.owner}}");
-    expect(screen.getByRole("alert").textContent).toBe("Unknown placeholder: {{issue.owner}}");
+    setup("{{ticket.owner}}");
+    expect(screen.getByRole("alert").textContent).toBe("Unknown placeholder: {{ticket.owner}}");
   });
 });

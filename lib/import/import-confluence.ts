@@ -13,9 +13,9 @@ import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
 import { users as U } from "@/db/schema/identity";
 import { importRefs } from "@/db/schema/import";
-import { issues as I } from "@/db/schema/issues";
 import { projects as PR } from "@/db/schema/projects";
-import { pages as P, pageComments as PC, pageIssueRefs as PIR, pageVersions as PV, spaces as SP } from "@/db/schema/wiki";
+import { tickets as I } from "@/db/schema/tickets";
+import { pages as P, pageComments as PC, pageTicketRefs as PIR, pageVersions as PV, spaces as SP } from "@/db/schema/wiki";
 import { BLOCKED_EXTENSIONS, EXTENSION_MIME, SNIFFED_BLOCKED_EXTENSIONS } from "@/lib/attachments/limits";
 import { formatMegabytes } from "@/lib/attachments/shared";
 import { resolveUploadLimits } from "@/lib/images/context";
@@ -25,7 +25,7 @@ import type { ImportWarning } from "@/lib/import/types";
 import { rankBetween } from "@/lib/rank";
 import { deleteObject, putObject } from "@/lib/storage/s3";
 import { now } from "@/lib/time";
-import { issueRefsFromJson, textFromJson } from "@/lib/wiki/content";
+import { textFromJson, ticketRefsFromJson } from "@/lib/wiki/content";
 import { syncPageBacklinks } from "@/lib/wiki/page-links";
 import type { ImportContext, ImportOutcome } from "./import-jira";
 import type { ImportAuthor, NormalizedPage, NormalizedSpace } from "./normalized";
@@ -67,7 +67,7 @@ export async function importConfluence(
     skipped: 0,
     failed: 0,
     warnings: [],
-    counts: { pages: 0, versions: 0, comments: 0, attachments: 0, issueRefs: 0 },
+    counts: { pages: 0, versions: 0, comments: 0, attachments: 0, ticketRefs: 0 },
   };
   const warn = (warning: ImportWarning) => outcome.warnings.push(warning);
   const operator = context.ctx.userId;
@@ -261,19 +261,19 @@ export async function importConfluence(
           outcome.counts.comments = (outcome.counts.comments ?? 0) + 1;
         }
 
-        for (const ref of latest ? issueRefsFromJson(latest.contentJson) : []) {
-          const [issue] = await tx
+        for (const ref of latest ? ticketRefsFromJson(latest.contentJson) : []) {
+          const [ticket] = await tx
             .select({ id: I.id })
             .from(I)
             .innerJoin(PR, eq(PR.id, I.projectId))
             .where(and(eq(PR.workspaceId, context.workspace.id), eq(PR.key, ref.projectKey), eq(I.number, ref.number)))
             .limit(1);
-          if (!issue) {
-            warn({ code: "ref.issue-missing", message: `Issue ${ref.projectKey}-${ref.number} does not exist`, item: page.externalId });
+          if (!ticket) {
+            warn({ code: "ref.ticket-missing", message: `Ticket ${ref.projectKey}-${ref.number} does not exist`, item: page.externalId });
             continue;
           }
-          await tx.insert(PIR).values({ pageId, issueId: issue.id }).onConflictDoNothing();
-          outcome.counts.issueRefs = (outcome.counts.issueRefs ?? 0) + 1;
+          await tx.insert(PIR).values({ pageId, ticketId: ticket.id }).onConflictDoNothing();
+          outcome.counts.ticketRefs = (outcome.counts.ticketRefs ?? 0) + 1;
         }
 
         await tx

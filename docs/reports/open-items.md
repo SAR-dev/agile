@@ -7,7 +7,7 @@ Consolidated from the completed review documents that were archived on 2026-12-2
 
 Fully implemented and removed on the same date:
 - `automation-plan.md` (phases 1–6 implemented; chaining deliberately out of scope).
-- `issues-filter-step-7-plan.md` (phases 1–3 implemented, including JQL, `priority:`, filter model, chips, sheet fields and URL preservation).
+- `tickets-filter-step-7-plan.md` (phases 1–3 implemented, including JQL, `priority:`, filter model, chips, sheet fields and URL preservation).
 
 Everything below is **not implemented or not verified**. Items marked "unit tests" have code-level coverage but no manual cross-check.
 
@@ -17,7 +17,7 @@ Everything below is **not implemented or not verified**. Items marked "unit test
 
 - Empty state with no data for every diagram (only the team day timeline was checked; it passes).
 - Long names do not overlap or break the layout.
-- Numbers and dates match the underlying issues (chart and session math covered by unit tests; no manual cross-check).
+- Numbers and dates match the underlying tickets (chart and session math covered by unit tests; no manual cross-check).
 - A user without access to a project sees none of its data (covered by permission tests; not run by hand here).
 
 ### Roadmap (Gantt)
@@ -28,16 +28,16 @@ Everything below is **not implemented or not verified**. Items marked "unit test
 - Escape cancels a dependency being drawn.
 - A successor may start on the day its predecessor ends.
 - A violated dependency is drawn dashed and raises a warning.
-- Clicking or dragging an empty track dates an undated issue.
+- Clicking or dragging an empty track dates an undated ticket.
 - On touch, swiping pans the grid without rescheduling.
 - Filtering expands the tree, and clearing it restores the saved view.
-- Editing the same issue in two tabs does not silently overwrite.
-- With more than 2,000 issues, epics are still included (needs a 2,000-issue fixture).
+- Editing the same ticket in two tabs does not silently overwrite.
+- With more than 2,000 tickets, epics are still included (needs a 2,000-ticket fixture).
 
-### Issue timeline
+### Ticket timeline
 
 - A due date before the start date shows the span between them.
-- Issues with no dates are left out (by construction in `buildIssueTimeline` and unit tests; not checked by hand).
+- Tickets with no dates are left out (by construction in `buildTicketTimeline` and unit tests; not checked by hand).
 - Filters work, and a notice appears when results are cut off (filter suites cover it; hand check was inconclusive).
 
 ### Meetings calendar
@@ -48,18 +48,18 @@ Everything below is **not implemented or not verified**. Items marked "unit test
 
 - Committed points minus completed work matches each day's value (unit tests).
 - A running sprint has no actual values after today.
-- A sprint with no points counts issues instead.
+- A sprint with no points counts tickets instead.
 - Changing an estimate mid-sprint does not rewrite the added estimate (unit tests).
 - Overview and sprint detail pages agree.
-- Velocity: each finished sprint shows completed points and issue count; unfinished sprints excluded; long names shortened on the axis; capacity hint agrees with the average of the last 3 sprints (velocity was not on the sprint detail page at the time of the review — re-check current state before doing this work).
+- Velocity: each finished sprint shows completed points and ticket count; unfinished sprints excluded; long names shortened on the axis; capacity hint agrees with the average of the last 3 sprints (velocity was not on the sprint detail page at the time of the review — re-check current state before doing this work).
 
 ### Cumulative flow and report charts
 
-- To do, in progress and done add up to the issue count on each day (unit tests).
-- Moving or reopening an issue changes the right band from that day.
+- To do, in progress and done add up to the ticket count on each day (unit tests).
+- Moving or reopening an ticket changes the right band from that day.
 - A custom status counts under its own category (unit tests).
-- Created vs resolved: weekly bars and open-total line match the issue list (unit tests).
-- Throughput: an issue reopened and finished again counts once, at its first Done (unit tests).
+- Created vs resolved: weekly bars and open-total line match the ticket list (unit tests).
+- Throughput: an ticket reopened and finished again counts once, at its first Done (unit tests).
 - Cycle time: points match lead and cycle days, with correct median and 85th percentile lines (unit tests).
 - Time in status: median days match the history, and unused statuses are hidden (unit tests).
 - Project, type, assignee and date filters update all charts (partially: the URL-driven view changes, but a chart-by-chart comparison was not done).
@@ -67,7 +67,7 @@ Everything below is **not implemented or not verified**. Items marked "unit test
 
 ### Workflow matrix and storage bar
 
-- A disallowed transition is refused on the board and in the issue view (workflow suites cover the refusal; not re-run by hand).
+- A disallowed transition is refused on the board and in the ticket view (workflow suites cover the refusal; not re-run by hand).
 - Usage above the quota caps the storage bar at 100% (by construction; not checked with real over-quota data).
 
 ### draw.io, Excalidraw, Mermaid and PlantUML

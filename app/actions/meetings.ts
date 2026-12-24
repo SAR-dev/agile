@@ -7,8 +7,8 @@ import { todayISO } from "@/lib/format/date";
 import {
   addActionItemSchema,
   archiveMeetingSchema,
-  createIssueFromActionItemSchema,
   createMeetingSchema,
+  createTicketFromActionItemSchema,
   deleteActionItemSchema,
   listMeetingsSchema,
   moveActionItemSchema,
@@ -21,8 +21,8 @@ import {
 import {
   addActionItem,
   archiveMeeting,
-  createIssueFromActionItem,
   createMeeting,
+  createTicketFromActionItem,
   deleteActionItem,
   listMeetings,
   moveActionItem,
@@ -169,12 +169,12 @@ export async function restoreMeetingAction(input: unknown): Promise<ActionResult
   });
 }
 
-/** Convert an action item into an issue in the meeting's project tag, or in the chosen project for an untagged meeting (idempotent). */
-export async function createIssueFromActionItemAction(input: unknown): Promise<ActionResult<MeetingConversionResult>> {
+/** Convert an action item into an ticket in the meeting's project tag, or in the chosen project for an untagged meeting (idempotent). */
+export async function createTicketFromActionItemAction(input: unknown): Promise<ActionResult<MeetingConversionResult>> {
   return runAction(async () => {
-    const data = createIssueFromActionItemSchema.parse(input);
+    const data = createTicketFromActionItemSchema.parse(input);
     const ctx = await requireCtx();
-    const updated = await createIssueFromActionItem(ctx, data.workspaceId, data);
+    const updated = await createTicketFromActionItem(ctx, data.workspaceId, data);
     refreshWorkspacePages();
     return updated;
   });

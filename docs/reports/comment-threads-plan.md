@@ -1,6 +1,6 @@
 # Comment threads: close/reopen, a pinned summary, and activity entries
 
-Plan for keeping discussions from getting lost, in **both** issue comments and wiki page comments.
+Plan for keeping discussions from getting lost, in **both** ticket comments and wiki page comments.
 
 1. **Close a thread** so it leaves the default view, with a quiet "N threads closed" line to bring it back.
 2. **Pin one summary comment per conversation** at the top of the discussion.
@@ -11,11 +11,11 @@ Every close, reopen, pin and unpin records who did it and when.
 
 | Area | Today |
 | --- | --- |
-| Issue comments (`comments`) | One reply level, reactions, mentions, keyset paging of 20 roots, `?comment=` focus. Deleted roots stay as tombstones. No resolve, no pin. |
+| Ticket comments (`comments`) | One reply level, reactions, mentions, keyset paging of 20 roots, `?comment=` focus. Deleted roots stay as tombstones. No resolve, no pin. |
 | Wiki comments (`page_comments`) | `resolved_at` / `resolved_by`, Resolve/Reopen, show-thread toggle. 20 roots per page. Deleted roots are not returned. No pin. |
-| Shapes | `CommentData` (`lib/comments/types.ts`), `CommentNode` (read model), `PageCommentView` (wiki, only `resolved: boolean`), mirrored for issues in `lib/mock/types.ts`. |
-| Activity | `issue_events`, worded in `issue-activity.ts`. The home and project "recent activity" feeds read the same table **without a type filter**. |
-| Permissions | `issue:edit` is allowed to every member except project viewers. Wiki resolve: author, or space admin. |
+| Shapes | `CommentData` (`lib/comments/types.ts`), `CommentNode` (read model), `PageCommentView` (wiki, only `resolved: boolean`), mirrored for tickets in `lib/mock/types.ts`. |
+| Activity | `ticket_events`, worded in `ticket-activity.ts`. The home and project "recent activity" feeds read the same table **without a type filter**. |
+| Permissions | `ticket:edit` is allowed to every member except project viewers. Wiki resolve: author, or space admin. |
 
 ## Behaviour (identical on both surfaces)
 
@@ -31,7 +31,7 @@ Every close, reopen, pin and unpin records who did it and when.
 ### Pin a summary
 
 - Root comments only: **Pin as summary** / **Unpin**. A closed thread must be reopened first.
-- One pin per issue and per page. Pinning another moves it.
+- One pin per ticket and per page. Pinning another moves it.
 - The pinned thread renders once, at the top, with its replies, a "Pinned" label and "Pinned by <name> · <time>".
 - Editing keeps the pin. Deleting the comment clears it.
 
@@ -46,30 +46,30 @@ Every close, reopen, pin and unpin records who did it and when.
 
 **Changes are idempotent.** Update only when the state actually differs (`where resolved_at is null` to close). A repeat click writes no event and does not overwrite who closed it.
 
-**Pinning is serialised.** Lock the issue or page row (`for update`), clear the old pin, set the new one. Without the lock, two simultaneous pins hit the unique index and one user gets an error.
+**Pinning is serialised.** Lock the ticket or page row (`for update`), clear the old pin, set the new one. Without the lock, two simultaneous pins hit the unique index and one user gets an error.
 
-**Writes need a write action.** `issueByKey` currently accepts only `issue:view` and `issue:comment`. Widen it, and assert a write action for every mutation so a read-scoped token cannot close or pin.
+**Writes need a write action.** `ticketByKey` currently accepts only `ticket:view` and `ticket:comment`. Widen it, and assert a write action for every mutation so a read-scoped token cannot close or pin.
 
 ## Permissions
 
-| Action | Issues | Wiki |
+| Action | Tickets | Wiki |
 | --- | --- | --- |
-| Close / reopen own thread | Author with `issue:comment` | Author |
-| Close / reopen others' | `issue:edit` | Space admin (`space:access`) |
-| Pin / unpin | `issue:edit` | Space admin |
+| Close / reopen own thread | Author with `ticket:comment` | Author |
+| Close / reopen others' | `ticket:edit` | Space admin (`space:access`) |
+| Pin / unpin | `ticket:edit` | Space admin |
 | Reopen by replying | Anyone who can reply | Anyone who can reply |
 
-Note: on issues, `issue:edit` means **any project member except viewers**, not only managers. If pinning should be restricted to project leads, that needs a new rule (see decisions).
+Note: on tickets, `ticket:edit` means **any project member except viewers**, not only managers. If pinning should be restricted to project leads, that needs a new rule (see decisions).
 
 ## Data model (migration 0034)
 
 `comments`: `resolved_at`, `resolved_by`, `pinned_at`, `pinned_by` (users, `on delete set null`).
 `page_comments`: `pinned_at`, `pinned_by`.
 
-- Unique `(issue_id)` and `(page_id)` where `pinned_at is not null and deleted_at is null`.
-- Partial index for closed roots: `(issue_id | page_id, created_at desc, id desc)` where `resolved_at is not null and parent_comment_id is null`.
+- Unique `(ticket_id)` and `(page_id)` where `pinned_at is not null and deleted_at is null`.
+- Partial index for closed roots: `(ticket_id | page_id, created_at desc, id desc)` where `resolved_at is not null and parent_comment_id is null`.
 - Check constraints: `pinned_at` and `resolved_at` only where `parent_comment_id is null`.
-- `issue_event_type` gains `comment_resolved`, `comment_reopened`, `comment_pinned`, `comment_unpinned`.
+- `ticket_event_type` gains `comment_resolved`, `comment_reopened`, `comment_pinned`, `comment_unpinned`.
 
 ## Activity
 
@@ -98,7 +98,7 @@ Each phase can be merged and released on its own. Run `pnpm biome ci .`, `pnpm t
 - Reply-reopens in `create()` and `addPageComment`, inside the insert transaction.
 - Read models: open-only default list, `closedCount`, closed-list read, `resolvedAt` / `resolvedBy {id,name}` on all shapes; focus handling for closed threads (the wiki has no server-side focus today, so add it).
 - Schemas and actions (`comments.resolve`).
-- Issue activity wording (en + ja) and the feed filter, so no event ever renders as "updated".
+- Ticket activity wording (en + ja) and the feed filter, so no event ever renders as "updated".
 
 **Done when:** integration tests cover close/reopen, repeat calls, reply rejected, reply-reopens, permission matrix, other workspace, read-scoped token, and a count over more than 20 threads.
 
@@ -129,7 +129,7 @@ Each phase can be merged and released on its own. Run `pnpm biome ci .`, `pnpm t
 
 ### Phase 5: mock, docs, end to end
 
-- `lib/mock/types.ts` and issue fixtures: one closed, one pinned. The mock stays read-only and serves no wiki comments.
+- `lib/mock/types.ts` and ticket fixtures: one closed, one pinned. The mock stays read-only and serves no wiki comments.
 - `docs/user-guide.md`, `docs/ja/user-guide.md` (`pnpm docs:stamp`), `docs/features.md`.
 - One e2e path per surface: pin, close, reply to reopen.
 - Full `pnpm vitest run`, migration and health scripts.
@@ -158,7 +158,7 @@ Copy (`landing.story.discussions`, plus sample comment text under `landing.story
 | Key | English | Japanese |
 | --- | --- | --- |
 | `title` | Find the decision without rereading the thread | スレッドを読み返さずに、決定事項がわかる |
-| `description` | Works on issue comments and wiki pages. | 課題のコメントと Wiki ページで使えます。 |
+| `description` | Works on ticket comments and wiki pages. | チケットのコメントと Wiki ページで使えます。 |
 | `before` | Without it: you scroll through every reply to find what was agreed. | これがないと：合意した内容を探して、返信をすべて読むことになります。 |
 | `cards.one.title` | Pin the summary | まとめを固定する |
 | `cards.two.title` | Close finished threads | 終わったスレッドを閉じる |
@@ -178,9 +178,9 @@ Rules, the same as the other scenes:
 | Question | Proposed |
 | --- | --- |
 | Does a reply reopen a closed thread? | Yes |
-| Who can pin on issues? | Anyone with `issue:edit` (all non-viewer members) |
+| Who can pin on tickets? | Anyone with `ticket:edit` (all non-viewer members) |
 | Can a closed thread be pinned? | No, reopen first |
-| Show these events in home and project feeds? | No, issue activity only |
+| Show these events in home and project feeds? | No, ticket activity only |
 | Collapsed display | One "N threads closed" line per discussion |
 
 ## Out of scope

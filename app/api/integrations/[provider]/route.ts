@@ -68,7 +68,7 @@ async function processDelivery(provider: IntegrationProvider, endpoint: Endpoint
     else skipped += 1;
   }
   if (skipped > 0) {
-    logger.info({ workspaceId: endpoint.workspaceId, provider, skipped }, "dev-link issue keys did not resolve in this workspace");
+    logger.info({ workspaceId: endpoint.workspaceId, provider, skipped }, "dev-link ticket keys did not resolve in this workspace");
   }
   // G6: fire PR automation triggers off the normalized stream; delivery
   // success never depends on rule outcomes.
@@ -80,7 +80,7 @@ async function processDelivery(provider: IntegrationProvider, endpoint: Endpoint
  * Inbound integrations receiver (G2): the workspace is proven by the
  * signature, not the URL — verification tries each enabled endpoint secret
  * of the provider against the raw body. Verified deliveries dedupe on the
- * provider delivery id, normalize, and upsert dev links (G1); unknown issue
+ * provider delivery id, normalize, and upsert dev links (G1); unknown ticket
  * keys are counted, never fatal (providers retry on non-2xx).
  *
  * A receipt is only kept for deliveries that were actually handled: a

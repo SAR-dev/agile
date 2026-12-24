@@ -1,10 +1,10 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "playwright/test";
-import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
+import { createTicketWithKeyboard, gotoReady, signIn } from "./helpers";
 
 /**
- * One spec per surface for the shared editor features: issue description,
+ * One spec per surface for the shared editor features: ticket description,
  * comment thread, and the page editor's capability presets. Needs the dev
  * stack and the seeded demo workspace (DEMO-2 is "Set up the demo workspace").
  */
@@ -16,16 +16,16 @@ test.beforeEach(async ({ context, baseURL }) => {
 const DESCRIPTION_EDITOR = '[data-slot="editor-shell"] .ProseMirror';
 
 /** Type `#DEMO-2` in the focused editor and pick the first suggestion. */
-async function pickIssueWithHash(page: Page) {
+async function pickTicketWithHash(page: Page) {
   await page.keyboard.type("#DEMO-2");
   const suggestions = page.getByRole("listbox").getByRole("option").first();
   await expect(suggestions).toBeVisible({ timeout: 10_000 });
   await suggestions.click();
 }
 
-test("issue description: table, panel and issue chip survive save and reload", async ({ page }) => {
-  const key = await createIssueWithKeyboard(page, `Editor parity ${Date.now()}`);
-  await gotoReady(page, `/w/demo/issues/${key}`);
+test("ticket description: table, panel and ticket chip survive save and reload", async ({ page }) => {
+  const key = await createTicketWithKeyboard(page, `Editor parity ${Date.now()}`);
+  await gotoReady(page, `/w/demo/tickets/${key}`);
 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = page.locator(DESCRIPTION_EDITOR);
@@ -54,9 +54,9 @@ test("issue description: table, panel and issue chip survive save and reload", a
   await expect(page.getByRole("option", { name: "Panel" })).toHaveCount(0);
   await page.keyboard.press("Enter");
 
-  // `#` shortcut inserts an issue chip.
-  await pickIssueWithHash(page);
-  await expect(editor.locator("[data-issue]")).toContainText("DEMO-2");
+  // `#` shortcut inserts an ticket chip.
+  await pickTicketWithHash(page);
+  await expect(editor.locator("[data-ticket]")).toContainText("DEMO-2");
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Description saved")).toBeVisible();
@@ -66,19 +66,19 @@ test("issue description: table, panel and issue chip survive save and reload", a
   const reloaded = page.locator(DESCRIPTION_EDITOR);
   await expect(reloaded.locator('[data-panel="info"]')).toContainText("Careful text");
   await expect(reloaded.locator("table")).toBeVisible();
-  await expect(reloaded.locator("[data-issue]")).toContainText("DEMO-2");
+  await expect(reloaded.locator("[data-ticket]")).toContainText("DEMO-2");
   await expect(reloaded).toContainText("src/foo");
 });
 
 test("comment: a # chip and an emoji post, show in the thread and a reply, and survive an edit", async ({ page }) => {
-  const key = await createIssueWithKeyboard(page, `Comment chip ${Date.now()}`);
-  await gotoReady(page, `/w/demo/issues/${key}`);
+  const key = await createTicketWithKeyboard(page, `Comment chip ${Date.now()}`);
+  await gotoReady(page, `/w/demo/tickets/${key}`);
 
   const stamp = Date.now();
   const composer = page.getByRole("textbox", { name: "Write a comment" }).first();
   await composer.click();
   await page.keyboard.type(`see ${stamp} `);
-  await pickIssueWithHash(page);
+  await pickTicketWithHash(page);
   await page.keyboard.type(" thanks :smile");
   const emoji = page.getByRole("option", { name: /:smile/ }).first();
   await expect(emoji).toBeVisible();
@@ -87,7 +87,7 @@ test("comment: a # chip and an emoji post, show in the thread and a reply, and s
 
   // The chip stays visible after posting; it used to vanish from the thread.
   const thread = page.locator("main");
-  const posted = thread.locator("[data-issue]").filter({ hasText: "DEMO-2" });
+  const posted = thread.locator("[data-ticket]").filter({ hasText: "DEMO-2" });
   await expect(posted.first()).toBeVisible();
   await expect(thread.getByText(`see ${stamp}`)).toBeVisible();
   await expect(thread.getByText("😄").first()).toBeVisible();
@@ -97,10 +97,10 @@ test("comment: a # chip and an emoji post, show in the thread and a reply, and s
   const reply = page.getByRole("textbox", { name: "Write a comment" }).last();
   await reply.click();
   await page.keyboard.type(`reply ${stamp} `);
-  await pickIssueWithHash(page);
+  await pickTicketWithHash(page);
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(thread.getByText(`reply ${stamp}`)).toBeVisible();
-  await expect(thread.locator("[data-issue]").filter({ hasText: "DEMO-2" })).toHaveCount(2);
+  await expect(thread.locator("[data-ticket]").filter({ hasText: "DEMO-2" })).toHaveCount(2);
 
   // After editing the comment the chip is still there. Edit moved into the row's
   // More actions menu (portaled to the body); scope to this comment's own row,
@@ -116,51 +116,51 @@ test("comment: a # chip and an emoji post, show in the thread and a reply, and s
   await rootRow.getByRole("button", { name: "Save", exact: true }).click();
   // The row also carries the "(edited)" marker, so assert on the comment body.
   await expect(rootRow.locator("p", { hasText: `see ${stamp}` })).toContainText("edited");
-  await expect(thread.locator("[data-issue]").filter({ hasText: "DEMO-2" }).first()).toBeVisible();
+  await expect(thread.locator("[data-ticket]").filter({ hasText: "DEMO-2" }).first()).toBeVisible();
 
   // Reload: the stored comment still renders the chip.
   await page.reload();
-  await expect(page.locator("main [data-issue]").filter({ hasText: "DEMO-2" }).first()).toBeVisible();
+  await expect(page.locator("main [data-ticket]").filter({ hasText: "DEMO-2" }).first()).toBeVisible();
 });
 
-test("comment: a comment that is only an issue chip posts", async ({ page }) => {
-  const key = await createIssueWithKeyboard(page, `Chip only ${Date.now()}`);
-  await gotoReady(page, `/w/demo/issues/${key}`);
+test("comment: a comment that is only an ticket chip posts", async ({ page }) => {
+  const key = await createTicketWithKeyboard(page, `Chip only ${Date.now()}`);
+  await gotoReady(page, `/w/demo/tickets/${key}`);
 
   const composer = page.getByRole("textbox", { name: "Write a comment" }).first();
   await composer.click();
-  await pickIssueWithHash(page);
+  await pickTicketWithHash(page);
   await page.getByRole("button", { name: "Comment", exact: true }).click();
 
   await expect(page.getByText(/comment is empty/i)).toHaveCount(0);
-  await expect(page.locator("main [data-issue]").filter({ hasText: "DEMO-2" }).first()).toBeVisible();
+  await expect(page.locator("main [data-ticket]").filter({ hasText: "DEMO-2" }).first()).toBeVisible();
 });
 
-test("create-issue dialog: a typed description survives onto the created issue", async ({ page }) => {
+test("create-ticket dialog: a typed description survives onto the created ticket", async ({ page }) => {
   await gotoReady(page, "/w/demo/p/DEMO/board");
   await page.keyboard.press("c");
-  const dialog = page.getByRole("dialog", { name: /New issue in/ });
+  const dialog = page.getByRole("dialog", { name: /New ticket in/ });
   await dialog.waitFor({ state: "visible" });
   const stamp = Date.now();
   await dialog.getByLabel("Summary").fill(`Dialog editor ${stamp}`);
 
   // The create modal dropped its rich editor (cfa36e9): the description is plain
-  // text here; slash commands and # chips live on the issue page's editor.
+  // text here; slash commands and # chips live on the ticket page's editor.
   const description = `Dialog description ${stamp}`;
   await dialog.getByLabel("Description").fill(description);
 
-  await dialog.getByRole("button", { name: "Create issue" }).click();
+  await dialog.getByRole("button", { name: "Create ticket" }).click();
   await expect(dialog).toBeHidden();
   const toast = page.getByText(/DEMO-\d+ created/);
   await expect(toast).toBeVisible();
   const key = /DEMO-\d+/.exec((await toast.textContent()) ?? "")?.[0];
   expect(key).toBeTruthy();
 
-  await gotoReady(page, `/w/demo/issues/${key}`);
+  await gotoReady(page, `/w/demo/tickets/${key}`);
   await expect(page.locator(DESCRIPTION_EDITOR)).toContainText(description);
 });
 
-test("template editor: hides upload and issue inserts, embeds a pasted URL, saves table and panel", async ({ page }) => {
+test("template editor: hides upload and ticket inserts, embeds a pasted URL, saves table and panel", async ({ page }) => {
   const name = `Template ${Date.now()}`;
   await gotoReady(page, "/w/demo/wiki/DOCS/settings");
   // The name field lives in the create form, which the section header opens.
@@ -172,8 +172,8 @@ test("template editor: hides upload and issue inserts, embeds a pasted URL, save
 
   const editor = page.locator('[data-slot="page-editor"] .ProseMirror');
   const toolbar = page.locator('[data-slot="wiki-toolbar"]');
-  // No attachment parent and no issue picker: those controls are not offered.
-  for (const label of ["Insert image", "Diagram", "Sketch", "Insert video", "Insert audio", "Issue"]) {
+  // No attachment parent and no ticket picker: those controls are not offered.
+  for (const label of ["Insert image", "Diagram", "Sketch", "Insert video", "Insert audio", "Ticket"]) {
     await expect(toolbar.getByRole("button", { name: label, exact: true })).toHaveCount(0);
   }
 
@@ -182,7 +182,7 @@ test("template editor: hides upload and issue inserts, embeds a pasted URL, save
   await page.keyboard.type("/");
   await expect(page.getByRole("option", { name: "Table", exact: true })).toBeVisible();
   await expect(page.getByRole("option", { name: "Panel" })).toBeVisible();
-  for (const label of ["Video", "Audio", "Issue", "Diagram", "Sketch"]) {
+  for (const label of ["Video", "Audio", "Ticket", "Diagram", "Sketch"]) {
     await expect(page.getByRole("option", { name: label, exact: true })).toHaveCount(0);
   }
   await page.keyboard.press("Escape");
@@ -237,9 +237,9 @@ test("template editor: hides upload and issue inserts, embeds a pasted URL, save
   await expect(reloaded.locator("[data-link-embed]")).toBeVisible();
 });
 
-test("issue description: a video inserts from the toolbar and survives save and reload", async ({ page }) => {
-  const key = await createIssueWithKeyboard(page, `Video description ${Date.now()}`);
-  await gotoReady(page, `/w/demo/issues/${key}`);
+test("ticket description: a video inserts from the toolbar and survives save and reload", async ({ page }) => {
+  const key = await createTicketWithKeyboard(page, `Video description ${Date.now()}`);
+  await gotoReady(page, `/w/demo/tickets/${key}`);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = page.locator(DESCRIPTION_EDITOR);
   await editor.click();

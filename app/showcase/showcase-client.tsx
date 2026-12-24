@@ -28,13 +28,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { FilterField, FilterSheet } from "@/components/ui/filter-sheet";
 import { Input } from "@/components/ui/input";
-import { IssueKey } from "@/components/ui/issue-meta";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TicketKey } from "@/components/ui/ticket-meta";
 import { Section } from "./section";
 import { ShowcaseLayout } from "./section-nav";
 import {
@@ -42,8 +42,8 @@ import {
   CompositeVariants,
   FeedbackVariants,
   FieldVariants,
-  IssueCardVariants,
   StatusVariants,
+  TicketCardVariants,
   VariantIndex,
 } from "./variant-demos";
 
@@ -54,7 +54,7 @@ const AuthShowcase = dynamic(() => import("./auth-demos").then((m) => m.AuthShow
 const BoardShowcase = dynamic(() => import("./board-demos"), { ssr: false, loading: demoLoading });
 const GanttShowcase = dynamic(() => import("./gantt-demos").then((m) => m.GanttShowcase), { ssr: false, loading: demoLoading });
 const GenericShowcase = dynamic(() => import("./generic-demos"), { ssr: false, loading: demoLoading });
-const IssuesShowcase = dynamic(() => import("./issues-demos"), { ssr: false, loading: demoLoading });
+const TicketsShowcase = dynamic(() => import("./tickets-demos"), { ssr: false, loading: demoLoading });
 const NotificationsHomeShowcase = dynamic(() => import("./notifications-home-demos"), { ssr: false, loading: demoLoading });
 const SettingsShowcase = dynamic(() => import("./settings-demos"), { ssr: false, loading: demoLoading });
 const SystemShowcase = dynamic(() => import("./system-demos"), { ssr: false, loading: demoLoading });
@@ -66,7 +66,7 @@ const WikiShowcase = dynamic(() => import("./wiki-demos"), { ssr: false, loading
 export function Showcase({ signedIn }: { signedIn: boolean }) {
   const t = useTranslations("showcase");
   const tg = useTranslations("showcase.generic");
-  const ti = useTranslations("issues");
+  const ti = useTranslations("tickets");
   return (
     <>
       <SiteNavbar languageSwitcher={!signedIn} themeSwitcher />
@@ -80,7 +80,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
         <StatusVariants />
         <FeedbackVariants />
         <CompositeVariants />
-        <IssueCardVariants />
+        <TicketCardVariants />
 
         <Section title={t("table")} group="foundations">
           <Table containerClassName="rounded-lg border border-border bg-card px-1">
@@ -95,7 +95,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
             <TableBody>
               <TableRow>
                 <TableCell>
-                  <IssueKey projectKey="ENG" number={41} />
+                  <TicketKey projectKey="ENG" number={41} />
                 </TableCell>
                 <TableCell className="min-w-32 whitespace-normal">{t("sampleRateLimit")}</TableCell>
                 <TableCell>
@@ -107,7 +107,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
               </TableRow>
               <TableRow>
                 <TableCell>
-                  <IssueKey projectKey="ENG" number={38} />
+                  <TicketKey projectKey="ENG" number={38} />
                 </TableCell>
                 <TableCell className="min-w-32 whitespace-normal">{t("sampleSixBox")}</TableCell>
                 <TableCell>
@@ -170,7 +170,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
             </FilterSheet>
             <Sheet>
               <SheetTrigger asChild>
-                <Button variant="secondary">{t("issuePanelSheet")}</Button>
+                <Button variant="secondary">{t("ticketPanelSheet")}</Button>
               </SheetTrigger>
               <SheetContent>
                 <SheetHeader>
@@ -214,7 +214,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
             <Button variant="ghost">{t("tooltip")}</Button>
             <Button
               variant="secondary"
-              onClick={() => toast.success(t("issueCreated"), { action: { label: t("undo"), onClick: () => undefined } })}
+              onClick={() => toast.success(t("ticketCreated"), { action: { label: t("undo"), onClick: () => undefined } })}
             >
               {t("toast")}
             </Button>
@@ -222,7 +222,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
         </Section>
 
         <GenericShowcase />
-        <IssuesShowcase />
+        <TicketsShowcase />
         <BoardShowcase />
         <GanttShowcase />
         <Suspense fallback={<p className="text-sm text-muted-foreground">{t("loadingWikiDemos")}</p>}>

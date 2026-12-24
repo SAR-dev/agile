@@ -35,7 +35,7 @@ No reverse proxy ships with the Compose stack. Every published port binds to loo
 
 Data is stored in named Docker volumes (`pg_data`, `rustfs_data`, `clamav_data`), so it survives `docker compose down`.
 
-### Three rules that prevent most setup issues
+### Three rules that prevent most setup tickets
 
 1. **Run commands from the deployment folder** (the folder that contains `docker/`).
 2. **Always pass `--env-file`** matching the stack (`.env`, `.env.docker-local`, or `.env.production`). The compose file allows a missing env file, so a missing file can silently fall back to bad defaults (like `localhost` inside a container).
@@ -83,7 +83,7 @@ node --env-file=.env migrate.js
 pnpm seed
 ```
 
-`pnpm seed` creates demo users/workspaces/projects/issues/wiki content, including:
+`pnpm seed` creates demo users/workspaces/projects/tickets/wiki content, including:
 - `owner@example.test` (workspace owner)
 - `member@example.test` (member)
 - `viewer@example.test` (member)
@@ -245,7 +245,7 @@ curl -fsS http://127.0.0.1:4000/api/health
 curl -fsS https://<domain>/api/health
 ```
 
-Then open `https://<domain>`, sign in, and do a quick smoke test (create an issue, attach a file, insert a diagram).
+Then open `https://<domain>`, sign in, and do a quick smoke test (create an ticket, attach a file, insert a diagram).
 
 ---
 
@@ -254,7 +254,7 @@ Then open `https://<domain>`, sign in, and do a quick smoke test (create an issu
 1. Open your public URL and sign in with the owner email from B6 (this confirms SMTP is working).
 2. Complete 2FA setup if you enabled it.
 3. Create your first real project; invite teammates from **Settings → Members**.
-4. Smoke test key flows: issue creation, comments, attachment upload/download, wiki publish, diagram editing.
+4. Smoke test key flows: ticket creation, comments, attachment upload/download, wiki publish, diagram editing.
 5. (Recommended) Back up `.env.production`, `secrets/pg_password`, and run your first DB/object-storage backups.
 6. (Optional) Configure branding and AI settings.
 

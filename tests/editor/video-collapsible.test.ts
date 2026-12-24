@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { contentExtensions } from "@/components/wiki/editor/content-extensions";
 import { isInlineSafe } from "@/lib/attachments/filename";
 import { checkContentJson, MAX_COLLAPSIBLE_TITLE } from "@/lib/editor/validate-content";
-import { isEmptyDescription } from "@/lib/issues/description";
+import { isEmptyDescription } from "@/lib/tickets/description";
 import { jsonToPlainText } from "@/lib/wiki/content-text";
 import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
 

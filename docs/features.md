@@ -16,21 +16,21 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 - **Access requests** for restricted projects.
 - **Project components and releases** for organizing and planning work.
 
-## Issues and planning
+## Tickets and planning
 
-- **Issues** (tasks, bugs, stories, epics, subtasks) with assignees, watchers, priorities, labels, estimates, due dates, components, and releases.
-- **Rich issue pages** with folded sections, inline editing, comments, attachments, links, and activity.
-- **Custom statuses and issue types** (workspace-managed).
+- **Tickets** (tasks, bugs, stories, epics, subtasks) with assignees, watchers, priorities, labels, estimates, due dates, components, and releases.
+- **Rich ticket pages** with folded sections, inline editing, comments, attachments, links, and activity.
+- **Custom statuses and ticket types** (workspace-managed).
 - **Custom fields** per project (text, number, select, user, date, checkbox).
 - **Comments and reactions** with threaded replies, mentions, and rich text.
-- **Tidy discussions**: close and reopen finished threads, and pin one thread per issue as the summary.
+- **Tidy discussions**: close and reopen finished threads, and pin one thread per ticket as the summary.
 - **Checklists** and **worklogs**.
-- **Attachments** on issues, comments, pages, and meetings (permission-checked, S3-compatible storage).
-- **Issue links** (blocks/relates/duplicates) and dev links (PRs/branches from supported Git providers).
-- **Diagrams** in wiki/issues (draw.io embed when configured), plus Mermaid/PlantUML support in editor content.
-- **Rich editor** shared across wiki/issues/comments (with feature-appropriate tools per surface), including mentions, issue chips, media, code blocks, and more.
+- **Attachments** on tickets, comments, pages, and meetings (permission-checked, S3-compatible storage).
+- **Ticket links** (blocks/relates/duplicates) and dev links (PRs/branches from supported Git providers).
+- **Diagrams** in wiki/tickets (draw.io embed when configured), plus Mermaid/PlantUML support in editor content.
+- **Rich editor** shared across wiki/tickets/comments (with feature-appropriate tools per surface), including mentions, ticket chips, media, code blocks, and more.
 - **Workflow rules** and blocking enforcement (including transition rules and required fields).
-- **Issue templates** and **CSV export**.
+- **Ticket templates** and **CSV export**.
 - **Soft delete** for recoverable content.
 
 ## Boards, backlog, sprints, and delivery views
@@ -39,12 +39,12 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 - **Backlog** with ranked ordering and sprint planning.
 - **Sprints**: create, start, complete, rollover unfinished work, and keep history.
 - **Sprint reports** with burndown, scope changes, and CSV export.
-- **Epics view** for progress across child issues.
-- **Roadmap** timeline (epics/issues/subtasks, dependencies, drag/resize scheduling).
-- **Calendar** for dated issues.
-- **Meetings** (workspace-level, optional project tag) with agenda pages, attendees, outcomes, action items, calendar views, and issue conversion.
-- **Baselines** (snapshots and diffs of filtered issue sets).
-- **Triage queue** for integration/API-created issues.
+- **Epics view** for progress across child tickets.
+- **Roadmap** timeline (epics/tickets/subtasks, dependencies, drag/resize scheduling).
+- **Calendar** for dated tickets.
+- **Meetings** (workspace-level, optional project tag) with agenda pages, attendees, outcomes, action items, calendar views, and ticket conversion.
+- **Baselines** (snapshots and diffs of filtered ticket sets).
+- **Triage queue** for integration/API-created tickets.
 - **Reports** for flow/team/plan metrics (aging, cycle/lead time, throughput, workload, sprint commitment, estimate vs logged time, etc.).
 
 ## Wiki
@@ -54,8 +54,8 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 - **Drafts and publish flow** (including conflict-aware merge behavior).
 - **Version history** with restore.
 - **Templates** (built-in and custom per space).
-- **Page links, backlinks, issue refs, labels, comments, reactions, attachments**.
-- **Closed and pinned comment threads** on pages, the same as on issues.
+- **Page links, backlinks, ticket refs, labels, comments, reactions, attachments**.
+- **Closed and pinned comment threads** on pages, the same as on tickets.
 - **Page-level permissions** (optional) on top of space access.
 - **Print view** and page view counters.
 - **Verification/review tools** (page owners, review due dates, stale-content views).
@@ -88,7 +88,7 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 
 - **Per-workspace AI configuration** for OpenAI-compatible endpoints.
 - **Encrypted API key storage**.
-- **AI drafting helpers** for issue descriptions (and related AI-assisted flows) with user review before saving.
+- **AI drafting helpers** for ticket descriptions (and related AI-assisted flows) with user review before saving.
 - No built-in AI provider key is shipped by the app.
 
 ## Identity, accounts, and security

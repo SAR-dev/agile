@@ -40,7 +40,7 @@ export async function addActionItem(
 
 /**
  * Edit an action item's label. Only items that are still open can change: once
- * converted, the label is the issue's title at the time and the issue is the
+ * converted, the label is the ticket's title at the time and the ticket is the
  * record, so editing the item would silently diverge from it. The row is locked
  * so an edit cannot race a conversion.
  */
@@ -68,7 +68,7 @@ export async function updateActionItem(
   return getMeeting(ctx, workspaceId, meeting.id);
 }
 
-/** Remove an open action item (converted items are kept: they are the link to their issue). */
+/** Remove an open action item (converted items are kept: they are the link to their ticket). */
 export async function deleteActionItem(
   ctx: Ctx,
   workspaceId: string,
@@ -94,7 +94,7 @@ async function lockOpenActionItem(tx: Tx, meetingId: string, actionItemId: strin
     .limit(1)
     .for("update");
   if (!item) throw new NotFoundError({ key: "meetings.actionItemNotFound" });
-  if (item.issueId) {
+  if (item.ticketId) {
     throw new ValidationError({ key: "meetings.actionItemConverted" }, { actionItem: "converted" });
   }
   return item;

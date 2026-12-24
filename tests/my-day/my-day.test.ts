@@ -21,8 +21,8 @@ import { MAX_SESSION_SECONDS } from "@/lib/my-day/shared";
 import type { Ctx } from "@/lib/permissions/can";
 import { now, setNow } from "@/lib/time";
 import { createSpace } from "@/lib/wiki/spaces";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -68,30 +68,30 @@ afterEach(() => setNow(null));
 describe("plan items", () => {
   it("adds a source, lists it with its title, and adding it again returns the same item", async () => {
     const s = await setup();
-    const issue = await createIssue({ projectId: s.project.id, title: "Fix the login loop" });
-    const first = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issue.id });
-    const again = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issue.id });
+    const ticket = await createTicket({ projectId: s.project.id, title: "Fix the login loop" });
+    const first = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
+    const again = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
     expect(again.id).toBe(first.id);
     expect(first.source?.target).toContain("Fix the login loop");
 
     const day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
     expect(day.items.map((item) => item.id)).toEqual([first.id]);
-    expect(day.items[0]?.source?.href).toMatch(/\/issues\/ENG-\d+$/);
+    expect(day.items[0]?.source?.href).toMatch(/\/tickets\/ENG-\d+$/);
   });
 
   it("refuses a source that does not exist or cannot be read", async () => {
     const s = await setup();
     await expect(
-      addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: "00000000-0000-4000-8000-000000000000" }),
+      addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: "00000000-0000-4000-8000-000000000000" }),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("orders by rank, moves items, edits notes/status, and removes", async () => {
     const s = await setup();
-    const issueA = await createIssue({ projectId: s.project.id, title: "A" });
-    const issueB = await createIssue({ projectId: s.project.id, title: "B" });
-    const a = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issueA.id });
-    const b = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issueB.id });
+    const ticketA = await createTicket({ projectId: s.project.id, title: "A" });
+    const ticketB = await createTicket({ projectId: s.project.id, title: "B" });
+    const a = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticketA.id });
+    const b = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticketB.id });
 
     let day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
     expect(day.items.map((item) => item.id)).toEqual([a.id, b.id]);
@@ -111,8 +111,8 @@ describe("plan items", () => {
 
   it("hides an item from others but never from its owner", async () => {
     const s = await setup();
-    const issue = await createIssue({ projectId: s.project.id, title: "Private work" });
-    const item = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issue.id });
+    const ticket = await createTicket({ projectId: s.project.id, title: "Private work" });
+    const item = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
     await setItemHidden(s.ownerCtx, s.workspace.id, item.id, true);
 
     const own = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
@@ -134,13 +134,13 @@ describe("sessions", () => {
     const s = await setup();
     const a = await addItem(s.ownerCtx, s.workspace.id, {
       day: DAY,
-      sourceType: "issue",
-      sourceId: (await createIssue({ projectId: s.project.id })).id,
+      sourceType: "ticket",
+      sourceId: (await createTicket({ projectId: s.project.id })).id,
     });
     const b = await addItem(s.ownerCtx, s.workspace.id, {
       day: DAY,
-      sourceType: "issue",
-      sourceId: (await createIssue({ projectId: s.project.id })).id,
+      sourceType: "ticket",
+      sourceId: (await createTicket({ projectId: s.project.id })).id,
     });
 
     setNow(new Date("2026-12-22T09:00:00Z"));
@@ -166,8 +166,8 @@ describe("sessions", () => {
     const s = await setup();
     const item = await addItem(s.ownerCtx, s.workspace.id, {
       day: DAY,
-      sourceType: "issue",
-      sourceId: (await createIssue({ projectId: s.project.id })).id,
+      sourceType: "ticket",
+      sourceId: (await createTicket({ projectId: s.project.id })).id,
     });
     setNow(new Date("2026-12-22T06:00:00Z"));
     const session = await startSession(s.ownerCtx, s.workspace.id, item.id);
@@ -187,8 +187,8 @@ describe("sessions", () => {
     const s = await setup();
     const item = await addItem(s.ownerCtx, s.workspace.id, {
       day: DAY,
-      sourceType: "issue",
-      sourceId: (await createIssue({ projectId: s.project.id })).id,
+      sourceType: "ticket",
+      sourceId: (await createTicket({ projectId: s.project.id })).id,
     });
     const session = await startSession(s.ownerCtx, s.workspace.id, item.id);
     await editSession(s.ownerCtx, s.workspace.id, session.id, {
@@ -207,8 +207,8 @@ describe("sessions", () => {
     const s = await setup();
     const item = await addItem(s.ownerCtx, s.workspace.id, {
       day: DAY,
-      sourceType: "issue",
-      sourceId: (await createIssue({ projectId: s.project.id })).id,
+      sourceType: "ticket",
+      sourceId: (await createTicket({ projectId: s.project.id })).id,
     });
     const session = await startSession(s.ownerCtx, s.workspace.id, item.id);
     await deleteSession(s.ownerCtx, s.workspace.id, session.id);
@@ -218,9 +218,9 @@ describe("sessions", () => {
 
   it("starts from a source, creating the day's item when there is none", async () => {
     const s = await setup();
-    const issue = await createIssue({ projectId: s.project.id });
-    const started = await startForSource(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issue.id });
-    const again = await startForSource(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issue.id });
+    const ticket = await createTicket({ projectId: s.project.id });
+    const started = await startForSource(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
+    const again = await startForSource(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
     expect(again.itemId).toBe(started.itemId);
     expect(again.session.id).toBe(started.session.id);
     const rows = await db.select().from(workPlanItems).where(eq(workPlanItems.id, started.itemId));
@@ -231,16 +231,16 @@ describe("sessions", () => {
 describe("reports", () => {
   it("reports the day with carryover from yesterday", async () => {
     const s = await setup();
-    const issue = await createIssue({ projectId: s.project.id, title: "Carried" });
-    await addItem(s.ownerCtx, s.workspace.id, { day: "2026-12-21", sourceType: "issue", sourceId: issue.id });
+    const ticket = await createTicket({ projectId: s.project.id, title: "Carried" });
+    await addItem(s.ownerCtx, s.workspace.id, { day: "2026-12-21", sourceType: "ticket", sourceId: ticket.id });
     const report = await dailyReport(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
-    expect(report.carryover.map((entry) => entry.sourceId)).toEqual([issue.id]);
+    expect(report.carryover.map((entry) => entry.sourceId)).toEqual([ticket.id]);
   });
 
   it("sums a range per person and item, and hides hidden items from others", async () => {
     const s = await setup();
-    const issue = await createIssue({ projectId: s.project.id });
-    const item = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issue.id });
+    const ticket = await createTicket({ projectId: s.project.id });
+    const item = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
     const session = await startSession(s.ownerCtx, s.workspace.id, item.id);
     await editSession(s.ownerCtx, s.workspace.id, session.id, {
       startedAt: new Date("2026-12-21T22:00:00Z"),
@@ -290,8 +290,8 @@ describe("database rules", () => {
     const s = await setup();
     const item = await addItem(s.ownerCtx, s.workspace.id, {
       day: DAY,
-      sourceType: "issue",
-      sourceId: (await createIssue({ projectId: s.project.id })).id,
+      sourceType: "ticket",
+      sourceId: (await createTicket({ projectId: s.project.id })).id,
     });
     const row = { workspaceId: s.workspace.id, userId: s.owner.id, planItemId: item.id, startedAt: now() };
     await db.insert(workSessions).values(row);
@@ -300,12 +300,12 @@ describe("database rules", () => {
 
   it("allows one plan item per person, day and source", async () => {
     const s = await setup();
-    const issue = await createIssue({ projectId: s.project.id });
-    await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "issue", sourceId: issue.id });
+    const ticket = await createTicket({ projectId: s.project.id });
+    await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
     await expect(
       db
         .insert(workPlanItems)
-        .values({ workspaceId: s.workspace.id, userId: s.owner.id, day: DAY, sourceType: "issue", sourceId: issue.id, rank: "a0" }),
+        .values({ workspaceId: s.workspace.id, userId: s.owner.id, day: DAY, sourceType: "ticket", sourceId: ticket.id, rank: "a0" }),
     ).rejects.toThrow();
   });
 });

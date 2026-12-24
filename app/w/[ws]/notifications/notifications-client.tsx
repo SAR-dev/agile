@@ -30,9 +30,9 @@ type Item = {
   actor: { id: string; name: string; src?: string | null };
   type: string;
   kind: string;
-  issueKey: string;
+  ticketKey: string;
   parsed: { projectKey: string; number: number } | null;
-  issueTitle: string;
+  ticketTitle: string;
   pageTitle: string;
   excerpt: string;
   time: string;
@@ -150,7 +150,7 @@ function PageRow({
   const te = useTranslations("enums");
   const verb = VERB_KEYS[item.type];
   const action = verb ? te(verb) : t("unknownVerb");
-  const label = item.pageTitle || item.issueTitle || t("fallback");
+  const label = item.pageTitle || item.ticketTitle || t("fallback");
   return (
     <div
       className={cn(
@@ -190,7 +190,7 @@ function PageRow({
   );
 }
 
-function IssueRow({
+function TicketRow({
   item,
   unread,
   archived,
@@ -228,7 +228,7 @@ function IssueRow({
         action={verb ? te(verb) : t("unknownVerb")}
         projectKey={item.parsed.projectKey}
         number={item.parsed.number}
-        issueTitle={item.issueTitle}
+        ticketTitle={item.ticketTitle}
         excerpt={item.excerpt}
         time={item.time}
         unread={unread}
@@ -238,7 +238,7 @@ function IssueRow({
       ) : null}
       <Link
         href={item.targetHref}
-        aria-label={t("openAria", { label: item.issueKey })}
+        aria-label={t("openAria", { label: item.ticketKey })}
         onClick={() => (unread ? onMarkRead(item.id) : undefined)}
         className="absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:ring-ring/40"
       />
@@ -418,7 +418,7 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
       <div key={group.date}>
         <DayGroupHeader label={group.label} count={group.rows.length} />
         {group.rows.map((item) => (
-          <IssueRow
+          <TicketRow
             key={item.id}
             item={item}
             unread={!readIds.has(item.id)}

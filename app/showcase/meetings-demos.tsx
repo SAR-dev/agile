@@ -13,7 +13,7 @@ import { formatDate, todayISO } from "@/lib/format/date";
 import { groupMeetingsByDay } from "@/lib/meetings/group";
 import { MEETING_KINDS, type MeetingKind } from "@/lib/meetings/types";
 import { cn } from "@/lib/utils";
-import { DEMO_PEOPLE } from "./demo-issue-data";
+import { DEMO_PEOPLE } from "./demo-ticket-data";
 import { type DemoMeeting, demoMeetings } from "./meetings-demo-data";
 import { MeetingAttachmentsDemo, MeetingDetail } from "./meetings-demos-extra";
 import { Section } from "./section";

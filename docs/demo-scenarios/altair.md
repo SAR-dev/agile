@@ -1,6 +1,6 @@
 # ALT — Altair / AltairPOS (sales visibility for salon chains)
 
-**Project**: key `ALT`, name `Altair / AltairPOS`. 10 issues, `ALT-1…10`.
+**Project**: key `ALT`, name `Altair / AltairPOS`. 10 tickets, `ALT-1…10`.
 
 ## The story
 
@@ -24,7 +24,7 @@ the sales feed; entity-transition carry-over and the notation settings queue nex
   - `Access control` — active, −4…+10 → ALT-3, ALT-4, ALT-5, ALT-7
   - `Transition and settings` — planned, +10…+24 → ALT-8, ALT-9
 
-## Issues
+## Tickets
 
 ### Epics
 
@@ -87,7 +87,7 @@ the sales feed; entity-transition carry-over and the notation settings queue nex
 - Checklist: ALT-2 (Join on 法人親コード ✓, Per-salon breakdown ✓, Drill down to order ✗).
 - Worklogs: ALT-3 Kenji 120 min −1d "Fixing the breakdown scoping"; ALT-4 Yui 200 min −2d "Sync batch hardening";
   ALT-7 Kenji 90 min −4d "Mapping login carry-over".
-- Issue links: `ALT-7 relates LK-14`; `ALT-5 relates FOM-7` — canonical id order at insert.
+- Ticket links: `ALT-7 relates LK-14`; `ALT-5 relates FOM-7` — canonical id order at insert.
 - Watchers: ALT-3 → Yui (manual) + Haruto (mentioned).
 - Activity events (this run): ALT-3 status todo→in_progress (Kenji, −5d); ALT-5 priority → high (Yui, −4d);
   ALT-7 assignee → Kenji (−4d).

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { db, pool } from "@/db/index";
 import { comments } from "@/db/schema/comments";
-import { issues } from "@/db/schema/issues";
+import { tickets } from "@/db/schema/tickets";
 import { pageComments, pageTemplates, pageVersions } from "@/db/schema/wiki";
 import { seed } from "@/db/seed";
 import { SEED_IDS, seedId } from "@/db/seed-ids";
@@ -21,9 +21,9 @@ import { resetTestDatabase } from "../factories/database";
 /** Exact row counts of the base profile, per table with at least one row (snapshot 2026-12-18). */
 const EXPECTED_BASE = {
   comments: 2,
-  issue_labels: 2,
-  issue_types: 5,
-  issues: 3,
+  ticket_labels: 2,
+  ticket_types: 5,
+  tickets: 3,
   labels: 2,
   meeting_action_items: 1,
   meeting_attendees: 2,
@@ -31,7 +31,7 @@ const EXPECTED_BASE = {
   memberships: 3,
   notifications: 1,
   page_comments: 1,
-  page_issue_refs: 1,
+  page_ticket_refs: 1,
   page_templates: 1,
   page_versions: 1,
   pages: 1,
@@ -40,7 +40,7 @@ const EXPECTED_BASE = {
   projects: 1,
   space_members: 1,
   spaces: 1,
-  sprint_issue_history: 2,
+  sprint_ticket_history: 2,
   sprints: 2,
   statuses: 3,
   user_settings: 4,
@@ -103,16 +103,16 @@ describe("seed profiles", () => {
     ).toBe(0);
     expect(
       await scalar(
-        sql`select count(*)::int as n from (select issue_id from sprint_issue_history where removed_at is null group by issue_id having count(*) > 1) x`,
+        sql`select count(*)::int as n from (select ticket_id from sprint_ticket_history where removed_at is null group by ticket_id having count(*) > 1) x`,
       ),
     ).toBe(0);
     expect(
       await scalar(sql`
         select count(*)::int as n
-        from issues i
-        join issue_types t on t.id = i.type_id
-        left join issues p on p.id = i.parent_id
-        left join issue_types pt on pt.id = p.type_id
+        from tickets i
+        join ticket_types t on t.id = i.type_id
+        left join tickets p on p.id = i.parent_id
+        left join ticket_types pt on pt.id = p.type_id
         where (t.parent_rule = 'none' and i.parent_id is not null)
            or (t.parent_rule = 'subtask' and i.parent_id is null)
            or (t.parent_rule = 'subtask' and pt.parent_rule is distinct from 'epic_child')
@@ -121,7 +121,7 @@ describe("seed profiles", () => {
     ).toBe(0);
     expect(
       await scalar(
-        sql`select count(*)::int as n from projects p where p.next_issue_number <= (select coalesce(max(number), 0) from issues i where i.project_id = p.id)`,
+        sql`select count(*)::int as n from projects p where p.next_ticket_number <= (select coalesce(max(number), 0) from tickets i where i.project_id = p.id)`,
       ),
     ).toBe(0);
     // The demo projects are open to every member: one row would restrict them.
@@ -155,7 +155,7 @@ describe("seed profiles", () => {
   it("every seeded rich-text document passes the content validator", async () => {
     await seed("demo");
     const plainDocs = [
-      ...(await db.select({ json: issues.descriptionJson }).from(issues)),
+      ...(await db.select({ json: tickets.descriptionJson }).from(tickets)),
       ...(await db.select({ json: comments.bodyJson }).from(comments)),
       ...(await db.select({ json: pageComments.bodyJson }).from(pageComments)),
     ].filter((row) => row.json !== null && row.json !== undefined);

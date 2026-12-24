@@ -2,9 +2,9 @@ import { and, eq } from "drizzle-orm";
 import { projectMemberChanges, projectMembers, projects } from "@/db/schema/projects";
 import { memberships } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
-import type { Tx } from "@/lib/issues/types";
 import { notifyUser } from "@/lib/notifications/bus";
 import type { ProjectRole } from "@/lib/permissions/can";
+import type { Tx } from "@/lib/tickets/types";
 import { desiredRowsForPreset, type RolePreset } from "./role-presets";
 
 /**

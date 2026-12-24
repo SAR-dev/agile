@@ -1,10 +1,10 @@
 import type { Ctx } from "@/lib/permissions/can";
 import type { StatusCategory } from "@/lib/workspaces/statuses";
-import type { AnalyticsFilters, IssueRef } from "./analytics-types";
+import type { AnalyticsFilters, TicketRef } from "./analytics-types";
 import type { Segment } from "./timeline";
 
-/** One issue row the reports fold over (the columns every section reads). */
-export type IssueRow = {
+/** One ticket row the reports fold over (the columns every section reads). */
+export type TicketRow = {
   id: string;
   number: number;
   title: string;
@@ -37,9 +37,9 @@ export type AnalyticsInputs = {
   filters: AnalyticsFilters;
   now: Date;
   agingDays: number;
-  issues: IssueRow[];
-  /** Issues not currently in a done-category status. */
-  openIssues: IssueRow[];
+  tickets: TicketRow[];
+  /** Tickets not currently in a done-category status. */
+  openTickets: TicketRow[];
   statusRows: StatusRow[];
   statusById: Map<string, StatusRow>;
   typeRows: TypeRow[];
@@ -48,10 +48,10 @@ export type AnalyticsInputs = {
   /** Projects the caller may see (the sprint commitment query is scoped to them). */
   canView: ProjectRow[];
   timelines: Map<string, Segment[]>;
-  /** First done instant per issue, with whether it came from a real event. */
-  doneAtByIssue: Map<string, { at: Date; fromHistory: boolean }>;
-  refOf: (row: IssueRow) => IssueRef;
+  /** First done instant per ticket, with whether it came from a real event. */
+  doneAtByTicket: Map<string, { at: Date; fromHistory: boolean }>;
+  refOf: (row: TicketRow) => TicketRef;
   personOf: (userId: string | null) => AnalyticsPerson | null;
-  firstDoingAt: (row: IssueRow) => Date | null;
-  currentCategory: (row: IssueRow) => StatusCategory;
+  firstDoingAt: (row: TicketRow) => Date | null;
+  currentCategory: (row: TicketRow) => StatusCategory;
 };

@@ -15,7 +15,7 @@ function RowSkeleton({ className }: SkeletonVariantProps) {
   );
 }
 
-/** Board/issue card placeholder. */
+/** Board/ticket card placeholder. */
 function CardSkeleton({ className }: SkeletonVariantProps) {
   return (
     <div

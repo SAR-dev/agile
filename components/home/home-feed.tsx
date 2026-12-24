@@ -4,11 +4,11 @@ import { HomeSectionCard } from "@/components/home/home-section-card";
 import { PersonLink } from "@/components/people/person-link";
 import { UserAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IssueKey } from "@/components/ui/issue-meta";
+import { TicketKey } from "@/components/ui/ticket-meta";
 import { formatDate, formatDateTime } from "@/lib/format/date";
 import type { WorkspaceFeed as WorkspaceFeedData } from "@/lib/reports/dashboard";
 import { toSearchParams } from "@/lib/search-params";
-import { formatIssueKey } from "@/lib/utils";
+import { formatTicketKey } from "@/lib/utils";
 
 /** Event type → dashboard verb key; unknown events read as a generic event. */
 const ACTIVITY_KEYS: Record<string, string> = {
@@ -40,7 +40,7 @@ export async function ActivityCard({ feed, base, locale }: { feed: WorkspaceFeed
       ) : (
         <ul className="divide-y divide-border">
           {feed.recentActivity.map((activity) => {
-            const key = formatIssueKey(activity.projectKey, activity.number);
+            const key = formatTicketKey(activity.projectKey, activity.number);
             return (
               <li key={activity.id} className="flex items-center gap-2 py-1.5 text-sm">
                 <PersonLink id={activity.actorId} className="shrink-0">
@@ -51,8 +51,8 @@ export async function ActivityCard({ feed, base, locale }: { feed: WorkspaceFeed
                     <span className="font-medium">{activity.actorName}</span>
                   </PersonLink>{" "}
                   {td((ACTIVITY_KEYS[activity.type] ?? "actEvent") as "actCreated")}{" "}
-                  <Link href={`${base}/issues/${key}`} className="font-medium hover:text-primary hover:underline">
-                    <IssueKey projectKey={activity.projectKey} number={activity.number} />
+                  <Link href={`${base}/tickets/${key}`} className="font-medium hover:text-primary hover:underline">
+                    <TicketKey projectKey={activity.projectKey} number={activity.number} />
                   </Link>{" "}
                   <span className="text-muted-foreground">{activity.title}</span>
                 </span>
@@ -79,7 +79,7 @@ export async function SavedViewsCard({ feed, base }: { feed: WorkspaceFeedData; 
             return (
               <Link
                 key={view.id}
-                href={`${base}/p/${view.projectKey}/issues${qs ? `?${qs}` : ""}`}
+                href={`${base}/p/${view.projectKey}/tickets${qs ? `?${qs}` : ""}`}
                 className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
               >
                 <span className="font-mono text-xs text-muted-foreground">{view.projectKey}</span>

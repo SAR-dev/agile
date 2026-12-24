@@ -72,7 +72,7 @@ Use short, task-scoped branches (for example `feat/admin-controls` or
 `fix/admin-2fa`) and conventional commit messages:
 
 ```
-feat(issues): add create issue dialog
+feat(tickets): add create ticket dialog
 fix(auth): reject expired invite
 chore(deps): pin TipTap extensions
 test(sprints): cover completion rollover
