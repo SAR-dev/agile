@@ -244,3 +244,36 @@ WHERE (ct.parent_rule = 'subtask' AND pt.parent_rule <> 'epic_child')
 - No production data or query statistics were available. `pg_stat_statements` would show which queries matter most.
 - The full existing test suite was not run.
 - No repository files were changed. The fixes above have not been implemented or tested.
+
+---
+
+## Deep verification update (2026-12-24, HEAD `0e105857`)
+
+All 15 findings were re-checked against the current code and all 38 migrations, plus an additional sweep for concurrency, locking, rank allocation and migration hazards. No application code was changed.
+
+### Corrections to the original findings
+
+- **Finding 5 (duplicate ranks): partially accurate.** Duplicate ranks and `rankBetween("a1","a1")` throwing are real (`lib/issues/create.ts:122-129`, `lib/issues/move.ts:108-113`, `lib/issues/update.ts:449`, `lib/issues/read-model-list.ts:133`). However the "paging skips rows" branch is **dead code**: `filters.before` is never set by any caller in `lib/` or `app/`. The active `listIssuesPage` cursor is **already composite** `(rank, id) < (beforeRank, beforeId)` at `lib/issues/read-model-list.ts:189-192` with codec `lib/issues/pagination.ts:57-58,82-85`. Client-supplied ranks on update are still checked only for format (`lib/issues/update.ts:51`).
+- **Finding 12:** `status_transitions.from_status_id` **is** covered as the trailing column of `(type_id, from_status_id)` (`0001:1115`); only `to_status_id` is truly unindexed. All other listed missing indexes confirmed.
+- **Finding 15:** `attachments.processing_status` **does** have a CHECK (`0012:2`), as do `automation_runs.status` (`0001:108`) and `webhook_deliveries.status` (`0001:159`); `issues.rank` is **already `NOT NULL`** (`0001:395`, `db/schema/issues.ts:66`). Nullable ranks remain on `statuses`, `issue_types`, `project_fields`, `pages`. The stale schema comment pointing to nonexistent `0002_search.sql` appears at both `db/schema/sprints.ts:51` and `db/schema/workspaces.ts:63`.
+- **Finding 3:** `0002_custom_objects.sql:144` caps `size_bytes <= 26214400` (25 MiB) while `lib/images/context.ts:18` / `lib/attachments/schemas.ts:11` allow up to 1 GiB — still unfixed; directly relevant to copying attachments in the issue/wiki management proposal.
+
+### New findings
+
+| # | Severity | Finding & evidence |
+|---|---|---|
+| N1 | **High** | Security S2/S3 overlap: `removeMember`/`leaveWorkspace` (`lib/workspaces/service.ts:248,259`) and `cli.js:345-347` do not delete `page_permissions`, `page_watchers`, `space_watchers`, `issue_watchers` or issue assignees; `resolvePageAccess` (`lib/wiki/shared.ts:122-127`) and `lib/search/service.ts:260` consult `page_permissions` directly. No DB constraint links grant rows to `memberships` (`0001:961-962,984-985,999-1000`). Fix: transactional cleanup in every removal path + explicit `projects.restricted` flag. |
+| N2 | **High** | Soft-deleting an issue leaves `sprint_issue_history` rows permanently open: `archive()` (`lib/issues/update.ts:358-364`) sets `deletedAt` without `recordSprintLeave()`; `completeSprint` filters `isNull(I.deletedAt)` (`lib/sprints/lifecycle.ts:206-210`), so history rows never get an `outcome`; `loadSprintScope` reloads history-referenced issues ignoring `deleted_at` (`lib/sprints/scope.ts:83-92`). Fix: call `recordSprintLeave` in `archive()`, resync on restore, and add a trigger rejecting open history for deleted issues. |
+| N3 | Medium | `validateRefs` (`lib/issues/validate.ts:114-123`) and parent sprint inheritance (`lib/issues/create.ts:132-136`) never check `sprints.state`; issues can be assigned to completed or planned sprints (only `lib/issues/clone.ts:36-40` checks). |
+| N4 | Medium | `completeSprint` claims the sprint row (`lib/sprints/lifecycle.ts:178-183`) but snapshots members and writes history without the per-issue `sprint-history:${issueId}` advisory lock used by `recordSprintJoin` (`lib/sprints/history.ts:12`), so a concurrent `update()` (`lib/issues/update.ts:191-199`) can corrupt history/outcomes. |
+| N5 | Medium | `lib/permissions/ctx.ts:80-86` computes `restrictedProjects` by joining all `project_members` rows across the user's workspaces with no user predicate, scanning every project membership on every request. Fix: drive from `projects_workspace_idx` with `EXISTS` against the `project_members` PK prefix. |
+| N6 | Low/Medium | Other rank allocators include deleted rows or omit locks: `lib/import/jira-writer/write-issue.ts:66-77`, `lib/import/import-confluence.ts:171-178`, `lib/meetings/action-items.ts:24-35,105-177`; no unique rank on `(meeting_id, rank)` or `(space_id, parent_id, rank)`. |
+| N7 | Low | Unlocked read-then-write patterns: notification coalescing (`lib/notifications/bus.ts:186-225`), status transition delete+insert (`lib/workspaces/transitions.ts:105-110`), page ACL delete+insert (`lib/wiki/page-acl.ts:54-60`). Fix with per-key advisory locks or a coalesce unique index. |
+| N8 | Low | Migration hazards: `migrate.js:23-26` runs every migration in a transaction, so finding 9's `CREATE INDEX CONCURRENTLY` cannot be a numbered migration (needs out-of-band two-phase build); `0037_admin_no_memberships.sql:16-49` trigger functions omit `SET search_path TO 'pg_catalog', 'public'` (unlike 0002); `0011_meeting_rank_collate.sql:1` and `0029_freezing_maelstrom.sql:1` rewrite whole tables under `ACCESS EXCLUSIVE`. |
+| N9 | Low | `movePage`'s `isAncestorOf` CTE (`lib/wiki/pages.ts:264-284`) uses `UNION ALL` with no cycle/depth guard (DB trigger `0002:115-137` has no cycle check); legacy cycles cause infinite recursion. Compare `lib/issues/read-model-list.ts:67-77` using `UNION`. |
+| N10 | Low | `updateType` (`lib/workspaces/issue-types.ts:163-198`) checks issues of the type against their parents but not existing children of issues of that type; `:174` ignores `parent.deleted_at`. Companion to finding 4 from the other direction. |
+
+### Cross-references
+
+- Security audit S2/S3 correspond to N1; `docs/reports/issue-wiki-management.md` depends on findings 1, 2 and 3 still being open.
+- Verification here was static (code + migrations); the isolated test Postgres was not running during the sweep, so EXPLAIN/timing numbers in findings 6 and 9 remain from the original synthetic-data run.
