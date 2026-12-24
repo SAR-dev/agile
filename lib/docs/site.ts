@@ -72,9 +72,12 @@ function titleAndSummary(markdown: string): { title: string; summary: string } {
   return { title, summary };
 }
 
-export function listDocs(): DocEntry[] {
+/** Index cards in the viewer's language, falling back to English when no translation exists. */
+export function listDocs(locale = "en"): DocEntry[] {
   return docSlugs().map((slug) => {
-    const { title, summary } = titleAndSummary(readFileSync(path.join(DOCS_DIR, `${slug}.md`), "utf8"));
+    const jaPath = path.join(JA_DIR, `${slug}.md`);
+    const file = locale === "ja" && existsSync(jaPath) ? jaPath : path.join(DOCS_DIR, `${slug}.md`);
+    const { title, summary } = titleAndSummary(readFileSync(file, "utf8"));
     return { slug, title: title || slug, summary };
   });
 }

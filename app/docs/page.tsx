@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { listDocs } from "@/lib/docs/site";
 
@@ -12,8 +12,8 @@ export async function generateMetadata() {
 
 /** Public documentation index: every user-facing docs/*.md file. */
 export default async function DocsPage() {
-  const t = await getTranslations("docsSite");
-  const docs = listDocs();
+  const [t, locale] = await Promise.all([getTranslations("docsSite"), getLocale()]);
+  const docs = listDocs(locale);
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
