@@ -51,7 +51,7 @@ Never throw raw errors to the client. Map expected failures (validation, forbidd
 ## UI rules
 
 - Server Components by default; add `"use client"` only for interactivity.
-- Light theme only: never write `dark:` classes. Use token classes (`bg-background`, `text-muted-foreground`, `border`), not raw hex or arbitrary values.
+- Light and dark through tokens: never write `dark:` classes or a `.dark` block. Add both `--light-*` and `--dark-*` values when adding a colour token; use token classes (`bg-background`, `text-muted-foreground`, `border`), not raw hex or arbitrary values.
 - Compact density: 13px body text, 28-32px controls, 8px radius (Warm Paper). The `design-system` skill is the source of truth for tokens, sizes and components; copy sizes from existing components in `components/ui`.
 - Use shadcn/ui components before creating new ones. Icons come from `lucide-react` at 16px.
 - Do not use `localStorage` as the source of truth for application data. Server components own state; refresh with `router.refresh()` and keep local UI state in `useState`. Editor drafts and saved filters are the explicit exceptions (see `docs/architecture.md`).

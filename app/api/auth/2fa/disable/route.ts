@@ -2,6 +2,7 @@ import { z } from "zod";
 import { authError, jsonFail, jsonOk, originGuard, parseBody, rateLimitGuard, sessionFor } from "@/lib/auth/http";
 import { rotateSession, setSessionCookie } from "@/lib/auth/session";
 import { disableTotp } from "@/lib/auth/totp";
+import { syncThemeCookieForUser } from "@/lib/theme/server";
 
 const schema = z.object({ code: z.string().regex(/^\d{6}$/) });
 
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
     await disableTotp(session.userId, body.data.code, session.id);
     const { token } = await rotateSession(session.id);
     await setSessionCookie(token);
+    await syncThemeCookieForUser(session.userId);
     return jsonOk({ ok: true });
   } catch (error) {
     return authError(error);

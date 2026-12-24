@@ -10,7 +10,7 @@ Warm Paper is the only visual system: this skill wins on color, font, radius and
 
 ## Principles
 
-- Light only. Never write `dark:` classes and never add a `.dark` block.
+- Light and dark through CSS tokens only. Never write `dark:` classes and never add a `.dark` block; theme selection uses `data-theme` on `<html>`.
 - Warm paper neutrals; color is for status, priority, type, and the single primary action. Everything else is a neutral.
 - Dense but breathable: 13px text, 28-32px controls, 8px radius, borders over shadows (shadows only on floating layers: popover, menu, dialog, toast).
 - Keyboard first: visible focus ring, shortcut hints in mono (`⌘K`, `C`, `G B`).
@@ -65,7 +65,7 @@ Feature pieces: `components/issues/issue-card.tsx` (board card); `components/aut
 
 Rules:
 
-- The shadcn registry is not reachable from the agent sandbox. When adding a component, write it by hand in the same style (`data-slot`, `cn()`, Radix via the `radix-ui` package) or run `pnpm dlx shadcn@latest add <name>` on a machine with network access, then retune it to this skill (radius, heights, tokens, no `dark:`). Never leave a stock shadcn component with its default 36px height or `text-sm` assumptions unchecked.
+- The shadcn registry is not reachable from the agent sandbox. When adding a component, write it by hand in the same style (`data-slot`, `cn()`, Radix via the `radix-ui` package) or run `pnpm dlx shadcn@latest add <name>` on a machine with network access, then retune it to this skill (radius, heights, light and dark tokens, no `dark:`). Never leave a stock shadcn component with its default 36px height or `text-sm` assumptions unchecked.
 - No `animate-in` or other plugin classes unless `tw-animate-css` is added (it is not installed). Keep motion to color transitions and the occasional `animate-pulse` skeleton.
 - Every icon-only button has `aria-label`. Type, status, and priority are never color-only: pair them with a label, key, or `aria-label`.
 - Use real `<button>`, `<a>`, and `<label>`; no clickable divs except the board card, which must also be reachable by keyboard when it becomes interactive (add `role="button"`, `tabIndex=0`, Enter handler).
@@ -83,7 +83,7 @@ The shell is rendered once by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx` 
 - **`not-found.tsx` lives in the workspace and account segments** (shell-preserving). Login, auth, invite, docs and showcase intentionally have no local error/not-found boundary: failures there use the root navbar + 500 page by design.
 - **Every streaming segment has `loading.tsx`.** Build it from `components/system/skeleton-variants.tsx` inside the standard page wrapper, with `aria-busy` and an `sr-only` "Loading…". It sits inside the shell, so only the page area is replaced. The layouts that render the shell wrap their lookups in `Suspense` with `ShellSkeleton` as the fallback, because a `loading.tsx` never covers its own segment's layout: any new shell layout needs the same wrapper or a first load shows no nav.
 - **Overlay motion is CSS only.** Dialog, sheet, popover, dropdown and tooltip use `overlay-in` / `overlay-out` (120ms fade) and side sheets use `sheet-in` / `sheet-out`; the keyframes and `@utility` rules live in `app/globals.css`. No `animate-in` classes (the plugin is not installed) and nothing longer than 120ms.
-- **Lightbox is the dark exception.** The shared image `Lightbox` (attachments, comments, descriptions) is full-viewport on a `bg-foreground` token backdrop with a top bar (name, counter, meta), fit/zoom controls, click-to-zoom drag-pan, side arrows and download-original. Dark only via tokens — never `dark:` classes or raw hex — because photos need a neutral surround; everything else stays Warm Paper light.
+- **Lightbox stays dark in both themes.** The shared image `Lightbox` (attachments, comments, descriptions) is full-viewport on the `--lightbox` token backdrop with `--lightbox-foreground` chrome, fit/zoom controls, click-to-zoom drag-pan, side arrows and download-original. Always dark via tokens — never `dark:` classes or raw hex — because photos need a neutral surround.
 - **Reduced motion wins.** `app/globals.css` ends with a `prefers-reduced-motion` block that neutralises every animation and transition; keep new motion inside those utilities so it is covered.
 - **Page geometry.** Page padding is `p-5`. List and form pages use `mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5`; workspace settings forms use `max-w-4xl`; board, backlog, issue detail and the wiki reading views run full width. Card padding: `p-4` for a section card with a heading, `p-3` for compact tiles (stat tile, mini card), `p-2` for a dense list inside a card.
 - **Empty, loading, error:** one `EmptyState` per empty section (a popover or palette result list may stay plain text), `Spinner` plus text for an inline wait, and a shared `InfoBox` for read-only and scope notices — do not hand-write the muted box.
@@ -113,7 +113,7 @@ The shell is rendered once by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx` 
 
 ## Before you finish a UI task
 
-1. Uses only token classes and existing components; no raw hex, no `dark:`.
+1. Uses only token classes (with light and dark values) and existing components; no raw hex, no `dark:`.
 2. Heights, radius, and font sizes match the numbers above.
 3. Added or changed components appear on `/showcase`. Foundation components are shown as static variants in `app/showcase/variant-demos.tsx` (every variant, size and state, no controls): demo data only, strings under `showcase.variants` in both languages. Show each component once; extend its row instead of adding a second demo.
 4. Run `pnpm biome check --write .`, `pnpm tsc --noEmit`, `pnpm build`; look at the page in a browser at 1280px and 390px when layout changed.

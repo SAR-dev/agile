@@ -66,7 +66,7 @@ function LabelColorPicker({ value = "neutral", onChange, disabled, id, className
                 selected && "border-primary ring-2 ring-ring/30",
               )}
             >
-              <span aria-hidden="true" className={cn("size-2 rounded-full bg-foreground/60", selected ? "opacity-100" : "opacity-0")} />
+              <span aria-hidden="true" className={cn("size-2 rounded-full bg-foreground/80", selected ? "opacity-100" : "opacity-0")} />
             </button>
           );
         })}

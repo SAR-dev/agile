@@ -8,8 +8,22 @@ export function PrintView({ title, byline, initialHtml }: { title: string; bylin
   const { html } = useWikiPageContent(undefined, initialHtml);
   React.useEffect(() => {
     if (!html) return;
+    // Diagrams are rendered with the active theme; force light tokens before
+    // printing and restore afterwards so print output is always Warm Paper.
+    const root = document.documentElement;
+    const previous = root.dataset.theme;
+    root.dataset.theme = "light";
+    const restore = () => {
+      if (previous) root.dataset.theme = previous;
+      else delete root.dataset.theme;
+      window.removeEventListener("afterprint", restore);
+    };
+    window.addEventListener("afterprint", restore);
     const timer = window.setTimeout(() => window.print(), 300);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      restore();
+    };
   }, [html]);
 
   return (

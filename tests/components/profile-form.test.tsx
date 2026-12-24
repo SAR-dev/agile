@@ -39,6 +39,7 @@ function renderForm() {
         user={{ id: "u1", name: "Demo Owner", email: "owner@example.test" }}
         initialTimezone="UTC"
         initialLocale="en"
+        initialTheme="light"
         initialProjectLanding="overview"
         initialAvatarSrc={null}
         initialDetails={{ jobTitle: "", bio: "", team: "", location: "", skills: [], links: [] }}

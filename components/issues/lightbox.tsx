@@ -90,8 +90,8 @@ function LightboxStage({ item, onImageClick }: { item: LightboxItem; onImageClic
 
   if (!item.previewUrl || failed) {
     return (
-      <div className="flex flex-col items-center gap-2 text-sm text-background/70">
-        <span className="flex size-14 items-center justify-center rounded-full bg-background/10">
+      <div className="flex flex-col items-center gap-2 text-sm text-lightbox-foreground/70">
+        <span className="flex size-14 items-center justify-center rounded-full bg-lightbox-foreground/10">
           {item.kind === "image" ? <ImageOff className="size-4" /> : <FileText className="size-4" />}
         </span>
         {item.kind === "image" ? <span>{t("previewUnavailable")}</span> : null}
@@ -100,7 +100,7 @@ function LightboxStage({ item, onImageClick }: { item: LightboxItem; onImageClic
   }
   return (
     <>
-      {!loaded && !showThumb ? <div aria-hidden="true" className="absolute inset-0 animate-pulse bg-background/10" /> : null}
+      {!loaded && !showThumb ? <div aria-hidden="true" className="absolute inset-0 animate-pulse bg-lightbox-foreground/10" /> : null}
       {showThumb && item.thumbUrl ? (
         <Image src={item.thumbUrl} alt="" aria-hidden="true" fill unoptimized sizes="160px" className="object-contain" />
       ) : null}
@@ -195,7 +195,7 @@ function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, on
     }
   };
 
-  const darkButton = "text-background hover:bg-background/10 hover:text-background";
+  const darkButton = "text-lightbox-foreground hover:bg-lightbox-foreground/10 hover:text-lightbox-foreground";
 
   return (
     <Dialog open={isOpen} onOpenChange={changeOpen}>
@@ -203,7 +203,7 @@ function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, on
       <DialogContent
         data-slot="lightbox"
         className={cn(
-          "flex h-dvh max-h-none w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 bg-foreground p-0 text-background shadow-none sm:max-w-none",
+          "flex h-dvh max-h-none w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 bg-lightbox p-0 text-lightbox-foreground shadow-none sm:max-w-none",
           className,
         )}
         onKeyDown={(event) => {
@@ -225,8 +225,8 @@ function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, on
       >
         <div className="flex items-center gap-2 px-4 py-3 pr-14">
           <div className="min-w-0 flex-1">
-            <DialogTitle className="truncate text-base text-background">{item?.name ?? t("preview")}</DialogTitle>
-            <DialogDescription aria-live="polite" className="truncate text-background/70">
+            <DialogTitle className="truncate text-base text-lightbox-foreground">{item?.name ?? t("preview")}</DialogTitle>
+            <DialogDescription aria-live="polite" className="truncate text-lightbox-foreground/70">
               {items.length ? t("ofTotal", { index: currentIndex + 1, total: items.length }) : t("noAttachments")}
               {item?.size ? ` · ${formatBytes(item.size)}` : ""}
               {item?.uploadedByName ? ` · ${item.uploadedByName}` : ""}
@@ -254,7 +254,7 @@ function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, on
                 setZoom(1);
                 setPan({ x: 0, y: 0 });
               }}
-              className="min-w-12 rounded-md px-1 py-1 text-center font-mono text-xs text-background/80 outline-none hover:bg-background/10 focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50"
+              className="min-w-12 rounded-md px-1 py-1 text-center font-mono text-xs text-lightbox-foreground/80 outline-none hover:bg-lightbox-foreground/10 focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50"
             >
               {Math.round(zoom * 100)}%
             </button>
@@ -297,7 +297,7 @@ function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, on
                 aria-label={t("previousAttachment")}
                 disabled={currentIndex === 0}
                 onClick={() => go(currentIndex - 1)}
-                className={cn("absolute top-1/2 left-2 z-10 -translate-y-1/2 bg-background/10", darkButton)}
+                className={cn("absolute top-1/2 left-2 z-10 -translate-y-1/2 bg-lightbox-foreground/10", darkButton)}
               >
                 <ChevronLeft className="size-4" />
               </Button>
@@ -308,7 +308,7 @@ function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, on
                 aria-label={t("nextAttachment")}
                 disabled={currentIndex === items.length - 1}
                 onClick={() => go(currentIndex + 1)}
-                className={cn("absolute top-1/2 right-2 z-10 -translate-y-1/2 bg-background/10", darkButton)}
+                className={cn("absolute top-1/2 right-2 z-10 -translate-y-1/2 bg-lightbox-foreground/10", darkButton)}
               >
                 <ChevronRight className="size-4" />
               </Button>
@@ -321,7 +321,7 @@ function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, on
             <X className="size-4" /> {t("close")}
           </Button>
           {item && !onDownload && downloadHref ? (
-            <Button asChild className="bg-background text-foreground hover:bg-accent">
+            <Button asChild className="bg-lightbox-foreground text-lightbox hover:bg-lightbox-foreground/90">
               <a href={downloadHref} download={item.name}>
                 <Download className="size-4" /> {downloadLabel}
               </a>
@@ -330,7 +330,7 @@ function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, on
             <Button
               type="button"
               disabled={!item || (!onDownload && !downloadHref)}
-              className="bg-background text-foreground hover:bg-accent"
+              className="bg-lightbox-foreground text-lightbox hover:bg-lightbox-foreground/90"
               onClick={() => item && onDownload?.(item)}
             >
               <Download className="size-4" /> {downloadLabel}

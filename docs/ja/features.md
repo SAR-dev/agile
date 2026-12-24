@@ -1,6 +1,6 @@
 ---
 source: features.md
-source_hash: 178f82329b75d92f99cee918ab4fe67e0cc0015b3b584b5782d7d727b523eff9
+source_hash: 7733a347bf7d9ff93dfdeb6075bcbdf5ad0ab27124bae01c7d4dca0e2b96ad87
 ---
 
 # 機能一覧
@@ -126,7 +126,6 @@ source_hash: 178f82329b75d92f99cee918ab4fe67e0cc0015b3b584b5782d7d727b523eff9
 ## 明示的に含めないもの
 
 - 公開の登録
-- ダークモード
 - ワークスペースのデータのオフライン編集
 - 組み込みの AI プロバイダー / AI チャットアシスタント
 - ネイティブのモバイルアプリ

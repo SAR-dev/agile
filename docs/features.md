@@ -121,7 +121,6 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 ## Intentionally not included
 
 - Public sign-up
-- Dark mode
 - Offline editing of workspace data
 - Built-in AI provider / AI chat assistant
 - Native mobile apps

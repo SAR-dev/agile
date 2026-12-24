@@ -11,6 +11,9 @@ export default function GlobalError({ error, retry, reset }: { error: unknown; r
   const referenceId = error instanceof Error && "digest" in error && typeof error.digest === "string" ? error.digest : undefined;
   return (
     <html lang="en">
+      <head>
+        <style>{`@media (prefers-color-scheme: dark){body{background:rgb(27 25 22)!important;color:rgb(236 231 222)!important}p{color:rgb(168 158 145)!important}button{border-color:rgb(79 195 181)!important;background:rgb(79 195 181)!important;color:rgb(12 32 29)!important}}`}</style>
+      </head>
       <body
         style={{
           margin: 0,

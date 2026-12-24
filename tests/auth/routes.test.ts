@@ -98,8 +98,9 @@ describe("auth route handlers", () => {
     const response = await verifyCode(request("/api/auth/verify-code", { email: user.email, code: codeFromEmail() }));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ok: true, mfaRequired: false, data: { mfaRequired: false, homePath: "/w" } });
-    expect(state.setCalls).toHaveLength(1);
+    expect(state.setCalls).toHaveLength(2);
     expect(state.setCalls[0]).toMatchObject({ name: "__Host-session", options: { httpOnly: true, sameSite: "lax", path: "/" } });
+    expect(state.setCalls[1]).toMatchObject({ name: "theme", value: "light" });
 
     const token = state.jar.get("__Host-session");
     expect(token).toBeTruthy();

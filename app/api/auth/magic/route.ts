@@ -7,6 +7,7 @@ import { findUserById } from "@/lib/auth/user";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { homePathForUser } from "@/lib/navigation/last-visited";
+import { syncThemeCookieForUser } from "@/lib/theme/server";
 
 const schema = z.object({ token: z.string().min(1) });
 
@@ -30,6 +31,7 @@ async function exchange(token: string, ip: string) {
   if (!result.ok) return null;
   const { token: sessionToken } = await createSession(result.userId, { ip, mfaPending: result.mfaPending });
   await setSessionCookie(sessionToken);
+  await syncThemeCookieForUser(result.userId);
   const user = await findUserById(result.userId);
   return {
     mfaPending: result.mfaPending,

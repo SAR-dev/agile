@@ -2,6 +2,7 @@ import { z } from "zod";
 import { authError, jsonFail, jsonOk, originGuard, parseBody, sessionFor } from "@/lib/auth/http";
 import { setSessionCookie } from "@/lib/auth/session";
 import { verifyTotp } from "@/lib/auth/totp";
+import { syncThemeCookieForUser } from "@/lib/theme/server";
 
 const schema = z.object({ code: z.string().regex(/^\d{6}$/) });
 
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
   try {
     const token = await verifyTotp(session.userId, body.data.code, session.id);
     await setSessionCookie(token);
+    await syncThemeCookieForUser(session.userId);
     return jsonOk({ ok: true });
   } catch (error) {
     return authError(error);

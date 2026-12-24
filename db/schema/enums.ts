@@ -73,6 +73,7 @@ export const starTarget = pgEnum("star_target", ["project", "space", "page"]);
 export const watchReason = pgEnum("watch_reason", ["reporter", "assignee", "mentioned", "commenter", "manual"]);
 export const attachmentStatus = pgEnum("attachment_status", ["pending", "ready"]);
 export const digestFrequency = pgEnum("digest_frequency", ["off", "daily"]);
+export const themePreference = pgEnum("theme_preference", ["light", "dark", "system"]);
 export const systemRole = pgEnum("system_role", ["user", "admin"]);
 /** What a to-do was made from. */
 export const todoSourceType = pgEnum("todo_source_type", ["issue", "page", "comment", "page_comment"]);

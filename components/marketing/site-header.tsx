@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { BrandLink } from "@/components/shell/site-navbar";
 import { LanguageSwitcher } from "@/components/system/language-switcher";
+import { ThemeSwitcher } from "@/components/system/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { DEMO_HREF } from "./demo-prompt";
 import { Container } from "./sections";
@@ -20,6 +21,7 @@ export function SiteHeader({ demo = false }: { demo?: boolean }) {
             {nav("docs")}
           </Link>
           <LanguageSwitcher />
+          <ThemeSwitcher />
           {/* In demo mode both "sign in" and "try the demo" lead to /login, so one button does both. */}
           <Button asChild size="sm">
             <Link href={demo ? DEMO_HREF : "/login"}>{demo ? t("demo.headerCta") : ta("signIn")}</Link>

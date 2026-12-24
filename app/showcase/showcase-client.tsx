@@ -69,7 +69,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
   const ti = useTranslations("issues");
   return (
     <>
-      <SiteNavbar languageSwitcher={!signedIn} />
+      <SiteNavbar languageSwitcher={!signedIn} themeSwitcher />
       <ShowcaseLayout>
         <h1 className="text-2xl font-semibold text-balance">{t("title")}</h1>
         <p className="text-muted-foreground">{t("subtitle")}</p>

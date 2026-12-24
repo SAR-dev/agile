@@ -22,6 +22,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { BASE_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { brandColorCss, brandDescription, brandTitle, DEFAULT_PRIMARY_COLOR, getBranding } from "@/lib/branding";
 import { env } from "@/lib/env";
+import { resolveTheme } from "@/lib/theme/server";
 import "./globals.css";
 
 /** The locale comes from the request (session, cookie, Accept-Language), so the layout is request-specific. */
@@ -29,6 +30,7 @@ export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("common");
+  const theme = await resolveTheme();
   const title = brandTitle(t("metadata.title"));
   const description = brandDescription(t("metadata.description"));
   return {
@@ -37,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title,
     description,
     applicationName: t("appName"),
-    appleWebApp: { capable: true, title: t("appName"), statusBarStyle: "default" },
+    appleWebApp: { capable: true, title: t("appName"), statusBarStyle: theme === "dark" ? "black-translucent" : "default" },
     formatDetection: { telephone: false },
     openGraph: { type: "website", url: "/", siteName: t("appName"), title, description },
     twitter: { card: "summary_large_image", title, description },
@@ -45,10 +47,23 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export async function generateViewport(): Promise<Viewport> {
-  // Branding is runtime configuration: never bake the build machine's value in.
+  // Branding and theme are runtime configuration: never bake the build machine's values in.
   await connection();
+  const theme = await resolveTheme();
+  const lightColor = getBranding().primaryColor ?? DEFAULT_PRIMARY_COLOR;
+  const darkColor = "rgb(27 25 22)";
+  const themeColor =
+    theme === "dark"
+      ? darkColor
+      : theme === "system"
+        ? [
+            { media: "(prefers-color-scheme: light)", color: lightColor },
+            { media: "(prefers-color-scheme: dark)", color: darkColor },
+          ]
+        : lightColor;
   return {
-    themeColor: getBranding().primaryColor ?? DEFAULT_PRIMARY_COLOR,
+    themeColor,
+    colorScheme: theme === "dark" ? "dark" : theme === "system" ? "light dark" : "light",
     width: "device-width",
     initialScale: 1,
   };
@@ -56,17 +71,17 @@ export async function generateViewport(): Promise<Viewport> {
 
 // Fonts are self-hosted through @fontsource (no Google Fonts request at build or runtime).
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const locale = await getLocale();
+  const [locale, theme] = await Promise.all([getLocale(), resolveTheme()]);
   const { logoUrl, primaryColor } = getBranding();
   return (
-    <html lang={locale} className="h-full">
+    <html lang={locale} className="h-full" data-theme={theme}>
       <head>
         {/* Preload the latin text faces so hero/headings paint in IBM Plex immediately (no FOUT). */}
         <link rel="preload" href={sans400Url} as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href={sans600Url} as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href={mono500Url} as="font" type="font/woff2" crossOrigin="anonymous" />
         {/* Safe to inline: lib/env.ts only accepts #rrggbb. */}
-        {primaryColor ? <style>{brandColorCss(primaryColor)}</style> : null}
+        {primaryColor ? <style>{brandColorCss(primaryColor, theme)}</style> : null}
       </head>
       <body className="min-h-full">
         {/* Base slice only: segment layouts and public pages add their own

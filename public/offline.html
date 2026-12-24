@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0f766e" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1b1916" />
     <title>Offline · Workspace</title>
     <style>
       html, body { height: 100%; margin: 0; }
@@ -21,6 +22,12 @@
         padding: 8px 16px; border: 0; border-radius: 8px; background: #0f766e; color: #fff;
       }
       button:hover { background: #0b5f58; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #1b1916; color: #ece7de; }
+        p { color: #a89e91; }
+        button { background: #4fc3b5; color: #0c201d; }
+        button:hover { background: #7fd6ca; }
+      }
     </style>
   </head>
   <body>
