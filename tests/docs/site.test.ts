@@ -6,7 +6,7 @@ describe("docs site", () => {
   it("lists only the user-facing docs with a title", () => {
     const docs = listDocs();
     const slugs = docSlugs();
-    expect(slugs).toEqual(["architecture", "docker", "features", "glossary", "notifications", "runbook", "user-guide"]);
+    expect(slugs).toEqual(["architecture", "cloudflare", "docker", "features", "glossary", "notifications", "runbook", "user-guide"]);
     expect(docs.every((doc) => doc.title.length > 0)).toBe(true);
   });
 

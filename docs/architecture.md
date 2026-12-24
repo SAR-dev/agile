@@ -13,12 +13,12 @@ Agile is a web app built with **Next.js + TypeScript**.
 - **PostgreSQL** stores app data (workspaces, issues, wiki pages, sessions, jobs, etc.)
 - **S3-compatible object storage** (RustFS in Docker) stores attachments
 - A **worker process** handles background jobs (email, cleanup, video processing)
-- **Caddy** sits in front as the public web server (HTTPS/reverse proxy)
+- An **operator-provided HTTPS proxy** (for example a [Cloudflare Tunnel](cloudflare.md)) sits in front as the public entry point
 
 In Docker, this usually looks like:
 
 ```text
-Browser ──HTTPS/Caddy──> Next.js app (pages + server actions + API routes)
+Browser ──HTTPS/proxy──> Next.js app (pages + server actions + API routes)
                           ├── PostgreSQL (data, sessions, search, job queue)
                           ├── RustFS (private attachment storage)
                           └── Worker (pg-boss jobs: email, cleanup, video)
@@ -26,9 +26,10 @@ Browser ──HTTPS/Caddy──> Next.js app (pages + server actions + API route
 
 ## Runtime shape (what runs where)
 
-- **Caddy** is the only public entry point. It terminates TLS and proxies:
-  - app traffic to `app:4000`
-  - `files.` traffic to RustFS (presigned URLs must keep their exact path/signature)
+- All published Compose ports bind to loopback. The HTTPS proxy terminates TLS and forwards:
+  - the app host to `127.0.0.1:4000`
+  - `files.` to RustFS on `127.0.0.1:9000` (presigned URLs must keep their exact path and `Host`)
+  - `diagrams.` to the draw.io sidecar on `127.0.0.1:8081`
 - **Next.js App Router** handles rendering and mutations:
   - Server Components read data
   - Server Actions (`app/actions/*`) handle most mutations

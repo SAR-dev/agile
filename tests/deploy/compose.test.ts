@@ -6,8 +6,8 @@ const compose = readFileSync(path.join(process.cwd(), "docker", "docker-compose.
 
 describe("deployment diagrams sidecar", () => {
   it("defines the sidecar on the diagrams profile with an internal port", () => {
-    expect(compose).toMatch(/  diagrams:\n[\s\S]*?profiles: \["diagrams"\]/);
-    expect(compose).toMatch(/  diagrams:\n[\s\S]*?expose:\n\s*- "8080"/);
+    expect(compose).toMatch(/ {2}diagrams:\n[\s\S]*?profiles: \["diagrams"\]/);
+    expect(compose).toMatch(/ {2}diagrams:\n[\s\S]*?expose:\n\s*- "8080"/);
     expect(compose).toContain("jgraph/drawio@sha256:");
   });
 });

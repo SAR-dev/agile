@@ -1,6 +1,6 @@
 ---
 source: docker.md
-source_hash: fc8eb299cab64e93450c30e23ea336704f4fda4dfcebb2e7b0d3a9080a6572b5
+source_hash: 0de33f382a9a86b521fb1597a032b041beaace1be86373a107454491befb8be8
 ---
 
 # Docker で Agile を動かす
@@ -13,110 +13,96 @@ source_hash: fc8eb299cab64e93450c30e23ea336704f4fda4dfcebb2e7b0d3a9080a6572b5
 - **ドメインのある本番サーバーに配備するなら?** [パート B — サーバーへの配備](#part-b--server-deployment)から始めてください
 - **すでに動いているなら?** [最初の起動のあと](#after-the-first-launch)と[デイ 2 の運用](#day-2-operations)を見てください
 
-起動後のリリース、バックアップ、ロールバックの詳細は[ランブック](runbook.md)を参照してください。環境変数の完全なリファレンスはリポジトリの `docs/env.md` にあります。
+起動後のリリース、バックアップ、ロールバックの詳細は[ランブック](runbook.md)を参照してください。HTTPS を Cloudflare Tunnel 経由で設定する場合は、[`cloudflare.md`](cloudflare.md)を参照してください。環境変数の完全なリファレンスは、リポジトリ内の `docs/env.md` にあります。
 
 ## 始める前に: 二つの構成（混ぜないでください）
 
 | 構成 | 使う場面 | ここから |
 | --- | --- | --- |
 | **A. ローカルの開発スタック** | アプリを試す、ローカル開発、e2e テスト | パート A |
-| **B. サーバーへの配備** | ドメインと HTTPS 付きの本番配備 | パート B |
+| **B. サーバーへの配備** | 独自のプロキシ経由で HTTPS を使う本番配備 | パート B |
 
 ## スタック（Docker が動かすもの）
 
-`docker/docker-compose.yml`（プロジェクト名 `jira-wiki`）は次のサービスを定義します:
+`docker/docker-compose.yml`（既定のプロジェクト名 `jira-wiki`）は次のサービスを定義します:
 
-| サービス | イメージ | 役割 | ホストのポート |
+| サービス | イメージ | 役割 | ホストのポート（基本の既定値） |
 | --- | --- | --- | --- |
-| `app` | あなたのアプリのイメージ | Next.js サーバー（`node server.js`） | `127.0.0.1:4000` |
-| `worker` | あなたのアプリのイメージ | バックグラウンドジョブ（`node worker.js`）: メール、ダイジェスト、スイープ | — |
-| `caddy` | `caddy:2` | 公開の入口。HTTPS とセキュリティヘッダー | `80`、`443`（`.env.production` の `CADDY_HTTP_PORT` / `CADDY_HTTPS_PORT` で変更可能） |
+| `app` | `docker/Dockerfile` からビルド | Next.js サーバー（`node server.js`） | `127.0.0.1:4000`（`APP_PORT` で変更可能） |
+| `worker` | `app` と同じイメージ | バックグラウンドジョブ（`node worker.js`）: メール、ダイジェスト、スイープ | — |
 | `postgres` | `postgres:16` | データベース | 内部のみ |
-| `rustfs` | `rustfs/rustfs:1.0.7` | S3 互換の添付ファイルストレージ | 内部のみ |
-| `clamav` | `clamav/clamav`（バージョン固定） | 任意のウイルススキャナー（`--profile security`） | 内部のみ |
-| `drawio` | `jgraph/drawio`（バージョン固定） | 図表エディター（`--profile diagrams`）。本番では必須 | 内部のみ |
-| `mailpit` | `axllent/mailpit`（開発のみ） | 送信メールをローカルで受け止める | `11025`（SMTP）、`11125`（Web UI）、ループバック |
+| `rustfs` | `rustfs/rustfs:1.0.7` | S3 互換の添付ファイルストレージ | `127.0.0.1:9000`（`RUSTFS_PORT` で変更可能） |
+| `diagrams` | バージョン固定の `jgraph/drawio` | セルフホストの draw.io エディター。図の編集に必須 | `127.0.0.1:8081`（プロファイル `diagrams`） |
+| `clamav` | バージョン固定の `clamav/clamav` | 任意のウイルススキャナー（プロファイル `security`） | 内部のみ |
+| `mailpit` | `axllent/mailpit` | 送信メールをローカルで受け止める（プロファイル `dev`） | `127.0.0.1:11025`（SMTP）、`127.0.0.1:11125`（Web UI） |
 
-データは名前付き Docker ボリューム（`pg_data`、`rustfs_data`、`clamav_data`、`caddy_data`、`caddy_config`）に保存されるので、`docker compose down` の後も残ります。
+Compose スタックにはリバースプロキシは同梱されません。公開されるポートはすべてループバックにバインドされます。公開サーバーでは、`127.0.0.1:4000`、`127.0.0.1:9000`、`127.0.0.1:8081` の前に HTTPS プロキシを用意します（例: Cloudflare Tunnel（[`cloudflare.md`](cloudflare.md)））。
 
-`app` サービスは、任意のブランディング用アセットのために `./branding`（`.env.production` の隣）を読み取り専用で `/app/public/branding` にバインドマウントします。
+データは名前付き Docker ボリューム（`pg_data`、`rustfs_data`、`clamav_data`）に保存されるので、`docker compose down` の後も残ります。
 
 ### 大半のセットアップの問題を防ぐ三つの規則
 
 1. **コマンドは配備フォルダーで実行する**（`docker/` を含むフォルダー）。
-2. **常に `--env-file .env.production` を付ける**。compose ファイルは env ファイルがなくても許容しているので、ファイルがないと気づかぬうちに悪い既定値（コンテナの中の `localhost` など）にフォールバックします。
+2. **常にスタックに合った `--env-file` を付ける**（`.env`、`.env.docker-local`、または `.env.production`）。compose ファイルは env ファイルがなくても許容しているので、ファイルがないと気づかぬうちに悪い既定値（コンテナの中の `localhost` など）にフォールバックします。
 3. **マイグレーションはアプリの起動時には自動では走らない**。イメージを変えたら `node migrate.js` を明示的に実行してください（パート B、手順 B5）。
+
+### 1 台で 3 つのスタック
+
+`scripts/stack.sh <dev|local|prod> <up|logs|ps|down|init>` は 3 つのスタックを並べて維持します。それぞれ独自の Compose プロジェクト、ボリューム、ポートを持つため、ブラウザの Cookie が互いに上書きされません:
+
+| | dev | ローカルビルド | 本番 |
+| --- | --- | --- | --- |
+| 起動 | `scripts/stack.sh dev up`、その後 `pnpm dev` | `scripts/stack.sh local up` | `scripts/stack.sh prod up` |
+| アプリ | `http://localhost:4000` | `http://127.0.0.1:4100` | `http://prod.localhost:4200`（またはあなたの `APP_PORT`） |
+| env ファイル | `.env` | `.env.docker-local` | `.env.production` |
+| ファイルストレージ | `9000` | `9100` | `9200`（またはあなたの `RUSTFS_PORT`） |
+| メール UI | `11125` | `11126` | お使いの SMTP プロバイダー |
 
 ---
 
 ## パート A — ローカルの開発スタック
 
-<a id="part-a--local-dev-stack"></a>
-
 ### 必要なもの
 
 - Docker Engine と Compose v2
-- 空きポート: `80`、`443`、`4000`、`55432`、`9000/9001`、`11025/11125`
+- Node 22+、pnpm 10（`corepack enable`）
+- 空いているループバックポート: `4000`、`55432`、`9000`/`9001`、`11025`/`11125`
 
-### A0. 最速の方法（コマンド一つ）
-
-```bash
-bash scripts/quickstart.sh
-```
-
-これは開発スタックを起動し、マイグレーションを適用し、`you@example.test` をオーナーとするワークスペースを作ります（`QUICKSTART_EMAIL` で変更できます）。
-
-その後:
-- <http://localhost:4000/login> を開く
-- そのメールアドレスでサインインする
-- Mailpit で 6 桁のコードを読む: <http://localhost:11125>
-
-> チェックアウトからならローカルでビルドされます（`jira-wiki:dev`）。展開した `/deploy` バンドルからなら、代わりに公開済みのイメージを取得します:
-> `APP_IMAGE=ghcr.io/sar-dev/agile:latest bash scripts/quickstart.sh`
-
-### A1. すべてを起動する（手動でスクリプトを実行する場合）
+### A1. サービスを起動する
 
 ```bash
-bash scripts/dev-up.sh
+bash scripts/stack.sh dev up
 ```
 
-不足しているローカルファイルを作成し（既にあるものは作成しません）、そのあとスタックをビルドして起動します（`dev` プロファイルとホストのポート割り当てを含みます）。
+これは、まだ存在しない場合にのみ、次のローカルファイルを作成します:
+- `.env`（`.env.example` から生成し、ホストのポートを `55432`、`9000`/`9001`、`11025`/`11125` に設定）
+- `secrets/pg_password`（開発専用のパスワード `dev`）
 
-作るもの:
-- `secrets/pg_password`（開発専用のパスワード: `dev`）
-- `.env.production`（`.env.example` から生成し、コンテナのホスト名と `APP_IMAGE` を設定）
+Postgres、RustFS、Mailpit が起動します。アプリはホスト上でホットリロード付きで実行されます。
 
-### A2. 健康状態を確認する
+### A2. マイグレーションを実行し、デモデータをシードする
 
 ```bash
-docker compose -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev ps
-curl -fsS http://127.0.0.1:4000/api/health
+pnpm install
+node --env-file=.env migrate.js
+pnpm seed
 ```
 
-`app` が `(healthy)` と表示されていれば OK です。
-
-開く:
-- アプリ（直接）: <http://localhost:4000>
-- アプリ（Caddy 経由）: <http://localhost>
-- Mailpit の受信箱: <http://localhost:11125>
-
-### A3. デモデータを読み込む（推奨）
-
-新しいスタックは、空のデータベース（ユーザーもワークスペースもない状態）から始まります。
-
-```bash
-pnpm install   # once, on a fresh checkout
-pnpm migrate   # apply migrations to the Compose database
-pnpm seed      # load rich demo data
-```
-
-`pnpm seed` はデモのユーザー、ワークスペース、プロジェクト、課題、Wiki の内容を作成します:
+`pnpm seed` はデモのユーザー、ワークスペース、プロジェクト、課題、Wiki の内容を作成します。これには次が含まれます:
 - `owner@example.test`（ワークスペースのオーナー）
 - `member@example.test`（メンバー）
 - `viewer@example.test`（メンバー）
 - `admin@example.test`（システム管理者。ワークスペースには所属しない）
 
-<http://localhost:4000/login> でサインインし、Mailpit からコードを取得します。
+その後、開発サーバーを起動します:
+
+```bash
+pnpm dev
+```
+
+開く:
+- アプリ: <http://localhost:4000>（`owner@example.test` でサインイン。6 桁のコードは <http://localhost:11125> の Mailpit に届きます）
+- コンポーネントショーケース: <http://localhost:4000/showcase>
 
 **注意:**
 - `pnpm seed` は冪等です（再実行しても安全）。
@@ -130,68 +116,39 @@ pnpm cli promote-admin --email <email>
 pnpm cli demote-admin --email <email>
 ```
 
-### A4. 停止、再起動、リセット
+### A3. 停止、再起動、リセット
 
 ```bash
-COMPOSE="docker compose --env-file .env.production -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev"
+COMPOSE="docker compose -p jira-wiki-dev --env-file .env -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev"
 $COMPOSE down          # stop containers (keep data)
 $COMPOSE up -d         # start again
 $COMPOSE down -v       # WARNING: deletes local DB + attachments volumes
 ```
 
-`down -v` のあと、`dev-up.sh` に作り直させたい場合は `secrets/pg_password` と `.env.production` を削除してから A1 を再実行してください（デモデータが必要なら A3 も）。
+### A4. デモモード（社内デモのみ）
 
-### A5. 代替案: アプリはホストで、サービスは Docker で
-
-```bash
-docker compose -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev up -d postgres rustfs mailpit
-pnpm dev
-```
-
-ローカルのコードをすぐに再読み込みしたいときに便利です。
-
-### A6. デモモード（社内デモのみ）
-
-デモモードは、ローカルのデモをクリックだけで回りやすくします（デモアカウントとコードをあらかじめ埋め込む）。デモデータ（A3）が必要です。
+デモモードは、ローカルのデモをクリックだけで回りやすくします（デモアカウントとコードをあらかじめ埋め込む）。デモデータ（A2）が必要です。
 
 ```bash
-echo 'DEMO_MODE=1' >> .env.production
-$COMPOSE up -d app
+echo 'DEMO_MODE=1' >> .env
+$COMPOSE up -d
 ```
 
-`DEMO_MODE=1` のとき:
-- ランディング/ログインの流れにデモ用のショートカットが表示される
-- デモアカウントはメールボックスに触れずにサインインできる
-- これらのデモアカウントにはサインインのレート制限が適用されない
-
-**重要:** 本番や公開の配備で `DEMO_MODE` を決して有効にしないでください。
-
-デモ環境をリセットするには:
-
-```bash
-DEMO_MODE=1 pnpm demo:reset
-```
-
-これはアプリのスキーマを消去して、デモデータを再シードします（意図的に破壊的な処理です）。誰もデモを使っていないときだけ実行してください。
+**重要:** 本番や公開の配備で `DEMO_MODE` を決して有効にしないでください。デモ環境をリセットするには、`DEMO_MODE=1 pnpm demo:reset` を実行してください（アプリのスキーマを消去して、デモデータを再シードします）。
 
 ---
 
 ## パート B — サーバーへの配備
 
-<a id="part-b--server-deployment"></a>
-
 ### 必要なもの
 
 - Docker Engine と Compose v2 のある Linux ホスト
-- サーバーを指すドメイン（`A` レコード）
-- ポート `80` と `443` の空き
-- 次の両方の DNS:
-  - `example.com`（アプリ）
-  - `files.example.com`（Caddy 経由の添付ファイル/オブジェクトストレージ）
+- ループバックポートを指す HTTPS プロキシ（例: [Cloudflare Tunnel](cloudflare.md)）
+- ログインコードを送信するための本物の SMTP 認証情報
 
 ### B1. 配備ファイルを手に入れる
 
-公開済みのイメージを取得し、同梱された配備バンドルを展開します:
+このリポジトリのチェックアウトから、または公開済みイメージの `/deploy` バンドルから:
 
 ```bash
 mkdir agile && cd agile
@@ -212,31 +169,32 @@ chmod 600 .env.production secrets/pg_password
 
 `secrets/pg_password` は Postgres のボリュームを最初に作るときに使います。後から変えても、DB のパスワードが自動的に変わるわけでは**ありません**。
 
+`scripts/stack.sh prod` は、これらのファイルが不足している場合に一度だけ作成し、新しいランダムな秘密を生成するとともに `APP_PORT=4200`、`RUSTFS_PORT=9200`、`DIAGRAMS_PORT=8281` を固定して、3 つのスタックを共存させます。専用サーバーでは基本の既定値（`4000`、`9000`、`8081`）を設定し、プロキシをそちらに向けることができます。
+
 ### B3. `.env.production` を埋める
 
-少なくとも次の値を設定してください（完全な一覧はリポジトリの `docs/env.md` を参照）:
+少なくとも次の値を設定してください（完全な一覧はリポジトリ内の `docs/env.md` を参照）:
 
 | 変数 | 例 / 備考 |
 | --- | --- |
-| `APP_IMAGE` | `ghcr.io/sar-dev/agile:v0.0.3`（不変のタグを固定する） |
+| `APP_IMAGE` | `ghcr.io/sar-dev/agile:v0.0.3`（不変のタグを固定する）、またはソースからビルドする `jira-wiki:prod` |
 | `DATABASE_URL` | `postgres://postgres:<pg_password>@postgres:5432/app` |
-| `APP_URL` | `https://example.com` |
-| `DOMAIN` | `example.com`（Caddy が使用） |
-| `AUTH_SECRET`、`TOTP_ENC_KEY`、`AI_ENC_KEY` | 新しいランダムな秘密（`openssl rand -hex 32`） |
+| `APP_URL` | `https://<domain>`（プロキシの公開オリジンと一致させること） |
+| `AUTH_SECRET`、`TOTP_ENC_KEY`、`AI_ENC_KEY`、`JOB_SECRET` | 新しいランダムな秘密（`openssl rand -hex 32`） |
 | `SMTP_*` | 本物のメールプロバイダーの設定（`SMTP_FROM` は自分のドメインにする） |
 | `RUSTFS_ENDPOINT` | `http://rustfs:9000`（内部用） |
-| `RUSTFS_PUBLIC_ENDPOINT` | `https://files.example.com`（ブラウザから見える側） |
-| `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY` | 強い認証情報 |
-| `DIAGRAMS_URL` | `https://diagrams.example.com`（図の編集に必須） |
+| `RUSTFS_PUBLIC_ENDPOINT` | `https://files.<domain>`（ブラウザから見える側。パスと `Host` をそのまま転送する） |
+| `DIAGRAMS_URL` | `https://diagrams.<domain>`（図の編集に必須） |
+| `TRUST_PROXY` | プロキシが `X-Forwarded-For` を上書きする場合のみ `1`。それ以外は `0` |
 
 任意のブランディング変数（`APP_NAME`、`APP_TAGLINE`、`APP_LOGO_URL`、`APP_PRIMARY_COLOR`）は今でもあとでも設定できます。
 
-> `NODE_ENV=production` を維持してください。プロキシの信頼設定も提供されたままにしてください（Caddy が唯一の入口で、転送ヘッダーを設定します）。
+> `NODE_ENV=production` を維持してください。上書きするプロキシなしでアプリを直接公開する場合は、`TRUST_PROXY=0` のままにしてください。
 
 ### B4. compose の接頭辞を定義する（何度も再利用します）
 
 ```bash
-COMPOSE="docker compose --env-file .env.production -f docker/docker-compose.yml"
+COMPOSE="docker compose -p jira-wiki --env-file .env.production -f docker/docker-compose.yml"
 ```
 
 `$COMPOSE` を使う前に、新しいシェルセッションごとにこれを実行してください。
@@ -264,70 +222,46 @@ $COMPOSE run --rm app node cli.js create-workspace \
   --name "My Workspace" --owner-email you@example.com --owner-name "Your Name"
 ```
 
-これは新規インストールのブートストラップ用の手段です（システム管理者がいれば、管理 UI からワークスペースを作ることもできます）。
-
 ### B7.（推奨）オーナーをシステム管理者にする
 
 ```bash
 $COMPOSE run --rm app node cli.js promote-admin --email you@example.com
-$COMPOSE run --rm app node cli.js setup-admin-2fa --email you@example.com
+$COMPOSE run --rm app node cli.js setup-admin-2fa --email you@example.com   # optional
 ```
 
-`setup-admin-2fa` は任意です。2FA を有効にするまでは、メールで届くコードだけでも管理者はサインインできます。
-
-### B8. アプリを起動する
+### B8. アプリ、ワーカー、diagrams を起動する
 
 ```bash
-$COMPOSE up -d app worker
+$COMPOSE --profile diagrams up -d app worker diagrams
 $COMPOSE ps
 ```
 
-図の編集を使う場合は、draw.io のサイドカーも起動します（Caddyfile は Compose ネットワーク経由で `diagrams.<DOMAIN>` をこのサービスにルーティングします）。
+その後、HTTPS プロキシで次を転送するように設定します:
+- `https://<domain>` → `127.0.0.1:4000`（または `APP_PORT`）
+- `https://files.<domain>` → `127.0.0.1:9000`（または `RUSTFS_PORT`）、パスと `Host` は変更せずに
+- `https://diagrams.<domain>` → `127.0.0.1:8081`（または `DIAGRAMS_PORT`）、アプリのオリジンからのフレーム表示のみ許可
 
-```bash
-$COMPOSE --profile diagrams up -d diagrams
-```
-
-`diagrams.<DOMAIN>` の DNS をこのサーバーに向け（Caddy が HTTPS 証明書を発行します）、`.env.production` に `DIAGRAMS_URL=https://diagrams.<DOMAIN>` を設定してから `$COMPOSE up -d app` を実行します。`DIAGRAMS_URL` が未設定の場合、図の編集は無効のままです。
+完全な Cloudflare Tunnel の設定は [`cloudflare.md`](cloudflare.md) を参照してください。`DIAGRAMS_URL` がない場合、図の編集は無効のままです。
 
 ### B9. 検証する
 
 ```bash
 curl -fsS http://127.0.0.1:4000/api/health
-curl -I https://example.com
+curl -fsS https://<domain>/api/health
 ```
 
-その後 `https://example.com` を開いてサインインし、簡単なスモークテスト（課題を作成し、ファイルを添付）を行ってください。
-
-> DNS がホストを指し、ポート 80/443 に届くようになれば、Caddy は HTTPS の証明書を自動的に取得します。
+その後 `https://<domain>` を開いてサインインし、簡単なスモークテスト（課題を作成し、ファイルを添付し、図を挿入）を行ってください。
 
 ---
 
 ## 最初の起動のあと
 
-<a id="after-the-first-launch"></a>
-
-コンテナを healthy にするのが第一歩です。次に、実際の人がサインインしてアプリを使えることを確かめます。
-
-### ローカルのデモスタック（パート A）
-
-1. <http://localhost:4000> を開き、サインインする。
-2. `owner@example.test` を使い、Mailpit（<http://localhost:11125>）から 6 桁のコードを取得する。
-3. デモのワークスペースを見て回る（プロジェクト、ボード、バックログ、Wiki、会議）。
-4. 簡単なスモークテストを試す: 課題を作成し、コメントし、ファイルを添付し、Wiki の編集を公開する。
-5. サインアウトし、必要なら他のデモユーザーも試す。
-
-### 本番（パート B）
-
-1. B6 のオーナーのメールアドレスでサインインする（SMTP が動いていることの確認にもなる）。
+1. 公開 URL を開き、B6 のオーナーのメールアドレスでサインインする（SMTP が動いていることの確認にもなります）。
 2. 2FA を有効にした場合は、セットアップを完了する。
-3. 最初の本物のプロジェクトを作る。
-4. **設定 → メンバー** からチームメンバーを招待する。
-5. 主要なフローをスモークテストする: 課題の作成、コメント、添付ファイルのアップロード/ダウンロード、Wiki の公開。
-6. （推奨）`.env.production` と `secrets/pg_password` をバックアップし、最初の DB/オブジェクトストレージのバックアップを実行する。
-7. （任意）ブランディングと AI の設定を構成する。
-
----
+3. 最初の本物のプロジェクトを作り、**設定 → メンバー** からチームメンバーを招待する。
+4. 主要なフローをスモークテストする: 課題の作成、コメント、添付ファイルのアップロード/ダウンロード、Wiki の公開、図の編集。
+5. （推奨）`.env.production`、`secrets/pg_password` をバックアップし、最初の DB/オブジェクトストレージのバックアップを実行する。
+6. （任意）ブランディングと AI の設定を構成する。
 
 ## ブランディング（自分のものにする）
 
@@ -337,32 +271,19 @@ curl -I https://example.com
 | --- | --- | --- | --- |
 | `APP_NAME` | UI/タイトルの製品名 | 1〜40 文字 | `Agile` |
 | `APP_TAGLINE` | タイトル/メタデータのタグライン | 120 文字まで | 組み込みの既定値 |
-| `APP_LOGO_URL` | ナビバー/サインインに表示されるロゴ | サイト内のロゴのパス、またはアプリ/ファイルのオリジンの URL | `/logo.svg` |
+| `APP_LOGO_URL` | ナビバー/サインインに表示されるロゴ | 同一サイト内のパス、またはアプリ/ファイルのオリジン上の URL | `/logo.svg` |
 | `APP_PRIMARY_COLOR` | ボタン/リンク/フォーカス/テーマの色 | `#rrggbb` | `#0f766e` |
 
-### ブランディングの簡単な手順
-
-1. `.env.production` を編集する（例: `APP_NAME=Acme Work`、`APP_PRIMARY_COLOR=#2563eb`）。
-2. ロゴを `./branding/` に置き（例: `./branding/logo.svg`）、`APP_LOGO_URL=/branding/logo.svg` を設定する。
-3. app のコンテナを作り直す:
+ロゴを `./branding/` に置き（例: `branding/logo.svg`）、`APP_LOGO_URL=/branding/logo.svg` を設定して、app のコンテナを作り直します:
 
 ```bash
-mkdir -p branding
+mkdir -p branding && cp /path/to/your-logo.svg branding/logo.svg
 $COMPOSE up -d app
 ```
 
-4. ブラウザを強制再読み込みする（必要ならインストールした PWA も）。
-
-**注意:**
-- ロゴは検証されます（同一サイト内のパス、またはアプリ/ファイルのオリジンの URL）。無効な値は既定のロゴにフォールバックします。
-- メールの送信元のブランディングは別です（`SMTP_FROM`）。
-- ファビコンとインストール済みアプリのアイコンファイルは、これらの環境変数では変わりません。
-
----
+その後、ブラウザを強制再読み込みしてください。ロゴは同一サイト/オリジンの規則に照らして検証され、無効な値は既定のロゴにフォールバックします。
 
 ## デイ 2 の運用
-
-<a id="day-2-operations"></a>
 
 パート B と同じ `$COMPOSE` の接頭辞を使います。
 
@@ -380,19 +301,17 @@ $COMPOSE up -d app
 
 > 本番のホストで `docker compose down -v` を決して実行しないでください。`-v` はデータベースと添付ファイルのボリュームを削除します。
 
----
-
 ## トラブルシューティング
 
 | 症状 | 考えられる原因と対処 |
 | --- | --- |
-| アプリがすぐに終了し、ログに `localhost:55432` とある | `.env.production` がないか間違っている、あるいは `DATABASE_URL` が間違っている。コンテナのホスト名（例: `@postgres:5432`）を使い、常に `--env-file .env.production` を付ける。 |
+| アプリがすぐに終了し、ログに `localhost:55432` とある | env ファイルがないか間違っている、あるいは `DATABASE_URL` が間違っている。コンテナのホスト名（例: `@postgres:5432`）を使い、常に `--env-file` を付ける。 |
 | `postgres` unhealthy、またはパスワード認証に失敗 | ボリュームの作成後に `secrets/pg_password` を変えた。元の値に戻すか、ボリュームを作り直す（データは失われる）。 |
 | イメージが見つからない / pull denied | `APP_IMAGE` が未設定か間違っている。`grep '^APP_IMAGE=' .env.production` で確認してもう一度 pull する。 |
-| ポートがすでに使用中（`80/443/4000`） | 別のプロセス/スタックがそのポートを使っている。それを停止するか、ポートを変える。 |
-| HTTPS/証明書のエラー | アプリ、`files.`、`diagrams.` のホストの DNS がサーバーを指し、ポート 80/443 に届く必要がある。`DOMAIN` は `APP_URL` と一致させること。 |
-| 図のエディターが開かない | サイドカーを起動し（`$COMPOSE --profile diagrams up -d diagrams`）、`diagrams.<DOMAIN>` の DNS をサーバーに向け、`.env.production` に `DIAGRAMS_URL=https://diagrams.<DOMAIN>` を設定して `$COMPOSE up -d app` を実行する。`http://diagrams:8080` のような内部ホスト名は本番では拒否され、ブラウザからも到達できない。 |
-| 添付ファイルが 403 で失敗する | `RUSTFS_PUBLIC_ENDPOINT` が間違っているか、`files.` の DNS がない。files ホストのパスを Caddy で取り除かないこと。 |
+| ポートがすでに使用中 | 別のプロセス/スタックがそのポートを使っている。それを停止するか、`APP_PORT` / `RUSTFS_PORT` / `DIAGRAMS_PORT` を調整する。 |
+| HTTPS/証明書のエラー | プロキシが HTTPS を終端し、ループバックのポートへ転送する必要がある。`APP_URL` は公開オリジンと完全に一致させること。[`cloudflare.md`](cloudflare.md) を参照。 |
+| 図のエディターが開かない | `diagrams` プロファイルを起動し、`diagrams.<DOMAIN>` を `127.0.0.1:8081`（または `DIAGRAMS_PORT`）へルーティングし、`DIAGRAMS_URL=https://diagrams.<DOMAIN>` を設定する。 |
+| 添付ファイルが 403 で失敗する | `RUSTFS_PUBLIC_ENDPOINT` が間違っているか、プロキシが files ホスト側でパスまたは `Host` ヘッダーを書き換えている。事前署名付き署名はその両方を対象とする。 |
 | ログインのメールが届かない | `SMTP_*` の値を確認し、`cli.js test-email` でテストする。ローカル開発では Mailpit を使う。 |
 | 更新後にワーカーが止まる | `app` は再起動したが `worker` を再起動していない。`up -d app worker` を一緒に実行する。 |
 | 更新後に古い UI が見える | ブラウザ/PWA のキャッシュが古い可能性がある。[ランブック](runbook.md)の PWA の注意事項を見る。 |
@@ -400,20 +319,9 @@ $COMPOSE up -d app
 
 ## あわせて読む
 
+- [Cloudflare Tunnel](cloudflare.md) — サーバーのポートを開けずにセルフホストのスタックへ HTTPS を提供する
 - [ランブック](runbook.md) — リリース、ロールバック、バックアップ/復元、運用
 - [ユーザーガイド](user-guide.md) — Agile の日常的な使い方
 - [アーキテクチャ](architecture.md) — アプリの構成
 - [用語集](glossary.md) — わかりやすい言葉の定義
 - `docs/env.md`（リポジトリ内） — 環境変数の完全なリファレンス
-
-## 1台で3つのスタックを動かす
-
-| | 開発 | ローカルビルド | 本番 |
-| --- | --- | --- | --- |
-| 起動 | `scripts/stack.sh dev up` の後に `pnpm dev` | `scripts/stack.sh local up` | `scripts/stack.sh prod up` |
-| アプリ | `http://localhost:4000` | `http://127.0.0.1:4100` | `http://prod.localhost:4200` |
-| env ファイル | `.env` | `.env.docker-local` | `.env.production` |
-| ファイルストレージ | `9000` | `9100` | `9200` |
-| メール画面 | `11125` | `11126` | お使いの SMTP サービス |
-
-Compose プロジェクトとボリュームはそれぞれ別です。ブラウザのセッション Cookie が上書きし合わないように、ホスト名も分けています。本番にサインインする前に、`.env.production` の SMTP の値を設定してください。

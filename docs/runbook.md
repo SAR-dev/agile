@@ -21,7 +21,7 @@ It covers the day-2 work: releases, backups/restores, rollback, health checks, a
 
 ## Deployment notes (important)
 
-- **Caddy is the only public entry point.** The app binds loopback; Postgres/RustFS stay on the Docker network.
+- **All published ports bind to loopback.** Put an HTTPS proxy (for example a [Cloudflare Tunnel](cloudflare.md)) in front of the app; Postgres/RustFS stay on the Docker network.
 - **Migrations are manual.** Never rely on app startup to run migrations.
 - **Pin image tags.** Use immutable release tags (not `:latest`) in production.
 - **Never run `docker compose down -v` on production.** It deletes DB and attachment volumes.
@@ -65,7 +65,7 @@ $COMPOSE run --rm app node cli.js setup-admin-2fa --email you@example.com   # op
 $COMPOSE up -d app worker
 ```
 
-Open `https://<domain>` (Caddy provisions TLS once DNS points to the server). Without `DOMAIN`, it serves localhost over plain HTTP.
+Open `https://<domain>` (your HTTPS proxy terminates TLS; see [cloudflare.md](cloudflare.md)).
 
 The image includes `server.js`, `worker.js`, `cli.js`, `migrate.js`, the bundled importer (`import.js`), and the deployment bundle under `/deploy`.
 
@@ -89,7 +89,7 @@ The image includes `server.js`, `worker.js`, `cli.js`, `migrate.js`, the bundled
 
 Diagram editing is a required feature in production.
 
-- Run the `drawio` service behind Caddy on its own host.
+- Run the `drawio` service behind your HTTPS proxy on its own host.
 - Set `DIAGRAMS_URL` to that HTTPS URL.
 - If diagrams fail to open, check: container health, DNS/host routing, and that `DIAGRAMS_URL` matches the actual origin exactly.
 
@@ -108,7 +108,7 @@ For the full step-by-step first install, use [Run Agile with Docker](docker.md) 
 7. Promote the first system admin: `cli.js promote-admin --email ...`
 8. (Optional) Pre-enroll admin 2FA: `cli.js setup-admin-2fa --email ...`
 
-For local development, use `scripts/dev-up.sh` (see [Run Agile with Docker](docker.md), Part A).
+For local development, use `scripts/stack.sh dev up` (see [Run Agile with Docker](docker.md), Part A).
 
 ---
 
@@ -160,7 +160,7 @@ Agile is installable as a PWA (desktop/mobile). No extra deployment component is
 
 ### Requirements
 
-- Serve the app over **HTTPS** (Caddy handles this).
+- Serve the app over **HTTPS** (your HTTPS proxy handles this).
 - Do not block or rewrite `/sw.js`, `/manifest.webmanifest`, `/offline.html`, or `/icons/*`.
 - Keep `/sw.js` non-aggressively cached (`no-cache` is expected).
 
@@ -353,7 +353,7 @@ ALTER DATABASE app RESET log_min_duration_statement;
 ### Reproducing locally
 
 ```bash
-bash scripts/dev-up.sh
+bash scripts/stack.sh dev up
 pnpm migrate
 pnpm seed
 pnpm dev
@@ -375,7 +375,7 @@ Run this on an isolated Compose project before a major release (in addition to a
 | --- | --- |
 | Runbook smoke | Migrate + CLI bootstrap + admin login + invite/accept + issue create/archive works |
 | Headers | Security headers/CSP present on app pages and API routes |
-| `files.` host | Upload/download via signed URLs works through Caddy |
+| `files.` host | Upload/download via signed URLs works through the HTTPS proxy with path and `Host` unchanged |
 | Worker restart | Queued job is delivered after worker restart |
 | Backup/restore | Restored scratch DB works; attachment restore works |
 | Rollback | Previous → next → previous image works; health returns 200 |

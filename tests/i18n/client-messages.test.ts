@@ -5,7 +5,6 @@ import {
   APP_NAMESPACES,
   AUTH_NAMESPACES,
   BASE_NAMESPACES,
-  DOCKER_DOCS_NAMESPACES,
   MARKETING_NAMESPACES,
   PICKER_NAMESPACES,
   pickMessages,
@@ -156,20 +155,9 @@ describe("client message slices cover the components that ships them", () => {
     expect(missing).toEqual([]);
   });
 
-  it("marketing landing", async () => {
-    const missing = await missingNamespaces(["components/marketing"], [...MARKETING_NAMESPACES, ...DOCKER_DOCS_NAMESPACES]);
-    // docker-docs.tsx ships on /docs/docker, not the landing page; its
-    // namespaces are covered by DOCKER_DOCS_NAMESPACES (checked next).
-    expect(missing.filter((entry) => !entry.startsWith("components/marketing/docker-docs"))).toEqual([]);
-  });
-
-  it("docker docs page", async () => {
-    const missing = await missingNamespaces(["app/docs"], DOCKER_DOCS_NAMESPACES);
+  it("marketing landing and docs site", async () => {
+    const missing = await missingNamespaces(["components/marketing", "app/docs"], MARKETING_NAMESPACES);
     expect(missing).toEqual([]);
-    const dockerDocs = await readFile(path.join(root, "components/marketing/docker-docs.tsx"), "utf8");
-    for (const ns of referencedNamespaces(dockerDocs).namespaces) {
-      expect(DOCKER_DOCS_NAMESPACES).toContain(ns);
-    }
   });
 
   it("workspace picker and root chrome", async () => {

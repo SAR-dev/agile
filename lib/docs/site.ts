@@ -14,7 +14,16 @@ const JA_DIR = path.join(DOCS_DIR, "ja");
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;
 
 /** User-facing docs hosted under /docs (keep in sync with the product's public surface). */
-const PUBLIC_DOC_SLUGS = new Set(["architecture", "docker", "features", "glossary", "notifications", "runbook", "user-guide"]);
+const PUBLIC_DOC_SLUGS = new Set([
+  "architecture",
+  "cloudflare",
+  "docker",
+  "features",
+  "glossary",
+  "notifications",
+  "runbook",
+  "user-guide",
+]);
 
 export type DocEntry = { slug: string; title: string; summary: string };
 

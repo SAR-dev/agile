@@ -27,7 +27,8 @@ $COMPOSE up -d app worker
 ```
 
 The full guide (environment variables, backups, rollback, troubleshooting) is
-served by the app itself at `/docs/docker` once it is running.
+served by the app itself as Markdown at `/docs/docker` once it is running.
+For HTTPS with a Cloudflare Tunnel, see `/docs/cloudflare`.
 
 ## Local trial without a checkout
 
@@ -59,4 +60,4 @@ app at `/app/public/branding`. Create it yourself first, or Docker creates it
 owned by root. `APP_LOGO_URL` must be a path on this site or a URL on the
 `APP_URL` / files origin; anything else is ignored. The favicon and installed-app
 icon files are not branded. The full guide, including troubleshooting, is the
-"Branding" section at `/docs/docker`.
+"Branding" section at `/docs/docker` (or `/docs/ja/docker` in Japanese).

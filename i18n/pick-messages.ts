@@ -29,7 +29,7 @@ const catalogs: Record<Locale, Record<string, unknown>> = { en, ja };
 export const BASE_NAMESPACES = ["common", "errors", "system", "sharedUi", "enums", "landing", "auth", "nav", "languages", "weekdays"];
 
 /** Namespaces only the marketing page, docs page and showcase use. */
-const PUBLIC_ONLY_NAMESPACES = ["showcase", "dockerDocs", "keyboard", "platform", "preview", "sample", "selfHosting", "security"];
+const PUBLIC_ONLY_NAMESPACES = ["showcase", "keyboard", "platform", "preview", "sample", "selfHosting", "security"];
 
 /** Every top-level namespace except the public/showcase-only ones (workspace, account, admin segments). */
 export const APP_NAMESPACES: string[] = Object.keys(en).filter((ns) => !PUBLIC_ONLY_NAMESPACES.includes(ns));
@@ -62,9 +62,6 @@ export const MARKETING_NAMESPACES = [
 
 /** Login / auth pages (plus the account-namespace auth panels they render). */
 export const AUTH_NAMESPACES = [...BASE_NAMESPACES, "account"];
-
-/** Public Docker docs page. */
-export const DOCKER_DOCS_NAMESPACES = [...BASE_NAMESPACES, "dockerDocs"];
 
 /** Workspace picker (/w). */
 export const PICKER_NAMESPACES = [...BASE_NAMESPACES, "workspaces"];

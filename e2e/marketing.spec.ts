@@ -21,7 +21,7 @@ test("the marketing page shows how to run it locally", async ({ page, context })
 
   const section = page.locator("#run-locally");
   await expect(section.getByRole("heading", { level: 2, name: "See it running on your machine." })).toBeVisible();
-  await expect(section).toContainText("bash scripts/quickstart.sh");
+  await expect(section).toContainText("bash scripts/stack.sh dev up");
   await expect(section).toContainText("http://localhost:11125");
 
   // The copy button has a name, copies the command without the decorative prompt, and shows a copied state.
@@ -29,40 +29,43 @@ test("the marketing page shows how to run it locally", async ({ page, context })
   await expect(section.getByRole("button", { name: "Copied" })).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe(
-    'mkdir agile && cd agile\ndocker pull ghcr.io/sar-dev/agile:latest\ndocker run --rm --user root -v "$PWD:/out" ghcr.io/sar-dev/agile:latest cp -rp /deploy/. /out/\nAPP_IMAGE=ghcr.io/sar-dev/agile:latest bash scripts/quickstart.sh',
+    "git clone https://github.com/SAR-dev/agile.git && cd agile\nbash scripts/stack.sh dev up\npnpm install && node --env-file=.env migrate.js && pnpm seed\npnpm dev",
   );
 });
 
-test("the run-locally call to action opens the Docker docs page while signed out", async ({ page }) => {
+test("the run-locally call to action opens the Markdown Docker guide with the public header", async ({ page }) => {
   await page.goto("/");
   const cta = page.locator("#run-locally").getByRole("link", { name: "Customize your setup" });
   await expect(cta).toHaveAttribute("href", "/docs/docker");
   await cta.click();
 
   await expect(page).toHaveURL(/\/docs\/docker$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Run it with Docker");
-  await expect(page.getByRole("heading", { level: 2, name: "Troubleshooting" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "The stack" })).toHaveAttribute(
-    "href",
-    "#stack",
-  );
-
-  await page.getByRole("link", { name: "Back to home" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Run Agile with Docker");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Docs" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "All documentation" })).toHaveAttribute("href", "/docs");
+  await page.getByRole("link", { name: "All documentation" }).click();
+  await expect(page).toHaveURL(/\/docs$/);
 });
 
-test("the Docker docs page is public and carries no workspace redirect", async ({ page }) => {
+test("the docs site is public, shares the homepage header, and switches language in place", async ({ page }) => {
   const response = await page.goto("/docs/docker");
   expect(response?.status()).toBe(200);
   await expect(page).toHaveURL(/\/docs\/docker$/);
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
+
+  await page.getByRole("button", { name: "日本語" }).click();
+  await expect(page).toHaveURL(/\/docs\/docker$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Docker");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+  await expect(page.getByText("英語版のみ", { exact: false })).toHaveCount(0);
 });
 
 test("section links scroll within the page and do not leave it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("navigation", { name: "Page sections" }).getByRole("link", { name: "Self-hosting" }).click();
-  await expect(page).toHaveURL(/\/#self-hosting$/);
-  await expect(page.getByRole("heading", { name: "Your data never has to leave home." })).toBeVisible();
+  await page.getByRole("link", { name: "Explore the features" }).click();
+  await expect(page).toHaveURL(/\/#tickets$/);
+  await expect(page.getByRole("heading", { name: "Turn every request into a ticket someone owns" })).toBeVisible();
 });
 
 test("a signed-in person skips the marketing page", async ({ context, page, baseURL }) => {

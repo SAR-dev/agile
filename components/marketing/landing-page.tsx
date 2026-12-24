@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { BrandLink } from "@/components/shell/site-navbar";
 import { BrandLogo } from "@/components/system/branding";
-import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { DEMO_HREF, DemoInvite } from "./demo-prompt";
@@ -10,37 +8,8 @@ import { BoardPreview } from "./hero-board";
 import { RICH } from "./highlight";
 import { PauseButton } from "./motion";
 import { Container, RunLocally, SelfHosting } from "./sections";
+import { SiteHeader } from "./site-header";
 import { Story } from "./story";
-
-function SiteHeader({ demo }: { demo: boolean }) {
-  const t = useTranslations("landing");
-  const ta = useTranslations("auth");
-  return (
-    <header className="border-b border-border bg-background">
-      <Container className="flex h-14 items-center justify-between gap-4">
-        <BrandLink />
-        <nav aria-label={t("nav.label")} className="hidden items-center gap-1 md:flex">
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#tickets">{t("nav.features")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#self-hosting">{t("nav.selfHosting")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/docs">{t("nav.docs")}</Link>
-          </Button>
-        </nav>
-        <div className="flex items-center gap-2">
-          <LanguageSwitcher />
-          {/* In demo mode both "sign in" and "try the demo" lead to /login, so one button does both. */}
-          <Button asChild size="sm">
-            <Link href={demo ? DEMO_HREF : "/login"}>{demo ? t("demo.headerCta") : ta("signIn")}</Link>
-          </Button>
-        </div>
-      </Container>
-    </header>
-  );
-}
 
 function Hero({ demo }: { demo: boolean }) {
   const t = useTranslations("landing");
