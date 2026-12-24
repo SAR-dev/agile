@@ -11,6 +11,7 @@ import {
   quotaSchema,
   reactionEmojisSchema,
   resendSetupSchema,
+  setOwnerSchema,
   targetUserSchema,
   userTitleSchema,
   videoSettingsSchema,
@@ -121,6 +122,18 @@ export async function adminResendSetupEmailAction(input: unknown): Promise<Actio
       locale: resent.locale,
     });
     return { emailed };
+  });
+}
+
+export async function adminSetWorkspaceOwnerAction(
+  input: unknown,
+): Promise<ActionResult<{ email: string; slug: string; created: boolean }>> {
+  return runAction(async () => {
+    const data = setOwnerSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await service.setWorkspaceOwner(ctx, data);
+    refreshWorkspacePages();
+    return result;
   });
 }
 

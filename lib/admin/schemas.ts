@@ -35,6 +35,12 @@ export const resendSetupSchema = z.object({
   slug: z.string().trim().min(1).max(80),
 });
 
+export const setOwnerSchema = z.object({
+  slug: z.string().trim().min(1).max(80),
+  email: z.email(),
+  name: z.string().trim().min(1).max(80).optional(),
+});
+
 export const announcementSchema = z.object({
   message: z.string().trim().min(1).max(500).refine(isSingleLine, "Must be a single line"),
   kind: z.enum(["info", "warning", "maintenance"]),

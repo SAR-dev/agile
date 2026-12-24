@@ -10,6 +10,7 @@ import {
   adminCreateWorkspaceAction,
   adminResendSetupEmailAction,
   adminSetWorkspaceArchivedAction,
+  adminSetWorkspaceOwnerAction,
   adminSetWorkspaceQuotaAction,
 } from "@/app/actions/admin";
 import {
@@ -81,6 +82,10 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
   const router = useRouter();
   const [archiving, setArchiving] = useState<Row | null>(null);
   const [editingQuota, setEditingQuota] = useState<Row | null>(null);
+  const [settingOwner, setSettingOwner] = useState<Row | null>(null);
+  const [newOwnerEmail, setNewOwnerEmail] = useState("");
+  const [newOwnerName, setNewOwnerName] = useState("");
+  const [ownerErrors, setOwnerErrors] = useState<Record<string, string>>({});
   const [quotaMb, setQuotaMb] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [created, setCreated] = useState<{ slug: string; name: string; emailed: boolean } | null>(null);
@@ -131,6 +136,13 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
       },
       t("setupResent", { name: workspace.name }),
     );
+  }
+
+  function openSetOwner(workspace: Row) {
+    setNewOwnerEmail("");
+    setNewOwnerName("");
+    setOwnerErrors({});
+    setSettingOwner(workspace);
   }
 
   function openQuota(workspace: Row) {
@@ -203,6 +215,17 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                     ) : (
                       <span className="font-mono text-xs text-muted-foreground">{workspace.slug}</span>
                     )}
+                    {/* Below md the Owners column is hidden; keep the owner (or the warning) visible under the slug. */}
+                    <div className="mt-0.5 flex items-center gap-1 text-xs md:hidden" data-mobile-owners>
+                      {workspace.owners[0]?.status === "active" ? (
+                        <span className="truncate text-muted-foreground">
+                          {workspace.owners[0].name}
+                          {workspace.owners.length > 1 ? ` +${workspace.owners.length - 1}` : ""}
+                        </span>
+                      ) : (
+                        <span className="text-destructive">{t("noOwner")}</span>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="max-md:hidden">
                     <OwnersCell owners={workspace.owners} />
@@ -255,6 +278,7 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => openSetOwner(workspace)}>{t("setOwner")}</DropdownMenuItem>
                           <DropdownMenuItem onSelect={() => openQuota(workspace)}>{t("setAttachmentQuota")}</DropdownMenuItem>
                           {workspace.setupPending ? (
                             <DropdownMenuItem onSelect={() => resendFor(workspace)}>{t("resendSetup")}</DropdownMenuItem>
@@ -348,6 +372,92 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
               </Button>
               <Button type="submit" disabled={pending || quotaInvalid}>
                 {t("saveQuota")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={settingOwner !== null}
+        onOpenChange={(open) => {
+          if (open || pending) return;
+          setSettingOwner(null);
+          setOwnerErrors({});
+        }}
+      >
+        <DialogContent>
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!settingOwner) return;
+              const target = settingOwner;
+              const email = newOwnerEmail.trim();
+              const name = newOwnerName.trim();
+              run(
+                () => adminSetWorkspaceOwnerAction({ slug: target.slug, email, name: name || undefined }),
+                t("ownerSet", { email }),
+                () => setSettingOwner(null),
+                (error) => setOwnerErrors(error.fields ?? {}),
+              );
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>{t("setOwnerTitle", { name: settingOwner?.name ?? "" })}</DialogTitle>
+              <DialogDescription>{t("setOwnerHint")}</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="set-owner-email" className="text-xs font-medium">
+                {t("ownerEmail")}
+              </Label>
+              <Input
+                id="set-owner-email"
+                type="email"
+                value={newOwnerEmail}
+                disabled={pending}
+                aria-invalid={ownerErrors.email ? true : undefined}
+                aria-describedby={ownerErrors.email ? "set-owner-email-error" : undefined}
+                onChange={(event) => {
+                  setNewOwnerEmail(event.target.value);
+                  setOwnerErrors((prev) => ({ ...prev, email: "" }));
+                }}
+                required
+              />
+              <p id="set-owner-email-error" role={ownerErrors.email ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+                {ownerErrors.email ?? ""}
+              </p>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="set-owner-name" className="text-xs font-medium">
+                {t("ownerName")}
+              </Label>
+              <Input
+                id="set-owner-name"
+                value={newOwnerName}
+                disabled={pending}
+                maxLength={80}
+                aria-invalid={ownerErrors.name ? true : undefined}
+                aria-describedby={ownerErrors.name ? "set-owner-name-error" : undefined}
+                onChange={(event) => {
+                  setNewOwnerName(event.target.value);
+                  setOwnerErrors((prev) => ({ ...prev, name: "" }));
+                }}
+              />
+              <p
+                id="set-owner-name-error"
+                role={ownerErrors.name ? "alert" : undefined}
+                className={ownerErrors.name ? "text-xs text-destructive" : "text-xs text-muted-foreground"}
+              >
+                {ownerErrors.name || t("setOwnerNameHint")}
+              </p>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={() => setSettingOwner(null)}>
+                {t("cancel")}
+              </Button>
+              <Button type="submit" disabled={pending} aria-busy={pending || undefined}>
+                {t("setOwnerSubmit")}
               </Button>
             </DialogFooter>
           </form>

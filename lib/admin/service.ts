@@ -44,6 +44,7 @@ import {
 } from "@/lib/videos/policy";
 import { INVITE_TTL_DAYS } from "@/lib/workspaces/constants";
 import { logAdminAction } from "./audit";
+import { setOwnerSchema } from "./schemas";
 
 function requireAdmin(ctx: Ctx): void {
   if (!isSystemAdmin(ctx)) throw new ForbiddenError("System admin required");
@@ -296,6 +297,54 @@ export async function resendWorkspaceSetup(
 }
 
 const isPendingOwnerInvite = () => and(eq(invites.role, "owner"), isNull(invites.acceptedAt), isNull(invites.revokedAt));
+
+/**
+ * Appoint an active non-admin as a workspace owner from the system plane.
+ * Mirrors `cli.js set-owner` for `/admin/workspaces`, recording the human
+ * actor in admin_audit so a workspace with no usable owner can be repaired.
+ */
+export async function setWorkspaceOwner(
+  ctx: Ctx,
+  input: { slug: string; email: string; name?: string },
+): Promise<{ email: string; slug: string; created: boolean }> {
+  requireAdmin(ctx);
+  const { slug, name } = setOwnerSchema.parse(input);
+  const email = input.email.trim().toLowerCase();
+
+  const result = await db.transaction(async (tx) => {
+    const [workspace] = await tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
+    if (!workspace) throw new NotFoundError("Workspace not found");
+
+    const [existing] = await tx
+      .select({ id: users.id, systemRole: users.systemRole, deactivatedAt: users.deactivatedAt })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+    if (existing?.systemRole === "admin") {
+      throw new ValidationError("A system admin can't be a workspace owner. Use a different email.", { email: "systemAdmin" });
+    }
+    if (existing?.deactivatedAt) throw new ValidationError("The account is deactivated", { email: "deactivated" });
+
+    let userId = existing?.id;
+    let created = false;
+    if (!userId) {
+      if (!name) throw new ValidationError("No user with that email; enter a name to create the account", { name: "required" });
+      const [createdUser] = await tx.insert(users).values({ email, name }).returning({ id: users.id });
+      userId = createdUser?.id;
+      created = true;
+    }
+    if (!userId) throw new ValidationError("Owner could not be created", { ownerEmail: "invalid" });
+
+    await tx
+      .insert(memberships)
+      .values({ workspaceId: workspace.id, userId, role: "owner" })
+      .onConflictDoUpdate({ target: [memberships.workspaceId, memberships.userId], set: { role: "owner" } });
+    return { workspaceId: workspace.id, email, slug, created };
+  });
+
+  await logAdminAction(ctx, "workspace:set-owner", "workspace", result.workspaceId, { email, slug, source: "ui" });
+  return { email: result.email, slug: result.slug, created: result.created };
+}
 
 /** Overview counters + recent audit rows for the admin home page. */
 export async function getAdminOverview(ctx: Ctx) {

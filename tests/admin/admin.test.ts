@@ -391,6 +391,81 @@ describe("user titles", () => {
   });
 });
 
+describe("setting a workspace owner from the web UI", () => {
+  it("appoints an existing account and audits the admin actor", async () => {
+    const oldOwner = await createUser();
+    const workspace = await createWorkspace({ ownerId: oldOwner.id });
+    const candidate = await createUser({ name: "New Owner" });
+    const { ctx, userId } = await makeAdmin();
+
+    const result = await adminService.setWorkspaceOwner(ctx, { slug: workspace.slug, email: candidate.email });
+
+    expect(result).toEqual({ email: candidate.email, slug: workspace.slug, created: false });
+    const [row] = await db
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, candidate.id)));
+    expect(row?.role).toBe("owner");
+
+    const [audit] = await db.select().from(adminAudit).where(eq(adminAudit.action, "workspace:set-owner"));
+    expect(audit?.actorId).toBe(userId);
+    expect(audit?.detail).toMatchObject({ email: candidate.email, slug: workspace.slug, source: "ui" });
+  });
+
+  it("creates an account when a name is given and upgrades a member idempotently", async () => {
+    const oldOwner = await createUser();
+    const workspace = await createWorkspace({ ownerId: oldOwner.id });
+    const { ctx } = await makeAdmin();
+    const email = `new-owner-${Date.now()}@example.test`;
+
+    const created = await adminService.setWorkspaceOwner(ctx, { slug: workspace.slug, email, name: "Brand New" });
+    expect(created).toEqual({ email, slug: workspace.slug, created: true });
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    expect(user?.name).toBe("Brand New");
+    expect(user?.deactivatedAt).toBeNull();
+
+    const again = await adminService.setWorkspaceOwner(ctx, { slug: workspace.slug, email });
+    expect(again.created).toBe(false);
+    const owners = await db
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.role, "owner")));
+    expect(owners).toHaveLength(2);
+  });
+
+  it("refuses system admins, deactivated accounts, unknown workspaces, missing names and non-admins", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    const { ctx, email: adminEmail } = await makeAdmin();
+    const deactivated = await createUser();
+    await db.update(users).set({ deactivatedAt: new Date() }).where(eq(users.id, deactivated.id));
+    const plain: Ctx = {
+      userId: owner.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
+
+    await expect(adminService.setWorkspaceOwner(ctx, { slug: workspace.slug, email: adminEmail })).rejects.toMatchObject({
+      fields: { email: "systemAdmin" },
+    });
+    await expect(adminService.setWorkspaceOwner(ctx, { slug: workspace.slug, email: deactivated.email })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    await expect(adminService.setWorkspaceOwner(ctx, { slug: "no-such-workspace", email: deactivated.email })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    await expect(
+      adminService.setWorkspaceOwner(ctx, { slug: workspace.slug, email: `nobody-${Date.now()}@example.test` }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      adminService.setWorkspaceOwner(plain, { slug: workspace.slug, email: `nobody-${Date.now()}@example.test`, name: "X" }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await db.select().from(adminAudit).where(eq(adminAudit.action, "workspace:set-owner"))).toHaveLength(0);
+  });
+});
+
 describe("reaction emoji settings", () => {
   it("lists a workspace's projects from the system plane and saves one with an audit entry", async () => {
     const owner = await createUser();
