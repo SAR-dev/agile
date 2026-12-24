@@ -1,5 +1,8 @@
 # Security and permission audit
 
+> **Development-phase data policy:** **No database backfill is required.** The product is still in the development phase: schema and terminology changes are applied destructively with fresh migrations and seed, and no data migration from old names, dual-write period or backwards-compatibility aliases are provided. Any older development database should be dropped and re-migrated rather than upgraded in place.
+
+
 Date: 2026-12-24. Branch: `develop` (commit 680738ed).
 Scope: server actions, API routes, permission core, sign-in and invites, sessions, tokens, files, outbound requests, production dependencies.
 No application code was changed for this audit.

@@ -1,5 +1,8 @@
 # Progressive disclosure for ticket and wiki pages
 
+> **Development-phase data policy:** **No database backfill is required.** The product is still in the development phase: schema and terminology changes are applied destructively with fresh migrations and seed, and no data migration from old names, dual-write period or backwards-compatibility aliases are provided. Any older development database should be dropped and re-migrated rather than upgraded in place.
+
+
 **Status:** mostly built. What is left is listed under [Remaining](#remaining).
 
 **Goal.** A page opens as a calm summary. Someone reading an ticket or a wiki page sees the content and the few facts that matter, not a form and not every related record. Two things stay out of the way until asked for:

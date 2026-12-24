@@ -1,5 +1,8 @@
 # Outstanding UI and verification items
 
+> **Development-phase data policy:** **No database backfill is required.** The product is still in the development phase: schema and terminology changes are applied destructively with fresh migrations and seed, and no data migration from old names, dual-write period or backwards-compatibility aliases are provided. Any older development database should be dropped and re-migrated rather than upgraded in place.
+
+
 Consolidated from the completed review documents that were archived on 2026-12-24:
 
 - `diagram-components-test-checklist.md` — verification run on commit `5fd85a65`; ticked items passed, items below were unticked or open failures.

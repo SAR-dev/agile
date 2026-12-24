@@ -1,5 +1,8 @@
 # Comment threads: close/reopen, a pinned summary, and activity entries
 
+> **Development-phase data policy:** **No database backfill is required.** The product is still in the development phase: schema and terminology changes are applied destructively with fresh migrations and seed, and no data migration from old names, dual-write period or backwards-compatibility aliases are provided. Any older development database should be dropped and re-migrated rather than upgraded in place.
+
+
 Plan for keeping discussions from getting lost, in **both** ticket comments and wiki page comments.
 
 1. **Close a thread** so it leaves the default view, with a quiet "N threads closed" line to bring it back.

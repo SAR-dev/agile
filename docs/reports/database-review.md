@@ -1,5 +1,8 @@
 # Database design and query review
 
+> **Development-phase data policy:** **No database backfill is required.** The product is still in the development phase: schema and terminology changes are applied destructively with fresh migrations and seed, and no data migration from old names, dual-write period or backwards-compatibility aliases are provided. Any older development database should be dropped and re-migrated rather than upgraded in place.
+
+
 **Repository:** SAR-dev/agile, branch `develop` (HEAD `f79123ae`)
 **Date:** 24 December 2026
 

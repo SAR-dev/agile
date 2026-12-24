@@ -6,7 +6,7 @@ The decisions are grouped by area: product scope, the installable app, applicati
 
 ## Product scope
 
-- **Development-phase renames are destructive, with no backfill.** The global Issue → Ticket and My day → Day plan renames, and the demo-mode removal, replaced names across schema, migrations, routes, code, i18n and docs in one pass. No database backfill, dual-write or compatibility alias is provided; development databases are recreated from the current migration chain and seeded fresh (see `docs/reports/ticket-terminology.md`).
+- **Development-phase renames are destructive, with no backfill.** The global Issue → Ticket and My day → Day plan renames, and the demo-mode removal, replaced names across schema, migrations, routes, code, i18n and docs in one pass. No database backfill, dual-write or compatibility alias is provided; development databases are recreated from the current migration chain and seeded fresh.
 - **Invitation only.** Accounts are created by accepting an invite or by the bootstrap CLI. There is no public signup and no self-service workspace creation. This keeps the app safe on a public server without an approval workflow.
 - **An invite link is not a sign-in.** It creates a new account (or claims a never-used setup owner). An existing account must be signed in to accept, and the raw token leaves the server only inside the invite email, never in an action response. Otherwise whoever creates or forwards an invite could sign in as that person.
 - **Second-factor limits follow the account.** Attempts are counted per user (with a daily cap), so a new session does not reset them; the per-address cap applies only when the client address is known.
