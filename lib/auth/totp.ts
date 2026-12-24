@@ -94,9 +94,20 @@ export async function confirmTotp(userId: string, code: string, currentSessionId
   return codes;
 }
 
+/**
+ * Attempts at the sign-in second factor. Keyed by account, never by session,
+ * so signing in again does not buy more guesses. The daily cap is shared by
+ * authenticator and recovery codes.
+ */
+export async function limitSecondFactor(userId: string, method: "totp" | "recovery"): Promise<void> {
+  if (method === "totp") await checkRateLimit(`totp:${userId}`, 5, 5 * 60 * 1000);
+  else await checkRateLimit(`2fa:recovery:${userId}`, 10, 15 * 60 * 1000);
+  await checkRateLimit(`totp:day:${userId}`, 30, 24 * 60 * 60 * 1000);
+}
+
 /** Verifies the code, clears the pending flag and rotates the session token. Returns the new token. */
 export async function verifyTotp(userId: string, code: string, sessionId: string): Promise<string> {
-  await checkRateLimit(`totp:${sessionId}`, 5, 5 * 60 * 1000);
+  await limitSecondFactor(userId, "totp");
   const user = await findUserById(userId);
   if (!user || user.deactivatedAt || !user.totpEnabled || !user.totpSecretEnc) throw new ValidationError(BAD_CODE);
   const delta = deltaFor(code, decryptSecret(user.totpSecretEnc));

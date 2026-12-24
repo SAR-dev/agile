@@ -4,7 +4,8 @@ import { db } from "@/db/index";
 import { sessions, userSettings, users } from "@/db/schema/identity";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
 import { newToken, sha256Hex } from "@/lib/auth/crypto";
-import { acceptInvite, getPendingInvite } from "@/lib/auth/invites";
+import { acceptInvite, getPendingInvite, inviteStep, SignInRequiredError } from "@/lib/auth/invites";
+import { findLoginUserByEmail } from "@/lib/auth/user";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { setNow } from "@/lib/time";
 import { createActiveUser, insertInvite, insertSession, randomEmail, resetAuthDb } from "./helpers";
@@ -73,26 +74,53 @@ describe("invite acceptance", () => {
     await insertInvite(other.id, user.id, token, { email: user.email });
 
     const before = await db.select().from(users);
-    const result = await acceptInvite(token, "Ignored Name");
+    const result = await acceptInvite(token, "Ignored Name", user.id);
     const after = await db.select().from(users);
     expect(after).toHaveLength(before.length);
     expect(result.userId).toBe(user.id);
     expect(await db.select().from(memberships).where(eq(memberships.workspaceId, other.id))).toHaveLength(1);
   });
 
-  it("creates a pending (mfa) session for an existing 2FA user, never a verified one", async () => {
-    const { user } = await createActiveUser();
-    await db.update(users).set({ totpEnabled: true }).where(eq(users.id, user.id));
-    const [other] = await db.insert(workspaces).values({ slug: "other-ws-2fa", name: "Other", createdBy: user.id }).returning();
-    if (!other) throw new Error("missing workspace");
+  it("never signs in an existing account from the link alone", async () => {
+    const { user: victim } = await createActiveUser();
+    const { user: attacker, workspace } = await createActiveUser();
     const token = newToken();
-    await insertInvite(other.id, user.id, token, { email: user.email });
+    await insertInvite(workspace.id, attacker.id, token, { email: victim.email, role: "owner" });
 
-    const result = await acceptInvite(token, "Ignored Name");
-    expect(result.mfaPending).toBe(true);
-    const [session] = await db.select().from(sessions).where(eq(sessions.userId, user.id));
-    expect(session?.mfaPending).toBe(true);
-    expect(session?.tokenHash).toBe(sha256Hex(result.sessionToken));
+    for (const signedInUserId of [undefined, attacker.id]) {
+      await expect(acceptInvite(token, "Mallory", signedInUserId)).rejects.toBeInstanceOf(SignInRequiredError);
+    }
+    expect(await db.select().from(sessions).where(eq(sessions.userId, victim.id))).toHaveLength(0);
+    expect(await getPendingInvite(token)).not.toBeNull();
+  });
+
+  it("adds a signed-in account without creating another session", async () => {
+    const { user } = await createActiveUser();
+    const { user: inviter, workspace } = await createActiveUser();
+    const token = newToken();
+    await insertInvite(workspace.id, inviter.id, token, { email: user.email });
+
+    const result = await acceptInvite(token, "", user.id);
+    expect(result).toMatchObject({ userId: user.id, sessionToken: null });
+    expect(await db.select().from(sessions).where(eq(sessions.userId, user.id))).toHaveLength(0);
+  });
+
+  it("tells the invite page which step applies", async () => {
+    const { user } = await createActiveUser();
+    const { workspace } = await createActiveUser();
+    const invite = { email: user.email, workspaceId: workspace.id, role: "member" as const };
+    expect(await inviteStep({ ...invite, email: randomEmail("new") })).toBe("join");
+    expect(await inviteStep(invite)).toBe("signIn");
+    expect(await inviteStep(invite, user.id)).toBe("confirm");
+  });
+
+  it("lets an account without any membership sign in only while it has a pending invite", async () => {
+    const { user: inviter, workspace } = await createActiveUser();
+    const email = randomEmail("returning");
+    await db.insert(users).values({ email, name: "Returning" });
+    expect(await findLoginUserByEmail(email)).toBeNull();
+    await insertInvite(workspace.id, inviter.id, newToken(), { email });
+    expect(await findLoginUserByEmail(email)).toMatchObject({ email });
   });
 
   it("rejects expired, revoked and reused invites", async () => {
@@ -157,7 +185,7 @@ describe("invite acceptance", () => {
       .update(invites)
       .set({ locale: "en" })
       .where(eq(invites.tokenHash, sha256Hex(second)));
-    await acceptInvite(second, "Ignored Name");
+    await acceptInvite(second, "Ignored Name", first.userId);
     const [unchanged] = await db.select().from(userSettings).where(eq(userSettings.userId, first.userId));
     expect(unchanged?.locale).toBe("ja");
   });
@@ -174,7 +202,7 @@ describe("invite acceptance", () => {
     const [duplicate] = await db.insert(users).values({ email, name: "Existing" }).returning();
     if (!duplicate) throw new Error("missing user");
     await db.insert(memberships).values({ workspaceId: workspace.id, userId: duplicate.id, role: "member" });
-    await expect(acceptInvite(token, "New Name")).rejects.toBeInstanceOf(ValidationError);
+    await expect(acceptInvite(token, "New Name", duplicate.id)).rejects.toBeInstanceOf(ValidationError);
 
     const [invite] = await db
       .select()
@@ -238,7 +266,7 @@ describe("invite acceptance", () => {
     await insertSession(veteran.id);
     const token2 = newToken();
     await insertInvite(workspace.id, admin.id, token2, { email: email2, role: "owner" });
-    await expect(acceptInvite(token2, "Veteran")).rejects.toBeInstanceOf(ValidationError);
+    await expect(acceptInvite(token2, "Veteran")).rejects.toBeInstanceOf(SignInRequiredError);
     const [invite2] = await db
       .select()
       .from(invites)

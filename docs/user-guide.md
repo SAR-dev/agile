@@ -66,7 +66,7 @@ Agile is **invitation-only** — there's no public sign-up.
 2. Open the invite link and confirm the prefilled email address.
 3. Choose your name and accept.
 
-If you already have an account, sign in first and then open the invite link.
+If you already have an account, the invite page asks you to sign in first. The invite link alone only creates new accounts.
 
 ## Signing in and staying secure
 

@@ -170,6 +170,29 @@ describe("auth route handlers", () => {
     expect((await verifyTotpRoute(request("/api/auth/2fa/verify", { code: "123456" }))).status).toBe(401);
   });
 
+  it("refuses to sign in an existing account from an invite link", async () => {
+    const { user: victim } = await createActiveUser();
+    const { user: attacker, workspace } = await createActiveUser();
+    const token = "invite-token-for-takeover-test";
+    await insertInvite(workspace.id, attacker.id, token, { email: victim.email });
+
+    const response = await acceptInviteRoute(request("/api/auth/invite", { token, name: "Mallory" }));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ ok: false, error: { code: "sign_in_required" } });
+    expect(state.jar.has("__Host-session")).toBe(false);
+  });
+
+  it("does not give a new session more second-factor attempts", async () => {
+    const { user } = await createActiveUser();
+    await db.update(users).set({ totpEnabled: true }).where(eq(users.id, user.id));
+    const attempt = async () => {
+      state.jar.set("__Host-session", (await insertSession(user.id, { mfaPending: true })).token);
+      return recoveryCode(request("/api/auth/recovery-code", { code: "AAAAAAAAAA" }));
+    };
+    for (let i = 0; i < 10; i++) expect((await attempt()).status).toBe(400);
+    expect((await attempt()).status).toBe(429);
+  });
+
   it("accepts an invite and sets the session cookie", async () => {
     const { user, workspace } = await createActiveUser();
     const token = "invite-token-for-route-test";

@@ -8,6 +8,52 @@ import { newSessionValues } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { now } from "@/lib/time";
 
+/** The invited email already has an account: its holder must sign in first. */
+export class SignInRequiredError extends ForbiddenError {}
+
+type Executor = Pick<typeof db, "select">;
+
+/**
+ * Setup invites (admin UI / CLI create-workspace) pre-create the owner with an
+ * owner membership before that person has ever signed in. Only such an untouched
+ * account may be claimed with the invite link alone: one workspace, no session,
+ * no sign-in and no second factor.
+ */
+async function isUnclaimedSetupAccount(
+  executor: Executor,
+  account: { id: string; lastLoginAt: Date | null; totpEnabled: boolean; oidcSubject: string | null },
+  invite: { workspaceId: string; role: "owner" | "member" },
+): Promise<boolean> {
+  if (invite.role !== "owner" || account.lastLoginAt || account.totpEnabled || account.oidcSubject) return false;
+  const [membership] = await executor
+    .select({ role: memberships.role })
+    .from(memberships)
+    .where(and(eq(memberships.workspaceId, invite.workspaceId), eq(memberships.userId, account.id)))
+    .limit(1);
+  if (membership?.role !== "owner") return false;
+  const [other] = await executor
+    .select({ userId: memberships.userId })
+    .from(memberships)
+    .where(and(eq(memberships.userId, account.id), ne(memberships.workspaceId, invite.workspaceId)))
+    .limit(1);
+  const [priorSession] = await executor.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, account.id)).limit(1);
+  return !other && !priorSession;
+}
+
+/**
+ * What the invite page should offer: `join` creates (or claims) an account,
+ * `confirm` adds the signed-in account, `signIn` asks the invitee to sign in.
+ */
+export async function inviteStep(
+  invite: Pick<PendingInvite, "email" | "workspaceId" | "role">,
+  signedInUserId?: string,
+): Promise<"join" | "confirm" | "signIn"> {
+  const [account] = await db.select().from(users).where(eq(users.email, invite.email.toLowerCase())).limit(1);
+  if (!account) return "join";
+  if (account.id === signedInUserId) return "confirm";
+  return (await isUnclaimedSetupAccount(db, account, invite)) ? "join" : "signIn";
+}
+
 export type PendingInvite = {
   email: string;
   workspaceId: string;
@@ -37,16 +83,19 @@ export async function getPendingInvite(token: string): Promise<PendingInvite | n
 }
 
 /**
- * One transaction: validate, create or find the user, add the membership,
- * accept the invite and create the session. Any failure rolls back all of it.
- * `sessionToken` is additive so the route can set the HttpOnly cookie.
+ * One transaction: validate, create or find the user, add the membership and
+ * accept the invite. Any failure rolls back all of it.
+ *
+ * The link alone only ever signs in a new account (or an unclaimed setup
+ * account). Any other existing account must already be signed in, as
+ * `signedInUserId` from a verified session; no new session is created for it.
  */
 export async function acceptInvite(
   token: string,
   name: string,
-): Promise<{ userId: string; workspaceId: string; sessionToken: string; mfaPending: boolean }> {
+  signedInUserId?: string,
+): Promise<{ userId: string; workspaceId: string; sessionToken: string | null }> {
   const trimmed = name.trim();
-  if (trimmed.length < 1 || trimmed.length > 80) throw new ValidationError("Enter your name (1-80 characters).", { name: "Required" });
 
   return db.transaction(async (tx) => {
     const [invite] = await tx
@@ -60,11 +109,20 @@ export async function acceptInvite(
     }
 
     const email = invite.email.toLowerCase();
-    const [existing] = await tx.select().from(users).where(eq(users.email, email)).limit(1);
+    const [existing] = await tx.select().from(users).where(eq(users.email, email)).for("update").limit(1);
     if (existing?.deactivatedAt) throw new ForbiddenError("This account is deactivated");
     // A system admin never joins a workspace: refusing here also covers
     // invites issued before the guard existed (bootstrap CLI, older releases).
     if (existing?.systemRole === "admin") throw new ForbiddenError("A system admin can't join a workspace");
+
+    const signedIn = existing !== undefined && existing.id === signedInUserId;
+    const claimingSetup = existing !== undefined && !signedIn && (await isUnclaimedSetupAccount(tx, existing, invite));
+    if (existing && !signedIn && !claimingSetup) {
+      throw new SignInRequiredError(`Sign in as ${email} to accept this invite`);
+    }
+    if (!signedIn && (trimmed.length < 1 || trimmed.length > 80)) {
+      throw new ValidationError("Enter your name (1-80 characters).", { name: "Required" });
+    }
 
     let userId = existing?.id;
     if (!userId) {
@@ -73,32 +131,17 @@ export async function acceptInvite(
       userId = created.id;
     }
 
-    const [membership] = await tx
-      .select({ userId: memberships.userId, role: memberships.role })
-      .from(memberships)
-      .where(and(eq(memberships.workspaceId, invite.workspaceId), eq(memberships.userId, userId)))
-      .limit(1);
-
-    // Setup invites (admin UI / CLI create-workspace) pre-create the owner user with an owner
-    // membership before the person has ever signed in. Claiming that account completes the same
-    // acceptance instead of failing as a duplicate member. A genuine existing member — other
-    // memberships, or sessions from having signed in — still rejects and rolls back.
-    let claimingSetup = false;
-    if (membership) {
-      if (invite.role === "owner" && membership.role === "owner" && existing) {
-        const [other] = await tx
-          .select({ userId: memberships.userId })
-          .from(memberships)
-          .where(and(eq(memberships.userId, userId), ne(memberships.workspaceId, invite.workspaceId)))
-          .limit(1);
-        const [priorSession] = await tx.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, userId)).limit(1);
-        claimingSetup = !other && !priorSession;
-        if (claimingSetup && existing.name !== trimmed) {
-          await tx.update(users).set({ name: trimmed, updatedAt: now() }).where(eq(users.id, userId));
-        }
+    if (claimingSetup) {
+      if (existing && existing.name !== trimmed) {
+        await tx.update(users).set({ name: trimmed, updatedAt: now() }).where(eq(users.id, userId));
       }
-      if (!claimingSetup) throw new ValidationError("Already a member of this workspace");
     } else {
+      const [membership] = await tx
+        .select({ userId: memberships.userId })
+        .from(memberships)
+        .where(and(eq(memberships.workspaceId, invite.workspaceId), eq(memberships.userId, userId)))
+        .limit(1);
+      if (membership) throw new ValidationError("Already a member of this workspace");
       await tx.insert(memberships).values({
         workspaceId: invite.workspaceId,
         userId,
@@ -127,13 +170,10 @@ export async function acceptInvite(
       .returning({ id: invites.id });
     if (accepted.length === 0) throw new NotFoundError("Invite not found");
 
-    // An existing user who has 2FA enabled gets a pending session, never a
-    // verified one: accepting an invite link must not bypass the second
-    // factor (the client routes pending sessions to /login/2fa).
-    const mfaPending = Boolean(existing?.totpEnabled);
-    const { token: sessionToken, values } = newSessionValues(userId, { mfaPending });
+    if (signedIn) return { userId, workspaceId: invite.workspaceId, sessionToken: null };
+    const { token: sessionToken, values } = newSessionValues(userId);
     await tx.insert(sessions).values(values);
 
-    return { userId, workspaceId: invite.workspaceId, sessionToken, mfaPending };
+    return { userId, workspaceId: invite.workspaceId, sessionToken };
   });
 }

@@ -21,6 +21,8 @@ No application code was changed for this audit.
 
 ## Security findings
 
+**Status:** S1 and F1 are fixed in code.
+
 ### S1. Account takeover through workspace invites (Critical)
 
 `inviteMembersAction` and `resendInviteAction` (`app/actions/invites.ts`) return `SentInvite`, which contains the raw invite token, to the browser. `acceptInvite` (`lib/auth/invites.ts`) signs the token holder in as the **existing** user with the invited email.

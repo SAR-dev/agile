@@ -95,6 +95,15 @@ export function clientIp(request: Request): string {
   return "0.0.0.0";
 }
 
+/**
+ * Per-address cap across accounts for the second-factor step. Skipped when the
+ * address is unknown: one shared bucket would let anyone lock out everyone.
+ */
+export async function secondFactorIpGuard(request: Request) {
+  const ip = clientIp(request);
+  return ip === "0.0.0.0" ? null : rateLimitGuard(`2fa:ip:${ip}`, 30, 15 * 60 * 1000);
+}
+
 export function userAgent(request: Request): string | undefined {
   return request.headers.get("user-agent") ?? undefined;
 }

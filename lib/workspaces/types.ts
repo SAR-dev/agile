@@ -20,6 +20,8 @@ export type SentInvite = {
   expiresAt: Date;
   /** The inviter's UI language, also stored on the invite for the email and first sign-in. */
   locale: Locale | null;
-  /** Returned once so the caller can send it; only the hash is stored. */
+  /** Server only: goes into the invite email and nowhere else. Only the hash is stored. */
   token: string;
 };
+/** What a server action may send to the browser: never the token. */
+export type InviteResult = Pick<SentInvite, "id" | "email" | "role" | "expiresAt"> & { emailed: boolean };
