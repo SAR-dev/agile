@@ -4,7 +4,7 @@
     "key": "ENG-1",
     "fields": {
       "summary": "Epic 1: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Epic"
       },
       "status": {
@@ -137,7 +137,7 @@
     "key": "ENG-2",
     "fields": {
       "summary": "Task 2: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Task"
       },
       "status": {
@@ -211,7 +211,7 @@
     "key": "ENG-3",
     "fields": {
       "summary": "Trap: trap-ticket with an emoji 🚀, RTL שלום, CJK 漢字 and a very long title xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-      "issuetype": {
+      "tickettype": {
         "name": "Bug"
       },
       "status": {
@@ -372,7 +372,7 @@
     "key": "ENG-4",
     "fields": {
       "summary": "Task 4: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Task"
       },
       "status": {
@@ -490,7 +490,7 @@
     "key": "ENG-5",
     "fields": {
       "summary": "Task 5: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Task"
       },
       "status": {
@@ -568,7 +568,7 @@
       },
       "customfield_10016": 5,
       "duedate": null,
-      "issuelinks": [
+      "ticketlinks": [
         {
           "id": "l-1",
           "type": {
@@ -673,7 +673,7 @@
     "key": "ENG-6",
     "fields": {
       "summary": "Sub-task 6: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Sub-task"
       },
       "status": {
@@ -749,7 +749,7 @@
       },
       "customfield_10016": 0,
       "duedate": null,
-      "issuelinks": [
+      "ticketlinks": [
         {
           "id": "l-self",
           "type": {
@@ -797,7 +797,7 @@
     "key": "ENG-7",
     "fields": {
       "summary": "Epic 7: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Epic"
       },
       "status": {
@@ -867,7 +867,7 @@
     "key": "ENG-8",
     "fields": {
       "summary": "Story 8: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Story"
       },
       "status": {
@@ -1031,7 +1031,7 @@
     "key": "ENG-9",
     "fields": {
       "summary": "Task 9: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Task"
       },
       "status": {
@@ -1133,7 +1133,7 @@
     "key": "ENG-10",
     "fields": {
       "summary": "Bug 10: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Bug"
       },
       "status": {
@@ -1310,7 +1310,7 @@
     "key": "ENG-11",
     "fields": {
       "summary": "Task 11: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Task"
       },
       "status": {
@@ -1395,7 +1395,7 @@
     "key": "ENG-12",
     "fields": {
       "summary": "Task 12: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Task"
       },
       "status": {
@@ -1595,7 +1595,7 @@
     "key": "ENG-13",
     "fields": {
       "summary": "Sub-task 13: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Sub-task"
       },
       "status": {
@@ -1678,7 +1678,7 @@
     "key": "ENG-14",
     "fields": {
       "summary": "Epic 14: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Epic"
       },
       "status": {
@@ -1799,7 +1799,7 @@
     "key": "ENG-15",
     "fields": {
       "summary": "Story 15: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Story"
       },
       "status": {
@@ -2008,7 +2008,7 @@
     "key": "ENG-16",
     "fields": {
       "summary": "Task 16: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Task"
       },
       "status": {
@@ -2172,7 +2172,7 @@
     "key": "ENG-17",
     "fields": {
       "summary": "Bug 17: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Bug"
       },
       "status": {
@@ -2305,7 +2305,7 @@
     "key": "ENG-18",
     "fields": {
       "summary": "Task 18: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Task"
       },
       "status": {
@@ -2413,7 +2413,7 @@
     "key": "ENG-19",
     "fields": {
       "summary": "Task 19: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Task"
       },
       "status": {
@@ -2538,7 +2538,7 @@
     "key": "ENG-20",
     "fields": {
       "summary": "Sub-task 20: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Sub-task"
       },
       "status": {
@@ -2765,7 +2765,7 @@
     "key": "ENG-21",
     "fields": {
       "summary": "Epic 21: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Epic"
       },
       "status": {
@@ -2869,7 +2869,7 @@
     "key": "ENG-22",
     "fields": {
       "summary": "Story 22: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Story"
       },
       "status": {
@@ -2949,7 +2949,7 @@
     "key": "ENG-23",
     "fields": {
       "summary": "Task 23: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Task"
       },
       "status": {
@@ -3023,7 +3023,7 @@
     "key": "ENG-24",
     "fields": {
       "summary": "Bug 24: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Bug"
       },
       "status": {
@@ -3223,7 +3223,7 @@
     "key": "ENG-25",
     "fields": {
       "summary": "Task 25: migrate demo data",
-      "issuetype": {
+      "tickettype": {
         "name": "Task"
       },
       "status": {

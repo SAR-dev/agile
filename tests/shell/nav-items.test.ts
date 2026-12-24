@@ -133,7 +133,7 @@ describe("railItems", () => {
     const items = railItems(t, workspace, "home", false);
     expect(items.map((item) => item.id)).toEqual([
       "home",
-      "my-day",
+      "day-plan",
       "todos",
       "meetings",
       "team",

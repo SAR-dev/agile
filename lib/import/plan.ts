@@ -13,13 +13,13 @@ type JiraTicket = {
   key: string;
   fields: {
     summary: string;
-    issuetype: { name: string };
+    tickettype: { name: string };
     priority: { name: string };
     assignee?: { accountId: string; displayName: string; emailAddress?: string } | null;
     reporter: { accountId: string; displayName: string; emailAddress?: string };
     labels: string[];
     parent?: { key: string };
-    issuelinks?: { id: string; type: { name: string }; inwardTicket?: { key: string }; outwardTicket?: { key: string } }[];
+    ticketlinks?: { id: string; type: { name: string }; inwardTicket?: { key: string }; outwardTicket?: { key: string } }[];
     attachment?: { id: string; filename: string }[];
     comment?: { comments: { id: string; author: { accountId: string; displayName: string; emailAddress?: string } }[] };
   };
@@ -78,14 +78,14 @@ export async function planJira(inputDir: string): Promise<SourcePlan> {
     activeSprints: sprints.filter((sprint) => sprint.state === "active").length,
   };
 
-  const types = new Map(tickets.map((ticket) => [ticket.key, ticket.fields.issuetype.name]));
+  const types = new Map(tickets.map((ticket) => [ticket.key, ticket.fields.tickettype.name]));
   const seenLinks = new Set<string>();
   for (const ticket of tickets) {
     const { fields } = ticket;
     users.push(...jiraUser(fields.assignee), ...jiraUser(fields.reporter));
     counts.comments += fields.comment?.comments.length ?? 0;
     counts.attachments += fields.attachment?.length ?? 0;
-    counts.links += fields.issuelinks?.length ?? 0;
+    counts.links += fields.ticketlinks?.length ?? 0;
     counts.labels += fields.labels.length;
     for (const comment of fields.comment?.comments ?? []) users.push(...jiraUser(comment.author));
 
@@ -101,7 +101,7 @@ export async function planJira(inputDir: string): Promise<SourcePlan> {
     if (fields.parent && types.get(fields.parent.key) === "Sub-task") {
       warnings.push({ code: "parent.invalid", message: "Sub-task parent is itself a sub-task; importing as top-level", item: ticket.key });
     }
-    for (const link of fields.issuelinks ?? []) {
+    for (const link of fields.ticketlinks ?? []) {
       const other = link.inwardTicket?.key ?? link.outwardTicket?.key;
       if (!other) continue;
       if (other === ticket.key) {

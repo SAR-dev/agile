@@ -205,7 +205,7 @@ const Git: Scene = ({ step }) => {
 };
 
 /** Add a task, run its timer, and the report fills in. */
-const MyDay: Scene = ({ step }) => {
+const DayPlan: Scene = ({ step }) => {
   const t = useTranslations("landing");
   const running = step >= 2 && step < 5;
   const time = ["0m", "0m", "1m", "35m", "1h 20m"][step] ?? "1h 20m";
@@ -220,7 +220,7 @@ const MyDay: Scene = ({ step }) => {
             running && "border-primary bg-primary text-primary-foreground",
           )}
         >
-          {running ? t("story.scene.stop") : t("my-day.demo.start")}
+          {running ? t("story.scene.stop") : t("day-plan.demo.start")}
         </span>
       </div>
       <div className={cn(BOX, "flex items-center gap-2")}>
@@ -231,7 +231,7 @@ const MyDay: Scene = ({ step }) => {
         {(
           [
             [t("sample.handbook"), "1h 20m", 80],
-            [t("my-day.demo.meeting"), "30m", 30],
+            [t("day-plan.demo.meeting"), "30m", 30],
           ] as const
         ).map(([label, value, width]) => (
           <span key={label} className="grid grid-cols-[40%_1fr_auto] items-center gap-2">
@@ -472,7 +472,7 @@ export const SCENES = {
   planning: { scene: Planning, last: 5, marks: [2, 3] },
   sprints: { scene: Sprints, last: 5, marks: [2, 4] },
   git: { scene: Git, last: 6, marks: [3, 4] },
-  "my-day": { scene: MyDay, last: 7, marks: [2, 5] },
+  "day-plan": { scene: DayPlan, last: 7, marks: [2, 5] },
   team: { scene: Team, last: 4, marks: [2, 4] },
   wiki: { scene: Wiki, last: 5, marks: [3, 4] },
   discussions: { scene: Discussions, last: 6, marks: [2, 4], ms: 1200 },

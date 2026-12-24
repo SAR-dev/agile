@@ -126,7 +126,7 @@ Main areas:
 - **Meetings**: meetings, attendees, action items, reminders
 - **Collaboration**: comments, mentions, notifications, preferences
 - **Attachments/storage**: attachment records + object storage keys
-- **Todos / My day**: personal planning data
+- **Todos / Day plan**: personal planning data
 - **Admin/audit/jobs**: admin audit records, instance settings, pg-boss job tables
 
 ## A few important domain flows

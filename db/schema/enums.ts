@@ -18,7 +18,7 @@ export const releaseState = pgEnum("release_state", ["planned", "active", "relea
 /** What `/p/KEY` opens: the new Overview (default) or the Board for board-first users (D2). */
 export const projectLanding = pgEnum("project_landing", ["overview", "board"]);
 
-/** What a My day plan item points at; no foreign key on the source, as with todo sources. */
+/** What a Day plan plan item points at; no foreign key on the source, as with todo sources. */
 export const workPlanSource = pgEnum("work_plan_source", ["ticket", "page", "comment", "page_comment", "meeting"]);
 /** Plan item state; a running session is what "doing" means, so there is no doing value. */
 export const workPlanStatus = pgEnum("work_plan_status", ["planned", "done", "dropped"]);

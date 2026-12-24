@@ -122,7 +122,7 @@
     "tickets": "Tickets",
     "meetings": "Meetings",
     "members": "Members",
-    "myDay": "My day",
+    "dayPlan": "Day plan",
     "notifications": "Notifications",
     "overview": "Overview",
     "profile": "Profile",
@@ -703,7 +703,7 @@
     "virusScanUnavailable": "Virus scanner unavailable — upload refused. Try again later.",
     "wikiLabelLimit": "A page can have at most {max} labels",
     "linkCycle": "This link would create a dependency loop.",
-    "myDay": {
+    "dayPlan": {
       "itemNotFound": "That plan item was not found.",
       "sourceNotFound": "That ticket, page or meeting was not found.",
       "sessionNotFound": "That work session was not found.",
@@ -715,7 +715,7 @@
       "addFailed": "Could not add the item to your day.",
       "futureTime": "That time is in the future.",
       "tooLong": "A session can be at most 12 hours.",
-      "noticeRequired": "Confirm the My day visibility notice first."
+      "noticeRequired": "Confirm the Day plan visibility notice first."
     }
   },
   "filters": {
@@ -5033,8 +5033,8 @@
         }
       }
     },
-    "my-day": {
-      "eyebrow": "My day",
+    "day-plan": {
+      "eyebrow": "Day plan",
       "title": "Start every day knowing what matters.",
       "description": "Pull tickets, pages and comments into today's plan, time your work and <mark>get your daily report without writing it</mark>.",
       "points": {
@@ -5043,7 +5043,7 @@
         "team": "See <mark>who is working on what</mark> without asking for a status update."
       },
       "demo": {
-        "planTitle": "My day",
+        "planTitle": "Day plan",
         "totalIdle": "Nothing running",
         "totalRunning": "12m running",
         "start": "Start",
@@ -5131,9 +5131,9 @@
           }
         }
       },
-      "my-day": {
+      "day-plan": {
         "title": "Time your work and get your daily report without writing it",
-        "description": "My day is one list of what you are doing today.",
+        "description": "Day plan is one list of what you are doing today.",
         "cards": {
           "one": {
             "title": "Add your tasks"
@@ -5241,8 +5241,8 @@
       }
     }
   },
-  "myDay": {
-    "title": "My day",
+  "dayPlan": {
+    "title": "Day plan",
     "meta": "Plan the day, run timers and read the report",
     "previousDay": "Previous day",
     "nextDay": "Next day",
@@ -5251,7 +5251,7 @@
     "working": "Updating…",
     "visibility": {
       "title": "Visible to everyone in this workspace unless hidden",
-      "body": "Everyone in this workspace can see what you add to My day, including titles from restricted projects and pages, unless you hide an item. Your invited meetings appear automatically.",
+      "body": "Everyone in this workspace can see what you add to Day plan, including titles from restricted projects and pages, unless you hide an item. Your invited meetings appear automatically.",
       "short": "Visible to your workspace"
     },
     "carryover": {
@@ -5311,18 +5311,18 @@
       "page_comment": "Page comment",
       "meeting": "Meeting"
     },
-    "addToMyDay": "Add to my day",
+    "addToDayPlan": "Add to day plan",
     "startWorking": "Start working",
     "endWorking": "End working",
     "startedToast": "Timer started",
     "endedToast": "Timer ended",
-    "addedToast": "Added to My day",
-    "openPlan": "Open My day",
+    "addedToast": "Added to Day plan",
+    "openPlan": "Open Day plan",
     "saveFailed": "Could not save. Try again.",
     "resultsAria": "Search results",
     "markDone": "Mark as done",
     "fromDay": "From {day}",
-    "addToMyDayHidden": "Add to my day (hidden)",
+    "addToDayPlanHidden": "Add to day plan (hidden)",
     "startWorkingHidden": "Start working (hidden)",
     "removeDialog": {
       "title": "Remove this item?",
@@ -5331,7 +5331,7 @@
     },
     "notice": {
       "title": "Before you add anything",
-      "body": "Everyone in this workspace can see what you add to My day, including titles from restricted projects and pages. Your invited meetings appear automatically. To keep something private, hide it or don't log it.",
+      "body": "Everyone in this workspace can see what you add to Day plan, including titles from restricted projects and pages. Your invited meetings appear automatically. To keep something private, hide it or don't log it.",
       "confirm": "I understand",
       "cancel": "Not now"
     },
@@ -5339,8 +5339,8 @@
     "teamMeta": "Who is working on what, on a 24-hour line",
     "teamHint": "Hover or focus a block for its details.",
     "teamNoTitle": "No title",
-    "teamEmptyTitle": "Nobody uses My day yet",
-    "teamEmptyBody": "Once someone plans work on their My day page, they appear here.",
+    "teamEmptyTitle": "Nobody uses Day plan yet",
+    "teamEmptyBody": "Once someone plans work on their Day plan page, they appear here.",
     "teamMore": "+{count} more",
     "teamLess": "Show less",
     "teamOpen": "Open",

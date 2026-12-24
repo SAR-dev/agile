@@ -70,7 +70,7 @@ export type JiraTicket = {
   key: string;
   fields: {
     summary: string;
-    issuetype: { name: string };
+    tickettype: { name: string };
     status: { name: string; statusCategory: { key: "new" | "indeterminate" | "done" } };
     priority: { name: string };
     assignee: JiraUser | null;
@@ -82,7 +82,7 @@ export type JiraTicket = {
     parent?: { key: string };
     customfield_10016?: number | null;
     duedate?: string | null;
-    issuelinks?: {
+    ticketlinks?: {
       id: string;
       type: { name: string; inward: string; outward: string };
       inwardTicket?: { key: string };
@@ -230,7 +230,7 @@ export function buildModel(size: Size, seed: number): DemoModel {
       key: `ENG-${i}`,
       fields: {
         summary,
-        issuetype: { name: type },
+        tickettype: { name: type },
         status: statuses[i % statuses.length] as JiraTicket["fields"]["status"],
         priority: { name: priority },
         assignee: i % 7 === 0 ? null : assignee,
@@ -242,7 +242,7 @@ export function buildModel(size: Size, seed: number): DemoModel {
         ...(parentKey ? { parent: { key: parentKey } } : {}),
         customfield_10016: i % 6,
         duedate: i % 9 === 0 ? "2026-12-24" : null,
-        issuelinks:
+        ticketlinks:
           i === 5
             ? [
                 { id: "l-1", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, outwardTicket: { key: "ENG-1" } },
@@ -351,7 +351,7 @@ export function renderFixtures(model: DemoModel): Record<string, string | Buffer
     const cells = [
       ticket.key,
       ticket.fields.summary,
-      ticket.fields.issuetype.name,
+      ticket.fields.tickettype.name,
       ticket.fields.status.name,
       ticket.fields.priority.name,
       ticket.fields.assignee?.displayName ?? "",

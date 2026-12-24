@@ -154,7 +154,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
   // Personal entries, then the workspace's own areas, then Projects (its list follows it), then Settings.
   return [
     { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" || section === "dashboard" },
-    { id: "my-day", label: t("myDay"), href: `${base}/my-day`, icon: CalendarClock, active: section === "my-day" },
+    { id: "day-plan", label: t("dayPlan"), href: `${base}/day-plan`, icon: CalendarClock, active: section === "day-plan" },
     { id: "todos", label: t("todos"), href: `${base}/todos`, icon: ListTodo, active: section === "todos" },
     // Meetings are workspace-level: their own rail item, no sidebar. The rail opens the calendar by default.
     {

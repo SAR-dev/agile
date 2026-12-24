@@ -12,7 +12,7 @@ import { CommentComposerFrame } from "@/components/comments/comment-composer-fra
 import { ReactionChip, ReactionEmojiPicker } from "@/components/comments/comment-reactions";
 import { CommentReplyList } from "@/components/comments/comment-reply-list";
 import { CommentRow } from "@/components/comments/comment-row";
-import { useMyDaySource } from "@/components/my-day/use-my-day-source";
+import { useDayPlanSource } from "@/components/day-plan/use-day-plan-source";
 import { Lightbox, toLightboxItem } from "@/components/tickets/lightbox";
 import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import { namedCopy, screenshotFileName, uploadTicketFile } from "@/lib/attachments/upload-client";
@@ -122,8 +122,8 @@ function CommentItem({
   const live = Boolean(workspaceId && ticketKey);
   const tt = useTranslations("todos");
   const { addToTodo, adding } = useAddToTodo(workspaceId ?? "");
-  const myDay = useMyDaySource(workspaceId ?? "", "comment", comment.id);
-  const tm = useTranslations("myDay");
+  const dayPlan = useDayPlanSource(workspaceId ?? "", "comment", comment.id);
+  const tm = useTranslations("dayPlan");
 
   const cancelEdit = () => {
     setEditOpen(false);
@@ -278,18 +278,18 @@ function CommentItem({
       onSelect: () => void addToTodo("comment", comment.id),
     });
     menu.push({
-      id: "my-day",
-      label: tm("addToMyDay"),
+      id: "day-plan",
+      label: tm("addToDayPlan"),
       icon: CalendarClock,
-      disabled: myDay.busy,
-      onSelect: () => void myDay.addToMyDay(),
+      disabled: dayPlan.busy,
+      onSelect: () => void dayPlan.addToDayPlan(),
     });
     menu.push({
-      id: "my-day-hidden",
-      label: tm("addToMyDayHidden"),
+      id: "day-plan-hidden",
+      label: tm("addToDayPlanHidden"),
       icon: EyeOff,
-      disabled: myDay.busy,
-      onSelect: () => void myDay.addToMyDay(true),
+      disabled: dayPlan.busy,
+      onSelect: () => void dayPlan.addToDayPlan(true),
     });
   }
   const closed = variant === "root" && Boolean(comment.resolvedAt);

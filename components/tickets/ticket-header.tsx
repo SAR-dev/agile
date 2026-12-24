@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { archiveTicketAction, cloneTicketAction } from "@/app/actions/tickets";
-import { MyDayMenuItems } from "@/components/my-day/my-day-menu-items";
+import { DayPlanMenuItems } from "@/components/day-plan/day-plan-menu-items";
 import { BlockedBadge } from "@/components/tickets/blocked-badge";
 import { InlineTitle } from "@/components/tickets/inline-title";
 import { MoveTicketDialog } from "@/components/tickets/move-ticket-dialog";
@@ -68,7 +68,7 @@ export function TicketHeader({
   const tc = useTranslations("common");
   const tt = useTranslations("todos");
   const { addToTodo, adding } = useAddToTodo(workspaceId);
-  const _tm = useTranslations("myDay");
+  const _tm = useTranslations("dayPlan");
   const router = useRouter();
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
@@ -169,7 +169,7 @@ export function TicketHeader({
             <DropdownMenuItem disabled={adding} onSelect={() => void addToTodo("ticket", ticket.id)}>
               <ListTodo className="size-4" /> {tt("addToTodo")}
             </DropdownMenuItem>
-            <MyDayMenuItems workspaceId={workspaceId} sourceType="ticket" sourceId={ticket.id} />
+            <DayPlanMenuItems workspaceId={workspaceId} sourceType="ticket" sourceId={ticket.id} />
             <DropdownMenuSeparator />
             {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
             <DropdownMenuItem disabled={busy} onSelect={() => void cloneTicket()}>

@@ -18,7 +18,7 @@ import { CommentActions, type CommentMenuItem } from "@/components/comments/comm
 import { ReactionChip, ReactionEmojiPicker } from "@/components/comments/comment-reactions";
 import { CommentReplyList } from "@/components/comments/comment-reply-list";
 import { CommentRow } from "@/components/comments/comment-row";
-import { useMyDaySource } from "@/components/my-day/use-my-day-source";
+import { useDayPlanSource } from "@/components/day-plan/use-day-plan-source";
 import { CommentBody } from "@/components/tickets/comment-body";
 import { DeleteConfirm } from "@/components/tickets/comment-primitives";
 import type { MentionMember } from "@/components/tickets/mention-popover";
@@ -57,8 +57,8 @@ export function WikiPageCommentThread({ variant = "root", muted = false, onResol
   const terr = useTranslations("errors");
   const tt = useTranslations("todos");
   const { addToTodo, adding } = useAddToTodo(workspaceId);
-  const myDay = useMyDaySource(workspaceId, "page_comment", comment.id);
-  const tm = useTranslations("myDay");
+  const dayPlan = useDayPlanSource(workspaceId, "page_comment", comment.id);
+  const tm = useTranslations("dayPlan");
   const root = variant === "root";
   const replies = React.useMemo(() => (root ? flattenReplies(comment) : []), [root, comment]);
   const containsFocus = Boolean(focusId && replies.some((reply) => reply.id === focusId));
@@ -166,13 +166,19 @@ export function WikiPageCommentThread({ variant = "root", muted = false, onResol
     disabled: adding,
     onSelect: () => void addToTodo("page_comment", comment.id),
   });
-  menu.push({ id: "my-day", label: tm("addToMyDay"), icon: CalendarClock, disabled: myDay.busy, onSelect: () => void myDay.addToMyDay() });
   menu.push({
-    id: "my-day-hidden",
-    label: tm("addToMyDayHidden"),
+    id: "day-plan",
+    label: tm("addToDayPlan"),
+    icon: CalendarClock,
+    disabled: dayPlan.busy,
+    onSelect: () => void dayPlan.addToDayPlan(),
+  });
+  menu.push({
+    id: "day-plan-hidden",
+    label: tm("addToDayPlanHidden"),
     icon: EyeOff,
-    disabled: myDay.busy,
-    onSelect: () => void myDay.addToMyDay(true),
+    disabled: dayPlan.busy,
+    onSelect: () => void dayPlan.addToDayPlan(true),
   });
   const setResolved = (next: boolean) =>
     void run(

@@ -63,7 +63,7 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 ## Personal productivity
 
 - **To-do list** (private per user/workspace), with links back to source items.
-- **My day** (daily plan) with timers, notes, carryover, and reports.
+- **Day plan** (daily plan) with timers, notes, carryover, and reports.
 - **Team view** (day timeline) for shared visibility (hidden items stay private).
 
 ## Notifications and digests

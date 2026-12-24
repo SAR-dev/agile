@@ -16,8 +16,8 @@ const listPageCommentsAction = vi.fn();
 const pinPageCommentAction = vi.fn();
 
 vi.mock("@/app/actions/todos", () => ({ addSourceTodoAction: vi.fn() }));
-vi.mock("@/app/actions/my-day", () => ({}));
-vi.mock("@/components/my-day/use-my-day-source", () => ({ useMyDaySource: () => ({ busy: false, addToMyDay: vi.fn() }) }));
+vi.mock("@/app/actions/day-plan", () => ({}));
+vi.mock("@/components/day-plan/use-day-plan-source", () => ({ useDayPlanSource: () => ({ busy: false, addToDayPlan: vi.fn() }) }));
 vi.mock("next/navigation", () => ({
   useParams: () => ({ ws: "demo" }),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -55,7 +55,7 @@ const messages = {
   common: en.common,
   errors: en.errors,
   todos: en.todos,
-  myDay: en.myDay,
+  dayPlan: en.dayPlan,
   wikiPage: en.wikiPage,
 };
 const OLD = "2026-01-01T00:00:00.000Z";

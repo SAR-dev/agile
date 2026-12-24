@@ -166,7 +166,7 @@ worklog; only for tickets this run inserted, generated ids) + 12 `notifications`
 
 Everything else in `db/schema/`: identity (invites, sessions, login codes, rate limits, 2FA),
 `api` (tokens, webhooks, integrations, automations — 10 tables), `attachments` (files), `todos`,
-**`my-day`** (the MyDay plan/task/report tables added on develop are not seeded), `announcements`,
+**`day-plan`** (the DayPlan plan/task/report tables added on develop are not seeded), `announcements`,
 `ai`, admin tables. And outside Postgres: pg-boss jobs, uploaded files in RustFS.
 
 ## Constraints to respect when editing the seed

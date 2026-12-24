@@ -22,7 +22,7 @@ Welcome! This guide is for anyone using Agile day to day. You don't need a techn
 - [API, webhooks, and automations](#api-webhooks-and-automations)
 - [Wiki](#wiki)
 - [Your to-do list](#your-to-do-list)
-- [My day and the team view](#my-day-and-the-team-view)
+- [Day plan and the team view](#day-plan-and-the-team-view)
 - [Feedback](#feedback)
 - [Search and shortcuts](#search-and-shortcuts)
 - [Notifications and settings](#notifications-and-settings)
@@ -127,7 +127,7 @@ The app is organized around a left rail, an optional sidebar, and the main page.
 ### The left rail
 
 - **Workspace menu** (top): switch workspaces or open **All workspaces**.
-- **Home**, **My day** and **To-do**: your personal views, day plan and private task list.
+- **Home**, **Day plan** and **To-do**: your personal views, day plan and private task list.
 - **Workspace**: Meetings, Team, Reports, Wiki.
 - **Projects**: your project list (select **Projects** to see them all).
 - **Bottom**: Settings, your account, and **System admin** (admins only).
@@ -412,13 +412,13 @@ Each workspace has a **private to-do list** just for you (open it from the rail)
 - Add tickets/pages/comments to your to-do list from their menus.
 - To-do items created from app objects include a link back to the source (when you still have access).
 
-## My day and the team view
+## Day plan and the team view
 
-### My day
+### Day plan
 
-Open **My day** from the left rail. The first time, a notice explains who can see your entries: everyone in the workspace, unless you hide an item.
+Open **Day plan** from the left rail. The first time, a notice explains who can see your entries: everyone in the workspace, unless you hide an item.
 
-**My day** helps you plan a single day.
+**Day plan** helps you plan a single day.
 
 - Add tickets, wiki pages, or comments (and see invited meetings).
 - Start/end timers to track time (timers keep running on the server).
@@ -430,7 +430,7 @@ Open **My day** from the left rail. The first time, a notice explains who can se
 
 Open **Team** from the left rail.
 
-**Team view** shows a day timeline for people who use My day.
+**Team view** shows a day timeline for people who use Day plan.
 
 - See blocks for timed work/meetings in your saved time zone.
 - Running timers are marked.

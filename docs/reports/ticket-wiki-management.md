@@ -142,7 +142,7 @@ Every claim and technical assumption was checked against the current tree. No ap
 
 ### "What already exists" — all four confirmed (some understated)
 
-- Comment → private to-do: `components/todos/use-add-to-todo.tsx:11-45` shared hook; wired in `components/tickets/comment-item.tsx:124,272-279` and `components/wiki/page-comment-thread.tsx:59,162-168`; also available on tickets, pages and My day.
+- Comment → private to-do: `components/todos/use-add-to-todo.tsx:11-45` shared hook; wired in `components/tickets/comment-item.tsx:124,272-279` and `components/wiki/page-comment-thread.tsx:59,162-168`; also available on tickets, pages and Day plan.
 - Meeting action item → ticket: `lib/meetings/write.ts:181-235` `createTicketFromActionItem`, `app/actions/meetings.ts:173-179`, `db/schema/meetings.ts:82`.
 - `#` live ticket chip: `components/wiki/editor/ticket-suggest.tsx:93-114`, also in ticket descriptions, both comment composers and the to-do editor (`components/wiki/editor/editor-shell.tsx:46-47,92,105,130`, `components/tickets/comment-editor.tsx:84,108`).
 - Ticket → mentioning wiki pages: `lib/wiki/read-model.ts:294-330` `ticketBacklinks` (ACL-filtered), `components/tickets/ticket-mentioned-in.tsx:8-24`.

@@ -17,14 +17,14 @@ const Fields = z
   .object({
     summary: z.string().default("(no summary)"),
     description: Adf.nullish(),
-    issuetype: z.object({ name: z.string().default("Task") }),
+    tickettype: z.object({ name: z.string().default("Task") }),
     status: z.object({ name: z.string().default("To Do"), statusCategory: z.object({ key: z.string() }).optional() }).optional(),
     priority: z.object({ name: z.string().default("Medium") }).optional(),
     assignee: User.nullish(),
     reporter: User.nullish(),
     labels: z.array(z.string()).default([]),
     parent: z.object({ key: z.string() }).nullish(),
-    issuelinks: z
+    ticketlinks: z
       .array(
         z.object({
           type: z.object({ name: z.string(), inward: z.string().optional(), outward: z.string().optional() }),
@@ -84,14 +84,14 @@ export async function readJiraRest(client: AtlassianClient, projectKey: string, 
   const fields = [
     "summary",
     "description",
-    "issuetype",
+    "tickettype",
     "status",
     "priority",
     "assignee",
     "reporter",
     "labels",
     "parent",
-    "issuelinks",
+    "ticketlinks",
     "attachment",
     "comment",
     "created",
@@ -145,7 +145,7 @@ export async function readJiraRest(client: AtlassianClient, projectKey: string, 
     }
 
     const links: JiraSourceLink[] = [];
-    for (const link of options.includeLinks === false ? [] : f.issuelinks) {
+    for (const link of options.includeLinks === false ? [] : f.ticketlinks) {
       const other = link.outwardTicket?.key ?? link.inwardTicket?.key;
       if (!other) continue;
       const outward = Boolean(link.outwardTicket);
@@ -185,7 +185,7 @@ export async function readJiraRest(client: AtlassianClient, projectKey: string, 
       projectKey: project.key,
       number,
       summary: f.summary,
-      typeName: f.issuetype.name,
+      typeName: f.tickettype.name,
       statusName:
         f.status?.statusCategory?.key === "done"
           ? "Done"

@@ -46,7 +46,7 @@ export const MARKETING_NAMESPACES = [
   "tickets",
   "keyboard",
   "meetings",
-  "myDay",
+  "dayPlan",
   "reports",
   "sprints",
   "todos",

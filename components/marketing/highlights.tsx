@@ -23,7 +23,7 @@ import { TicketKey, TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 import { CommandBlock } from "./command-block";
 import { RICH } from "./highlight";
-import { MyDayGraphic } from "./lazy-graphics";
+import { DayPlanGraphic } from "./lazy-graphics";
 import { useStory } from "./motion";
 import { BRAND_ENV_LINES } from "./run-commands";
 
@@ -37,7 +37,7 @@ function Split({
   pointKeys,
   children,
 }: {
-  id: "wiki" | "uploads" | "ai" | "security" | "brand" | "migrate" | "meetings" | "guardrails" | "my-day";
+  id: "wiki" | "uploads" | "ai" | "security" | "brand" | "migrate" | "meetings" | "guardrails" | "day-plan";
   muted?: boolean;
   pointKeys: readonly string[];
   children: React.ReactNode;
@@ -191,11 +191,11 @@ export function Meetings() {
 }
 
 /** Plan the day from the work, time it, and see the team's day add up. */
-export function MyDay() {
+export function DayPlan() {
   return (
-    <Split id="my-day" pointKeys={["plan", "timers", "team"]}>
+    <Split id="day-plan" pointKeys={["plan", "timers", "team"]}>
       <div className="flex min-w-0 flex-col gap-2">
-        <MyDayGraphic />
+        <DayPlanGraphic />
       </div>
     </Split>
   );

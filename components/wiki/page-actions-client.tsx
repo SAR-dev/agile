@@ -39,7 +39,7 @@ import {
   togglePageWatchAction,
   verifyPageAction,
 } from "@/app/actions/wiki-pages";
-import { MyDayMenuItems } from "@/components/my-day/my-day-menu-items";
+import { DayPlanMenuItems } from "@/components/day-plan/day-plan-menu-items";
 import { WatchButton } from "@/components/tickets/watch-button";
 import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import {
@@ -420,7 +420,7 @@ export function PageActionsClient({
           <DropdownMenuItem disabled={adding} onSelect={() => void addToTodo("page", pageId)}>
             <ListTodo className="size-4" /> {tt("addToTodo")}
           </DropdownMenuItem>
-          <MyDayMenuItems workspaceId={workspaceId} sourceType="page" sourceId={pageId} />
+          <DayPlanMenuItems workspaceId={workspaceId} sourceType="page" sourceId={pageId} />
           <DropdownMenuSeparator />
           {canEdit ? (
             <DropdownMenuItem onSelect={openMove}>
