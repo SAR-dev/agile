@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { tickets as I } from "@/db/schema/tickets";
-import { ValidationError } from "@/lib/errors";
+import { ForbiddenError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { updateSettings } from "@/lib/projects/service";
 import { create } from "@/lib/tickets/create";
@@ -119,20 +119,50 @@ describe("triage actions (B1)", () => {
     expect((await acceptTriage(s.ownerCtx, s.workspace.id, medium.key)).inTriage).toBe(false);
   });
 
-  it("a triage assignee who is a plain member can decline an API-created ticket", async () => {
-    const s = await setup();
-    const memberCtx: Ctx = {
+  function memberCtxFor(s: Awaited<ReturnType<typeof setup>>): Ctx {
+    return {
       userId: s.member.id,
       memberships: new Map([[s.workspace.id, "member"]]),
       projectRoles: new Map(),
       restrictedProjects: new Set(),
       systemRole: "user",
     };
+  }
+
+  it("a plain member cannot decline or merge someone else's ticket, even as triage assignee", async () => {
+    const s = await setup();
     const item = await queued(s);
-    await declineTriage(memberCtx, s.workspace.id, item.key);
+    const target = await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "Real ticket" });
+    expect(item.assignee?.id).toBe(s.member.id);
+
+    await expect(declineTriage(memberCtxFor(s), s.workspace.id, item.key)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(mergeTriageDuplicate(memberCtxFor(s), s.workspace.id, item.key, `ENG-${target.number}`)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+
     const [row] = await db.select().from(I).where(eq(I.id, item.id));
-    expect(row?.deletedAt).not.toBeNull();
-    expect(row?.inTriage).toBe(false);
+    expect(row?.deletedAt).toBeNull();
+    expect(row?.inTriage).toBe(true);
+    const { ticketLinks } = await import("@/db/schema/tickets");
+    expect(await db.select().from(ticketLinks)).toEqual([]);
+  });
+
+  it("the reporter and a project lead can decline", async () => {
+    const s = await setup();
+    const own = await queued(s, "Own report");
+    await db.update(I).set({ reporterId: s.member.id }).where(eq(I.id, own.id));
+    await declineTriage(memberCtxFor(s), s.workspace.id, own.key);
+
+    const other = await queued(s, "Someone else's");
+    const leadCtx: Ctx = {
+      ...memberCtxFor(s),
+      projectRoles: new Map([[s.project.id, "lead"]]),
+      restrictedProjects: new Set([s.project.id]),
+    };
+    await declineTriage(leadCtx, s.workspace.id, other.key);
+
+    const rows = await db.select().from(I);
+    expect(rows.every((row) => row.deletedAt !== null)).toBe(true);
   });
 
   it("decline archives the ticket", async () => {

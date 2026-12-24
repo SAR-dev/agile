@@ -141,7 +141,7 @@ The rail highlights where you are. The second sidebar changes based on the area 
 - **Notifications** has filters (All, Unread, Mentions, Snoozed, Archived) and keeps the selected filter in the URL.
 - **Inside a project**, the sidebar includes Overview, Work (Board, Backlog, Tickets, Triage), Plan (Epics, Sprints, Roadmap, Releases, Calendar), Team (Meetings, Docs), Insights (Reports, Baselines), and Project settings.
 - **Docs** appears only when a wiki space is linked to the project.
-- **Triage** appears only when enabled for the project.
+- **Triage** appears only when enabled for the project. Anyone who can edit tickets can accept or snooze an item. **Decline** and **Merge** archive the ticket, so only its reporter, a project lead or a workspace owner can use them.
 
 You can resize sidebars by dragging their edge (width is remembered in your browser). Double-click an edge to reset it.
 

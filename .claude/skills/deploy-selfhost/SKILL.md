@@ -59,8 +59,8 @@ The Compose files are the source of truth; do not add a proxy service to them. O
 
 1. Publishing a GitHub release runs `scripts/release.sh --push`, which builds and pushes `ghcr.io/<owner>/<repo>:<tag>` (and `:latest` for stable releases). Locally use `scripts/release.sh --version <tag> --push` after `docker login ghcr.io`. Keep the previous tag. CI runs the full Playwright suite on push/PR to `main`/`develop`; the release workflow does not gate on it, so confirm CI is green before publishing.
 2. On the server: take a database backup (`scripts/backup.sh`).
-3. Pull the new image, run migrations as a one-off container: `docker compose -f docker/docker-compose.yml run --rm app node migrate.js`.
-4. `docker compose -f docker/docker-compose.yml up -d app worker`; wait for the health check to pass.
+3. Pull the new image, run migrations as a one-off container: `docker compose --env-file .env.production -f docker/docker-compose.yml run --rm app node migrate.js`.
+4. `docker compose --env-file .env.production -f docker/docker-compose.yml up -d app worker`; wait for the health check to pass.
 5. Smoke test: log in, open the board, create and delete a test ticket, then open a wiki page, insert a diagram, save it and reopen it.
 6. If it fails: set `APP_IMAGE` back to the previous tag and `up -d`. If a migration was destructive, restore from the backup instead.
 

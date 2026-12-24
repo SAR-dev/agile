@@ -24,7 +24,7 @@ No application code was changed for this audit.
 
 ## Security findings
 
-**Status:** S1 and F1 are fixed in code.
+**Status:** S1, F1, S4 (decline and merge), P1 and A1 are fixed in code.
 
 ### S1. Account takeover through workspace invites (Critical)
 

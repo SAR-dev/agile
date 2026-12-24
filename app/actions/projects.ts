@@ -144,7 +144,7 @@ export async function updateProjectSettingsAction(input: unknown): Promise<Actio
     const data = updateProjectSchema.parse(input);
     const ctx = await requireCtx();
     const project = await getScoped(ctx, data.workspaceId, data.key);
-    assertCan(ctx, "project:update", { workspaceId: project.workspaceId });
+    assertCan(ctx, "project:update", { workspaceId: project.workspaceId, projectId: project.id });
     const updated = await service.updateSettings(ctx, project.workspaceId, project.key, data);
     refreshWorkspacePages();
     return updated;
@@ -156,7 +156,7 @@ export async function archiveProjectAction(input: unknown): Promise<ActionResult
     const data = archiveProjectSchema.parse(input);
     const ctx = await requireCtx();
     const project = await getScoped(ctx, data.workspaceId, data.key);
-    assertCan(ctx, "project:archive", { workspaceId: project.workspaceId });
+    assertCan(ctx, "project:archive", { workspaceId: project.workspaceId, projectId: project.id });
     const archived = await service.archive(ctx, project.workspaceId, project.key);
     refreshWorkspacePages();
     return archived;

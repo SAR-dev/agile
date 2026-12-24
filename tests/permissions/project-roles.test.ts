@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { archiveProjectAction, updateProjectSettingsAction } from "@/app/actions/projects";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { downloadUrl } from "@/lib/attachments/download";
@@ -22,6 +23,12 @@ vi.mock("@/db/index", async () => {
   return { db: testDb };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+
+const actor = vi.hoisted(() => ({ ctx: null as unknown }));
+vi.mock("@/lib/permissions/ctx", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/permissions/ctx")>()),
+  getCtx: async () => actor.ctx,
+}));
 
 const WS = "ws-1";
 const PROJECT = "proj-1";
@@ -143,6 +150,23 @@ describe("project membership restriction (integration)", () => {
         [s.memberB.id, "member"],
       ]),
     );
+  });
+
+  it("lets a listed lead update and archive through the server actions, but not a member", async () => {
+    const s = await setup();
+    const ownerCtx = await loadCtxForUser(s.owner.id);
+    await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberA.id, role: "lead" });
+    await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberB.id, role: "member" });
+    const target = { workspaceId: s.workspace.id, key: "ENG" };
+
+    actor.ctx = await loadCtxForUser(s.memberB.id);
+    expect((await updateProjectSettingsAction({ ...target, name: "Nope" })).ok).toBe(false);
+    expect((await archiveProjectAction(target)).ok).toBe(false);
+
+    actor.ctx = await loadCtxForUser(s.memberA.id);
+    expect(await updateProjectSettingsAction({ ...target, name: "By lead" })).toMatchObject({ ok: true, data: { name: "By lead" } });
+    const archived = await archiveProjectAction(target);
+    expect(archived.ok && archived.data.archivedAt).toBeTruthy();
   });
 
   it("unlisting everyone reopens the project; non-leads cannot manage members", async () => {

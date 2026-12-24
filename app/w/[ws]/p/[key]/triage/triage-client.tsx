@@ -45,6 +45,8 @@ export type TriageItem = {
   assigneeName: string;
   reporterName: string;
   createdLabel: string;
+  /** Decline and merge archive the ticket, so they follow `ticket:delete`. */
+  canArchive: boolean;
 };
 
 /** Triage queue (B1): FIFO accept / decline / merge-as-duplicate / snooze, keys 1/2/3/H. */
@@ -199,10 +201,10 @@ export function TriageClient({
       } else if (event.key === "1") {
         event.preventDefault();
         void accept(item);
-      } else if (event.key === "2") {
+      } else if (event.key === "2" && item.canArchive) {
         event.preventDefault();
         setDeclining(item);
-      } else if (event.key === "3") {
+      } else if (event.key === "3" && item.canArchive) {
         event.preventDefault();
         openMerge(item);
       } else if (event.key === "h" || event.key === "H") {
@@ -247,15 +249,19 @@ export function TriageClient({
                 <Button type="button" size="sm" disabled={busyKey !== null} onClick={() => void accept(item)}>
                   {t("accept")}
                 </Button>
-                <Button type="button" variant="secondary" size="sm" disabled={busyKey !== null} onClick={() => openMerge(item)}>
-                  {t("merge")}
-                </Button>
+                {item.canArchive ? (
+                  <Button type="button" variant="secondary" size="sm" disabled={busyKey !== null} onClick={() => openMerge(item)}>
+                    {t("merge")}
+                  </Button>
+                ) : null}
                 <span data-triage-snooze={item.key}>
                   <SnoozeMenu iconOnly disabled={busyKey !== null} onSnooze={(choice) => snooze(item, choice)} />
                 </span>
-                <Button type="button" variant="ghost" size="sm" disabled={busyKey !== null} onClick={() => setDeclining(item)}>
-                  {t("decline")}
-                </Button>
+                {item.canArchive ? (
+                  <Button type="button" variant="ghost" size="sm" disabled={busyKey !== null} onClick={() => setDeclining(item)}>
+                    {t("decline")}
+                  </Button>
+                ) : null}
               </div>
             ) : null}
           </div>

@@ -61,6 +61,7 @@ export default async function TriagePage({ params }: { params: Promise<{ ws: str
             statusName: ticket.statusName,
             assigneeName: ticket.assignee?.name ?? ti("unassigned"),
             reporterName: ticket.reporter.name,
+            canArchive: can(ctx, "ticket:delete", { workspaceId: workspace.id, projectId: project.id, ownerId: ticket.reporter.id }),
             createdLabel: formatDate(ticket.createdAt, locale),
           }))}
         />

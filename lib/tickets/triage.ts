@@ -32,8 +32,8 @@ export async function listTriageQueue(
   return page.items;
 }
 
-async function triageTicket(ctx: Ctx, workspaceId: string, key: string) {
-  const { ticket, project } = await ticketByKey(ctx, workspaceId, key, "ticket:edit");
+async function triageTicket(ctx: Ctx, workspaceId: string, key: string, action: "ticket:edit" | "ticket:delete" = "ticket:edit") {
+  const { ticket, project } = await ticketByKey(ctx, workspaceId, key, action);
   if (!ticket.inTriage) throw new ValidationError({ key: "triageNotInTriage" }, { key: "not_in_triage" });
   return { ticket, project };
 }
@@ -50,8 +50,9 @@ export async function acceptTriage(ctx: Ctx, workspaceId: string, key: string) {
   return getByKey(ctx, workspaceId, key);
 }
 
+/** Declining archives the ticket, so it follows the delete rule: workspace owner, project lead or reporter. */
 export async function declineTriage(ctx: Ctx, workspaceId: string, key: string): Promise<{ id: string; key: string }> {
-  const { ticket, project } = await triageTicket(ctx, workspaceId, key);
+  const { ticket, project } = await triageTicket(ctx, workspaceId, key, "ticket:delete");
   // Archive and leave triage in one transaction: a crash between the two
   // writes must not strand a deleted ticket still flagged in_triage.
   await db.transaction(async (tx) => {
@@ -67,7 +68,8 @@ export async function mergeTriageDuplicate(
   key: string,
   targetKey: string,
 ): Promise<{ sourceKey: string; targetKey: string }> {
-  const { ticket, project } = await triageTicket(ctx, workspaceId, key);
+  // Merging archives the source, so it needs the same permission as decline. Checked before the link is written.
+  const { ticket, project } = await triageTicket(ctx, workspaceId, key, "ticket:delete");
   const parsed = parseTicketKey(targetKey.trim().toUpperCase());
   if (!parsed) throw new ValidationError({ key: "triageChooseDuplicate" }, { targetKey: "invalid" });
   const target = formatTicketKey(parsed.projectKey, parsed.number);

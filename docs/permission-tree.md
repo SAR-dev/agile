@@ -129,7 +129,7 @@ flowchart TD
 | `viewer` | Listed `viewer` in `project_members` | `PROJECT_VIEW_ACTIONS`: `project:view`, `ticket:view`, `page:view`, `attachment:download` | Every mutation (`can.ts:239`) |
 | `null` (invisible) | Not listed on a restricted project | Nothing — `assertCan` throws **404** | Everything |
 
-> Note: `P1` in the security audit records a UI bug — `updateProjectSettingsAction` and `archiveProjectAction` (`app/actions/projects.ts:147,159`) omit `projectId`, so listed project leads fail the second `assertCan` even though the service layer allows them.
+> Note: Declining or merging a ticket in triage archives it, so both require `ticket:delete` (`lib/tickets/triage.ts`). Accept and snooze need only `ticket:edit`.
 
 ### Wiki space and page access (for non-owner members)
 

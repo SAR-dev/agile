@@ -13,8 +13,7 @@ services:
       - path: ${ENV_FILE:-../.env.production}
         required: false
     environment:
-      # Set to 1 only behind your own proxy that overwrites X-Forwarded-For.
-      TRUST_PROXY: "${TRUST_PROXY:-0}"
+      # TRUST_PROXY is deliberately not set here: `environment:` would override env_file.
       VIRUS_SCAN_HOST: "clamav"
       VIRUS_SCAN_PORT: "3310"
     volumes:
