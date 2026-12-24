@@ -42,7 +42,7 @@ system (`/showcase` is the component catalogue). New to the terminology? See
 | If you are...                                   | Start here                                                                                                                        |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | A team member or workspace owner using the app  | `docs/user-guide.md`, then `docs/glossary.md` for unfamiliar words                                                                |
-| An operator deploying or maintaining the server | `docs/docker.md` (self-hosted, step by step) or `docs/vercel.md` (serverless free tier), then `docs/runbook.md` and `docs/env.md` |
+| An operator deploying or maintaining the server | `docs/docker.md` (self-hosted, step by step) or `docs/cloudflare.md` (HTTPS via a Cloudflare Tunnel), then `docs/runbook.md` and `docs/env.md` |
 | A developer changing the code                   | `CONTRIBUTING.md`, then `docs/architecture.md` and `docs/decisions.md`                                                            |
 | Deciding whether the product fits               | The "What it does" list above and "Deferred / explicitly out" in `docs/decisions.md`                                              |
 
@@ -224,7 +224,7 @@ Playwright suite is local-only and is not part of CI.
 - `docs/glossary.md` — plain-language definitions of the terms used across the docs
 - `docs/runbook.md` — deployment, releases, installable-app checks, backup, restore, rollback and admin bootstrap
 - `docs/docker.md` — running with Docker, step by step: local dev stack, server setup, sample data, and what to do after the first launch
-- `docs/vercel.md` — running on Vercel's free tier: Neon + R2 + Gmail setup, cron sweeps instead of the worker, first deploy, and free-tier limitations
+- `docs/cloudflare.md` — exposing the self-hosted Docker stack over HTTPS with a Cloudflare Tunnel (app, files and diagrams hosts)
 - `docs/architecture.md` — runtime shape, request lifecycle, data model, core flows, admin operations, installable app
 - `docs/decisions.md` — design choices and their rationale
 - `docs/roadmap.md` — remaining plan (real-time co-editing) plus the shipped-phase appendix

@@ -349,7 +349,6 @@ $COMPOSE up -d app
 - Logos are validated (same-site path or app/files origin URL). Invalid values fall back to the default logo.
 - Email sender branding is separate (`SMTP_FROM`).
 - Favicons/installed-app icon files are not rebranded by these env vars.
-- On a host without a bind mount (for example Vercel; see `docs/vercel.md` in the repository), host the logo on an allowed origin and point `APP_LOGO_URL` to it.
 
 ---
 

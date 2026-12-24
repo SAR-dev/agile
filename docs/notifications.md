@@ -12,8 +12,7 @@ Agile can notify you in two places:
 - **The bell updates live.** Agile uses a live connection (SSE) so new notifications show up quickly.
 - **There's a safety net.** The bell also refreshes periodically, so a dropped connection doesn't lose updates.
 - **Email delivery depends on your setup.**
-  - Docker/worker setups can send email quickly.
-  - Serverless (Vercel cron) setups deliver on scheduled sweeps (if you use Vercel, see the Vercel deployment guide in the repository: `docs/vercel.md`).
+  - The Docker worker sends email through the queue (or best-effort if delivery fails, which is logged without codes or tokens).
 
 ## In-app notifications (bell + inbox)
 
@@ -134,4 +133,3 @@ Some actions do not create notification rows (even though they may appear in act
 | Immediate email | Sent by worker | Sent on scheduled catch-up sweep |
 | Digest | Around 08:00 in each user's timezone | Scheduled UTC digest run |
 
-If you're running on Vercel, see the Vercel deployment guide in the repository (`docs/vercel.md`) for the exact schedules and limits.

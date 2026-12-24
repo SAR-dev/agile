@@ -72,18 +72,17 @@ These are not part of the app's runtime config. Scripts, tests and build tooling
 ## Where values come from
 
 - **Local host development:** `.env` or `.env.local` (gitignored). Defaults in `lib/env.ts` point at local Compose ports.
-- **Docker Compose:** `.env.production` plus `secrets/pg_password`. `scripts/dev-up.sh` generates development-only values and applies `docker/dev-host-ports.yml`.
-- **Vercel:** project environment variables. Use `vercel env add <NAME> production,preview,development` and `vercel env pull .env.local` to sync locally. Deploys run `pnpm vercel-build` (`node migrate.js && next build`), so pending migrations apply automatically; a failed migration fails the deploy instead of drifting silently. Step-by-step setup is in [`vercel.md`](vercel.md).
+- **Docker Compose:** `.env.production` plus `secrets/pg_password`. `scripts/stack.sh` creates missing files for each mode and runs Compose; migrations are manual (`node migrate.js`). See [`docker.md`](docker.md).
 
-The Neon marketplace integration also injects `POSTGRES_URL`, `PGHOST`, `NEON_*` and `AWS_*` variables. The app now reads `DATABASE_URL_UNPOOLED` when present and falls back to `AWS_ENDPOINT_URL_S3` / `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` for the `RUSTFS_*` storage settings; the remaining injected names are ignored.
+The app reads `DATABASE_URL_UNPOOLED` when present and falls back to `AWS_ENDPOINT_URL_S3` / `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` for the `RUSTFS_*` storage settings; other injected cloud variables are ignored.
 
 ## Current deployment state
 
-> **Snapshot, not a live check.** One deployment's setup as last reviewed; it can be out of date. `runbook.md` describes the standard self-hosted (Docker + Caddy) setup, which differs from the Vercel/Neon notes below. Confirm your environment before relying on any line here.
+> **Snapshot, not a live check** (2026-12-24). Re-check `.env.production` on the server before relying on any line here.
 
-- `DATABASE_URL` points at the Neon database `neondb` (us-east-1); `vercel-build` applies migrations on every deploy.
-- `AUTH_SECRET`, `TOTP_ENC_KEY` and `APP_URL` are set as Vercel variables.
-- `SMTP_*` variables are present in the project env, but delivery is unverified: email sending uses the best-effort `deliver()` helper in `lib/email.ts`, whose failures are logged without codes or tokens and do not fail the request. See the Gmail notes and troubleshooting in [`vercel.md`](vercel.md).
+- Self-hosted Compose stack (`scripts/stack.sh prod up`) exposed through a Cloudflare Tunnel; see [`cloudflare.md`](cloudflare.md) for the tunnel setup.
+- `APP_URL=https://agile.jhor.express`, `RUSTFS_PUBLIC_ENDPOINT=https://files.jhor.express`, `DIAGRAMS_URL=https://diagrams.jhor.express`, `TRUST_PROXY=1`.
+- `SMTP_*` points at local Mailpit on loopback, so replace it with a real provider before inviting users. Email sending uses the best-effort `deliver()` helper in `lib/email.ts`: failures are logged without codes or tokens and do not fail the request.
 - System admins may optionally complete `cli.js setup-admin-2fa` before they can sign in (or enroll later in Account → Security); enrollment is not required to sign in.
 
 ## Safety rules
