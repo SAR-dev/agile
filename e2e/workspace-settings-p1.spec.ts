@@ -177,6 +177,9 @@ test("F8: multi-select bulk changes status and assignee", async ({ page }) => {
   const assigneeDialog = page.getByRole("dialog");
   await assigneeDialog.getByLabel("Search people").fill("Demo Member");
   await assigneeDialog.getByRole("button", { name: "Demo Member" }).click();
+  // Wait for the bulk action to finish before navigating away, or the pending
+  // request is aborted and the assignee stays Unassigned.
+  await expect(assigneeDialog).toBeHidden();
   await page.goto(`/w/demo/issues/${one}`);
   await expect(page.getByRole("button", { name: /^Assignee: Demo Member/ })).toBeVisible();
 });
