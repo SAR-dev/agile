@@ -2,6 +2,7 @@ import { z } from "zod";
 import { authError, clientIp, jsonFail, jsonOk, originGuard, parseBody, rateLimitGuard } from "@/lib/auth/http";
 import { acceptInvite } from "@/lib/auth/invites";
 import { setSessionCookie } from "@/lib/auth/session";
+import { syncThemeCookieForUser } from "@/lib/theme/server";
 
 const schema = z.object({
   token: z.string().min(1),
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
   try {
     const result = await acceptInvite(body.data.token, body.data.name);
     await setSessionCookie(result.sessionToken);
+    await syncThemeCookieForUser(result.userId);
     return jsonOk({ userId: result.userId, workspaceId: result.workspaceId, mfaPending: result.mfaPending });
   } catch (error) {
     return authError(error);

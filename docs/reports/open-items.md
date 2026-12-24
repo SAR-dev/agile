@@ -80,7 +80,7 @@ Everything below is **not implemented or not verified**. Items marked "unit test
 
 ### Cross-cutting UI checks
 
-All checks below were run at 375, 768, 1280 and 1920 px in headless Chromium, light theme only.
+All checks below were run at 375, 768, 1280 and 1920 px in headless Chromium, light theme at the time of the review.
 
 - 200% browser zoom (approximated at 640 px; no real zoom session).
 - Text, lines and bars have enough contrast.

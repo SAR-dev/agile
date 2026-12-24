@@ -122,7 +122,7 @@ Variants worth knowing:
 - **Full page:** `page.screenshot({ fullPage: true })` (what `scripts/screenshots.ts` uses for every app route).
 - **Signed-in pages:** create the session first (§3 option 2), then reuse the same context. For most routes the repo already has this: `pnpm screenshots` seeds, logs in, and captures all documented routes (desktop 1280×900; `SCREENSHOT_VIEWPORT=mobile` for 390×844, `SCREENSHOT_ONLY=board` to filter, `SCREENSHOT_BASE_URL=http://localhost:4000` to reuse a running server instead of spawning one on 3100). Output: `screenshots/{desktop,mobile}/*.png` + `report.json`.
 - **Touch emulation:** context `{ isMobile: true, hasTouch: true }` (as in `scripts/screenshots.ts`).
-- **Reduced motion:** context `{ reducedMotion: "reduce" }`, or per-page `page.emulateMedia({ media: "screen", reducedMotion: "reduce", colorScheme: "light" })`. The app's `prefers-reduced-motion` CSS block should neutralise motion — emulate it to confirm nothing animates/overlaps.
+- **Reduced motion:** context `{ reducedMotion: "reduce" }`, or per-page `page.emulateMedia({ media: "screen", reducedMotion: "reduce" })`. The app's `prefers-reduced-motion` CSS block should neutralise motion — emulate it to confirm nothing animates/overlaps.
 - **Layout probes** (run before guessing from pixels):
 
 ```js

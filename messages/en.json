@@ -6,6 +6,10 @@
       "description": "Issues and wiki"
     },
     "language": "Language",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
     "languages": {
       "en": "English",
       "ja": "日本語"
@@ -205,6 +209,8 @@
     "emailReadOnly": "Your email address cannot be changed here.",
     "timezone": "Timezone",
     "language": "Language",
+    "theme": "Theme",
+    "themeHint": "Applies immediately. System follows your device.",
     "projectLanding": "Project default page",
     "projectLandingHint": "What a project opens when you click it.",
     "landingOverview": "Overview",

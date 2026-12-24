@@ -183,7 +183,7 @@ const Git: Scene = ({ step }) => {
   const Pr = merged ? GitMerge : GitPullRequest;
   return (
     <>
-      <div className="min-h-14 rounded-md bg-foreground p-3 font-mono text-xs break-all text-background">
+      <div className="min-h-14 rounded-md bg-lightbox p-3 font-mono text-xs break-all text-lightbox-foreground">
         $ {command.slice(0, step >= 2 ? command.length : step * 18)}
         {step >= 3 ? <div className="opacity-70">{PUSH}</div> : null}
       </div>

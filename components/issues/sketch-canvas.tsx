@@ -5,6 +5,7 @@ import { Excalidraw, exportToSvg, getSceneVersion, loadFromBlob } from "@excalid
 import type { ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
 import * as React from "react";
 import { SKETCH_ASSET_PATH, sketchFile } from "@/lib/editor/sketch";
+import { useResolvedTheme } from "@/lib/theme/use-resolved-theme";
 
 // Excalidraw fetches its fonts from here and otherwise falls back to a public
 // CDN the page CSP blocks. Set at module load, before the first render.
@@ -44,6 +45,7 @@ export type SketchCanvasProps = {
  * nothing outside this file imports `@excalidraw/excalidraw`.
  */
 export default function SketchCanvas({ initialSvg, langCode, onReady, onStateChange, onLoadError }: SketchCanvasProps) {
+  const theme = useResolvedTheme();
   // undefined: still reading the stored scene; null: start blank.
   const [initialData, setInitialData] = React.useState<ExcalidrawInitialDataState | null | undefined>(initialSvg ? undefined : null);
   const callbacksRef = React.useRef({ onReady, onStateChange, onLoadError });
@@ -103,7 +105,7 @@ export default function SketchCanvas({ initialSvg, langCode, onReady, onStateCha
       initialData={initialData ?? undefined}
       onChange={handleChange}
       langCode={langCode}
-      theme="light"
+      theme={theme}
       // Embedded frames are blocked by the page CSP, so the tool is switched off.
       validateEmbeddable={false}
       UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false } }}

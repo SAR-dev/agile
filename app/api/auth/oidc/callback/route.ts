@@ -10,6 +10,7 @@ import { oidcRedirect, safeNext } from "@/lib/auth/redirect";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
 import { RateLimitError } from "@/lib/errors";
 import { homePathForUser } from "@/lib/navigation/last-visited";
+import { syncThemeCookieForUser } from "@/lib/theme/server";
 
 const FAILURE = "/login?error=oidc_failed";
 const LINK_FAILURE = "/account/security?error=oidc_failed";
@@ -87,6 +88,7 @@ export async function GET(request: Request) {
     mfaPending: user.totpEnabled,
   });
   await setSessionCookie(token);
+  await syncThemeCookieForUser(user.id);
   if (user.totpEnabled) return oidcRedirect("/login/2fa");
   return oidcRedirect(next ?? (await homePathForUser(user.id, user.systemRole)));
 }

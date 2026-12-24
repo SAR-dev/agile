@@ -1,12 +1,14 @@
 "use client";
 
 import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { useResolvedTheme } from "@/lib/theme/use-resolved-theme";
 
-/** Toasts: short success/error feedback, with Undo where possible. Light only. */
+/** Toasts: short success/error feedback, with Undo where possible. */
 function Toaster(props: ToasterProps) {
+  const theme = useResolvedTheme();
   return (
     <Sonner
-      theme="light"
+      theme={theme}
       position="bottom-right"
       toastOptions={{
         classNames: {

@@ -5,6 +5,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { decorateCodeBlocks } from "@/components/wiki/editor/code-blocks";
 import type { OutlineItem } from "@/components/wiki/outline";
+import { useResolvedTheme } from "@/lib/theme/use-resolved-theme";
 import { headingIdsForTitles } from "@/lib/wiki/headings";
 import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
 
@@ -44,6 +45,7 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
   const copyLinkLabel = useTranslations("sharedUi.headingAnchor")("copyLink");
   const copyFailedLabel = useTranslations("common")("copyFailed");
   const te = useTranslations("editor");
+  const resolvedTheme = useResolvedTheme();
   const contentRef = React.useRef<HTMLDivElement>(null);
   const [outline, setOutline] = React.useState<OutlineItem[]>([]);
   const [anchor, setAnchor] = React.useState<ContentSelection | null>(null);
@@ -61,6 +63,10 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
   React.useLayoutEffect(() => {
     const root = contentRef.current;
     if (!root || !html) return;
+    // On first paint this is a no-op; on a theme change it restores the clean
+    // sanitized HTML so Mermaid and PlantUML diagrams redraw with the new tokens.
+    root.innerHTML = html;
+    root.dataset.contentTheme = resolvedTheme;
     const headings = [...root.querySelectorAll("h1, h2, h3")];
     const ids = headingIdsForTitles(headings.map((heading) => heading.textContent ?? ""));
     const items: OutlineItem[] = headings.map((heading, index) => {
@@ -92,18 +98,23 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
     if (hash && items.some((item) => item.id === hash)) {
       document.getElementById(hash)?.scrollIntoView({ block: "start" });
     }
-  }, [html, copyLinkLabel, copyFailedLabel]);
+  }, [html, copyLinkLabel, copyFailedLabel, resolvedTheme]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resolvedTheme resets innerHTML in the preceding layout effect
   React.useLayoutEffect(() => {
     const root = contentRef.current;
     if (!root || !html) return;
-    decorateCodeBlocks(root, {
-      copy: te("copyCode"),
-      preview: te("codePreview"),
-      code: te("codeSource"),
-      invalid: { mermaid: te("mermaidInvalid"), plantuml: te("plantumlInvalid") },
-      onCopyError: () => toast.error(copyFailedLabel),
-    });
+    decorateCodeBlocks(
+      root,
+      {
+        copy: te("copyCode"),
+        preview: te("codePreview"),
+        code: te("codeSource"),
+        invalid: { mermaid: te("mermaidInvalid"), plantuml: te("plantumlInvalid") },
+        onCopyError: () => toast.error(copyFailedLabel),
+      },
+      resolvedTheme,
+    );
     // The server renders the video download link in English; relabel it for the reader.
     for (const link of root.querySelectorAll(".wiki-video > a")) link.textContent = te("videoDownload");
     for (const link of root.querySelectorAll(".wiki-audio > a")) link.textContent = te("audioDownload");
@@ -111,6 +122,7 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
 
   // Refresh issue chips from the page's related-issue data so titles/statuses stay
   // current; chips whose issue is gone or inaccessible turn muted instead of linking.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resolvedTheme resets innerHTML in the preceding layout effect
   React.useLayoutEffect(() => {
     const root = contentRef.current;
     if (!root || !html || !issueLookup) return;
@@ -130,7 +142,7 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
       }
       titleEl.textContent = hit.title;
     });
-  }, [html, issueLookup]);
+  }, [html, issueLookup, resolvedTheme]);
 
   /** Capture a text selection in the rendered content and show the inline-comment button. */
   const onContentSelectEnd = React.useCallback(() => {

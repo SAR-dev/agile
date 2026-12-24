@@ -6,6 +6,10 @@
       "description": "課題とWiki"
     },
     "language": "言語",
+    "theme": "テーマ",
+    "themeLight": "ライト",
+    "themeDark": "ダーク",
+    "themeSystem": "システム設定",
     "languages": {
       "en": "English",
       "ja": "日本語"
@@ -205,6 +209,8 @@
     "emailReadOnly": "ここではメールアドレスを変更できません。",
     "timezone": "タイムゾーン",
     "language": "言語",
+    "theme": "テーマ",
+    "themeHint": "即座に適用されます。システム設定は端末に合わせます。",
     "projectLanding": "プロジェクトの初期ページ",
     "projectLandingHint": "プロジェクトを開いたときに表示するページです。",
     "landingOverview": "概要",

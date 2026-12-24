@@ -31,6 +31,7 @@ export default async function ProfilePage() {
           user={{ id: user.id, name: user.name, email: user.email }}
           initialTimezone={preferences.timezone}
           initialLocale={preferences.locale ?? locale}
+          initialTheme={preferences.theme}
           initialProjectLanding={preferences.projectLanding}
           initialAvatarSrc={avatarSrc(user.id, user.avatarKey)}
           initialDetails={await getProfileDetails(user.id)}

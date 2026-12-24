@@ -209,4 +209,4 @@ This keeps installs convenient without storing private workspace content on devi
 
 ## Non-goals (by design)
 
-Some things are intentionally out of scope right now, including public signup, dark mode, offline editing, real-time co-editing, built-in AI provider/chatbot, and native mobile apps.
+Some things are intentionally out of scope right now, including public signup, offline editing, real-time co-editing, built-in AI provider/chatbot, and native mobile apps.

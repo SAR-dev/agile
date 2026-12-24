@@ -14,7 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { citext } from "./citext";
-import { digestFrequency, notificationType, projectLanding as projectLandingEnum, systemRole } from "./enums";
+import { digestFrequency, notificationType, projectLanding as projectLandingEnum, systemRole, themePreference } from "./enums";
 
 export const users = pgTable(
   "users",
@@ -56,6 +56,8 @@ export const userSettings = pgTable("user_settings", {
   timezone: text("timezone").notNull().default("UTC"),
   /** UI language (`en` or `ja`); null means follow the browser. */
   locale: text("locale"),
+  /** UI colour theme: Light, Dark or follow the operating system (System). */
+  theme: themePreference("theme").notNull().default("light"),
   emailDigest: digestFrequency("email_digest").notNull().default("off"),
   /** SHA-256 of the personal iCalendar feed token (D7); the plaintext is shown once at rotation. */
   feedTokenHash: text("feed_token_hash").unique(),

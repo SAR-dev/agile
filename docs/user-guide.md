@@ -15,6 +15,7 @@ Welcome! This guide is for anyone using Agile day to day. You don't need a techn
 - [Working with issues](#working-with-issues)
 - [AI help (optional)](#ai-help-optional)
 - [Language](#language)
+- [Theme](#theme)
 - [Boards, backlog, and sprints](#boards-backlog-and-sprints)
 - [Statuses, types, and custom fields](#statuses-types-and-custom-fields)
 - [Releases, components, roadmap, and reports](#releases-components-roadmap-and-reports)
@@ -114,6 +115,10 @@ This section is for system admins. Open **System admin** to run the installation
 - **Announcements:** publish a banner for everyone.
 - **Settings:** image and video processing, virus scanning and each project's reaction emojis.
 - **Health** and **Audit log:** check the installation and see who did what.
+
+## Theme
+
+Choose **Light**, **Dark** or **System** in **Account → Profile** (the change applies immediately); signed-out visitors can use the theme selector in the header. **System** follows your device setting. Printing always uses the light theme.
 
 ## Finding your way around
 
@@ -464,7 +469,7 @@ For details, see [Notifications](notifications.md).
 
 ### Account and workspace settings
 
-- **Account → Profile:** name, avatar, language.
+- **Account → Profile:** name, avatar, language, theme.
 - **Account → Security:** 2FA, sessions, linked sign-in methods (if enabled).
 - **Workspace Settings (owners):** workspace name/icon, members, invites, storage, AI, webhooks, automations, and more.
 - **Project settings (project leads):** project details, members/roles, custom fields, releases, components, and linked wiki spaces.

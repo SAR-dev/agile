@@ -13,7 +13,7 @@ Discovery tool from https://github.com/better-auth/better-icons (MIT, wraps `htt
 1. **`lucide-react` is the icon library.** Icons are imported components (`import { Home } from "lucide-react";`), never raw SVG files. If a good match exists in `lucide` (search with `--prefix lucide` first), use it.
 2. Only if nothing in lucide fits may you pull an SVG from another collection (`better-icons get <prefix:name>`). In that case inline it as a small component in `components/ui/icons/` (create if needed), sized with `size-4` like the rest, colored with `currentColor` (design tokens only — never raw hex).
 3. Icon sizing follows the `design-system` skill: `size-4` in nav/shell, `size-4` in buttons, `aria-hidden="true"` unless it carries meaning, and every adjacent label goes through `next-intl`.
-4. Light theme only — no icon color tokens that only work on dark.
+4. Use `currentColor` and design tokens so icons read in both light and dark themes.
 
 ## CLI
 

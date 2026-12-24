@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { SignOutButton } from "@/components/shell/sign-out-button";
 import { BrandLogo } from "@/components/system/branding";
 import { LanguageSwitcher } from "@/components/system/language-switcher";
+import { ThemeSwitcher } from "@/components/system/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -34,10 +35,12 @@ export function BrandLink({ className }: { className?: string }) {
 export function SiteNavbar({
   signedIn = false,
   languageSwitcher = false,
+  themeSwitcher = false,
   brandOnly = false,
 }: {
   signedIn?: boolean;
   languageSwitcher?: boolean;
+  themeSwitcher?: boolean;
   brandOnly?: boolean;
 }) {
   const t = useTranslations("landing");
@@ -50,6 +53,7 @@ export function SiteNavbar({
         {brandOnly ? null : (
           <nav aria-label={t("nav.label")} className="flex items-center gap-1">
             {languageSwitcher ? <LanguageSwitcher /> : null}
+            {themeSwitcher ? <ThemeSwitcher signedIn={signedIn} /> : null}
             {/* Hidden below sm: the CTA ("Your workspaces" in ja is long) must
                 never be pushed off-screen by secondary links on ~390px. */}
             <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
