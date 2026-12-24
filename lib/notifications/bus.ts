@@ -154,7 +154,7 @@ export async function filterViewableByUser(
  */
 export async function notifyUser(input: NotifyInput): Promise<void> {
   const [recipient] = await db
-    .select({ email: users.email, deactivatedAt: users.deactivatedAt })
+    .select({ email: users.email, deactivatedAt: users.deactivatedAt, systemRole: users.systemRole })
     .from(users)
     .where(eq(users.id, input.userId))
     .limit(1);
@@ -162,7 +162,9 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
     logger.warn({ userId: input.userId }, "notification recipient not found");
     return;
   }
-  if (recipient.deactivatedAt) return;
+  // Every notification here carries workspace content. System admins get none,
+  // so a leftover membership, watch or grant cannot leak a title to them.
+  if (recipient.deactivatedAt || recipient.systemRole === "admin") return;
   const [pref] = await db
     .select({ inApp: notificationPrefs.inApp, email: notificationPrefs.email })
     .from(notificationPrefs)

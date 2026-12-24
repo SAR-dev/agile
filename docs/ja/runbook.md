@@ -1,6 +1,6 @@
 ---
 source: runbook.md
-source_hash: d2c6af1ab5a4e0e6c813e66c3177fc9a01c0d0f97a3c58252b80205036b38494
+source_hash: 376766c7808b58de532aca5ee0f65768a0054e120f787ee89f2fd6b4dcb5d0eb
 ---
 
 # ランブック（運用ガイド）
@@ -116,6 +116,18 @@ $COMPOSE up -d app worker
 8. （任意）管理者の 2FA を事前登録する: `cli.js setup-admin-2fa --email ...`
 
 ローカル開発には `scripts/stack.sh dev up` を使用します（[Docker で Agile を動かす](docker.md)、パート A を参照）。
+
+---
+
+## アップグレード時: システム管理者を全ワークスペースから外す
+
+システム管理者はワークスペースのメンバーシップを持ちません。マイグレーションは新規追加を防ぎますが、既存の行は削除しません（アプリは既存の行を無視します）。`migrate.js` の実行後に次を行います。
+
+1. 一覧表示: `$COMPOSE run --rm app node cli.js admin-memberships`
+2. 管理者が唯一の有効なオーナーである場合は、別のアカウント（別のメールアドレス）を任命します: `cli.js set-owner --workspace <slug> --email <email> [--name "<名前>"]`
+3. 残りを削除します: `cli.js remove-admin-memberships --email <管理者のメール>`。プロジェクトとスペースのメンバーシップも削除し、保留中の招待と API トークンを失効させ、カレンダーフィードのリンクを消去します。表示された自動化ルールは担当者を変更してください。
+
+以前は、ワークスペースを作成した管理者にセットアップリンクが表示されていました。悪用の可能性がある場合は、監査ログの `workspace:create` と該当オーナーのセッションを確認してください。
 
 ---
 

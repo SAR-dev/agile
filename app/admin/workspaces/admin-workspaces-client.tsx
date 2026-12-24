@@ -31,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { AdminWorkspaceOwner } from "@/lib/admin/service";
 import { formatBytes } from "@/lib/format/bytes";
 import { useAdminAction } from "../use-admin-action";
 
@@ -41,7 +42,8 @@ type Row = {
   archived: boolean;
   canOpen: boolean;
   quotaBytes: number | null;
-  owners: Array<{ name: string; email: string }>;
+  owners: AdminWorkspaceOwner[];
+  setupPending: boolean;
   members: number;
   projects: number;
   issues: number;
@@ -49,6 +51,30 @@ type Row = {
 };
 
 const MB = 1048576;
+
+/** The first owner (active ones sort first) plus "+N"; a warning when none of them can run the workspace. */
+function OwnersCell({ owners }: { owners: AdminWorkspaceOwner[] }) {
+  const t = useTranslations("admin");
+  const [first, ...others] = owners;
+  const describe = (owner: AdminWorkspaceOwner) => {
+    const contact = t("ownerContact", { name: owner.name, email: owner.email });
+    return owner.status === "active" ? contact : `${contact} (${t(`ownerStatus.${owner.status}`)})`;
+  };
+  return (
+    <div className="flex flex-col gap-0.5">
+      {first ? (
+        <div title={owners.map(describe).join("\n")}>
+          <div className="flex items-center gap-1.5 text-sm">
+            <span className="truncate">{first.name}</span>
+            {others.length > 0 ? <span className="text-muted-foreground">+{others.length}</span> : null}
+          </div>
+          {others.length > 0 ? <span className="sr-only">{others.map(describe).join(", ")}</span> : null}
+        </div>
+      ) : null}
+      {first?.status === "active" ? null : <span className="text-sm text-destructive">{t("noOwner")}</span>}
+    </div>
+  );
+}
 
 export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
   const t = useTranslations("admin");
@@ -92,6 +118,19 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
       setOwnerName("");
       router.refresh();
     });
+  }
+
+  function resendFor(workspace: Row) {
+    run(
+      async () => {
+        const result = await adminResendSetupEmailAction({ slug: workspace.slug });
+        if (result.ok && !result.data.emailed) {
+          return { ok: false as const, error: { code: "error", message: t("setupEmailFailed") } };
+        }
+        return result;
+      },
+      t("setupResent", { name: workspace.name }),
+    );
   }
 
   function openQuota(workspace: Row) {
@@ -166,21 +205,7 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                     )}
                   </TableCell>
                   <TableCell className="max-md:hidden">
-                    {workspace.owners.length > 0 ? (
-                      <ul className="flex flex-col gap-0.5">
-                        {workspace.owners.map((owner) => (
-                          <li
-                            key={owner.email}
-                            className="truncate text-sm"
-                            title={t("ownerContact", { name: owner.name, email: owner.email })}
-                          >
-                            {owner.name}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <span className="text-sm text-destructive">{t("noOwner")}</span>
-                    )}
+                    <OwnersCell owners={workspace.owners} />
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground tabular-nums max-md:hidden">{workspace.members}</TableCell>
                   <TableCell className="text-right text-muted-foreground tabular-nums max-lg:hidden">{workspace.projects}</TableCell>
@@ -231,6 +256,9 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onSelect={() => openQuota(workspace)}>{t("setAttachmentQuota")}</DropdownMenuItem>
+                          {workspace.setupPending ? (
+                            <DropdownMenuItem onSelect={() => resendFor(workspace)}>{t("resendSetup")}</DropdownMenuItem>
+                          ) : null}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>

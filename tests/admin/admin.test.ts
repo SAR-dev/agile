@@ -204,6 +204,18 @@ describe("admin controls", () => {
         .where(eq(invites.tokenHash, sha256Hex(firstToken))),
     ).toHaveLength(0);
 
+    // A newer owner invite to someone else is not the setup invite.
+    await db.insert(invites).values({
+      workspaceId: id,
+      email: "later-owner@example.test",
+      role: "owner",
+      tokenHash: sha256Hex("later-owner-token"),
+      invitedBy: ctx.userId,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    expect((await adminService.resendWorkspaceSetup(ctx, slug)).ownerEmail).toBe(ownerEmail);
+    expect((await adminService.listAdminWorkspaces(ctx)).setupPending.has(id)).toBe(true);
+
     await expect(adminService.resendWorkspaceSetup(ctx, "no-such-workspace")).rejects.toThrow(NotFoundError);
     expect((await admin.adminResendSetupEmailAction({ slug: "no-such-workspace" })).ok).toBe(false);
 
@@ -224,7 +236,7 @@ describe("admin controls", () => {
     const workspace = await createWorkspace({ ownerId: owner.id, name: "Owners Test" });
 
     const listed = await adminService.listAdminWorkspaces(ctx);
-    expect(listed.owners.get(workspace.id)).toEqual([{ name: "Grace Hopper", email: owner.email }]);
+    expect(listed.owners.get(workspace.id)).toEqual([{ name: "Grace Hopper", email: owner.email, status: "active" }]);
 
     const plainCtx: Ctx = {
       userId: owner.id,

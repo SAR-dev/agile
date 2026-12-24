@@ -53,6 +53,9 @@ const usage = `Usage:
   node cli.js test-email --to <email>
   node cli.js promote-admin --email <email>
   node cli.js demote-admin --email <email>
+  node cli.js admin-memberships
+  node cli.js set-owner --workspace <slug> --email <email> [--name <name>]
+  node cli.js remove-admin-memberships --email <email>
   node cli.js setup-admin-2fa --email <email> [--reset true]
   node cli.js import --source jira|confluence --input <dir> --workspace <slug> [--dry-run]`;
 
@@ -123,7 +126,7 @@ async function createWorkspace(args) {
     await client.query("BEGIN");
     const found = await client.query("SELECT id, system_role, deactivated_at FROM users WHERE email = $1", [email]);
     if (found.rows[0]?.deactivated_at) throw new Error("Owner account is deactivated");
-    if (found.rows[0]?.system_role === "admin") throw new Error("A system admin can't be a workspace owner");
+    if (found.rows[0]?.system_role === "admin") throw new Error("A system admin can't be a workspace owner. Use a different email.");
 
     let userId = found.rows[0]?.id;
     if (!userId) {
@@ -210,8 +213,14 @@ async function setSystemAdmin(args, role) {
     if (role === "admin" && found.rows[0].system_role !== "admin") {
       // System admins hold no memberships; promoting a member would leave the
       // forbidden rows behind (db/migrations/0037_admin_no_memberships.sql).
-      const held = await client.query("SELECT count(*)::int AS n FROM memberships WHERE user_id = $1", [found.rows[0].id]);
-      if (held.rows[0].n > 0) throw new Error("Remove this user's workspace memberships first: system admins hold none");
+      const held = await client.query(
+        "SELECT w.slug FROM memberships m JOIN workspaces w ON w.id = m.workspace_id WHERE m.user_id = $1 ORDER BY w.slug",
+        [found.rows[0].id],
+      );
+      if (held.rows.length > 0) {
+        const slugs = held.rows.map((row) => row.slug).join(", ");
+        throw new Error(`Remove this user's workspace memberships first: system admins hold none. Member of: ${slugs}`);
+      }
     }
 
     await client.query("UPDATE users SET system_role = $1, updated_at = now() WHERE id = $2", [role, found.rows[0].id]);
@@ -222,6 +231,134 @@ async function setSystemAdmin(args, role) {
     );
     await client.query("COMMIT");
     logger.info({ email, role, source: "cli" }, "system admin role changed");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+const SOLE_OWNER = `NOT EXISTS (
+  SELECT 1 FROM memberships o JOIN users ou ON ou.id = o.user_id
+  WHERE o.workspace_id = m.workspace_id AND o.role = 'owner'
+    AND ou.system_role <> 'admin' AND ou.deactivated_at IS NULL)`;
+
+/** Read-only: the memberships that break the "system admins join no workspace" rule. */
+async function listAdminMemberships() {
+  const found = await pool.query(
+    `SELECT u.email, w.slug, m.role, m.role = 'owner' AND ${SOLE_OWNER} AS sole_owner
+     FROM memberships m
+     JOIN users u ON u.id = m.user_id
+     JOIN workspaces w ON w.id = m.workspace_id
+     WHERE u.system_role = 'admin'
+     ORDER BY u.email, w.slug`,
+  );
+  if (found.rows.length === 0) {
+    process.stdout.write("No system admin holds a workspace membership.\n");
+    return;
+  }
+  for (const row of found.rows) {
+    const note = row.sole_owner ? "  (no other active owner: run set-owner first)" : "";
+    process.stdout.write(`${row.email}  ${row.slug}  ${row.role}${note}\n`);
+  }
+}
+
+/** Makes a non-admin an owner, creating the account if --name is given. */
+async function setOwner(args) {
+  requireArgs(args, ["workspace", "email"]);
+  const slug = args.workspace.trim();
+  const email = args.email.trim().toLowerCase();
+  const name = args.name?.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Invalid email");
+  if (name && name.length > 80) throw new Error("Invalid name");
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const workspace = await client.query("SELECT id FROM workspaces WHERE slug = $1", [slug]);
+    if (!workspace.rows[0]) throw new Error("No workspace with that slug");
+    const found = await client.query("SELECT id, system_role, deactivated_at FROM users WHERE email = $1", [email]);
+    if (found.rows[0]?.system_role === "admin") throw new Error("A system admin can't be a workspace owner. Use a different email.");
+    if (found.rows[0]?.deactivated_at) throw new Error("The account is deactivated");
+    let userId = found.rows[0]?.id;
+    if (!userId) {
+      if (!name) throw new Error("No user with that email; pass --name to create the account");
+      const created = await client.query("INSERT INTO users (email, name) VALUES ($1, $2) RETURNING id", [email, name]);
+      userId = created.rows[0].id;
+    }
+    await client.query(
+      `INSERT INTO memberships (workspace_id, user_id, role, joined_at) VALUES ($1, $2, 'owner', now())
+       ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = 'owner'`,
+      [workspace.rows[0].id, userId],
+    );
+    await client.query(
+      `INSERT INTO admin_audit (actor_id, action, target_type, target_id, detail)
+       VALUES (NULL, 'workspace:set-owner', 'workspace', $1, $2::jsonb)`,
+      [workspace.rows[0].id, JSON.stringify({ email, slug, source: "cli" })],
+    );
+    await client.query("COMMIT");
+    process.stdout.write(`${email} is now an owner of ${slug}. They sign in with an emailed code.\n`);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** Takes a system admin out of every workspace. All or nothing; never leaves a workspace without an owner. */
+async function removeAdminMemberships(args) {
+  requireArgs(args, ["email"]);
+  const email = args.email.trim().toLowerCase();
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query("SELECT id, system_role FROM users WHERE email = $1", [email]);
+    const user = found.rows[0];
+    if (!user) throw new Error("No user with that email");
+    if (user.system_role !== "admin") throw new Error("Not a system admin");
+
+    // Lock the owner rows so another owner cannot leave while we check.
+    await client.query(
+      `SELECT 1 FROM memberships WHERE role = 'owner'
+         AND workspace_id IN (SELECT workspace_id FROM memberships WHERE user_id = $1)
+       ORDER BY workspace_id, user_id FOR UPDATE`,
+      [user.id],
+    );
+    const orphaned = await client.query(
+      `SELECT w.slug FROM memberships m JOIN workspaces w ON w.id = m.workspace_id
+       WHERE m.user_id = $1 AND m.role = 'owner' AND ${SOLE_OWNER} ORDER BY w.slug`,
+      [user.id],
+    );
+    if (orphaned.rows.length > 0) {
+      const slugs = orphaned.rows.map((row) => row.slug).join(", ");
+      throw new Error(`Give these workspaces another owner first (set-owner): ${slugs}`);
+    }
+
+    const rules = await client.query(
+      `SELECT w.slug, r.name FROM automation_rules r JOIN workspaces w ON w.id = r.workspace_id
+       WHERE r.enabled AND COALESCE(r.actor_id, r.created_by) = $1 ORDER BY w.slug, r.name`,
+      [user.id],
+    );
+    const removed = await client.query("DELETE FROM memberships WHERE user_id = $1", [user.id]);
+    await client.query("DELETE FROM project_members WHERE user_id = $1", [user.id]);
+    await client.query("DELETE FROM space_members WHERE user_id = $1", [user.id]);
+    await client.query("UPDATE invites SET revoked_at = now() WHERE email = $1 AND accepted_at IS NULL AND revoked_at IS NULL", [email]);
+    await client.query("UPDATE api_tokens SET revoked_at = now() WHERE created_by = $1 AND revoked_at IS NULL", [user.id]);
+    await client.query("UPDATE user_settings SET feed_token_hash = NULL WHERE user_id = $1", [user.id]);
+    await client.query(
+      `INSERT INTO admin_audit (actor_id, action, target_type, target_id, detail)
+       VALUES (NULL, 'admin:remove-memberships', 'user', $1, $2::jsonb)`,
+      [user.id, JSON.stringify({ email, memberships: removed.rowCount, source: "cli" })],
+    );
+    await client.query("COMMIT");
+
+    process.stdout.write(`Removed ${removed.rowCount} workspace membership(s) from ${email}.\n`);
+    for (const rule of rules.rows) {
+      process.stdout.write(`Reassign automation rule "${rule.name}" in ${rule.slug}: it will stop running.\n`);
+    }
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -306,6 +443,9 @@ async function main() {
   if (command === "promote-admin") return setSystemAdmin(args, "admin");
   if (command === "demote-admin") return setSystemAdmin(args, "user");
   if (command === "setup-admin-2fa") return setupAdmin2fa(args);
+  if (command === "admin-memberships") return listAdminMemberships();
+  if (command === "set-owner") return setOwner(args);
+  if (command === "remove-admin-memberships") return removeAdminMemberships(args);
   throw new Error(`Unknown command: ${command ?? ""}\n${usage}`);
 }
 

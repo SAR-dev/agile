@@ -10,7 +10,7 @@ export const instant = false;
 export default async function AdminWorkspacesPage() {
   const ctx = await requireAdminPage();
   const [t, nav] = await Promise.all([getTranslations("admin"), getTranslations("nav")]);
-  const { workspaces: rows, owners, memberCounts, projectCounts, issueCounts, storageBytes } = await listAdminWorkspaces(ctx);
+  const { workspaces: rows, owners, setupPending, memberCounts, projectCounts, issueCounts, storageBytes } = await listAdminWorkspaces(ctx);
 
   return (
     <>
@@ -26,9 +26,8 @@ export default async function AdminWorkspacesPage() {
             // Opening a workspace is tenant-plane: only possible with a membership.
             canOpen: ctx.memberships.has(workspace.id),
             quotaBytes: workspace.attachmentQuotaBytes,
-            // A workspace with no owner row is the state the plan guards
-            // against: the table must show it instead of an empty cell.
-            owners: (owners.get(workspace.id) ?? []).map(({ name, email }) => ({ name, email })),
+            owners: owners.get(workspace.id) ?? [],
+            setupPending: setupPending.has(workspace.id),
             members: memberCounts.get(workspace.id) ?? 0,
             projects: projectCounts.get(workspace.id) ?? 0,
             issues: issueCounts.get(workspace.id) ?? 0,

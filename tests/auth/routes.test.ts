@@ -10,7 +10,7 @@ import { POST as recoveryCode } from "@/app/api/auth/recovery-code/route";
 import { POST as verifyCode } from "@/app/api/auth/verify-code/route";
 import { db } from "@/db/index";
 import { sessions, users } from "@/db/schema/identity";
-import { invites } from "@/db/schema/workspaces";
+import { invites, memberships } from "@/db/schema/workspaces";
 import { sha256Hex } from "@/lib/auth/crypto";
 import { env } from "@/lib/env";
 import { setNow } from "@/lib/time";
@@ -130,6 +130,8 @@ describe("auth route handlers", () => {
 
   it("signs in a system admin who has not configured 2FA, with no pending step", async () => {
     const { user } = await createActiveUser();
+    // System admins hold no memberships: drop the one the helper created.
+    await db.delete(memberships).where(eq(memberships.userId, user.id));
     await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, user.id));
     await insertLoginCode(user.email, "424242");
     const response = await verifyCode(request("/api/auth/verify-code", { email: user.email, code: "424242" }));

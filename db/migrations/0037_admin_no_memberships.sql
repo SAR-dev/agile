@@ -10,12 +10,15 @@
 -- writes up front with readable errors (lib/workspaces/invites.ts,
 -- lib/auth/invites.ts, lib/admin/service.ts, lib/import/jira-writer,
 -- cli.js), and lib/permissions/ctx.ts ignores any leftover row for an admin.
--- Run the cleanup for existing databases BEFORE this migration: on rows that
--- already violate the rule it fails loudly instead of fixing them up.
+-- Triggers do not check rows that already exist. Find and remove them with
+-- `node cli.js admin-memberships` (docs/runbook.md).
 
 CREATE OR REPLACE FUNCTION forbid_admin_membership() RETURNS trigger AS $$
+DECLARE role_of_user text;
 BEGIN
-  IF EXISTS (SELECT 1 FROM users WHERE id = NEW.user_id AND system_role = 'admin') THEN
+  -- FOR SHARE makes this wait for a promotion running at the same time.
+  SELECT system_role::text INTO role_of_user FROM users WHERE id = NEW.user_id FOR SHARE;
+  IF role_of_user = 'admin' THEN
     RAISE EXCEPTION 'system admins hold no workspace memberships (user_id=%)', NEW.user_id
       USING ERRCODE = 'check_violation',
             HINT = 'Delete the membership, or demote the account, first.';
@@ -25,7 +28,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER memberships_no_system_admin
-  BEFORE INSERT OR UPDATE ON memberships
+  BEFORE INSERT OR UPDATE OF user_id ON memberships
   FOR EACH ROW EXECUTE FUNCTION forbid_admin_membership();
 
 CREATE OR REPLACE FUNCTION forbid_member_promotion() RETURNS trigger AS $$

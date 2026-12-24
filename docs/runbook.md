@@ -108,6 +108,16 @@ For the full step-by-step first install, use [Run Agile with Docker](docker.md) 
 7. Promote the first system admin: `cli.js promote-admin --email ...`
 8. (Optional) Pre-enroll admin 2FA: `cli.js setup-admin-2fa --email ...`
 
+### Upgrading: system admins leave every workspace
+
+A system admin holds no workspace membership. The migrations block new ones but do not remove existing rows, and the app already ignores them. After `migrate.js`:
+
+1. List them: `$COMPOSE run --rm app node cli.js admin-memberships`
+2. Where the admin is the only active owner, appoint another account (a different email): `cli.js set-owner --workspace <slug> --email <email> [--name "<name>"]`
+3. Remove the rest: `cli.js remove-admin-memberships --email <admin email>`. This also removes project and space memberships, revokes pending invites and API tokens, and clears the calendar feed link. Reassign the automation rules it lists.
+
+Setup links used to be shown to the admin who created a workspace. Check the audit log for `workspace:create` and the sessions of those owners if a link may have been misused.
+
 For local development, use `scripts/stack.sh dev up` (see [Run Agile with Docker](docker.md), Part A).
 
 ---

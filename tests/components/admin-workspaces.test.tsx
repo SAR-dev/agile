@@ -24,6 +24,7 @@ const wrap = (ui: React.ReactNode) => (
 const base = {
   archived: false,
   canOpen: false,
+  setupPending: false,
   quotaBytes: null as number | null,
   members: 1,
   projects: 0,
@@ -36,7 +37,15 @@ describe("admin workspaces owners column", () => {
     render(
       wrap(
         <AdminWorkspacesClient
-          workspaces={[{ ...base, id: "1", slug: "acme", name: "Acme", owners: [{ name: "Ada Lovelace", email: "ada@example.test" }] }]}
+          workspaces={[
+            {
+              ...base,
+              id: "1",
+              slug: "acme",
+              name: "Acme",
+              owners: [{ name: "Ada Lovelace", email: "ada@example.test", status: "active" }],
+            },
+          ]}
         />,
       ),
     );
@@ -46,6 +55,17 @@ describe("admin workspaces owners column", () => {
     // The email rides as a tooltip, not as a second line in the row.
     expect(screen.queryByText("ada@example.test")).toBeNull();
     expect(screen.queryByText(en.admin.noOwner)).toBeNull();
+  });
+
+  it("flags a workspace whose only owner is deactivated, and counts the others", () => {
+    const owners = [
+      { name: "Ada Lovelace", email: "ada@example.test", status: "deactivated" as const },
+      { name: "Alan Turing", email: "alan@example.test", status: "systemAdmin" as const },
+    ];
+    render(wrap(<AdminWorkspacesClient workspaces={[{ ...base, id: "3", slug: "old", name: "Old", owners }]} />));
+
+    expect(screen.getByText("+1")).toBeTruthy();
+    expect(screen.getByText(en.admin.noOwner)).toBeTruthy();
   });
 
   it("flags a workspace with no owner instead of showing an empty cell", () => {

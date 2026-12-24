@@ -222,7 +222,7 @@ export async function createWorkspace(
   // the workspace ownerless (docs/decisions.md, "System admins never hold
   // memberships").
   if (existing?.systemRole === "admin") {
-    throw new ForbiddenError("A system admin can't be a workspace owner");
+    throw new ForbiddenError("A system admin can't be a workspace owner. Use a different email.");
   }
   if (existing?.deactivatedAt) throw new ValidationError("Owner account is deactivated", { ownerEmail: "deactivated" });
 
@@ -270,12 +270,17 @@ export async function resendWorkspaceSetup(
   requireAdmin(ctx);
   const [workspace] = await db.select().from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
   if (!workspace) throw new NotFoundError("Workspace not found");
-  const [pending] = await db
-    .select()
+  // The setup invite is the one addressed to someone who is already an owner;
+  // invites that owners send themselves go to people who are not members yet.
+  const [found] = await db
+    .select({ invite: invites })
     .from(invites)
-    .where(and(eq(invites.workspaceId, workspace.id), eq(invites.role, "owner"), isNull(invites.acceptedAt), isNull(invites.revokedAt)))
+    .innerJoin(users, eq(users.email, invites.email))
+    .innerJoin(memberships, and(eq(memberships.userId, users.id), eq(memberships.workspaceId, invites.workspaceId)))
+    .where(and(eq(invites.workspaceId, workspace.id), eq(memberships.role, "owner"), isPendingOwnerInvite()))
     .orderBy(desc(invites.createdAt))
     .limit(1);
+  const pending = found?.invite;
   if (!pending) throw new ValidationError("This workspace has no pending setup invite", { slug: "no-invite" });
 
   const setupToken = newToken();
@@ -284,12 +289,13 @@ export async function resendWorkspaceSetup(
     .set({
       tokenHash: sha256Hex(setupToken),
       expiresAt: new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000),
-      revokedAt: null,
     })
     .where(eq(invites.id, pending.id));
   await logAdminAction(ctx, "workspace:setup-resend", "workspace", workspace.id, { slug });
   return { id: workspace.id, name: workspace.name, ownerEmail: pending.email, setupToken, locale: pending.locale };
 }
+
+const isPendingOwnerInvite = () => and(eq(invites.role, "owner"), isNull(invites.acceptedAt), isNull(invites.revokedAt));
 
 /** Overview counters + recent audit rows for the admin home page. */
 export async function getAdminOverview(ctx: Ctx) {
@@ -355,17 +361,31 @@ export async function listAdminAnnouncements(ctx: Ctx) {
   return db.select().from(announcements).orderBy(desc(announcements.createdAt)).limit(50);
 }
 
+export type AdminWorkspaceOwner = { name: string; email: string; status: "active" | "deactivated" | "systemAdmin" };
+
 /** All workspaces plus per-workspace owner names, member/project/issue counts and storage bytes. */
 export async function listAdminWorkspaces(ctx: Ctx) {
   requireAdmin(ctx);
-  const [rows, owners, memberCounts, projectCounts, issueCounts, storage] = await Promise.all([
+  const [rows, owners, setupRows, memberCounts, projectCounts, issueCounts, storage] = await Promise.all([
     db.select().from(workspaces).orderBy(workspaces.name),
     db
-      .select({ workspaceId: memberships.workspaceId, name: users.name, email: users.email })
+      .select({
+        workspaceId: memberships.workspaceId,
+        name: users.name,
+        email: users.email,
+        deactivatedAt: users.deactivatedAt,
+        systemRole: users.systemRole,
+      })
       .from(memberships)
       .innerJoin(users, eq(users.id, memberships.userId))
       .where(eq(memberships.role, "owner"))
       .orderBy(users.name),
+    db
+      .select({ workspaceId: invites.workspaceId })
+      .from(invites)
+      .innerJoin(users, eq(users.email, invites.email))
+      .innerJoin(memberships, and(eq(memberships.userId, users.id), eq(memberships.workspaceId, invites.workspaceId)))
+      .where(and(eq(memberships.role, "owner"), isPendingOwnerInvite())),
     db.select({ id: memberships.workspaceId, n: count() }).from(memberships).groupBy(memberships.workspaceId),
     db.select({ id: projects.workspaceId, n: count() }).from(projects).groupBy(projects.workspaceId),
     db
@@ -381,15 +401,19 @@ export async function listAdminWorkspaces(ctx: Ctx) {
       .groupBy(attachments.workspaceId),
   ]);
   const toMap = (rowsIn: { id: string; n: number }[]) => new Map(rowsIn.map((item) => [item.id, item.n]));
-  const ownersByWorkspace = new Map<string, { name: string; email: string }[]>();
+  const ownersByWorkspace = new Map<string, AdminWorkspaceOwner[]>();
   for (const owner of owners) {
     const list = ownersByWorkspace.get(owner.workspaceId) ?? [];
-    list.push({ name: owner.name, email: owner.email });
+    const status = owner.systemRole === "admin" ? "systemAdmin" : owner.deactivatedAt ? "deactivated" : "active";
+    list.push({ name: owner.name, email: owner.email, status });
+    // Owners who can actually run the workspace come first.
+    list.sort((a, b) => Number(b.status === "active") - Number(a.status === "active"));
     ownersByWorkspace.set(owner.workspaceId, list);
   }
   return {
     workspaces: rows,
     owners: ownersByWorkspace,
+    setupPending: new Set(setupRows.map((row) => row.workspaceId)),
     memberCounts: toMap(memberCounts),
     projectCounts: toMap(projectCounts),
     issueCounts: toMap(issueCounts),

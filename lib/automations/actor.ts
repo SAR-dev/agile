@@ -24,14 +24,19 @@ export type ActorProblem = keyof typeof ACTOR_PROBLEMS;
 
 /** Why this person cannot run a rule here, or null when they can. */
 export async function actorProblem(workspaceId: string, userId: string, projectId: string | null): Promise<ActorProblem | null> {
-  const [account] = await db.select({ deactivatedAt: users.deactivatedAt }).from(users).where(eq(users.id, userId)).limit(1);
+  const [account] = await db
+    .select({ deactivatedAt: users.deactivatedAt, systemRole: users.systemRole })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
   if (account?.deactivatedAt) return "actor_deactivated";
   const [membership] = await db
     .select({ role: memberships.role })
     .from(memberships)
     .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.userId, userId)))
     .limit(1);
-  if (!account || !membership) return "actor_left";
+  // A system admin is outside every workspace, even with a leftover membership row.
+  if (!account || !membership || account.systemRole === "admin") return "actor_left";
   if (projectId && effectiveProjectRole(await loadCtxForUser(userId), { workspaceId, projectId }) === null) return "actor_no_access";
   return null;
 }
