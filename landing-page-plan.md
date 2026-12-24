@@ -61,15 +61,15 @@ The repo's rule (`components/marketing/highlight.tsx`): wrap a key phrase in `<m
 **Heading:** Docs your team can edit without overwriting each other.
 **見出し:** 互いの変更を上書きせずに、チームで編集できるドキュメント。
 
-**Intro (EN):** Write specs and runbooks `<mark>next to the issues</mark>` they describe.
-**Intro (JA):** 仕様書や手順書を`<mark>課題のすぐそばで</mark>`書けます。
+**Intro (EN):** Write specs and runbooks `<mark>next to the tickets</mark>` they describe.
+**Intro (JA):** 仕様書や手順書を`<mark>チケットのすぐそばで</mark>`書けます。
 
 | Switcher | Showcase demo | English | Japanese |
 |---|---|---|---|
 | Publish safely | Conflict banner | Changes to different paragraphs `<mark>merge automatically</mark>`. | 別々の段落への変更は`<mark>自動でマージ</mark>`されます。 |
 | History | Version list, diff viewer | `<mark>Restore any version</mark>` of a page. | ページは`<mark>どの版にも復元</mark>`できます。 |
 | Write | Editor, templates | Start from a `<mark>template</mark>` and type `/` for blocks. | `<mark>テンプレート</mark>`から始め、`/` でブロックを追加。 |
-| Live chips | Editor with issue chips | Issue chips show the `<mark>current status</mark>`. | 課題チップは`<mark>最新のステータス</mark>`を表示します。 |
+| Live chips | Editor with ticket chips | Ticket chips show the `<mark>current status</mark>`. | チケットチップは`<mark>最新のステータス</mark>`を表示します。 |
 | Diagrams | Diagram demo | Draw `<mark>Mermaid and PlantUML</mark>` from code. | コードから`<mark>Mermaid と PlantUML</mark>` を描画。 |
 | Trust | Verification badge, space access | See what is `<mark>verified</mark>` and who can edit. | `<mark>確認済み</mark>`のページと編集権限が一目でわかります。 |
 
@@ -94,7 +94,7 @@ Publish safely is selected first. It gets a second line: editing the same block 
 |---|---|---|---|
 | Board | Drag-and-drop board | `<mark>Drag cards</mark>` between your own statuses. | 独自のステータス間で`<mark>カードをドラッグ</mark>`。 |
 | Dashboard | Active sprint card, recent rows | See `<mark>your open work</mark>` first. | `<mark>自分の未完了タスク</mark>`が最初に見えます。 |
-| Meetings | Meeting list and detail | Turn action items into issues `<mark>in one click</mark>`. | アクション項目を`<mark>ワンクリック</mark>`で課題に。 |
+| Meetings | Meeting list and detail | Turn action items into tickets `<mark>in one click</mark>`. | アクション項目を`<mark>ワンクリック</mark>`でチケットに。 |
 
 The pull request link story from the old Meetings section stays as a second line under Meetings.
 
@@ -104,7 +104,7 @@ The pull request link story from the old Meetings section stays as a second line
 |---|---|---|---|
 | Roadmap | Gantt | `<mark>Drag to reschedule</mark>`; dependent work moves too. | `<mark>ドラッグで日程変更</mark>`。後続の作業も動きます。 |
 | Epics | Epic rows | Watch epic progress `<mark>add up</mark>`. | エピックの進捗を`<mark>自動で集計</mark>`。 |
-| Calendar | Real `IssueTimeline` with sample data | See every dated issue `<mark>on one timeline</mark>`. | 期日のある課題を`<mark>一つのタイムライン</mark>`に。 |
+| Calendar | Real `TicketTimeline` with sample data | See every dated ticket `<mark>on one timeline</mark>`. | 期日のあるチケットを`<mark>一つのタイムライン</mark>`に。 |
 
 The showcase calendar is a month grid, but the project Calendar is a timeline. Using it would show visitors something the product doesn't have, so this demo uses the real timeline component instead.
 

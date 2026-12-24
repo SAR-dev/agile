@@ -25,11 +25,11 @@ test("opens the command palette and the shortcut list", async ({ page }) => {
   await expect(dialog.getByText("Search or jump to")).toHaveCount(2);
 });
 
-test("creates, edits, comments on and finds an issue", async ({ page }) => {
+test("creates, edits, comments on and finds an ticket", async ({ page }) => {
   const summary = `Browser scenario ${Date.now()}`;
   await gotoReady(page, "/w/demo/p/DEMO/board");
   await page.keyboard.press("c");
-  const createDialog = page.getByRole("dialog", { name: /New issue in/ });
+  const createDialog = page.getByRole("dialog", { name: /New ticket in/ });
   await createDialog.waitFor({ state: "visible" });
   await page.getByLabel("Summary").fill(summary);
   await page.keyboard.press("Enter");
@@ -37,8 +37,8 @@ test("creates, edits, comments on and finds an issue", async ({ page }) => {
 
   const toast = (await page.getByText(/DEMO-\d+ created/).textContent()) ?? "";
   const key = toast.match(/DEMO-\d+/)?.[0];
-  expect(key, `no issue key in "${toast}"`).toBeTruthy();
-  await gotoReady(page, `/w/demo/issues/${key}`);
+  expect(key, `no ticket key in "${toast}"`).toBeTruthy();
+  await gotoReady(page, `/w/demo/tickets/${key}`);
   await expect(page.getByText(summary, { exact: true }).first()).toBeVisible();
 
   await page
@@ -61,7 +61,7 @@ test("creates, edits, comments on and finds an issue", async ({ page }) => {
   await gotoReady(page, `/w/demo/search?q=${encodeURIComponent(summary)}`);
   await expect(page.getByText(summary).first()).toBeVisible();
   await gotoReady(page, "/w/demo/search?q=DEMO-1");
-  expect(page.url()).toContain("/w/demo/issues/DEMO-1");
+  expect(page.url()).toContain("/w/demo/tickets/DEMO-1");
 });
 
 test("the sprint report rejects a bad id and renders a real one", async ({ page }) => {
@@ -92,8 +92,8 @@ test("core pages load without uncaught client errors", async ({ page }) => {
     ["/w/demo", 200],
     ["/w/demo/p/DEMO/board", 200],
     ["/w/demo/p/DEMO/backlog", 200],
-    ["/w/demo/p/DEMO/issues", 200],
-    ["/w/demo/issues/DEMO-1", 200],
+    ["/w/demo/p/DEMO/tickets", 200],
+    ["/w/demo/tickets/DEMO-1", 200],
     ["/w/demo/wiki/DOCS", 200],
     ["/w/demo/search?q=DEMO-1", 200],
     ["/w/demo/notifications", 200],

@@ -17,7 +17,7 @@ describe("import plan", () => {
   it("counts Jira entities exactly like the manifest", async () => {
     const expected = await manifest();
     const plan = await planJira(DIR);
-    expect(plan.counts.issues).toBe(expected.jira.issues);
+    expect(plan.counts.tickets).toBe(expected.jira.tickets);
     expect(plan.counts.comments).toBe(expected.jira.comments);
     expect(plan.counts.attachments).toBe(expected.jira.attachments);
     expect(plan.counts.sprints).toBe(expected.jira.sprints);

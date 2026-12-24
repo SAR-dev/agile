@@ -16,8 +16,8 @@ export function runGoChord(
     case "board":
       goProject("board");
       break;
-    case "issues":
-      goProject("issues");
+    case "tickets":
+      goProject("tickets");
       break;
     case "epics":
       goProject("epics");

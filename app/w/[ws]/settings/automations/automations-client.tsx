@@ -43,7 +43,7 @@ type FormState = { version: number; start: RuleFormStart; editing: RuleView | nu
 
 const blankStart = (): RuleFormStart => ({
   name: "",
-  trigger: "issue.created",
+  trigger: "ticket.created",
   conditions: [],
   actions: [{ id: "act-default", action: "set_field", value: "priority:high" }],
 });

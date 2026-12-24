@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, mockApi, parseIssueKey } from "@/lib/mock/api";
+import { formatDate, mockApi, parseTicketKey } from "@/lib/mock/api";
 
 describe("mockApi", () => {
   it("lists workspaces and resolves them by slug", async () => {
@@ -9,12 +9,12 @@ describe("mockApi", () => {
     expect(await mockApi.workspace("missing")).toBeUndefined();
   });
 
-  it("scopes projects and issues to the requested workspace", async () => {
+  it("scopes projects and tickets to the requested workspace", async () => {
     const acme = await mockApi.workspace("acme");
     const northwind = await mockApi.workspace("northwind");
     expect(acme && (await mockApi.projects(acme.id)).map((project) => project.key)).toEqual(["ENG", "AUTH", "WEB"]);
     expect(northwind && (await mockApi.projects(northwind.id)).map((project) => project.key)).toEqual(["OPS"]);
-    expect(northwind && (await mockApi.issues(northwind.id)).every((issue) => issue.projectKey === "OPS")).toBe(true);
+    expect(northwind && (await mockApi.tickets(northwind.id)).every((ticket) => ticket.projectKey === "OPS")).toBe(true);
   });
 
   it("never serves another workspace's meetings", async () => {
@@ -24,11 +24,11 @@ describe("mockApi", () => {
     expect(await mockApi.workspaceMeetings(northwind.id, "ENG")).toEqual([]);
   });
 
-  it("resolves an issue by key and rejects keys from another workspace", async () => {
+  it("resolves an ticket by key and rejects keys from another workspace", async () => {
     const acme = await mockApi.workspace("acme");
     const northwind = await mockApi.workspace("northwind");
-    expect(acme && (await mockApi.issue(acme.id, "ENG-42"))?.title).toBe("Six-box code input with paste support");
-    expect(northwind && (await mockApi.issue(northwind.id, "ENG-42"))).toBeUndefined();
+    expect(acme && (await mockApi.ticket(acme.id, "ENG-42"))?.title).toBe("Six-box code input with paste support");
+    expect(northwind && (await mockApi.ticket(northwind.id, "ENG-42"))).toBeUndefined();
   });
 
   it("pages comment roots newest-first and previews the latest two replies", async () => {
@@ -121,7 +121,7 @@ describe("mockApi", () => {
     const demo = await mockApi.workspace("demo");
     expect(demo?.slug).toBe("demo");
     expect(demo && (await mockApi.project(demo.id, "DEMO"))?.key).toBe("ENG");
-    expect(demo && (await mockApi.issues(demo.id, "DEMO")).length).toBeGreaterThan(0);
+    expect(demo && (await mockApi.tickets(demo.id, "DEMO")).length).toBeGreaterThan(0);
   });
 
   it("serves planning fixtures scoped by workspace and project", async () => {
@@ -135,12 +135,12 @@ describe("mockApi", () => {
     expect((await mockApi.tokens(acme.id))[0]?.prefix).toBe("agt_demo1234");
     expect(await mockApi.worklogs(acme.id, "ENG-42")).toHaveLength(2);
     expect(await mockApi.worklogs(acme.id, "ENG-999")).toEqual([]);
-    expect((await mockApi.issueAttachments(acme.id, "ENG-42")).map((file) => file.name)).toEqual(["login-flow.png"]);
-    expect((await mockApi.issueWatchers(acme.id, "ENG-42")).length).toBeGreaterThan(0);
-    expect(await mockApi.issueChecklists(acme.id, "ENG-42")).toHaveLength(3);
-    expect((await mockApi.issueChecklists(acme.id, "ENG-42"))[0]).toMatchObject({ done: true });
-    expect(await mockApi.issueChecklists(acme.id, "ENG-999")).toEqual([]);
-    expect((await mockApi.issueTemplates(acme.id, "ENG"))[0]).toMatchObject({ name: "Bug report", isDefault: true });
+    expect((await mockApi.ticketAttachments(acme.id, "ENG-42")).map((file) => file.name)).toEqual(["login-flow.png"]);
+    expect((await mockApi.ticketWatchers(acme.id, "ENG-42")).length).toBeGreaterThan(0);
+    expect(await mockApi.ticketChecklists(acme.id, "ENG-42")).toHaveLength(3);
+    expect((await mockApi.ticketChecklists(acme.id, "ENG-42"))[0]).toMatchObject({ done: true });
+    expect(await mockApi.ticketChecklists(acme.id, "ENG-999")).toEqual([]);
+    expect((await mockApi.ticketTemplates(acme.id, "ENG"))[0]).toMatchObject({ name: "Bug report", isDefault: true });
     expect((await mockApi.baselines(acme.id, "ENG"))[0]).toMatchObject({ name: "Monday scope", itemCount: 3 });
     expect((await mockApi.meetings(acme.id, "ENG"))[0]).toMatchObject({
       title: "Sprint planning",
@@ -157,18 +157,18 @@ describe("mockApi", () => {
     expect((await mockApi.automations(acme.id)).find((rule) => rule.trigger === "manual")).toMatchObject({ name: "Start work" });
     expect((await mockApi.automationRuns(acme.id))[0]).toMatchObject({ ruleName: "Bugs are high priority", status: "succeeded" });
     expect(await mockApi.page(acme.id, "AUTH", "pg-1")).toMatchObject({ verificationState: "verified" });
-    expect((await mockApi.issueDevLinks(acme.id, "ENG-42"))[0]).toMatchObject({ kind: "pr", state: "open" });
+    expect((await mockApi.ticketDevLinks(acme.id, "ENG-42"))[0]).toMatchObject({ kind: "pr", state: "open" });
     expect((await mockApi.integrations(acme.id))[0]).toMatchObject({ provider: "github", name: "Main repo" });
     expect((await mockApi.integrations(acme.id))[0]).not.toHaveProperty("secret");
-    expect(await mockApi.issueDevLinks(acme.id, "ENG-999")).toEqual([]);
+    expect(await mockApi.ticketDevLinks(acme.id, "ENG-999")).toEqual([]);
     expect((await mockApi.accessRequests(acme.id, "ENG"))[0]).toMatchObject({ status: "pending", userName: "Mina Park" });
     expect((await mockApi.automations(acme.id)).find((rule) => rule.trigger === "schedule")).toMatchObject({
       name: "Recurring: Bug report",
       nextRunAt: "2026-12-14T00:00:00Z",
     });
-    expect(await mockApi.issueTemplates(northwind.id, "ENG")).toEqual([]);
-    expect(await mockApi.issue(acme.id, "ENG-42")).toMatchObject({ checklistDone: 1, checklistTotal: 3 });
-    expect(await mockApi.issueWatchers(acme.id, "ENG-999")).toEqual([]);
+    expect(await mockApi.ticketTemplates(northwind.id, "ENG")).toEqual([]);
+    expect(await mockApi.ticket(acme.id, "ENG-42")).toMatchObject({ checklistDone: 1, checklistTotal: 3 });
+    expect(await mockApi.ticketWatchers(acme.id, "ENG-999")).toEqual([]);
     expect((await mockApi.templates(acme.id)).some((template) => template.isBuiltin)).toBe(true);
     expect(await mockApi.templates(northwind.id)).toEqual([]);
   });
@@ -180,7 +180,7 @@ describe("mockApi", () => {
     expect(roadmap.releases).toHaveLength(2);
     expect(roadmap.epics.every((epic) => epic.total >= epic.done)).toBe(true);
     const dashboard = await mockApi.dashboard(demo.id);
-    expect(dashboard.myOpenIssues.every((issue) => issue.status !== "done")).toBe(true);
+    expect(dashboard.myOpenTickets.every((ticket) => ticket.status !== "done")).toBe(true);
     expect(dashboard.savedViews.length).toBeGreaterThan(0);
   });
 
@@ -199,15 +199,15 @@ describe("mockApi", () => {
   });
 });
 
-describe("parseIssueKey", () => {
-  it("parses uppercase issue keys", () => {
-    expect(parseIssueKey("ENG-42")).toEqual({ projectKey: "ENG", number: 42 });
-    expect(parseIssueKey(" eng-7 ")).toEqual({ projectKey: "ENG", number: 7 });
+describe("parseTicketKey", () => {
+  it("parses uppercase ticket keys", () => {
+    expect(parseTicketKey("ENG-42")).toEqual({ projectKey: "ENG", number: 42 });
+    expect(parseTicketKey(" eng-7 ")).toEqual({ projectKey: "ENG", number: 7 });
   });
 
   it("rejects malformed keys", () => {
-    expect(parseIssueKey("ENG42")).toBeNull();
-    expect(parseIssueKey("42-ENG")).toBeNull();
-    expect(parseIssueKey("")).toBeNull();
+    expect(parseTicketKey("ENG42")).toBeNull();
+    expect(parseTicketKey("42-ENG")).toBeNull();
+    expect(parseTicketKey("")).toBeNull();
   });
 });

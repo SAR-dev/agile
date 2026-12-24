@@ -1,9 +1,9 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
 import { projects } from "@/db/schema/projects";
-import { pageDrafts, pageIssueRefs, pages, pageVersions } from "@/db/schema/wiki";
+import { tickets } from "@/db/schema/tickets";
+import { pageDrafts, pages, pageTicketRefs, pageVersions } from "@/db/schema/wiki";
 import { firePagePublished } from "@/lib/automations/triggers";
 import type { EditorJson } from "@/lib/editor/validate-content";
 import { ValidationError } from "@/lib/errors";
@@ -11,7 +11,7 @@ import { notifyPageMentions } from "@/lib/mentions";
 import type { Ctx } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
-import { type IssueRef, issueRefsFromJson, textFromJson } from "./content";
+import { type TicketRef, textFromJson, ticketRefsFromJson } from "./content";
 import { mergeWikiDocs } from "./merge";
 import { syncPageBacklinks } from "./page-links";
 import type { PublishInput, SaveDraftInput } from "./schemas";
@@ -135,7 +135,7 @@ type PageRow = Awaited<ReturnType<typeof pageWithSpace>>;
 
 /**
  * Shared publish pipeline: under the page lock, merge (unless `force`), commit
- * the next version, clear the draft of `draftOwnerId`, sync issue refs, then
+ * the next version, clear the draft of `draftOwnerId`, sync ticket refs, then
  * fire automations and notify watchers.
  */
 async function mergeAndCommit(
@@ -216,7 +216,7 @@ async function mergeAndCommit(
     } else {
       await tx.delete(pageDrafts).where(and(eq(pageDrafts.pageId, page.id), eq(pageDrafts.userId, input.draftOwnerId)));
     }
-    await syncIssueRefs(tx, workspaceId, page.id, issueRefsFromJson(content));
+    await syncTicketRefs(tx, workspaceId, page.id, ticketRefsFromJson(content));
     await syncPageBacklinks(tx, workspaceId, page.id, content);
     return committed.versionNumber;
   });
@@ -329,22 +329,22 @@ export async function publishDraft(
   });
 }
 
-/** Replaces the page's issue refs with the ones found in the new content (inside the publish transaction). */
-async function syncIssueRefs(tx: Tx, workspaceId: string, pageId: string, refs: IssueRef[]): Promise<void> {
-  await tx.delete(pageIssueRefs).where(eq(pageIssueRefs.pageId, pageId));
+/** Replaces the page's ticket refs with the ones found in the new content (inside the publish transaction). */
+async function syncTicketRefs(tx: Tx, workspaceId: string, pageId: string, refs: TicketRef[]): Promise<void> {
+  await tx.delete(pageTicketRefs).where(eq(pageTicketRefs.pageId, pageId));
   if (refs.length === 0) return;
   const rows = await tx
-    .select({ key: projects.key, number: issues.number, issueId: issues.id })
-    .from(issues)
-    .innerJoin(projects, eq(issues.projectId, projects.id))
+    .select({ key: projects.key, number: tickets.number, ticketId: tickets.id })
+    .from(tickets)
+    .innerJoin(projects, eq(tickets.projectId, projects.id))
     .where(
       and(
         eq(projects.workspaceId, workspaceId),
         inArray(projects.key, [...new Set(refs.map((ref) => ref.projectKey))]),
-        inArray(issues.number, [...new Set(refs.map((ref) => ref.number))]),
+        inArray(tickets.number, [...new Set(refs.map((ref) => ref.number))]),
       ),
     );
   const wanted = new Set(refs.map((ref) => `${ref.projectKey}:${ref.number}`));
-  const values = rows.filter((row) => wanted.has(`${row.key}:${row.number}`)).map((row) => ({ pageId, issueId: row.issueId }));
-  if (values.length > 0) await tx.insert(pageIssueRefs).values(values).onConflictDoNothing();
+  const values = rows.filter((row) => wanted.has(`${row.key}:${row.number}`)).map((row) => ({ pageId, ticketId: row.ticketId }));
+  if (values.length > 0) await tx.insert(pageTicketRefs).values(values).onConflictDoNothing();
 }

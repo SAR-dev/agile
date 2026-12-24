@@ -1,12 +1,12 @@
 import { z } from "zod";
 import {
   completeSprintBodySchema,
-  createIssueBodySchema,
   createProjectBodySchema,
   createSprintBodySchema,
+  createTicketBodySchema,
   createTokenBodySchema,
   setStatusBodySchema,
-  updateIssueBodySchema,
+  updateTicketBodySchema,
 } from "./schemas";
 
 const bearerAuth = {
@@ -62,19 +62,19 @@ export function buildOpenApi() {
       [`${ws}/projects/{key}`]: {
         get: operation("Get a project"),
       },
-      [`${ws}/projects/{key}/issues`]: {
+      [`${ws}/projects/{key}/tickets`]: {
         get: operation(
-          "List issues with filters (status, type, category, assignee, sprint, label, release, component, parent, priorities, blocked, open, dueFrom/dueTo/dueBefore, search/q, limit, before)",
+          "List tickets with filters (status, type, category, assignee, sprint, label, release, component, parent, priorities, blocked, open, dueFrom/dueTo/dueBefore, search/q, limit, before)",
         ),
-        post: operation("Create an issue", { requestBody: body(createIssueBodySchema) }),
+        post: operation("Create an ticket", { requestBody: body(createTicketBodySchema) }),
       },
-      [`${ws}/issues/{issueKey}`]: {
-        get: operation("Get one issue with full detail"),
-        patch: operation("Partially update an issue", { requestBody: body(updateIssueBodySchema) }),
-        delete: operation("Archive an issue"),
+      [`${ws}/tickets/{ticketKey}`]: {
+        get: operation("Get one ticket with full detail"),
+        patch: operation("Partially update an ticket", { requestBody: body(updateTicketBodySchema) }),
+        delete: operation("Archive an ticket"),
       },
-      [`${ws}/issues/{issueKey}/status`]: {
-        post: operation("Transition an issue's status", { requestBody: body(setStatusBodySchema) }),
+      [`${ws}/tickets/{ticketKey}/status`]: {
+        post: operation("Transition an ticket's status", { requestBody: body(setStatusBodySchema) }),
       },
       [`${ws}/projects/{key}/sprints`]: {
         get: operation("List sprints"),
@@ -87,7 +87,7 @@ export function buildOpenApi() {
         post: operation("Complete a sprint", { requestBody: body(completeSprintBodySchema) }),
       },
       [`${ws}/search`]: {
-        get: operation("Search issues and pages (full text + JQL-lite in `q`)"),
+        get: operation("Search tickets and pages (full text + JQL-lite in `q`)"),
       },
       [`${ws}/wiki/spaces`]: {
         get: operation("List wiki spaces visible to the token owner"),

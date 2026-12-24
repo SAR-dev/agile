@@ -245,7 +245,7 @@ export function GanttShowcase({
               {/* Left tree */}
               <div className="sticky left-0 z-10 w-44 shrink-0 border-r border-border bg-card">
                 <div className="flex h-9 items-center border-b border-border px-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  {t("ganttIssueColumn")}
+                  {t("ganttTicketColumn")}
                 </div>
                 {visibleRows.map((entry) =>
                   entry.type === "group" ? (

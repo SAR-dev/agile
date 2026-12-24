@@ -6,13 +6,13 @@ import { db } from "@/db/index";
 import { comments } from "@/db/schema/comments";
 import { users } from "@/db/schema/identity";
 import { importRefs } from "@/db/schema/import";
-import { issues } from "@/db/schema/issues";
 import { labels, projects } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
+import { tickets } from "@/db/schema/tickets";
 import { memberships, statuses } from "@/db/schema/workspaces";
-import { importJiraIssues, verifyJiraImport } from "@/lib/import/import-jira";
+import { importJiraTickets, verifyJiraImport } from "@/lib/import/import-jira";
 import { resolveImportedKey } from "@/lib/import/old-keys";
-import type { CsvIssue } from "@/lib/import/sources/jira-csv";
+import type { CsvTicket } from "@/lib/import/sources/jira-csv";
 import { readJiraCsv } from "@/lib/import/sources/jira-csv";
 import type { Ctx } from "@/lib/permissions/can";
 import { resetTestDb } from "../factories/test-db";
@@ -46,26 +46,26 @@ beforeEach(async () => {
 });
 
 describe("Jira CSV import", () => {
-  it("imports every issue, comment and label from the demo CSV", async () => {
+  it("imports every ticket, comment and label from the demo CSV", async () => {
     const { ctx, target, workspace } = await setup();
     const manifest = JSON.parse(await readFile(path.join(DIR, "manifest.json"), "utf8")) as { jira: Record<string, number> };
     const csv = await csvFromDisk();
 
-    const outcome = await importJiraIssues({ ctx, workspace: target, update: false }, csv);
+    const outcome = await importJiraTickets({ ctx, workspace: target, update: false }, csv);
 
     expect(outcome.failed).toBe(0);
-    expect(outcome.created).toBe(manifest.jira.issues);
-    expect(outcome.counts.issues).toBe(manifest.jira.issues);
+    expect(outcome.created).toBe(manifest.jira.tickets);
+    expect(outcome.counts.tickets).toBe(manifest.jira.tickets);
     expect(outcome.counts.comments).toBe(manifest.jira.comments);
 
     const [project] = await db.select().from(projects).where(eq(projects.workspaceId, workspace.id));
     expect(project?.key).toBe("ENG");
-    expect(project?.nextIssueNumber).toBe((manifest.jira.issues ?? 0) + 1);
+    expect(project?.nextTicketNumber).toBe((manifest.jira.tickets ?? 0) + 1);
     const rows = await db
       .select()
-      .from(issues)
-      .where(eq(issues.projectId, project?.id ?? ""));
-    expect(rows).toHaveLength(manifest.jira.issues ?? 0);
+      .from(tickets)
+      .where(eq(tickets.projectId, project?.id ?? ""));
+    expect(rows).toHaveLength(manifest.jira.tickets ?? 0);
     expect(new Set(rows.map((row) => row.rank)).size).toBe(rows.length);
     expect(rows.every((row) => row.reporterId !== null)).toBe(true);
     expect(await db.select().from(labels)).toHaveLength(2);
@@ -75,8 +75,8 @@ describe("Jira CSV import", () => {
 
   it("is idempotent: a second run creates nothing", async () => {
     const { ctx, target } = await setup();
-    const first = await importJiraIssues({ ctx, workspace: target, update: false }, await csvFromDisk());
-    const second = await importJiraIssues({ ctx, workspace: target, update: false }, await csvFromDisk());
+    const first = await importJiraTickets({ ctx, workspace: target, update: false }, await csvFromDisk());
+    const second = await importJiraTickets({ ctx, workspace: target, update: false }, await csvFromDisk());
     expect(first.created).toBeGreaterThan(0);
     expect(second.created).toBe(0);
     expect(second.skipped).toBe(first.created);
@@ -87,19 +87,19 @@ describe("Jira CSV import", () => {
     const { ctx, target, workspace } = await setup();
     const csv = readJiraCsv(
       [
-        "Issue key,Summary,Issue Type,Status,Priority,Sprint,Parent key",
+        "Ticket key,Summary,Ticket Type,Status,Priority,Sprint,Parent key",
         "OPS-101,Parent task,Task,To Do,Medium,Sprint X,",
         "OPS-102,Child task,Sub-task,To Do,Medium,Sprint X,OPS-101",
       ].join("\n"),
     );
-    const outcome = await importJiraIssues({ ctx, workspace: target, update: false }, csv);
+    const outcome = await importJiraTickets({ ctx, workspace: target, update: false }, csv);
     expect(outcome.created).toBe(2);
 
     const [project] = await db.select().from(projects).where(eq(projects.workspaceId, workspace.id));
     const rows = await db
       .select()
-      .from(issues)
-      .where(eq(issues.projectId, project?.id ?? ""));
+      .from(tickets)
+      .where(eq(tickets.projectId, project?.id ?? ""));
     const parent = rows.find((row) => row.title === "Parent task");
     const child = rows.find((row) => row.title === "Child task");
     expect(child?.parentId).toBe(parent?.id);
@@ -107,12 +107,12 @@ describe("Jira CSV import", () => {
     expect(child?.sprintId).not.toBeNull();
     expect(await db.select().from(sprints)).toHaveLength(1);
 
-    expect(await verifyJiraImport(workspace.id, "OPS")).toEqual({ issues: 2, comments: 0 });
+    expect(await verifyJiraImport(workspace.id, "OPS")).toEqual({ tickets: 2, comments: 0 });
   });
 
   it("creates deactivated placeholder users with --create-users", async () => {
     const { ctx, target, workspace } = await setup();
-    const issue = {
+    const ticket = {
       key: "OPS-1",
       projectKey: "OPS",
       number: 1,
@@ -136,9 +136,9 @@ describe("Jira CSV import", () => {
       parentKey: null,
       storyPoints: null,
     };
-    const outcome = await importJiraIssues(
+    const outcome = await importJiraTickets(
       { ctx, workspace: target, update: false, createUsers: true },
-      { projectKey: "OPS", issues: [issue], warnings: [] },
+      { projectKey: "OPS", tickets: [ticket], warnings: [] },
     );
     expect(outcome.failed).toBe(0);
     const [user] = await db.select().from(users).where(eq(users.email, "gone@example.test"));
@@ -158,32 +158,32 @@ describe("Jira CSV import", () => {
   it("re-applies source fields only with --update", async () => {
     const { ctx, target, workspace } = await setup();
     const csv = await csvFromDisk();
-    await importJiraIssues({ ctx, workspace: target, update: false }, csv);
-    const first = csv.issues[0] as CsvIssue;
-    const changed = { ...csv, issues: [{ ...first, summary: "Updated summary" }] };
+    await importJiraTickets({ ctx, workspace: target, update: false }, csv);
+    const first = csv.tickets[0] as CsvTicket;
+    const changed = { ...csv, tickets: [{ ...first, summary: "Updated summary" }] };
 
-    const skipped = await importJiraIssues({ ctx, workspace: target, update: false }, changed);
+    const skipped = await importJiraTickets({ ctx, workspace: target, update: false }, changed);
     expect(skipped.skipped).toBe(1);
-    const applied = await importJiraIssues({ ctx, workspace: target, update: true }, changed);
+    const applied = await importJiraTickets({ ctx, workspace: target, update: true }, changed);
     expect(applied.counts.updated).toBe(1);
 
     const [project] = await db.select().from(projects).where(eq(projects.workspaceId, workspace.id));
     const rows = await db
       .select()
-      .from(issues)
-      .where(eq(issues.projectId, project?.id ?? ""));
+      .from(tickets)
+      .where(eq(tickets.projectId, project?.id ?? ""));
     expect(rows.find((row) => row.number === first.number)?.title).toBe("Updated summary");
   });
 
-  it("resolves old Jira keys to the imported issue", async () => {
+  it("resolves old Jira keys to the imported ticket", async () => {
     const { ctx, target, workspace } = await setup();
-    const csv = readJiraCsv(["Issue key,Summary,Issue Type", "ENG-777,Old key,Task"].join("\n"));
-    await importJiraIssues({ ctx, workspace: target, update: false }, csv);
+    const csv = readJiraCsv(["Ticket key,Summary,Ticket Type", "ENG-777,Old key,Task"].join("\n"));
+    await importJiraTickets({ ctx, workspace: target, update: false }, csv);
     const [project] = await db.select().from(projects).where(eq(projects.workspaceId, workspace.id));
     const [row] = await db
       .select()
-      .from(issues)
-      .where(eq(issues.projectId, project?.id ?? ""));
+      .from(tickets)
+      .where(eq(tickets.projectId, project?.id ?? ""));
     expect(await resolveImportedKey(workspace.id, "eng-777")).toBe(`${project?.key}-${row?.number}`);
     expect(await resolveImportedKey(workspace.id, "ENG-999")).toBeNull();
     expect(await resolveImportedKey(crypto.randomUUID(), "ENG-777")).toBeNull();
@@ -193,16 +193,16 @@ describe("Jira CSV import", () => {
     const { ctx, target, workspace } = await setup();
     const csv = readJiraCsv(
       [
-        "Issue key,Summary,Issue Type,Status,Priority,Created,Updated",
-        "TIM-1,Old issue,Task,Done,High,2020-01-02 03:04:05,2021-02-03 04:05:06",
+        "Ticket key,Summary,Ticket Type,Status,Priority,Created,Updated",
+        "TIM-1,Old ticket,Task,Done,High,2020-01-02 03:04:05,2021-02-03 04:05:06",
       ].join("\n"),
     );
-    await importJiraIssues({ ctx, workspace: target, update: false }, csv);
+    await importJiraTickets({ ctx, workspace: target, update: false }, csv);
     const [project] = await db.select().from(projects).where(eq(projects.workspaceId, workspace.id));
     const [row] = await db
       .select()
-      .from(issues)
-      .where(eq(issues.projectId, project?.id ?? ""));
+      .from(tickets)
+      .where(eq(tickets.projectId, project?.id ?? ""));
     expect(row?.createdAt.toISOString()).toBe("2020-01-02T03:04:05.000Z");
     expect(row?.updatedAt.toISOString()).toBe("2021-02-03T04:05:06.000Z");
     const [statusRow] = await db

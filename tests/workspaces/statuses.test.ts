@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { archiveStatus, createStatus, listStatuses, reorderStatuses, restoreStatus, updateStatus } from "@/lib/workspaces/statuses";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -50,12 +50,12 @@ describe("workspace statuses", () => {
     expect(second.key).toBe("in-review-2");
   });
 
-  it("blocks archiving a status that issues still use, and the last status of a category", async () => {
+  it("blocks archiving a status that tickets still use, and the last status of a category", async () => {
     const s = await setup();
     const rows = await listStatuses(s.ownerCtx, s.workspace.id);
     const todo = rows.find((r) => r.key === "todo") as (typeof rows)[number];
     const doing = rows.find((r) => r.key === "in_progress") as (typeof rows)[number];
-    await createIssue({ projectId: s.project.id, reporterId: s.ownerCtx.userId });
+    await createTicket({ projectId: s.project.id, reporterId: s.ownerCtx.userId });
 
     await expect(archiveStatus(s.ownerCtx, s.workspace.id, todo.id)).rejects.toBeInstanceOf(ValidationError);
     await expect(archiveStatus(s.ownerCtx, s.workspace.id, doing.id)).rejects.toBeInstanceOf(ValidationError);

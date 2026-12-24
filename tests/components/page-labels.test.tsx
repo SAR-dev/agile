@@ -32,8 +32,8 @@ describe("PageLabels", () => {
     const onLabelsChange = vi.fn();
     render(withIntl(<PageLabels {...props} labels={["bug"]} canEdit onLabelsChange={onLabelsChange} />));
     fireEvent.click(picker());
-    fireEvent.change(screen.getByLabelText(en.issues.searchLabels), { target: { value: "docs" } });
-    fireEvent.click(screen.getByRole("button", { name: en.issues.createLabel.replace("{name}", "docs") }));
+    fireEvent.change(screen.getByLabelText(en.tickets.searchLabels), { target: { value: "docs" } });
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.createLabel.replace("{name}", "docs") }));
     await waitFor(() => expect(onLabelsChange).toHaveBeenCalledWith(["bug", "docs"]));
     expect(await screen.findByRole("link", { name: "docs" })).toBeTruthy();
   });
@@ -51,8 +51,8 @@ describe("PageLabels", () => {
     const onLabelsChange = vi.fn();
     render(withIntl(<PageLabels {...props} labels={[]} canEdit onLabelsChange={onLabelsChange} />));
     fireEvent.click(picker());
-    fireEvent.change(screen.getByLabelText(en.issues.searchLabels), { target: { value: "docs" } });
-    fireEvent.click(screen.getByRole("button", { name: en.issues.createLabel.replace("{name}", "docs") }));
+    fireEvent.change(screen.getByLabelText(en.tickets.searchLabels), { target: { value: "docs" } });
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.createLabel.replace("{name}", "docs") }));
     await waitFor(() => expect(actions.add).toHaveBeenCalled());
     expect(onLabelsChange).not.toHaveBeenCalled();
   });

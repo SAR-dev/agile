@@ -7,14 +7,14 @@ import { Spinner } from "@/components/ui/spinner";
 import { EditorBubbleMenu } from "@/components/wiki/editor/bubble-menu";
 import { can, type EditorCapabilities, resolveCapabilities } from "@/components/wiki/editor/capabilities";
 import { insertCommandsFor } from "@/components/wiki/editor/insert-commands";
-import type { IssueChipData } from "@/components/wiki/editor/issue-node";
-import { createIssueSuggestion, type SearchIssues } from "@/components/wiki/editor/issue-suggest";
 import { createMentionSuggestion, type SearchMembers } from "@/components/wiki/editor/mention-suggest";
 import { createSlashSuggestion } from "@/components/wiki/editor/slash-menu";
+import type { TicketChipData } from "@/components/wiki/editor/ticket-node";
+import { createTicketSuggestion, type SearchTickets } from "@/components/wiki/editor/ticket-suggest";
 import { EditorToolbar } from "@/components/wiki/editor/toolbar";
 import { useWikiEditor } from "@/components/wiki/editor/use-wiki-editor";
 import type { LinkEmbedData } from "@/lib/editor/link-embed";
-import type { EditorJson } from "@/lib/issues/description";
+import type { EditorJson } from "@/lib/tickets/description";
 import { cn } from "@/lib/utils";
 
 export type { EditorJson };
@@ -33,7 +33,7 @@ export type EditorShellProps = {
   variant?: "plain" | "field";
   onChange?: (html: string) => void;
   onReady?: (editor: Editor) => void;
-  /** Ctrl/Cmd+Enter. Wired to the issue page's Save. */
+  /** Ctrl/Cmd+Enter. Wired to the ticket page's Save. */
   onSave?: () => void;
   /**
    * When provided, pasted or dropped image files are uploaded through this
@@ -43,10 +43,10 @@ export type EditorShellProps = {
   onUploadImage?: (file: File) => Promise<string | null>;
   /** Member search behind the `@` picker; the caller scopes it to the workspace. */
   onSearchMembers?: SearchMembers;
-  /** Issue search behind the `#` shortcut; the caller scopes it to the workspace. */
-  onSearchIssues?: SearchIssues;
-  /** Opens the caller's issue picker for the toolbar's issue-chip control. */
-  onPickIssue?: () => Promise<IssueChipData | null>;
+  /** Ticket search behind the `#` shortcut; the caller scopes it to the workspace. */
+  onSearchTickets?: SearchTickets;
+  /** Opens the caller's ticket picker for the toolbar's ticket-chip control. */
+  onPickTicket?: () => Promise<TicketChipData | null>;
   /** Fetches link-embed metadata for pasted bare URLs; null passes the URL through as text. */
   onFetchLinkEmbed?: (url: string) => Promise<LinkEmbedData | null>;
   /** Shows an AI draft button in the toolbar and hands the editor text to the caller. */
@@ -75,8 +75,8 @@ export function EditorShell({
   onSave,
   onUploadImage,
   onSearchMembers,
-  onSearchIssues,
-  onPickIssue,
+  onSearchTickets,
+  onPickTicket,
   onFetchLinkEmbed,
   ai,
   className,
@@ -89,7 +89,7 @@ export function EditorShell({
   const resolved = resolveCapabilities({
     ...capabilities,
     upload: capabilities?.upload ?? Boolean(onUploadImage),
-    searchIssues: capabilities?.searchIssues ?? Boolean(onSearchIssues),
+    searchTickets: capabilities?.searchTickets ?? Boolean(onSearchTickets),
     searchMembers: capabilities?.searchMembers ?? Boolean(onSearchMembers),
     fetchLinkEmbed: capabilities?.fetchLinkEmbed ?? Boolean(onFetchLinkEmbed),
     ai: capabilities?.ai ?? Boolean(ai?.enabled),
@@ -100,10 +100,13 @@ export function EditorShell({
     () => createMentionSuggestion((query) => searchMembersRef.current?.(query) ?? Promise.resolve([])),
     [],
   );
-  const searchIssuesRef = React.useRef(onSearchIssues);
-  searchIssuesRef.current = onSearchIssues;
-  const issueExtension = React.useMemo(() => createIssueSuggestion((query) => searchIssuesRef.current?.(query) ?? Promise.resolve([])), []);
-  const insertCommands = insertCommandsFor({ capabilities: resolved, t: te, onUploadImage, onPickIssue });
+  const searchTicketsRef = React.useRef(onSearchTickets);
+  searchTicketsRef.current = onSearchTickets;
+  const ticketExtension = React.useMemo(
+    () => createTicketSuggestion((query) => searchTicketsRef.current?.(query) ?? Promise.resolve([])),
+    [],
+  );
+  const insertCommands = insertCommandsFor({ capabilities: resolved, t: te, onUploadImage, onPickTicket });
   const commandsRef = React.useRef(insertCommands);
   commandsRef.current = insertCommands;
   const canUploadRef = React.useRef(Boolean(onUploadImage));
@@ -127,7 +130,7 @@ export function EditorShell({
     onPasteUrl: can(resolved, "fetchLinkEmbed") ? onFetchLinkEmbed : undefined,
     extraExtensions: [
       slashExtension,
-      ...(can(resolved, "searchIssues") ? [issueExtension] : []),
+      ...(can(resolved, "searchTickets") ? [ticketExtension] : []),
       ...(can(resolved, "searchMembers") ? [mentionExtension] : []),
     ],
     capabilities: resolved,
@@ -166,7 +169,7 @@ export function EditorShell({
           capabilities={resolved}
           insertCommands={insertCommands}
           onUploadImage={onUploadImage}
-          onPickIssue={onPickIssue}
+          onPickTicket={onPickTicket}
           onAiAssist={ai?.enabled ? ai.onGenerate : undefined}
           aiLabel={ai?.label ?? t("draft.button")}
           linkOpen={showLink}

@@ -9,8 +9,8 @@ import type { Ctx } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { starredProjectIds } from "@/lib/projects/service";
 import { getSprintScoped, listActiveForWorkspace, listForProject } from "@/lib/sprints/queries";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
@@ -65,7 +65,7 @@ beforeEach(async () => {
 });
 
 describe("listForProject: sprint list", () => {
-  it("sums issues and points per sprint, ignores other projects and the backlog", async () => {
+  it("sums tickets and points per sprint, ignores other projects and the backlog", async () => {
     const { ownerCtx, workspace, project, otherProject } = await setup();
     const [planned, active] = await db
       .insert(sprints)
@@ -76,10 +76,10 @@ describe("listForProject: sprint list", () => {
       .returning();
     await db.insert(sprints).values({ projectId: otherProject.id, name: "Elsewhere", state: "active" });
 
-    await createIssue({ projectId: project.id, sprintId: active?.id ?? null, title: "Shipped", status: "done", estimate: 3 });
-    await createIssue({ projectId: project.id, sprintId: active?.id ?? null, title: "Open", estimate: 2 });
-    await createIssue({ projectId: project.id, sprintId: planned?.id ?? null, title: "Later", estimate: 5 });
-    await createIssue({ projectId: project.id, title: "Backlog only", estimate: 8 });
+    await createTicket({ projectId: project.id, sprintId: active?.id ?? null, title: "Shipped", status: "done", estimate: 3 });
+    await createTicket({ projectId: project.id, sprintId: active?.id ?? null, title: "Open", estimate: 2 });
+    await createTicket({ projectId: project.id, sprintId: planned?.id ?? null, title: "Later", estimate: 5 });
+    await createTicket({ projectId: project.id, title: "Backlog only", estimate: 8 });
 
     const rows = await listForProject(ownerCtx, workspace.id, "ENG");
     expect(rows.map((row) => row.name)).toEqual(["Active", "Planned"]);
@@ -88,12 +88,12 @@ describe("listForProject: sprint list", () => {
     expect(activeRow).toMatchObject({
       state: "active",
       goal: "Ship it",
-      issueCount: 2,
+      ticketCount: 2,
       openCount: 1,
       pointsCommitted: 5,
       pointsCompleted: 3,
     });
-    expect(plannedRow).toMatchObject({ state: "planned", issueCount: 1, openCount: 1, pointsCommitted: 5, pointsCompleted: 0 });
+    expect(plannedRow).toMatchObject({ state: "planned", ticketCount: 1, openCount: 1, pointsCommitted: 5, pointsCompleted: 0 });
     expect(plannedRow?.startDate).toBe("2026-12-14");
     expect(plannedRow?.endDate).toBe("2026-12-28");
   });
@@ -134,9 +134,9 @@ describe("listActiveForWorkspace: home sprint cards", () => {
       .returning();
     await db.insert(sprints).values({ projectId: otherProject.id, name: "Elsewhere", state: "active" });
 
-    await createIssue({ projectId: project.id, sprintId: active?.id ?? null, estimate: 4, status: "done" });
-    await createIssue({ projectId: project.id, sprintId: active?.id ?? null, estimate: 6 });
-    await createIssue({ projectId: project.id, sprintId: planned?.id ?? null, estimate: 9 });
+    await createTicket({ projectId: project.id, sprintId: active?.id ?? null, estimate: 4, status: "done" });
+    await createTicket({ projectId: project.id, sprintId: active?.id ?? null, estimate: 6 });
+    await createTicket({ projectId: project.id, sprintId: planned?.id ?? null, estimate: 9 });
 
     const rows = await listActiveForWorkspace(ownerCtx, workspace.id);
     expect(rows).toHaveLength(1);

@@ -9,8 +9,8 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 test("rich comment posts formatted, and its image zooms in the lightbox", async ({ page }) => {
-  // gotoReady bounds the idle wait: the issue page holds an SSE stream open.
-  await gotoReady(page, "/w/demo/issues/DEMO-2");
+  // gotoReady bounds the idle wait: the ticket page holds an SSE stream open.
+  await gotoReady(page, "/w/demo/tickets/DEMO-2");
 
   const stamp = Date.now();
   const editor = page.getByRole("textbox", { name: "Write a comment" }).first();

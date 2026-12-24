@@ -69,7 +69,7 @@ export const invites = pgTable(
 );
 
 /**
- * Workspace issue statuses (roadmap Phase 1). `key` is the stable slug stored
+ * Workspace ticket statuses (roadmap Phase 1). `key` is the stable slug stored
  * in events/filters; `category` drives completion/reporting; `color` picks one
  * of the three Warm Paper status token sets (todo/progress/done).
  */
@@ -93,11 +93,11 @@ export const statuses = pgTable(
 );
 
 /**
- * Workspace issue types (roadmap Phase 2). `key` is the stable slug; `color`
+ * Workspace ticket types (roadmap Phase 2). `key` is the stable slug; `color`
  * picks one of the existing type-dot token sets; `parentRule` drives nesting.
  */
-export const issueTypes = pgTable(
-  "issue_types",
+export const ticketTypes = pgTable(
+  "ticket_types",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     workspaceId: uuid("workspace_id")
@@ -113,15 +113,15 @@ export const issueTypes = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    unique("issue_types_workspace_key_uq").on(t.workspaceId, t.key),
-    index("issue_types_workspace_rank_idx").on(t.workspaceId, t.rank),
+    unique("ticket_types_workspace_key_uq").on(t.workspaceId, t.key),
+    index("ticket_types_workspace_rank_idx").on(t.workspaceId, t.rank),
   ],
 );
 
 /**
- * Legal status transitions per issue type (D2). A type with no rows is
+ * Legal status transitions per ticket type (D2). A type with no rows is
  * unrestricted; once rows exist only the listed edges are allowed (staying
- * in the same status is always fine). `requiredFields` names issue fields
+ * in the same status is always fine). `requiredFields` names ticket fields
  * that must hold a value for the transition to succeed.
  */
 export const statusTransitions = pgTable(
@@ -133,7 +133,7 @@ export const statusTransitions = pgTable(
       .references(() => workspaces.id, { onDelete: "cascade" }),
     typeId: uuid("type_id")
       .notNull()
-      .references(() => issueTypes.id, { onDelete: "cascade" }),
+      .references(() => ticketTypes.id, { onDelete: "cascade" }),
     fromStatusId: uuid("from_status_id")
       .notNull()
       .references(() => statuses.id, { onDelete: "cascade" }),

@@ -2,7 +2,7 @@
  * Shared HTML → TipTap converter for imported content.
  *
  * The output always satisfies the rules enforced by `descriptionJsonSchema`
- * (lib/issues/description.ts): allow-listed nodes and marks, depth/node/text
+ * (lib/tickets/description.ts): allow-listed nodes and marks, depth/node/text
  * limits, safe link hrefs and attachment-only image sources. Anything that
  * cannot be represented is dropped with a warning, never silently.
  */

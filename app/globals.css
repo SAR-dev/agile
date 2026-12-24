@@ -608,7 +608,7 @@
 }
 
 /* Shared prose for wiki content: the page editor and the published view render
-   through this one class so what you edit is exactly what readers see. Issue
+   through this one class so what you edit is exactly what readers see. Ticket
    descriptions use it too (via EditorShell), keeping every TipTap surface alike.
    Only Warm Paper tokens — no raw hex. */
 @layer components {
@@ -828,8 +828,8 @@
       }
     }
 
-    /* Issue chips: inline references to an issue; the dot carries the status. */
-    .issue-chip {
+    /* Ticket chips: inline references to an ticket; the dot carries the status. */
+    .ticket-chip {
       display: inline-flex;
       align-items: baseline;
       gap: 0.375em;
@@ -876,13 +876,13 @@
         opacity: 0.55;
       }
 
-      .issue-chip-title {
+      .ticket-chip-title {
         overflow: hidden;
         text-overflow: ellipsis;
       }
     }
 
-    .issue-chip-key {
+    .ticket-chip-key {
       font-family: var(--font-mono);
       font-size: 0.92em;
     }
@@ -1028,7 +1028,7 @@
     }
 
     /* Editor-only chrome: the published view has no .ProseMirror inside. The reserved height is for typing;
-       a read-only editor (issue description, read mode) takes only the height of its content. */
+       a read-only editor (ticket description, read mode) takes only the height of its content. */
     .ProseMirror {
       outline: none;
 
@@ -1047,7 +1047,7 @@
   }
 }
 
-/* TipTap mounts its suggestion popups (slash, issue, mention, emoji) in a positioned
+/* TipTap mounts its suggestion popups (slash, ticket, mention, emoji) in a positioned
    `.react-renderer` wrapper with no z-index of its own, so they would paint under a modal
    dialog (z-50). Radix also sets `pointer-events: none` on the body while a modal is open,
    which the wrapper must opt back into or its options cannot be clicked. */
@@ -1266,12 +1266,6 @@ span.code-block-language {
   --media-brand: var(--primary);
   --media-focus-ring-color: var(--primary);
   --media-border-radius: 0;
-}
-
-/* Demo mode strip (components/auth/demo-banner.tsx, h-7): the sign-in and code pages render it above the
-   auth layout, which shrinks by its height instead of gaining page scroll. */
-[data-slot="demo-banner"] ~ .min-h-screen {
-  min-height: calc(100vh - 1.75rem);
 }
 
 /* Comment editor prose: the same rhythm as the posted body (CommentBody), so

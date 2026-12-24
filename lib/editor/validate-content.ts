@@ -1,7 +1,7 @@
 /**
  * Shared TipTap document validation (golden rule 5).
  *
- * Issue descriptions and wiki page content are both TipTap documents written
+ * Ticket descriptions and wiki page content are both TipTap documents written
  * by the browser and therefore untrusted, so every save is checked for
  * structure before it is stored: allowed node and mark types only, bounded
  * depth, node count and size, safe heading levels, safe link protocols and
@@ -71,7 +71,7 @@ const BASE_NODE_TYPES = new Set([
   "tableHeader",
   "tableCell",
   "panel",
-  "issue",
+  "ticket",
   "linkEmbed",
   "diagram",
   "sketch",
@@ -132,22 +132,22 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     if (/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name)) return `${label} contains an invalid mention name`;
     return null;
   }
-  if (type === "issue") {
+  if (type === "ticket") {
     const projectKey = attrs.projectKey;
     const number = attrs.number;
     if (typeof projectKey !== "string" || !/^[A-Za-z][A-Za-z0-9]{0,9}$/.test(projectKey)) {
-      return `${label} contains an invalid issue reference`;
+      return `${label} contains an invalid ticket reference`;
     }
     if (typeof number !== "number" || !Number.isInteger(number) || number < 1 || number > 999_999_999) {
-      return `${label} contains an invalid issue reference`;
+      return `${label} contains an invalid ticket reference`;
     }
     const title = attrs.title;
     if (title !== undefined && title !== null && (typeof title !== "string" || title.length > 255)) {
-      return `${label} contains an invalid issue title`;
+      return `${label} contains an invalid ticket title`;
     }
     const status = attrs.status;
     if (status !== undefined && status !== null && status !== "todo" && status !== "in_progress" && status !== "done") {
-      return `${label} contains an invalid issue status`;
+      return `${label} contains an invalid ticket status`;
     }
     return null;
   }

@@ -59,7 +59,7 @@ export const contextImagePolicySchema = z.object({
   maxImageBytes: uploadBytesSchema.optional(),
   maxVideoBytes: uploadBytesSchema.optional(),
   maxAudioBytes: uploadBytesSchema.optional(),
-  /** Per-context upload limit: max files per target (issue/comment/page); 0 = unlimited; absent = context default. */
+  /** Per-context upload limit: max files per target (ticket/comment/page); 0 = unlimited; absent = context default. */
   maxFiles: z.number().int().min(0).max(999).optional(),
 });
 export type ContextImagePolicy = z.infer<typeof contextImagePolicySchema>;
@@ -89,7 +89,7 @@ export type FeedbackImagePolicy = z.infer<typeof feedbackImagePolicySchema>;
 const contextsSchema = z.object({
   // prefault (not default): the {} fallback is parsed through the policy
   // schema so every missing context gets the full default policy.
-  issue: contextImagePolicySchema.prefault({}),
+  ticket: contextImagePolicySchema.prefault({}),
   comment: contextImagePolicySchema.prefault({}),
   wiki: contextImagePolicySchema.prefault({}),
   project_icon: contextImagePolicySchema.prefault({}),

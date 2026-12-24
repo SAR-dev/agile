@@ -21,7 +21,7 @@ function stripDangerous(html: string): string {
     .replace(/<(script|style|iframe|object|embed)\b[^>]*\/?>/gi, "");
 }
 
-/** Relative links between docs (`env.md`, `reports/my-day-plan.md#title`) become /docs routes. */
+/** Relative links between docs (`env.md`, `reports/day-plan-plan.md#title`) become /docs routes. */
 function rewriteDocLinks(html: string): string {
   return html.replace(/href="([^"#?]+\.md)([^"]*)"/g, (all, target: string, rest: string) => {
     const slug = target.split("/").pop()?.replace(/\.md$/, "") ?? "";

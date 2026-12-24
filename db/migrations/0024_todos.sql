@@ -1,4 +1,4 @@
-CREATE TYPE "public"."todo_source_type" AS ENUM('issue', 'page', 'comment');--> statement-breakpoint
+CREATE TYPE "public"."todo_source_type" AS ENUM('ticket', 'page', 'comment');--> statement-breakpoint
 CREATE TABLE "todos" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" uuid NOT NULL,

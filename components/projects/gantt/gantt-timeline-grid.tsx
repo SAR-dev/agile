@@ -4,13 +4,13 @@ import { ChevronDown, ChevronRight, Plus, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
-import { isPlainPrimaryClick } from "@/components/issues/issue-card";
+import { isPlainPrimaryClick } from "@/components/tickets/ticket-card";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { TypeDot } from "@/components/ui/issue-meta";
 import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
-import type { RoadmapIssue } from "@/lib/roadmap/read-model";
+import { TypeDot } from "@/components/ui/ticket-meta";
+import type { RoadmapTicket } from "@/lib/roadmap/read-model";
 import { cn } from "@/lib/utils";
 import { DependencyLayer, type LinkRef } from "./dependency-layer";
 import {
@@ -35,7 +35,7 @@ const TIER_H = 24;
 const LANE_H = 28;
 
 export type Drag = { id: string; mode: "move" | "left" | "right" | "create"; span: Span };
-/** Where the new-issue row is open; a null parent means a new epic. */
+/** Where the new-ticket row is open; a null parent means a new epic. */
 export type Composing = { parentId: string | null };
 type Entry = { type: "row"; row: GanttRow } | { type: "composer"; parent: GanttRow | null };
 function barClassName(active: boolean, draggable: boolean, resizing: boolean): string {
@@ -60,10 +60,10 @@ type Props = {
   onBarKey: (event: React.KeyboardEvent<HTMLDivElement>, row: GanttRow) => void;
   fmtFull: (offset: number) => string;
   fmtRange: (span: Span) => string;
-  issues: ReadonlyMap<string, RoadmapIssue>;
+  tickets: ReadonlyMap<string, RoadmapTicket>;
   onTrackPointerDown: (event: React.PointerEvent<HTMLDivElement>, row: GanttRow) => void;
   onOpen: (key: string, opener: HTMLElement) => void;
-  issueHref: (key: string) => string;
+  ticketHref: (key: string) => string;
   canCreate: boolean;
   types: CreatableType[];
   composing: Composing | null;
@@ -89,10 +89,10 @@ export function GanttTimelineGrid({
   onBarKey,
   fmtFull,
   fmtRange,
-  issues,
+  tickets,
   onTrackPointerDown,
   onOpen,
-  issueHref,
+  ticketHref,
   canCreate,
   types,
   composing,
@@ -121,7 +121,7 @@ export function GanttTimelineGrid({
     else if (at >= 0) entries.splice(at + 1, 0, { type: "composer", parent: visibleRows[at] ?? null });
   }
   const lineIndex = new Map(entries.flatMap((entry, index) => (entry.type === "row" ? [[entry.row.id, index] as const] : [])));
-  const childTypes = (row: GanttRow | null) => creatableTypes(row ? (issues.get(row.id)?.typeParentRule ?? null) : null, types);
+  const childTypes = (row: GanttRow | null) => creatableTypes(row ? (tickets.get(row.id)?.typeParentRule ?? null) : null, types);
   const spanOf = (row: GanttRow): Span => (drag?.id === row.id ? drag.span : { start: row.start, end: row.end });
 
   const laneCount = (items: LaneItem[]) => items.reduce((max, item) => Math.max(max, item.lane + 1), 1);
@@ -175,7 +175,7 @@ export function GanttTimelineGrid({
     <div className="relative border-b border-border bg-rail/50" style={{ height }} data-roadmap-lane={kind}>
       {items.map((item) => {
         const range = fmtRange(item);
-        const details = kind === "release" ? `${range} · ${t("issuesCount", { done: item.done ?? 0, total: item.total ?? 0 })}` : range;
+        const details = kind === "release" ? `${range} · ${t("ticketsCount", { done: item.done ?? 0, total: item.total ?? 0 })}` : range;
         return (
           <div
             key={item.id}
@@ -229,7 +229,7 @@ export function GanttTimelineGrid({
             <div className="sticky left-0 z-10 shrink-0 border-r border-border bg-card" style={{ width: treeWidth }}>
               <div className="sticky top-0 z-10 bg-card text-xs font-semibold text-muted-foreground" style={{ height: headH }}>
                 <div className="flex items-end border-b border-border px-2 pb-1" style={{ height: TIER_H * 2 }}>
-                  {t("ganttIssueColumn")}
+                  {t("ganttTicketColumn")}
                 </div>
                 <div className="border-b border-border px-2 pt-1.5" style={{ height: sprintH }}>
                   {t("sprintsLane")}
@@ -253,7 +253,7 @@ export function GanttTimelineGrid({
                   );
                 }
                 const row = entry.row;
-                const issue = issues.get(row.id);
+                const ticket = tickets.get(row.id);
                 const warning = rowWarnings.get(row.id);
                 return (
                   <div
@@ -282,9 +282,9 @@ export function GanttTimelineGrid({
                     ) : (
                       <span className="size-6 shrink-0" />
                     )}
-                    {issue ? <TypeDot type={issue.typeKey} color={issue.typeColor} label={issue.typeName} /> : null}
+                    {ticket ? <TypeDot type={ticket.typeKey} color={ticket.typeColor} label={ticket.typeName} /> : null}
                     <Link
-                      href={issueHref(row.keyLabel)}
+                      href={ticketHref(row.keyLabel)}
                       title={row.label}
                       className="flex min-w-0 flex-1 gap-1.5 rounded-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
                       onClick={(event) => {
@@ -322,16 +322,16 @@ export function GanttTimelineGrid({
                         <span className="sr-only">{t("childrenCount", { done: row.childDone, total: row.childTotal })}</span>
                       </span>
                     ) : null}
-                    {issue ? (
+                    {ticket ? (
                       <span className="shrink-0 font-normal max-md:hidden">
-                        <StatusLozenge category={issue.category as StatusCategory} label={issue.statusName} />
+                        <StatusLozenge category={ticket.category as StatusCategory} label={ticket.statusName} />
                       </span>
                     ) : null}
-                    {issue?.assignee ? (
+                    {ticket?.assignee ? (
                       <UserAvatar
-                        id={issue.assignee.id}
-                        name={issue.assignee.name}
-                        src={issue.assignee.avatarUrl}
+                        id={ticket.assignee.id}
+                        name={ticket.assignee.name}
+                        src={ticket.assignee.avatarUrl}
                         className="size-5 max-sm:hidden"
                       />
                     ) : (
@@ -445,7 +445,7 @@ export function GanttTimelineGrid({
                   >
                     {bar}
                     {canEdit && row.dated ? (
-                      // Pointer only: from the keyboard, links are added in the issue's own link dialog.
+                      // Pointer only: from the keyboard, links are added in the ticket's own link dialog.
                       <button
                         type="button"
                         tabIndex={-1}

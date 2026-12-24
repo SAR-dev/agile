@@ -3,14 +3,14 @@ import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
 import { comments as C } from "@/db/schema/comments";
 import { users as U } from "@/db/schema/identity";
-import { issues as I } from "@/db/schema/issues";
 import { meetings as M } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
+import { tickets as I } from "@/db/schema/tickets";
 import { pages as WP, spaces as WS } from "@/db/schema/wiki";
 import { NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx, can, effectiveProjectRole } from "@/lib/permissions/can";
 import { fileKind } from "./filename";
-import { issueWorkspace, pageResource, toView } from "./shared";
+import { pageResource, ticketWorkspace, toView } from "./shared";
 import type { AttachmentView, WorkspaceFileView } from "./types";
 
 /** Ready, non-deleted attachments that belong to a page. */
@@ -30,12 +30,12 @@ export async function listForPage(ctx: Ctx, pageId: string): Promise<AttachmentV
 
 /**
  * Ready attachments grouped by the comment they belong to. Comment files are stored
- * with `commentId` and no `issueId`, so an issue-level list never sees them — this is
+ * with `commentId` and no `ticketId`, so an ticket-level list never sees them — this is
  * what puts them back on the comment. Scoped to the workspace through the comment's
- * issue, never by comment id alone.
+ * ticket, never by comment id alone.
  */
 export async function listForComments(ctx: Ctx, workspaceId: string, commentIds: string[]): Promise<Map<string, AttachmentView[]>> {
-  assertCan(ctx, "issue:view", { workspaceId });
+  assertCan(ctx, "ticket:view", { workspaceId });
   const grouped = new Map<string, AttachmentView[]>();
   if (commentIds.length === 0) return grouped;
   const rows = await db
@@ -43,7 +43,7 @@ export async function listForComments(ctx: Ctx, workspaceId: string, commentIds:
     .from(A)
     .innerJoin(U, eq(U.id, A.uploaderId))
     .innerJoin(C, eq(C.id, A.commentId))
-    .innerJoin(I, eq(I.id, C.issueId))
+    .innerJoin(I, eq(I.id, C.ticketId))
     .innerJoin(P, eq(P.id, I.projectId))
     .where(and(eq(P.workspaceId, workspaceId), inArray(A.commentId, commentIds), eq(A.status, "ready"), isNull(A.deletedAt)))
     .orderBy(A.createdAt);
@@ -72,7 +72,7 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
       createdAt: A.createdAt,
       uploaderId: A.uploaderId,
       uploaderName: U.name,
-      issueNumber: I.number,
+      ticketNumber: I.number,
       projectKey: P.key,
       projectId: I.projectId,
       attachmentPageId: A.pageId,
@@ -82,9 +82,9 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
     })
     .from(A)
     .innerJoin(U, eq(U.id, A.uploaderId))
-    // Comment attachments point at the comment's issue.
+    // Comment attachments point at the comment's ticket.
     .leftJoin(C, eq(C.id, A.commentId))
-    .leftJoin(I, eq(I.id, sql`coalesce(${A.issueId}, ${C.issueId})`))
+    .leftJoin(I, eq(I.id, sql`coalesce(${A.ticketId}, ${C.ticketId})`))
     .leftJoin(P, eq(P.id, I.projectId))
     .leftJoin(WP, eq(WP.id, A.pageId))
     .leftJoin(WS, eq(WS.id, WP.spaceId))
@@ -120,22 +120,22 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
     sizeBytes: row.sizeBytes,
     kind: fileKind(row.mimeType),
     attachedTo:
-      row.projectKey && row.issueNumber !== null ? `${row.projectKey}-${row.issueNumber}` : (row.meetingTitle ?? row.spaceKey ?? ""),
+      row.projectKey && row.ticketNumber !== null ? `${row.projectKey}-${row.ticketNumber}` : (row.meetingTitle ?? row.spaceKey ?? ""),
     uploader: { id: row.uploaderId, name: row.uploaderName },
     createdAt: row.createdAt.toISOString(),
   }));
   return { files, totalBytes: totalRow?.total ?? 0 };
 }
 
-export async function listForIssue(ctx: Ctx, issueId: string): Promise<AttachmentView[]> {
-  const issue = await issueWorkspace(issueId);
-  if (!issue) throw new NotFoundError("Not found");
-  assertCan(ctx, "attachment:download", { workspaceId: issue.workspaceId, projectId: issue.projectId });
+export async function listForTicket(ctx: Ctx, ticketId: string): Promise<AttachmentView[]> {
+  const ticket = await ticketWorkspace(ticketId);
+  if (!ticket) throw new NotFoundError("Not found");
+  assertCan(ctx, "attachment:download", { workspaceId: ticket.workspaceId, projectId: ticket.projectId });
   const rows = await db
     .select({ a: A, name: U.name, avatarKey: U.avatarKey })
     .from(A)
     .innerJoin(U, eq(A.uploaderId, U.id))
-    .where(and(eq(A.issueId, issueId), eq(A.status, "ready"), isNull(A.deletedAt)))
+    .where(and(eq(A.ticketId, ticketId), eq(A.status, "ready"), isNull(A.deletedAt)))
     .orderBy(A.createdAt)
     .limit(500);
   return rows.map((row) => toView({ ...row.a, uploaderName: row.name, uploaderAvatarKey: row.avatarKey }));

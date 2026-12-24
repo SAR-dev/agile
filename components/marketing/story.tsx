@@ -11,7 +11,7 @@ import { SCENES } from "./story-scenes";
  * scene, and three short captions that light up as the scene reaches them.
  */
 const CARDS = ["one", "two", "three"] as const;
-const IDS = ["tickets", "planning", "sprints", "git", "my-day", "team", "wiki", "discussions", "automation", "files"] as const;
+const IDS = ["tickets", "planning", "sprints", "git", "day-plan", "team", "wiki", "discussions", "automation", "files"] as const;
 /** Sections that also name the chore that goes away. */
 const WITH_BEFORE: readonly string[] = ["tickets", "planning", "team", "discussions"];
 

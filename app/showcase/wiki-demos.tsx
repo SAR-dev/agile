@@ -192,9 +192,9 @@ export default function WikiShowcase() {
             className="w-full resize-none bg-transparent text-2xl font-semibold outline-none placeholder:text-muted-foreground/60"
           />
         </PageEditor>
-        {/* Template variant: no attachment parent and no issue picker, so those inserts are hidden. */}
+        {/* Template variant: no attachment parent and no ticket picker, so those inserts are hidden. */}
         <PageEditor
-          content="<p>The same editor for a wiki template: no attachment parent, so image, video, audio, diagram, sketch and issue inserts are not offered.</p>"
+          content="<p>The same editor for a wiki template: no attachment parent, so image, video, audio, diagram, sketch and ticket inserts are not offered.</p>"
           onChange={() => undefined}
         >
           <textarea

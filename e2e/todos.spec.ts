@@ -51,10 +51,10 @@ test("to-do: the page fits a phone", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("to-do: add from an issue and open it from the toast", async ({ page }) => {
+test("to-do: add from an ticket and open it from the toast", async ({ page }) => {
   test.setTimeout(120_000);
-  await gotoReady(page, "/w/demo/issues/DEMO-1");
-  await page.getByRole("button", { name: "More issue actions" }).click();
+  await gotoReady(page, "/w/demo/tickets/DEMO-1");
+  await page.getByRole("button", { name: "More ticket actions" }).click();
   await page.getByRole("menuitem", { name: "Add to to-do" }).click();
   // The message depends on whether an earlier run left an open item.
   await expect(page.getByText(/Added to your to-do list|Already in your to-do list/)).toBeVisible();

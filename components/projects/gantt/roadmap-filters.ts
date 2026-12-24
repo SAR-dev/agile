@@ -1,4 +1,4 @@
-import type { RoadmapIssue } from "@/lib/roadmap/read-model";
+import type { RoadmapTicket } from "@/lib/roadmap/read-model";
 import type { GanttRow } from "./gantt-model";
 
 export const UNASSIGNED = "none";
@@ -28,20 +28,20 @@ export function hasRoadmapFilters(filters: RoadmapFilters): boolean {
 }
 
 /** Rows that match, plus every row above a match so it keeps its place in the tree. */
-export function filterRows(rows: GanttRow[], issues: ReadonlyMap<string, RoadmapIssue>, filters: RoadmapFilters): GanttRow[] {
+export function filterRows(rows: GanttRow[], tickets: ReadonlyMap<string, RoadmapTicket>, filters: RoadmapFilters): GanttRow[] {
   if (!hasRoadmapFilters(filters)) return rows;
   const q = filters.q.trim().toLowerCase();
   const allows = (selected: string[], value: string) => selected.length === 0 || selected.includes(value);
   const keep = new Set<string>();
   for (const row of rows) {
-    const issue = issues.get(row.id);
-    if (!issue) continue;
+    const ticket = tickets.get(row.id);
+    if (!ticket) continue;
     const match =
-      (!q || `${issue.key} ${issue.title}`.toLowerCase().includes(q)) &&
+      (!q || `${ticket.key} ${ticket.title}`.toLowerCase().includes(q)) &&
       (filters.epic.length === 0 || [row.id, ...row.ancestors].some((id) => filters.epic.includes(id))) &&
-      allows(filters.type, issue.typeKey) &&
-      allows(filters.status, issue.status) &&
-      allows(filters.assignee, issue.assignee?.id ?? UNASSIGNED);
+      allows(filters.type, ticket.typeKey) &&
+      allows(filters.status, ticket.status) &&
+      allows(filters.assignee, ticket.assignee?.id ?? UNASSIGNED);
     if (match) for (const id of [row.id, ...row.ancestors]) keep.add(id);
   }
   return rows.filter((row) => keep.has(row.id));

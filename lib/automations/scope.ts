@@ -2,8 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { projects as P } from "@/db/schema/projects";
 
-/** A project rule runs only for its project's issues; a rule without a project runs everywhere. */
-export async function rulesForIssue<R extends { projectId?: string | null }>(
+/** A project rule runs only for its project's tickets; a rule without a project runs everywhere. */
+export async function rulesForTicket<R extends { projectId?: string | null }>(
   workspaceId: string,
   detail: { projectKey: string },
   rules: R[],

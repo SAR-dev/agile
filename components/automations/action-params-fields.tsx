@@ -81,10 +81,10 @@ export function ActionParamsFields({
 
   return (
     <div className="col-span-full grid gap-2 border-l-2 border-border pl-3 sm:grid-cols-2">
-      {type === "create_issue" ? (
+      {type === "create_ticket" ? (
         <>
-          {select("issueType", t("issueType"))}
-          {input("title", t("issueTitle"), { maxLength: 255 })}
+          {select("ticketType", t("ticketType"))}
+          {input("title", t("ticketTitle"), { maxLength: 255 })}
           {select("priority", t("priority"), { optional: true })}
           {select("assigneeId", t("assignee"), { optional: true })}
           {input("description", t("description"), { multiline: true, maxLength: 20000 })}
@@ -112,7 +112,7 @@ export function ActionParamsFields({
           {options.subscriptionId?.length ? null : <p className="text-xs text-muted-foreground sm:col-span-2">{t("noChatChannels")}</p>}
         </>
       ) : null}
-      {type === "link_issue" ? (
+      {type === "link_ticket" ? (
         <>
           {select("source", t("linkSource"), { fallback: DEFAULT_LINK.source })}
           {select("relation", t("linkRelation"), { fallback: DEFAULT_LINK.relation })}

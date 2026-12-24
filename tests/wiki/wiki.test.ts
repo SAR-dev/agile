@@ -5,17 +5,17 @@ import { movePageAction } from "@/app/actions/wiki-pages";
 import { createSpaceAction } from "@/app/actions/wiki-spaces";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
-import { issues } from "@/db/schema/issues";
 import { mentions, notifications } from "@/db/schema/notifications";
 import { stars } from "@/db/schema/projects";
-import { pageIssueRefs, pagePermissions, pages } from "@/db/schema/wiki";
+import { tickets } from "@/db/schema/tickets";
+import { pagePermissions, pages, pageTicketRefs } from "@/db/schema/wiki";
 import { statuses } from "@/db/schema/workspaces";
 import { SEED_IDS } from "@/db/seed-ids";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
-import { issueRefsFromJson, textFromJson } from "@/lib/wiki/content";
+import { textFromJson, ticketRefsFromJson } from "@/lib/wiki/content";
 import { discardDraft, getDraft, listDrafts, publish, publishDraft, saveDraft } from "@/lib/wiki/drafts";
 import {
   addPageComment,
@@ -27,13 +27,13 @@ import {
   updatePageComment,
 } from "@/lib/wiki/page-comments";
 import { archivePage, createPage, duplicatePage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
-import { getPage, issueBacklinks, listMyDrafts, recentPages, starredSpaceIds } from "@/lib/wiki/read-model";
+import { getPage, listMyDrafts, recentPages, starredSpaceIds, ticketBacklinks } from "@/lib/wiki/read-model";
 import { createTemplateSchema, publishSchema, saveDraftSchema } from "@/lib/wiki/schemas";
 import { archiveSpace, createSpace, getSpace, listSpaces, removeSpaceMember, setSpaceMember, updateSpace } from "@/lib/wiki/spaces";
 import { createTemplate, createTemplateFromPage, deleteTemplate, listTemplates, updateTemplate } from "@/lib/wiki/templates";
 import { getVersion, listVersions, restoreVersion } from "@/lib/wiki/versions";
-import { createIssue } from "../factories/issues";
 import { resetTestDb, testDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
@@ -759,10 +759,10 @@ describe("templates", () => {
   });
 });
 
-describe("issue refs and backlinks", () => {
+describe("ticket refs and backlinks", () => {
   async function pageWithRefs(ownerCtx: Ctx, workspaceId: string, spaceKey: string) {
     const project = await createProject({ workspaceId, key: "ENG" });
-    const issue = await createIssue({ projectId: project.id, number: 42, reporterId: ownerCtx.userId, title: "Fix login" });
+    const ticket = await createTicket({ projectId: project.id, number: 42, reporterId: ownerCtx.userId, title: "Fix login" });
     const page = await createPage(ownerCtx, workspaceId, spaceKey, { title: "Status" });
     await publish(ownerCtx, workspaceId, spaceKey, page.id, {
       title: "Status",
@@ -774,25 +774,25 @@ describe("issue refs and backlinks", () => {
           {
             type: "paragraph",
             content: [
-              { type: "issue", attrs: { projectKey: "eng", number: 42 } },
-              { type: "text", text: "ENG-42", marks: [{ type: "link", attrs: { href: "/issues/ENG-42" } }] },
-              { type: "issue", attrs: { projectKey: "OPS", number: 9 } },
+              { type: "ticket", attrs: { projectKey: "eng", number: 42 } },
+              { type: "text", text: "ENG-42", marks: [{ type: "link", attrs: { href: "/tickets/ENG-42" } }] },
+              { type: "ticket", attrs: { projectKey: "OPS", number: 9 } },
             ],
           },
         ],
       },
     });
-    return { issue, page };
+    return { ticket, page };
   }
 
-  it("recognises an issue link stored as a TipTap mark", () => {
-    const refs = issueRefsFromJson({
+  it("recognises an ticket link stored as a TipTap mark", () => {
+    const refs = ticketRefsFromJson({
       type: "doc",
       content: [
         {
           type: "paragraph",
           content: [
-            { type: "text", text: "ENG-42", marks: [{ type: "link", attrs: { href: "/issues/ENG-42" } }] },
+            { type: "text", text: "ENG-42", marks: [{ type: "link", attrs: { href: "/tickets/ENG-42" } }] },
             { type: "text", text: " and a normal ", marks: [{ type: "bold" }] },
             { type: "text", text: "link", marks: [{ type: "link", attrs: { href: "https://example.test" } }] },
           ],
@@ -808,7 +808,7 @@ describe("issue refs and backlinks", () => {
         throw new Error("Cannot access href on the server");
       },
     };
-    const refs = issueRefsFromJson({
+    const refs = ticketRefsFromJson({
       type: "doc",
       content: [
         {
@@ -826,11 +826,11 @@ describe("issue refs and backlinks", () => {
   it("publish records refs from chips and links, dedupes them, and drops unresolved keys", async () => {
     const { owner, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const { issue, page } = await pageWithRefs(ownerCtx, workspace.id, space.key);
+    const { ticket, page } = await pageWithRefs(ownerCtx, workspace.id, space.key);
 
-    const refs = await testDb.select({ issueId: pageIssueRefs.issueId }).from(pageIssueRefs).where(eq(pageIssueRefs.pageId, page.id));
-    // Chip and link point at the same issue; OPS-9 does not exist in this workspace.
-    expect(refs).toEqual([{ issueId: issue.id }]);
+    const refs = await testDb.select({ ticketId: pageTicketRefs.ticketId }).from(pageTicketRefs).where(eq(pageTicketRefs.pageId, page.id));
+    // Chip and link point at the same ticket; OPS-9 does not exist in this workspace.
+    expect(refs).toEqual([{ ticketId: ticket.id }]);
   });
 
   it("re-publishing without refs clears them", async () => {
@@ -847,35 +847,35 @@ describe("issue refs and backlinks", () => {
       contentJson: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "plain" }] }] },
     });
 
-    const refs = await testDb.select({ issueId: pageIssueRefs.issueId }).from(pageIssueRefs).where(eq(pageIssueRefs.pageId, page.id));
+    const refs = await testDb.select({ ticketId: pageTicketRefs.ticketId }).from(pageTicketRefs).where(eq(pageTicketRefs.pageId, page.id));
     expect(refs).toHaveLength(0);
   });
 
   it("backlinks are workspace-scoped, follow page access, and skip archived pages", async () => {
     const { owner, viewer, outsider, workspace, otherWorkspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const { issue, page } = await pageWithRefs(ownerCtx, workspace.id, space.key);
+    const { ticket, page } = await pageWithRefs(ownerCtx, workspace.id, space.key);
 
-    expect(await issueBacklinks(ownerCtx, workspace.id, issue.id)).toEqual([{ pageId: page.id, spaceKey: "ENG", title: "Status" }]);
+    expect(await ticketBacklinks(ownerCtx, workspace.id, ticket.id)).toEqual([{ pageId: page.id, spaceKey: "ENG", title: "Status" }]);
     // A plain member with view access can still see the backlink.
     await setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
-    expect(await issueBacklinks(ctx(viewer, "member"), workspace.id, issue.id)).toHaveLength(1);
+    expect(await ticketBacklinks(ctx(viewer, "member"), workspace.id, ticket.id)).toHaveLength(1);
 
-    // Outside the workspace the issue is not found (existence not revealed).
-    await expect(issueBacklinks(ctx(outsider, "owner", otherWorkspace.id), workspace.id, issue.id)).rejects.toThrow(NotFoundError);
-    await expect(issueBacklinks(ownerCtx, workspace.id, randomUUID())).rejects.toThrow(NotFoundError);
+    // Outside the workspace the ticket is not found (existence not revealed).
+    await expect(ticketBacklinks(ctx(outsider, "owner", otherWorkspace.id), workspace.id, ticket.id)).rejects.toThrow(NotFoundError);
+    await expect(ticketBacklinks(ownerCtx, workspace.id, randomUUID())).rejects.toThrow(NotFoundError);
 
     // Archived pages do not backlink.
     await archivePage(ownerCtx, workspace.id, space.key, page.id);
-    expect(await issueBacklinks(ownerCtx, workspace.id, issue.id)).toHaveLength(0);
+    expect(await ticketBacklinks(ownerCtx, workspace.id, ticket.id)).toHaveLength(0);
     await restorePage(ownerCtx, workspace.id, space.key, page.id);
-    expect(await issueBacklinks(ownerCtx, workspace.id, issue.id)).toHaveLength(1);
+    expect(await ticketBacklinks(ownerCtx, workspace.id, ticket.id)).toHaveLength(1);
 
     // Without space access the page is hidden even from a workspace member.
     await updateSpace(ownerCtx, workspace.id, space.key, { defaultAccess: "none" });
     await removeSpaceMember(ownerCtx, workspace.id, space.key, viewer.id);
-    expect(await issueBacklinks(ctx(viewer, "member"), workspace.id, issue.id)).toHaveLength(0);
-    expect(await issueBacklinks(ownerCtx, workspace.id, issue.id)).toHaveLength(1);
+    expect(await ticketBacklinks(ctx(viewer, "member"), workspace.id, ticket.id)).toHaveLength(0);
+    expect(await ticketBacklinks(ownerCtx, workspace.id, ticket.id)).toHaveLength(1);
   });
 });
 
@@ -934,26 +934,26 @@ describe("page view reads", () => {
     await expect(getPage(outsiderCtx, workspace.id, space.key, child.id)).rejects.toThrow(NotFoundError);
   });
 
-  it("getPage surfaces referenced issues with live status", async () => {
+  it("getPage surfaces referenced tickets with live status", async () => {
     const { owner, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
     const project = await createProject({ workspaceId: workspace.id, key: "ENG", name: "Engineering" });
-    const issue = await createIssue({ projectId: project.id, reporterId: owner.id, title: "Ship the wiki" });
+    const ticket = await createTicket({ projectId: project.id, reporterId: owner.id, title: "Ship the wiki" });
     const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Ref page" });
     await publish(ownerCtx, workspace.id, space.key, page.id, {
       title: "Ref page",
       contentJson: {
         type: "doc",
-        content: [{ type: "paragraph", content: [{ type: "issue", attrs: { projectKey: "ENG", number: issue.number } }] }],
+        content: [{ type: "paragraph", content: [{ type: "ticket", attrs: { projectKey: "ENG", number: ticket.number } }] }],
       },
       message: null,
       baseVersionId: null,
     });
 
     const view = await getPage(ownerCtx, workspace.id, space.key, page.id);
-    expect(view.issueRefs).toEqual([{ projectKey: "ENG", number: issue.number }]);
-    expect(view.issues).toHaveLength(1);
-    expect(view.issues[0]).toMatchObject({ key: `ENG-${issue.number}`, status: "todo" });
+    expect(view.ticketRefs).toEqual([{ projectKey: "ENG", number: ticket.number }]);
+    expect(view.tickets).toHaveLength(1);
+    expect(view.tickets[0]).toMatchObject({ key: `ENG-${ticket.number}`, status: "todo" });
 
     const [doneStatus] = await db
       .select({ id: statuses.id })
@@ -961,10 +961,10 @@ describe("page view reads", () => {
       .where(and(eq(statuses.workspaceId, workspace.id), eq(statuses.key, "done")))
       .limit(1);
     await db
-      .update(issues)
+      .update(tickets)
       .set({ statusId: doneStatus?.id ?? "" })
-      .where(eq(issues.id, issue.id));
-    expect((await getPage(ownerCtx, workspace.id, space.key, page.id)).issues[0]?.status).toBe("done");
+      .where(eq(tickets.id, ticket.id));
+    expect((await getPage(ownerCtx, workspace.id, space.key, page.id)).tickets[0]?.status).toBe("done");
   });
 
   it("recentPages orders by update time, skips archived, and respects space access", async () => {

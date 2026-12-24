@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { htmlToTiptap } from "@/lib/import/convert/html-to-tiptap";
 import { storageToHtml } from "@/lib/import/convert/storage";
-import { descriptionJsonSchema } from "@/lib/issues/description";
+import { descriptionJsonSchema } from "@/lib/tickets/description";
 
 const DIR = path.resolve("tests/import/fixtures/demo/small");
 

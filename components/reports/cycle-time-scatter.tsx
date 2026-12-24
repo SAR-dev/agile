@@ -30,7 +30,7 @@ const TOOLTIP_STYLE = {
   fontSize: 12,
 } as const;
 
-/** Lead time (x) vs cycle time (y) per completed issue, with median and 85th-percentile cycle lines. */
+/** Lead time (x) vs cycle time (y) per completed ticket, with median and 85th-percentile cycle lines. */
 function CycleTimeScatter({ stats = SAMPLE }: { stats?: CycleLeadStats }) {
   const t = useTranslations("reports");
   if (stats.points.length === 0) return <EmptyState title={t("cycleEmpty")} />;

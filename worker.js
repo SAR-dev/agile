@@ -421,11 +421,11 @@ function chatTextField(data, key) {
 
 function chatSummary(event, data) {
   if (event === "automation.message") {
-    return ["[Agile]", chatTextField(data, "issueKey"), chatTextField(data, "message")].filter(Boolean).join(" · ").slice(0, 1900);
+    return ["[Agile]", chatTextField(data, "ticketKey"), chatTextField(data, "message")].filter(Boolean).join(" · ").slice(0, 1900);
   }
   const parts = [`[Agile] ${event}`];
   for (const part of [
-    chatTextField(data, "key") ?? chatTextField(data, "issueKey"),
+    chatTextField(data, "key") ?? chatTextField(data, "ticketKey"),
     chatTextField(data, "title") ?? chatTextField(data, "name"),
     chatTextField(data, "statusName") ?? chatTextField(data, "status"),
   ]) {
@@ -558,7 +558,7 @@ async function handleAutomationDue(jobs) {
   await postJobRoute("/api/jobs/automation-due", "automation.due_scan", "due-date automation scan done", jobs);
 }
 
-/** Recurring-issue schedules run in the app (lib/automations/schedule.ts) via its internal route. */
+/** Recurring-ticket schedules run in the app (lib/automations/schedule.ts) via its internal route. */
 async function handleAutomationSchedule(jobs) {
   await postJobRoute("/api/jobs/automation-schedule", "automation.schedule", "schedule automation scan done", jobs);
 }

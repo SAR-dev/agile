@@ -1,8 +1,8 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
-import { issues as issuesTable, issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
+import { tickets as ticketsTable, ticketWatchers } from "@/db/schema/tickets";
 import { pagePermissions, pages as pagesTable, spaceMembers, spaces } from "@/db/schema/wiki";
 import { notificationEmail } from "@/emails";
 import { resolveLocale } from "@/i18n/resolve";
@@ -23,7 +23,7 @@ export type NotifyInput = {
   workspaceId: string;
   actorId: string;
   type: NotificationView["type"];
-  issueId?: string;
+  ticketId?: string;
   commentId?: string;
   pageId?: string;
   pageCommentId?: string;
@@ -41,11 +41,11 @@ type PendingRow = { id: string; userId: string; workspaceId: string; type: Notif
 /** `notificationId` is set for a single notification; digest jobs batch many rows and omit it. */
 export type EmailJobData = { to: string; subject: string; text: string; html: string; notificationId?: string };
 
-/** Users watching at least this many issues get watcher activity batched into the grouped digest instead of per-comment emails (F8). */
+/** Users watching at least this many tickets get watcher activity batched into the grouped digest instead of per-comment emails (F8). */
 export const HEAVY_WATCHER_THRESHOLD = 10;
 
 export async function isHeavyWatcher(userId: string): Promise<boolean> {
-  const [row] = await db.select({ value: count() }).from(issueWatchers).where(eq(issueWatchers.userId, userId));
+  const [row] = await db.select({ value: count() }).from(ticketWatchers).where(eq(ticketWatchers.userId, userId));
   return Number(row?.value ?? 0) >= HEAVY_WATCHER_THRESHOLD;
 }
 
@@ -87,31 +87,31 @@ export async function enqueueEmail(data: EmailJobData): Promise<boolean> {
  * workspace, unlisted from a restricted project, or stripped of page
  * access after the notification was queued must not receive its title or
  * excerpt. Returns the subset of rows the user can still open. Results
- * are cached per (issue/page) within one sweep run.
+ * are cached per (ticket/page) within one sweep run.
  */
 export async function filterViewableByUser(
   userId: string,
-  rows: readonly { id: string; workspaceId: string; issueId: string | null; pageId: string | null }[],
+  rows: readonly { id: string; workspaceId: string; ticketId: string | null; pageId: string | null }[],
 ): Promise<Set<string>> {
   const ctx: Ctx = await loadCtxForUser(userId);
   if (ctx.memberships.size === 0) return new Set();
   const viewable = new Set<string>();
-  const issueCache = new Map<string, boolean>();
+  const ticketCache = new Map<string, boolean>();
   const pageCache = new Map<string, boolean>();
   for (const row of rows) {
-    if (row.issueId) {
-      if (!issueCache.has(row.issueId)) {
-        const [issue] = await db
-          .select({ projectId: issuesTable.projectId })
-          .from(issuesTable)
-          .where(eq(issuesTable.id, row.issueId))
+    if (row.ticketId) {
+      if (!ticketCache.has(row.ticketId)) {
+        const [ticket] = await db
+          .select({ projectId: ticketsTable.projectId })
+          .from(ticketsTable)
+          .where(eq(ticketsTable.id, row.ticketId))
           .limit(1);
-        issueCache.set(
-          row.issueId,
-          issue ? effectiveProjectRole(ctx, { workspaceId: row.workspaceId, projectId: issue.projectId }) !== null : false,
+        ticketCache.set(
+          row.ticketId,
+          ticket ? effectiveProjectRole(ctx, { workspaceId: row.workspaceId, projectId: ticket.projectId }) !== null : false,
         );
       }
-      if (issueCache.get(row.issueId)) viewable.add(row.id);
+      if (ticketCache.get(row.ticketId)) viewable.add(row.id);
     } else if (row.pageId) {
       if (!pageCache.has(row.pageId)) {
         const [found] = await db
@@ -221,7 +221,7 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
         workspaceId: input.workspaceId,
         actorId: input.actorId,
         type: input.type,
-        issueId: input.issueId ?? null,
+        ticketId: input.ticketId ?? null,
         commentId: input.commentId ?? null,
         pageId: input.pageId ?? null,
         pageCommentId: input.pageCommentId ?? null,
@@ -240,7 +240,7 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
     });
   }
   // Immediate email is skipped for daily-digest users, and for heavy watchers
-  // on watched-issue comments: those batch into the grouped digest (F8).
+  // on watched-ticket comments: those batch into the grouped digest (F8).
   const batched =
     (settings?.digest ?? "off") === "daily" || (input.type === "commented" && emailEnabled && (await isHeavyWatcher(input.userId)));
   if (!created || !emailEnabled || batched) return;

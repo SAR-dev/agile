@@ -3,8 +3,8 @@
  * toolbars, menus and extensions read them through `featureEnabled` instead of
  * inferring availability from whichever callback happens to be wired.
  *
- * Two presets exist: `full` (wiki pages and templates, issue descriptions, the
- * create-issue dialog) and `comment` (the deliberately light comment editor).
+ * Two presets exist: `full` (wiki pages and templates, ticket descriptions, the
+ * create-ticket dialog) and `comment` (the deliberately light comment editor).
  * A preset decides which content features a surface has at all; the
  * capabilities decide which of those the host can actually support.
  */
@@ -12,7 +12,7 @@
 export type EditorPreset = "full" | "comment";
 
 /** Host-provided actions. A missing capability hides the control, it never blocks the schema. */
-export type EditorCapability = "upload" | "searchIssues" | "searchMembers" | "searchPages" | "fetchLinkEmbed" | "ai";
+export type EditorCapability = "upload" | "searchTickets" | "searchMembers" | "searchPages" | "fetchLinkEmbed" | "ai";
 
 export type EditorCapabilities = { preset: EditorPreset } & Record<EditorCapability, boolean>;
 
@@ -41,7 +41,7 @@ export type EditorFeature =
   | "audio"
   | "diagram"
   | "sketch"
-  | "issueChip"
+  | "ticketChip"
   | "pageLink"
   | "macros"
   | "mention"
@@ -77,7 +77,7 @@ const FEATURES_BY_PRESET: Record<EditorPreset, readonly EditorFeature[]> = {
     "audio",
     "diagram",
     "sketch",
-    "issueChip",
+    "ticketChip",
     "pageLink",
     "macros",
     "mention",
@@ -99,7 +99,7 @@ const FEATURES_BY_PRESET: Record<EditorPreset, readonly EditorFeature[]> = {
     "codeBlock",
     "link",
     "image",
-    "issueChip",
+    "ticketChip",
     "mention",
     "emoji",
     "bubbleMenu",
@@ -113,7 +113,7 @@ const FEATURE_CAPABILITY: Partial<Record<EditorFeature, EditorCapability>> = {
   audio: "upload",
   diagram: "upload",
   sketch: "upload",
-  issueChip: "searchIssues",
+  ticketChip: "searchTickets",
   pageLink: "searchPages",
   mention: "searchMembers",
   linkEmbed: "fetchLinkEmbed",
@@ -123,13 +123,13 @@ const FEATURE_CAPABILITY: Partial<Record<EditorFeature, EditorCapability>> = {
 /**
  * Fills in the capabilities a host did not state. Everything defaults to off:
  * an editor can only offer what it was explicitly given, so a new surface
- * cannot inherit upload or issue search by accident.
+ * cannot inherit upload or ticket search by accident.
  */
 export function resolveCapabilities(input: Partial<EditorCapabilities> & { preset?: EditorPreset } = {}): EditorCapabilities {
   return {
     preset: input.preset ?? "full",
     upload: input.upload ?? false,
-    searchIssues: input.searchIssues ?? false,
+    searchTickets: input.searchTickets ?? false,
     searchMembers: input.searchMembers ?? false,
     searchPages: input.searchPages ?? false,
     fetchLinkEmbed: input.fetchLinkEmbed ?? false,

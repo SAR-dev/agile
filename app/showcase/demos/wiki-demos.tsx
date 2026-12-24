@@ -35,7 +35,7 @@ const MEMBERS: SpaceMember[] = [
   { id: "u3", name: "Kenji Tanaka", email: "kenji@example.com", role: "view" },
 ];
 
-const EDITOR_TOOLS_CONTENT = `<p style="text-align: center"><mark>Centered and highlighted</mark></p><table><tbody><tr><th><p>Name</p></th><th><p>Value</p></th></tr><tr><td><p>Alpha</p></td><td><p>1</p></td></tr><tr><td><p>Beta</p></td><td><p>2</p></td></tr></tbody></table><p>Type <code>/</code> for commands, <code>@</code> to mention, <code>#</code> to link an issue, <code>:</code> for an emoji.</p>`;
+const EDITOR_TOOLS_CONTENT = `<p style="text-align: center"><mark>Centered and highlighted</mark></p><table><tbody><tr><th><p>Name</p></th><th><p>Value</p></th></tr><tr><td><p>Alpha</p></td><td><p>1</p></td></tr><tr><td><p>Beta</p></td><td><p>2</p></td></tr></tbody></table><p>Type <code>/</code> for commands, <code>@</code> to mention, <code>#</code> to link an ticket, <code>:</code> for an emoji.</p>`;
 
 const DEMO_MEMBERS = [
   { userId: "11111111-1111-4111-8111-111111111111", name: "Ana Novak" },
@@ -43,7 +43,7 @@ const DEMO_MEMBERS = [
   { userId: "33333333-3333-4333-8333-333333333333", name: "Rafi Sayed" },
 ];
 
-const DEMO_ISSUES = [
+const DEMO_TICKETS = [
   { projectKey: "DEMO", number: 1, title: "Login page returns 500", status: "todo" },
   { projectKey: "DEMO", number: 2, title: "Board columns overflow on mobile", status: "in_progress" },
   { projectKey: "DEMO", number: 3, title: "Export sprint report as CSV", status: "done" },
@@ -144,7 +144,7 @@ export function SpaceAccessDemo() {
   );
 }
 
-/** The wiki editor with its tools and the issue/member pickers wired to demo data. */
+/** The wiki editor with its tools and the ticket/member pickers wired to demo data. */
 export function EditorToolsDemo() {
   const t = useTranslations("showcase.wikiExtra");
   return (
@@ -153,9 +153,11 @@ export function EditorToolsDemo() {
       <PageEditor
         content={EDITOR_TOOLS_CONTENT}
         onChange={() => undefined}
-        onPickIssue={async () => DEMO_ISSUES[0] ?? null}
-        onSearchIssues={async (query) =>
-          DEMO_ISSUES.filter((issue) => `${issue.projectKey}-${issue.number} ${issue.title}`.toLowerCase().includes(query.toLowerCase()))
+        onPickTicket={async () => DEMO_TICKETS[0] ?? null}
+        onSearchTickets={async (query) =>
+          DEMO_TICKETS.filter((ticket) =>
+            `${ticket.projectKey}-${ticket.number} ${ticket.title}`.toLowerCase().includes(query.toLowerCase()),
+          )
         }
         onSearchMembers={async (query) => DEMO_MEMBERS.filter((member) => member.name.toLowerCase().includes(query.toLowerCase()))}
       />

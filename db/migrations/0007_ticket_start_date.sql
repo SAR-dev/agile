@@ -1,0 +1,3 @@
+ALTER TABLE "tickets" ADD COLUMN "start_date" date;--> statement-breakpoint
+CREATE INDEX "tickets_start_idx" ON "tickets" USING btree ("start_date") WHERE "tickets"."deleted_at" is null and "tickets"."start_date" is not null;--> statement-breakpoint
+ALTER TABLE "tickets" ADD CONSTRAINT "tickets_start_on_or_before_due" CHECK ("tickets"."start_date" is null or "tickets"."due_date" is null or "tickets"."start_date" <= "tickets"."due_date");

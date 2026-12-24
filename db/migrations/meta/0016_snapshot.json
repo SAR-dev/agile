@@ -517,8 +517,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -538,11 +538,11 @@
         }
       },
       "indexes": {
-        "automation_rule_fires_issue_idx": {
-          "name": "automation_rule_fires_issue_idx",
+        "automation_rule_fires_ticket_idx": {
+          "name": "automation_rule_fires_ticket_idx",
           "columns": [
             {
-              "expression": "issue_id",
+              "expression": "ticket_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -568,12 +568,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "automation_rule_fires_issue_id_issues_id_fk": {
-          "name": "automation_rule_fires_issue_id_issues_id_fk",
+        "automation_rule_fires_ticket_id_tickets_id_fk": {
+          "name": "automation_rule_fires_ticket_id_tickets_id_fk",
           "tableFrom": "automation_rule_fires",
-          "tableTo": "issues",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -584,12 +584,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "automation_rule_fires_rule_issue_due_uq": {
-          "name": "automation_rule_fires_rule_issue_due_uq",
+        "automation_rule_fires_rule_ticket_due_uq": {
+          "name": "automation_rule_fires_rule_ticket_due_uq",
           "nullsNotDistinct": false,
           "columns": [
             "rule_id",
-            "issue_id",
+            "ticket_id",
             "due_date"
           ]
         }
@@ -754,7 +754,7 @@
       "checkConstraints": {
         "automation_rules_trigger_check": {
           "name": "automation_rules_trigger_check",
-          "value": "\"automation_rules\".\"trigger\" IN ('issue.created', 'issue.status_changed', 'issue.assigned', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')"
+          "value": "\"automation_rules\".\"trigger\" IN ('ticket.created', 'ticket.status_changed', 'ticket.assigned', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')"
         },
         "automation_rules_conditions_array": {
           "name": "automation_rules_conditions_array",
@@ -802,14 +802,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
-        "issue_key": {
-          "name": "issue_key",
+        "ticket_key": {
+          "name": "ticket_key",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -906,12 +906,12 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "automation_runs_issue_id_issues_id_fk": {
-          "name": "automation_runs_issue_id_issues_id_fk",
+        "automation_runs_ticket_id_tickets_id_fk": {
+          "name": "automation_runs_ticket_id_tickets_id_fk",
           "tableFrom": "automation_runs",
-          "tableTo": "issues",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -926,7 +926,7 @@
       "checkConstraints": {
         "automation_runs_trigger_check": {
           "name": "automation_runs_trigger_check",
-          "value": "\"automation_runs\".\"trigger\" IN ('issue.created', 'issue.status_changed', 'issue.assigned', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')"
+          "value": "\"automation_runs\".\"trigger\" IN ('ticket.created', 'ticket.status_changed', 'ticket.assigned', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')"
         },
         "automation_runs_status_check": {
           "name": "automation_runs_status_check",
@@ -1070,8 +1070,8 @@
       },
       "isRLSEnabled": false
     },
-    "public.issue_dev_links": {
-      "name": "issue_dev_links",
+    "public.ticket_dev_links": {
+      "name": "ticket_dev_links",
       "schema": "",
       "columns": {
         "id": {
@@ -1087,8 +1087,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -1165,11 +1165,11 @@
         }
       },
       "indexes": {
-        "issue_dev_links_issue_seen_idx": {
-          "name": "issue_dev_links_issue_seen_idx",
+        "ticket_dev_links_ticket_seen_idx": {
+          "name": "ticket_dev_links_ticket_seen_idx",
           "columns": [
             {
-              "expression": "issue_id",
+              "expression": "ticket_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1186,8 +1186,8 @@
           "method": "btree",
           "with": {}
         },
-        "issue_dev_links_workspace_idx": {
-          "name": "issue_dev_links_workspace_idx",
+        "ticket_dev_links_workspace_idx": {
+          "name": "ticket_dev_links_workspace_idx",
           "columns": [
             {
               "expression": "workspace_id",
@@ -1203,9 +1203,9 @@
         }
       },
       "foreignKeys": {
-        "issue_dev_links_workspace_id_workspaces_id_fk": {
-          "name": "issue_dev_links_workspace_id_workspaces_id_fk",
-          "tableFrom": "issue_dev_links",
+        "ticket_dev_links_workspace_id_workspaces_id_fk": {
+          "name": "ticket_dev_links_workspace_id_workspaces_id_fk",
+          "tableFrom": "ticket_dev_links",
           "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
@@ -1216,12 +1216,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "issue_dev_links_issue_id_issues_id_fk": {
-          "name": "issue_dev_links_issue_id_issues_id_fk",
-          "tableFrom": "issue_dev_links",
-          "tableTo": "issues",
+        "ticket_dev_links_ticket_id_tickets_id_fk": {
+          "name": "ticket_dev_links_ticket_id_tickets_id_fk",
+          "tableFrom": "ticket_dev_links",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -1229,9 +1229,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "issue_dev_links_created_by_users_id_fk": {
-          "name": "issue_dev_links_created_by_users_id_fk",
-          "tableFrom": "issue_dev_links",
+        "ticket_dev_links_created_by_users_id_fk": {
+          "name": "ticket_dev_links_created_by_users_id_fk",
+          "tableFrom": "ticket_dev_links",
           "tableTo": "users",
           "columnsFrom": [
             "created_by"
@@ -1245,29 +1245,29 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "issue_dev_links_provider_external_issue_uq": {
-          "name": "issue_dev_links_provider_external_issue_uq",
+        "ticket_dev_links_provider_external_ticket_uq": {
+          "name": "ticket_dev_links_provider_external_ticket_uq",
           "nullsNotDistinct": false,
           "columns": [
             "provider",
             "external_id",
-            "issue_id"
+            "ticket_id"
           ]
         }
       },
       "policies": {},
       "checkConstraints": {
-        "issue_dev_links_provider_check": {
-          "name": "issue_dev_links_provider_check",
-          "value": "\"issue_dev_links\".\"provider\" IN ('github', 'gitlab', 'gitea', 'forgejo', 'generic')"
+        "ticket_dev_links_provider_check": {
+          "name": "ticket_dev_links_provider_check",
+          "value": "\"ticket_dev_links\".\"provider\" IN ('github', 'gitlab', 'gitea', 'forgejo', 'generic')"
         },
-        "issue_dev_links_kind_check": {
-          "name": "issue_dev_links_kind_check",
-          "value": "\"issue_dev_links\".\"kind\" IN ('branch', 'pr', 'mr', 'commit', 'deployment')"
+        "ticket_dev_links_kind_check": {
+          "name": "ticket_dev_links_kind_check",
+          "value": "\"ticket_dev_links\".\"kind\" IN ('branch', 'pr', 'mr', 'commit', 'deployment')"
         },
-        "issue_dev_links_state_check": {
-          "name": "issue_dev_links_state_check",
-          "value": "\"issue_dev_links\".\"state\" IN ('open', 'draft', 'merged', 'closed', 'active', 'failed', 'success', 'unknown')"
+        "ticket_dev_links_state_check": {
+          "name": "ticket_dev_links_state_check",
+          "value": "\"ticket_dev_links\".\"state\" IN ('open', 'draft', 'merged', 'closed', 'active', 'failed', 'success', 'unknown')"
         }
       },
       "isRLSEnabled": false
@@ -1637,8 +1637,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -1726,11 +1726,11 @@
         }
       },
       "indexes": {
-        "attachments_issue_idx": {
-          "name": "attachments_issue_idx",
+        "attachments_ticket_idx": {
+          "name": "attachments_ticket_idx",
           "columns": [
             {
-              "expression": "issue_id",
+              "expression": "ticket_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1866,12 +1866,12 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "attachments_issue_id_issues_id_fk": {
-          "name": "attachments_issue_id_issues_id_fk",
+        "attachments_ticket_id_tickets_id_fk": {
+          "name": "attachments_ticket_id_tickets_id_fk",
           "tableFrom": "attachments",
-          "tableTo": "issues",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -1941,7 +1941,7 @@
         },
         "attachments_upload_context_valid": {
           "name": "attachments_upload_context_valid",
-          "value": "\"attachments\".\"upload_context\" is null or \"attachments\".\"upload_context\" in ('issue', 'comment', 'wiki', 'project_icon')"
+          "value": "\"attachments\".\"upload_context\" is null or \"attachments\".\"upload_context\" in ('ticket', 'comment', 'wiki', 'project_icon')"
         }
       },
       "isRLSEnabled": false
@@ -2031,8 +2031,8 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -2086,7 +2086,7 @@
           "name": "comments_root_page_idx",
           "columns": [
             {
-              "expression": "issue_id",
+              "expression": "ticket_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2139,12 +2139,12 @@
         }
       },
       "foreignKeys": {
-        "comments_issue_id_issues_id_fk": {
-          "name": "comments_issue_id_issues_id_fk",
+        "comments_ticket_id_tickets_id_fk": {
+          "name": "comments_ticket_id_tickets_id_fk",
           "tableFrom": "comments",
-          "tableTo": "issues",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -3058,8 +3058,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.issue_checklist_items": {
-      "name": "issue_checklist_items",
+    "public.ticket_checklist_items": {
+      "name": "ticket_checklist_items",
       "schema": "",
       "columns": {
         "id": {
@@ -3069,8 +3069,8 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -3110,11 +3110,11 @@
         }
       },
       "indexes": {
-        "issue_checklist_items_issue_rank_idx": {
-          "name": "issue_checklist_items_issue_rank_idx",
+        "ticket_checklist_items_ticket_rank_idx": {
+          "name": "ticket_checklist_items_ticket_rank_idx",
           "columns": [
             {
-              "expression": "issue_id",
+              "expression": "ticket_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3133,12 +3133,12 @@
         }
       },
       "foreignKeys": {
-        "issue_checklist_items_issue_id_issues_id_fk": {
-          "name": "issue_checklist_items_issue_id_issues_id_fk",
-          "tableFrom": "issue_checklist_items",
-          "tableTo": "issues",
+        "ticket_checklist_items_ticket_id_tickets_id_fk": {
+          "name": "ticket_checklist_items_ticket_id_tickets_id_fk",
+          "tableFrom": "ticket_checklist_items",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -3153,8 +3153,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.issue_events": {
-      "name": "issue_events",
+    "public.ticket_events": {
+      "name": "ticket_events",
       "schema": "",
       "columns": {
         "id": {
@@ -3164,7 +3164,7 @@
           "notNull": true,
           "identity": {
             "type": "always",
-            "name": "issue_events_id_seq",
+            "name": "ticket_events_id_seq",
             "schema": "public",
             "increment": "1",
             "startWith": "1",
@@ -3174,8 +3174,8 @@
             "cycle": false
           }
         },
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -3188,7 +3188,7 @@
         },
         "type": {
           "name": "type",
-          "type": "issue_event_type",
+          "type": "ticket_event_type",
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
@@ -3208,11 +3208,11 @@
         }
       },
       "indexes": {
-        "issue_events_issue_id_idx": {
-          "name": "issue_events_issue_id_idx",
+        "ticket_events_ticket_id_idx": {
+          "name": "ticket_events_ticket_id_idx",
           "columns": [
             {
-              "expression": "issue_id",
+              "expression": "ticket_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3229,8 +3229,8 @@
           "method": "btree",
           "with": {}
         },
-        "issue_events_type_issue_created_idx": {
-          "name": "issue_events_type_issue_created_idx",
+        "ticket_events_type_ticket_created_idx": {
+          "name": "ticket_events_type_ticket_created_idx",
           "columns": [
             {
               "expression": "type",
@@ -3239,7 +3239,7 @@
               "nulls": "last"
             },
             {
-              "expression": "issue_id",
+              "expression": "ticket_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3258,12 +3258,12 @@
         }
       },
       "foreignKeys": {
-        "issue_events_issue_id_issues_id_fk": {
-          "name": "issue_events_issue_id_issues_id_fk",
-          "tableFrom": "issue_events",
-          "tableTo": "issues",
+        "ticket_events_ticket_id_tickets_id_fk": {
+          "name": "ticket_events_ticket_id_tickets_id_fk",
+          "tableFrom": "ticket_events",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -3271,9 +3271,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "issue_events_actor_id_users_id_fk": {
-          "name": "issue_events_actor_id_users_id_fk",
-          "tableFrom": "issue_events",
+        "ticket_events_actor_id_users_id_fk": {
+          "name": "ticket_events_actor_id_users_id_fk",
+          "tableFrom": "ticket_events",
           "tableTo": "users",
           "columnsFrom": [
             "actor_id"
@@ -3291,12 +3291,12 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.issue_field_values": {
-      "name": "issue_field_values",
+    "public.ticket_field_values": {
+      "name": "ticket_field_values",
       "schema": "",
       "columns": {
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -3322,8 +3322,8 @@
         }
       },
       "indexes": {
-        "issue_field_values_field_idx": {
-          "name": "issue_field_values_field_idx",
+        "ticket_field_values_field_idx": {
+          "name": "ticket_field_values_field_idx",
           "columns": [
             {
               "expression": "field_id",
@@ -3339,12 +3339,12 @@
         }
       },
       "foreignKeys": {
-        "issue_field_values_issue_id_issues_id_fk": {
-          "name": "issue_field_values_issue_id_issues_id_fk",
-          "tableFrom": "issue_field_values",
-          "tableTo": "issues",
+        "ticket_field_values_ticket_id_tickets_id_fk": {
+          "name": "ticket_field_values_ticket_id_tickets_id_fk",
+          "tableFrom": "ticket_field_values",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -3352,9 +3352,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "issue_field_values_field_id_project_fields_id_fk": {
-          "name": "issue_field_values_field_id_project_fields_id_fk",
-          "tableFrom": "issue_field_values",
+        "ticket_field_values_field_id_project_fields_id_fk": {
+          "name": "ticket_field_values_field_id_project_fields_id_fk",
+          "tableFrom": "ticket_field_values",
           "tableTo": "project_fields",
           "columnsFrom": [
             "field_id"
@@ -3367,10 +3367,10 @@
         }
       },
       "compositePrimaryKeys": {
-        "issue_field_values_issue_id_field_id_pk": {
-          "name": "issue_field_values_issue_id_field_id_pk",
+        "ticket_field_values_ticket_id_field_id_pk": {
+          "name": "ticket_field_values_ticket_id_field_id_pk",
           "columns": [
-            "issue_id",
+            "ticket_id",
             "field_id"
           ]
         }
@@ -3380,12 +3380,12 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.issue_labels": {
-      "name": "issue_labels",
+    "public.ticket_labels": {
+      "name": "ticket_labels",
       "schema": "",
       "columns": {
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -3405,8 +3405,8 @@
         }
       },
       "indexes": {
-        "issue_labels_label_idx": {
-          "name": "issue_labels_label_idx",
+        "ticket_labels_label_idx": {
+          "name": "ticket_labels_label_idx",
           "columns": [
             {
               "expression": "label_id",
@@ -3422,12 +3422,12 @@
         }
       },
       "foreignKeys": {
-        "issue_labels_issue_id_issues_id_fk": {
-          "name": "issue_labels_issue_id_issues_id_fk",
-          "tableFrom": "issue_labels",
-          "tableTo": "issues",
+        "ticket_labels_ticket_id_tickets_id_fk": {
+          "name": "ticket_labels_ticket_id_tickets_id_fk",
+          "tableFrom": "ticket_labels",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -3435,9 +3435,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "issue_labels_label_id_labels_id_fk": {
-          "name": "issue_labels_label_id_labels_id_fk",
-          "tableFrom": "issue_labels",
+        "ticket_labels_label_id_labels_id_fk": {
+          "name": "ticket_labels_label_id_labels_id_fk",
+          "tableFrom": "ticket_labels",
           "tableTo": "labels",
           "columnsFrom": [
             "label_id"
@@ -3450,10 +3450,10 @@
         }
       },
       "compositePrimaryKeys": {
-        "issue_labels_issue_id_label_id_pk": {
-          "name": "issue_labels_issue_id_label_id_pk",
+        "ticket_labels_ticket_id_label_id_pk": {
+          "name": "ticket_labels_ticket_id_label_id_pk",
           "columns": [
-            "issue_id",
+            "ticket_id",
             "label_id"
           ]
         }
@@ -3463,8 +3463,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.issue_links": {
-      "name": "issue_links",
+    "public.ticket_links": {
+      "name": "ticket_links",
       "schema": "",
       "columns": {
         "id": {
@@ -3474,14 +3474,14 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "source_issue_id": {
-          "name": "source_issue_id",
+        "source_ticket_id": {
+          "name": "source_ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "target_issue_id": {
-          "name": "target_issue_id",
+        "target_ticket_id": {
+          "name": "target_ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -3508,11 +3508,11 @@
         }
       },
       "indexes": {
-        "issue_links_target_idx": {
-          "name": "issue_links_target_idx",
+        "ticket_links_target_idx": {
+          "name": "ticket_links_target_idx",
           "columns": [
             {
-              "expression": "target_issue_id",
+              "expression": "target_ticket_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3525,12 +3525,12 @@
         }
       },
       "foreignKeys": {
-        "issue_links_source_issue_id_issues_id_fk": {
-          "name": "issue_links_source_issue_id_issues_id_fk",
-          "tableFrom": "issue_links",
-          "tableTo": "issues",
+        "ticket_links_source_ticket_id_tickets_id_fk": {
+          "name": "ticket_links_source_ticket_id_tickets_id_fk",
+          "tableFrom": "ticket_links",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "source_issue_id"
+            "source_ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -3538,12 +3538,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "issue_links_target_issue_id_issues_id_fk": {
-          "name": "issue_links_target_issue_id_issues_id_fk",
-          "tableFrom": "issue_links",
-          "tableTo": "issues",
+        "ticket_links_target_ticket_id_tickets_id_fk": {
+          "name": "ticket_links_target_ticket_id_tickets_id_fk",
+          "tableFrom": "ticket_links",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "target_issue_id"
+            "target_ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -3551,9 +3551,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "issue_links_created_by_users_id_fk": {
-          "name": "issue_links_created_by_users_id_fk",
-          "tableFrom": "issue_links",
+        "ticket_links_created_by_users_id_fk": {
+          "name": "ticket_links_created_by_users_id_fk",
+          "tableFrom": "ticket_links",
           "tableTo": "users",
           "columnsFrom": [
             "created_by"
@@ -3567,12 +3567,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "issue_links_pair_type_uq": {
-          "name": "issue_links_pair_type_uq",
+        "ticket_links_pair_type_uq": {
+          "name": "ticket_links_pair_type_uq",
           "nullsNotDistinct": false,
           "columns": [
-            "source_issue_id",
-            "target_issue_id",
+            "source_ticket_id",
+            "target_ticket_id",
             "type"
           ]
         }
@@ -3581,12 +3581,12 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.issue_watchers": {
-      "name": "issue_watchers",
+    "public.ticket_watchers": {
+      "name": "ticket_watchers",
       "schema": "",
       "columns": {
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -3614,8 +3614,8 @@
         }
       },
       "indexes": {
-        "issue_watchers_user_idx": {
-          "name": "issue_watchers_user_idx",
+        "ticket_watchers_user_idx": {
+          "name": "ticket_watchers_user_idx",
           "columns": [
             {
               "expression": "user_id",
@@ -3631,12 +3631,12 @@
         }
       },
       "foreignKeys": {
-        "issue_watchers_issue_id_issues_id_fk": {
-          "name": "issue_watchers_issue_id_issues_id_fk",
-          "tableFrom": "issue_watchers",
-          "tableTo": "issues",
+        "ticket_watchers_ticket_id_tickets_id_fk": {
+          "name": "ticket_watchers_ticket_id_tickets_id_fk",
+          "tableFrom": "ticket_watchers",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -3644,9 +3644,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "issue_watchers_user_id_users_id_fk": {
-          "name": "issue_watchers_user_id_users_id_fk",
-          "tableFrom": "issue_watchers",
+        "ticket_watchers_user_id_users_id_fk": {
+          "name": "ticket_watchers_user_id_users_id_fk",
+          "tableFrom": "ticket_watchers",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -3659,10 +3659,10 @@
         }
       },
       "compositePrimaryKeys": {
-        "issue_watchers_issue_id_user_id_pk": {
-          "name": "issue_watchers_issue_id_user_id_pk",
+        "ticket_watchers_ticket_id_user_id_pk": {
+          "name": "ticket_watchers_ticket_id_user_id_pk",
           "columns": [
-            "issue_id",
+            "ticket_id",
             "user_id"
           ]
         }
@@ -3672,8 +3672,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.issues": {
-      "name": "issues",
+    "public.tickets": {
+      "name": "tickets",
       "schema": "",
       "columns": {
         "id": {
@@ -3733,7 +3733,7 @@
         },
         "priority": {
           "name": "priority",
-          "type": "issue_priority",
+          "type": "ticket_priority",
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
@@ -3840,8 +3840,8 @@
         }
       },
       "indexes": {
-        "issues_project_sprint_rank_idx": {
-          "name": "issues_project_sprint_rank_idx",
+        "tickets_project_sprint_rank_idx": {
+          "name": "tickets_project_sprint_rank_idx",
           "columns": [
             {
               "expression": "project_id",
@@ -3867,8 +3867,8 @@
           "method": "btree",
           "with": {}
         },
-        "issues_project_status_idx": {
-          "name": "issues_project_status_idx",
+        "tickets_project_status_idx": {
+          "name": "tickets_project_status_idx",
           "columns": [
             {
               "expression": "project_id",
@@ -3884,13 +3884,13 @@
             }
           ],
           "isUnique": false,
-          "where": "\"issues\".\"deleted_at\" is null",
+          "where": "\"tickets\".\"deleted_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "issues_assignee_idx": {
-          "name": "issues_assignee_idx",
+        "tickets_assignee_idx": {
+          "name": "tickets_assignee_idx",
           "columns": [
             {
               "expression": "assignee_id",
@@ -3900,13 +3900,13 @@
             }
           ],
           "isUnique": false,
-          "where": "\"issues\".\"deleted_at\" is null",
+          "where": "\"tickets\".\"deleted_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "issues_parent_idx": {
-          "name": "issues_parent_idx",
+        "tickets_parent_idx": {
+          "name": "tickets_parent_idx",
           "columns": [
             {
               "expression": "parent_id",
@@ -3920,8 +3920,8 @@
           "method": "btree",
           "with": {}
         },
-        "issues_sprint_idx": {
-          "name": "issues_sprint_idx",
+        "tickets_sprint_idx": {
+          "name": "tickets_sprint_idx",
           "columns": [
             {
               "expression": "sprint_id",
@@ -3935,8 +3935,8 @@
           "method": "btree",
           "with": {}
         },
-        "issues_release_idx": {
-          "name": "issues_release_idx",
+        "tickets_release_idx": {
+          "name": "tickets_release_idx",
           "columns": [
             {
               "expression": "release_id",
@@ -3946,13 +3946,13 @@
             }
           ],
           "isUnique": false,
-          "where": "\"issues\".\"deleted_at\" is null",
+          "where": "\"tickets\".\"deleted_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "issues_component_idx": {
-          "name": "issues_component_idx",
+        "tickets_component_idx": {
+          "name": "tickets_component_idx",
           "columns": [
             {
               "expression": "component_id",
@@ -3962,13 +3962,13 @@
             }
           ],
           "isUnique": false,
-          "where": "\"issues\".\"deleted_at\" is null",
+          "where": "\"tickets\".\"deleted_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "issues_status_idx": {
-          "name": "issues_status_idx",
+        "tickets_status_idx": {
+          "name": "tickets_status_idx",
           "columns": [
             {
               "expression": "status_id",
@@ -3978,13 +3978,13 @@
             }
           ],
           "isUnique": false,
-          "where": "\"issues\".\"deleted_at\" is null",
+          "where": "\"tickets\".\"deleted_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "issues_type_idx": {
-          "name": "issues_type_idx",
+        "tickets_type_idx": {
+          "name": "tickets_type_idx",
           "columns": [
             {
               "expression": "type_id",
@@ -3994,13 +3994,13 @@
             }
           ],
           "isUnique": false,
-          "where": "\"issues\".\"deleted_at\" is null",
+          "where": "\"tickets\".\"deleted_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "issues_due_idx": {
-          "name": "issues_due_idx",
+        "tickets_due_idx": {
+          "name": "tickets_due_idx",
           "columns": [
             {
               "expression": "due_date",
@@ -4010,13 +4010,13 @@
             }
           ],
           "isUnique": false,
-          "where": "\"issues\".\"deleted_at\" is null and \"issues\".\"due_date\" is not null",
+          "where": "\"tickets\".\"deleted_at\" is null and \"tickets\".\"due_date\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "issues_start_idx": {
-          "name": "issues_start_idx",
+        "tickets_start_idx": {
+          "name": "tickets_start_idx",
           "columns": [
             {
               "expression": "start_date",
@@ -4026,13 +4026,13 @@
             }
           ],
           "isUnique": false,
-          "where": "\"issues\".\"deleted_at\" is null and \"issues\".\"start_date\" is not null",
+          "where": "\"tickets\".\"deleted_at\" is null and \"tickets\".\"start_date\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "issues_triage_idx": {
-          "name": "issues_triage_idx",
+        "tickets_triage_idx": {
+          "name": "tickets_triage_idx",
           "columns": [
             {
               "expression": "project_id",
@@ -4048,16 +4048,16 @@
             }
           ],
           "isUnique": false,
-          "where": "\"issues\".\"deleted_at\" is null and \"issues\".\"in_triage\" = true",
+          "where": "\"tickets\".\"deleted_at\" is null and \"tickets\".\"in_triage\" = true",
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
       "foreignKeys": {
-        "issues_project_id_projects_id_fk": {
-          "name": "issues_project_id_projects_id_fk",
-          "tableFrom": "issues",
+        "tickets_project_id_projects_id_fk": {
+          "name": "tickets_project_id_projects_id_fk",
+          "tableFrom": "tickets",
           "tableTo": "projects",
           "columnsFrom": [
             "project_id"
@@ -4068,10 +4068,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "issues_type_id_issue_types_id_fk": {
-          "name": "issues_type_id_issue_types_id_fk",
-          "tableFrom": "issues",
-          "tableTo": "issue_types",
+        "tickets_type_id_ticket_types_id_fk": {
+          "name": "tickets_type_id_ticket_types_id_fk",
+          "tableFrom": "tickets",
+          "tableTo": "ticket_types",
           "columnsFrom": [
             "type_id"
           ],
@@ -4081,10 +4081,10 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "issues_parent_id_issues_id_fk": {
-          "name": "issues_parent_id_issues_id_fk",
-          "tableFrom": "issues",
-          "tableTo": "issues",
+        "tickets_parent_id_tickets_id_fk": {
+          "name": "tickets_parent_id_tickets_id_fk",
+          "tableFrom": "tickets",
+          "tableTo": "tickets",
           "columnsFrom": [
             "parent_id"
           ],
@@ -4094,9 +4094,9 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "issues_status_id_statuses_id_fk": {
-          "name": "issues_status_id_statuses_id_fk",
-          "tableFrom": "issues",
+        "tickets_status_id_statuses_id_fk": {
+          "name": "tickets_status_id_statuses_id_fk",
+          "tableFrom": "tickets",
           "tableTo": "statuses",
           "columnsFrom": [
             "status_id"
@@ -4107,9 +4107,9 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "issues_assignee_id_users_id_fk": {
-          "name": "issues_assignee_id_users_id_fk",
-          "tableFrom": "issues",
+        "tickets_assignee_id_users_id_fk": {
+          "name": "tickets_assignee_id_users_id_fk",
+          "tableFrom": "tickets",
           "tableTo": "users",
           "columnsFrom": [
             "assignee_id"
@@ -4120,9 +4120,9 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "issues_reporter_id_users_id_fk": {
-          "name": "issues_reporter_id_users_id_fk",
-          "tableFrom": "issues",
+        "tickets_reporter_id_users_id_fk": {
+          "name": "tickets_reporter_id_users_id_fk",
+          "tableFrom": "tickets",
           "tableTo": "users",
           "columnsFrom": [
             "reporter_id"
@@ -4133,9 +4133,9 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "issues_sprint_id_sprints_id_fk": {
-          "name": "issues_sprint_id_sprints_id_fk",
-          "tableFrom": "issues",
+        "tickets_sprint_id_sprints_id_fk": {
+          "name": "tickets_sprint_id_sprints_id_fk",
+          "tableFrom": "tickets",
           "tableTo": "sprints",
           "columnsFrom": [
             "sprint_id"
@@ -4146,9 +4146,9 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "issues_release_id_project_releases_id_fk": {
-          "name": "issues_release_id_project_releases_id_fk",
-          "tableFrom": "issues",
+        "tickets_release_id_project_releases_id_fk": {
+          "name": "tickets_release_id_project_releases_id_fk",
+          "tableFrom": "tickets",
           "tableTo": "project_releases",
           "columnsFrom": [
             "release_id"
@@ -4159,9 +4159,9 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "issues_component_id_project_components_id_fk": {
-          "name": "issues_component_id_project_components_id_fk",
-          "tableFrom": "issues",
+        "tickets_component_id_project_components_id_fk": {
+          "name": "tickets_component_id_project_components_id_fk",
+          "tableFrom": "tickets",
           "tableTo": "project_components",
           "columnsFrom": [
             "component_id"
@@ -4175,8 +4175,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "issues_project_number_uq": {
-          "name": "issues_project_number_uq",
+        "tickets_project_number_uq": {
+          "name": "tickets_project_number_uq",
           "nullsNotDistinct": false,
           "columns": [
             "project_id",
@@ -4186,17 +4186,17 @@
       },
       "policies": {},
       "checkConstraints": {
-        "issues_number_positive": {
-          "name": "issues_number_positive",
-          "value": "\"issues\".\"number\" >= 1"
+        "tickets_number_positive": {
+          "name": "tickets_number_positive",
+          "value": "\"tickets\".\"number\" >= 1"
         },
-        "issues_estimate_nonneg": {
-          "name": "issues_estimate_nonneg",
-          "value": "\"issues\".\"estimate\" is null or \"issues\".\"estimate\" >= 0"
+        "tickets_estimate_nonneg": {
+          "name": "tickets_estimate_nonneg",
+          "value": "\"tickets\".\"estimate\" is null or \"tickets\".\"estimate\" >= 0"
         },
-        "issues_start_on_or_before_due": {
-          "name": "issues_start_on_or_before_due",
-          "value": "\"issues\".\"start_date\" is null or \"issues\".\"due_date\" is null or \"issues\".\"start_date\" <= \"issues\".\"due_date\""
+        "tickets_start_on_or_before_due": {
+          "name": "tickets_start_on_or_before_due",
+          "value": "\"tickets\".\"start_date\" is null or \"tickets\".\"due_date\" is null or \"tickets\".\"start_date\" <= \"tickets\".\"due_date\""
         }
       },
       "isRLSEnabled": false
@@ -4428,8 +4428,8 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -4481,11 +4481,11 @@
         }
       },
       "indexes": {
-        "worklogs_issue_idx": {
-          "name": "worklogs_issue_idx",
+        "worklogs_ticket_idx": {
+          "name": "worklogs_ticket_idx",
           "columns": [
             {
-              "expression": "issue_id",
+              "expression": "ticket_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4525,12 +4525,12 @@
         }
       },
       "foreignKeys": {
-        "worklogs_issue_id_issues_id_fk": {
-          "name": "worklogs_issue_id_issues_id_fk",
+        "worklogs_ticket_id_tickets_id_fk": {
+          "name": "worklogs_ticket_id_tickets_id_fk",
           "tableFrom": "worklogs",
-          "tableTo": "issues",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -4599,8 +4599,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -4657,12 +4657,12 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "meeting_action_items_issue_id_issues_id_fk": {
-          "name": "meeting_action_items_issue_id_issues_id_fk",
+        "meeting_action_items_ticket_id_tickets_id_fk": {
+          "name": "meeting_action_items_ticket_id_tickets_id_fk",
           "tableFrom": "meeting_action_items",
-          "tableTo": "issues",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -5015,8 +5015,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.issue_due_alerts": {
-      "name": "issue_due_alerts",
+    "public.ticket_due_alerts": {
+      "name": "ticket_due_alerts",
       "schema": "",
       "columns": {
         "id": {
@@ -5032,8 +5032,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -5053,11 +5053,11 @@
         }
       },
       "indexes": {
-        "issue_due_alerts_issue_idx": {
-          "name": "issue_due_alerts_issue_idx",
+        "ticket_due_alerts_ticket_idx": {
+          "name": "ticket_due_alerts_ticket_idx",
           "columns": [
             {
-              "expression": "issue_id",
+              "expression": "ticket_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5070,9 +5070,9 @@
         }
       },
       "foreignKeys": {
-        "issue_due_alerts_user_id_users_id_fk": {
-          "name": "issue_due_alerts_user_id_users_id_fk",
-          "tableFrom": "issue_due_alerts",
+        "ticket_due_alerts_user_id_users_id_fk": {
+          "name": "ticket_due_alerts_user_id_users_id_fk",
+          "tableFrom": "ticket_due_alerts",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -5083,12 +5083,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "issue_due_alerts_issue_id_issues_id_fk": {
-          "name": "issue_due_alerts_issue_id_issues_id_fk",
-          "tableFrom": "issue_due_alerts",
-          "tableTo": "issues",
+        "ticket_due_alerts_ticket_id_tickets_id_fk": {
+          "name": "ticket_due_alerts_ticket_id_tickets_id_fk",
+          "tableFrom": "ticket_due_alerts",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -5099,12 +5099,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "issue_due_alerts_user_issue_due_uq": {
-          "name": "issue_due_alerts_user_issue_due_uq",
+        "ticket_due_alerts_user_ticket_due_uq": {
+          "name": "ticket_due_alerts_user_ticket_due_uq",
           "nullsNotDistinct": false,
           "columns": [
             "user_id",
-            "issue_id",
+            "ticket_id",
             "due_date"
           ]
         }
@@ -5241,8 +5241,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -5575,8 +5575,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.issue_templates": {
-      "name": "issue_templates",
+    "public.ticket_templates": {
+      "name": "ticket_templates",
       "schema": "",
       "columns": {
         "id": {
@@ -5679,8 +5679,8 @@
         }
       },
       "indexes": {
-        "issue_templates_one_default_uq": {
-          "name": "issue_templates_one_default_uq",
+        "ticket_templates_one_default_uq": {
+          "name": "ticket_templates_one_default_uq",
           "columns": [
             {
               "expression": "project_id",
@@ -5696,13 +5696,13 @@
             }
           ],
           "isUnique": true,
-          "where": "\"issue_templates\".\"is_default\"",
+          "where": "\"ticket_templates\".\"is_default\"",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "issue_templates_project_type_idx": {
-          "name": "issue_templates_project_type_idx",
+        "ticket_templates_project_type_idx": {
+          "name": "ticket_templates_project_type_idx",
           "columns": [
             {
               "expression": "project_id",
@@ -5724,9 +5724,9 @@
         }
       },
       "foreignKeys": {
-        "issue_templates_workspace_id_workspaces_id_fk": {
-          "name": "issue_templates_workspace_id_workspaces_id_fk",
-          "tableFrom": "issue_templates",
+        "ticket_templates_workspace_id_workspaces_id_fk": {
+          "name": "ticket_templates_workspace_id_workspaces_id_fk",
+          "tableFrom": "ticket_templates",
           "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
@@ -5737,9 +5737,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "issue_templates_project_id_projects_id_fk": {
-          "name": "issue_templates_project_id_projects_id_fk",
-          "tableFrom": "issue_templates",
+        "ticket_templates_project_id_projects_id_fk": {
+          "name": "ticket_templates_project_id_projects_id_fk",
+          "tableFrom": "ticket_templates",
           "tableTo": "projects",
           "columnsFrom": [
             "project_id"
@@ -5750,10 +5750,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "issue_templates_type_id_issue_types_id_fk": {
-          "name": "issue_templates_type_id_issue_types_id_fk",
-          "tableFrom": "issue_templates",
-          "tableTo": "issue_types",
+        "ticket_templates_type_id_ticket_types_id_fk": {
+          "name": "ticket_templates_type_id_ticket_types_id_fk",
+          "tableFrom": "ticket_templates",
+          "tableTo": "ticket_types",
           "columnsFrom": [
             "type_id"
           ],
@@ -5763,9 +5763,9 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "issue_templates_created_by_users_id_fk": {
-          "name": "issue_templates_created_by_users_id_fk",
-          "tableFrom": "issue_templates",
+        "ticket_templates_created_by_users_id_fk": {
+          "name": "ticket_templates_created_by_users_id_fk",
+          "tableFrom": "ticket_templates",
           "tableTo": "users",
           "columnsFrom": [
             "created_by"
@@ -5779,8 +5779,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "issue_templates_project_name_uq": {
-          "name": "issue_templates_project_name_uq",
+        "ticket_templates_project_name_uq": {
+          "name": "ticket_templates_project_name_uq",
           "nullsNotDistinct": false,
           "columns": [
             "project_id",
@@ -6787,8 +6787,8 @@
           "notNull": true,
           "default": "'[\"\ud83d\udc4d\",\"\ud83c\udf89\",\"\u2764\ufe0f\",\"\ud83d\udc40\",\"\ud83d\ude80\"]'::jsonb"
         },
-        "next_issue_number": {
-          "name": "next_issue_number",
+        "next_ticket_number": {
+          "name": "next_ticket_number",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -6877,9 +6877,9 @@
           "name": "projects_cycle_weeks_range",
           "value": "\"projects\".\"cycle_weeks\" between 1 and 12"
         },
-        "projects_next_issue_number_positive": {
-          "name": "projects_next_issue_number_positive",
-          "value": "\"projects\".\"next_issue_number\" >= 1"
+        "projects_next_ticket_number_positive": {
+          "name": "projects_next_ticket_number_positive",
+          "value": "\"projects\".\"next_ticket_number\" >= 1"
         }
       },
       "isRLSEnabled": false
@@ -7020,8 +7020,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.sprint_issue_history": {
-      "name": "sprint_issue_history",
+    "public.sprint_ticket_history": {
+      "name": "sprint_ticket_history",
       "schema": "",
       "columns": {
         "id": {
@@ -7037,8 +7037,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -7084,8 +7084,8 @@
         }
       },
       "indexes": {
-        "sprint_issue_history_sprint_idx": {
-          "name": "sprint_issue_history_sprint_idx",
+        "sprint_ticket_history_sprint_idx": {
+          "name": "sprint_ticket_history_sprint_idx",
           "columns": [
             {
               "expression": "sprint_id",
@@ -7099,11 +7099,11 @@
           "method": "btree",
           "with": {}
         },
-        "sprint_issue_history_issue_idx": {
-          "name": "sprint_issue_history_issue_idx",
+        "sprint_ticket_history_ticket_idx": {
+          "name": "sprint_ticket_history_ticket_idx",
           "columns": [
             {
-              "expression": "issue_id",
+              "expression": "ticket_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -7114,24 +7114,24 @@
           "method": "btree",
           "with": {}
         },
-        "sprint_issue_history_open_idx": {
-          "name": "sprint_issue_history_open_idx",
+        "sprint_ticket_history_open_idx": {
+          "name": "sprint_ticket_history_open_idx",
           "columns": [
             {
-              "expression": "issue_id",
+              "expression": "ticket_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "where": "\"sprint_issue_history\".\"removed_at\" is null",
+          "where": "\"sprint_ticket_history\".\"removed_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "sprint_issue_history_sprint_added_idx": {
-          "name": "sprint_issue_history_sprint_added_idx",
+        "sprint_ticket_history_sprint_added_idx": {
+          "name": "sprint_ticket_history_sprint_added_idx",
           "columns": [
             {
               "expression": "sprint_id",
@@ -7153,9 +7153,9 @@
         }
       },
       "foreignKeys": {
-        "sprint_issue_history_sprint_id_sprints_id_fk": {
-          "name": "sprint_issue_history_sprint_id_sprints_id_fk",
-          "tableFrom": "sprint_issue_history",
+        "sprint_ticket_history_sprint_id_sprints_id_fk": {
+          "name": "sprint_ticket_history_sprint_id_sprints_id_fk",
+          "tableFrom": "sprint_ticket_history",
           "tableTo": "sprints",
           "columnsFrom": [
             "sprint_id"
@@ -7166,12 +7166,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "sprint_issue_history_issue_id_issues_id_fk": {
-          "name": "sprint_issue_history_issue_id_issues_id_fk",
-          "tableFrom": "sprint_issue_history",
-          "tableTo": "issues",
+        "sprint_ticket_history_ticket_id_tickets_id_fk": {
+          "name": "sprint_ticket_history_ticket_id_tickets_id_fk",
+          "tableFrom": "sprint_ticket_history",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -7675,8 +7675,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.page_issue_refs": {
-      "name": "page_issue_refs",
+    "public.page_ticket_refs": {
+      "name": "page_ticket_refs",
       "schema": "",
       "columns": {
         "page_id": {
@@ -7685,8 +7685,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "issue_id": {
-          "name": "issue_id",
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -7700,11 +7700,11 @@
         }
       },
       "indexes": {
-        "page_issue_refs_issue_idx": {
-          "name": "page_issue_refs_issue_idx",
+        "page_ticket_refs_ticket_idx": {
+          "name": "page_ticket_refs_ticket_idx",
           "columns": [
             {
-              "expression": "issue_id",
+              "expression": "ticket_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -7717,9 +7717,9 @@
         }
       },
       "foreignKeys": {
-        "page_issue_refs_page_id_pages_id_fk": {
-          "name": "page_issue_refs_page_id_pages_id_fk",
-          "tableFrom": "page_issue_refs",
+        "page_ticket_refs_page_id_pages_id_fk": {
+          "name": "page_ticket_refs_page_id_pages_id_fk",
+          "tableFrom": "page_ticket_refs",
           "tableTo": "pages",
           "columnsFrom": [
             "page_id"
@@ -7730,12 +7730,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "page_issue_refs_issue_id_issues_id_fk": {
-          "name": "page_issue_refs_issue_id_issues_id_fk",
-          "tableFrom": "page_issue_refs",
-          "tableTo": "issues",
+        "page_ticket_refs_ticket_id_tickets_id_fk": {
+          "name": "page_ticket_refs_ticket_id_tickets_id_fk",
+          "tableFrom": "page_ticket_refs",
+          "tableTo": "tickets",
           "columnsFrom": [
-            "issue_id"
+            "ticket_id"
           ],
           "columnsTo": [
             "id"
@@ -7745,11 +7745,11 @@
         }
       },
       "compositePrimaryKeys": {
-        "page_issue_refs_page_id_issue_id_pk": {
-          "name": "page_issue_refs_page_id_issue_id_pk",
+        "page_ticket_refs_page_id_ticket_id_pk": {
+          "name": "page_ticket_refs_page_id_ticket_id_pk",
           "columns": [
             "page_id",
-            "issue_id"
+            "ticket_id"
           ]
         }
       },
@@ -8975,8 +8975,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.issue_types": {
-      "name": "issue_types",
+    "public.ticket_types": {
+      "name": "ticket_types",
       "schema": "",
       "columns": {
         "id": {
@@ -9046,8 +9046,8 @@
         }
       },
       "indexes": {
-        "issue_types_workspace_rank_idx": {
-          "name": "issue_types_workspace_rank_idx",
+        "ticket_types_workspace_rank_idx": {
+          "name": "ticket_types_workspace_rank_idx",
           "columns": [
             {
               "expression": "workspace_id",
@@ -9069,9 +9069,9 @@
         }
       },
       "foreignKeys": {
-        "issue_types_workspace_id_workspaces_id_fk": {
-          "name": "issue_types_workspace_id_workspaces_id_fk",
-          "tableFrom": "issue_types",
+        "ticket_types_workspace_id_workspaces_id_fk": {
+          "name": "ticket_types_workspace_id_workspaces_id_fk",
+          "tableFrom": "ticket_types",
           "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
@@ -9085,8 +9085,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "issue_types_workspace_key_uq": {
-          "name": "issue_types_workspace_key_uq",
+        "ticket_types_workspace_key_uq": {
+          "name": "ticket_types_workspace_key_uq",
           "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
@@ -9309,10 +9309,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "status_transitions_type_id_issue_types_id_fk": {
-          "name": "status_transitions_type_id_issue_types_id_fk",
+        "status_transitions_type_id_ticket_types_id_fk": {
+          "name": "status_transitions_type_id_ticket_types_id_fk",
           "tableFrom": "status_transitions",
-          "tableTo": "issue_types",
+          "tableTo": "ticket_types",
           "columnsFrom": [
             "type_id"
           ],
@@ -9633,8 +9633,8 @@
         "checkbox"
       ]
     },
-    "public.issue_event_type": {
-      "name": "issue_event_type",
+    "public.ticket_event_type": {
+      "name": "ticket_event_type",
       "schema": "public",
       "values": [
         "created",
@@ -9656,8 +9656,8 @@
         "dev_link_updated"
       ]
     },
-    "public.issue_priority": {
-      "name": "issue_priority",
+    "public.ticket_priority": {
+      "name": "ticket_priority",
       "schema": "public",
       "values": [
         "highest",
@@ -9680,7 +9680,7 @@
       "name": "mention_source",
       "schema": "public",
       "values": [
-        "issue",
+        "ticket",
         "comment",
         "page",
         "page_comment"

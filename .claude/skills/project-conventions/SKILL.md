@@ -28,8 +28,8 @@ Dependencies point downwards: `app` → `components` → `lib` → `db`. `lib/` 
 ## Naming
 
 - Files and folders: `kebab-case`. React components: `PascalCase` exports. Variables and functions: `camelCase`.
-- Database columns: `snake_case` in SQL, `camelCase` in Drizzle fields. Tables are plural (`issues`).
-- Issue keys are always rendered as `KEY-number` (for example `ENG-42`); never build them by hand, use `formatIssueKey()`.
+- Database columns: `snake_case` in SQL, `camelCase` in Drizzle fields. Tables are plural (`tickets`).
+- Ticket keys are always rendered as `KEY-number` (for example `ENG-42`); never build them by hand, use `formatTicketKey()`.
 
 ## Server actions vs route handlers
 
@@ -45,7 +45,7 @@ Never throw raw errors to the client. Map expected failures (validation, forbidd
 
 ## Validation and env
 
-- Zod schemas live next to the feature (`lib/issues/schemas.ts`) and are shared by client forms and server code.
+- Zod schemas live next to the feature (`lib/tickets/schemas.ts`) and are shared by client forms and server code.
 - App runtime configuration is parsed once in `lib/env.ts` with Zod. CLI scripts, the worker and e2e helpers read their own operational variables from `process.env`; see `docs/env.md`.
 
 ## UI rules
@@ -55,7 +55,7 @@ Never throw raw errors to the client. Map expected failures (validation, forbidd
 - Compact density: 13px body text, 28-32px controls, 8px radius (Warm Paper). The `design-system` skill is the source of truth for tokens, sizes and components; copy sizes from existing components in `components/ui`.
 - Use shadcn/ui components before creating new ones. Icons come from `lucide-react` at 16px.
 - Do not use `localStorage` as the source of truth for application data. Server components own state; refresh with `router.refresh()` and keep local UI state in `useState`. Editor drafts and saved filters are the explicit exceptions (see `docs/architecture.md`).
-- Wiki and issue content is stored as TipTap JSON plus a plain-text twin column; never render stored HTML directly.
+- Wiki and ticket content is stored as TipTap JSON plus a plain-text twin column; never render stored HTML directly.
 
 ## TypeScript and Biome
 
@@ -79,7 +79,7 @@ Do not add a package without saying why in the commit message or to the user. Pr
 
 ## Commits
 
-Conventional commits, one task per commit: `feat(issues): add create issue action`, `fix(auth): reject expired invite`, `test(sprints): cover completion rollover`, `chore(deps): ...`.
+Conventional commits, one task per commit: `feat(tickets): add create ticket action`, `fix(auth): reject expired invite`, `test(sprints): cover completion rollover`, `chore(deps): ...`.
 
 ## Do not
 
@@ -87,4 +87,4 @@ Conventional commits, one task per commit: `feat(issues): add create issue actio
 - Query a workspace-owned table without a workspace condition.
 - Put secrets, real emails, or production URLs in code, tests, or fixtures.
 - Disable a Biome rule or TypeScript check to make something pass; fix the cause or ask.
-- Leave TODO comments without an issue key or a note in `docs/decisions.md`.
+- Leave TODO comments without an ticket key or a note in `docs/decisions.md`.

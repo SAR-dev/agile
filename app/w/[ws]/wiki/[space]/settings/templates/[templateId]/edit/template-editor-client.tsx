@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { PageEditor } from "@/components/wiki/editor/page-editor";
 import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
 import { plainEditorJson } from "@/lib/editor/plain-json";
-import type { EditorJson } from "@/lib/issues/description";
+import type { EditorJson } from "@/lib/tickets/description";
 
 type TemplateEditorClientProps = {
   workspaceId: string;

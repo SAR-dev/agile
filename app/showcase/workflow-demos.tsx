@@ -5,9 +5,9 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { type ActionRow, ConditionBuilder, type ConditionRow } from "@/components/automations/condition-builder";
-import { Checklist, type ChecklistItem, ChecklistProgressChip } from "@/components/issues/checklist";
-import { DevelopmentPanel, DevLinkItem } from "@/components/issues/dev-link-panel";
-import { IssueChip } from "@/components/issues/issue-chip";
+import { Checklist, type ChecklistItem, ChecklistProgressChip } from "@/components/tickets/checklist";
+import { DevelopmentPanel, DevLinkItem } from "@/components/tickets/dev-link-panel";
+import { TicketChip } from "@/components/tickets/ticket-chip";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -28,9 +28,9 @@ import { SetDiff } from "@/components/ui/set-diff";
 import type { SetupStep } from "@/components/ui/setup-checklist";
 import { type Transition, TransitionMatrix } from "@/components/ui/transition-matrix";
 import { VerificationBadge } from "@/components/wiki/verification-badge";
-import { diffIssueSets } from "@/lib/issue-diff";
 import { toISODate } from "@/lib/schedule";
-import { type CalendarSpanIssue, expandCalendarDays, filterCalendarDays } from "./calendar-model";
+import { diffTicketSets } from "@/lib/ticket-diff";
+import { type CalendarSpanTicket, expandCalendarDays, filterCalendarDays } from "./calendar-model";
 import { Section } from "./section";
 
 type CalendarFilter = "all" | "todo" | "doing" | "done";
@@ -94,19 +94,20 @@ function CalendarToolbar({
   );
 }
 
-/** Start-to-due span chip built on `IssueChip`: full chip on the start day, continuation bar after. */
-function CalendarIssueChip({ issue, spanLabel }: { issue: CalendarSpanIssue; spanLabel?: string }) {
+/** Start-to-due span chip built on `TicketChip`: full chip on the start day, continuation bar after. */
+function CalendarTicketChip({ ticket, spanLabel }: { ticket: CalendarSpanTicket; spanLabel?: string }) {
   return (
     <span className="inline-flex flex-col gap-0.5">
-      <IssueChip
-        projectKey={issue.projectKey ?? "ENG"}
-        number={issue.number ?? 0}
-        title={issue.label}
-        category={issue.category}
-        statusName={issue.statusName}
+      <TicketChip
+        projectKey={ticket.projectKey ?? "ENG"}
+        number={ticket.number ?? 0}
+        title={ticket.label}
+        category={ticket.category}
+        statusName={ticket.statusName}
       />
       <span className="pl-1 font-mono text-[11px] text-muted-foreground">
-        {spanLabel ?? (issue.endDate && issue.endDate !== issue.startDate ? `${issue.startDate} → ${issue.endDate}` : issue.startDate)}
+        {spanLabel ??
+          (ticket.endDate && ticket.endDate !== ticket.startDate ? `${ticket.startDate} → ${ticket.endDate}` : ticket.startDate)}
       </span>
     </span>
   );
@@ -116,7 +117,7 @@ function CalendarIssueChip({ issue, spanLabel }: { issue: CalendarSpanIssue; spa
 export default function WorkflowShowcase() {
   const t = useTranslations("sharedUi");
   const te = useTranslations("enums");
-  const ti = useTranslations("issues");
+  const ti = useTranslations("tickets");
   const tc = useTranslations("common");
   const [blockedVariant, setBlockedVariant] = React.useState<"override" | "refused" | null>(null);
   const [workflowType, setWorkflowType] = React.useState("story");
@@ -154,7 +155,7 @@ export default function WorkflowShowcase() {
     { id: "s1", label: t("showcase.stepProfile"), done: true },
     { id: "s2", label: t("showcase.stepProject"), done: true },
     { id: "s3", label: t("showcase.stepInvite"), done: false },
-    { id: "s4", label: t("showcase.stepIssue"), done: false },
+    { id: "s4", label: t("showcase.stepTicket"), done: false },
     { id: "s5", label: t("showcase.stepWiki"), done: false },
   ]);
 
@@ -167,43 +168,43 @@ export default function WorkflowShowcase() {
     (d: number) => toISODate(new Date(Date.UTC(calMonth.getUTCFullYear(), calMonth.getUTCMonth(), d))),
     [calMonth],
   );
-  const calIssues: CalendarSpanIssue[] = [
+  const calTickets: CalendarSpanTicket[] = [
     {
       id: "ENG-42",
-      label: t("samples.issueOne"),
+      label: t("samples.ticketOne"),
       projectKey: "ENG",
       number: 42,
       category: "doing",
-      statusName: te("issueStatus.in_progress"),
+      statusName: te("ticketStatus.in_progress"),
       startDate: calDay(3),
       endDate: calDay(6),
     },
     {
       id: "ENG-43",
-      label: t("samples.issueTwo"),
+      label: t("samples.ticketTwo"),
       projectKey: "ENG",
       number: 43,
       category: "todo",
-      statusName: te("issueStatus.todo"),
+      statusName: te("ticketStatus.todo"),
       startDate: calDay(10),
     },
     {
       id: "ENG-44",
-      label: t("samples.issueThree"),
+      label: t("samples.ticketThree"),
       projectKey: "ENG",
       number: 44,
       category: "todo",
-      statusName: te("issueStatus.todo"),
+      statusName: te("ticketStatus.todo"),
       startDate: calDay(10),
       endDate: calDay(12),
     },
     {
       id: "ENG-45",
-      label: t("samples.issueThree"),
+      label: t("samples.ticketThree"),
       projectKey: "ENG",
       number: 45,
       category: "doing",
-      statusName: te("issueStatus.in_progress"),
+      statusName: te("ticketStatus.in_progress"),
       startDate: calDay(10),
     },
     {
@@ -215,7 +216,7 @@ export default function WorkflowShowcase() {
     },
   ];
   const calDays = filterCalendarDays(
-    expandCalendarDays(calIssues, {
+    expandCalendarDays(calTickets, {
       from: calDay(1),
       to: toISODate(new Date(Date.UTC(calMonth.getUTCFullYear(), calMonth.getUTCMonth() + 1, 0))),
     }),
@@ -223,21 +224,21 @@ export default function WorkflowShowcase() {
   );
 
   const before = [
-    { id: "1", title: t("samples.issueOne"), status: "todo" },
-    { id: "2", title: t("samples.issueThree"), status: "todo" },
+    { id: "1", title: t("samples.ticketOne"), status: "todo" },
+    { id: "2", title: t("samples.ticketThree"), status: "todo" },
     { id: "3", title: t("samples.oldTitle"), status: "done" },
   ];
   const after = [
-    { id: "1", title: t("samples.issueOne"), status: "in_progress" },
-    { id: "2", title: t("samples.issueThree"), status: "todo" },
-    { id: "4", title: t("samples.issueTwo"), status: "todo" },
+    { id: "1", title: t("samples.ticketOne"), status: "in_progress" },
+    { id: "2", title: t("samples.ticketThree"), status: "todo" },
+    { id: "4", title: t("samples.ticketTwo"), status: "todo" },
   ];
-  const diff = diffIssueSets(before, after);
-  const toEntry = (issue: { id: string; title?: string }) => ({
-    id: issue.id,
-    title: issue.title ?? issue.id,
+  const diff = diffTicketSets(before, after);
+  const toEntry = (ticket: { id: string; title?: string }) => ({
+    id: ticket.id,
+    title: ticket.title ?? ticket.id,
     projectKey: "ENG",
-    number: Number(issue.id) + 40,
+    number: Number(ticket.id) + 40,
   });
 
   return (
@@ -286,7 +287,7 @@ export default function WorkflowShowcase() {
         <div className="grid grid-cols-1 max-w-2xl gap-4">
           <TransitionMatrix
             statuses={statuses}
-            labelFor={(status) => te(`issueStatus.${status}`)}
+            labelFor={(status) => te(`ticketStatus.${status}`)}
             transitions={transitions}
             onToggle={(from, to, allowed) =>
               setTransitions((current) =>
@@ -301,14 +302,14 @@ export default function WorkflowShowcase() {
             fieldOptions={[
               { value: "status", label: t("createFields.status") },
               { value: "priority", label: te("priority.high") },
-              { value: "assignee", label: t("samples.issueThree") },
+              { value: "assignee", label: t("samples.ticketThree") },
             ]}
             actionOptions={[
               { value: "notify", label: t("samples.recipeTwo") },
               { value: "assign", label: t("samples.recipeOne") },
             ]}
             valueOptions={{
-              status: statuses.map((status) => ({ value: status, label: te(`issueStatus.${status}`) })),
+              status: statuses.map((status) => ({ value: status, label: te(`ticketStatus.${status}`) })),
               priority: (["highest", "high", "medium", "low", "lowest"] as const).map((priority) => ({
                 value: priority,
                 label: te(`priority.${priority}`),
@@ -348,19 +349,19 @@ export default function WorkflowShowcase() {
               </AlertDialogHeader>
               <div className="flex flex-col gap-2">
                 <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("showcase.blockedByHeading")}</p>
-                <IssueChip
+                <TicketChip
                   projectKey="ENG"
                   number={38}
-                  title={t("samples.issueOne")}
+                  title={t("samples.ticketOne")}
                   category="doing"
-                  statusName={te("issueStatus.in_progress")}
+                  statusName={te("ticketStatus.in_progress")}
                 />
-                <IssueChip
+                <TicketChip
                   projectKey="ENG"
                   number={44}
-                  title={t("samples.issueThree")}
+                  title={t("samples.ticketThree")}
                   category="todo"
-                  statusName={te("issueStatus.todo")}
+                  statusName={te("ticketStatus.todo")}
                 />
               </div>
               <AlertDialogFooter>
@@ -399,13 +400,13 @@ export default function WorkflowShowcase() {
                     : "rounded-md px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
                 }
               >
-                {te(`issueType.${type}`)}
+                {te(`ticketType.${type}`)}
               </button>
             ))}
           </fieldset>
           <TransitionMatrix
             statuses={statuses}
-            labelFor={(status) => te(`issueStatus.${status}`)}
+            labelFor={(status) => te(`ticketStatus.${status}`)}
             transitions={workflowTransitions[workflowType] ?? []}
             onToggle={(from, to, allowed) =>
               setWorkflowTransitions((current) => {
@@ -467,7 +468,9 @@ export default function WorkflowShowcase() {
             onMonthChange={setCalMonth}
             onFilterChange={setCalFilter}
             labelFor={(value) =>
-              value === "all" ? t("showcase.calendarFilterAll") : te(value === "doing" ? "issueStatus.in_progress" : `issueStatus.${value}`)
+              value === "all"
+                ? t("showcase.calendarFilterAll")
+                : te(value === "doing" ? "ticketStatus.in_progress" : `ticketStatus.${value}`)
             }
           />
           <MonthCalendar
@@ -479,12 +482,12 @@ export default function WorkflowShowcase() {
             onSelectEntry={(id) => toast.success(t("showcase.calendarOpened", { id }))}
           />
           <div className="flex flex-wrap items-center gap-3">
-            <CalendarIssueChip
-              issue={calIssues[0] as CalendarSpanIssue}
+            <CalendarTicketChip
+              ticket={calTickets[0] as CalendarSpanTicket}
               spanLabel={t("showcase.calendarSpan", { start: calDay(3), end: calDay(6) })}
             />
-            <CalendarIssueChip
-              issue={calIssues[1] as CalendarSpanIssue}
+            <CalendarTicketChip
+              ticket={calTickets[1] as CalendarSpanTicket}
               spanLabel={t("showcase.calendarSingleDay", { date: calDay(10) })}
             />
           </div>
@@ -513,7 +516,7 @@ export default function WorkflowShowcase() {
                 time: "2h",
               },
               { id: "l3", kind: "commit", label: t("samples.commitLabel") },
-              { id: "l4", kind: "deployment", label: t("samples.deployLabel"), stateLabel: te("issueStatus.done"), stateTone: "done" },
+              { id: "l4", kind: "deployment", label: t("samples.deployLabel"), stateLabel: te("ticketStatus.done"), stateTone: "done" },
             ]}
           />
           <div className="grid gap-3 sm:grid-cols-3">

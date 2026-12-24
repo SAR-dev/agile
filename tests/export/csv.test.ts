@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildIssuesCsv, buildSprintCsv, csvFilename, type ExportIssueRow, escapeCsvCell, toCsv } from "@/lib/export/csv";
+import { buildSprintCsv, buildTicketsCsv, csvFilename, type ExportTicketRow, escapeCsvCell, toCsv } from "@/lib/export/csv";
 import { parseCsv } from "@/lib/import/csv";
 
 describe("escapeCsvCell", () => {
@@ -36,7 +36,7 @@ describe("toCsv round-trip", () => {
   });
 });
 
-const issueRow: ExportIssueRow = {
+const ticketRow: ExportTicketRow = {
   key: "ENG-42",
   title: 'Fix "login", please',
   typeName: "Bug",
@@ -54,15 +54,15 @@ const issueRow: ExportIssueRow = {
   blocked: true,
 };
 
-describe("buildIssuesCsv", () => {
-  it("renders the header and one escaped row per issue", () => {
+describe("buildTicketsCsv", () => {
+  it("renders the header and one escaped row per ticket", () => {
     const parsed = parseCsv(
-      buildIssuesCsv([issueRow, { ...issueRow, key: "ENG-43", assigneeName: null, points: null, labels: [], blocked: false }]),
+      buildTicketsCsv([ticketRow, { ...ticketRow, key: "ENG-43", assigneeName: null, points: null, labels: [], blocked: false }]),
     );
     expect(parsed[0]).toEqual([
-      "Issue key",
+      "Ticket key",
       "Summary",
-      "Issue Type",
+      "Ticket Type",
       "Status",
       "Category",
       "Priority",
@@ -99,7 +99,7 @@ describe("buildIssuesCsv", () => {
   });
 
   it("renders a header-only file for an empty export", () => {
-    expect(parseCsv(buildIssuesCsv([]))).toHaveLength(1);
+    expect(parseCsv(buildTicketsCsv([]))).toHaveLength(1);
   });
 });
 
@@ -107,7 +107,7 @@ describe("buildSprintCsv", () => {
   it("renders outcome rows", () => {
     const parsed = parseCsv(buildSprintCsv([{ key: "ENG-1", title: "One", statusName: "Done", points: 3, outcome: "completed" }]));
     expect(parsed).toEqual([
-      ["Issue key", "Summary", "Status", "Points", "Outcome"],
+      ["Ticket key", "Summary", "Status", "Points", "Outcome"],
       ["ENG-1", "One", "Done", "3", "completed"],
     ]);
   });

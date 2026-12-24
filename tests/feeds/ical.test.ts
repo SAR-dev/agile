@@ -8,22 +8,22 @@ describe("renderICalendar", () => {
     const out = renderICalendar(
       [
         {
-          uid: "issue-1@agile",
+          uid: "ticket-1@agile",
           summary: "ENG-1: Fix login",
           description: "In progress",
-          url: "https://example.test/w/acme/issues/ENG-1",
+          url: "https://example.test/w/acme/tickets/ENG-1",
           startDate: "2026-12-14",
         },
       ],
       STAMP,
     );
     expect(out).toContain("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n");
-    expect(out).toContain("UID:issue-1@agile\r\n");
+    expect(out).toContain("UID:ticket-1@agile\r\n");
     expect(out).toContain("DTSTAMP:20261211T083000Z\r\n");
     expect(out).toContain("DTSTART;VALUE=DATE:20261214\r\n");
     expect(out).toContain("DTEND;VALUE=DATE:20261215\r\n");
     expect(out).toContain("SUMMARY:ENG-1: Fix login\r\n");
-    expect(out).toContain("URL:https://example.test/w/acme/issues/ENG-1\r\n");
+    expect(out).toContain("URL:https://example.test/w/acme/tickets/ENG-1\r\n");
     expect(out.endsWith("END:VCALENDAR\r\n")).toBe(true);
     expect(out).not.toMatch(/[^\r]\n/);
   });
@@ -51,6 +51,6 @@ describe("foldLine", () => {
   });
 
   it("leaves short lines untouched", () => {
-    expect(foldLine("UID:issue-1@agile")).toBe("UID:issue-1@agile");
+    expect(foldLine("UID:ticket-1@agile")).toBe("UID:ticket-1@agile");
   });
 });

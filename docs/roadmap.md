@@ -9,7 +9,7 @@ Effort: **S** ≤ 1 day, **M** 2–3 days, **L** ~1 week, **XL** multi-week/spik
 | Feature                                          | Priority  | Effort | Shape                                                                                                           |
 | ------------------------------------------------ | --------- | ------ | --------------------------------------------------------------------------------------------------------------- |
 | Semantic search, phase 1 (AI expansion over FTS) | P3 (last) | M      | Query expansion + highlighting/summarization via the workspace AI provider over the existing `tsvector` search. |
-| Semantic search, phase 2 (vector embeddings)     | (last)    | XL     | pgvector-backed embeddings over issues/wiki/comments; only if phase 1 proves insufficient.                      |
+| Semantic search, phase 2 (vector embeddings)     | (last)    | XL     | pgvector-backed embeddings over tickets/wiki/comments; only if phase 1 proves insufficient.                      |
 
 ### Richer tickets
 
@@ -34,7 +34,7 @@ The toolbar, bubble menu, `/` menu, image paste and drop, and draw.io already ex
 
 ## UI components: `/showcase` first
 
-Per `docs/architecture.md`, UI changes start in the `/showcase` catalogue (`app/showcase/`) with demo data, before any route uses them. Each item lists the demos for it, in priority order, and the showcase file they belong in. Where a planned component name was built inline inside its section rather than as a separate export, the planned name is still listed. Reused primitives (`MonthCalendar`, `TransitionMatrix`, `SecretReveal`, `EventLog`, `IssueChip`, `BlockedBadge`, the due-date picker) are named where they apply rather than rebuilt.
+Per `docs/architecture.md`, UI changes start in the `/showcase` catalogue (`app/showcase/`) with demo data, before any route uses them. Each item lists the demos for it, in priority order, and the showcase file they belong in. Where a planned component name was built inline inside its section rather than as a separate export, the planned name is still listed. Reused primitives (`MonthCalendar`, `TransitionMatrix`, `SecretReveal`, `EventLog`, `TicketChip`, `BlockedBadge`, the due-date picker) are named where they apply rather than rebuilt.
 
 **Every showcase section must:**
 
@@ -44,7 +44,7 @@ Per `docs/architecture.md`, UI changes start in the `/showcase` catalogue (`app/
 - Pass the no-horizontal-overflow check at 390px and 1280px (see `e2e/showcase-overflow.spec.ts`; wide content scrolls inside its own container).
 - Show each component once, as static variants (`app/showcase/variant-demos.tsx`): every variant, size and state side by side, no controls. The page is public: demo data only.
 
-**Richer tickets** — `issues-demos-extra.tsx`
+**Richer tickets** — `tickets-demos-extra.tsx`
 
 - `FigmaEmbed`: including unsupported and failed-load states.
 - `AudioRecorder`: recording and unsupported-browser states (the player states are built).

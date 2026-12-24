@@ -46,7 +46,7 @@ function pageFiles(dir: string): string[] {
     .map((entry) => path.join(entry.parentPath, entry.name));
 }
 
-/** `app/w/[ws]/issues/[KEY-N]/page.tsx` → `/w/demo/issues/DEMO-1` */
+/** `app/w/[ws]/tickets/[KEY-N]/page.tsx` → `/w/demo/tickets/DEMO-1` */
 function toRoute(file: string): string {
   const parts = path
     .relative(path.resolve("app"), path.dirname(file))

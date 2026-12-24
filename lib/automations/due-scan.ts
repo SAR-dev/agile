@@ -1,12 +1,12 @@
 import { and, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { db } from "@/db/index";
 import { automationRuleFires, automationRules } from "@/db/schema/api";
-import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
+import { tickets as I } from "@/db/schema/tickets";
 import { statuses as ST } from "@/db/schema/workspaces";
-import { getByKey } from "@/lib/issues/read-model";
 import { logger } from "@/lib/logger";
-import { formatIssueKey } from "@/lib/utils";
+import { getByKey } from "@/lib/tickets/read-model";
+import { formatTicketKey } from "@/lib/utils";
 import { checkActor } from "./actor";
 import { evaluableFor, executeRuleActions } from "./engine";
 import { type Condition, matchesConditions } from "./evaluate";
@@ -14,11 +14,11 @@ import { type ConditionEntry, isGroup } from "./tree";
 
 /**
  * Daily due-date scan (worker → /api/jobs/automation-due): for each enabled
- * `due_date_approaching` rule, evaluate its conditions against open issues
+ * `due_date_approaching` rule, evaluate its conditions against open tickets
  * due within the rule's window (`dueWithinDays` condition, default 3) and
- * run its actions as the rule's actor. Each (rule, issue, due date) fires at
+ * run its actions as the rule's actor. Each (rule, ticket, due date) fires at
  * most once — claims live in `automation_rule_fires` (A11a) — while a changed
- * due date refires. Returns how many rule/issue pairs fired.
+ * due date refires. Returns how many rule/ticket pairs fired.
  */
 export async function scanDueDateRules(today = new Date()): Promise<{ fired: number }> {
   const rules = await db
@@ -59,17 +59,17 @@ export async function scanDueDateRules(today = new Date()): Promise<{ fired: num
         );
       for (const candidate of candidates) {
         if (!candidate.dueDate) continue;
-        const key = formatIssueKey(candidate.projectKey, candidate.number);
+        const key = formatTicketKey(candidate.projectKey, candidate.number);
         const detail = await getByKey(actor.ctx, rule.workspaceId, key).catch(() => null);
         if (!detail) continue;
         const evaluable = await evaluableFor(rule.workspaceId, detail);
         if (!matchesConditions(evaluable, rest)) continue;
-        // Dedupe (A11a): claim this (rule, issue, due date) firing atomically;
+        // Dedupe (A11a): claim this (rule, ticket, due date) firing atomically;
         // the unique constraint makes concurrent scans fire at most once. A
         // changed due date is a new claim, so it legitimately refires.
         const [claimed] = await db
           .insert(automationRuleFires)
-          .values({ ruleId: rule.id, issueId: candidate.id, dueDate: candidate.dueDate })
+          .values({ ruleId: rule.id, ticketId: candidate.id, dueDate: candidate.dueDate })
           .onConflictDoNothing()
           .returning({ id: automationRuleFires.id });
         if (!claimed) continue;
@@ -77,19 +77,19 @@ export async function scanDueDateRules(today = new Date()): Promise<{ fired: num
           await executeRuleActions(rule.workspaceId, rule, detail, "due_date_approaching");
           fired += 1;
         } catch (error) {
-          // Release the dedupe claim so the next scan retries this issue
+          // Release the dedupe claim so the next scan retries this ticket
           // instead of silently never firing for this due date.
           await db
             .delete(automationRuleFires)
             .where(
               and(
                 eq(automationRuleFires.ruleId, rule.id),
-                eq(automationRuleFires.issueId, candidate.id),
+                eq(automationRuleFires.ticketId, candidate.id),
                 eq(automationRuleFires.dueDate, candidate.dueDate),
               ),
             )
             .catch(() => undefined);
-          logger.error({ err: error, ruleId: rule.id, issueId: candidate.id }, "due-date automation action failed; claim released");
+          logger.error({ err: error, ruleId: rule.id, ticketId: candidate.id }, "due-date automation action failed; claim released");
         }
       }
     } catch (error) {

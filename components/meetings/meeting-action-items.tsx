@@ -5,9 +5,9 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { dragAnnouncements } from "@/components/board/drag-announcements";
-import { IssueChip } from "@/components/issues/issue-chip";
 import { SortableActionItem } from "@/components/meetings/sortable-action-item";
 import { PersonLink } from "@/components/people/person-link";
+import { TicketChip } from "@/components/tickets/ticket-chip";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +17,7 @@ import { formatDate } from "@/lib/format/date";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 import { useMeetingActionItems } from "./use-meeting-action-items";
 
-/** Action items: add, edit, reorder (drag or buttons), delete and one-click issue creation. */
+/** Action items: add, edit, reorder (drag or buttons), delete and one-click ticket creation. */
 export function MeetingActionItems({
   workspaceId,
   meeting,
@@ -30,7 +30,7 @@ export function MeetingActionItems({
   meeting: MeetingDetailView;
   editable: boolean;
   members: { id: string; name: string }[];
-  /** Projects the viewer can create issues in: the target picker for an untagged meeting. */
+  /** Projects the viewer can create tickets in: the target picker for an untagged meeting. */
   projects: { key: string; name: string }[];
   onMarker: (updatedAt: string) => void;
 }) {
@@ -40,8 +40,8 @@ export function MeetingActionItems({
   const {
     actionItems,
     needsProject,
-    issueProjectKey,
-    setIssueProjectKey,
+    ticketProjectKey,
+    setTicketProjectKey,
     sensors,
     newItem,
     setNewItem,
@@ -61,7 +61,7 @@ export function MeetingActionItems({
     itemBusyId,
     setEditingId,
     addItem,
-    createIssue,
+    createTicket,
     startEdit,
     moveItem,
     endDrag,
@@ -72,13 +72,13 @@ export function MeetingActionItems({
   return (
     <section aria-label={t("actionItems")} className="rounded-lg border border-border bg-card p-3">
       <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("actionItems")}</h3>
-      {editable && needsProject && meeting.actionItems.some((item) => !item.issue) ? (
+      {editable && needsProject && meeting.actionItems.some((item) => !item.ticket) ? (
         <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground" data-slot="action-item-project">
-          <Label htmlFor="action-item-project">{t("createIssueIn")}</Label>
+          <Label htmlFor="action-item-project">{t("createTicketIn")}</Label>
           <select
             id="action-item-project"
-            value={issueProjectKey}
-            onChange={(e) => setIssueProjectKey(e.target.value)}
+            value={ticketProjectKey}
+            onChange={(e) => setTicketProjectKey(e.target.value)}
             className="h-8 rounded-lg border border-border bg-card px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           >
             <option value="">{t("project")}</option>
@@ -107,7 +107,7 @@ export function MeetingActionItems({
                   key={item.id}
                   id={item.id}
                   label={item.label}
-                  draggable={editable && !item.issue && editingId !== item.id}
+                  draggable={editable && !item.ticket && editingId !== item.id}
                 >
                   {editingId === item.id ? (
                     <form onSubmit={saveItem} className="flex min-w-0 flex-1 items-center gap-2">
@@ -163,14 +163,14 @@ export function MeetingActionItems({
                       {item.dueDate ? <span className="text-xs text-muted-foreground">{formatDate(item.dueDate, locale)}</span> : null}
                     </span>
                   )}
-                  {item.issue ? (
+                  {item.ticket ? (
                     <>
                       <Lozenge tone="done">{t("actionCreated")}</Lozenge>
-                      <IssueChip
-                        projectKey={item.issue.projectKey}
-                        number={item.issue.number}
-                        title={item.issue.title}
-                        category={item.issue.category}
+                      <TicketChip
+                        projectKey={item.ticket.projectKey}
+                        number={item.ticket.number}
+                        title={item.ticket.title}
+                        category={item.ticket.category}
                       />
                     </>
                   ) : editable && editingId !== item.id ? (
@@ -223,11 +223,11 @@ export function MeetingActionItems({
                         type="button"
                         variant="secondary"
                         size="sm"
-                        disabled={creatingId !== null || itemBusyId !== null || (needsProject && !issueProjectKey)}
+                        disabled={creatingId !== null || itemBusyId !== null || (needsProject && !ticketProjectKey)}
                         aria-busy={creatingId === item.id || undefined}
-                        onClick={() => void createIssue(item.id)}
+                        onClick={() => void createTicket(item.id)}
                       >
-                        {t("createIssue")}
+                        {t("createTicket")}
                       </Button>
                     </>
                   ) : null}

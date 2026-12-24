@@ -8,7 +8,7 @@ import { fetchLinkEmbedAction } from "@/app/actions/wiki-pages";
 import { PageEditor } from "@/components/wiki/editor/page-editor";
 import { PageBreadcrumb, type PageCrumb } from "@/components/wiki/page-breadcrumb";
 import { uploadFile } from "@/lib/attachments/upload-client";
-import type { EditorJson } from "@/lib/issues/description";
+import type { EditorJson } from "@/lib/tickets/description";
 import type { EditorRef } from "./editor-ref";
 
 type PageEditorPaneProps = {
@@ -22,8 +22,8 @@ type PageEditorPaneProps = {
   editable: boolean;
   onChange: () => void;
   onTitleChange: (value: string) => void;
-  onPickIssue: React.ComponentProps<typeof PageEditor>["onPickIssue"];
-  onSearchIssues: React.ComponentProps<typeof PageEditor>["onSearchIssues"];
+  onPickTicket: React.ComponentProps<typeof PageEditor>["onPickTicket"];
+  onSearchTickets: React.ComponentProps<typeof PageEditor>["onSearchTickets"];
   onSearchMembers: React.ComponentProps<typeof PageEditor>["onSearchMembers"];
   onPickPage?: React.ComponentProps<typeof PageEditor>["onPickPage"];
   onSearchPages?: React.ComponentProps<typeof PageEditor>["onSearchPages"];
@@ -50,8 +50,8 @@ export function PageEditorPane({
   editable,
   onChange,
   onTitleChange,
-  onPickIssue,
-  onSearchIssues,
+  onPickTicket,
+  onSearchTickets,
   onSearchMembers,
   onPickPage,
   onSearchPages,
@@ -85,8 +85,8 @@ export function PageEditorPane({
           return null;
         }
       }}
-      onPickIssue={onPickIssue}
-      onSearchIssues={onSearchIssues}
+      onPickTicket={onPickTicket}
+      onSearchTickets={onSearchTickets}
       onSearchMembers={onSearchMembers}
       onPickPage={onPickPage}
       onSearchPages={onSearchPages}

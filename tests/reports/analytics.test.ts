@@ -1,13 +1,13 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
-import { issueEvents, issues, worklogs } from "@/db/schema/issues";
-import { sprintIssueHistory, sprints } from "@/db/schema/sprints";
+import { sprints, sprintTicketHistory } from "@/db/schema/sprints";
+import { ticketEvents, tickets, worklogs } from "@/db/schema/tickets";
 import type { Ctx } from "@/lib/permissions/can";
 import { type AnalyticsFilters, getAnalytics } from "@/lib/reports/analytics";
 import { buildTimeline, categoryForKey, median, percentile, weekStartOf } from "@/lib/reports/timeline";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -37,13 +37,21 @@ const ctxFor = (userId: string, memberships: Ctx["memberships"]): Ctx => ({
   restrictedProjects: new Set(),
 });
 
-async function backdateIssue(id: string, createdAt: Date, resolvedAt: Date | null = null) {
-  await db.update(issues).set({ createdAt, resolvedAt }).where(eq(issues.id, id));
+async function backdateTicket(id: string, createdAt: Date, resolvedAt: Date | null = null) {
+  await db.update(tickets).set({ createdAt, resolvedAt }).where(eq(tickets.id, id));
 }
 
-async function statusEvent(issueId: string, actorId: string, at: Date, from: string, to: string, fromCategory: string, toCategory: string) {
-  await db.insert(issueEvents).values({
-    issueId,
+async function statusEvent(
+  ticketId: string,
+  actorId: string,
+  at: Date,
+  from: string,
+  to: string,
+  fromCategory: string,
+  toCategory: string,
+) {
+  await db.insert(ticketEvents).values({
+    ticketId,
     actorId,
     type: "status_changed",
     payload: { field: "status", from, to, fromCategory, toCategory },
@@ -60,14 +68,14 @@ async function setup() {
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
 
   // A: created 20d ago, doing at -10d, done at -4d → cycle 6d, lead 16d.
-  const a = await createIssue({ projectId: project.id, reporterId: owner.id, status: "done", assigneeId: member.id, estimate: 5 });
-  await backdateIssue(a.id, daysAgo(20), daysAgo(4));
+  const a = await createTicket({ projectId: project.id, reporterId: owner.id, status: "done", assigneeId: member.id, estimate: 5 });
+  await backdateTicket(a.id, daysAgo(20), daysAgo(4));
   await statusEvent(a.id, member.id, daysAgo(10), "todo", "in_progress", "todo", "doing");
   await statusEvent(a.id, member.id, daysAgo(4), "in_progress", "done", "doing", "done");
-  await db.insert(worklogs).values({ issueId: a.id, userId: member.id, minutes: 300, startedOn: daysAgo(4).toISOString().slice(0, 10) });
+  await db.insert(worklogs).values({ ticketId: a.id, userId: member.id, minutes: 300, startedOn: daysAgo(4).toISOString().slice(0, 10) });
 
   // B: created 30d ago, doing since -25d, still open and overdue.
-  const b = await createIssue({
+  const b = await createTicket({
     projectId: project.id,
     reporterId: owner.id,
     status: "in_progress",
@@ -75,17 +83,17 @@ async function setup() {
     estimate: 3,
     dueDate: daysAgo(1).toISOString().slice(0, 10),
   });
-  await backdateIssue(b.id, daysAgo(30));
+  await backdateTicket(b.id, daysAgo(30));
   await statusEvent(b.id, member.id, daysAgo(25), "todo", "in_progress", "todo", "doing");
 
   // C: created 2d ago, untouched, unassigned, no estimate but 1h logged.
-  const c = await createIssue({ projectId: project.id, reporterId: owner.id, assigneeId: null });
-  await backdateIssue(c.id, daysAgo(2));
-  await db.insert(worklogs).values({ issueId: c.id, userId: member.id, minutes: 60, startedOn: daysAgo(1).toISOString().slice(0, 10) });
+  const c = await createTicket({ projectId: project.id, reporterId: owner.id, assigneeId: null });
+  await backdateTicket(c.id, daysAgo(2));
+  await db.insert(worklogs).values({ ticketId: c.id, userId: member.id, minutes: 60, startedOn: daysAgo(1).toISOString().slice(0, 10) });
 
   // D: created 15d ago, straight to done at -1d (no doing), estimate but no log.
-  const d = await createIssue({ projectId: project.id, reporterId: owner.id, status: "done", assigneeId: owner.id, estimate: 2 });
-  await backdateIssue(d.id, daysAgo(15), daysAgo(1));
+  const d = await createTicket({ projectId: project.id, reporterId: owner.id, status: "done", assigneeId: owner.id, estimate: 2 });
+  await backdateTicket(d.id, daysAgo(15), daysAgo(1));
   await statusEvent(d.id, owner.id, daysAgo(1), "todo", "done", "todo", "done");
 
   // Sprint 1 (completed, started -10d): A planned+completed, D planned+carried, B added then removed.
@@ -93,10 +101,10 @@ async function setup() {
     .insert(sprints)
     .values({ projectId: project.id, name: "Sprint 1", state: "completed", startedAt: daysAgo(10), completedAt: daysAgo(1) })
     .returning();
-  await db.insert(sprintIssueHistory).values([
+  await db.insert(sprintTicketHistory).values([
     {
       sprintId: sprint.id,
-      issueId: a.id,
+      ticketId: a.id,
       addedAt: daysAgo(20),
       removedAt: daysAgo(4),
       outcome: "completed",
@@ -105,14 +113,14 @@ async function setup() {
     },
     {
       sprintId: sprint.id,
-      issueId: d.id,
+      ticketId: d.id,
       addedAt: daysAgo(15),
       removedAt: daysAgo(1),
       outcome: "incomplete_to_backlog",
       estimateAtAdd: "2.0",
       estimateAtEnd: "2.0",
     },
-    { sprintId: sprint.id, issueId: b.id, addedAt: daysAgo(5), removedAt: daysAgo(1), outcome: null, estimateAtAdd: "3.0" },
+    { sprintId: sprint.id, ticketId: b.id, addedAt: daysAgo(5), removedAt: daysAgo(1), outcome: null, estimateAtAdd: "3.0" },
   ]);
 
   const filters: AnalyticsFilters = {
@@ -199,8 +207,8 @@ describe("getAnalytics", () => {
   it("sorts aging by historical age but only flags a stale current run", async () => {
     const env = await setup();
     // Reopened: started 30d ago, finished 20d ago, back in progress 2d ago.
-    const reopened = await createIssue({ projectId: env.project.id, reporterId: env.owner.id, status: "in_progress" });
-    await backdateIssue(reopened.id, daysAgo(40));
+    const reopened = await createTicket({ projectId: env.project.id, reporterId: env.owner.id, status: "in_progress" });
+    await backdateTicket(reopened.id, daysAgo(40));
     await statusEvent(reopened.id, env.member.id, daysAgo(30), "todo", "in_progress", "todo", "doing");
     await statusEvent(reopened.id, env.member.id, daysAgo(20), "in_progress", "done", "doing", "done");
     await statusEvent(reopened.id, env.member.id, daysAgo(2), "done", "in_progress", "done", "doing");
@@ -216,14 +224,14 @@ describe("getAnalytics", () => {
     expect(untouched?.stale).toBe(true);
   });
 
-  it("falls back to resolved_at for finished issues without status history", async () => {
+  it("falls back to resolved_at for finished tickets without status history", async () => {
     const env = await setup();
-    const finished = await createIssue({ projectId: env.project.id, reporterId: env.owner.id, status: "done" });
-    await backdateIssue(finished.id, daysAgo(12), daysAgo(3)); // created 12d ago, done stint started 3d ago
+    const finished = await createTicket({ projectId: env.project.id, reporterId: env.owner.id, status: "done" });
+    await backdateTicket(finished.id, daysAgo(12), daysAgo(3)); // created 12d ago, done stint started 3d ago
 
     const data = await getAnalytics(env.memberCtx, env.workspace.id, env.filters);
     expect(data.cycleLead.partialHistory).toBe(1);
-    // A (16d) and D (14d) from events, the fallback issue at 9d → median 14.
+    // A (16d) and D (14d) from events, the fallback ticket at 9d → median 14.
     expect(data.cycleLead.leadMedian).toBe(14);
     expect(data.cycleLead.leadP85).toBeGreaterThanOrEqual(14);
   });
@@ -255,7 +263,7 @@ describe("getAnalytics", () => {
     const env = await setup();
     const data = await getAnalytics(env.memberCtx, env.workspace.id, env.filters);
     const doing = data.timeInStatus.find((row) => row.statusKey === "in_progress");
-    expect(doing?.issues).toBe(2);
+    expect(doing?.tickets).toBe(2);
     expect(doing?.medianDays).toBeGreaterThan(15); // A: 6d, B: ~25.5d in window → median ≈15.8
     expect(doing?.medianDays).toBeLessThan(17);
     expect(data.longestWaits[0].key).toBe(`ENG-${env.b.number}`);
@@ -295,15 +303,15 @@ describe("getAnalytics", () => {
     );
     const task = data.estimateVariance.byType.find((row) => row.typeKey === "task");
     expect(task?.withBoth).toBe(1);
-    expect(task?.avgLoggedHours).toBe(3); // (5 + 1) / 2 issues with logs
+    expect(task?.avgLoggedHours).toBe(3); // (5 + 1) / 2 tickets with logs
   });
 
   it("applies type and assignee filters", async () => {
     const env = await setup();
     const byType = await getAnalytics(env.memberCtx, env.workspace.id, { ...env.filters, typeKey: "bug" });
-    expect(byType.filters.totalIssues).toBe(0);
+    expect(byType.filters.totalTickets).toBe(0);
     const byOwner = await getAnalytics(env.memberCtx, env.workspace.id, { ...env.filters, assigneeId: env.owner.id });
-    expect(byOwner.filters.totalIssues).toBe(1);
+    expect(byOwner.filters.totalTickets).toBe(1);
     expect(byOwner.cycleLead.count).toBe(1);
   });
 

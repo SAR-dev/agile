@@ -25,7 +25,7 @@ type Props = {
   filters: BoardFilters;
   people: BoardPerson[];
   labels: { id: string; name: string }[];
-  issueTypes: { key: string; name: string }[];
+  ticketTypes: { key: string; name: string }[];
   epics: string[];
   onChange: (patch: Partial<BoardFilters>) => void;
 };
@@ -34,10 +34,10 @@ type Props = {
 const CHIP = "h-7 px-2.5 text-xs";
 
 const TYPE_KEY = {
-  story: "issueType.story",
-  task: "issueType.task",
-  bug: "issueType.bug",
-  epic: "issueType.epic",
+  story: "ticketType.story",
+  task: "ticketType.task",
+  bug: "ticketType.bug",
+  epic: "ticketType.epic",
 } as const;
 
 type ListKey = "assignee" | "label" | "type" | "epic";
@@ -53,14 +53,14 @@ function withSelected(options: MultiSelectOption[], selected: string[], label: (
 }
 
 /** Quick-filter row for the board: search and grouping stay inline, every other filter is one sheet. */
-export function BoardToolbar({ filters, people, labels, issueTypes, epics, onChange }: Props) {
+export function BoardToolbar({ filters, people, labels, ticketTypes, epics, onChange }: Props) {
   const t = useTranslations("boardPage");
-  const ti = useTranslations("issues");
+  const ti = useTranslations("tickets");
   const te = useTranslations("enums");
   const typeName = (type: string) =>
     type in TYPE_KEY
       ? te(TYPE_KEY[type as keyof typeof TYPE_KEY])
-      : (issueTypes.find((item) => item.key === type)?.name ?? type.replace(/-/g, " "));
+      : (ticketTypes.find((item) => item.key === type)?.name ?? type.replace(/-/g, " "));
   const personName = (id: string) => people.find((person) => person.id === id)?.name ?? id;
 
   const chips = (key: ListKey, values: string[], label: (value: string) => string) =>
@@ -70,7 +70,7 @@ export function BoardToolbar({ filters, people, labels, issueTypes, epics, onCha
     ...chips("label", filters.labels, (label) => t("labelWith", { label })),
     ...chips("type", filters.types, (type) => t("typeWith", { type: typeName(type) })),
     ...chips("epic", filters.epics, (epic) => t("epicWith", { epic })),
-    ...(filters.mine ? [{ key: "mine", label: t("myIssues") }] : []),
+    ...(filters.mine ? [{ key: "mine", label: t("myTickets") }] : []),
     ...(filters.blocked ? [{ key: "blocked", label: t("blocked") }] : []),
   ];
   const initial: MultiFilterValues = {
@@ -113,14 +113,14 @@ export function BoardToolbar({ filters, people, labels, issueTypes, epics, onCha
     },
     {
       key: "type",
-      label: t("issueType"),
+      label: t("ticketType"),
       placeholder: t("anyType"),
-      options: issueTypes.map((type) => ({ value: type.key, label: typeName(type.key) })),
+      options: ticketTypes.map((type) => ({ value: type.key, label: typeName(type.key) })),
       name: typeName,
     },
     {
       key: "epic",
-      label: te("issueType.epic"),
+      label: te("ticketType.epic"),
       placeholder: t("anyEpic"),
       options: epics.map((epic) => ({ value: epic, label: epic })),
       name: (value) => value,
@@ -133,8 +133,8 @@ export function BoardToolbar({ filters, people, labels, issueTypes, epics, onCha
         <div className="relative w-48">
           <Search className="absolute top-1.5 left-2.5 size-4 text-muted-foreground" aria-hidden="true" />
           <Input
-            aria-label={t("filterIssues")}
-            placeholder={t("filterIssues")}
+            aria-label={t("filterTickets")}
+            placeholder={t("filterTickets")}
             value={filters.query}
             onChange={(event) => onChange({ query: event.target.value })}
             className="h-7 pl-8 text-xs"
@@ -170,7 +170,7 @@ export function BoardToolbar({ filters, people, labels, issueTypes, epics, onCha
               ))}
               <div className="flex flex-wrap gap-2">
                 <Toggle pressed={draft.mine === "1"} onPressedChange={(mine) => set("mine", mine ? "1" : "")} className={CHIP}>
-                  {t("myIssues")}
+                  {t("myTickets")}
                 </Toggle>
                 <Toggle pressed={draft.blocked === "1"} onPressedChange={(blocked) => set("blocked", blocked ? "1" : "")} className={CHIP}>
                   {t("blocked")}
@@ -195,7 +195,7 @@ export function BoardToolbar({ filters, people, labels, issueTypes, epics, onCha
               {ti("assignee")}
             </ToggleGroupItem>
             <ToggleGroupItem value="epic" className={CHIP}>
-              {te("issueType.epic")}
+              {te("ticketType.epic")}
             </ToggleGroupItem>
           </ToggleGroup>
         </div>

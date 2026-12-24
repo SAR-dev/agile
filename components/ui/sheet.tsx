@@ -10,7 +10,7 @@ const Sheet = SheetPrimitive.Root;
 const SheetTrigger = SheetPrimitive.Trigger;
 const SheetClose = SheetPrimitive.Close;
 
-/** Right-side panel. The issue panel uses this at ~60% width on desktop. */
+/** Right-side panel. The ticket panel uses this at ~60% width on desktop. */
 function SheetContent({
   className,
   children,

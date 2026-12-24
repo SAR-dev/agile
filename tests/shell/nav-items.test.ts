@@ -15,7 +15,7 @@ const SECTIONS: FrameSection[] = [
   "overview",
   "board",
   "backlog",
-  "issues",
+  "tickets",
   "triage",
   "epics",
   "sprints",
@@ -28,7 +28,7 @@ const SECTIONS: FrameSection[] = [
   "todos",
   "baselines",
   "project-settings",
-  "issue",
+  "ticket",
   "wiki",
   "wiki-space",
   "settings",
@@ -91,10 +91,10 @@ describe("railItems", () => {
     expect(activeId("dashboard")).toBe("home");
     expect(activeId("settings")).toBe("settings");
     expect(activeId("board")).toBe("projects");
-    expect(activeId("issue")).toBe("projects");
+    expect(activeId("ticket")).toBe("projects");
   });
 
-  it("calls the projects destination Projects, not Issues", () => {
+  it("calls the projects destination Projects, not Tickets", () => {
     const item = railItems(t, workspace, "home", false).find((entry) => entry.href === "/w/acme/projects");
     expect(item?.label).toBe("Projects");
   });
@@ -133,7 +133,7 @@ describe("railItems", () => {
     const items = railItems(t, workspace, "home", false);
     expect(items.map((item) => item.id)).toEqual([
       "home",
-      "my-day",
+      "day-plan",
       "todos",
       "meetings",
       "team",
@@ -210,7 +210,7 @@ describe("sidebarFor", () => {
       "overview",
       "board",
       "backlog",
-      "issues",
+      "tickets",
       "triage",
       "epics",
       "sprints",
@@ -241,7 +241,7 @@ describe("sidebarFor", () => {
       "none", // overview: above the groups, no header
       "work", // board
       "work", // backlog
-      "work", // issues
+      "work", // tickets
       "work", // triage
       "plan", // epics
       "plan", // sprints
@@ -358,8 +358,8 @@ describe("sidebarFor", () => {
     expect(sidebar("wiki-space").items.map((item) => item.id)).toEqual(["all", "space"]);
   });
 
-  it("highlights Issues on an issue page", () => {
-    expect(sidebar("issue").items.find((item) => item.active)?.id).toBe("issues");
+  it("highlights Tickets on an ticket page", () => {
+    expect(sidebar("ticket").items.find((item) => item.active)?.id).toBe("tickets");
   });
 
   it("has an active item for each project, settings and admin page", () => {

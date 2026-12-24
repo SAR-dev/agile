@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { DemoInvite } from "@/components/marketing/demo-prompt";
 import en from "@/messages/en.json";
 import ja from "@/messages/ja.json";
 
@@ -14,20 +12,6 @@ function strings(node: object, prefix = ""): [string, string][] {
     typeof value === "string" ? [[`${prefix}${key}`, value] as [string, string]] : strings(value, `${prefix}${key}.`),
   );
 }
-
-describe("demo prompts", () => {
-  it("send the visitor to the login page, where the demo roles are", () => {
-    render(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <DemoInvite />
-      </NextIntlClientProvider>,
-    );
-    const links = screen.getAllByRole("link", { name: en.landing.demo.cta });
-    expect(links).toHaveLength(1);
-    for (const link of links) expect(link.getAttribute("href")).toBe("/login");
-    expect(document.body.textContent).not.toContain("<mark>");
-  });
-});
 
 describe("landing highlights", () => {
   const marks = (value: string) => value.match(/<mark>/g)?.length ?? 0;

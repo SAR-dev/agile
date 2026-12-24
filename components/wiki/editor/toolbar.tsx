@@ -37,7 +37,7 @@ import {
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { fetchDiagramsUrl } from "@/components/issues/diagram-editor-frame";
+import { fetchDiagramsUrl } from "@/components/tickets/diagram-editor-frame";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -53,10 +53,10 @@ import { AudioInsertButton } from "./audio-node";
 import { type EditorCapabilities, type EditorFeature, featureEnabled } from "./capabilities";
 import { insertCollapsible } from "./collapsible-node";
 import { insertDiagramBlock } from "./diagram-node";
-import type { IssueChipData } from "./issue-node";
 import { insertSketchBlock } from "./sketch-node";
 import { setDiagramInsertLabel, setSketchInsertLabel } from "./slash-menu";
 import { TableControls } from "./table-controls";
+import type { TicketChipData } from "./ticket-node";
 import { ToolButton, ToolSeparator } from "./tool-button";
 import { VideoInsertButton } from "./video-node";
 
@@ -102,8 +102,8 @@ export type EditorToolbarProps = {
   /** Insertable blocks for the "+ Insert" menu. Omitted when the surface has no menu. */
   insertCommands?: InsertCommand[];
   onUploadImage?: (file: File) => Promise<string | null>;
-  /** Opens the caller's issue picker for the `#` chip control. */
-  onPickIssue?: () => Promise<IssueChipData | null>;
+  /** Opens the caller's ticket picker for the `#` chip control. */
+  onPickTicket?: () => Promise<TicketChipData | null>;
   /** AI assist button; `onAiAssist` receives a snapshot of the editor text. */
   onAiAssist?: (currentText: string) => void;
   aiLabel?: string;
@@ -115,8 +115,8 @@ export type EditorToolbarProps = {
 };
 
 /**
- * The one editor toolbar, used by wiki pages and issue descriptions alike.
- * Capability-gated: a host that cannot upload, search issues or draft with AI
+ * The one editor toolbar, used by wiki pages and ticket descriptions alike.
+ * Capability-gated: a host that cannot upload, search tickets or draft with AI
  * simply does not see those controls, and narrow widths fall back to the
  * overflow menus.
  */
@@ -150,7 +150,7 @@ export function EditorToolbar({
   capabilities,
   insertCommands = [],
   onUploadImage,
-  onPickIssue,
+  onPickTicket,
   onAiAssist,
   aiLabel,
   fullWidth = false,
@@ -407,12 +407,12 @@ export function EditorToolbar({
                 <ListCollapse className="size-4" />
               </ToolButton>
             ) : null}
-            {enabled("issueChip") && onPickIssue ? (
+            {enabled("ticketChip") && onPickTicket ? (
               <ToolButton
-                label={te("insertIssue")}
+                label={te("insertTicket")}
                 onClick={() =>
-                  void onPickIssue().then((chip) => {
-                    if (chip) editor.chain().focus().insertContent({ type: "issue", attrs: chip }).run();
+                  void onPickTicket().then((chip) => {
+                    if (chip) editor.chain().focus().insertContent({ type: "ticket", attrs: chip }).run();
                   })
                 }
               >

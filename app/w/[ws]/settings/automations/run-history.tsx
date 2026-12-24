@@ -31,9 +31,9 @@ export function RunHistory({ slug, runs }: { slug: string; runs: AutomationRunVi
       const key = DISABLED_REASONS[step.reason as keyof typeof DISABLED_REASONS];
       return key ? t(key) : (step.error ?? t("runStatusFailed"));
     }
-    // A rule-level entry counts the issues a scheduled run selected.
-    if (step.type === "rule" && step.info === "empty") return t("runIssuesEmpty");
-    if (step.type === "rule" && step.info === "limit") return t("runIssuesLimit", { count: step.count ?? 0 });
+    // A rule-level entry counts the tickets a scheduled run selected.
+    if (step.type === "rule" && step.info === "empty") return t("runTicketsEmpty");
+    if (step.type === "rule" && step.info === "limit") return t("runTicketsLimit", { count: step.count ?? 0 });
     if (step.info === "then") return t("runStepThen");
     if (step.info === "else") return t("runStepElse");
     if (step.info === "skipped") return t("runStepSkipped");
@@ -54,9 +54,9 @@ export function RunHistory({ slug, runs }: { slug: string; runs: AutomationRunVi
             <div key={run.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
               <span className="text-sm font-medium">{run.ruleName}</span>
               <span className="text-xs text-muted-foreground">{triggerLabel(run.trigger)}</span>
-              {run.issueKey ? (
-                <Link href={`/w/${slug}/issues/${run.issueKey}`} className="font-mono text-xs text-primary hover:underline">
-                  {run.issueKey}
+              {run.ticketKey ? (
+                <Link href={`/w/${slug}/tickets/${run.ticketKey}`} className="font-mono text-xs text-primary hover:underline">
+                  {run.ticketKey}
                 </Link>
               ) : null}
               <span className="text-xs text-muted-foreground">{runOutcomeText(run)}</span>
@@ -77,7 +77,7 @@ export function RunHistory({ slug, runs }: { slug: string; runs: AutomationRunVi
                     {runSteps(run).map((step, index) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: a stored log, never reordered
                       <li key={index} className={step.ok ? "break-words" : "break-words text-destructive"}>
-                        {step.issueKey ? <span className="mr-1 font-mono">{step.issueKey}</span> : null}
+                        {step.ticketKey ? <span className="mr-1 font-mono">{step.ticketKey}</span> : null}
                         <span className="font-medium">{actionName(step.type)}</span>: {stepText(step)}
                       </li>
                     ))}

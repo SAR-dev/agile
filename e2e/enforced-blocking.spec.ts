@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "playwright/test";
-import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
+import { createTicketWithKeyboard, gotoReady, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
@@ -34,23 +34,23 @@ test("enforced blocking: Done is refused behind open blockers; a lead can hand-c
   test.setTimeout(240_000);
   const stamp = Date.now();
   const blockerTitle = `Blocking probe ${stamp}`;
-  const blockerKey = await createIssueWithKeyboard(page, blockerTitle);
-  const key = await createIssueWithKeyboard(page, `Blocked probe ${stamp}`);
+  const blockerKey = await createTicketWithKeyboard(page, blockerTitle);
+  const key = await createTicketWithKeyboard(page, `Blocked probe ${stamp}`);
   try {
-    await gotoReady(page, `/w/demo/issues/${key}`);
-    // Link: this issue is blocked by the probe blocker.
-    await page.getByRole("button", { name: "Linked issues" }).click();
+    await gotoReady(page, `/w/demo/tickets/${key}`);
+    // Link: this ticket is blocked by the probe blocker.
+    await page.getByRole("button", { name: "Linked tickets" }).click();
     // The form lives behind the section's own add button now.
-    await page.getByRole("button", { name: "Link issue" }).first().click();
-    const form = page.locator('[data-slot="link-issue-form"]');
-    await form.getByLabel("Search issues").fill(blockerTitle);
+    await page.getByRole("button", { name: "Link ticket" }).first().click();
+    const form = page.locator('[data-slot="link-ticket-form"]');
+    await form.getByLabel("Search tickets").fill(blockerTitle);
     await form.getByLabel("Relation").click();
     await page.getByRole("option", { name: "is blocked by", exact: true }).click();
     const target = form.getByRole("option").filter({ hasText: blockerTitle }).first();
     await target.waitFor();
     await target.click();
-    await form.getByRole("button", { name: "Link issue" }).click();
-    await expect(page.getByText("Issues linked")).toBeVisible();
+    await form.getByRole("button", { name: "Link ticket" }).click();
+    await expect(page.getByText("Tickets linked")).toBeVisible();
 
     // Moving to Done opens the blocked dialog instead of moving; Cancel keeps To do.
     await chooseStatusDone(page);
@@ -68,15 +68,15 @@ test("enforced blocking: Done is refused behind open blockers; a lead can hand-c
     await expect(page.getByText("Status updated")).toBeVisible();
     await expect(statusButton(page)).toContainText("Done");
   } finally {
-    // Best-effort: unlink so the probe issues stay inert for other specs.
+    // Best-effort: unlink so the probe tickets stay inert for other specs.
     try {
-      await gotoReady(page, `/w/demo/issues/${key}`);
+      await gotoReady(page, `/w/demo/tickets/${key}`);
       await page
-        .locator('[data-slot="linked-issues"]')
+        .locator('[data-slot="linked-tickets"]')
         .getByRole("button", { name: new RegExp(`^Remove link to ${blockerKey.replace("-", "\\-")}$`) })
         .click();
     } catch {
-      // Cleanup is best-effort; the timestamped probe issues are harmless.
+      // Cleanup is best-effort; the timestamped probe tickets are harmless.
     }
   }
 });

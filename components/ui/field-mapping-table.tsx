@@ -4,7 +4,7 @@ import { TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { unmappedMappings } from "@/lib/issue-diff";
+import { unmappedMappings } from "@/lib/ticket-diff";
 import { cn } from "@/lib/utils";
 
 export type FieldMappingRow = {

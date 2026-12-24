@@ -10,7 +10,15 @@ export const instant = false;
 export default async function AdminWorkspacesPage() {
   const ctx = await requireAdminPage();
   const [t, nav] = await Promise.all([getTranslations("admin"), getTranslations("nav")]);
-  const { workspaces: rows, owners, setupPending, memberCounts, projectCounts, issueCounts, storageBytes } = await listAdminWorkspaces(ctx);
+  const {
+    workspaces: rows,
+    owners,
+    setupPending,
+    memberCounts,
+    projectCounts,
+    ticketCounts,
+    storageBytes,
+  } = await listAdminWorkspaces(ctx);
 
   return (
     <>
@@ -30,7 +38,7 @@ export default async function AdminWorkspacesPage() {
             setupPending: setupPending.has(workspace.id),
             members: memberCounts.get(workspace.id) ?? 0,
             projects: projectCounts.get(workspace.id) ?? 0,
-            issues: issueCounts.get(workspace.id) ?? 0,
+            tickets: ticketCounts.get(workspace.id) ?? 0,
             storageBytes: Number(storageBytes.get(workspace.id) ?? 0),
           }))}
         />

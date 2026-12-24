@@ -23,7 +23,7 @@ vi.mock("@/app/actions/comments", () => ({
   deleteCommentAction: vi.fn(),
   toggleReactionAction: vi.fn(),
 }));
-vi.mock("@/components/issues/comment-composer", () => ({
+vi.mock("@/components/tickets/comment-composer", () => ({
   CommentComposer: ({ onCreated, onSuccess }: { onCreated?: (node: CommentData) => void; onSuccess?: (node: CommentData) => void }) => (
     <>
       <button type="button" onClick={() => fakeCreated && onCreated?.(fakeCreated)}>
@@ -36,7 +36,7 @@ vi.mock("@/components/issues/comment-composer", () => ({
   ),
 }));
 
-import { CommentThread } from "@/components/issues/comment-thread";
+import { CommentThread } from "@/components/tickets/comment-thread";
 
 function node(id: string, body: string, createdAt: string, extra: Partial<CommentData> = {}): CommentData {
   return {
@@ -58,8 +58,8 @@ const page1 = [threadRoot, node("root-2", "second root", "2026-01-02T00:00:00.00
 
 function threadUi(props: Partial<ComponentProps<typeof CommentThread>> = {}) {
   return (
-    <NextIntlClientProvider locale="en" messages={{ issues: en.issues, common: en.common, errors: en.errors, todos: en.todos }}>
-      <CommentThread comments={page1} workspaceId="ws-1" issueKey="ENG-1" viewerId="u1" nextCursor="cursor-1" {...props} />
+    <NextIntlClientProvider locale="en" messages={{ tickets: en.tickets, common: en.common, errors: en.errors, todos: en.todos }}>
+      <CommentThread comments={page1} workspaceId="ws-1" ticketKey="ENG-1" viewerId="u1" nextCursor="cursor-1" {...props} />
     </NextIntlClientProvider>
   );
 }
@@ -87,10 +87,10 @@ describe("CommentThread paging", () => {
     renderThread();
     expect(screen.queryByText("oldest root")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: en.issues.showOlderComments }));
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.showOlderComments }));
     expect(await screen.findByText("oldest root")).toBeTruthy();
     expect(listCommentsPageAction).toHaveBeenCalledWith({ workspaceId: "ws-1", key: "ENG-1", cursor: "cursor-1" });
-    await waitFor(() => expect(screen.queryByRole("button", { name: en.issues.showOlderComments })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: en.tickets.showOlderComments })).toBeNull());
   });
 
   it("shows the latest 2 replies collapsed and expands to all replies", async () => {
@@ -110,11 +110,11 @@ describe("CommentThread paging", () => {
     expect(screen.queryByText("reply 0")).toBeNull();
     expect(screen.getByText("reply 4")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: en.issues.viewAllReplies.replace("{count}", "5") }));
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.viewAllReplies.replace("{count}", "5") }));
     expect(await screen.findByText("reply 0")).toBeTruthy();
     expect(screen.getByText("reply 4")).toBeTruthy();
     expect(listRepliesPageAction).toHaveBeenCalledWith({ workspaceId: "ws-1", key: "ENG-1", rootId: "root-1", cursor: "reply-cursor-1" });
-    expect(screen.getByRole("button", { name: en.issues.showFewerReplies })).toBeTruthy();
+    expect(screen.getByRole("button", { name: en.tickets.showFewerReplies })).toBeTruthy();
   });
 
   it("loads one page of older replies per click instead of chaining requests", async () => {
@@ -132,10 +132,10 @@ describe("CommentThread paging", () => {
         },
       });
     renderThread();
-    fireEvent.click(screen.getByRole("button", { name: en.issues.viewAllReplies.replace("{count}", "5") }));
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.viewAllReplies.replace("{count}", "5") }));
     expect(await screen.findByText("reply 2")).toBeTruthy();
     expect(listRepliesPageAction).toHaveBeenCalledTimes(1);
-    const older = screen.getByRole("button", { name: en.issues.showOlderReplies });
+    const older = screen.getByRole("button", { name: en.tickets.showOlderReplies });
     fireEvent.click(older);
     expect(await screen.findByText("reply 0")).toBeTruthy();
     expect(listRepliesPageAction).toHaveBeenCalledTimes(2);
@@ -145,8 +145,8 @@ describe("CommentThread paging", () => {
       rootId: "root-1",
       cursor: "reply-cursor-2",
     });
-    expect(screen.queryByRole("button", { name: en.issues.showOlderReplies })).toBeNull();
-    expect(screen.getByRole("button", { name: en.issues.showFewerReplies })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: en.tickets.showOlderReplies })).toBeNull();
+    expect(screen.getByRole("button", { name: en.tickets.showFewerReplies })).toBeTruthy();
   });
 
   it("expands and highlights a permalink target on load", async () => {
@@ -196,7 +196,7 @@ describe("CommentThread paging", () => {
       },
     });
     const view = renderThread();
-    fireEvent.click(screen.getByRole("button", { name: en.issues.viewAllReplies.replace("{count}", "5") }));
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.viewAllReplies.replace("{count}", "5") }));
     expect(await screen.findByText("reply 0")).toBeTruthy();
 
     // A refresh (e.g. after an upload) brings someone else's new reply in the latest-2 preview.

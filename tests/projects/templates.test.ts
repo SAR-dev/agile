@@ -8,8 +8,8 @@ import type { Ctx } from "@/lib/permissions/can";
 import { createField } from "@/lib/projects/fields";
 import { create } from "@/lib/projects/service";
 import { createProjectTemplate, deleteProjectTemplate, listProjectTemplates } from "@/lib/projects/templates";
-import { createLabel } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createLabel } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {

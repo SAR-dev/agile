@@ -1,17 +1,17 @@
-import { extractBranchKeys, extractIssueKeys, MAX_KEYS_PER_OBJECT } from "@/lib/devlinks/keys";
+import { extractBranchKeys, extractTicketKeys, MAX_KEYS_PER_OBJECT } from "@/lib/devlinks/keys";
 import type { DevLinkKind, DevLinkState } from "@/lib/devlinks/service";
 import type { IntegrationProvider } from "./providers";
 
 /**
  * Provider payload normalization (G2): turns GitHub/GitLab/Gitea/Forgejo
- * deliveries into dev-link writes + issue keys. Pure and defensive —
+ * deliveries into dev-link writes + ticket keys. Pure and defensive —
  * payloads are untrusted JSON, so every read goes through typed helpers
  * and unknown shapes normalize to null (the receiver still answers 200).
  */
 export type NormalizedDevLink = {
   kind: DevLinkKind;
   externalId: string;
-  issueKey: string;
+  ticketKey: string;
   title: string;
   url: string | null;
   /** Null = detail-only update: keep the existing link state (checks-failed events carry no PR state). */
@@ -23,8 +23,8 @@ export type NormalizedEvent = {
   provider: IntegrationProvider;
   action: string;
   devLinks: NormalizedDevLink[];
-  /** Issue keys for events without dev links (e.g. checks_failed, G6). */
-  issueKeys: string[];
+  /** Ticket keys for events without dev links (e.g. checks_failed, G6). */
+  ticketKeys: string[];
 };
 
 type Rec = Record<string, unknown>;
@@ -39,11 +39,11 @@ type Trail = { branches?: readonly (string | null | undefined)[]; texts?: readon
 
 /** Keys from branch names (case-insensitive) first, then strict keys from titles/bodies/messages. */
 function keysFor(trail: Trail): string[] {
-  return [...new Set([...extractBranchKeys(trail.branches ?? []), ...extractIssueKeys(trail.texts ?? [])])].slice(0, MAX_KEYS_PER_OBJECT);
+  return [...new Set([...extractBranchKeys(trail.branches ?? []), ...extractTicketKeys(trail.texts ?? [])])].slice(0, MAX_KEYS_PER_OBJECT);
 }
 
-function linksForKeys(base: Omit<NormalizedDevLink, "issueKey">, trail: Trail): NormalizedDevLink[] {
-  return keysFor(trail).map((issueKey) => ({ ...base, issueKey }));
+function linksForKeys(base: Omit<NormalizedDevLink, "ticketKey">, trail: Trail): NormalizedDevLink[] {
+  return keysFor(trail).map((ticketKey) => ({ ...base, ticketKey }));
 }
 
 function prState(fields: { merged: boolean; state: string | null; draft: boolean }): DevLinkState {
@@ -79,7 +79,7 @@ function githubStylePr(provider: IntegrationProvider, payload: Rec): NormalizedE
   return {
     provider,
     action: mappedAction,
-    issueKeys: keysFor(trail),
+    ticketKeys: keysFor(trail),
     devLinks: linksForKeys(
       {
         kind: "pr",
@@ -131,7 +131,7 @@ function branchUrl(provider: IntegrationProvider, webUrl: string | null, branch:
 
 /**
  * Push and branch-create deliveries. The pushed branch is linked from its
- * name whenever that names an issue key (GitLab has no create event, and
+ * name whenever that names an ticket key (GitLab has no create event, and
  * commit messages often omit the key), alongside any commits that name one.
  */
 function pushEvent(provider: IntegrationProvider, payload: Rec, fromCreateEvent: boolean): NormalizedEvent | null {
@@ -178,7 +178,7 @@ function pushEvent(provider: IntegrationProvider, payload: Rec, fromCreateEvent:
   return {
     provider,
     action: fromCreateEvent ? "created" : "push",
-    issueKeys: [...new Set(links.map((link) => link.issueKey))],
+    ticketKeys: [...new Set(links.map((link) => link.ticketKey))],
     devLinks: links,
   };
 }
@@ -220,7 +220,7 @@ function gitlabMr(payload: Rec): NormalizedEvent | null {
   return {
     provider: "gitlab",
     action,
-    issueKeys: keysFor(trail),
+    ticketKeys: keysFor(trail),
     devLinks: linksForKeys(
       {
         kind: "mr",
@@ -241,9 +241,9 @@ function gitlabMr(payload: Rec): NormalizedEvent | null {
 }
 
 function failedChecks(provider: IntegrationProvider, trail: Trail): NormalizedEvent | null {
-  const issueKeys = keysFor(trail);
-  if (issueKeys.length === 0) return null;
-  return { provider, action: "checks_failed", issueKeys, devLinks: [] };
+  const ticketKeys = keysFor(trail);
+  if (ticketKeys.length === 0) return null;
+  return { provider, action: "checks_failed", ticketKeys, devLinks: [] };
 }
 
 /**

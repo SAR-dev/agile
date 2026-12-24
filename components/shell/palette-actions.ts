@@ -18,8 +18,8 @@ type PaletteActionDeps = {
 export function buildPaletteActions({ t, base, goProject, go, closePalette, openCreate }: PaletteActionDeps): PaletteAction[] {
   return [
     {
-      id: "new-issue",
-      label: t("newIssue"),
+      id: "new-ticket",
+      label: t("newTicket"),
       hint: "C",
       run: () => {
         closePalette();
@@ -44,12 +44,12 @@ export function buildPaletteActions({ t, base, goProject, go, closePalette, open
       },
     },
     {
-      id: "issues",
-      label: t("goToIssues"),
+      id: "tickets",
+      label: t("goToTickets"),
       hint: "G I",
       run: () => {
         closePalette();
-        goProject("issues");
+        goProject("tickets");
       },
     },
     {

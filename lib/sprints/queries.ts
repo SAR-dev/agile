@@ -1,9 +1,9 @@
 import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/index";
-import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
-import { sprintIssueHistory as H, sprints as S } from "@/db/schema/sprints";
+import { sprintTicketHistory as H, sprints as S } from "@/db/schema/sprints";
+import { tickets as I } from "@/db/schema/tickets";
 import { statuses as ST } from "@/db/schema/workspaces";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx, effectiveProjectRole } from "@/lib/permissions/can";
@@ -15,7 +15,7 @@ import type { ActiveSprintCard, ActiveSprintView, SprintStats } from "./types";
  * project has no active sprint. Read-only; lifecycle changes live in this service.
  */
 export async function getActiveSprint(ctx: Ctx, workspaceId: string, projectKey: string): Promise<ActiveSprintView | null> {
-  assertCan(ctx, "issue:view", { workspaceId });
+  assertCan(ctx, "ticket:view", { workspaceId });
   const [project] = await db
     .select({ id: P.id })
     .from(P)
@@ -23,7 +23,7 @@ export async function getActiveSprint(ctx: Ctx, workspaceId: string, projectKey:
     .limit(1);
   if (!project) return null;
   // Restricted projects: unlisted members get the same 404 as a missing sprint.
-  assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
+  assertCan(ctx, "ticket:view", { workspaceId, projectId: project.id });
   const [sprint] = await db
     .select()
     .from(S)
@@ -53,7 +53,7 @@ export async function getActiveSprint(ctx: Ctx, workspaceId: string, projectKey:
 
 /** Every project's active sprint with its point totals — the home page's sprint cards. */
 export async function listActiveForWorkspace(ctx: Ctx, workspaceId: string): Promise<ActiveSprintCard[]> {
-  assertCan(ctx, "issue:view", { workspaceId });
+  assertCan(ctx, "ticket:view", { workspaceId });
   const rows = await db
     .select({
       projectId: S.projectId,
@@ -86,16 +86,16 @@ export async function listActiveForWorkspace(ctx: Ctx, workspaceId: string): Pro
     }));
 }
 
-/** Every sprint in a project with issue and point totals — the sprint list page. */
+/** Every sprint in a project with ticket and point totals — the sprint list page. */
 export async function listForProject(ctx: Ctx, workspaceId: string, projectKey: string): Promise<SprintStats[]> {
-  assertCan(ctx, "issue:view", { workspaceId });
+  assertCan(ctx, "ticket:view", { workspaceId });
   const [project] = await db
     .select({ id: P.id })
     .from(P)
     .where(and(eq(P.key, projectKey), eq(P.workspaceId, workspaceId)))
     .limit(1);
   if (!project) return [];
-  assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
+  assertCan(ctx, "ticket:view", { workspaceId, projectId: project.id });
   const rows = await db
     .select({
       id: S.id,
@@ -104,7 +104,7 @@ export async function listForProject(ctx: Ctx, workspaceId: string, projectKey: 
       startDate: S.startDate,
       endDate: S.endDate,
       state: S.state,
-      issueCount: count(I.id),
+      ticketCount: count(I.id),
       openCount: sql<number>`count(${I.id}) filter (where ${ST.category} <> 'done')`.mapWith(Number),
       committed: sql<number>`coalesce(sum(${I.estimate}), 0)`.mapWith(Number),
       completed: sql<number>`coalesce(sum(${I.estimate}) filter (where ${ST.category} = 'done'), 0)`.mapWith(Number),
@@ -128,7 +128,7 @@ export async function listForProject(ctx: Ctx, workspaceId: string, projectKey: 
     startDate: row.startDate,
     endDate: row.endDate,
     state: row.state,
-    issueCount: row.issueCount,
+    ticketCount: row.ticketCount,
     openCount: row.openCount,
     pointsCommitted: row.committed,
     pointsCompleted: row.completed,
@@ -136,7 +136,7 @@ export async function listForProject(ctx: Ctx, workspaceId: string, projectKey: 
 }
 
 /**
- * Issues this sprint actually carried over at completion: distinct issues whose
+ * Tickets this sprint actually carried over at completion: distinct tickets whose
  * history row for this sprint closed as incomplete_to_backlog/incomplete_to_sprint.
  * Zero while the sprint is still running (outcomes are written at completion).
  */
@@ -144,7 +144,7 @@ export async function sprintCarryoverCount(ctx: Ctx, workspaceId: string, projec
   const sprint = await getSprintScoped(ctx, workspaceId, projectKey, sprintId);
   if (!sprint) return 0;
   const [row] = await db
-    .select({ value: sql<number>`count(distinct ${H.issueId})::int` })
+    .select({ value: sql<number>`count(distinct ${H.ticketId})::int` })
     .from(H)
     .where(and(eq(H.sprintId, sprint.id), sql`${H.outcome} in ('incomplete_to_backlog', 'incomplete_to_sprint')`));
   return row?.value ?? 0;
@@ -157,7 +157,7 @@ export async function getSprintScoped(
   projectKey: string,
   sprintId: string,
 ): Promise<typeof S.$inferSelect | null> {
-  assertCan(ctx, "issue:view", { workspaceId });
+  assertCan(ctx, "ticket:view", { workspaceId });
   // Route params are untrusted: a non-UUID id must be a 404, not a Postgres error.
   if (!z.uuid().safeParse(sprintId).success) return null;
   const [row] = await db
@@ -168,7 +168,7 @@ export async function getSprintScoped(
     .limit(1);
   if (!row) return null;
   try {
-    assertCan(ctx, "issue:view", { workspaceId, projectId: row.sprint.projectId });
+    assertCan(ctx, "ticket:view", { workspaceId, projectId: row.sprint.projectId });
   } catch (error) {
     if (error instanceof NotFoundError || error instanceof ForbiddenError) return null;
     throw error;

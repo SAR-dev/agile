@@ -180,13 +180,13 @@ export default function GenericShowcase() {
               <CommandEmpty>{t("noResults")}</CommandEmpty>
               <CommandGroup heading={t("actions")}>
                 <CommandItem>
-                  {t("createIssue")} <CommandShortcut>{t("shortcutC")}</CommandShortcut>
+                  {t("createTicket")} <CommandShortcut>{t("shortcutC")}</CommandShortcut>
                 </CommandItem>
                 <CommandItem>
                   {t("goToBoard")} <CommandShortcut>{t("shortcutGB")}</CommandShortcut>
                 </CommandItem>
               </CommandGroup>
-              <CommandGroup heading={t("issues")}>
+              <CommandGroup heading={t("tickets")}>
                 <CommandItem>ENG-38 {ts("sampleSixBox")}</CommandItem>
                 <CommandItem>ENG-41 {ts("sampleRateLimit")}</CommandItem>
               </CommandGroup>

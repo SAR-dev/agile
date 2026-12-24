@@ -5,10 +5,10 @@ import { labelProblem, normalizeLabel } from "./label-format";
 /**
  * Wiki content is a TipTap document written by the browser and therefore
  * untrusted (golden rule 5): drafts, publishes and template content must pass
- * the same structural checks as issue descriptions before they are stored.
+ * the same structural checks as ticket descriptions before they are stored.
  */
 export const wikiContentJsonSchema = z.record(z.string(), z.unknown()).superRefine((value, ctx) => {
-  // `pageLink` and the macros are wiki-only: issue descriptions and comments never allow them.
+  // `pageLink` and the macros are wiki-only: ticket descriptions and comments never allow them.
   const problem = checkContentJson(value, { label: "Page", extraNodeTypes: ["pageLink", "tocMacro", "childPagesMacro"] });
   if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["contentJson"] });
 });
@@ -121,8 +121,8 @@ export const treeBranchSchema = pageScope;
 export const moveTargetsSchema = pageScope;
 export const archivePageSchema = pageScope;
 export const restorePageSchema = pageScope;
-/** Link an issue to a page from the reading view. */
-export const linkPageIssueSchema = pageScope.extend({ issueKey: z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,9}-\d{1,9}$/) });
+/** Link an ticket to a page from the reading view. */
+export const linkPageTicketSchema = pageScope.extend({ ticketKey: z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,9}-\d{1,9}$/) });
 
 export const saveDraftSchema = pageScope.extend(saveDraftFields.shape);
 export const discardDraftSchema = pageScope;
@@ -159,7 +159,7 @@ export const createTemplateSchema = scope.extend(createTemplateFields.shape);
 export const updateTemplateSchema = scope.extend({ templateId: z.uuid(), ...updateTemplateFields.shape });
 export const deleteTemplateSchema = scope.extend({ templateId: z.uuid() });
 export const createTemplateFromPageSchema = pageScope.extend(createTemplateFromPageFields.shape);
-export const issueBacklinksSchema = scope.extend({ issueId: z.uuid() });
+export const ticketBacklinksSchema = scope.extend({ ticketId: z.uuid() });
 export const fetchLinkEmbedSchema = z.object({ url: z.string().trim().min(1).max(2048) });
 /** Page-link picker: one workspace, a free-text term (the service caps the length). */
 export const pageLinkSearchSchema = scope.extend({ query: z.string().max(200).default("") });

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
+import { Lightbox, toLightboxItem } from "@/components/tickets/lightbox";
 import type { FeedbackPhotoView } from "@/lib/feedback/photos";
 
 /** Posted photos as thumbnails under the text; clicking one opens it full size. */

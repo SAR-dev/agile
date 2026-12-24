@@ -5,8 +5,8 @@ import { type NodeViewProps, NodeViewWrapper, ReactNodeViewRenderer, useEditorSt
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { SketchBlock } from "@/components/issues/sketch-block";
-import { SketchEditorDialog } from "@/components/issues/sketch-editor-dialog";
+import { SketchBlock } from "@/components/tickets/sketch-block";
+import { SketchEditorDialog } from "@/components/tickets/sketch-editor-dialog";
 import { attachmentDownloadUrl } from "@/lib/attachments/urls";
 import { isSvgText, MAX_SKETCH_SVG_CHARS } from "@/lib/editor/sketch";
 import { diagramStorage } from "./diagram-node";

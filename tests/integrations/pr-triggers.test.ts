@@ -6,9 +6,9 @@ import { automationRuns } from "@/db/schema/api";
 import { comments } from "@/db/schema/comments";
 import { createRule } from "@/lib/automations/service";
 import { createIntegrationEndpoint } from "@/lib/integrations/endpoints";
-import { create } from "@/lib/issues/create";
-import { getByKey } from "@/lib/issues/read-model";
 import type { Ctx } from "@/lib/permissions/can";
+import { create } from "@/lib/tickets/create";
+import { getByKey } from "@/lib/tickets/read-model";
 import { signPayload } from "@/lib/webhooks/service";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -62,14 +62,14 @@ describe("PR automation triggers (G6)", () => {
       conditions: [],
       actions: [{ type: "set_status", status: "done" }],
     });
-    const issue = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Ship it", type: "task", status: "in_progress" });
+    const ticket = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Ship it", type: "task", status: "in_progress" });
 
     const payload = {
       action: "closed",
       pull_request: {
         id: 555,
         number: 3,
-        title: `Ship ${issue.key} now`,
+        title: `Ship ${ticket.key} now`,
         body: "",
         html_url: "https://github.com/x/y/pull/3",
         draft: false,
@@ -82,7 +82,7 @@ describe("PR automation triggers (G6)", () => {
     };
     const res = await POST(signedRequest(s.endpoint.secret, "g6-merged-1", payload), { params: Promise.resolve({ provider: "github" }) });
     expect(res.status).toBe(200);
-    expect((await getByKey(s.ownerCtx, s.workspace.id, issue.key)).status).toBe("done");
+    expect((await getByKey(s.ownerCtx, s.workspace.id, ticket.key)).status).toBe("done");
 
     const runs = await db
       .select()
@@ -90,7 +90,7 @@ describe("PR automation triggers (G6)", () => {
       .where(eq(automationRuns.trigger, "pr.merged"))
       .orderBy(desc(automationRuns.createdAt));
     expect(runs).toHaveLength(1);
-    expect(runs[0]).toMatchObject({ ruleName: "PR merged → Done", status: "succeeded", issueKey: issue.key });
+    expect(runs[0]).toMatchObject({ ruleName: "PR merged → Done", status: "succeeded", ticketKey: ticket.key });
   });
 
   it("comments on checks_failed via rule actions as the rule creator", async () => {
@@ -101,19 +101,19 @@ describe("PR automation triggers (G6)", () => {
       conditions: [],
       actions: [{ type: "add_comment", body: "Checks failed on the linked pull request — please take a look." }],
     });
-    const issue = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Flaky build", type: "task" });
+    const ticket = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Flaky build", type: "task" });
 
     const payload = {
       action: "completed",
       check_run: {
         conclusion: "failure",
-        pull_requests: [{ title: `Fix ${issue.key}`, body: "", head: { ref: "fix" } }],
+        pull_requests: [{ title: `Fix ${ticket.key}`, body: "", head: { ref: "fix" } }],
       },
     };
     const res = await POST(signedRequest(s.endpoint.secret, "g6-checks-1", payload), { params: Promise.resolve({ provider: "github" }) });
     expect(res.status).toBe(200);
 
-    const rows = await db.select().from(comments).where(eq(comments.issueId, issue.id));
+    const rows = await db.select().from(comments).where(eq(comments.ticketId, ticket.id));
     expect(rows).toHaveLength(1);
     expect(rows[0]?.bodyText).toContain("Checks failed");
     expect(rows[0]?.authorId).toBe(s.owner.id);

@@ -1,6 +1,6 @@
 ---
 source: docker.md
-source_hash: 0de33f382a9a86b521fb1597a032b041beaace1be86373a107454491befb8be8
+source_hash: 644a79b755168cd557caa6ea8c0d20512f76ad1efba94ed77df3d9d5eb7baede
 ---
 
 # Docker で Agile を動かす
@@ -88,7 +88,7 @@ node --env-file=.env migrate.js
 pnpm seed
 ```
 
-`pnpm seed` はデモのユーザー、ワークスペース、プロジェクト、課題、Wiki の内容を作成します。これには次が含まれます:
+`pnpm seed` は開発用の基本フィクスチャ（ユーザー、ワークスペース、プロジェクト、チケット、Wiki）を作成します。これには次が含まれます:
 - `owner@example.test`（ワークスペースのオーナー）
 - `member@example.test`（メンバー）
 - `viewer@example.test`（メンバー）
@@ -106,7 +106,6 @@ pnpm dev
 
 **注意:**
 - `pnpm seed` は冪等です（再実行しても安全）。
-- e2e テストが想定するより小さなフィクスチャには `pnpm seed:base` を使います。
 - **`pnpm seed` を本番に対して実行しないでください。**
 
 システム管理者は CLI でも管理できます:
@@ -124,17 +123,6 @@ $COMPOSE down          # stop containers (keep data)
 $COMPOSE up -d         # start again
 $COMPOSE down -v       # WARNING: deletes local DB + attachments volumes
 ```
-
-### A4. デモモード（社内デモのみ）
-
-デモモードは、ローカルのデモをクリックだけで回りやすくします（デモアカウントとコードをあらかじめ埋め込む）。デモデータ（A2）が必要です。
-
-```bash
-echo 'DEMO_MODE=1' >> .env
-$COMPOSE up -d
-```
-
-**重要:** 本番や公開の配備で `DEMO_MODE` を決して有効にしないでください。デモ環境をリセットするには、`DEMO_MODE=1 pnpm demo:reset` を実行してください（アプリのスキーマを消去して、デモデータを再シードします）。
 
 ---
 
@@ -250,7 +238,7 @@ curl -fsS http://127.0.0.1:4000/api/health
 curl -fsS https://<domain>/api/health
 ```
 
-その後 `https://<domain>` を開いてサインインし、簡単なスモークテスト（課題を作成し、ファイルを添付し、図を挿入）を行ってください。
+その後 `https://<domain>` を開いてサインインし、簡単なスモークテスト（チケットを作成し、ファイルを添付し、図を挿入）を行ってください。
 
 ---
 
@@ -259,7 +247,7 @@ curl -fsS https://<domain>/api/health
 1. 公開 URL を開き、B6 のオーナーのメールアドレスでサインインする（SMTP が動いていることの確認にもなります）。
 2. 2FA を有効にした場合は、セットアップを完了する。
 3. 最初の本物のプロジェクトを作り、**設定 → メンバー** からチームメンバーを招待する。
-4. 主要なフローをスモークテストする: 課題の作成、コメント、添付ファイルのアップロード/ダウンロード、Wiki の公開、図の編集。
+4. 主要なフローをスモークテストする: チケットの作成、コメント、添付ファイルのアップロード/ダウンロード、Wiki の公開、図の編集。
 5. （推奨）`.env.production`、`secrets/pg_password` をバックアップし、最初の DB/オブジェクトストレージのバックアップを実行する。
 6. （任意）ブランディングと AI の設定を構成する。
 

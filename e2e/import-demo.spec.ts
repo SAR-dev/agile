@@ -71,16 +71,16 @@ test("@import the imported project is browsable on the board and list", async ({
   await page.goto(`/w/${slug}/p/ENG/board`);
   await page.waitForLoadState("networkidle");
   await expect(page.locator('[data-slot="board-column"]').first()).toBeVisible();
-  await expect(page.locator('[data-slot="issue-card"]').first()).toBeVisible();
+  await expect(page.locator('[data-slot="ticket-card"]').first()).toBeVisible();
 
-  await page.goto(`/w/${slug}/p/ENG/issues`);
+  await page.goto(`/w/${slug}/p/ENG/tickets`);
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("table")).toContainText("ENG-");
   await expect(page.getByText(/migrate demo data/).first()).toBeVisible();
 });
 
-test("@import an imported issue shows its fields and safe description", async ({ page }) => {
-  await page.goto(`/w/${slug}/issues/ENG-1`);
+test("@import an imported ticket shows its fields and safe description", async ({ page }) => {
+  await page.goto(`/w/${slug}/tickets/ENG-1`);
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Epic 1");
   await expect(page.getByRole("button", { name: /^Status:/ }).first()).toBeVisible();
@@ -117,7 +117,7 @@ test("@import hostile imported content is inert", async ({ page }) => {
   expect(dialogs).toEqual([]);
 });
 
-test("@import another workspace cannot open the imported issue", async ({ browser, baseURL }) => {
+test("@import another workspace cannot open the imported ticket", async ({ browser, baseURL }) => {
   const url = baseURL ?? "http://localhost:4000";
   const outsider = `import-outsider-${Date.now()}@example.test`;
   const { createForeignMember } = await import("./helpers");
@@ -126,7 +126,7 @@ test("@import another workspace cannot open the imported issue", async ({ browse
   try {
     await signInAs(context, url, outsider);
     const page = await context.newPage();
-    await page.goto(`/w/${slug}/issues/ENG-1`);
+    await page.goto(`/w/${slug}/tickets/ENG-1`);
     await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   } finally {
     await context.close();

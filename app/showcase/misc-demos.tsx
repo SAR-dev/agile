@@ -4,9 +4,9 @@ import { BellRing, CalendarClock, Zap } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { CapacityMeter } from "@/components/board/capacity-meter";
-import { LABEL_COLORS, LabelChip, type LabelColor, LabelColorPicker } from "@/components/issues/label-color-picker";
-import { type Watcher, WatcherList } from "@/components/issues/watcher-list";
 import { PersonProfile } from "@/components/people/person-profile";
+import { LABEL_COLORS, LabelChip, type LabelColor, LabelColorPicker } from "@/components/tickets/label-color-picker";
+import { type Watcher, WatcherList } from "@/components/tickets/watcher-list";
 import { EventLog } from "@/components/ui/event-log";
 import { OptionCard, OptionCardGrid } from "@/components/ui/option-card";
 import { PerItemResults } from "@/components/ui/per-item-results";
@@ -183,7 +183,7 @@ export default function MiscShowcase() {
           <ul className="flex flex-col overflow-hidden rounded-lg border border-border">
             {tones.map((tone) => (
               <li key={tone} className={`flex h-8 items-center gap-2 px-3 text-sm ${rowToneClass(tone)}`}>
-                <span className="min-w-0 flex-1 truncate">{t("samples.issueTwo")}</span>
+                <span className="min-w-0 flex-1 truncate">{t("samples.ticketTwo")}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">{tone}</span>
               </li>
             ))}
@@ -196,8 +196,8 @@ export default function MiscShowcase() {
           <PerItemResults
             results={[
               { id: "r1", label: "ENG-1", status: "success" },
-              { id: "r2", label: t("samples.issueOne"), status: "failed", message: t("samples.eventDetail") },
-              { id: "r3", label: t("samples.issueThree"), status: "skipped" },
+              { id: "r2", label: t("samples.ticketOne"), status: "failed", message: t("samples.eventDetail") },
+              { id: "r3", label: t("samples.ticketThree"), status: "skipped" },
             ]}
             onRetryFailed={() => undefined}
           />

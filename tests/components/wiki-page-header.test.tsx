@@ -2,8 +2,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it } from "vitest";
-import { WatchButton } from "@/components/issues/watch-button";
 import { PageHeader } from "@/components/shell/page-header";
+import { WatchButton } from "@/components/tickets/watch-button";
 import { WikiPageMeta } from "@/components/wiki/wiki-page-meta";
 import en from "@/messages/en.json";
 import ja from "@/messages/ja.json";
@@ -75,7 +75,7 @@ describe("PageHeader singleRow", () => {
   });
 
   it("leaves the default layout untouched", () => {
-    const { container } = render(<PageHeader title="Issues" meta="3 issues" />);
+    const { container } = render(<PageHeader title="Tickets" meta="3 tickets" />);
     expect((container.firstElementChild as HTMLElement).className).not.toContain("md:flex-nowrap");
   });
 });

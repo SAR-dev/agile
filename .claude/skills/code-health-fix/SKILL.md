@@ -14,7 +14,7 @@ Templates live in `references/` next to this file. They were tested against this
 
 ## Ground rules
 
-1. **Manual only.** Run when the user asks. Do not add schedules, bots that open issues, or anything that runs this skill by itself.
+1. **Manual only.** Run when the user asks. Do not add schedules, bots that open tickets, or anything that runs this skill by itself.
 2. **One upgrade per commit,** conventional commits, so the user can drop any one of them from the branch.
 3. **Idempotent.** Every upgrade has a precheck. If it is already done, say so and skip it; never apply it twice.
 4. **Behaviour does not change** for users. These upgrades add checks, helpers, logging context and docs.
@@ -232,7 +232,7 @@ Copy `references/dependabot.yml` to `.github/dependabot.yml`. Minor and patch up
 
 ## Propose only (describe in the report, do not implement)
 
-- **Branded id types** (`WorkspaceId`, `IssueId`) so ids cannot be swapped. Touches most of `lib/`; needs a design decision.
+- **Branded id types** (`WorkspaceId`, `TicketId`) so ids cannot be swapped. Touches most of `lib/`; needs a design decision.
 - **Admin view of failed jobs** over `pgboss.job`. This is a feature, so it follows the normal plan-and-approve loop.
 - **Error tracking** (Sentry or OpenTelemetry). New dependency and a privacy decision.
 - **Showing a short error reference to users** when an action fails unexpectedly. Needs a new field on `ActionError` and strings in both `messages/en.json` and `messages/ja.json`.

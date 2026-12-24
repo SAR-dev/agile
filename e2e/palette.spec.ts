@@ -1,5 +1,5 @@
 import { expect, test } from "playwright/test";
-import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
+import { createTicketWithKeyboard, gotoReady, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
@@ -16,10 +16,10 @@ async function openPalette(page: import("playwright/test").Page) {
   return input;
 }
 
-test("palette finds an issue by Japanese title substring and Enter opens it", async ({ page }) => {
+test("palette finds an ticket by Japanese title substring and Enter opens it", async ({ page }) => {
   const stamp = Date.now();
   const title = `日本語タスク${stamp}`;
-  const key = await createIssueWithKeyboard(page, title);
+  const key = await createTicketWithKeyboard(page, title);
 
   const input = await openPalette(page);
   await input.fill("日本語タスク");
@@ -29,7 +29,7 @@ test("palette finds an issue by Japanese title substring and Enter opens it", as
   await expect(dialog.getByText(title)).toBeVisible();
 
   await page.keyboard.press("Enter");
-  await page.waitForURL(`**/w/demo/issues/${key}`);
+  await page.waitForURL(`**/w/demo/tickets/${key}`);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
 });
 

@@ -6,11 +6,11 @@ export const projectRole = pgEnum("project_role", ["lead", "member", "viewer"]);
 export const workspaceRole = pgEnum("workspace_role", ["owner", "member"]);
 /** Bucket every custom status belongs to; completion/reporting key off this, never the key. */
 export const statusCategory = pgEnum("status_category", ["todo", "doing", "done"]);
-/** How an issue type may nest: `none` = no parent (epic-like), `epic_child` = may sit under a `none`, `subtask` = must sit under an `epic_child`, `any` = free-form parent. */
+/** How an ticket type may nest: `none` = no parent (epic-like), `epic_child` = may sit under a `none`, `subtask` = must sit under an `epic_child`, `any` = free-form parent. */
 export const parentRule = pgEnum("parent_rule", ["none", "epic_child", "subtask", "any"]);
 /** Custom field kinds (roadmap Phase 2). */
 export const fieldKind = pgEnum("field_kind", ["text", "number", "select", "user", "date", "checkbox"]);
-export const issuePriority = pgEnum("issue_priority", ["highest", "high", "medium", "low", "lowest"]);
+export const ticketPriority = pgEnum("ticket_priority", ["highest", "high", "medium", "low", "lowest"]);
 export const linkType = pgEnum("link_type", ["blocks", "relates", "duplicates"]);
 export const sprintState = pgEnum("sprint_state", ["planned", "active", "completed"]);
 /** Release lifecycle (roadmap Phase 3): planned → active → released, archived from anywhere. */
@@ -18,12 +18,12 @@ export const releaseState = pgEnum("release_state", ["planned", "active", "relea
 /** What `/p/KEY` opens: the new Overview (default) or the Board for board-first users (D2). */
 export const projectLanding = pgEnum("project_landing", ["overview", "board"]);
 
-/** What a My day plan item points at; no foreign key on the source, as with todo sources. */
-export const workPlanSource = pgEnum("work_plan_source", ["issue", "page", "comment", "page_comment", "meeting"]);
+/** What a Day plan plan item points at; no foreign key on the source, as with todo sources. */
+export const workPlanSource = pgEnum("work_plan_source", ["ticket", "page", "comment", "page_comment", "meeting"]);
 /** Plan item state; a running session is what "doing" means, so there is no doing value. */
 export const workPlanStatus = pgEnum("work_plan_status", ["planned", "done", "dropped"]);
 export const sprintOutcome = pgEnum("sprint_outcome", ["completed", "incomplete_to_backlog", "incomplete_to_sprint", "removed"]);
-export const issueEventType = pgEnum("issue_event_type", [
+export const ticketEventType = pgEnum("ticket_event_type", [
   "created",
   "field_changed",
   "status_changed",
@@ -47,7 +47,7 @@ export const issueEventType = pgEnum("issue_event_type", [
   "comment_unpinned",
 ]);
 export const spaceAccess = pgEnum("space_access", ["none", "view", "edit", "admin"]);
-export const mentionSource = pgEnum("mention_source", ["issue", "comment", "page", "page_comment"]);
+export const mentionSource = pgEnum("mention_source", ["ticket", "comment", "page", "page_comment"]);
 export const notificationType = pgEnum("notification_type", [
   "assigned",
   "mentioned",
@@ -69,13 +69,13 @@ export const notificationType = pgEnum("notification_type", [
 ]);
 export const accessRequestStatus = pgEnum("access_request_status", ["pending", "approved", "declined"]);
 export const starTarget = pgEnum("star_target", ["project", "space", "page"]);
-/** Why a user watches an issue (F5): the first subscription reason wins. */
+/** Why a user watches an ticket (F5): the first subscription reason wins. */
 export const watchReason = pgEnum("watch_reason", ["reporter", "assignee", "mentioned", "commenter", "manual"]);
 export const attachmentStatus = pgEnum("attachment_status", ["pending", "ready"]);
 export const digestFrequency = pgEnum("digest_frequency", ["off", "daily"]);
 export const themePreference = pgEnum("theme_preference", ["light", "dark", "system"]);
 export const systemRole = pgEnum("system_role", ["user", "admin"]);
 /** What a to-do was made from. */
-export const todoSourceType = pgEnum("todo_source_type", ["issue", "page", "comment", "page_comment"]);
+export const todoSourceType = pgEnum("todo_source_type", ["ticket", "page", "comment", "page_comment"]);
 export const feedbackKind = pgEnum("feedback_kind", ["bug", "feature"]);
 export const feedbackStatus = pgEnum("feedback_status", ["open", "planned", "done", "declined"]);

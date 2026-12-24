@@ -2,14 +2,14 @@
 
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
+import { CreateTicketDialog } from "@/components/tickets/create-ticket-dialog";
 import { Button } from "@/components/ui/button";
 
 /** Create an epic from the epics page: the dialog is pinned to type `epic`. */
 export function CreateEpicButton({ workspaceId, projectKey }: { workspaceId: string; projectKey: string }) {
   const t = useTranslations("epics");
   return (
-    <CreateIssueDialog
+    <CreateTicketDialog
       workspaceId={workspaceId}
       projectKey={projectKey}
       defaultType="epic"

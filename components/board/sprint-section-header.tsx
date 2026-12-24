@@ -11,7 +11,7 @@ type SprintSectionHeaderProps = {
   startDate: string;
   endDate: string;
   goal?: string | null;
-  issueCount?: number;
+  ticketCount?: number;
   points?: number;
   active?: boolean;
   onStartSprint?: () => void;
@@ -26,7 +26,7 @@ function SprintSectionHeader({
   startDate,
   endDate,
   goal,
-  issueCount,
+  ticketCount,
   points,
   active,
   onStartSprint,
@@ -46,7 +46,7 @@ function SprintSectionHeader({
       </span>
       {goal ? <span className="max-w-xs truncate text-xs text-muted-foreground">{goal}</span> : null}
       <span className="text-xs text-muted-foreground">
-        {t("issueCount", { count: issueCount ?? 0 })} · {t("points", { count: points ?? 0 })}
+        {t("ticketCount", { count: ticketCount ?? 0 })} · {t("points", { count: points ?? 0 })}
       </span>
       <div className="flex-1" />
       {active ? (

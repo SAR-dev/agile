@@ -1,5 +1,5 @@
 import { expect, test } from "playwright/test";
-import { createMeetingRow, deleteMeetingRow, setIssueDates } from "./fixtures";
+import { createMeetingRow, deleteMeetingRow, setTicketDates } from "./fixtures";
 import { gotoReady, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -13,11 +13,11 @@ function currentMonthDates(): { start: string; due: string } {
   return { start: `${ym}-02`, due: `${ym}-05` };
 }
 
-test("calendar: a dated issue is a bar on the timeline; zoom and the status filter work, the bar opens the issue", async ({ page }) => {
+test("calendar: a dated ticket is a bar on the timeline; zoom and the status filter work, the bar opens the ticket", async ({ page }) => {
   test.setTimeout(180_000);
   const { start, due } = currentMonthDates();
   try {
-    await setIssueDates("DEMO-3", start, due);
+    await setTicketDates("DEMO-3", start, due);
     await gotoReady(page, "/w/demo/p/DEMO/calendar");
     const bar = page.locator("[data-timeline-bar]").filter({ hasText: /Write the welcome page/ });
     await expect(bar).toBeVisible();
@@ -36,30 +36,30 @@ test("calendar: a dated issue is a bar on the timeline; zoom and the status filt
     await sheet.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/category=done/);
     await expect(bar).toBeHidden();
-    await expect(page.getByText("No dated issues.")).toBeVisible();
+    await expect(page.getByText("No dated tickets.")).toBeVisible();
     await page.getByRole("link", { name: "Clear filters" }).last().click();
     await expect(page).not.toHaveURL(/category=/);
     await expect(bar).toBeVisible();
 
-    // The bar opens the issue sheet in place instead of leaving the page.
+    // The bar opens the ticket sheet in place instead of leaving the page.
     await bar.click();
     await expect(page.getByRole("dialog")).toContainText("Write the welcome page");
     await expect(page).toHaveURL(/\/calendar/);
   } finally {
-    await setIssueDates("DEMO-3", null, null);
+    await setTicketDates("DEMO-3", null, null);
   }
 });
 
-test("calendar: the issue key links to the issue page", async ({ page }) => {
+test("calendar: the ticket key links to the ticket page", async ({ page }) => {
   test.setTimeout(180_000);
   const { start, due } = currentMonthDates();
   try {
-    await setIssueDates("DEMO-3", start, due);
+    await setTicketDates("DEMO-3", start, due);
     await gotoReady(page, "/w/demo/p/DEMO/calendar");
     await page.getByRole("link", { name: "DEMO-3", exact: true }).click();
-    await expect(page).toHaveURL(/\/w\/demo\/issues\/DEMO-3$/);
+    await expect(page).toHaveURL(/\/w\/demo\/tickets\/DEMO-3$/);
   } finally {
-    await setIssueDates("DEMO-3", null, null);
+    await setTicketDates("DEMO-3", null, null);
   }
 });
 

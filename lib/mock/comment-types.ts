@@ -40,7 +40,7 @@ export interface CommentPage {
   focus: CommentFocus | null;
   /** The pinned summary thread, on the first page only; it is in neither list. */
   pinned: Comment | null;
-  /** Closed root threads on the whole issue. */
+  /** Closed root threads on the whole ticket. */
   closedCount: number;
 }
 

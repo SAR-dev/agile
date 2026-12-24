@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, test } from "playwright/test";
 import { addMember, createSingleOwnerWorkspace, setEmailDigest } from "./fixtures";
-import { createIssueWithKeyboard, createSystemAdmin, signIn, signInAs, signInAsAdmin } from "./helpers";
+import { createSystemAdmin, createTicketWithKeyboard, signIn, signInAs, signInAsAdmin } from "./helpers";
 import { findMessage } from "./mailpit";
 
 async function namedUser(browser: import("playwright/test").Browser, baseURL: string, prefix: string) {
@@ -35,9 +35,9 @@ test("H4: muting email for mentions keeps the in-app notification but sends no m
     try {
       await signIn(author, url);
       const authorPage = await author.newPage();
-      const key = await createIssueWithKeyboard(authorPage, `Muted mention ${Date.now()}`);
+      const key = await createTicketWithKeyboard(authorPage, `Muted mention ${Date.now()}`);
       const since = Date.now() - 1000;
-      await authorPage.goto(`/w/demo/issues/${key}`);
+      await authorPage.goto(`/w/demo/tickets/${key}`);
       await authorPage.getByLabel("Write a comment").fill(`@${recipient.email} muted check`);
       await authorPage.keyboard.press("Control+Enter");
       await expect(authorPage.getByText(`@${recipient.email} muted check`)).toBeVisible();

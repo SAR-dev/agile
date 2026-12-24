@@ -15,7 +15,7 @@ const openDropzone = async (page: import("playwright/test").Page) => {
 };
 
 test("E7: files over 25 MB are rejected before upload", async ({ page }) => {
-  await gotoReady(page, "/w/demo/issues/DEMO-1");
+  await gotoReady(page, "/w/demo/tickets/DEMO-1");
   await openDropzone(page);
   await dropzone(page).setInputFiles({
     name: "huge.bin",
@@ -27,7 +27,7 @@ test("E7: files over 25 MB are rejected before upload", async ({ page }) => {
 });
 
 test("E7: executable extensions are rejected before upload", async ({ page }) => {
-  await gotoReady(page, "/w/demo/issues/DEMO-1");
+  await gotoReady(page, "/w/demo/tickets/DEMO-1");
   await openDropzone(page);
   await dropzone(page).setInputFiles({
     name: "payload.exe",
@@ -40,7 +40,7 @@ test("E7: executable extensions are rejected before upload", async ({ page }) =>
 test("E7: a full workspace quota rejects the upload on confirmation", async ({ page }) => {
   await setAttachmentQuota("demo", 1);
   try {
-    await gotoReady(page, "/w/demo/issues/DEMO-1");
+    await gotoReady(page, "/w/demo/tickets/DEMO-1");
     await openDropzone(page);
     await dropzone(page).setInputFiles({
       name: "quota.txt",

@@ -31,7 +31,7 @@ const base = {
   quotaBytes: null as number | null,
   members: 1,
   projects: 0,
-  issues: 0,
+  tickets: 0,
   storageBytes: 0,
 };
 

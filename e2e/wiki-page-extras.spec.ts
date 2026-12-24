@@ -179,17 +179,17 @@ test("C4: the On this page outline lists headings, clicking sets aria-current an
   await expect(page.locator("button[data-heading-anchor]").first()).toBeVisible();
 });
 
-test("Related issues links an issue from the picker, and the page downloads as Markdown", async ({ page }) => {
+test("Related tickets links an ticket from the picker, and the page downloads as Markdown", async ({ page }) => {
   const stamp = Date.now();
   const title = `Page meta ${stamp}`;
   const marker = `meta marker ${stamp}`;
   const viewUrl = await publishNewPage(page, title, marker);
 
-  // Add an issue without entering the editor. The section opens from its header and
+  // Add an ticket without entering the editor. The section opens from its header and
   // the search is enabled (and enabled only) once it is open; the field is a combobox.
-  await page.getByRole("button", { name: "Related issues" }).click();
-  const related = page.locator('[data-slot="collapsible-section"]', { hasText: "Related issues" });
-  const search = page.locator('[data-slot="issue-search"]');
+  await page.getByRole("button", { name: "Related tickets" }).click();
+  const related = page.locator('[data-slot="collapsible-section"]', { hasText: "Related tickets" });
+  const search = page.locator('[data-slot="ticket-search"]');
   // A bare key substring-matches every DEMO-2xx; the title matches only DEMO-2.
   await search.getByRole("combobox").fill("Set up the demo workspace");
   // Result rows are role="option" buttons, so they are not role="button".

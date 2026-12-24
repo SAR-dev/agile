@@ -9,15 +9,15 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IssueKey } from "@/components/ui/issue-meta";
 import { ResultCount } from "@/components/ui/result-count";
-import { countIssues, listIssues } from "@/lib/issues/read-model";
-import type { IssueSummary } from "@/lib/issues/types";
+import { TicketKey } from "@/components/ui/ticket-meta";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
-import { formatIssueKey } from "@/lib/utils";
+import { countTickets, listTickets } from "@/lib/tickets/read-model";
+import type { TicketSummary } from "@/lib/tickets/types";
+import { formatTicketKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
-import type { IssueView } from "../backlog/backlog-client";
+import type { TicketView } from "../backlog/backlog-client";
 import { CreateEpicButton } from "./epics-client";
 
 type Props = { params: Promise<{ ws: string; key: string }> };
@@ -37,8 +37,8 @@ function count(value: unknown): number {
 }
 
 /** Normalize a service row into the plain shape the epic rows render. */
-function toView(issue: IssueSummary, labels: { untitled: string; unassigned: string }): IssueView {
-  const r = row(issue);
+function toView(ticket: TicketSummary, labels: { untitled: string; unassigned: string }): TicketView {
+  const r = row(ticket);
   const a = row(r.assignee);
   const keyMatch = /^([A-Z][A-Z0-9]{1,9})-(\d+)$/.exec(str(r.key));
   const assigneeId = str(a.id) || str(r.assigneeId);
@@ -48,20 +48,20 @@ function toView(issue: IssueSummary, labels: { untitled: string; unassigned: str
     projectKey: str(r.projectKey) || keyMatch?.[1] || "",
     number: count(r.number) || Number(keyMatch?.[2] ?? 0),
     title: str(r.title, labels.untitled),
-    type: issue.type,
-    typeName: issue.typeName,
-    typeColor: issue.typeColor,
-    typeParentRule: issue.typeParentRule,
-    status: issue.status,
-    statusName: issue.statusName,
-    category: issue.category,
+    type: ticket.type,
+    typeName: ticket.typeName,
+    typeColor: ticket.typeColor,
+    typeParentRule: ticket.typeParentRule,
+    status: ticket.status,
+    statusName: ticket.statusName,
+    category: ticket.category,
     priority: priority === "highest" || priority === "high" || priority === "low" ? priority : "medium",
     assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, labels.unassigned)) } : null,
     points: count(r.estimate ?? r.points),
     labels: [],
     sprintId: str(r.sprintId) || null,
     rank: typeof r.rank === "string" ? r.rank : null,
-    updatedAt: issue.updatedAt,
+    updatedAt: ticket.updatedAt,
     blocked: r.blocked === true || count(r.blockedBy ?? r.blockedByCount) > 0,
   };
 }
@@ -78,25 +78,25 @@ export default async function EpicsPage({ params }: Props) {
     getTranslations("epics"),
     getTranslations("nav"),
     getTranslations("common"),
-    getTranslations("issues"),
+    getTranslations("tickets"),
   ]);
-  const [issueRows, totalIssues] = await Promise.all([
-    listIssues(ctx, workspace.id, project.key, { limit: 200 }),
-    countIssues(ctx, workspace.id, project.key),
+  const [ticketRows, totalTickets] = await Promise.all([
+    listTickets(ctx, workspace.id, project.key, { limit: 200 }),
+    countTickets(ctx, workspace.id, project.key),
   ]);
-  const issues = issueRows.map((issue) => toView(issue, { untitled: tc("untitled"), unassigned: ti("unassigned") }));
+  const tickets = ticketRows.map((ticket) => toView(ticket, { untitled: tc("untitled"), unassigned: ti("unassigned") }));
 
-  // Real epics (A1): issues that actually have direct children, keyed by the
-  // epic issue itself — no title grouping, no invented numbers, and points are
+  // Real epics (A1): tickets that actually have direct children, keyed by the
+  // epic ticket itself — no title grouping, no invented numbers, and points are
   // summed child estimates (read-model stats), not child counts.
-  const childrenByParent = new Map<string, IssueView[]>();
-  issueRows.forEach((row, index) => {
+  const childrenByParent = new Map<string, TicketView[]>();
+  ticketRows.forEach((row, index) => {
     if (!row.parentId) return;
-    const view = issues[index];
+    const view = tickets[index];
     if (view) childrenByParent.set(row.parentId, [...(childrenByParent.get(row.parentId) ?? []), view]);
   });
-  const epics = issueRows
-    .filter((issue) => issue.childTotal > 0)
+  const epics = ticketRows
+    .filter((ticket) => ticket.childTotal > 0)
     .map((epic) => ({
       id: epic.id,
       title: epic.title || tc("untitled"),
@@ -128,18 +128,18 @@ export default async function EpicsPage({ params }: Props) {
                   projectKey={project.key}
                   number={epic.number}
                   title={epic.title}
-                  issueCount={epic.childTotal}
+                  ticketCount={epic.childTotal}
                   points={epic.childPoints}
                   completedPoints={epic.childDonePoints}
                 >
-                  {epic.children.map((issue) => (
+                  {epic.children.map((ticket) => (
                     <Link
-                      key={issue.id}
-                      href={`/w/${ws}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
+                      key={ticket.id}
+                      href={`/w/${ws}/tickets/${formatTicketKey(ticket.projectKey, ticket.number)}`}
                       className="flex h-8 items-center gap-2 rounded-md px-1 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
                     >
-                      <IssueKey projectKey={issue.projectKey} number={issue.number} />
-                      <span className="min-w-0 flex-1 truncate">{issue.title}</span>
+                      <TicketKey projectKey={ticket.projectKey} number={ticket.number} />
+                      <span className="min-w-0 flex-1 truncate">{ticket.title}</span>
                       <ExternalLink className="size-4 text-muted-foreground" aria-hidden="true" />
                     </Link>
                   ))}
@@ -165,7 +165,7 @@ export default async function EpicsPage({ params }: Props) {
             ))}
           </div>
         )}
-        {totalIssues > issues.length ? <ResultCount shown={issues.length} total={totalIssues} /> : null}
+        {totalTickets > tickets.length ? <ResultCount shown={tickets.length} total={totalTickets} /> : null}
       </div>
     </>
   );

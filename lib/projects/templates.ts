@@ -11,10 +11,10 @@ import {
 import { memberships as M } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { projectByKey } from "@/lib/issues/lookup";
-import type { Tx } from "@/lib/issues/types";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
+import { projectByKey } from "@/lib/tickets/lookup";
+import type { Tx } from "@/lib/tickets/types";
 
 /**
  * Project templates (D5): workspace-owned snapshots of a project's structure
@@ -78,7 +78,7 @@ export async function createProjectTemplate(
   assertCan(ctx, "workspace:manage", { workspaceId });
   const trimmed = name.trim();
   if (!trimmed || trimmed.length > 80) throw new ValidationError("Template name must be 1–80 characters", { name: "invalid" });
-  const source = await projectByKey(ctx, workspaceId, sourceProjectKey, "issue:view");
+  const source = await projectByKey(ctx, workspaceId, sourceProjectKey, "ticket:view");
   assertCan(ctx, "project:update", { workspaceId, projectId: source.id });
   const clash = await one(
     db

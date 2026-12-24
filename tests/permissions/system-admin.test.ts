@@ -12,14 +12,14 @@ import { createToken } from "@/lib/api/tokens";
 import { findLoginUserByEmail } from "@/lib/auth/user";
 import { env } from "@/lib/env";
 import { NotFoundError } from "@/lib/errors";
-import { getByKey } from "@/lib/issues/read-model";
-import { projectViewerIds } from "@/lib/issues/viewers";
 import { assertCan, type Ctx, can } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
+import { getByKey } from "@/lib/tickets/read-model";
+import { projectViewerIds } from "@/lib/tickets/viewers";
 import { pageAccessOf } from "@/lib/wiki/shared";
 import * as workspaceService from "@/lib/workspaces/service";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -93,7 +93,7 @@ describe("system admin", () => {
     // without a membership the admin is indistinguishable from an outsider.
     expect(can(adminCtx, "workspace:manage", { workspaceId: workspace.id })).toBe(false);
     expect(can(adminCtx, "workspace:view", { workspaceId: workspace.id })).toBe(false);
-    expect(can(adminCtx, "issue:view", { workspaceId: workspace.id, projectId: project.id })).toBe(false);
+    expect(can(adminCtx, "ticket:view", { workspaceId: workspace.id, projectId: project.id })).toBe(false);
     expect(() => assertCan(adminCtx, "workspace:manage", { workspaceId: workspace.id })).toThrow(NotFoundError);
     expect(() => assertCan(outsiderCtx, "workspace:view", { workspaceId: workspace.id })).toThrow(NotFoundError);
     expect(() => assertCan(memberCtx, "workspace:manage", { workspaceId: workspace.id })).not.toThrow();
@@ -103,21 +103,21 @@ describe("system admin", () => {
     const owner = await createUser();
     const workspace = await createWorkspace({ ownerId: owner.id });
     const project = await createProject({ workspaceId: workspace.id, key: "ADM" });
-    const issue = await createIssue({ projectId: project.id, reporterId: owner.id, number: 1 });
+    const ticket = await createTicket({ projectId: project.id, reporterId: owner.id, number: 1 });
     const { ctx } = await makeAdmin();
 
     const listed = await workspaceService.listForUser(ctx);
     expect(listed.map((row) => row.slug)).not.toContain(workspace.slug);
 
     await expect(workspaceService.getBySlugScoped(ctx, workspace.slug)).rejects.toThrow(NotFoundError);
-    await expect(getByKey(ctx, workspace.id, `ADM-${issue.number}`)).rejects.toThrow(NotFoundError);
+    await expect(getByKey(ctx, workspace.id, `ADM-${ticket.number}`)).rejects.toThrow(NotFoundError);
   });
 
   it("ignores a leftover membership row, so the tenant plane stays closed", async () => {
     const owner = await createUser();
     const workspace = await createWorkspace({ ownerId: owner.id });
     const project = await createProject({ workspaceId: workspace.id, key: "ADM" });
-    const issue = await createIssue({ projectId: project.id, reporterId: owner.id, number: 1 });
+    const ticket = await createTicket({ projectId: project.id, reporterId: owner.id, number: 1 });
     const admin = await makeAdmin();
 
     // The DB trigger refuses to create this row (see the trigger test below);
@@ -133,7 +133,7 @@ describe("system admin", () => {
     expect(ctx.memberships.size).toBe(0);
     expect((await workspaceService.listForUser(ctx)).map((row) => row.slug)).not.toContain(workspace.slug);
     await expect(workspaceService.getBySlugScoped(ctx, workspace.slug)).rejects.toThrow(NotFoundError);
-    await expect(getByKey(ctx, workspace.id, `ADM-${issue.number}`)).rejects.toThrow(NotFoundError);
+    await expect(getByKey(ctx, workspace.id, `ADM-${ticket.number}`)).rejects.toThrow(NotFoundError);
     expect(
       pageAccessOf(ctx, workspace.id, {
         space: { defaultAccess: "none" as const },

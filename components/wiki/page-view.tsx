@@ -6,12 +6,12 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { linkIssueToPageAction, restorePageAction } from "@/app/actions/wiki-pages";
+import { linkTicketToPageAction, restorePageAction } from "@/app/actions/wiki-pages";
 import { CollapsibleSection, CollapsibleSectionGroup } from "@/components/disclosure/collapsible-section";
-import { IssueAttachmentsSection } from "@/components/issues/issue-attachments-section";
-import { Lightbox, type LightboxItem, toLightboxItem } from "@/components/issues/lightbox";
-import { useFileDrop } from "@/components/issues/use-issue-file-drop";
 import { PageHeader } from "@/components/shell/page-header";
+import { Lightbox, type LightboxItem, toLightboxItem } from "@/components/tickets/lightbox";
+import { TicketAttachmentsSection } from "@/components/tickets/ticket-attachments-section";
+import { useFileDrop } from "@/components/tickets/use-ticket-file-drop";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { AnchorCommentDialog } from "@/components/wiki/anchor-comment-dialog";
@@ -24,7 +24,7 @@ import { WikiPageCommentsSection } from "@/components/wiki/page-comments";
 import { WikiPageFrame } from "@/components/wiki/page-frame";
 import { PageLabels } from "@/components/wiki/page-labels";
 import { PageReactions } from "@/components/wiki/page-reactions";
-import { PageRelatedIssues } from "@/components/wiki/page-related-issues";
+import { PageRelatedTickets } from "@/components/wiki/page-related-tickets";
 import { useWikiPageContent } from "@/components/wiki/use-wiki-page-content";
 import { VerificationBadge } from "@/components/wiki/verification-badge";
 import { WikiPageMeta } from "@/components/wiki/wiki-page-meta";
@@ -35,7 +35,7 @@ import type {
   PageCommentView,
   PagePermissionView,
   PageReactionView,
-  RelatedIssue,
+  RelatedTicket,
 } from "@/lib/wiki/types";
 import type { VerificationState } from "@/lib/wiki/verification-state";
 
@@ -84,7 +84,7 @@ type PageViewClientProps = {
   reactions: PageReactionView[];
   members: { id: string; name: string; email: string }[];
   hasDraft: boolean;
-  relatedIssues: RelatedIssue[];
+  relatedTickets: RelatedTicket[];
   /** Pages linking to this one (already ACL-filtered server-side). */
   backlinks: { id: string; title: string; spaceKey: string }[];
   /** Labels on this page, alphabetical. */
@@ -140,7 +140,7 @@ export function PageViewClient(props: PageViewClientProps) {
     reactions,
     members,
     hasDraft,
-    relatedIssues,
+    relatedTickets,
     backlinks,
     labels,
     spaceLabels = [],
@@ -162,48 +162,48 @@ export function PageViewClient(props: PageViewClientProps) {
   // A marker whose thread is folded away asks the comment list to open it.
   const [reveal, setReveal] = React.useState<{ id: string } | null>(null);
   const revealThread = React.useCallback((id: string) => setReveal({ id }), []);
-  // Labels, related issues and attachments are edited here; an archived page is read-only until it is restored.
+  // Labels, related tickets and attachments are edited here; an archived page is read-only until it is restored.
   const canEditPage = canEdit && !archived;
   const t = useTranslations("wikiPage");
-  const ti = useTranslations("issues");
+  const ti = useTranslations("tickets");
   const terr = useTranslations("errors");
   const [busy, setBusy] = React.useState(false);
   const [fullWidth, setFullWidth] = React.useState(false);
-  const [linkingIssue, setLinkingIssue] = React.useState(false);
+  const [linkingTicket, setLinkingTicket] = React.useState(false);
   // `router.refresh()` inside a transition: `refreshing` stays true until the refreshed page has arrived.
   const [refreshing, startRefresh] = React.useTransition();
   // Labels live here (not only inside `PageLabels`) so the section header's count and folded preview stay current.
   const [labelList, setLabelList] = React.useState(labels);
   React.useEffect(() => setLabelList(labels), [labels]);
-  const linkIssue = async (chip: { projectKey: string; number: number }) => {
-    if (linkingIssue || refreshing) return;
-    setLinkingIssue(true);
+  const linkTicket = async (chip: { projectKey: string; number: number }) => {
+    if (linkingTicket || refreshing) return;
+    setLinkingTicket(true);
     try {
-      const result = await linkIssueToPageAction({
+      const result = await linkTicketToPageAction({
         workspaceId,
         spaceKey,
         pageId,
-        issueKey: `${chip.projectKey}-${chip.number}`,
+        ticketKey: `${chip.projectKey}-${chip.number}`,
       });
       if (!result.ok) {
         toast.error(result.error.message);
         return;
       }
-      toast.success(t("issueLinked", { key: `${chip.projectKey}-${chip.number}` }));
-      // The picker stays locked until the refreshed list (which now hides this issue) is in, so it cannot be picked twice.
+      toast.success(t("ticketLinked", { key: `${chip.projectKey}-${chip.number}` }));
+      // The picker stays locked until the refreshed list (which now hides this ticket) is in, so it cannot be picked twice.
       startRefresh(() => router.refresh());
     } catch {
       toast.error(terr("unexpected"));
     } finally {
-      setLinkingIssue(false);
+      setLinkingTicket(false);
     }
   };
-  const issueLookup = React.useMemo(
-    () => new Map(relatedIssues.map((issue) => [issue.key, { title: issue.title, status: issue.status }])),
-    [relatedIssues],
+  const ticketLookup = React.useMemo(
+    () => new Map(relatedTickets.map((ticket) => [ticket.key, { title: ticket.title, status: ticket.status }])),
+    [relatedTickets],
   );
   const { html, contentRef, outline, contentRefCallback, anchor, setAnchor, anchorOpen, setAnchorOpen, anchorDraft, setAnchorDraft } =
-    useWikiPageContent(issueLookup, initialHtml);
+    useWikiPageContent(ticketLookup, initialHtml);
   const [activeHeading, setActiveHeading] = React.useState<string | undefined>(undefined);
   const [lightbox, setLightbox] = React.useState<{ items: LightboxItem[]; index: number } | null>(null);
   const onContentClick = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -399,21 +399,21 @@ export function PageViewClient(props: PageViewClientProps) {
             </CollapsibleSection>
             <CollapsibleSection
               icon={CircleDot}
-              title={t("relatedIssues")}
-              count={relatedIssues.length}
-              summary={relatedIssues.map((issue) => issue.key).join(", ")}
-              hasValues={relatedIssues.length > 0}
+              title={t("relatedTickets")}
+              count={relatedTickets.length}
+              summary={relatedTickets.map((ticket) => ticket.key).join(", ")}
+              hasValues={relatedTickets.length > 0}
               canEdit={canEditPage}
             >
               {/* The body stays mounted while folded; the search waits until the section is open. */}
               {(open) => (
-                <PageRelatedIssues
+                <PageRelatedTickets
                   workspaceId={workspaceId}
-                  issues={relatedIssues}
+                  tickets={relatedTickets}
                   canAdd={canEditPage}
-                  adding={linkingIssue || refreshing}
+                  adding={linkingTicket || refreshing}
                   searchEnabled={open}
-                  onPick={(issue) => void linkIssue({ projectKey: issue.projectKey, number: issue.number })}
+                  onPick={(ticket) => void linkTicket({ projectKey: ticket.projectKey, number: ticket.number })}
                 />
               )}
             </CollapsibleSection>
@@ -425,7 +425,7 @@ export function PageViewClient(props: PageViewClientProps) {
               openWhen={uploads.items.length > 0}
               canEdit={canEditPage}
             >
-              <IssueAttachmentsSection
+              <TicketAttachmentsSection
                 attachments={attachments}
                 uploads={uploads}
                 viewerId={currentUserId}

@@ -48,7 +48,7 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
   const t = useTranslations("admin");
   const { run, pending } = useAdminAction();
   const [contexts, setContexts] = React.useState<Contexts>(initial.contexts);
-  const [testContext, setTestContext] = React.useState<UploadContext>("issue");
+  const [testContext, setTestContext] = React.useState<UploadContext>("ticket");
   const [testFile, setTestFile] = React.useState<File | null>(null);
   const [testPreviewUrl, setTestPreviewUrl] = React.useState<string | null>(null);
   const [testResult, setTestResult] = React.useState<TestResult | null>(null);
@@ -100,8 +100,8 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
   };
 
   const contextLabel = (context: UploadContext) =>
-    context === "issue"
-      ? t("contextIssue")
+    context === "ticket"
+      ? t("contextTicket")
       : context === "comment"
         ? t("contextComment")
         : context === "wiki"

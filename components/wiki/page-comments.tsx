@@ -10,7 +10,7 @@ import { CommentEmpty } from "@/components/comments/comment-empty";
 import { PinnedComment } from "@/components/comments/pinned-comment";
 import { newestFirst, useClosedThreads } from "@/components/comments/use-closed-threads";
 import { useComposerShortcut } from "@/components/comments/use-composer-shortcut";
-import type { MentionMember } from "@/components/issues/mention-popover";
+import type { MentionMember } from "@/components/tickets/mention-popover";
 import { Button } from "@/components/ui/button";
 import { WikiCommentComposer } from "@/components/wiki/page-comment-composer";
 import { WikiPageCommentThread } from "@/components/wiki/page-comment-thread";
@@ -51,9 +51,9 @@ export function WikiPageCommentsSection({
 }) {
   const router = useRouter();
   const t = useTranslations("wikiPage");
-  const ti = useTranslations("issues");
+  const ti = useTranslations("tickets");
   const terr = useTranslations("errors");
-  // Roots newest-first, like issue comments; replies stay oldest-first inside each thread.
+  // Roots newest-first, like ticket comments; replies stay oldest-first inside each thread.
   const [loaded, setRoots] = React.useState(() => newestFirst(comments));
   const [cursor, setCursor] = React.useState(nextCursor ?? null);
   const [loadingOlder, setLoadingOlder] = React.useState(false);

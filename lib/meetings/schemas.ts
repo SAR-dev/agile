@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { plausibleDateSchema, projectKeySchema } from "@/lib/issues/schemas";
+import { plausibleDateSchema, projectKeySchema } from "@/lib/tickets/schemas";
 import { spaceKeySchema } from "@/lib/wiki/schemas";
 
 const scope = z.object({ workspaceId: z.uuid() });
@@ -71,7 +71,7 @@ export const updateMeetingSchema = meetingScope.extend({
 });
 
 export const addActionItemSchema = meetingScope.extend({
-  // Matches the issue-title limit so one-click conversion never truncates.
+  // Matches the ticket-title limit so one-click conversion never truncates.
   label: z.string().trim().min(1).max(255),
   assigneeId: z.uuid().nullable().optional(),
   dueDate: plausibleDateSchema("Due date must be a plausible year").optional(),
@@ -109,7 +109,7 @@ export const deleteActionItemSchema = meetingScope.extend({
   actionItemId: z.uuid(),
 });
 
-export const createIssueFromActionItemSchema = meetingScope.extend({
+export const createTicketFromActionItemSchema = meetingScope.extend({
   actionItemId: z.uuid(),
   /** Target project when the meeting is untagged; a tagged meeting always converts into its own project. */
   projectKey: projectKeySchema.optional(),
@@ -126,7 +126,7 @@ export type UpdateMeetingInput = z.infer<typeof updateMeetingSchema>;
 export type AddActionItemInput = z.infer<typeof addActionItemSchema>;
 export type UpdateActionItemInput = z.infer<typeof updateActionItemSchema>;
 export type DeleteActionItemInput = z.infer<typeof deleteActionItemSchema>;
-export type CreateIssueFromActionItemInput = z.infer<typeof createIssueFromActionItemSchema>;
+export type CreateTicketFromActionItemInput = z.infer<typeof createTicketFromActionItemSchema>;
 export type RecreateAgendaInput = z.infer<typeof recreateAgendaSchema>;
 export type ReorderActionItemInput = z.infer<typeof reorderActionItemSchema>;
 export type MoveActionItemInput = z.infer<typeof moveActionItemSchema>;

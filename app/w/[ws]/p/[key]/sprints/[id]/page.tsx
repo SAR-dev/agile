@@ -6,10 +6,10 @@ import { BurndownChart } from "@/components/board/lazy-charts";
 import { type ScopeChange, ScopeChangeList } from "@/components/board/scope-change-list";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
-import { IssueKey } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { StatTile } from "@/components/ui/stat-tile";
+import { TicketKey } from "@/components/ui/ticket-meta";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -17,14 +17,14 @@ import { sprintBurndown } from "@/lib/sprints/burndown";
 import { getSprintScoped } from "@/lib/sprints/queries";
 import { sprintReportData } from "@/lib/sprints/report";
 import { type SprintScopeEntry, scopeWeight } from "@/lib/sprints/scope";
-import { formatIssueKey } from "@/lib/utils";
+import { formatTicketKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 import { SprintReportActions } from "./sprint-report-actions-client";
 
 type Props = { params: Promise<{ ws: string; key: string; id: string }> };
 
-/** The subset of an issue row this report renders. */
-type ReportIssue = {
+/** The subset of an ticket row this report renders. */
+type ReportTicket = {
   id: string;
   projectKey: string;
   number: number;
@@ -35,24 +35,24 @@ type ReportIssue = {
   blocked: boolean;
 };
 
-async function IssueList({ issues, ws, empty }: { issues: ReportIssue[]; ws: string; empty: string }) {
+async function TicketList({ tickets, ws, empty }: { tickets: ReportTicket[]; ws: string; empty: string }) {
   const t = await getTranslations("sprints");
-  if (issues.length === 0) return <p className="py-2 text-sm text-muted-foreground">{empty}</p>;
+  if (tickets.length === 0) return <p className="py-2 text-sm text-muted-foreground">{empty}</p>;
   return (
     <ul className="divide-y divide-border rounded-lg border border-border">
-      {issues.map((issue) => (
-        <li key={issue.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 sm:h-8 sm:flex-nowrap sm:py-0 px-2 text-sm">
-          <IssueKey projectKey={issue.projectKey} number={issue.number} className="mr-auto sm:mr-0" />
+      {tickets.map((ticket) => (
+        <li key={ticket.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 sm:h-8 sm:flex-nowrap sm:py-0 px-2 text-sm">
+          <TicketKey projectKey={ticket.projectKey} number={ticket.number} className="mr-auto sm:mr-0" />
           <Link
-            href={`/w/${ws}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
+            href={`/w/${ws}/tickets/${formatTicketKey(ticket.projectKey, ticket.number)}`}
             className="order-last line-clamp-2 basis-full break-words sm:order-none sm:block sm:min-w-0 sm:flex-1 sm:basis-auto sm:truncate hover:text-primary hover:underline"
           >
-            {issue.title}
+            {ticket.title}
           </Link>
           <span className="font-mono text-xs text-muted-foreground">
-            {issue.points === null ? "—" : t("points", { points: String(issue.points) })}
+            {ticket.points === null ? "—" : t("points", { points: String(ticket.points) })}
           </span>
-          <StatusLozenge category={issue.category} label={issue.statusName} />
+          <StatusLozenge category={ticket.category} label={ticket.statusName} />
         </li>
       ))}
     </ul>
@@ -71,15 +71,15 @@ export default async function SprintReportPage({ params }: Props) {
   if (!sprint) notFound();
 
   // History-based figures (A1): scope, completions and carryover all come from
-  // sprint_issue_history, so issues that completed and later moved still count.
+  // sprint_ticket_history, so tickets that completed and later moved still count.
   const report = await sprintReportData(ctx, workspace.id, project.key, sprint.id);
   const [t, tp, locale] = await Promise.all([getTranslations("sprints"), getTranslations("sharedUi.partial"), getLocale()]);
 
   const entryById = new Map<string, SprintScopeEntry>();
   for (const entry of [...report.completedEntries, ...report.remainingEntries, ...report.removedEntries])
-    entryById.set(entry.issueId, entry);
-  const toReportIssue = (entry: SprintScopeEntry): ReportIssue => ({
-    id: entry.issueId,
+    entryById.set(entry.ticketId, entry);
+  const toReportTicket = (entry: SprintScopeEntry): ReportTicket => ({
+    id: entry.ticketId,
     projectKey: entry.projectKey,
     number: entry.number,
     title: entry.title,
@@ -88,14 +88,14 @@ export default async function SprintReportPage({ params }: Props) {
     category: entry.category as StatusCategory,
     blocked: entry.blocked,
   });
-  const completed = report.completedEntries.map(toReportIssue);
-  const remaining = report.remainingEntries.map(toReportIssue);
+  const completed = report.completedEntries.map(toReportTicket);
+  const remaining = report.remainingEntries.map(toReportTicket);
   const scopeChanges: ScopeChange[] = report.scopeChanges.flatMap((change) => {
-    const entry = entryById.get(change.issueId);
+    const entry = entryById.get(change.ticketId);
     if (!entry) return [];
     return [
       {
-        id: `scope-${change.issueId}-${change.change}`,
+        id: `scope-${change.ticketId}-${change.change}`,
         projectKey: entry.projectKey,
         number: entry.number,
         title: entry.title,
@@ -128,21 +128,21 @@ export default async function SprintReportPage({ params }: Props) {
               sprintName={sprint.name}
               rows={[
                 ...report.completedEntries.map((entry) => ({
-                  key: formatIssueKey(entry.projectKey, entry.number),
+                  key: formatTicketKey(entry.projectKey, entry.number),
                   title: entry.title,
                   statusName: entry.statusName,
                   points: scopeWeight(entry),
                   outcome: "completed",
                 })),
                 ...report.remainingEntries.map((entry) => ({
-                  key: formatIssueKey(entry.projectKey, entry.number),
+                  key: formatTicketKey(entry.projectKey, entry.number),
                   title: entry.title,
                   statusName: entry.statusName,
                   points: scopeWeight(entry),
                   outcome: "carried_over",
                 })),
                 ...report.removedEntries.map((entry) => ({
-                  key: formatIssueKey(entry.projectKey, entry.number),
+                  key: formatTicketKey(entry.projectKey, entry.number),
                   title: entry.title,
                   statusName: entry.statusName,
                   points: scopeWeight(entry),
@@ -158,8 +158,8 @@ export default async function SprintReportPage({ params }: Props) {
             value={report.committedPoints}
             hint={t("completedHint", { count: report.completedPoints })}
           />
-          <StatTile label={t("completedIssues")} value={report.completedIssues} hint={t("ofInSprint", { count: report.scopeSize })} />
-          <StatTile label={t("notCompleted")} value={report.notCompletedIssues} hint={t("carriedHint")} />
+          <StatTile label={t("completedTickets")} value={report.completedTickets} hint={t("ofInSprint", { count: report.scopeSize })} />
+          <StatTile label={t("notCompleted")} value={report.notCompletedTickets} hint={t("carriedHint")} />
           <StatTile label={t("carriedOver")} value={report.carriedOver} hint={t("carriedOverHint")} />
         </div>
         <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
@@ -169,11 +169,11 @@ export default async function SprintReportPage({ params }: Props) {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <section className="flex flex-col gap-2">
             <h2 className="text-base font-semibold">{t("completedHeading")}</h2>
-            <IssueList issues={completed} ws={ws} empty={t("noCompleted")} />
+            <TicketList tickets={completed} ws={ws} empty={t("noCompleted")} />
           </section>
           <section className="flex flex-col gap-2">
             <h2 className="text-base font-semibold">{t("notCompletedHeading")}</h2>
-            <IssueList issues={remaining} ws={ws} empty={t("allCompleted")} />
+            <TicketList tickets={remaining} ws={ws} empty={t("allCompleted")} />
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
               <ArrowRight className="size-4" aria-hidden="true" />
               {t("unfinishedMoves")}

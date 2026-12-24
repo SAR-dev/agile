@@ -9,7 +9,7 @@ import { AnnotateDialog } from "./annotate-dialog";
 import { ToolButton } from "./tool-button";
 
 /**
- * Selection bubble menu shared by the issue-description editor
+ * Selection bubble menu shared by the ticket-description editor
  * (EditorShell) and the wiki page editor (PageEditor): bold/italic/link
  * always, underline where the consumer's toolbar offers it. Labels are
  * translated by the consumer (the two editors use different namespaces).

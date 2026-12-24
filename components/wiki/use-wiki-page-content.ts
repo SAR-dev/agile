@@ -41,7 +41,7 @@ function selectionOffsets(root: HTMLElement, range: Range): { from: number; to: 
  * for inline comments. The ref callback, outline scan and selection capture
  * share one content node, so they live in one hook to preserve ordering.
  */
-export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: string; status: string }> | undefined, initialHtml?: string) {
+export function useWikiPageContent(ticketLookup: ReadonlyMap<string, { title: string; status: string }> | undefined, initialHtml?: string) {
   const copyLinkLabel = useTranslations("sharedUi.headingAnchor")("copyLink");
   const copyFailedLabel = useTranslations("common")("copyFailed");
   const te = useTranslations("editor");
@@ -73,7 +73,7 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
       const id = ids[index] ?? `heading-${index + 1}`;
       heading.id = id;
       heading.classList.add("group", "scroll-mt-20");
-      // Copy-link button (C4), injected like the issue-chip refresh below because
+      // Copy-link button (C4), injected like the ticket-chip refresh below because
       // the content arrives as sanitized HTML, not React nodes. Guarded so a
       // re-run of this effect never adds a second button to the same heading.
       if (!heading.querySelector(":scope > button[data-heading-anchor]")) {
@@ -120,29 +120,29 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
     for (const link of root.querySelectorAll(".wiki-audio > a")) link.textContent = te("audioDownload");
   }, [html, te, copyFailedLabel]);
 
-  // Refresh issue chips from the page's related-issue data so titles/statuses stay
-  // current; chips whose issue is gone or inaccessible turn muted instead of linking.
+  // Refresh ticket chips from the page's related-ticket data so titles/statuses stay
+  // current; chips whose ticket is gone or inaccessible turn muted instead of linking.
   // biome-ignore lint/correctness/useExhaustiveDependencies: resolvedTheme resets innerHTML in the preceding layout effect
   React.useLayoutEffect(() => {
     const root = contentRef.current;
-    if (!root || !html || !issueLookup) return;
-    root.querySelectorAll<HTMLElement>("[data-issue]").forEach((chip) => {
+    if (!root || !html || !ticketLookup) return;
+    root.querySelectorAll<HTMLElement>("[data-ticket]").forEach((chip) => {
       const key = `${chip.getAttribute("data-project-key") ?? ""}-${chip.getAttribute("data-number") ?? ""}`;
-      const hit = issueLookup.get(key);
+      const hit = ticketLookup.get(key);
       if (!hit) {
         chip.classList.add("is-missing");
         return;
       }
       chip.setAttribute("data-status", hit.status);
-      let titleEl = chip.querySelector(".issue-chip-title");
+      let titleEl = chip.querySelector(".ticket-chip-title");
       if (!titleEl) {
         titleEl = document.createElement("span");
-        titleEl.className = "issue-chip-title";
+        titleEl.className = "ticket-chip-title";
         chip.append(titleEl);
       }
       titleEl.textContent = hit.title;
     });
-  }, [html, issueLookup, resolvedTheme]);
+  }, [html, ticketLookup, resolvedTheme]);
 
   /** Capture a text selection in the rendered content and show the inline-comment button. */
   const onContentSelectEnd = React.useCallback(() => {

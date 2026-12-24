@@ -7,8 +7,8 @@ import { loginCodes, rateLimits } from "@/db/schema/identity";
 import { encryptSecret } from "@/lib/auth/crypto";
 import { runCleanup, runOrphanAttachmentCleanup } from "@/lib/jobs/cleanup";
 import { deliverDueWebhooks } from "@/lib/webhooks/deliver";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -54,8 +54,8 @@ describe("runOrphanAttachmentCleanup", () => {
     const owner = await createUser({ name: "Owner" });
     const workspace = await createWorkspace({ ownerId: owner.id });
     const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-    const issue = await createIssue({ projectId: project.id, reporterId: owner.id });
-    const base = { workspaceId: workspace.id, uploaderId: owner.id, issueId: issue.id, mimeType: "text/plain", sizeBytes: 12 };
+    const ticket = await createTicket({ projectId: project.id, reporterId: owner.id });
+    const base = { workspaceId: workspace.id, uploaderId: owner.id, ticketId: ticket.id, mimeType: "text/plain", sizeBytes: 12 };
     await db.insert(attachments).values([
       { ...base, filename: "stale.txt", storageKey: "stale-key", status: "pending", createdAt: hoursAgo(2) },
       { ...base, filename: "fresh.txt", storageKey: "fresh-key", status: "pending", createdAt: hoursAgo(0.5) },
@@ -93,7 +93,7 @@ describe("deliverDueWebhooks", () => {
       .values({
         subscriptionId: subscription?.id ?? "",
         workspaceId: workspace.id,
-        event: "issue.created",
+        event: "ticket.created",
         payload: { key: "ENG-1" },
         status: "pending",
       })

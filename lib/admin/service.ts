@@ -6,9 +6,9 @@ import { announcements } from "@/db/schema/announcements";
 import { apiTokens } from "@/db/schema/api";
 import { attachments } from "@/db/schema/attachments";
 import { recoveryCodes, sessions, userSettings, users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
 import { projects } from "@/db/schema/projects";
 import { instanceSettings } from "@/db/schema/settings";
+import { tickets } from "@/db/schema/tickets";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
 import {
   invalidateVirusScanCache,
@@ -412,10 +412,10 @@ export async function listAdminAnnouncements(ctx: Ctx) {
 
 export type AdminWorkspaceOwner = { name: string; email: string; status: "active" | "deactivated" | "systemAdmin" };
 
-/** All workspaces plus per-workspace owner names, member/project/issue counts and storage bytes. */
+/** All workspaces plus per-workspace owner names, member/project/ticket counts and storage bytes. */
 export async function listAdminWorkspaces(ctx: Ctx) {
   requireAdmin(ctx);
-  const [rows, owners, setupRows, memberCounts, projectCounts, issueCounts, storage] = await Promise.all([
+  const [rows, owners, setupRows, memberCounts, projectCounts, ticketCounts, storage] = await Promise.all([
     db.select().from(workspaces).orderBy(workspaces.name),
     db
       .select({
@@ -439,9 +439,9 @@ export async function listAdminWorkspaces(ctx: Ctx) {
     db.select({ id: projects.workspaceId, n: count() }).from(projects).groupBy(projects.workspaceId),
     db
       .select({ id: projects.workspaceId, n: count() })
-      .from(issues)
-      .innerJoin(projects, eq(issues.projectId, projects.id))
-      .where(isNull(issues.deletedAt))
+      .from(tickets)
+      .innerJoin(projects, eq(tickets.projectId, projects.id))
+      .where(isNull(tickets.deletedAt))
       .groupBy(projects.workspaceId),
     db
       .select({ id: attachments.workspaceId, n: sql<number>`coalesce(sum(${attachments.sizeBytes}), 0)` })
@@ -465,7 +465,7 @@ export async function listAdminWorkspaces(ctx: Ctx) {
     setupPending: new Set(setupRows.map((row) => row.workspaceId)),
     memberCounts: toMap(memberCounts),
     projectCounts: toMap(projectCounts),
-    issueCounts: toMap(issueCounts),
+    ticketCounts: toMap(ticketCounts),
     storageBytes: toMap(storage),
   };
 }

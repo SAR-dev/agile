@@ -6,8 +6,8 @@ import { workspaces } from "./workspaces";
 
 /**
  * A private to-do list per user and workspace. Only the owner reads or changes a row.
- * `sourceType`/`sourceId` are set when the item was made from an issue, wiki page,
- * issue comment (`comment`) or wiki page comment (`page_comment`), and are empty for typed items. There is no foreign key on the source: an
+ * `sourceType`/`sourceId` are set when the item was made from an ticket, wiki page,
+ * ticket comment (`comment`) or wiki page comment (`page_comment`), and are empty for typed items. There is no foreign key on the source: an
  * item whose source is gone or out of reach is hidden on read (`lib/todos/visibility.ts`).
  */
 export const todos = pgTable(

@@ -3,12 +3,12 @@ import { db } from "@/db/index";
 import { comments } from "@/db/schema/comments";
 import type { todoSourceType } from "@/db/schema/enums";
 import { users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
 import { projects } from "@/db/schema/projects";
+import { tickets } from "@/db/schema/tickets";
 import { pageComments, pagePermissions, pages, spaceMembers, spaces } from "@/db/schema/wiki";
 import { workspaces } from "@/db/schema/workspaces";
 import { type Ctx, can } from "@/lib/permissions/can";
-import { formatIssueKey } from "@/lib/utils";
+import { formatTicketKey } from "@/lib/utils";
 import { accessColumns, accessJoins, canRead } from "@/lib/wiki/page-visibility";
 
 export type TodoSourceType = (typeof todoSourceType.enumValues)[number];
@@ -24,28 +24,28 @@ export type TodoSource = {
 
 type Loader = (ctx: Ctx, workspaceId: string, ids: string[]) => Promise<TodoSource[]>;
 
-const issueHref = (slug: string, key: string) => `/w/${slug}/issues/${key}`;
+const ticketHref = (slug: string, key: string) => `/w/${slug}/tickets/${key}`;
 const commentAnchor = (id: string) => `?comment=${id}#comment-${id}`;
 
-const issueSources: Loader = async (ctx, workspaceId, ids) => {
+const ticketSources: Loader = async (ctx, workspaceId, ids) => {
   const rows = await db
     .select({
-      id: issues.id,
-      number: issues.number,
-      title: issues.title,
+      id: tickets.id,
+      number: tickets.number,
+      title: tickets.title,
       projectId: projects.id,
       projectKey: projects.key,
       slug: workspaces.slug,
     })
-    .from(issues)
-    .innerJoin(projects, eq(projects.id, issues.projectId))
+    .from(tickets)
+    .innerJoin(projects, eq(projects.id, tickets.projectId))
     .innerJoin(workspaces, eq(workspaces.id, projects.workspaceId))
-    .where(and(inArray(issues.id, ids), eq(projects.workspaceId, workspaceId), isNull(issues.deletedAt)));
+    .where(and(inArray(tickets.id, ids), eq(projects.workspaceId, workspaceId), isNull(tickets.deletedAt)));
   return rows
-    .filter((row) => can(ctx, "issue:view", { workspaceId, projectId: row.projectId }))
+    .filter((row) => can(ctx, "ticket:view", { workspaceId, projectId: row.projectId }))
     .map((row) => {
-      const key = formatIssueKey(row.projectKey, row.number);
-      return { id: row.id, target: `${key} · ${row.title}`, href: issueHref(row.slug, key) };
+      const key = formatTicketKey(row.projectKey, row.number);
+      return { id: row.id, target: `${key} · ${row.title}`, href: ticketHref(row.slug, key) };
     });
 };
 
@@ -54,22 +54,22 @@ const commentSources: Loader = async (ctx, workspaceId, ids) => {
     .select({
       id: comments.id,
       author: users.name,
-      number: issues.number,
+      number: tickets.number,
       projectId: projects.id,
       projectKey: projects.key,
       slug: workspaces.slug,
     })
     .from(comments)
     .innerJoin(users, eq(users.id, comments.authorId))
-    .innerJoin(issues, eq(issues.id, comments.issueId))
-    .innerJoin(projects, eq(projects.id, issues.projectId))
+    .innerJoin(tickets, eq(tickets.id, comments.ticketId))
+    .innerJoin(projects, eq(projects.id, tickets.projectId))
     .innerJoin(workspaces, eq(workspaces.id, projects.workspaceId))
-    .where(and(inArray(comments.id, ids), eq(projects.workspaceId, workspaceId), isNull(comments.deletedAt), isNull(issues.deletedAt)));
+    .where(and(inArray(comments.id, ids), eq(projects.workspaceId, workspaceId), isNull(comments.deletedAt), isNull(tickets.deletedAt)));
   return rows
-    .filter((row) => can(ctx, "issue:view", { workspaceId, projectId: row.projectId }))
+    .filter((row) => can(ctx, "ticket:view", { workspaceId, projectId: row.projectId }))
     .map((row) => {
-      const key = formatIssueKey(row.projectKey, row.number);
-      return { id: row.id, target: key, author: row.author, href: `${issueHref(row.slug, key)}${commentAnchor(row.id)}` };
+      const key = formatTicketKey(row.projectKey, row.number);
+      return { id: row.id, target: key, author: row.author, href: `${ticketHref(row.slug, key)}${commentAnchor(row.id)}` };
     });
 };
 
@@ -115,7 +115,7 @@ const pageCommentSources: Loader = async (ctx, workspaceId, ids) => {
 };
 
 const LOADERS: Record<TodoSourceType, Loader> = {
-  issue: issueSources,
+  ticket: ticketSources,
   page: pageSources,
   comment: commentSources,
   page_comment: pageCommentSources,

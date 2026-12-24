@@ -9,9 +9,9 @@ import {
   acceptTriageAction,
   declineTriageAction,
   mergeTriageAction,
-  searchLinkableIssuesAction,
+  searchLinkableTicketsAction,
   snoozeTriageAction,
-} from "@/app/actions/issues";
+} from "@/app/actions/tickets";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,12 +26,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { IssueKey } from "@/components/ui/issue-meta";
 import { SnoozeMenu } from "@/components/ui/snooze-menu";
+import { TicketKey } from "@/components/ui/ticket-meta";
 import { isTypingTarget } from "@/lib/client/is-typing-target";
-import type { LinkableIssue } from "@/lib/issues/types";
 import { computeSnoozeUntil, type SnoozeChoice } from "@/lib/notifications/snooze";
-import { cn, formatIssueKey } from "@/lib/utils";
+import type { LinkableTicket } from "@/lib/tickets/types";
+import { cn, formatTicketKey } from "@/lib/utils";
 
 export type TriageItem = {
   id: string;
@@ -70,7 +70,7 @@ export function TriageClient({
   const [declining, setDeclining] = React.useState<TriageItem | null>(null);
   const [merging, setMerging] = React.useState<TriageItem | null>(null);
   const [mergeQuery, setMergeQuery] = React.useState("");
-  const [mergeResults, setMergeResults] = React.useState<LinkableIssue[]>([]);
+  const [mergeResults, setMergeResults] = React.useState<LinkableTicket[]>([]);
   const [mergeError, setMergeError] = React.useState<string | null>(null);
   const searchTimer = React.useRef<number | undefined>(undefined);
 
@@ -135,7 +135,7 @@ export function TriageClient({
     );
   };
 
-  const mergeInto = (target: LinkableIssue) => {
+  const mergeInto = (target: LinkableTicket) => {
     if (!merging) return;
     const source = merging;
     void run(
@@ -144,7 +144,7 @@ export function TriageClient({
         const result = await mergeTriageAction({
           workspaceId,
           key: source.key,
-          targetKey: formatIssueKey(target.projectKey, target.number),
+          targetKey: formatTicketKey(target.projectKey, target.number),
         });
         if (!result.ok) toast.error(result.error.message);
         return result;
@@ -168,7 +168,7 @@ export function TriageClient({
     searchTimer.current = window.setTimeout(() => {
       void (async () => {
         try {
-          const result = await searchLinkableIssuesAction({ workspaceId, query: value.trim() });
+          const result = await searchLinkableTicketsAction({ workspaceId, query: value.trim() });
           if (result.ok) {
             setMergeResults(result.data);
           } else {
@@ -232,9 +232,9 @@ export function TriageClient({
       <div className="divide-y divide-border rounded-lg border border-border bg-card">
         {items.map((item, index) => (
           <div key={item.id} className={cn("flex flex-wrap items-center gap-2 px-3 py-2", index === current && "bg-primary-subtle/50")}>
-            <IssueKey projectKey={item.projectKey} number={item.number} />
+            <TicketKey projectKey={item.projectKey} number={item.number} />
             <Link
-              href={`/w/${workspaceSlug}/issues/${item.key}`}
+              href={`/w/${workspaceSlug}/tickets/${item.key}`}
               className="min-w-0 flex-1 truncate text-sm font-medium hover:text-primary hover:underline"
             >
               {item.title}
@@ -302,7 +302,7 @@ export function TriageClient({
           ) : null}
           <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
             {mergeResults
-              .filter((candidate) => formatIssueKey(candidate.projectKey, candidate.number) !== merging?.key)
+              .filter((candidate) => formatTicketKey(candidate.projectKey, candidate.number) !== merging?.key)
               .map((candidate) => (
                 <Button
                   key={candidate.id}
@@ -311,7 +311,7 @@ export function TriageClient({
                   disabled={busyKey !== null}
                   onClick={() => mergeInto(candidate)}
                 >
-                  <IssueKey projectKey={candidate.projectKey} number={candidate.number} /> {candidate.title}
+                  <TicketKey projectKey={candidate.projectKey} number={candidate.number} /> {candidate.title}
                 </Button>
               ))}
           </div>

@@ -11,22 +11,22 @@ import {
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { commentReactions, comments } from "@/db/schema/comments";
-import { issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
 import { projects } from "@/db/schema/projects";
 import { instanceSettings } from "@/db/schema/settings";
+import { ticketWatchers } from "@/db/schema/tickets";
 import { linkToComment } from "@/lib/attachments/link";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { create, remove, toggleReaction, update } from "@/lib/comments/mutations";
-import { listForIssue, listForIssuePage, listRepliesPage } from "@/lib/comments/read-model";
+import { listForTicket, listForTicketPage, listRepliesPage } from "@/lib/comments/read-model";
 import { createCommentSchema } from "@/lib/comments/schemas";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { invalidateImagePolicyCache } from "@/lib/images/policy";
 import type { Ctx } from "@/lib/permissions/can";
-import { formatIssueKey } from "@/lib/utils";
+import { formatTicketKey } from "@/lib/utils";
 import { mentionsFor, notificationsFor } from "../factories/comments";
-import { createIssue, createWatcher } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket, createWatcher } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
@@ -61,11 +61,11 @@ async function setup() {
     await createMembership({ workspaceId: workspace.id, userId: user.id, role: "member" });
   }
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-  const issue = await createIssue({ projectId: project.id, reporterId: owner.id });
-  const key = formatIssueKey(project.key, issue.number);
+  const ticket = await createTicket({ projectId: project.id, reporterId: owner.id });
+  const key = formatTicketKey(project.key, ticket.number);
   const otherWorkspace = await createWorkspace({ ownerId: outsider.id });
   const otherProject = await createProject({ workspaceId: otherWorkspace.id, key: "ENG" });
-  const otherIssue = await createIssue({ projectId: otherProject.id, reporterId: outsider.id });
+  const otherTicket = await createTicket({ projectId: otherProject.id, reporterId: outsider.id });
   const ctx = (user: { id: string }, role: "owner" | "member", ws = workspace.id): Ctx => ({
     userId: user.id,
     memberships: new Map([[ws, role]]),
@@ -79,8 +79,8 @@ async function setup() {
     bob,
     outsider,
     workspace,
-    issue,
-    otherIssue,
+    ticket,
+    otherTicket,
     key,
     ownerCtx: ctx(owner, "owner"),
     memberCtx: ctx(member, "member"),
@@ -170,28 +170,28 @@ describe("comment actions: five cases", () => {
 
 describe("comment invariants", () => {
   it("nests one level only and rejects foreign parents", async () => {
-    const { workspace, key, ownerCtx, memberCtx, outsider, otherIssue } = await setup();
+    const { workspace, key, ownerCtx, memberCtx, outsider, otherTicket } = await setup();
     const parent = await create(ownerCtx, workspace.id, key, { body: "parent" });
     const reply = await create(memberCtx, workspace.id, key, { body: "reply", parentId: parent.id });
     await expect(create(ownerCtx, workspace.id, key, { body: "third", parentId: reply.id })).rejects.toThrow(ValidationError);
     const foreign = await db
       .insert(comments)
-      .values({ issueId: otherIssue.id, authorId: outsider.id, bodyText: "foreign", bodyJson: {} })
+      .values({ ticketId: otherTicket.id, authorId: outsider.id, bodyText: "foreign", bodyJson: {} })
       .returning();
     const foreignId = foreign[0]?.id;
     if (!foreignId) throw new Error("No foreign comment");
     await expect(create(ownerCtx, workspace.id, key, { body: "cross", parentId: foreignId })).rejects.toThrow(ValidationError);
-    const list = await listForIssue(ownerCtx, workspace.id, key);
+    const list = await listForTicket(ownerCtx, workspace.id, key);
     expect(list).toHaveLength(1);
     expect(list[0]?.replies.map((item) => item.id)).toEqual([reply.id]);
     expect(list[0]?.replies[0]?.replies).toHaveLength(0);
   });
 
-  it("rejects a comment id belonging to another issue or workspace", async () => {
-    const { workspace, key, otherIssue, outsider, memberCtx } = await setup();
+  it("rejects a comment id belonging to another ticket or workspace", async () => {
+    const { workspace, key, otherTicket, outsider, memberCtx } = await setup();
     const foreign = await db
       .insert(comments)
-      .values({ issueId: otherIssue.id, authorId: outsider.id, bodyText: "foreign", bodyJson: {} })
+      .values({ ticketId: otherTicket.id, authorId: outsider.id, bodyText: "foreign", bodyJson: {} })
       .returning();
     const foreignId = foreign[0]?.id;
     if (!foreignId) throw new Error("No foreign comment");
@@ -207,7 +207,7 @@ describe("comment invariants", () => {
     expect(edited.body).toBe("revised");
     expect(edited.editedAt).not.toBeNull();
     await remove(ownerCtx, workspace.id, key, created.id);
-    const [node] = await listForIssue(ownerCtx, workspace.id, key);
+    const [node] = await listForTicket(ownerCtx, workspace.id, key);
     expect(node).toMatchObject({ id: created.id, author: { id: member.id }, body: "", bodyJson: {} });
     expect(node?.deletedAt).toEqual(expect.any(String));
     await expect(update(memberCtx, workspace.id, key, created.id, { body: "again" })).rejects.toThrow(NotFoundError);
@@ -227,16 +227,16 @@ describe("comment invariants", () => {
     const created = await create(memberCtx, workspace.id, key, { body: "react" });
     // The factory project carries the default set, which has no 🔥.
     await expect(toggleReaction(memberCtx, workspace.id, key, created.id, "🔥")).rejects.toThrow(ValidationError);
-    const [node] = await listForIssue(memberCtx, workspace.id, key);
+    const [node] = await listForTicket(memberCtx, workspace.id, key);
     expect(node?.reactions["🔥"]).toBeUndefined();
   });
 
   it("allows the configured emojis after the set changes", async () => {
-    const { workspace, key, issue, memberCtx } = await setup();
+    const { workspace, key, ticket, memberCtx } = await setup();
     await db
       .update(projects)
       .set({ reactionEmojis: ["🔥", "👍"] })
-      .where(eq(projects.id, issue.projectId));
+      .where(eq(projects.id, ticket.projectId));
     const created = await create(memberCtx, workspace.id, key, { body: "react" });
     const on = await toggleReaction(memberCtx, workspace.id, key, created.id, "🔥");
     expect(on.reactions["🔥"]).toEqual([memberCtx.userId]);
@@ -271,7 +271,7 @@ describe("rich-text comments", () => {
     const created = await create(memberCtx, workspace.id, key, { body: "client copy must not win", bodyJson: richDoc });
     expect(created.body).toBe("bold plain");
     expect(created.bodyJson).toEqual(richDoc);
-    const [node] = await listForIssue(memberCtx, workspace.id, key);
+    const [node] = await listForTicket(memberCtx, workspace.id, key);
     expect(node?.body).toBe("bold plain");
   });
 
@@ -301,7 +301,7 @@ describe("rich-text comments", () => {
 
 describe("comment pagination", () => {
   async function insertComment(
-    issueId: string,
+    ticketId: string,
     authorId: string,
     body: string,
     createdAt: Date,
@@ -310,27 +310,27 @@ describe("comment pagination", () => {
   ) {
     const [row] = await db
       .insert(comments)
-      .values({ issueId, authorId, parentCommentId, bodyText: body, bodyJson: { type: "doc", content: [] }, createdAt, deletedAt })
+      .values({ ticketId, authorId, parentCommentId, bodyText: body, bodyJson: { type: "doc", content: [] }, createdAt, deletedAt })
       .returning();
     return row;
   }
 
   it("pages roots newest-first with a stable cursor and no overlap", async () => {
-    const { workspace, key, issue, member } = await setup();
+    const { workspace, key, ticket, member } = await setup();
     const base = Date.now();
     const ids: string[] = [];
     for (let i = 0; i < 25; i += 1) {
-      const row = await insertComment(issue.id, member.id, `root ${i}`, new Date(base + i * 1000));
+      const row = await insertComment(ticket.id, member.id, `root ${i}`, new Date(base + i * 1000));
       ids.push(row.id);
     }
-    const page1 = await listForIssuePage(memberCtxFor(member.id, workspace.id), workspace.id, key);
+    const page1 = await listForTicketPage(memberCtxFor(member.id, workspace.id), workspace.id, key);
     expect(page1.roots).toHaveLength(20);
     expect(page1.hasMore).toBe(true);
     expect(page1.nextCursor).toBeTruthy();
     expect(page1.roots.map((root) => root.body)).toEqual(Array.from({ length: 20 }, (_, i) => `root ${24 - i}`));
 
     const ctx = memberCtxFor(member.id, workspace.id);
-    const page2 = await listForIssuePage(ctx, workspace.id, key, { cursor: page1.nextCursor });
+    const page2 = await listForTicketPage(ctx, workspace.id, key, { cursor: page1.nextCursor });
     expect(page2.roots.map((root) => root.body)).toEqual(["root 4", "root 3", "root 2", "root 1", "root 0"]);
     expect(page2.hasMore).toBe(false);
     expect(page2.nextCursor).toBeNull();
@@ -343,14 +343,14 @@ describe("comment pagination", () => {
   }
 
   it("previews the latest two replies per root and pages older replies", async () => {
-    const { workspace, key, issue, member } = await setup();
+    const { workspace, key, ticket, member } = await setup();
     const base = Date.now();
-    const root = await insertComment(issue.id, member.id, "thread", new Date(base));
+    const root = await insertComment(ticket.id, member.id, "thread", new Date(base));
     for (let i = 0; i < 5; i += 1) {
-      await insertComment(issue.id, member.id, `reply ${i}`, new Date(base + (i + 1) * 1000), root.id);
+      await insertComment(ticket.id, member.id, `reply ${i}`, new Date(base + (i + 1) * 1000), root.id);
     }
     const ctx = memberCtxFor(member.id, workspace.id);
-    const page = await listForIssuePage(ctx, workspace.id, key);
+    const page = await listForTicketPage(ctx, workspace.id, key);
     const node = page.roots.find((candidate) => candidate.id === root.id);
     expect(node?.replyCount).toBe(5);
     expect(node?.replies.map((reply) => reply.body)).toEqual(["reply 3", "reply 4"]);
@@ -363,15 +363,15 @@ describe("comment pagination", () => {
   });
 
   it("includes the deep-linked root outside the first page in chronological position", async () => {
-    const { workspace, key, issue, member } = await setup();
+    const { workspace, key, ticket, member } = await setup();
     const base = Date.now();
     let oldestId = "";
     for (let i = 0; i < 25; i += 1) {
-      const row = await insertComment(issue.id, member.id, `root ${i}`, new Date(base + i * 1000));
+      const row = await insertComment(ticket.id, member.id, `root ${i}`, new Date(base + i * 1000));
       if (i === 0) oldestId = row.id;
     }
     const ctx = memberCtxFor(member.id, workspace.id);
-    const page = await listForIssuePage(ctx, workspace.id, key, { commentId: oldestId });
+    const page = await listForTicketPage(ctx, workspace.id, key, { commentId: oldestId });
     expect(page.roots).toHaveLength(21);
     expect(page.roots.at(-1)?.id).toBe(oldestId);
     expect(page.focus).toEqual({ rootId: oldestId, commentId: oldestId });
@@ -380,16 +380,16 @@ describe("comment pagination", () => {
   });
 
   it("includes a deep-linked reply outside the preview without breaking older pages", async () => {
-    const { workspace, key, issue, member } = await setup();
+    const { workspace, key, ticket, member } = await setup();
     const base = Date.now();
-    const root = await insertComment(issue.id, member.id, "thread", new Date(base));
+    const root = await insertComment(ticket.id, member.id, "thread", new Date(base));
     const replies = [];
     for (let i = 0; i < 25; i += 1) {
-      replies.push(await insertComment(issue.id, member.id, `reply ${i}`, new Date(base + (i + 1) * 1000), root.id));
+      replies.push(await insertComment(ticket.id, member.id, `reply ${i}`, new Date(base + (i + 1) * 1000), root.id));
     }
     const ctx = memberCtxFor(member.id, workspace.id);
     const target = replies[0];
-    const page = await listForIssuePage(ctx, workspace.id, key, { commentId: target.id });
+    const page = await listForTicketPage(ctx, workspace.id, key, { commentId: target.id });
     const node = page.roots.find((candidate) => candidate.id === root.id);
     expect(page.focus).toEqual({ rootId: root.id, commentId: target.id });
     expect(node?.replies.map((reply) => reply.body)).toEqual(["reply 0", "reply 23", "reply 24"]);
@@ -404,16 +404,16 @@ describe("comment pagination", () => {
   });
 
   it("does not skip roots that share a microsecond timestamp", async () => {
-    const { workspace, key, issue, member } = await setup();
+    const { workspace, key, ticket, member } = await setup();
     // JS Dates only carry milliseconds; seed the microseconds Postgres stores.
-    await db.execute(sql`insert into comments (issue_id, author_id, body_text, body_json, created_at)
-      select ${issue.id}, ${member.id}, 'tie ' || g, '{}'::jsonb, '2026-01-01 00:00:00.123456+00'::timestamptz
+    await db.execute(sql`insert into comments (ticket_id, author_id, body_text, body_json, created_at)
+      select ${ticket.id}, ${member.id}, 'tie ' || g, '{}'::jsonb, '2026-01-01 00:00:00.123456+00'::timestamptz
       from generate_series(0, 24) g`);
     const ctx = memberCtxFor(member.id, workspace.id);
-    const page1 = await listForIssuePage(ctx, workspace.id, key);
+    const page1 = await listForTicketPage(ctx, workspace.id, key);
     expect(page1.roots).toHaveLength(20);
     expect(page1.hasMore).toBe(true);
-    const page2 = await listForIssuePage(ctx, workspace.id, key, { cursor: page1.nextCursor });
+    const page2 = await listForTicketPage(ctx, workspace.id, key, { cursor: page1.nextCursor });
     expect(page2.roots).toHaveLength(5);
     const bodies = [...page1.roots, ...page2.roots].map((root) => root.body).sort();
     expect(bodies).toEqual(Array.from({ length: 25 }, (_, i) => `tie ${i}`).sort());
@@ -421,12 +421,12 @@ describe("comment pagination", () => {
   });
 
   it("rejects a tampered cursor as a validation error, not an internal error", async () => {
-    const { workspace, key, issue, member } = await setup();
+    const { workspace, key, ticket, member } = await setup();
     await login(member);
-    const root = await insertComment(issue.id, member.id, "root", new Date());
+    const root = await insertComment(ticket.id, member.id, "root", new Date());
     const cursor = (id: string) => Buffer.from(JSON.stringify({ at: "2026-01-01T00:00:00.123456Z", id })).toString("base64url");
     await expect(
-      listForIssuePage(memberCtxFor(member.id, workspace.id), workspace.id, key, { cursor: cursor("not-a-uuid") }),
+      listForTicketPage(memberCtxFor(member.id, workspace.id), workspace.id, key, { cursor: cursor("not-a-uuid") }),
     ).rejects.toThrow(ValidationError);
     const result = await listCommentsPageAction({ workspaceId: workspace.id, key, cursor: cursor("not-a-uuid") });
     expect(result).toMatchObject({ ok: false, error: { code: "validation" } });
@@ -445,7 +445,7 @@ describe("comment pagination", () => {
     // Tombstones stay visible, so a deleted_at partial index cannot serve the page.
     expect(roots).not.toContain("deleted_at");
     expect(defs.get("comments_parent_page_idx") ?? "").toContain("created_at DESC");
-    expect(defs.has("comments_issue_created_idx")).toBe(false);
+    expect(defs.has("comments_ticket_created_idx")).toBe(false);
   });
 
   it("authorizes both paging actions through the workspace scope", async () => {
@@ -475,7 +475,7 @@ describe("comment pagination", () => {
 
 describe("mentions and notifications", () => {
   it("stores a mention row and an in-app notification, never for non-members", async () => {
-    const { workspace, key, issue, alice, outsider, memberCtx } = await setup();
+    const { workspace, key, ticket, alice, outsider, memberCtx } = await setup();
     const created = await create(memberCtx, workspace.id, key, {
       body: `hi @${alice.name} and @${alice.email} plus @${outsider.name}`,
     });
@@ -486,16 +486,16 @@ describe("mentions and notifications", () => {
       type: "mentioned",
       actorId: memberCtx.userId,
       commentId: created.id,
-      issueId: issue.id,
+      ticketId: ticket.id,
       workspaceId: workspace.id,
       emailPending: true,
     });
     expect(await notificationsFor(outsider.id)).toHaveLength(0);
   });
 
-  it("notifies a parent author on reply and issue watchers on new comments", async () => {
-    const { workspace, key, issue, owner, bob, ownerCtx, memberCtx } = await setup();
-    await createWatcher({ issueId: issue.id, userId: bob.id });
+  it("notifies a parent author on reply and ticket watchers on new comments", async () => {
+    const { workspace, key, ticket, owner, bob, ownerCtx, memberCtx } = await setup();
+    await createWatcher({ ticketId: ticket.id, userId: bob.id });
     const parent = await create(ownerCtx, workspace.id, key, { body: "question" });
     const reply = await create(memberCtx, workspace.id, key, { body: "answer", parentId: parent.id });
     expect((await notificationsFor(owner.id)).map((row) => row.type)).toEqual(["replied"]);
@@ -504,9 +504,9 @@ describe("mentions and notifications", () => {
   });
 
   it("auto-watches the commenter and mentioned users (F1)", async () => {
-    const { workspace, key, issue, alice, bob, memberCtx } = await setup();
+    const { workspace, key, ticket, alice, bob, memberCtx } = await setup();
     const watcherIds = async () =>
-      (await db.select({ userId: issueWatchers.userId }).from(issueWatchers).where(eq(issueWatchers.issueId, issue.id))).map(
+      (await db.select({ userId: ticketWatchers.userId }).from(ticketWatchers).where(eq(ticketWatchers.ticketId, ticket.id))).map(
         (row) => row.userId,
       );
 
@@ -529,7 +529,7 @@ describe("mentions and notifications", () => {
 });
 
 describe("comment files", () => {
-  const readyFile = (workspaceId: string, uploaderId: string, name: string, parent: { issueId: string } | { commentId: string }) => ({
+  const readyFile = (workspaceId: string, uploaderId: string, name: string, parent: { ticketId: string } | { commentId: string }) => ({
     workspaceId,
     uploaderId,
     filename: name,
@@ -547,12 +547,12 @@ describe("comment files", () => {
       .insert(attachments)
       .values(readyFile(workspace.id, member.id, "shot.png", { commentId: created.id }))
       .returning();
-    const [before] = await listForIssue(memberCtx, workspace.id, key);
+    const [before] = await listForTicket(memberCtx, workspace.id, key);
     expect(before?.attachments?.map((row) => row.id)).toEqual([file?.id]);
 
     await remove(memberCtx, workspace.id, key, created.id);
 
-    const [after] = await listForIssue(memberCtx, workspace.id, key);
+    const [after] = await listForTicket(memberCtx, workspace.id, key);
     expect(after).toMatchObject({ id: created.id, body: "" });
     expect(after?.attachments).toEqual([]);
     const [row] = await db
@@ -563,7 +563,7 @@ describe("comment files", () => {
   });
 
   it("never lets concurrent links exceed the per-comment file limit", async () => {
-    const { workspace, issue, key, memberCtx, member } = await setup();
+    const { workspace, ticket, key, memberCtx, member } = await setup();
     const limits = { comment: { maxFiles: 1 } };
     await db
       .insert(instanceSettings)
@@ -575,8 +575,8 @@ describe("comment files", () => {
       const files = await db
         .insert(attachments)
         .values([
-          readyFile(workspace.id, member.id, "a.png", { issueId: issue.id }),
-          readyFile(workspace.id, member.id, "b.png", { issueId: issue.id }),
+          readyFile(workspace.id, member.id, "a.png", { ticketId: ticket.id }),
+          readyFile(workspace.id, member.id, "b.png", { ticketId: ticket.id }),
         ])
         .returning();
       const [first, second] = files;

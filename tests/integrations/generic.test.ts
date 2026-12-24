@@ -8,9 +8,9 @@ import { rateLimits } from "@/db/schema/identity";
 import { createRule } from "@/lib/automations/service";
 import { createIntegrationEndpoint } from "@/lib/integrations/endpoints";
 import { parseGenericPayload } from "@/lib/integrations/generic";
-import { create } from "@/lib/issues/create";
-import { getByKey } from "@/lib/issues/read-model";
 import type { Ctx } from "@/lib/permissions/can";
+import { create } from "@/lib/tickets/create";
+import { getByKey } from "@/lib/tickets/read-model";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -50,14 +50,14 @@ beforeEach(async () => {
 
 describe("generic webhook trigger (G9)", () => {
   it("flattens scalar payload fields and drops nested ones", () => {
-    expect(parseGenericPayload({ source: "monitor", count: 3, nested: { a: 1 }, issueKey: "ENG-1" })).toEqual({
-      issueKey: "ENG-1",
-      fields: { source: "monitor", count: 3, issueKey: "ENG-1" },
+    expect(parseGenericPayload({ source: "monitor", count: 3, nested: { a: 1 }, ticketKey: "ENG-1" })).toEqual({
+      ticketKey: "ENG-1",
+      fields: { source: "monitor", count: 3, ticketKey: "ENG-1" },
     });
     expect(parseGenericPayload("nope")).toBeNull();
   });
 
-  it("fires issue actions when the payload resolves an issue, deduped by delivery id", async () => {
+  it("fires ticket actions when the payload resolves an ticket, deduped by delivery id", async () => {
     const s = await setup();
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Monitor alert",
@@ -65,22 +65,22 @@ describe("generic webhook trigger (G9)", () => {
       conditions: [{ field: "source", op: "eq", value: "monitor" }],
       actions: [{ type: "set_status", status: "in_progress" }],
     });
-    const issue = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Alert me", type: "task" });
+    const ticket = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Alert me", type: "task" });
 
-    const payload = { source: "monitor", issueKey: issue.key };
+    const payload = { source: "monitor", ticketKey: ticket.key };
     const res = await POST(genericRequest(s.endpoint.secret, "g9-1", payload), { params: Promise.resolve({ provider: "generic" }) });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, matched: 1 });
-    expect((await getByKey(s.ownerCtx, s.workspace.id, issue.key)).status).toBe("in_progress");
+    expect((await getByKey(s.ownerCtx, s.workspace.id, ticket.key)).status).toBe("in_progress");
 
     const dup = await POST(genericRequest(s.endpoint.secret, "g9-1", payload), { params: Promise.resolve({ provider: "generic" }) });
     expect(await dup.json()).toMatchObject({ deduplicated: true });
     const runs = await db.select().from(automationRuns).where(eq(automationRuns.trigger, "webhook.received"));
     expect(runs).toHaveLength(1);
-    expect(runs[0]).toMatchObject({ status: "succeeded", issueKey: issue.key });
+    expect(runs[0]).toMatchObject({ status: "succeeded", ticketKey: ticket.key });
   });
 
-  it("issue-less payloads only re-emit, recorded as partial runs", async () => {
+  it("ticket-less payloads only re-emit, recorded as partial runs", async () => {
     const s = await setup();
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Relay",

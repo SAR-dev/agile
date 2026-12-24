@@ -17,7 +17,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     id: "/",
     name: appName ?? "Agile Workspace",
     short_name: appName ?? "Agile",
-    description: brandDescription("Issues and wiki"),
+    description: brandDescription("Tickets and wiki"),
     start_url: "/",
     scope: "/",
     display: "standalone",

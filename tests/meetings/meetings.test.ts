@@ -3,12 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { encryptSecret } from "@/lib/auth/crypto";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { buildFeedEvents } from "@/lib/feeds/service";
-import { getByKey, listIssues } from "@/lib/issues/read-model";
 import {
   addActionItem,
   archiveMeeting,
-  createIssueFromActionItem,
   createMeeting,
+  createTicketFromActionItem,
   deleteActionItem,
   getMeeting,
   listMeetings,
@@ -22,6 +21,7 @@ import {
 } from "@/lib/meetings/service";
 import type { Ctx, ProjectRole } from "@/lib/permissions/can";
 import { globalSearch } from "@/lib/search/service";
+import { getByKey, listTickets } from "@/lib/tickets/read-model";
 import { createSpace } from "@/lib/wiki/spaces";
 import en from "@/messages/en.json";
 import ja from "@/messages/ja.json";
@@ -102,7 +102,7 @@ describe("meetings", () => {
     expect(listed[0]).toMatchObject({ id: meeting.id, meetingDate: "2026-12-16", actionItemCount: 0 });
   });
 
-  it("converts an action item into a project issue exactly once", async () => {
+  it("converts an action item into a project ticket exactly once", async () => {
     const s = await setup();
     await docSpace(s);
     const meeting = await createOne(s);
@@ -111,26 +111,26 @@ describe("meetings", () => {
       label: "Draft migration notes",
     });
     const item = withItem.actionItems[0];
-    expect(item?.issue).toBeNull();
+    expect(item?.ticket).toBeNull();
     if (!item) throw new Error("action item missing");
     const itemId = item.id;
 
-    const before = (await listIssues(s.ownerCtx, s.workspace.id, "ENG")).length;
-    const converted = await createIssueFromActionItem(s.memberCtx, s.workspace.id, {
+    const before = (await listTickets(s.ownerCtx, s.workspace.id, "ENG")).length;
+    const converted = await createTicketFromActionItem(s.memberCtx, s.workspace.id, {
       meetingId: meeting.id,
       actionItemId: itemId,
     });
-    const created = converted.actionItems[0]?.issue;
+    const created = converted.actionItems[0]?.ticket;
     expect(created).toMatchObject({ projectKey: "ENG", title: "Draft migration notes" });
-    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG")).length).toBe(before + 1);
+    expect((await listTickets(s.ownerCtx, s.workspace.id, "ENG")).length).toBe(before + 1);
 
-    // Second conversion is a no-op returning the same issue.
-    const again = await createIssueFromActionItem(s.memberCtx, s.workspace.id, {
+    // Second conversion is a no-op returning the same ticket.
+    const again = await createTicketFromActionItem(s.memberCtx, s.workspace.id, {
       meetingId: meeting.id,
       actionItemId: itemId,
     });
-    expect(again.actionItems[0]?.issue?.key).toBe(created?.key);
-    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG")).length).toBe(before + 1);
+    expect(again.actionItems[0]?.ticket?.key).toBe(created?.key);
+    expect((await listTickets(s.ownerCtx, s.workspace.id, "ENG")).length).toBe(before + 1);
   });
 
   it("updates outcomes and title for editors", async () => {
@@ -234,7 +234,7 @@ describe("meetings", () => {
     expect(await db.select({ id: pages.id }).from(pages)).toEqual([]);
   });
 
-  it("stamps exactly one issue under concurrent conversion attempts", async () => {
+  it("stamps exactly one ticket under concurrent conversion attempts", async () => {
     const s = await setup();
     await docSpace(s);
     const meeting = await createOne(s);
@@ -242,13 +242,13 @@ describe("meetings", () => {
     const item = withItem.actionItems[0];
     if (!item) throw new Error("action item missing");
 
-    const before = (await listIssues(s.ownerCtx, s.workspace.id, "ENG")).length;
+    const before = (await listTickets(s.ownerCtx, s.workspace.id, "ENG")).length;
     const [a, b] = await Promise.all([
-      createIssueFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id }),
-      createIssueFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id }),
+      createTicketFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id }),
+      createTicketFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id }),
     ]);
-    expect(a.actionItems[0]?.issue?.key).toBe(b.actionItems[0]?.issue?.key);
-    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG")).length).toBe(before + 1);
+    expect(a.actionItems[0]?.ticket?.key).toBe(b.actionItems[0]?.ticket?.key);
+    expect((await listTickets(s.ownerCtx, s.workspace.id, "ENG")).length).toBe(before + 1);
   });
 
   it("bumps updatedAt on edit (set_updated_at trigger)", async () => {
@@ -447,15 +447,15 @@ describe("meetings", () => {
     expect(afterDelete.actionItems.map((i) => i.label)).toEqual(["Draft notes"]);
     expect(afterDelete.actionItemCount).toBe(1);
 
-    // Once converted the item is the record of its issue: it can no longer change or disappear.
-    await createIssueFromActionItem(s.memberCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: typoId });
+    // Once converted the item is the record of its ticket: it can no longer change or disappear.
+    await createTicketFromActionItem(s.memberCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: typoId });
     await expect(
       updateActionItem(s.memberCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: typoId, label: "Other" }),
     ).rejects.toBeInstanceOf(ValidationError);
     await expect(deleteActionItem(s.memberCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: typoId })).rejects.toBeInstanceOf(
       ValidationError,
     );
-    expect((await getMeeting(s.ownerCtx, s.workspace.id, meeting.id)).actionItems[0]?.issue).not.toBeNull();
+    expect((await getMeeting(s.ownerCtx, s.workspace.id, meeting.id)).actionItems[0]?.ticket).not.toBeNull();
   });
 
   it("lets viewers edit action items, but keeps items scoped to their meeting", async () => {
@@ -654,7 +654,7 @@ describe("meetings", () => {
     });
   });
 
-  it("creates the issue and stamps the item in one transaction: a failed stamp leaves no issue behind", async () => {
+  it("creates the ticket and stamps the item in one transaction: a failed stamp leaves no ticket behind", async () => {
     const s = await setup();
     await docSpace(s);
     const meeting = await createOne(s);
@@ -662,7 +662,7 @@ describe("meetings", () => {
     if (!item) throw new Error("action item missing");
     const { db } = await import("@/db/index");
 
-    const before = (await listIssues(s.ownerCtx, s.workspace.id, "ENG")).length;
+    const before = (await listTickets(s.ownerCtx, s.workspace.id, "ENG")).length;
     await db.execute(sql`
       CREATE FUNCTION meetings_test_fail_stamp() RETURNS trigger AS $$
       BEGIN RAISE EXCEPTION 'stamp failed'; END;
@@ -672,20 +672,20 @@ describe("meetings", () => {
       FOR EACH ROW EXECUTE FUNCTION meetings_test_fail_stamp()`);
     try {
       await expect(
-        createIssueFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id }),
+        createTicketFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id }),
       ).rejects.toThrow();
     } finally {
       await db.execute(sql`DROP TRIGGER meetings_test_fail_stamp ON meeting_action_items`);
       await db.execute(sql`DROP FUNCTION meetings_test_fail_stamp()`);
     }
     // Nothing was created, nothing was linked, and the item still reads as open.
-    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG")).length).toBe(before);
-    expect((await getMeeting(s.ownerCtx, s.workspace.id, meeting.id)).actionItems[0]?.issue).toBeNull();
+    expect((await listTickets(s.ownerCtx, s.workspace.id, "ENG")).length).toBe(before);
+    expect((await getMeeting(s.ownerCtx, s.workspace.id, meeting.id)).actionItems[0]?.ticket).toBeNull();
 
-    // The retry creates exactly one issue (no duplicate from the failed attempt).
-    const retried = await createIssueFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id });
-    expect(retried.actionItems[0]?.issue?.title).toBe("Atomic item");
-    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG")).length).toBe(before + 1);
+    // The retry creates exactly one ticket (no duplicate from the failed attempt).
+    const retried = await createTicketFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id });
+    expect(retried.actionItems[0]?.ticket?.title).toBe("Atomic item");
+    expect((await listTickets(s.ownerCtx, s.workspace.id, "ENG")).length).toBe(before + 1);
   });
 
   it("throws catalog keys (with English fallback text) so the UI can localize every service error", async () => {
@@ -718,7 +718,7 @@ describe("meetings", () => {
     );
     expect(noItem).toMatchObject({ key: "meetings.actionItemNotFound" });
 
-    await createIssueFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id });
+    await createTicketFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id });
     const converted = await updateActionItem(s.ownerCtx, s.workspace.id, {
       meetingId: meeting.id,
       actionItemId: item.id,
@@ -781,7 +781,7 @@ describe("meetings", () => {
     const synced = await updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, title: "Renamed by owner" });
     expect(synced.agendaSynced).toBe(true);
 
-    // A member who can edit issues but only view the space: the meeting renames, the page cannot.
+    // A member who can edit tickets but only view the space: the meeting renames, the page cannot.
     const { db } = await import("@/db/index");
     const { spaces } = await import("@/db/schema/wiki");
     const { eq } = await import("drizzle-orm");
@@ -898,7 +898,7 @@ describe("meetings", () => {
     expect(restored.archivedAt).toBeNull();
   });
 
-  it("carries assignee and due date onto the converted issue and reorders items (idea E)", async () => {
+  it("carries assignee and due date onto the converted ticket and reorders items (idea E)", async () => {
     const s = await setup();
     await docSpace(s);
     const meeting = await createOne(s);
@@ -921,23 +921,23 @@ describe("meetings", () => {
     });
     expect(moved.actionItems.map((i) => i.label)).toEqual(["Second", "First"]);
 
-    const converted = await createIssueFromActionItem(s.ownerCtx, s.workspace.id, {
+    const converted = await createTicketFromActionItem(s.ownerCtx, s.workspace.id, {
       meetingId: meeting.id,
       actionItemId: first.id,
     });
-    const key = converted.actionItems.find((i) => i.id === first.id)?.issue?.key;
-    if (!key) throw new Error("converted issue missing");
-    const issue = await getByKey(s.ownerCtx, s.workspace.id, key);
-    expect(issue.assignee?.id).toBe(s.member.id);
-    expect(issue.dueDate).toBe("2026-12-20");
-    expect(issue.meeting).toMatchObject({ id: meeting.id, title: "Sprint planning", archived: false });
+    const key = converted.actionItems.find((i) => i.id === first.id)?.ticket?.key;
+    if (!key) throw new Error("converted ticket missing");
+    const ticket = await getByKey(s.ownerCtx, s.workspace.id, key);
+    expect(ticket.assignee?.id).toBe(s.member.id);
+    expect(ticket.dueDate).toBe("2026-12-20");
+    expect(ticket.meeting).toMatchObject({ id: meeting.id, title: "Sprint planning", archived: false });
     const { db } = await import("@/db/index");
-    const { issueEvents } = await import("@/db/schema/issues");
+    const { ticketEvents } = await import("@/db/schema/tickets");
     const { and, eq } = await import("drizzle-orm");
     const [created] = await db
       .select()
-      .from(issueEvents)
-      .where(and(eq(issueEvents.issueId, issue.id), eq(issueEvents.type, "created")));
+      .from(ticketEvents)
+      .where(and(eq(ticketEvents.ticketId, ticket.id), eq(ticketEvents.type, "created")));
     expect(created?.payload).toMatchObject({ createdFromMeeting: meeting.id });
   });
 
@@ -957,13 +957,13 @@ describe("meetings", () => {
     const { and, eq } = await import("drizzle-orm");
     await db.delete(memberships).where(and(eq(memberships.workspaceId, s.workspace.id), eq(memberships.userId, s.member.id)));
 
-    const converted = await createIssueFromActionItem(s.ownerCtx, s.workspace.id, {
+    const converted = await createTicketFromActionItem(s.ownerCtx, s.workspace.id, {
       meetingId: meeting.id,
       actionItemId: item.id,
     });
     expect(converted.assigneeDropped).toBe(true);
-    const key = converted.actionItems[0]?.issue?.key;
-    if (!key) throw new Error("converted issue missing");
+    const key = converted.actionItems[0]?.ticket?.key;
+    if (!key) throw new Error("converted ticket missing");
     expect((await getByKey(s.ownerCtx, s.workspace.id, key)).assignee).toBeNull();
   });
 
@@ -1272,7 +1272,7 @@ describe("meetings", () => {
       const s = await setup();
       await docSpace(s);
       const { meeting, a, b, c } = await threeItems(s);
-      await createIssueFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: b });
+      await createTicketFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: b });
       await expect(
         reorderActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: b, beforeId: a }),
       ).rejects.toMatchObject({ key: "meetings.actionItemConverted" });
@@ -1342,7 +1342,7 @@ describe("meetings", () => {
     expect(moved.meetingDate).toBe("2026-12-22");
   });
 
-  it("leaves meetings out of searches narrowed by issue-only filters (idea C)", async () => {
+  it("leaves meetings out of searches narrowed by ticket-only filters (idea C)", async () => {
     const s = await setup();
     await docSpace(s);
     const meeting = await createOne(s);

@@ -2,11 +2,11 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/index";
 import { adminAudit } from "@/db/schema/admin";
 import { automationRules } from "@/db/schema/api";
-import { projects as P, issueTemplates as T } from "@/db/schema/projects";
+import { projects as P, ticketTemplates as T } from "@/db/schema/projects";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { projectByKey } from "@/lib/issues/lookup";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import type { ScheduleValue } from "@/lib/schedule";
+import { projectByKey } from "@/lib/tickets/lookup";
 import { now } from "@/lib/time";
 import { validateActionRefs } from "./action-validation";
 import { ACTOR_PROBLEMS, actorProblem } from "./actor";
@@ -20,7 +20,7 @@ export { AUTOMATION_ACTION_TYPES, normalizeActions, normalizeConditions };
 
 import { AUTOMATION_TRIGGERS, type AutomationTrigger } from "./evaluate";
 
-/** `assign` sentinel: assign the issue to its reporter (recipe affordance, B5). */
+/** `assign` sentinel: assign the ticket to its reporter (recipe affordance, B5). */
 export const ASSIGN_REPORTER = "reporter";
 export type AutomationAction = { type: (typeof AUTOMATION_ACTION_TYPES)[number]; [key: string]: unknown };
 
@@ -76,9 +76,9 @@ function validateEventFields(trigger: AutomationTrigger, conditions: ConditionEn
 
 /**
  * Cross-field schedule rules (B4): a `schedule` trigger must carry a valid
- * schedule condition. It either only creates issues from templates of this
+ * schedule condition. It either only creates tickets from templates of this
  * workspace (or of the rule's project), or it has conditions selecting the
- * existing issues to act on. Other triggers may not create from templates.
+ * existing tickets to act on. Other triggers may not create from templates.
  */
 async function validateScheduleShape(
   workspaceId: string,
@@ -100,7 +100,7 @@ async function validateScheduleShape(
   if (creates.length === 0) {
     const selection = conditions.filter((entry) => isGroup(entry) || entry.field !== SCHEDULE_CONDITION_FIELD);
     if (selection.length === 0) {
-      throw new ValidationError("A schedule rule needs a condition that selects issues", { conditions: "invalid" });
+      throw new ValidationError("A schedule rule needs a condition that selects tickets", { conditions: "invalid" });
     }
     if (conditionLeaves(selection).some((condition) => condition.field === "dueWithinDays")) {
       throw new ValidationError("dueWithinDays only works with the due date trigger", { conditions: "invalid" });
@@ -304,8 +304,8 @@ export async function deleteRule(ctx: Ctx, workspaceId: string, ruleId: string):
 }
 
 /**
- * Creates the recurring-issue rule for one template (B4): a `schedule`
- * trigger rule, owned by the caller (issues are created as them, like every
+ * Creates the recurring-ticket rule for one template (B4): a `schedule`
+ * trigger rule, owned by the caller (tickets are created as them, like every
  * automation action). Workspace owners only, like all rule management.
  */
 export async function createRecurringRule(
@@ -316,7 +316,7 @@ export async function createRecurringRule(
   schedule: unknown,
 ): Promise<RecurringRuleView> {
   assertCan(ctx, "workspace:manage", { workspaceId });
-  const project = await projectByKey(ctx, workspaceId, projectKey, "issue:view");
+  const project = await projectByKey(ctx, workspaceId, projectKey, "ticket:view");
   const [template] = await db
     .select({ id: T.id, name: T.name })
     .from(T)
@@ -337,7 +337,7 @@ export async function createRecurringRule(
 /** Recurring rules whose template lives in this project (for the templates settings section). */
 export async function listRecurringRules(ctx: Ctx, workspaceId: string, projectKey: string): Promise<RecurringRuleView[]> {
   assertCan(ctx, "workspace:manage", { workspaceId });
-  const project = await projectByKey(ctx, workspaceId, projectKey, "issue:view");
+  const project = await projectByKey(ctx, workspaceId, projectKey, "ticket:view");
   const templates = await db.select({ id: T.id, name: T.name }).from(T).where(eq(T.projectId, project.id));
   const byId = new Map(templates.map((row) => [row.id, row.name]));
   const rows = await db

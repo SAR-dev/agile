@@ -30,17 +30,17 @@ export function newlyMentionedUserIds(oldContent: unknown, newContent: unknown):
 }
 
 /**
- * Notifies people newly mentioned in an issue description, if they can view
- * the issue. The actor is never notified, and a failed lookup only skips that
+ * Notifies people newly mentioned in an ticket description, if they can view
+ * the ticket. The actor is never notified, and a failed lookup only skips that
  * one recipient.
  */
-export async function notifyIssueMentions(input: {
+export async function notifyTicketMentions(input: {
   actorId: string;
   workspaceId: string;
-  issueId: string;
+  ticketId: string;
   projectId: string;
-  issueKey: string;
-  issueTitle: string;
+  ticketKey: string;
+  ticketTitle: string;
   oldContent: unknown;
   newContent: unknown;
 }): Promise<void> {
@@ -49,17 +49,17 @@ export async function notifyIssueMentions(input: {
     // Best-effort: this runs after the save committed, so one failure must not undo it.
     try {
       const userCtx = await loadCtxForUser(userId).catch(() => null);
-      if (!userCtx || !can(userCtx, "issue:view", { workspaceId: input.workspaceId, projectId: input.projectId })) continue;
+      if (!userCtx || !can(userCtx, "ticket:view", { workspaceId: input.workspaceId, projectId: input.projectId })) continue;
       await notifyUser({
         userId,
         workspaceId: input.workspaceId,
         actorId: input.actorId,
         type: "mentioned",
-        issueId: input.issueId,
-        payload: { key: input.issueKey, title: input.issueTitle },
+        ticketId: input.ticketId,
+        payload: { key: input.ticketKey, title: input.ticketTitle },
       });
     } catch (error) {
-      logger.warn({ err: error, userId, issueId: input.issueId }, "mention notification failed");
+      logger.warn({ err: error, userId, ticketId: input.ticketId }, "mention notification failed");
     }
   }
 }

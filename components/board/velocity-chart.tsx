@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cn } from "@/lib/utils";
 
-export type VelocityChartPoint = { name: string; points: number; issues: number };
+export type VelocityChartPoint = { name: string; points: number; tickets: number };
 
 type VelocityChartProps = {
   data?: VelocityChartPoint[];
@@ -12,16 +12,16 @@ type VelocityChartProps = {
 };
 
 const SAMPLE: VelocityChartPoint[] = [
-  { name: "Sprint 1", points: 18, issues: 6 },
-  { name: "Sprint 2", points: 24, issues: 8 },
-  { name: "Sprint 3", points: 21, issues: 7 },
-  { name: "Sprint 4", points: 27, issues: 9 },
+  { name: "Sprint 1", points: 18, tickets: 6 },
+  { name: "Sprint 2", points: 24, tickets: 8 },
+  { name: "Sprint 3", points: 21, tickets: 7 },
+  { name: "Sprint 4", points: 27, tickets: 9 },
 ];
 
 /** Completed points per finished sprint. Colors come from CSS variables so the chart follows the tokens. */
 function VelocityChart({ data = SAMPLE, className }: VelocityChartProps) {
   const t = useTranslations("sprints");
-  const summary = `${t("velocityTitle")}: ${data.map((point) => `${point.name}: ${t("velocityPoints", { points: point.points, issues: point.issues })}`).join("; ")}`;
+  const summary = `${t("velocityTitle")}: ${data.map((point) => `${point.name}: ${t("velocityPoints", { points: point.points, tickets: point.tickets })}`).join("; ")}`;
   return (
     <div data-slot="velocity-chart" role="img" aria-label={summary} className={cn("w-full", className)}>
       <ResponsiveContainer width="100%" height={180}>
@@ -53,7 +53,7 @@ function VelocityChart({ data = SAMPLE, className }: VelocityChartProps) {
             }}
             labelStyle={{ color: "var(--foreground)", fontWeight: 600 }}
             formatter={(value, _name, item) => [
-              t("velocityPoints", { points: Number(value ?? 0), issues: Number(item?.payload?.issues ?? 0) }),
+              t("velocityPoints", { points: Number(value ?? 0), tickets: Number(item?.payload?.tickets ?? 0) }),
               t("velocityTitle"),
             ]}
           />

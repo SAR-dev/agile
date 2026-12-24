@@ -1,13 +1,13 @@
 import { and, eq, ilike, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
-import { issues as I, issueFieldValues as IFV, issueLabels as IL } from "@/db/schema/issues";
 import { labels as L, projects as P, projectComponents as PC, projectFields as PF, projectReleases as PR } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
+import { tickets as I, ticketFieldValues as IFV, ticketLabels as IL } from "@/db/schema/tickets";
 import { memberships as M, statuses as ST } from "@/db/schema/workspaces";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
-import { typesByKey } from "@/lib/workspaces/issue-types";
+import { typesByKey } from "@/lib/workspaces/ticket-types";
 import { coerceFieldValue, type ParsedSearch } from "./query";
 import { isUnassignedQuery, matchAssigneeIds, matchStatuses } from "./resolve";
 
@@ -21,8 +21,8 @@ const SPRINT_STATES = ["planned", "active", "completed"] as const;
 export async function parsedConditions(ctx: Ctx, workspaceId: string, parsed: ParsedSearch): Promise<(SQL | undefined)[]> {
   const conditions: (SQL | undefined)[] = [];
 
-  if (parsed.issueKey) {
-    conditions.push(eq(P.key, parsed.issueKey.projectKey), eq(I.number, parsed.issueKey.number));
+  if (parsed.ticketKey) {
+    conditions.push(eq(P.key, parsed.ticketKey.projectKey), eq(I.number, parsed.ticketKey.number));
   }
   if (parsed.status) {
     // Tolerant resolution (A14a): display name, key or loose punctuation all
@@ -64,7 +64,7 @@ export async function parsedConditions(ctx: Ctx, workspaceId: string, parsed: Pa
       inArray(
         I.id,
         db
-          .select({ id: IL.issueId })
+          .select({ id: IL.ticketId })
           .from(IL)
           .innerJoin(L, eq(IL.labelId, L.id))
           .innerJoin(P, eq(L.projectId, P.id))
@@ -174,7 +174,7 @@ export async function parsedConditions(ctx: Ctx, workspaceId: string, parsed: Pa
             inArray(
               I.id,
               db
-                .select({ id: IFV.issueId })
+                .select({ id: IFV.ticketId })
                 .from(IFV)
                 .where(and(eq(IFV.fieldId, def.id), sql`${IFV.value} = ${JSON.stringify(coerced.value)}::jsonb`)),
             ),

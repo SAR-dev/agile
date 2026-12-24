@@ -7,8 +7,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
-import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
+import { type Priority, PriorityIcon, TicketKey, TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 
 type BacklogRowProps = {
@@ -27,7 +27,7 @@ type BacklogRowProps = {
   selected?: boolean;
   onSelectChange?: (selected: boolean) => void;
   onOpen?: (opener: HTMLElement) => void;
-  /** Full issue page URL; renders the title as a real link (modifier clicks open a new tab). */
+  /** Full ticket page URL; renders the title as a real link (modifier clicks open a new tab). */
   href?: string;
   className?: string;
   /** Render the row in a DragOverlay: no sortable registration, just the floating face. */
@@ -113,7 +113,7 @@ function BacklogRowFace({
             onOpen?.(event.currentTarget);
           }}
         >
-          <IssueKey projectKey={projectKey} number={number} />
+          <TicketKey projectKey={projectKey} number={number} />
           <span className="min-w-0 truncate">{title}</span>
         </Link>
       ) : (
@@ -122,7 +122,7 @@ function BacklogRowFace({
           onClick={(event) => onOpen?.(event.currentTarget)}
           className="flex min-w-0 flex-1 items-center gap-2 rounded-sm max-sm:order-last max-sm:basis-full max-sm:pl-8 text-left text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/40"
         >
-          <IssueKey projectKey={projectKey} number={number} />
+          <TicketKey projectKey={projectKey} number={number} />
           <span className="min-w-0 truncate">{title}</span>
         </button>
       )}

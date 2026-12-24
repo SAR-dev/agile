@@ -70,7 +70,7 @@ export async function processVideoJob(job: VideoJob): Promise<void> {
 }
 
 async function compress(row: Row, targetKey: string): Promise<StoredVideoOutcome> {
-  const context = isVideoContext(row.uploadContext) ? row.uploadContext : row.pageId ? "wiki" : "issue";
+  const context = isVideoContext(row.uploadContext) ? row.uploadContext : row.pageId ? "wiki" : "ticket";
   // Not the `Safe` variant: a failed settings read must retry, not look like "policy off".
   const policy = await getVideoPolicy(context);
   const limits = await getUploadLimitsSafe(context);

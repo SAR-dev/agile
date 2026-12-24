@@ -10,7 +10,7 @@ It's written for developers (and curious operators). If you're looking for setup
 
 Agile is a web app built with **Next.js + TypeScript**.
 
-- **PostgreSQL** stores app data (workspaces, issues, wiki pages, sessions, jobs, etc.)
+- **PostgreSQL** stores app data (workspaces, tickets, wiki pages, sessions, jobs, etc.)
 - **S3-compatible object storage** (RustFS in Docker) stores attachments
 - A **worker process** handles background jobs (email, cleanup, video processing)
 - An **operator-provided HTTPS proxy** (for example a [Cloudflare Tunnel](cloudflare.md)) sits in front as the public entry point
@@ -43,11 +43,11 @@ Browser ──HTTPS/proxy──> Next.js app (pages + server actions + API route
 | Path | What you'll find |
 | --- | --- |
 | `app/login`, `app/invite/[token]`, `app/auth/magic/[token]` | Sign-in and invite flows |
-| `app/w/[ws]/...` | Main workspace/product pages (issues, board, backlog, wiki, reports, meetings, settings, etc.) |
+| `app/w/[ws]/...` | Main workspace/product pages (tickets, board, backlog, wiki, reports, meetings, settings, etc.) |
 | `app/account/...`, `app/admin/...` | Account settings and system-admin pages |
 | `app/actions/*`, `app/api/*` | Server actions and route handlers |
 | `components/*` | UI and feature components |
-| `lib/*` | Domain logic (auth, permissions, issues, wiki, notifications, search, etc.) |
+| `lib/*` | Domain logic (auth, permissions, tickets, wiki, notifications, search, etc.) |
 | `db/schema/*`, `db/migrations/*` | Drizzle schema and SQL migrations |
 | `worker.js`, `migrate.js`, `cli.js` | Worker entry, migration runner, admin/bootstrap CLI |
 | `scripts/*` | Dev/deploy/backup/release helper scripts |
@@ -121,21 +121,21 @@ The database is PostgreSQL 16 (with `citext`, `pg_trgm`, etc.). The schema lives
 Main areas:
 
 - **Identity/auth**: users, sessions, login codes, invites, recovery codes, rate limits
-- **Workspaces/projects/issues**: workspaces, memberships, projects, issues, sprints, labels, links, watchers, custom fields, saved filters
+- **Workspaces/projects/tickets**: workspaces, memberships, projects, tickets, sprints, labels, links, watchers, custom fields, saved filters
 - **Wiki**: spaces, pages, versions, drafts, comments, reactions, permissions, backlinks
 - **Meetings**: meetings, attendees, action items, reminders
 - **Collaboration**: comments, mentions, notifications, preferences
 - **Attachments/storage**: attachment records + object storage keys
-- **Todos / My day**: personal planning data
+- **Todos / Day plan**: personal planning data
 - **Admin/audit/jobs**: admin audit records, instance settings, pg-boss job tables
 
 ## A few important domain flows
 
 ### Closing comment threads
-Root comments on issues and wiki pages can be closed (`resolved_at`, `resolved_by`); replying reopens the thread. The default list returns open threads plus `closedCount`; closed threads are a separate paged read, filtered in the database. The UI reads them only when the disclosure opens; wiki pages also receive the closed threads' text anchors, so inline markers stay and open their thread. Each issue close, reopen, pin or unpin writes an issue event (moving the pin or closing a pinned thread writes one), which the home and project activity feeds leave out.
+Root comments on tickets and wiki pages can be closed (`resolved_at`, `resolved_by`); replying reopens the thread. The default list returns open threads plus `closedCount`; closed threads are a separate paged read, filtered in the database. The UI reads them only when the disclosure opens; wiki pages also receive the closed threads' text anchors, so inline markers stay and open their thread. Each ticket close, reopen, pin or unpin writes an ticket event (moving the pin or closing a pinned thread writes one), which the home and project activity feeds leave out.
 
 ### Pinned summaries
-One root comment per issue or page can be pinned (`pinned_at`, `pinned_by`): anyone with `issue:edit` on issues, space admins on wiki pages. The pinned thread is in neither the open nor the closed list; the first page returns it as `pinned`, and a `?comment=` link into it is flagged `focus.pinned`. Pinning locks the issue or page row, so simultaneous pins cannot collide on the unique index. A closed thread cannot be pinned; closing or deleting a pinned comment unpins it. In the UI it renders once, above the list, in the shared `PinnedComment` block; the client filters its id out of the lists it already holds, and on the wiki keeps an unpinned or displaced thread on screen by fetching it by id. The plan and later phases are in `docs/reports/comment-threads-plan.md`.
+One root comment per ticket or page can be pinned (`pinned_at`, `pinned_by`): anyone with `ticket:edit` on tickets, space admins on wiki pages. The pinned thread is in neither the open nor the closed list; the first page returns it as `pinned`, and a `?comment=` link into it is flagged `focus.pinned`. Pinning locks the ticket or page row, so simultaneous pins cannot collide on the unique index. A closed thread cannot be pinned; closing or deleting a pinned comment unpins it. In the UI it renders once, above the list, in the shared `PinnedComment` block; the client filters its id out of the lists it already holds, and on the wiki keeps an unpinned or displaced thread on screen by fetching it by id. The plan and later phases are in `docs/reports/comment-threads-plan.md`.
 
 ### Attachments
 Uploads use a two-phase flow:
@@ -198,7 +198,7 @@ This keeps installs convenient without storing private workspace content on devi
 | Change | Start here |
 | --- | --- |
 | New page/route | `app/w/[ws]/...` and shell nav files |
-| Issue behavior | `lib/issues/*`, `components/issues/*` |
+| Ticket behavior | `lib/tickets/*`, `components/tickets/*` |
 | Permissions | `lib/permissions/can.ts` (+ tests) |
 | DB/schema | `db/schema/*` + migrations |
 | Auth/session | `lib/auth/*`, `app/api/auth/*` |

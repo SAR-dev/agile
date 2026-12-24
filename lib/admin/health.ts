@@ -3,7 +3,7 @@ import { db } from "@/db/index";
 import { adminAudit } from "@/db/schema/admin";
 import { attachments } from "@/db/schema/attachments";
 import { users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
+import { tickets } from "@/db/schema/tickets";
 import { workspaces } from "@/db/schema/workspaces";
 import { env } from "@/lib/env";
 
@@ -14,7 +14,7 @@ export type SystemHealth = {
   jobs: { name: string; state: string; count: number }[];
   /** Why the queue read failed (pg-boss schema absent, etc.), instead of a silent empty list. */
   jobsError: string | null;
-  counts: { users: number; workspaces: number; issues: number };
+  counts: { users: number; workspaces: number; tickets: number };
   storageBytes: number;
   lastAdminAction: string | null;
 };
@@ -29,10 +29,10 @@ export async function getSystemHealth(): Promise<SystemHealth> {
   }
   const latencyMs = Date.now() - started;
 
-  const [userCount, workspaceCount, issueCount, byteSum, lastAction] = await Promise.all([
+  const [userCount, workspaceCount, ticketCount, byteSum, lastAction] = await Promise.all([
     db.select({ n: count() }).from(users),
     db.select({ n: count() }).from(workspaces),
-    db.select({ n: count() }).from(issues).where(isNull(issues.deletedAt)),
+    db.select({ n: count() }).from(tickets).where(isNull(tickets.deletedAt)),
     db
       .select({ n: sql<number>`coalesce(sum(${attachments.sizeBytes}), 0)` })
       .from(attachments)
@@ -68,7 +68,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     counts: {
       users: Number(userCount[0]?.n ?? 0),
       workspaces: Number(workspaceCount[0]?.n ?? 0),
-      issues: Number(issueCount[0]?.n ?? 0),
+      tickets: Number(ticketCount[0]?.n ?? 0),
     },
     storageBytes: Number(byteSum[0]?.n ?? 0),
     lastAdminAction: lastAction[0]?.action ?? null,

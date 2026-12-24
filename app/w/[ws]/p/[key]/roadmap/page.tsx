@@ -7,17 +7,17 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ResultCount } from "@/components/ui/result-count";
 import { getUserTimeZone } from "@/lib/auth/user";
 import { todayISO } from "@/lib/format/date";
-import { listBlocksBetween } from "@/lib/issues/reschedule";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
-import { listRoadmapIssues } from "@/lib/roadmap/read-model";
+import { listRoadmapTickets } from "@/lib/roadmap/read-model";
 import { searchParamsToRecord } from "@/lib/search-params";
 import { listForProject } from "@/lib/sprints/queries";
-import { listTypes } from "@/lib/workspaces/issue-types";
+import { listBlocksBetween } from "@/lib/tickets/reschedule";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
+import { listTypes } from "@/lib/workspaces/ticket-types";
 
 type Props = {
   params: Promise<{ ws: string; key: string }>;
@@ -26,7 +26,7 @@ type Props = {
 
 export const instant = false;
 
-/** Full-height timeline: issue tree, sprint and release lanes, and drag to reschedule. */
+/** Full-height timeline: ticket tree, sprint and release lanes, and drag to reschedule. */
 export default async function RoadmapPage({ params, searchParams }: Props) {
   const { ws, key } = await params;
   const query = new URLSearchParams(searchParamsToRecord(await searchParams));
@@ -36,22 +36,22 @@ export default async function RoadmapPage({ params, searchParams }: Props) {
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
   const nav = await getTranslations("nav");
-  const [releases, sprints, { issues, total }, statuses, types] = await Promise.all([
+  const [releases, sprints, { tickets, total }, statuses, types] = await Promise.all([
     listReleases(ctx, workspace.id, project.key),
     listForProject(ctx, workspace.id, project.key),
-    listRoadmapIssues(ctx, workspace.id, project.key),
+    listRoadmapTickets(ctx, workspace.id, project.key),
     listStatuses(ctx, workspace.id),
     listTypes(ctx, workspace.id),
   ]);
   const links = await listBlocksBetween(
     ctx,
     workspace.id,
-    issues.map((issue) => issue.id),
+    tickets.map((ticket) => ticket.id),
   );
   const todayIso = todayISO(await getUserTimeZone(ctx.userId));
-  const canEdit = can(ctx, "issue:edit", { workspaceId: workspace.id, projectId: project.id });
+  const canEdit = can(ctx, "ticket:edit", { workspaceId: workspace.id, projectId: project.id });
 
-  const canCreate = can(ctx, "issue:create", { workspaceId: workspace.id, projectId: project.id });
+  const canCreate = can(ctx, "ticket:create", { workspaceId: workspace.id, projectId: project.id });
 
   return (
     <>
@@ -67,10 +67,10 @@ export default async function RoadmapPage({ params, searchParams }: Props) {
           statuses={statuses.map((status) => ({ key: status.key, name: status.name }))}
           types={types.map((type) => ({ key: type.key, name: type.name, parentRule: type.parentRule }))}
           initialFilters={parseRoadmapFilters(query)}
-          // Format only: the sheet fetches and authorizes the issue itself.
+          // Format only: the sheet fetches and authorizes the ticket itself.
           initialSelectedKey={selected && /^[A-Z][A-Z0-9]{1,9}-\d+$/.test(selected) ? selected : null}
           todayIso={todayIso}
-          issues={issues}
+          tickets={tickets}
           releases={releases
             .filter((release) => release.state !== "archived")
             .map((release) => ({
@@ -89,7 +89,7 @@ export default async function RoadmapPage({ params, searchParams }: Props) {
           }))}
           links={links}
         />
-        {total > issues.length ? <ResultCount shown={issues.length} total={total} /> : null}
+        {total > tickets.length ? <ResultCount shown={tickets.length} total={total} /> : null}
       </div>
     </>
   );

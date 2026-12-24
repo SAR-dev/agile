@@ -17,7 +17,7 @@ describe("checks-failed normalization", () => {
       expect.objectContaining({
         kind: "pr",
         externalId: "777",
-        issueKey: "ENG-42",
+        ticketKey: "ENG-42",
         state: null,
         detail: expect.objectContaining({ checks: "failed", number: 12 }),
       }),
@@ -44,6 +44,6 @@ describe("checks-failed normalization", () => {
       action: "completed",
       check_run: { conclusion: "failure", pull_requests: [{ title: "WIP ENG-12", head: { ref: "wip" } }] },
     });
-    expect(anonymous).toMatchObject({ action: "checks_failed", issueKeys: ["ENG-12"], devLinks: [] });
+    expect(anonymous).toMatchObject({ action: "checks_failed", ticketKeys: ["ENG-12"], devLinks: [] });
   });
 });

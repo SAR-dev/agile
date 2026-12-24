@@ -19,8 +19,8 @@ describe("import_refs", () => {
     const first = await workspaceId("refs-a");
     const second = await workspaceId("refs-b");
     const entityId = crypto.randomUUID();
-    await recordImportRef({ workspaceId: first, source: "jira", externalId: "10042", entityType: "issue", entityId });
-    expect(await findImportRef(first, "jira", "10042")).toEqual({ entityType: "issue", entityId });
+    await recordImportRef({ workspaceId: first, source: "jira", externalId: "10042", entityType: "ticket", entityId });
+    expect(await findImportRef(first, "jira", "10042")).toEqual({ entityType: "ticket", entityId });
     expect(await findImportRef(first, "confluence", "10042")).toBeNull();
     // The same source object can be imported into another workspace (rehearsal).
     expect(await findImportRef(second, "jira", "10042")).toBeNull();
@@ -30,12 +30,12 @@ describe("import_refs", () => {
     await resetTestDb();
     const workspace = await workspaceId("refs-c");
     const first = crypto.randomUUID();
-    await recordImportRef({ workspaceId: workspace, source: "jira", externalId: "10042", entityType: "issue", entityId: first });
+    await recordImportRef({ workspaceId: workspace, source: "jira", externalId: "10042", entityType: "ticket", entityId: first });
     await recordImportRef({
       workspaceId: workspace,
       source: "jira",
       externalId: "10042",
-      entityType: "issue",
+      entityType: "ticket",
       entityId: crypto.randomUUID(),
     });
     expect((await findImportRef(workspace, "jira", "10042"))?.entityId).toBe(first);

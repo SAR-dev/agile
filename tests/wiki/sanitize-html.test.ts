@@ -62,8 +62,8 @@ describe("sanitizeHtml", () => {
   });
 
   it("keeps same-site relative and attachment URLs without forcing target", () => {
-    const out = sanitizeHtml(`<a href="/w/demo/issues/ENG-1">ENG-1</a><img src="/api/attachments/abc/download" alt="a">`);
-    expect(out).toContain('href="/w/demo/issues/ENG-1"');
+    const out = sanitizeHtml(`<a href="/w/demo/tickets/ENG-1">ENG-1</a><img src="/api/attachments/abc/download" alt="a">`);
+    expect(out).toContain('href="/w/demo/tickets/ENG-1"');
     expect(out).not.toContain('target="_blank"');
     expect(out).toContain('src="/api/attachments/abc/download"');
   });
@@ -103,15 +103,17 @@ describe("sanitizeHtml", () => {
     expect(bad).toContain("body");
   });
 
-  it("keeps valid issue chips and unwraps invalid ones", () => {
+  it("keeps valid ticket chips and unwraps invalid ones", () => {
     const good = sanitizeHtml(
-      `<span data-issue="1" data-project-key="ENG" data-number="42" data-status="done" onclick="x()"><span class="issue-chip-key">ENG-42</span></span>`,
+      `<span data-ticket="1" data-project-key="ENG" data-number="42" data-status="done" onclick="x()"><span class="ticket-chip-key">ENG-42</span></span>`,
     );
     expect(good).toContain('data-project-key="ENG"');
     expect(good).toContain('data-status="done"');
     expect(good).not.toContain("onclick");
-    const bad = sanitizeHtml(`<span data-issue="1" data-project-key="eng" data-number="x"><span class="issue-chip-key">bad</span></span>`);
-    expect(bad).not.toContain("data-issue");
+    const bad = sanitizeHtml(
+      `<span data-ticket="1" data-project-key="eng" data-number="x"><span class="ticket-chip-key">bad</span></span>`,
+    );
+    expect(bad).not.toContain("data-ticket");
     expect(bad).toContain("bad");
   });
 

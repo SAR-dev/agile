@@ -2,23 +2,23 @@ import { and, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { userSettings, users } from "@/db/schema/identity";
-import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
+import { tickets as I } from "@/db/schema/tickets";
 import { statuses as ST } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
 import { dateInTimeZone } from "@/lib/meetings/access";
 import { now } from "@/lib/time";
-import { formatIssueKey } from "@/lib/utils";
+import { formatTicketKey } from "@/lib/utils";
 import { type Destination, hasPlaceholders, type PlaceholderValues, renderPlaceholders } from "./placeholders";
 
 /** `actorId` is whoever caused the trigger; due dates, webhooks and pull requests have nobody. */
-export type FillScope = { workspaceId: string; issueId: string; ownerId: string; actorId?: string | undefined };
+export type FillScope = { workspaceId: string; ticketId: string; ownerId: string; actorId?: string | undefined };
 
-/** Read when the action runs: an earlier action of the same rule may have changed the issue. */
-async function loadValues({ workspaceId, issueId, ownerId, actorId }: FillScope): Promise<PlaceholderValues> {
+/** Read when the action runs: an earlier action of the same rule may have changed the ticket. */
+async function loadValues({ workspaceId, ticketId, ownerId, actorId }: FillScope): Promise<PlaceholderValues> {
   const reporter = alias(users, "reporter");
   const assignee = alias(users, "assignee");
-  const [issue] = await db
+  const [ticket] = await db
     .select({
       projectKey: P.key,
       number: I.number,
@@ -33,9 +33,9 @@ async function loadValues({ workspaceId, issueId, ownerId, actorId }: FillScope)
     .innerJoin(ST, eq(ST.id, I.statusId))
     .leftJoin(reporter, eq(reporter.id, I.reporterId))
     .leftJoin(assignee, eq(assignee.id, I.assigneeId))
-    .where(and(eq(I.id, issueId), eq(P.workspaceId, workspaceId)))
+    .where(and(eq(I.id, ticketId), eq(P.workspaceId, workspaceId)))
     .limit(1);
-  if (!issue) throw new ValidationError("The issue no longer exists");
+  if (!ticket) throw new ValidationError("The ticket no longer exists");
   const [actor] = actorId ? await db.select({ name: users.name }).from(users).where(eq(users.id, actorId)).limit(1) : [];
   const [settings] = await db
     .select({ timezone: userSettings.timezone })
@@ -43,12 +43,12 @@ async function loadValues({ workspaceId, issueId, ownerId, actorId }: FillScope)
     .where(eq(userSettings.userId, ownerId))
     .limit(1);
   return {
-    "issue.key": formatIssueKey(issue.projectKey, issue.number),
-    "issue.title": issue.title,
-    "issue.status": issue.status,
-    "issue.priority": issue.priority.charAt(0).toUpperCase() + issue.priority.slice(1),
-    "reporter.name": issue.reporter ?? "",
-    "assignee.name": issue.assignee ?? "",
+    "ticket.key": formatTicketKey(ticket.projectKey, ticket.number),
+    "ticket.title": ticket.title,
+    "ticket.status": ticket.status,
+    "ticket.priority": ticket.priority.charAt(0).toUpperCase() + ticket.priority.slice(1),
+    "reporter.name": ticket.reporter ?? "",
+    "assignee.name": ticket.assignee ?? "",
     "actor.name": actor?.name ?? "",
     // The rule owner's day, so it does not depend on who triggered the rule.
     today: dateInTimeZone(now().toISOString(), settings?.timezone ?? "UTC"),

@@ -13,7 +13,7 @@ test("opens the image processing settings page with every context", async ({ pag
   await page.goto("/admin/settings/images");
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { name: "Image processing", level: 1 })).toBeVisible();
-  for (const heading of [/Issues \(descriptions and attachments\)/, /^Comments$/, /^Wiki$/, /^Project icons$/]) {
+  for (const heading of [/Tickets \(descriptions and attachments\)/, /^Comments$/, /^Wiki$/, /^Project icons$/]) {
     await expect(page.getByRole("heading", { name: heading, level: 2 })).toBeVisible();
   }
   await expect(page.getByRole("heading", { name: "Test a policy", level: 2 })).toBeVisible();
@@ -23,15 +23,15 @@ test("saves a preset change and it survives a reload", async ({ page }) => {
   await page.goto("/admin/settings/images");
   await page.waitForLoadState("networkidle");
 
-  const issueSection = page.locator("section", { has: page.getByRole("heading", { name: /Issues \(descriptions/ }) });
-  await issueSection.getByLabel("Preset").click();
+  const ticketSection = page.locator("section", { has: page.getByRole("heading", { name: /Tickets \(descriptions/ }) });
+  await ticketSection.getByLabel("Preset").click();
   await page.getByRole("option", { name: "Balanced" }).click();
   await page.getByRole("button", { name: "Save image settings" }).click();
   await expect(page.getByText("Image processing settings saved")).toBeVisible();
 
   await page.reload();
   await page.waitForLoadState("networkidle");
-  const reloaded = page.locator("section", { has: page.getByRole("heading", { name: /Issues \(descriptions/ }) });
+  const reloaded = page.locator("section", { has: page.getByRole("heading", { name: /Tickets \(descriptions/ }) });
   await expect(reloaded.getByLabel("Preset")).toContainText("Balanced");
 });
 
@@ -39,17 +39,17 @@ test("saves per-context upload limits and they survive a reload", async ({ page 
   await page.goto("/admin/settings/images");
   await page.waitForLoadState("networkidle");
 
-  const issueSection = page.locator("section", { has: page.getByRole("heading", { name: /Issues \(descriptions/ }) });
-  const previousSize = await issueSection.getByLabel("Images (MB)").inputValue();
-  const previousFiles = await issueSection.getByLabel("Max files per target").inputValue();
-  await issueSection.getByLabel("Images (MB)").fill("5");
-  await issueSection.getByLabel("Max files per target").fill("1");
+  const ticketSection = page.locator("section", { has: page.getByRole("heading", { name: /Tickets \(descriptions/ }) });
+  const previousSize = await ticketSection.getByLabel("Images (MB)").inputValue();
+  const previousFiles = await ticketSection.getByLabel("Max files per target").inputValue();
+  await ticketSection.getByLabel("Images (MB)").fill("5");
+  await ticketSection.getByLabel("Max files per target").fill("1");
   await page.getByRole("button", { name: "Save image settings" }).click();
   await expect(page.getByText("Image processing settings saved")).toBeVisible();
 
   await page.reload();
   await page.waitForLoadState("networkidle");
-  const reloaded = page.locator("section", { has: page.getByRole("heading", { name: /Issues \(descriptions/ }) });
+  const reloaded = page.locator("section", { has: page.getByRole("heading", { name: /Tickets \(descriptions/ }) });
   await expect(reloaded.getByLabel("Images (MB)")).toHaveValue("5");
   await expect(reloaded.getByLabel("Max files per target")).toHaveValue("1");
 

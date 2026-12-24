@@ -2,7 +2,7 @@
  * Pure helpers for the diagrams.net embed postMessage protocol
  * (`embed=1&proto=json`). Kept dependency-free and DOM-free so the message
  * shapes, origin checks and export validation are unit-testable without a
- * browser. The frame component (components/issues/diagram-editor-frame.tsx)
+ * browser. The frame component (components/tickets/diagram-editor-frame.tsx)
  * owns the actual iframe and listener.
  *
  * Protocol (editor -> parent): {event:"init"} once ready, then after a

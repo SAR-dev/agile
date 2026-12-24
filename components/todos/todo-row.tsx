@@ -3,7 +3,7 @@
 import { Check, Clock, Link2, Pencil, Trash2, Undo2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
-import { CommentBody, docLinks } from "@/components/issues/comment-body";
+import { CommentBody, docLinks } from "@/components/tickets/comment-body";
 import { Button } from "@/components/ui/button";
 import { plainTextFromCommentJson } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";

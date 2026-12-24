@@ -3,9 +3,9 @@ import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
-import { issues as I } from "@/db/schema/issues";
 import { meetingActionItems, meetingAttendees, meetings } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
+import { tickets as I } from "@/db/schema/tickets";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
 import { loadMeetingAttachments } from "@/lib/attachments/list";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -115,8 +115,8 @@ export async function getMeeting(
     state: "missing" as const,
     agenda: null,
   };
-  // The issue's own project, which differs from the meeting's tag when an untagged meeting converts into a chosen project.
-  const IP = alias(P, "issue_project");
+  // The ticket's own project, which differs from the meeting's tag when an untagged meeting converts into a chosen project.
+  const IP = alias(P, "ticket_project");
   const itemRows = await db
     .select({
       id: meetingActionItems.id,
@@ -126,15 +126,15 @@ export async function getMeeting(
       assigneeAvatarKey: U.avatarKey,
       dueDate: meetingActionItems.dueDate,
       rank: meetingActionItems.rank,
-      issueId: meetingActionItems.issueId,
-      issueNumber: I.number,
-      issueProjectKey: IP.key,
-      issueTitle: I.title,
-      issueCategory: ST.category,
+      ticketId: meetingActionItems.ticketId,
+      ticketNumber: I.number,
+      ticketProjectKey: IP.key,
+      ticketTitle: I.title,
+      ticketCategory: ST.category,
     })
     .from(meetingActionItems)
     .leftJoin(U, and(eq(meetingActionItems.assigneeId, U.id), isNull(U.deactivatedAt)))
-    .leftJoin(I, and(eq(meetingActionItems.issueId, I.id), isNull(I.deletedAt)))
+    .leftJoin(I, and(eq(meetingActionItems.ticketId, I.id), isNull(I.deletedAt)))
     .leftJoin(IP, eq(I.projectId, IP.id))
     .leftJoin(ST, eq(I.statusId, ST.id))
     .where(eq(meetingActionItems.meetingId, meeting.id))
@@ -147,7 +147,7 @@ export async function getMeeting(
       resolved.agenda,
       resolved.state,
       attendeesByMeeting.get(meeting.id) ?? [],
-      { total: itemRows.length, open: itemRows.filter((i) => !i.issueId).length },
+      { total: itemRows.length, open: itemRows.filter((i) => !i.ticketId).length },
       attachments.length,
       { projectKey, projectName },
     ),
@@ -166,14 +166,14 @@ export async function getMeeting(
           : null,
       dueDate: item.dueDate,
       rank: item.rank,
-      issue:
-        item.issueId && item.issueNumber != null && item.issueProjectKey
+      ticket:
+        item.ticketId && item.ticketNumber != null && item.ticketProjectKey
           ? {
-              key: `${item.issueProjectKey}-${item.issueNumber}`,
-              projectKey: item.issueProjectKey,
-              number: item.issueNumber,
-              title: item.issueTitle ?? item.label,
-              category: item.issueCategory ?? "todo",
+              key: `${item.ticketProjectKey}-${item.ticketNumber}`,
+              projectKey: item.ticketProjectKey,
+              number: item.ticketNumber,
+              title: item.ticketTitle ?? item.label,
+              category: item.ticketCategory ?? "todo",
             }
           : null,
     })),

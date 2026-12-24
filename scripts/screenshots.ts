@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 import { db } from "../db/index";
 import { loginCodes, users } from "../db/schema/identity";
 import { invites } from "../db/schema/workspaces";
-import { seed } from "../db/seed";
+import { seedBase } from "../db/seed";
 import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
 import { now } from "../lib/time";
 
@@ -55,7 +55,7 @@ export const ROUTES: readonly string[] = [
   "/w/demo/p/DEMO",
   "/w/demo/p/DEMO/board",
   "/w/demo/p/DEMO/backlog",
-  "/w/demo/p/DEMO/issues",
+  "/w/demo/p/DEMO/tickets",
   "/w/demo/p/DEMO/triage",
   "/w/demo/p/DEMO/epics",
   "/w/demo/p/DEMO/sprints",
@@ -65,7 +65,7 @@ export const ROUTES: readonly string[] = [
   "/w/demo/p/DEMO/docs",
   "/w/demo/p/DEMO/calendar",
   "/w/demo/meetings",
-  "/w/demo/my-day",
+  "/w/demo/day-plan",
   "/w/demo/team-now",
   "/w/demo/todos",
   "/w/demo/people/00000000-0000-4000-8000-000000000002",
@@ -77,7 +77,7 @@ export const ROUTES: readonly string[] = [
   "/w/demo/dashboard",
   "/w/demo/reports",
   "/w/demo/p/DEMO/settings",
-  "/w/demo/issues/DEMO-1",
+  "/w/demo/tickets/DEMO-1",
   "/w/demo/wiki",
   "/w/demo/wiki/pages",
   "/w/demo/wiki/DOCS",
@@ -111,7 +111,7 @@ const EXPECTED_ERRORS: Record<string, number> = { "/500": 500 };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function prepareFixtures() {
-  await seed("base");
+  await seedBase();
   const [owner] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   if (!owner) throw new Error(`Seed user ${email} is missing`);
 

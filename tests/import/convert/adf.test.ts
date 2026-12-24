@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { adfToHtml } from "@/lib/import/convert/adf";
 import { htmlToTiptap } from "@/lib/import/convert/html-to-tiptap";
-import { descriptionJsonSchema } from "@/lib/issues/description";
+import { descriptionJsonSchema } from "@/lib/tickets/description";
 
 const doc = (...content: unknown[]) => ({ version: 1, type: "doc", content });
 

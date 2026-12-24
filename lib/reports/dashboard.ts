@@ -1,13 +1,13 @@
 import { and, desc, eq, isNull, notInArray, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
-import { issues as I, issueEvents as IE, savedFilters as SF } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
-import { COMMENT_EVENT_TYPES } from "@/lib/issues/event-refs";
-import { storedToParams } from "@/lib/issues/saved-filters";
+import { tickets as I, ticketEvents as IE, savedFilters as SF } from "@/db/schema/tickets";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
 import type { ParamRecord } from "@/lib/search-params";
+import { COMMENT_EVENT_TYPES } from "@/lib/tickets/event-refs";
+import { storedToParams } from "@/lib/tickets/saved-filters";
 
 export type DashboardActivity = {
   id: string;
@@ -86,7 +86,7 @@ export type WorkspaceFeed = {
 
 /** Home's activity and saved-view widgets (folded in from the retired dashboard), in two bounded queries. */
 export async function getWorkspaceFeed(ctx: Ctx, workspaceId: string): Promise<WorkspaceFeed> {
-  assertCan(ctx, "issue:view", { workspaceId });
+  assertCan(ctx, "ticket:view", { workspaceId });
   const activityConditions = [
     eq(P.workspaceId, workspaceId),
     isNull(I.deletedAt),
@@ -98,7 +98,7 @@ export async function getWorkspaceFeed(ctx: Ctx, workspaceId: string): Promise<W
     db
       .select(activityColumns)
       .from(IE)
-      .innerJoin(I, eq(I.id, IE.issueId))
+      .innerJoin(I, eq(I.id, IE.ticketId))
       .innerJoin(P, eq(P.id, I.projectId))
       .innerJoin(U, eq(U.id, IE.actorId))
       .where(and(...activityConditions))
@@ -136,11 +136,11 @@ export async function getWorkspaceFeed(ctx: Ctx, workspaceId: string): Promise<W
 
 /** Recent activity inside one project, in the same shape as the dashboard feed. */
 export async function recentProjectActivity(ctx: Ctx, workspaceId: string, projectKey: string, limit = 6): Promise<DashboardActivity[]> {
-  assertCan(ctx, "issue:view", { workspaceId });
+  assertCan(ctx, "ticket:view", { workspaceId });
   const rows = await db
     .select(activityColumns)
     .from(IE)
-    .innerJoin(I, eq(I.id, IE.issueId))
+    .innerJoin(I, eq(I.id, IE.ticketId))
     .innerJoin(P, eq(P.id, I.projectId))
     .innerJoin(U, eq(U.id, IE.actorId))
     .where(

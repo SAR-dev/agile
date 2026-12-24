@@ -50,8 +50,8 @@ async function translateError(error: TranslatableError): Promise<string> {
   }
 }
 
-function zodIssueKey(issue: ZodIssue): string | undefined {
-  switch (issue.code) {
+function zodTicketKey(ticket: ZodIssue): string | undefined {
+  switch (ticket.code) {
     case "invalid_type":
       return "validation.invalidType";
     case "too_small":
@@ -67,7 +67,7 @@ function zodIssueKey(issue: ZodIssue): string | undefined {
   }
 }
 
-/** Maps Zod issues to `errors.validation.*` by code; custom messages are kept as written. */
+/** Maps Zod tickets to `errors.validation.*` by code; custom messages are kept as written. */
 async function zodFailure(error: ZodError): Promise<ActionResult<never>> {
   let t: Awaited<ReturnType<typeof getTranslations<"errors">>> | null = null;
   try {
@@ -77,15 +77,15 @@ async function zodFailure(error: ZodError): Promise<ActionResult<never>> {
   }
   const fields: Record<string, string> = {};
   let key: string | undefined;
-  for (const issue of error.issues) {
-    const field = issue.path.join(".") || "input";
-    const issueKey = zodIssueKey(issue);
-    if (!issueKey) {
-      fields[field] = issue.message;
+  for (const ticket of error.issues) {
+    const field = ticket.path.join(".") || "input";
+    const ticketKey = zodTicketKey(ticket);
+    if (!ticketKey) {
+      fields[field] = ticket.message;
       continue;
     }
-    key ??= issueKey;
-    fields[field] = t ? t(issueKey) : englishErrorText(issueKey);
+    key ??= ticketKey;
+    fields[field] = t ? t(ticketKey) : englishErrorText(ticketKey);
   }
   return fail("validation", t ? t("invalidInput") : "Invalid input", fields, key);
 }

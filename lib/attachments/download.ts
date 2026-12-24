@@ -2,20 +2,20 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
 import { comments as C } from "@/db/schema/comments";
-import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
+import { tickets as I } from "@/db/schema/tickets";
 import { pageVersions as PV, pages as WP, spaces as WS } from "@/db/schema/wiki";
 import { ValidationError } from "@/lib/errors";
 import { assertCanEditMeeting, assertNotArchived } from "@/lib/meetings/access";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { deleteObject, headObject, presignGet } from "@/lib/storage/s3";
 import { isInlineSafe } from "./filename";
-import { findOwned, issueWorkspace, meetingWorkspace, pageResource } from "./shared";
+import { findOwned, meetingWorkspace, pageResource, ticketWorkspace } from "./shared";
 import { thumbKeyFor } from "./thumbnail";
 
-async function commentIssueId(commentId: string): Promise<string | null> {
-  const [row] = await db.select({ issueId: C.issueId }).from(C).where(eq(C.id, commentId)).limit(1);
-  return row?.issueId ?? null;
+async function commentTicketId(commentId: string): Promise<string | null> {
+  const [row] = await db.select({ ticketId: C.ticketId }).from(C).where(eq(C.id, commentId)).limit(1);
+  return row?.ticketId ?? null;
 }
 
 const DOWNLOAD_TTL = 300;
@@ -41,11 +41,11 @@ export async function downloadUrl(ctx: Ctx, attachmentId: string, opts: { thumb?
     if (!meeting) throw new ValidationError("This file is not ready");
     assertCan(ctx, "meeting:view", { workspaceId: row.workspaceId });
   } else {
-    const parentIssueId = row.issueId ?? (row.commentId ? await commentIssueId(row.commentId) : null);
-    if (parentIssueId) {
-      const issue = await issueWorkspace(parentIssueId);
-      if (!issue) throw new ValidationError("This file is not ready");
-      assertCan(ctx, "attachment:download", { workspaceId: row.workspaceId, projectId: issue.projectId });
+    const parentTicketId = row.ticketId ?? (row.commentId ? await commentTicketId(row.commentId) : null);
+    if (parentTicketId) {
+      const ticket = await ticketWorkspace(parentTicketId);
+      if (!ticket) throw new ValidationError("This file is not ready");
+      assertCan(ctx, "attachment:download", { workspaceId: row.workspaceId, projectId: ticket.projectId });
     } else {
       assertCan(ctx, "attachment:download", { workspaceId: row.workspaceId });
     }
@@ -67,14 +67,14 @@ export async function remove(ctx: Ctx, attachmentId: string): Promise<{ id: stri
   if (row.meetingId) return removeMeetingAttachment(ctx, row.id, row.meetingId, row.storageKey);
   assertCan(ctx, "attachment:delete", { workspaceId: row.workspaceId, ownerId: row.uploaderId });
 
-  // An image can be embedded in an issue description or a wiki page; deleting the
+  // An image can be embedded in an ticket description or a wiki page; deleting the
   // bytes would leave a broken reference behind, so the text has to go first.
   const needle = `%${row.id}%`;
   // Fast paths: an attachment has exactly one parent, so only that parent's
   // content can embed it (was: leading-wildcard scan of every description
   // and page version in the workspace). Unparented legacy rows (none under
   // the =1 check) fall back to the workspace scan.
-  const parentIssueId = row.issueId ?? (row.commentId ? await commentIssueId(row.commentId) : null);
+  const parentTicketId = row.ticketId ?? (row.commentId ? await commentTicketId(row.commentId) : null);
   if (row.pageId) {
     const [pageRef] = await db
       .select({ id: WP.id })
@@ -84,21 +84,21 @@ export async function remove(ctx: Ctx, attachmentId: string): Promise<{ id: stri
       .where(and(eq(WP.id, row.pageId), isNull(WP.deletedAt), sql`${PV.contentJson}::text LIKE ${needle}`))
       .limit(1);
     if (pageRef) throw new ValidationError("That file is used in a wiki page. Remove it from the page first.");
-  } else if (parentIssueId) {
-    const [issueRef] = await db
+  } else if (parentTicketId) {
+    const [ticketRef] = await db
       .select({ id: I.id })
       .from(I)
-      .where(and(eq(I.id, parentIssueId), isNull(I.deletedAt), sql`${I.descriptionJson}::text LIKE ${needle}`))
+      .where(and(eq(I.id, parentTicketId), isNull(I.deletedAt), sql`${I.descriptionJson}::text LIKE ${needle}`))
       .limit(1);
-    if (issueRef) throw new ValidationError("That file is used in an issue description. Remove it from the description first.");
+    if (ticketRef) throw new ValidationError("That file is used in an ticket description. Remove it from the description first.");
   } else {
-    const [issueRef] = await db
+    const [ticketRef] = await db
       .select({ id: I.id })
       .from(I)
       .innerJoin(P, eq(P.id, I.projectId))
       .where(and(eq(P.workspaceId, row.workspaceId), isNull(I.deletedAt), sql`${I.descriptionJson}::text LIKE ${needle}`))
       .limit(1);
-    if (issueRef) throw new ValidationError("That file is used in an issue description. Remove it from the description first.");
+    if (ticketRef) throw new ValidationError("That file is used in an ticket description. Remove it from the description first.");
     const [pageRef] = await db
       .select({ id: WP.id })
       .from(WP)

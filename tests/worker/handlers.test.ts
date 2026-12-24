@@ -115,15 +115,15 @@ describe("worker handleOrphanAttachments", () => {
     const { owner, workspace } = await setupWorkspace();
     const { attachments } = await import("@/db/schema/attachments");
     const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-    const { createIssue } = await import("../factories/issues");
-    const issue = await createIssue({ projectId: project.id, reporterId: owner.id });
+    const { createTicket } = await import("../factories/tickets");
+    const ticket = await createTicket({ projectId: project.id, reporterId: owner.id });
     const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
     const [stale] = await db
       .insert(attachments)
       .values({
         workspaceId: workspace.id,
         uploaderId: owner.id,
-        issueId: issue.id,
+        ticketId: ticket.id,
         filename: "stale.bin",
         mimeType: "application/octet-stream",
         sizeBytes: 10,
@@ -137,7 +137,7 @@ describe("worker handleOrphanAttachments", () => {
       .values({
         workspaceId: workspace.id,
         uploaderId: owner.id,
-        issueId: issue.id,
+        ticketId: ticket.id,
         filename: "fresh.bin",
         mimeType: "application/octet-stream",
         sizeBytes: 10,
@@ -204,7 +204,7 @@ describe("worker handleWebhookDeliver", () => {
     if (!subscription) throw new Error("subscription insert failed");
     const [delivery] = await db
       .insert(webhookDeliveries)
-      .values({ subscriptionId: subscription.id, workspaceId: workspace.id, event: "issue.created", payload: { ok: true } })
+      .values({ subscriptionId: subscription.id, workspaceId: workspace.id, event: "ticket.created", payload: { ok: true } })
       .returning();
     if (!delivery) throw new Error("delivery insert failed");
     return { delivery };

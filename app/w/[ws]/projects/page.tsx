@@ -21,9 +21,9 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
   const [projects, members, openCounts, nav, ti, locale, templates, starredIds] = await Promise.all([
     projectService.listForWorkspace(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
-    projectService.openIssueCounts(ctx, workspace.id),
+    projectService.openTicketCounts(ctx, workspace.id),
     getTranslations("nav"),
-    getTranslations("issues"),
+    getTranslations("tickets"),
     getLocale(),
     listProjectTemplates(ctx, workspace.id).catch(() => []),
     projectService.starredProjectIds(ctx, workspace.id),
@@ -45,7 +45,7 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
         avatarUrl: members.find((member) => member.id === project.leadId)?.avatarUrl ?? null,
       },
       sprint: active ? { name: active.name, pointsCompleted: active.completedPoints, pointsCommitted: active.totalPoints } : null,
-      openIssues: openCounts.get(project.key) ?? 0,
+      openTickets: openCounts.get(project.key) ?? 0,
       created: formatDate(project.createdAt.toISOString(), locale),
     };
   });

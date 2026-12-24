@@ -3,7 +3,7 @@
 import { Paperclip, Type } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
-import { ToolButton } from "@/components/issues/comment-primitives";
+import { ToolButton } from "@/components/tickets/comment-primitives";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
@@ -14,7 +14,7 @@ function keepEditorFocus(event: React.MouseEvent<HTMLElement>) {
 }
 
 /**
- * The composer's action row, shared by the issue and wiki composers: tools on the left
+ * The composer's action row, shared by the ticket and wiki composers: tools on the left
  * (mention, attach, formatting toggle, submit hint), the character counter, then Cancel and
  * the submit button on the right. Cancel is always here, so an expanded empty composer has a
  * visible way out. The caller decides when the row is shown (see `useFocusWithin`).
@@ -51,7 +51,7 @@ export function CommentComposerActions({
   submitLabel: string;
   canSubmit: boolean;
 }) {
-  const t = useTranslations("issues");
+  const t = useTranslations("tickets");
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the handler only keeps the editor focused while a button is pressed
     <div data-slot="comment-composer-actions" className="flex items-center gap-1" onMouseDown={keepEditorFocus}>

@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { type Watcher, WatcherList } from "@/components/issues/watcher-list";
+import { type Watcher, WatcherList } from "@/components/tickets/watcher-list";
 import en from "@/messages/en.json";
 
 const people = [

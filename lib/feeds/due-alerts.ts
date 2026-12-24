@@ -1,20 +1,20 @@
 import { and, eq, gte, isNotNull, isNull, lte, ne } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issues as I } from "@/db/schema/issues";
-import { issueDueAlerts } from "@/db/schema/notifications";
+import { ticketDueAlerts } from "@/db/schema/notifications";
 import { projects as P } from "@/db/schema/projects";
+import { tickets as I } from "@/db/schema/tickets";
 import { statuses as ST } from "@/db/schema/workspaces";
 import { logger } from "@/lib/logger";
 import { notifyUser } from "@/lib/notifications/bus";
 import { type Ctx, can } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
-import { formatIssueKey } from "@/lib/utils";
+import { formatTicketKey } from "@/lib/utils";
 import { addDaysISO } from "./ical";
 
 /**
- * Personal due-date alerts (D7): once a day, assignees of open issues due
- * today or tomorrow get one `due_soon` notification per (user, issue, due
- * date). The claim row in `issue_due_alerts` is inserted first (the A11a
+ * Personal due-date alerts (D7): once a day, assignees of open tickets due
+ * today or tomorrow get one `due_soon` notification per (user, ticket, due
+ * date). The claim row in `ticket_due_alerts` is inserted first (the A11a
  * pattern), so reruns and concurrent scans cannot double-notify; changing
  * the due date legitimately refires. Runs inside the existing daily
  * automation-due job.
@@ -56,13 +56,13 @@ export async function scanDueAlerts(today = new Date()): Promise<{ alerted: numb
         ctx = await loadCtxForUser(userId);
         contexts.set(userId, ctx);
       }
-      if (!can(ctx, "issue:view", { workspaceId: candidate.workspaceId, projectId: candidate.projectId })) continue;
+      if (!can(ctx, "ticket:view", { workspaceId: candidate.workspaceId, projectId: candidate.projectId })) continue;
 
       const [claimed] = await db
-        .insert(issueDueAlerts)
-        .values({ userId, issueId: candidate.id, dueDate: candidate.dueDate })
+        .insert(ticketDueAlerts)
+        .values({ userId, ticketId: candidate.id, dueDate: candidate.dueDate })
         .onConflictDoNothing()
-        .returning({ id: issueDueAlerts.id });
+        .returning({ id: ticketDueAlerts.id });
       if (!claimed) continue;
 
       const actorId = candidate.reporterId && candidate.reporterId !== userId ? candidate.reporterId : userId;
@@ -72,23 +72,27 @@ export async function scanDueAlerts(today = new Date()): Promise<{ alerted: numb
           workspaceId: candidate.workspaceId,
           actorId,
           type: "due_soon",
-          issueId: candidate.id,
-          payload: { dueDate: candidate.dueDate, issueKey: formatIssueKey(candidate.projectKey, candidate.number) },
+          ticketId: candidate.id,
+          payload: { dueDate: candidate.dueDate, ticketKey: formatTicketKey(candidate.projectKey, candidate.number) },
         });
       } catch (error) {
         // Release the claim so tomorrow's scan retries instead of the
         // alert being lost with the claim row kept.
         await db
-          .delete(issueDueAlerts)
+          .delete(ticketDueAlerts)
           .where(
-            and(eq(issueDueAlerts.userId, userId), eq(issueDueAlerts.issueId, candidate.id), eq(issueDueAlerts.dueDate, candidate.dueDate)),
+            and(
+              eq(ticketDueAlerts.userId, userId),
+              eq(ticketDueAlerts.ticketId, candidate.id),
+              eq(ticketDueAlerts.dueDate, candidate.dueDate),
+            ),
           )
           .catch(() => undefined);
         throw error;
       }
       alerted += 1;
     } catch (error) {
-      logger.error({ err: error, issueId: candidate.id }, "due-date alert failed for issue");
+      logger.error({ err: error, ticketId: candidate.id }, "due-date alert failed for ticket");
     }
   }
   return { alerted };

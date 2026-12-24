@@ -48,7 +48,7 @@ export function CommentActions({
   menu?: CommentMenuItem[];
   className?: string;
 }) {
-  const t = useTranslations("issues");
+  const t = useTranslations("tickets");
   if (!onReply && !onReopen && !react && menu.length === 0) return null;
   const normal = menu.filter((item) => !item.danger);
   const danger = menu.filter((item) => item.danger);

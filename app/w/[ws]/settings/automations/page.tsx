@@ -7,9 +7,9 @@ import { listRuleFormOptions } from "@/lib/automations/options";
 import { listAutomationRuns } from "@/lib/automations/runs";
 import { listRules } from "@/lib/automations/service";
 import { getCtx } from "@/lib/permissions/ctx";
-import { listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
+import { listTypes } from "@/lib/workspaces/ticket-types";
 import { AutomationsClient } from "./automations-client";
 
 export const instant = false;

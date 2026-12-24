@@ -5,7 +5,7 @@ import { contentExtensions } from "@/components/wiki/editor/content-extensions";
 import { isInlineSafe } from "@/lib/attachments/filename";
 import { checkContentJson } from "@/lib/editor/validate-content";
 import { maxBytesForMimeType, resolveUploadLimits } from "@/lib/images/context";
-import { isEmptyDescription } from "@/lib/issues/description";
+import { isEmptyDescription } from "@/lib/tickets/description";
 import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
 
 const ID = "123e4567-e89b-12d3-a456-426614174000";
@@ -51,7 +51,7 @@ describe("audio files", () => {
   });
 
   it("use their own size limit, not the general one", () => {
-    const limits = resolveUploadLimits("issue", { maxAudioBytes: 5 * 1024 * 1024 });
+    const limits = resolveUploadLimits("ticket", { maxAudioBytes: 5 * 1024 * 1024 });
     expect(maxBytesForMimeType(limits, "audio/webm")).toBe(5 * 1024 * 1024);
     expect(maxBytesForMimeType(limits, "application/pdf")).toBe(25 * 1024 * 1024);
   });

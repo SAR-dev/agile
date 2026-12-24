@@ -150,7 +150,7 @@ curl -sI https://diagrams.<DOMAIN>/ | head -1
 The health check must report `database`, `migrations` and `storage` as `true`.
 The CSP must mention `https://files.<DOMAIN>` and
 `frame-src 'self' https://diagrams.<DOMAIN>`. Then open
-`https://agile.<DOMAIN>/login`, sign in with an emailed code, create an issue
+`https://agile.<DOMAIN>/login`, sign in with an emailed code, create an ticket
 with an attachment, and insert a diagram on a wiki page.
 
 Cloudflare settings to keep in mind:

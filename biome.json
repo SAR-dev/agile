@@ -80,8 +80,8 @@
       "includes": [
         "lib/attachments/upload-client.ts",
         "lib/comments/types.ts",
-        "lib/issues/row-tone.ts",
-        "lib/issues/view-data.ts",
+        "lib/tickets/row-tone.ts",
+        "lib/tickets/view-data.ts",
         "lib/mock/types.ts",
         "lib/projects/calendar-model.ts",
         "lib/wiki/render-html.ts"

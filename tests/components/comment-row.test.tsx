@@ -14,7 +14,7 @@ afterEach(() => cleanup());
 
 const wrap = (node: React.ReactNode) =>
   render(
-    <NextIntlClientProvider locale="en" messages={{ issues: en.issues }}>
+    <NextIntlClientProvider locale="en" messages={{ tickets: en.tickets }}>
       {node}
     </NextIntlClientProvider>,
   );
@@ -93,9 +93,9 @@ describe("CommentActions", () => {
         <p>Body</p>
       </CommentRow>,
     );
-    fireEvent.click(screen.getByRole("button", { name: en.issues.replyToComment }));
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.replyToComment }));
     expect(onReply).toHaveBeenCalledTimes(1);
-    fireEvent.keyDown(screen.getByRole("button", { name: en.issues.moreActions }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: en.tickets.moreActions }), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
@@ -111,9 +111,9 @@ describe("CommentReplyList", () => {
       </CommentReplyList>,
     );
     expect(screen.getByText("reply one")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: en.issues.viewAllReplies.replace("{count}", "5") }));
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.viewAllReplies.replace("{count}", "5") }));
     expect(onToggle).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: en.issues.showOlderReplies })).toBeNull();
+    expect(screen.queryByRole("button", { name: en.tickets.showOlderReplies })).toBeNull();
   });
 
   it("offers older replies and fewer once expanded", () => {
@@ -123,9 +123,9 @@ describe("CommentReplyList", () => {
         <p>reply</p>
       </CommentReplyList>,
     );
-    fireEvent.click(screen.getByRole("button", { name: en.issues.showOlderReplies }));
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.showOlderReplies }));
     expect(onLoadOlder).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: en.issues.showFewerReplies })).toBeTruthy();
+    expect(screen.getByRole("button", { name: en.tickets.showFewerReplies })).toBeTruthy();
   });
 });
 

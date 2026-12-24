@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { htmlToTiptap, MAX_NODES } from "@/lib/import/convert/html-to-tiptap";
-import { descriptionJsonSchema } from "@/lib/issues/description";
+import { descriptionJsonSchema } from "@/lib/tickets/description";
 
 const IMAGE = "/api/attachments/00000000-0000-4000-8000-000000000071/download";
 

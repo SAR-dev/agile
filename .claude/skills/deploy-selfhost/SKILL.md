@@ -16,7 +16,7 @@ The app runs on one server with Docker Compose. Keep it boring and recoverable: 
 | `worker`   | same image as `app`, command `node worker.js` | pg-boss jobs: email, cleanup                                                     |
 | `postgres` | `postgres:16`                                 | Data volume; not exposed publicly                                                |
 | `rustfs`   | `rustfs/rustfs` (pin a version tag)           | S3-compatible object store; private bucket for attachments; not exposed publicly |
-| `diagrams` | `jgraph/drawio` (pin a version tag)           | draw.io embed editor for diagram blocks in issues and wiki pages; **required**   |
+| `diagrams` | `jgraph/drawio` (pin a version tag)           | draw.io embed editor for diagram blocks in tickets and wiki pages; **required**   |
 | `mailpit`  | `axllent/mailpit`                             | **Development only**                                                             |
 
 No Caddy or other proxy ships with the stack. Published ports bind to loopback only. A public server needs an HTTPS proxy run by the operator (see Reverse proxy).
@@ -61,7 +61,7 @@ The Compose files are the source of truth; do not add a proxy service to them. O
 2. On the server: take a database backup (`scripts/backup.sh`).
 3. Pull the new image, run migrations as a one-off container: `docker compose -f docker/docker-compose.yml run --rm app node migrate.js`.
 4. `docker compose -f docker/docker-compose.yml up -d app worker`; wait for the health check to pass.
-5. Smoke test: log in, open the board, create and delete a test issue, then open a wiki page, insert a diagram, save it and reopen it.
+5. Smoke test: log in, open the board, create and delete a test ticket, then open a wiki page, insert a diagram, save it and reopen it.
 6. If it fails: set `APP_IMAGE` back to the previous tag and `up -d`. If a migration was destructive, restore from the backup instead.
 
 Migrations must be backward compatible with the previous app version when possible (add columns before using them; remove them one release later).
@@ -70,7 +70,7 @@ Migrations must be backward compatible with the previous app version when possib
 
 - **Postgres:** nightly `pg_dump -Fc` to a directory outside the Docker volume, copied to a second location (another server or object storage). Keep 14 daily and 8 weekly copies.
 - **RustFS:** `scripts/backup-rustfs.sh` does the nightly `s3 sync` to a second location with the AWS CLI; schedule it beside `scripts/backup.sh`. It never deletes remote objects.
-- **Restore test:** monthly, restore the latest backup into a scratch environment and check that login and a few issues and attachments work. A backup that was never restored is not a backup.
+- **Restore test:** monthly, restore the latest backup into a scratch environment and check that login and a few tickets and attachments work. A backup that was never restored is not a backup.
 - Schedule backups on the host (cron); Compose does not run them. Backup scripts live in `scripts/`, log their result, and alert on a non-zero exit. `scripts/restore.sh` honours `POSTGRES_USER` / `POSTGRES_DB`.
 
 ## Operations

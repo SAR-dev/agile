@@ -2,9 +2,9 @@ import type { AnalyticsInputs } from "./analytics-context";
 import type { AgingGroup } from "./analytics-types";
 import { currentRunStart, daysBetween } from "./timeline";
 
-/** Aging work in progress: open issues by time since work started, grouped by status. */
+/** Aging work in progress: open tickets by time since work started, grouped by status. */
 export function agingReport({
-  openIssues,
+  openTickets,
   timelines,
   statusById,
   statusRows,
@@ -15,7 +15,7 @@ export function agingReport({
   firstDoingAt,
 }: AnalyticsInputs): AgingGroup[] {
   const agingGroups = new Map<string, AgingGroup>();
-  for (const row of openIssues) {
+  for (const row of openTickets) {
     const startedAt = firstDoingAt(row) ?? row.createdAt;
     const ageDays = daysBetween(startedAt, now);
     const currentDays = daysBetween(currentRunStart(timelines.get(row.id) ?? []) ?? row.createdAt, now);

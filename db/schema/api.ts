@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity";
-import { issues } from "./issues";
 import { projects } from "./projects";
+import { tickets } from "./tickets";
 import { workspaces } from "./workspaces";
 
 /**
@@ -41,7 +41,7 @@ export const webhookSubscriptions = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
     url: text("url").notNull(),
-    /** Event names this subscription receives (`issue.created`, …, or `*`). */
+    /** Event names this subscription receives (`ticket.created`, …, or `*`). */
     events: text("events").array().notNull().default(["*"]),
     /** HMAC-SHA256 signing secret, encrypted at rest (AES-256-GCM, `iv.tag.ct`). */
     secret: text("secret").notNull(),
@@ -84,21 +84,21 @@ export const webhookDeliveries = pgTable(
 );
 
 /**
- * External dev objects linked to issues (G1): branches, PRs/MRs, commits and
- * deployments reported by inbound webhooks (G2) or auto-linked by issue key
+ * External dev objects linked to tickets (G1): branches, PRs/MRs, commits and
+ * deployments reported by inbound webhooks (G2) or auto-linked by ticket key
  * (G3). `external_id` is the provider-native identity (id or URL); the
  * unique triple makes redeliveries idempotent upserts.
  */
-export const issueDevLinks = pgTable(
-  "issue_dev_links",
+export const ticketDevLinks = pgTable(
+  "ticket_dev_links",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     workspaceId: uuid("workspace_id")
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
-    issueId: uuid("issue_id")
+    ticketId: uuid("ticket_id")
       .notNull()
-      .references(() => issues.id, { onDelete: "cascade" }),
+      .references(() => tickets.id, { onDelete: "cascade" }),
     provider: text("provider").notNull(),
     kind: text("kind").notNull(),
     externalId: text("external_id").notNull(),
@@ -112,15 +112,15 @@ export const issueDevLinks = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    unique("issue_dev_links_provider_external_issue_uq").on(t.provider, t.externalId, t.issueId),
-    check("issue_dev_links_provider_check", sql`${t.provider} IN ('github', 'gitlab', 'gitea', 'forgejo', 'generic')`),
-    check("issue_dev_links_kind_check", sql`${t.kind} IN ('branch', 'pr', 'mr', 'commit', 'deployment')`),
+    unique("ticket_dev_links_provider_external_ticket_uq").on(t.provider, t.externalId, t.ticketId),
+    check("ticket_dev_links_provider_check", sql`${t.provider} IN ('github', 'gitlab', 'gitea', 'forgejo', 'generic')`),
+    check("ticket_dev_links_kind_check", sql`${t.kind} IN ('branch', 'pr', 'mr', 'commit', 'deployment')`),
     check(
-      "issue_dev_links_state_check",
+      "ticket_dev_links_state_check",
       sql`${t.state} IN ('open', 'draft', 'merged', 'closed', 'active', 'failed', 'success', 'unknown')`,
     ),
-    index("issue_dev_links_issue_seen_idx").on(t.issueId, t.lastSeenAt.desc()),
-    index("issue_dev_links_workspace_idx").on(t.workspaceId),
+    index("ticket_dev_links_ticket_seen_idx").on(t.ticketId, t.lastSeenAt.desc()),
+    index("ticket_dev_links_workspace_idx").on(t.workspaceId),
   ],
 );
 
@@ -203,7 +203,7 @@ export const automationRules = pgTable(
     index("automation_rules_trigger_workspace_idx").on(t.trigger, t.workspaceId).where(sql`${t.enabled} = true`),
     check(
       "automation_rules_trigger_check",
-      sql`${t.trigger} IN ('issue.created', 'issue.status_changed', 'issue.assigned', 'issue.field_changed', 'issue.linked', 'comment.added', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')`,
+      sql`${t.trigger} IN ('ticket.created', 'ticket.status_changed', 'ticket.assigned', 'ticket.field_changed', 'ticket.linked', 'comment.added', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')`,
     ),
     check("automation_rules_disabled_reason_check", sql`${t.disabledReason} IN ('actor_left', 'actor_deactivated', 'actor_no_access')`),
     check("automation_rules_conditions_array", sql`jsonb_typeof(${t.conditions}) = 'array'`),
@@ -212,13 +212,13 @@ export const automationRules = pgTable(
 );
 
 /**
- * One row per (rule, issue, due date) firing of the daily due-date scan, so a
- * rule fires at most once per issue per due date instead of spamming daily
+ * One row per (rule, ticket, due date) firing of the daily due-date scan, so a
+ * rule fires at most once per ticket per due date instead of spamming daily
  * (A11a). Changing the due date is a new row — it legitimately refires.
  */
 /**
  * One row per automation execution (A11b run log): which rule ran against
- * which issue (when there is one), whether its actions succeeded, and the
+ * which ticket (when there is one), whether its actions succeeded, and the
  * per-action outcome detail. `ruleName` is snapshotted so history survives
  * rule deletion (`ruleId` nulls out).
  */
@@ -232,8 +232,8 @@ export const automationRuns = pgTable(
     ruleId: uuid("rule_id").references(() => automationRules.id, { onDelete: "set null" }),
     ruleName: text("rule_name").notNull(),
     trigger: text("trigger").notNull(),
-    issueId: uuid("issue_id").references(() => issues.id, { onDelete: "set null" }),
-    issueKey: text("issue_key"),
+    ticketId: uuid("ticket_id").references(() => tickets.id, { onDelete: "set null" }),
+    ticketKey: text("ticket_key"),
     status: text("status").notNull(),
     detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -243,7 +243,7 @@ export const automationRuns = pgTable(
     index("automation_runs_rule_created_idx").on(t.ruleId, t.createdAt.desc()),
     check(
       "automation_runs_trigger_check",
-      sql`${t.trigger} IN ('issue.created', 'issue.status_changed', 'issue.assigned', 'issue.field_changed', 'issue.linked', 'comment.added', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')`,
+      sql`${t.trigger} IN ('ticket.created', 'ticket.status_changed', 'ticket.assigned', 'ticket.field_changed', 'ticket.linked', 'comment.added', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')`,
     ),
     check("automation_runs_status_check", sql`${t.status} IN ('succeeded', 'failed', 'partial')`),
     check("automation_runs_detail_object_check", sql`jsonb_typeof(${t.detail}) = 'object'`),
@@ -257,14 +257,14 @@ export const automationRuleFires = pgTable(
     ruleId: uuid("rule_id")
       .notNull()
       .references(() => automationRules.id, { onDelete: "cascade" }),
-    issueId: uuid("issue_id")
+    ticketId: uuid("ticket_id")
       .notNull()
-      .references(() => issues.id, { onDelete: "cascade" }),
+      .references(() => tickets.id, { onDelete: "cascade" }),
     dueDate: date("due_date").notNull(),
     firedAt: timestamp("fired_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    unique("automation_rule_fires_rule_issue_due_uq").on(t.ruleId, t.issueId, t.dueDate),
-    index("automation_rule_fires_issue_idx").on(t.issueId),
+    unique("automation_rule_fires_rule_ticket_due_uq").on(t.ruleId, t.ticketId, t.dueDate),
+    index("automation_rule_fires_ticket_idx").on(t.ticketId),
   ],
 );

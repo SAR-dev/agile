@@ -26,7 +26,7 @@ const SAMPLE_POINTS: ThroughputPoint[] = [
   { week: "2026-12-14", total: 4, byType: { task: 2, bug: 0, story: 2 } },
 ];
 
-/** Issues finished per week (first Done entry), stacked by type. */
+/** Tickets finished per week (first Done entry), stacked by type. */
 function ThroughputChart({
   types = SAMPLE_TYPES,
   points = SAMPLE_POINTS,

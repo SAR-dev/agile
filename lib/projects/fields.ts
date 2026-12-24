@@ -1,12 +1,12 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issueFieldValues } from "@/db/schema/issues";
 import { projectFields } from "@/db/schema/projects";
+import { ticketFieldValues } from "@/db/schema/tickets";
 import { memberships } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import type { Tx } from "@/lib/issues/types";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
+import type { Tx } from "@/lib/tickets/types";
 import { now } from "@/lib/time";
 import * as projectService from "./service";
 
@@ -284,33 +284,33 @@ export async function validateCustomValues(
 }
 
 /** Writes validated custom values: null deletes the row, anything else upserts. */
-export async function writeCustomValues(tx: Tx, issueId: string, normalized: Map<string, unknown>): Promise<void> {
+export async function writeCustomValues(tx: Tx, ticketId: string, normalized: Map<string, unknown>): Promise<void> {
   for (const [fieldId, value] of normalized) {
     if (value === null) {
-      await tx.delete(issueFieldValues).where(and(eq(issueFieldValues.issueId, issueId), eq(issueFieldValues.fieldId, fieldId)));
+      await tx.delete(ticketFieldValues).where(and(eq(ticketFieldValues.ticketId, ticketId), eq(ticketFieldValues.fieldId, fieldId)));
     } else {
       await tx
-        .insert(issueFieldValues)
-        .values({ issueId, fieldId, value })
-        .onConflictDoUpdate({ target: [issueFieldValues.issueId, issueFieldValues.fieldId], set: { value, updatedAt: now() } });
+        .insert(ticketFieldValues)
+        .values({ ticketId, fieldId, value })
+        .onConflictDoUpdate({ target: [ticketFieldValues.ticketId, ticketFieldValues.fieldId], set: { value, updatedAt: now() } });
     }
   }
 }
 
-/** Batch-reads custom values: issueId → { fieldId: value }. Pass the
+/** Batch-reads custom values: ticketId → { fieldId: value }. Pass the
  * transaction executor when called inside one (avoids a second pool
  * connection and sees the transaction's own writes). */
-export async function readCustomValues(issueIds: string[], executor: typeof db | Tx = db): Promise<Map<string, Record<string, unknown>>> {
+export async function readCustomValues(ticketIds: string[], executor: typeof db | Tx = db): Promise<Map<string, Record<string, unknown>>> {
   const out = new Map<string, Record<string, unknown>>();
-  if (issueIds.length === 0) return out;
+  if (ticketIds.length === 0) return out;
   const rows = await executor
-    .select({ issueId: issueFieldValues.issueId, fieldId: issueFieldValues.fieldId, value: issueFieldValues.value })
-    .from(issueFieldValues)
-    .where(inArray(issueFieldValues.issueId, issueIds));
+    .select({ ticketId: ticketFieldValues.ticketId, fieldId: ticketFieldValues.fieldId, value: ticketFieldValues.value })
+    .from(ticketFieldValues)
+    .where(inArray(ticketFieldValues.ticketId, ticketIds));
   for (const row of rows) {
-    const entry = out.get(row.issueId) ?? {};
+    const entry = out.get(row.ticketId) ?? {};
     entry[row.fieldId] = row.value;
-    out.set(row.issueId, entry);
+    out.set(row.ticketId, entry);
   }
   return out;
 }

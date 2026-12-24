@@ -55,7 +55,7 @@
       "idx": 7,
       "version": "7",
       "when": 1797380016830,
-      "tag": "0007_issue_start_date",
+      "tag": "0007_ticket_start_date",
       "breakpoints": true
     },
     {
@@ -202,7 +202,7 @@
       "idx": 28,
       "version": "7",
       "when": 1797976923382,
-      "tag": "0028_my_day_updated_at",
+      "tag": "0028_day_plan_updated_at",
       "breakpoints": true
     },
     {

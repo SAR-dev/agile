@@ -8,7 +8,7 @@ import { SectionHeading } from "./sections";
 
 const SAMPLE_IMAGE_URL = "/showcase/sample-upload.svg";
 
-/** Sample issue description the visitor can immediately type over. Module-level so its identity (and JSON key) stays stable across renders. */
+/** Sample ticket description the visitor can immediately type over. Module-level so its identity (and JSON key) stays stable across renders. */
 const EDITOR_CONTENT: EditorJson = {
   type: "doc",
   content: [

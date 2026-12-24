@@ -14,7 +14,7 @@ import {
   archivePage,
   createPage,
   duplicatePage,
-  linkIssueToPage,
+  linkTicketToPage,
   listMoveTargets,
   listTree,
   listTreeNavBranch,
@@ -24,7 +24,7 @@ import {
   restorePage,
 } from "@/lib/wiki/pages";
 import { togglePageReaction } from "@/lib/wiki/reactions";
-import { issueBacklinks } from "@/lib/wiki/read-model";
+import { ticketBacklinks } from "@/lib/wiki/read-model";
 import * as schemas from "@/lib/wiki/schemas";
 import { nudgeStalePageOwner } from "@/lib/wiki/stale";
 import { createTemplate, createTemplateFromPage, deleteTemplate, listTemplates, updateTemplate } from "@/lib/wiki/templates";
@@ -253,24 +253,24 @@ export async function searchWikiAction(input: unknown): Promise<ActionResult<Pag
   });
 }
 
-/* --------------------------------- issue refs --------------------------------- */
+/* --------------------------------- ticket refs --------------------------------- */
 
-/** Links an issue to a page from the reading view (appends a chip and publishes a version). */
-export async function linkIssueToPageAction(input: unknown): Promise<ActionResult<{ versionNumber: number }>> {
+/** Links an ticket to a page from the reading view (appends a chip and publishes a version). */
+export async function linkTicketToPageAction(input: unknown): Promise<ActionResult<{ versionNumber: number }>> {
   return runAction(async () => {
-    const data = schemas.linkPageIssueSchema.parse(input);
+    const data = schemas.linkPageTicketSchema.parse(input);
     const ctx = await requireCtx();
-    const result = await linkIssueToPage(ctx, data.workspaceId, data.spaceKey, data.pageId, data.issueKey);
+    const result = await linkTicketToPage(ctx, data.workspaceId, data.spaceKey, data.pageId, data.ticketKey);
     refreshWorkspacePages();
     return result;
   });
 }
 
-export async function issueBacklinksAction(input: unknown): Promise<ActionResult<PageBacklinkView[]>> {
+export async function ticketBacklinksAction(input: unknown): Promise<ActionResult<PageBacklinkView[]>> {
   return runAction(async () => {
-    const data = schemas.issueBacklinksSchema.parse(input);
+    const data = schemas.ticketBacklinksSchema.parse(input);
     const ctx = await requireCtx();
-    return issueBacklinks(ctx, data.workspaceId, data.issueId);
+    return ticketBacklinks(ctx, data.workspaceId, data.ticketId);
   });
 }
 

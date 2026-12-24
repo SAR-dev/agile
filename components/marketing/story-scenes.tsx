@@ -18,8 +18,8 @@ import {
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
-import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
+import { TicketKey, TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 
 /**
@@ -37,11 +37,11 @@ const DOC_NAME = "onboarding.md";
 
 type Scene = (props: { step: number }) => React.ReactNode;
 
-function Issue({ number, title, type = "story" }: { number: number; title: string; type?: "story" | "task" | "bug" }) {
+function Ticket({ number, title, type = "story" }: { number: number; title: string; type?: "story" | "task" | "bug" }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       <TypeDot type={type} />
-      <IssueKey projectKey="DEMO" number={number} />
+      <TicketKey projectKey="DEMO" number={number} />
       <span className="truncate">{title}</span>
     </span>
   );
@@ -56,7 +56,7 @@ function Status({ at }: { at: number }) {
       ["done", "done"],
     ] as const
   )[at] ?? ["done", "done"];
-  return <Lozenge tone={tone}>{te(`issueStatus.${key}`)}</Lozenge>;
+  return <Lozenge tone={tone}>{te(`ticketStatus.${key}`)}</Lozenge>;
 }
 
 /** Three columns with one card that slides between them. */
@@ -66,7 +66,7 @@ function Board({ at, card }: { at: number; card: React.ReactNode }) {
     <div className="relative grid h-36 grid-cols-3 gap-2">
       {(["todo", "in_progress", "done"] as const).map((key) => (
         <div key={key} className="rounded-md bg-card/60 p-2 text-[11px] font-medium text-muted-foreground">
-          {te(`issueStatus.${key}`)}
+          {te(`ticketStatus.${key}`)}
         </div>
       ))}
       <div className={cn(MOVE, "absolute top-9 w-[30%]")} style={{ left: `${1.5 + at * 33.5}%` }}>
@@ -83,7 +83,7 @@ const Tickets: Scene = ({ step }) => {
     <>
       <div className={cn(BOX, "w-4/5 rounded-bl-none", show(step >= 0))}>{t("story.scene.request")}</div>
       <div className={cn(BOX, "flex flex-col gap-3 py-3", show(step >= 1))}>
-        <Issue number={21} type="bug" title={t("sample.retryUploads")} />
+        <Ticket number={21} type="bug" title={t("sample.retryUploads")} />
         <div className="flex h-7 items-center gap-2">
           {step < 3 ? (
             <span
@@ -158,7 +158,7 @@ const Sprints: Scene = ({ step }) => {
   const t = useTranslations("landing");
   return (
     <>
-      <Board at={step >= 4 ? 2 : step >= 2 ? 1 : 0} card={<Issue number={8} title={t("sample.dragBacklog")} />} />
+      <Board at={step >= 4 ? 2 : step >= 2 ? 1 : 0} card={<Ticket number={8} title={t("sample.dragBacklog")} />} />
       <div className={cn(BOX, "relative h-32")}>
         <svg aria-hidden="true" viewBox="0 0 200 100" preserveAspectRatio="none" className="size-full fill-none">
           <path d="M0 8 L200 92" className="stroke-muted-foreground/50" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
@@ -188,7 +188,7 @@ const Git: Scene = ({ step }) => {
         {step >= 3 ? <div className="opacity-70">{PUSH}</div> : null}
       </div>
       <div className={cn(BOX, "flex flex-col gap-2 py-3")}>
-        <Issue number={8} title={t("sample.dragBacklog")} />
+        <Ticket number={8} title={t("sample.dragBacklog")} />
         <span className={cn("flex items-center gap-2", show(step >= 4))}>
           <GitBranch className="size-4 text-primary" /> {BRANCH}
         </span>
@@ -205,14 +205,14 @@ const Git: Scene = ({ step }) => {
 };
 
 /** Add a task, run its timer, and the report fills in. */
-const MyDay: Scene = ({ step }) => {
+const DayPlan: Scene = ({ step }) => {
   const t = useTranslations("landing");
   const running = step >= 2 && step < 5;
   const time = ["0m", "0m", "1m", "35m", "1h 20m"][step] ?? "1h 20m";
   return (
     <>
       <div className={cn(BOX, "flex items-center gap-2", show(step >= 1))}>
-        <Issue number={3} title={t("sample.handbook")} />
+        <Ticket number={3} title={t("sample.handbook")} />
         <span className="ml-auto font-semibold tabular-nums">{time}</span>
         <span
           className={cn(
@@ -220,18 +220,18 @@ const MyDay: Scene = ({ step }) => {
             running && "border-primary bg-primary text-primary-foreground",
           )}
         >
-          {running ? t("story.scene.stop") : t("my-day.demo.start")}
+          {running ? t("story.scene.stop") : t("day-plan.demo.start")}
         </span>
       </div>
       <div className={cn(BOX, "flex items-center gap-2")}>
-        <Issue number={12} type="task" title={t("sample.setupGuide")} />
+        <Ticket number={12} type="task" title={t("sample.setupGuide")} />
       </div>
       <div className={cn(BOX, "flex flex-col gap-2 border-2 border-primary py-3", show(step >= 5))}>
         <span className="text-sm font-semibold">{t("story.scene.report")}</span>
         {(
           [
             [t("sample.handbook"), "1h 20m", 80],
-            [t("my-day.demo.meeting"), "30m", 30],
+            [t("day-plan.demo.meeting"), "30m", 30],
           ] as const
         ).map(([label, value, width]) => (
           <span key={label} className="grid grid-cols-[40%_1fr_auto] items-center gap-2">
@@ -356,7 +356,7 @@ function Thread({ who, text, action, note }: { who: number; text: string; action
 /** The decision is pinned, two finished threads are closed, shown once more, and folded away. */
 const Discussions: Scene = ({ step }) => {
   const t = useTranslations("landing");
-  const ti = useTranslations("issues");
+  const ti = useTranslations("tickets");
   const pinned = step >= 2;
   const folded = step >= 4;
   const expanded = step === 5;
@@ -369,7 +369,7 @@ const Discussions: Scene = ({ step }) => {
     // One fixed height, so the page does not move as threads fold.
     <div className="flex h-80 flex-col">
       <div className="flex items-center justify-between gap-2 pb-3 text-xs font-medium">
-        <Issue number={8} title={t("sample.dragBacklog")} />
+        <Ticket number={8} title={t("sample.dragBacklog")} />
         <Status at={1} />
       </div>
       <Fold open={pinned}>
@@ -434,7 +434,7 @@ const Automation: Scene = ({ step }) => {
           <Zap className={cn("ml-auto size-4 text-primary", !on && "opacity-0")} />
         </div>
       ))}
-      <Board at={at} card={<Issue number={8} title={t("sample.dragBacklog")} />} />
+      <Board at={at} card={<Ticket number={8} title={t("sample.dragBacklog")} />} />
     </>
   );
 };
@@ -472,7 +472,7 @@ export const SCENES = {
   planning: { scene: Planning, last: 5, marks: [2, 3] },
   sprints: { scene: Sprints, last: 5, marks: [2, 4] },
   git: { scene: Git, last: 6, marks: [3, 4] },
-  "my-day": { scene: MyDay, last: 7, marks: [2, 5] },
+  "day-plan": { scene: DayPlan, last: 7, marks: [2, 5] },
   team: { scene: Team, last: 4, marks: [2, 4] },
   wiki: { scene: Wiki, last: 5, marks: [3, 4] },
   discussions: { scene: Discussions, last: 6, marks: [2, 4], ms: 1200 },

@@ -123,7 +123,7 @@ export async function updateComponent(
   return { id: updated.id, name: updated.name, leadId: updated.leadId, leadName: lead?.name ?? null };
 }
 
-/** Deleting a component unassigns its issues (`component_id` goes null), like deleting a label. */
+/** Deleting a component unassigns its tickets (`component_id` goes null), like deleting a label. */
 export async function deleteComponent(ctx: Ctx, workspaceId: string, projectKey: string, componentId: string): Promise<{ id: string }> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
   assertCan(ctx, "project:update", { workspaceId, projectId: project.id });

@@ -124,7 +124,7 @@ export async function addMember(email: string, name: string, slug: string, role:
   });
 }
 
-/** List a user on a project (DEMO is restricted: unlisted members see no issue notifications). */
+/** List a user on a project (DEMO is restricted: unlisted members see no ticket notifications). */
 export async function addProjectMember(email: string, projectKey = "DEMO", role: "lead" | "member" | "viewer" = "member"): Promise<void> {
   await withDb(async (client) => {
     await client.query(
@@ -200,12 +200,12 @@ export async function enableTotpForUser(email: string): Promise<string> {
   return secret;
 }
 
-/** Name of the sprint an issue currently belongs to, read from the database. */
-export async function sprintNameForIssue(key: string): Promise<string | null> {
+/** Name of the sprint an ticket currently belongs to, read from the database. */
+export async function sprintNameForTicket(key: string): Promise<string | null> {
   return withDb(async (client) => {
     const [projectKey, number] = key.split("-");
     const rows = await client.query<{ name: string | null }>(
-      `select s.name from issues i
+      `select s.name from tickets i
        join projects p on p.id = i.project_id
        left join sprints s on s.id = i.sprint_id
        where p.key = $1 and i.number = $2`,
@@ -215,24 +215,24 @@ export async function sprintNameForIssue(key: string): Promise<string | null> {
   });
 }
 
-/** Assign an issue to a user by email (deterministic stand-in for the assignee picker). */
-export async function assignIssue(key: string, email: string): Promise<void> {
+/** Assign an ticket to a user by email (deterministic stand-in for the assignee picker). */
+export async function assignTicket(key: string, email: string): Promise<void> {
   await withDb(async (client) => {
     const [projectKey, number] = key.split("-");
     await client.query(
-      `update issues i set assignee_id = u.id from users u
+      `update tickets i set assignee_id = u.id from users u
        where i.project_id = (select id from projects where key = $1) and i.number = $2 and u.email = $3`,
       [projectKey, Number(number), email],
     );
   });
 }
 
-/** Set (or clear, with nulls) an issue's start/due dates directly (calendar seeding). */
-export async function setIssueDates(key: string, startDate: string | null, dueDate: string | null): Promise<void> {
+/** Set (or clear, with nulls) an ticket's start/due dates directly (calendar seeding). */
+export async function setTicketDates(key: string, startDate: string | null, dueDate: string | null): Promise<void> {
   await withDb(async (client) => {
     const [projectKey, number] = key.split("-");
     await client.query(
-      `update issues i set start_date = $3, due_date = $4
+      `update tickets i set start_date = $3, due_date = $4
        where i.project_id = (select id from projects where key = $1) and i.number = $2`,
       [projectKey, Number(number), startDate, dueDate],
     );
@@ -343,20 +343,20 @@ export async function clearTotpLastUsedStep(email: string): Promise<void> {
   });
 }
 
-export async function pageIssueRefs(pageId: string): Promise<string[]> {
+export async function pageTicketRefs(pageId: string): Promise<string[]> {
   return withDb(async (client) => {
-    const rows = await client.query<{ issue_id: string }>("select issue_id from page_issue_refs where page_id = $1", [pageId]);
-    return rows.rows.map((row) => row.issue_id);
+    const rows = await client.query<{ ticket_id: string }>("select ticket_id from page_ticket_refs where page_id = $1", [pageId]);
+    return rows.rows.map((row) => row.ticket_id);
   });
 }
 
-/** Number of watchers on an issue, read directly so cached pages cannot mislead. */
+/** Number of watchers on an ticket, read directly so cached pages cannot mislead. */
 export async function watcherCount(key: string): Promise<number> {
   return withDb(async (client) => {
     const [projectKey, number] = key.split("-");
     const rows = await client.query<{ n: string }>(
-      `select count(*)::text as n from issue_watchers iw
-       join issues i on i.id = iw.issue_id
+      `select count(*)::text as n from ticket_watchers iw
+       join tickets i on i.id = iw.ticket_id
        join projects p on p.id = i.project_id
        where p.key = $1 and i.number = $2`,
       [projectKey, Number(number)],
@@ -366,7 +366,7 @@ export async function watcherCount(key: string): Promise<number> {
 }
 
 /** Put a KEY link into the published version of a page (marks survive jsonb). */
-export async function setPageIssueLink(pageId: string, issueKey: string): Promise<void> {
+export async function setPageTicketLink(pageId: string, ticketKey: string): Promise<void> {
   await withDb(async (client) => {
     const page = await client.query<{ currentVersionId: string }>(
       'select current_version_id as "currentVersionId" from pages where id = $1',
@@ -383,7 +383,7 @@ export async function setPageIssueLink(pageId: string, issueKey: string): Promis
             {
               type: "text",
               text: "Related work",
-              marks: [{ type: "link", attrs: { href: `/issues/${issueKey}` } }],
+              marks: [{ type: "link", attrs: { href: `/tickets/${ticketKey}` } }],
             },
           ],
         },
@@ -393,27 +393,27 @@ export async function setPageIssueLink(pageId: string, issueKey: string): Promis
   });
 }
 
-/** Record a wiki page reference to an issue (what publishing a KEY link does). */
-export async function linkPageToIssue(pageId: string, issueKey: string): Promise<void> {
+/** Record a wiki page reference to an ticket (what publishing a KEY link does). */
+export async function linkPageToTicket(pageId: string, ticketKey: string): Promise<void> {
   await withDb(async (client) => {
-    const [projectKey, number] = issueKey.split("-");
-    const issue = await client.query<{ id: string }>(
-      "select i.id from issues i join projects p on p.id = i.project_id where p.key = $1 and i.number = $2",
+    const [projectKey, number] = ticketKey.split("-");
+    const ticket = await client.query<{ id: string }>(
+      "select i.id from tickets i join projects p on p.id = i.project_id where p.key = $1 and i.number = $2",
       [projectKey, Number(number)],
     );
-    const issueId = issue.rows[0]?.id;
-    if (!issueId) throw new Error(`No issue ${issueKey}`);
-    await client.query("insert into page_issue_refs (page_id, issue_id) values ($1, $2) on conflict do nothing", [pageId, issueId]);
+    const ticketId = ticket.rows[0]?.id;
+    if (!ticketId) throw new Error(`No ticket ${ticketKey}`);
+    await client.query("insert into page_ticket_refs (page_id, ticket_id) values ($1, $2) on conflict do nothing", [pageId, ticketId]);
   });
 }
 
-/** Activity events retained for an issue after it is archived. */
-export async function issueEventFields(key: string): Promise<Array<{ type: string; field: string | null }>> {
+/** Activity events retained for an ticket after it is archived. */
+export async function ticketEventFields(key: string): Promise<Array<{ type: string; field: string | null }>> {
   return withDb(async (client) => {
     const [projectKey, number] = key.split("-");
     const rows = await client.query<{ type: string; field: string | null }>(
-      `select e.type, e.payload->>'field' as field from issue_events e
-       join issues i on i.id = e.issue_id
+      `select e.type, e.payload->>'field' as field from ticket_events e
+       join tickets i on i.id = e.ticket_id
        join projects p on p.id = i.project_id
        where p.key = $1 and i.number = $2`,
       [projectKey, Number(number)],
@@ -422,12 +422,12 @@ export async function issueEventFields(key: string): Promise<Array<{ type: strin
   });
 }
 
-/** Persisted plain-text description of an issue (local drafts never reach this). */
-export async function issueDescriptionText(key: string): Promise<string | null> {
+/** Persisted plain-text description of an ticket (local drafts never reach this). */
+export async function ticketDescriptionText(key: string): Promise<string | null> {
   return withDb(async (client) => {
     const [projectKey, number] = key.split("-");
     const rows = await client.query<{ text: string | null }>(
-      `select i.description_text as text from issues i
+      `select i.description_text as text from tickets i
        join projects p on p.id = i.project_id
        where p.key = $1 and i.number = $2`,
       [projectKey, Number(number)],
@@ -467,7 +467,7 @@ export async function createSessions(email: string, count: number): Promise<stri
   });
 }
 
-/** 500 issues in a dedicated project for the documented scale limit check. */
+/** 500 tickets in a dedicated project for the documented scale limit check. */
 export async function seedScaleProject(key: string): Promise<void> {
   await withDb(async (client) => {
     const workspace = await client.query<{ id: string }>("SELECT id FROM workspaces WHERE slug = 'demo' LIMIT 1");
@@ -476,7 +476,7 @@ export async function seedScaleProject(key: string): Promise<void> {
     const reporterId = owner.rows[0]?.id;
     if (!workspaceId || !reporterId) throw new Error("Missing demo workspace/owner for scale fixture");
     const project = await client.query<{ id: string }>(
-      `INSERT INTO projects (workspace_id, key, name, next_issue_number)
+      `INSERT INTO projects (workspace_id, key, name, next_ticket_number)
        VALUES ($1, $2, 'Scale project', 501)
        ON CONFLICT (workspace_id, key) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
       [workspaceId, key],
@@ -486,16 +486,16 @@ export async function seedScaleProject(key: string): Promise<void> {
     const status = await client.query<{ id: string }>("SELECT id FROM statuses WHERE workspace_id = $1 AND key = 'todo' LIMIT 1", [
       workspaceId,
     ]);
-    const type = await client.query<{ id: string }>("SELECT id FROM issue_types WHERE workspace_id = $1 AND key = 'task' LIMIT 1", [
+    const type = await client.query<{ id: string }>("SELECT id FROM ticket_types WHERE workspace_id = $1 AND key = 'task' LIMIT 1", [
       workspaceId,
     ]);
     const statusId = status.rows[0]?.id;
     const typeId = type.rows[0]?.id;
     if (!statusId || !typeId) throw new Error("Scale project fixture failed");
-    await client.query("DELETE FROM issues WHERE project_id = $1", [projectId]);
+    await client.query("DELETE FROM tickets WHERE project_id = $1", [projectId]);
     await client.query(
-      `INSERT INTO issues (project_id, number, title, reporter_id, status_id, type_id, rank)
-       SELECT $1, i, 'Scale issue ' || i, $2, $3, $4, 'r' || lpad(i::text, 6, '0')
+      `INSERT INTO tickets (project_id, number, title, reporter_id, status_id, type_id, rank)
+       SELECT $1, i, 'Scale ticket ' || i, $2, $3, $4, 'r' || lpad(i::text, 6, '0')
        FROM generate_series(1, 500) AS i`,
       [projectId, reporterId, statusId, typeId],
     );

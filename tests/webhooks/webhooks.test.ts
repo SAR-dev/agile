@@ -4,8 +4,8 @@ import { db } from "@/db/index";
 import { webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
 import { decryptSecret } from "@/lib/auth/crypto";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
-import { create } from "@/lib/issues/create";
 import type { Ctx } from "@/lib/permissions/can";
+import { create } from "@/lib/tickets/create";
 import { deliverById } from "@/lib/webhooks/deliver";
 import {
   createSubscription,
@@ -66,8 +66,8 @@ describe("webhook subscriptions", () => {
 
   it("creates subscriptions with encrypted secrets, owners only", async () => {
     const s = await setup();
-    const created = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["issue.created"] });
-    expect(created.subscription).toMatchObject({ url: "https://example.com/hook", events: ["issue.created"] });
+    const created = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["ticket.created"] });
+    expect(created.subscription).toMatchObject({ url: "https://example.com/hook", events: ["ticket.created"] });
     const [row] = await db.select().from(webhookSubscriptions).where(eq(webhookSubscriptions.id, created.subscription.id));
     expect(row?.secret).not.toContain("agt");
     // Stored secret round-trips through the AES-GCM box and matches the show-once return.
@@ -91,7 +91,7 @@ describe("webhook subscriptions", () => {
       hostname: "example.com",
     });
     await expect(
-      createSubscription(s.ownerCtx, s.workspace.id, { url: "http://example.com/hook", events: ["issue.created"] }),
+      createSubscription(s.ownerCtx, s.workspace.id, { url: "http://example.com/hook", events: ["ticket.created"] }),
     ).rejects.toBeInstanceOf(ValidationError);
     await expect(
       createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["nope"] }),
@@ -100,22 +100,22 @@ describe("webhook subscriptions", () => {
 });
 
 describe("emission and delivery", () => {
-  it("records a pending delivery when a matching issue is created", async () => {
+  it("records a pending delivery when a matching ticket is created", async () => {
     const s = await setup();
-    const sub = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["issue.created"] });
+    const sub = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["ticket.created"] });
     await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/other", events: ["sprint.completed"] });
 
     await create(s.ownerCtx, s.workspace.id, { title: "Hooked", projectKey: "ENG", type: "task" });
 
     const rows = await db.select().from(webhookDeliveries);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ subscriptionId: sub.subscription.id, event: "issue.created", status: "pending", attempts: 0 });
+    expect(rows[0]).toMatchObject({ subscriptionId: sub.subscription.id, event: "ticket.created", status: "pending", attempts: 0 });
     expect(rows[0]?.payload).toMatchObject({ title: "Hooked" });
   });
 
   it("delivers with a verifiable signature and marks 2xx delivered", async () => {
     const s = await setup();
-    const sub = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["issue.created"] });
+    const sub = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["ticket.created"] });
     await create(s.ownerCtx, s.workspace.id, { title: "Hooked", projectKey: "ENG", type: "task" });
     const [delivery] = await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.subscriptionId, sub.subscription.id));
     const [stored] = await db.select().from(webhookSubscriptions).where(eq(webhookSubscriptions.id, sub.subscription.id));
@@ -128,14 +128,14 @@ describe("emission and delivery", () => {
     expect(result).toMatchObject({ status: "delivered", attempts: 1, lastStatusCode: 204 });
     const captured = seen as unknown as { url: string; headers: Record<string, string>; body: string };
     expect(captured.url).toBe("https://example.com/hook");
-    expect(captured.headers["x-agile-event"]).toBe("issue.created");
+    expect(captured.headers["x-agile-event"]).toBe("ticket.created");
     expect(captured.headers["x-agile-signature"]).toBe(`sha256=${signPayload(decryptSecret(stored?.secret ?? ""), captured.body)}`);
-    expect(JSON.parse(captured.body)).toMatchObject({ event: "issue.created", data: { title: "Hooked" } });
+    expect(JSON.parse(captured.body)).toMatchObject({ event: "ticket.created", data: { title: "Hooked" } });
   });
 
   it("counts failed attempts and gives up at the cap", async () => {
     const s = await setup();
-    await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["issue.created"] });
+    await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["ticket.created"] });
     await create(s.ownerCtx, s.workspace.id, { title: "Hooked", projectKey: "ENG", type: "task" });
     const [delivery] = await db.select().from(webhookDeliveries);
     const failing = async () => ({ status: 500 });
@@ -154,7 +154,7 @@ describe("emission and delivery", () => {
 describe("secret lifecycle: rotate, ping, retry (A3)", () => {
   it("rotates the signing secret in place; deliveries verify with the new secret only", async () => {
     const s = await setup();
-    const created = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["issue.created"] });
+    const created = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["ticket.created"] });
     const rotated = await rotateSubscriptionSecret(s.ownerCtx, s.workspace.id, created.subscription.id);
     expect(rotated.secret).not.toBe(created.secret);
     expect(JSON.stringify(await listSubscriptions(s.ownerCtx, s.workspace.id))).not.toContain(rotated.secret);
@@ -177,7 +177,7 @@ describe("secret lifecycle: rotate, ping, retry (A3)", () => {
 
   it("queues a signable ping delivery", async () => {
     const s = await setup();
-    const created = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["issue.created"] });
+    const created = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["ticket.created"] });
     const ping = await pingSubscription(s.ownerCtx, s.workspace.id, created.subscription.id);
     expect(ping).toMatchObject({ event: "ping", status: "pending", attempts: 0 });
 
@@ -194,7 +194,7 @@ describe("secret lifecycle: rotate, ping, retry (A3)", () => {
 
   it("manually retries failed deliveries and refuses delivered ones", async () => {
     const s = await setup();
-    const created = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["issue.created"] });
+    const created = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["ticket.created"] });
     const ping = await pingSubscription(s.ownerCtx, s.workspace.id, created.subscription.id);
     for (let attempt = 0; attempt < 5; attempt += 1) await deliverById(ping.id, async () => ({ status: 500 }));
 

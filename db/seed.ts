@@ -4,9 +4,6 @@ import { logger } from "../lib/logger";
 import { db, pool } from "./index";
 import {
   comments,
-  issueLabels,
-  issues,
-  issueTypes,
   labels,
   meetingActionItems,
   meetingAttendees,
@@ -14,23 +11,25 @@ import {
   memberships,
   notifications,
   pageComments,
-  pageIssueRefs,
   pages,
   pageTemplates,
+  pageTicketRefs,
   pageVersions,
   projectComponents,
   projectReleases,
   projects,
   spaceMembers,
   spaces,
-  sprintIssueHistory,
   sprints,
+  sprintTicketHistory,
   statuses,
+  ticketLabels,
+  tickets,
+  ticketTypes,
   userSettings,
   users,
   workspaces,
 } from "./schema";
-import { seedDemoData } from "./seed-demo";
 import { SEED_EMAILS, SEED_IDS } from "./seed-ids";
 
 export { SEED_IDS };
@@ -69,17 +68,17 @@ export function doc(text: string): Record<string, unknown> {
 /** Idempotent base demo data. All identities are fictional and use example.test addresses. */
 export async function seedBase(): Promise<void> {
   // Remove e2e leftovers from previous runs against this demo database
-  // (spec-created issues such as "Digest mention <epoch-ms>"), which would
+  // (spec-created tickets such as "Digest mention <epoch-ms>"), which would
   // otherwise accumulate in project numbering and dominate screenshots.
   const leftoverIds = (
     await db
-      .select({ id: issues.id })
-      .from(issues)
-      .where(and(eq(issues.projectId, ids.project), sql`${issues.title} ~* '(mention [0-9]{10,}|\be2e\b)'`))
+      .select({ id: tickets.id })
+      .from(tickets)
+      .where(and(eq(tickets.projectId, ids.project), sql`${tickets.title} ~* '(mention [0-9]{10,}|\be2e\b)'`))
   ).map((row) => row.id);
   if (leftoverIds.length > 0) {
-    await db.delete(comments).where(inArray(comments.issueId, leftoverIds));
-    await db.delete(issues).where(inArray(issues.id, leftoverIds));
+    await db.delete(comments).where(inArray(comments.ticketId, leftoverIds));
+    await db.delete(tickets).where(inArray(tickets.id, leftoverIds));
   }
   // The admin is a system admin only (no workspace membership): system admins
   // can sign in without one, and /admin/* is gated on system_role alone.
@@ -121,7 +120,7 @@ export async function seedBase(): Promise<void> {
       name: "Demo Project",
       description: "A sample project for the local environment",
       leadId: ids.owner,
-      nextIssueNumber: 4,
+      nextTicketNumber: 4,
     })
     .onConflictDoNothing();
 
@@ -143,7 +142,7 @@ export async function seedBase(): Promise<void> {
     .onConflictDoNothing();
 
   await db
-    .insert(issueTypes)
+    .insert(ticketTypes)
     .values([
       { id: ids.typeEpic, workspaceId: ids.workspace, key: "epic", name: "Epic", color: "epic", parentRule: "none", rank: "a0" },
       { id: ids.typeStory, workspaceId: ids.workspace, key: "story", name: "Story", color: "story", parentRule: "epic_child", rank: "a1" },
@@ -213,7 +212,7 @@ export async function seedBase(): Promise<void> {
     .onConflictDoNothing();
 
   await db
-    .insert(issues)
+    .insert(tickets)
     .values([
       {
         id: ids.epic,
@@ -274,21 +273,21 @@ export async function seedBase(): Promise<void> {
     .onConflictDoNothing();
 
   await db
-    .insert(issueLabels)
+    .insert(ticketLabels)
     .values([
-      { issueId: ids.story, labelId: ids.labelFrontend },
-      { issueId: ids.subtask, labelId: ids.labelBackend },
+      { ticketId: ids.story, labelId: ids.labelFrontend },
+      { ticketId: ids.subtask, labelId: ids.labelBackend },
     ])
     .onConflictDoNothing();
 
   await db
-    .insert(sprintIssueHistory)
+    .insert(sprintTicketHistory)
     .values([
-      { id: ids.sprintHistory, sprintId: ids.sprint, issueId: ids.story, estimateAtAdd: "3.0" },
+      { id: ids.sprintHistory, sprintId: ids.sprint, ticketId: ids.story, estimateAtAdd: "3.0" },
       {
         id: ids.sprintZeroHistory,
         sprintId: ids.sprintZero,
-        issueId: ids.subtask,
+        ticketId: ids.subtask,
         addedAt: daysAgo(25),
         removedAt: daysAgo(14),
         outcome: "completed",
@@ -303,14 +302,14 @@ export async function seedBase(): Promise<void> {
     .values([
       {
         id: ids.comment,
-        issueId: ids.story,
+        ticketId: ids.story,
         authorId: ids.member,
         bodyJson: doc("I can take this one."),
         bodyText: "I can take this one.",
       },
       {
         id: ids.reply,
-        issueId: ids.story,
+        ticketId: ids.story,
         authorId: ids.owner,
         parentCommentId: ids.comment,
         bodyJson: doc("Thanks!"),
@@ -377,7 +376,7 @@ export async function seedBase(): Promise<void> {
     .values({ id: ids.pageComment, pageId: ids.page, authorId: ids.member, bodyJson: doc("Looks good."), bodyText: "Looks good." })
     .onConflictDoNothing();
 
-  await db.insert(pageIssueRefs).values({ pageId: ids.page, issueId: ids.story }).onConflictDoNothing();
+  await db.insert(pageTicketRefs).values({ pageId: ids.page, ticketId: ids.story }).onConflictDoNothing();
 
   await db
     .insert(meetings)
@@ -412,43 +411,16 @@ export async function seedBase(): Promise<void> {
       actorId: ids.owner,
       workspaceId: ids.workspace,
       type: "assigned",
-      issueId: ids.story,
-      payload: { issueKey: "DEMO-2" },
+      ticketId: ids.story,
+      payload: { ticketKey: "DEMO-2" },
     })
     .onConflictDoNothing();
 
   logger.info("Seed complete (base)");
 }
 
-export type SeedProfile = "base" | "demo";
-
-const SEED_PROFILES: readonly SeedProfile[] = ["base", "demo"];
-
-/** Validates a profile name from the CLI flag or SEED_PROFILE; the message lists the valid ones. */
-export function parseSeedProfile(value: string | undefined): SeedProfile {
-  if (value === undefined || value === "") return "demo";
-  if ((SEED_PROFILES as readonly string[]).includes(value)) return value as SeedProfile;
-  throw new Error(`Unknown seed profile "${value}". Use one of: ${SEED_PROFILES.join(", ")}.`);
-}
-
-/** The rich demo: the base workspace plus extra projects, sprints and wiki content. Strictly additive. */
-export async function seedDemo(): Promise<void> {
-  await seedBase();
-  await seedDemoData();
-}
-
-/**
- * Seeds one profile. The programmatic default stays `base` so every existing caller
- * (tests, screenshots, reset) keeps today's data; only the CLI defaults to `demo`.
- */
-export async function seed(profile: SeedProfile = "base"): Promise<void> {
-  if (profile === "base") await seedBase();
-  else await seedDemo();
-}
-
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const flag = process.argv.find((value) => value.startsWith("--profile="))?.slice("--profile=".length);
-  seed(parseSeedProfile(flag ?? process.env.SEED_PROFILE))
+  seedBase()
     .catch((error: unknown) => {
       logger.error({ err: error }, "Seed failed");
       process.exitCode = 1;

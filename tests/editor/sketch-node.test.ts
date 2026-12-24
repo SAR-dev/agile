@@ -4,7 +4,7 @@ import { attachmentDownloadUrl } from "@/lib/attachments/urls";
 import { checkCommentJson } from "@/lib/comments/rich-text";
 import { isSvgText, MAX_SKETCH_SVG_CHARS, SKETCH_ASSET_PATH, SKETCH_FILE_NAME, sketchFile, sketchLangCode } from "@/lib/editor/sketch";
 import { checkContentJson } from "@/lib/editor/validate-content";
-import { isEmptyDescription } from "@/lib/issues/description";
+import { isEmptyDescription } from "@/lib/tickets/description";
 import { renderWikiHtml } from "@/lib/wiki/render-html";
 
 const VALID_ID = "123e4567-e89b-12d3-a456-426614174000";

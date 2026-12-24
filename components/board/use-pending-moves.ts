@@ -2,9 +2,9 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { updateIssueAction } from "@/app/actions/issues";
-import { moveCard, type PendingMove, type PendingMoves } from "@/lib/issues/pending-moves";
+import { updateTicketAction } from "@/app/actions/tickets";
 import { setLeaveGuard } from "@/lib/navigation/leave-guard";
+import { moveCard, type PendingMove, type PendingMoves } from "@/lib/tickets/pending-moves";
 
 /** What one held move writes; the board sends a status, the backlog a sprint. */
 export type MovePatch = { status?: string; sprintId?: string | null; rank?: string };
@@ -65,7 +65,7 @@ export function usePendingMoves({ workspaceId, toPatch, onSaved, messages }: Opt
     try {
       for (const entry of moves.values()) {
         try {
-          const result = await updateIssueAction({
+          const result = await updateTicketAction({
             workspaceId,
             key: entry.key,
             ...toPatch(entry),
@@ -107,7 +107,7 @@ export function usePendingMoves({ workspaceId, toPatch, onSaved, messages }: Opt
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = (event.target as Element | null)?.closest?.("a[href]");
       // Card and row titles are links too, but a plain click opens the side panel.
-      if (!(link instanceof HTMLAnchorElement) || link.closest('[data-slot="issue-card"], [data-slot="backlog-row-title"]')) return;
+      if (!(link instanceof HTMLAnchorElement) || link.closest('[data-slot="ticket-card"], [data-slot="backlog-row-title"]')) return;
       if ((link.target && link.target !== "_self") || link.hasAttribute("download")) return;
       if (link.origin !== window.location.origin || !leaves(link.href)) return;
       event.preventDefault();

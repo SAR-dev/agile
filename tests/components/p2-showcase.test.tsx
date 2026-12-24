@@ -3,9 +3,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import GenericShowcase from "@/app/showcase/generic-demos";
-import { IssuesShowcaseExtra } from "@/app/showcase/issues-demos-extra";
 import { MeetingsShowcase } from "@/app/showcase/meetings-demos";
 import SettingsShowcase from "@/app/showcase/settings-demos";
+import { TicketsShowcaseExtra } from "@/app/showcase/tickets-demos-extra";
 import WorkflowShowcase from "@/app/showcase/workflow-demos";
 import en from "@/messages/en.json";
 
@@ -35,8 +35,8 @@ function wrap(node: React.ReactNode) {
 }
 
 describe("P2/P3 showcase demos", () => {
-  it("issue dev section: checks-failed detail drives the badge, pending clears it", async () => {
-    const { IssueDevSection } = await import("@/components/issues/issue-dev-section");
+  it("ticket dev section: checks-failed detail drives the badge, pending clears it", async () => {
+    const { TicketDevSection } = await import("@/components/tickets/ticket-dev-section");
     const base = {
       id: "l1",
       provider: "github",
@@ -44,14 +44,14 @@ describe("P2/P3 showcase demos", () => {
       title: "Fix login redirect loop",
       url: null,
       state: "open" as const,
-      issueKey: "ENG-42",
+      ticketKey: "ENG-42",
       lastSeenAt: "2026-12-15T10:00:00.000Z",
       createdAt: "2026-12-15T10:00:00.000Z",
     };
-    const failed = wrap(<IssueDevSection links={[{ ...base, detail: { checks: "failed" } }]} />);
+    const failed = wrap(<TicketDevSection links={[{ ...base, detail: { checks: "failed" } }]} />);
     expect(screen.getByText("Checks failed")).toBeTruthy();
     failed.unmount();
-    wrap(<IssueDevSection links={[{ ...base, detail: { checks: "pending" } }]} />);
+    wrap(<TicketDevSection links={[{ ...base, detail: { checks: "pending" } }]} />);
     expect(screen.getByText("Open")).toBeTruthy();
     expect(screen.queryByText("Checks failed")).toBeNull();
   });
@@ -59,7 +59,7 @@ describe("P2/P3 showcase demos", () => {
   it("calendar: toolbar filters, span chip, and the +N more popover", () => {
     const { container } = wrap(<WorkflowShowcase />);
     expect(screen.getByRole("button", { name: /previous month/i })).toBeTruthy();
-    // Day with 3 issues over maxChipsPerDay=2 exposes the overflow trigger.
+    // Day with 3 tickets over maxChipsPerDay=2 exposes the overflow trigger.
     const overflow = screen.getByRole("button", { name: "1 more" });
     fireEvent.click(overflow);
     const popover = container.ownerDocument.querySelector("[data-slot='calendar-day-overflow-popover']");
@@ -69,18 +69,18 @@ describe("P2/P3 showcase demos", () => {
     expect(screen.getByRole("button", { name: "In progress" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("meetings: create-issue action flips to the created chip state", () => {
+  it("meetings: create-ticket action flips to the created chip state", () => {
     wrap(<MeetingsShowcase />);
-    fireEvent.click(screen.getByRole("button", { name: "Create issue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
     expect(screen.getAllByText("Created").length).toBeGreaterThan(0);
     expect(screen.getByText("ENG-107")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Create issue" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create ticket" })).toBeNull();
     // The shared form is demoed directly now; the old mock create dialog is gone.
     expect(document.querySelector('[data-slot="meeting-form"]')).not.toBeNull();
   });
 
   it("git: timeline badges and integration settings render", () => {
-    const { container } = wrap(<IssuesShowcaseExtra />);
+    const { container } = wrap(<TicketsShowcaseExtra />);
     expect(container.querySelector("[data-slot='dev-activity-timeline']")).not.toBeNull();
     expect(screen.getAllByText("Checks failed").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Merged").length).toBeGreaterThan(0);
@@ -94,7 +94,7 @@ describe("P2/P3 showcase demos", () => {
     const input = screen.getByLabelText("Incoming webhook URL") as HTMLInputElement;
     expect(input.value).toContain("outlook.office.com/webhook/");
     expect(screen.getByText(/legacy connector webhooks/)).toBeTruthy();
-    expect(screen.getAllByText(/issue\.created/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/ticket\.created/).length).toBeGreaterThan(0);
   });
 
   it("semantic search: terms are removable and the snippet highlights matches", () => {

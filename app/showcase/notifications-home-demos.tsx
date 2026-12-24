@@ -4,14 +4,14 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { ActiveSprintMiniCard } from "@/components/home/active-sprint-mini-card";
 import { HomeSectionCard } from "@/components/home/home-section-card";
-import { type IssueListRow, RecentRows, StarredRows } from "@/components/home/recent-starred-rows";
+import { RecentRows, StarredRows, type TicketListRow } from "@/components/home/recent-starred-rows";
 import { DayGroupHeader } from "@/components/notifications/day-group-header";
 import { NotificationItem, type NotificationItemProps } from "@/components/notifications/notification-item";
 import { type NotificationSettingRow, NotificationSettingsMatrix } from "@/components/notifications/notification-settings-matrix";
 import { Button } from "@/components/ui/button";
 import { Section } from "./section";
 
-const RECENT: IssueListRow[] = [
+const RECENT: TicketListRow[] = [
   {
     id: "r1",
     projectKey: "ENG",
@@ -44,7 +44,7 @@ const RECENT: IssueListRow[] = [
   },
 ];
 
-const STARRED: IssueListRow[] = [
+const STARRED: TicketListRow[] = [
   {
     id: "s1",
     projectKey: "ENG",
@@ -77,7 +77,7 @@ function NotificationsDemo() {
       action: t("actionMentioned"),
       projectKey: "ENG",
       number: 42,
-      issueTitle: "Rate limit the login code endpoint",
+      ticketTitle: "Rate limit the login code endpoint",
       excerpt: "@you — can you check the retry window before we ship?",
       time: "12m ago",
     },
@@ -87,7 +87,7 @@ function NotificationsDemo() {
       action: t("actionAssigned"),
       projectKey: "ENG",
       number: 38,
-      issueTitle: "Six-box code input with paste support",
+      ticketTitle: "Six-box code input with paste support",
       time: "2h ago",
     },
   ];
@@ -97,7 +97,7 @@ function NotificationsDemo() {
     action: t("actionCommented"),
     projectKey: "ENG",
     number: 31,
-    issueTitle: "Empty states for filtered boards",
+    ticketTitle: "Empty states for filtered boards",
     excerpt: "Added the final copy to the wiki page.",
     time: "Yesterday, 4:18pm",
   };
@@ -212,7 +212,7 @@ export default function NotificationsHomeShowcase() {
           </HomeSectionCard>
           <HomeSectionCard
             title={t("starred")}
-            meta={t("threeIssues")}
+            meta={t("threeTickets")}
             actions={
               <Button variant="ghost" size="sm">
                 {t("viewAll")}

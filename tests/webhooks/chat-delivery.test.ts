@@ -37,7 +37,7 @@ async function queueDelivery(url: string, event: string, payload: Record<string,
 
 describe("chat webhook delivery (G11)", () => {
   it("sends Slack the message shape it requires, still HMAC-signed over the body actually sent", async () => {
-    const { deliveryId } = await queueDelivery("https://hooks.slack.com/services/T/B/X", "issue.created", {
+    const { deliveryId } = await queueDelivery("https://hooks.slack.com/services/T/B/X", "ticket.created", {
       key: "ENG-3",
       title: "Ship it",
     });
@@ -48,17 +48,17 @@ describe("chat webhook delivery (G11)", () => {
       return { status: 200 };
     });
     expect(view.status).toBe("delivered");
-    expect(JSON.parse(sent.body)).toEqual({ text: "[Agile] issue.created · ENG-3 · Ship it" });
+    expect(JSON.parse(sent.body)).toEqual({ text: "[Agile] ticket.created · ENG-3 · Ship it" });
     expect(sent.headers["x-agile-signature"]).toBe(`sha256=${signPayload("signing-secret", sent.body)}`);
   });
 
   it("keeps the standard envelope for every other URL", async () => {
-    const { deliveryId, workspaceId } = await queueDelivery("https://example.com/hook", "issue.created", { key: "ENG-3" });
+    const { deliveryId, workspaceId } = await queueDelivery("https://example.com/hook", "ticket.created", { key: "ENG-3" });
     let body = "";
     await deliverById(deliveryId, async (_target, sentBody) => {
       body = sentBody;
       return { status: 200 };
     });
-    expect(JSON.parse(body)).toMatchObject({ event: "issue.created", deliveryId, workspaceId, data: { key: "ENG-3" } });
+    expect(JSON.parse(body)).toMatchObject({ event: "ticket.created", deliveryId, workspaceId, data: { key: "ENG-3" } });
   });
 });

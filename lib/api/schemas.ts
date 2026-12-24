@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { descriptionJsonSchema } from "@/lib/issues/description";
-import type { IssueFilters } from "@/lib/issues/types";
 import { projectKeySchema } from "@/lib/projects/schemas";
+import { descriptionJsonSchema } from "@/lib/tickets/description";
+import type { TicketFilters } from "@/lib/tickets/types";
 
 const dateField = z.iso
   .date()
@@ -11,7 +11,7 @@ const dateField = z.iso
   }, "Due date must be a plausible year")
   .nullable();
 
-const issueBodyFields = {
+const ticketBodyFields = {
   title: z.string().min(1).max(255),
   type: z.string().min(1).max(64),
   priority: z.enum(["highest", "high", "medium", "low", "lowest"]),
@@ -31,8 +31,8 @@ const issueBodyFields = {
   descriptionJson: descriptionJsonSchema.nullable(),
 };
 
-export const createIssueBodySchema = z.object(issueBodyFields).partial().extend({ title: issueBodyFields.title });
-export const updateIssueBodySchema = z.object(issueBodyFields).partial().extend({
+export const createTicketBodySchema = z.object(ticketBodyFields).partial().extend({ title: ticketBodyFields.title });
+export const updateTicketBodySchema = z.object(ticketBodyFields).partial().extend({
   /** Hand-confirm a Done move past open blockers; project leads/owners only (enforced blocking). */
   confirmBlocked: z.boolean().optional(),
 });
@@ -78,11 +78,11 @@ export const createTokenActionSchema = createTokenBodySchema.extend({ slug: slug
 export const tokenTargetActionSchema = z.object({ slug: slugSchema, id: z.uuid() });
 
 /**
- * Parses the issues-list query string into the resolved filter model.
+ * Parses the tickets-list query string into the resolved filter model.
  * Unknown params are ignored; `assignee=me` resolves against the token owner
  * (the caller passes the resolved user id via `currentUserId`).
  */
-export function issueFiltersFromParams(params: URLSearchParams, currentUserId: string): IssueFilters {
+export function ticketFiltersFromParams(params: URLSearchParams, currentUserId: string): TicketFilters {
   const get = (name: string) => params.get(name) || undefined;
   const category = get("category");
   const assignee = get("assignee");

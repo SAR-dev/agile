@@ -8,7 +8,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import {
   addActionItemAction,
-  createIssueFromActionItemAction,
+  createTicketFromActionItemAction,
   deleteActionItemAction,
   moveActionItemAction,
   reorderActionItemAction,
@@ -85,30 +85,30 @@ export function useMeetingActionItems({
     }
   };
 
-  // An untagged meeting has no default project: the picker below the list chooses where issues are created.
-  const [issueProjectKey, setIssueProjectKey] = React.useState("");
+  // An untagged meeting has no default project: the picker below the list chooses where tickets are created.
+  const [ticketProjectKey, setTicketProjectKey] = React.useState("");
   const needsProject = !meeting.projectKey;
 
-  const createIssue = async (actionItemId: string) => {
+  const createTicket = async (actionItemId: string) => {
     if (creatingId) return;
-    if (needsProject && !issueProjectKey) {
+    if (needsProject && !ticketProjectKey) {
       toast.error(t("projectRequired"));
       return;
     }
     setCreatingId(actionItemId);
     try {
-      const result = await createIssueFromActionItemAction({
+      const result = await createTicketFromActionItemAction({
         workspaceId,
         meetingId: meeting.id,
         actionItemId,
-        ...(needsProject ? { projectKey: issueProjectKey } : {}),
+        ...(needsProject ? { projectKey: ticketProjectKey } : {}),
       });
       if (!result.ok) {
         toast.error(result.error.message);
         return;
       }
       if (result.data.assigneeDropped) toast.warning(t("assigneeDropped"));
-      else toast.success(t("issueCreated"));
+      else toast.success(t("ticketCreated"));
       router.refresh();
     } catch {
       toast.error(t("saveFailed"));
@@ -220,8 +220,8 @@ export function useMeetingActionItems({
   return {
     actionItems,
     needsProject,
-    issueProjectKey,
-    setIssueProjectKey,
+    ticketProjectKey,
+    setTicketProjectKey,
     sensors,
     newItem,
     setNewItem,
@@ -241,7 +241,7 @@ export function useMeetingActionItems({
     itemBusyId,
     setEditingId,
     addItem,
-    createIssue,
+    createTicket,
     startEdit,
     moveItem,
     endDrag,

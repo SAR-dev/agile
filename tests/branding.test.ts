@@ -28,7 +28,7 @@ describe("instance branding", () => {
     const branding = await load({ APP_NAME: "  Acme Work  ", APP_TAGLINE: "Ship it", APP_PRIMARY_COLOR: "#2563eb" });
     expect(branding.getBranding()).toMatchObject({ appName: "Acme Work", tagline: "Ship it", primaryColor: "#2563eb" });
     expect(branding.brandTitle("Workspace")).toBe("Acme Work · Ship it");
-    expect(branding.brandDescription("Issues and wiki")).toBe("Ship it");
+    expect(branding.brandDescription("Tickets and wiki")).toBe("Ship it");
   });
 
   it.each([

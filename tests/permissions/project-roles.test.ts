@@ -2,19 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { downloadUrl } from "@/lib/attachments/download";
-import { listForIssue as listIssueAttachments } from "@/lib/attachments/list";
+import { listForTicket as listTicketAttachments } from "@/lib/attachments/list";
 import { create as createComment } from "@/lib/comments/mutations";
-import { listForIssue as listComments } from "@/lib/comments/read-model";
+import { listForTicket as listComments } from "@/lib/comments/read-model";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
-import { create } from "@/lib/issues/create";
-import { linkIssue, searchIssues } from "@/lib/issues/links";
-import { getByKey, listIssues } from "@/lib/issues/read-model";
 import { assertCan, type Ctx, can } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { listProjectMembers, setProjectMember } from "@/lib/projects/members";
 import * as projectService from "@/lib/projects/service";
-import { createIssue } from "../factories/issues";
+import { create } from "@/lib/tickets/create";
+import { linkTicket, searchTickets } from "@/lib/tickets/links";
+import { getByKey, listTickets } from "@/lib/tickets/read-model";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -41,7 +41,7 @@ describe("can() per-project roles (pure)", () => {
 
   it("keeps unrestricted projects on legacy workspace semantics", () => {
     const member = handCtx("member", "member");
-    expect(can(member, "issue:create", resource)).toBe(true);
+    expect(can(member, "ticket:create", resource)).toBe(true);
     expect(can(member, "project:update", resource)).toBe(false);
     expect(can(member, "project:members", resource)).toBe(false);
   });
@@ -50,21 +50,21 @@ describe("can() per-project roles (pure)", () => {
     const owner = handCtx("owner", "owner", new Map());
     expect(can(owner, "project:update", resource)).toBe(true);
     expect(can(owner, "project:members", resource)).toBe(true);
-    expect(can(owner, "issue:create", resource)).toBe(true);
+    expect(can(owner, "ticket:create", resource)).toBe(true);
   });
 
   it("viewers can read but not mutate on restricted projects", () => {
     const viewer = handCtx("viewer", "member", new Map([[PROJECT, "viewer"]]));
     expect(can(viewer, "project:view", resource)).toBe(true);
-    expect(can(viewer, "issue:view", resource)).toBe(true);
-    expect(can(viewer, "issue:create", resource)).toBe(false);
-    expect(can(viewer, "issue:edit", resource)).toBe(false);
+    expect(can(viewer, "ticket:view", resource)).toBe(true);
+    expect(can(viewer, "ticket:create", resource)).toBe(false);
+    expect(can(viewer, "ticket:edit", resource)).toBe(false);
     expect(can(viewer, "project:update", resource)).toBe(false);
   });
 
   it("project members can work but not administer; leads administer the project", () => {
     const member = handCtx("member", "member", new Map([[PROJECT, "member"]]));
-    expect(can(member, "issue:create", resource)).toBe(true);
+    expect(can(member, "ticket:create", resource)).toBe(true);
     expect(can(member, "project:update", resource)).toBe(false);
     expect(can(member, "project:members", resource)).toBe(false);
     expect(can(member, "workspace:manage", resource)).toBe(false);
@@ -81,12 +81,12 @@ describe("can() per-project roles (pure)", () => {
     outsider.restrictedProjects = new Set([PROJECT]);
     expect(can(outsider, "project:view", resource)).toBe(false);
     expect(() => assertCan(outsider, "project:view", resource)).toThrow(NotFoundError);
-    expect(() => assertCan(outsider, "issue:create", resource)).toThrow(NotFoundError);
+    expect(() => assertCan(outsider, "ticket:create", resource)).toThrow(NotFoundError);
   });
 
   it("listed members still get Forbidden (not NotFound) for role failures", () => {
     const viewer = handCtx("viewer", "member", new Map([[PROJECT, "viewer"]]));
-    expect(() => assertCan(viewer, "issue:create", resource)).toThrow(ForbiddenError);
+    expect(() => assertCan(viewer, "ticket:create", resource)).toThrow(ForbiddenError);
   });
 });
 
@@ -120,7 +120,7 @@ describe("project membership restriction (integration)", () => {
     const ctxA2 = await loadCtxForUser(s.memberA.id);
     await expect(projectService.getScoped(ctxB2, s.workspace.id, "ENG")).rejects.toBeInstanceOf(NotFoundError);
     expect((await projectService.listForWorkspace(ctxB2, s.workspace.id)).map((p) => p.key)).not.toContain("ENG");
-    expect(await listIssues(ctxB2, s.workspace.id)).toEqual([]);
+    expect(await listTickets(ctxB2, s.workspace.id)).toEqual([]);
 
     // Viewer can read but not create.
     const visible = await create(ctxA2, s.workspace.id, { title: "Nope", projectKey: "ENG", type: "task" }).catch(
@@ -164,47 +164,47 @@ describe("project membership restriction (integration)", () => {
   it("keeps restricted-project comments, links, search targets and attachments hidden from unlisted members", async () => {
     const s = await setup();
     const ownerCtx = await loadCtxForUser(s.owner.id);
-    const engIssue = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Open work" });
+    const engTicket = await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "Open work" });
     const opsProject = await createProject({ workspaceId: s.workspace.id, key: "OPS" });
-    const opsIssue = await createIssue({ projectId: opsProject.id, reporterId: s.owner.id, title: "Secret plans" });
+    const opsTicket = await createTicket({ projectId: opsProject.id, reporterId: s.owner.id, title: "Secret plans" });
 
     // Restrict OPS to memberA only; ENG stays unrestricted until the comment check below.
     await setProjectMember(ownerCtx, s.workspace.id, "OPS", { userId: s.memberA.id, role: "member" });
-    await linkIssue(ownerCtx, s.workspace.id, "ENG-1", "OPS-1", "relates to");
+    await linkTicket(ownerCtx, s.workspace.id, "ENG-1", "OPS-1", "relates to");
 
     const ctxB = await loadCtxForUser(s.memberB.id);
     const ctxA = await loadCtxForUser(s.memberA.id);
 
-    // Link target search hides the restricted issue; linking to it is not-found.
-    const targets = await searchIssues(ctxB, s.workspace.id, "");
+    // Link target search hides the restricted ticket; linking to it is not-found.
+    const targets = await searchTickets(ctxB, s.workspace.id, "");
     expect(targets.map((target) => `${target.projectKey}-${target.number}`)).toContain("ENG-1");
     expect(targets.map((target) => `${target.projectKey}-${target.number}`)).not.toContain("OPS-1");
-    await expect(linkIssue(ctxB, s.workspace.id, "ENG-1", "OPS-1", "blocks")).rejects.toBeInstanceOf(NotFoundError);
+    await expect(linkTicket(ctxB, s.workspace.id, "ENG-1", "OPS-1", "blocks")).rejects.toBeInstanceOf(NotFoundError);
 
-    // The pre-existing link row stays out of an unlisted member's issue detail.
+    // The pre-existing link row stays out of an unlisted member's ticket detail.
     const detail = await getByKey(ctxB, s.workspace.id, "ENG-1");
-    expect(detail.linked.map((entry) => entry.issue.key)).not.toContain("OPS-1");
+    expect(detail.linked.map((entry) => entry.ticket.key)).not.toContain("OPS-1");
     const ownerDetail = await getByKey(ownerCtx, s.workspace.id, "ENG-1");
-    expect(ownerDetail.linked.map((entry) => entry.issue.key)).toContain("OPS-1");
+    expect(ownerDetail.linked.map((entry) => entry.ticket.key)).toContain("OPS-1");
 
-    // Attachment parent ACL: a ready file on the restricted issue is invisible to B.
+    // Attachment parent ACL: a ready file on the restricted ticket is invisible to B.
     const [file] = await db
       .insert(attachments)
       .values({
         workspaceId: s.workspace.id,
         uploaderId: s.owner.id,
-        issueId: opsIssue.id,
+        ticketId: opsTicket.id,
         filename: "plans.pdf",
         mimeType: "application/pdf",
         sizeBytes: 10,
-        storageKey: `${s.workspace.id}/${opsIssue.id}/plans.pdf`,
+        storageKey: `${s.workspace.id}/${opsTicket.id}/plans.pdf`,
         status: "ready",
       })
       .returning({ id: attachments.id });
-    await expect(listIssueAttachments(ctxB, opsIssue.id)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(listTicketAttachments(ctxB, opsTicket.id)).rejects.toBeInstanceOf(NotFoundError);
     await expect(downloadUrl(ctxB, file?.id ?? "")).rejects.toBeInstanceOf(NotFoundError);
     await expect(downloadUrl(ctxA, file?.id ?? "")).resolves.toMatch(/https?:\/\//);
-    expect(engIssue.number).toBe(1);
+    expect(engTicket.number).toBe(1);
 
     // Comments: restrict ENG to memberA (viewer) — B gets not-found everywhere.
     await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberA.id, role: "viewer" });

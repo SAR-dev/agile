@@ -9,17 +9,17 @@ import type { SourceUser } from "./users";
 
 export type SourcePlan = { counts: ImportCounts; warnings: ImportWarning[]; users: SourceUser[] };
 
-type JiraIssue = {
+type JiraTicket = {
   key: string;
   fields: {
     summary: string;
-    issuetype: { name: string };
+    tickettype: { name: string };
     priority: { name: string };
     assignee?: { accountId: string; displayName: string; emailAddress?: string } | null;
     reporter: { accountId: string; displayName: string; emailAddress?: string };
     labels: string[];
     parent?: { key: string };
-    issuelinks?: { id: string; type: { name: string }; inwardIssue?: { key: string }; outwardIssue?: { key: string } }[];
+    ticketlinks?: { id: string; type: { name: string }; inwardTicket?: { key: string }; outwardTicket?: { key: string } }[];
     attachment?: { id: string; filename: string }[];
     comment?: { comments: { id: string; author: { accountId: string; displayName: string; emailAddress?: string } }[] };
   };
@@ -64,12 +64,12 @@ function jiraUser(user: { accountId: string; displayName: string; emailAddress?:
 
 /** Counts, warnings and users for a Jira staging directory. */
 export async function planJira(inputDir: string): Promise<SourcePlan> {
-  const issues = await readJson<JiraIssue[]>(path.join(inputDir, "jira/issues.json"));
+  const tickets = await readJson<JiraTicket[]>(path.join(inputDir, "jira/tickets.json"));
   const sprints = await readJson<{ id: number; name: string; state: string }[]>(path.join(inputDir, "jira/sprints.json"));
   const warnings: ImportWarning[] = [];
   const users: SourceUser[] = [];
   const counts: ImportCounts = {
-    issues: issues.length,
+    tickets: tickets.length,
     comments: 0,
     attachments: 0,
     links: 0,
@@ -78,39 +78,39 @@ export async function planJira(inputDir: string): Promise<SourcePlan> {
     activeSprints: sprints.filter((sprint) => sprint.state === "active").length,
   };
 
-  const types = new Map(issues.map((issue) => [issue.key, issue.fields.issuetype.name]));
+  const types = new Map(tickets.map((ticket) => [ticket.key, ticket.fields.tickettype.name]));
   const seenLinks = new Set<string>();
-  for (const issue of issues) {
-    const { fields } = issue;
+  for (const ticket of tickets) {
+    const { fields } = ticket;
     users.push(...jiraUser(fields.assignee), ...jiraUser(fields.reporter));
     counts.comments += fields.comment?.comments.length ?? 0;
     counts.attachments += fields.attachment?.length ?? 0;
-    counts.links += fields.issuelinks?.length ?? 0;
+    counts.links += fields.ticketlinks?.length ?? 0;
     counts.labels += fields.labels.length;
     for (const comment of fields.comment?.comments ?? []) users.push(...jiraUser(comment.author));
 
     if (!KNOWN_PRIORITIES.has(fields.priority.name)) {
-      warnings.push({ code: "priority.unknown", message: `Unknown priority "${fields.priority.name}" maps to medium`, item: issue.key });
+      warnings.push({ code: "priority.unknown", message: `Unknown priority "${fields.priority.name}" maps to medium`, item: ticket.key });
     }
     if (fields.summary.length > 255) {
-      warnings.push({ code: "title.truncated", message: "Summary is longer than 255 characters", item: issue.key });
+      warnings.push({ code: "title.truncated", message: "Summary is longer than 255 characters", item: ticket.key });
     }
     if (fields.assignee && !fields.assignee.emailAddress) {
-      warnings.push({ code: "user.no-email", message: `Assignee "${fields.assignee.displayName}" has no visible email`, item: issue.key });
+      warnings.push({ code: "user.no-email", message: `Assignee "${fields.assignee.displayName}" has no visible email`, item: ticket.key });
     }
     if (fields.parent && types.get(fields.parent.key) === "Sub-task") {
-      warnings.push({ code: "parent.invalid", message: "Sub-task parent is itself a sub-task; importing as top-level", item: issue.key });
+      warnings.push({ code: "parent.invalid", message: "Sub-task parent is itself a sub-task; importing as top-level", item: ticket.key });
     }
-    for (const link of fields.issuelinks ?? []) {
-      const other = link.inwardIssue?.key ?? link.outwardIssue?.key;
+    for (const link of fields.ticketlinks ?? []) {
+      const other = link.inwardTicket?.key ?? link.outwardTicket?.key;
       if (!other) continue;
-      if (other === issue.key) {
-        warnings.push({ code: "link.self", message: "Self link dropped", item: issue.key });
+      if (other === ticket.key) {
+        warnings.push({ code: "link.self", message: "Self link dropped", item: ticket.key });
         continue;
       }
-      const pair = [issue.key, other].sort().join(":");
+      const pair = [ticket.key, other].sort().join(":");
       if (seenLinks.has(pair)) {
-        warnings.push({ code: "link.duplicate", message: `Duplicate link to ${other} dropped`, item: issue.key });
+        warnings.push({ code: "link.duplicate", message: `Duplicate link to ${other} dropped`, item: ticket.key });
       }
       seenLinks.add(pair);
     }

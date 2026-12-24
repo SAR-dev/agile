@@ -56,7 +56,7 @@ export type ActorCheck = { ok: true; ctx: Ctx } | { ok: false; outcomes: Automat
 export async function checkActor(
   rule: ActingRule,
   trigger: string,
-  issue: { id?: string; key?: string } | null = null,
+  ticket: { id?: string; key?: string } | null = null,
 ): Promise<ActorCheck> {
   const [workspace] = await db
     .select({ archivedAt: workspaces.archivedAt })
@@ -77,7 +77,7 @@ export async function checkActor(
   // Only the run that switches the rule off is logged, so history is not flooded.
   if (disabled) {
     logger.warn({ ruleId: rule.id, workspaceId: rule.workspaceId, reason }, "automation rule disabled");
-    await recordAutomationRun(rule.workspaceId, rule, trigger, issue, outcomes);
+    await recordAutomationRun(rule.workspaceId, rule, trigger, ticket, outcomes);
   }
   return { ok: false, outcomes };
 }

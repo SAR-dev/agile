@@ -34,7 +34,7 @@ const PUBLIC_ONLY_NAMESPACES = ["showcase", "keyboard", "platform", "preview", "
 /** Every top-level namespace except the public/showcase-only ones (workspace, account, admin segments). */
 export const APP_NAMESPACES: string[] = Object.keys(en).filter((ns) => !PUBLIC_ONLY_NAMESPACES.includes(ns));
 
-/** Landing page: base chrome plus the marketing sections' namespaces (`editor`/`issues` power the try-the-editor demo and its lightbox). */
+/** Landing page: base chrome plus the marketing sections' namespaces (`editor`/`tickets` power the try-the-editor demo and its lightbox). */
 export const MARKETING_NAMESPACES = [
   ...BASE_NAMESPACES,
   "ai",
@@ -43,10 +43,10 @@ export const MARKETING_NAMESPACES = [
   "disclosure",
   "editor",
   "home",
-  "issues",
+  "tickets",
   "keyboard",
   "meetings",
-  "myDay",
+  "dayPlan",
   "reports",
   "sprints",
   "todos",

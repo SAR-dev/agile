@@ -1,8 +1,8 @@
 import { and, count, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
 import { labels, projectMemberChanges, projectMembers, projects, stars } from "@/db/schema/projects";
+import { tickets } from "@/db/schema/tickets";
 import { spaceMembers, spaces } from "@/db/schema/wiki";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
 import { isUniqueViolation } from "@/lib/db/unique";
@@ -62,17 +62,17 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string) {
 }
 
 /**
- * Open (not done, not deleted) issue count per project key in a workspace. A project
- * with no open issues is absent from the map. "Open" matches the sprint list's rule.
+ * Open (not done, not deleted) ticket count per project key in a workspace. A project
+ * with no open tickets is absent from the map. "Open" matches the sprint list's rule.
  */
-export async function openIssueCounts(ctx: Ctx, workspaceId: string): Promise<Map<string, number>> {
+export async function openTicketCounts(ctx: Ctx, workspaceId: string): Promise<Map<string, number>> {
   assertCan(ctx, "project:view", { workspaceId });
   const rows = await db
-    .select({ id: projects.id, key: projects.key, open: count(issues.id) })
-    .from(issues)
-    .innerJoin(projects, eq(projects.id, issues.projectId))
-    .innerJoin(ST, eq(ST.id, issues.statusId))
-    .where(and(eq(projects.workspaceId, workspaceId), isNull(issues.deletedAt), ne(ST.category, "done")))
+    .select({ id: projects.id, key: projects.key, open: count(tickets.id) })
+    .from(tickets)
+    .innerJoin(projects, eq(projects.id, tickets.projectId))
+    .innerJoin(ST, eq(ST.id, tickets.statusId))
+    .where(and(eq(projects.workspaceId, workspaceId), isNull(tickets.deletedAt), ne(ST.category, "done")))
     .groupBy(projects.key, projects.id);
   return new Map(rows.filter((row) => can(ctx, "project:view", { workspaceId, projectId: row.id })).map((row) => [row.key, row.open]));
 }

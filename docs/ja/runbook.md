@@ -1,6 +1,6 @@
 ---
 source: runbook.md
-source_hash: 376766c7808b58de532aca5ee0f65768a0054e120f787ee89f2fd6b4dcb5d0eb
+source_hash: b560994c7fd921410a9a2fdcd28ef50cb656c5599140570f37cc9a270369d6dd
 ---
 
 # ランブック（運用ガイド）
@@ -170,7 +170,7 @@ scripts/release.sh --version v0.0.3 --push --latest
    docker compose --env-file .env.production -f docker/docker-compose.yml up -d app worker
    ```
 5. `/api/health` が `200` を返すまで待ちます。
-6. スモークテスト: サインイン、ボードを開く、テスト用 Issue を作成／削除する。
+6. スモークテスト: サインイン、ボードを開く、テスト用 Ticket を作成／削除する。
 7. メールを確認します（例: `node cli.js test-email --to <address>`）。
 
 ---
@@ -248,7 +248,7 @@ node cli.js import --source jira --base-url https://site.atlassian.net --project
 1. 本番と同規模のバックアップを検証用 DB にリストアする。
 2. 新しいワークスペースへフルインポートを実行する。
 3. 所要時間、オブジェクトストレージの増加量、生成されたレポートを記録する。
-4. 件数を確認し、Issue／ページ／添付ファイルを抜き取りチェックする。
+4. 件数を確認し、Ticket／ページ／添付ファイルを抜き取りチェックする。
 5. 2 回連続で一貫した結果が得られるまで繰り返す。
 
 ### 切り替え（カットオーバー）のチェックリスト
@@ -288,7 +288,7 @@ node cli.js import --source jira --base-url https://site.atlassian.net --project
 
 一度もリストアしたことのないバックアップは、バックアップではありません。毎月テストしてください:
 - 最新のダンプを検証用 DB にリストアする
-- ログイン、Issue、および RustFS ミラーからリストアされた添付ファイルを確認する
+- ログイン、Ticket、および RustFS ミラーからリストアされた添付ファイルを確認する
 - 結果を記録する
 
 ---
@@ -303,15 +303,15 @@ node cli.js import --source jira --base-url https://site.atlassian.net --project
 例:
 
 ```bash
-curl -H "Authorization: Bearer $TOKEN" https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/issues?open=1
+curl -H "Authorization: Bearer $TOKEN" https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/tickets?open=1
 ```
 
-Issue 作成の例:
+Ticket 作成の例:
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"title":"From CI","type":"task","priority":"high"}' \
-  https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/issues
+  https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/tickets
 ```
 
 ---
@@ -404,7 +404,7 @@ pnpm vitest run tests/<path>
 
 | 確認項目 | 期待される結果 |
 | --- | --- |
-| ランブックのスモーク | マイグレーション + CLI ブートストラップ + 管理者ログイン + 招待／承認 + Issue の作成／アーカイブが動く |
+| ランブックのスモーク | マイグレーション + CLI ブートストラップ + 管理者ログイン + 招待／承認 + Ticket の作成／アーカイブが動く |
 | ヘッダー | アプリのページおよび API ルートにセキュリティヘッダー／CSP が存在する |
 | `files.` ホスト | パスと `Host` を変更しない HTTPS プロキシ経由で、署名付き URL によるアップロード／ダウンロードが動く |
 | Worker の再起動 | キューに入ったジョブが worker 再起動後に配信される |

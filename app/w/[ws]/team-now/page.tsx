@@ -1,11 +1,11 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { TeamView } from "@/components/my-day/team-view";
+import { TeamView } from "@/components/day-plan/team-view";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
-import { calendarDaySchema } from "@/lib/my-day/schemas";
-import { todayFor } from "@/lib/my-day/service";
-import { teamDay } from "@/lib/my-day/team";
+import { calendarDaySchema } from "@/lib/day-plan/schemas";
+import { todayFor } from "@/lib/day-plan/service";
+import { teamDay } from "@/lib/day-plan/team";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
 
@@ -27,7 +27,7 @@ export default async function TeamNowPage({
   const requested = calendarDaySchema.safeParse(day);
   const selected = requested.success ? requested.data : today;
   const [t, nav, team] = await Promise.all([
-    getTranslations("myDay"),
+    getTranslations("dayPlan"),
     getTranslations("nav"),
     teamDay(ctx, workspace.id, { day: selected }),
   ]);

@@ -2,18 +2,18 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { comments } from "@/db/schema/comments";
-import { issues } from "@/db/schema/issues";
+import { tickets } from "@/db/schema/tickets";
 import { scanDueDateRules } from "@/lib/automations/due-scan";
-import { type EvaluableIssue, matchesConditions } from "@/lib/automations/evaluate";
+import { type EvaluableTicket, matchesConditions } from "@/lib/automations/evaluate";
 import { AUTOMATION_RECIPES } from "@/lib/automations/recipes";
 import { createRule, deleteRule, listRules, updateRule } from "@/lib/automations/service";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
-import { create } from "@/lib/issues/create";
-import { getByKey } from "@/lib/issues/read-model";
-import { update } from "@/lib/issues/update";
 import type { Ctx } from "@/lib/permissions/can";
-import { createIssue } from "../factories/issues";
+import { create } from "@/lib/tickets/create";
+import { getByKey } from "@/lib/tickets/read-model";
+import { update } from "@/lib/tickets/update";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -53,7 +53,7 @@ beforeEach(async () => {
 });
 
 describe("condition evaluation", () => {
-  const issue: EvaluableIssue = {
+  const ticket: EvaluableTicket = {
     status: "in_progress",
     category: "doing",
     type: "bug",
@@ -69,13 +69,13 @@ describe("condition evaluation", () => {
   };
 
   it("matches eq/neq/contains across fields, labels and custom fields", () => {
-    expect(matchesConditions(issue, [{ field: "type", op: "eq", value: "bug" }])).toBe(true);
-    expect(matchesConditions(issue, [{ field: "category", op: "neq", value: "done" }])).toBe(true);
-    expect(matchesConditions(issue, [{ field: "label", op: "contains", value: "urgent" }])).toBe(true);
-    expect(matchesConditions(issue, [{ field: "label", op: "eq", value: "l1" }])).toBe(true);
-    expect(matchesConditions(issue, [{ field: "custom:severity", op: "eq", value: "High" }])).toBe(true);
-    expect(matchesConditions(issue, [{ field: "type", op: "eq", value: "task" }])).toBe(false);
-    expect(matchesConditions(issue, [])).toBe(true);
+    expect(matchesConditions(ticket, [{ field: "type", op: "eq", value: "bug" }])).toBe(true);
+    expect(matchesConditions(ticket, [{ field: "category", op: "neq", value: "done" }])).toBe(true);
+    expect(matchesConditions(ticket, [{ field: "label", op: "contains", value: "urgent" }])).toBe(true);
+    expect(matchesConditions(ticket, [{ field: "label", op: "eq", value: "l1" }])).toBe(true);
+    expect(matchesConditions(ticket, [{ field: "custom:severity", op: "eq", value: "High" }])).toBe(true);
+    expect(matchesConditions(ticket, [{ field: "type", op: "eq", value: "task" }])).toBe(false);
+    expect(matchesConditions(ticket, [])).toBe(true);
   });
 });
 
@@ -84,7 +84,7 @@ describe("automation rules", () => {
     const s = await setup();
     const created = await createRule(s.ownerCtx, s.workspace.id, {
       name: "Bug bumps priority",
-      trigger: "issue.created",
+      trigger: "ticket.created",
       conditions: [{ field: "type", op: "eq", value: "bug" }],
       actions: [{ type: "set_field", field: "priority", value: "high" }],
     });
@@ -93,7 +93,7 @@ describe("automation rules", () => {
     await expect(
       createRule(s.memberCtx, s.workspace.id, {
         name: "Nope",
-        trigger: "issue.created",
+        trigger: "ticket.created",
         actions: [{ type: "assign", assigneeId: s.member.id }],
       }),
     ).rejects.toBeInstanceOf(ForbiddenError);
@@ -102,10 +102,10 @@ describe("automation rules", () => {
       createRule(s.ownerCtx, s.workspace.id, { name: "Bad", trigger: "exploded", actions: [{ type: "assign", assigneeId: s.member.id }] }),
     ).rejects.toBeInstanceOf(ValidationError);
     await expect(
-      createRule(s.ownerCtx, s.workspace.id, { name: "Bad", trigger: "issue.created", actions: [{ type: "teleport" }] }),
+      createRule(s.ownerCtx, s.workspace.id, { name: "Bad", trigger: "ticket.created", actions: [{ type: "teleport" }] }),
     ).rejects.toBeInstanceOf(ValidationError);
     await expect(
-      createRule(s.ownerCtx, s.workspace.id, { name: "Bad", trigger: "issue.created", actions: [{ type: "set_status" }] }),
+      createRule(s.ownerCtx, s.workspace.id, { name: "Bad", trigger: "ticket.created", actions: [{ type: "set_status" }] }),
     ).rejects.toBeInstanceOf(ValidationError);
 
     const updated = await updateRule(s.ownerCtx, s.workspace.id, created.id, { enabled: false });
@@ -114,11 +114,11 @@ describe("automation rules", () => {
     expect(await listRules(s.ownerCtx, s.workspace.id)).toEqual([]);
   });
 
-  it("fires on issue creation and sets fields through the normal validation path", async () => {
+  it("fires on ticket creation and sets fields through the normal validation path", async () => {
     const s = await setup();
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Bugs are high priority",
-      trigger: "issue.created",
+      trigger: "ticket.created",
       conditions: [{ field: "type", op: "eq", value: "bug" }],
       actions: [{ type: "set_field", field: "priority", value: "high" }],
     });
@@ -133,19 +133,19 @@ describe("automation rules", () => {
     const s = await setup();
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Triage assigns",
-      trigger: "issue.status_changed",
+      trigger: "ticket.status_changed",
       conditions: [{ field: "status", op: "eq", value: "in_progress" }],
       actions: [{ type: "assign", assigneeId: s.member.id }],
     });
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Welcome tasks",
-      trigger: "issue.created",
+      trigger: "ticket.created",
       conditions: [{ field: "type", op: "eq", value: "task" }],
       actions: [{ type: "add_comment", body: "Welcome aboard" }],
     });
 
     const created = await create(s.ownerCtx, s.workspace.id, { title: "Tasky", projectKey: "ENG", type: "task" });
-    const commentRows = await db.select().from(comments).where(eq(comments.issueId, created.id));
+    const commentRows = await db.select().from(comments).where(eq(comments.ticketId, created.id));
     expect(commentRows).toHaveLength(1);
     expect(commentRows[0]).toMatchObject({ bodyText: "Welcome aboard", authorId: s.owner.id });
 
@@ -157,13 +157,13 @@ describe("automation rules", () => {
     const s = await setup();
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Start work",
-      trigger: "issue.created",
+      trigger: "ticket.created",
       conditions: [],
       actions: [{ type: "set_status", status: "in_progress" }],
     });
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Bounce back",
-      trigger: "issue.status_changed",
+      trigger: "ticket.status_changed",
       conditions: [{ field: "status", op: "eq", value: "in_progress" }],
       actions: [{ type: "set_status", status: "todo" }],
     });
@@ -173,7 +173,7 @@ describe("automation rules", () => {
     expect(detail.status).toBe("in_progress");
   });
 
-  it("scans due-date rules for issues inside their window only", async () => {
+  it("scans due-date rules for tickets inside their window only", async () => {
     const s = await setup();
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Nudge soon-due tasks",
@@ -190,14 +190,14 @@ describe("automation rules", () => {
     inWindow.setUTCDate(inWindow.getUTCDate() + 2);
     const outWindow = new Date(today);
     outWindow.setUTCDate(outWindow.getUTCDate() + 10);
-    const soon = await createIssue({
+    const soon = await createTicket({
       projectId: s.project.id,
       reporterId: s.owner.id,
       title: "Soon",
       type: "task",
       dueDate: inWindow.toISOString().slice(0, 10),
     });
-    const later = await createIssue({
+    const later = await createTicket({
       projectId: s.project.id,
       reporterId: s.owner.id,
       title: "Later",
@@ -207,13 +207,13 @@ describe("automation rules", () => {
 
     const result = await scanDueDateRules(today);
     expect(result.fired).toBe(1);
-    const soonComments = await db.select().from(comments).where(eq(comments.issueId, soon.id));
-    const laterComments = await db.select().from(comments).where(eq(comments.issueId, later.id));
+    const soonComments = await db.select().from(comments).where(eq(comments.ticketId, soon.id));
+    const laterComments = await db.select().from(comments).where(eq(comments.ticketId, later.id));
     expect(soonComments).toHaveLength(1);
     expect(laterComments).toHaveLength(0);
   });
 
-  it("dedupes per rule+issue+due date and refires when the due date moves (A11a)", async () => {
+  it("dedupes per rule+ticket+due date and refires when the due date moves (A11a)", async () => {
     const s = await setup();
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Nudge once",
@@ -224,14 +224,14 @@ describe("automation rules", () => {
     const today = new Date();
     const due = new Date(today);
     due.setUTCDate(due.getUTCDate() + 2);
-    const issue = await createIssue({
+    const ticket = await createTicket({
       projectId: s.project.id,
       reporterId: s.owner.id,
       title: "Once only",
       type: "task",
       dueDate: due.toISOString().slice(0, 10),
     });
-    const comCount = async () => (await db.select().from(comments).where(eq(comments.issueId, issue.id))).length;
+    const comCount = async () => (await db.select().from(comments).where(eq(comments.ticketId, ticket.id))).length;
 
     expect((await scanDueDateRules(today)).fired).toBe(1);
     expect((await scanDueDateRules(today)).fired).toBe(0);
@@ -240,9 +240,9 @@ describe("automation rules", () => {
     const moved = new Date(today);
     moved.setUTCDate(moved.getUTCDate() + 1);
     await db
-      .update(issues)
+      .update(tickets)
       .set({ dueDate: moved.toISOString().slice(0, 10) })
-      .where(eq(issues.id, issue.id));
+      .where(eq(tickets.id, ticket.id));
     expect((await scanDueDateRules(today)).fired).toBe(1);
     expect(await comCount()).toBe(2);
   });
@@ -264,11 +264,11 @@ describe("recipe gallery engines (B5)", () => {
     expect(await listRules(s.ownerCtx, s.workspace.id)).toHaveLength(AUTOMATION_RECIPES.length);
   });
 
-  it("assigns new issues to their reporter via the sentinel", async () => {
+  it("assigns new tickets to their reporter via the sentinel", async () => {
     const s = await setup();
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Assign to creator",
-      trigger: "issue.created",
+      trigger: "ticket.created",
       conditions: [],
       actions: [{ type: "assign", assigneeId: "reporter" }],
     });
@@ -280,7 +280,7 @@ describe("recipe gallery engines (B5)", () => {
     const s = await setup();
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Epic done cascade",
-      trigger: "issue.status_changed",
+      trigger: "ticket.status_changed",
       conditions: [
         { field: "category", op: "eq", value: "done" },
         { field: "type", op: "eq", value: "epic" },
@@ -288,8 +288,8 @@ describe("recipe gallery engines (B5)", () => {
       actions: [{ type: "complete_children" }],
     });
     const epic = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Big epic", type: "epic" });
-    const childA = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Child A", parentId: epic.id });
-    const childB = await createIssue({
+    const childA = await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "Child A", parentId: epic.id });
+    const childB = await createTicket({
       projectId: s.project.id,
       reporterId: s.owner.id,
       title: "Child B",
@@ -306,7 +306,7 @@ describe("recipe gallery engines (B5)", () => {
     const s = await setup();
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Subtask rollup",
-      trigger: "issue.created",
+      trigger: "ticket.created",
       conditions: [{ field: "type", op: "eq", value: "subtask" }],
       actions: [{ type: "rollup_estimate" }],
     });
@@ -322,7 +322,7 @@ describe("recipe gallery engines (B5)", () => {
     const s = await setup();
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Subtask rollup",
-      trigger: "issue.created",
+      trigger: "ticket.created",
       conditions: [{ field: "type", op: "eq", value: "subtask" }],
       actions: [{ type: "rollup_estimate" }],
     });

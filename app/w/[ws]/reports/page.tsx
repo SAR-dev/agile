@@ -84,7 +84,7 @@ export default async function ReportsPage({
           }}
         />
         {data.filters.truncated ? (
-          <p className="text-xs text-muted-foreground">{t("truncatedNote", { count: data.filters.totalIssues })}</p>
+          <p className="text-xs text-muted-foreground">{t("truncatedNote", { count: data.filters.totalTickets })}</p>
         ) : null}
 
         <ReportSection view={view} data={data} agingRows={agingRows} throughputRows={throughputRows} />

@@ -5,8 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { deleteAttachmentAction } from "@/app/actions/attachments";
-import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } from "@/components/issues/attachments";
-import { Lightbox, type LightboxItem, toLightboxItem } from "@/components/issues/lightbox";
+import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } from "@/components/tickets/attachments";
+import { Lightbox, type LightboxItem, toLightboxItem } from "@/components/tickets/lightbox";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -45,7 +45,7 @@ function toAttachment(view: AttachmentView, locale: string): Attachment {
 }
 
 /**
- * The attachments card without any data access: the issue attachment grid, rows and upload list
+ * The attachments card without any data access: the ticket attachment grid, rows and upload list
  * (progress, cancel, retry) with meeting wording. The showcase drives it with local state;
  * `MeetingAttachments` wires it to the upload queue and the server actions.
  */

@@ -3,9 +3,9 @@ import { db } from "@/db/index";
 import { webhookSubscriptions } from "@/db/schema/api";
 import { memberships } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
-import { isPlausibleIsoDate, issueKeySchema, linkRelation } from "@/lib/issues/schemas";
+import { isPlausibleIsoDate, linkRelation, ticketKeySchema } from "@/lib/tickets/schemas";
 import { chatTargetFor } from "@/lib/webhooks/chat-format";
-import { ensureDefaultTypes, resolveType } from "@/lib/workspaces/issue-types";
+import { ensureDefaultTypes, resolveType } from "@/lib/workspaces/ticket-types";
 import { LINK_SOURCES, NOTIFY_TARGETS } from "./action-params";
 import { unknownInAction } from "./placeholders";
 import type { AutomationAction } from "./service";
@@ -48,9 +48,9 @@ function invalidSetting(action: AutomationAction): string | null {
     case "remove_label":
       checks.push(["label", isText(action.label, 255)]);
       break;
-    case "create_issue":
+    case "create_ticket":
       checks.push(
-        ["issueType", isText(action.issueType, 64)],
+        ["ticketType", isText(action.ticketType, 64)],
         ["title", isText(action.title, 255)],
         ["description", isOptional(action.description, (value) => typeof value === "string" && value.length <= 20000)],
         ["priority", isOptional(action.priority, (value) => PRIORITIES.includes(String(value)))],
@@ -67,9 +67,9 @@ function invalidSetting(action: AutomationAction): string | null {
     case "send_chat_message":
       checks.push(["subscriptionId", isUuid(action.subscriptionId)], ["message", isText(action.message, MAX_TEXT)]);
       break;
-    case "link_issue":
+    case "link_ticket":
       checks.push(
-        ["targetKey", issueKeySchema.safeParse(action.targetKey).success],
+        ["targetKey", ticketKeySchema.safeParse(action.targetKey).success],
         ["source", isOptional(action.source, (value) => (LINK_SOURCES as readonly unknown[]).includes(value))],
         ["relation", isOptional(action.relation, (value) => linkRelation.safeParse(value).success)],
       );
@@ -93,21 +93,21 @@ export function checkActionValues(action: AutomationAction, index: number): void
 
 const invalid = (message: string) => new ValidationError(message, { actions: "invalid" });
 
-/** Checks that need the database: the issue type, the chosen people and the chat channel. */
+/** Checks that need the database: the ticket type, the chosen people and the chat channel. */
 export async function validateActionRefs(workspaceId: string, actions: AutomationAction[]): Promise<void> {
   const people: string[] = [];
   for (const action of flattenActions(actions)) {
     if (action.type === "notify" && isUuid(action.to)) people.push(String(action.to));
-    if (action.type === "create_issue") {
+    if (action.type === "create_ticket") {
       if (isUuid(action.assigneeId)) people.push(String(action.assigneeId));
       await ensureDefaultTypes(workspaceId);
-      const type = await resolveType(workspaceId, String(action.issueType));
-      if (!type) throw invalid("A create_issue action names an unknown issue type");
+      const type = await resolveType(workspaceId, String(action.ticketType));
+      if (!type) throw invalid("A create_ticket action names an unknown ticket type");
       if (type.parentRule === "subtask" && action.asSubtask !== true) {
-        throw invalid(`${type.name} issues must be created under the trigger issue`);
+        throw invalid(`${type.name} tickets must be created under the trigger ticket`);
       }
       if (type.parentRule === "none" && action.asSubtask === true) {
-        throw invalid(`${type.name} issues cannot be created under another issue`);
+        throw invalid(`${type.name} tickets cannot be created under another ticket`);
       }
     }
     if (action.type === "send_chat_message") {

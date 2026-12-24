@@ -1,7 +1,7 @@
 ---
 
 name: permissions
-description: Authorization rules for the lightweight Jira + wiki project - the single can() helper, workspace scoping, roles (owner, member), wiki space access, and the authorization test pattern. Use this skill whenever you write or change a server action, route handler, query, API endpoint, background job, search, file download, notification, or anything that reads or writes data belonging to a workspace, project, issue, comment, page or attachment, even if it looks like a read-only change.
+description: Authorization rules for the lightweight Jira + wiki project - the single can() helper, workspace scoping, roles (owner, member), wiki space access, and the authorization test pattern. Use this skill whenever you write or change a server action, route handler, query, API endpoint, background job, search, file download, notification, or anything that reads or writes data belonging to a workspace, project, ticket, comment, page or attachment, even if it looks like a read-only change.
 ---
 
 # Permissions
@@ -29,7 +29,7 @@ assertCan(ctx, action, resource): void   // throws NotFoundError or ForbiddenErr
 ```
 
 - `getCtx()` loads the session and memberships once per request (skip sessions with `mfa_pending`).
-- Resolve the **workspace from the resource itself** (issue → project → workspace), never from a client-supplied workspace id or slug alone.
+- Resolve the **workspace from the resource itself** (ticket → project → workspace), never from a client-supplied workspace id or slug alone.
 
 ## Default matrix (change here and in tests together)
 
@@ -38,12 +38,12 @@ assertCan(ctx, action, resource): void   // throws NotFoundError or ForbiddenErr
 | Manage workspace settings                                      | yes              | no                       |
 | Invite, remove members, change roles                           | yes              | no                       |
 | Create, archive, edit project settings                         | yes              | no                       |
-| Create and edit issues, labels, links, watchers                | yes              | yes                      |
-| Delete (soft) an issue                                         | yes              | own reported issues only |
-| Create sprints, start and complete sprints, move issues        | yes              | yes                      |
+| Create and edit tickets, labels, links, watchers                | yes              | yes                      |
+| Delete (soft) an ticket                                         | yes              | own reported tickets only |
+| Create sprints, start and complete sprints, move tickets        | yes              | yes                      |
 | Comment, edit own comment, react                               | yes              | yes                      |
 | Delete a comment                                               | any              | own only                 |
-| Upload and download attachments on accessible issues and pages | yes              | yes                      |
+| Upload and download attachments on accessible tickets and pages | yes              | yes                      |
 | Create a space, change space access                            | yes              | space admin only         |
 | View pages                                                     | per space access | per space access         |
 | Edit pages and page comments                                   | per space access | per space access         |
@@ -69,23 +69,23 @@ A system admin holds no membership anywhere, so in the tenant plane they always 
 
 ## Scoping queries
 
-- Join tenant tables through `projects.workspace_id` and call `assertCan()` before returning data (see `lib/wiki/service.ts`); do not write a bare `where id = ?` on tenant tables. There are no `issuesInWorkspace()`/`pagesVisibleTo()` helpers.
+- Join tenant tables through `projects.workspace_id` and call `assertCan()` before returning data (see `lib/wiki/service.ts`); do not write a bare `where id = ?` on tenant tables. There are no `ticketsInWorkspace()`/`pagesVisibleTo()` helpers.
 - Lists, search, notifications, mentions autocomplete, activity feeds, the command palette must all be filtered by workspace and, for the wiki, by space access.
-- Pre-signed file URLs are issued only after an access check on the parent issue or page, and expire in minutes.
+- Pre-signed file URLs are issued only after an access check on the parent ticket or page, and expire in minutes.
 - Background jobs carry the ids they need and re-check access (or use a scope stored when the job was created) rather than trusting stale payloads.
 
 Invite resend is rate limited per owner in addition to the membership check.
 
 ## IDOR checklist (review before finishing any endpoint)
 
-- Is there any id from the client (issue, project, comment, attachment, label, sprint, user) that I load without checking its workspace?
-- If two ids are sent together (issue and sprint, issue and label, parent and child), do I verify they belong to the same project or workspace?
+- Is there any id from the client (ticket, project, comment, attachment, label, sprint, user) that I load without checking its workspace?
+- If two ids are sent together (ticket and sprint, ticket and label, parent and child), do I verify they belong to the same project or workspace?
 - Does a response include data from another workspace or an inaccessible space (names, counts, titles in search or notifications)?
 - Does it still work correctly for a deactivated user or one removed from the workspace?
 
 ## Required tests
 
-Use the five-case pattern in the `testing` skill for every action: unauthenticated, other workspace (not found, no change), member as per matrix, owner, invalid input. Add cross-reference tests for paired ids (a label from project A cannot be attached to an issue in project B).
+Use the five-case pattern in the `testing` skill for every action: unauthenticated, other workspace (not found, no change), member as per matrix, owner, invalid input. Add cross-reference tests for paired ids (a label from project A cannot be attached to an ticket in project B).
 
 ## Do not
 

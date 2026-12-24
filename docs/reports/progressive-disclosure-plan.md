@@ -1,8 +1,8 @@
-# Progressive disclosure for issue and wiki pages
+# Progressive disclosure for ticket and wiki pages
 
 **Status:** mostly built. What is left is listed under [Remaining](#remaining).
 
-**Goal.** A page opens as a calm summary. Someone reading an issue or a wiki page sees the content and the few facts that matter, not a form and not every related record. Two things stay out of the way until asked for:
+**Goal.** A page opens as a calm summary. Someone reading an ticket or a wiki page sees the content and the few facts that matter, not a form and not every related record. Two things stay out of the way until asked for:
 
 1. **Editing controls:** pickers, inputs, add buttons, editors, dropzones, empty sections.
 2. **Detail:** full lists of people, files, links and events, and secondary metadata.
@@ -26,16 +26,16 @@
 | Area | Default |
 | --- | --- |
 | Watchers | `3 watching`; the list opens in a popover |
-| Other lists (children, links, dev, attachments, worklogs, mentioned-in, backlinks, related issues) | Count plus the first 3 rows |
-| Issue dates | `Created ... · Updated ...`; `Resolved ...` only when resolved |
-| Issue sidebar | Fields with a value, plus status and assignee; the rest behind `Show N more fields` |
+| Other lists (children, links, dev, attachments, worklogs, mentioned-in, backlinks, related tickets) | Count plus the first 3 rows |
+| Ticket dates | `Created ... · Updated ...`; `Resolved ...` only when resolved |
+| Ticket sidebar | Fields with a value, plus status and assignee; the rest behind `Show N more fields` |
 | Description | Rendered content only; click or the pencil edits; empty shows `Add a description` |
 | Comment composer | One quiet line; the action row appears on focus, content, files or an error |
-| Issue comments | Existing paging (20 roots, latest 2 replies) |
+| Ticket comments | Existing paging (20 roots, latest 2 replies) |
 | Wiki comments | Latest 5 roots with `Show N earlier comments`; replies preview the latest 2 |
 | Wiki reactions | Only reactions with a count, plus a quiet `React` |
 | Wiki header | One row of separate facts and one action cluster |
-| Issue activity | Latest 10 entries grouped by day, with `Show older`; one readable sentence per change |
+| Ticket activity | Latest 10 entries grouped by day, with `Show older`; one readable sentence per change |
 
 ## Shared kit (`components/disclosure/`)
 
@@ -49,15 +49,15 @@ Adopters render nothing when empty, cap lists at 3, and keep secondary metadata 
 
 ## Remaining
 
-- **Issue sidebar read mode.** Every field still renders as its picker, empty ones included (the target is values that have a value plus status and assignee, the rest behind `Show N more fields`), and watchers are still a full list rather than a `3 watching` count popover.
-- **Load on demand.** The issue page still loads every option list up front (members, candidate parents, releases, components, sprints, labels in `lib/issues/view-data.ts`). Fetch each when its picker first opens, with a loading state and the current value kept visible. Likewise, fetch the wiki member list on `@` and page permissions when the permissions dialog opens.
+- **Ticket sidebar read mode.** Every field still renders as its picker, empty ones included (the target is values that have a value plus status and assignee, the rest behind `Show N more fields`), and watchers are still a full list rather than a `3 watching` count popover.
+- **Load on demand.** The ticket page still loads every option list up front (members, candidate parents, releases, components, sprints, labels in `lib/tickets/view-data.ts`). Fetch each when its picker first opens, with a loading state and the current value kept visible. Likewise, fetch the wiki member list on `@` and page permissions when the permissions dialog opens.
 - **Activity tab.** Built, see [Activity tab](#activity-tab). Only its eye check is open.
-- **Issue fields rendered once.** Done: `IssueFieldsClient` is mounted once and places the primary fields, the main column and the rest with one CSS grid. Only its eye check is open.
+- **Ticket fields rendered once.** Done: `TicketFieldsClient` is mounted once and places the primary fields, the main column and the rest with one CSS grid. Only its eye check is open.
 - **Eye check.** Screenshots at 1280px and 390px in English and Japanese, tracked in `docs/ui-checklist.md`.
 
 ## Activity tab
 
-The Activity tab (`components/issues/activity-log.tsx`, `issue-activity.ts`, used by `issue-discussion-tabs.tsx` and the side sheet in `comment-thread.tsx`) renders the whole event window as one flat list.
+The Activity tab (`components/tickets/activity-log.tsx`, `ticket-activity.ts`, used by `ticket-discussion-tabs.tsx` and the side sheet in `comment-thread.tsx`) renders the whole event window as one flat list.
 
 **What is wrong today**
 
@@ -75,17 +75,17 @@ The Activity tab (`components/issues/activity-log.tsx`, `issue-activity.ts`, use
 - **Paging.** Show the latest 10 entries, then `Show N older` adds 20 at a time from the loaded window. Past the 200-event window, add a cursor like the comments use.
 - **Names, not ids.** Resolve sprint, release, component and parent names on the server in `eventsFor`, so old events read correctly too. Labels show the label name, worklogs show the amount (`logged 1h 30m`), attachments and dev links show their title.
 - **Long values stay out.** A description edit reads `edited the description` with no before/after text.
-- **Quiet by default.** An issue with no events beyond creation shows one line, not an empty timeline.
+- **Quiet by default.** An ticket with no events beyond creation shows one line, not an empty timeline.
 
 **Work**
 
-- `activity-log.tsx`: new row, day headings, grouping, paging. Fix both callers (`issue-discussion-tabs.tsx`, `comment-thread.tsx`) together.
-- `issue-activity.ts`: build the new entry shape, add the missing event types, stop showing `Someone` for non-person ids.
-- `lib/issues/read-model-detail.ts`: batch-resolve names for ids in event payloads.
+- `activity-log.tsx`: new row, day headings, grouping, paging. Fix both callers (`ticket-discussion-tabs.tsx`, `comment-thread.tsx`) together.
+- `ticket-activity.ts`: build the new entry shape, add the missing event types, stop showing `Someone` for non-person ids.
+- `lib/tickets/read-model-detail.ts`: batch-resolve names for ids in event payloads.
 - `messages/en.json` and `messages/ja.json` together: the new sentences, `Show N older`, `Today`, `Yesterday`.
 - Tests: unit tests for grouping, day headings and paging; update the showcase demo and `docs/ui-checklist.md`.
 
-**Done when:** a long issue opens its Activity tab to about 10 short, correctly worded entries grouped by day, no row says `Someone` or shows a raw event type, and older history is one click away.
+**Done when:** a long ticket opens its Activity tab to about 10 short, correctly worded entries grouped by day, no row says `Someone` or shows a raw event type, and older history is one click away.
 
 ## Risks
 

@@ -16,7 +16,7 @@ export function toCsv(headers: readonly string[], rows: readonly (readonly strin
   return `${lines.join("\r\n")}\r\n`;
 }
 
-export type ExportIssueRow = {
+export type ExportTicketRow = {
   key: string;
   title: string;
   typeName: string;
@@ -34,10 +34,10 @@ export type ExportIssueRow = {
   blocked: boolean;
 };
 
-const ISSUE_HEADERS = [
-  "Issue key",
+const TICKET_HEADERS = [
+  "Ticket key",
   "Summary",
-  "Issue Type",
+  "Ticket Type",
   "Status",
   "Category",
   "Priority",
@@ -52,10 +52,10 @@ const ISSUE_HEADERS = [
   "Blocked",
 ] as const;
 
-/** Issues-list export: one row per issue, labels joined with `; `. */
-export function buildIssuesCsv(rows: readonly ExportIssueRow[]): string {
+/** Tickets-list export: one row per ticket, labels joined with `; `. */
+export function buildTicketsCsv(rows: readonly ExportTicketRow[]): string {
   return toCsv(
-    ISSUE_HEADERS,
+    TICKET_HEADERS,
     rows.map((row) => [
       row.key,
       row.title,
@@ -84,10 +84,10 @@ export type ExportSprintRow = {
   outcome: string;
 };
 
-/** Sprint-report export: one row per scoped issue with its outcome. */
+/** Sprint-report export: one row per scoped ticket with its outcome. */
 export function buildSprintCsv(rows: readonly ExportSprintRow[]): string {
   return toCsv(
-    ["Issue key", "Summary", "Status", "Points", "Outcome"],
+    ["Ticket key", "Summary", "Status", "Points", "Outcome"],
     rows.map((row) => [row.key, row.title, row.statusName, row.points === null ? "" : String(row.points), row.outcome]),
   );
 }

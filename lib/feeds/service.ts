@@ -1,23 +1,23 @@
 import { and, eq, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
 import { db } from "@/db/index";
 import { userSettings, users } from "@/db/schema/identity";
-import { issues as I } from "@/db/schema/issues";
 import { meetingAttendees, meetings as meetingsTable } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
+import { tickets as I } from "@/db/schema/tickets";
 import { statuses as ST, workspaces as W } from "@/db/schema/workspaces";
 import { newToken, sha256Hex } from "@/lib/auth/crypto";
 import { env } from "@/lib/env";
 import { type Ctx, can } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { now } from "@/lib/time";
-import { formatIssueKey } from "@/lib/utils";
+import { formatTicketKey } from "@/lib/utils";
 import { addDaysISO, type CalendarEvent, renderICalendar } from "./ical";
 
 /**
  * Personal iCalendar feeds (D7): one opaque token per user (stored hashed on
  * `user_settings`, shown once at rotation) guards a public feed URL that
- * lists the user's due issues and sprint boundaries. Visibility always goes
+ * lists the user's due tickets and sprint boundaries. Visibility always goes
  * through the token owner's own context, so restricted projects stay hidden
  * from everyone but their members.
  */
@@ -60,9 +60,9 @@ export async function buildFeedEvents(ctx: Ctx, todayISO: string): Promise<Calen
   const events: CalendarEvent[] = [];
   const workspaceIds = [...ctx.memberships.keys()];
   if (workspaceIds.length === 0) return events;
-  const visible = (workspaceId: string, projectId: string) => can(ctx, "issue:view", { workspaceId, projectId });
+  const visible = (workspaceId: string, projectId: string) => can(ctx, "ticket:view", { workspaceId, projectId });
 
-  const issueRows = await db
+  const ticketRows = await db
     .select({
       id: I.id,
       projectId: I.projectId,
@@ -88,14 +88,14 @@ export async function buildFeedEvents(ctx: Ctx, todayISO: string): Promise<Calen
         lte(I.dueDate, addDaysISO(todayISO, 30)),
       ),
     );
-  for (const row of issueRows) {
+  for (const row of ticketRows) {
     if (!row.dueDate || !visible(row.workspaceId, row.projectId)) continue;
-    const key = formatIssueKey(row.projectKey, row.number);
+    const key = formatTicketKey(row.projectKey, row.number);
     events.push({
-      uid: `issue-${row.id}@agile`,
+      uid: `ticket-${row.id}@agile`,
       summary: `${key}: ${row.title}`,
       description: row.statusName,
-      url: `${appBase()}/w/${row.workspaceSlug}/issues/${key}`,
+      url: `${appBase()}/w/${row.workspaceSlug}/tickets/${key}`,
       startDate: row.dueDate,
     });
   }

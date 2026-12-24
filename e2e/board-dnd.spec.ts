@@ -2,7 +2,7 @@ import { Client } from "pg";
 import { expect, type Locator, test } from "playwright/test";
 import { SEED_IDS } from "@/db/seed-ids";
 import { TEST_DATABASE_URL } from "./db-guard";
-import { clearActiveSprints, createIssueWithKeyboard, signIn } from "./helpers";
+import { clearActiveSprints, createTicketWithKeyboard, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
@@ -33,7 +33,7 @@ async function drag(page: import("playwright/test").Page, handle: Locator, targe
 
 test("F1: board columns render and dragging a card changes and persists its status", async ({ page }) => {
   const title = `DnD ${Date.now()}`;
-  await createIssueWithKeyboard(page, title);
+  await createTicketWithKeyboard(page, title);
   await expect(column(page, "To do")).toBeVisible();
   await expect(column(page, "In progress")).toBeVisible();
   await expect(column(page, "Done")).toBeVisible();
@@ -48,11 +48,11 @@ test("F1: board columns render and dragging a card changes and persists its stat
   await expect(page.getByText("1 change saved")).toBeVisible({ timeout: 10_000 });
 
   await page.reload();
-  await expect(column(page, "In progress").locator('[data-slot="issue-card"]').filter({ hasText: title })).toBeVisible();
+  await expect(column(page, "In progress").locator('[data-slot="ticket-card"]').filter({ hasText: title })).toBeVisible();
 });
 
-test("F2: backlog drag reorders issues and survives reload", async ({ page }) => {
-  const key = await createIssueWithKeyboard(page, `Backlog DnD ${Date.now()}`);
+test("F2: backlog drag reorders tickets and survives reload", async ({ page }) => {
+  const key = await createTicketWithKeyboard(page, `Backlog DnD ${Date.now()}`);
   await page.goto("/w/demo/p/DEMO/backlog");
   await page.waitForLoadState("networkidle");
   const rows = page.locator('[data-slot="backlog-row"]');
@@ -112,8 +112,8 @@ test("F5: keyboard drag reorders a card within its column and persists", async (
   const stamp = Date.now();
   const titleA = `Kb drag A ${stamp}`;
   const titleB = `Kb drag B ${stamp}`;
-  await createIssueWithKeyboard(page, titleA);
-  await createIssueWithKeyboard(page, titleB);
+  await createTicketWithKeyboard(page, titleA);
+  await createTicketWithKeyboard(page, titleB);
   await page.goto("/w/demo/p/DEMO/board");
   await page.waitForLoadState("networkidle");
 
@@ -150,7 +150,7 @@ test("F5: keyboard drag reorders a card within its column and persists", async (
 
 test("F6: keyboard drag moves a card across columns and persists", async ({ page }) => {
   const title = `Kb cross ${Date.now()}`;
-  await createIssueWithKeyboard(page, title);
+  await createTicketWithKeyboard(page, title);
   await page.goto("/w/demo/p/DEMO/board");
   await page.waitForLoadState("networkidle");
 
@@ -167,11 +167,11 @@ test("F6: keyboard drag moves a card across columns and persists", async ({ page
   await expect(page.getByText("1 change saved")).toBeVisible({ timeout: 10_000 });
   await page.reload();
   await page.waitForLoadState("networkidle");
-  await expect(column(page, "In progress").locator('[data-slot="issue-card"]').filter({ hasText: title })).toBeVisible();
+  await expect(column(page, "In progress").locator('[data-slot="ticket-card"]').filter({ hasText: title })).toBeVisible();
 });
 
 test("F7: keyboard drag reorders a backlog row and persists", async ({ page }) => {
-  const key = await createIssueWithKeyboard(page, `Kb backlog ${Date.now()}`);
+  const key = await createTicketWithKeyboard(page, `Kb backlog ${Date.now()}`);
   await page.goto("/w/demo/p/DEMO/backlog");
   await page.waitForLoadState("networkidle");
 
@@ -198,7 +198,7 @@ test("F7: keyboard drag reorders a backlog row and persists", async ({ page }) =
 
 test("F8: an unsubmitted move is not saved, survives filtering and can be discarded", async ({ page }) => {
   const title = `Pending ${Date.now()}`;
-  await createIssueWithKeyboard(page, title);
+  await createTicketWithKeyboard(page, title);
   await page.goto("/w/demo/p/DEMO/board");
   await page.waitForLoadState("networkidle");
   const card = (name: string) => column(page, name).locator('[data-slot="sortable-board-card"]').filter({ hasText: title });
@@ -216,7 +216,7 @@ test("F8: an unsubmitted move is not saved, survives filtering and can be discar
   await expect(card("In progress")).toContainText("was To do");
   expect(writes).toBe(0);
 
-  await page.getByRole("textbox", { name: "Filter issues" }).fill(title);
+  await page.getByRole("textbox", { name: "Filter tickets" }).fill(title);
   await expect(page).toHaveURL(/q=/);
   await expect(card("In progress")).toHaveAttribute("data-pending", "true");
 
@@ -233,7 +233,7 @@ test("F8: an unsubmitted move is not saved, survives filtering and can be discar
 
 test("F9: a card changed by someone else is flagged, not overwritten", async ({ page }) => {
   const title = `Conflict ${Date.now()}`;
-  await createIssueWithKeyboard(page, title);
+  await createTicketWithKeyboard(page, title);
   await page.goto("/w/demo/p/DEMO/board");
   await page.waitForLoadState("networkidle");
   const card = (name: string) => column(page, name).locator('[data-slot="sortable-board-card"]').filter({ hasText: title });
@@ -247,7 +247,7 @@ test("F9: a card changed by someone else is flagged, not overwritten", async ({ 
   const client = new Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
   try {
-    await client.query("UPDATE issues SET priority = 'high' WHERE title = $1", [title]);
+    await client.query("UPDATE tickets SET priority = 'high' WHERE title = $1", [title]);
   } finally {
     await client.end();
   }
@@ -259,7 +259,7 @@ test("F9: a card changed by someone else is flagged, not overwritten", async ({ 
 
 test("F10: shortcuts and reload warn about unsubmitted moves, and Leave goes on", async ({ page }) => {
   const title = `Leave ${Date.now()}`;
-  await createIssueWithKeyboard(page, title);
+  await createTicketWithKeyboard(page, title);
   await page.goto("/w/demo/p/DEMO/board");
   await page.waitForLoadState("networkidle");
   await column(page, "To do")
@@ -283,12 +283,12 @@ test("F10: shortcuts and reload warn about unsubmitted moves, and Leave goes on"
   await page.keyboard.press("i");
   await expect(page.getByRole("alertdialog")).toContainText("Leave without submitting?");
   await page.getByRole("button", { name: "Leave", exact: true }).click();
-  await expect(page).toHaveURL(/\/issues/);
+  await expect(page).toHaveURL(/\/tickets/);
 });
 
 test("F11: the dragged card keeps its width and stays under the cursor on a wide screen", async ({ page }) => {
   const title = `Wide ${Date.now()}`;
-  await createIssueWithKeyboard(page, title);
+  await createTicketWithKeyboard(page, title);
   await page.setViewportSize({ width: 1920, height: 900 });
   await page.goto("/w/demo/p/DEMO/board");
   await page.waitForLoadState("networkidle");
@@ -303,7 +303,7 @@ test("F11: the dragged card keeps its width and stays under the cursor on a wide
   await page.mouse.down();
   await page.mouse.move(x + 100, y + 100, { steps: 10 });
   // The overlay copy is the last card with this title in the document.
-  const dragged = page.locator('[data-slot="issue-card"]').filter({ hasText: title }).last();
+  const dragged = page.locator('[data-slot="ticket-card"]').filter({ hasText: title }).last();
   await expect.poll(async () => Math.round((await dragged.boundingBox())?.x ?? 0)).toBe(Math.round(source.x + 100));
   expect(Math.round((await dragged.boundingBox())?.width ?? 0)).toBe(Math.round(source.width));
   await page.keyboard.press("Escape");

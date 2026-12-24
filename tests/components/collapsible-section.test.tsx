@@ -93,9 +93,9 @@ describe("CollapsibleSection", () => {
 
   it("hands the open state to a function body, which stays mounted while folded", () => {
     render(
-      <CollapsibleSection title="Related issues">{(open) => <input aria-label="search" data-open={String(open)} />}</CollapsibleSection>,
+      <CollapsibleSection title="Related tickets">{(open) => <input aria-label="search" data-open={String(open)} />}</CollapsibleSection>,
     );
-    const header = screen.getByRole("button", { name: /Related issues/ });
+    const header = screen.getByRole("button", { name: /Related tickets/ });
     // Mounted while folded, but told it is not open yet.
     expect(screen.getByLabelText("search").getAttribute("data-open")).toBe("false");
     fireEvent.click(header);
@@ -106,7 +106,7 @@ describe("CollapsibleSection", () => {
 
   it("starts a function body open when the section has values", () => {
     render(
-      <CollapsibleSection title="Related issues" hasValues>
+      <CollapsibleSection title="Related tickets" hasValues>
         {(open) => <p>{open ? "open" : "folded"}</p>}
       </CollapsibleSection>,
     );
@@ -161,11 +161,11 @@ describe("CollapsibleSection", () => {
 
   it("shows the count, the folded summary and the meta slot", () => {
     render(
-      <CollapsibleSection title="Linked issues" count={2} summary="blocks ENG-1" meta="1 blocking">
+      <CollapsibleSection title="Linked tickets" count={2} summary="blocks ENG-1" meta="1 blocking">
         <p>list</p>
       </CollapsibleSection>,
     );
-    const header = screen.getByRole("button", { name: /Linked issues/ });
+    const header = screen.getByRole("button", { name: /Linked tickets/ });
     expect(header.textContent).toContain("2");
     expect(header.textContent).toContain("blocks ENG-1");
     expect(header.textContent).toContain("1 blocking");

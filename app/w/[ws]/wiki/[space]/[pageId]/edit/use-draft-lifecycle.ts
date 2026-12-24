@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { discardDraftAction, publishAction, saveDraftAction } from "@/app/actions/wiki-pages";
 import type { DraftSaveState } from "@/components/wiki/draft-saved-indicator";
 import { plainEditorJson } from "@/lib/editor/plain-json";
-import type { EditorJson } from "@/lib/issues/description";
+import type { EditorJson } from "@/lib/tickets/description";
 
 type UsePageDraftOptions = {
   workspaceSlug: string;

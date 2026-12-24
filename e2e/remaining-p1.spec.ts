@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
-import { addMember, clearRateLimits, createSingleOwnerWorkspace, insertInvite, setUserDeactivated, sprintNameForIssue } from "./fixtures";
-import { clearActiveSprints, createIssueWithKeyboard, signIn, signInAs } from "./helpers";
+import { addMember, clearRateLimits, createSingleOwnerWorkspace, insertInvite, setUserDeactivated, sprintNameForTicket } from "./fixtures";
+import { clearActiveSprints, createTicketWithKeyboard, signIn, signInAs } from "./helpers";
 import { loginCodeFrom, waitForMessage } from "./mailpit";
 
 test("A9: a signed-out visit redirects to sign-in and returns to the target", async ({ context, page, baseURL }) => {
@@ -92,14 +92,14 @@ test("F5/F6: completing a sprint can move work to a new sprint, and the report r
     await row.getByRole("button", { name: "Start", exact: true }).click();
     await expect(page.getByText(`${name} started`)).toBeVisible();
 
-    await page.getByRole("button", { name: "Create Issue", exact: true }).click();
-    const issueDialog = page.getByRole("dialog", { name: /New issue in/ });
+    await page.getByRole("button", { name: "Create Ticket", exact: true }).click();
+    const ticketDialog = page.getByRole("dialog", { name: /New ticket in/ });
     const summary = `Unfinished ${stamp}`;
-    await issueDialog.getByLabel("Summary").fill(summary);
-    await issueDialog.getByRole("button", { name: /Sprint: none/i }).click();
+    await ticketDialog.getByLabel("Summary").fill(summary);
+    await ticketDialog.getByRole("button", { name: /Sprint: none/i }).click();
     await page.getByRole("menuitemradio", { name }).click();
-    await issueDialog.getByRole("button", { name: "Create issue" }).click();
-    await expect(issueDialog).toBeHidden();
+    await ticketDialog.getByRole("button", { name: "Create ticket" }).click();
+    await expect(ticketDialog).toBeHidden();
     const key = /DEMO-\d+/.exec((await page.getByText(/DEMO-\d+ created/).textContent()) ?? "")?.[0] ?? "";
     expect(key).toMatch(/^DEMO-\d+$/);
 
@@ -107,7 +107,7 @@ test("F5/F6: completing a sprint can move work to a new sprint, and the report r
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Complete sprint" }).click();
     const completeDialog = page.getByRole("dialog");
-    await completeDialog.getByLabel("Move incomplete issues to").click();
+    await completeDialog.getByLabel("Move incomplete tickets to").click();
     await page.getByRole("option", { name: "New sprint" }).click();
     const nextName = `Rollover ${stamp}`;
     await completeDialog.getByLabel("New sprint name").fill(nextName);
@@ -117,11 +117,11 @@ test("F5/F6: completing a sprint can move work to a new sprint, and the report r
     await page.goto("/w/demo/p/DEMO/sprints");
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("row").filter({ hasText: nextName })).toContainText("To do");
-    await expect.poll(() => sprintNameForIssue(key)).toBe(nextName);
+    await expect.poll(() => sprintNameForTicket(key)).toBe(nextName);
 
     await page.getByRole("row").filter({ hasText: name }).getByRole("link", { name: "Report" }).click();
     await page.waitForLoadState("networkidle");
-    for (const text of ["Committed points", "Completed issues", "Not completed", "Burndown", "Scope changes"]) {
+    for (const text of ["Committed points", "Completed tickets", "Not completed", "Burndown", "Scope changes"]) {
       await expect(page.getByText(text).first()).toBeVisible();
     }
   } finally {
@@ -151,10 +151,10 @@ test("J2: system pages render and offer a way back", async ({ page }) => {
 test.describe("J4: phone viewport", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("sign in, create an issue, open the board and search", async ({ context, page, baseURL }) => {
+  test("sign in, create an ticket, open the board and search", async ({ context, page, baseURL }) => {
     await signIn(context, baseURL ?? "http://localhost:4000");
     const summary = `Phone ${Date.now()}`;
-    const key = await createIssueWithKeyboard(page, summary);
+    const key = await createTicketWithKeyboard(page, summary);
 
     await page.goto("/w/demo/p/DEMO/board");
     await page.waitForLoadState("networkidle");

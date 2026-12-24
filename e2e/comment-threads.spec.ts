@@ -21,12 +21,12 @@ async function withDb<T>(work: (client: Client) => Promise<T>): Promise<T> {
 type Seeded = { summaryId: string; finishedId: string };
 
 /** Two root comments by the signed-in owner; their replies are removed with them. */
-async function seedIssueThreads(marker: string): Promise<Seeded> {
+async function seedTicketThreads(marker: string): Promise<Seeded> {
   return withDb(async (client) => {
     const insert = async (body: string) => {
       const result = await client.query<{ id: string }>(
-        `INSERT INTO comments (issue_id, author_id, body_text, body_json)
-         SELECT i.id, u.id, $1, '{}'::jsonb FROM issues i JOIN projects p ON p.id = i.project_id, users u
+        `INSERT INTO comments (ticket_id, author_id, body_text, body_json)
+         SELECT i.id, u.id, $1, '{}'::jsonb FROM tickets i JOIN projects p ON p.id = i.project_id, users u
          WHERE p.key = 'DEMO' AND i.number = 3 AND u.email = 'owner@example.test' RETURNING id`,
         [body],
       );
@@ -101,11 +101,11 @@ async function pinCloseReply(page: Page, ids: Seeded, marker: string): Promise<v
   await expect(thread).not.toContainText("Closed by");
 }
 
-test("issue comments: pin, close, reply to reopen", async ({ page }) => {
+test("ticket comments: pin, close, reply to reopen", async ({ page }) => {
   const marker = `threads-${Date.now()}`;
-  const ids = await seedIssueThreads(marker);
+  const ids = await seedTicketThreads(marker);
   try {
-    await gotoReady(page, "/w/demo/issues/DEMO-3");
+    await gotoReady(page, "/w/demo/tickets/DEMO-3");
     await pinCloseReply(page, ids, marker);
   } finally {
     await cleanup("comments", ids);

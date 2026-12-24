@@ -1,23 +1,23 @@
 import { readFileSync } from "node:fs";
 import { type Browser, expect, test } from "playwright/test";
 import { addMember, addProjectMember, countUserNotifications, deleteProjectMember, setEmailDigest, setUserTimezone } from "./fixtures";
-import { createIssueWithKeyboard, gotoReady, signIn, signInAs } from "./helpers";
+import { createTicketWithKeyboard, gotoReady, signIn, signInAs } from "./helpers";
 import { waitForMessage } from "./mailpit";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
 });
 
-test("H1: full-text search finds issues and an exact key redirects", async ({ page }) => {
+test("H1: full-text search finds tickets and an exact key redirects", async ({ page }) => {
   const summary = `Searchable ${Date.now()}`;
-  const key = await createIssueWithKeyboard(page, summary);
+  const key = await createTicketWithKeyboard(page, summary);
 
   await page.goto(`/w/demo/search?q=${encodeURIComponent(summary)}`);
   await expect(page.getByLabel("Search query")).toHaveValue(summary);
   await expect(page.getByText(summary).first()).toBeVisible();
 
   await page.goto(`/w/demo/search?q=${key}`);
-  await expect(page).toHaveURL(new RegExp(`/w/demo/issues/${key}$`));
+  await expect(page).toHaveURL(new RegExp(`/w/demo/tickets/${key}$`));
 });
 
 test("H3: the bell and inbox show unread notifications and mark them read", async ({ browser, baseURL }) => {
@@ -28,8 +28,8 @@ test("H3: the bell and inbox show unread notifications and mark them read", asyn
   try {
     await signIn(author, url);
     const page = await author.newPage();
-    key = await createIssueWithKeyboard(page, `Mention bell ${Date.now()}`);
-    await page.goto(`/w/demo/issues/${key}`);
+    key = await createTicketWithKeyboard(page, `Mention bell ${Date.now()}`);
+    await page.goto(`/w/demo/tickets/${key}`);
     await page.getByLabel("Write a comment").fill("@member@example.test please review");
     await page.keyboard.press("Control+Enter");
     await expect(page.getByText("@member@example.test please review")).toBeVisible();
@@ -60,7 +60,7 @@ test("H3: the bell and inbox show unread notifications and mark them read", asyn
 async function freshRecipient(browser: Browser, baseURL: string, prefix: string) {
   const email = `${prefix}-${Date.now()}@example.test`;
   await addMember(email, `${prefix} recipient`, "demo", "member");
-  // DEMO is restricted (owner-only rows): unlisted members get no issue
+  // DEMO is restricted (owner-only rows): unlisted members get no ticket
   // notifications at all, so list the fresh recipient on the project.
   await addProjectMember(email);
   await setEmailDigest(email, "off");
@@ -74,8 +74,8 @@ async function mentionFromOwner(browser: Browser, baseURL: string, email: string
   try {
     await signIn(author, baseURL);
     const page = await author.newPage();
-    const key = await createIssueWithKeyboard(page, `Mention target ${marker}`);
-    await gotoReady(page, `/w/demo/issues/${key}`);
+    const key = await createTicketWithKeyboard(page, `Mention target ${marker}`);
+    await gotoReady(page, `/w/demo/tickets/${key}`);
     await page.getByLabel("Write a comment").fill(`@${email} ${marker}`);
     await page.keyboard.press("Control+Enter");
     await expect(page.getByText(`@${email} ${marker}`)).toBeVisible();
@@ -150,8 +150,8 @@ test("inbox: the bell updates live via SSE without a reload", async ({ browser, 
 
     await signIn(author, url);
     const authorPage = await author.newPage();
-    const key = await createIssueWithKeyboard(authorPage, `SSE mention target ${stamp}`);
-    await gotoReady(authorPage, `/w/demo/issues/${key}`);
+    const key = await createTicketWithKeyboard(authorPage, `SSE mention target ${stamp}`);
+    await gotoReady(authorPage, `/w/demo/tickets/${key}`);
     await authorPage.getByLabel("Write a comment").fill(`@${recipient.email} live bell check ${stamp}`);
     await authorPage.keyboard.press("Control+Enter");
     await expect(authorPage.getByText(`live bell check ${stamp}`)).toBeVisible();
@@ -172,15 +172,15 @@ test("H5: a mention notification email is delivered by the worker", async ({ con
   await signIn(context, url);
   const page = await context.newPage();
   const summary = `Email mention ${Date.now()}`;
-  const key = await createIssueWithKeyboard(page, summary);
+  const key = await createTicketWithKeyboard(page, summary);
   const since = Date.now() - 1000;
 
-  await page.goto(`/w/demo/issues/${key}`);
+  await page.goto(`/w/demo/tickets/${key}`);
   await page.getByLabel("Write a comment").fill("@member@example.test email check");
   await page.keyboard.press("Control+Enter");
   await expect(page.getByText("@member@example.test email check")).toBeVisible();
 
-  // Match on this issue's unique title: another test's mention email for the
+  // Match on this ticket's unique title: another test's mention email for the
   // same recipient can still be in flight and arrive after `since`.
   const message = await waitForMessage("member@example.test", summary, since);
   expect(message.text).toContain(key);
@@ -212,9 +212,9 @@ test("digest: a daily-digest user gets one batched unread-update email from the 
   await setUserTimezone(email, "UTC");
   try {
     const summary = `Digest mention ${stamp}`;
-    const key = await createIssueWithKeyboard(page, summary);
+    const key = await createTicketWithKeyboard(page, summary);
     const since = Date.now() - 1000;
-    await gotoReady(page, `/w/demo/issues/${key}`);
+    await gotoReady(page, `/w/demo/tickets/${key}`);
     await page.getByLabel("Write a comment").fill(`@${email} digest check ${stamp}`);
     await page.keyboard.press("Control+Enter");
     await expect(page.getByText(`digest check ${stamp}`)).toBeVisible();

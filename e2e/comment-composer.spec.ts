@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "playwright/test";
-import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
+import { createTicketWithKeyboard, gotoReady, signIn } from "./helpers";
 
 /**
  * The comment composer rests as one quiet line, shows its action row while it is in use, opens the
@@ -11,9 +11,9 @@ test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
 });
 
-async function openIssue(page: Page) {
-  const key = await createIssueWithKeyboard(page, `Composer ${Date.now()}`);
-  await gotoReady(page, `/w/demo/issues/${key}`);
+async function openTicket(page: Page) {
+  const key = await createTicketWithKeyboard(page, `Composer ${Date.now()}`);
+  await gotoReady(page, `/w/demo/tickets/${key}`);
   const composer = page.locator('[data-slot="comment-composer"]').first();
   const field = composer.getByRole("textbox", { name: "Write a comment" });
   await expect(field).toBeVisible();
@@ -26,7 +26,7 @@ for (const size of [
 ]) {
   test(`an untouched composer is one line; focusing it shows Cancel and Comment (${size.name})`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
-    const { composer, field, actions } = await openIssue(page);
+    const { composer, field, actions } = await openTicket(page);
 
     await expect(actions).toHaveCount(0);
     const resting = await composer.boundingBox();
@@ -44,7 +44,7 @@ for (const size of [
 
   test(`the formatting row opens above the text on one line (${size.name})`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
-    const { composer, field, actions } = await openIssue(page);
+    const { composer, field, actions } = await openTicket(page);
 
     await field.click();
     await actions.getByRole("button", { name: "Formatting" }).click();
@@ -63,7 +63,7 @@ for (const size of [
 }
 
 test("a typed draft survives blur and keeps the action row", async ({ page }) => {
-  const { field, actions } = await openIssue(page);
+  const { field, actions } = await openTicket(page);
   await field.click();
   await page.keyboard.type("draft that stays");
   await field.blur();
@@ -73,7 +73,7 @@ test("a typed draft survives blur and keeps the action row", async ({ page }) =>
 });
 
 test("M focuses the comment box, even from the Activity tab, and is ignored while typing", async ({ page }) => {
-  const { field } = await openIssue(page);
+  const { field } = await openTicket(page);
 
   await page.getByRole("tab", { name: "Activity" }).click();
   await expect(field).toHaveCount(0);
@@ -86,7 +86,7 @@ test("M focuses the comment box, even from the Activity tab, and is ignored whil
 });
 
 test("Escape leaves an empty composer", async ({ page }) => {
-  const { field, actions } = await openIssue(page);
+  const { field, actions } = await openTicket(page);
   await field.click();
   await expect(actions).toBeVisible();
   await page.keyboard.press("Escape");

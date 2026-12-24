@@ -1,7 +1,7 @@
 ---
 
 name: db-schema-drizzle
-description: Database rules and Drizzle ORM patterns for the lightweight Jira + wiki project (PostgreSQL 16, citext, fractional ranking, soft delete, triggers). Use this skill whenever you add or change a table, column, index, enum, migration, seed, query, transaction, issue number allocation, ordering or rank logic, or search column, and whenever you write code that reads or writes the database.
+description: Database rules and Drizzle ORM patterns for the lightweight Jira + wiki project (PostgreSQL 16, citext, fractional ranking, soft delete, triggers). Use this skill whenever you add or change a table, column, index, enum, migration, seed, query, transaction, ticket number allocation, ordering or rank logic, or search column, and whenever you write code that reads or writes the database.
 ---
 
 # Database and Drizzle
@@ -11,7 +11,7 @@ The live schema is described in `docs/architecture.md` (Data model) and defined 
 ## Layout
 
 ```
-db/schema/        one file per domain: identity.ts, workspaces.ts, projects.ts, issues.ts, sprints.ts,
+db/schema/        one file per domain: identity.ts, workspaces.ts, projects.ts, tickets.ts, sprints.ts,
                   comments.ts, attachments.ts, wiki.ts, notifications.ts, enums.ts,
                   admin.ts, announcements.ts
 db/migrations/    generated SQL plus hand-written custom SQL
@@ -27,7 +27,7 @@ db/seed.ts        demo data (never real people)
 - Enums: `pgEnum` in `enums.ts`, matching the values created in `db/migrations/`.
 - Rich text: `jsonb` plus a plain-text twin column (`description_text`, `body_text`, `content_text`) written in the same transaction.
 - Ordering: `rank text COLLATE "C"` (fractional indexing). Use one helper `rankBetween(a, b)` from `lib/rank.ts` (built on the `fractional-indexing` package). Never renumber a whole list on a normal move.
-- Soft delete: issues, comments, pages, page comments, attachments use `deleted_at`. Read paths filter with `isNull(table.deletedAt)`; never hard-delete these rows in app code.
+- Soft delete: tickets, comments, pages, page comments, attachments use `deleted_at`. Read paths filter with `isNull(table.deletedAt)`; never hard-delete these rows in app code.
 - Foreign keys: author and actor references are `ON DELETE RESTRICT`; workspace and project children cascade. Users are deactivated, never deleted.
 
 ## Migrations
@@ -41,7 +41,7 @@ db/seed.ts        demo data (never real people)
 
 ## Rules that live in the database
 
-Partial unique index for one active sprint per project; CHECK constraints for epic and subtask parents; trigger `issues_validate_parent`; trigger setting `resolved_at`; reply-depth triggers on `comments` and `page_comments`; page parent same-space trigger; canonical ordering CHECK for `relates` links; attachment single-parent CHECK. When you implement one, also write a test that tries to break it with raw SQL.
+Partial unique index for one active sprint per project; CHECK constraints for epic and subtask parents; trigger `tickets_validate_parent`; trigger setting `resolved_at`; reply-depth triggers on `comments` and `page_comments`; page parent same-space trigger; canonical ordering CHECK for `relates` links; attachment single-parent CHECK. When you implement one, also write a test that tries to break it with raw SQL.
 
 ## Query rules
 
@@ -50,22 +50,22 @@ Partial unique index for one active sprint per project; CHECK constraints for ep
 - Avoid N+1 queries: use joins or Drizzle relational queries with `with`. List endpoints are always paginated (cursor on `created_at, id` or on `rank`).
 - Select only needed columns for lists (no `description_json` in list queries).
 
-## Issue number allocation
+## Ticket number allocation
 
 Allocate numbers inside the create transaction so concurrent creates never collide:
 
 ```ts
 const [row] = await tx
   .update(projects)
-  .set({ nextIssueNumber: sql`${projects.nextIssueNumber} + 1` })
+  .set({ nextTicketNumber: sql`${projects.nextTicketNumber} + 1` })
   .where(eq(projects.id, projectId))
-  .returning({ number: sql<number>`${projects.nextIssueNumber} - 1` });
+  .returning({ number: sql<number>`${projects.nextTicketNumber} - 1` });
 ```
-The returned value is the number to use. Add a test that creates issues concurrently and checks for unique, gap-free numbers.
+The returned value is the number to use. Add a test that creates tickets concurrently and checks for unique, gap-free numbers.
 
 ## Search columns
 
-`search_vector` columns are generated in SQL (`simple` configuration; see `docs/architecture.md`). Do not maintain them in application code. Issue keys such as `ENG-42` are resolved by direct lookup (project key and number), not by full-text search.
+`search_vector` columns are generated in SQL (`simple` configuration; see `docs/architecture.md`). Do not maintain them in application code. Ticket keys such as `ENG-42` are resolved by direct lookup (project key and number), not by full-text search.
 
 ## Adding a table: checklist
 

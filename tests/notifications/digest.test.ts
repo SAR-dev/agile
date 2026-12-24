@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/jobs/digest/route";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
-import { issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
+import { ticketWatchers } from "@/db/schema/tickets";
 import { digestEmail, groupDigestItems } from "@/emails/digest";
 import { env } from "@/lib/env";
 import { notifyUser } from "@/lib/notifications/bus";
 import { isDigestHour, sendDailyDigests } from "@/lib/notifications/digest";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 type SentJob = { name: string; data: Record<string, unknown> };
@@ -39,9 +39,9 @@ async function setup(digest: "off" | "daily" = "daily", locale: "en" | "ja" | nu
   const actor = await createUser({ name: "Digest Actor" });
   const workspace = await createWorkspace({ ownerId: recipient.id });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-  const issue = await createIssue({ projectId: project.id, reporterId: recipient.id, title: "Digest issue", number: 1 });
+  const ticket = await createTicket({ projectId: project.id, reporterId: recipient.id, title: "Digest ticket", number: 1 });
   await db.insert(userSettings).values({ userId: recipient.id, emailDigest: digest, locale });
-  return { recipient, actor, workspace, project, issue };
+  return { recipient, actor, workspace, project, ticket };
 }
 
 type Setup = Awaited<ReturnType<typeof setup>>;
@@ -54,7 +54,7 @@ async function addNotification(s: Setup, overrides: Partial<typeof notifications
       workspaceId: s.workspace.id,
       actorId: s.actor.id,
       type: "mentioned",
-      issueId: s.issue.id,
+      ticketId: s.ticket.id,
       emailPending: true,
       createdAt: new Date("2026-12-07T10:00:00Z"),
       ...overrides,
@@ -145,13 +145,13 @@ describe("sendDailyDigests", () => {
     expect(String(state.jobs[0]?.data.html)).toContain("さんが");
   });
 
-  it("rolls up heavy watchers even when they never opted in, grouped by issue (F8)", async () => {
+  it("rolls up heavy watchers even when they never opted in, grouped by ticket (F8)", async () => {
     const s = await setup("off");
-    // Watching the digest issue plus nine more crosses the heavy threshold.
-    await db.insert(issueWatchers).values({ issueId: s.issue.id, userId: s.recipient.id });
+    // Watching the digest ticket plus nine more crosses the heavy threshold.
+    await db.insert(ticketWatchers).values({ ticketId: s.ticket.id, userId: s.recipient.id });
     for (let index = 0; index < 9; index += 1) {
-      const watched = await createIssue({ projectId: s.project.id, reporterId: s.actor.id, title: `Watched ${index}` });
-      await db.insert(issueWatchers).values({ issueId: watched.id, userId: s.recipient.id });
+      const watched = await createTicket({ projectId: s.project.id, reporterId: s.actor.id, title: `Watched ${index}` });
+      await db.insert(ticketWatchers).values({ ticketId: watched.id, userId: s.recipient.id });
     }
     await addNotification(s, { type: "commented" });
     await addNotification(s, { type: "commented" });
@@ -167,20 +167,32 @@ describe("sendDailyDigests", () => {
 
   it("batches watcher comments for heavy watchers instead of emailing immediately", async () => {
     const s = await setup("off");
-    await db.insert(issueWatchers).values({ issueId: s.issue.id, userId: s.recipient.id });
+    await db.insert(ticketWatchers).values({ ticketId: s.ticket.id, userId: s.recipient.id });
     for (let index = 0; index < 9; index += 1) {
-      const watched = await createIssue({ projectId: s.project.id, reporterId: s.actor.id, title: `Watched ${index}` });
-      await db.insert(issueWatchers).values({ issueId: watched.id, userId: s.recipient.id });
+      const watched = await createTicket({ projectId: s.project.id, reporterId: s.actor.id, title: `Watched ${index}` });
+      await db.insert(ticketWatchers).values({ ticketId: watched.id, userId: s.recipient.id });
     }
 
-    await notifyUser({ userId: s.recipient.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "commented", issueId: s.issue.id });
+    await notifyUser({
+      userId: s.recipient.id,
+      workspaceId: s.workspace.id,
+      actorId: s.actor.id,
+      type: "commented",
+      ticketId: s.ticket.id,
+    });
     expect(state.jobs).toHaveLength(0);
     const [row] = await db.select().from(notifications).where(eq(notifications.userId, s.recipient.id));
     expect(row).toMatchObject({ type: "commented", emailPending: true, emailedAt: null });
 
     // A non-heavy watcher still gets the immediate email.
-    await db.delete(issueWatchers).where(eq(issueWatchers.userId, s.recipient.id));
-    await notifyUser({ userId: s.recipient.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "commented", issueId: s.issue.id });
+    await db.delete(ticketWatchers).where(eq(ticketWatchers.userId, s.recipient.id));
+    await notifyUser({
+      userId: s.recipient.id,
+      workspaceId: s.workspace.id,
+      actorId: s.actor.id,
+      type: "commented",
+      ticketId: s.ticket.id,
+    });
     expect(state.jobs).toHaveLength(1);
   });
 
@@ -210,7 +222,7 @@ describe("sendDailyDigests", () => {
 });
 
 describe("groupDigestItems", () => {
-  it("groups by issue key in first-seen order", () => {
+  it("groups by ticket key in first-seen order", () => {
     const groups = groupDigestItems([
       { actorName: "A", type: "commented", target: "ENG-1", href: "/1", groupKey: "ENG-1" },
       { actorName: "B", type: "commented", target: "ENG-2", href: "/2", groupKey: "ENG-2" },
@@ -225,8 +237,8 @@ describe("groupDigestItems", () => {
   it("renders group headers in text and nested lists in html", () => {
     const email = digestEmail({
       items: [
-        { actorName: "A", type: "commented", target: "ENG-1", href: "/w/x/issues/ENG-1", groupKey: "ENG-1" },
-        { actorName: "B", type: "replied", target: "ENG-1", href: "/w/x/issues/ENG-1", groupKey: "ENG-1" },
+        { actorName: "A", type: "commented", target: "ENG-1", href: "/w/x/tickets/ENG-1", groupKey: "ENG-1" },
+        { actorName: "B", type: "replied", target: "ENG-1", href: "/w/x/tickets/ENG-1", groupKey: "ENG-1" },
       ],
       total: 2,
       inboxHref: "/w/x/notifications",

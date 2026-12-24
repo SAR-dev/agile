@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CommentBody } from "@/components/issues/comment-body";
+import { CommentBody } from "@/components/tickets/comment-body";
 
 afterEach(() => cleanup());
 
@@ -31,7 +31,7 @@ const richDoc = {
 };
 
 describe("CommentBody", () => {
-  it("renders an issue chip with its key and title", () => {
+  it("renders an ticket chip with its key and title", () => {
     const chipDoc = {
       type: "doc",
       content: [
@@ -39,13 +39,13 @@ describe("CommentBody", () => {
           type: "paragraph",
           content: [
             { type: "text", text: "blocked by " },
-            { type: "issue", attrs: { projectKey: "AGL", number: 12, title: "Fix the toolbar", status: "done" } },
+            { type: "ticket", attrs: { projectKey: "AGL", number: 12, title: "Fix the toolbar", status: "done" } },
           ],
         },
       ],
     };
     const { container } = render(<CommentBody doc={chipDoc} text="blocked by AGL-12" />);
-    const chip = container.querySelector("[data-issue]");
+    const chip = container.querySelector("[data-ticket]");
     expect(chip?.getAttribute("data-project-key")).toBe("AGL");
     expect(chip?.getAttribute("data-number")).toBe("12");
     expect(chip?.getAttribute("data-status")).toBe("done");
@@ -54,9 +54,12 @@ describe("CommentBody", () => {
   });
 
   it("renders nothing for a chip with an invalid key", () => {
-    const badDoc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "issue", attrs: { projectKey: "<b>", number: 1 } }] }] };
+    const badDoc = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "ticket", attrs: { projectKey: "<b>", number: 1 } }] }],
+    };
     const { container } = render(<CommentBody doc={badDoc} text="" />);
-    expect(container.querySelector("[data-issue]")).toBeNull();
+    expect(container.querySelector("[data-ticket]")).toBeNull();
   });
 
   it("renders marks, lists and links from the document", () => {

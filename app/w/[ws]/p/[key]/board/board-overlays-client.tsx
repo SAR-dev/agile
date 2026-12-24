@@ -1,8 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
-import { IssueSheet } from "@/components/issues/issue-sheet";
+import { CreateTicketDialog } from "@/components/tickets/create-ticket-dialog";
+import { TicketSheet } from "@/components/tickets/ticket-sheet";
 
 type Props = {
   workspaceId: string;
@@ -10,15 +10,15 @@ type Props = {
   createStatus: string | null;
   onCloseCreate: () => void;
   selectedKey: string | null;
-  onCloseIssue: () => void;
+  onCloseTicket: () => void;
 };
 
-/** Create dialog and issue sheet share the board's selected-issue URL state. */
-export function BoardOverlays({ workspaceId, projectKey, createStatus, onCloseCreate, selectedKey, onCloseIssue }: Props) {
+/** Create dialog and ticket sheet share the board's selected-ticket URL state. */
+export function BoardOverlays({ workspaceId, projectKey, createStatus, onCloseCreate, selectedKey, onCloseTicket }: Props) {
   const t = useTranslations("shell");
   return (
     <>
-      <CreateIssueDialog
+      <CreateTicketDialog
         workspaceId={workspaceId}
         projectKey={projectKey}
         defaultStatus={createStatus ?? undefined}
@@ -26,14 +26,14 @@ export function BoardOverlays({ workspaceId, projectKey, createStatus, onCloseCr
         onOpenChange={(open) => {
           if (!open) onCloseCreate();
         }}
-        trigger={<button type="button" className="sr-only" aria-label={t("createIssue")} />}
+        trigger={<button type="button" className="sr-only" aria-label={t("createTicket")} />}
       />
-      <IssueSheet
+      <TicketSheet
         workspaceId={workspaceId}
-        issueKey={selectedKey}
+        ticketKey={selectedKey}
         open={selectedKey !== null}
         onOpenChange={(open) => {
-          if (!open) onCloseIssue();
+          if (!open) onCloseTicket();
         }}
       />
     </>

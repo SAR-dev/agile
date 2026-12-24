@@ -6,13 +6,13 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { CommentComposerActions } from "@/components/comments/comment-composer-actions";
 import { CommentComposerFrame, useFocusWithin } from "@/components/comments/comment-composer-frame";
-import { CommentEditor, type MentionRange } from "@/components/issues/comment-editor";
-import { InlineError } from "@/components/issues/comment-primitives";
-import { type MentionMember, MentionPopover } from "@/components/issues/mention-popover";
+import { CommentEditor, type MentionRange } from "@/components/tickets/comment-editor";
+import { InlineError } from "@/components/tickets/comment-primitives";
+import { type MentionMember, MentionPopover } from "@/components/tickets/mention-popover";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
-import { useIssueChipSearch } from "@/components/wiki/editor/use-issue-chip-search";
+import { useTicketChipSearch } from "@/components/wiki/editor/use-ticket-chip-search";
 import { namedCopy, screenshotFileName, uploadFile } from "@/lib/attachments/upload-client";
 import { hasCommentContent, plainTextFromCommentJson } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";
@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 const EMPTY_DOC: EditorJson = { type: "doc", content: [{ type: "paragraph" }] };
 
 /**
- * Wiki comment editor: the same rich `comment` editor and @mention picker as issue comments,
+ * Wiki comment editor: the same rich `comment` editor and @mention picker as ticket comments,
  * used for new comments, replies and in-place edits. The caller does the saving.
  */
 /** Per-comment file limit from the admin upload settings (0 = unlimited). */
@@ -61,7 +61,7 @@ export function WikiCommentComposer({
   onCancel?: () => void;
   className?: string;
 }) {
-  const t = useTranslations("issues");
+  const t = useTranslations("tickets");
   const tw = useTranslations("wikiPage");
   const [doc, setDoc] = React.useState<EditorJson>(initialDoc ?? EMPTY_DOC);
   const [resetNonce, setResetNonce] = React.useState(0);
@@ -78,7 +78,7 @@ export function WikiCommentComposer({
   const validateFile = useValidateFile();
   const maxFiles = React.useContext(CommentMaxFiles);
   const editorRef = React.useRef<Editor | null>(null);
-  const searchIssues = useIssueChipSearch(workspaceId);
+  const searchTickets = useTicketChipSearch(workspaceId);
   const bodyLength = plainTextFromCommentJson(doc).trim().length;
   const pristine = !hasCommentContent(doc) && files.length === 0;
   // A resting composer is one quiet line. Replies and edits (they have onCancel) are opened on purpose, so they keep their buttons.
@@ -188,7 +188,7 @@ export function WikiCommentComposer({
         autoFocus={autoFocus}
         showToolbar={toolbarOpen}
         onEscape={onEscape}
-        onSearchIssues={searchIssues}
+        onSearchTickets={searchTickets}
         onUploadImage={canAttach ? uploadImage : undefined}
         onDocChange={(next) => {
           setDoc(next);

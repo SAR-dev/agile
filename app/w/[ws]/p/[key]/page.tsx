@@ -9,23 +9,23 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { Progress } from "@/components/ui/progress";
 import { StatTile } from "@/components/ui/stat-tile";
+import { PriorityIcon, TicketKey, TypeDot } from "@/components/ui/ticket-meta";
 import { formatDate } from "@/lib/format/date";
-import { countIssues, listIssues } from "@/lib/issues/read-model";
 import { listMeetings } from "@/lib/meetings/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import { getProjectLanding } from "@/lib/preferences/service";
 import { recentProjectDocs } from "@/lib/projects/docs";
-import { listReleases, releaseIssueCounts } from "@/lib/projects/releases";
+import { listReleases, releaseTicketCounts } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import { recentProjectActivity } from "@/lib/reports/dashboard";
 import { getRecentVelocityAverage } from "@/lib/reports/velocity";
 import { sprintBurndown } from "@/lib/sprints/burndown";
 import { getActiveSprint } from "@/lib/sprints/queries";
-import { formatIssueKey } from "@/lib/utils";
+import { countTickets, listTickets } from "@/lib/tickets/read-model";
+import { formatTicketKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 import { SprintCard } from "./overview/sprint-card";
 
@@ -75,15 +75,15 @@ export default async function ProjectOverviewPage({ params, searchParams }: Prop
     getLocale(),
   ]);
 
-  const [sprint, myIssues, triageCount, blockedCount, unassignedCount, releases, releaseCounts, meetings, docs, activity, velocity] =
+  const [sprint, myTickets, triageCount, blockedCount, unassignedCount, releases, releaseCounts, meetings, docs, activity, velocity] =
     await Promise.all([
       getActiveSprint(ctx, workspace.id, project.key),
-      listIssues(ctx, workspace.id, project.key, { assigneeId: ctx.userId, openOnly: true }),
-      project.triageEnabled ? countIssues(ctx, workspace.id, project.key, { inTriage: true }) : Promise.resolve(0),
-      countIssues(ctx, workspace.id, project.key, { blockedOnly: true, openOnly: true }),
-      countIssues(ctx, workspace.id, project.key, { unassigned: true, openOnly: true }),
+      listTickets(ctx, workspace.id, project.key, { assigneeId: ctx.userId, openOnly: true }),
+      project.triageEnabled ? countTickets(ctx, workspace.id, project.key, { inTriage: true }) : Promise.resolve(0),
+      countTickets(ctx, workspace.id, project.key, { blockedOnly: true, openOnly: true }),
+      countTickets(ctx, workspace.id, project.key, { unassigned: true, openOnly: true }),
       listReleases(ctx, workspace.id, project.key),
-      releaseIssueCounts(ctx, workspace.id, project.key),
+      releaseTicketCounts(ctx, workspace.id, project.key),
       listMeetings(ctx, workspace.id, { scope: "upcoming", today, limit: 3, projectKey: project.key }),
       recentProjectDocs(ctx, workspace.id, project.id, 5),
       recentProjectActivity(ctx, workspace.id, project.key, 6),
@@ -92,7 +92,7 @@ export default async function ProjectOverviewPage({ params, searchParams }: Prop
 
   // One dependent query: the burndown needs the active sprint's id.
   const burndown = sprint ? await sprintBurndown(ctx, workspace.id, project.key, sprint.id, locale) : [];
-  const myWork = [...myIssues].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]).slice(0, 6);
+  const myWork = [...myTickets].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]).slice(0, 6);
   const nextRelease =
     releases.find((release) => release.state === "active") ?? releases.find((release) => release.state === "planned") ?? null;
   const nextProgress = nextRelease ? (releaseCounts.get(nextRelease.id) ?? { total: 0, done: 0 }) : null;
@@ -144,25 +144,25 @@ export default async function ProjectOverviewPage({ params, searchParams }: Prop
             </div>
           </HomeSectionCard>
 
-          <HomeSectionCard title={t("myWork")} meta={t("myWorkMeta", { count: myIssues.length })} className="lg:col-span-2">
+          <HomeSectionCard title={t("myWork")} meta={t("myWorkMeta", { count: myTickets.length })} className="lg:col-span-2">
             {myWork.length === 0 ? (
               <p className="px-2 py-3 text-xs text-muted-foreground">{t("nothingAssigned")}</p>
             ) : (
               <div className="divide-y divide-border">
-                {myWork.map((issue) => (
+                {myWork.map((ticket) => (
                   <Link
-                    key={issue.id}
-                    href={`/w/${workspace.slug}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
+                    key={ticket.id}
+                    href={`/w/${workspace.slug}/tickets/${formatTicketKey(ticket.projectKey, ticket.number)}`}
                     className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 sm:h-8 sm:flex-nowrap sm:py-0 px-2 transition-colors hover:bg-accent/60"
                   >
-                    <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
-                    <IssueKey projectKey={issue.projectKey} number={issue.number} className="mr-auto sm:mr-0" />
+                    <TypeDot type={ticket.type} color={ticket.typeColor} label={ticket.typeName} />
+                    <TicketKey projectKey={ticket.projectKey} number={ticket.number} className="mr-auto sm:mr-0" />
                     <span className="order-last line-clamp-2 basis-full break-words pl-4 sm:pl-0 sm:order-none sm:block sm:min-w-0 sm:flex-1 sm:basis-auto sm:truncate text-sm">
-                      {issue.title}
+                      {ticket.title}
                     </span>
-                    {issue.blocked ? <Lozenge tone="danger">{t("blockedFlag")}</Lozenge> : null}
-                    <PriorityIcon priority={issue.priority} />
-                    <StatusLozenge category={issue.category} label={issue.statusName} />
+                    {ticket.blocked ? <Lozenge tone="danger">{t("blockedFlag")}</Lozenge> : null}
+                    <PriorityIcon priority={ticket.priority} />
+                    <StatusLozenge category={ticket.category} label={ticket.statusName} />
                   </Link>
                 ))}
               </div>
@@ -254,7 +254,7 @@ export default async function ProjectOverviewPage({ params, searchParams }: Prop
                       <span className="shrink-0 text-muted-foreground">{event.actorName}</span>
                     </PersonLink>
                     <span className="shrink-0 text-xs text-muted-foreground">{t(ACTIVITY_KEYS[event.type] ?? "activityUpdated")}</span>
-                    <IssueKey projectKey={event.projectKey} number={event.number} />
+                    <TicketKey projectKey={event.projectKey} number={event.number} />
                     <span className="min-w-0 flex-1 truncate">{event.title}</span>
                     <span className="shrink-0 text-xs text-muted-foreground">{formatDate(event.createdAt, locale)}</span>
                   </div>

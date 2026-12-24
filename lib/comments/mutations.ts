@@ -2,22 +2,22 @@ import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { commentReactions, comments } from "@/db/schema/comments";
-import { issueEvents, issues, issueWatchers } from "@/db/schema/issues";
 import { mentions } from "@/db/schema/notifications";
 import { projects } from "@/db/schema/projects";
+import { ticketEvents, tickets, ticketWatchers } from "@/db/schema/tickets";
 import { fireCommentAdded } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { getByKey } from "@/lib/issues/read-model";
-import { projectViewerIds } from "@/lib/issues/viewers";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { normalizeReactionEmojis } from "@/lib/projects/reaction-emojis";
+import { getByKey } from "@/lib/tickets/read-model";
+import { projectViewerIds } from "@/lib/tickets/viewers";
 import { now } from "@/lib/time";
 import { diffMentions, parseMentions } from "./mentions";
 import { type CommentNode, singleNode } from "./read-model";
 import { checkCommentJson, hasCommentContent, plainTextFromCommentJson } from "./rich-text";
 import type { CreateCommentInput, UpdateCommentInput } from "./schemas";
-import { assertAuthor, commentInIssue, issueByKey, type Notice, notifyAll } from "./shared";
+import { assertAuthor, commentInTicket, type Notice, notifyAll, ticketByKey } from "./shared";
 
 const MAX_COMMENT_TEXT = 10000;
 
@@ -50,7 +50,7 @@ const UNPINNED = { pinnedAt: null, pinnedBy: null };
  * the requested state is left alone: no event, and the original closer stays.
  * Closing also unpins, in the same statement and without a second event.
  */
-async function setResolved(tx: Tx, actorId: string, issueId: string, commentId: string, resolved: boolean): Promise<void> {
+async function setResolved(tx: Tx, actorId: string, ticketId: string, commentId: string, resolved: boolean): Promise<void> {
   const changed = await tx
     .update(comments)
     .set({ resolvedAt: resolved ? now() : null, resolvedBy: resolved ? actorId : null, ...(resolved ? UNPINNED : {}) })
@@ -60,8 +60,8 @@ async function setResolved(tx: Tx, actorId: string, issueId: string, commentId: 
     .returning({ id: comments.id });
   if (changed.length === 0) return;
   await tx
-    .insert(issueEvents)
-    .values({ issueId, actorId, type: resolved ? "comment_resolved" : "comment_reopened", payload: { commentId } });
+    .insert(ticketEvents)
+    .values({ ticketId, actorId, type: resolved ? "comment_resolved" : "comment_reopened", payload: { commentId } });
 }
 
 export async function create(
@@ -70,7 +70,7 @@ export async function create(
   key: string,
   input: Omit<CreateCommentInput, "workspaceId" | "key">,
 ): Promise<CommentNode> {
-  const issue = await issueByKey(ctx, workspaceId, key, "issue:comment");
+  const ticket = await ticketByKey(ctx, workspaceId, key, "ticket:comment");
   const resolved = resolveBody(input);
   const mentioned = (await parseMentions(resolved.bodyText, workspaceId)).filter((id) => id !== ctx.userId);
   const written = await db.transaction(async (tx) => {
@@ -83,7 +83,7 @@ export async function create(
           .where(
             and(
               eq(comments.id, input.parentId),
-              eq(comments.issueId, issue.id),
+              eq(comments.ticketId, ticket.id),
               isNull(comments.parentCommentId),
               isNull(comments.deletedAt),
             ),
@@ -92,15 +92,15 @@ export async function create(
           // Held until the reply commits, so a concurrent close cannot slip in between.
           .for("no key update"),
       );
-      if (!parent) throw new ValidationError("Replies must target a top-level comment in this issue", { parentId: "invalid" });
+      if (!parent) throw new ValidationError("Replies must target a top-level comment in this ticket", { parentId: "invalid" });
       parentAuthor = parent.authorId;
       // A reply must never land where nobody looks, so it reopens a closed thread.
-      if (parent.resolvedAt) await setResolved(tx, ctx.userId, issue.id, input.parentId, false);
+      if (parent.resolvedAt) await setResolved(tx, ctx.userId, ticket.id, input.parentId, false);
     }
     const [row] = await tx
       .insert(comments)
       .values({
-        issueId: issue.id,
+        ticketId: ticket.id,
         authorId: ctx.userId,
         parentCommentId: input.parentId ?? null,
         bodyText: resolved.bodyText,
@@ -110,7 +110,7 @@ export async function create(
     if (!row) throw new NotFoundError("Comment could not be created");
     // Mentions must never notify users who cannot open the project:
     // filter through the same visibility rule auto-watch applies below.
-    const visibleMentioned = mentioned.length > 0 ? await projectViewerIds(tx, workspaceId, issue.projectId, mentioned) : [];
+    const visibleMentioned = mentioned.length > 0 ? await projectViewerIds(tx, workspaceId, ticket.projectId, mentioned) : [];
     if (visibleMentioned.length > 0) {
       await tx
         .insert(mentions)
@@ -118,7 +118,7 @@ export async function create(
         .onConflictDoNothing();
     }
     // Auto-watch (F1): commenting subscribes the author, and every mentioned
-    // user, to the issue.
+    // user, to the ticket.
     // Only mentioned users who can open the project are subscribed.
     const mentionedWatchers = visibleMentioned;
     const autoWatch = [
@@ -126,10 +126,10 @@ export async function create(
       ...mentionedWatchers.filter((userId) => userId !== ctx.userId).map((userId) => ({ userId, reason: "mentioned" as const })),
     ];
     await tx
-      .insert(issueWatchers)
-      .values(autoWatch.map((watcher) => ({ issueId: issue.id, userId: watcher.userId, reason: watcher.reason })))
+      .insert(ticketWatchers)
+      .values(autoWatch.map((watcher) => ({ ticketId: ticket.id, userId: watcher.userId, reason: watcher.reason })))
       .onConflictDoNothing();
-    const watchers = await tx.select({ userId: issueWatchers.userId }).from(issueWatchers).where(eq(issueWatchers.issueId, issue.id));
+    const watchers = await tx.select({ userId: ticketWatchers.userId }).from(ticketWatchers).where(eq(ticketWatchers.ticketId, ticket.id));
     return { id: row.id, parentAuthor, watchers: watchers.map((watcher) => watcher.userId), mentioned: visibleMentioned };
   });
 
@@ -137,10 +137,10 @@ export async function create(
   const notices: Notice[] = written.mentioned.map((userId) => ({ userId, type: "mentioned" }));
   if (written.parentAuthor) notices.push({ userId: written.parentAuthor, type: "replied" });
   for (const userId of written.watchers) if (!notified.has(userId)) notices.push({ userId, type: "commented" });
-  await notifyAll(workspaceId, ctx.userId, issue.id, written.id, resolved.bodyText, notices);
+  await notifyAll(workspaceId, ctx.userId, ticket.id, written.id, resolved.bodyText, notices);
   await fireCommentAdded(
     workspaceId,
-    { issueKey: key, commentId: written.id, authorId: ctx.userId },
+    { ticketKey: key, commentId: written.id, authorId: ctx.userId },
     { text: resolved.bodyText, loadDetail: () => getByKey(ctx, workspaceId, key) },
   );
   return singleNode(written.id);
@@ -153,8 +153,8 @@ export async function update(
   commentId: string,
   input: Omit<UpdateCommentInput, "workspaceId" | "key" | "commentId">,
 ): Promise<CommentNode> {
-  const issue = await issueByKey(ctx, workspaceId, key, "issue:view");
-  const current = await commentInIssue(issue.id, commentId);
+  const ticket = await ticketByKey(ctx, workspaceId, key, "ticket:view");
+  const current = await commentInTicket(ticket.id, commentId);
   assertAuthor(ctx, workspaceId, current.authorId, "comment:edit");
   if (current.deletedAt) throw new NotFoundError("Comment not found");
   const resolved = resolveBody(input);
@@ -168,7 +168,7 @@ export async function update(
     if (diff.added.length > 0) {
       // Same visibility filter as create: mentioned users who cannot open
       // the project get neither a mention row nor a notification.
-      const watchable = await projectViewerIds(tx, workspaceId, issue.projectId, diff.added);
+      const watchable = await projectViewerIds(tx, workspaceId, ticket.projectId, diff.added);
       visibleAdded = watchable;
       await tx
         .insert(mentions)
@@ -177,8 +177,8 @@ export async function update(
       // Auto-watch (F1): users newly mentioned by an edit start watching too.
       if (watchable.length > 0) {
         await tx
-          .insert(issueWatchers)
-          .values(watchable.map((userId) => ({ issueId: issue.id, userId, reason: "mentioned" as const })))
+          .insert(ticketWatchers)
+          .values(watchable.map((userId) => ({ ticketId: ticket.id, userId, reason: "mentioned" as const })))
           .onConflictDoNothing();
       }
     }
@@ -189,13 +189,13 @@ export async function update(
     return visibleAdded;
   });
   const notices: Notice[] = added.filter((id) => id !== ctx.userId).map((userId) => ({ userId, type: "mentioned" }));
-  await notifyAll(workspaceId, ctx.userId, issue.id, commentId, resolved.bodyText, notices);
+  await notifyAll(workspaceId, ctx.userId, ticket.id, commentId, resolved.bodyText, notices);
   return singleNode(commentId);
 }
 
 export async function remove(ctx: Ctx, workspaceId: string, key: string, commentId: string): Promise<{ id: string }> {
-  const issue = await issueByKey(ctx, workspaceId, key, "issue:view");
-  const current = await commentInIssue(issue.id, commentId);
+  const ticket = await ticketByKey(ctx, workspaceId, key, "ticket:view");
+  const current = await commentInTicket(ticket.id, commentId);
   assertAuthor(ctx, workspaceId, current.authorId, "comment:delete");
   // The comment becomes a tombstone and its files go with it: soft-deleted rows
   // are no longer downloadable and the cleanup job removes their objects.
@@ -213,37 +213,37 @@ export async function remove(ctx: Ctx, workspaceId: string, key: string, comment
   return { id: commentId };
 }
 
-/** Close (`resolved`) or reopen a root thread: your own, or anyone's with `issue:edit`. */
+/** Close (`resolved`) or reopen a root thread: your own, or anyone's with `ticket:edit`. */
 export async function resolve(ctx: Ctx, workspaceId: string, key: string, commentId: string, resolved: boolean): Promise<CommentNode> {
-  // `issue:comment` is a write action, so a read-scoped token stops here.
-  const issue = await issueByKey(ctx, workspaceId, key, "issue:comment");
-  const current = await commentInIssue(issue.id, commentId);
+  // `ticket:comment` is a write action, so a read-scoped token stops here.
+  const ticket = await ticketByKey(ctx, workspaceId, key, "ticket:comment");
+  const current = await commentInTicket(ticket.id, commentId);
   if (current.deletedAt) throw new NotFoundError("Comment not found");
   if (current.parentCommentId !== null) throw new ValidationError("Only top-level comments can be resolved");
-  if (current.authorId !== ctx.userId) assertCan(ctx, "issue:edit", { workspaceId, projectId: issue.projectId });
-  await db.transaction((tx) => setResolved(tx, ctx.userId, issue.id, commentId, resolved));
+  if (current.authorId !== ctx.userId) assertCan(ctx, "ticket:edit", { workspaceId, projectId: ticket.projectId });
+  await db.transaction((tx) => setResolved(tx, ctx.userId, ticket.id, commentId, resolved));
   return singleNode(commentId);
 }
 
 /**
- * Pins a root comment as the issue's summary, or unpins it. There is one pin per
- * issue, so pinning another moves it and writes a single `comment_pinned`.
+ * Pins a root comment as the ticket's summary, or unpins it. There is one pin per
+ * ticket, so pinning another moves it and writes a single `comment_pinned`.
  * Asking for the current state changes nothing and keeps the original pinner.
  */
 export async function pin(ctx: Ctx, workspaceId: string, key: string, commentId: string, pinned: boolean): Promise<CommentNode> {
-  // `issue:edit` is a write action, so a read-scoped token stops here.
-  const issue = await issueByKey(ctx, workspaceId, key, "issue:edit");
+  // `ticket:edit` is a write action, so a read-scoped token stops here.
+  const ticket = await ticketByKey(ctx, workspaceId, key, "ticket:edit");
   await db.transaction(async (tx) => {
-    // Serialises pins on this issue: without it two of them would race for the unique index.
-    // `no key update`, not `update`: replies and events reference the issue row, and a
+    // Serialises pins on this ticket: without it two of them would race for the unique index.
+    // `no key update`, not `update`: replies and events reference the ticket row, and a
     // stronger lock would block them and could deadlock with a concurrent close.
-    await tx.select({ id: issues.id }).from(issues).where(eq(issues.id, issue.id)).for("no key update");
+    await tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.id, ticket.id)).for("no key update");
     // Locked too, so it cannot be closed or deleted between the checks and the pin.
     const target = await one(
       tx
         .select()
         .from(comments)
-        .where(and(eq(comments.id, commentId), eq(comments.issueId, issue.id)))
+        .where(and(eq(comments.id, commentId), eq(comments.ticketId, ticket.id)))
         .limit(1)
         .for("no key update"),
     );
@@ -255,22 +255,22 @@ export async function pin(ctx: Ctx, workspaceId: string, key: string, commentId:
       await tx
         .update(comments)
         .set(UNPINNED)
-        .where(and(eq(comments.issueId, issue.id), isNotNull(comments.pinnedAt)));
+        .where(and(eq(comments.ticketId, ticket.id), isNotNull(comments.pinnedAt)));
     }
     await tx
       .update(comments)
       .set(pinned ? { pinnedAt: now(), pinnedBy: ctx.userId } : UNPINNED)
       .where(eq(comments.id, commentId));
     await tx
-      .insert(issueEvents)
-      .values({ issueId: issue.id, actorId: ctx.userId, type: pinned ? "comment_pinned" : "comment_unpinned", payload: { commentId } });
+      .insert(ticketEvents)
+      .values({ ticketId: ticket.id, actorId: ctx.userId, type: pinned ? "comment_pinned" : "comment_unpinned", payload: { commentId } });
   });
   return singleNode(commentId);
 }
 
 export async function toggleReaction(ctx: Ctx, workspaceId: string, key: string, commentId: string, emoji: string): Promise<CommentNode> {
-  const issue = await issueByKey(ctx, workspaceId, key, "issue:comment");
-  const current = await commentInIssue(issue.id, commentId);
+  const ticket = await ticketByKey(ctx, workspaceId, key, "ticket:comment");
+  const current = await commentInTicket(ticket.id, commentId);
   if (current.deletedAt) throw new NotFoundError("Comment not found");
   // Adding a reaction is limited to the project's configured set; removing
   // your own existing reaction always works, even if it left the set since.
@@ -283,7 +283,7 @@ export async function toggleReaction(ctx: Ctx, workspaceId: string, key: string,
     const [project] = await db
       .select({ reactionEmojis: projects.reactionEmojis })
       .from(projects)
-      .where(and(eq(projects.id, issue.projectId), eq(projects.workspaceId, workspaceId)))
+      .where(and(eq(projects.id, ticket.projectId), eq(projects.workspaceId, workspaceId)))
       .limit(1);
     if (!normalizeReactionEmojis(project?.reactionEmojis).includes(emoji)) {
       throw new ValidationError({ key: "reactionNotAvailable" }, { emoji: "invalid" });

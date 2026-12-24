@@ -8,7 +8,7 @@ import { daysBetween, daysInStatus, median } from "./timeline";
  * end-of-today), but an open segment has only lasted until now.
  */
 export function timeInStatusReport({
-  issues,
+  tickets,
   timelines,
   statusRows,
   statusById,
@@ -16,16 +16,16 @@ export function timeInStatusReport({
   now,
   refOf,
   personOf,
-  openIssues,
+  openTickets,
 }: AnalyticsInputs): { timeInStatus: TimeInStatusRow[]; longestWaits: LongestWait[] } {
   const timeWindowEnd = filters.to.getTime() > now.getTime() ? now : filters.to;
   const timeInStatus: TimeInStatusRow[] = statusRows.map((status) => {
-    const perIssue: number[] = [];
+    const perTicket: number[] = [];
     let total = 0;
-    for (const row of issues) {
+    for (const row of tickets) {
       const days = daysInStatus(timelines.get(row.id) ?? [], status.key, filters.from, timeWindowEnd);
       if (days > 0) {
-        perIssue.push(days);
+        perTicket.push(days);
         total += days;
       }
     }
@@ -34,12 +34,12 @@ export function timeInStatusReport({
       statusName: status.name,
       category: status.category,
       totalDays: Math.round(total * 100) / 100,
-      medianDays: median(perIssue),
-      issues: perIssue.length,
+      medianDays: median(perTicket),
+      tickets: perTicket.length,
       archived: status.archivedAt !== null,
     };
   });
-  const longestWaits: LongestWait[] = openIssues
+  const longestWaits: LongestWait[] = openTickets
     .map((row) => {
       const segments = timelines.get(row.id) ?? [];
       const currentStart = segments.at(-1)?.from ?? row.createdAt;

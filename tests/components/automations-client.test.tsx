@@ -22,7 +22,7 @@ afterEach(() => {
 const rule: RuleView = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Deploy hook",
-  trigger: "issue.status_changed",
+  trigger: "ticket.status_changed",
   conditions: [{ field: "custom:points", op: "eq", value: 3 }],
   actions: [{ type: "call_webhook", event: "deploy", payload: { env: "prod" } }],
   enabled: true,

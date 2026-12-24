@@ -2,7 +2,7 @@
 
 This is the complete decision tree for authorization in Agile, derived from the code rather than described informally. **Source of truth:** `lib/permissions/can.ts`, `lib/permissions/ctx.ts`, `db/migrations/0037_admin_no_memberships.sql`, `lib/api/auth.ts`, `lib/feedback/access.ts`, and `app/admin/_guard.ts`.
 
-There are two disjoint planes: the **system plane** (`/admin`, installation operation) and the **tenant plane** (workspaces, projects, issues, wiki). A system admin holds no memberships, so the system role never opens a workspace.
+There are two disjoint planes: the **system plane** (`/admin`, installation operation) and the **tenant plane** (workspaces, projects, tickets, wiki). A system admin holds no memberships, so the system role never opens a workspace.
 
 ## Decision tree
 
@@ -44,11 +44,11 @@ flowchart TD
     RESTRICT -- "Yes, listed" --> VIEWERCHK
     R1 --> VIEWERCHK{"Effective project role"}
 
-    VIEWERCHK -- viewer --> VIEWACT{"Action in<br/>PROJECT_VIEW_ACTIONS?<br/>project:view, issue:view,<br/>page:view, attachment:download"}
+    VIEWERCHK -- viewer --> VIEWACT{"Action in<br/>PROJECT_VIEW_ACTIONS?<br/>project:view, ticket:view,<br/>page:view, attachment:download"}
     VIEWACT -- Yes --> ALLOW["Allowed"]
     VIEWACT -- No --> FORBID403
 
-    VIEWERCHK -- lead --> LEADRULES["Lead extras: project:members,<br/>project:update, project:archive,<br/>issue:overrideBlocked,<br/>delete any issue/comment/attachment"]
+    VIEWERCHK -- lead --> LEADRULES["Lead extras: project:members,<br/>project:update, project:archive,<br/>ticket:overrideBlocked,<br/>delete any ticket/comment/attachment"]
     VIEWERCHK -- member --> MEMBERRULES["MEMBER_ALLOWED actions;<br/>deletes only own rows"]
     LEADRULES --> WSACTION
     MEMBERRULES --> WSACTION
@@ -57,7 +57,7 @@ flowchart TD
     OWNERONLY -- Yes --> ALLOW
     OWNERONLY -- No --> FORBID403
 
-    WSACTION -- "issue:delete, comment:delete,<br/>attachment:delete" --> DELETECHK{"role = owner,<br/>project lead, or<br/>resource.ownerId = caller?"}
+    WSACTION -- "ticket:delete, comment:delete,<br/>attachment:delete" --> DELETECHK{"role = owner,<br/>project lead, or<br/>resource.ownerId = caller?"}
     DELETECHK -- Yes --> ALLOW
     DELETECHK -- No --> FORBID403
 
@@ -87,7 +87,7 @@ flowchart TD
    - Otherwise → active memberships in **non-archived** workspaces, plus the caller's `project_members` rows and the set of restricted projects (any project with at least one `project_members` row).
    - `getCtx()` returns `null` when there is no session or `mfa_pending` is true; CLI/actor/feed paths call `loadCtxForUser(userId)` directly.
 2. **API tokens** (`lib/api/auth.ts`, `lib/permissions/can.ts:132-151`): a token is scoped to one workspace (`apiWorkspaceId`) and re-resolves the creator's *current* membership, deactivation and project roles on every request. `read` tokens may perform only the six `READ_ACTIONS`; `write` tokens may perform all actions the underlying user could.
-3. **Project roles** (`lib/permissions/can.ts:204-223`): workspace owners are implicit `lead`; on a restricted project only listed users have access; on an unrestricted project every workspace member is treated as `member`. A listed `viewer` sees projects, issues, pages and attachment downloads but cannot mutate anything.
+3. **Project roles** (`lib/permissions/can.ts:204-223`): workspace owners are implicit `lead`; on a restricted project only listed users have access; on an unrestricted project every workspace member is treated as `member`. A listed `viewer` sees projects, tickets, pages and attachment downloads but cannot mutate anything.
 4. **Wiki access** (`lib/permissions/can.ts:179-196`): workspace owner → `admin`; else pre-resolved `pageAccess` (page restriction) if present, else `space.memberAccess ?? space.defaultAccess`. `page:view` needs `view|edit|admin`; `page:edit` needs `edit|admin`; `space:access` needs `admin`.
 5. **Error convention** (`lib/permissions/can.ts:285-296`): no membership in the workspace, or inaccessible restricted project → **404**; insufficient role/space access → **403**.
 
@@ -104,16 +104,16 @@ flowchart TD
 | Feedback board: delete any post/reply, set status | `/feedback` | `lib/feedback/access.ts:4-15` |
 | CLI bootstrap: `promote-admin`, `demote-admin`, `admin-memberships`, `set-owner`, `remove-admin-memberships`, `setup-admin-2fa` | server CLI | `cli.js` |
 
-**Never permitted in the tenant plane:** opening any workspace, project, issue, comment, wiki page, attachment, API token or feed — admins get 404 everywhere outside `/admin` (`lib/permissions/ctx.ts:36-48`).
+**Never permitted in the tenant plane:** opening any workspace, project, ticket, comment, wiki page, attachment, API token or feed — admins get 404 everywhere outside `/admin` (`lib/permissions/ctx.ts:36-48`).
 
 ### Tenant plane — workspace roles
 
 | Action | Owner | Member | Evidence (`can.ts`) |
 |---|---|---|---|
-| `workspace:view`, `project:view`, `issue:view`, `issue:create`, `issue:edit`, `issue:move`, `issue:comment`, `comment:create`, `comment:edit`, `sprint:create`, `sprint:manage`, `sprint:start`, `sprint:complete`, `attachment:upload`, `attachment:download`, `meeting:view`, `meeting:edit`, `ai:use` | yes | yes | `MEMBER_ALLOWED:108-130` |
+| `workspace:view`, `project:view`, `ticket:view`, `ticket:create`, `ticket:edit`, `ticket:move`, `ticket:comment`, `comment:create`, `comment:edit`, `sprint:create`, `sprint:manage`, `sprint:start`, `sprint:complete`, `attachment:upload`, `attachment:download`, `meeting:view`, `meeting:edit`, `ai:use` | yes | yes | `MEMBER_ALLOWED:108-130` |
 | `workspace:manage`, `member:invite`, `member:remove`, `member:role`, `project:create`, `project:update`, `project:archive`, `space:create` | yes | no | `OWNER_ONLY:97-106` |
-| `issue:overrideBlocked` (confirm Done past blockers) | yes (or project lead) | no | `:245-247,264-265` |
-| `issue:delete`, `comment:delete`, `attachment:delete` | yes (any) | own only (or project lead on project-scoped resources) | `:248-250,266-269` |
+| `ticket:overrideBlocked` (confirm Done past blockers) | yes (or project lead) | no | `:245-247,264-265` |
+| `ticket:delete`, `comment:delete`, `attachment:delete` | yes (any) | own only (or project lead on project-scoped resources) | `:248-250,266-269` |
 | `label:manage` | yes | yes (workspace-level) | `MEMBER_ALLOWED:111` |
 | `space:access` (space settings) | yes (space admin) | only space `admin` | `:270-271` |
 | `page:view` | yes (all pages) | `view\|edit\|admin` on space or page grant | `:272-273` |
@@ -124,9 +124,9 @@ flowchart TD
 
 | Effective role | How you get it | Permitted beyond base member rights | Denied |
 |---|---|---|---|
-| `lead` | Workspace owner, or listed with `role = "lead"` in `project_members` | `project:members`, `project:update`, `project:archive`, `issue:overrideBlocked`, delete others' issues/comments/attachments | Owner-only workspace actions (unless also workspace owner) |
+| `lead` | Workspace owner, or listed with `role = "lead"` in `project_members` | `project:members`, `project:update`, `project:archive`, `ticket:overrideBlocked`, delete others' tickets/comments/attachments | Owner-only workspace actions (unless also workspace owner) |
 | `member` | Listed `member` on a restricted project, or any member of an unrestricted project | `MEMBER_ALLOWED`, own-only deletes | Lead-only actions |
-| `viewer` | Listed `viewer` in `project_members` | `PROJECT_VIEW_ACTIONS`: `project:view`, `issue:view`, `page:view`, `attachment:download` | Every mutation (`can.ts:239`) |
+| `viewer` | Listed `viewer` in `project_members` | `PROJECT_VIEW_ACTIONS`: `project:view`, `ticket:view`, `page:view`, `attachment:download` | Every mutation (`can.ts:239`) |
 | `null` (invisible) | Not listed on a restricted project | Nothing — `assertCan` throws **404** | Everything |
 
 > Note: `P1` in the security audit records a UI bug — `updateProjectSettingsAction` and `archiveProjectAction` (`app/actions/projects.ts:147,159`) omit `projectId`, so listed project leads fail the second `assertCan` even though the service layer allows them.
@@ -146,7 +146,7 @@ Resolution order: workspace owner → `admin`; else `pageAccess` when the page h
 
 | Scope | Permitted actions | Denied |
 |---|---|---|
-| `read` | `workspace:view`, `project:view`, `issue:view`, `page:view`, `attachment:download`, `meeting:view` | every other action |
+| `read` | `workspace:view`, `project:view`, `ticket:view`, `page:view`, `attachment:download`, `meeting:view` | every other action |
 | `write` | all actions the token creator's current membership allows | actions outside `apiWorkspaceId`, or after creator removal/deactivation |
 
 ### Non-workspace exception: `/feedback`

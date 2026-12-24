@@ -1,7 +1,7 @@
-import type { IssueType, Priority } from "@/components/ui/issue-meta";
+import type { Priority, TicketType } from "@/components/ui/ticket-meta";
 
 /** Sample sprint behind the landing sketches, so every "Sprint 4" total on the page agrees. */
-const card = (number: number, titleKey: string, type: IssueType, priority: Priority, points: number, assignee: string) => ({
+const card = (number: number, titleKey: string, type: TicketType, priority: Priority, points: number, assignee: string) => ({
   number,
   titleKey,
   type,

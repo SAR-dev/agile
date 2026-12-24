@@ -26,7 +26,7 @@ export function CommentReplyList({
   /** The visible reply rows. */
   children: React.ReactNode;
 }) {
-  const t = useTranslations("issues");
+  const t = useTranslations("tickets");
   const visibleCount = expanded ? loaded : Math.min(loaded, 2);
   const hiddenCount = total - visibleCount;
   const showView = hiddenCount > 0 && !expanded;

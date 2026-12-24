@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
-import { assignIssue } from "./fixtures";
-import { createIssueWithKeyboard, gotoReady, signIn, signInAs } from "./helpers";
+import { assignTicket } from "./fixtures";
+import { createTicketWithKeyboard, gotoReady, signIn, signInAs } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
@@ -28,7 +28,7 @@ test("D14: the dashboard URL redirects to Home, which carries its widgets, and s
   await expect(page.getByRole("heading", { name: /Cumulative flow/ })).toBeVisible();
 });
 
-test("home widgets show assigned, watching and mentioned issues", async ({ page, browser, baseURL }) => {
+test("home widgets show assigned, watching and mentioned tickets", async ({ page, browser, baseURL }) => {
   test.setTimeout(120_000);
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
@@ -36,16 +36,16 @@ test("home widgets show assigned, watching and mentioned issues", async ({ page,
   const assignedTitle = `Home assigned ${stamp}`;
   const mentionedTitle = `Home mentioned ${stamp}`;
 
-  await createIssueWithKeyboard(page, watchingTitle);
-  const assignedKey = await createIssueWithKeyboard(page, assignedTitle);
-  await assignIssue(assignedKey, "owner@example.test");
-  const mentionedKey = await createIssueWithKeyboard(page, mentionedTitle);
+  await createTicketWithKeyboard(page, watchingTitle);
+  const assignedKey = await createTicketWithKeyboard(page, assignedTitle);
+  await assignTicket(assignedKey, "owner@example.test");
+  const mentionedKey = await createTicketWithKeyboard(page, mentionedTitle);
 
   const member = await browser.newContext({ baseURL: url });
   try {
     await signInAs(member, url, "member@example.test");
     const memberPage = await member.newPage();
-    await gotoReady(memberPage, `/w/demo/issues/${mentionedKey}`);
+    await gotoReady(memberPage, `/w/demo/tickets/${mentionedKey}`);
     await memberPage.getByLabel("Write a comment").fill(`@owner@example.test home widget check ${stamp}`);
     await memberPage.keyboard.press("Control+Enter");
     await expect(memberPage.getByText(`home widget check ${stamp}`)).toBeVisible();
@@ -60,7 +60,7 @@ test("home widgets show assigned, watching and mentioned issues", async ({ page,
   await aside.getByRole("link", { name: "Watching" }).click();
   await expect(section("Watching")).toContainText(watchingTitle);
   await aside.getByRole("link", { name: "Mentions and replies" }).click();
-  // The mention row carries the actor, the issue key and the comment, not the title.
+  // The mention row carries the actor, the ticket key and the comment, not the title.
   await expect(section("Mentions and replies")).toContainText(mentionedKey);
   await expect(section("Mentions and replies")).toContainText(`home widget check ${stamp}`);
 });
