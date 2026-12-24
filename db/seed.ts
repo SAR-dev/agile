@@ -30,7 +30,6 @@ import {
   users,
   workspaces,
 } from "./schema";
-import { seedDemoData } from "./seed-demo";
 import { SEED_EMAILS, SEED_IDS } from "./seed-ids";
 
 export { SEED_IDS };
@@ -420,35 +419,8 @@ export async function seedBase(): Promise<void> {
   logger.info("Seed complete (base)");
 }
 
-export type SeedProfile = "base" | "demo";
-
-const SEED_PROFILES: readonly SeedProfile[] = ["base", "demo"];
-
-/** Validates a profile name from the CLI flag or SEED_PROFILE; the message lists the valid ones. */
-export function parseSeedProfile(value: string | undefined): SeedProfile {
-  if (value === undefined || value === "") return "demo";
-  if ((SEED_PROFILES as readonly string[]).includes(value)) return value as SeedProfile;
-  throw new Error(`Unknown seed profile "${value}". Use one of: ${SEED_PROFILES.join(", ")}.`);
-}
-
-/** The rich demo: the base workspace plus extra projects, sprints and wiki content. Strictly additive. */
-export async function seedDemo(): Promise<void> {
-  await seedBase();
-  await seedDemoData();
-}
-
-/**
- * Seeds one profile. The programmatic default stays `base` so every existing caller
- * (tests, screenshots, reset) keeps today's data; only the CLI defaults to `demo`.
- */
-export async function seed(profile: SeedProfile = "base"): Promise<void> {
-  if (profile === "base") await seedBase();
-  else await seedDemo();
-}
-
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const flag = process.argv.find((value) => value.startsWith("--profile="))?.slice("--profile=".length);
-  seed(parseSeedProfile(flag ?? process.env.SEED_PROFILE))
+  seedBase()
     .catch((error: unknown) => {
       logger.error({ err: error }, "Seed failed");
       process.exitCode = 1;

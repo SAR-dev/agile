@@ -33,9 +33,9 @@ type CommentComposerProps = {
   parentId?: string | null;
   compact?: boolean;
   autoFocus?: boolean;
-  /** Demo mode: used when no workspace context is supplied (for example /showcase). */
+  /** Showcase: used when no workspace context is supplied (for example /showcase). */
   onSubmit?: (body: string) => void;
-  /** Demo mode (showcase only); real uploads use `ticketId`. */
+  /** Showcase (showcase only); real uploads use `ticketId`. */
   onAttach?: (files: File[]) => void;
   /** Per-comment file limit (0 or unset = no client-side cap); the server still enforces it on link. */
   maxFiles?: number;
@@ -131,7 +131,7 @@ function CommentComposer({
   };
   const addFiles = (picked: File[]) => {
     if (!ticketId) {
-      // Demo mode (showcase): hand the files to the demo handler.
+      // Showcase (showcase): hand the files to the demo handler.
       onAttach?.(picked);
       return;
     }

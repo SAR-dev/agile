@@ -75,7 +75,7 @@ This creates missing local files only if they don't exist:
 
 It starts Postgres, RustFS and Mailpit; the app runs on the host with hot reload.
 
-### A2. Migrate and seed demo data
+### A2. Migrate and seed development data
 
 ```bash
 pnpm install
@@ -83,7 +83,7 @@ node --env-file=.env migrate.js
 pnpm seed
 ```
 
-`pnpm seed` creates demo users/workspaces/projects/tickets/wiki content, including:
+`pnpm seed` creates the base development fixture (users, workspace, project, tickets and wiki content), including:
 - `owner@example.test` (workspace owner)
 - `member@example.test` (member)
 - `viewer@example.test` (member)
@@ -101,7 +101,6 @@ Open:
 
 **Notes:**
 - `pnpm seed` is idempotent (safe to rerun).
-- Use `pnpm seed:base` for the smaller fixture expected by e2e tests.
 - **Do not run `pnpm seed` against production.**
 
 System admins can also be managed via CLI:
@@ -119,17 +118,6 @@ $COMPOSE down          # stop containers (keep data)
 $COMPOSE up -d         # start again
 $COMPOSE down -v       # WARNING: deletes local DB + attachments volumes
 ```
-
-### A4. Demo mode (internal demos only)
-
-Demo mode makes the local demo easier to click through (prefilled demo accounts/codes). It requires demo data (A2).
-
-```bash
-echo 'DEMO_MODE=1' >> .env
-$COMPOSE up -d
-```
-
-**Important:** Never enable `DEMO_MODE` on a real or public deployment. To reset a demo environment: `DEMO_MODE=1 pnpm demo:reset` (wipes the app schema and reseeds demo data).
 
 ---
 

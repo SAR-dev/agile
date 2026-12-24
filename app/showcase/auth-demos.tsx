@@ -4,8 +4,6 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { AuthCard } from "@/components/auth/auth-card";
-import { DemoBanner } from "@/components/auth/demo-banner";
-import { type DemoRoleOption, DemoRoles } from "@/components/auth/demo-roles";
 import { QrCodeBox } from "@/components/auth/qr-code-box";
 import { RecoveryCodes } from "@/components/auth/recovery-codes";
 import { type SessionInfo, SessionsTable } from "@/components/auth/sessions-table";
@@ -16,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { OtpInput } from "@/components/ui/otp-input";
 import { ResendButton } from "@/components/ui/resend-button";
-import { SEED_EMAILS } from "@/db/seed-ids";
 import { Section } from "./section";
 
 /** Demo-only placeholder that looks like a QR code. It is NOT scannable; the real one comes from the server. */
@@ -97,7 +94,7 @@ function LoginCodeDemo() {
           <p id="demo-code-error" role={invalid ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
             {invalid ? ta("codeInvalid") : ""}
           </p>
-          <p className="text-xs text-muted-foreground">{t("demoCodeHint")}</p>
+          <p className="text-xs text-muted-foreground">{t("sampleCodeHint")}</p>
         </div>
         <div className="flex items-center justify-between">
           <ResendButton onResend={() => toast.success(t("newCodeSent"))} cooldownSeconds={10} />
@@ -106,44 +103,6 @@ function LoginCodeDemo() {
           </Button>
         </div>
       </AuthCard>
-    </div>
-  );
-}
-
-/** The same three accounts as lib/auth/demo.ts, built from the pure seed module because that one reads env. */
-const DEMO_ROLE_OPTIONS: readonly DemoRoleOption[] = [
-  { role: "system-admin", email: SEED_EMAILS.admin },
-  { role: "project-admin", email: SEED_EMAILS.owner },
-  { role: "project-member", email: SEED_EMAILS.member },
-];
-
-function DemoModeDemo() {
-  const ta = useTranslations("auth");
-  const [email, setEmail] = React.useState("");
-  return (
-    <div className="flex justify-center rounded-lg border border-dashed border-border-strong bg-background p-6">
-      <div className="flex w-full max-w-[380px] flex-col gap-4">
-        <DemoBanner />
-        <AuthCard appName={ta("appName")} title={ta("signIn")} footer={ta("inviteOnly")}>
-          <div className="flex flex-col gap-5">
-            <DemoRoles roles={DEMO_ROLE_OPTIONS} selectedEmail={email} onSelect={setEmail} />
-            <div className="flex flex-col gap-3">
-              <div className="grid gap-1.5">
-                <Label htmlFor="demo-auth-email">{ta("email")}</Label>
-                <Input
-                  id="demo-auth-email"
-                  type="email"
-                  placeholder={ta("emailPlaceholder")}
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                />
-              </div>
-              <Button className="w-full">{ta("continue")}</Button>
-            </div>
-          </div>
-        </AuthCard>
-      </div>
     </div>
   );
 }
@@ -274,10 +233,6 @@ export function AuthShowcase() {
             </div>
           </AuthCard>
         </div>
-      </Section>
-
-      <Section title={t("sectionDemo")} nav={t("sectionDemoNav")} group="auth">
-        <DemoModeDemo />
       </Section>
 
       <Section title={t("sectionTwoFactor")} nav={t("sectionTwoFactorNav")} group="auth">

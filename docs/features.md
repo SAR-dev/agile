@@ -100,7 +100,6 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 - **Session management** (view/revoke sessions).
 - **Account settings** for profile, security, notifications, and workspaces.
 - **User deactivation** by system admins (sessions/tokens invalidated).
-- **Demo mode** for internal demos only (never for real deployments).
 
 ## System admin tools
 

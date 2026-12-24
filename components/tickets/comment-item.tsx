@@ -35,7 +35,7 @@ type CommentItemProps = {
   comment: CommentData;
   /** Replies render through the same component: compact, no reply button, no nested replies. */
   variant?: "root" | "reply";
-  /** Used to decide who can edit or delete each reply. Without it (demo mode) replies are editable. */
+  /** Used to decide who can edit or delete each reply. Without it (showcase) replies are editable. */
   viewerId?: string;
   canModerate?: boolean;
   workspaceId?: string;

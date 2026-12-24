@@ -21,7 +21,7 @@ const SOURCE = /\.(ts|tsx)$/;
 const EXCLUDE = [
   /(^|\/)node_modules\//,
   /^db\/migrations\//,
-  /^db\/seed-demo\.ts$/,
+
   /^lib\/mock\/data\//,
   /^lib\/import\/cli\.ts$/,
   /\.d\.ts$/,

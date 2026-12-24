@@ -1,6 +1,6 @@
 ---
 source: docker.md
-source_hash: 24cb8a1caa9c91f7425f0f39be64a30fd1965b905ac39c503c35b79130678689
+source_hash: 644a79b755168cd557caa6ea8c0d20512f76ad1efba94ed77df3d9d5eb7baede
 ---
 
 # Docker で Agile を動かす
@@ -88,7 +88,7 @@ node --env-file=.env migrate.js
 pnpm seed
 ```
 
-`pnpm seed` はデモのユーザー、ワークスペース、プロジェクト、チケット、Wiki の内容を作成します。これには次が含まれます:
+`pnpm seed` は開発用の基本フィクスチャ（ユーザー、ワークスペース、プロジェクト、チケット、Wiki）を作成します。これには次が含まれます:
 - `owner@example.test`（ワークスペースのオーナー）
 - `member@example.test`（メンバー）
 - `viewer@example.test`（メンバー）
@@ -106,7 +106,6 @@ pnpm dev
 
 **注意:**
 - `pnpm seed` は冪等です（再実行しても安全）。
-- e2e テストが想定するより小さなフィクスチャには `pnpm seed:base` を使います。
 - **`pnpm seed` を本番に対して実行しないでください。**
 
 システム管理者は CLI でも管理できます:
@@ -124,17 +123,6 @@ $COMPOSE down          # stop containers (keep data)
 $COMPOSE up -d         # start again
 $COMPOSE down -v       # WARNING: deletes local DB + attachments volumes
 ```
-
-### A4. デモモード（社内デモのみ）
-
-デモモードは、ローカルのデモをクリックだけで回りやすくします（デモアカウントとコードをあらかじめ埋め込む）。デモデータ（A2）が必要です。
-
-```bash
-echo 'DEMO_MODE=1' >> .env
-$COMPOSE up -d
-```
-
-**重要:** 本番や公開の配備で `DEMO_MODE` を決して有効にしないでください。デモ環境をリセットするには、`DEMO_MODE=1 pnpm demo:reset` を実行してください（アプリのスキーマを消去して、デモデータを再シードします）。
 
 ---
 

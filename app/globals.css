@@ -1268,12 +1268,6 @@ span.code-block-language {
   --media-border-radius: 0;
 }
 
-/* Demo mode strip (components/auth/demo-banner.tsx, h-7): the sign-in and code pages render it above the
-   auth layout, which shrinks by its height instead of gaining page scroll. */
-[data-slot="demo-banner"] ~ .min-h-screen {
-  min-height: calc(100vh - 1.75rem);
-}
-
 /* Comment editor prose: the same rhythm as the posted body (CommentBody), so
    what you write looks like what gets posted. Only Warm Paper tokens. */
 @layer components {

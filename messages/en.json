@@ -554,18 +554,7 @@
     "signOut": "Sign out",
     "accountSettings": "Account settings",
     "logOut": "Log out",
-    "signingYouIn": "Signing you in…",
-    "demoBadge": "Demo mode",
-    "demoBadgeHint": "This is a demo instance. Sign-in codes are filled in for you and the data is reset on a schedule.",
-    "demoRolesLabel": "Try a demo role",
-    "demoRolesHint": "Pick a role to fill in its email, then press Continue.",
-    "demoRoleSystemAdmin": "System admin",
-    "demoRoleSystemAdminHint": "Manages the whole instance",
-    "demoRoleProjectAdmin": "Project admin",
-    "demoRoleProjectAdminHint": "Leads every project in the workspace",
-    "demoRoleProjectMember": "Project member",
-    "demoRoleProjectMemberHint": "Works on tickets and pages",
-    "demoCodeFilled": "Demo code filled in. Press Sign in to continue."
+    "signingYouIn": "Signing you in…"
   },
   "system": {
     "noAccessTitle": "You don't have access",
@@ -3631,7 +3620,7 @@
     "auth": {
       "codeAccepted": "Code accepted",
       "signInCode": "Sign-in code",
-      "demoCodeHint": "Demo: type 123456, or paste any 6 digits.",
+      "sampleCodeHint": "Sample: type 123456, or paste any 6 digits.",
       "newCodeSent": "New code sent",
       "scanQr": "Scan the QR code with your authenticator app.",
       "qrAlt": "QR code (demo, not scannable)",
@@ -3655,9 +3644,7 @@
       "hoursAgo": "{count, plural, one {# hour ago} other {# hours ago}}",
       "daysAgo": "{count, plural, one {# day ago} other {# days ago}}",
       "sectionCodeNav": "Code page",
-      "sectionTwoFactorNav": "Two-factor wizard",
-      "sectionDemo": "Auth: demo mode (badge and role buttons)",
-      "sectionDemoNav": "Demo mode"
+      "sectionTwoFactorNav": "Two-factor wizard"
     },
     "notifications": {
       "actionMentioned": "mentioned you in",
@@ -5053,19 +5040,6 @@
         "teamTitle": "Team",
         "covered": "3h 10m covered",
         "coveredIdle": "…"
-      }
-    },
-    "demo": {
-      "strip": "The live demo is open. <mark>No signup needed.</mark>",
-      "cta": "Try the live demo",
-      "headerCta": "Try the demo",
-      "note": "Pick a role and explore a workspace with sample data. No inbox needed.",
-      "title": "Don't just read about it. Try it.",
-      "description": "Sign in as any of three roles and <mark>see what your team would see</mark>.",
-      "roles": {
-        "systemAdmin": "System admin: run the whole instance.",
-        "projectAdmin": "Project lead: plan sprints and shape the workflow.",
-        "projectMember": "Team member: pick up tickets and ship."
       }
     },
     "story": {

@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 import { db } from "../db/index";
 import { loginCodes, users } from "../db/schema/identity";
 import { invites } from "../db/schema/workspaces";
-import { seed } from "../db/seed";
+import { seedBase } from "../db/seed";
 import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
 import { now } from "../lib/time";
 
@@ -111,7 +111,7 @@ const EXPECTED_ERRORS: Record<string, number> = { "/500": 500 };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function prepareFixtures() {
-  await seed("base");
+  await seedBase();
   const [owner] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   if (!owner) throw new Error(`Seed user ${email} is missing`);
 

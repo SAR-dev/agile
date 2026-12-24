@@ -9,10 +9,8 @@ import { Button } from "@/components/ui/button";
 import { OtpInput } from "@/components/ui/otp-input";
 import { ResendButton } from "@/components/ui/resend-button";
 import { postJson } from "@/lib/client/api";
-import { takeDemoCode } from "@/lib/client/demo-login-code";
 
-/** In demo mode the code the login form stashed is filled in once; the person then presses Sign in. */
-function CodeForm({ email, next, demo = false }: { email: string; next?: string | null; demo?: boolean }) {
+function CodeForm({ email, next }: { email: string; next?: string | null }) {
   const router = useRouter();
   const t = useTranslations("auth");
   const [code, setCode] = React.useState("");
@@ -20,15 +18,6 @@ function CodeForm({ email, next, demo = false }: { email: string; next?: string 
   const [locked, setLocked] = React.useState(false);
   const [pending, setPending] = React.useState(false);
   const [attempt, setAttempt] = React.useState(0);
-  const [prefilled, setPrefilled] = React.useState(false);
-
-  React.useEffect(() => {
-    if (!demo) return;
-    const stored = takeDemoCode(email);
-    if (!stored) return;
-    setCode(stored);
-    setPrefilled(true);
-  }, [demo, email]);
 
   const complete = async (value: string) => {
     if (locked || pending) return;
@@ -45,9 +34,6 @@ function CodeForm({ email, next, demo = false }: { email: string; next?: string 
     }
     setInvalid(false);
     const target = next ? `?next=${encodeURIComponent(next)}` : "";
-    // Clear the busy flag before navigating: this form stays mounted across the
-    // demo sign-in, so a pending left behind would return as a disabled
-    // "Signing you in…" button on the next visit.
     setPending(false);
     router.push(result.data.mfaRequired ? `/login/2fa${target}` : (next ?? result.data.homePath ?? "/w"));
   };
@@ -77,14 +63,6 @@ function CodeForm({ email, next, demo = false }: { email: string; next?: string 
           }}
           onComplete={complete}
         />
-        {prefilled && code.length === 6 ? (
-          <>
-            <p className="text-xs text-muted-foreground">{t("demoCodeFilled")}</p>
-            <Button type="button" className="w-full" disabled={locked || pending} onClick={() => complete(code)}>
-              {pending ? t("signingYouIn") : t("signIn")}
-            </Button>
-          </>
-        ) : null}
         <p id="login-code-error" role={invalid || locked ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
           {locked ? t("codeLocked") : invalid ? t("codeInvalid") : ""}
         </p>

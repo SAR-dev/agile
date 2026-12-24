@@ -104,7 +104,7 @@ export type ConfluencePage = {
   attachments: { id: string; filename: string; mediaType: string; size: number; version: number }[];
 };
 
-export type DemoModel = {
+export type FixtureModel = {
   seed: number;
   size: Size;
   jira: {
@@ -194,7 +194,7 @@ const STORAGE_BODIES = [
 const TRAP_SUMMARY = `Trap: trap-ticket with an emoji 🚀, RTL שלום, CJK 漢字 and a very long title ${"x".repeat(240)}`;
 const TRAP_BODY = `<p>Long page body: ${"lorem ipsum ".repeat(2000)}</p>`;
 
-export function buildModel(size: Size, seed: number): DemoModel {
+export function buildModel(size: Size, seed: number): FixtureModel {
   const random = rng(seed);
   const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T;
   const count = SIZES[size];
@@ -342,7 +342,7 @@ function csvCell(value: string): string {
 }
 
 /** Serialise the model into source-native files. Returns a path → content map. */
-export function renderFixtures(model: DemoModel): Record<string, string | Buffer> {
+export function renderFixtures(model: FixtureModel): Record<string, string | Buffer> {
   const { jira, confluence } = model;
   const maxComments = Math.max(...jira.tickets.map((ticket) => ticket.fields.comment?.comments.length ?? 0), 0);
   const csvHeader = ["Ticket key", "Summary", "Ticket Type", "Status", "Priority", "Assignee", "Reporter", "Created", "Updated", "Labels"];

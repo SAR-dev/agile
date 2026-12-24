@@ -15,7 +15,7 @@ Prerequisites: Node 22+, pnpm 10 (`corepack enable`), Docker (for Postgres/Mailp
 ```bash
 bash scripts/stack.sh dev up  # Postgres, RustFS, Mailpit (the app runs on the host)
 pnpm install                  # once
-pnpm migrate && pnpm seed     # demo data into the dev DB (host port 55432)
+pnpm migrate && pnpm seed     # development fixture into the dev DB (host port 55432)
 pnpm dev                      # next dev --port 4000, hot reload
 ```
 

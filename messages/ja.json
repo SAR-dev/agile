@@ -554,18 +554,7 @@
     "signOut": "サインアウト",
     "accountSettings": "アカウント設定",
     "logOut": "ログアウト",
-    "signingYouIn": "サインインしています…",
-    "demoBadge": "デモモード",
-    "demoBadgeHint": "これはデモ用のインスタンスです。サインインコードは自動で入力され、データは定期的にリセットされます。",
-    "demoRolesLabel": "デモのロールを試す",
-    "demoRolesHint": "ロールを選ぶとメールアドレスが入力されます。続けて「続ける」を押してください。",
-    "demoRoleSystemAdmin": "システム管理者",
-    "demoRoleSystemAdminHint": "インスタンス全体を管理します",
-    "demoRoleProjectAdmin": "プロジェクト管理者",
-    "demoRoleProjectAdminHint": "ワークスペースのすべてのプロジェクトを統括します",
-    "demoRoleProjectMember": "プロジェクトメンバー",
-    "demoRoleProjectMemberHint": "チケットやページで作業します",
-    "demoCodeFilled": "デモ用のコードが入力されました。「サインイン」を押して続けてください。"
+    "signingYouIn": "サインインしています…"
   },
   "system": {
     "noAccessTitle": "アクセス権がありません",
@@ -3631,7 +3620,7 @@
     "auth": {
       "codeAccepted": "コードを確認しました",
       "signInCode": "サインインコード",
-      "demoCodeHint": "デモ: 123456と入力するか、6桁の数字を貼り付けてください。",
+      "sampleCodeHint": "サンプル: 123456と入力するか、6桁の数字を貼り付けてください。",
       "newCodeSent": "新しいコードを送信しました",
       "scanQr": "認証アプリでQRコードを読み取ってください。",
       "qrAlt": "QRコード（デモ、読み取り不可）",
@@ -3655,9 +3644,7 @@
       "hoursAgo": "{count}時間前",
       "daysAgo": "{count}日前",
       "sectionCodeNav": "コードページ",
-      "sectionTwoFactorNav": "二段階ウィザード",
-      "sectionDemo": "認証: デモモード(バッジとロールボタン)",
-      "sectionDemoNav": "デモモード"
+      "sectionTwoFactorNav": "二段階ウィザード"
     },
     "notifications": {
       "actionMentioned": "であなたをメンションしました",
@@ -5053,19 +5040,6 @@
         "teamTitle": "チーム",
         "covered": "カバー 3 時間 10 分",
         "coveredIdle": "…"
-      }
-    },
-    "demo": {
-      "strip": "デモを公開中。<mark>登録は不要です。</mark>",
-      "cta": "デモを試す",
-      "headerCta": "デモを試す",
-      "note": "役割を選んで、サンプルデータ入りのワークスペースを体験。メールの受信も不要です。",
-      "title": "読むより、まず触ってみる。",
-      "description": "3つの役割のどれかでサインインして、<mark>チームから見える画面を体験</mark>できます。",
-      "roles": {
-        "systemAdmin": "システム管理者：インスタンス全体を管理。",
-        "projectAdmin": "プロジェクトリード：スプリントの計画とワークフローの設定。",
-        "projectMember": "チームメンバー：チケットを担当して仕上げる。"
       }
     },
     "story": {

@@ -3,7 +3,6 @@ import { useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/system/branding";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
-import { DEMO_HREF, DemoInvite } from "./demo-prompt";
 import { BoardPreview } from "./hero-board";
 import { RICH } from "./highlight";
 import { PauseButton } from "./motion";
@@ -11,7 +10,7 @@ import { Container, RunLocally, SelfHosting } from "./sections";
 import { SiteHeader } from "./site-header";
 import { Story } from "./story";
 
-function Hero({ demo }: { demo: boolean }) {
+function Hero() {
   const t = useTranslations("landing");
   return (
     <section aria-labelledby="hero-title" className="border-b border-border">
@@ -25,21 +24,14 @@ function Hero({ demo }: { demo: boolean }) {
           </h1>
           <p className="text-lg text-muted-foreground md:text-xl">{t.rich("hero.description", RICH)}</p>
           <div className="flex flex-wrap items-center gap-3">
-            {demo ? (
-              <Button asChild>
-                <Link href={DEMO_HREF}>{t("demo.cta")}</Link>
-              </Button>
-            ) : null}
-            <Button asChild variant={demo ? "secondary" : "default"}>
+            <Button asChild>
               <Link href="#run-locally">{t("hero.primaryCta")}</Link>
             </Button>
-            {demo ? null : (
-              <Button asChild variant="secondary">
-                <Link href="#tickets">{t("hero.secondaryCta")}</Link>
-              </Button>
-            )}
+            <Button asChild variant="secondary">
+              <Link href="#tickets">{t("hero.secondaryCta")}</Link>
+            </Button>
           </div>
-          <p className="text-xs text-muted-foreground">{t(demo ? "demo.note" : "hero.inviteNote")}</p>
+          <p className="text-xs text-muted-foreground">{t("hero.inviteNote")}</p>
         </div>
         <BoardPreview />
       </Container>
@@ -82,17 +74,16 @@ function SiteFooter() {
   );
 }
 
-/** Public marketing page for logged-out visitors at `/`. There is no public signup: sign in and run-it-locally are the only calls to action, plus the live demo while demo mode is on. */
-export function LandingPage({ demo = false }: { demo?: boolean }) {
+/** Public marketing page for logged-out visitors at `/`. There is no public signup: sign in and run-it-locally are the only calls to action. */
+export function LandingPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader demo={demo} />
+      <SiteHeader />
       <main>
-        <Hero demo={demo} />
+        <Hero />
         <Story />
         <SelfHosting />
         <RunLocally />
-        {demo ? <DemoInvite /> : null}
       </main>
       <SiteFooter />
       <PauseButton />

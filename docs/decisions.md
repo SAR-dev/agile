@@ -40,7 +40,7 @@ The decisions are grouped by area: product scope, the installable app, applicati
 - **pg-boss for jobs.** Postgres-backed queue for email and cleanup; no Redis. Email failures are logged without secrets and do not fail requests. The daily digest is a scheduled job that batches unread notifications for opted-in users.
 - **Bounded list windows instead of pagination.** Boards, backlog, tickets, epics and search load at most 50 tickets per view (service cap 200, search 20 per tab) ordered by rank; there is no cursor UI. A project is supported up to 500 active tickets; above that, archive completed work or split projects. The F9/K9 scale checks exercise a 500-ticket project.
 
-- **Two seed profiles.** `pnpm seed` loads the rich demo workspace (four realistic projects with 48 tickets, active sprints, a handbook wiki space and activity) because that is what a person exploring the stack or a demo instance wants; `pnpm seed:base` loads the original minimal fixture the e2e suite, the screenshot job and the reset test were written against. Keeping them apart means demo realism never trades against test stability, and the base row counts are pinned by `tests/demo/seed-profiles.test.ts`. The CLI defaults to `demo`; programmatic `seed()` stays `base` so an unlisted caller keeps today's behaviour.
+- **One development seed fixture.** `pnpm seed` (alias `pnpm seed:base`) loads the minimal fixture the unit tests, e2e suite and screenshot job rely on; its exact row counts are pinned by `tests/demo/base-seed.test.ts`. There is a single seed fixture, so test stability and development data are the same rows.
 
 ## Security and operations
 
