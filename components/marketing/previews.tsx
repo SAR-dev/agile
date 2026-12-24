@@ -128,7 +128,7 @@ export function PlatformPreview() {
   );
 }
 
-/** Deployment sketch: one request travels browser → Caddy → app → data services, and each stop stays lit. */
+/** Deployment sketch: one request travels browser → HTTPS proxy → app → data services, and each stop stays lit. */
 export function StackPreview() {
   const t = useTranslations("landing");
   const { ref, step, run } = useStory(6, 500);

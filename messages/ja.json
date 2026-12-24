@@ -4751,11 +4751,11 @@
         "docker": "Docker Composeひとつで完結",
         "search": "検索もPostgreSQLで完結",
         "backups": "毎晩のバックアップと復元手順",
-        "edge": "入口はひとつ。TLSはCaddyが担当"
+        "edge": "入口はひとつ。自前のHTTPSプロキシを利用"
       },
       "diagram": {
         "browser": "ブラウザ",
-        "edge": "Caddy · HTTPS",
+        "edge": "HTTPSプロキシ",
         "app": "Next.jsアプリ",
         "database": "PostgreSQL",
         "storage": "S3ファイル",
@@ -5001,10 +5001,10 @@
       }
     },
     "architectureDiagram": {
-      "ariaLabel": "デプロイ構成: ブラウザから Caddy、アプリ、Postgres とファイルストレージ、ワーカーとメールサーバー",
+      "ariaLabel": "デプロイ構成: ブラウザから HTTPS プロキシ、アプリ、Postgres とファイルストレージ、ワーカーとメールサーバー",
       "nodes": {
         "browser": "ブラウザ",
-        "caddy": "Caddy（TLS）",
+        "proxy": "HTTPS プロキシ",
         "app": "Next.js アプリ",
         "db": "PostgreSQL",
         "storage": "RustFS ストレージ",
@@ -5015,7 +5015,7 @@
       "paths": {
         "page": {
           "label": "ページを開く",
-          "caption": "<mark>公開する入口は一つだけ</mark>。CaddyがTLSを処理してアプリへ転送します。"
+          "caption": "<mark>公開する入口は一つだけ</mark>。HTTPSプロキシがTLSを処理してアプリへ転送します。"
         },
         "upload": {
           "label": "ファイルを送る",

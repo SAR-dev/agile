@@ -124,7 +124,7 @@ Based on `docs/architecture.md`. It replaces the current small stack sketch in S
 
 ```mermaid
 flowchart LR
-  B[Browser] -->|HTTPS| C[Caddy]
+  B[Browser] -->|HTTPS| C[Your HTTPS proxy]
   C -->|pages and actions| A[Next.js app]
   C -->|file transfers| S[(RustFS file storage)]
   A --> P[(PostgreSQL: data, sessions, search, queue)]
@@ -139,8 +139,8 @@ On the page this is drawn with the app's own tokens (not rendered Mermaid), with
 
 | Path | Lights up | Caption (EN) | Caption (JA) |
 |---|---|---|---|
-| Open a page | Browser, Caddy, app, database | Only `<mark>one public entry point</mark>`. | `<mark>公開する入口は一つ</mark>`だけ。 |
-| Upload a file | Browser, Caddy, storage | Files stay `<mark>in your own storage</mark>`. | ファイルは`<mark>自分のストレージ</mark>`に保管。 |
+| Open a page | Browser, HTTPS proxy, app, database | Only `<mark>one public entry point</mark>`. | `<mark>公開する入口は一つ</mark>`だけ。 |
+| Upload a file | Browser, HTTPS proxy, storage | Files stay `<mark>in your own storage</mark>`. | ファイルは`<mark>自分のストレージ</mark>`に保管。 |
 | Send email | App, queue, worker, SMTP | Email goes through `<mark>your mail server</mark>`. | メールは`<mark>自分のメールサーバー</mark>`から送信。 |
 
 A dot travels along the active path. On phones the diagram stacks vertically.

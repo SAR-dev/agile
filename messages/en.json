@@ -4751,11 +4751,11 @@
         "docker": "One Docker Compose stack",
         "search": "Search runs in PostgreSQL",
         "backups": "Nightly backups, documented restore",
-        "edge": "One entry point, TLS by Caddy"
+        "edge": "One entry point: your own HTTPS proxy"
       },
       "diagram": {
         "browser": "Browser",
-        "edge": "Caddy · HTTPS",
+        "edge": "Your HTTPS proxy",
         "app": "Next.js app",
         "database": "PostgreSQL",
         "storage": "S3 files",
@@ -5001,10 +5001,10 @@
       }
     },
     "architectureDiagram": {
-      "ariaLabel": "Deployment architecture: browser to Caddy to the app, Postgres and file storage, plus the worker and mail server",
+      "ariaLabel": "Deployment architecture: browser to your HTTPS proxy to the app, Postgres and file storage, plus the worker and mail server",
       "nodes": {
         "browser": "Browser",
-        "caddy": "Caddy (TLS)",
+        "proxy": "Your HTTPS proxy",
         "app": "Next.js app",
         "db": "PostgreSQL",
         "storage": "RustFS storage",
@@ -5015,7 +5015,7 @@
       "paths": {
         "page": {
           "label": "Open a page",
-          "caption": "<mark>Only one public entry point</mark>: Caddy handles TLS and forwards to the app."
+          "caption": "<mark>Only one public entry point</mark>: your HTTPS proxy handles TLS and forwards to the app."
         },
         "upload": {
           "label": "Upload a file",
