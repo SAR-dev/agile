@@ -7,7 +7,7 @@ test("a signed-out visitor sees the marketing page and can only sign in", async 
   await page.goto("/");
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Plan, ship and document");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Manage sprints and write docs");
 
   // No public signup: the one account call to action is Sign in, never signup.
   await expect(page.getByRole("link", { name: /sign up|create account|get started|register/i })).toHaveCount(0);
@@ -115,13 +115,16 @@ test("the workspace menu links back to the workspace home and the top bar does n
   await expect(page).toHaveURL(/\/w\/demo(\/|$)/);
 });
 
-test("the My day section explains the plan, the timer and the team view", async ({ page }) => {
+test("the My day section says what it does, down to the daily report", async ({ page }) => {
   await page.goto("/");
   const section = page.locator("#my-day");
-  await expect(section.getByRole("heading", { level: 2 })).toContainText("Start every day knowing what matters.");
-  // The sketch is decorative and needs no interaction.
-  await expect(section.locator('[aria-hidden="true"]').first()).toBeVisible();
-  // Highlight marks render as marks, never as literal tags.
-  await expect(section.locator("mark").first()).toBeVisible();
-  await expect(section).not.toContainText("<mark>");
+  await expect(section.getByRole("heading", { level: 2 })).toContainText("get your daily report");
+  await expect(section.getByRole("listitem")).toContainText(["Add your tasks", "Press Start", "Get your report"]);
+});
+
+test("the discussions section says how to keep the decision findable", async ({ page }) => {
+  await page.goto("/");
+  const section = page.locator("#discussions");
+  await expect(section.getByRole("heading", { level: 2 })).toHaveText("Find the decision without rereading the thread");
+  await expect(section.getByRole("listitem")).toContainText(["Pin the summary", "Close finished threads", "Bring them back anytime"]);
 });

@@ -27,6 +27,13 @@ const FIELD_LABEL_KEYS = {
 } as const;
 type FieldLabelKey = (typeof FIELD_LABEL_KEYS)[keyof typeof FIELD_LABEL_KEYS];
 
+const COMMENT_ACTION_KEYS = {
+  comment_resolved: "activityCommentResolved",
+  comment_reopened: "activityCommentReopened",
+  comment_pinned: "activityCommentPinned",
+  comment_unpinned: "activityCommentUnpinned",
+} as const;
+
 /** A value longer than this is cut, so one edit never fills the timeline. */
 const MAX_VALUE_LENGTH = 60;
 /** Fields whose before/after values mean nothing to a reader. */
@@ -107,6 +114,14 @@ function wordEvent(event: IssueEvent, lookup: Lookup): Wording {
       return { action: payload.to === false ? t("activityRestored") : t("activityDeleted"), standalone: true };
     case "comment_added":
       return { action: t("activityCommented") };
+    case "comment_resolved":
+    case "comment_reopened":
+    case "comment_pinned":
+    case "comment_unpinned": {
+      const excerpt = lookup.names[str("commentId") ?? ""];
+      const detail = excerpt === undefined ? t("activityDeletedComment") : shorten(excerpt) || undefined;
+      return { action: t(COMMENT_ACTION_KEYS[event.type]), detail, standalone: true };
+    }
     case "label_added":
     case "label_removed": {
       const name = lookup.names[str("labelId") ?? ""];

@@ -21,8 +21,11 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { Stepper } from "@/components/ui/stepper";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ClosedThreadsCells } from "./closed-threads-cells";
 import { PagedExample } from "./paged-example";
+import { PinnedCommentCells } from "./pinned-comment-cells";
 import { Section } from "./section";
+import { Cell } from "./variant-cell";
 
 /**
  * Static variant galleries for the foundation components: every variant, size and state is rendered side
@@ -60,6 +63,8 @@ export const VARIANT_INDEX = [
   "StatTile",
   "Stepper",
   "Pagination",
+  "ClosedThreadsSummary",
+  "PinnedComment",
   "SetupChecklist",
   "IssueCard",
 ] as const;
@@ -102,18 +107,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       </span>
       <div className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-3">{children}</div>
     </div>
-  );
-}
-
-/** One example with its caption underneath (e.g. `invalid`, `disabled`). */
-function Cell({ caption, children, className }: { caption: string; children: React.ReactNode; className?: string }) {
-  return (
-    <figure className={`m-0 grid min-w-0 gap-1.5 ${className ?? ""}`}>
-      <div className="flex min-h-8 min-w-0 items-center">{children}</div>
-      <figcaption translate="no" className="font-mono text-[11px] text-muted-foreground">
-        {caption}
-      </figcaption>
-    </figure>
   );
 }
 
@@ -517,6 +510,12 @@ export function CompositeVariants() {
           <Cell caption="last page" className="w-full max-w-md">
             <PagedExample page={4} />
           </Cell>
+        </Row>
+        <Row label="ClosedThreadsSummary">
+          <ClosedThreadsCells />
+        </Row>
+        <Row label="PinnedComment">
+          <PinnedCommentCells />
         </Row>
         <Row label="SetupChecklist">
           <Cell caption="no steps done" className="w-full max-w-sm">

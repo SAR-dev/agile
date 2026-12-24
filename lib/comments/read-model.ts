@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { commentReactions, comments } from "@/db/schema/comments";
 import { users } from "@/db/schema/identity";
@@ -8,6 +9,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { avatarUrlFor } from "@/lib/profile/avatar";
 import { issueByKey } from "./shared";
+import { byAscending, type Row, threadExtras } from "./thread-extras";
 import type { CommentFocus } from "./types";
 
 export type { CommentFocus };
@@ -22,6 +24,12 @@ export type CommentNode = {
   createdAt: string;
   editedAt: string | null;
   deletedAt: string | null;
+  /** Set on a closed root thread. */
+  resolvedAt: string | null;
+  resolvedBy: { id: string; name: string } | null;
+  /** Set on the root thread pinned as the issue's summary. */
+  pinnedAt: string | null;
+  pinnedBy: { id: string; name: string } | null;
   reactions: Record<string, string[]>;
   /** Files linked to this comment. */
   attachments?: AttachmentView[];
@@ -34,7 +42,6 @@ export type CommentNode = {
 
 export const COMMENTS_PAGE_SIZE = 20;
 export const REPLIES_PAGE_SIZE = 20;
-const REPLIES_PREVIEW = 2;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Cursor instants carry Postgres' microsecond precision, never JS' truncated ms ISO. */
@@ -68,10 +75,8 @@ function olderThan(cursor: Cursor | null) {
   return sql`(${comments.createdAt}, ${comments.id}) < (${cursor.at}::timestamptz, ${cursor.id}::uuid)`;
 }
 
-/** `at` is a fixed-width UTC instant, so string order is chronological order. */
-function byAscending(a: Row, b: Row): number {
-  return a.cursorAt.localeCompare(b.cursorAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-}
+const resolver = alias(users, "resolver");
+const pinner = alias(users, "pinner");
 
 const FIELDS = {
   id: comments.id,
@@ -86,22 +91,23 @@ const FIELDS = {
   cursorAt: CURSOR_AT,
   authorName: users.name,
   authorAvatarKey: users.avatarKey,
+  resolvedAt: comments.resolvedAt,
+  resolverId: resolver.id,
+  resolverName: resolver.name,
+  pinnedAt: comments.pinnedAt,
+  pinnerId: pinner.id,
+  pinnerName: pinner.name,
 };
 type ReactionMap = Map<string, Record<string, string[]>>;
-type Row = {
-  id: string;
-  issueId: string;
-  authorId: string;
-  parentCommentId: string | null;
-  bodyText: string;
-  bodyJson: Record<string, unknown>;
-  editedAt: Date | null;
-  deletedAt: Date | null;
-  createdAt: Date;
-  cursorAt: string;
-  authorName: string;
-  authorAvatarKey: string | null;
-};
+/** Comment rows joined to their author and whoever closed or pinned them. */
+function selectRows() {
+  return db
+    .select(FIELDS)
+    .from(comments)
+    .innerJoin(users, eq(comments.authorId, users.id))
+    .leftJoin(resolver, eq(comments.resolvedBy, resolver.id))
+    .leftJoin(pinner, eq(comments.pinnedBy, pinner.id));
+}
 
 async function reactionsFor(ids: string[]): Promise<ReactionMap> {
   const map: ReactionMap = new Map();
@@ -133,6 +139,10 @@ function toNode(row: Row, reactions: ReactionMap, files: Map<string, AttachmentV
     createdAt: row.createdAt.toISOString(),
     editedAt: row.editedAt?.toISOString() ?? null,
     deletedAt: row.deletedAt?.toISOString() ?? null,
+    resolvedAt: row.resolvedAt?.toISOString() ?? null,
+    resolvedBy: row.resolverId ? { id: row.resolverId, name: row.resolverName || "Unknown" } : null,
+    pinnedAt: row.pinnedAt?.toISOString() ?? null,
+    pinnedBy: row.pinnerId ? { id: row.pinnerId, name: row.pinnerName || "Unknown" } : null,
     reactions: deleted ? {} : (reactions.get(row.id) ?? {}),
     // A deleted comment is a tombstone: no body, reactions or files.
     attachments: deleted ? [] : (files.get(row.id) ?? []),
@@ -140,31 +150,39 @@ function toNode(row: Row, reactions: ReactionMap, files: Map<string, AttachmentV
   };
 }
 
-async function rootRows(issueId: string, cursor: Cursor | null, limit: number): Promise<Row[]> {
-  return db
-    .select(FIELDS)
-    .from(comments)
-    .innerJoin(users, eq(comments.authorId, users.id))
-    .where(and(eq(comments.issueId, issueId), isNull(comments.parentCommentId), olderThan(cursor)))
+type ThreadState = "open" | "closed";
+
+/**
+ * Which list a root belongs to; the pinned thread is in neither. Filtered here, not
+ * in the UI, so pages and counts cover whole threads.
+ */
+function inState(state: ThreadState) {
+  return and(state === "closed" ? isNotNull(comments.resolvedAt) : isNull(comments.resolvedAt), isNull(comments.pinnedAt));
+}
+
+async function pinnedRow(issueId: string): Promise<Row | null> {
+  const [row] = await selectRows()
+    .where(and(eq(comments.issueId, issueId), isNotNull(comments.pinnedAt), isNull(comments.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+async function rootRows(issueId: string, state: ThreadState, cursor: Cursor | null, limit: number): Promise<Row[]> {
+  return selectRows()
+    .where(and(eq(comments.issueId, issueId), isNull(comments.parentCommentId), inState(state), olderThan(cursor)))
     .orderBy(desc(comments.createdAt), desc(comments.id))
     .limit(limit);
 }
 
 async function rootRow(issueId: string, rootId: string): Promise<Row | null> {
-  const [row] = await db
-    .select(FIELDS)
-    .from(comments)
-    .innerJoin(users, eq(comments.authorId, users.id))
+  const [row] = await selectRows()
     .where(and(eq(comments.id, rootId), eq(comments.issueId, issueId), isNull(comments.parentCommentId)))
     .limit(1);
   return row ?? null;
 }
 
 async function replyRow(issueId: string, rootId: string, replyId: string): Promise<Row | null> {
-  const [row] = await db
-    .select(FIELDS)
-    .from(comments)
-    .innerJoin(users, eq(comments.authorId, users.id))
+  const [row] = await selectRows()
     .where(and(eq(comments.id, replyId), eq(comments.issueId, issueId), eq(comments.parentCommentId, rootId)))
     .limit(1);
   return row ?? null;
@@ -177,100 +195,8 @@ function insertSorted(roots: Row[], row: Row): void {
   else roots.splice(index, 0, row);
 }
 
-/** `db.execute` hands back pg's raw text for timestamptz, so all instants are ISO strings. */
-type ThreadExtraRow = {
-  root_id: string;
-  reply_count: number;
-  reply_id: string | null;
-  reply_issue_id: string | null;
-  reply_author_id: string | null;
-  reply_body_text: string | null;
-  reply_body_json: Record<string, unknown> | null;
-  reply_edited_at: string | null;
-  reply_deleted_at: string | null;
-  reply_created_at: string | null;
-  reply_cursor_at: string | null;
-  reply_author_name: string | null;
-  reply_author_avatar_key: string | null;
-};
-
-type ThreadExtra = { count: number; previews: Row[]; loaded: Row[] };
-
-/** Fixed-width UTC instant used by cursor_at and the other raw timestamp columns. */
-const RAW_AT = `YYYY-MM-DD"T"HH24:MI:SS.US"Z"`;
-
-function previewFrom(row: ThreadExtraRow): Row | null {
-  if (!row.reply_id || !row.reply_issue_id || !row.reply_author_id || !row.reply_created_at || !row.reply_cursor_at) return null;
-  return {
-    id: row.reply_id,
-    issueId: row.reply_issue_id,
-    authorId: row.reply_author_id,
-    parentCommentId: row.root_id,
-    bodyText: row.reply_body_text ?? "",
-    bodyJson: row.reply_body_json ?? {},
-    editedAt: row.reply_edited_at ? new Date(row.reply_edited_at) : null,
-    deletedAt: row.reply_deleted_at ? new Date(row.reply_deleted_at) : null,
-    createdAt: new Date(row.reply_created_at),
-    cursorAt: row.reply_cursor_at,
-    authorName: row.reply_author_name ?? "",
-    authorAvatarKey: row.reply_author_avatar_key,
-  };
-}
-
-/**
- * One round trip for every thread's reply count and latest `REPLIES_PREVIEW`
- * replies. LATERAL + the (parent, created_at, id) index keeps this bounded to
- * 2 rows per root even for a mega-thread; a window function over all replies
- * would scan the whole thread on every page.
- */
-async function threadExtras(rootIds: string[]): Promise<Map<string, ThreadExtra>> {
-  const extras = new Map<string, ThreadExtra>(rootIds.map((id) => [id, { count: 0, previews: [], loaded: [] }]));
-  if (rootIds.length === 0) return extras;
-  const values = sql.join(
-    rootIds.map((id) => sql`(${id}::uuid)`),
-    sql`, `,
-  );
-  const result = await db.execute<ThreadExtraRow>(sql`
-    with roots(id) as (values ${values})
-    select r.id as root_id, cnt.reply_count,
-           p.id as reply_id, p.issue_id as reply_issue_id, p.author_id as reply_author_id,
-           p.body_text as reply_body_text, p.body_json as reply_body_json,
-           to_char(p.edited_at at time zone 'UTC', ${RAW_AT}) as reply_edited_at,
-           to_char(p.deleted_at at time zone 'UTC', ${RAW_AT}) as reply_deleted_at,
-           to_char(p.created_at at time zone 'UTC', ${RAW_AT}) as reply_created_at,
-           to_char(p.created_at at time zone 'UTC', ${RAW_AT}) as reply_cursor_at,
-           u.name as reply_author_name, u.avatar_key as reply_author_avatar_key
-    from roots r
-    cross join lateral (select count(*)::int as reply_count from comments x where x.parent_comment_id = r.id) cnt
-    left join lateral (
-      select c.* from comments c
-      where c.parent_comment_id = r.id
-      order by c.created_at desc, c.id desc
-      limit ${REPLIES_PREVIEW}
-    ) p on true
-    left join users u on u.id = p.author_id
-  `);
-  for (const row of result.rows) {
-    const extra = extras.get(row.root_id);
-    if (!extra) continue;
-    extra.count = row.reply_count;
-    const preview = previewFrom(row);
-    if (preview) extra.previews.push(preview);
-  }
-  for (const extra of extras.values()) {
-    extra.previews.sort(byAscending);
-    extra.loaded = [...extra.previews];
-  }
-  return extras;
-}
-
 export async function singleNode(commentId: string): Promise<CommentNode> {
-  const rows = await db
-    .select(FIELDS)
-    .from(comments)
-    .innerJoin(users, eq(comments.authorId, users.id))
-    .where(eq(comments.id, commentId))
-    .limit(1);
+  const rows = await selectRows().where(eq(comments.id, commentId)).limit(1);
   const row = rows[0];
   if (!row) throw new NotFoundError("Comment not found");
   const node = toNode(row, await reactionsFor([commentId]), new Map());
@@ -283,7 +209,7 @@ export async function singleNode(commentId: string): Promise<CommentNode> {
   return node;
 }
 
-export type CommentPage = {
+export type ClosedCommentPage = {
   roots: CommentNode[];
   nextCursor: string | null;
   hasMore: boolean;
@@ -291,24 +217,37 @@ export type CommentPage = {
   focus: CommentFocus | null;
 };
 
+export type CommentPage = ClosedCommentPage & {
+  /** The pinned summary thread, on the first page only; it is in neither list. */
+  pinned: CommentNode | null;
+  /** Closed root threads on the whole issue, not just the loaded ones. */
+  closedCount: number;
+};
+
+type PageOptions = { cursor?: string | null; limit?: number; commentId?: string };
+
 /**
- * One newest-first page of root threads (`COMMENTS_PAGE_SIZE` by default).
+ * One newest-first page of root threads in one state (`COMMENTS_PAGE_SIZE` by default).
  * Each root carries its newest replies as a preview plus `replyCount` /
  * `repliesNextCursor` for loading the rest. `commentId` deep-links: the
  * target's root thread (and the target reply itself) are included even when
  * they fall outside the page, with `focus` telling the UI where to scroll.
+ * A target in a closed thread is only flagged (`focus.closed`) on the open
+ * list; the closed list then includes it. The first open page also carries the
+ * pinned thread; a target there is flagged `focus.pinned`.
  */
-export async function listForIssuePage(
+async function threadPage(
   ctx: Ctx,
   workspaceId: string,
-  key: string,
-  opts: { cursor?: string | null; limit?: number; commentId?: string } = {},
-): Promise<CommentPage> {
-  const issue = await issueByKey(ctx, workspaceId, key, "issue:view");
+  issueId: string,
+  state: ThreadState,
+  opts: PageOptions,
+): Promise<Omit<CommentPage, "closedCount">> {
   const limit = Math.min(Math.max(opts.limit ?? COMMENTS_PAGE_SIZE, 1), 100);
-  const fetched = await rootRows(issue.id, decodeCursor(opts.cursor), limit + 1);
+  const fetched = await rootRows(issueId, state, decodeCursor(opts.cursor), limit + 1);
   const hasMore = fetched.length > limit;
   const roots = fetched.slice(0, limit);
+  const pinned = state === "open" && !opts.cursor ? await pinnedRow(issueId) : null;
 
   let focus: CommentFocus | null = null;
   let focusedReply: Row | null = null;
@@ -316,20 +255,28 @@ export async function listForIssuePage(
     const [target] = await db
       .select({ id: comments.id, parentCommentId: comments.parentCommentId })
       .from(comments)
-      .where(and(eq(comments.id, opts.commentId), eq(comments.issueId, issue.id)))
+      .where(and(eq(comments.id, opts.commentId), eq(comments.issueId, issueId)))
       .limit(1);
-    if (target) {
-      const rootId = target.parentCommentId ?? target.id;
-      focus = { rootId, commentId: target.id };
-      if (!roots.some((row) => row.id === rootId)) {
-        const extra = await rootRow(issue.id, rootId);
-        if (extra) insertSorted(roots, extra);
+    const rootId = target ? (target.parentCommentId ?? target.id) : null;
+    const root = rootId ? (roots.find((row) => row.id === rootId) ?? (await rootRow(issueId, rootId))) : null;
+    if (target && root?.pinnedAt) {
+      if (state === "open") {
+        focus = { rootId: root.id, commentId: target.id, pinned: true };
+        if (target.parentCommentId) focusedReply = await replyRow(issueId, root.id, target.id);
       }
-      if (target.parentCommentId) focusedReply = await replyRow(issue.id, rootId, target.id);
+    } else if (target && root) {
+      const closed = root.resolvedAt !== null;
+      if (closed === (state === "closed")) {
+        focus = { rootId: root.id, commentId: target.id, ...(closed ? { closed } : {}) };
+        if (!roots.some((row) => row.id === root.id)) insertSorted(roots, root);
+        if (target.parentCommentId) focusedReply = await replyRow(issueId, root.id, target.id);
+      } else if (closed) {
+        focus = { rootId: root.id, commentId: target.id, closed };
+      }
     }
   }
 
-  const rootIds = roots.map((row) => row.id);
+  const rootIds = [...(pinned ? [pinned] : []), ...roots].map((row) => row.id);
   const extras = await threadExtras(rootIds);
   if (focusedReply) {
     const extra = extras.get(focusedReply.parentCommentId ?? "");
@@ -341,7 +288,7 @@ export async function listForIssuePage(
   const ids = [...rootIds, ...[...extras.values()].flatMap((extra) => extra.loaded.map((row) => row.id))];
   const [reactions, files] = await Promise.all([reactionsFor(ids), listForComments(ctx, workspaceId, ids)]);
 
-  const nodes = roots.map((row) => {
+  const threadNode = (row: Row): CommentNode => {
     const node = toNode(row, reactions, files);
     const extra = extras.get(row.id) ?? { count: 0, previews: [], loaded: [] };
     node.replies = extra.loaded.map((reply) => {
@@ -355,15 +302,43 @@ export async function listForIssuePage(
     const oldest = extra.previews[0];
     node.repliesNextCursor = extra.count > extra.previews.length && oldest ? encodeCursor({ at: oldest.cursorAt, id: oldest.id }) : null;
     return node;
-  });
+  };
 
   const last = fetched.slice(0, limit).at(-1);
   return {
-    roots: nodes,
+    pinned: pinned ? threadNode(pinned) : null,
+    roots: roots.map(threadNode),
     nextCursor: hasMore && last ? encodeCursor({ at: last.cursorAt, id: last.id }) : null,
     hasMore,
     focus,
   };
+}
+
+async function closedCount(issueId: string): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(comments)
+    .where(and(eq(comments.issueId, issueId), isNull(comments.parentCommentId), inState("closed")));
+  return row?.count ?? 0;
+}
+
+/** The default discussion: the pinned thread, open threads, and how many are closed. */
+export async function listForIssuePage(ctx: Ctx, workspaceId: string, key: string, opts: PageOptions = {}): Promise<CommentPage> {
+  const issue = await issueByKey(ctx, workspaceId, key, "issue:view");
+  const [page, closed] = await Promise.all([threadPage(ctx, workspaceId, issue.id, "open", opts), closedCount(issue.id)]);
+  return { ...page, closedCount: closed };
+}
+
+/** Closed threads, paged on their own cursor and read only when asked for. */
+export async function listClosedForIssuePage(
+  ctx: Ctx,
+  workspaceId: string,
+  key: string,
+  opts: PageOptions = {},
+): Promise<ClosedCommentPage> {
+  const issue = await issueByKey(ctx, workspaceId, key, "issue:view");
+  const { pinned: _pinned, ...page } = await threadPage(ctx, workspaceId, issue.id, "closed", opts);
+  return page;
 }
 
 /** One older chunk of a root's replies (ascending), for expanding long threads. */
@@ -382,10 +357,7 @@ export async function listRepliesPage(
     .limit(1);
   if (!root) throw new NotFoundError("Comment not found");
   const limit = Math.min(Math.max(opts.limit ?? REPLIES_PAGE_SIZE, 1), 100);
-  const fetched = await db
-    .select(FIELDS)
-    .from(comments)
-    .innerJoin(users, eq(comments.authorId, users.id))
+  const fetched = await selectRows()
     .where(and(eq(comments.issueId, issue.id), eq(comments.parentCommentId, rootId), olderThan(decodeCursor(opts.cursor))))
     .orderBy(desc(comments.createdAt), desc(comments.id))
     .limit(limit + 1);
@@ -412,7 +384,7 @@ export async function listRepliesPage(
   };
 }
 
-/** Back-compat wrapper: the first page of roots (newest-first). */
+/** Back-compat wrapper: the first page of open, unpinned roots (newest-first). */
 export async function listForIssue(ctx: Ctx, workspaceId: string, key: string): Promise<CommentNode[]> {
   return (await listForIssuePage(ctx, workspaceId, key)).roots;
 }

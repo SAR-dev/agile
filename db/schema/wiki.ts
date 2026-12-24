@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -233,11 +234,23 @@ export const pageComments = pgTable(
     anchorVersionId: uuid("anchor_version_id").references(() => pageVersions.id, { onDelete: "set null" }),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
     resolvedBy: uuid("resolved_by").references(() => users.id, { onDelete: "set null" }),
+    /** Set while a root thread is pinned as the page's summary (at most one per page). */
+    pinnedAt: timestamp("pinned_at", { withTimezone: true }),
+    pinnedBy: uuid("pinned_by").references(() => users.id, { onDelete: "set null" }),
     editedAt: timestamp("edited_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("page_comments_page_created_idx").on(t.pageId, t.createdAt).where(sql`${t.deletedAt} is null`)],
+  (t) => [
+    index("page_comments_page_created_idx").on(t.pageId, t.createdAt).where(sql`${t.deletedAt} is null`),
+    // The closed-thread list and its count.
+    index("page_comments_closed_root_idx")
+      .on(t.pageId, t.createdAt.desc(), t.id.desc())
+      .where(sql`${t.resolvedAt} is not null and ${t.parentCommentId} is null`),
+    uniqueIndex("page_comments_one_pin_idx").on(t.pageId).where(sql`${t.pinnedAt} is not null and ${t.deletedAt} is null`),
+    check("page_comments_resolved_root_check", sql`${t.resolvedAt} is null or ${t.parentCommentId} is null`),
+    check("page_comments_pinned_root_check", sql`${t.pinnedAt} is null or ${t.parentCommentId} is null`),
+  ],
 );
 
 /** Emoji reactions on page comments (mirrors `comment_reactions` for issue comments). */

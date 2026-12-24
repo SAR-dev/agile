@@ -139,51 +139,9 @@ export interface Project {
   sprints: Sprint[];
 }
 
-/** Mirrors `CommentData` in lib/comments/types.ts (client discussion shape). */
-export interface Comment {
-  id: string;
-  author: Person;
-  body: string;
-  createdAt: string;
-  edited?: boolean;
-  deleted?: boolean;
-  editedAt?: string | null;
-  deletedAt?: string | null;
-  reactions?: { emoji: string; count: number; reacted?: boolean }[];
-  attachments?: {
-    id: string;
-    name: string;
-    size: number;
-    kind: "image" | "file";
-    downloadUrl: string;
-    previewUrl?: string;
-    processingStatus?: "queued" | "processing" | "failed";
-  }[];
-  replies: Comment[];
-  replyCount?: number;
-  repliesNextCursor?: string | null;
-}
+import type { Comment } from "./comment-types";
 
-/** Mirrors `CommentFocus` in lib/comments/types.ts. */
-export interface CommentFocus {
-  rootId: string;
-  commentId: string;
-}
-
-/** Mirrors the root-page result of `listCommentsPageAction`. */
-export interface CommentPage {
-  roots: Comment[];
-  nextCursor: string | null;
-  hasMore: boolean;
-  focus: CommentFocus | null;
-}
-
-/** Mirrors the reply-page result of `listRepliesPageAction`. */
-export interface CommentRepliesPage {
-  replies: Comment[];
-  nextCursor: string | null;
-  hasMore: boolean;
-}
+export type * from "./comment-types";
 
 export interface Issue {
   id: string;

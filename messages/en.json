@@ -678,6 +678,7 @@
     },
     "commentInvalidFormat": "This comment contains unsupported formatting.",
     "commentTooLong": "Comments can be at most {max} characters.",
+    "commentClosedCannotPin": "Reopen the thread before pinning it.",
     "virusDetected": "Virus detected ({name}). Upload refused.",
     "virusScanUnavailable": "Virus scanner unavailable — upload refused. Try again later.",
     "wikiLabelLimit": "A page can have at most {max} labels",
@@ -2203,6 +2204,11 @@
     "activityAddedNamedLabel": "added label {name}",
     "activityRemovedNamedLabel": "removed label {name}",
     "activityCommented": "commented",
+    "activityCommentResolved": "closed a comment thread",
+    "activityCommentReopened": "reopened a comment thread",
+    "activityCommentPinned": "pinned a comment as the summary",
+    "activityCommentUnpinned": "unpinned the summary comment",
+    "activityDeletedComment": "a deleted comment",
     "activityDeleted": "deleted this issue",
     "activityRestored": "restored this issue",
     "activityViaRule": "via {name}",
@@ -2347,7 +2353,23 @@
     "timeSpentSummary": "Spent {time} · {count, plural, one {# entry} other {# entries}}",
     "viewProfile": "View profile",
     "addChildIssue": "Add child issue",
-    "addAttachment": "Add attachment"
+    "addAttachment": "Add attachment",
+    "closeThread": "Close thread",
+    "reopenThread": "Reopen thread",
+    "closedBy": "Closed by {name}",
+    "closedByUnknown": "Closed",
+    "closedThreadsCount": "{count, plural, one {# thread closed} other {# threads closed}}",
+    "loadingClosedThreads": "Loading closed threads…",
+    "showOlderClosedThreads": "Show older closed threads",
+    "pinComment": "Pin as summary",
+    "unpinComment": "Unpin",
+    "pinnedLabel": "Pinned",
+    "pinnedBy": "Pinned by {name}",
+    "pinnedByUnknown": "Pinned by a deleted user",
+    "threadPinned": "Pinned as summary",
+    "threadUnpinned": "Summary unpinned",
+    "threadClosed": "Thread closed",
+    "threadReopened": "Thread reopened"
   },
   "workspaces": {
     "pickerMetaAdmin": "System admin: your workspaces",
@@ -3231,10 +3253,6 @@
     "publishing": "Publishing…",
     "discardTitle": "Discard this draft?",
     "discardDescription": "Your unpublished edits will be removed. The published page stays unchanged.",
-    "showThread": "Show thread ({count})",
-    "hideThread": "Hide thread",
-    "threadReopened": "Thread reopened",
-    "threadResolved": "Thread resolved",
     "commentDeleted": "Comment deleted",
     "deleteCommentTitle": "Delete this comment?",
     "deleteCommentBody": "This cannot be undone.",
@@ -3949,7 +3967,9 @@
       "setupStep1": "Create a project",
       "setupStep2": "Invite a teammate",
       "setupStep3": "Plan a sprint",
-      "setupStep4": "Connect a repository"
+      "setupStep4": "Connect a repository",
+      "pinnedCommentSample": "Sample pinned summary",
+      "closedThreadSample": "Sample closed thread"
     }
   },
   "emails": {
@@ -4883,8 +4903,8 @@
     },
     "hero": {
       "badge": "Self-hosted · Invitation only",
-      "title": "Plan, ship and document in one workspace you own.",
-      "description": "Issues, sprints and a wiki that stay connected, so your team <mark>stops switching between tools</mark>. All of it runs <mark>on your own server</mark>.",
+      "title": "Manage sprints and write docs in one app, on your own server",
+      "description": "A self-hosted tool for teams: tickets, sprints, a wiki and daily reports.",
       "secondaryCta": "Explore the features",
       "inviteNote": "Create your workspace, invite your team and keep every bit of the data.",
       "primaryCta": "Run it on your machine"
@@ -5287,6 +5307,178 @@
         "systemAdmin": "System admin: run the whole instance.",
         "projectAdmin": "Project lead: plan sprints and shape the workflow.",
         "projectMember": "Team member: pick up issues and ship."
+      }
+    },
+    "story": {
+      "tickets": {
+        "title": "Turn every request into a ticket someone owns",
+        "description": "Tasks, bugs, stories and epics in one place.",
+        "cards": {
+          "one": {
+            "title": "Capture"
+          },
+          "two": {
+            "title": "Assign"
+          },
+          "three": {
+            "title": "Track"
+          }
+        },
+        "before": "Without it: requests get lost in chat and email."
+      },
+      "planning": {
+        "title": "See when each piece of work will ship",
+        "description": "Plan releases on a roadmap timeline.",
+        "cards": {
+          "one": {
+            "title": "Plan the work"
+          },
+          "two": {
+            "title": "Drag to reschedule"
+          },
+          "three": {
+            "title": "Dependent work follows"
+          }
+        },
+        "before": "Without it: you update dates in a spreadsheet, then tell everyone."
+      },
+      "sprints": {
+        "title": "Run a sprint and see what is running late",
+        "description": "Backlog, board and sprint reports.",
+        "cards": {
+          "one": {
+            "title": "Fill the sprint"
+          },
+          "two": {
+            "title": "Work the board"
+          },
+          "three": {
+            "title": "Check the report"
+          }
+        }
+      },
+      "git": {
+        "title": "See every branch next to the ticket it belongs to",
+        "description": "Works with GitHub, GitLab, Gitea and Forgejo through a webhook.",
+        "cards": {
+          "one": {
+            "title": "Copy the command"
+          },
+          "two": {
+            "title": "Push your branch"
+          },
+          "three": {
+            "title": "Follow the work"
+          }
+        }
+      },
+      "my-day": {
+        "title": "Time your work and get your daily report without writing it",
+        "description": "My day is one list of what you are doing today.",
+        "cards": {
+          "one": {
+            "title": "Add your tasks"
+          },
+          "two": {
+            "title": "Press Start"
+          },
+          "three": {
+            "title": "Get your report"
+          }
+        }
+      },
+      "team": {
+        "title": "See who is working on what, without asking",
+        "description": "Team view puts everyone’s day on one timeline.",
+        "cards": {
+          "one": {
+            "title": "Everyone plans"
+          },
+          "two": {
+            "title": "The team sees it"
+          },
+          "three": {
+            "title": "Private stays private"
+          }
+        },
+        "before": "Without it: you ask each person for an update."
+      },
+      "wiki": {
+        "title": "Edit documents together without overwriting each other",
+        "description": "Specs and guides live next to your issues.",
+        "cards": {
+          "one": {
+            "title": "Work on drafts"
+          },
+          "two": {
+            "title": "Publish"
+          },
+          "three": {
+            "title": "Changes merge"
+          }
+        }
+      },
+      "discussions": {
+        "title": "Find the decision without rereading the thread",
+        "description": "Works on issue comments and wiki pages.",
+        "before": "Without it: you scroll through every reply to find what was agreed.",
+        "cards": {
+          "one": {
+            "title": "Pin the summary"
+          },
+          "two": {
+            "title": "Close finished threads"
+          },
+          "three": {
+            "title": "Bring them back anytime"
+          }
+        }
+      },
+      "automation": {
+        "title": "Let tickets update themselves",
+        "description": "Start from a ready-made recipe, or build your own rule.",
+        "cards": {
+          "one": {
+            "title": "A pull request opens"
+          },
+          "two": {
+            "title": "The ticket starts itself"
+          },
+          "three": {
+            "title": "On merge, it is Done"
+          }
+        }
+      },
+      "files": {
+        "title": "Check and shrink every upload",
+        "description": "Each option is off until an admin turns it on.",
+        "cards": {
+          "one": {
+            "title": "Virus scan"
+          },
+          "two": {
+            "title": "Image processing"
+          },
+          "three": {
+            "title": "Video processing"
+          }
+        }
+      },
+      "scene": {
+        "request": "“Uploads keep failing. Can someone look?”",
+        "high": "High",
+        "release": "Release 2.0",
+        "dateOld": "1 March",
+        "dateNew": "15 March",
+        "stop": "Stop",
+        "report": "Daily report",
+        "hidden": "Hidden items stay private",
+        "opened": "Pull request opened",
+        "merged": "Pull request merged",
+        "decision": "Decided: save the order on drop.",
+        "openQuestion": "Should viewers be able to drag?",
+        "finishedOne": "The drop marker is fixed.",
+        "finishedTwo": "Tested on a phone."
       }
     }
   },

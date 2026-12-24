@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it } from "vitest";
-import { DemoInvite, DemoStrip } from "@/components/marketing/demo-prompt";
+import { DemoInvite } from "@/components/marketing/demo-prompt";
 import en from "@/messages/en.json";
 import ja from "@/messages/ja.json";
 
@@ -19,12 +19,11 @@ describe("demo prompts", () => {
   it("send the visitor to the login page, where the demo roles are", () => {
     render(
       <NextIntlClientProvider locale="en" messages={en}>
-        <DemoStrip />
         <DemoInvite />
       </NextIntlClientProvider>,
     );
     const links = screen.getAllByRole("link", { name: en.landing.demo.cta });
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(1);
     for (const link of links) expect(link.getAttribute("href")).toBe("/login");
     expect(document.body.textContent).not.toContain("<mark>");
   });

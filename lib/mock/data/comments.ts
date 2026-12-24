@@ -35,8 +35,32 @@ const reply = (id: string, body: string, minutes: number): Comment => ({
   attachments: [],
 });
 
-/** 24 roots (> one 20-row page) with one long thread, so demos can exercise paging. */
+const by = ({ id, name }: { id: string; name: string }) => ({ id, name });
+
+/** Older than every open root: it shows on page one only because it is pinned. */
+const pinned: CommentFixture = {
+  ...root(0, "Agreed: one input per digit, and a paste fills all six"),
+  id: "c-eng42-pinned",
+  createdAt: at(-120),
+  pinnedAt: at(26 * 60),
+  pinnedBy: by(person(1)),
+};
+
+const closed: CommentFixture = {
+  ...root(1, "Should the boxes accept letters?", [reply("c-eng42-closed-r0", "No, digits only", -50)]),
+  id: "c-eng42-closed",
+  createdAt: at(-60),
+  resolvedAt: at(25 * 60),
+  resolvedBy: by(person(0)),
+};
+
+/**
+ * 24 open roots (> one 20-row page) with one long thread, so demos can exercise
+ * paging, plus one pinned and one closed thread.
+ */
 export const COMMENTS: CommentFixture[] = [
+  pinned,
+  closed,
   ...Array.from({ length: 23 }, (_, i) => root(i, `Demo comment ${i + 1} on the code input`, [], i === 3)),
   root(
     23,

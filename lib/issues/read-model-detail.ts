@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
+import { comments as C } from "@/db/schema/comments";
 import { users as U } from "@/db/schema/identity";
 import { issueChecklistItems as CI, issues as I, issueEvents as IE, issueLinks as IK, issueWatchers as IW } from "@/db/schema/issues";
 import { meetingActionItems, meetings as meetingsTable } from "@/db/schema/meetings";
@@ -23,7 +24,7 @@ const EVENT_PAGE = 100;
 /** Names for every record the events point at, in one query per kind, so old events read correctly too. */
 async function namesFor(refs: { kind: EventRefKind; id: string }[]): Promise<Map<string, string>> {
   const ids = (kind: EventRefKind) => [...new Set(refs.filter((ref) => ref.kind === kind).map((ref) => ref.id))];
-  const [users, sprintRows, releaseRows, componentRows, labelRows, issueRows] = await Promise.all([
+  const [users, sprintRows, releaseRows, componentRows, labelRows, issueRows, commentRows] = await Promise.all([
     ids("user").length
       ? db
           .select({ id: U.id, name: U.name })
@@ -61,10 +62,18 @@ async function namesFor(refs: { kind: EventRefKind; id: string }[]): Promise<Map
           .innerJoin(P, eq(I.projectId, P.id))
           .where(inArray(I.id, ids("issue")))
       : [],
+    // Read now, not stored in the event, so an edit shows and a deletion leaves no excerpt behind.
+    ids("comment").length
+      ? db
+          .select({ id: C.id, bodyText: C.bodyText })
+          .from(C)
+          .where(and(inArray(C.id, ids("comment")), isNull(C.deletedAt)))
+      : [],
   ]);
   const names = new Map<string, string>();
   for (const row of [...users, ...sprintRows, ...releaseRows, ...componentRows, ...labelRows]) names.set(row.id, row.name);
   for (const row of issueRows) names.set(row.id, formatIssueKey(row.key, row.number));
+  for (const row of commentRows) names.set(row.id, row.bodyText.trim().slice(0, 200));
   return names;
 }
 
@@ -95,7 +104,8 @@ async function eventsFor(
     const resolved: Record<string, string> = {};
     for (const ref of eventRefs(row.type, row.payload)) {
       const name = names.get(ref.id);
-      if (name) resolved[ref.id] = name;
+      // An image-only comment has an empty excerpt; only a missing one means the comment is gone.
+      if (name !== undefined) resolved[ref.id] = name;
     }
     return {
       id: String(row.id),

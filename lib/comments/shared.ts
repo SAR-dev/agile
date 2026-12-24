@@ -11,7 +11,7 @@ import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 export type NoticeType = "mentioned" | "replied" | "commented";
 export type Notice = { userId: string; type: NoticeType };
 
-export async function issueByKey(ctx: Ctx, workspaceId: string, key: string, action: "issue:view" | "issue:comment") {
+export async function issueByKey(ctx: Ctx, workspaceId: string, key: string, action: "issue:view" | "issue:comment" | "issue:edit") {
   const match = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(key);
   if (!match) throw new NotFoundError("Issue not found");
   const project = await one(

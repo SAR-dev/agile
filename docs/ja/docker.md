@@ -1,6 +1,6 @@
 ---
 source: docker.md
-source_hash: 8b1dbf6d0f3715b4dac4b0032f268a29e4eb8b34ee9fc270b22cb1b04316fb12
+source_hash: fc8eb299cab64e93450c30e23ea336704f4fda4dfcebb2e7b0d3a9080a6572b5
 ---
 
 # Docker で Agile を動かす
@@ -278,9 +278,17 @@ $COMPOSE run --rm app node cli.js setup-admin-2fa --email you@example.com
 ### B8. アプリを起動する
 
 ```bash
-$COMPOSE up -d app worker caddy
+$COMPOSE up -d app worker
 $COMPOSE ps
 ```
+
+図の編集を使う場合は、draw.io のサイドカーも起動します（Caddyfile は Compose ネットワーク経由で `diagrams.<DOMAIN>` をこのサービスにルーティングします）。
+
+```bash
+$COMPOSE --profile diagrams up -d diagrams
+```
+
+`diagrams.<DOMAIN>` の DNS をこのサーバーに向け（Caddy が HTTPS 証明書を発行します）、`.env.production` に `DIAGRAMS_URL=https://diagrams.<DOMAIN>` を設定してから `$COMPOSE up -d app` を実行します。`DIAGRAMS_URL` が未設定の場合、図の編集は無効のままです。
 
 ### B9. 検証する
 
@@ -362,7 +370,7 @@ $COMPOSE up -d app
 | 作業 | コマンド |
 | --- | --- |
 | ステータス / ヘルス | `$COMPOSE ps` · `curl -fsS https://<domain>/api/health` |
-| ログ | `$COMPOSE logs -f app worker caddy` |
+| ログ | `$COMPOSE logs -f app worker` |
 | あるサービスを再起動 | `$COMPOSE restart app` |
 | すべて停止 | `$COMPOSE down`（ボリューム/データは残る） |
 | 更新 | バックアップ、新しいタグを取得、`APP_IMAGE` を設定、マイグレーションを実行、そのあと `up -d app worker` |
@@ -383,7 +391,8 @@ $COMPOSE up -d app
 | `postgres` unhealthy、またはパスワード認証に失敗 | ボリュームの作成後に `secrets/pg_password` を変えた。元の値に戻すか、ボリュームを作り直す（データは失われる）。 |
 | イメージが見つからない / pull denied | `APP_IMAGE` が未設定か間違っている。`grep '^APP_IMAGE=' .env.production` で確認してもう一度 pull する。 |
 | ポートがすでに使用中（`80/443/4000`） | 別のプロセス/スタックがそのポートを使っている。それを停止するか、ポートを変える。 |
-| HTTPS/証明書のエラー | アプリと `files.` のホストの DNS がサーバーを指し、ポート 80/443 に届く必要がある。`DOMAIN` は `APP_URL` と一致させること。 |
+| HTTPS/証明書のエラー | アプリ、`files.`、`diagrams.` のホストの DNS がサーバーを指し、ポート 80/443 に届く必要がある。`DOMAIN` は `APP_URL` と一致させること。 |
+| 図のエディターが開かない | サイドカーを起動し（`$COMPOSE --profile diagrams up -d diagrams`）、`diagrams.<DOMAIN>` の DNS をサーバーに向け、`.env.production` に `DIAGRAMS_URL=https://diagrams.<DOMAIN>` を設定して `$COMPOSE up -d app` を実行する。`http://diagrams:8080` のような内部ホスト名は本番では拒否され、ブラウザからも到達できない。 |
 | 添付ファイルが 403 で失敗する | `RUSTFS_PUBLIC_ENDPOINT` が間違っているか、`files.` の DNS がない。files ホストのパスを Caddy で取り除かないこと。 |
 | ログインのメールが届かない | `SMTP_*` の値を確認し、`cli.js test-email` でテストする。ローカル開発では Mailpit を使う。 |
 | 更新後にワーカーが止まる | `app` は再起動したが `worker` を再起動していない。`up -d app worker` を一緒に実行する。 |
@@ -397,3 +406,15 @@ $COMPOSE up -d app
 - [アーキテクチャ](architecture.md) — アプリの構成
 - [用語集](glossary.md) — わかりやすい言葉の定義
 - `docs/env.md`（リポジトリ内） — 環境変数の完全なリファレンス
+
+## 1台で3つのスタックを動かす
+
+| | 開発 | ローカルビルド | 本番 |
+| --- | --- | --- | --- |
+| 起動 | `scripts/stack.sh dev up` の後に `pnpm dev` | `scripts/stack.sh local up` | `scripts/stack.sh prod up` |
+| アプリ | `http://localhost:4000` | `http://127.0.0.1:4100` | `http://prod.localhost:4200` |
+| env ファイル | `.env` | `.env.docker-local` | `.env.production` |
+| ファイルストレージ | `9000` | `9100` | `9200` |
+| メール画面 | `11125` | `11126` | お使いの SMTP サービス |
+
+Compose プロジェクトとボリュームはそれぞれ別です。ブラウザのセッション Cookie が上書きし合わないように、ホスト名も分けています。本番にサインインする前に、`.env.production` の SMTP の値を設定してください。

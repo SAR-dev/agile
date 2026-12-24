@@ -1,73 +1,22 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
-import { users } from "@/db/schema/identity";
 import { mentions } from "@/db/schema/notifications";
-import { pageCommentReactions, pageComments, pagePermissions, spaceMembers } from "@/db/schema/wiki";
+import { pageCommentReactions, pageComments, pagePermissions, pages, spaceMembers } from "@/db/schema/wiki";
 import { memberships } from "@/db/schema/workspaces";
 import { diffMentions, parseMentions } from "@/lib/comments/mentions";
 import { one } from "@/lib/db/one";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
-import type { Ctx, SpaceAccess, WorkspaceRole } from "@/lib/permissions/can";
-import { avatarSrc } from "@/lib/profile/avatar";
+import { assertCan, type Ctx, type SpaceAccess, type WorkspaceRole } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { singlePageComment } from "./page-comment-reads";
 import type { PageCommentInput } from "./schemas";
 import { loadSpace, pageAccessOf, pageWithSpace, spaceByKey } from "./shared";
-import type { PageCommentPage, PageCommentView } from "./types";
+import type { PageCommentView } from "./types";
 import { pageWatcherIds } from "./watch";
 
-type PageCommentRow = {
-  id: string;
-  parentCommentId: string | null;
-  authorId: string;
-  name: string;
-  avatarKey: string | null;
-  bodyText: string;
-  bodyJson: Record<string, unknown>;
-  anchorJson: Record<string, unknown> | null;
-  resolvedAt: Date | null;
-  createdAt: Date;
-  editedAt: Date | null;
-};
-
-function commentRowFields() {
-  return {
-    id: pageComments.id,
-    parentCommentId: pageComments.parentCommentId,
-    authorId: pageComments.authorId,
-    name: users.name,
-    avatarKey: users.avatarKey,
-    bodyText: pageComments.bodyText,
-    bodyJson: pageComments.bodyJson,
-    anchorJson: pageComments.anchorJson,
-    resolvedAt: pageComments.resolvedAt,
-    createdAt: pageComments.createdAt,
-    editedAt: pageComments.editedAt,
-  };
-}
-
-function toCommentView(row: PageCommentRow): PageCommentView {
-  const anchor = row.anchorJson as { from?: number; to?: number; quote?: string } | null;
-  return {
-    id: row.id,
-    parentCommentId: row.parentCommentId,
-    authorId: row.authorId,
-    author: row.name,
-    authorAvatarUrl: avatarSrc(row.authorId, row.avatarKey),
-    bodyText: row.bodyText,
-    bodyJson: row.bodyJson,
-    anchor:
-      anchor && typeof anchor.from === "number" && typeof anchor.to === "number"
-        ? { from: anchor.from, to: anchor.to, quote: anchor.quote ?? "" }
-        : null,
-    resolved: row.resolvedAt !== null,
-    createdAt: row.createdAt.toISOString(),
-    editedAt: row.editedAt?.toISOString() ?? null,
-    reactions: [],
-    replies: [],
-  };
-}
+export { listClosedPageComments, listPageComments, PAGE_COMMENTS_PAGE_SIZE } from "./page-comment-reads";
 
 async function pageCommentInPage(pageId: string, commentId: string) {
   const row = await one(
@@ -79,125 +28,6 @@ async function pageCommentInPage(pageId: string, commentId: string) {
   );
   if (!row) throw new NotFoundError("Comment not found");
   return row;
-}
-
-export const PAGE_COMMENTS_PAGE_SIZE = 20;
-
-/** Keyset cursor for the root list: the last row's (created_at, id), newest-first. */
-function encodeCommentCursor(cursor: { createdAt: Date; id: string }): string {
-  return Buffer.from(JSON.stringify({ c: cursor.createdAt.toISOString(), i: cursor.id })).toString("base64url");
-}
-
-const CURSOR_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function decodeCommentCursor(raw: string): { c: string; i: string } | null {
-  try {
-    const value = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as { c?: unknown; i?: unknown };
-    return typeof value.c === "string" && typeof value.i === "string" && CURSOR_UUID.test(value.i) ? { c: value.c, i: value.i } : null;
-  } catch {
-    return null;
-  }
-}
-
-async function singlePageComment(commentId: string): Promise<PageCommentView | null> {
-  const [row] = await db
-    .select(commentRowFields())
-    .from(pageComments)
-    .innerJoin(users, eq(users.id, pageComments.authorId))
-    .where(eq(pageComments.id, commentId))
-    .limit(1);
-  return row ? toCommentView(row) : null;
-}
-
-/**
- * One page of a page's root comments, newest first. Replies of the loaded roots come with them,
- * oldest first. `nextCursor` pages the earlier roots on demand.
- */
-export async function listPageComments(
-  ctx: Ctx,
-  workspaceId: string,
-  spaceKey: string,
-  pageId: string,
-  opts: { cursor?: string | null; limit?: number } = {},
-): Promise<PageCommentPage> {
-  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
-  const limit = Math.min(Math.max(Math.trunc(opts.limit ?? PAGE_COMMENTS_PAGE_SIZE), 1), 100);
-  const after = opts.cursor ? decodeCommentCursor(opts.cursor) : null;
-  const rows = await db
-    .select(commentRowFields())
-    .from(pageComments)
-    .innerJoin(users, eq(users.id, pageComments.authorId))
-    .where(
-      and(
-        eq(pageComments.pageId, page.id),
-        isNull(pageComments.parentCommentId),
-        isNull(pageComments.deletedAt),
-        after ? sql`(${pageComments.createdAt}, ${pageComments.id}) < (${after.c}::timestamptz, ${after.i}::uuid)` : undefined,
-      ),
-    )
-    .orderBy(desc(pageComments.createdAt), desc(pageComments.id))
-    .limit(limit + 1);
-  const hasMore = rows.length > limit;
-  const rootRows = hasMore ? rows.slice(0, limit) : rows;
-  const rootIds = rootRows.map((row) => row.id);
-  const replyRows =
-    rootIds.length > 0
-      ? await db
-          .select(commentRowFields())
-          .from(pageComments)
-          .innerJoin(users, eq(users.id, pageComments.authorId))
-          .where(and(inArray(pageComments.parentCommentId, rootIds), isNull(pageComments.deletedAt)))
-          .orderBy(asc(pageComments.createdAt), asc(pageComments.id))
-      : [];
-
-  const nodes = new Map([...rootRows, ...replyRows].map((row) => [row.id, toCommentView(row)]));
-  const roots: PageCommentView[] = [];
-  for (const row of rootRows) {
-    const node = nodes.get(row.id);
-    if (node) roots.push(node);
-  }
-  const repliesByParent = new Map<string, PageCommentView[]>();
-  for (const row of replyRows) {
-    const node = row.parentCommentId ? nodes.get(row.id) : undefined;
-    if (!node || !row.parentCommentId) continue;
-    const list = repliesByParent.get(row.parentCommentId) ?? [];
-    list.push(node);
-    repliesByParent.set(row.parentCommentId, list);
-  }
-  for (const root of roots) root.replies = repliesByParent.get(root.id) ?? [];
-
-  const reactions = await loadPageCommentReactions([...nodes.keys()], ctx.userId);
-  for (const [commentId, list] of reactions) {
-    const node = nodes.get(commentId);
-    if (node) node.reactions = list;
-  }
-  const last = rootRows.at(-1);
-  return { roots, nextCursor: hasMore && last ? encodeCommentCursor({ createdAt: last.createdAt, id: last.id }) : null };
-}
-
-/** Reaction chips per comment: counts plus whether the viewer reacted, ordered by count then emoji. */
-async function loadPageCommentReactions(
-  commentIds: readonly string[],
-  viewerId: string,
-): Promise<Map<string, { emoji: string; count: number; reacted?: boolean }[]>> {
-  const out = new Map<string, { emoji: string; count: number; reacted?: boolean }[]>();
-  if (commentIds.length === 0) return out;
-  const rows = await db
-    .select({ commentId: pageCommentReactions.commentId, emoji: pageCommentReactions.emoji, userId: pageCommentReactions.userId })
-    .from(pageCommentReactions)
-    .where(inArray(pageCommentReactions.commentId, [...commentIds]));
-  for (const row of rows) {
-    const list = out.get(row.commentId) ?? [];
-    const existing = list.find((reaction) => reaction.emoji === row.emoji);
-    if (existing) {
-      existing.count += 1;
-      if (row.userId === viewerId) existing.reacted = true;
-    } else {
-      list.push({ emoji: row.emoji, count: 1, reacted: row.userId === viewerId ? true : undefined });
-    }
-    out.set(row.commentId, list);
-  }
-  for (const list of out.values()) list.sort((a, b) => b.count - a.count || a.emoji.localeCompare(b.emoji));
-  return out;
 }
 
 type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -253,6 +83,16 @@ async function viewableMentions(
   });
 }
 
+const UNPINNED = { pinnedAt: null, pinnedBy: null };
+
+/** A thread already in the requested state is left alone, so the original closer stays on record. Closing also unpins. */
+async function setPageThreadResolved(executor: Executor, actorId: string, commentId: string, resolved: boolean): Promise<void> {
+  await executor
+    .update(pageComments)
+    .set({ resolvedAt: resolved ? now() : null, resolvedBy: resolved ? actorId : null, ...(resolved ? UNPINNED : {}) })
+    .where(and(eq(pageComments.id, commentId), resolved ? isNull(pageComments.resolvedAt) : isNotNull(pageComments.resolvedAt)));
+}
+
 export async function addPageComment(
   ctx: Ctx,
   workspaceId: string,
@@ -261,6 +101,8 @@ export async function addPageComment(
   input: PageCommentInput,
 ): Promise<PageCommentView> {
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
+  // Commenting writes (and a reply can reopen a thread), so a read-scoped token is refused.
+  assertCan(ctx, "comment:create", { workspaceId });
   const { s: space } = await loadSpace(ctx, workspaceId, spaceKey);
   const mentioned = await viewableMentions(
     workspaceId,
@@ -273,7 +115,7 @@ export async function addPageComment(
     if (input.parentCommentId) {
       const parent = await one(
         tx
-          .select({ authorId: pageComments.authorId })
+          .select({ authorId: pageComments.authorId, resolvedAt: pageComments.resolvedAt })
           .from(pageComments)
           .where(
             and(
@@ -283,10 +125,14 @@ export async function addPageComment(
               isNull(pageComments.deletedAt),
             ),
           )
-          .limit(1),
+          .limit(1)
+          // Held until the reply commits, so a concurrent close cannot slip in between.
+          .for("no key update"),
       );
       if (!parent) throw new ValidationError("Replies must target a top-level comment on this page", { parentCommentId: "invalid" });
       parentAuthor = parent.authorId;
+      // A reply must never land where nobody looks, so it reopens a closed thread.
+      if (parent.resolvedAt) await setPageThreadResolved(tx, ctx.userId, input.parentCommentId, false);
     }
     const attachmentIds = input.attachmentIds ?? [];
     if (attachmentIds.length > 0) {
@@ -412,7 +258,10 @@ export async function deletePageComment(ctx: Ctx, workspaceId: string, spaceKey:
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
   const current = await pageCommentInPage(page.id, commentId);
   if (current.authorId !== ctx.userId) await spaceByKey(ctx, workspaceId, spaceKey, "space:access");
-  await db.update(pageComments).set({ deletedAt: now() }).where(eq(pageComments.id, commentId));
+  await db
+    .update(pageComments)
+    .set({ deletedAt: now(), ...UNPINNED })
+    .where(eq(pageComments.id, commentId));
 }
 
 export async function resolvePageComment(
@@ -424,13 +273,58 @@ export async function resolvePageComment(
   resolved: boolean,
 ): Promise<void> {
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
+  // `page:view` is a read action; this keeps read-scoped tokens from closing threads.
+  assertCan(ctx, "comment:create", { workspaceId });
   const current = await pageCommentInPage(page.id, commentId);
   if (current.parentCommentId !== null) throw new ValidationError("Only top-level comments can be resolved");
   if (current.authorId !== ctx.userId) await spaceByKey(ctx, workspaceId, spaceKey, "space:access");
-  await db
-    .update(pageComments)
-    .set({ resolvedAt: resolved ? now() : null, resolvedBy: resolved ? ctx.userId : null })
-    .where(eq(pageComments.id, commentId));
+  await setPageThreadResolved(db, ctx.userId, commentId, resolved);
+}
+
+/**
+ * Pins a root comment as the page's summary, or unpins it (space admins). There is
+ * one pin per page, so pinning another moves it. Asking for the current state
+ * changes nothing and keeps the original pinner.
+ */
+export async function pinPageComment(
+  ctx: Ctx,
+  workspaceId: string,
+  spaceKey: string,
+  pageId: string,
+  commentId: string,
+  pinned: boolean,
+): Promise<void> {
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
+  // `page:view` is a read action; this keeps read-scoped tokens from pinning.
+  assertCan(ctx, "comment:create", { workspaceId });
+  await spaceByKey(ctx, workspaceId, spaceKey, "space:access");
+  await db.transaction(async (tx) => {
+    // Serialises pins on this page: without it two of them would race for the unique index.
+    await tx.select({ id: pages.id }).from(pages).where(eq(pages.id, page.id)).for("no key update");
+    // Locked too, so it cannot be closed or deleted between the checks and the pin.
+    const target = await one(
+      tx
+        .select()
+        .from(pageComments)
+        .where(and(eq(pageComments.id, commentId), eq(pageComments.pageId, page.id), isNull(pageComments.deletedAt)))
+        .limit(1)
+        .for("no key update"),
+    );
+    if (!target) throw new NotFoundError("Comment not found");
+    if (target.parentCommentId !== null) throw new ValidationError("Only top-level comments can be pinned");
+    if (pinned && target.resolvedAt) throw new ValidationError({ key: "commentClosedCannotPin" });
+    if ((target.pinnedAt !== null) === pinned) return;
+    if (pinned) {
+      await tx
+        .update(pageComments)
+        .set(UNPINNED)
+        .where(and(eq(pageComments.pageId, page.id), isNotNull(pageComments.pinnedAt)));
+    }
+    await tx
+      .update(pageComments)
+      .set(pinned ? { pinnedAt: now(), pinnedBy: ctx.userId } : UNPINNED)
+      .where(eq(pageComments.id, commentId));
+  });
 }
 
 /** Add or remove the viewer's emoji reaction on one comment (same access as reading it). */

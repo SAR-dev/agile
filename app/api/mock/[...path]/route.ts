@@ -21,7 +21,7 @@ function maybe(data: unknown): Response {
  * Read-only fixture API used by demos and the screenshot smoke job.
  * Paths mirror the documented list in README.md:
  *   /workspaces, /workspaces/:slug[/projects[/:key[/fields|/releases|/components|/labels|/sprints|/members|/roadmap|/issue-templates|/baselines|/meetings|/access-requests]]|
- *     /meetings[?project=KEY]|/issues|/issue/:key[/worklogs|/attachments|/watchers|/checklists|/devlinks|/comments[/:rootId/replies]]|/spaces[/:key]|/pages[/:space[/:page[/versions]]]|
+ *     /meetings[?project=KEY]|/issues|/issue/:key[/worklogs|/attachments|/watchers|/checklists|/devlinks|/comments[/closed|/:rootId/replies]]|/spaces[/:key]|/pages[/:space[/:page[/versions]]]|
  *     /templates|/project-templates|/integrations|/automation-runs|/notifications|/members|/invites|/sessions|/storage|/people|/statuses|/types|
  *     /saved-filters|/dashboard|/search|/tokens|/webhooks|/deliveries|/automations]
  *   /invites/:token, /admin[/users|/workspaces|/audit|/health|/activity], /announcements, /me
@@ -95,6 +95,14 @@ export async function GET(request: Request, { params }: RouteContext) {
             if (tail[2] === undefined) {
               return maybe(
                 await mockApi.comments(workspace.id, tail[0], {
+                  cursor: url.searchParams.get("cursor"),
+                  commentId: url.searchParams.get("comment"),
+                }),
+              );
+            }
+            if (tail[2] === "closed" && tail[3] === undefined) {
+              return maybe(
+                await mockApi.closedComments(workspace.id, tail[0], {
                   cursor: url.searchParams.get("cursor"),
                   commentId: url.searchParams.get("comment"),
                 }),

@@ -269,9 +269,20 @@ $COMPOSE run --rm app node cli.js setup-admin-2fa --email you@example.com
 ### B8. Start the app
 
 ```bash
-$COMPOSE up -d app worker caddy
+$COMPOSE up -d app worker
 $COMPOSE ps
 ```
+
+For diagram editing, also start the draw.io sidecar (Caddyfile already routes
+`diagrams.<DOMAIN>` to it over the Compose network):
+
+```bash
+$COMPOSE --profile diagrams up -d diagrams
+```
+
+Point DNS for `diagrams.<DOMAIN>` at this server (Caddy provisions HTTPS for it)
+and set `DIAGRAMS_URL=https://diagrams.<DOMAIN>` in `.env.production`, then
+`$COMPOSE up -d app`. Without `DIAGRAMS_URL`, diagram editing stays disabled.
 
 ### B9. Verify
 
@@ -349,7 +360,7 @@ Use the same `$COMPOSE` prefix from Part B.
 | Task | Command(s) |
 | --- | --- |
 | Status / health | `$COMPOSE ps` · `curl -fsS https://<domain>/api/health` |
-| Logs | `$COMPOSE logs -f app worker caddy` |
+| Logs | `$COMPOSE logs -f app worker` |
 | Restart one service | `$COMPOSE restart app` |
 | Stop everything | `$COMPOSE down` (keeps volumes/data) |
 | Update | Back up, pull new tag, set `APP_IMAGE`, run migrations, then `up -d app worker` |
@@ -370,7 +381,8 @@ Use the same `$COMPOSE` prefix from Part B.
 | `postgres` unhealthy / password auth failed | `secrets/pg_password` changed after volume creation. Restore original value, or recreate volumes (data loss). |
 | Image not found / pull denied | `APP_IMAGE` is missing or wrong. Confirm with `grep '^APP_IMAGE=' .env.production` and pull again. |
 | Port already allocated (`80/443/4000`) | Another process/stack is using the port. Stop it or adjust ports. |
-| HTTPS/cert errors | DNS for app and `files.` host must point to the server, and ports 80/443 must be reachable. `DOMAIN` must match `APP_URL`. |
+| HTTPS/cert errors | DNS for app, `files.` and `diagrams.` hosts must point to the server, and ports 80/443 must be reachable. `DOMAIN` must match `APP_URL`. |
+| Diagrams won't open in the editor | Start the sidecar (`$COMPOSE --profile diagrams up -d diagrams`), point DNS for `diagrams.<DOMAIN>` at the server, and set `DIAGRAMS_URL=https://diagrams.<DOMAIN>` in `.env.production` (then `$COMPOSE up -d app`). Internal hostnames like `http://diagrams:8080` are rejected in production and cannot be reached by the browser. |
 | Attachments fail with 403 | `RUSTFS_PUBLIC_ENDPOINT` is wrong or `files.` DNS is missing. Do not strip paths in Caddy for the files host. |
 | Login emails never arrive | Check `SMTP_*` values; test with `cli.js test-email`. In local dev, use Mailpit. |
 | Worker stopped after update | You restarted `app` but not `worker`. Run `up -d app worker` together. |
@@ -384,3 +396,17 @@ Use the same `$COMPOSE` prefix from Part B.
 - [Architecture](architecture.md) — how the app is built
 - [Glossary](glossary.md) — plain-language definitions
 - `docs/env.md` (in the repository) — full environment variable reference
+
+## Three stacks on one machine
+
+| | dev | local build | production |
+| --- | --- | --- | --- |
+| Start | `scripts/stack.sh dev up`, then `pnpm dev` | `scripts/stack.sh local up` | `scripts/stack.sh prod up` |
+| App | `http://localhost:4000` | `http://127.0.0.1:4100` | `http://prod.localhost:4200` |
+| Env file | `.env` | `.env.docker-local` | `.env.production` |
+| File storage | `9000` | `9100` | `9200` |
+| Mail UI | `11125` | `11126` | your SMTP provider |
+
+Each has its own Compose project and volumes. The host names differ so browser
+session cookies do not overwrite each other. Set the SMTP values in
+`.env.production` before signing in to production.

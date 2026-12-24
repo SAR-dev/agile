@@ -1,29 +1,28 @@
 "use client";
 
-import { CalendarClock, EyeOff, FileImage, FileText, Link2, ListTodo, Pencil, Trash2 } from "lucide-react";
-import Image from "next/image";
+import { CalendarClock, Check, EyeOff, Link2, ListTodo, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
 import { deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
+import { ClosedByLine } from "@/components/comments/closed-by-line";
 import { CommentActions, type CommentMenuItem } from "@/components/comments/comment-actions";
 import { CommentComposerFrame } from "@/components/comments/comment-composer-frame";
-import { CHIP, ReactionChip, ReactionEmojiPicker } from "@/components/comments/comment-reactions";
+import { ReactionChip, ReactionEmojiPicker } from "@/components/comments/comment-reactions";
 import { CommentReplyList } from "@/components/comments/comment-reply-list";
 import { CommentRow } from "@/components/comments/comment-row";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
 import { useMyDaySource } from "@/components/my-day/use-my-day-source";
 import { useAddToTodo } from "@/components/todos/use-add-to-todo";
-import { ProcessingStatus } from "@/components/uploads/processing-status";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import { commentDocFromText, hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";
 import { DEFAULT_REACTION_EMOJIS } from "@/lib/projects/reaction-emojis";
-import { cn } from "@/lib/utils";
 import { CommentBody } from "./comment-body";
 import { CommentComposer } from "./comment-composer";
 import { CommentEditor } from "./comment-editor";
+import { CommentFiles } from "./comment-files";
 import { useCommentMutation } from "./comment-mutation-context";
 import { DeleteConfirm, InlineError, SmallButton } from "./comment-primitives";
 import type { MentionMember } from "./mention-popover";
@@ -61,63 +60,16 @@ type CommentItemProps = {
   onReplyCreated?: (rootId: string, node: CommentData) => void;
   /** Permalink target to highlight (root or reply). */
   highlightCommentId?: string | null;
+  /** Root-only: close or reopen the thread. Absent when the viewer may not. */
+  onSetResolved?: (rootId: string, resolved: boolean) => void;
+  /** Root-only: pin or unpin the thread. Absent when the viewer may not. */
+  onSetPinned?: (rootId: string, pinned: boolean) => void;
+  /** A close, reopen, pin or unpin is in flight. */
+  resolving?: boolean;
+  /** Set on the replies of a closed thread, which read quieter like their root. */
+  muted?: boolean;
   className?: string;
 };
-
-/**
- * File chips under a comment. Images open in a lightbox (arrows move between this
- * comment's images, "Download original" saves the stored file); other files download.
- */
-function CommentFiles({ files, className }: { files: CommentAttachment[]; className?: string }) {
-  const t = useTranslations("issues");
-  const [openIndex, setOpenIndex] = React.useState<number | null>(null);
-  const images = files.filter((file) => file.kind === "image");
-  const items = images.map(toLightboxItem);
-  return (
-    <div data-slot="comment-attachments" className={cn("flex flex-wrap gap-1.5", className)}>
-      {files.map((file) =>
-        file.processingStatus ? (
-          <span key={file.id} className="flex min-w-0 items-center gap-1.5">
-            <a href={file.downloadUrl} className={CHIP}>
-              <FileText className="size-3.5 shrink-0" />
-              <span className="truncate">{file.name}</span>
-            </a>
-            <ProcessingStatus status={file.processingStatus} />
-          </span>
-        ) : file.kind === "image" ? (
-          <button
-            key={file.id}
-            type="button"
-            aria-label={t("previewNamed", { name: file.name })}
-            onClick={() => setOpenIndex(Math.max(images.indexOf(file), 0))}
-            className={CHIP}
-          >
-            {file.previewUrl ? (
-              <Image src={file.previewUrl} alt="" width={28} height={28} unoptimized className="size-7 shrink-0 rounded-md object-cover" />
-            ) : (
-              <FileImage className="size-3.5 shrink-0" />
-            )}
-            <span className="truncate">{file.name}</span>
-          </button>
-        ) : (
-          <a key={file.id} href={file.downloadUrl} className={CHIP}>
-            <FileText className="size-3.5 shrink-0" />
-            <span className="truncate">{file.name}</span>
-          </a>
-        ),
-      )}
-      {items.length > 0 ? (
-        <Lightbox
-          items={items}
-          index={openIndex ?? 0}
-          onIndexChange={setOpenIndex}
-          open={openIndex !== null}
-          onOpenChange={(open) => !open && setOpenIndex(null)}
-        />
-      ) : null}
-    </div>
-  );
-}
 
 /** Slack-style comment row: author, body, one level of replies and a keyboard-reachable toolbar. */
 function CommentItem({
@@ -142,6 +94,10 @@ function CommentItem({
   onLoadOlderReplies,
   onReplyCreated,
   highlightCommentId = null,
+  onSetResolved,
+  onSetPinned,
+  resolving = false,
+  muted = false,
   className,
 }: CommentItemProps) {
   const t = useTranslations("issues");
@@ -336,6 +292,28 @@ function CommentItem({
       onSelect: () => void myDay.addToMyDay(true),
     });
   }
+  const closed = variant === "root" && Boolean(comment.resolvedAt);
+  const canSetResolved = variant === "root" && !isDeleted && Boolean(onSetResolved);
+  // A closed thread has to be reopened before it can be pinned.
+  if (variant === "root" && !isDeleted && !closed && onSetPinned) {
+    const isPinned = Boolean(comment.pinnedAt);
+    menu.push({
+      id: "pin",
+      label: t(isPinned ? "unpinComment" : "pinComment"),
+      icon: isPinned ? PinOff : Pin,
+      disabled: resolving,
+      onSelect: () => onSetPinned(comment.id, !isPinned),
+    });
+  }
+  if (canSetResolved && !closed) {
+    menu.push({
+      id: "close",
+      label: t("closeThread"),
+      icon: Check,
+      disabled: resolving,
+      onSelect: () => onSetResolved?.(comment.id, true),
+    });
+  }
   if (canDelete) menu.push({ id: "delete", label: t("deleteComment"), icon: Trash2, onSelect: () => setConfirmOpen(true), danger: true });
 
   const loadedReplies = comment.replies ?? [];
@@ -353,6 +331,8 @@ function CommentItem({
         deletedLabel={isDeleted ? t("deletedMarker") : null}
         deletedText={isDeleted ? t(variant === "root" ? "commentDeleted" : "replyDeleted") : null}
         highlighted={comment.id === highlightCommentId}
+        muted={muted || closed}
+        note={closed && comment.resolvedAt ? <ClosedByLine name={comment.resolvedBy?.name} closedAt={comment.resolvedAt} /> : null}
         className={className}
         extras={
           <>
@@ -369,6 +349,8 @@ function CommentItem({
         actions={
           <CommentActions
             onReply={variant === "root" ? () => setReplyOpen(!replyOpen) : undefined}
+            onReopen={canSetResolved && closed ? () => onSetResolved?.(comment.id, false) : undefined}
+            reopenDisabled={resolving}
             react={<ReactionEmojiPicker emojis={reactionEmojis} disabled={busy} onReact={(emoji) => void react(emoji)} />}
             menu={menu}
           />
@@ -423,6 +405,7 @@ function CommentItem({
                     canDelete={mine || canModerate}
                     reactionEmojis={reactionEmojis}
                     highlightCommentId={highlightCommentId}
+                    muted={closed}
                     onReact={onReact}
                     onEdit={onEdit}
                     onDelete={onDelete}

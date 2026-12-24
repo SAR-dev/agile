@@ -110,11 +110,14 @@ export function InlineCommentAnchors({
   containerRef,
   comments,
   html,
+  onOpenClosed,
 }: {
   containerRef: React.RefObject<HTMLDivElement | null>;
   comments: readonly AnchorComment[];
   /** The rendered HTML, a dependency so the effect runs after new content lands. */
   html: string;
+  /** The marker's thread is closed and not on screen: show it. Keep the identity stable. */
+  onOpenClosed?: (id: string) => void;
 }) {
   const t = useTranslations("wikiPage");
   const label = t("openAnchorComment");
@@ -135,8 +138,14 @@ export function InlineCommentAnchors({
     const open = (target: EventTarget | null) => {
       const mark = target instanceof Element ? target.closest<HTMLElement>(MARK_SELECTOR) : null;
       if (!mark || !root.contains(mark)) return;
-      const id = mark.dataset.commentAnchor?.split(" ")[0];
-      if (id) document.getElementById(`comment-${id}`)?.scrollIntoView({ block: "center" });
+      const ids = mark.dataset.commentAnchor?.split(" ") ?? [];
+      // Where threads overlap, an open one wins over a closed one.
+      const id = ids.find((item) => !comments.find((comment) => comment.id === item)?.resolved) ?? ids[0];
+      if (!id) return;
+      const thread = document.getElementById(`comment-${id}`);
+      // Folded closed threads have no row in the page.
+      if (thread) thread.scrollIntoView({ block: "center" });
+      else if (comments.find((comment) => comment.id === id)?.resolved) onOpenClosed?.(id);
     };
     const onClick = (event: MouseEvent) => open(event.target);
     const onKeyDown = (event: KeyboardEvent) => {
@@ -153,7 +162,7 @@ export function InlineCommentAnchors({
       root.removeEventListener("keydown", onKeyDown);
       unwrapAnchors(root);
     };
-  }, [containerRef, comments, html, label]);
+  }, [containerRef, comments, html, label, onOpenClosed]);
 
   return null;
 }

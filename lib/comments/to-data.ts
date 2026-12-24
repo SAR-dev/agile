@@ -24,6 +24,10 @@ export function commentDataFrom(node: CommentNode, viewerId: string): CommentDat
     createdAt: asString(node.createdAt),
     editedAt: node.editedAt ? asString(node.editedAt) : null,
     deletedAt: node.deletedAt ? asString(node.deletedAt) : null,
+    resolvedAt: node.resolvedAt ? asString(node.resolvedAt) : null,
+    resolvedBy: node.resolvedBy,
+    pinnedAt: node.pinnedAt ? asString(node.pinnedAt) : null,
+    pinnedBy: node.pinnedBy,
     reactions: reactionsFrom(node.reactions, viewerId),
     attachments: (node.attachments ?? []).map((file) => ({
       id: file.id,

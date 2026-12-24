@@ -1,4 +1,4 @@
-import { ArrowRight, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -10,25 +10,6 @@ import { RICH } from "./highlight";
 export const DEMO_HREF = "/login";
 
 const ROLES = ["systemAdmin", "projectAdmin", "projectMember"] as const;
-
-/** A strip above the header, so the demo is the first thing a visitor learns about. */
-export function DemoStrip() {
-  const t = useTranslations("landing");
-  return (
-    <aside aria-label={t("demo.cta")} className="border-b border-border bg-primary-subtle">
-      <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center justify-center gap-x-3 gap-y-1 px-5 py-2 text-sm">
-        <p>{t.rich("demo.strip", RICH)}</p>
-        <Link
-          href={DEMO_HREF}
-          className="inline-flex items-center gap-1 rounded-md font-semibold text-primary-strong outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40"
-        >
-          {t("demo.cta")}
-          <ArrowRight className="size-3.5" aria-hidden="true" />
-        </Link>
-      </div>
-    </aside>
-  );
-}
 
 /** The closing invitation, after a visitor has read the page: what each role gets to see. */
 export function DemoInvite() {

@@ -73,6 +73,15 @@ export type IssueViewData = {
     canModerate: boolean;
     /** Cursor for loading older root threads, when more exist. */
     nextCursor: string | null;
+    /** Closed root threads on the whole issue. */
+    closedCount: number;
+    /** The pinned summary thread, which is not in `comments`. */
+    pinned: CommentData | null;
+    /** Closing a thread: your own needs `issue:comment`, anyone else's `issue:edit`. */
+    canCloseOwn: boolean;
+    canCloseOthers: boolean;
+    /** Pinning needs `issue:edit`. */
+    canPin: boolean;
     /** Resolved `?comment=` permalink target to expand and scroll to. */
     focus?: import("@/lib/comments/read-model").CommentFocus | null;
   };
@@ -131,6 +140,8 @@ export async function getIssueViewData(
       nextCursor: null,
       hasMore: false,
       focus: null,
+      closedCount: 0,
+      pinned: null,
     }),
     soft("attachments", listAttachmentsForIssue(ctx, issue.id), []),
     soft("backlinks", issueBacklinks(ctx, workspace.id, issue.id), [] as PageBacklinkView[]),
@@ -190,6 +201,11 @@ export async function getIssueViewData(
       comments: threadComments,
       nextCursor: comments.nextCursor,
       focus: comments.focus,
+      closedCount: comments.closedCount,
+      pinned: comments.pinned ? commentDataFrom(comments.pinned, ctx.userId) : null,
+      canCloseOwn: can(ctx, "issue:comment", { workspaceId: workspace.id, projectId: project.id }),
+      canCloseOthers: can(ctx, "issue:edit", { workspaceId: workspace.id, projectId: project.id }),
+      canPin: can(ctx, "issue:edit", { workspaceId: workspace.id, projectId: project.id }),
       members: members.map(({ id, name, email }) => ({ id, name, email })),
       viewerId: ctx.userId,
       canModerate: workspace.role === "owner",

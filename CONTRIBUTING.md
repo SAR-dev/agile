@@ -10,7 +10,7 @@ with Corepack enabled.
 
 ```bash
 pnpm install
-bash scripts/dev-up.sh
+bash scripts/stack.sh dev up
 pnpm migrate
 pnpm seed
 pnpm dev

@@ -1,11 +1,9 @@
 import type * as React from "react";
 
 /**
- * Rich-text tags for landing copy. Wrap a key phrase in <mark>…</mark> inside a message string and render the
- * string with t.rich(key, RICH). Use it sparingly (a phrase or two per sentence) and never in headings.
+ * Rich-text tags for landing copy. `<mark>` in a message renders as plain text: the page emphasises with
+ * type size, the accent colour on actions and space, not with highlighter.
  */
 export const RICH = {
-  mark: (chunks: React.ReactNode) => (
-    <mark className="rounded-sm bg-highlight px-1 py-0.5 text-foreground box-decoration-clone">{chunks}</mark>
-  ),
+  mark: (chunks: React.ReactNode) => <>{chunks}</>,
 };

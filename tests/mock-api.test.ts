@@ -73,6 +73,39 @@ describe("mockApi", () => {
     expect(outside?.focus).toEqual({ rootId: "c-eng42-0", commentId: "c-eng42-0" });
   });
 
+  it("keeps the pinned and closed threads out of the open list", async () => {
+    const acme = await mockApi.workspace("acme");
+    if (!acme) throw new Error("fixture workspace missing");
+    const first = await mockApi.comments(acme.id, "ENG-42");
+    expect(first?.pinned).toMatchObject({ id: "c-eng42-pinned", pinnedBy: { name: expect.any(String) } });
+    expect(first?.closedCount).toBe(1);
+    const second = await mockApi.comments(acme.id, "ENG-42", { cursor: first?.nextCursor });
+    expect(second?.pinned).toBeNull();
+    const openIds = [...(first?.roots ?? []), ...(second?.roots ?? [])].map((root) => root.id);
+    expect(openIds).not.toContain("c-eng42-pinned");
+    expect(openIds).not.toContain("c-eng42-closed");
+
+    const closed = await mockApi.closedComments(acme.id, "ENG-42");
+    expect(closed?.roots.map((root) => root.id)).toEqual(["c-eng42-closed"]);
+    expect(closed?.roots[0]?.resolvedBy?.name).toBeTruthy();
+    expect(await mockApi.closedComments(acme.id, "ENG-999")).toBeUndefined();
+    expect(await mockApi.closedComments("ws-missing", "ENG-42")).toBeUndefined();
+    expect((await mockApi.closedComments(acme.id, "ENG-43"))?.roots).toEqual([]);
+  });
+
+  it("flags a permalink into a pinned or closed thread", async () => {
+    const acme = await mockApi.workspace("acme");
+    if (!acme) throw new Error("fixture workspace missing");
+    const commentId = "c-eng42-closed-r0";
+    const open = await mockApi.comments(acme.id, "ENG-42", { commentId });
+    expect(open?.focus).toEqual({ rootId: "c-eng42-closed", commentId, closed: true });
+    expect(open?.roots.some((root) => root.id === "c-eng42-closed")).toBe(false);
+    expect((await mockApi.closedComments(acme.id, "ENG-42", { commentId }))?.focus?.closed).toBe(true);
+    const pinned = await mockApi.comments(acme.id, "ENG-42", { commentId: "c-eng42-pinned" });
+    expect(pinned?.focus?.pinned).toBe(true);
+    expect(pinned?.roots.some((root) => root.id === "c-eng42-pinned")).toBe(false);
+  });
+
   it("filters wiki pages by space and workspace", async () => {
     const acme = await mockApi.workspace("acme");
     expect(acme && (await mockApi.pages(acme.id, "AUTH")).every((page) => page.spaceKey === "AUTH")).toBe(true);

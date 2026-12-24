@@ -10,9 +10,9 @@ name: jira-wiki
 services:
   postgres:
     ports:
-      - "127.0.0.1:55432:5432"
+      - "127.0.0.1:${PG_PORT:-55432}:5432"
 
   rustfs:
     ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
+      # The S3 port (9000) is already published by docker-compose.yml.
+      - "127.0.0.1:${RUSTFS_CONSOLE_PORT:-9001}:9001"

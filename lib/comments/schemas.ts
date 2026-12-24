@@ -39,6 +39,12 @@ export type UpdateCommentInput = z.infer<typeof updateCommentSchema>;
 
 export const listCommentsPageSchema = scope.extend({ key, cursor: z.string().min(1).max(512).optional() });
 
+export const resolveCommentSchema = scope.extend({ key, commentId, resolved: z.boolean() });
+
+export const pinCommentSchema = scope.extend({ key, commentId, pinned: z.boolean() });
+
+export const listClosedCommentsPageSchema = listCommentsPageSchema.extend({ commentId: commentId.optional() });
+
 export const listRepliesPageSchema = scope.extend({
   key,
   rootId: commentId,

@@ -1,7 +1,7 @@
 ---
 
 name: deploy-selfhost
-description: Docker Compose, Caddy, backup, restore and release steps for self-hosting the lightweight Jira + wiki project on the user's own server. Use this skill whenever you touch Dockerfile, docker-compose files, Caddyfile, environment or secrets, health checks, backups, migrations on a server, deployment or rollback, or when asked how to run or release the app, even for small infrastructure edits.
+description: Docker Compose, the three local stacks, backup, restore and release steps for self-hosting the lightweight Jira + wiki project on the user's own server. Use this skill whenever you touch Dockerfile, docker-compose files, scripts/stack.sh, environment or secrets, health checks, backups, migrations on a server, deployment or rollback, or when asked how to run or release the app, even for small infrastructure edits.
 ---
 
 # Self-hosted deployment
@@ -12,7 +12,6 @@ The app runs on one server with Docker Compose. Keep it boring and recoverable: 
 
 | Service    | Image / source                                | Notes                                                                            |
 | ---------- | --------------------------------------------- | -------------------------------------------------------------------------------- |
-| `caddy`    | `caddy:2`                                     | Reverse proxy, automatic HTTPS, only service with public ports (80, 443)         |
 | `app`      | built from `docker/Dockerfile`                | Next.js server                                                                   |
 | `worker`   | same image as `app`, command `node worker.js` | pg-boss jobs: email, cleanup                                                     |
 | `postgres` | `postgres:16`                                 | Data volume; not exposed publicly                                                |
@@ -20,94 +19,34 @@ The app runs on one server with Docker Compose. Keep it boring and recoverable: 
 | `diagrams` | `jgraph/drawio` (pin a version tag)           | draw.io embed editor for diagram blocks in issues and wiki pages; **required**   |
 | `mailpit`  | `axllent/mailpit`                             | **Development only**                                                             |
 
-Internal services talk over the Compose network; Caddy is the only service with public interface ports. The app binds loopback and dev Mailpit publishes loopback ports.
+No Caddy or other proxy ships with the stack. Published ports bind to loopback only. A public server needs an HTTPS proxy run by the operator (see Reverse proxy).
 
 **draw.io is part of every deployment.** Diagram editing is a product feature, so
-`diagrams` is not an optional profile: run it in production, route it through Caddy and set
+`diagrams` is not an optional profile: run it in production, route it through the HTTPS proxy and set
 `DIAGRAMS_URL`. Without it the diagram block shows its unconfigured state and people cannot
 edit diagrams.
 
-## Compose skeleton (production)
+## Three stacks on one machine
 
-```yaml
-services:
-  caddy:
-    image: caddy:2
-    ports: ["80:80", "443:443"]
-    volumes:
-      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on: [app]
-    restart: unless-stopped
-  app:
-    image: ${APP_IMAGE}
-    env_file: .env.production
-    depends_on:
-      postgres: { condition: service_healthy }
-    healthcheck:
-      test: ["CMD-SHELL", 'wget -qO- "http://$(hostname -i):4000/api/health" || exit 1']
-      interval: 30s
-    restart: unless-stopped
-  worker:
-    image: ${APP_IMAGE}
-    command: ["node", "worker.js"]
-    env_file: .env.production
-    depends_on:
-      postgres: { condition: service_healthy }
-    restart: unless-stopped
-  postgres:
-    image: postgres:16
-    environment:
-      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
-    secrets: [pg_password]
-    volumes: [pg_data:/var/lib/postgresql/data]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-    restart: unless-stopped
-  rustfs:
-    image: rustfs/rustfs:1.0.7
-    command: server /data
-    environment:
-      RUSTFS_ROOT_USER: ${RUSTFS_ACCESS_KEY}
-      RUSTFS_ROOT_PASSWORD: ${RUSTFS_SECRET_KEY}
-    volumes: [rustfs_data:/data]
-    restart: unless-stopped
-  diagrams:
-    image: jgraph/drawio:<pinned>
-    restart: unless-stopped
-volumes: { caddy_data: {}, caddy_config: {}, pg_data: {}, rustfs_data: {} }
-secrets:
-  pg_password: { file: ./secrets/pg_password }
-```
-Adjust to the real repo; keep the shape: one public entry point, health checks, restart policy, secrets from files or env.
+Use `scripts/stack.sh <dev|local|prod> <up|init|logs|down>`. Keep these separate:
 
-## Caddyfile
+| Mode | Project | Env file | Secret file | App | S3 |
+| --- | --- | --- | --- | --- | --- |
+| dev (app via `pnpm dev`) | `jira-wiki-dev` | `.env` | `secrets/pg_password_dev` | `localhost:4000` | 9000 |
+| local (source build) | `jira-wiki-local` | `.env.docker-local` | `secrets/pg_password_local` | `127.0.0.1:4100` | 9100 |
+| prod | `jira-wiki` | `.env.production` | `secrets/pg_password` | `prod.localhost:4200` | 9200 |
 
-```
-app.example.com {
-  encode zstd gzip
-  reverse_proxy app:4000
-  header {
-    Strict-Transport-Security "max-age=31536000; includeSubDomains"
-    X-Content-Type-Options nosniff
-    Referrer-Policy strict-origin-when-cross-origin
-  }
-}
-```
-The diagram editor is framed by the app, so it gets its own host forwarded unchanged:
+Files: `docker/docker-compose.yml` (base), `docker/dev-host-ports.yml` (dev), `docker/docker-compose.build.yml` (builds from source). A new published port needs a variable and a distinct value per mode in `stack.sh`. The prod values above are for one PC; on a server without them the base defaults apply (4000, 9000).
 
-```
-diagrams.example.com {
-  encode zstd gzip
-  reverse_proxy diagrams:8080
-}
-```
+## Reverse proxy (operator-provided)
 
-Set `DIAGRAMS_URL=https://diagrams.example.com`; the app allows exactly that origin in `frame-src`.
+The Compose files are the source of truth; do not add a proxy service to them. On a public server the operator's proxy must:
 
-Caddy also sets `X-Frame-Options`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` and a framing-only CSP (`frame-ancestors none`). Add the full Content-Security-Policy in the app (so it can use nonces), not here.
+- Terminate HTTPS and forward the app host to `127.0.0.1:4000`.
+- Forward `files.<DOMAIN>` to `127.0.0.1:9000` with path and `Host` unchanged (S3 signatures cover both).
+- Forward `diagrams.<DOMAIN>` to `127.0.0.1:8081`, allowing only the app origin to frame it.
+- Overwrite `X-Forwarded-For`; only then set `TRUST_PROXY=1` (default `0`).
+- Set HSTS, `X-Content-Type-Options`, `Referrer-Policy`, and on the app host `X-Frame-Options: DENY`. The app sets its own CSP.
 
 ## Environment and secrets
 
@@ -144,7 +83,7 @@ Migrations must be backward compatible with the previous app version when possib
 ## Do not
 
 - Run `docker compose down -v`, `docker volume rm`, `DROP`, or `TRUNCATE` on a server without explicit approval from the user.
-- Expose Postgres, RustFS or draw.io ports publicly (draw.io goes through Caddy).
+- Expose Postgres, RustFS or draw.io ports publicly (draw.io goes through the HTTPS proxy).
 - Deploy without the `diagrams` service and `DIAGRAMS_URL`: diagram editing is a required feature.
 - Put secrets in the Dockerfile, the image, or the compose file.
 - Deploy `latest` to production; it is published for convenience, but pin `APP_IMAGE` to an immutable tag.

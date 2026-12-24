@@ -27,6 +27,20 @@ function words(input: IssueEvent) {
 }
 
 describe("activityFrom", () => {
+  it("words comment thread events with the excerpt, never as a bare update", () => {
+    const names = { [GONE]: "Ship on Friday" };
+    for (const [type, sentence] of [
+      ["comment_resolved", "closed a comment thread"],
+      ["comment_reopened", "reopened a comment thread"],
+      ["comment_pinned", "pinned a comment as the summary"],
+      ["comment_unpinned", "unpinned the summary comment"],
+    ] as const) {
+      expect(eventRefs(type, { commentId: GONE })).toEqual([{ kind: "comment", id: GONE }]);
+      expect(words(event(type, { commentId: GONE }, names))).toBe(`${sentence} Ship on Friday`);
+      expect(words(event(type, { commentId: GONE }))).toBe(`${sentence} a deleted comment`);
+    }
+  });
+
   it("words a field change as one sentence with the values after it", () => {
     expect(words(event("field_changed", { field: "priority", from: "medium", to: "high" }))).toBe("changed Priority Medium → High");
   });

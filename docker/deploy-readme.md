@@ -3,8 +3,7 @@
 These files shipped inside the published app image (under `/deploy`), so this
 install never needs a source checkout:
 
-- `docker/docker-compose.yml` — the stack (app, worker, Caddy, Postgres, RustFS)
-- `docker/Caddyfile` — HTTPS and security headers, mounted into Caddy
+- `docker/docker-compose.yml` — the stack (app, worker, Postgres, RustFS)
 - `.env.example` — copy to `.env.production` and fill in real values
 - `scripts/` — `quickstart.sh` / `dev-up.sh` (local trial), `backup.sh`,
   `backup-rustfs.sh`, `restore.sh` (operations)
@@ -24,7 +23,7 @@ $COMPOSE up -d postgres rustfs
 $COMPOSE run --rm app node migrate.js
 $COMPOSE run --rm app node cli.js create-workspace \
   --name "My Workspace" --owner-email you@example.com --owner-name "Your Name"
-$COMPOSE up -d app worker caddy
+$COMPOSE up -d app worker
 ```
 
 The full guide (environment variables, backups, rollback, troubleshooting) is

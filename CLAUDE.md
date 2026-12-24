@@ -15,7 +15,7 @@ TipTap editor, dnd-kit, Zod, pg-boss (jobs), RustFS (S3 files), Nodemailer (SMTP
 - `pnpm vitest run` unit + integration tests (needs the test database)
 - `pnpm e2e` end-to-end tests (needs a running, seeded dev stack; see `playwright.config.ts`)
 - `pnpm drizzle-kit generate` create a migration (review it, never edit one that was applied)
-- `bash scripts/dev-up.sh` start Postgres, RustFS and Mailpit for development
+- `bash scripts/stack.sh dev up` start Postgres, RustFS and Mailpit for development (`local` / `prod` run the other stacks; see `deploy-selfhost`)
 
 A task is finished only when biome, tsc and the relevant tests all pass.
 
