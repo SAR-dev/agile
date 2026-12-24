@@ -10,6 +10,8 @@ Welcome! This guide is for anyone using Agile day to day. You don't need a techn
 - [Getting access](#getting-access)
 - [Signing in and staying secure](#signing-in-and-staying-secure)
 - [Finding your way around](#finding-your-way-around)
+- [Managing members (owners)](#managing-members-owners)
+- [System administration](#system-administration)
 - [Working with issues](#working-with-issues)
 - [AI help (optional)](#ai-help-optional)
 - [Language](#language)
@@ -91,6 +93,28 @@ In **Account → Security** you can:
 
 Sessions show when they were created and mark the current device. In **Account → Workspaces** you can see the workspaces you belong to and leave one (with confirmation).
 
+## Managing members (owners)
+
+Open **Settings → Members** to manage people, and **Settings → Invites** to add them.
+
+- **Invite:** enter one or more email addresses and choose **Member** or **Owner**. You can resend or revoke a pending invite. A system admin's email can't be invited; that person needs a separate account with a different email.
+- **Change a role:** make a member an owner, or an owner a member. A workspace always keeps at least one owner.
+- **Remove someone:** they lose access to this workspace and are signed out everywhere, including their other workspaces.
+- **Leave:** you can leave a workspace yourself unless you are its last owner.
+
+Only a system admin can deactivate an account or reset two-factor authentication.
+
+## System administration
+
+This section is for system admins. Open **System admin** to run the installation. A system admin can't open any workspace, so keep a separate account for everyday work.
+
+- **Workspaces:** select **New workspace** and enter its name and its owner's name and email. The setup link is sent only to that email. If it doesn't arrive, choose **Resend email** from the workspace's menu. You can also set an attachment quota, and archive or restore a workspace.
+- **Owners:** the list shows who runs each workspace and warns when a workspace has **No active owner**. To appoint one, choose **Set owner** from the workspace's menu and enter an email; add a name to create a new account.
+- **Users:** deactivate or reactivate accounts, sign people out and reset two-factor authentication.
+- **Announcements:** publish a banner for everyone.
+- **Settings:** image and video processing, virus scanning and each project's reaction emojis.
+- **Health** and **Audit log:** check the installation and see who did what.
+
 ## Finding your way around
 
 The app is organized around a left rail, an optional sidebar, and the main page.
@@ -98,8 +122,8 @@ The app is organized around a left rail, an optional sidebar, and the main page.
 ### The left rail
 
 - **Workspace menu** (top): switch workspaces or open **All workspaces**.
-- **Home** and **To-do**: your personal views and private task list.
-- **Workspace**: Meetings, Reports, Wiki.
+- **Home**, **My day** and **To-do**: your personal views, day plan and private task list.
+- **Workspace**: Meetings, Team, Reports, Wiki.
 - **Projects**: your project list (select **Projects** to see them all).
 - **Bottom**: Settings, your account, and **System admin** (admins only).
 
@@ -387,6 +411,8 @@ Each workspace has a **private to-do list** just for you (open it from the rail)
 
 ### My day
 
+Open **My day** from the left rail. The first time, a notice explains who can see your entries: everyone in the workspace, unless you hide an item.
+
 **My day** helps you plan a single day.
 
 - Add issues, wiki pages, or comments (and see invited meetings).
@@ -396,6 +422,8 @@ Each workspace has a **private to-do list** just for you (open it from the rail)
 - Use **Hide from others** for items you want to keep private.
 
 ### Team view
+
+Open **Team** from the left rail.
 
 **Team view** shows a day timeline for people who use My day.
 

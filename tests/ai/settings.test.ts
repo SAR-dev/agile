@@ -5,6 +5,7 @@ import { db } from "@/db/index";
 import { adminAudit } from "@/db/schema/admin";
 import { workspaceAiSettings } from "@/db/schema/ai";
 import { users } from "@/db/schema/identity";
+import { memberships } from "@/db/schema/workspaces";
 import { decryptAiKey } from "@/lib/ai/secret";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { resetTestDb } from "../factories/test-db";
@@ -174,6 +175,8 @@ describe("AI settings actions: five cases", () => {
 
   it("gives a system admin with no membership not-found, like any outsider", async () => {
     const { workspace, outsider } = await setup();
+    // System admins hold no memberships: drop the one the helper created.
+    await db.delete(memberships).where(eq(memberships.userId, outsider.id));
     await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, outsider.id));
     await login(outsider);
     const saved = await saveAiSettingsAction({ slug: workspace.slug, baseUrl: "https://api.example.test/v1", model: "m" });

@@ -26,10 +26,10 @@ test("G5: wiki page comments can be added, replied to and resolved", async ({ pa
   await thread.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(page.getByText("Reply added")).toBeVisible();
 
-  // Resolve moved into the row's More actions menu (portaled to the body).
+  // Closing moved into the row's More actions menu (portaled to the body).
   await thread.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Resolve" }).click();
-  await expect(page.getByText("Thread resolved")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Close thread" }).click();
+  await expect(page.getByText("Thread closed")).toBeVisible();
 });
 
 test("G6: a linked issue shows Mentioned in and the wiki page shows a live chip", async ({ page }) => {

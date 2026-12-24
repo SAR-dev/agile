@@ -10,11 +10,15 @@ import { Container } from "./sections";
 export function SiteHeader({ demo = false }: { demo?: boolean }) {
   const t = useTranslations("landing");
   const ta = useTranslations("auth");
+  const nav = useTranslations("nav");
   return (
     <header className="border-b border-border bg-background">
       <Container className="flex h-14 items-center justify-between gap-4">
         <BrandLink />
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          <Link href="/docs" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
+            {nav("docs")}
+          </Link>
           <LanguageSwitcher />
           {/* In demo mode both "sign in" and "try the demo" lead to /login, so one button does both. */}
           <Button asChild size="sm">

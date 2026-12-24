@@ -18,11 +18,8 @@ const results = (page: import("playwright/test").Page) => page.getByRole("list",
 
 /** The linked text of a search hit (`DEMO-12 · Title`), which is what the plan row shows too. */
 async function hitText(hit: import("playwright/test").Locator): Promise<string> {
-  const lines = ((await hit.textContent()) ?? "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  return lines[1] ?? lines[0] ?? "";
+  // The hit's other text is the "Issue" badge and the Add/Add hidden buttons.
+  return ((await hit.locator("span.min-w-0").textContent()) ?? "").trim();
 }
 
 test("a planned issue can be started, ended and read in the daily report", async ({ page }) => {

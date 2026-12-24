@@ -29,10 +29,11 @@ function cli(...args: string[]) {
 
 /** A row the triggers would refuse today, as left by an older release or a restored backup. */
 async function makeLeftoverAdmin(userId: string) {
+  // Session-local: disabling a trigger with ALTER TABLE would affect other
+  // test files running concurrently against the same test database.
   await testDb.transaction(async (tx) => {
-    await tx.execute(sql`ALTER TABLE users DISABLE TRIGGER users_no_member_promotion`);
+    await tx.execute(sql`SET LOCAL session_replication_role = replica`);
     await tx.update(users).set({ systemRole: "admin" }).where(eq(users.id, userId));
-    await tx.execute(sql`ALTER TABLE users ENABLE TRIGGER users_no_member_promotion`);
   });
 }
 

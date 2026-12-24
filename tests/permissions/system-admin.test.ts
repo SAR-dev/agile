@@ -121,10 +121,12 @@ describe("system admin", () => {
     const admin = await makeAdmin();
 
     // The DB trigger refuses to create this row (see the trigger test below);
-    // disabling it simulates data written before the migration existed.
-    await db.execute(sql`ALTER TABLE memberships DISABLE TRIGGER memberships_no_system_admin`);
-    await createMembership({ workspaceId: workspace.id, userId: admin.id, role: "owner" });
-    await db.execute(sql`ALTER TABLE memberships ENABLE TRIGGER memberships_no_system_admin`);
+    // a session-local replica bypass simulates data written before the
+    // migration existed without disabling the trigger for other test files.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL session_replication_role = replica`);
+      await tx.insert(memberships).values({ workspaceId: workspace.id, userId: admin.id, role: "owner" });
+    });
 
     const ctx = await loadCtxForUser(admin.id);
 

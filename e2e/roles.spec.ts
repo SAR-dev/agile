@@ -95,25 +95,22 @@ test("a system admin without membership has no tenant access (two-plane model)",
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });
 
-test("two-plane: a system admin who is a workspace member gets member rights only", async ({ context, page, baseURL }) => {
+test("two-plane: a system admin cannot be made a workspace member", async ({ context, page, baseURL }) => {
   const url = baseURL ?? "http://localhost:4000";
   const email = `member-admin-${Date.now()}@example.test`;
   const secret = await createSystemAdmin(email);
-  await addMember(email, "Member Admin", "demo", "member");
+  await expect(addMember(email, "Member Admin", "demo", "member")).rejects.toThrow(/system admins hold no workspace memberships/);
   await signInAsAdmin(context, url, email, secret);
 
-  // Workspace picker lists the membership; the admin plane stays available.
+  // No membership exists: the workspace stays closed while the admin plane opens.
   await page.goto("/w");
-  await expect(page.getByRole("link", { name: /Demo Workspace/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Demo Workspace/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /System admin overview/ })).toBeVisible();
 
-  // Tenant access is exactly a member's: workspace settings are read-only...
-  await page.goto("/w/demo/settings/members");
+  await page.goto("/w/demo");
   await page.waitForLoadState("networkidle");
-  await expect(page.getByText(/Only owners can change workspace settings/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Invite people" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 
-  // ...and the admin plane still opens (system_role only gates /admin).
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: /Page not found/ })).toHaveCount(0);
 });
