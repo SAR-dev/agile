@@ -198,13 +198,13 @@ jobs:
           headers="$(curl -sS -D - -o /dev/null http://localhost:4000/)"
           grep -qi '^content-security-policy:' <<< "$headers"
           # The image ships the full marketing page at /: Sign in + Showcase entry
-          # points plus the features section. The marker must be rendered-only markup:
+          # points plus the self-hosting section. The marker must be rendered-only markup:
           # copy strings travel in the serialized i18n messages payload on every page,
           # so text greps would false-positive.
           body="$(curl -fsS http://localhost:4000/)"
           grep -q 'href="/login"' <<< "$body"
           grep -q 'href="/showcase"' <<< "$body"
-          grep -q 'href="#features"' <<< "$body"
+          grep -q 'href="#self-hosting"' <<< "$body"
 
       - name: Container logs
         if: failure()
