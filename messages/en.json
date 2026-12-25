@@ -1583,7 +1583,10 @@
     "owners": "Owners",
     "ownerContact": "{name} <{email}>",
     "noOwner": "No active owner",
-    "ownerStatus": { "deactivated": "deactivated", "systemAdmin": "system admin" },
+    "ownerStatus": {
+      "deactivated": "deactivated",
+      "systemAdmin": "system admin"
+    },
     "setupResent": "Setup email sent for {name}.",
     "setOwner": "Set owner",
     "setOwnerTitle": "Set an owner for {name}",
@@ -5053,6 +5056,26 @@
       }
     },
     "story": {
+      "ai": {
+        "title": "Connect the AI you choose",
+        "description": "Works with any OpenAI-compatible server, hosted or your own. It is optional and off by default.",
+        "cards": {
+          "one": {
+            "title": "Choose a server"
+          },
+          "two": {
+            "title": "Connect it"
+          },
+          "three": {
+            "title": "Draft and summarize"
+          }
+        },
+        "scene": {
+          "connected": "{name} connected",
+          "ticket": "Drag tickets in the backlog",
+          "draft": "Draft: reorder backlog tickets by dragging, and keep the new order after reload."
+        }
+      },
       "tickets": {
         "title": "Turn every request into a ticket someone owns",
         "description": "Tasks, bugs, stories and epics in one place.",

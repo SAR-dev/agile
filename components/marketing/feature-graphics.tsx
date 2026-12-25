@@ -34,7 +34,7 @@ import { SPRINT } from "./sample-sprint";
  * Decorative graphics for the Features section (bento cards and chips).
  * They are small sketches of the real product built from Warm Paper tokens and
  * existing components. The copy around them carries the meaning, so every graphic
- * is `aria-hidden`. Bento cards play once through `useStory`; chips are still.
+ * is `aria-hidden`. Bento cards loop through `useStory`; chips are still.
  */
 
 type SampleKey =

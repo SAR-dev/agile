@@ -467,7 +467,35 @@ const Files: Scene = ({ step }) => (
 );
 
 /** `marks` are the steps at which the second and third caption light up; `ms` slows a scene whose steps need reading. */
+const PROVIDERS = ["OpenAI", "OpenRouter", "Ollama", "LM Studio", "vLLM"] as const;
+
+/** 0-2 the choice moves between servers, 3 connected, 4 draft requested, 5 draft written. */
+const Ai: Scene = ({ step }) => {
+  const t = useTranslations("landing.story.ai.scene");
+  const picked = Math.min(step, 2);
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {PROVIDERS.map((name, i) => (
+          <span key={name} className={cn(BOX, MOVE, i === picked && "border-primary bg-primary-subtle text-primary-strong")}>
+            {name}
+          </span>
+        ))}
+      </div>
+      <div className={cn(BOX, show(step >= 3), "flex items-center gap-2")}>
+        <Check className="size-4 text-primary" />
+        {t("connected", { name: PROVIDERS[picked] ?? PROVIDERS[0] })}
+      </div>
+      <div className={cn(BOX, show(step >= 4), "flex flex-col gap-2")}>
+        <Ticket number={8} title={t("ticket")} />
+        <p className={cn(show(step >= 5), "text-muted-foreground")}>{t("draft")}</p>
+      </div>
+    </>
+  );
+};
+
 export const SCENES = {
+  ai: { scene: Ai, last: 5, marks: [3, 4] },
   tickets: { scene: Tickets, last: 5, marks: [2, 4] },
   planning: { scene: Planning, last: 5, marks: [2, 3] },
   sprints: { scene: Sprints, last: 5, marks: [2, 4] },

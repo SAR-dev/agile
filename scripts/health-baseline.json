@@ -9,6 +9,7 @@
     "app/w/[ws]/p/[key]/settings/ticket-templates-client.tsx": 537,
     "app/w/[ws]/projects/projects-client.tsx": 520,
     "app/w/[ws]/search/search-client.tsx": 555,
+    "components/marketing/story-scenes.tsx": 509,
     "components/wiki/editor/toolbar.tsx": 567,
     "components/wiki/page-actions-client.tsx": 652,
     "components/wiki/page-tree.tsx": 577,

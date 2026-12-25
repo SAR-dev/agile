@@ -11,14 +11,14 @@ import { SCENES } from "./story-scenes";
  * scene, and three short captions that light up as the scene reaches them.
  */
 const CARDS = ["one", "two", "three"] as const;
-const IDS = ["tickets", "planning", "sprints", "git", "day-plan", "team", "wiki", "discussions", "automation", "files"] as const;
+const IDS = ["ai", "tickets", "planning", "sprints", "git", "day-plan", "team", "wiki", "discussions", "automation", "files"] as const;
 /** Sections that also name the chore that goes away. */
 const WITH_BEFORE: readonly string[] = ["tickets", "planning", "team", "discussions"];
 
 function StorySection({ id, index }: { id: (typeof IDS)[number]; index: number }) {
   const t = useTranslations("landing");
   const { scene: Scene, last, marks, ms = 800 }: (typeof SCENES)[typeof id] & { ms?: number } = SCENES[id];
-  const { ref, step } = useStory(last, ms);
+  const { ref, step, run } = useStory(last, ms);
   const current = step >= marks[1] ? 2 : step >= marks[0] ? 1 : 0;
   return (
     <section id={id} aria-labelledby={`${id}-title`} className={cn("scroll-mt-4 border-b border-border", index % 2 === 0 && "bg-muted")}>
@@ -51,7 +51,7 @@ function StorySection({ id, index }: { id: (typeof IDS)[number]; index: number }
           aria-hidden="true"
           className="flex min-h-80 min-w-0 flex-col justify-center gap-3 overflow-hidden rounded-xl border border-border bg-background p-4 md:p-6"
         >
-          <Scene step={step} />
+          <Scene key={run} step={step} />
         </div>
       </Container>
     </section>

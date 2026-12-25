@@ -1,11 +1,13 @@
 "use client";
 
+import { MousePointer2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Lozenge } from "@/components/ui/lozenge";
 import { PriorityIcon, TicketKey, TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
+import { useStory } from "./motion";
 import { SPRINT, SPRINT_COLUMNS } from "./sample-sprint";
 
 /** Sideways scrolling by dragging. Touch and trackpads scroll natively; only the mouse needs help. */
@@ -44,11 +46,30 @@ function useDragScroll() {
 
 const FADE = "pointer-events-none absolute inset-y-0 w-12 from-muted to-transparent transition-opacity";
 
-/** The hero sketch never animates by itself; visitors drag it to see the whole six-step workflow. */
+/** Column each loop drags the top card out of, into the next one. Kept to the left so it stays on screen. */
+const DRAGS = [0, 1, 2] as const;
+
+/** 0 rest, 1 pointer arrives, 2 lift, 3 carry, 4-5 dropped, 6 back to the starting board. */
+function dragged(step: number, run: number) {
+  const from = DRAGS[run % DRAGS.length] ?? 0;
+  const dropped = step === 4 || step === 5;
+  const columns = SPRINT_COLUMNS.map((col) => ({ ...col, cards: [...col.cards] as (typeof col.cards)[number][] }));
+  const card = columns[from]?.cards[0];
+  if (dropped && card) {
+    columns[from]?.cards.shift();
+    columns[from + 1]?.cards.unshift(card);
+  }
+  return { columns, from, held: card?.number, dropped };
+}
+
+/** The hero board shows a card being dragged to the next column; visitors can drag sideways to see all six. */
 export function BoardPreview() {
   const t = useTranslations("landing");
   const te = useTranslations("enums");
   const { ref, edges, handlers } = useDragScroll();
+  const { ref: stage, step, run } = useStory(6, 800);
+  const { columns, from, held, dropped } = dragged(step, run);
+  const lifted = !dropped && (step === 2 || step === 3);
 
   return (
     <div className="min-w-0 rounded-xl border border-border bg-muted p-3 md:p-4">
@@ -63,7 +84,7 @@ export function BoardPreview() {
           <div className="h-full rounded-full bg-primary" style={{ width: `${(SPRINT.done / SPRINT.total) * 100}%` }} />
         </div>
       </div>
-      <div className="relative">
+      <div ref={stage} className="relative">
         <section
           ref={ref}
           aria-label={t("preview.boardLabel")}
@@ -72,8 +93,8 @@ export function BoardPreview() {
           className="cursor-grab overflow-x-auto rounded-lg outline-none select-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-ring/40 active:cursor-grabbing [&::-webkit-scrollbar]:hidden"
           {...handlers}
         >
-          <div aria-hidden="true" className="flex w-max gap-4">
-            {SPRINT_COLUMNS.map((col) => (
+          <div key={run} aria-hidden="true" className="flex w-max gap-4 pb-2">
+            {columns.map((col, column) => (
               <div key={col.status} className={cn("flex w-60 flex-col gap-2.5 border-t-[3px] pt-2", col.bar)}>
                 <div className="flex items-center gap-2 text-xs">
                   <span className="font-semibold">
@@ -81,8 +102,28 @@ export function BoardPreview() {
                   </span>
                   <span className="text-muted-foreground">{col.cards.length}</span>
                 </div>
+                {step === 3 && column === from + 1 ? (
+                  <div className="h-[98px] shrink-0 rounded-lg border-2 border-dashed border-primary bg-primary-subtle" />
+                ) : null}
                 {col.cards.map((card) => (
-                  <div key={card.number} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+                  <div
+                    key={card.number}
+                    className={cn(
+                      "relative flex flex-col gap-2 rounded-lg border border-border bg-card p-3",
+                      card.number === held && "transition-[translate,rotate,box-shadow] duration-700 ease-in-out",
+                      card.number === held && lifted && "z-10 rotate-2 border-primary shadow-lg",
+                      // One column over: w-60 plus gap-4.
+                      card.number === held && step === 3 && "translate-x-64",
+                    )}
+                  >
+                    {card.number === held && step >= 1 && step <= 5 ? (
+                      <MousePointer2
+                        className={cn(
+                          "absolute right-8 -bottom-2 size-5 fill-foreground text-card transition-opacity duration-500",
+                          step === 5 && "opacity-0",
+                        )}
+                      />
+                    ) : null}
                     <p className="line-clamp-2 min-h-10 text-sm font-medium">{t(`sample.${card.titleKey}`)}</p>
                     <div className="flex items-center gap-2">
                       <TypeDot type={card.type} />
