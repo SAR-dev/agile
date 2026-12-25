@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { userSettings, users } from "@/db/schema/identity";
 import { invites } from "@/db/schema/workspaces";
@@ -101,43 +101,26 @@ export async function getInviteScoped(ctx: Ctx, id: string): Promise<InviteRow> 
   return invite;
 }
 
+/**
+ * Sends a live invite again with a fresh link. A revoked or expired invite stays
+ * dead: bringing one back is a new invite and counts against the daily limit.
+ */
 export async function resendInvite(ctx: Ctx, id: string): Promise<SentInvite> {
   const invite = await getInviteScoped(ctx, id);
   if (invite.acceptedAt) throw new ValidationError("Invite was already accepted", { id: "accepted" });
+  const inactive = () => new ValidationError("This invite is no longer active. Send a new invite instead.", { id: "inactive" });
+  if (invite.revokedAt || invite.expiresAt.getTime() <= now().getTime()) throw inactive();
   await checkRateLimit(`invite:resend:${ctx.userId}`, 20, 24 * 60 * 60 * 1000);
   const { token, tokenHash } = newInviteToken();
   const expiresAt = new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
   const locale = await inviterLocale(ctx.userId);
+  // The guards repeat in the WHERE clause so a concurrent revoke wins.
   const [updated] = await db
     .update(invites)
-    .set({ tokenHash, expiresAt, revokedAt: null, locale })
-    .where(
-      and(
-        eq(invites.id, invite.id),
-        isNull(invites.acceptedAt),
-        // Never reactivate beside a newer active invite for the same email
-        // (the partial unique would surface it as a raw 23505).
-        sql`not exists (select 1 from "invites" other where other.workspace_id = ${invite.workspaceId} and other.email = ${invite.email} and other.id <> ${invite.id} and other.accepted_at is null and other.revoked_at is null and other.created_at > ${invite.createdAt})`,
-      ),
-    )
+    .set({ tokenHash, expiresAt, locale })
+    .where(and(eq(invites.id, invite.id), isNull(invites.acceptedAt), isNull(invites.revokedAt), gt(invites.expiresAt, now())))
     .returning();
-  if (!updated) {
-    const [newer] = await db
-      .select({ id: invites.id })
-      .from(invites)
-      .where(
-        and(
-          eq(invites.workspaceId, invite.workspaceId),
-          eq(invites.email, invite.email),
-          isNull(invites.acceptedAt),
-          isNull(invites.revokedAt),
-          sql`${invites.id} <> ${invite.id}`,
-        ),
-      )
-      .limit(1);
-    if (newer) throw new ValidationError("A newer invite is already active for this email", { id: "active_exists" });
-    throw new NotFoundError("Invite not found");
-  }
+  if (!updated) throw inactive();
   return { id: updated.id, email: updated.email, role: updated.role, expiresAt, locale, token };
 }
 

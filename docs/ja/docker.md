@@ -1,6 +1,6 @@
 ---
 source: docker.md
-source_hash: 644a79b755168cd557caa6ea8c0d20512f76ad1efba94ed77df3d9d5eb7baede
+source_hash: f7cb0ead68c8f7bbfb8870ccdc2c02b73fa9607d6a8be99d30f6285af948fce5
 ---
 
 # Docker で Agile を動かす
@@ -177,7 +177,7 @@ chmod 600 .env.production secrets/pg_password
 
 任意のブランディング変数（`APP_NAME`、`APP_TAGLINE`、`APP_LOGO_URL`、`APP_PRIMARY_COLOR`）は今でもあとでも設定できます。
 
-> `NODE_ENV=production` を維持してください。上書きするプロキシなしでアプリを直接公開する場合は、`TRUST_PROXY=0` のままにしてください。
+> `NODE_ENV=production` を維持してください。上書きするプロキシなしでアプリを直接公開する場合は、`TRUST_PROXY=0` のままにしてください。この場合、アドレス単位のレート制限は適用されないため、本番環境ではリバースプロキシを前段に置き、`TRUST_PROXY=1` を設定してください。
 
 ### B4. compose の接頭辞を定義する（何度も再利用します）
 

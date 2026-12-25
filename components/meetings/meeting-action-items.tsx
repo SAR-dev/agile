@@ -72,7 +72,7 @@ export function MeetingActionItems({
   return (
     <section aria-label={t("actionItems")} className="rounded-lg border border-border bg-card p-3">
       <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("actionItems")}</h3>
-      {editable && needsProject && meeting.actionItems.some((item) => !item.ticket) ? (
+      {editable && needsProject && meeting.actionItems.some((item) => !item.ticket && !item.ticketHidden) ? (
         <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground" data-slot="action-item-project">
           <Label htmlFor="action-item-project">{t("createTicketIn")}</Label>
           <select
@@ -107,7 +107,7 @@ export function MeetingActionItems({
                   key={item.id}
                   id={item.id}
                   label={item.label}
-                  draggable={editable && !item.ticket && editingId !== item.id}
+                  draggable={editable && !item.ticket && !item.ticketHidden && editingId !== item.id}
                 >
                   {editingId === item.id ? (
                     <form onSubmit={saveItem} className="flex min-w-0 flex-1 items-center gap-2">
@@ -173,6 +173,8 @@ export function MeetingActionItems({
                         category={item.ticket.category}
                       />
                     </>
+                  ) : item.ticketHidden ? (
+                    <Lozenge tone="done">{t("actionCreated")}</Lozenge>
                   ) : editable && editingId !== item.id ? (
                     <>
                       <Button

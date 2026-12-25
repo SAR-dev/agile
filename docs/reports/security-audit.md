@@ -198,3 +198,15 @@ Documented product decisions still present: P8 (`lib/day-plan/day.ts:36-45`), P9
 3. S2 with P2, then S3 and N6/N7.
 4. S8 (upgrade Mermaid first), F2, F3, A2, S5, S6, S7, N1–N5.
 5. Decide on P3–P11 and the remaining low-severity items.
+
+---
+
+## Follow-up fixes (2026-12-25)
+
+Fixed in code: N1–N6, F2, F3, F5, A2, S5, S6, S7.
+
+- **S5 / F3:** per-address limits are skipped when the address is unknown; invite acceptance also has a per-token limit. This includes the pre-verification webhook limit, so production should run behind a proxy with `TRUST_PROXY=1`.
+- **F5:** `invites.setup` (migration `0042`) marks system-issued setup invites; only those can claim a pre-created account. Revoked and expired invites cannot be resent.
+- **N6:** inbound endpoints work only while their creator is an active member of an unarchived workspace. Leaving disables them; rotating the secret hands one to the person rotating.
+- **Still open:** outbound webhook subscriptions and automation rules created by departed members are not changed (S3 residual), N7, F4, F6–F12, A3–A7, P3–P11. The `restricted` switch was added to `tests/attachments/attachments.test.ts`.
+

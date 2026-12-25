@@ -22,9 +22,9 @@ type Executor = Pick<typeof db, "select">;
 async function isUnclaimedSetupAccount(
   executor: Executor,
   account: { id: string; lastLoginAt: Date | null; totpEnabled: boolean; oidcSubject: string | null },
-  invite: { workspaceId: string; role: "owner" | "member" },
+  invite: { workspaceId: string; role: "owner" | "member"; setup: boolean },
 ): Promise<boolean> {
-  if (invite.role !== "owner" || account.lastLoginAt || account.totpEnabled || account.oidcSubject) return false;
+  if (!invite.setup || invite.role !== "owner" || account.lastLoginAt || account.totpEnabled || account.oidcSubject) return false;
   const [membership] = await executor
     .select({ role: memberships.role })
     .from(memberships)
@@ -45,7 +45,7 @@ async function isUnclaimedSetupAccount(
  * `confirm` adds the signed-in account, `signIn` asks the invitee to sign in.
  */
 export async function inviteStep(
-  invite: Pick<PendingInvite, "email" | "workspaceId" | "role">,
+  invite: Pick<PendingInvite, "email" | "workspaceId" | "role" | "setup">,
   signedInUserId?: string,
 ): Promise<"join" | "confirm" | "signIn"> {
   const [account] = await db.select().from(users).where(eq(users.email, invite.email.toLowerCase())).limit(1);
@@ -60,6 +60,7 @@ export type PendingInvite = {
   workspaceName: string;
   inviterName: string;
   role: "owner" | "member";
+  setup: boolean;
 };
 
 /** Only a valid, unused, unexpired invite is visible. The email is never changed by the client. */
@@ -71,6 +72,7 @@ export async function getPendingInvite(token: string): Promise<PendingInvite | n
       workspaceName: workspaces.name,
       inviterName: users.name,
       role: invites.role,
+      setup: invites.setup,
     })
     .from(invites)
     .innerJoin(workspaces, eq(invites.workspaceId, workspaces.id))

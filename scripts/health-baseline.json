@@ -12,7 +12,7 @@
     "components/wiki/editor/toolbar.tsx": 567,
     "components/wiki/page-actions-client.tsx": 652,
     "components/wiki/page-tree.tsx": 577,
-    "lib/admin/service.ts": 632,
+    "lib/admin/service.ts": 636,
     "lib/mock/types.ts": 506
   },
   "consoleCalls": {},

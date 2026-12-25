@@ -261,13 +261,29 @@ export async function listMyDrafts(ctx: Ctx, workspaceId: string): Promise<MyDra
       spaceKey: spaces.key,
       spaceName: spaces.name,
       pageTitle: pages.title,
+      defaultAccess: spaces.defaultAccess,
+      memberAccess: spaceMembers.access,
+      inheritSpaceAccess: pages.inheritSpaceAccess,
+      grantAccess: pagePermissions.access,
     })
     .from(pageDrafts)
     .innerJoin(pages, eq(pages.id, pageDrafts.pageId))
     .innerJoin(spaces, eq(spaces.id, pages.spaceId))
+    .leftJoin(spaceMembers, and(eq(spaceMembers.spaceId, spaces.id), eq(spaceMembers.userId, ctx.userId)))
+    .leftJoin(pagePermissions, and(eq(pagePermissions.pageId, pages.id), eq(pagePermissions.userId, ctx.userId)))
     .where(and(eq(pageDrafts.userId, ctx.userId), eq(spaces.workspaceId, workspaceId), isNull(pages.deletedAt), isNull(spaces.archivedAt)))
     .orderBy(desc(pageDrafts.updatedAt));
-  return rows.map((row) => ({
+  // A draft on a page the author can no longer open must not show its current title.
+  const open = rows.filter(
+    (row) =>
+      pageAccessOf(ctx, workspaceId, {
+        space: { defaultAccess: row.defaultAccess },
+        memberAccess: row.memberAccess,
+        inheritSpaceAccess: row.inheritSpaceAccess,
+        grantAccess: row.grantAccess,
+      }) !== "none",
+  );
+  return open.map((row) => ({
     pageId: row.pageId,
     spaceId: row.spaceId,
     spaceKey: row.spaceKey,

@@ -35,15 +35,20 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
         canManage={canManage}
       />
 
-      <SpaceAccessSection
-        workspaceSlug={workspaceSlug}
-        workspaceId={workspaceId}
-        spaceKey={spaceKey}
-        members={props.members}
-        canManage={canManage}
-      />
+      {/* Members and archived pages are only loaded for space admins. */}
+      {canManage ? (
+        <>
+          <SpaceAccessSection
+            workspaceSlug={workspaceSlug}
+            workspaceId={workspaceId}
+            spaceKey={spaceKey}
+            members={props.members}
+            canManage={canManage}
+          />
 
-      <SpaceArchivedPages workspaceId={workspaceId} spaceKey={spaceKey} archivedPages={props.archivedPages} canManage={canManage} />
+          <SpaceArchivedPages workspaceId={workspaceId} spaceKey={spaceKey} archivedPages={props.archivedPages} canManage={canManage} />
+        </>
+      ) : null}
 
       <SpaceTemplatesSection
         workspaceId={workspaceId}

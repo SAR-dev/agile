@@ -7,7 +7,7 @@ import { GET as downloadGet } from "@/app/api/attachments/[id]/download/route";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { comments } from "@/db/schema/comments";
-import { projectMembers } from "@/db/schema/projects";
+import { projectMembers, projects } from "@/db/schema/projects";
 import { instanceSettings } from "@/db/schema/settings";
 import { ticketEvents, tickets } from "@/db/schema/tickets";
 import { listForComments, listForPage, listForWorkspace, listForTicket as listTicketAttachments } from "@/lib/attachments/list";
@@ -814,8 +814,9 @@ describe("restricted project uploads", () => {
     const s = await setup();
     const [ticket] = await db.select({ projectId: tickets.projectId }).from(tickets).where(eq(tickets.id, s.ticketId));
     if (!ticket) throw new Error("missing ticket");
-    // Restrict the project to the owner only.
+    // Restrict the project to the owner only (the switch is explicit now).
     await db.insert(projectMembers).values({ projectId: ticket.projectId, userId: s.owner.id, role: "lead" });
+    await db.update(projects).set({ restricted: true }).where(eq(projects.id, ticket.projectId));
 
     await login(s.member);
     const denied = await requestUploadAction({ ticketId: s.ticketId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });

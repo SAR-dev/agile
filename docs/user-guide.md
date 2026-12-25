@@ -102,7 +102,7 @@ Sessions show when they were created and mark the current device. In **Account �
 
 Open **Settings → Members** to manage people, and **Settings → Invites** to add them.
 
-- **Invite:** enter one or more email addresses and choose **Member** or **Owner**. You can resend or revoke a pending invite. A system admin's email can't be invited; that person needs a separate account with a different email.
+- **Invite:** enter one or more email addresses and choose **Member** or **Owner**. You can resend or revoke a pending invite. An expired or revoked invite can't be resent; send a new one. A system admin's email can't be invited; that person needs a separate account with a different email.
 - **Change a role:** make a member an owner, or an owner a member. A workspace always keeps at least one owner.
 - **Remove someone:** they lose access to this workspace and are signed out everywhere, including their other workspaces.
 - **Leave:** you can leave a workspace yourself unless you are its last owner.

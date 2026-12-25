@@ -8,6 +8,7 @@ import { pages, spaces } from "@/db/schema/wiki";
 import { workspaces } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
+import { pageVisibleSql } from "@/lib/permissions/page-sql";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import { formatTicketKey } from "@/lib/utils";
@@ -70,15 +71,25 @@ function toView(row: Row): NotificationView {
   };
 }
 
+/**
+ * Titles are joined live, so every read re-checks current access: ticket rows
+ * against restricted projects, page rows against space and page restrictions.
+ */
+function visibility(ctx: Ctx, workspaceId: string): SQL[] {
+  if (isOwnerIn(ctx, workspaceId)) return [];
+  return [
+    sql`(${notifications.ticketId} is null or not exists (select 1 from "tickets" i join "projects" r on r.id = i.project_id and r.restricted where i.id = ${notifications.ticketId}) or exists (select 1 from "tickets" i join "project_members" pm on pm.project_id = i.project_id where i.id = ${notifications.ticketId} and pm.user_id = ${ctx.userId}))`,
+    sql`(${notifications.pageId} is null or ${pageVisibleSql(notifications.pageId, workspaceId, ctx.userId)})`,
+  ];
+}
+
 /** All list reads join actor, ticket and page and are scoped to the current user and workspace. */
 function query(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all", limit?: number, extra?: SQL): Promise<Row[]> {
-  const conditions: SQL[] = [eq(notifications.userId, ctx.userId), eq(notifications.workspaceId, workspaceId)];
-  // Restricted projects (Phase 11): their ticket notifications stay hidden from unlisted members.
-  if (!isOwnerIn(ctx, workspaceId)) {
-    conditions.push(
-      sql`(${notifications.ticketId} is null or not exists (select 1 from "projects" r where r.id = ${projects.id} and r.restricted) or exists (select 1 from "project_members" pm where pm.project_id = ${projects.id} and pm.user_id = ${ctx.userId}))`,
-    );
-  }
+  const conditions: SQL[] = [
+    eq(notifications.userId, ctx.userId),
+    eq(notifications.workspaceId, workspaceId),
+    ...visibility(ctx, workspaceId),
+  ];
   // Inbox visibility (B2): snoozed items wait in their tab, archived items
   // only show in Archived; "any" is the unfiltered fetch for mutations.
   const stamp = now();
@@ -153,11 +164,7 @@ export async function unreadCount(ctx: Ctx, workspaceId: string): Promise<number
     isNull(notifications.archivedAt),
     or(isNull(notifications.snoozedUntil), lte(notifications.snoozedUntil, stamp)) as SQL,
   ];
-  if (!isOwnerIn(ctx, workspaceId)) {
-    conditions.push(
-      sql`(${notifications.ticketId} is null or not exists (select 1 from "tickets" i join "projects" r on r.id = i.project_id and r.restricted where i.id = ${notifications.ticketId}) or exists (select 1 from "tickets" i join "project_members" pm on pm.project_id = i.project_id where i.id = ${notifications.ticketId} and pm.user_id = ${ctx.userId}))`,
-    );
-  }
+  conditions.push(...visibility(ctx, workspaceId));
   const rows = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(notifications)
@@ -174,11 +181,7 @@ export async function filterCounts(ctx: Ctx, workspaceId: string): Promise<{ unr
     eq(notifications.workspaceId, workspaceId),
     isNull(notifications.archivedAt),
   ];
-  if (!isOwnerIn(ctx, workspaceId)) {
-    conditions.push(
-      sql`(${notifications.ticketId} is null or not exists (select 1 from "tickets" i join "projects" r on r.id = i.project_id and r.restricted where i.id = ${notifications.ticketId}) or exists (select 1 from "tickets" i join "project_members" pm on pm.project_id = i.project_id where i.id = ${notifications.ticketId} and pm.user_id = ${ctx.userId}))`,
-    );
-  }
+  conditions.push(...visibility(ctx, workspaceId));
   // Same visibility rules as the lists: snoozed items leave Unread and Mentions until they wake up.
   const awake = sql`(${notifications.snoozedUntil} is null or ${notifications.snoozedUntil} <= ${stamp})`;
   const [row] = await db

@@ -60,21 +60,23 @@ export async function setUserActive(ctx: Ctx, userId: string, active: boolean) {
   requireAdmin(ctx);
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user) throw new NotFoundError("User not found");
-  await db
-    .update(users)
-    .set({ deactivatedAt: active ? null : now(), updatedAt: now() })
-    .where(eq(users.id, userId));
-  if (!active) {
-    await db
+  // One transaction: the account is never deactivated with live sessions or tokens.
+  await db.transaction(async (tx) => {
+    await tx
+      .update(users)
+      .set({ deactivatedAt: active ? null : now(), updatedAt: now() })
+      .where(eq(users.id, userId));
+    if (active) return;
+    await tx
       .update(sessions)
       .set({ revokedAt: now() })
       .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
     // API tokens die with the account too (getApiCtx also rejects deactivated creators).
-    await db
+    await tx
       .update(apiTokens)
       .set({ revokedAt: now() })
       .where(and(eq(apiTokens.createdBy, userId), isNull(apiTokens.revokedAt)));
-  }
+  });
   await logAdminAction(ctx, active ? "user:reactivate" : "user:deactivate", "user", userId, { email: user.email });
   return { userId, active };
 }
@@ -251,6 +253,7 @@ export async function createWorkspace(
       invitedBy: ctx.userId,
       expiresAt: new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000),
       locale: existing?.locale ?? null,
+      setup: true,
     });
     return { workspace, userId };
   });
@@ -296,7 +299,8 @@ export async function resendWorkspaceSetup(
   return { id: workspace.id, name: workspace.name, ownerEmail: pending.email, setupToken, locale: pending.locale };
 }
 
-const isPendingOwnerInvite = () => and(eq(invites.role, "owner"), isNull(invites.acceptedAt), isNull(invites.revokedAt));
+const isPendingOwnerInvite = () =>
+  and(eq(invites.setup, true), eq(invites.role, "owner"), isNull(invites.acceptedAt), isNull(invites.revokedAt));
 
 /**
  * Appoint an active non-admin as a workspace owner from the system plane.

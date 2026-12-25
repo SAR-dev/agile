@@ -250,6 +250,11 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
 
   const [row] = await notificationDetails(allOf(eq(notifications.id, created.id), eq(notifications.workspaceId, input.workspaceId)));
   if (!row) return;
+  // Access can be revoked between the producer's check and this send.
+  if (!(await filterViewableByUser(input.userId, [row])).has(row.id)) {
+    await db.update(notifications).set({ emailPending: false }).where(eq(notifications.id, row.id));
+    return;
+  }
   const message = notificationEmail({
     ...notificationMessage(row, settings?.locale),
     locale: resolveLocale({ userLocale: settings?.locale }),

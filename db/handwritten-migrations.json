@@ -78,7 +78,7 @@
   "trigger_functions": [
     {
       "name": "revoke_workspace_access",
-      "file": "0041_access_and_history_guards.sql"
+      "file": "0042_security_followups.sql"
     },
     {
       "name": "forbid_open_history_for_deleted_ticket",

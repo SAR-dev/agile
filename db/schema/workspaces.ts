@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, check, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { citext } from "./citext";
 import { parentRule, statusCategory, workspaceRole } from "./enums";
 import { users } from "./identity";
@@ -54,6 +54,8 @@ export const invites = pgTable(
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "restrict" }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /** Issued by the system plane (admin UI / CLI create-workspace); only these can claim a pre-created account. */
+    setup: boolean("setup").notNull().default(false),
     /** Inviter's UI language, used for the invite email and the invitee's first setting. */
     locale: text("locale"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

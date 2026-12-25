@@ -6,7 +6,7 @@ import { loginCodes, users } from "@/db/schema/identity";
 import { defaultLocale, type Locale } from "@/i18n/config";
 import { codeHash, newToken, safeEqualHex, sha256Hex } from "@/lib/auth/crypto";
 import { sendLoginCode } from "@/lib/auth/mail";
-import { checkRateLimit } from "@/lib/auth/rate-limit";
+import { checkIpRateLimit, checkRateLimit } from "@/lib/auth/rate-limit";
 import { findLoginUserByEmail } from "@/lib/auth/user";
 import { RateLimitError } from "@/lib/errors";
 import { now } from "@/lib/time";
@@ -34,7 +34,7 @@ function normalize(email: string): string {
 export async function requestLoginCode(email: string, ip: string, locale: Locale = defaultLocale): Promise<void> {
   const address = normalize(email);
   await checkRateLimit(`login:email:${address}`, 5, HOUR_MS);
-  await checkRateLimit(`login:ip:${ip}`, 20, HOUR_MS);
+  await checkIpRateLimit("login:ip", ip, 20, HOUR_MS);
 
   const user = await findLoginUserByEmail(address);
   if (!user) return;
@@ -92,7 +92,7 @@ export async function assertResendCooldown(email: string): Promise<void> {
 
 export async function verifyLoginCode(email: string, code: string, ip: string): Promise<LoginResult> {
   const address = normalize(email);
-  await checkRateLimit(`verify:ip:${ip}`, 10, 15 * 60 * 1000);
+  await checkIpRateLimit("verify:ip", ip, 10, 15 * 60 * 1000);
   if (!/^\d{6}$/.test(code)) return INVALID;
 
   // Only the newest unused code counts.
@@ -127,7 +127,7 @@ export async function verifyLoginCode(email: string, code: string, ip: string): 
 }
 
 export async function verifyMagicToken(token: string, ip: string): Promise<LoginResult> {
-  await checkRateLimit(`verify:ip:${ip}`, 10, 15 * 60 * 1000);
+  await checkIpRateLimit("verify:ip", ip, 10, 15 * 60 * 1000);
   const [row] = await db
     .select()
     .from(loginCodes)

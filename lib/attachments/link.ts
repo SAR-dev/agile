@@ -24,7 +24,7 @@ export async function linkToComment(
   if (!comment[0]) throw new NotFoundError("Not found");
   const ticket = await ticketWorkspace(comment[0].ticketId);
   if (!ticket) throw new NotFoundError("Not found");
-  assertCan(ctx, "ticket:comment", { workspaceId: ticket.workspaceId });
+  assertCan(ctx, "ticket:comment", { workspaceId: ticket.workspaceId, projectId: ticket.projectId });
   // Anyone who may comment could otherwise re-parent somebody else's upload: the
   // caller must own the comment, own the files, and have finished uploading them.
   if (comment[0].authorId !== ctx.userId) throw new ForbiddenError("You can only attach files to your own comment");

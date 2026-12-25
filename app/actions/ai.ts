@@ -12,6 +12,7 @@ import * as service from "@/lib/ai/settings-service";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
 import { assertCan } from "@/lib/permissions/can";
+import { ticketByKey } from "@/lib/tickets/lookup";
 import { getByKey } from "@/lib/tickets/read-model";
 import { getPage } from "@/lib/wiki/read-model";
 import { getBySlugScoped } from "@/lib/workspaces/service";
@@ -101,7 +102,8 @@ export async function assistTicketDescriptionAction(input: unknown): Promise<Act
     const ctx = await requireCtx();
     assertCan(ctx, "ai:use", { workspaceId: data.workspaceId });
     const ticket = await getByKey(ctx, data.workspaceId, data.ticketKey);
-    assertCan(ctx, "ticket:edit", { workspaceId: data.workspaceId });
+    // Asserts `ticket:edit` against the ticket's project: viewers may not draft.
+    await ticketByKey(ctx, data.workspaceId, data.ticketKey, "ticket:edit");
     await checkRateLimit(`ai:use:${ctx.userId}`, AI_RATE_LIMITS.useUser.limit, AI_RATE_LIMITS.useUser.windowMs);
     await checkRateLimit(`ai:use:ws:${data.workspaceId}`, AI_RATE_LIMITS.useWorkspace.limit, AI_RATE_LIMITS.useWorkspace.windowMs);
     const requestLocale = await getLocale();

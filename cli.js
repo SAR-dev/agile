@@ -145,7 +145,7 @@ async function createWorkspace(args) {
       userId,
     ]);
     await client.query(
-      "INSERT INTO invites (workspace_id, email, role, token_hash, invited_by, expires_at) VALUES ($1, $2, 'owner', $3, $4, now() + interval '7 days')",
+      "INSERT INTO invites (workspace_id, email, role, token_hash, invited_by, expires_at, setup) VALUES ($1, $2, 'owner', $3, $4, now() + interval '7 days', true)",
       [workspace.rows[0].id, email, tokenHash, userId],
     );
     await client.query("COMMIT");

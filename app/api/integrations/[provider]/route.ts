@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { webhookReceipts } from "@/db/schema/api";
 import { clientIp } from "@/lib/auth/http";
-import { checkRateLimit } from "@/lib/auth/rate-limit";
+import { checkIpRateLimit, checkRateLimit } from "@/lib/auth/rate-limit";
 import { upsertDevLink } from "@/lib/devlinks/service";
 import { RateLimitError } from "@/lib/errors";
 import { dispatchDevLinkTriggers } from "@/lib/integrations/dispatch";
@@ -106,7 +106,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   // be throttled before that work (the per-endpoint limit below still
   // applies to matched generic deliveries).
   try {
-    await checkRateLimit(`webhook-ip:${provider}:${clientIp(request)}`, 300, 60_000);
+    await checkIpRateLimit(`webhook-ip:${provider}`, clientIp(request), 300, 60_000);
   } catch (error) {
     if (error instanceof RateLimitError) return Response.json({ error: "Rate limited" }, { status: 429 });
     throw error;

@@ -10,7 +10,7 @@ import { memberships, statuses as ST } from "@/db/schema/workspaces";
 import { loadMeetingAttachments } from "@/lib/attachments/list";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
-import { assertCan } from "@/lib/permissions/can";
+import { assertCan, effectiveProjectRole } from "@/lib/permissions/can";
 import { avatarUrlFor } from "@/lib/profile/avatar";
 import { type MeetingProjectTag, type MeetingRow, meetingById } from "./access";
 import type { AgendaState } from "./agenda";
@@ -130,6 +130,7 @@ export async function getMeeting(
       ticketNumber: I.number,
       ticketProjectKey: IP.key,
       ticketTitle: I.title,
+      ticketProjectId: I.projectId,
       ticketCategory: ST.category,
     })
     .from(meetingActionItems)
@@ -139,6 +140,9 @@ export async function getMeeting(
     .leftJoin(ST, eq(I.statusId, ST.id))
     .where(eq(meetingActionItems.meetingId, meeting.id))
     .orderBy(asc(meetingActionItems.rank), asc(meetingActionItems.createdAt), asc(meetingActionItems.id));
+  // Meetings are workspace-wide, their tickets are not: a ticket of a restricted
+  // project the viewer is not on reads only as "created", with no key or title.
+  const isHidden = (projectId: string | null) => projectId !== null && effectiveProjectRole(ctx, { workspaceId, projectId }) === null;
   const [creator] = await db.select({ id: U.id, name: U.name }).from(U).where(eq(U.id, meeting.createdBy)).limit(1);
   const attachments = (await loadMeetingAttachments([meeting.id])).get(meeting.id) ?? [];
   return {
@@ -166,8 +170,9 @@ export async function getMeeting(
           : null,
       dueDate: item.dueDate,
       rank: item.rank,
+      ticketHidden: isHidden(item.ticketProjectId),
       ticket:
-        item.ticketId && item.ticketNumber != null && item.ticketProjectKey
+        !isHidden(item.ticketProjectId) && item.ticketId && item.ticketNumber != null && item.ticketProjectKey
           ? {
               key: `${item.ticketProjectKey}-${item.ticketNumber}`,
               projectKey: item.ticketProjectKey,

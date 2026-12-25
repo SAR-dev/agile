@@ -75,6 +75,7 @@ const meeting: MeetingDetailView = {
       assignee: null,
       dueDate: null,
       rank: "a0",
+      ticketHidden: false,
       ticket: null,
     },
   ],
@@ -152,6 +153,7 @@ describe("MeetingDetailClient", () => {
       assignee: null,
       dueDate: null,
       rank,
+      ticketHidden: false,
       ticket,
     });
     const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

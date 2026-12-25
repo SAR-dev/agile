@@ -7,7 +7,7 @@ import { tickets } from "@/db/schema/tickets";
 import { pagePermissions, pages, pageTicketRefs, pageVersions } from "@/db/schema/wiki";
 import { statuses } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, effectiveProjectRole } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
@@ -448,13 +448,16 @@ export async function linkTicketToPage(
   const number = Number(match[2]);
 
   const [ticket] = await db
-    .select({ title: tickets.title, category: statuses.category })
+    .select({ title: tickets.title, category: statuses.category, projectId: tickets.projectId })
     .from(tickets)
     .innerJoin(projects, eq(projects.id, tickets.projectId))
     .innerJoin(statuses, eq(statuses.id, tickets.statusId))
-    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.key, projectKey), eq(tickets.number, number)))
+    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.key, projectKey), eq(tickets.number, number), isNull(tickets.deletedAt)))
     .limit(1);
-  if (!ticket) throw new NotFoundError("Ticket not found");
+  // Same error for a hidden and a missing ticket, so keys cannot be probed.
+  if (!ticket || effectiveProjectRole(ctx, { workspaceId, projectId: ticket.projectId }) === null) {
+    throw new NotFoundError("Ticket not found");
+  }
 
   const [current] = page.currentVersionId
     ? await db

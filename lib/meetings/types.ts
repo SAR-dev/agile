@@ -16,6 +16,8 @@ export type MeetingActionItemView = {
   dueDate: string | null;
   rank: string;
   /** The ticket created from this item, once converted. */
+  /** A ticket exists but the viewer may not see its project; `ticket` is null. */
+  ticketHidden: boolean;
   ticket: { key: string; projectKey: string; number: number; title: string; category: "todo" | "doing" | "done" } | null;
 };
 

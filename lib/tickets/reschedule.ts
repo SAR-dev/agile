@@ -5,7 +5,8 @@ import { projects as P } from "@/db/schema/projects";
 import { tickets as I, ticketLinks as IK } from "@/db/schema/tickets";
 import { fireTicketFieldsChanged } from "@/lib/automations/triggers";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
+import { projectVisibleSql } from "@/lib/permissions/project-sql";
 import { formatTicketKey } from "@/lib/utils";
 import { ticketByKey } from "./lookup";
 import { getByKey, writeEvent } from "./read-model";
@@ -39,6 +40,8 @@ export async function listBlocksBetween(
 ): Promise<{ sourceId: string; targetId: string }[]> {
   assertCan(ctx, "ticket:view", { workspaceId });
   if (ticketIds.length === 0) return [];
+  // Restricted projects: both ends of an edge must be visible to the caller.
+  const visible = isOwnerIn(ctx, workspaceId) ? undefined : projectVisibleSql(P.id, ctx.userId);
   const rows = await db
     .select({ sourceId: IK.sourceTicketId, targetId: IK.targetTicketId })
     .from(IK)
@@ -47,11 +50,16 @@ export async function listBlocksBetween(
     .where(
       and(
         eq(P.workspaceId, workspaceId),
+        visible,
         eq(IK.type, "blocks"),
         inArray(IK.sourceTicketId, [...ticketIds]),
         inArray(
           IK.targetTicketId,
-          db.select({ id: I.id }).from(I).innerJoin(P, eq(I.projectId, P.id)).where(eq(P.workspaceId, workspaceId)),
+          db
+            .select({ id: I.id })
+            .from(I)
+            .innerJoin(P, eq(I.projectId, P.id))
+            .where(and(eq(P.workspaceId, workspaceId), visible)),
         ),
       ),
     );

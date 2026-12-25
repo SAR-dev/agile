@@ -413,7 +413,11 @@ export async function globalSearch(
       ])
     : [[{ value: 0 }], [{ value: 0 }]];
 
-  const paths = await buildPagePaths(pageRows.map((row) => ({ id: row.id, title: row.title, parentId: row.parentId })));
+  const paths = await buildPagePaths(
+    ctx,
+    workspaceId,
+    pageRows.map((row) => ({ id: row.id, title: row.title, parentId: row.parentId })),
+  );
 
   const pageTicketRows = effectiveSort ? ticketRows.slice(0, ticketLimit) : ticketRows;
   const lastTicketRow = pageTicketRows.at(-1);

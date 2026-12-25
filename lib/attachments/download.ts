@@ -65,7 +65,11 @@ export async function downloadUrl(ctx: Ctx, attachmentId: string, opts: { thumb?
 export async function remove(ctx: Ctx, attachmentId: string): Promise<{ id: string }> {
   const row = await findOwned(ctx, attachmentId);
   if (row.meetingId) return removeMeetingAttachment(ctx, row.id, row.meetingId, row.storageKey);
-  assertCan(ctx, "attachment:delete", { workspaceId: row.workspaceId, ownerId: row.uploaderId });
+  // A ticket or comment file follows its project: owning the upload is not
+  // enough once the caller lost access, or is only a viewer there.
+  const parentTicketId = row.ticketId ?? (row.commentId ? await commentTicketId(row.commentId) : null);
+  const parentTicket = parentTicketId ? await ticketWorkspace(parentTicketId) : null;
+  assertCan(ctx, "attachment:delete", { workspaceId: row.workspaceId, projectId: parentTicket?.projectId, ownerId: row.uploaderId });
 
   // An image can be embedded in an ticket description or a wiki page; deleting the
   // bytes would leave a broken reference behind, so the text has to go first.
@@ -74,7 +78,6 @@ export async function remove(ctx: Ctx, attachmentId: string): Promise<{ id: stri
   // content can embed it (was: leading-wildcard scan of every description
   // and page version in the workspace). Unparented legacy rows (none under
   // the =1 check) fall back to the workspace scan.
-  const parentTicketId = row.ticketId ?? (row.commentId ? await commentTicketId(row.commentId) : null);
   if (row.pageId) {
     const [pageRef] = await db
       .select({ id: WP.id })

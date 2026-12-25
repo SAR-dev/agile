@@ -78,7 +78,14 @@ export async function insertInvite(
   workspaceId: string,
   invitedBy: string,
   token: string,
-  options: { email?: string; role?: "owner" | "member"; ttlMs?: number; acceptedAt?: Date | null; revokedAt?: Date | null } = {},
+  options: {
+    email?: string;
+    role?: "owner" | "member";
+    ttlMs?: number;
+    acceptedAt?: Date | null;
+    revokedAt?: Date | null;
+    setup?: boolean;
+  } = {},
 ) {
   const [row] = await db
     .insert(invites)
@@ -91,6 +98,7 @@ export async function insertInvite(
       expiresAt: new Date(now().getTime() + (options.ttlMs ?? 7 * 24 * 60 * 60 * 1000)),
       acceptedAt: options.acceptedAt ?? null,
       revokedAt: options.revokedAt ?? null,
+      setup: options.setup ?? false,
     })
     .returning();
   if (!row) throw new Error("Could not create invite");

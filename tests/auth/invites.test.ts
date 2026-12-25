@@ -108,7 +108,7 @@ describe("invite acceptance", () => {
   it("tells the invite page which step applies", async () => {
     const { user } = await createActiveUser();
     const { workspace } = await createActiveUser();
-    const invite = { email: user.email, workspaceId: workspace.id, role: "member" as const };
+    const invite = { email: user.email, workspaceId: workspace.id, role: "member" as const, setup: false };
     expect(await inviteStep({ ...invite, email: randomEmail("new") })).toBe("join");
     expect(await inviteStep(invite)).toBe("signIn");
     expect(await inviteStep(invite, user.id)).toBe("confirm");
@@ -224,7 +224,7 @@ describe("invite acceptance", () => {
     if (!owner) throw new Error("missing owner");
     await db.insert(memberships).values({ workspaceId: workspace.id, userId: owner.id, role: "owner" });
     const token = newToken();
-    await insertInvite(workspace.id, admin.id, token, { email, role: "owner" });
+    await insertInvite(workspace.id, admin.id, token, { email, role: "owner", setup: true });
 
     // Joining with the same name the admin entered must succeed, not report a duplicate.
     const result = await acceptInvite(token, "Sayed Rafi");
@@ -253,7 +253,7 @@ describe("invite acceptance", () => {
     if (!owner) throw new Error("missing owner");
     await db.insert(memberships).values({ workspaceId: workspace.id, userId: owner.id, role: "owner" });
     const token = newToken();
-    await insertInvite(workspace.id, admin.id, token, { email, role: "owner" });
+    await insertInvite(workspace.id, admin.id, token, { email, role: "owner", setup: true });
     await acceptInvite(token, "Corrected Name");
     const [claimed] = await db.select().from(users).where(eq(users.id, owner.id));
     expect(claimed?.name).toBe("Corrected Name");
@@ -265,12 +265,25 @@ describe("invite acceptance", () => {
     await db.insert(memberships).values({ workspaceId: workspace.id, userId: veteran.id, role: "owner" });
     await insertSession(veteran.id);
     const token2 = newToken();
-    await insertInvite(workspace.id, admin.id, token2, { email: email2, role: "owner" });
+    await insertInvite(workspace.id, admin.id, token2, { email: email2, role: "owner", setup: true });
     await expect(acceptInvite(token2, "Veteran")).rejects.toBeInstanceOf(SignInRequiredError);
     const [invite2] = await db
       .select()
       .from(invites)
       .where(eq(invites.tokenHash, sha256Hex(token2)));
     expect(invite2?.acceptedAt).toBeNull();
+  });
+
+  it("does not let an owner-issued invite claim or rename a pre-created owner account", async () => {
+    const { user: inviter, workspace } = await createActiveUser();
+    const email = randomEmail("owner");
+    const [owner] = await db.insert(users).values({ email, name: "Original" }).returning();
+    if (!owner) throw new Error("missing owner");
+    await db.insert(memberships).values({ workspaceId: workspace.id, userId: owner.id, role: "owner" });
+    const token = newToken();
+    await insertInvite(workspace.id, inviter.id, token, { email, role: "owner" });
+    await expect(acceptInvite(token, "Renamed")).rejects.toBeInstanceOf(SignInRequiredError);
+    const [unchanged] = await db.select().from(users).where(eq(users.id, owner.id));
+    expect(unchanged?.name).toBe("Original");
   });
 });

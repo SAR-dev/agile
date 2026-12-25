@@ -172,7 +172,7 @@ Set at least these values (see `docs/env.md` in the repository for the full list
 
 Optional branding variables (`APP_NAME`, `APP_TAGLINE`, `APP_LOGO_URL`, `APP_PRIMARY_COLOR`) can be set now or later.
 
-> Keep `NODE_ENV=production`. If you expose the app directly without an overwriting proxy, leave `TRUST_PROXY=0`.
+> Keep `NODE_ENV=production`. If you expose the app directly without an overwriting proxy, leave `TRUST_PROXY=0`. Per-address rate limits are then skipped, so put a reverse proxy in front for production and set `TRUST_PROXY=1`.
 
 ### B4. Define a compose prefix (you'll reuse it)
 

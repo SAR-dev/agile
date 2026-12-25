@@ -27,7 +27,8 @@ const loadCtxForUserUncached = async (userId: string, workspaceId?: string): Pro
     return {
       userId,
       memberships: new Map(),
-      systemRole: account.systemRole ?? "user",
+      // A deactivated admin keeps no system-plane access either.
+      systemRole: "user",
       projectRoles: new Map(),
       restrictedProjects: new Set(),
     };

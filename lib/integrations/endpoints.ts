@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { integrationEndpoints as IE } from "@/db/schema/api";
+import { users as U } from "@/db/schema/identity";
+import { memberships as M, workspaces as W } from "@/db/schema/workspaces";
 import { decryptSecret, encryptSecret } from "@/lib/auth/crypto";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -102,6 +104,11 @@ export async function setIntegrationEndpointEnabled(
 ): Promise<IntegrationEndpointView> {
   assertCan(ctx, "workspace:manage", { workspaceId });
   const row = await scopedEndpoint(workspaceId, endpointId);
+  // The creator may still know the secret: an endpoint whose creator is gone
+  // comes back only through a rotation, which hands it to the person rotating.
+  if (enabled && !(await isActiveMember(workspaceId, row.createdBy))) {
+    throw new ValidationError("Its creator left the workspace. Rotate the secret before enabling it.", { enabled: "orphaned" });
+  }
   const [updated] = await db.update(IE).set({ enabled, updatedAt: now() }).where(eq(IE.id, row.id)).returning();
   if (!updated) throw new NotFoundError("Endpoint not found");
   return toView(updated);
@@ -113,7 +120,7 @@ export async function rotateIntegrationEndpointSecret(ctx: Ctx, workspaceId: str
   const secret = newSecret();
   const [updated] = await db
     .update(IE)
-    .set({ secret: encryptSecret(secret), updatedAt: now() })
+    .set({ secret: encryptSecret(secret), createdBy: ctx.userId, updatedAt: now() })
     .where(eq(IE.id, row.id))
     .returning();
   if (!updated) throw new NotFoundError("Endpoint not found");
@@ -127,15 +134,32 @@ export async function deleteIntegrationEndpoint(ctx: Ctx, workspaceId: string, e
   return { id: row.id };
 }
 
+async function isActiveMember(workspaceId: string, userId: string): Promise<boolean> {
+  const row = await one(
+    db
+      .select({ userId: M.userId })
+      .from(M)
+      .innerJoin(U, eq(U.id, M.userId))
+      .where(and(eq(M.workspaceId, workspaceId), eq(M.userId, userId), isNull(U.deactivatedAt)))
+      .limit(1),
+  );
+  return row !== undefined;
+}
+
 /**
  * Enabled endpoints of one provider (receiver-side; no ctx — the signature
- * is the credential). Ordered by id so verification is deterministic when
- * several endpoints exist (the receiver rejects ambiguous matches).
+ * is the credential). Deliveries act as the creator, so an endpoint is live only
+ * while that person is an active member of an unarchived workspace. Ordered by
+ * id so verification is deterministic when several endpoints exist (the
+ * receiver rejects ambiguous matches).
  */
 export async function enabledEndpointsForProvider(provider: IntegrationProvider) {
   return db
-    .select()
+    .select(getTableColumns(IE))
     .from(IE)
+    .innerJoin(W, and(eq(W.id, IE.workspaceId), isNull(W.archivedAt)))
+    .innerJoin(M, and(eq(M.workspaceId, IE.workspaceId), eq(M.userId, IE.createdBy)))
+    .innerJoin(U, and(eq(U.id, IE.createdBy), isNull(U.deactivatedAt)))
     .where(and(eq(IE.provider, provider), eq(IE.enabled, true)))
     .orderBy(asc(IE.id));
 }
