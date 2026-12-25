@@ -2,7 +2,7 @@
 
 ## 1. Goal
 
-An "Ask AI" panel on the board page that answers questions about the current project,
+An "Ask AI" panel on the board page, and a full-page view of the same chat, that answers questions about the current project,
 using the workspace's existing OpenAI-compatible provider. Read-only: it never changes data.
 Streaming and chat state use the Vercel AI SDK.
 
@@ -15,7 +15,7 @@ It should do these well:
 
 ## 2. Scope
 
-**In:** slide-over panel, streamed replies, follow-up questions, en/ja, ticket lookup by key.
+**In:** slide-over panel, full-page view, streamed replies, follow-up questions, en/ja, ticket lookup by key.
 
 **Out:** saved history, comments, wiki, attachments, embeddings, cross-project chat.
 
@@ -128,7 +128,9 @@ the user's locale unless asked otherwise.
 
 ## 5. UI
 
-- `components/projects/project-chat-panel.tsx` (new), built on `components/ui/sheet.tsx`.
+- `components/projects/project-chat.tsx` (new): messages, suggestions and input. It has no
+  frame, so the panel and the full page both use it.
+- `components/projects/project-chat-panel.tsx` (new): wraps it, built on `components/ui/sheet.tsx`.
 - "Ask AI" button beside `SprintActions`, shown only when AI is enabled for the workspace.
 - `useChat` with `DefaultChatTransport`. `prepareSendMessagesRequest` sends the last 10
   messages as `{ role, content }` text, skipping empty ones.
@@ -145,6 +147,20 @@ the user's locale unless asked otherwise.
 - Copy on each answer, and Clear.
 - Strings under `projectChat.*` in `messages/en.json` and `messages/ja.json`.
 
+### Full page
+
+- Route: `app/w/[ws]/p/[key]/chat/page.tsx` (new), with a breadcrumb and the same
+  `ProjectChat` component in a centred column.
+- The page checks sign-in, project access (`getScoped`), `ai:use` and that AI is enabled.
+  It returns not found otherwise. The API route still does its own checks.
+- The panel gets an "Open full page" link, and the page gets a "Back to board" link.
+- Move chat state to `components/projects/project-chat-provider.tsx` (new), mounted in the
+  project layout. It holds one `Chat` instance that both views pass to `useChat({ chat })`.
+- Key the provider by project ID, so one project's chat never shows in another.
+- Moving between the board and the full page keeps the conversation, including a reply still
+  streaming. Leaving the project stops the reply and drops the history.
+- A reload or a new tab starts empty, because history is still not saved.
+
 ## 6. Tests
 
 - Context: truncation order, the "left out" notice, ticket key detection (other projects ignored).
@@ -153,6 +169,8 @@ the user's locale unless asked otherwise.
 - Stream: Japanese split mid-character, mid-reply failure, no prompt in logs.
 - Route: bad origin, signed out, restricted project, AI disabled, rate limit, `system` role rejected.
 - Panel: streaming, Stop, error and retry, incomplete answers.
+- Full page: access denied, AI disabled, history and a live reply carried over from the
+  panel, nothing carried between projects.
 
 ## 7. Delivery
 
@@ -160,8 +178,10 @@ the user's locale unless asked otherwise.
    (`app/api/mock/ai/v1/chat/completions`), with tests. The mock must send a `finish_reason`,
    or the SDK reports an error.
 2. **Server:** context builder, prompt, service and route, with tests.
-3. **UI:** panel, button, strings, tests, and a line in `docs/features.md`. Update the
+3. **UI:** chat component, panel, button, strings, tests, and a line in `docs/features.md`. Update the
    non-goals in `docs/architecture.md`, which currently rule out a built-in chatbot.
+4. **Full page:** shared provider, `chat` route, links between the two views, strings and
+   tests. Update `docs/features.md`.
 
 No database migration.
 
