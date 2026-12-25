@@ -201,6 +201,7 @@ export function TicketHeader({
           <AlertDialogHeader>
             <AlertDialogTitle>{t("archiveTicketTitle")}</AlertDialogTitle>
             <AlertDialogDescription>{t("archiveTicketBody", { key: ticketKey })}</AlertDialogDescription>
+            {ticket.children.length > 0 ? <p className="text-sm">{t("archiveTicketChildren", { count: ticket.children.length })}</p> : null}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>{t("cancel")}</AlertDialogCancel>

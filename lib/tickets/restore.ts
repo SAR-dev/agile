@@ -4,7 +4,7 @@ import { projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { tickets as I } from "@/db/schema/tickets";
 import { ticketTypes as IT } from "@/db/schema/workspaces";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { recordSprintJoin } from "@/lib/sprints/history";
 import { lockProjectHierarchy, lockProjectRanks, unusedRank } from "./locks";
@@ -46,16 +46,19 @@ export async function restoreTicket(ctx: Ctx, workspaceId: string, key: string):
     await lockProjectHierarchy(tx, project.id);
     // Locked so a concurrent completion cannot finish the sprint between this check and the join.
     const [sprint] = ticket.sprintId ? await tx.select({ state: S.state }).from(S).where(eq(S.id, ticket.sprintId)).for("update") : [];
-    // The parent's type may have changed while the ticket was in the trash.
-    // A deleted parent is left alone: it does not block its children.
-    if (ticket.parentId) {
+    const [type] = await tx.select().from(IT).where(eq(IT.id, ticket.typeId));
+    if (ticket.parentId && type) {
       const [parent] = await tx
         .select({ id: I.id })
         .from(I)
         .where(and(eq(I.id, ticket.parentId), isNull(I.deletedAt)));
-      if (parent) {
-        const [type] = await tx.select().from(IT).where(eq(IT.id, ticket.typeId));
-        if (type) await validateParent(tx, type, parent.id, project.id, ticket.id);
+      // The parent's type may have changed while the ticket was in the trash.
+      if (parent) await validateParent(tx, type, parent.id, project.id, ticket.id);
+      else if (type.parentRule === "subtask") throw new ValidationError({ key: "ticketParentArchived" });
+      // Anything else comes back detached, like the children of an archived ticket.
+      else {
+        await tx.update(I).set({ parentId: null }).where(eq(I.id, ticket.id));
+        await writeEvent(tx, ticket.id, ctx.userId, "field_changed", { field: "parentId", from: ticket.parentId, to: null });
       }
     }
     await lockProjectRanks(tx, project.id);

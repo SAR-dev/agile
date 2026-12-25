@@ -3,14 +3,14 @@
 > **Development-phase data policy:** **No database backfill is required.** The product is still in the development phase: schema and terminology changes are applied destructively with fresh migrations and seed, and no data migration from old names, dual-write period or backwards-compatibility aliases are provided. Any older development database should be dropped and re-migrated rather than upgraded in place.
 
 
-**Repository:** SAR-dev/agile, branch `develop` (HEAD `f79123ae`)
+**Repository:** SAR-dev/agile, branch `develop` (originally reviewed at `f79123ae`; status spot-checked at `abb04fcc` on 25 December 2026)
 **Date:** 24 December 2026
 
-**Status:** findings 1, 2 and 3 are fixed in code (3 by migration `0039_raise_attachment_size_cap`). Deleting a parent keeps children attached to the soft-deleted parent (no cascade or detach); they stay editable and restore revalidates live links. New findings N1 and N2 are also fixed (migrations `0040` and `0041`); removal unassigns open tickets and keeps the assignee on done ones.
+**Status:** findings 1, 2 and 3 are fixed in code (3 by migration `0039_raise_attachment_size_cap`). Deleting a parent is now decided: a ticket with live subtasks cannot be archived, and its other children are detached (`lib/tickets/archive.ts`). New findings N1 and N2 are also fixed (migrations `0040` and `0041`); removal unassigns open tickets and keeps the assignee on done ones.
 
 **Status (25 December 2026):** findings 4–9, N3, N4 and N6 are fixed (migration `0043_db_review_guards`); see "Resolution of 4–9 and N3–N6" at the end. N5 was already fixed by the security follow-ups.
 
-**Re-audit (25 December 2026):** **All review findings are fixed** with no regressions: 1–15 and N1–N10. Migration `0044` closes the departure/ACL watcher gap (security S3 residual, N7); migration `0045` adds page hierarchy/version/status-category guards, foreign-key and retention indexes, notification FKs, `NOT NULL` ranks, CHECK constraints, `search_path` pins, and consistent `deleted_at` parent checks; `lib/like.ts` escapes every `LIKE` pattern; retention cleanup has one shared source (`lib/jobs/cleanup-sql.mjs`); sprint history, mentions, coalescing, transitions, page ACLs, `movePage` and `updateType` are locked/batched/cycle-safe. Polymorphic references are filtered on read by design. The parent-deletion policy is decided: children keep `parent_id` on the soft-deleted parent, remain editable (`update()` validates only changed parents/types), and `restoreTicket()` revalidates when the parent is live (`lib/tickets/update.ts:363-385`, `lib/tickets/restore.ts:49-60`).
+**Re-audit (25 December 2026):** **All review findings are fixed** with no regressions: 1–15 and N1–N10. Migration `0044` closes the departure/ACL watcher gap (security S3 residual, N7); migration `0045` adds page hierarchy/version/status-category guards, foreign-key and retention indexes, notification FKs, `NOT NULL` ranks, CHECK constraints, `search_path` pins, and consistent `deleted_at` parent checks; `lib/like.ts` escapes every `LIKE` pattern; retention cleanup has one shared source (`lib/jobs/cleanup-sql.mjs`); sprint history, mentions, coalescing, transitions, page ACLs, `movePage` and `updateType` are locked/batched/cycle-safe. Polymorphic references are filtered on read by design. The open design question about deleting a parent has since been decided: a ticket with live subtasks cannot be archived, and its other children are detached (`lib/tickets/archive.ts`).
 
 ## Summary
 
@@ -18,23 +18,23 @@ The design is solid: UUID keys, consistent `timestamptz`, partial unique indexes
 
 The main problems are places where application rules and database rules disagree, and a few queries that stop working well on large or unusual data.
 
-| # | Finding | Severity | Evidence |
-|---|---|---|---|
-| 1 | Deleting a parent ticket makes its children uneditable | High | Reproduced in app code |
-| 2 | Removing a member makes their assigned tickets uneditable | High | Reproduced in app code |
-| 3 | Database caps attachments at 25 MiB, app allows up to 1 GiB | High | SQL reproduced, app limit read from code |
-| 4 | Type change can leave an invalid hierarchy | High | Reproduced in app code |
-| 5 | Duplicate ranks: restore collides, paging skips tickets | High | Reproduced in app code |
-| 6 | Search cannot use its GIN indexes | Medium | `EXPLAIN ANALYZE` |
-| 7 | Concurrent re-parenting can create a cycle | Medium | SQL reproduced, no lock in app code |
-| 8 | No tenant or project consistency constraints | Medium | SQL reproduced |
-| 9 | No index for the "last rank" lookup | Medium | `EXPLAIN ANALYZE` |
-| 10 | `LIKE` wildcards not escaped | Low | Reproduced in app code |
-| 11 | Page tree and version pointers weakly guarded | Low | SQL reproduced |
-| 12 | Missing foreign key indexes | Low | Catalog query |
-| 13 | No retention for growing tables | Low | Code search |
-| 14 | N+1 query loops | Low | Code reading |
-| 15 | Smaller design points | Low | Code reading |
+| # | Finding | Severity | Evidence | Status |
+|---|---|---|---|---|
+| 1 | Deleting a parent ticket makes its children uneditable | High | Reproduced in app code | Fixed |
+| 2 | Removing a member makes their assigned tickets uneditable | High | Reproduced in app code | Fixed |
+| 3 | Database caps attachments at 25 MiB, app allows up to 1 GiB | High | SQL reproduced, app limit read from code | Fixed |
+| 4 | Type change can leave an invalid hierarchy | High | Reproduced in app code | Fixed |
+| 5 | Duplicate ranks: restore collides, paging skips tickets | High | Reproduced in app code | Fixed |
+| 6 | Search cannot use its GIN indexes | Medium | `EXPLAIN ANALYZE` | Fixed |
+| 7 | Concurrent re-parenting can create a cycle | Medium | SQL reproduced, no lock in app code | Fixed |
+| 8 | No tenant or project consistency constraints | Medium | SQL reproduced | Fixed |
+| 9 | No index for the "last rank" lookup | Medium | `EXPLAIN ANALYZE` | Fixed |
+| 10 | `LIKE` wildcards not escaped | Low | Reproduced in app code | Fixed |
+| 11 | Page tree and version pointers weakly guarded | Low | SQL reproduced | Fixed |
+| 12 | Missing foreign key indexes | Low | Catalog query | Fixed |
+| 13 | No retention for growing tables | Low | Code search | Fixed |
+| 14 | N+1 query loops | Low | Code reading | Fixed |
+| 15 | Smaller design points | Low | Code reading | Fixed |
 
 "Reproduced in app code" means the real service functions were run against PostgreSQL 16 with all migrations applied.
 
@@ -60,7 +60,7 @@ if (input.parentId !== undefined || input.type !== undefined) {
 }
 ```
 
-Also decide what deletion should do with children: block it, detach them (not valid for subtasks), or delete them together.
+Decided: a ticket with live subtasks cannot be archived, and its other children are detached (`lib/tickets/archive.ts`).
 
 ### 2. Tickets assigned to a removed member cannot be edited
 
@@ -252,7 +252,7 @@ WHERE (ct.parent_rule = 'subtask' AND pt.parent_rule <> 'epic_child')
 - Performance figures come from synthetic data on a local machine. Treat them as relative.
 - No production data or query statistics were available. `pg_stat_statements` would show which queries matter most.
 - The full existing test suite was not run.
-- No repository files were changed. The fixes above have not been implemented or tested.
+- The original review changed no repository files. The fixes came later; see the status notes at the top.
 
 ---
 

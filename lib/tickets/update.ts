@@ -18,6 +18,7 @@ import { formatTicketKey } from "@/lib/utils";
 import { resolveStatus } from "@/lib/workspaces/statuses";
 import { ensureDefaultTypes, resolveType } from "@/lib/workspaces/ticket-types";
 import { transitionsForType } from "@/lib/workspaces/transitions";
+import { archiveInTx } from "./archive";
 import { blockerKey, listOpenBlockers, visibleBlockers } from "./blockers";
 import { lockProjectHierarchy, lockProjectRanks, unusedRank } from "./locks";
 import { ticketByKey } from "./lookup";
@@ -370,19 +371,7 @@ export async function archive(
   const { ticket, project } = await ticketByKey(ctx, workspaceId, key, options.action ?? "ticket:delete");
   const detail = await buildDetail(ctx, workspaceId, ticket);
   const actor = await one(db.select({ name: U.name }).from(U).where(eq(U.id, ctx.userId)).limit(1));
-  await db.transaction(async (tx) => {
-    // History lock before the row lock, the same order as update() and sprint completion.
-    await recordSprintLeave(tx, ticket.id);
-    // Parent-deletion policy: children keep their parent_id pointing at the
-    // soft-deleted parent (no cascade, no detach). Children stay editable
-    // because parent validation only runs when parentId/type changes and
-    // ignores deleted parents; restoring the parent validates live links.
-    await tx
-      .update(I)
-      .set({ deletedAt: now() })
-      .where(and(eq(I.id, ticket.id), eq(I.projectId, project.id), isNull(I.deletedAt)));
-    await writeEvent(tx, ticket.id, ctx.userId, "field_changed", { field: "deleted", from: false, to: true });
-  });
+  await db.transaction((tx) => archiveInTx(tx, ctx.userId, project.id, ticket.id));
   const deleted: TicketEvent = {
     id: "deleted",
     actor: { id: ctx.userId, name: actor?.name ?? "Unknown" },
@@ -390,7 +379,7 @@ export async function archive(
     payload: {},
     createdAt: now().toISOString(),
   };
-  return { ...detail, events: [deleted, ...detail.events] };
+  return { ...detail, children: [], events: [deleted, ...detail.events] };
 }
 
 export { restoreTicket } from "./restore";

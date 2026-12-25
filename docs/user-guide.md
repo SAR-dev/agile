@@ -580,6 +580,8 @@ Comments support:
 
 Deleting an ticket is a soft delete (it's removed from normal views, but history is kept).
 
+**Archiving a ticket that has children:** a ticket with subtasks can't be archived until you archive or move them. Other child tickets, such as an epic's tasks, are detached and kept; restoring the parent doesn't reattach them. A subtask can be restored only after its parent.
+
 ### Quick view (side panel)
 
 Clicking an ticket card or row opens it in a side panel so you can keep your place. The URL updates, so Back/Forward works and the link is shareable. Use `Ctrl/Cmd+click` (or middle-click) to open the full ticket page in a new tab.

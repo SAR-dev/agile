@@ -6,7 +6,7 @@ import { memberships } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { create } from "@/lib/tickets/create";
-import { archive, update } from "@/lib/tickets/update";
+import { update } from "@/lib/tickets/update";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -28,6 +28,9 @@ async function setup() {
   return { owner, member, workspace, ctx, make };
 }
 
+/** A child left under a deleted parent; archiving no longer produces this, older rows and imports can. */
+const markDeleted = (id: string) => db.update(I).set({ deletedAt: new Date() }).where(eq(I.id, id));
+
 beforeEach(async () => {
   await resetTestDb();
 });
@@ -40,7 +43,7 @@ describe("children of a deleted parent stay editable", () => {
     const s = await setup();
     const parent = await s.make("Parent", { type: parentType });
     const child = await s.make("Child", { type: childType, parentId: parent.id });
-    await archive(s.ctx, s.workspace.id, parent.key);
+    await markDeleted(parent.id);
 
     const renamed = await update(s.ctx, s.workspace.id, child.key, { title: "Renamed" });
     expect(renamed.title).toBe("Renamed");
@@ -54,7 +57,7 @@ describe("children of a deleted parent stay editable", () => {
     const s = await setup();
     const parent = await s.make("Parent", { type: "epic" });
     const loose = await s.make("Loose");
-    await archive(s.ctx, s.workspace.id, parent.key);
+    await markDeleted(parent.id);
     await expect(update(s.ctx, s.workspace.id, loose.key, { parentId: parent.id })).rejects.toBeInstanceOf(ValidationError);
   });
 });

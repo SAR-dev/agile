@@ -3,9 +3,9 @@ import { db } from "@/db/index";
 import { tickets as I } from "@/db/schema/tickets";
 import { ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
-import { recordSprintLeave } from "@/lib/sprints/history";
 import { now } from "@/lib/time";
 import { formatTicketKey, parseTicketKey } from "@/lib/utils";
+import { archiveInTx, assertNoSubtasks } from "./archive";
 import { linkTicket } from "./links";
 import { ticketByKey } from "./lookup";
 import { getByKey, listTicketsPage, writeEvent } from "./read-model";
@@ -57,9 +57,7 @@ export async function declineTriage(ctx: Ctx, workspaceId: string, key: string):
   // Archive and leave triage in one transaction: a crash between the two
   // writes must not strand a deleted ticket still flagged in_triage.
   await db.transaction(async (tx) => {
-    await tx.update(I).set({ deletedAt: now(), inTriage: false }).where(eq(I.id, ticket.id));
-    await recordSprintLeave(tx, ticket.id);
-    await writeEvent(tx, ticket.id, ctx.userId, "field_changed", { field: "deleted", from: false, to: true });
+    await archiveInTx(tx, ctx.userId, project.id, ticket.id, { inTriage: false });
   });
   return { id: ticket.id, key: formatTicketKey(project.key, ticket.number) };
 }
@@ -77,11 +75,11 @@ export async function mergeTriageDuplicate(
   const target = formatTicketKey(parsed.projectKey, parsed.number);
   const source = formatTicketKey(project.key, ticket.number);
   if (target === source) throw new ValidationError({ key: "triageDuplicateSelf" }, { targetKey: "invalid" });
+  // Checked before the link is written, so a refused merge leaves nothing behind.
+  await assertNoSubtasks(db, ticket.id);
   await linkTicket(ctx, workspaceId, source, target, "duplicates");
   await db.transaction(async (tx) => {
-    await tx.update(I).set({ deletedAt: now(), inTriage: false }).where(eq(I.id, ticket.id));
-    await recordSprintLeave(tx, ticket.id);
-    await writeEvent(tx, ticket.id, ctx.userId, "field_changed", { field: "deleted", from: false, to: true });
+    await archiveInTx(tx, ctx.userId, project.id, ticket.id, { inTriage: false });
   });
   return { sourceKey: source, targetKey: target };
 }

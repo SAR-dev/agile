@@ -17,6 +17,7 @@ FROM deps AS prod-deps
 RUN pnpm prune --prod
 
 FROM base AS builder
+ENV NODE_OPTIONS=--max-old-space-size=4096
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Release version (scripts/release.sh --version). Stamped into the service worker so
