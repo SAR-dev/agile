@@ -1,0 +1,137 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db/index";
+import { workspaceAiSettings } from "@/db/schema/ai";
+import { rateLimits } from "@/db/schema/identity";
+import { chatProject } from "@/lib/ai/service";
+import { logger } from "@/lib/logger";
+import { loadCtxForUser } from "@/lib/permissions/ctx";
+import { formatTicketKey } from "@/lib/utils";
+import { createAiSettings } from "../factories/ai";
+import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
+import { createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { completion, type MockAiServer, startMockAiServer } from "./mock-ai-server";
+
+let server: MockAiServer;
+let reply: () => { status?: number; body?: string } = () => ({ body: completion("Mock answer") });
+
+beforeEach(async () => {
+  await resetTestDb();
+  reply = () => ({ body: completion("Mock answer") });
+  server = await startMockAiServer(() => reply());
+});
+
+afterEach(async () => {
+  await server.close();
+});
+
+async function setup() {
+  const owner = await createUser({ name: "Owner" });
+  const workspace = await createWorkspace({ ownerId: owner.id });
+  const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
+  const ticket = await createTicket({ projectId: project.id, reporterId: owner.id, title: "Secret feature work" });
+  await createAiSettings({ workspaceId: workspace.id, userId: owner.id, baseUrl: server.url, apiKey: "sk-chat-test", enabled: true });
+  return { owner, workspace, project, ticket, key: formatTicketKey(project.key, ticket.number) };
+}
+
+async function collect(input: Parameters<typeof chatProject>[0]) {
+  const { result, omitted } = await chatProject(input);
+  let text = "";
+  for await (const chunk of result.textStream) text += chunk;
+  return { text, omitted, result };
+}
+
+function sentBody() {
+  return JSON.parse(server.requests.at(-1)?.body ?? "{}") as {
+    messages?: { role: string; content: string }[];
+    max_tokens?: number;
+  };
+}
+
+describe("chatProject", () => {
+  it("streams an answer with the project context in the system prompt", async () => {
+    const s = await setup();
+    const { text, omitted } = await collect({
+      workspaceId: s.workspace.id,
+      projectKey: s.project.key,
+      userId: s.owner.id,
+      messages: [{ role: "user", content: "What is blocked?" }],
+      locale: "en",
+    });
+
+    expect(text).toBe("Mock answer");
+    expect(omitted).toBe(0);
+    const body = sentBody();
+    expect(body.messages?.[0]?.content).toContain("You are a project assistant");
+    expect(body.messages?.[0]?.content).toContain("Project data:");
+    expect(body.messages?.[0]?.content).toContain(s.key);
+    expect(body.messages?.[0]?.content).toContain("Secret feature work");
+    expect(body.messages?.[1]).toMatchObject({ role: "user", content: "What is blocked?" });
+    expect(body.max_tokens).toBe(700);
+  });
+
+  it("skips rate limiting for the route-verified path and honours the ja token cap", async () => {
+    const s = await setup();
+    for (const key of [`ai:use:user:${s.owner.id}`, `ai:use:workspace:${s.workspace.id}`]) {
+      await db
+        .insert(rateLimits)
+        .values({ key, count: 9999, windowStart: new Date() })
+        .onConflictDoUpdate({ target: rateLimits.key, set: { count: 9999, windowStart: new Date() } });
+    }
+
+    const base = {
+      workspaceId: s.workspace.id,
+      projectKey: s.project.key,
+      userId: s.owner.id,
+      messages: [{ role: "user" as const, content: "こんにちは" }],
+      locale: "ja" as const,
+    };
+    await expect(collect(base)).rejects.toThrow();
+
+    const ctx = await loadCtxForUser(s.owner.id, s.workspace.id);
+    const { text } = await collect({ ...base, verified: { ctx, projectId: s.project.id } });
+    expect(text).toBe("Mock answer");
+    expect(sentBody().messages?.[0]?.content).toContain("Reply in Japanese");
+    expect(sentBody().max_tokens).toBe(1200);
+  });
+
+  it("refuses when AI is disabled without calling the provider", async () => {
+    const s = await setup();
+    await db.update(workspaceAiSettings).set({ enabled: false });
+    await expect(
+      chatProject({
+        workspaceId: s.workspace.id,
+        projectKey: s.project.key,
+        userId: s.owner.id,
+        messages: [{ role: "user", content: "Hi" }],
+        locale: "en",
+      }),
+    ).rejects.toMatchObject({ key: "ai.notEnabled" });
+    expect(server.requests).toHaveLength(0);
+  });
+
+  it("logs metadata only when the provider fails", async () => {
+    const s = await setup();
+    reply = () => ({ status: 500, body: JSON.stringify({ error: { message: "upstream exploded" } }) });
+    const spy = vi.spyOn(logger, "error");
+    try {
+      const { text } = await collect({
+        workspaceId: s.workspace.id,
+        projectKey: s.project.key,
+        userId: s.owner.id,
+        messages: [{ role: "user", content: "What is blocked?" }],
+        locale: "en",
+      });
+      expect(text).toBe("");
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+      const logged = JSON.stringify(spy.mock.calls);
+      expect(logged).toContain("test-model");
+      expect(logged).not.toContain("Secret feature work");
+      expect(logged).not.toContain("What is blocked?");
+      expect(logged).not.toContain("sk-chat-test");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

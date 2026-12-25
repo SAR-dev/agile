@@ -1,6 +1,15 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
-import { type ContextTicket, extractMentionedKeys, formatProjectContext } from "@/lib/ai/project-context";
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
+import { db } from "@/db/index";
+import { sprints } from "@/db/schema/sprints";
+import { buildProjectContext, type ContextTicket, extractMentionedKeys, formatProjectContext } from "@/lib/ai/project-context";
+import { loadCtxForUser } from "@/lib/permissions/ctx";
+import { formatTicketKey } from "@/lib/utils";
+import { createComment } from "../factories/comments";
+import { resetTestDb } from "../factories/test-db";
+import { createSprint, createTicket } from "../factories/tickets";
+import { createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 function makeTicket(overrides: Partial<ContextTicket> & { key: string }): ContextTicket {
   return {
@@ -98,5 +107,82 @@ describe("formatProjectContext", () => {
     expect(result.omitted).toBeGreaterThan(0);
     const shown = 40 - result.omitted;
     expect(result.context).toContain(`Note: showing ${shown} of 40 open tickets; per-assignee figures cover only those shown.`);
+  });
+
+  it("renders both sprint dates, and the no-dates fallback", () => {
+    const base = {
+      project: { key: "ENG", name: "Engineering", description: null },
+      totalOpen: 0,
+      openTickets: [],
+      doneSprintTickets: [],
+      mentioned: [],
+      commentsByTicket: {},
+      wikiPages: [],
+    };
+    const sprint = { id: "s1", name: "Sprint 1", goal: null, completedPoints: 0, totalPoints: 0, incompleteCount: 0 };
+    const dated = formatProjectContext({ ...base, activeSprint: { ...sprint, startDate: "2026-01-01", endDate: "2026-01-31" } });
+    expect(dated.context).toContain("2026-01-01 to 2026-01-31");
+    const undated = formatProjectContext({ ...base, activeSprint: { ...sprint, startDate: null, endDate: null } });
+    expect(undated.context).toContain("no dates");
+  });
+});
+
+describe("buildProjectContext", () => {
+  beforeEach(async () => {
+    await resetTestDb();
+  });
+
+  it("loads sprint, open tickets, mentioned ticket details and comments, and skips unknown keys", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
+    const sprint = await createSprint({ projectId: project.id, name: "January sprint" });
+    await db.update(sprints).set({ state: "active" }).where(eq(sprints.id, sprint.id));
+
+    const mentioned = await createTicket({ projectId: project.id, reporterId: owner.id, title: "Mentioned feature", sprintId: sprint.id });
+    const mentionedKey = formatTicketKey(project.key, mentioned.number);
+    await createTicket({ projectId: project.id, reporterId: owner.id, title: "Ordinary open work" });
+
+    const docFor = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+    const root = await createComment({
+      ticketId: mentioned.id,
+      authorId: owner.id,
+      body: "Root note",
+      bodyJson: docFor("Root note"),
+    });
+    await createComment({
+      ticketId: mentioned.id,
+      authorId: owner.id,
+      body: "Reply detail",
+      bodyJson: docFor("Reply detail"),
+      parentId: root.id,
+    });
+    await createComment({
+      ticketId: mentioned.id,
+      authorId: owner.id,
+      body: "Deleted secret",
+      bodyJson: docFor("Deleted secret"),
+      deletedAt: new Date(),
+    });
+
+    const ctx = await loadCtxForUser(owner.id, workspace.id);
+    const result = await buildProjectContext({
+      ctx,
+      workspaceId: workspace.id,
+      projectKey: project.key,
+      question: `Summarize ${mentionedKey} and ENG-999 please`,
+      locale: "en",
+    });
+
+    expect(result.context).toContain("January sprint");
+    expect(result.context).toContain("Mentioned tickets:");
+    expect(result.context).toContain(mentionedKey);
+    expect(result.context).toContain("Mentioned feature");
+    expect(result.context).toContain("Ordinary open work");
+    expect(result.context).toContain("Root note");
+    expect(result.context).toContain("Reply detail");
+    expect(result.context).not.toContain("Deleted secret");
+    expect(result.context).not.toContain("ENG-999");
+    expect(result.totalOpen).toBe(2);
   });
 });

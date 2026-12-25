@@ -9,6 +9,8 @@ import en from "@/messages/en.json";
 
 const stopSpy = vi.fn();
 const sendSpy = vi.fn();
+const regenerateSpy = vi.fn();
+const chatState = vi.hoisted(() => ({ status: "ready" as string, error: null as Error | null }));
 const listSpy = vi.fn();
 const getSpy = vi.fn();
 const deleteSpy = vi.fn();
@@ -37,10 +39,10 @@ vi.mock("@ai-sdk/react", () => {
     useChat: ({ chat }: { chat: MockChat }) => ({
       messages: chat.messages,
       sendMessage: (message: { text: string }) => sendSpy(message),
-      status: "ready",
+      status: chatState.status,
       stop: () => stopSpy(),
-      regenerate: vi.fn(),
-      error: null,
+      regenerate: () => regenerateSpy(),
+      error: chatState.error,
     }),
   };
 });
@@ -60,6 +62,9 @@ function seed(chats: typeof saved) {
 
 beforeEach(() => {
   window.localStorage.clear();
+  chatState.status = "ready";
+  chatState.error = null;
+  regenerateSpy.mockClear();
   for (const spy of [stopSpy, sendSpy, listSpy, getSpy, deleteSpy]) spy.mockReset();
   seed({});
   listSpy.mockImplementation(async () => ({
@@ -198,6 +203,42 @@ describe("ProjectChat & ProjectChatProvider", () => {
     expect(sendSpy).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(box, { key: "Enter" });
     expect(sendSpy).toHaveBeenCalledWith({ text: "こんにちは" });
+  });
+
+  it("shows Thinking and a working Stop button while a reply streams in", async () => {
+    seed({ [NEW]: { title: "t", messages: [question("Working?"), reply("")] } });
+    chatState.status = "streaming";
+    render(<Wrapper />);
+    expect(await screen.findByText("Thinking…")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(stopSpy).toHaveBeenCalled();
+  });
+
+  it("shows the provider error with a working Retry", async () => {
+    seed({ [NEW]: { title: "t", messages: [question("Q?"), reply("Answer")] } });
+    chatState.error = new Error(JSON.stringify({ error: { message: "Boom happened" } }));
+    render(<Wrapper />);
+    expect(await screen.findByText("Boom happened")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(regenerateSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers scroll-to-bottom after scrolling up, and hides it once followed", async () => {
+    seed({ [NEW]: { title: "t", messages: [question("Q?"), reply("Long answer")] } });
+    const { container } = render(<Wrapper />);
+    await screen.findByText("Long answer");
+
+    const scroller = container.querySelector('[data-slot="project-chat-scroll"]') as HTMLElement;
+    expect(scroller).toBeTruthy();
+    Object.defineProperties(scroller, {
+      scrollHeight: { value: 1200, configurable: true },
+      clientHeight: { value: 200, configurable: true },
+    });
+    scroller.scrollTop = 0;
+    fireEvent.scroll(scroller);
+    fireEvent.click(await screen.findByRole("button", { name: "Scroll to bottom" }));
+    expect(screen.queryByRole("button", { name: "Scroll to bottom" })).toBeNull();
   });
 
   it("does not call stop() when ProjectChat unmounts, only when the provider unmounts", async () => {

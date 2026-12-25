@@ -144,7 +144,12 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
       <div aria-live="polite" className="sr-only">
         {announced}
       </div>
-      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div
+        ref={scrollRef}
+        data-slot="project-chat-scroll"
+        onScroll={onScroll}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      >
         {loadStatus === "loading" ? (
           <div aria-busy="true" className="flex flex-col gap-3 px-4 py-4 sm:px-5">
             <Skeleton className="ml-auto h-9 w-2/3" />
