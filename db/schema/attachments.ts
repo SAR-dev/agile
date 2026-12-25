@@ -45,6 +45,9 @@ export const attachments = pgTable(
     index("attachments_pending_created_idx").on(t.createdAt).where(sql`${t.status} = 'pending'`),
     index("attachments_deleted_idx").on(t.deletedAt).where(sql`${t.deletedAt} is not null`),
     check("attachments_size_nonneg", sql`${t.sizeBytes} >= 0`),
+    // 1 GiB: keep in step with ABSOLUTE_MAX_FILE_SIZE_BYTES (lib/images/context.ts).
+    // Per-context limits below this are enforced by the upload service.
+    check("attachments_size_cap_check", sql`${t.sizeBytes} <= 1073741824`),
     check(
       "attachments_processing_status_valid",
       sql`${t.processingStatus} is null or ${t.processingStatus} in ('queued', 'processing', 'failed')`,

@@ -182,4 +182,4 @@ Every claim and technical assumption was checked against the current tree. No ap
 
 ### "Before starting" cross-check
 
-Both database-review editing bugs are **still present** at `adee6fd1` and `6ce2ca93`: `lib/tickets/update.ts:68` → `validateParent` (`lib/tickets/validate.ts:65-72`) on every edit, and `lib/tickets/update.ts:70-80` → `validateRefs` (`lib/tickets/validate.ts:104-113`) on every edit. Related database-review findings 3, 4, 5, 6, 7 and 8 also remain open.
+Database-review findings 1, 2 (editing bugs) and 3 (attachment cap) have since been fixed. Findings 4, 5, 6, 7 and 8 remain open.

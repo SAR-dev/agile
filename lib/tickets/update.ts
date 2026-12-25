@@ -65,15 +65,20 @@ export async function update(
   const updatedKey = await db.transaction(async (tx) => {
     const type = effectiveType.key;
     const parentId = input.parentId === undefined ? ticket.parentId : input.parentId;
-    await validateParent(tx, effectiveType, parentId, project.id, ticket.id);
+    // Validate only what this update changes. Stored values can go stale (a deleted
+    // parent, an assignee who left the workspace) and must not block other edits.
+    const changed = <T>(next: T | undefined, current: T) => (next === current ? undefined : next);
+    if (changed(input.parentId, ticket.parentId) !== undefined || (targetType && targetType.id !== ticket.typeId)) {
+      await validateParent(tx, effectiveType, parentId, project.id, ticket.id);
+    }
     await validateLabels(tx, input.labelIds ?? [], project.id);
     await validateRefs(
       tx,
       {
-        assigneeId: input.assigneeId === undefined ? ticket.assigneeId : input.assigneeId,
-        sprintId: input.sprintId === undefined ? ticket.sprintId : input.sprintId,
-        releaseId: input.releaseId === undefined ? ticket.releaseId : input.releaseId,
-        componentId: input.componentId === undefined ? ticket.componentId : input.componentId,
+        assigneeId: changed(input.assigneeId, ticket.assigneeId),
+        sprintId: changed(input.sprintId, ticket.sprintId),
+        releaseId: changed(input.releaseId, ticket.releaseId),
+        componentId: changed(input.componentId, ticket.componentId),
       },
       project.id,
       workspaceId,
