@@ -35,7 +35,7 @@ export default defineConfig({
     // The AI tests use a local mock provider on 127.0.0.1. JOB_SECRET is a
     // fixed test-only value so /api/jobs/* route tests can authorize calls
     // (lib/jobs/authorize.ts accepts JOB_SECRET, falling back to CRON_SECRET).
-    env: { AI_ALLOW_PRIVATE_NETWORK: "1", JOB_SECRET: "test-only-job-secret-for-vitest" },
+    env: { AI_ALLOW_PRIVATE_NETWORK: "1", ALLOW_MOCK_API: "1", JOB_SECRET: "test-only-job-secret-for-vitest" },
     coverage: {
       provider: "v8",
       include: ["lib/**/*.ts", "components/**/*.{ts,tsx}"],

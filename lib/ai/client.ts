@@ -28,7 +28,7 @@ const defaultResolve: Resolve = async (hostname) => lookup(hostname, { all: true
  * closes the DNS-rebinding race between validation and connection. Host header
  * and TLS SNI still use the hostname.
  */
-function pinnedLookup(target: ValidatedUrl) {
+export function pinnedLookup(target: ValidatedUrl) {
   return (
     _hostname: string,
     options: { all?: boolean },
@@ -86,7 +86,7 @@ function mapNetworkError(error: Error): never {
 }
 
 /** Provider error bodies are classified here and never returned or logged verbatim. */
-function mapStatus(status: number, body: string): never {
+export function mapStatus(status: number, body: string): never {
   if (status >= 300 && status < 400) throw new UpstreamError({ key: "ai.redirected" });
   if (status === 401 || status === 403) throw new ValidationError({ key: "ai.rejectedCredentials" });
   if (status === 404) throw new ValidationError({ key: "ai.notFound" });
