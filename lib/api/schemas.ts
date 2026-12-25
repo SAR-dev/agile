@@ -108,5 +108,6 @@ export function ticketFiltersFromParams(params: URLSearchParams, currentUserId: 
     noDueDate: get("due") === "none",
     limit: get("limit") ? Number(get("limit")) : undefined,
     before: get("before"),
+    beforeId: get("beforeId"),
   };
 }

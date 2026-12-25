@@ -11,6 +11,7 @@ import { EXTENSION_MIME, SNIFFED_BLOCKED_EXTENSIONS } from "@/lib/attachments/li
 import type { JiraSourceTicket } from "@/lib/import/jira-model";
 import { rankBetween } from "@/lib/rank";
 import { deleteObject, putObject } from "@/lib/storage/s3";
+import { lockProjectHierarchy } from "@/lib/tickets/locks";
 import { now } from "@/lib/time";
 import { defaultStatus, ensureDefaultStatuses, resolveStatus } from "@/lib/workspaces/statuses";
 import { defaultType, ensureDefaultTypes, resolveType } from "@/lib/workspaces/ticket-types";
@@ -63,6 +64,7 @@ export async function writeTicket(
   }
   try {
     await db.transaction(async (tx) => {
+      await lockProjectHierarchy(tx, projectId);
       const [project] = await tx
         .select({ nextTicketNumber: projects.nextTicketNumber })
         .from(projects)

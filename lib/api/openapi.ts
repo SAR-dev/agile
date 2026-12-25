@@ -64,7 +64,7 @@ export function buildOpenApi() {
       },
       [`${ws}/projects/{key}/tickets`]: {
         get: operation(
-          "List tickets with filters (status, type, category, assignee, sprint, label, release, component, parent, priorities, blocked, open, dueFrom/dueTo/dueBefore, search/q, limit, before)",
+          "List tickets with filters (status, type, category, assignee, sprint, label, release, component, parent, priorities, blocked, open, dueFrom/dueTo/dueBefore, search/q, limit, before rank with optional beforeId to break ties)",
         ),
         post: operation("Create an ticket", { requestBody: body(createTicketBodySchema) }),
       },

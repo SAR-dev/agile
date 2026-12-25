@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { meetingActionItems } from "@/db/schema/meetings";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -21,6 +21,7 @@ export async function addActionItem(
     if (input.assigneeId) {
       await validateAssignee(tx, workspaceId, input.assigneeId);
     }
+    await lockActionItemRanks(tx, meeting.id);
     const [last] = await tx
       .select({ rank: meetingActionItems.rank })
       .from(meetingActionItems)
@@ -86,6 +87,11 @@ export async function deleteActionItem(
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/** Serializes rank allocation within a meeting. Take it before locking an item row. */
+async function lockActionItemRanks(tx: Tx, meetingId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`meeting-ranks:${meetingId}`}))`);
+}
+
 async function lockOpenActionItem(tx: Tx, meetingId: string, actionItemId: string) {
   const [item] = await tx
     .select()
@@ -110,6 +116,7 @@ export async function moveActionItem(
   assertCanEditMeeting(ctx, workspaceId);
   assertNotArchived(meeting);
   await db.transaction(async (tx) => {
+    await lockActionItemRanks(tx, meeting.id);
     const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
     const rows = await tx
       .select({ id: meetingActionItems.id, rank: meetingActionItems.rank })
@@ -151,6 +158,7 @@ export async function reorderActionItem(
   assertCanEditMeeting(ctx, workspaceId);
   assertNotArchived(meeting);
   await db.transaction(async (tx) => {
+    await lockActionItemRanks(tx, meeting.id);
     const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
     const rest = (
       await tx

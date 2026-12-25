@@ -113,6 +113,8 @@ export type TicketFilters = {
   jql?: import("@/lib/search/query").ParsedSearch;
   limit?: number;
   before?: string;
+  /** Id of the row `before` came from; breaks ties between equal ranks. */
+  beforeId?: string;
   /** Server-side sort for `listTicketsPage` (A2b); ignored by the legacy `listTickets` window. */
   sort?: import("./pagination").TicketSort;
   /** Opaque cursor from a previous `listTicketsPage` result (A2b). */

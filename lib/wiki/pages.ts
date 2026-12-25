@@ -226,13 +226,8 @@ export async function createPage(
     const siblings = await tx
       .select({ rank: pages.rank })
       .from(pages)
-      .where(
-        and(
-          eq(pages.spaceId, space.id),
-          parentId === null ? isNull(pages.parentId) : eq(pages.parentId, parentId),
-          isNull(pages.deletedAt),
-        ),
-      );
+      // Deleted siblings keep their rank, so they count too.
+      .where(and(eq(pages.spaceId, space.id), parentId === null ? isNull(pages.parentId) : eq(pages.parentId, parentId)));
     const lastRank =
       siblings
         .map((sibling) => sibling.rank ?? "")
@@ -300,20 +295,15 @@ export async function movePage(ctx: Ctx, workspaceId: string, spaceKey: string, 
     if (newParentId && (await isAncestorOf(page.id, newParentId, tx)))
       throw new ValidationError("Cannot move a page under its own subpage");
     const siblingRows = await tx
-      .select({ id: pages.id, rank: pages.rank })
+      .select({ id: pages.id, rank: pages.rank, deletedAt: pages.deletedAt })
       .from(pages)
-      .where(
-        and(
-          eq(pages.spaceId, page.spaceId),
-          newParentId === null ? isNull(pages.parentId) : eq(pages.parentId, newParentId),
-          isNull(pages.deletedAt),
-        ),
-      );
+      .where(and(eq(pages.spaceId, page.spaceId), newParentId === null ? isNull(pages.parentId) : eq(pages.parentId, newParentId)));
+    // Deleted siblings keep their rank: never reuse it, but never target one.
     const siblings = siblingRows.filter((row) => row.id !== page.id).sort((a, b) => ((a.rank ?? "") < (b.rank ?? "") ? -1 : 1));
     let beforeRank: string | null = null;
     let afterRank: string | null = null;
     if (input.beforeId) {
-      const index = siblings.findIndex((row) => row.id === input.beforeId);
+      const index = siblings.findIndex((row) => row.id === input.beforeId && !row.deletedAt);
       if (index === -1) throw new ValidationError("Move target not found in this space");
       beforeRank = siblings.slice(0, index).at(-1)?.rank ?? null;
       afterRank = siblings[index].rank ?? null;
@@ -361,15 +351,14 @@ export async function duplicatePage(
       .select({ id: pages.id, rank: pages.rank })
       .from(pages)
       .where(
-        and(
-          eq(pages.spaceId, source.spaceId),
-          source.parentId === null ? isNull(pages.parentId) : eq(pages.parentId, source.parentId),
-          isNull(pages.deletedAt),
-        ),
+        and(eq(pages.spaceId, source.spaceId), source.parentId === null ? isNull(pages.parentId) : eq(pages.parentId, source.parentId)),
       );
-    const siblings = siblingRows.sort((a, b) => ((a.rank ?? "") < (b.rank ?? "") ? -1 : 1));
-    const index = siblings.findIndex((row) => row.id === source.id);
-    const rank = rankBetween(source.rank, siblings[index + 1]?.rank ?? null);
+    // The next rank strictly above the source, deleted siblings included.
+    const next = siblingRows
+      .map((row) => row.rank ?? "")
+      .filter((rank) => rank > (source.rank ?? ""))
+      .sort()[0];
+    const rank = rankBetween(source.rank, next ?? null);
 
     const [inserted] = await tx
       .insert(pages)

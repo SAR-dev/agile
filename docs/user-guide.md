@@ -455,7 +455,7 @@ Open the menu on your avatar and choose **Feedback** to report a bug or suggest 
 ### Search
 
 - Use the search page or `⌘K` / `Ctrl+K` command palette.
-- Typing a full ticket key like `ENG-42` jumps directly to the ticket.
+- Typing a full ticket key like `ENG-42` jumps directly to the ticket. Part of a key (`ENG`, `ENG-4` or `42`) is not matched against keys in global search or project ticket lists.
 - Search supports plain text and JQL-lite filters (for example `assignee:me status:done type:bug`).
 
 ### Tips

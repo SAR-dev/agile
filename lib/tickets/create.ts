@@ -1,7 +1,8 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import type { TemplateSubtask } from "@/db/schema/projects";
 import { projects as P } from "@/db/schema/projects";
+import { sprints as S } from "@/db/schema/sprints";
 import { ticketChecklistItems as CI, tickets as I, ticketLabels as IL, ticketWatchers as IW } from "@/db/schema/tickets";
 import { fireTicketCreated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
@@ -15,6 +16,7 @@ import { formatTicketKey } from "@/lib/utils";
 import { defaultStatus, ensureDefaultStatuses, resolveStatus } from "@/lib/workspaces/statuses";
 import { defaultType, ensureDefaultTypes, resolveType } from "@/lib/workspaces/ticket-types";
 import { isEmptyDescription } from "./description";
+import { lockProjectHierarchy } from "./locks";
 import { projectByKey } from "./lookup";
 import { getByKey, writeEvent } from "./read-model";
 import type { CreateTicketInput } from "./schemas";
@@ -84,6 +86,7 @@ async function stageCreate(
   const insertTicket = async (tx: Tx) => {
     const type = typeRow.key;
     const parentId = input.parentId ?? null;
+    if (parentId) await lockProjectHierarchy(tx, project.id);
     // Triage intake (B1): API-token creations land in the queue when the
     // project enables it, rotating through the configured triage assignees
     // when the caller supplied none.
@@ -123,7 +126,8 @@ async function stageCreate(
       tx
         .select({ rank: I.rank })
         .from(I)
-        .where(and(eq(I.projectId, project.id), isNull(I.deletedAt)))
+        // Deleted tickets keep their rank: they can be restored.
+        .where(eq(I.projectId, project.id))
         .orderBy(desc(I.rank), desc(I.id))
         .limit(1),
     );
@@ -133,6 +137,11 @@ async function stageCreate(
     if (sprintId === undefined && parentId) {
       const parent = await one(tx.select({ sprintId: I.sprintId }).from(I).where(eq(I.id, parentId)).limit(1));
       sprintId = parent?.sprintId ?? null;
+      // A finished sprint is not inherited.
+      if (sprintId) {
+        const [sprint] = await tx.select({ state: S.state }).from(S).where(eq(S.id, sprintId)).for("share");
+        if (sprint?.state === "completed") sprintId = null;
+      }
     }
     const ticket = await one(
       tx

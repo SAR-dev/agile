@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/db/index";
 import { comments as C } from "@/db/schema/comments";
 import { users as U } from "@/db/schema/identity";

@@ -8,6 +8,8 @@
 
 **Status:** findings 1, 2 and 3 are fixed in code (3 by migration `0039_raise_attachment_size_cap`). What deleting a parent should do with its children, is still undecided. New findings N1 and N2 are also fixed (migrations `0040` and `0041`); removal unassigns open tickets and keeps the assignee on done ones.
 
+**Status (25 December 2026):** findings 4–9, N3, N4 and N6 are fixed (migration `0043_db_review_guards`); see "Resolution of 4–9 and N3–N6" at the end. N5 was already fixed by the security follow-ups.
+
 ## Summary
 
 The design is solid: UUID keys, consistent `timestamptz`, partial unique indexes for "only one" rules, soft delete, triggers for hierarchy rules, and careful locking in ticket creation and sprint start/completion.
@@ -282,3 +284,31 @@ All 15 findings were re-checked against the current code and all 38 migrations, 
 
 - Security audit S2/S3 correspond to N1; `docs/reports/ticket-wiki-management.md` depends on findings 1, 2 and 3 still being open.
 - Verification here was static (code + migrations); the isolated test Postgres was not running during the sweep, so EXPLAIN/timing numbers in findings 6 and 9 remain from the original synthetic-data run.
+
+---
+
+## Resolution of 4–9 and N3–N6 (2026-12-25)
+
+| # | Resolution |
+|---|---|
+| 4 | Type changes check live children in the service and in `tickets_validate_parent`. Restore rechecks the parent. |
+| 5 | New ranks count deleted rows. A tied client rank or restored rank gets a free one. `?before=` accepts `beforeId` (the cursor was reachable through the REST API, so it was not dead code). |
+| 6 | Full keys are looked up by project key and number; no search branch uses a joined column. Partial keys no longer match. |
+| 7 | Per-project advisory lock, cycle check and depth limit of 20 in the service and the trigger. |
+| 8 | Composite foreign keys for sprint, release, component and space; triggers for status, type and labels. |
+| 9 | `tickets_project_rank_idx`. |
+| N3 | Completed sprints cannot receive tickets or be inherited. Planned sprints stay allowed, for sprint planning. |
+| N4 | Sprint completion takes the per-ticket history locks and row locks before its snapshot. |
+| N5 | No change needed: `lib/permissions/ctx.ts` reads `projects.restricted`. |
+| N6 | Importers, wiki pages and meeting action items lock and count deleted rows. No unique rank constraint was added. |
+
+Measured on 100,000 synthetic tickets, with a term that matches nothing:
+
+| Query | Time |
+|---|---|
+| Last rank, with the new index | 0.05 ms |
+| Old search (key branch), sequential scans disabled | 48 ms |
+| New search, default planner settings (sequential scan) | 27 ms |
+| New search, `random_page_cost = 1.1` (`BitmapOr` over the GIN indexes) | 3.6 ms |
+
+On SSD storage, consider `random_page_cost = 1.1`. Terms under three characters still get little help from trigram indexes. Findings 10–15 and N7–N10 were not part of this change.

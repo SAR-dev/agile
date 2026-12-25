@@ -77,6 +77,18 @@
   ],
   "trigger_functions": [
     {
+      "name": "tickets_validate_workspace",
+      "file": "0043_db_review_guards.sql"
+    },
+    {
+      "name": "ticket_labels_validate_project",
+      "file": "0043_db_review_guards.sql"
+    },
+    {
+      "name": "tickets_validate_moved_labels",
+      "file": "0043_db_review_guards.sql"
+    },
+    {
       "name": "revoke_workspace_access",
       "file": "0042_security_followups.sql"
     },

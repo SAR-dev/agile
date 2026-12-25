@@ -12,6 +12,7 @@ import { assertCan, type Ctx, can, isOwnerIn } from "@/lib/permissions/can";
 import { projectVisibleSql } from "@/lib/permissions/project-sql";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { ms } from "@/lib/tickets/cursor-sql";
+import { ticketKeyMatchSql } from "@/lib/tickets/key-match";
 import { cursorFromRow, decodeTicketCursor, encodeTicketCursor, parseTicketSort, type TicketSort } from "@/lib/tickets/pagination";
 import { formatTicketKey } from "@/lib/utils";
 import { buildPagePaths } from "@/lib/wiki/paths";
@@ -131,16 +132,17 @@ function tsQuerySql(q: string): string | null {
 }
 
 /**
- * Match on the generated `search_vector`, a title or body substring, or the
- * rendered key (`ENG-42`). The substring branches are what make Japanese work:
+ * Match on the generated `search_vector`, a title or body substring, or a full
+ * ticket key (`ENG-42`). The substring branches are what make Japanese work:
  * the `simple` configuration cannot segment it into words.
  */
 function ticketMatchSql(q: string): SQL | undefined {
   const tsq = tsQuerySql(q);
   const parts: SQL[] = [];
   if (tsq) parts.push(sql`${I}."search_vector" @@ to_tsquery('simple', ${tsq})`);
-  parts.push(ilike(I.title, `%${q}%`), ilike(I.descriptionText, `%${q}%`), ilike(sql`${P.key} || '-' || ${I.number}::text`, `%${q}%`));
-  return or(...parts);
+  parts.push(ilike(I.title, `%${q}%`), ilike(I.descriptionText, `%${q}%`));
+  // `or` drops the key branch when the term is not a ticket key.
+  return or(...parts, ticketKeyMatchSql(q));
 }
 
 /** Key matches rank above title matches, which rank above body-only matches. */

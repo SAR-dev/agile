@@ -75,6 +75,8 @@ export const tickets = pgTable(
     check("tickets_estimate_nonneg", sql`${t.estimate} is null or ${t.estimate} >= 0`),
     check("tickets_start_on_or_before_due", sql`${t.startDate} is null or ${t.dueDate} is null or ${t.startDate} <= ${t.dueDate}`),
     index("tickets_project_sprint_rank_idx").on(t.projectId, t.sprintId, t.rank),
+    // The "last rank in the project" lookup. Not partial: deleted tickets keep their rank.
+    index("tickets_project_rank_idx").on(t.projectId, t.rank.desc().nullsFirst(), t.id.desc().nullsFirst()),
     index("tickets_project_status_idx").on(t.projectId, t.statusId).where(sql`${t.deletedAt} is null`),
     index("tickets_assignee_idx").on(t.assigneeId).where(sql`${t.deletedAt} is null`),
     index("tickets_parent_idx").on(t.parentId),

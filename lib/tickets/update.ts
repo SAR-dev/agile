@@ -1,13 +1,12 @@
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
-import { labels as L, projects as P, projectFields } from "@/db/schema/projects";
-import { sprints as S } from "@/db/schema/sprints";
+import { labels as L, projectFields } from "@/db/schema/projects";
 import { tickets as I, ticketLabels as IL, ticketWatchers as IW } from "@/db/schema/tickets";
 import { ticketTypes as IT, memberships as M, statuses as ST } from "@/db/schema/workspaces";
 import { fireTicketFieldsChanged, fireTicketUpdated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
-import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, ValidationError } from "@/lib/errors";
 import { notifyTicketMentions } from "@/lib/mentions";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
@@ -20,11 +19,12 @@ import { resolveStatus } from "@/lib/workspaces/statuses";
 import { ensureDefaultTypes, resolveType } from "@/lib/workspaces/ticket-types";
 import { transitionsForType } from "@/lib/workspaces/transitions";
 import { blockerKey, listOpenBlockers, visibleBlockers } from "./blockers";
-import { splitKey, ticketByKey } from "./lookup";
+import { lockProjectHierarchy, lockProjectRanks, unusedRank } from "./locks";
+import { ticketByKey } from "./lookup";
 import { buildDetail, getByKey, writeEvent } from "./read-model";
 import type { UpdateTicketInput } from "./schemas";
 import type { Change, DetailRow, TicketDetail, TicketEvent } from "./types";
-import { descriptionValues, validateLabels, validateParent, validateRefs } from "./validate";
+import { descriptionValues, validateChildren, validateLabels, validateParent, validateRefs } from "./validate";
 import { projectViewerIds } from "./viewers";
 
 export async function update(
@@ -67,12 +67,18 @@ export async function update(
   const updatedKey = await db.transaction(async (tx) => {
     const type = effectiveType.key;
     const parentId = input.parentId === undefined ? ticket.parentId : input.parentId;
+    const typeChanges = Boolean(targetType && targetType.id !== ticket.typeId);
+    // Lock order: hierarchy first, everything else after.
+    if (typeChanges || (input.parentId !== undefined && input.parentId !== ticket.parentId)) {
+      await lockProjectHierarchy(tx, project.id);
+    }
     // Validate only what this update changes. Stored values can go stale (a deleted
     // parent, an assignee who left the workspace) and must not block other edits.
     const changed = <T>(next: T | undefined, current: T) => (next === current ? undefined : next);
-    if (changed(input.parentId, ticket.parentId) !== undefined || (targetType && targetType.id !== ticket.typeId)) {
+    if (changed(input.parentId, ticket.parentId) !== undefined || typeChanges) {
       await validateParent(tx, effectiveType, parentId, project.id, ticket.id);
     }
+    if (typeChanges) await validateChildren(tx, effectiveType, ticket.id);
     await validateLabels(tx, input.labelIds ?? [], project.id);
     await validateRefs(
       tx,
@@ -214,8 +220,10 @@ export async function update(
       field("componentId", ticket.componentId, input.componentId);
     }
     if (input.rank !== undefined && input.rank !== ticket.rank) {
-      changes.rank = input.rank;
-      field("rank", ticket.rank, input.rank);
+      // Two people dropping into the same gap compute the same rank.
+      await lockProjectRanks(tx, project.id);
+      changes.rank = await unusedRank(tx, project.id, ticket.id, input.rank);
+      field("rank", ticket.rank, changes.rank);
     }
     if (input.estimate !== undefined && (ticket.estimate === null ? null : Number(ticket.estimate)) !== input.estimate) {
       changes.estimate = input.estimate.toFixed(1);
@@ -363,11 +371,12 @@ export async function archive(
   const detail = await buildDetail(ctx, workspaceId, ticket);
   const actor = await one(db.select({ name: U.name }).from(U).where(eq(U.id, ctx.userId)).limit(1));
   await db.transaction(async (tx) => {
+    // History lock before the row lock, the same order as update() and sprint completion.
+    await recordSprintLeave(tx, ticket.id);
     await tx
       .update(I)
       .set({ deletedAt: now() })
       .where(and(eq(I.id, ticket.id), eq(I.projectId, project.id), isNull(I.deletedAt)));
-    await recordSprintLeave(tx, ticket.id);
     await writeEvent(tx, ticket.id, ctx.userId, "field_changed", { field: "deleted", from: false, to: true });
   });
   const deleted: TicketEvent = {
@@ -379,6 +388,8 @@ export async function archive(
   };
   return { ...detail, events: [deleted, ...detail.events] };
 }
+
+export { restoreTicket } from "./restore";
 
 export async function toggleWatcher(ctx: Ctx, workspaceId: string, key: string): Promise<TicketDetail> {
   const { ticket } = await ticketByKey(ctx, workspaceId, key, "ticket:view");
@@ -419,41 +430,6 @@ export async function setWatcher(
   await db.transaction(async (tx) => {
     if (watching) await tx.insert(IW).values({ ticketId: ticket.id, userId: targetUserId, reason: "manual" }).onConflictDoNothing();
     else await tx.delete(IW).where(and(eq(IW.ticketId, ticket.id), eq(IW.userId, targetUserId)));
-  });
-  return getByKey(ctx, workspaceId, key);
-}
-
-/**
- * Restore a soft-deleted (archived) ticket from trash (A12a). Uses the same
- * permission as delete (owner, or the reporter for members) and loads the
- * row including deleted ones, scoped to its project like every other path.
- */
-export async function restoreTicket(ctx: Ctx, workspaceId: string, key: string): Promise<TicketDetail> {
-  const { projectKey, number } = splitKey(key);
-  const project = await db
-    .select({ id: P.id })
-    .from(P)
-    .where(and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey)))
-    .limit(1)
-    .then((rows) => rows[0]);
-  if (!project) throw new NotFoundError("Project not found");
-  const [ticket] = await db
-    .select({ id: I.id, reporterId: I.reporterId, sprintId: I.sprintId, estimate: I.estimate })
-    .from(I)
-    .where(and(eq(I.projectId, project.id), eq(I.number, number), isNotNull(I.deletedAt)))
-    .limit(1);
-  if (!ticket) throw new NotFoundError("Ticket not found");
-  assertCan(ctx, "ticket:delete", { workspaceId, projectId: project.id, ownerId: ticket.reporterId });
-  await db.transaction(async (tx) => {
-    await tx.update(I).set({ deletedAt: null }).where(eq(I.id, ticket.id));
-    if (ticket.sprintId) {
-      // Locked so a concurrent completion cannot finish the sprint between this check and the join.
-      const [sprint] = await tx.select({ state: S.state }).from(S).where(eq(S.id, ticket.sprintId)).for("update");
-      if (sprint && sprint.state !== "completed") await recordSprintJoin(tx, ticket.sprintId, ticket.id, ticket.estimate);
-      // The sprint finished while the ticket was in the trash: it returns to the backlog.
-      else await tx.update(I).set({ sprintId: null }).where(eq(I.id, ticket.id));
-    }
-    await writeEvent(tx, ticket.id, ctx.userId, "field_changed", { field: "deleted", from: true, to: false });
   });
   return getByKey(ctx, workspaceId, key);
 }

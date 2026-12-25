@@ -7,7 +7,7 @@
  * transaction); if the transaction fails the uploaded objects are removed.
  */
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { fileTypeFromBuffer } from "file-type";
 import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
@@ -164,6 +164,8 @@ export async function importConfluence(
 
       // --- page, versions, comments, refs ----------------------------------------
       await db.transaction(async (tx) => {
+        // The same per-space lock as creating or moving a page in the app.
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${spaceId}))`);
         const [last] = await tx
           .select({ rank: P.rank })
           .from(P)

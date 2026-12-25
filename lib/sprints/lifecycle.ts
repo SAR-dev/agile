@@ -7,7 +7,7 @@ import { fireSprintCompleted } from "@/lib/automations/triggers";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
-import { recordSprintJoin } from "./history";
+import { lockSprintHistory, recordSprintJoin } from "./history";
 import { listForProject } from "./queries";
 import { projectScoped, sprintScoped } from "./scoped";
 import type { CompleteSprintInput, CompleteSprintResult, SprintInput, SprintStats } from "./types";
@@ -189,7 +189,8 @@ export async function completeSprint(
         .select({ id: S.id, state: S.state })
         .from(S)
         .where(and(eq(S.id, input.nextSprintId), eq(S.projectId, project.id)))
-        .limit(1);
+        .limit(1)
+        .for("share");
       if (!target) throw new NotFoundError("Sprint not found");
       if (target.state === "completed") throw new ValidationError("A completed sprint cannot receive tickets");
       targetSprintId = target.id;
@@ -203,6 +204,18 @@ export async function completeSprint(
       targetSprintId = created.id;
     }
 
+    // Take the same per-ticket locks as update(), then the rows, so no ticket can
+    // change sprint or status between the snapshot and the history writes. No
+    // ticket can join meanwhile: joining locks the sprint row claimed above.
+    const candidates = await tx
+      .select({ id: I.id })
+      .from(I)
+      .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)));
+    const candidateIds = candidates.map((ticket) => ticket.id);
+    await lockSprintHistory(tx, candidateIds);
+    await tx.select({ id: I.id }).from(I).where(inArray(I.id, candidateIds)).orderBy(I.id).for("update");
+
+    // Read in a new statement, after the locks, to see what concurrent writers committed.
     const members = await tx
       .select({ id: I.id, category: ST.category, estimate: I.estimate })
       .from(I)

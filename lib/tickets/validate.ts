@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { labels as L, projectComponents as PC, projectReleases as PR } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { tickets as I } from "@/db/schema/tickets";
@@ -8,6 +8,9 @@ import { ValidationError } from "@/lib/errors";
 import type { ParentRule } from "@/lib/workspaces/ticket-types";
 import type { Tx } from "./types";
 import { projectViewerIds } from "./viewers";
+
+/** Most ancestors a ticket may have; the `tickets_validate_parent` trigger enforces the same number. */
+const MAX_PARENT_DEPTH = 20;
 
 export function plainText(value: unknown): string {
   if (typeof value === "string") return value;
@@ -82,10 +85,48 @@ export async function validateParent(
     }
   }
   let cursor: string | null = parentId;
-  for (let depth = 0; cursor && depth < 20; depth += 1) {
+  let ancestors = 0;
+  while (cursor) {
     if (cursor === currentId) throw new ValidationError("Parent cycle detected", { parentId: "invalid" });
+    ancestors += 1;
+    if (ancestors > MAX_PARENT_DEPTH) break;
     const [ancestor] = await tx.select({ parentId: I.parentId }).from(I).where(eq(I.id, cursor)).limit(1);
     cursor = ancestor?.parentId ?? null;
+  }
+  // The ticket brings its own subtree with it.
+  if (ancestors + (currentId ? await subtreeHeight(tx, currentId) : 0) > MAX_PARENT_DEPTH) {
+    throw new ValidationError("The parent chain is too deep", { parentId: "invalid" });
+  }
+}
+
+/** Levels of descendants below a ticket, counted up to one past the limit. */
+async function subtreeHeight(tx: Tx, ticketId: string): Promise<number> {
+  const result = await tx.execute(sql`
+    with recursive below(id, depth) as (
+      select ${ticketId}::uuid, 0
+      union
+      select child.id, below.depth + 1 from "tickets" child join below on child.parent_id = below.id
+      where below.depth <= ${MAX_PARENT_DEPTH}
+    )
+    select coalesce(max(depth), 0)::int as height from below
+  `);
+  return (result as unknown as { rows: { height: number }[] }).rows[0]?.height ?? 0;
+}
+
+/** Live children must still be allowed under their parent's new type. Call under the hierarchy lock. */
+export async function validateChildren(tx: Tx, type: { name: string; parentRule: ParentRule }, ticketId: string) {
+  const children = await tx
+    .select({ parentRule: IT.parentRule })
+    .from(I)
+    .innerJoin(IT, eq(IT.id, I.typeId))
+    .where(and(eq(I.parentId, ticketId), isNull(I.deletedAt)));
+  const invalid = children.some(
+    (child) =>
+      (child.parentRule === "subtask" && type.parentRule !== "epic_child") ||
+      (child.parentRule === "epic_child" && type.parentRule !== "none"),
+  );
+  if (invalid) {
+    throw new ValidationError(`This ticket has children that a ${type.name} cannot hold; move them first`, { type: "invalid" });
   }
 }
 
@@ -114,12 +155,16 @@ export async function validateRefs(
   if (input.sprintId) {
     const sprint = await one(
       tx
-        .select({ id: S.id })
+        .select({ state: S.state })
         .from(S)
         .where(and(eq(S.id, input.sprintId), eq(S.projectId, projectId)))
-        .limit(1),
+        .limit(1)
+        // Holds off a concurrent completion until this write commits.
+        .for("share"),
     );
     if (!sprint) throw new ValidationError("Sprint must belong to the project", { sprintId: "invalid" });
+    // Planned sprints are valid targets: that is how a sprint gets planned.
+    if (sprint.state === "completed") throw new ValidationError("A completed sprint cannot receive tickets", { sprintId: "invalid" });
   }
   if (input.releaseId) {
     const release = await one(

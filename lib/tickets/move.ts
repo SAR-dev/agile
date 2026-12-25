@@ -8,8 +8,9 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
-import { recordSprintLeave } from "@/lib/sprints/history";
+import { lockSprintHistory, recordSprintLeave } from "@/lib/sprints/history";
 import { formatTicketKey } from "@/lib/utils";
+import { lockProjectHierarchy } from "./locks";
 import { projectByKey, ticketByKey } from "./lookup";
 import { getByKey, writeEvent } from "./read-model";
 import type { TicketDetail, Tx } from "./types";
@@ -84,9 +85,14 @@ export async function moveTicket(ctx: Ctx, workspaceId: string, key: string, tar
   }
 
   const outcome = await db.transaction(async (tx) => {
+    for (const projectId of [sourceProject.id, targetProject.id].sort()) await lockProjectHierarchy(tx, projectId);
     const [root] = await tx.select().from(I).where(eq(I.id, ticket.id)).limit(1);
     if (!root) throw new NotFoundError("Ticket not found");
     const ordered = await subtreeInOrder(tx, root);
+    await lockSprintHistory(
+      tx,
+      ordered.map((item) => item.id),
+    );
 
     const targetLabels = await tx.select({ id: L.id, name: L.name }).from(L).where(eq(L.projectId, targetProject.id));
     const labelIdByName = new Map(targetLabels.map((row) => [row.name, row.id]));
@@ -108,7 +114,7 @@ export async function moveTicket(ctx: Ctx, workspaceId: string, key: string, tar
     const [lastRank] = await tx
       .select({ rank: I.rank })
       .from(I)
-      .where(and(eq(I.projectId, targetProject.id), isNull(I.deletedAt)))
+      .where(eq(I.projectId, targetProject.id))
       .orderBy(desc(I.rank), desc(I.id))
       .limit(1);
     let rank = lastRank?.rank ?? null;

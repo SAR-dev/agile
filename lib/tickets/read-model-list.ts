@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
-import { labels as L, projects as P } from "@/db/schema/projects";
+import { projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { tickets as I, ticketFieldValues as IFV, ticketLabels as IL, ticketWatchers as IW } from "@/db/schema/tickets";
 import { statuses as ST } from "@/db/schema/workspaces";
@@ -12,6 +12,7 @@ import { now } from "@/lib/time";
 import { statusesByKey } from "@/lib/workspaces/statuses";
 import { typesByKey } from "@/lib/workspaces/ticket-types";
 import { ms } from "./cursor-sql";
+import { ticketKeyMatchSql } from "./key-match";
 import { projectByKey } from "./lookup";
 import {
   cursorFromRow,
@@ -26,6 +27,8 @@ import type { Row, TicketFilters, TicketSummary } from "./types";
 import { LIST } from "./types";
 
 /** Ticket list reads: shared conditions, bounded lists, cursor pagination. */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Shared WHERE conditions for ticket lists and counts, so a "Showing X of N"
@@ -128,15 +131,22 @@ async function listConditions(
   else if (filters.sprintId) conditions.push(eq(I.sprintId, filters.sprintId));
   if (filters.search) {
     const term = `%${filters.search}%`;
+    // Every branch must be indexable on tickets, or the OR scans the whole table.
     const textMatch = or(
       ilike(I.title, term),
       ilike(I.descriptionText, term),
-      ilike(sql`${P.key} || '-' || ${I.number}::text`, term),
-      inArray(I.id, db.select({ id: IL.ticketId }).from(IL).innerJoin(L, eq(IL.labelId, L.id)).where(ilike(L.name, term))),
+      ticketKeyMatchSql(filters.search),
+      sql`${I.id} = any(array(select il.ticket_id from "ticket_labels" il join "labels" l on l.id = il.label_id where l.name ilike ${term}))`,
     );
     if (textMatch) conditions.push(textMatch);
   }
-  if (filters.before) conditions.push(sql`${I.rank} < ${filters.before}`);
+  if (filters.before) {
+    conditions.push(
+      filters.beforeId && UUID.test(filters.beforeId)
+        ? sql`(${I.rank}, ${I.id}) < (${filters.before}::text, ${filters.beforeId}::uuid)`
+        : sql`${I.rank} < ${filters.before}`,
+    );
+  }
   const jql = filters.jql ? await parsedConditions(ctx, workspaceId, filters.jql) : [];
   return [...conditions, ...jql];
 }
