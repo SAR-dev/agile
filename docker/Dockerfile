@@ -39,6 +39,9 @@ RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+# Tutorial screenshots live once in docs/screenshots (for GitHub Markdown) and
+# are copied into public/ here so /docs/user-guide can serve them at /docs/screenshots.
+COPY --from=builder --chown=nextjs:nodejs /app/docs/screenshots ./public/docs/screenshots
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 # Single node_modules in the image: the pruned production install below
 # replaces the standalone tracer's copy (same lockfile, so server and

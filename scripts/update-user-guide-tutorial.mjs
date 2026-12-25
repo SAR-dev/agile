@@ -18,6 +18,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// Single source in git: docs/screenshots (GitHub relative links). docker/Dockerfile
+// copies it into public/docs/screenshots for the app's /docs/screenshots/* URLs.
 const guideImages = path.join(root, "docs", "screenshots");
 const capturedDir = path.join(root, "screenshots", "desktop");
 const START = "<!-- TUTORIAL:START -->";
