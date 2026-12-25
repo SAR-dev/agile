@@ -31,7 +31,7 @@ export function ProjectChatPanel({ workspaceId, projectKey, projectId, aiEnabled
           <SheetTitle>{t("title")}</SheetTitle>
         </SheetHeader>
         <div className="flex-1 overflow-hidden px-4 pb-4">
-          <ProjectChat workspaceId={workspaceId} projectKey={projectKey} projectId={projectId} locale={locale} />
+          <ProjectChat />
         </div>
       </SheetContent>
     </Sheet>

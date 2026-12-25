@@ -1,72 +1,31 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, type UIMessage } from "ai";
 import { Bot, Copy, Loader2, Send, Square, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { useProjectChat } from "./project-chat-provider";
 
-type ProjectChatProps = {
-  workspaceId: string;
-  projectKey: string;
-  projectId: string;
-  locale: "en" | "ja";
-};
-
-function textOf(message: UIMessage): string {
-  return (message.parts ?? []).map((part) => (part.type === "text" ? part.text : "")).join("");
-}
-
-function parseError(raw: string): string {
-  try {
-    const parsed = JSON.parse(raw) as { error?: { message?: string } };
-    if (parsed?.error?.message) return parsed.error.message;
-  } catch {
-    // Not JSON: surface the raw message.
-  }
-  return raw || "Something went wrong. Please try again.";
-}
-
-export function ProjectChat({ workspaceId, projectKey, projectId, locale }: ProjectChatProps) {
+export function ProjectChat() {
   const t = useTranslations("projectChat");
+  const { chat, onFinishRef, locale } = useProjectChat();
+  const { messages, sendMessage, status, stop, regenerate, error, setMessages } = useChat({ chat });
+
   const [input, setInput] = React.useState("");
   const [finishReasons, setFinishReasons] = React.useState<Record<string, string>>({});
   const [announced, setAnnounced] = React.useState("");
 
-  const transport = React.useMemo(
-    () =>
-      new DefaultChatTransport({
-        api: "/api/projects/chat",
-        prepareSendMessagesRequest: ({ messages }) => {
-          const last = messages
-            .slice(-10)
-            .map((message) => ({
-              role: message.role,
-              content: (message.parts ?? [])
-                .map((part) => (part.type === "text" ? part.text : ""))
-                .join("")
-                .trim(),
-            }))
-            .filter((message) => message.content.length > 0);
-          return {
-            body: { projectId, workspaceId, locale, messages: last },
-          };
-        },
-      }),
-    [projectId, workspaceId, locale],
-  );
-
-  const { messages, sendMessage, status, stop, regenerate, error, setMessages } = useChat({
-    transport,
-    onFinish: ({ message, finishReason }) => {
-      if (finishReason) setFinishReasons((prev) => ({ ...prev, [message.id]: finishReason }));
+  React.useEffect(() => {
+    onFinishRef.current = (event) => {
+      if (event.finishReason) setFinishReasons((prev) => ({ ...prev, [event.message.id]: event.finishReason! }));
       setAnnounced(t("announced"));
-    },
-  });
+    };
+    return () => {
+      onFinishRef.current = null;
+    };
+  }, [onFinishRef, t]);
 
   React.useEffect(() => {
     return () => {
@@ -76,7 +35,6 @@ export function ProjectChat({ workspaceId, projectKey, projectId, locale }: Proj
 
   const busy = status === "submitted" || status === "streaming";
   const submitted = status === "submitted";
-  const streaming = status === "streaming";
 
   const submit = () => {
     const trimmed = input.trim();
@@ -92,6 +50,19 @@ export function ProjectChat({ workspaceId, projectKey, projectId, locale }: Proj
     }
   };
 
+  const textOf = (message: (typeof messages)[number]): string =>
+    (message.parts ?? []).map((part) => (part.type === "text" ? part.text : "")).join("");
+
+  const parseError = (raw: string): string => {
+    try {
+      const parsed = JSON.parse(raw) as { error?: { message?: string } };
+      if (parsed?.error?.message) return parsed.error.message;
+    } catch {
+      // Not JSON
+    }
+    return raw || t("error");
+  };
+
   const suggestionTexts = [t("suggestions.summarize"), t("suggestions.atRisk"), t("suggestions.overloaded"), t("suggestions.status")];
 
   return (
@@ -104,15 +75,7 @@ export function ProjectChat({ workspaceId, projectKey, projectId, locale }: Proj
           <p className="text-sm text-muted-foreground">{t("empty")}</p>
           <div className="flex flex-wrap gap-2">
             {suggestionTexts.map((suggestion) => (
-              <Button
-                key={suggestion}
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setInput(suggestion);
-                }}
-              >
+              <Button key={suggestion} type="button" variant="secondary" size="sm" onClick={() => setInput(suggestion)}>
                 {suggestion}
               </Button>
             ))}
@@ -125,10 +88,7 @@ export function ProjectChat({ workspaceId, projectKey, projectId, locale }: Proj
           const reason = finishReasons[message.id];
           const incomplete = message.role === "assistant" && reason !== undefined && reason !== "stop";
           return (
-            <div
-              key={message.id}
-              className={cn("rounded-lg border border-border p-3", message.role === "user" ? "bg-muted/40" : "bg-card")}
-            >
+            <div key={message.id} className={`rounded-lg border border-border p-3 ${message.role === "user" ? "bg-muted/40" : "bg-card"}`}>
               <div className="mb-1 text-xs font-medium text-muted-foreground">{message.role === "user" ? "You" : "Assistant"}</div>
               <div className="whitespace-pre-wrap text-sm">{text}</div>
               {incomplete ? <p className="mt-2 text-xs text-destructive">{t("incomplete")}</p> : null}

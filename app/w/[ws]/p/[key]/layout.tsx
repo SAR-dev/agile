@@ -1,3 +1,5 @@
+import { getLocale } from "next-intl/server";
+import { ProjectChatLayout } from "@/components/projects/project-chat-layout";
 import { rememberProject } from "@/lib/navigation/last-visited";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -18,10 +20,20 @@ export default async function ProjectLayout({
 }) {
   const { ws, key } = await params;
   const ctx = await getCtx();
+  let workspace: Awaited<ReturnType<typeof workspaceService.getBySlugScoped>> | null = null;
+  let project: Awaited<ReturnType<typeof projectService.getScoped>> | null = null;
   if (ctx) {
-    const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => null);
-    const project = workspace ? await projectService.getScoped(ctx, workspace.id, key).catch(() => null) : null;
+    workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => null);
+    project = workspace ? await projectService.getScoped(ctx, workspace.id, key).catch(() => null) : null;
     if (workspace && project) await rememberProject(ctx.userId, workspace.id, project.id);
+  }
+  const locale = (await getLocale()) === "ja" ? "ja" : "en";
+  if (ctx && workspace && project) {
+    return (
+      <ProjectChatLayout workspaceId={workspace.id} projectKey={project.key} projectId={project.id} locale={locale}>
+        {children}
+      </ProjectChatLayout>
+    );
   }
   return children;
 }
