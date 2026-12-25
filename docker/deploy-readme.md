@@ -4,9 +4,10 @@ These files shipped inside the published app image (under `/deploy`), so this
 install never needs a source checkout:
 
 - `docker/docker-compose.yml` — the stack (app, worker, Postgres, RustFS)
+- `docker/docker-compose.bluegreen.yml` — optional zero-downtime overlay (local proxy + two app slots)
 - `.env.example` — copy to `.env.production` and fill in real values
 - `scripts/` — `quickstart.sh` / `dev-up.sh` (local trial), `backup.sh`,
-  `backup-rustfs.sh`, `restore.sh` (operations)
+  `backup-rustfs.sh`, `restore.sh`, `deploy-blue-green.sh` (operations)
 
 ## First server install
 
@@ -29,6 +30,23 @@ $COMPOSE up -d app worker
 The full guide (environment variables, backups, rollback, troubleshooting) is
 served by the app itself as Markdown at `/docs/docker` once it is running.
 For HTTPS with a Cloudflare Tunnel, see `/docs/cloudflare`.
+
+## Zero-downtime app deploys (blue/green)
+
+Layer `docker/docker-compose.bluegreen.yml` on the base stack and use
+`scripts/deploy-blue-green.sh`. A local nginx proxy takes over `127.0.0.1:4000`,
+so the HTTPS tunnel needs no changes:
+
+```bash
+APP_IMAGE=ghcr.io/sar-dev/agile:<new-tag> bash scripts/deploy-blue-green.sh
+# Roll back to the previous stopped slot with the previous image tag:
+APP_IMAGE=ghcr.io/sar-dev/agile:<old-tag> bash scripts/deploy-blue-green.sh --rollback
+```
+
+It starts the inactive app slot, waits for `/api/health`, reloads nginx to switch
+traffic, then keeps the previous slot warm for instant rollback and updates the worker. Generated state lives in
+`.bluegreen/` (gitignored); keep it beside `.env.production`. Migrations must be
+backwards compatible with the previous app version.
 
 ## Local trial without a checkout
 

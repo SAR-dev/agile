@@ -33,3 +33,20 @@ describe("container hardening", () => {
     expect(serviceBlock("clamav")).not.toMatch(/^\s*profiles:/m);
   });
 });
+
+describe("blue/green overlay", () => {
+  const overlay = readFileSync(path.join(process.cwd(), "docker", "docker-compose.bluegreen.yml"), "utf8");
+  const script = readFileSync(path.join(process.cwd(), "scripts", "deploy-blue-green.sh"), "utf8");
+
+  it("removes the direct app port, adds a green slot and a proxy on the app port", () => {
+    expect(overlay).toContain("ports: !reset []");
+    expect(overlay).toMatch(/ {2}app-green:\n/);
+    expect(overlay).toMatch(/ {2}proxy:\n[\s\S]*?"127\.0\.0\.1:\$\{APP_PORT:-4000\}:80"/);
+  });
+
+  it("preserves X-Forwarded-For through the proxy and uses bash safely", () => {
+    expect(script).toContain("map \\$http_x_forwarded_for \\$agile_forwarded_for");
+    expect(script).toContain("nginx -s reload");
+    expect(script.startsWith("#!/usr/bin/env bash\nset -euo pipefail")).toBe(true);
+  });
+});

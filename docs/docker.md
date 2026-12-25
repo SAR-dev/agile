@@ -284,6 +284,18 @@ Use the same `$COMPOSE` prefix from Part B.
 
 > Never run `docker compose down -v` on a production host. `-v` deletes the database and attachment volumes.
 
+### Zero-downtime updates (blue/green)
+
+Recreating the single `app` container briefly drops HTTP requests while Next.js boots. For rolling updates, use the optional overlay `docker/docker-compose.bluegreen.yml` and `scripts/deploy-blue-green.sh`: a local nginx proxy takes over `127.0.0.1:4000` (no tunnel changes), starts the inactive app slot, waits for `/api/health`, gracefully reloads to it, then keeps the previous slot warm for instant rollback and updates the worker.
+
+```bash
+APP_IMAGE=ghcr.io/sar-dev/agile:<new-tag> bash scripts/deploy-blue-green.sh
+# Instant rollback to the previous warm slot (or recreate it with the old tag):
+APP_IMAGE=ghcr.io/sar-dev/agile:<old-tag> bash scripts/deploy-blue-green.sh --rollback
+```
+
+Generated proxy config and the active slot name live in `.bluegreen/` beside `.env.production`. Keep migrations backwards compatible with the previous release.
+
 ## Troubleshooting
 
 | Symptom | Likely cause / fix |
