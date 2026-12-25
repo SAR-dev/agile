@@ -24,7 +24,7 @@ No application code was changed for this audit.
 
 ## Security findings
 
-**Status:** S1, F1, S2, S3, S4 (decline and merge), P1, P2 and A1 are fixed in code. S3 leaves integration endpoints, webhook subscriptions and automation rules created by a departed member in place (see N6). S8 is fixed: `mermaid` 11.17.2, a `katex` override to 0.18.2, and `cron-parser` 5.12.0 under `pg-boss` with `patches/pg-boss@10.4.2.patch` (pg-boss 10 calls the removed v4 API; drop the override and patch when upgrading pg-boss).
+**Status (re-audited 25 December 2026, HEAD `96582591`):** Fixed with no regressions: S1, F1, S2, S3 (grant/token/inbound-endpoint cleanup), S4, S5, S6, S7, S8, P1, P2, A1, A2, F2, F3, F5, N1–N6. Removed with demo mode: F4. **One Medium finding remains open (S3 residual: outbound webhook subscriptions created by departed members — `db/migrations/0042_security_followups.sql:7-47`, `lib/webhooks/emit.ts:40-45`, `lib/webhooks/deliver.ts:73-80`).** Automation rules created by departed members are disabled at execution by `lib/automations/actor.ts:26-42,56-83`. Thirteen Low items remain: N7, F6–F12, A3–A7. Product decisions P3–P11 are outside the security findings (P6's "triage already allows it" rationale is stale — triage now requires `ticket:delete`).
 
 ### S1. Account takeover through workspace invites (Critical)
 
@@ -208,5 +208,5 @@ Fixed in code: N1–N6, F2, F3, F5, A2, S5, S6, S7.
 - **S5 / F3:** per-address limits are skipped when the address is unknown; invite acceptance also has a per-token limit. This includes the pre-verification webhook limit, so production should run behind a proxy with `TRUST_PROXY=1`.
 - **F5:** `invites.setup` (migration `0042`) marks system-issued setup invites; only those can claim a pre-created account. Revoked and expired invites cannot be resent.
 - **N6:** inbound endpoints work only while their creator is an active member of an unarchived workspace. Leaving disables them; rotating the secret hands one to the person rotating.
-- **Still open:** outbound webhook subscriptions and automation rules created by departed members are not changed (S3 residual), N7, F4, F6–F12, A3–A7, P3–P11. The `restricted` switch was added to `tests/attachments/attachments.test.ts`.
+- **Still open (re-audit 25 December 2026):** S3 residual (outbound `webhook_subscriptions` created by departed members are not removed by `revoke_workspace_access`; `lib/webhooks/emit.ts:40-45` still delivers to them), N7 (`lib/projects/members.ts:179-186`, `lib/wiki/page-acl.ts:56-58` do not clean watchers on project/page ACL revocation), F6–F12, A3–A7, and product decisions P3–P11. F4 was removed with demo mode; automation rules from departed members are blocked at runtime by `lib/automations/actor.ts`.
 

@@ -10,6 +10,8 @@
 
 **Status (25 December 2026):** findings 4–9, N3, N4 and N6 are fixed (migration `0043_db_review_guards`); see "Resolution of 4–9 and N3–N6" at the end. N5 was already fixed by the security follow-ups.
 
+**Re-audit (25 December 2026, HEAD `96582591`):** no High or Medium findings remain open — findings 1–9 and N1–N6 are fixed with no regressions. Still open: Low findings 10 (partial — unescaped `LIKE` in main search paths), 11, 12, 13, 14, 15, N7, N8, N9 and Low/Medium N10 (`lib/workspaces/ticket-types.ts:163-199` does not validate live children or `parent.deleted_at`), plus the undecided parent-deletion children policy (`lib/tickets/update.ts:363-381`).
+
 ## Summary
 
 The design is solid: UUID keys, consistent `timestamptz`, partial unique indexes for "only one" rules, soft delete, triggers for hierarchy rules, and careful locking in ticket creation and sprint start/completion.
