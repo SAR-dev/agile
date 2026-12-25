@@ -140,6 +140,10 @@ Decided for Phase 1a of the wiki redesign. Based on reading `components/shell/*`
 - **Its own photo table and limits.** Attachments require a workspace, so feedback photos have `feedback_photos`, a `feedback` image-policy context and a per-user storage cap (Admin → Settings → Images). Only JPEG, PNG, WebP and GIF are accepted. GIFs are stored as uploaded, metadata included, to keep their animation.
 - **No mock fixtures.** The mock API is workspace-scoped and read-only; the board is neither.
 
+## Ticket hierarchy
+
+- **Archiving a parent never strands its children.** A soft-deleted ticket stays in the database, but a ticket with live subtasks cannot be archived (`subtask` types require a parent, so detaching them would create an invalid hierarchy); other live children are detached (`parent_id = null`) with a `parentId` activity event, and restoring the parent does not reattach them. A subtask can only be restored after its parent. Enforced in `lib/tickets/archive.ts`, `lib/tickets/restore.ts`, and used by triage decline/merge.
+
 ## Scope notes
 
 A one-off Jira/Confluence importer is a migration rather than an integration (`lib/import`, `docs/runbook.md`). List pagination is not implemented in the UI (see the bounded 50-item window and 500-ticket limit above).
