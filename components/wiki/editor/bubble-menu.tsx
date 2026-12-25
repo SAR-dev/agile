@@ -5,7 +5,7 @@ import { BubbleMenu } from "@tiptap/react/menus";
 import { Bold, Code, ImageUp, Italic, Link2, Strikethrough, Underline } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { AnnotateDialog } from "./annotate-dialog";
+import { AnnotateDialog, type UploadImage } from "./annotate-dialog";
 import { ToolButton } from "./tool-button";
 
 /**
@@ -18,10 +18,15 @@ export function EditorBubbleMenu({
   editor,
   labels,
   onLink,
+  onUploadImage,
+  onImageRedacted,
 }: {
   editor: Editor;
   labels: { bold: string; italic: string; link: string; underline?: string; strike?: string; code?: string };
   onLink: () => void;
+  /** Stores an annotated copy. Without it, images cannot be annotated here. */
+  onUploadImage?: UploadImage;
+  onImageRedacted?: (attachmentId: string) => void;
 }) {
   const te = useTranslations("editor");
   const [annotating, setAnnotating] = React.useState<string | null>(null);
@@ -56,13 +61,21 @@ export function EditorBubbleMenu({
         <ToolButton label={labels.link} active={editor.isActive("link")} onClick={onLink}>
           <Link2 className="size-4" />
         </ToolButton>
-        {editor.isActive("image") ? (
+        {onUploadImage && editor.isActive("image") ? (
           <ToolButton label={te("annotate")} onClick={() => setAnnotating(editor.getAttributes("image").src)}>
             <ImageUp className="size-4" />
           </ToolButton>
         ) : null}
       </BubbleMenu>
-      {annotating ? <AnnotateDialog editor={editor} src={annotating} onClose={() => setAnnotating(null)} /> : null}
+      {annotating && onUploadImage ? (
+        <AnnotateDialog
+          editor={editor}
+          src={annotating}
+          onUpload={onUploadImage}
+          onRedacted={onImageRedacted}
+          onClose={() => setAnnotating(null)}
+        />
+      ) : null}
     </>
   );
 }

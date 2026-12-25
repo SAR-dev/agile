@@ -33,6 +33,8 @@ export type PageEditorProps = {
   onChange?: (html: string) => void;
   onReady?: (editor: Editor) => void;
   onUploadImage?: (file: File) => Promise<string | null>;
+  /** Told when a blur or crop replaces an image; delete the original after saving (`useRedactedOriginals`). */
+  onImageRedacted?: (attachmentId: string) => void;
   /** Opens the caller's ticket picker; resolves with the picked ticket or null on cancel. */
   onPickTicket?: () => Promise<TicketChipData | null>;
   /** Ticket search behind the `#` shortcut; the caller scopes it to the workspace. */
@@ -76,6 +78,7 @@ export function PageEditor({
   onChange,
   onReady,
   onUploadImage,
+  onImageRedacted,
   onPickTicket,
   onSearchTickets,
   onSearchMembers,
@@ -284,6 +287,8 @@ export function PageEditor({
 
       <EditorBubbleMenu
         editor={editor}
+        onUploadImage={onUploadImage}
+        onImageRedacted={onImageRedacted}
         labels={{ bold: te("bold"), italic: te("italic"), underline: te("underline"), link: te("addLink") }}
         onLink={() => setLinkOpen(true)}
       />

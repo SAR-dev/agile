@@ -21,6 +21,7 @@ type PageEditorPaneProps = {
   editorRef: EditorRef;
   editable: boolean;
   onChange: () => void;
+  onImageRedacted: (attachmentId: string) => void;
   onTitleChange: (value: string) => void;
   onPickTicket: React.ComponentProps<typeof PageEditor>["onPickTicket"];
   onSearchTickets: React.ComponentProps<typeof PageEditor>["onSearchTickets"];
@@ -49,6 +50,7 @@ export function PageEditorPane({
   editorRef,
   editable,
   onChange,
+  onImageRedacted,
   onTitleChange,
   onPickTicket,
   onSearchTickets,
@@ -73,6 +75,7 @@ export function PageEditorPane({
       content={(initialContentJson ?? undefined) as EditorJson | undefined}
       pauseContentSync={contentSyncPaused}
       onChange={onChange}
+      onImageRedacted={onImageRedacted}
       onReady={(current: Editor) => {
         editorRef.current = current;
       }}

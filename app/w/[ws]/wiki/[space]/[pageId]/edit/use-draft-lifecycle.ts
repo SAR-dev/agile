@@ -7,6 +7,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { discardDraftAction, publishAction, saveDraftAction } from "@/app/actions/wiki-pages";
 import type { DraftSaveState } from "@/components/wiki/draft-saved-indicator";
+import { useRedactedOriginals } from "@/components/wiki/editor/use-redacted-originals";
 import { plainEditorJson } from "@/lib/editor/plain-json";
 import type { EditorJson } from "@/lib/tickets/description";
 
@@ -53,6 +54,7 @@ export function usePageDraft({
   const [discarding, setDiscarding] = React.useState(false);
   const [publishing, setPublishing] = React.useState(false);
   const [versionMessage, setVersionMessage] = React.useState("");
+  const redacted = useRedactedOriginals(`page:${pageId}`);
   const titleAreaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const timer = React.useRef<number | undefined>(undefined);
 
@@ -131,12 +133,13 @@ export function usePageDraft({
       const current = editorRef.current;
       if (!current || publishing) return;
       setPublishing(true);
+      const contentJson = plainEditorJson(current);
       const result = await publishAction({
         workspaceId,
         spaceKey,
         pageId,
         title: title.trim() || tc("untitledPage"),
-        contentJson: plainEditorJson(current),
+        contentJson,
         message: versionMessage.trim() || null,
         baseVersionId,
         force: overwrite,
@@ -159,6 +162,7 @@ export function usePageDraft({
       }
       setVersionMessage("");
       setConflict(false);
+      void redacted.flush(contentJson);
       toast.success(t("publishedVersion", { version: result.data.versionNumber }));
       // Next keeps this page mounted (hidden) after leaving it, so "Edit" brings the
       // same state back: the dialog and the pending flag have to be cleared here.
@@ -166,7 +170,23 @@ export function usePageDraft({
       onPublished();
       router.push(`${base}/${pageId}`);
     },
-    [base, workspaceId, spaceKey, pageId, title, versionMessage, baseVersionId, router, t, tc, terr, publishing, editorRef, onPublished],
+    [
+      base,
+      workspaceId,
+      spaceKey,
+      pageId,
+      title,
+      versionMessage,
+      baseVersionId,
+      router,
+      t,
+      tc,
+      terr,
+      publishing,
+      editorRef,
+      onPublished,
+      redacted,
+    ],
   );
 
   const discardDraft = async () => {
@@ -180,6 +200,7 @@ export function usePageDraft({
         return;
       }
       onDiscarded();
+      redacted.clear();
       window.clearTimeout(timer.current);
       dirtyRef.current = false;
       saveSeqRef.current += 1;
@@ -213,6 +234,7 @@ export function usePageDraft({
     markChanged,
     publish,
     discardDraft,
+    redactImage: redacted.add,
     /** The wikiPage translator, for the page's own labels. */
     t,
   };

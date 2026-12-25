@@ -273,16 +273,14 @@ function ImageAnnotatorDemo() {
   const [open, setOpen] = React.useState(false);
   const [result, setResult] = React.useState<string | null>(null);
   const resultRef = React.useRef<string | null>(null);
-  const editor = useWikiEditor({
-    content: `<p><img src="${ANNOTATE_IMAGE_URL}" alt="${t("annotateSampleAlt")}"></p>`,
-    onUploadImage: async (file) => {
-      if (resultRef.current) URL.revokeObjectURL(resultRef.current);
-      const url = URL.createObjectURL(file);
-      resultRef.current = url;
-      setResult(url);
-      return `/api/attachments/${DEMO_ANNOTATION_ATTACHMENT_ID}/download`;
-    },
-  });
+  const upload = async (file: File) => {
+    if (resultRef.current) URL.revokeObjectURL(resultRef.current);
+    const url = URL.createObjectURL(file);
+    resultRef.current = url;
+    setResult(url);
+    return `/api/attachments/${DEMO_ANNOTATION_ATTACHMENT_ID}/download`;
+  };
+  const editor = useWikiEditor({ content: `<p><img src="${ANNOTATE_IMAGE_URL}" alt="${t("annotateSampleAlt")}"></p>` });
   // The result preview is a local object URL: release it when the demo unmounts.
   React.useEffect(
     () => () => {
@@ -308,7 +306,9 @@ function ImageAnnotatorDemo() {
           <figcaption className="border-t border-border px-3 py-1.5 text-xs text-muted-foreground">{t("annotateResult")}</figcaption>
         </figure>
       ) : null}
-      {open && editor ? <AnnotateDialog editor={editor} src={`${ANNOTATE_IMAGE_URL}?annotate`} onClose={() => setOpen(false)} /> : null}
+      {open && editor ? (
+        <AnnotateDialog editor={editor} src={`${ANNOTATE_IMAGE_URL}?annotate`} onUpload={upload} onClose={() => setOpen(false)} />
+      ) : null}
     </div>
   );
 }

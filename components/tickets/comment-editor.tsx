@@ -35,6 +35,8 @@ type CommentEditorProps = {
   onEscape?: () => void;
   /** Upload a pasted/dropped image file; return its download URL to insert inline. */
   onUploadImage?: (file: File) => Promise<string | null>;
+  /** Told when a blur or crop replaces an image; delete the original after saving (`useRedactedOriginals`). */
+  onImageRedacted?: (attachmentId: string) => void;
   /** Ticket search behind the `#` shortcut; the caller scopes it to the workspace. */
   onSearchTickets?: SearchTickets;
 };
@@ -58,6 +60,7 @@ export function CommentEditor({
   onReady,
   onSubmitShortcut,
   onUploadImage,
+  onImageRedacted,
   onSearchTickets,
   showToolbar = true,
   onEscape,
@@ -243,6 +246,8 @@ export function CommentEditor({
       <EditorContent editor={editor} />
       <EditorBubbleMenu
         editor={editor}
+        onUploadImage={onUploadImage}
+        onImageRedacted={onImageRedacted}
         labels={{
           bold: t("formatBold"),
           italic: t("formatItalic"),

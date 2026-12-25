@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { updateTicketAction } from "@/app/actions/tickets";
+import { useRedactedOriginals } from "@/components/wiki/editor/use-redacted-originals";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 import { namedCopy, screenshotFileName, uploadTicketFile } from "@/lib/attachments/upload-client";
 import { draftParagraphs } from "@/lib/editor/draft";
@@ -37,6 +38,7 @@ export function useTicketDescriptionDraft({
   const t = useTranslations("tickets");
   const refresh = useTicketRefresh();
   const editorRef = useRef<Editor | null>(null);
+  const redacted = useRedactedOriginals(`ticket:${ticket.id}`);
   const leavingRef = useRef(false);
   const draftTimerRef = useRef<number | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -131,6 +133,7 @@ export function useTicketDescriptionDraft({
     setDirty(false);
     setDraftStale(false);
     clearDescriptionDraft(ticket.id);
+    void redacted.flush(descriptionJson);
     setEditing(false);
     toast.success(t("descriptionSaved"));
     refresh();
@@ -140,6 +143,7 @@ export function useTicketDescriptionDraft({
     const editor = editorRef.current;
     if (editor) editor.commands.setContent(descriptionContent, { emitUpdate: false });
     clearDescriptionDraft(ticket.id);
+    redacted.clear();
     baseUpdatedAtRef.current = ticket.updatedAt;
     setDraftStale(false);
     setDirty(false);
@@ -221,6 +225,7 @@ export function useTicketDescriptionDraft({
     handleEditorReady,
     handleEditorChange,
     uploadDescriptionImage,
+    redactDescriptionImage: redacted.add,
     insertAiDraft,
     replaceAiDraft,
   };

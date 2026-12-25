@@ -4,7 +4,6 @@ import type { Editor } from "@tiptap/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { deleteAttachmentAction } from "@/app/actions/attachments";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { exportImage, hidesContent, type Point, paint, type Shape, type Tool, toRect } from "./annotate";
@@ -12,11 +11,24 @@ import { exportImage, hidesContent, type Point, paint, type Shape, type Tool, to
 const TOOLS: Tool[] = ["arrow", "box", "text", "blur", "crop"];
 const ATTACHMENT_SRC = /^\/api\/attachments\/([0-9a-fA-F-]{36})\/download$/;
 
-type Upload = (file: File) => Promise<string | null>;
+export type UploadImage = (file: File) => Promise<string | null>;
 
 const color = () => getComputedStyle(document.documentElement).getPropertyValue("--destructive").trim();
 
-export function AnnotateDialog({ editor, src, onClose }: { editor: Editor; src: string; onClose: () => void }) {
+export function AnnotateDialog({
+  editor,
+  src,
+  onUpload,
+  onRedacted,
+  onClose,
+}: {
+  editor: Editor;
+  src: string;
+  onUpload: UploadImage;
+  /** A blur or crop replaced this attachment; the caller deletes it once the content is saved. */
+  onRedacted?: (attachmentId: string) => void;
+  onClose: () => void;
+}) {
   const t = useTranslations("editor");
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const [image, setImage] = React.useState<ImageBitmap | null>(null);
@@ -65,37 +77,22 @@ export function AnnotateDialog({ editor, src, onClose }: { editor: Editor; src: 
     };
   };
 
-  /** Removes the unredacted file; refused while saved content still uses it, so offer a retry. */
-  const discard = async (attachmentId: string) => {
-    const result = await deleteAttachmentAction({ attachmentId });
-    if (result.ok) {
-      toast.success(t("originalDeleted"));
-      return;
-    }
-    toast.warning(t("originalKept"), {
-      description: result.error?.message,
-      duration: Number.POSITIVE_INFINITY,
-      action: { label: t("deleteOriginal"), onClick: () => void discard(attachmentId) },
-    });
-  };
-
   const save = async () => {
     if (!image) return;
     setSaving(true);
     try {
-      const upload = (editor.storage as unknown as { diagramStorage?: { uploadDiagramFile?: Upload } }).diagramStorage?.uploadDiagramFile;
       const blob = await exportImage(image, shapes, color());
-      const id = blob && upload ? await upload(new File([blob], "annotated.png", { type: "image/png" })) : null;
-      if (!id) throw new Error("upload failed");
+      const url = blob ? await onUpload(new File([blob], "annotated.png", { type: "image/png" })) : null;
+      if (!url) throw new Error("upload failed");
       const { tr, doc } = editor.state;
       doc.descendants((node, pos) => {
         if (node.type.name === "image" && node.attrs.src === src) {
-          tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: `/api/attachments/${id}/download` });
+          tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: url });
         }
       });
       editor.view.dispatch(tr);
       const original = ATTACHMENT_SRC.exec(src)?.[1];
-      if (original && hidesContent(shapes)) void discard(original);
+      if (original && hidesContent(shapes)) onRedacted?.(original);
       onClose();
     } catch {
       toast.error(t("annotateSaveFailed"));

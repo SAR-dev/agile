@@ -273,6 +273,7 @@ export function TicketView({
               onReady={description.handleEditorReady}
               onChange={description.handleEditorChange}
               onUploadImage={description.uploadDescriptionImage}
+              onImageRedacted={description.redactDescriptionImage}
               onInsertAiDraft={description.insertAiDraft}
               onReplaceAiDraft={description.replaceAiDraft}
             />

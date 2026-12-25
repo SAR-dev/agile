@@ -43,6 +43,7 @@ export type TicketDescriptionSectionProps = {
   onReady: (editor: Editor) => void;
   onChange: () => void;
   onUploadImage: (file: File) => Promise<string | null>;
+  onImageRedacted: (attachmentId: string) => void;
   onInsertAiDraft: (text: string) => void;
   onReplaceAiDraft: (text: string) => void;
 };
@@ -64,6 +65,7 @@ export function TicketDescriptionSection({
   onReady,
   onChange,
   onUploadImage,
+  onImageRedacted,
   onInsertAiDraft,
   onReplaceAiDraft,
 }: TicketDescriptionSectionProps) {
@@ -168,6 +170,7 @@ export function TicketDescriptionSection({
               onReady={onReady}
               onChange={onChange}
               onUploadImage={onUploadImage}
+              onImageRedacted={onImageRedacted}
               onSearchMembers={searchMembers}
               onSearchTickets={searchTickets}
               onFetchLinkEmbed={async (url) => {

@@ -1805,7 +1805,7 @@
   },
   "editor": {
     "annotate": "Annotate image",
-    "annotateWarning": "Saving with blur or crop permanently deletes the original image. Older page versions that used it will no longer show it.",
+    "annotateWarning": "If you blur or crop, the original image is deleted after you save your changes. Until then, or if you leave without saving, it stays as an attachment. Older page versions that used it will no longer show it.",
     "annotateTools": {
       "arrow": "Arrow",
       "box": "Box",
@@ -1820,7 +1820,7 @@
     "annotateLoadFailed": "Could not load the image.",
     "annotateSaveFailed": "Could not save the annotated image.",
     "originalDeleted": "Original image deleted.",
-    "originalKept": "The original image still exists. Save your changes, then delete it.",
+    "originalKept": "The original image still exists as an attachment. Remove it from any saved content that uses it, then delete it.",
     "deleteOriginal": "Delete original",
     "codeLanguage": "Code language",
     "copyCode": "Copy code",

@@ -41,6 +41,8 @@ export type EditorShellProps = {
    * skip the insertion.
    */
   onUploadImage?: (file: File) => Promise<string | null>;
+  /** Told when a blur or crop replaces an image; delete the original after saving (`useRedactedOriginals`). */
+  onImageRedacted?: (attachmentId: string) => void;
   /** Member search behind the `@` picker; the caller scopes it to the workspace. */
   onSearchMembers?: SearchMembers;
   /** Ticket search behind the `#` shortcut; the caller scopes it to the workspace. */
@@ -74,6 +76,7 @@ export function EditorShell({
   onReady,
   onSave,
   onUploadImage,
+  onImageRedacted,
   onSearchMembers,
   onSearchTickets,
   onPickTicket,
@@ -198,6 +201,8 @@ export function EditorShell({
       {editable ? (
         <EditorBubbleMenu
           editor={editor}
+          onUploadImage={onUploadImage}
+          onImageRedacted={onImageRedacted}
           labels={{ bold: te("boldSelection"), italic: te("italicSelection"), link: te("linkSelection") }}
           onLink={() => setShowLink(true)}
         />

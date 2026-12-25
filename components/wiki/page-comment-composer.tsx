@@ -12,6 +12,7 @@ import { type MentionMember, MentionPopover } from "@/components/tickets/mention
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
+import { useRedactedOriginals } from "@/components/wiki/editor/use-redacted-originals";
 import { useTicketChipSearch } from "@/components/wiki/editor/use-ticket-chip-search";
 import { namedCopy, screenshotFileName, uploadFile } from "@/lib/attachments/upload-client";
 import { hasCommentContent, plainTextFromCommentJson } from "@/lib/comments/rich-text";
@@ -76,6 +77,7 @@ export function WikiCommentComposer({
   const nextFileId = React.useRef(0);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const validateFile = useValidateFile();
+  const redacted = useRedactedOriginals();
   const maxFiles = React.useContext(CommentMaxFiles);
   const editorRef = React.useRef<Editor | null>(null);
   const searchTickets = useTicketChipSearch(workspaceId);
@@ -136,6 +138,7 @@ export function WikiCommentComposer({
 
   const cancel = () => {
     reset();
+    redacted.clear();
     setError(null);
     setMentionOpen(false);
     setToolbarOpen(false);
@@ -167,6 +170,7 @@ export function WikiCommentComposer({
         setError(message);
         return;
       }
+      await redacted.flush(doc);
       setFiles([]);
       if (resetOnSubmit) reset();
     } catch (uploadError) {
@@ -190,6 +194,7 @@ export function WikiCommentComposer({
         onEscape={onEscape}
         onSearchTickets={searchTickets}
         onUploadImage={canAttach ? uploadImage : undefined}
+        onImageRedacted={redacted.add}
         onDocChange={(next) => {
           setDoc(next);
           setError(null);

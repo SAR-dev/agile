@@ -95,6 +95,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
     markChanged,
     publish,
     discardDraft,
+    redactImage,
   } = usePageDraft({
     workspaceSlug,
     workspaceId,
@@ -150,6 +151,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
         editorRef={editorRef}
         editable={!discarding}
         onChange={markChanged}
+        onImageRedacted={redactImage}
         onPickTicket={ticketPicker.pick}
         onSearchTickets={searchTickets}
         onSearchMembers={searchMembers}

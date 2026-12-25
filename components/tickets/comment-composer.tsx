@@ -12,6 +12,7 @@ import { CommentComposerFrame, useFocusWithin } from "@/components/comments/comm
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
+import { useRedactedOriginals } from "@/components/wiki/editor/use-redacted-originals";
 import { useTicketChipSearch } from "@/components/wiki/editor/use-ticket-chip-search";
 import { namedCopy, screenshotFileName, uploadTicketFile } from "@/lib/attachments/upload-client";
 import type { CommentNode } from "@/lib/comments/read-model";
@@ -73,6 +74,7 @@ function CommentComposer({
 }: CommentComposerProps) {
   const t = useTranslations("tickets");
   const validateFile = useValidateFile();
+  const redacted = useRedactedOriginals();
   const placeholderText = placeholder ?? t("leaveComment");
   const [doc, setDoc] = React.useState<EditorJson>({ type: "doc", content: [{ type: "paragraph" }] });
   const [resetNonce, setResetNonce] = React.useState(0);
@@ -159,6 +161,7 @@ function CommentComposer({
     setResetNonce((count) => count + 1);
     setFiles([]);
     uploadedRef.current.clear();
+    redacted.clear();
     createdIdRef.current = null;
     createdNodeRef.current = null;
     setError(null);
@@ -230,6 +233,7 @@ function CommentComposer({
         createdIdRef.current = commentId;
         createdNodeRef.current = result.data;
         submittedBodyRef.current = body;
+        await redacted.flush(doc);
         // The comment is real from here on: show it now, even if linking its files fails below.
         if (linkIds.length > 0) onCreated?.(commentDataFrom(result.data, ""));
       }
@@ -288,6 +292,7 @@ function CommentComposer({
         }}
         onSubmitShortcut={() => void submit()}
         onUploadImage={uploadCommentImage}
+        onImageRedacted={redacted.add}
       />
       {!compact && !showActions ? (
         // Visible only where the page listens for M (the hook marks its scope) and there is room for it.

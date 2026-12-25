@@ -15,6 +15,7 @@ import { CommentRow } from "@/components/comments/comment-row";
 import { useDayPlanSource } from "@/components/day-plan/use-day-plan-source";
 import { Lightbox, toLightboxItem } from "@/components/tickets/lightbox";
 import { useAddToTodo } from "@/components/todos/use-add-to-todo";
+import { useRedactedOriginals } from "@/components/wiki/editor/use-redacted-originals";
 import { namedCopy, screenshotFileName, uploadTicketFile } from "@/lib/attachments/upload-client";
 import { commentDocFromText, hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";
@@ -103,6 +104,7 @@ function CommentItem({
   const t = useTranslations("tickets");
   const terr = useTranslations("errors");
   const mutation = useCommentMutation();
+  const redacted = useRedactedOriginals();
   const [body, setBody] = React.useState(comment.body);
   const [bodyJson, setBodyJson] = React.useState<Record<string, unknown> | undefined>(comment.bodyJson);
   const [editDoc, setEditDoc] = React.useState<EditorJson | null>(null);
@@ -126,12 +128,14 @@ function CommentItem({
   const tm = useTranslations("dayPlan");
 
   const cancelEdit = () => {
+    redacted.clear();
     setEditOpen(false);
     setError(null);
   };
   const startEdit = () => {
     const doc = bodyJson && Object.keys(bodyJson).length > 0 ? (bodyJson as EditorJson) : commentDocFromText(body);
     originalInlineIdsRef.current = inlineImageAttachmentIds(doc);
+    redacted.clear();
     setEditDoc(doc);
     setError(null);
     setEditOpen(true);
@@ -167,6 +171,8 @@ function CommentItem({
         setError(result.error.fields?.body ?? result.error.message);
         return;
       }
+      // Before linking, so a replaced original frees its per-comment file slot.
+      await redacted.flush(doc);
       // Link only the inline images added during this edit; a link failure
       // keeps the editor open so a retry re-links without duplicating.
       const newInlineIds = [...inlineImageAttachmentIds(doc)].filter((id) => !originalInlineIdsRef.current.has(id));
@@ -427,6 +433,7 @@ function CommentItem({
               onDocChange={setEditDoc}
               onSubmitShortcut={() => void saveEdit()}
               onUploadImage={uploadEditImage}
+              onImageRedacted={redacted.add}
             />
             <InlineError message={error} />
             <div className="flex justify-end gap-1">
