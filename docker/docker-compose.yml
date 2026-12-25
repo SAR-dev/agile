@@ -14,6 +14,9 @@ services:
         required: false
     environment:
       # TRUST_PROXY is deliberately not set here: `environment:` would override env_file.
+      # Docker sets HOSTNAME to the container id, which Next's standalone server
+      # tries to resolve as a bind address; bind all interfaces instead.
+      HOSTNAME: "0.0.0.0"
       VIRUS_SCAN_HOST: "clamav"
       VIRUS_SCAN_PORT: "3310"
     volumes:
