@@ -13,7 +13,7 @@
     "components/wiki/page-actions-client.tsx": 652,
     "components/wiki/page-tree.tsx": 577,
     "lib/admin/service.ts": 632,
-    "lib/mock/types.ts": 505
+    "lib/mock/types.ts": 506
   },
   "consoleCalls": {},
   "rawHex": {

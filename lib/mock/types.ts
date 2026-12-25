@@ -130,6 +130,7 @@ export interface Project {
   iconKey: string | null;
   lead: Person;
   cycleEnabled: boolean;
+  restricted: boolean;
   cycleWeeks: number;
   openTickets: number;
   lastUpdated: string;

@@ -9,6 +9,7 @@ import { statuses as ST } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx, can, isOwnerIn, type Resource } from "@/lib/permissions/can";
+import { projectVisibleSql } from "@/lib/permissions/project-sql";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { ticketRefsFromJson } from "./content";
 import { pageReactionCounts } from "./reactions";
@@ -151,11 +152,7 @@ export async function getPage(
           eq(projects.workspaceId, workspaceId),
           isNull(tickets.deletedAt),
           // Restricted projects stay invisible to unlisted members.
-          ...(isOwnerIn(ctx, workspaceId)
-            ? []
-            : [
-                sql`not exists (select 1 from "project_members" r where r.project_id = ${tickets.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${tickets.projectId} and pm.user_id = ${ctx.userId})`,
-              ]),
+          ...(isOwnerIn(ctx, workspaceId) ? [] : [projectVisibleSql(tickets.projectId, ctx.userId)]),
           or(...refs.slice(0, 50).map((ref) => and(eq(projects.key, ref.projectKey), eq(tickets.number, ref.number)))),
         ),
       );

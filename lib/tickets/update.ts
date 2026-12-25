@@ -1,7 +1,8 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
-import { labels as L, projects as P, projectMembers as PM, projectFields } from "@/db/schema/projects";
+import { labels as L, projects as P, projectFields } from "@/db/schema/projects";
+import { sprints as S } from "@/db/schema/sprints";
 import { tickets as I, ticketLabels as IL, ticketWatchers as IW } from "@/db/schema/tickets";
 import { ticketTypes as IT, memberships as M, statuses as ST } from "@/db/schema/workspaces";
 import { fireTicketFieldsChanged, fireTicketUpdated } from "@/lib/automations/triggers";
@@ -24,6 +25,7 @@ import { buildDetail, getByKey, writeEvent } from "./read-model";
 import type { UpdateTicketInput } from "./schemas";
 import type { Change, DetailRow, TicketDetail, TicketEvent } from "./types";
 import { descriptionValues, validateLabels, validateParent, validateRefs } from "./validate";
+import { projectViewerIds } from "./viewers";
 
 export async function update(
   ctx: Ctx,
@@ -365,6 +367,7 @@ export async function archive(
       .update(I)
       .set({ deletedAt: now() })
       .where(and(eq(I.id, ticket.id), eq(I.projectId, project.id), isNull(I.deletedAt)));
+    await recordSprintLeave(tx, ticket.id);
     await writeEvent(tx, ticket.id, ctx.userId, "field_changed", { field: "deleted", from: false, to: true });
   });
   const deleted: TicketEvent = {
@@ -411,17 +414,8 @@ export async function setWatcher(
     .where(and(eq(M.workspaceId, workspaceId), eq(M.userId, targetUserId)))
     .limit(1);
   if (!membership) throw new ValidationError("Watcher must be a workspace member", { userId: "invalid" });
-  if (membership.role !== "owner") {
-    const [listed] = await db
-      .select({ userId: PM.userId })
-      .from(PM)
-      .where(and(eq(PM.projectId, project.id), eq(PM.userId, targetUserId)))
-      .limit(1);
-    const [anyListed] = await db.select({ userId: PM.userId }).from(PM).where(eq(PM.projectId, project.id)).limit(1);
-    if (anyListed && !listed) {
-      throw new ValidationError("Watcher cannot view this project", { userId: "invalid" });
-    }
-  }
+  const [viewer] = await projectViewerIds(db, workspaceId, project.id, [targetUserId]);
+  if (!viewer) throw new ValidationError("Watcher cannot view this project", { userId: "invalid" });
   await db.transaction(async (tx) => {
     if (watching) await tx.insert(IW).values({ ticketId: ticket.id, userId: targetUserId, reason: "manual" }).onConflictDoNothing();
     else await tx.delete(IW).where(and(eq(IW.ticketId, ticket.id), eq(IW.userId, targetUserId)));
@@ -444,7 +438,7 @@ export async function restoreTicket(ctx: Ctx, workspaceId: string, key: string):
     .then((rows) => rows[0]);
   if (!project) throw new NotFoundError("Project not found");
   const [ticket] = await db
-    .select({ id: I.id, reporterId: I.reporterId })
+    .select({ id: I.id, reporterId: I.reporterId, sprintId: I.sprintId, estimate: I.estimate })
     .from(I)
     .where(and(eq(I.projectId, project.id), eq(I.number, number), isNotNull(I.deletedAt)))
     .limit(1);
@@ -452,6 +446,13 @@ export async function restoreTicket(ctx: Ctx, workspaceId: string, key: string):
   assertCan(ctx, "ticket:delete", { workspaceId, projectId: project.id, ownerId: ticket.reporterId });
   await db.transaction(async (tx) => {
     await tx.update(I).set({ deletedAt: null }).where(eq(I.id, ticket.id));
+    if (ticket.sprintId) {
+      // Locked so a concurrent completion cannot finish the sprint between this check and the join.
+      const [sprint] = await tx.select({ state: S.state }).from(S).where(eq(S.id, ticket.sprintId)).for("update");
+      if (sprint && sprint.state !== "completed") await recordSprintJoin(tx, ticket.sprintId, ticket.id, ticket.estimate);
+      // The sprint finished while the ticket was in the trash: it returns to the backlog.
+      else await tx.update(I).set({ sprintId: null }).where(eq(I.id, ticket.id));
+    }
     await writeEvent(tx, ticket.id, ctx.userId, "field_changed", { field: "deleted", from: true, to: false });
   });
   return getByKey(ctx, workspaceId, key);

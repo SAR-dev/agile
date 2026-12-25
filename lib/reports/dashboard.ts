@@ -4,6 +4,7 @@ import { users as U } from "@/db/schema/identity";
 import { projects as P } from "@/db/schema/projects";
 import { tickets as I, ticketEvents as IE, savedFilters as SF } from "@/db/schema/tickets";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
+import { projectVisibleSql } from "@/lib/permissions/project-sql";
 import { avatarSrc } from "@/lib/profile/avatar";
 import type { ParamRecord } from "@/lib/search-params";
 import { COMMENT_EVENT_TYPES } from "@/lib/tickets/event-refs";
@@ -76,7 +77,7 @@ function toActivity(row: ActivityRow): DashboardActivity {
 /** Restricts rows to projects the caller can see; owners see every project. */
 function visibleProjectCondition(ctx: Ctx, workspaceId: string): SQL | undefined {
   if (isOwnerIn(ctx, workspaceId)) return undefined;
-  return sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`;
+  return projectVisibleSql(I.projectId, ctx.userId);
 }
 
 export type WorkspaceFeed = {
@@ -112,9 +113,7 @@ export async function getWorkspaceFeed(ctx: Ctx, workspaceId: string): Promise<W
         and(
           eq(SF.workspaceId, workspaceId),
           sql`(${SF.userId} = ${ctx.userId} or ${SF.shared})`,
-          isOwnerIn(ctx, workspaceId)
-            ? undefined
-            : sql`(not exists (select 1 from "project_members" r where r.project_id = ${P.id}) or exists (select 1 from "project_members" pm where pm.project_id = ${P.id} and pm.user_id = ${ctx.userId}))`,
+          isOwnerIn(ctx, workspaceId) ? undefined : projectVisibleSql(P.id, ctx.userId),
         ),
       )
       .orderBy(desc(SF.updatedAt))

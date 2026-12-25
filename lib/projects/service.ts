@@ -91,9 +91,7 @@ async function assertLead(workspaceId: string, leadId?: string | null): Promise<
 
 /**
  * Primary lead ⇒ lead role (E1): the member role stays authoritative for
- * permissions. Any `project_members` row makes a project restricted, so on an
- * open project the primary lead is only the displayed pointer: writing a row
- * there would silently lock every other member out.
+ * permissions. A row never restricts the project (`projects.restricted` does).
  */
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -144,13 +142,7 @@ export async function notifyMemberRoleChanged(input: {
   });
 }
 
-async function upsertLeadRole(tx: Tx, projectId: string, leadId: string): Promise<{ userId: string; fromRole: ProjectRole | null } | null> {
-  const [anyRow] = await tx
-    .select({ userId: projectMembers.userId })
-    .from(projectMembers)
-    .where(eq(projectMembers.projectId, projectId))
-    .limit(1);
-  if (!anyRow) return null;
+async function upsertLeadRole(tx: Tx, projectId: string, leadId: string): Promise<{ userId: string; fromRole: ProjectRole | null }> {
   const [existing] = await tx
     .select({ role: projectMembers.role })
     .from(projectMembers)
@@ -206,6 +198,7 @@ export async function create(
         throw new ValidationError("Unknown role preset", { rolePreset: "invalid" });
       }
       await applyPresetRows(tx, workspaceId, created, input.rolePreset as (typeof ROLE_PRESETS)[number], ctx.userId);
+      created.restricted = true;
     }
     return created;
   });

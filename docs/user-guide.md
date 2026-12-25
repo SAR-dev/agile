@@ -46,15 +46,19 @@ Agile uses three roles. What you can see and do depends on your role.
 Projects can also have their own access list:
 
 - **Open project (default):** every workspace member can access it.
-- **Restricted project:** only listed people can access it.
+- **Restricted project:** only listed people can access it. A lead turns this on with the **Restricted project** switch.
 
-Restricted project roles:
+Listing someone gives them a role; it does not restrict the project. Removing members never reopens a restricted project.
+
+Project roles:
 
 | Project role | What they can do |
 | --- | --- |
 | **Lead** | Administer the project (settings, members, fields, releases/components). |
 | **Member** | Work on tickets as usual. |
 | **Viewer** | Look around, but can't change anything. |
+
+If someone leaves or is removed from the workspace, their project, space and page access there is deleted and their open tickets become unassigned.
 
 Workspace owners are always project leads. Project leads manage the list in **Project settings → Project members**. If you're not listed on a restricted project, it won't appear for you.
 

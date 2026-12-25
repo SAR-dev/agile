@@ -11,7 +11,7 @@ import type { Ctx } from "@/lib/permissions/can";
 import { create } from "@/lib/tickets/create";
 import { getByKey } from "@/lib/tickets/read-model";
 import { resetTestDb } from "../factories/test-db";
-import { createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
@@ -81,8 +81,9 @@ describe("create_ticket and notify", () => {
     const outsider = await createUser();
     const { memberships } = await import("@/db/schema/workspaces");
     await db.insert(memberships).values({ workspaceId: workspace.id, userId: outsider.id, role: "member" });
-    // Listing anyone restricts the project to the listed people.
+    // Restrict the project to the listed people.
     await db.insert(projectMembers).values({ projectId: project.id, userId: owner.id, role: "lead" });
+    await restrictProject(project.id);
     await rule([{ type: "notify", to: outsider.id, message: "secret" }]);
     await ticket("Restricted");
     expect(await db.select().from(notifications).where(eq(notifications.userId, outsider.id))).toHaveLength(0);

@@ -16,7 +16,7 @@ import { defaultStatus, ensureDefaultStatuses } from "@/lib/workspaces/statuses"
 import { defaultType, ensureDefaultTypes } from "@/lib/workspaces/ticket-types";
 import { resetTestDb } from "../factories/test-db";
 import { createTicket } from "../factories/tickets";
-import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
 
@@ -431,6 +431,7 @@ describe("starredNavAction", () => {
     const restricted = await add("SEC");
     await db.update(projects).set({ archivedAt: new Date() }).where(eq(projects.id, archived.id));
     await db.insert(projectMembers).values({ projectId: restricted.id, userId: owner.id, role: "lead" });
+    await restrictProject(restricted.id);
     await db.insert(stars).values({ userId: member.id, targetType: "project", targetId: starred.id });
 
     const { starredNavAction } = await import("@/app/actions/project-nav");

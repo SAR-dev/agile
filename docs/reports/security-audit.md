@@ -24,7 +24,7 @@ No application code was changed for this audit.
 
 ## Security findings
 
-**Status:** S1, F1, S4 (decline and merge), P1 and A1 are fixed in code.
+**Status:** S1, F1, S2, S3, S4 (decline and merge), P1, P2 and A1 are fixed in code. S3 leaves integration endpoints, webhook subscriptions and automation rules created by a departed member in place (see N6).
 
 ### S1. Account takeover through workspace invites (Critical)
 

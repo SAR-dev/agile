@@ -29,6 +29,10 @@ export const decideAccessRequestSchema = projectScope.extend({
   approve: z.boolean(),
 });
 
+export const setProjectRestrictedSchema = projectScope.extend({
+  restricted: z.boolean(),
+});
+
 export const applyRolePresetSchema = projectScope.extend({
   preset: z.enum(["open", "core-team", "stakeholders"]),
 });

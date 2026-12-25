@@ -20,7 +20,7 @@ import { pageAccessOf } from "@/lib/wiki/shared";
 import * as workspaceService from "@/lib/workspaces/service";
 import { resetTestDb } from "../factories/test-db";
 import { createTicket } from "../factories/tickets";
-import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
@@ -221,6 +221,7 @@ describe("system admin", () => {
     const project = await createProject({ workspaceId: workspace.id, key: "ADM" });
     await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
     await db.insert(projectMembers).values({ projectId: project.id, userId: owner.id, role: "lead" });
+    await restrictProject(project.id);
 
     expect(await projectViewerIds(db, workspace.id, project.id, [member.id, owner.id])).toEqual([owner.id]);
     await db.insert(projectMembers).values({ projectId: project.id, userId: member.id, role: "member" });

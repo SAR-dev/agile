@@ -76,7 +76,7 @@ function query(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all", limi
   // Restricted projects (Phase 11): their ticket notifications stay hidden from unlisted members.
   if (!isOwnerIn(ctx, workspaceId)) {
     conditions.push(
-      sql`(${notifications.ticketId} is null or not exists (select 1 from "project_members" r where r.project_id = ${projects.id}) or exists (select 1 from "project_members" pm where pm.project_id = ${projects.id} and pm.user_id = ${ctx.userId}))`,
+      sql`(${notifications.ticketId} is null or not exists (select 1 from "projects" r where r.id = ${projects.id} and r.restricted) or exists (select 1 from "project_members" pm where pm.project_id = ${projects.id} and pm.user_id = ${ctx.userId}))`,
     );
   }
   // Inbox visibility (B2): snoozed items wait in their tab, archived items
@@ -155,7 +155,7 @@ export async function unreadCount(ctx: Ctx, workspaceId: string): Promise<number
   ];
   if (!isOwnerIn(ctx, workspaceId)) {
     conditions.push(
-      sql`(${notifications.ticketId} is null or not exists (select 1 from "tickets" i join "project_members" r on r.project_id = i.project_id where i.id = ${notifications.ticketId}) or exists (select 1 from "tickets" i join "project_members" pm on pm.project_id = i.project_id where i.id = ${notifications.ticketId} and pm.user_id = ${ctx.userId}))`,
+      sql`(${notifications.ticketId} is null or not exists (select 1 from "tickets" i join "projects" r on r.id = i.project_id and r.restricted where i.id = ${notifications.ticketId}) or exists (select 1 from "tickets" i join "project_members" pm on pm.project_id = i.project_id where i.id = ${notifications.ticketId} and pm.user_id = ${ctx.userId}))`,
     );
   }
   const rows = await db
@@ -176,7 +176,7 @@ export async function filterCounts(ctx: Ctx, workspaceId: string): Promise<{ unr
   ];
   if (!isOwnerIn(ctx, workspaceId)) {
     conditions.push(
-      sql`(${notifications.ticketId} is null or not exists (select 1 from "tickets" i join "project_members" r on r.project_id = i.project_id where i.id = ${notifications.ticketId}) or exists (select 1 from "tickets" i join "project_members" pm on pm.project_id = i.project_id where i.id = ${notifications.ticketId} and pm.user_id = ${ctx.userId}))`,
+      sql`(${notifications.ticketId} is null or not exists (select 1 from "tickets" i join "projects" r on r.id = i.project_id and r.restricted where i.id = ${notifications.ticketId}) or exists (select 1 from "tickets" i join "project_members" pm on pm.project_id = i.project_id where i.id = ${notifications.ticketId} and pm.user_id = ${ctx.userId}))`,
     );
   }
   // Same visibility rules as the lists: snoozed items leave Unread and Mentions until they wake up.

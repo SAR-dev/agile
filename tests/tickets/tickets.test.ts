@@ -24,7 +24,7 @@ import { addLabel, archive, removeLabel, restoreTicket, update } from "@/lib/tic
 import { formatTicketKey } from "@/lib/utils";
 import { resetTestDb } from "../factories/test-db";
 import { createLabel, createTicket, createTicketLink } from "../factories/tickets";
-import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
 
@@ -146,6 +146,7 @@ describe("ticket actions: five cases", () => {
     // Restricted project: an unlisted member cannot be subscribed (would leak the ticket).
     const secret = await createProject({ workspaceId: workspace.id, key: "SEC" });
     await setProjectMember(ownerCtx, workspace.id, "SEC", { userId: owner.id, role: "lead" });
+    await restrictProject(secret.id);
     const secretTicket = await createTicket({ projectId: secret.id, reporterId: owner.id });
     const secretKey = formatTicketKey(secret.key, secretTicket.number);
     const leaked = await setTicketWatcherAction({ workspaceId: workspace.id, key: secretKey, userId: member.id, watching: true });

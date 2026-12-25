@@ -10,6 +10,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, isOwnerRole, roleIn, type WorkspaceRole } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
+import { recordDeparture } from "./departure";
 import type { MemberRow, WorkspaceRow } from "./types";
 
 /**
@@ -188,7 +189,8 @@ export async function searchMembers(
   return rows.map((row) => ({ id: row.id, name: row.name, avatarUrl: avatarSrc(row.id, row.avatarKey) }));
 }
 
-type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Executor = typeof db | Tx;
 
 async function loadMembership(workspaceId: string, userId: string, executor: Executor = db) {
   const [row] = await executor
@@ -216,7 +218,7 @@ async function assertNotLastOwner(workspaceId: string, userId: string, nextRole:
  * and the role change it guards cannot interleave with a concurrent
  * demotion/removal of another owner (write-skew would leave zero owners).
  */
-async function withOwnerLock<T>(workspaceId: string, work: (tx: Executor) => Promise<T>): Promise<T> {
+async function withOwnerLock<T>(workspaceId: string, work: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`workspace-owners:${workspaceId}`}))`);
     return work(tx);
@@ -245,6 +247,7 @@ export async function leaveWorkspace(ctx: Ctx, slug: string): Promise<{ workspac
   await withOwnerLock(workspace.id, async (tx) => {
     await loadMembership(workspace.id, ctx.userId, tx);
     await assertNotLastOwner(workspace.id, ctx.userId, "member", tx);
+    await recordDeparture(tx, workspace.id, ctx.userId, ctx.userId);
     await tx.delete(memberships).where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, ctx.userId)));
   });
   return { workspaceId: workspace.id };
@@ -256,6 +259,7 @@ export async function removeMember(ctx: Ctx, slug: string, userId: string): Prom
   const target = await withOwnerLock(workspace.id, async (tx) => {
     const found = await loadMembership(workspace.id, userId, tx);
     await assertNotLastOwner(workspace.id, userId, "member", tx);
+    await recordDeparture(tx, workspace.id, found.userId, ctx.userId);
     await tx.delete(memberships).where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, found.userId)));
     return found;
   });

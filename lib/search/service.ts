@@ -9,6 +9,7 @@ import { pages as PG, pageVersions as PV, spaceMembers as SM, spaces as SP } fro
 import { ticketTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, can, isOwnerIn } from "@/lib/permissions/can";
+import { projectVisibleSql } from "@/lib/permissions/project-sql";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { ms } from "@/lib/tickets/cursor-sql";
 import { cursorFromRow, decodeTicketCursor, encodeTicketCursor, parseTicketSort, type TicketSort } from "@/lib/tickets/pagination";
@@ -212,9 +213,7 @@ export async function globalSearch(
   const ticketConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt), eq(I.inTriage, false)];
   // Restricted projects (Phase 11) stay invisible to unlisted members.
   if (!owner) {
-    ticketConditions.push(
-      sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`,
-    );
+    ticketConditions.push(projectVisibleSql(I.projectId, ctx.userId));
   }
   if (text) ticketConditions.push(ticketMatchSql(text));
   ticketConditions.push(...(await parsedConditions(ctx, workspaceId, parsed)));

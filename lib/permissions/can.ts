@@ -14,7 +14,7 @@ export type Ctx = {
   /**
    * Per-project memberships loaded with the context (roadmap Phase 11):
    * the caller's own rows by project id, plus the set of restricted projects
-   * (projects with at least one row) in the caller's workspaces. Required:
+   * (`projects.restricted`) in the caller's workspaces. Required:
    * absence used to mean "unrestricted", which let hand-built contexts
    * silently bypass restricted projects. Test shims pass empty collections
    * for the legacy unrestricted semantics.
@@ -205,10 +205,9 @@ const PROJECT_VIEW_ACTIONS: ReadonlySet<Action> = new Set<Action>(["project:view
 
 /**
  * Effective per-project role (roadmap Phase 11), or null when the caller has
- * no access to the project: workspace owners are implicit leads; on a
- * restricted project (any `project_members` rows) only listed users keep
- * access; unrestricted projects treat every workspace member as a project
- * member (legacy behaviour). Hand-built contexts without the loaded caches
+ * no access to the project: workspace owners are implicit leads; listed users
+ * get their listed role; on a restricted project (`projects.restricted`)
+ * unlisted users have no access, otherwise they are project members. Hand-built contexts without the loaded caches
  * fall back to unrestricted semantics.
  */
 export function effectiveProjectRole(ctx: Ctx, resource: Resource): ProjectRole | null {

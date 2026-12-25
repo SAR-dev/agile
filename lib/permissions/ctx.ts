@@ -76,13 +76,10 @@ const loadCtxForUserUncached = async (userId: string, workspaceId?: string): Pro
         .from(projectMembers)
         .innerJoin(projects, eq(projects.id, projectMembers.projectId))
         .where(and(eq(projectMembers.userId, userId), inArray(projects.workspaceId, workspaceIds))),
-      // One row per restricted project (not per member row).
       db
-        .select({ projectId: projectMembers.projectId })
-        .from(projectMembers)
-        .innerJoin(projects, eq(projects.id, projectMembers.projectId))
-        .where(inArray(projects.workspaceId, workspaceIds))
-        .groupBy(projectMembers.projectId),
+        .select({ projectId: projects.id })
+        .from(projects)
+        .where(and(inArray(projects.workspaceId, workspaceIds), eq(projects.restricted, true))),
     ]);
     for (const row of ownRows) projectRoles.set(row.projectId, row.role);
     for (const row of restrictedRows) restrictedProjects.add(row.projectId);

@@ -15,7 +15,7 @@ import { ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { create } from "@/lib/tickets/create";
 import { resetTestDb } from "../factories/test-db";
-import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
@@ -143,6 +143,7 @@ describe("scheduled rules on existing tickets", () => {
     const member = await createUser();
     await createMembership({ workspaceId: s.workspace.id, userId: member.id, role: "member" });
     await db.insert(projectMembers).values({ projectId: s.eng.id, userId: s.owner.id, role: "lead" });
+    await restrictProject(s.eng.id);
     await s.ticket("ENG");
     const open = await s.ticket("OPS");
     await schedule(s, { actorId: member.id });

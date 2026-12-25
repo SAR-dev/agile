@@ -63,6 +63,8 @@ describe("tickets assigned to a removed member stay editable", () => {
   async function removed() {
     const s = await setup();
     const ticket = await s.make("Assigned", { assigneeId: s.member.id });
+    // Open tickets are unassigned on removal; done ones keep their assignee.
+    await update(s.ctx, s.workspace.id, ticket.key, { status: "done" });
     await db.delete(memberships).where(and(eq(memberships.workspaceId, s.workspace.id), eq(memberships.userId, s.member.id)));
     return { ...s, ticket };
   }

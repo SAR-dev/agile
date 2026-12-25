@@ -1,7 +1,9 @@
+import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { archiveProjectAction, updateProjectSettingsAction } from "@/app/actions/projects";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
+import { projects } from "@/db/schema/projects";
 import { downloadUrl } from "@/lib/attachments/download";
 import { listForTicket as listTicketAttachments } from "@/lib/attachments/list";
 import { create as createComment } from "@/lib/comments/mutations";
@@ -97,6 +99,13 @@ describe("can() per-project roles (pure)", () => {
   });
 });
 
+async function restrict(workspaceId: string, key: string) {
+  await db
+    .update(projects)
+    .set({ restricted: true })
+    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.key, key)));
+}
+
 describe("project membership restriction (integration)", () => {
   async function setup() {
     const owner = await createUser();
@@ -113,7 +122,7 @@ describe("project membership restriction (integration)", () => {
     await resetTestDb();
   });
 
-  it("restricts access to listed users once rows exist; owners keep lead", async () => {
+  it("restricts access to listed users once the project is restricted; owners keep lead", async () => {
     const s = await setup();
     const ownerCtx = await loadCtxForUser(s.owner.id);
     const ctxB = await loadCtxForUser(s.memberB.id);
@@ -122,6 +131,7 @@ describe("project membership restriction (integration)", () => {
     expect((await projectService.listForWorkspace(ctxB, s.workspace.id)).map((p) => p.key)).toContain("ENG");
 
     await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberA.id, role: "viewer" });
+    await restrict(s.workspace.id, "ENG");
 
     const ctxB2 = await loadCtxForUser(s.memberB.id);
     const ctxA2 = await loadCtxForUser(s.memberA.id);
@@ -156,6 +166,7 @@ describe("project membership restriction (integration)", () => {
     const s = await setup();
     const ownerCtx = await loadCtxForUser(s.owner.id);
     await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberA.id, role: "lead" });
+    await restrict(s.workspace.id, "ENG");
     await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberB.id, role: "member" });
     const target = { workspaceId: s.workspace.id, key: "ENG" };
 
@@ -169,10 +180,11 @@ describe("project membership restriction (integration)", () => {
     expect(archived.ok && archived.data.archivedAt).toBeTruthy();
   });
 
-  it("unlisting everyone reopens the project; non-leads cannot manage members", async () => {
+  it("unlisting everyone leaves the project restricted; non-leads cannot manage members", async () => {
     const s = await setup();
     const ownerCtx = await loadCtxForUser(s.owner.id);
     await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberA.id, role: "member" });
+    await restrict(s.workspace.id, "ENG");
 
     const ctxA = await loadCtxForUser(s.memberA.id);
     await expect(setProjectMember(ctxA, s.workspace.id, "ENG", { userId: s.memberB.id, role: "member" })).rejects.toBeInstanceOf(
@@ -181,7 +193,7 @@ describe("project membership restriction (integration)", () => {
 
     await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberA.id, role: null });
     const ctxB = await loadCtxForUser(s.memberB.id);
-    await expect(projectService.getScoped(ctxB, s.workspace.id, "ENG")).resolves.toMatchObject({ key: "ENG" });
+    await expect(projectService.getScoped(ctxB, s.workspace.id, "ENG")).rejects.toBeInstanceOf(NotFoundError);
     expect(await listProjectMembers(ownerCtx, s.workspace.id, "ENG")).toEqual([]);
   });
 
@@ -194,6 +206,7 @@ describe("project membership restriction (integration)", () => {
 
     // Restrict OPS to memberA only; ENG stays unrestricted until the comment check below.
     await setProjectMember(ownerCtx, s.workspace.id, "OPS", { userId: s.memberA.id, role: "member" });
+    await restrict(s.workspace.id, "OPS");
     await linkTicket(ownerCtx, s.workspace.id, "ENG-1", "OPS-1", "relates to");
 
     const ctxB = await loadCtxForUser(s.memberB.id);
@@ -232,6 +245,7 @@ describe("project membership restriction (integration)", () => {
 
     // Comments: restrict ENG to memberA (viewer) — B gets not-found everywhere.
     await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberA.id, role: "viewer" });
+    await restrict(s.workspace.id, "ENG");
     const ctxB2 = await loadCtxForUser(s.memberB.id);
     const ctxA2 = await loadCtxForUser(s.memberA.id);
     await expect(createComment(ctxB2, s.workspace.id, "ENG-1", { body: "peek" })).rejects.toBeInstanceOf(NotFoundError);

@@ -107,7 +107,7 @@ For implementation details, see the code in `lib/auth/*` and the `auth-and-sessi
 | Scope | How access works |
 | --- | --- |
 | Workspace | `owner` / `member` membership |
-| Project | Open to workspace members unless restricted; restricted projects use `lead` / `member` / `viewer` |
+| Project | Open to workspace members unless the `restricted` switch is on; listed users have a `lead` / `member` / `viewer` role |
 | Wiki space | `none` / `view` / `edit` / `admin` (with space defaults + explicit grants) |
 | System admin | Installation-wide admin only (`/admin`); admins hold no workspace membership |
 | Attachments | Access is checked against the parent object before upload/download |

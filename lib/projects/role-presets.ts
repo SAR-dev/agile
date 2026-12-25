@@ -2,11 +2,11 @@ import type { ProjectRole } from "@/lib/permissions/can";
 
 /**
  * One-click project role presets (E4), client-safe pure definitions:
- * - `open`: no listed rows — every workspace member can access (legacy).
+ * - `open`: unrestricted — every workspace member can access.
  * - `core-team`: restricted to listed leads only (plus implicit owners).
- * - `stakeholders`: leads plus every other non-owner member as viewer.
- * The current preset of a project is derived from its rows (see below);
- * anything else reads as `custom`.
+ * - `stakeholders`: restricted; leads plus every other non-owner member as viewer.
+ * The current preset of a project is derived from its switch and rows (see
+ * below); anything else reads as `custom`.
  */
 export const ROLE_PRESETS = ["open", "core-team", "stakeholders"] as const;
 export type RolePreset = (typeof ROLE_PRESETS)[number];
@@ -45,9 +45,15 @@ export function desiredRowsForPreset(
   return desired;
 }
 
-/** Labels a project's current rows as a preset name, or `custom` when they match none. */
-export function deriveRolePreset(rows: readonly PresetRow[], people: readonly PresetPerson[], primaryLeadId: string | null): DerivedPreset {
-  if (rows.length === 0) return "open";
+/** Labels a project's current switch and rows as a preset name, or `custom` when they match none. */
+export function deriveRolePreset(
+  restricted: boolean,
+  rows: readonly PresetRow[],
+  people: readonly PresetPerson[],
+  primaryLeadId: string | null,
+): DerivedPreset {
+  // Listed leads change nothing for others on an open project.
+  if (!restricted) return rows.every((row) => row.role === "lead") ? "open" : "custom";
   const presets: RolePreset[] = ["core-team", "stakeholders"];
   for (const preset of presets) {
     const desired = desiredRowsForPreset(

@@ -7,6 +7,7 @@ import { fireTicketLinked } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, roleIn } from "@/lib/permissions/can";
+import { projectVisibleSql } from "@/lib/permissions/project-sql";
 import { formatTicketKey } from "@/lib/utils";
 import { splitKey, ticketByKey } from "./lookup";
 import { getByKey, writeEvent } from "./read-model";
@@ -197,9 +198,7 @@ export async function searchTickets(ctx: Ctx, workspaceId: string, query: string
       and(
         eq(P.workspaceId, workspaceId),
         isNull(I.deletedAt),
-        roleIn(ctx, workspaceId) !== "owner"
-          ? sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`
-          : undefined,
+        roleIn(ctx, workspaceId) !== "owner" ? projectVisibleSql(I.projectId, ctx.userId) : undefined,
         term ? or(ilike(I.title, `%${term}%`), ilike(sql`${P.key} || '-' || ${I.number}::text`, `%${term}%`)) : undefined,
       ),
     )

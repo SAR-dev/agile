@@ -46,6 +46,8 @@ export const projects = pgTable(
     triageRotationIndex: integer("triage_rotation_index").notNull().default(0),
     /** Emoji reactions offered on this project's ticket comments, in picker order (system-admin configured, 1–12). */
     reactionEmojis: jsonb("reaction_emojis").$type<string[]>().notNull().default(sql`'["👍","🎉","❤️","👀","🚀"]'::jsonb`),
+    /** Explicit access switch: when on, only listed `project_members` (plus workspace owners) keep access. */
+    restricted: boolean("restricted").notNull().default(false),
     nextTicketNumber: integer("next_ticket_number").notNull().default(1),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -289,9 +291,9 @@ export const projectAccessRequests = pgTable(
 );
 
 /**
- * Opt-in per-project membership (roadmap Phase 11): a project with NO rows is
- * open to every workspace member (legacy behaviour); once any row exists the
- * project is restricted and only listed users (plus workspace owners) keep access.
+ * Per-project roles (roadmap Phase 11). Rows assign a role; they do not by
+ * themselves restrict anything. `projects.restricted` decides whether unlisted
+ * members keep access.
  */
 export const projectMembers = pgTable(
   "project_members",

@@ -9,7 +9,7 @@ import type { Ctx } from "@/lib/permissions/can";
 import { listMemberChanges, listProjectMembers, setProjectMember } from "@/lib/projects/members";
 import { create, updateSettings } from "@/lib/projects/service";
 import { resetTestDb } from "../factories/test-db";
-import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
@@ -44,23 +44,25 @@ beforeEach(async () => {
 });
 
 describe("primary lead invariant (E1)", () => {
-  it("creating a project with a lead keeps it open (a member row would restrict it)", async () => {
+  it("creating a project with a lead grants the role and keeps the project open", async () => {
     const s = await setup();
     const project = await create(s.ownerCtx, s.workspace.id, { key: "ENG", name: "Engine", leadId: s.member.id });
     expect(project.leadId).toBe(s.member.id);
-    expect(await listProjectMembers(s.ownerCtx, s.workspace.id, "ENG")).toEqual([]);
+    expect(project.restricted).toBe(false);
+    const members = await listProjectMembers(s.ownerCtx, s.workspace.id, "ENG");
+    expect(members).toEqual([expect.objectContaining({ userId: s.member.id, role: "lead" })]);
   });
 
   it("setting the lead on an open project does not restrict it", async () => {
     const s = await setup();
     await createProject({ workspaceId: s.workspace.id, key: "ENG" });
-    await updateSettings(s.ownerCtx, s.workspace.id, "ENG", { leadId: s.member.id });
-    expect(await listProjectMembers(s.ownerCtx, s.workspace.id, "ENG")).toEqual([]);
+    const updated = await updateSettings(s.ownerCtx, s.workspace.id, "ENG", { leadId: s.member.id });
+    expect(updated.restricted).toBe(false);
   });
 
   it("setting the lead on a restricted project grants the lead role", async () => {
     const s = await setup();
-    await createProject({ workspaceId: s.workspace.id, key: "ENG" });
+    await restrictProject((await createProject({ workspaceId: s.workspace.id, key: "ENG" })).id);
     await setProjectMember(s.ownerCtx, s.workspace.id, "ENG", { userId: s.owner.id, role: "lead" });
     await updateSettings(s.ownerCtx, s.workspace.id, "ENG", { leadId: s.member.id });
     const members = await listProjectMembers(s.ownerCtx, s.workspace.id, "ENG");
@@ -89,9 +91,10 @@ describe("primary lead invariant (E1)", () => {
 });
 
 describe("last-lead protection (E2)", () => {
-  it("blocks demoting or removing the final listed lead while other rows remain", async () => {
+  it("blocks demoting or removing the final listed lead on a restricted project", async () => {
     const s = await setup();
-    await createProject({ workspaceId: s.workspace.id, key: "ENG" });
+    const project = await createProject({ workspaceId: s.workspace.id, key: "ENG" });
+    await restrictProject(project.id);
     await setProjectMember(s.ownerCtx, s.workspace.id, "ENG", { userId: s.owner.id, role: "lead" });
     await setProjectMember(s.ownerCtx, s.workspace.id, "ENG", { userId: s.member.id, role: "member" });
 
@@ -109,7 +112,7 @@ describe("last-lead protection (E2)", () => {
     });
   });
 
-  it("allows removing the only row (project becomes unrestricted again)", async () => {
+  it("allows removing the only lead of an open project", async () => {
     const s = await setup();
     await createProject({ workspaceId: s.workspace.id, key: "ENG" });
     await setProjectMember(s.ownerCtx, s.workspace.id, "ENG", { userId: s.member.id, role: "lead" });

@@ -5,6 +5,7 @@ import { ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import type { ProjectRole } from "@/lib/permissions/can";
 import type { Tx } from "@/lib/tickets/types";
+import { lockProjectMembers } from "./lock";
 import { desiredRowsForPreset, type RolePreset } from "./role-presets";
 
 /**
@@ -21,6 +22,7 @@ export async function applyPresetRows(
   preset: RolePreset,
   actorId: string,
 ): Promise<{ changed: { userId: string; fromRole: ProjectRole | null; toRole: ProjectRole | null }[] }> {
+  await lockProjectMembers(tx, project.id);
   const people = await tx
     .select({ id: memberships.userId, role: memberships.role })
     .from(memberships)
@@ -30,11 +32,14 @@ export async function applyPresetRows(
     .from(projectMembers)
     .where(eq(projectMembers.projectId, project.id));
   const desired = desiredRowsForPreset(preset, currentRows, people, project.leadId, actorId);
-  // Restricted presets need a listed lead. Zero rows means "open", so an owner
-  // applying core-team to a lead-less project must not silently open it up.
+  // Restricted presets need a listed lead.
   if (preset !== "open" && ![...desired.values()].includes("lead")) {
     throw new ValidationError({ key: "presetNeedsLead" }, { preset: "last_lead" });
   }
+  await tx
+    .update(projects)
+    .set({ restricted: preset !== "open" })
+    .where(eq(projects.id, project.id));
   const currentById = new Map(currentRows.map((row) => [row.userId, row.role]));
   const changed: { userId: string; fromRole: ProjectRole | null; toRole: ProjectRole | null }[] = [];
 

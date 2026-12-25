@@ -11,7 +11,7 @@ import { starredProjectIds } from "@/lib/projects/service";
 import { getSprintScoped, listActiveForWorkspace, listForProject } from "@/lib/sprints/queries";
 import { resetTestDb } from "../factories/test-db";
 import { createTicket } from "../factories/tickets";
-import { createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
 
@@ -188,8 +188,9 @@ describe("restricted projects: sprint reads", () => {
     const { owner, workspace, project } = await setup();
     const member = await createUser({ name: "Moe Member" });
     await db.insert(memberships).values({ workspaceId: workspace.id, userId: member.id, role: "member" });
-    // Restrict the project to the owner: any project_members row restricts.
+    // Restrict the project to the owner.
     await db.insert(projectMembers).values({ projectId: project.id, userId: owner.id, role: "lead" });
+    await restrictProject(project.id);
     const [sprint] = await db.insert(sprints).values({ projectId: project.id, name: "Hidden Sprint", state: "active" }).returning();
     if (!sprint) throw new Error("missing sprint");
 

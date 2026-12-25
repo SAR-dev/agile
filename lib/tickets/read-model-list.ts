@@ -6,6 +6,7 @@ import { tickets as I, ticketFieldValues as IFV, ticketLabels as IL, ticketWatch
 import { statuses as ST } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, roleIn } from "@/lib/permissions/can";
+import { projectVisibleSql } from "@/lib/permissions/project-sql";
 import { parsedConditions } from "@/lib/search/conditions";
 import { now } from "@/lib/time";
 import { statusesByKey } from "@/lib/workspaces/statuses";
@@ -42,9 +43,7 @@ async function listConditions(
   if (project) conditions.push(eq(I.projectId, project.id));
   // Workspace-wide lists must not leak restricted projects (Phase 11) to unlisted members.
   if (!project && roleIn(ctx, workspaceId) !== "owner") {
-    conditions.push(
-      sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`,
-    );
+    conditions.push(projectVisibleSql(I.projectId, ctx.userId));
   }
   if (filters.status) {
     const byKey = await statusesByKey(workspaceId);

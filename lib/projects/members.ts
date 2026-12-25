@@ -5,6 +5,8 @@ import { projectMemberChanges, projectMembers, projects } from "@/db/schema/proj
 import { memberships } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, type ProjectRole } from "@/lib/permissions/can";
+import { now } from "@/lib/time";
+import { lockProjectMembers } from "./lock";
 import * as projectService from "./service";
 
 export type ProjectMemberView = { userId: string; name: string; email: string; role: ProjectRole };
@@ -117,7 +119,7 @@ export type ProjectMemberChangeView = {
   createdAt: string;
 };
 
-/** Listed members of one project (empty = unrestricted legacy behaviour). */
+/** Listed members of one project, with their roles. */
 export async function listProjectMembers(ctx: Ctx, workspaceId: string, projectKey: string): Promise<ProjectMemberView[]> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
   const rows = await db
@@ -131,13 +133,14 @@ export async function listProjectMembers(ctx: Ctx, workspaceId: string, projectK
 
 /**
  * Sets (or with `role: null`, clears) one user's project role. Only project
- * leads (or workspace owners, who are implicit leads) may do this. Adding
- * the first row restricts the project to listed users (Phase 11 semantics).
+ * leads (or workspace owners, who are implicit leads) may do this. Adding or
+ * removing rows never changes who else can open the project; only
+ * `setProjectRestricted` and the role presets do that.
  *
  * E1/E2 invariants, enforced in the same transaction as the role change:
  * demoting or removing the primary lead (`projects.lead_id`) clears the
- * primary-lead pointer, and a restricted project (rows remain afterwards)
- * can never be left without a listed lead.
+ * primary-lead pointer, and a restricted project can never be left without a
+ * listed lead.
  */
 export async function setProjectMember(
   ctx: Ctx,
@@ -158,7 +161,8 @@ export async function setProjectMember(
     // Serialize role changes per project: the last-lead check below reads
     // then writes, and without the lock two concurrent demotions of the
     // last two leads could both pass and leave zero leads.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`project-members:${project.id}`}))`);
+    await lockProjectMembers(tx, project.id);
+    const [fresh] = await tx.select({ restricted: projects.restricted }).from(projects).where(eq(projects.id, project.id)).limit(1);
     const rows = await tx
       .select({ userId: projectMembers.userId, role: projectMembers.role })
       .from(projectMembers)
@@ -166,9 +170,8 @@ export async function setProjectMember(
     const current = rows.find((row) => row.userId === input.userId);
     const fromRole = current?.role ?? null;
     if (current?.role === "lead" && input.role !== "lead") {
-      const remainingRows = rows.length - (input.role === null ? 1 : 0);
       const remainingLeads = rows.filter((row) => row.role === "lead").length - 1;
-      if (remainingRows > 0 && remainingLeads === 0) {
+      if (fresh?.restricted && remainingLeads === 0) {
         throw new ValidationError("A restricted project needs at least one lead", { role: "last_lead" });
       }
     }
@@ -211,6 +214,34 @@ export async function setProjectMember(
     });
   }
   return { userId: input.userId, role: input.role };
+}
+
+/**
+ * The explicit access switch. Turning it on limits the project to listed users
+ * (plus workspace owners) and needs a listed lead; turning it off opens it to
+ * every workspace member and keeps the listed roles.
+ */
+export async function setProjectRestricted(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey: string,
+  restricted: boolean,
+): Promise<{ restricted: boolean }> {
+  const project = await projectService.getScoped(ctx, workspaceId, projectKey);
+  assertCan(ctx, "project:members", { workspaceId, projectId: project.id });
+  await db.transaction(async (tx) => {
+    await lockProjectMembers(tx, project.id);
+    if (restricted) {
+      const [lead] = await tx
+        .select({ userId: projectMembers.userId })
+        .from(projectMembers)
+        .where(and(eq(projectMembers.projectId, project.id), eq(projectMembers.role, "lead")))
+        .limit(1);
+      if (!lead) throw new ValidationError({ key: "presetNeedsLead" }, { restricted: "last_lead" });
+    }
+    await tx.update(projects).set({ restricted, updatedAt: now() }).where(eq(projects.id, project.id));
+  });
+  return { restricted };
 }
 
 /** Recent role changes for the project-settings audit surface (leads/owners only). */

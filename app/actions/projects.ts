@@ -6,7 +6,13 @@ import { type AccessRequestView, decideAccessRequest, requestProjectAccess } fro
 import { type ComponentView, createComponent, deleteComponent, updateComponent } from "@/lib/projects/components";
 import { archiveField, createField, type ProjectFieldView, reorderFields, restoreField, updateField } from "@/lib/projects/fields";
 import { confirmIconUpload, requestIconUpload, setProjectIcon } from "@/lib/projects/icon-service";
-import { type BulkMemberResult, bulkSetProjectMembers, copyProjectTeam, setProjectMember } from "@/lib/projects/members";
+import {
+  type BulkMemberResult,
+  bulkSetProjectMembers,
+  copyProjectTeam,
+  setProjectMember,
+  setProjectRestricted,
+} from "@/lib/projects/members";
 import { createRelease, type ReleaseView, updateRelease } from "@/lib/projects/releases";
 import {
   applyRolePresetSchema,
@@ -31,6 +37,7 @@ import {
   requestProjectAccessSchema,
   setProjectIconSchema,
   setProjectMemberSchema,
+  setProjectRestrictedSchema,
   toggleStarSchema,
   updateComponentSchema,
   updateFieldSchema,
@@ -79,6 +86,17 @@ export async function confirmIconUploadAction(input: unknown): Promise<ActionRes
     const data = confirmIconUploadSchema.parse(input);
     const ctx = await requireCtx();
     const result = await confirmIconUpload(ctx, data.workspaceId, data.key, data.storageKey);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+/** Turn the project's restricted-access switch on or off. */
+export async function setProjectRestrictedAction(input: unknown): Promise<ActionResult<{ restricted: boolean }>> {
+  return runAction(async () => {
+    const data = setProjectRestrictedSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await setProjectRestricted(ctx, data.workspaceId, data.key, data.restricted);
     refreshWorkspacePages();
     return result;
   });

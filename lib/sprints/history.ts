@@ -18,6 +18,7 @@ export async function recordSprintJoin(tx: Tx, sprintId: string, ticketId: strin
 }
 
 export async function recordSprintLeave(tx: Tx, ticketId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`sprint-history:${ticketId}`}))`);
   await tx
     .update(H)
     .set({ removedAt: now() })

@@ -9,7 +9,7 @@ import { decideAccessRequest, listAccessRequests, requestProjectAccess } from "@
 import { setProjectMember } from "@/lib/projects/members";
 import { applyRolePreset } from "@/lib/projects/service";
 import { resetTestDb } from "../factories/test-db";
-import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
@@ -41,6 +41,7 @@ async function setup(restricted = true) {
   if (restricted) {
     await setProjectMember(ownerCtx, workspace.id, "ENG", { userId: lead.id, role: "lead" });
     await setProjectMember(ownerCtx, workspace.id, "ENG", { userId: plain.id, role: "member" });
+    await restrictProject(project.id);
   }
   const leadCtx = ctxFor(lead.id, "member", {
     projectRoles: new Map([[project.id, "lead"]]),

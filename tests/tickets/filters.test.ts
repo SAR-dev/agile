@@ -12,7 +12,7 @@ import { deleteSavedFilter, listSavedFilters, saveSavedFilter, setSavedFilterSha
 import { toggleWatcher } from "@/lib/tickets/update";
 import { resetTestDb } from "../factories/test-db";
 import { attachLabel, createLabel, createSprint, createTicket, createTicketLink } from "../factories/tickets";
-import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
@@ -191,6 +191,7 @@ describe("countTickets honest totals (A2a)", () => {
     const s = await setup();
     const secret = await createProject({ workspaceId: s.workspace.id, key: "SEC" });
     await setProjectMember(s.ownerCtx, s.workspace.id, "SEC", { userId: s.owner.id, role: "lead" });
+    await restrictProject(secret.id);
     await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "Open ticket" });
     await createTicket({ projectId: secret.id, reporterId: s.owner.id, title: "Secret ticket" });
 

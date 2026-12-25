@@ -19,7 +19,7 @@ import { TODO_PAGE_SIZE } from "@/lib/todos/service";
 import { createComment } from "../factories/comments";
 import { resetTestDb } from "../factories/test-db";
 import { createTicket } from "../factories/tickets";
-import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
 
@@ -259,6 +259,7 @@ describe("to-dos with a source", () => {
     expect((await list(workspace.id)).items).toHaveLength(2);
 
     await db.insert(projectMembers).values({ projectId: project.id, userId: owner.id, role: "lead" });
+    await restrictProject(project.id);
     expect((await list(workspace.id)).items).toEqual([]);
   });
 

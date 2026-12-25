@@ -6,7 +6,7 @@
 **Repository:** SAR-dev/agile, branch `develop` (HEAD `f79123ae`)
 **Date:** 24 December 2026
 
-**Status:** findings 1, 2 and 3 are fixed in code (3 by migration `0039_raise_attachment_size_cap`). What deleting a parent should do with its children, and unassigning on member removal, are still undecided.
+**Status:** findings 1, 2 and 3 are fixed in code (3 by migration `0039_raise_attachment_size_cap`). What deleting a parent should do with its children, is still undecided. New findings N1 and N2 are also fixed (migrations `0040` and `0041`); removal unassigns open tickets and keeps the assignee on done ones.
 
 ## Summary
 

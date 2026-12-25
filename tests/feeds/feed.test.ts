@@ -13,7 +13,7 @@ import type { Ctx } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { resetTestDb } from "../factories/test-db";
 import { createTicket } from "../factories/tickets";
-import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
@@ -127,6 +127,7 @@ describe("feed events", () => {
     const s = await setup();
     const restricted = await createProject({ workspaceId: s.workspace.id, key: "SEC" });
     await db.insert(projectMembers).values({ projectId: restricted.id, userId: s.owner.id, role: "lead" });
+    await restrictProject(restricted.id);
     await createTicket({
       projectId: restricted.id,
       reporterId: s.member.id,

@@ -8,6 +8,7 @@ import { sprints as SP } from "@/db/schema/sprints";
 import { ticketChecklistItems as CI, tickets as I, ticketEvents as IE, ticketLinks as IK, ticketWatchers as IW } from "@/db/schema/tickets";
 import { NotFoundError } from "@/lib/errors";
 import { type Ctx, roleIn } from "@/lib/permissions/can";
+import { projectVisibleSql } from "@/lib/permissions/project-sql";
 import { avatarUrlFor } from "@/lib/profile/avatar";
 import { readCustomValues } from "@/lib/projects/fields";
 import { formatTicketKey } from "@/lib/utils";
@@ -148,9 +149,7 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, ticket: DetailR
             eq(P.workspaceId, workspaceId),
             isNull(I.deletedAt),
             // Linked tickets in restricted projects stay hidden from unlisted members.
-            roleIn(ctx, workspaceId) !== "owner"
-              ? sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`
-              : undefined,
+            roleIn(ctx, workspaceId) !== "owner" ? projectVisibleSql(I.projectId, ctx.userId) : undefined,
           ),
         )
     : [];

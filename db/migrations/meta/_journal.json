@@ -281,6 +281,20 @@
       "when": 1798156807147,
       "tag": "0039_raise_attachment_size_cap",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798159560501,
+      "tag": "0040_overrated_crusher_hogan",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798159561705,
+      "tag": "0041_access_and_history_guards",
+      "breakpoints": true
     }
   ]
 }
