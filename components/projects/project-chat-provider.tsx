@@ -55,16 +55,44 @@ export function ProjectChatProvider({ workspaceId, projectKey, projectId, locale
   );
 
   const onFinishRef = React.useRef<((event: { message: UIMessage; finishReason?: string }) => void) | null>(null);
+  const storageKey = `project-chat:${projectId}`;
+  const initialMessages = React.useMemo<UIMessage[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as UIMessage[];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }, [storageKey]);
+
   const chat = React.useMemo(
     () =>
       new Chat<UIMessage>({
+        messages: initialMessages,
         transport,
         onFinish: (event) => {
           onFinishRef.current?.(event as { message: UIMessage; finishReason?: string });
         },
       }),
-    [transport],
+    [transport, initialMessages],
   );
+
+  // Persist messages to localStorage whenever they change.
+  React.useEffect(() => {
+    const unsubscribe = chat["~registerMessagesCallback"]?.(() => {
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(chat.messages));
+      } catch {
+        // ignore storage errors
+      }
+    });
+    return () => {
+      if (typeof unsubscribe === "function") unsubscribe();
+    };
+  }, [chat, storageKey]);
 
   React.useEffect(() => {
     return () => {

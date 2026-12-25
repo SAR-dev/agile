@@ -4,6 +4,8 @@ import { getScoped } from "@/lib/projects/service";
 import { getActiveSprint } from "@/lib/sprints/queries";
 import { getByKey } from "@/lib/tickets/read-model-detail";
 import { countTickets, listTickets } from "@/lib/tickets/read-model-list";
+import { recentPages } from "@/lib/wiki/read-model";
+import { listForTicket } from "@/lib/comments/read-model";
 
 export type ProjectChatContext = {
   context: string;
@@ -107,6 +109,38 @@ export async function buildProjectContext(input: {
   if (doneSprintTickets.length > 0) {
     lines.push("Done in active sprint:");
     for (const ticket of doneSprintTickets) lines.push(`- ${ticket.key}: ${ticket.title}`);
+  }
+
+  // Recent wiki pages (title + excerpt) for extra context.
+  try {
+    const wikiPages = await recentPages(input.ctx, input.workspaceId, 5);
+    if (wikiPages.length > 0) {
+      lines.push("Recent wiki pages (title — excerpt):");
+      for (const page of wikiPages) {
+        lines.push(`- ${page.title}${page.excerpt ? ` — ${page.excerpt}` : ""}`);
+      }
+    }
+  } catch {
+    // Wiki may be unavailable; skip silently.
+  }
+
+  // Comments on mentioned tickets.
+  if (mentioned.length > 0) {
+    lines.push("Comments on mentioned tickets:");
+    for (const ticket of mentioned) {
+      try {
+        const comments = await listForTicket(input.ctx, input.workspaceId, ticket.key);
+        if (comments.length > 0) {
+          lines.push(`- ${ticket.key}:`);
+          for (const comment of comments.slice(0, 5)) {
+            const body = (comment.body ?? "").slice(0, 300);
+            if (body) lines.push(`  • ${body}`);
+          }
+        }
+      } catch {
+        // Skip.
+      }
+    }
   }
 
   let context = lines.join("\n");
