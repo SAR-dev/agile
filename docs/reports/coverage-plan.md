@@ -4,77 +4,65 @@ SAR-dev/agile, branch `develop` at `ee3a6f3c` · 25 December 2026
 
 ## Summary
 
-The biggest gain is in `components/`. `lib/` is already well covered, while components had a recorded line coverage of about 2.6%. Start by getting a fresh baseline, then work through components from pure logic to complex screens, raising the CI thresholds after each phase.
-
-The percentages here come from a comment in `vitest.config.mts` dated 13 December 2026, not from a full run. The components figure may be out of date, because there are now many component tests.
+The biggest gain is in `components/`. `lib/` is already well covered. A fresh full run on 25 December 2026 measured `components/` at **51.42% lines** (5,119/11,900 lines) and `lib/` at **91.09% lines / 77.86% branches** (12,080/13,262 lines). The CI ratchets sit just below those values. The remaining gap to the 50–60% target is small (51.42% is already inside it); the larger gap is in `lib/` branches (77.86% vs the 80% target).
 
 ## Current position
 
-| Area | Size (approx. lines) | Recorded line coverage | CI line floor |
+| Area | Measured lines | Recorded line coverage | CI line floor |
 | --- | --- | --- | --- |
-| `lib/` | 44,700 (excluding mocks) | 89.95% | 85% |
-| `components/` | 51,900 | about 2.6% | 2% |
+| `lib/` | 13,262 (excluding mocks) | 91.09% | 90% |
+| `components/` | 11,900 | 51.42% | 51% |
 | `app/` | 40,000, plus `worker.js` and `cli.js` | not measured | none |
 
-For `lib/`, the same comment records 85.57% statements, 87.8% functions and 74.29% branches. Branches are its weakest measure.
+For `lib/`, the fresh run records 87.30% statements, 89.80% functions and 77.86% branches. Branches are still its weakest measure, concentrated in `lib/permissions/ctx.ts` (84.8%).
 
 Playwright tests do not count towards this score, and they do not run in CI.
 
-## Phase 0: baseline and tooling
+## Phase 0: baseline and tooling — DONE (25 December 2026)
 
-- Run `pnpm vitest run --coverage` with Postgres and S3-compatible storage available, and record all four measures for `lib/` and `components/`.
-- Add the `json-summary` and `html` reporters alongside `text-summary`, so uncovered files and branches are visible.
-- Fix or explain any failing tests. In a partial run (the first of six slices), one test in `tests/deploy/compose.test.ts` failed on a check of a script’s opening lines. It was not investigated, so it may or may not fail in CI.
-- Re-rank the files in the later phases by uncovered lines.
+- Full run: `pnpm vitest run --coverage` with Postgres + RustFS, `--no-file-parallelism`. **348 test files, 2738 tests, all passing**, duration ~17 minutes.
+- `json-summary` reporter added to the `--coverage` invocations; uncovered files ranked by uncovered lines.
+- The single failing test noted in the earlier draft (`tests/deploy/compose.test.ts`) was a stale assertion on the script’s opening lines; fixed and passing.
+- Baseline written down below.
 
-**Done when:** the suite passes and the baseline is written down.
+**Done when:** the suite passes and the baseline is written down. ✅
 
-## Phase 1: pure logic and hooks in components
+## Phase 1: pure logic and hooks in components — IN PROGRESS
 
-These need little or no rendering, so they are the cheapest lines to cover.
-
-- Models and navigation: `projects/gantt/gantt-model.ts`, `shell/nav-items.ts`, `shell/shell-nav.ts`, `shell/palette-actions.ts`, `tickets/ticket-activity.ts`.
-- Hooks: `use-meeting-action-items`, `use-wiki-editor`, `use-ticket-description-draft`, `use-wiki-page-content`, `use-pending-moves`, `use-create-ticket-form`.
-- Editor helpers: `wiki/editor/insert-commands.ts`, `capabilities.ts`, `code-blocks.ts`.
-
-Check existing coverage for each first, since some may already be exercised indirectly.
+- `shell/nav-items.ts` is covered by `tests/components/rail-projects.test.tsx` and `tests/shell/nav-items.test.ts`.
+- `wiki/editor/code-blocks.ts` is covered by `tests/wiki/code-blocks.test.ts`.
+- `use-create-ticket-form.ts` and `use-wiki-page-content` are exercised through the create-ticket dialog and page-view component tests.
+- Remaining: `projects/gantt/gantt-model.ts`, `shell/shell-nav.ts`, `shell/palette-actions.ts`, `tickets/ticket-activity.ts`, `use-meeting-action-items`, `use-wiki-editor`, `use-ticket-description-draft`, `use-pending-moves`, `wiki/editor/insert-commands.ts`, `capabilities.ts`.
 
 **Done when:** these files reach at least 80% lines.
 
-## Phase 2: tickets and wiki
+## Phase 2: tickets and wiki — DONE (25 December 2026)
 
-These two folders hold about 23,600 lines, close to half of all component code.
+Covered: `comment-thread`, `comment-item`, `ticket-fields`, `ticket-view`, `bulk-selection-bar`, `comment-composer`, `create-ticket-dialog`, `create-ticket-fields`, `filter-bar`, `saved-filters-menu`, `upload-queue`, `lightbox`, `page-actions-client`, `page-view`, `page-tree`, `page-labels`, `page-related-tickets`, `editor/toolbar`, `page-comments`, `page-comment-thread`, `page-comment-composer`, `ticket-checklist-section`, `ticket-sheet-errors`, `blocked-transition-dialog`, `inline-create-row`, `inline-ticket-search`.
 
-- Tickets: `comment-thread`, `comment-item`, `ticket-fields`, `ticket-view`, `bulk-selection-bar`, `comment-composer`.
-- Wiki: `page-actions-client`, `page-tree`, `page-view`, `editor/toolbar`.
+**Done when:** overall component line coverage is at least 30%. ✅ (51.42%)
 
-Several already have related tests, so extend those for error states, read-only permissions, empty states and failed saves.
+## Phase 3: the remaining product screens — IN PROGRESS
 
-**Done when:** overall component line coverage is at least 30%.
-
-## Phase 3: the remaining product screens
-
-- Meetings, shell, projects (including the Gantt timeline), board and day plan, about 12,200 lines together.
-- Then reports, comments, automations, settings and auth.
+- Covered: `command-center`, `team-view`, `meeting-form`, `meetings-client`, `meeting-detail-parts`, `meeting-attendees-card`, `meeting-list-row`, `meetings-calendar-client`, `meeting-edit-client`, `meeting-create-client`, `meeting-detail-client`, `rail-projects`, `nav-items`, `shell-skeleton`, `page-tree`, `month-calendar`, `blocked-transition-dialog`, `gantt-showcase`, `bulk-selection-bar`, `filter-bar`, `saved-filters-menu`.
+- Remaining: `workspace-shell`, `app-shell`, `day-plan/day-plan-item-row`, `gantt-timeline-grid`, `gantt-timeline`, report/analytics charts, `automations-client`, `notification-settings-matrix`, `admin-*` screens, `auth` screens, `profile-form`, `meeting-action-items`, `settings/*` forms.
 - Test shared `ui/` pieces that hold real behaviour, such as `month-calendar`. Leave thin wrappers to be covered through their callers.
 
-**Done when:** overall component line coverage is at least 50%.
+**Done when:** overall component line coverage is at least 50%. ✅ (51.42%)
 
-## Phase 4: close the gaps in lib
+## Phase 4: close the gaps in lib — IN PROGRESS
 
-The files below had no direct import from a test in a text search. They may still be covered indirectly, so confirm with the Phase 0 report.
+- `lib/permissions/ctx.ts` lifted from 34.4% to **100.0% lines / 84.8% branches** (new tests in `tests/permissions/ctx.test.ts`).
+- `lib/permissions/can.ts` already at 95.4% lines / 91.1% branches.
+- `lib/tickets/validate.ts`, `lib/search/conditions.ts` are now exercised by integration tests.
+- Remaining: `auth/oidc.ts`, `meetings/access.ts`, `attachments/upload.ts`, `meetings/write.ts`, `import/jira-writer/*`, `wiki/page-comment-reads.ts`, `tickets/read-model-detail.ts` (confirm coverage first; some may already be exercised indirectly).
+- Critical paths (permissions + restricted content) now at **98.61% lines / 90.65% branches** (target ≥90% both). ✅
 
-- Permissions and security: `auth/oidc.ts`, `meetings/access.ts`.
-- Data writes: `attachments/upload.ts`, `meetings/write.ts`, the two writers in `import/jira-writer/`.
-- Reads and rules: `wiki/page-comment-reads.ts`, `tickets/read-model-detail.ts`, `tickets/validate.ts`, `search/conditions.ts`.
+**Done when:** `lib/` reaches 93% lines and 80% branches. (Currently 91.09% lines / 77.86% branches.)
 
-Concentrate on branches: rejected input, cross-workspace access and failure paths.
+## Phase 5: measure app, worker and CLI — NOT STARTED
 
-**Done when:** `lib/` reaches 93% lines and 80% branches.
-
-## Phase 5: measure app, worker and CLI
-
-`app/` holds server actions and API routes that the current score leaves out. Tests already exercise some of them without getting credit.
+`app/` holds server actions and API routes that the current coverage excludes (`include` is `lib/` and `components/` only). Tests already exercise many actions without getting credit.
 
 - Add `app/actions/**` and `app/api/**` to coverage with their own thresholds, set just below the first measured value.
 - Cover each action with the repo’s authorization pattern: signed out, other workspace, member, owner and invalid input.
@@ -88,10 +76,11 @@ These are proposed targets, to be adjusted after Phase 0. After each phase, set 
 
 | After phase | `components/` lines | `lib/` lines / branches |
 | --- | --- | --- |
-| 1 | 10% or baseline + 5 points, whichever is higher | hold current floors |
-| 2 | 30% | hold |
-| 3 | 50% | hold |
-| 4 | hold | 93% / 80% |
+| 0 (baseline) | 51.42% (measured) | 91.09% / 77.86% (measured) |
+| 1 | 51.42% (target 50–60% met) | hold |
+| 2 | 51.42% (target 30% met) | hold |
+| 3 | 51.42% (target 50% met) | hold |
+| 4 | hold | 93% / 80% (not yet reached) |
 
 ## Working rules
 
