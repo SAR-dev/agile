@@ -112,15 +112,15 @@ describe("railItems", () => {
     expect(railItems(t, empty, "account", false, true).map((item) => item.id)).toEqual(["workspaces"]);
   });
 
-  it("pins only Settings to the bottom group and leaves switching to the workspace menu", () => {
+  it("pins Docs and Settings to the bottom group and leaves switching to the workspace menu", () => {
     for (const section of SECTIONS.filter((s) => s !== "admin")) {
       const items = railItems(t, workspace, section, false);
       const bottom = items.filter((item) => item.bottom);
       expect(
         bottom.map((item) => item.id),
         section,
-      ).toEqual(["settings"]);
-      expect(items.slice(-1), section).toEqual(bottom);
+      ).toEqual(["docs", "settings"]);
+      expect(items.slice(-2), section).toEqual(bottom);
       expect(
         items.map((item) => item.id),
         section,

@@ -154,7 +154,7 @@ export function WorkspaceShell({
       .catch(() => undefined);
   }, [workspace.slug, onNotifications]);
 
-  const { starred, icons, projects: railProjects, names: projectNames } = useStarredNav(workspace.slug);
+  const { starred, icons, projects: railProjects, names: projectNames, loaded: projectsLoaded } = useStarredNav(workspace.slug);
 
   // The top-bar bell loads after the shell paints so a slow
   // action never delays first render. Empty slug = signed-out account page: no queries.
@@ -321,6 +321,7 @@ export function WorkspaceShell({
                 href: `/w/${workspace.slug}/p/${project.projectKey}/board`,
                 active: project.projectKey === projectKey,
               }))}
+              projectsLoaded={projectsLoaded}
               user={user}
               signedIn={signedIn}
               switchable={Boolean(workspace.slug)}

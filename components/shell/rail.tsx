@@ -25,6 +25,7 @@ export function Rail({
   workspaceName,
   items,
   projects = [],
+  projectsLoaded = false,
   user,
   signedIn = true,
   workspaceHref = "/",
@@ -39,6 +40,8 @@ export function Rail({
   items: RailItem[];
   /** Listed from 768px up, where their heading link replaces the Projects item. */
   projects?: RailProject[];
+  /** Set once the list has arrived; only then does an empty list say so. */
+  projectsLoaded?: boolean;
   /** Account menu, directly under the workspace tile; omitted in signed-out shells. */
   user?: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
   signedIn?: boolean;
@@ -111,6 +114,7 @@ export function Rail({
             </li>
           ))}
         </ul>
+        {projectsLoaded && projects.length === 0 ? <p className="px-2.5 py-1 text-xs text-muted-foreground">{t("noProjects")}</p> : null}
       </div>
     );
   };

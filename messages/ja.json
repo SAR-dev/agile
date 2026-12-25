@@ -169,7 +169,8 @@
     "wiki": "Wiki",
     "workspaceMenuNamed": "ワークスペースメニュー：{name}",
     "workspaces": "ワークスペース",
-    "yourWorkspaces": "あなたのワークスペース"
+    "yourWorkspaces": "あなたのワークスペース",
+    "noProjects": "プロジェクトはまだありません"
   },
   "shell": {
     "newTicket": "新しいチケット",

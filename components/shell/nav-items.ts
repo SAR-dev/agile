@@ -175,7 +175,8 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
       icon: FolderKanban,
       active: isProjectSection(section) || section === "projects",
     },
-    { id: "docs", label: t("docs"), href: "/docs", icon: BookOpen, active: false },
+    // Help and settings sit at the foot, so their place does not depend on how many projects are listed.
+    { id: "docs", label: t("docs"), href: "/docs", icon: BookOpen, active: false, bottom: true },
     { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings", bottom: true },
   ];
 }

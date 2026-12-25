@@ -169,7 +169,8 @@
     "wiki": "Wiki",
     "workspaceMenuNamed": "Workspace menu: {name}",
     "workspaces": "Workspaces",
-    "yourWorkspaces": "Your workspaces"
+    "yourWorkspaces": "Your workspaces",
+    "noProjects": "No projects yet"
   },
   "shell": {
     "newTicket": "New ticket",
