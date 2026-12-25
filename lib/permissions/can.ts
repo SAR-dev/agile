@@ -111,6 +111,7 @@ const MEMBER_ALLOWED: ReadonlySet<Action> = new Set<Action>([
   "label:manage",
   "ticket:view",
   "ticket:create",
+  "ai:use",
   "ticket:edit",
   "ticket:move",
   "ticket:comment",

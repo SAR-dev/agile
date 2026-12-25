@@ -36,8 +36,8 @@ function toHeaders(init?: RequestInit): Record<string, string> {
  * a 120 s idle timeout, honours the SDK's abort signal, and turns a plain JSON
  * reply into a one-chunk SSE stream with a finish_reason.
  */
-export async function streamFetch(input: string | URL, init?: RequestInit): Promise<Response> {
-  const fullUrl = String(input);
+export async function streamFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const fullUrl = input instanceof Request ? input.url : String(input);
   const base = fullUrl.replace(/\/chat\/completions\/?$/, "");
   const target: ValidatedUrl = await validateAiBaseUrl(base, {
     allowPrivateNetwork: env.AI_ALLOW_PRIVATE_NETWORK,
@@ -110,7 +110,10 @@ export async function streamFetch(input: string | URL, init?: RequestInit): Prom
                 resetIdle();
                 total += chunk.length;
                 if (total > MAX_RESPONSE_BYTES) {
-                  if (!settled) { settled = true; reject(new UpstreamError({ key: "ai.badResponse" })); }
+                  if (!settled) {
+                    settled = true;
+                    reject(new UpstreamError({ key: "ai.badResponse" }));
+                  }
                   response.destroy();
                   return;
                 }
@@ -149,7 +152,10 @@ export async function streamFetch(input: string | URL, init?: RequestInit): Prom
           }
           size += chunk.length;
           if (size > MAX_RESPONSE_BYTES) {
-            if (!settled) { settled = true; reject(new UpstreamError({ key: "ai.badResponse" })); }
+            if (!settled) {
+              settled = true;
+              reject(new UpstreamError({ key: "ai.badResponse" }));
+            }
             response.destroy();
             return;
           }
