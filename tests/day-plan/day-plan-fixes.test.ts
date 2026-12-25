@@ -120,14 +120,14 @@ describe("the 12-hour cap", () => {
 });
 
 describe("what other members see", () => {
-  it("shows titles from restricted projects, and never hidden carryover", async () => {
+  it("masks titles from restricted projects, and never hidden carryover", async () => {
     const s = await setup();
     await planned(s, "Restricted title");
     await planned(s, "Secret", DAY, true);
     // The viewer has no access to the project; the owner does.
     const viewer: Ctx = { ...s.memberCtx, restrictedProjects: new Set([s.project.id]) };
     const seen = await dailyReport(viewer, s.workspace.id, { day: DAY, userId: s.owner.id, ...utc });
-    expect(seen.items.map((item) => item.source?.target)).toEqual([expect.stringContaining("Restricted title")]);
+    expect(seen.items.map((item) => item.source?.target)).toEqual([undefined]);
 
     const next = await dailyReport(viewer, s.workspace.id, { day: NEXT, userId: s.owner.id, ...utc });
     expect(next.carryover).toEqual([]);

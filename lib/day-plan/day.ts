@@ -28,10 +28,10 @@ export type PersonDay = {
 };
 
 /**
- * Titles are not masked between members (plan, "Permissions"): another
- * person's sources are resolved with the owner's access, so every member reads
- * the title and opening the link still checks their own. A source the owner can
- * no longer read stays unavailable.
+ * Resolve another person's sources for a viewer: the owner's access decides
+ * which sources exist, and the viewer's access decides which titles and links
+ * are shown. Anything the viewer cannot open stays unavailable (P8), so a
+ * restricted-project or restricted-page title never reaches the team view.
  */
 export async function sourcesFor(
   ctx: Ctx,
@@ -41,7 +41,14 @@ export async function sourcesFor(
 ) {
   if (refs.length === 0) return new Map<string, PlanSourceRef>();
   const reader = ownerId === ctx.userId ? ctx : await loadCtxForUser(ownerId, workspaceId);
-  return loadPlanSources(reader, workspaceId, refs);
+  const ownerSources = await loadPlanSources(reader, workspaceId, refs);
+  if (ownerId === ctx.userId) return ownerSources;
+  const viewerSources = await loadPlanSources(ctx, workspaceId, refs);
+  const visible = new Map<string, PlanSourceRef>();
+  for (const [key, value] of ownerSources) {
+    if (viewerSources.has(key)) visible.set(key, value);
+  }
+  return visible;
 }
 
 /** The meetings each person has hidden from others, as `userId:meetingId`. */

@@ -780,7 +780,7 @@ Open **Team** from the left rail.
 
 - See blocks for timed work/meetings in your saved time zone.
 - Running timers are marked.
-- Hidden items are never shown to others.
+- Hidden items are never shown to others, and work from restricted projects or pages you cannot open appears as **Unavailable** instead of showing its title.
 
 ## Feedback
 

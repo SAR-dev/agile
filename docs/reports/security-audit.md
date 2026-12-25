@@ -24,7 +24,7 @@ No application code was changed for this audit.
 
 ## Security findings
 
-**Status (re-audited 25 December 2026):** **All security findings are resolved** with no regressions: S1–S8, F1–F10, F12, N1–N7, A1–A7, P1, P2. S3 residual (outbound webhooks and automation rules created by departed members) is closed by `0044_departure_and_watch_guards.sql:40-44`; watcher cleanup on project/page ACL revocation closes N7; F12 token and feed expiry and `0045_db_low_hardening.sql` close the remaining Low items. F4 was removed with demo mode. Documented trade-offs by design remain: optional 2FA for system admins (F11, `docs/decisions.md:63`) and `'unsafe-inline'` in `script-src` (A7 CSP half, "Not covered"); product decisions P3–P11 are outside the security findings.
+**Status (re-audited 25 December 2026):** **All security findings are resolved** with no regressions: S1–S8, F1–F10, F12, N1–N7, A1–A7, P1, P2, P8. S3 residual (outbound webhooks and automation rules created by departed members) is closed by `0044_departure_and_watch_guards.sql:40-44`; watcher cleanup on project/page ACL revocation closes N7; F12 token and feed expiry and `0045_db_low_hardening.sql` close the remaining Low items. F4 was removed with demo mode. Documented trade-offs by design remain: optional 2FA for system admins (F11, `docs/decisions.md:63`) and `'unsafe-inline'` in `script-src` (A7 CSP half, "Not covered"); product decisions P3–P11 are outside the security findings.
 
 ### S1. Account takeover through workspace invites (Critical)
 
@@ -112,12 +112,12 @@ These are product decisions, not holes. Each has a suggested change.
 | P5 | Any member can start and complete sprints and manage labels | Easy to close a sprint by mistake, while other project settings are strict | Limit start and complete to leads, as an option per project |
 | P6 | Only reporter, lead or owner can archive an ticket | Duplicates and stale tickets pile up when the reporter is away | Let project members archive, since it is reversible; keep the audit event |
 | P7 | Removing someone from one workspace signs them out everywhere | Disrupts their work in other workspaces | Keep sessions: membership is already re-checked per request |
-| P8 | Day plan team view shows titles resolved with the item owner's access | Members can read titles from restricted projects and pages | Mask titles the viewer cannot open |
+| P8 | Day plan team view shows titles resolved with the item owner's access | Members can read titles from restricted projects and pages | **Fixed:** `sourcesFor` intersects owner-resolved sources with the viewer's access before returning titles/links |
 | P9 | Meetings are visible and editable by all members, even when tagged to a restricted project | Sensitive meeting notes are not protected by the project restriction | Add a "private meeting" option, or warn when tagging |
 | P10 | Page editors can read and publish other users' drafts, attributed to the draft author | Unfinished text can be published under someone's name | Require the author's consent, or restrict to space admins |
 | P11 | The feedback board is shared across all workspaces | Users from different tenants see each other's names and posts | Scope per workspace, or label it clearly as installation-wide |
 
-P7 to P11 rest on code reading. P8 and P9 are documented as intended in the code.
+P7 to P11 rest on code reading. P8 is fixed; P9 to P11 remain documented decisions.
 
 ## What looked sound
 
@@ -177,7 +177,7 @@ Every finding was re-checked against the current tree with exact code locations,
 | N6 | Medium-Low | `lib/integrations/endpoints.ts:135-141` returns inbound webhook endpoints with no active-user/membership/non-archived check; removed/deactivated owners' endpoints keep writing dev-link events (`app/api/integrations/[provider]/route.ts:115-129`, `lib/devlinks/service.ts:75-141`). |
 | N7 | Low | Stale watchers after project removal produce SSE pings and hidden notification rows (`lib/workspaces/service.ts:253-266`, `lib/comments/mutations.ts:132-140`, `app/api/notifications/stream/route.ts:36-38`); if S2 opens the project, historical titles reappear. |
 
-Documented product decisions still present: P8 (`lib/day-plan/day.ts:36-45`), P9 (`lib/permissions/can.ts:125-128`), P10 (`lib/wiki/drafts.ts:275-298`), P11 (`lib/feedback/access.ts:4-15`). Core two-plane guard holds (`lib/permissions/ctx.ts:40-48`, `db/migrations/0037_admin_no_memberships.sql:30,47`); all `app/api/jobs/*` use `authorizedJob` (`lib/jobs/authorize.ts:14-18`); `/api/v1/**` uses `requireApi` + token-scoped `Ctx`.
+Documented product decisions still present: P9 (`lib/permissions/can.ts:125-128`), P10 (`lib/wiki/drafts.ts:275-298`), P11 (`lib/feedback/access.ts:4-15`). P8 is fixed in `lib/day-plan/day.ts:30-48`. Core two-plane guard holds (`lib/permissions/ctx.ts:40-48`, `db/migrations/0037_admin_no_memberships.sql:30,47`); all `app/api/jobs/*` use `authorizedJob` (`lib/jobs/authorize.ts:14-18`); `/api/v1/**` uses `requireApi` + token-scoped `Ctx`.
 
 ### Infrastructure, outbound requests and dependencies
 

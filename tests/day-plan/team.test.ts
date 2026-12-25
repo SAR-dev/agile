@@ -1,15 +1,18 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { projectMembers } from "@/db/schema/projects";
+import { pagePermissions, pages, spaces } from "@/db/schema/wiki";
 import { memberships } from "@/db/schema/workspaces";
 import { addItem, editSession, setItemHidden, setMeetingHidden, startSession } from "@/lib/day-plan/service";
 import { teamDay } from "@/lib/day-plan/team";
 import { createMeeting } from "@/lib/meetings/service";
 import type { Ctx } from "@/lib/permissions/can";
+import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { setNow } from "@/lib/time";
 import { createSpace } from "@/lib/wiki/spaces";
 import { resetTestDb, testDb } from "../factories/test-db";
 import { createTicket } from "../factories/tickets";
-import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
@@ -184,7 +187,7 @@ describe("teamDay follows the day view's rules", () => {
     expect((await ownerRow(s, NEXT, "Asia/Tokyo"))?.blocks).toMatchObject([{ startMinute: 300, endMinute: 360, upcoming: true }]);
   });
 
-  it("keeps a timer across midnight, caps it, and reads restricted titles", async () => {
+  it("keeps a timer across midnight, caps it, and masks titles from viewers without project access", async () => {
     const s = await setup();
     const item = await ownerItem(s);
     at(`${DAY}T20:00:00Z`);
@@ -193,7 +196,7 @@ describe("teamDay follows the day view's rules", () => {
     const viewer: Ctx = { ...s.memberCtx, restrictedProjects: new Set([s.project.id]) };
     const next = await ownerRow(s, NEXT, "UTC", viewer);
     expect(next).toMatchObject({ seconds: 3600, running: 1, blocks: [{ startMinute: 0, endMinute: 60 }] });
-    expect(next?.blocks[0]?.label).toContain("Team work");
+    expect(next?.blocks[0]?.label).toBe("");
 
     at("2026-12-24T12:00:00Z");
     expect((await ownerRow(s, NEXT))?.seconds).toBe(8 * 3600);
@@ -205,5 +208,68 @@ describe("teamDay follows the day view's rules", () => {
     await addItem(s.memberCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
     await testDb.delete(memberships).where(eq(memberships.userId, s.member.id));
     expect((await teamDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" })).rows).toEqual([]);
+  });
+
+  it("masks restricted-project ticket titles from viewers who cannot open them (P8)", async () => {
+    const s = await setup();
+    const viewerUser = await createUser({ name: "Dan Viewer" });
+    await createMembership({ workspaceId: s.workspace.id, userId: viewerUser.id, role: "member" });
+    const secretProject = await createProject({ workspaceId: s.workspace.id, key: "SEC" });
+    await restrictProject(secretProject.id);
+    await testDb.insert(projectMembers).values([
+      { projectId: secretProject.id, userId: s.owner.id, role: "lead" },
+      { projectId: secretProject.id, userId: s.member.id, role: "member" },
+    ]);
+    const secretTitle = "Confidential launch plan";
+    const ticket = await createTicket({ projectId: secretProject.id, title: secretTitle });
+    const item = await addItem(s.memberCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
+    const session = await startSession(s.memberCtx, s.workspace.id, item.id);
+    await editSession(s.memberCtx, s.workspace.id, session.id, {
+      startedAt: new Date(`${DAY}T09:00:00Z`),
+      endedAt: new Date(`${DAY}T10:00:00Z`),
+    });
+
+    // The item owner sees their own title.
+    const own = await teamDay(s.memberCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    expect(own.rows.find((row) => row.userId === s.member.id)?.blocks[0]?.label).toContain(secretTitle);
+
+    // A workspace member without access to SEC sees no title and no link.
+    const viewerCtx = await loadCtxForUser(viewerUser.id);
+    const team = await teamDay(viewerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    const memberRow = team.rows.find((row) => row.userId === s.member.id);
+    expect(memberRow?.blocks[0]?.label).toBe("");
+    expect(memberRow?.blocks[0]?.href).toBeNull();
+    expect(memberRow?.plan[0]?.source).toBeNull();
+    expect(JSON.stringify(team)).not.toContain(secretTitle);
+  });
+
+  it("masks restricted wiki page titles in another member's team day (P8)", async () => {
+    const s = await setup();
+    const viewerUser = await createUser({ name: "Eve Viewer" });
+    await createMembership({ workspaceId: s.workspace.id, userId: viewerUser.id, role: "member" });
+    const [space] = await testDb
+      .insert(spaces)
+      .values({ workspaceId: s.workspace.id, key: "SECRET", name: "Secret", createdBy: s.owner.id })
+      .returning();
+    if (!space) throw new Error("Missing secret space");
+    const [page] = await testDb
+      .insert(pages)
+      .values({ spaceId: space.id, title: "Private roadmap", createdBy: s.owner.id, inheritSpaceAccess: false })
+      .returning();
+    if (!page) throw new Error("Missing private page");
+    await testDb.insert(pagePermissions).values({ pageId: page.id, userId: s.member.id, access: "view" });
+    const item = await addItem(s.memberCtx, s.workspace.id, { day: DAY, sourceType: "page", sourceId: page.id });
+    const session = await startSession(s.memberCtx, s.workspace.id, item.id);
+    await editSession(s.memberCtx, s.workspace.id, session.id, {
+      startedAt: new Date(`${DAY}T09:00:00Z`),
+      endedAt: new Date(`${DAY}T10:00:00Z`),
+    });
+
+    const viewerCtx = await loadCtxForUser(viewerUser.id);
+    const team = await teamDay(viewerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    const memberRow = team.rows.find((row) => row.userId === s.member.id);
+    expect(memberRow?.blocks[0]?.label).toBe("");
+    expect(memberRow?.plan[0]?.source).toBeNull();
+    expect(JSON.stringify(team)).not.toContain("Private roadmap");
   });
 });
