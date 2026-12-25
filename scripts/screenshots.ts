@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { and, eq, isNull } from "drizzle-orm";
 import { chromium } from "playwright";
 import { db } from "../db/index";
+import { workspaceAiSettings } from "../db/schema/ai";
 import { loginCodes, users } from "../db/schema/identity";
 import { invites } from "../db/schema/workspaces";
 import { seedBase } from "../db/seed";
@@ -112,6 +113,7 @@ export const ROUTES: readonly string[] = [
   "/admin/settings/video",
   "/admin/settings/virus-scan",
   "/admin/settings/reactions",
+  "/w/demo/p/DEMO/chat",
 ];
 
 const selectedRoutes =
@@ -155,6 +157,22 @@ async function prepareFixtures() {
       expiresAt: new Date(now().getTime() + 7 * 24 * 60 * 60 * 1000),
     })
     .onConflictDoNothing();
+
+  // The project chat page is only available when the workspace has enabled an AI server.
+  await db
+    .insert(workspaceAiSettings)
+    .values({
+      workspaceId: "00000000-0000-4000-8000-000000000010",
+      baseUrl: `${baseUrl}/api/mock/ai/v1`,
+      model: "mock-model",
+      enabled: true,
+      createdBy: owner.id,
+      updatedBy: owner.id,
+    })
+    .onConflictDoUpdate({
+      target: workspaceAiSettings.workspaceId,
+      set: { baseUrl: `${baseUrl}/api/mock/ai/v1`, model: "mock-model", enabled: true, updatedBy: owner.id, updatedAt: now() },
+    });
 }
 
 async function waitForServer(timeoutMs = 120_000) {

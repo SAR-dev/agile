@@ -436,13 +436,13 @@ export const CHAPTERS = [
         "**API tokens** (/w/demo/settings/tokens): mint a read/write scoped token (shown once, expires after 90 days) and revoke it immediately when no longer needed.",
         "**Webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.",
         "**Automations** (/w/demo/settings/automations): configure triggers, conditions, actions, and actor; review run history.",
-        "**Storage** (/w/demo/settings/storage) sets attachment quotas; **AI** (/w/demo/settings/ai) connects an optional AI server for drafting and summaries.",
+        "**Storage** (/w/demo/settings/storage) sets attachment quotas; **AI** (/w/demo/settings/ai) connects an optional AI server for drafting, summaries, and project chat.",
       ],
       ja: [
         "**API トークン** (/w/demo/settings/tokens): 読み取り・書き込みスコープ付きトークンを発行（一度だけ表示、90日で失効）し、必要なくなったら即座に失効させます。",
         "**Webhook** (/w/demo/settings/webhooks): イベント購読、署名シークレットのローテーション、ping、配信履歴の確認を行います。",
         "**自動化** (/w/demo/settings/automations): トリガー・条件・アクション・実行者を設定し、実行履歴を確認します。",
-        "**ストレージ** (/w/demo/settings/storage) で添付容量を、**AI** (/w/demo/settings/ai) で任意の AI サーバーを設定します。",
+        "**ストレージ** (/w/demo/settings/storage) で添付容量を、**AI** (/w/demo/settings/ai) で下書き・要約・プロジェクトチャット用の任意の AI サーバーを設定します。",
       ],
     },
     pages: [
@@ -583,6 +583,34 @@ export const CHAPTERS = [
       ],
     },
     pages: ["/admin/settings/images", "/admin/settings/video", "/admin/settings/virus-scan", "/admin/settings/reactions"],
+  },
+  {
+    id: "tutorial-project-chat",
+    role: "member",
+    title: { en: "18. Project AI chat", ja: "18. プロジェクト AI チャット" },
+    route: "/w/demo/p/DEMO/chat",
+    image: "19-project-chat.png",
+    alt: {
+      en: "Project AI chat page with suggested prompts and a message composer",
+      ja: "提案プロンプトと質問入力欄が表示されたプロジェクト AI チャット画面",
+    },
+    caption: {
+      en: "When the workspace enables an AI server, members can ask read-only questions about a project from the board's Ask AI panel or the full-page chat.",
+      ja: "ワークスペースで AI サーバーが有効な場合、メンバーはボードの「AI に質問」パネルまたは全画面チャットから、プロジェクトについて読み取り専用で質問できます。",
+    },
+    steps: {
+      en: [
+        "**Ask AI** beside the board's sprint actions opens a slide-over panel; **Open full page** switches to /w/demo/p/DEMO/chat without losing the conversation.",
+        "Ask about blocked work, assignee load, or a specific ticket key (for example DEMO-1); replies stream and can be stopped, copied, or cleared.",
+        "Answers use only project tickets, the active sprint, mentioned ticket details and comments, and accessible recent wiki pages; partial context is flagged in the panel.",
+      ],
+      ja: [
+        "ボードのスプリント操作の横にある **AI に質問** でスライドオーバーパネルが開き、**全画面で開く** で /w/demo/p/DEMO/chat へ会話を保ったまま切り替えられます。",
+        "ブロッカー、担当者の負荷、特定のチケットキー（例: DEMO-1）について質問できます。回答はストリーミングされ、停止・コピー・クリアができます。",
+        "回答はプロジェクトのチケット、アクティブスプリント、言及チケットの詳細とコメント、アクセス可能な最近の Wiki ページのみを根拠とし、一部のみの場合はパネルに表示されます。",
+      ],
+    },
+    pages: ["/w/demo/p/DEMO/chat"],
   },
 ];
 

@@ -53,6 +53,7 @@ Step through every area of Agile, from your first sign-in to system administrati
   - [15. Users and workspaces (system admin)](#tutorial-admin-users)
   - [16. Audit, activity, and announcements (system admin)](#tutorial-admin-audit)
   - [17. Instance settings (system admin)](#tutorial-admin-settings)
+  - [18. Project AI chat](#tutorial-project-chat)
 
 ### 0. Choose your path
 
@@ -214,7 +215,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 1. **API tokens** (/w/demo/settings/tokens): mint a read/write scoped token (shown once, expires after 90 days) and revoke it immediately when no longer needed.
 2. **Webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.
 3. **Automations** (/w/demo/settings/automations): configure triggers, conditions, actions, and actor; review run history.
-4. **Storage** (/w/demo/settings/storage) sets attachment quotas; **AI** (/w/demo/settings/ai) connects an optional AI server for drafting and summaries.
+4. **Storage** (/w/demo/settings/storage) sets attachment quotas; **AI** (/w/demo/settings/ai) connects an optional AI server for drafting, summaries, and project chat.
 
 ![API token management page showing prefixes and scopes](screenshots/13-api-tokens.png)
 
@@ -279,6 +280,18 @@ Step through every area of Agile, from your first sign-in to system administrati
 ![System admin instance settings for image processing](screenshots/18-admin-settings.png)
 
 *Operator-level processing limits and policies shared by every workspace.*
+
+### 18. Project AI chat
+
+**For:** Workspace member
+
+1. **Ask AI** beside the board's sprint actions opens a slide-over panel; **Open full page** switches to /w/demo/p/DEMO/chat without losing the conversation.
+2. Ask about blocked work, assignee load, or a specific ticket key (for example DEMO-1); replies stream and can be stopped, copied, or cleared.
+3. Answers use only project tickets, the active sprint, mentioned ticket details and comments, and accessible recent wiki pages; partial context is flagged in the panel.
+
+![Project AI chat page with suggested prompts and a message composer](screenshots/19-project-chat.png)
+
+*When the workspace enables an AI server, members can ask read-only questions about a project from the board's Ask AI panel or the full-page chat.*
 
 ### Complete page map (who can open each page)
 
@@ -366,6 +379,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 | `/admin/settings/video` | System admin | [17. Instance settings (system admin)](#tutorial-admin-settings) |
 | `/admin/settings/virus-scan` | System admin | [17. Instance settings (system admin)](#tutorial-admin-settings) |
 | `/admin/settings/reactions` | System admin | [17. Instance settings (system admin)](#tutorial-admin-settings) |
+| `/w/demo/p/DEMO/chat` | Workspace member | [18. Project AI chat](#tutorial-project-chat) |
 
 <!-- TUTORIAL:END -->
 

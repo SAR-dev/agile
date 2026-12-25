@@ -1,6 +1,6 @@
 ---
 source: user-guide.md
-source_hash: 1bbe2aaf8d69f08fc5dc2932d8fa793318400ba17fc1a4b4af550ebb52ce3fd6
+source_hash: 8b55c3f86ad9c9c658705f316adde48cdd210fc56a208a1feafaaff1dc58918a
 ---
 
 # ユーザーガイド
@@ -58,6 +58,7 @@ source_hash: 1bbe2aaf8d69f08fc5dc2932d8fa793318400ba17fc1a4b4af550ebb52ce3fd6
   - [15. ユーザーとワークスペース（システム管理者）](#tutorial-admin-users)
   - [16. 監査・アクティビティ・お知らせ（システム管理者）](#tutorial-admin-audit)
   - [17. インスタンス設定（システム管理者）](#tutorial-admin-settings)
+  - [18. プロジェクト AI チャット](#tutorial-project-chat)
 
 ### 0. 自分の役割を選ぶ
 
@@ -219,7 +220,7 @@ source_hash: 1bbe2aaf8d69f08fc5dc2932d8fa793318400ba17fc1a4b4af550ebb52ce3fd6
 1. **API トークン** (/w/demo/settings/tokens): 読み取り・書き込みスコープ付きトークンを発行（一度だけ表示、90日で失効）し、必要なくなったら即座に失効させます。
 2. **Webhook** (/w/demo/settings/webhooks): イベント購読、署名シークレットのローテーション、ping、配信履歴の確認を行います。
 3. **自動化** (/w/demo/settings/automations): トリガー・条件・アクション・実行者を設定し、実行履歴を確認します。
-4. **ストレージ** (/w/demo/settings/storage) で添付容量を、**AI** (/w/demo/settings/ai) で任意の AI サーバーを設定します。
+4. **ストレージ** (/w/demo/settings/storage) で添付容量を、**AI** (/w/demo/settings/ai) で下書き・要約・プロジェクトチャット用の任意の AI サーバーを設定します。
 
 ![トークンのプレフィックスとスコープが表示された API トークン画面](screenshots/13-api-tokens.png)
 
@@ -284,6 +285,18 @@ source_hash: 1bbe2aaf8d69f08fc5dc2932d8fa793318400ba17fc1a4b4af550ebb52ce3fd6
 ![画像処理のインスタンス設定画面](screenshots/18-admin-settings.png)
 
 *すべてのワークスペースで共有される処理上限とポリシーです。*
+
+### 18. プロジェクト AI チャット
+
+**対象:** ワークスペースメンバー
+
+1. ボードのスプリント操作の横にある **AI に質問** でスライドオーバーパネルが開き、**全画面で開く** で /w/demo/p/DEMO/chat へ会話を保ったまま切り替えられます。
+2. ブロッカー、担当者の負荷、特定のチケットキー（例: DEMO-1）について質問できます。回答はストリーミングされ、停止・コピー・クリアができます。
+3. 回答はプロジェクトのチケット、アクティブスプリント、言及チケットの詳細とコメント、アクセス可能な最近の Wiki ページのみを根拠とし、一部のみの場合はパネルに表示されます。
+
+![提案プロンプトと質問入力欄が表示されたプロジェクト AI チャット画面](screenshots/19-project-chat.png)
+
+*ワークスペースで AI サーバーが有効な場合、メンバーはボードの「AI に質問」パネルまたは全画面チャットから、プロジェクトについて読み取り専用で質問できます。*
 
 ### 全ページ早見表（役割別）
 
@@ -371,6 +384,7 @@ source_hash: 1bbe2aaf8d69f08fc5dc2932d8fa793318400ba17fc1a4b4af550ebb52ce3fd6
 | `/admin/settings/video` | システム管理者 | [17. インスタンス設定（システム管理者）](#tutorial-admin-settings) |
 | `/admin/settings/virus-scan` | システム管理者 | [17. インスタンス設定（システム管理者）](#tutorial-admin-settings) |
 | `/admin/settings/reactions` | システム管理者 | [17. インスタンス設定（システム管理者）](#tutorial-admin-settings) |
+| `/w/demo/p/DEMO/chat` | ワークスペースメンバー | [18. プロジェクト AI チャット](#tutorial-project-chat) |
 
 <!-- TUTORIAL:END -->
 
