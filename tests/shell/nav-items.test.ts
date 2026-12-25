@@ -58,7 +58,6 @@ function sidebarOrNull(section: FrameSection, extra: Partial<SidebarInput> = {})
     section,
     projectKey: "ENG",
     triage: { enabled: true, count: 0 },
-    chatEnabled: true,
     spaceKey: "DOCS",
     accountPage: "profile",
     settingsItem: "general",
@@ -219,7 +218,6 @@ describe("sidebarFor", () => {
       "roadmap",
       "releases",
       "calendar",
-      "chat",
       "reports",
       "baselines",
       "project-settings",
@@ -251,7 +249,6 @@ describe("sidebarFor", () => {
       "plan", // roadmap
       "plan", // releases
       "plan", // calendar
-      "team", // chat
       "insights", // reports
       "insights", // baselines
       "none", // project settings
@@ -292,15 +289,9 @@ describe("sidebarFor", () => {
     expect(isProjectSection("docs")).toBe(true);
   });
 
-  it("shows Chat under Team only when AI chat is enabled for this project", () => {
-    expect(sidebar("board", { chatEnabled: false }).items.map((item) => item.id)).not.toContain("chat");
-    expect(sidebar("board", { chatEnabled: undefined }).items.map((item) => item.id)).not.toContain("chat");
-    const on = sidebar("board", { chatEnabled: true }).items;
-    expect(on.find((item) => item.id === "chat")).toMatchObject({ href: "/w/acme/p/ENG/chat", group: "team", active: false });
-    expect(sidebar("chat", { chatEnabled: true }).items.find((item) => item.active)?.id).toBe("chat");
+  it("has no Chat entry: the top bar's Ask AI button is the way in", () => {
+    expect(sidebar("board").items.map((item) => item.id)).not.toContain("chat");
     expect(isProjectSection("chat")).toBe(true);
-    // Unlike Docs there is no show-while-open exception: the chat page 404s while disabled.
-    expect(sidebar("chat", { chatEnabled: false }).items.find((item) => item.id === "chat")).toBeUndefined();
   });
 
   it("hides Triage when the project disables it and badges it with the open count", () => {
@@ -378,7 +369,8 @@ describe("sidebarFor", () => {
   });
 
   it("has an active item for each project, settings and admin page", () => {
-    for (const section of SECTIONS.filter(isProjectSection)) {
+    // Chat has no sidebar entry, so its page highlights nothing.
+    for (const section of SECTIONS.filter(isProjectSection).filter((section) => section !== "chat")) {
       const active = sidebar(section).items.filter((item) => item.active);
       expect(active, section).toHaveLength(1);
     }

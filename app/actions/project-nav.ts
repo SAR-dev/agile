@@ -2,7 +2,6 @@
 
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
-import * as aiSettings from "@/lib/ai/settings-service";
 import type { HomeViewCounts } from "@/lib/nav/views";
 import { filterCounts } from "@/lib/notifications/service";
 import { can } from "@/lib/permissions/can";
@@ -101,15 +100,14 @@ export async function myWorkspacesAction(): Promise<ActionResult<{ id: string; s
 }
 
 /**
- * Triage availability, open count, linked docs and AI chat availability for the
- * shell's project sidebar. Mirrors `starredNavAction`: scoped by workspace slug
+ * Triage availability, open count and linked docs for the shell's project sidebar.
+ * Mirrors `starredNavAction`: scoped by workspace slug
  * and project key, authorized through `getScoped`, and cheap enough to call once
- * per project navigation. The chat flag mirrors the chat page and board button:
- * the workspace AI server is enabled and the caller may use it for this project.
+ * per project navigation.
  */
 export async function projectNavAction(
   input: unknown,
-): Promise<ActionResult<{ triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[]; aiChatEnabled: boolean }>> {
+): Promise<ActionResult<{ triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[] }>> {
   return runAction(async () => {
     const data = projectNavSchema.parse(input);
     const ctx = await requireCtx();
@@ -117,13 +115,10 @@ export async function projectNavAction(
     const project = await getScoped(ctx, workspace.id, data.projectKey);
     const spaces = await listProjectSpaces(ctx, workspace.id, project.id);
     const triageCount = project.triageEnabled ? await countTickets(ctx, workspace.id, project.key, { inTriage: true }) : 0;
-    const aiConfig = await aiSettings.getSettings(workspace.id);
-    const aiChatEnabled = aiConfig.enabled && can(ctx, "ai:use", { workspaceId: workspace.id, projectId: project.id });
     return {
       triageEnabled: project.triageEnabled,
       triageCount,
       spaces: spaces.map((space) => ({ key: space.key, name: space.name })),
-      aiChatEnabled,
     };
   });
 }

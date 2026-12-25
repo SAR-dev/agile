@@ -22,7 +22,6 @@ import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Switch } from "@/components/ui/switch";
 import type { AiSettingsView } from "@/lib/ai/settings-service";
-import { PROJECT_NAV_CHANGED } from "@/lib/projects/icons";
 
 const EMPTY: AiSettingsView = { baseUrl: null, model: null, enabled: false, hasApiKey: false, updatedAt: null, updatedByName: null };
 
@@ -90,7 +89,6 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
     setError(null);
     setFieldErrors({});
     apply(result.data);
-    window.dispatchEvent(new Event(PROJECT_NAV_CHANGED));
     toast.success(t("saved"));
   };
 
@@ -116,7 +114,6 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
       return;
     }
     setView(result.data);
-    window.dispatchEvent(new Event(PROJECT_NAV_CHANGED));
   };
 
   const remove = async () => {
@@ -130,7 +127,6 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
     }
     setRemoveOpen(false);
     apply(EMPTY);
-    window.dispatchEvent(new Event(PROJECT_NAV_CHANGED));
     toast.success(t("removed"));
   };
 

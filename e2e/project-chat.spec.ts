@@ -54,7 +54,7 @@ function openPanel(page: import("playwright/test").Page) {
   return page.getByRole("button", { name: "Ask AI" });
 }
 
-test("streams an answer in the board panel, links to the full page, and clears history", async ({ page }) => {
+test("streams an answer in the top bar panel, links to the full page, and clears history", async ({ page }) => {
   await gotoReady(page, "/w/demo/p/DEMO/board");
   await openPanel(page).click();
 
@@ -161,6 +161,21 @@ test("carries history from the panel to the full page and isolates other project
   await openPanel(page).click();
   await expect(page.getByRole("dialog").getByText("Ask a question about this project to get started.")).toBeVisible();
   await expect(page.getByRole("dialog").getByText("Mock draft for: Hello from the board")).toHaveCount(0);
+});
+
+test("offers Ask AI in the top bar of project pages, but not on the full chat page", async ({ page }) => {
+  await gotoReady(page, "/w/demo/p/DEMO/backlog");
+  await expect(page.getByRole("banner").getByRole("button", { name: "Ask AI" })).toBeVisible();
+
+  await openPanel(page).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Ask AI");
+  await expect(openPanel(page).locator("svg")).toHaveCSS("animation-name", "ask-ai-wiggle");
+  await expect(page.getByRole("link", { name: "Chat", exact: true })).toHaveCount(0);
+
+  await openPanel(page).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Open full page" }).click();
+  await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/chat$/);
+  await expect(openPanel(page)).toHaveCount(0);
 });
 
 test("hides the chat when AI is disabled or the project is restricted", async ({ context, page, baseURL }) => {

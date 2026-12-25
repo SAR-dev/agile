@@ -1459,3 +1459,22 @@ html {
     --lightbox-foreground: var(--light-lightbox-foreground);
   }
 }
+
+/* Ask AI: the cat tilts its head once when the button is hovered or keyboard focused. */
+@media (prefers-reduced-motion: no-preference) {
+  .ask-ai-button:is(:hover, :focus-visible) .ask-ai-cat {
+    animation: ask-ai-wiggle 0.6s ease-in-out;
+  }
+}
+
+@keyframes ask-ai-wiggle {
+  20% {
+    transform: rotate(-14deg) scale(1.15);
+  }
+  45% {
+    transform: rotate(12deg) scale(1.15);
+  }
+  70% {
+    transform: rotate(-6deg) scale(1.08);
+  }
+}

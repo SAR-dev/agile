@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { notificationBellAction, notificationCountsAction } from "@/app/actions/notifications";
 import { homeNavAction, projectNavAction } from "@/app/actions/project-nav";
 import { NotificationBell, type NotificationBellData } from "@/components/notifications/notification-bell";
@@ -45,12 +46,13 @@ type ShellStore = {
   setBreadcrumb: (items: string[]) => void;
   pageTree: ShellPageTree | null;
   setPageTree: (tree: ShellPageTree | null) => void;
+  topbarSlot: HTMLElement | null;
 };
 
 const ShellContext = React.createContext<ShellStore | null>(null);
 
 /** Per-project shell data, kept across client navigations so the sidebar does not re-fetch or flicker. */
-type ProjectNavData = { triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[]; aiChatEnabled: boolean };
+type ProjectNavData = { triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[] };
 const projectNavCache = new Map<string, ProjectNavData>();
 
 // `useLayoutEffect` warns during SSR; the browser-only pick keeps the breadcrumb in
@@ -87,6 +89,15 @@ export function ShellPageTreeSlot({ spaceKey, children }: { spaceKey: string; ch
   }, [setPageTree, spaceKey, children]);
   useIsoLayoutEffect(() => () => setPageTree?.(null), [setPageTree]);
   return null;
+}
+
+/**
+ * Draws its children in the top bar. A portal (not a registered node like the page tree),
+ * so the children keep the context providers of the layout that renders them.
+ */
+export function ShellTopbarSlot({ children }: { children: React.ReactNode }) {
+  const slot = React.useContext(ShellContext)?.topbarSlot;
+  return slot ? createPortal(children, slot) : null;
 }
 
 /**
@@ -133,7 +144,11 @@ export function WorkspaceShell({
     setBreadcrumbState((prev) => (prev.join("\u0000") === items.join("\u0000") ? prev : items));
   }, []);
   const [pageTree, setPageTree] = React.useState<ShellPageTree | null>(null);
-  const store = React.useMemo(() => ({ breadcrumb, setBreadcrumb, pageTree, setPageTree }), [breadcrumb, setBreadcrumb, pageTree]);
+  const [topbarSlot, setTopbarSlot] = React.useState<HTMLElement | null>(null);
+  const store = React.useMemo(
+    () => ({ breadcrumb, setBreadcrumb, pageTree, setPageTree, topbarSlot }),
+    [breadcrumb, setBreadcrumb, pageTree, topbarSlot],
+  );
 
   const loadBell = React.useCallback(() => {
     if (!workspace.slug) return;
@@ -186,20 +201,6 @@ export function WorkspaceShell({
     };
   }, [workspace.slug, onHome]);
 
-  // AI settings are saved from the workspace settings pages, where no project is in
-  // scope and the reload below never registers: clear this workspace's cached nav
-  // data on the event so the next project visit refetches it (the Chat entry).
-  React.useEffect(() => {
-    if (!workspace.slug) return;
-    const clearCache = () => {
-      for (const key of [...projectNavCache.keys()]) {
-        if (key.startsWith(`${workspace.slug}:`)) projectNavCache.delete(key);
-      }
-    };
-    window.addEventListener(PROJECT_NAV_CHANGED, clearCache);
-    return () => window.removeEventListener(PROJECT_NAV_CHANGED, clearCache);
-  }, [workspace.slug]);
-
   // Triage is only a sidebar destination when the project enables it. Cached per project, so
   // returning to one is instant; the settings form fires PROJECT_NAV_CHANGED to force a reload.
   React.useEffect(() => {
@@ -241,7 +242,6 @@ export function WorkspaceShell({
     projectKey,
     triage: projectNav ? { enabled: projectNav.triageEnabled, count: projectNav.triageCount } : undefined,
     docs: projectNav?.spaces,
-    chatEnabled: projectNav?.aiChatEnabled,
     spaceKey,
     accountPage,
     settingsItem,
@@ -388,10 +388,13 @@ export function WorkspaceShell({
                   <UserMenu user={user} />
                 </div>
               ) : (
-                <NotificationBell
-                  data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
-                  live={workspace.slug ? liveState : undefined}
-                />
+                <>
+                  <div ref={setTopbarSlot} className="contents" />
+                  <NotificationBell
+                    data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
+                    live={workspace.slug ? liveState : undefined}
+                  />
+                </>
               )
             }
           />

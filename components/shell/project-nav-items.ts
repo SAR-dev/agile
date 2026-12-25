@@ -1,6 +1,5 @@
 import {
   BarChart3,
-  Bot,
   CalendarDays,
   CircleDot,
   Columns3,
@@ -30,7 +29,6 @@ export function projectSidebarItems({
   projectKey,
   triage,
   docs,
-  chatEnabled,
 }: {
   t: NavT;
   workspaceSlug: string;
@@ -38,7 +36,6 @@ export function projectSidebarItems({
   projectKey?: string;
   triage?: { enabled: boolean; count: number };
   docs?: { key: string; name: string }[];
-  chatEnabled?: boolean;
 }): SidebarItem[] {
   const base = `/w/${workspaceSlug}`;
   const project = `${base}/p/${projectKey ?? ""}`;
@@ -97,11 +94,6 @@ export function projectSidebarItems({
     // space pages themselves use the wiki shell.
     ...((docs && docs.length > 0) || section === "docs"
       ? [{ id: "docs", label: t("docs"), href: `${project}/docs`, icon: FileText, active: section === "docs", group: "team" as const }]
-      : []),
-    // Chat is a sidebar destination only when the workspace AI server is on and the caller may use it;
-    // the page itself 404s otherwise, so there is no "show while open" exception like Docs above.
-    ...(chatEnabled
-      ? [{ id: "chat", label: t("chat"), href: `${project}/chat`, icon: Bot, active: section === "chat", group: "team" as const }]
       : []),
     // Workspace Reports already filters by ?project=; it keeps the project context on that page.
     {

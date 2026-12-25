@@ -595,17 +595,17 @@ export const CHAPTERS = [
       ja: "提案プロンプトと質問入力欄が表示されたプロジェクト AI チャット画面",
     },
     caption: {
-      en: "When the workspace enables an AI server, members can ask read-only questions about a project from the board's Ask AI panel or the full-page chat.",
-      ja: "ワークスペースで AI サーバーが有効な場合、メンバーはボードの「AI に質問」パネルまたは全画面チャットから、プロジェクトについて読み取り専用で質問できます。",
+      en: "When the workspace enables an AI server, members can ask read-only questions about a project from the top bar's Ask AI panel or the full-page chat.",
+      ja: "ワークスペースで AI サーバーが有効な場合、メンバーは上部バーの「AI に質問」パネルまたは全画面チャットから、プロジェクトについて読み取り専用で質問できます。",
     },
     steps: {
       en: [
-        "**Ask AI** beside the board's sprint actions opens a slide-over panel; **Open full page** switches to /w/demo/p/DEMO/chat without losing the conversation.",
+        "**Ask AI** (the cat icon) in the top bar of any project page opens a slide-over panel; **Open full page** switches to /w/demo/p/DEMO/chat without losing the conversation.",
         "Ask about blocked work, assignee load, or a specific ticket key (for example DEMO-1); replies stream and can be stopped, copied, or cleared.",
         "Answers use only project tickets, the active sprint, mentioned ticket details and comments, and accessible recent wiki pages; partial context is flagged in the panel.",
       ],
       ja: [
-        "ボードのスプリント操作の横にある **AI に質問** でスライドオーバーパネルが開き、**全画面で開く** で /w/demo/p/DEMO/chat へ会話を保ったまま切り替えられます。",
+        "プロジェクトの各ページの上部バーにある **AI に質問**（猫のアイコン） でスライドオーバーパネルが開き、**全画面で開く** で /w/demo/p/DEMO/chat へ会話を保ったまま切り替えられます。",
         "ブロッカー、担当者の負荷、特定のチケットキー（例: DEMO-1）について質問できます。回答はストリーミングされ、停止・コピー・クリアができます。",
         "回答はプロジェクトのチケット、アクティブスプリント、言及チケットの詳細とコメント、アクセス可能な最近の Wiki ページのみを根拠とし、一部のみの場合はパネルに表示されます。",
       ],
