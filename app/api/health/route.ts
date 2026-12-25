@@ -2,7 +2,9 @@ import { HeadBucketCommand } from "@aws-sdk/client-s3";
 import { NextResponse } from "next/server";
 import { pool } from "@/db/index";
 import journal from "@/db/migrations/meta/_journal.json";
-import { ipRateLimitGuard } from "@/lib/auth/http";
+import { clientIp } from "@/lib/auth/http";
+import { checkRateLimit, UNKNOWN_IP } from "@/lib/auth/rate-limit";
+import { RateLimitError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { BUCKET, s3 } from "@/lib/storage/s3";
 
@@ -45,8 +47,26 @@ async function checkStorage(): Promise<boolean> {
   }
 }
 
+/**
+ * Throttle public probes, but fail open on a rate-limit backend error: an
+ * unreachable database must produce the 503 checks below, never a 500.
+ */
+async function healthRateLimit(request: Request): Promise<NextResponse | null> {
+  const ip = clientIp(request);
+  if (ip === UNKNOWN_IP) return null;
+  try {
+    await checkRateLimit(`health:${ip}`, 60, 60_000);
+    return null;
+  } catch (error) {
+    if (error instanceof RateLimitError) {
+      return NextResponse.json({ status: "rate_limited" }, { status: 429, headers: { "Cache-Control": "no-store" } });
+    }
+    return null;
+  }
+}
+
 export async function GET(request: Request): Promise<NextResponse> {
-  const limited = await ipRateLimitGuard("health", request, 60, 60_000);
+  const limited = await healthRateLimit(request);
   if (limited) return limited;
   const [database, migrations, storage] = await Promise.all([checkDatabase(), checkMigrations(), checkStorage()]);
   const checks = { database, migrations, storage };
