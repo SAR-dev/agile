@@ -4,7 +4,7 @@ SAR-dev/agile, branch `develop` at `ee3a6f3c` · 25 December 2026
 
 ## Summary
 
-The biggest gain is in `components/`. `lib/` is already well covered. A fresh full run on 25 December 2026 measured `components/` at **51.42% lines** (5,119/11,900 lines) and `lib/` at **91.09% lines / 77.86% branches** (12,080/13,262 lines). The CI ratchets sit just below those values. The remaining gap to the 50–60% target is small (51.42% is already inside it); the larger gap is in `lib/` branches (77.86% vs the 80% target).
+The biggest gain is in `components/`. `lib/` is already well covered. A fresh full run on 25 December 2026 measured `components/` at **51.42% lines** (5,119/11,900 lines) and `lib/` at **91.43% lines / 78.00% branches** (12,131/13,268 lines). The CI ratchets sit just below those values. The remaining gap to the 50–60% target is small (51.42% is already inside it); the larger gap is in `lib/` branches (77.86% vs the 80% target).
 
 ## Current position
 
@@ -58,7 +58,7 @@ Covered: `comment-thread`, `comment-item`, `ticket-fields`, `ticket-view`, `bulk
 - Remaining: `auth/oidc.ts`, `meetings/access.ts`, `attachments/upload.ts`, `meetings/write.ts`, `import/jira-writer/*`, `wiki/page-comment-reads.ts`, `tickets/read-model-detail.ts` (confirm coverage first; some may already be exercised indirectly).
 - Critical paths (permissions + restricted content) now at **98.61% lines / 90.65% branches** (target ≥90% both). ✅
 
-**Done when:** `lib/` reaches 93% lines and 80% branches. (Currently 91.09% lines / 77.86% branches.)
+**Done when:** `lib/` reaches 93% lines and 80% branches. (Currently 91.43% lines / 78.00% branches.)
 
 ## Phase 5: measure app, worker and CLI — NOT STARTED
 
@@ -76,7 +76,7 @@ These are proposed targets, to be adjusted after Phase 0. After each phase, set 
 
 | After phase | `components/` lines | `lib/` lines / branches |
 | --- | --- | --- |
-| 0 (baseline) | 51.42% (measured) | 91.09% / 77.86% (measured) |
+| 0 (baseline) | 51.42% (measured) | 91.43% / 78.00% (measured) |
 | 1 | 51.42% (target 50–60% met) | hold |
 | 2 | 51.42% (target 30% met) | hold |
 | 3 | 51.42% (target 50% met) | hold |
