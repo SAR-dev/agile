@@ -24,7 +24,7 @@ vi.mock("@/app/actions/project-chat", () => ({
 vi.mock("@ai-sdk/react", () => {
   class MockChat {
     id: string;
-    status = "ready";
+    status = chatState.status;
     messages: ProjectChatMessage[];
     constructor(opts: { id: string; messages?: ProjectChatMessage[] }) {
       this.id = opts.id;
@@ -239,6 +239,88 @@ describe("ProjectChat & ProjectChatProvider", () => {
     fireEvent.scroll(scroller);
     fireEvent.click(await screen.findByRole("button", { name: "Scroll to bottom" }));
     expect(screen.queryByRole("button", { name: "Scroll to bottom" })).toBeNull();
+  });
+
+  it("shows the delete failure inside the history list itself", async () => {
+    seed(twoChats());
+    render(<Wrapper />);
+    await screen.findByText("Newest answer");
+    deleteSpy.mockResolvedValue({ ok: false, error: { code: "internal", message: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete chat: Newest question" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("Couldn't delete the chat. Please try again.")).toBeTruthy();
+    // Cancelling the confirm brings the row (and its title) back.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("Newest question")).toBeTruthy();
+  });
+
+  it("surfaces a history load failure there and recovers on Retry", async () => {
+    seed(twoChats());
+    render(<Wrapper />);
+    await screen.findByText("Newest answer");
+    listSpy.mockResolvedValueOnce({ ok: false, error: { code: "internal", message: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    expect(await screen.findByText("Couldn't load your chats.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Newest question")).toBeTruthy();
+  });
+
+  it("shows the empty state in history when nothing is saved", async () => {
+    render(<Wrapper />);
+    fireEvent.click(await screen.findByRole("button", { name: "History" }));
+    expect(await screen.findByText("No saved chats yet.")).toBeTruthy();
+  });
+
+  it("reopening the chat already on screen returns to it", async () => {
+    seed(twoChats());
+    render(<Wrapper />);
+    await screen.findByText("Newest answer");
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Newest question/ }));
+    expect(await screen.findByText("Newest answer")).toBeTruthy();
+  });
+
+  it("deleting another chat leaves the open conversation untouched", async () => {
+    seed(twoChats());
+    render(<Wrapper />);
+    await screen.findByText("Newest answer");
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete chat: Older question" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.queryByText("Older question")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
+    expect(screen.getByText("Newest answer")).toBeTruthy();
+  });
+
+  it("disables deleting the streaming chat from history, but not another chat", async () => {
+    seed(twoChats());
+    chatState.status = "streaming";
+    render(<Wrapper />);
+    await screen.findByText("Newest answer");
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    expect(((await screen.findByRole("button", { name: "Delete chat: Newest question" })) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Delete chat: Older question" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("surfaces a failed getChat for the most recent chat and recovers on Retry", async () => {
+    seed(twoChats());
+    getSpy.mockResolvedValueOnce({ ok: false, error: { code: "not_found", message: "x" } });
+    render(<Wrapper />);
+    expect(await screen.findByText("Couldn't load the chat.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Newest answer")).toBeTruthy();
+  });
+
+  it("does not reload the chat when the view remounts inside the same provider", async () => {
+    seed(twoChats());
+    const { rerender } = render(<Wrapper />);
+    await screen.findByText("Newest answer");
+    const calls = listSpy.mock.calls.length;
+    rerender(<Wrapper showChat={false} />);
+    rerender(<Wrapper />);
+    expect(await screen.findByText("Newest answer")).toBeTruthy();
+    expect(listSpy.mock.calls.length).toBe(calls);
   });
 
   it("does not call stop() when ProjectChat unmounts, only when the provider unmounts", async () => {
