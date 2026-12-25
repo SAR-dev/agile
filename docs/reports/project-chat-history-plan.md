@@ -1,6 +1,6 @@
 # Plan: saved chat history for project AI chat
 
-Status: final, defaults approved. Not yet implemented.
+Status: implemented.
 Builds on `ask-ai-cat-full.patch` (branch `develop`).
 
 ## Goal

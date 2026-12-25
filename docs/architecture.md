@@ -163,6 +163,11 @@ Notifications are stored in the DB, pushed live via SSE (best effort), and can a
 
 The worker processes queued jobs (email, cleanup, digests/sweeps depending on mode, video processing).
 
+### Project AI chat
+`POST /api/projects/chat` accepts only the new question and a browser-chosen chat id. The server saves the question (`lib/ai/chat-history.ts`), loads the last 10 messages from `ai_chats` / `ai_chat_messages` as context, streams the reply and saves it when the stream ends, including the partial text of a stopped or failed reply. Retrying reuses the saved question.
+
+Every history call is filtered by user, workspace and project and needs `ai:use` plus current project access; another person's chat is "not found". A person keeps 50 chats per project. Chats are deleted 90 days after the last message (`lib/jobs/cleanup-sql.mjs`), or in the same transaction that ends the author's workspace membership. The chat provider in the project layout holds the current chat, so the top bar panel and the full page show the same one; nothing is kept in browser storage.
+
 ## Frontend structure (high level)
 
 - App shell/layout is shared across workspace/account/admin areas.

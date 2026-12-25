@@ -395,4 +395,6 @@ Also run the `E2E_LOAD=1` load check before major releases when applicable.
 
 ## Saved AI chats
 
-Project chat questions and replies are stored as plain text in `ai_chats` and `ai_chat_messages`, so database backups contain them. The daily cleanup deletes chats 90 days after their last message.
+Project chat questions and replies are stored as plain text in `ai_chats` and `ai_chat_messages`, so database backups contain them. The daily cleanup deletes chats 90 days after their last message. A person also keeps only their 50 latest chats per project, and leaving or being removed from a workspace deletes their chats there at once.
+
+Deleting a chat does not remove it from dumps taken earlier: it stays until those backups are pruned, and restoring one brings it back until the next cleanup or deletion. Treat dumps as sensitive data.

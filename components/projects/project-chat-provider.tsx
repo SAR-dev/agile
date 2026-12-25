@@ -4,7 +4,7 @@ import { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import { DefaultChatTransport } from "ai";
 import * as React from "react";
-import { deleteChatAction } from "@/app/actions/project-chat";
+import { deleteChatAction, getChatAction, listChatsAction } from "@/app/actions/project-chat";
 
 export type ProjectChatMessageMetadata = {
   omitted?: number;
@@ -13,11 +13,11 @@ export type ProjectChatMessageMetadata = {
 
 export type ProjectChatMessage = UIMessage<ProjectChatMessageMetadata>;
 
-const MAX_STORED_MESSAGES = 50;
+export type ProjectChatSummary = { id: string; title: string; updatedAt: Date };
 
-function storageKeyFor(projectId: string, userId?: string): string {
-  return userId ? `project-chat:v1:${userId}:${projectId}` : `project-chat:v1:${projectId}`;
-}
+type LoadState = "loading" | "ready" | "error";
+
+export type ProjectChatHistoryState = { status: LoadState; chats: ProjectChatSummary[] };
 
 /** `crypto.randomUUID` needs HTTPS; self-hosted installs may be on plain HTTP. */
 function newChatId(): string {
@@ -28,95 +28,42 @@ function newChatId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function readStoredChatId(key: string): string | null {
+/** Chats used to live in the browser. Those copies are removed, never imported. */
+function removeBrowserHistory(): void {
   try {
-    return window.localStorage.getItem(key);
+    for (const key of Object.keys(window.localStorage)) {
+      if (key.startsWith("project-chat:")) window.localStorage.removeItem(key);
+    }
   } catch {
-    return null;
+    // Storage blocked: there is nothing we could have saved either.
   }
 }
 
-function writeStoredChatId(key: string, chatId: string | null): void {
-  try {
-    if (chatId) window.localStorage.setItem(key, chatId);
-    else window.localStorage.removeItem(key);
-  } catch {
-    // Private mode: the id then lasts as long as the page.
-  }
-}
+type SavedMessage = { id: string; role: "user" | "assistant"; content: string; finishReason: string | null };
 
-function isValidMetadata(value: unknown): value is ProjectChatMessageMetadata {
-  if (value === undefined) return true;
-  if (typeof value !== "object" || value === null) return false;
-  const record = value as { omitted?: unknown; finishReason?: unknown };
-  if (record.omitted !== undefined && typeof record.omitted !== "number") return false;
-  if (record.finishReason !== undefined && typeof record.finishReason !== "string") return false;
-  return true;
-}
-
-function sanitizeMessages(raw: unknown): ProjectChatMessage[] {
-  if (!Array.isArray(raw)) return [];
-  const clean: ProjectChatMessage[] = [];
-  for (const item of raw) {
-    if (typeof item !== "object" || item === null) continue;
-    const msg = item as { id?: unknown; role?: unknown; parts?: unknown; metadata?: unknown };
-    if (typeof msg.id !== "string" || msg.id.length === 0) continue;
-    if (msg.role !== "user" && msg.role !== "assistant") continue;
-    if (!Array.isArray(msg.parts)) continue;
-    const metadata = isValidMetadata(msg.metadata) ? msg.metadata : undefined;
-    clean.push({
-      id: msg.id,
-      role: msg.role,
-      parts: msg.parts as ProjectChatMessage["parts"],
-      ...(metadata ? { metadata } : {}),
-    });
-  }
-  return clean.slice(-MAX_STORED_MESSAGES);
-}
-
-function loadStoredMessages(storageKey: string): ProjectChatMessage[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (!raw) return [];
-    return sanitizeMessages(JSON.parse(raw));
-  } catch {
-    return [];
-  }
-}
-
-function saveStoredMessages(storageKey: string, messages: ProjectChatMessage[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    const sanitized = sanitizeMessages(messages);
-    if (sanitized.length === 0) window.localStorage.removeItem(storageKey);
-    else window.localStorage.setItem(storageKey, JSON.stringify(sanitized));
-  } catch {
-    // Ignore storage quota or private-mode errors.
-  }
-}
-
-function latestOmitted(messages: ProjectChatMessage[]): number | null {
-  for (let i = messages.length - 1; i >= 0; i -= 1) {
-    const omitted = messages[i]?.metadata?.omitted;
-    if (typeof omitted === "number") return omitted;
-  }
-  return null;
+function toUiMessage({ id, role, content, finishReason }: SavedMessage): ProjectChatMessage {
+  return { id, role, parts: [{ type: "text", text: content }], ...(finishReason ? { metadata: { finishReason } } : {}) };
 }
 
 type ProjectChatContextValue = {
   chat: Chat<ProjectChatMessage>;
-  workspaceId: string;
-  workspaceSlug: string | null;
+  workspaceSlug: string;
   projectKey: string;
-  projectId: string;
   locale: "en" | "ja";
-  finishReasons: Record<string, string>;
-  omitted: number | null;
+  /** State of the conversation on screen. */
+  status: LoadState;
+  view: "chat" | "history";
+  history: ProjectChatHistoryState;
   finishedCount: number;
-  hydrateOnce: (setMessages: (messages: ProjectChatMessage[]) => void) => void;
-  persistMessages: (messages: ProjectChatMessage[]) => void;
-  clearHistory: (setMessages: (messages: ProjectChatMessage[]) => void) => void;
+  /** Opens the most recent saved chat, the first time the chat is shown. */
+  ensureLoaded: () => void;
+  retryLoad: () => void;
+  newChat: () => void;
+  openChat: (chatId: string) => void;
+  /** False when the server could not delete it. */
+  deleteChat: (chatId: string) => Promise<boolean>;
+  showHistory: () => void;
+  showChat: () => void;
 };
 
 const ProjectChatContext = React.createContext<ProjectChatContextValue | null>(null);
@@ -129,174 +76,202 @@ export function useProjectChat(): ProjectChatContextValue {
 
 type ProjectChatProviderProps = {
   workspaceId: string;
-  workspaceSlug?: string;
+  workspaceSlug: string;
   projectKey: string;
   projectId: string;
-  userId?: string;
   locale: "en" | "ja";
   children: React.ReactNode;
 };
 
-export function ProjectChatProvider({
-  workspaceId,
-  workspaceSlug,
-  projectKey,
-  projectId,
-  userId,
-  locale,
-  children,
-}: ProjectChatProviderProps) {
-  const storageKey = storageKeyFor(projectId, userId);
-  const chatIdKey = `${storageKey}:id`;
-  const chatIdRef = React.useRef<string | null>(null);
-  const hydratedRef = React.useRef(false);
-  const [hydrated, setHydrated] = React.useState(false);
-  const [finishReasons, setFinishReasons] = React.useState<Record<string, string>>({});
-  const [omitted, setOmitted] = React.useState<number | null>(null);
+export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, projectId, locale, children }: ProjectChatProviderProps) {
   const [finishedCount, setFinishedCount] = React.useState(0);
+  const [status, setStatus] = React.useState<LoadState>("loading");
+  const [view, setView] = React.useState<"chat" | "history">("chat");
+  const [history, setHistory] = React.useState<ProjectChatHistoryState>({ status: "loading", chats: [] });
 
   const transport = React.useMemo(
     () =>
-      new DefaultChatTransport({
+      new DefaultChatTransport<ProjectChatMessage>({
         api: "/api/projects/chat",
-        prepareSendMessagesRequest: ({ messages }) => {
+        // Only the new question is sent; the server loads earlier turns itself.
+        prepareSendMessagesRequest: ({ id, messages }) => {
           const question = messages.findLast((message) => message.role === "user");
           const content = (question?.parts ?? [])
             .map((part) => (part.type === "text" ? part.text : ""))
             .join("")
             .trim();
-          if (!chatIdRef.current) {
-            chatIdRef.current = readStoredChatId(chatIdKey) ?? newChatId();
-            writeStoredChatId(chatIdKey, chatIdRef.current);
-          }
-          return {
-            body: { projectId, workspaceId, locale, chatId: chatIdRef.current, message: { id: question?.id, content } },
-          };
+          return { body: { projectId, workspaceId, locale, chatId: id, message: { id: question?.id, content } } };
         },
       }),
-    [projectId, workspaceId, locale, chatIdKey],
+    [projectId, workspaceId, locale],
   );
 
-  // Start empty on both SSR and initial client render to avoid hydration mismatches.
-  const chat = React.useMemo(
-    () =>
-      new Chat<ProjectChatMessage>({
-        messages: [],
+  const activeRef = React.useRef<Chat<ProjectChatMessage> | null>(null);
+  const createChat = React.useCallback(
+    (id: string, messages: ProjectChatMessage[] = []) => {
+      const next: Chat<ProjectChatMessage> = new Chat<ProjectChatMessage>({
+        id,
+        messages,
         transport,
-        onFinish: (event) => {
-          const finishReason =
-            typeof event.finishReason === "string" ? event.finishReason : event.isAbort ? "aborted" : event.isError ? "error" : undefined;
-          const messageId = event.message.id;
-          if (finishReason) {
-            setFinishReasons((prev) => ({ ...prev, [messageId]: finishReason }));
-          }
-          const withMeta = chat.messages.map((message) => {
-            if (message.id !== messageId || !finishReason) return message;
-            return { ...message, metadata: { ...message.metadata, finishReason } };
-          });
-          setOmitted(latestOmitted(withMeta));
-          hydratedRef.current = true;
-          saveStoredMessages(storageKey, withMeta);
-          setFinishedCount((count) => count + 1);
+        // A reply stopped by switching chats must not be announced on the next one.
+        onFinish: () => {
+          if (activeRef.current === next) setFinishedCount((count) => count + 1);
         },
-      }),
-    [transport, storageKey],
+      });
+      return next;
+    },
+    [transport],
   );
 
-  const hydrateOnce = React.useCallback(
-    (setMessages: (messages: ProjectChatMessage[]) => void) => {
-      if (hydratedRef.current) return;
-      hydratedRef.current = true;
-      setHydrated(true);
-      if (chat.messages.length > 0) {
-        setOmitted(latestOmitted(chat.messages));
+  const [chat, setChat] = React.useState(() => createChat(newChatId()));
+  activeRef.current ??= chat;
+
+  // Bumped on every switch, so a slow load never replaces a chat chosen after it.
+  const switchRef = React.useRef(0);
+  const startedRef = React.useRef(false);
+  const wantedRef = React.useRef<string | null>(null);
+  const historyRequestRef = React.useRef(0);
+
+  const activate = React.useCallback((next: Chat<ProjectChatMessage>) => {
+    // The server keeps whatever part of the reply had arrived.
+    if (activeRef.current !== next) void activeRef.current?.stop();
+    activeRef.current = next;
+    setChat(next);
+    setStatus("ready");
+  }, []);
+
+  /** Loads `chatId`, or the most recent chat when it is null. */
+  const load = React.useCallback(
+    async (chatId: string | null) => {
+      startedRef.current = true;
+      wantedRef.current = chatId;
+      switchRef.current += 1;
+      const request = switchRef.current;
+      setStatus("loading");
+      const scope = { ws: workspaceSlug, projectKey };
+      try {
+        let id = chatId;
+        if (!id) {
+          const list = await listChatsAction(scope);
+          if (!list.ok) throw new Error(list.error.code);
+          id = list.data[0]?.id ?? null;
+        }
+        if (!id) {
+          if (request === switchRef.current) setStatus("ready");
+          return;
+        }
+        const found = await getChatAction({ ...scope, chatId: id });
+        if (!found.ok) throw new Error(found.error.code);
+        if (request === switchRef.current) activate(createChat(id, found.data.messages.map(toUiMessage)));
+      } catch {
+        if (request === switchRef.current) setStatus("error");
+      }
+    },
+    [workspaceSlug, projectKey, activate, createChat],
+  );
+
+  const ensureLoaded = React.useCallback(() => {
+    if (!startedRef.current) void load(null);
+  }, [load]);
+
+  const retryLoad = React.useCallback(() => void load(wantedRef.current), [load]);
+
+  const newChat = React.useCallback(() => {
+    startedRef.current = true;
+    switchRef.current += 1;
+    activate(createChat(newChatId()));
+    setView("chat");
+  }, [activate, createChat]);
+
+  const openChat = React.useCallback(
+    (chatId: string) => {
+      setView("chat");
+      if (activeRef.current?.id === chatId) {
+        switchRef.current += 1;
+        setStatus("ready");
         return;
       }
-      // History saved before chats lived on the server has no id and is dropped.
-      chatIdRef.current = readStoredChatId(chatIdKey);
-      if (!chatIdRef.current) saveStoredMessages(storageKey, []);
-      const stored = loadStoredMessages(storageKey);
-      if (stored.length === 0) return;
-      const restoredReasons: Record<string, string> = {};
-      for (const message of stored) {
-        if (message.metadata?.finishReason) restoredReasons[message.id] = message.metadata.finishReason;
-      }
-      setFinishReasons((prev) => ({ ...restoredReasons, ...prev }));
-      setOmitted(latestOmitted(stored));
-      setMessages(stored);
+      void activeRef.current?.stop();
+      void load(chatId);
     },
-    [chat, storageKey, chatIdKey],
+    [load],
   );
 
-  // Wait for the hydration render so the initial empty state never wipes stored history.
-  const persistMessages = React.useCallback(
-    (messages: ProjectChatMessage[]) => {
-      if (!hydrated || !hydratedRef.current) return;
-      setOmitted(latestOmitted(messages));
-      saveStoredMessages(storageKey, messages);
+  const showHistory = React.useCallback(() => {
+    setView("history");
+    historyRequestRef.current += 1;
+    const request = historyRequestRef.current;
+    setHistory((previous) => ({ status: "loading", chats: previous.chats }));
+    void listChatsAction({ ws: workspaceSlug, projectKey })
+      .then((result) => {
+        if (request !== historyRequestRef.current) return;
+        setHistory(result.ok ? { status: "ready", chats: result.data } : { status: "error", chats: [] });
+      })
+      .catch(() => {
+        if (request === historyRequestRef.current) setHistory({ status: "error", chats: [] });
+      });
+  }, [workspaceSlug, projectKey]);
+
+  const showChat = React.useCallback(() => setView("chat"), []);
+
+  const deleteChat = React.useCallback(
+    async (chatId: string) => {
+      try {
+        const result = await deleteChatAction({ ws: workspaceSlug, projectKey, chatId });
+        // "Not found" means nothing is saved under this id: already gone, or never stored.
+        if (!result.ok && result.error.code !== "not_found") return false;
+      } catch {
+        return false;
+      }
+      setHistory((previous) => ({ ...previous, chats: previous.chats.filter((item) => item.id !== chatId) }));
+      if (activeRef.current?.id === chatId) {
+        switchRef.current += 1;
+        activate(createChat(newChatId()));
+      }
+      return true;
     },
-    [hydrated, storageKey],
+    [workspaceSlug, projectKey, activate, createChat],
   );
 
-  const clearHistory = React.useCallback(
-    (setMessages: (messages: ProjectChatMessage[]) => void) => {
-      chat.stop();
-      setMessages([]);
-      setFinishReasons({});
-      setOmitted(null);
-      hydratedRef.current = true;
-      setHydrated(true);
-      const chatId = chatIdRef.current ?? readStoredChatId(chatIdKey);
-      chatIdRef.current = null;
-      writeStoredChatId(chatIdKey, null);
-      // A failed delete leaves the chat to the 90-day cleanup.
-      if (chatId && workspaceSlug) void deleteChatAction({ ws: workspaceSlug, projectKey, chatId }).catch(() => undefined);
-      if (typeof window !== "undefined") {
-        try {
-          window.localStorage.removeItem(storageKey);
-        } catch {
-          // Ignore storage errors.
-        }
-      }
-    },
-    [chat, storageKey, chatIdKey, workspaceSlug, projectKey],
-  );
+  React.useEffect(() => removeBrowserHistory(), []);
 
   // Stop any active reply only when leaving this project (provider unmounts).
-  React.useEffect(() => {
-    return () => {
-      chat.stop();
-    };
-  }, [chat]);
+  React.useEffect(() => () => void activeRef.current?.stop(), []);
 
   const value = React.useMemo(
     () => ({
       chat,
-      workspaceId,
-      workspaceSlug: workspaceSlug ?? null,
+      workspaceSlug,
       projectKey,
-      projectId,
       locale,
-      finishReasons,
-      omitted,
+      status,
+      view,
+      history,
       finishedCount,
-      hydrateOnce,
-      persistMessages,
-      clearHistory,
+      ensureLoaded,
+      retryLoad,
+      newChat,
+      openChat,
+      deleteChat,
+      showHistory,
+      showChat,
     }),
     [
       chat,
-      workspaceId,
       workspaceSlug,
       projectKey,
-      projectId,
       locale,
-      finishReasons,
-      omitted,
+      status,
+      view,
+      history,
       finishedCount,
-      hydrateOnce,
-      persistMessages,
-      clearHistory,
+      ensureLoaded,
+      retryLoad,
+      newChat,
+      openChat,
+      deleteChat,
+      showHistory,
+      showChat,
     ],
   );
 

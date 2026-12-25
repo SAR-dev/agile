@@ -5547,7 +5547,6 @@
     "placeholder": "このプロジェクトについて質問…",
     "send": "送信",
     "stop": "停止",
-    "clear": "クリア",
     "copy": "コピー",
     "copied": "コピーしました",
     "retry": "再試行",
@@ -5571,7 +5570,17 @@
     "enterToSend": "Enter で送信 · Shift+Enter で改行",
     "scrollToBottom": "一番下へスクロール",
     "suggestionsLabel": "質問の例",
-    "clearConfirm": "この会話をクリアしますか？",
-    "delete": "削除"
+    "delete": "削除",
+    "newChat": "新しいチャット",
+    "history": "履歴",
+    "backToChat": "チャットに戻る",
+    "deleteChat": "チャットを削除",
+    "deleteChatNamed": "チャットを削除: {title}",
+    "deleteConfirm": "このチャットを削除しますか？",
+    "deleteError": "チャットを削除できませんでした。もう一度お試しください。",
+    "historyEmpty": "保存されたチャットはまだありません。",
+    "historyError": "チャット一覧を読み込めませんでした。",
+    "loading": "チャットを読み込んでいます…",
+    "loadError": "チャットを読み込めませんでした。"
   }
 }

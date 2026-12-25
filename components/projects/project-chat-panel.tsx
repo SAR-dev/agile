@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ProjectChat } from "./project-chat";
+import { ProjectChatActions } from "./project-chat-actions";
 
 type ProjectChatPanelProps = {
   workspaceSlug: string;
@@ -56,12 +57,15 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
         </Tooltip>
         <SheetContent side="right" className="w-full sm:max-w-[30rem]">
           <SheetHeader className="flex flex-row items-center justify-between gap-2 pr-12">
-            <SheetTitle className="text-base">{t("title")}</SheetTitle>
-            <Button asChild variant="ghost" size="sm">
-              <Link href={chatPath} onClick={() => setOpenPath(null)}>
-                <Maximize2 className="size-4" aria-hidden="true" /> {t("openFullPage")}
-              </Link>
-            </Button>
+            <SheetTitle className="min-w-0 truncate text-base">{t("title")}</SheetTitle>
+            <div className="flex shrink-0 items-center gap-1">
+              <ProjectChatActions />
+              <Button asChild variant="ghost" size="sm">
+                <Link href={chatPath} onClick={() => setOpenPath(null)}>
+                  <Maximize2 className="size-4" aria-hidden="true" /> <span className="sr-only sm:not-sr-only">{t("openFullPage")}</span>
+                </Link>
+              </Button>
+            </div>
           </SheetHeader>
           <div className="min-h-0 flex-1 overflow-hidden">
             <ProjectChat sampleTicketKey={sampleTicketKey} />

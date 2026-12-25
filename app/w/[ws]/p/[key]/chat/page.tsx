@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ProjectChat } from "@/components/projects/project-chat";
+import { ProjectChatActions } from "@/components/projects/project-chat-actions";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
@@ -33,11 +34,14 @@ export default async function ProjectChatPage({ params }: { params: Promise<{ ws
         <PageHeader
           title={t("title")}
           actions={
-            <Button asChild variant="secondary" size="sm">
-              <Link href={`/w/${workspace.slug}/p/${project.key}/board`}>
-                <ArrowLeft className="size-4" aria-hidden="true" /> {t("backToBoard")}
-              </Link>
-            </Button>
+            <>
+              <ProjectChatActions />
+              <Button asChild variant="secondary" size="sm">
+                <Link href={`/w/${workspace.slug}/p/${project.key}/board`}>
+                  <ArrowLeft className="size-4" aria-hidden="true" /> {t("backToBoard")}
+                </Link>
+              </Button>
+            </>
           }
         />
         <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card">

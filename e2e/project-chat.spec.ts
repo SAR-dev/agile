@@ -43,6 +43,8 @@ test.beforeEach(async ({ context, baseURL }) => {
   await configureAiSettings("demo", { enabled: true });
   await signIn(context, baseURL ?? "http://localhost:4000");
   await deleteProject(SECOND_PROJECT_KEY);
+  // The panel opens the most recent saved chat, so each test starts with none.
+  await withDb((client) => client.query("DELETE FROM ai_chats"));
 });
 
 test.afterEach(async () => {
@@ -54,7 +56,7 @@ function openPanel(page: import("playwright/test").Page) {
   return page.getByRole("button", { name: "Ask AI" });
 }
 
-test("streams an answer in the top bar panel, links to the full page, and clears history", async ({ page }) => {
+test("streams an answer in the top bar panel, links to the full page, and deletes the chat", async ({ page }) => {
   await gotoReady(page, "/w/demo/p/DEMO/board");
   await openPanel(page).click();
 
@@ -69,9 +71,66 @@ test("streams an answer in the top bar panel, links to the full page, and clears
   await expect(sheet.getByText("Mock draft for: What is blocked this sprint?")).toBeVisible();
   await expect(sheet.getByRole("link", { name: "Open full page" })).toHaveAttribute("href", "/w/demo/p/DEMO/chat");
 
-  await sheet.getByRole("button", { name: "Clear" }).click();
+  await sheet.getByRole("button", { name: "Delete chat", exact: true }).click();
   await sheet.getByRole("button", { name: "Delete" }).click();
   await expect(sheet.getByText("Mock draft for: What is blocked this sprint?")).toHaveCount(0);
+});
+
+test("keeps past chats on the server: new chat, reopen, reload, delete", async ({ page }) => {
+  await gotoReady(page, "/w/demo/p/DEMO/board");
+  await openPanel(page).click();
+  const sheet = page.getByRole("dialog");
+  const box = sheet.getByPlaceholder("Ask about this project…");
+  const firstAnswer = sheet.getByText("Mock draft for: First question");
+  const secondAnswer = sheet.getByText("Mock draft for: Second question");
+
+  await box.fill("First question");
+  await sheet.getByRole("button", { name: "Send" }).click();
+  await expect(firstAnswer).toBeVisible();
+
+  await sheet.getByRole("button", { name: "New chat" }).click();
+  await expect(firstAnswer).toHaveCount(0);
+  await box.fill("Second question");
+  await sheet.getByRole("button", { name: "Send" }).click();
+  await expect(secondAnswer).toBeVisible();
+
+  await sheet.getByRole("button", { name: "History" }).click();
+  await sheet.getByRole("button", { name: /^First question/ }).click();
+  await expect(firstAnswer).toBeVisible();
+  await expect(secondAnswer).toHaveCount(0);
+  await box.fill("A follow-up");
+  await sheet.getByRole("button", { name: "Send" }).click();
+  await expect(sheet.getByText("Mock draft for: A follow-up")).toBeVisible();
+
+  // After a reload the chat with the newest message comes back.
+  await page.reload();
+  await openPanel(page).click();
+  await expect(sheet.getByText("Mock draft for: A follow-up")).toBeVisible();
+  await expect(firstAnswer).toBeVisible();
+
+  await sheet.getByRole("button", { name: "History" }).click();
+  await sheet.getByRole("button", { name: "Delete chat: First question" }).click();
+  await sheet.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: /^First question/ })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: /^Second question/ })).toBeVisible();
+});
+
+test("saves a stopped reply once", async ({ page }) => {
+  await gotoReady(page, "/w/demo/p/DEMO/board");
+  await openPanel(page).click();
+  const sheet = page.getByRole("dialog");
+  // The mock AI holds this reply open after its first words.
+  await sheet.getByPlaceholder("Ask about this project…").fill("[slow] Stop me");
+  await sheet.getByRole("button", { name: "Send" }).click();
+  await expect(sheet.getByText(/Mock/)).toBeVisible();
+  await sheet.getByRole("button", { name: "Stop" }).click();
+
+  const replies = () =>
+    withDb(async (client) => {
+      const rows = await client.query<{ finish_reason: string }>("SELECT finish_reason FROM ai_chat_messages WHERE role = 'assistant'");
+      return rows.rows.map((row) => row.finish_reason);
+    });
+  await expect.poll(replies).toEqual(["aborted"]);
 });
 
 test("Stop cancels a pending reply", async ({ page }) => {

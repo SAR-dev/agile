@@ -13,7 +13,8 @@ function extractText(content: unknown): string {
 /**
  * Local OpenAI-compatible mock provider for the AI e2e specs and manual demos.
  * Returns a canned, deterministic completion in the same shape as a real server;
- * it never calls out and holds no secrets.
+ * it never calls out and holds no secrets. A streamed question containing "[slow]" keeps the
+ * reply open after its first chunk, so Stop can be tested against a half-finished answer.
  */
 export async function POST(request: Request): Promise<Response> {
   if (env.NODE_ENV === "production" && !env.ALLOW_MOCK_API)
@@ -34,7 +35,7 @@ export async function POST(request: Request): Promise<Response> {
   if (body?.stream) {
     const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>({
-      start(controller) {
+      async start(controller) {
         controller.enqueue(
           encoder.encode(
             `data: ${JSON.stringify({
@@ -43,6 +44,9 @@ export async function POST(request: Request): Promise<Response> {
             })}\n\n`,
           ),
         );
+        if (lastUser.includes("[slow]")) await new Promise((resolve) => setTimeout(resolve, 10_000));
+        // The caller may have hung up while the reply was held open.
+        if (request.signal.aborted) return;
         controller.enqueue(
           encoder.encode(
             `data: ${JSON.stringify({

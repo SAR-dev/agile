@@ -42,7 +42,6 @@ export default async function ProjectLayout({
         workspaceSlug={workspace.slug}
         projectKey={project.key}
         projectId={project.id}
-        userId={ctx.userId}
         locale={locale}
       >
         {aiEnabled ? <ProjectChatPanel workspaceSlug={workspace.slug} projectKey={project.key} /> : null}

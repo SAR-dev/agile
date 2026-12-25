@@ -1,13 +1,15 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { ArrowDown, Bot, Loader2, Send, Square, Trash2 } from "lucide-react";
+import { ArrowDown, Cat, Loader2, Send, Square, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { COMPOSER_FRAME, COMPOSER_PLAIN_FIELD } from "@/components/comments/comment-composer-frame";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { ProjectChatHistory } from "./project-chat-history";
 import { type ProjectChatMessage, useProjectChat } from "./project-chat-provider";
 import { ProjectChatText } from "./project-chat-text";
 
@@ -16,26 +18,32 @@ type ProjectChatProps = {
 };
 
 export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
+  const { chat, view, ensureLoaded, showChat } = useProjectChat();
+
+  React.useEffect(() => {
+    ensureLoaded();
+  }, [ensureLoaded]);
+
+  // Closing the panel or leaving the page returns to the conversation.
+  React.useEffect(() => showChat, [showChat]);
+
+  return view === "history" ? <ProjectChatHistory /> : <Conversation key={chat.id} sampleTicketKey={sampleTicketKey} />;
+}
+
+function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   const t = useTranslations("projectChat");
   const tc = useTranslations("common");
-  const { chat, finishReasons, finishedCount, projectKey, workspaceSlug, hydrateOnce, persistMessages, clearHistory } = useProjectChat();
-  const { messages, sendMessage, status, stop, regenerate, error, setMessages } = useChat<ProjectChatMessage>({ chat });
+  const { chat, status: loadStatus, finishedCount, projectKey, workspaceSlug, retryLoad, deleteChat } = useProjectChat();
+  const { messages, sendMessage, status, stop, regenerate, error } = useChat<ProjectChatMessage>({ chat });
   const [input, setInput] = React.useState("");
   const [announced, setAnnounced] = React.useState("");
-  const [confirmClear, setConfirmClear] = React.useState(false);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [deleteFailed, setDeleteFailed] = React.useState(false);
   const [showScrollDown, setShowScrollDown] = React.useState(false);
   const initialFinishedRef = React.useRef(finishedCount);
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const stickToBottomRef = React.useRef(true);
-
-  React.useEffect(() => {
-    hydrateOnce(setMessages);
-  }, [hydrateOnce, setMessages]);
-
-  React.useEffect(() => {
-    persistMessages(messages);
-  }, [messages, persistMessages]);
 
   // Announce only when a reply finishes, not on every streamed chunk.
   React.useEffect(() => {
@@ -52,7 +60,7 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
     const el = scrollRef.current;
     if (!el || !stickToBottomRef.current) return;
     el.scrollTop = el.scrollHeight;
-  }, [messages, status, error]);
+  }, [messages, status, error, loadStatus]);
 
   // Grow the composer with the draft, up to a cap, then scroll inside it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `input` is the trigger - the height is measured from the DOM, not the state
@@ -63,6 +71,7 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
     el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
   }, [input]);
 
+  const ready = loadStatus === "ready";
   const busy = status === "submitted" || status === "streaming";
   const submitted = status === "submitted";
   const lastMessage = messages.at(-1);
@@ -83,10 +92,11 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
 
   const submitText = (value: string) => {
     const trimmed = value.trim();
-    if (!trimmed || busy) return;
+    if (!trimmed || busy || !ready) return;
     stickToBottomRef.current = true;
     setShowScrollDown(false);
-    setConfirmClear(false);
+    setConfirmDelete(false);
+    setDeleteFailed(false);
     setAnnounced("");
     sendMessage({ text: trimmed });
     setInput("");
@@ -122,10 +132,11 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
     t("suggestions.status"),
   ];
 
-  const onClearConfirmed = () => {
-    setConfirmClear(false);
-    clearHistory(setMessages);
-    textareaRef.current?.focus();
+  const onDeleteConfirmed = async () => {
+    setConfirmDelete(false);
+    setDeleteFailed(false);
+    // On success the provider swaps in an empty chat, which replaces this view.
+    if (!(await deleteChat(chat.id))) setDeleteFailed(true);
   };
 
   return (
@@ -134,7 +145,20 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
         {announced}
       </div>
       <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {messages.length === 0 ? (
+        {loadStatus === "loading" ? (
+          <div aria-busy="true" className="flex flex-col gap-3 px-4 py-4 sm:px-5">
+            <Skeleton className="ml-auto h-9 w-2/3" />
+            <Skeleton className="h-24 w-full" />
+            <span className="sr-only">{t("loading")}</span>
+          </div>
+        ) : loadStatus === "error" ? (
+          <div role="alert" className="flex flex-col items-start gap-2 px-4 py-6 sm:px-5">
+            <p className="text-sm">{t("loadError")}</p>
+            <Button type="button" variant="secondary" size="sm" onClick={retryLoad}>
+              {t("retry")}
+            </Button>
+          </div>
+        ) : messages.length === 0 ? (
           <div className="px-4 py-6 sm:px-5">
             <p className="text-base font-medium">{t("empty")}</p>
             <p className="mt-5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("suggestionsLabel")}</p>
@@ -157,7 +181,7 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
           <div className="space-y-6 px-4 py-4 sm:px-5">
             {messages.map((message) => {
               const text = textOf(message);
-              const reason = message.metadata?.finishReason ?? finishReasons[message.id];
+              const reason = message.metadata?.finishReason;
               const streamingReply = busy && message.id === lastMessage?.id && message.role === "assistant";
               if (message.role === "assistant" && !text && !streamingReply) return null;
               const incomplete = message.role === "assistant" && !streamingReply && reason !== "stop";
@@ -166,7 +190,7 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
                 <div key={message.id} className={cn("flex flex-col gap-1.5", message.role === "user" ? "items-end" : "items-start")}>
                   <div className={cn("flex items-center gap-2", message.role === "assistant" && "w-full justify-between")}>
                     <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                      {message.role === "assistant" ? <Bot className="size-4" aria-hidden="true" /> : null}
+                      {message.role === "assistant" ? <Cat className="size-4" aria-hidden="true" /> : null}
                       {message.role === "user" ? t("you") : t("assistant")}
                     </span>
                     {message.role === "assistant" && text && !streamingReply ? (
@@ -219,6 +243,11 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
             <ArrowDown className="size-4" aria-hidden="true" />
           </Button>
         ) : null}
+        {deleteFailed ? (
+          <p role="alert" className="pb-2 text-xs text-destructive">
+            {t("deleteError")}
+          </p>
+        ) : null}
         {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: clicking the frame padding only focuses the textarea, which is itself keyboard reachable */}
         <div
           className={cn(COMPOSER_FRAME, "p-2")}
@@ -238,26 +267,28 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
           />
           <div className="flex items-center gap-2 px-1">
             <span className="flex min-w-0 flex-1 items-center gap-1">
-              {confirmClear ? (
+              {confirmDelete ? (
                 <>
-                  <span className="text-xs">{t("clearConfirm")}</span>
-                  <Button type="button" variant="destructive" size="sm" onClick={onClearConfirmed}>
+                  <span className="text-xs">{t("deleteConfirm")}</span>
+                  <Button type="button" variant="destructive" size="sm" onClick={() => void onDeleteConfirmed()}>
                     {t("delete")}
                   </Button>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmClear(false)}>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
                     {tc("cancel")}
                   </Button>
                 </>
               ) : (
                 <>
-                  {messages.length > 0 ? (
+                  {ready && messages.length > 0 ? (
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={t("clear")}
-                      title={t("clear")}
-                      onClick={() => setConfirmClear(true)}
+                      aria-label={t("deleteChat")}
+                      title={t("deleteChat")}
+                      // A reply still arriving would save the chat again.
+                      disabled={busy}
+                      onClick={() => setConfirmDelete(true)}
                     >
                       <Trash2 className="size-4" aria-hidden="true" />
                     </Button>
@@ -276,7 +307,7 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
             <Button
               type="button"
               size="sm"
-              disabled={!input.trim() || busy}
+              disabled={!input.trim() || busy || !ready}
               onClick={() => submitText(input)}
               aria-label={busy && submitted ? t("thinking") : undefined}
             >

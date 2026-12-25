@@ -5,15 +5,14 @@ import { ProjectChatProvider } from "./project-chat-provider";
 
 type Props = {
   workspaceId: string;
-  workspaceSlug?: string;
+  workspaceSlug: string;
   projectKey: string;
   projectId: string;
-  userId?: string;
   locale: "en" | "ja";
   children: React.ReactNode;
 };
 
-export function ProjectChatLayout({ workspaceId, workspaceSlug, projectKey, projectId, userId, locale, children }: Props) {
+export function ProjectChatLayout({ workspaceId, workspaceSlug, projectKey, projectId, locale, children }: Props) {
   return (
     <ProjectChatProvider
       key={projectId}
@@ -21,7 +20,6 @@ export function ProjectChatLayout({ workspaceId, workspaceSlug, projectKey, proj
       workspaceSlug={workspaceSlug}
       projectKey={projectKey}
       projectId={projectId}
-      userId={userId}
       locale={locale}
     >
       {children}

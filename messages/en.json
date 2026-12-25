@@ -5547,7 +5547,6 @@
     "placeholder": "Ask about this project…",
     "send": "Send",
     "stop": "Stop",
-    "clear": "Clear",
     "copy": "Copy",
     "copied": "Copied",
     "retry": "Retry",
@@ -5571,7 +5570,17 @@
     "enterToSend": "Enter to send · Shift + Enter for a new line",
     "scrollToBottom": "Scroll to bottom",
     "suggestionsLabel": "Try asking",
-    "clearConfirm": "Clear this conversation?",
-    "delete": "Delete"
+    "delete": "Delete",
+    "newChat": "New chat",
+    "history": "History",
+    "backToChat": "Back to chat",
+    "deleteChat": "Delete chat",
+    "deleteChatNamed": "Delete chat: {title}",
+    "deleteConfirm": "Delete this chat?",
+    "deleteError": "Couldn't delete the chat. Please try again.",
+    "historyEmpty": "No saved chats yet.",
+    "historyError": "Couldn't load your chats.",
+    "loading": "Loading chat…",
+    "loadError": "Couldn't load the chat."
   }
 }
