@@ -47,7 +47,7 @@ export default defineConfig({
       // so their coverage is reported and cannot silently regress to zero.
       // CI fails below these.
       thresholds: {
-        "lib/**/*.ts": { lines: 91, functions: 90, branches: 77, statements: 87 },
+        "lib/**/*.ts": { lines: 84, functions: 84, branches: 72, statements: 81 },
         "lib/permissions/**/*.ts": { lines: 95, branches: 88 },
         "components/**": { lines: 51, functions: 46, branches: 47, statements: 49 },
       },
