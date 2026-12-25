@@ -168,6 +168,9 @@ export function CreateTicketFields(props: CreateTicketFieldsProps) {
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
+              // Ctrl/Cmd+Enter is also handled on the dialog; stop here so a
+              // single shortcut cannot fire two creation requests.
+              event.stopPropagation();
               onSubmitEnter();
             }
           }}
