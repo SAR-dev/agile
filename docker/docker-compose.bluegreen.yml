@@ -55,6 +55,8 @@ services:
       - ${BLUEGREEN_CONF:-../.bluegreen/nginx.conf}:/etc/nginx/conf.d/default.conf:ro
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
+    # The nginx entrypoint creates/chowns cache dirs before dropping privileges.
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "SETGID", "SETUID"]
     read_only: true
     tmpfs: ["/tmp", "/var/cache/nginx", "/var/run"]
     healthcheck:

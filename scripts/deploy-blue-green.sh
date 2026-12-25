@@ -121,8 +121,8 @@ case "${1:-}" in
       *) echo "Invalid active slot: $current" >&2; exit 1 ;;
     esac
     [ -n "${APP_IMAGE:-}" ] || { echo "Set APP_IMAGE to the previous image tag for --rollback" >&2; exit 2; }
-    compose up -d --wait proxy "$other"
-    wait_healthy "$other"
+    compose up -d --wait proxy "$(slot_service "$other")"
+    wait_healthy "$(slot_service "$other")"
     switch_to "$other" "$current"
     exit 0
     ;;
