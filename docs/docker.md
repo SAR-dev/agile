@@ -286,15 +286,27 @@ Use the same `$COMPOSE` prefix from Part B.
 
 ### Zero-downtime updates (blue/green)
 
-Recreating the single `app` container briefly drops HTTP requests while Next.js boots. For rolling updates, use the optional overlay `docker/docker-compose.bluegreen.yml` and `scripts/deploy-blue-green.sh`: a local nginx proxy takes over `127.0.0.1:4000` (no tunnel changes), starts the inactive app slot, waits for `/api/health`, gracefully reloads to it, then keeps the previous slot warm for instant rollback and updates the worker.
+Recreating the single `app` container briefly drops HTTP requests while Next.js boots. To avoid that gap, opt in to the overlay `docker/docker-compose.bluegreen.yml` and deploy with `scripts/deploy-blue-green.sh` (both are shipped inside the image under `/deploy`). A local nginx `proxy` takes over `127.0.0.1:4000`, so your HTTPS tunnel needs no changes; it preserves `X-Forwarded-For` from the edge so `TRUST_PROXY=1` rate limits still see real client IPs.
 
 ```bash
+# Deploy a new image with no dropped requests:
 APP_IMAGE=ghcr.io/sar-dev/agile:<new-tag> bash scripts/deploy-blue-green.sh
-# Instant rollback to the previous warm slot (or recreate it with the old tag):
+# Roll back to the previous version (keep the previous tag at hand):
 APP_IMAGE=ghcr.io/sar-dev/agile:<old-tag> bash scripts/deploy-blue-green.sh --rollback
+# Inspect the generated proxy configuration without changing anything:
+bash scripts/deploy-blue-green.sh --print-conf blue
 ```
 
-Generated proxy config and the active slot name live in `.bluegreen/` beside `.env.production`. Keep migrations backwards compatible with the previous release.
+What the script does:
+
+1. Starts the infrastructure, the active `app` slot and `proxy`, then runs `node migrate.js` once.
+2. Starts the **inactive** slot (`app-green` when blue is active, `app` when green is active) with the new `APP_IMAGE` and waits for `/api/health` to pass.
+3. Atomically writes `.bluegreen/nginx.conf`, runs `nginx -s reload` (graceful switchover), saves the slot name in `.bluegreen/active`, waits `BLUEGREEN_DRAIN` seconds for in-flight requests, and updates `worker` last.
+4. Keeps the previous slot warm — both slots stay up so switching back is fast.
+
+State lives in `.bluegreen/` beside `.env.production` (gitignored). Optional env vars: `COMPOSE_PROJECT_NAME` (default `jira-wiki`), `ENV_FILE` (`.env.production`), `BLUEGREEN_STATE` (`.bluegreen`), `BLUEGREEN_CONF`, `BLUEGREEN_DRAIN` (default `3`). Verify with `curl -fsS http://127.0.0.1:4000/healthz`, `cat .bluegreen/active`, and `/api/health` through your public host.
+
+**Caveats:** keep migrations backwards compatible with the previous release (two versions briefly run side by side; for destructive migrations, restore from backup instead), and once enabled use `scripts/deploy-blue-green.sh` consistently instead of mixing `scripts/stack.sh prod up` with the overlay.
 
 ## Troubleshooting
 

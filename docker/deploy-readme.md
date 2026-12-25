@@ -35,18 +35,30 @@ For HTTPS with a Cloudflare Tunnel, see `/docs/cloudflare`.
 
 Layer `docker/docker-compose.bluegreen.yml` on the base stack and use
 `scripts/deploy-blue-green.sh`. A local nginx proxy takes over `127.0.0.1:4000`,
-so the HTTPS tunnel needs no changes:
+so the HTTPS tunnel needs no changes and the edge's `X-Forwarded-For` is
+preserved for `TRUST_PROXY=1`:
 
 ```bash
+# Deploy a new image with no dropped requests:
 APP_IMAGE=ghcr.io/sar-dev/agile:<new-tag> bash scripts/deploy-blue-green.sh
-# Roll back to the previous stopped slot with the previous image tag:
+# Roll back with the previous image tag:
 APP_IMAGE=ghcr.io/sar-dev/agile:<old-tag> bash scripts/deploy-blue-green.sh --rollback
+# Print the generated nginx config without changing anything:
+bash scripts/deploy-blue-green.sh --print-conf blue
 ```
 
-It starts the inactive app slot, waits for `/api/health`, reloads nginx to switch
-traffic, then keeps the previous slot warm for instant rollback and updates the worker. Generated state lives in
-`.bluegreen/` (gitignored); keep it beside `.env.production`. Migrations must be
-backwards compatible with the previous app version.
+The script brings up infra + active slot, runs `node migrate.js` once, starts the
+inactive slot (`app-green` or `app`), waits for `/api/health`, atomically writes
+`.bluegreen/nginx.conf` and runs `nginx -s reload` (graceful cutover), records
+`.bluegreen/active`, drains in-flight requests (`BLUEGREEN_DRAIN`, default 3s),
+and updates `worker`. Both slots stay warm for instant rollback.
+
+State lives in `.bluegreen/` beside `.env.production` (gitignored). Optional
+env vars: `COMPOSE_PROJECT_NAME`, `ENV_FILE`, `BLUEGREEN_STATE`,
+`BLUEGREEN_CONF`, `BLUEGREEN_DRAIN`. Verify with
+`curl -fsS http://127.0.0.1:4000/healthz`, `cat .bluegreen/active`, and
+`/api/health` via the tunnel. Never run destructive migrations under blue/green
+(two versions run side by side), and use this script consistently once enabled.
 
 ## Local trial without a checkout
 

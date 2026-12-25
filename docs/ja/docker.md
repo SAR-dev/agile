@@ -1,6 +1,6 @@
 ---
 source: docker.md
-source_hash: 696341d70105563240ff2aa3826e6bff84259887c6fd6db9791ca2a0ed34f994
+source_hash: fa09c4f78c50d25444c57ee28efd8660738981e9830a0f72d12c1a5b43823f8f
 ---
 
 # Docker で Agile を動かす
@@ -288,6 +288,30 @@ $COMPOSE up -d app
 | ブランディングを変更 | ブランディングの環境変数を編集し、そのあと `$COMPOSE up -d app` |
 
 > 本番のホストで `docker compose down -v` を決して実行しないでください。`-v` はデータベースと添付ファイルのボリュームを削除します。
+
+### 無停止アップデート（Blue/Green）
+
+単一の `app` コンテナを再作成すると、Next.js が起動する数秒だけ HTTP が途切れます。これを避けるには、オプションの `docker/docker-compose.bluegreen.yml` と `scripts/deploy-blue-green.sh`（イメージ内の `/deploy` にも同梱）を使います。ローカルの nginx `proxy` が `127.0.0.1:4000` を引き継ぐため、HTTPS トンネルの設定変更は不要です。エッジの `X-Forwarded-For` を保持するので、`TRUST_PROXY=1` のレート制限も実際のクライアント IP を見ます。
+
+```bash
+# 新しいイメージをリクエストを落とさずに配備:
+APP_IMAGE=ghcr.io/sar-dev/agile:<新しいタグ> bash scripts/deploy-blue-green.sh
+# 以前のバージョンに戻す（直前のタグを手元に残しておく）:
+APP_IMAGE=ghcr.io/sar-dev/agile:<古いタグ> bash scripts/deploy-blue-green.sh --rollback
+# 生成される proxy 設定を確認（変更なし）:
+bash scripts/deploy-blue-green.sh --print-conf blue
+```
+
+スクリプトの流れ:
+
+1. 基盤サービスと現在の `app` スロット、`proxy` を起動し、`node migrate.js` を一度だけ実行します。
+2. **待機側**のスロット（青が有効なら `app-green`、緑が有効なら `app`）を新しい `APP_IMAGE` で起動し、`/api/health` が通るまで待ちます。
+3. `.bluegreen/nginx.conf` を原子的に書き換えて `nginx -s reload`（処理中のリクエストを完了させてから切り替え）、有効スロットを `.bluegreen/active` に記録し、`BLUEGREEN_DRAIN` 秒待ってから `worker` を更新します。
+4. 旧スロットも起動したまま維持するため、切り戻しは素早く行えます。
+
+状態は `.env.production` の隣の `.bluegreen/`（git 管理外）に保存されます。任意の環境変数: `COMPOSE_PROJECT_NAME`（既定 `jira-wiki`）、`ENV_FILE`（`.env.production`）、`BLUEGREEN_STATE`（`.bluegreen`）、`BLUEGREEN_CONF`、`BLUEGREEN_DRAIN`（既定 `3`）。確認は `curl -fsS http://127.0.0.1:4000/healthz`、`cat .bluegreen/active`、公開ホストの `/api/health` で行います。
+
+**注意:** 切り替え中は新旧のアプリが同時に動くため、マイグレーションは前一个バージョンと互換性を保ってください（破壊的な変更が必要な場合はバックアップから復元）。有効化後は `scripts/stack.sh prod up` と混ぜず、`scripts/deploy-blue-green.sh` を一貫して使ってください。
 
 ## トラブルシューティング
 
