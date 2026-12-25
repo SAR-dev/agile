@@ -5555,11 +5555,17 @@
       "summarize": "Summarize open bugs and blockers.",
       "atRisk": "What's at risk this sprint?",
       "overloaded": "Who is overloaded?",
-      "status": "Draft a status update for stakeholders."
+      "status": "Draft a status update for stakeholders.",
+      "summarizeTicket": "Summarize {key}."
     },
     "incomplete": "This answer may be incomplete.",
     "error": "Something went wrong. Please try again.",
     "empty": "Ask a question about this project to get started.",
-    "announced": "Assistant reply ready."
+    "announced": "Assistant reply ready.",
+    "you": "You",
+    "assistant": "Assistant",
+    "openFullPage": "Open full page",
+    "backToBoard": "Back to board",
+    "omittedNote": "Showing a partial list ({count} open tickets omitted)."
   }
 }

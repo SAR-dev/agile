@@ -127,7 +127,6 @@ const MEMBER_ALLOWED: ReadonlySet<Action> = new Set<Action>([
   // is a filter, never an access boundary, so these checks are never given a projectId.
   "meeting:view",
   "meeting:edit",
-  "ai:use",
 ]);
 
 /** Actions a read-scoped API token may perform; everything else needs `write`. */

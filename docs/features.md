@@ -116,6 +116,7 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 - **Public pages** (landing, docs, showcase) and social preview metadata.
 - **Self-hosted Docker deployment** and documented Vercel serverless option.
 - **Read-only mock API** for demos/tests.
+- **Project-scoped AI chat assistant** (when a workspace configures an OpenAI-compatible provider): available as an "Ask AI" slide-over panel on the board page and as a full-page view at `/w/[ws]/p/[key]/chat`, with streamed replies, suggested prompts, copy/clear, browser-saved history scoped per user and project, and context covering project tickets, active sprint, mentioned ticket comments, and recent accessible workspace wiki pages.
 
 ## Intentionally not included
 
@@ -125,5 +126,4 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 - Native mobile apps
 - Plugin marketplace
 - Real-time co-editing
-- (New) Project-scoped AI chat assistant on the board page (Phase 3 UI) with streamed replies, suggested prompts, copy/clear, and an "Ask AI" button shown only when AI is enabled.
 - Per-user behavior tracking

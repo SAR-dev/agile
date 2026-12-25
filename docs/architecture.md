@@ -209,4 +209,4 @@ This keeps installs convenient without storing private workspace content on devi
 
 ## Non-goals (by design)
 
-Some things are intentionally out of scope right now, including public signup, offline editing, real-time co-editing, and native mobile apps. A project-scoped AI chat assistant (Phase 3 UI) is now available on the board page when a workspace configures an OpenAI-compatible provider.
+Some things are intentionally out of scope right now, including public signup, offline editing, real-time co-editing, and native mobile apps. A project-scoped AI chat assistant (board slide-over panel and full-page `/w/[ws]/p/[key]/chat` view) is available when a workspace configures an OpenAI-compatible provider.

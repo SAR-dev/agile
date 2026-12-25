@@ -1,6 +1,7 @@
 "use client";
 
-import { Bot } from "lucide-react";
+import { Bot, Maximize2 } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -8,30 +9,36 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { ProjectChat } from "./project-chat";
 
 type ProjectChatPanelProps = {
-  workspaceId: string;
+  workspaceSlug: string;
   projectKey: string;
-  projectId: string;
   aiEnabled?: boolean;
-  locale?: "en" | "ja";
+  sampleTicketKey?: string | null;
 };
 
-export function ProjectChatPanel({ workspaceId, projectKey, projectId, aiEnabled = false, locale = "en" }: ProjectChatPanelProps) {
+export function ProjectChatPanel({ workspaceSlug, projectKey, aiEnabled = false, sampleTicketKey = null }: ProjectChatPanelProps) {
   const t = useTranslations("projectChat");
   const [open, setOpen] = React.useState(false);
+
   if (!aiEnabled) return null;
+
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button type="button" variant="secondary" size="sm">
-          <Bot className="size-4" /> {t("askAi")}
+          <Bot className="size-4" aria-hidden="true" /> {t("askAi")}
         </Button>
       </SheetTrigger>
       <SheetContent side="right" className="w-full sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle>{t("title")}</SheetTitle>
+        <SheetHeader className="flex flex-row items-center justify-between gap-2 pr-12">
+          <SheetTitle className="text-base">{t("title")}</SheetTitle>
+          <Button asChild variant="ghost" size="sm">
+            <Link href={`/w/${workspaceSlug}/p/${projectKey}/chat`} onClick={() => setOpen(false)}>
+              <Maximize2 className="size-4" aria-hidden="true" /> {t("openFullPage")}
+            </Link>
+          </Button>
         </SheetHeader>
         <div className="flex-1 overflow-hidden px-4 pb-4">
-          <ProjectChat />
+          <ProjectChat sampleTicketKey={sampleTicketKey} />
         </div>
       </SheetContent>
     </Sheet>

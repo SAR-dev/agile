@@ -22,6 +22,7 @@ import { listSavedFilters } from "@/lib/tickets/saved-filters";
 import { parseBoardViewParams } from "@/lib/tickets/saved-view-params";
 import type { TicketSummary } from "@/lib/tickets/types";
 import { daysUntil } from "@/lib/time";
+import { formatTicketKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
 import { listTypes } from "@/lib/workspaces/ticket-types";
@@ -223,11 +224,10 @@ export default async function BoardPage({ params, searchParams }: Props) {
               />
               {aiEnabled ? (
                 <ProjectChatPanel
-                  workspaceId={workspace.id}
+                  workspaceSlug={workspace.slug}
                   projectKey={project.key}
-                  projectId={project.id}
                   aiEnabled={aiEnabled}
-                  locale={locale === "ja" ? "ja" : "en"}
+                  sampleTicketKey={tickets[0] ? formatTicketKey(tickets[0].projectKey, tickets[0].number) : null}
                 />
               ) : null}
             </div>

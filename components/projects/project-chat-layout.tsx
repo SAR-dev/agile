@@ -7,13 +7,21 @@ type Props = {
   workspaceId: string;
   projectKey: string;
   projectId: string;
+  userId?: string;
   locale: "en" | "ja";
   children: React.ReactNode;
 };
 
-export function ProjectChatLayout({ workspaceId, projectKey, projectId, locale, children }: Props) {
+export function ProjectChatLayout({ workspaceId, projectKey, projectId, userId, locale, children }: Props) {
   return (
-    <ProjectChatProvider workspaceId={workspaceId} projectKey={projectKey} projectId={projectId} locale={locale}>
+    <ProjectChatProvider
+      key={projectId}
+      workspaceId={workspaceId}
+      projectKey={projectKey}
+      projectId={projectId}
+      userId={userId}
+      locale={locale}
+    >
       {children}
     </ProjectChatProvider>
   );

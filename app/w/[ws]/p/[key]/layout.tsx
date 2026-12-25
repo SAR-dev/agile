@@ -30,7 +30,14 @@ export default async function ProjectLayout({
   const locale = (await getLocale()) === "ja" ? "ja" : "en";
   if (ctx && workspace && project) {
     return (
-      <ProjectChatLayout workspaceId={workspace.id} projectKey={project.key} projectId={project.id} locale={locale}>
+      <ProjectChatLayout
+        key={project.id}
+        workspaceId={workspace.id}
+        projectKey={project.key}
+        projectId={project.id}
+        userId={ctx.userId}
+        locale={locale}
+      >
         {children}
       </ProjectChatLayout>
     );
