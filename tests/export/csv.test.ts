@@ -15,6 +15,8 @@ describe("escapeCsvCell", () => {
     expect(escapeCsvCell("+cmd")).toBe("'+cmd");
     expect(escapeCsvCell("-cmd")).toBe("'-cmd");
     expect(escapeCsvCell("@cmd")).toBe("'@cmd");
+    expect(escapeCsvCell("  =2+5")).toBe("'  =2+5");
+    expect(escapeCsvCell("\u0000@cmd")).toBe("'\u0000@cmd");
   });
 });
 

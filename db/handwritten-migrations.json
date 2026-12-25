@@ -77,6 +77,30 @@
   ],
   "trigger_functions": [
     {
+      "name": "ticket_types_validate_children",
+      "file": "0045_db_low_hardening.sql"
+    },
+    {
+      "name": "statuses_sync_resolved_at",
+      "file": "0045_db_low_hardening.sql"
+    },
+    {
+      "name": "pages_validate_parent",
+      "file": "0045_db_low_hardening.sql"
+    },
+    {
+      "name": "revoke_project_watch",
+      "file": "0044_departure_and_watch_guards.sql"
+    },
+    {
+      "name": "revoke_page_watch",
+      "file": "0044_departure_and_watch_guards.sql"
+    },
+    {
+      "name": "revoke_workspace_access",
+      "file": "0044_departure_and_watch_guards.sql"
+    },
+    {
       "name": "tickets_validate_workspace",
       "file": "0043_db_review_guards.sql"
     },
@@ -87,10 +111,6 @@
     {
       "name": "tickets_validate_moved_labels",
       "file": "0043_db_review_guards.sql"
-    },
-    {
-      "name": "revoke_workspace_access",
-      "file": "0042_security_followups.sql"
     },
     {
       "name": "forbid_open_history_for_deleted_ticket",
@@ -106,10 +126,6 @@
     },
     {
       "name": "tickets_set_resolved_at",
-      "file": "0002_custom_objects.sql"
-    },
-    {
-      "name": "pages_validate_parent",
       "file": "0002_custom_objects.sql"
     },
     {

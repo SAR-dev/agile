@@ -6,6 +6,7 @@ Welcome! This guide is for anyone using Agile day to day. You don't need a techn
 
 ## In this guide
 
+- [Illustrated quick-start tutorial](#illustrated-quick-start-tutorial)
 - [Who can do what](#who-can-do-what)
 - [Getting access](#getting-access)
 - [Signing in and staying secure](#signing-in-and-staying-secure)
@@ -28,6 +29,9 @@ Welcome! This guide is for anyone using Agile day to day. You don't need a techn
 - [Notifications and settings](#notifications-and-settings)
 - [Install the app on your device](#install-the-app-on-your-device)
 - [Common questions](#common-questions)
+
+<!-- TUTORIAL:START -->
+<!-- TUTORIAL:END -->
 
 ## Who can do what
 

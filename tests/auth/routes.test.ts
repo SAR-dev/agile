@@ -162,6 +162,7 @@ describe("auth route handlers", () => {
     state.jar.set("__Host-session", pending.token);
     expect((await setupTotpRoute(request("/api/auth/2fa/setup", {}))).status).toBe(401);
 
+    await db.update(users).set({ totpEnabled: true }).where(eq(users.id, user.id));
     await insertRecoveryCode(user.id, "K7M2X9QWPA");
     const verified = await recoveryCode(request("/api/auth/recovery-code", { code: "k7m2x9qwpa" }));
     expect(verified.status).toBe(200);

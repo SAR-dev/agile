@@ -6,6 +6,7 @@ import { ticketTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { fireTicketLinked } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { likePattern } from "@/lib/like";
 import { assertCan, type Ctx, roleIn } from "@/lib/permissions/can";
 import { projectVisibleSql } from "@/lib/permissions/project-sql";
 import { formatTicketKey } from "@/lib/utils";
@@ -199,7 +200,7 @@ export async function searchTickets(ctx: Ctx, workspaceId: string, query: string
         eq(P.workspaceId, workspaceId),
         isNull(I.deletedAt),
         roleIn(ctx, workspaceId) !== "owner" ? projectVisibleSql(I.projectId, ctx.userId) : undefined,
-        term ? or(ilike(I.title, `%${term}%`), ilike(sql`${P.key} || '-' || ${I.number}::text`, `%${term}%`)) : undefined,
+        term ? or(ilike(I.title, likePattern(term)), ilike(sql`${P.key} || '-' || ${I.number}::text`, likePattern(term))) : undefined,
       ),
     )
     .orderBy(desc(I.updatedAt))

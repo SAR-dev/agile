@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { ticketTypes as IT, statusTransitions as ST, statuses as STATUSES } from "@/db/schema/workspaces";
@@ -103,6 +103,8 @@ export async function setTransitions(
     }
   }
   await db.transaction(async (tx) => {
+    // Serialize concurrent transition rewrites for the same type.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`status-transitions:${type.id}`}))`);
     await tx.delete(ST).where(eq(ST.typeId, type.id));
     if (normalized.length > 0) {
       await tx.insert(ST).values(normalized.map((edge) => ({ workspaceId, typeId: type.id, ...edge })));

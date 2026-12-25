@@ -6,6 +6,7 @@ import { projects as P } from "@/db/schema/projects";
 import { tickets as I } from "@/db/schema/tickets";
 import { pageVersions as PV, pages as WP, spaces as WS } from "@/db/schema/wiki";
 import { ValidationError } from "@/lib/errors";
+import { likePattern } from "@/lib/like";
 import { assertCanEditMeeting, assertNotArchived } from "@/lib/meetings/access";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { deleteObject, headObject, presignGet } from "@/lib/storage/s3";
@@ -73,7 +74,7 @@ export async function remove(ctx: Ctx, attachmentId: string): Promise<{ id: stri
 
   // An image can be embedded in an ticket description or a wiki page; deleting the
   // bytes would leave a broken reference behind, so the text has to go first.
-  const needle = `%${row.id}%`;
+  const needle = likePattern(row.id);
   // Fast paths: an attachment has exactly one parent, so only that parent's
   // content can embed it (was: leading-wildcard scan of every description
   // and page version in the workspace). Unparented legacy rows (none under

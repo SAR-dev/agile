@@ -65,6 +65,7 @@ describe("proxy CSP", () => {
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("strict-transport-security")).toContain("max-age=31536000");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
   });
 });
 

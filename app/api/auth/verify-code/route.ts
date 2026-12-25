@@ -31,7 +31,12 @@ export async function POST(request: Request) {
   const { token } = await createSession(result.userId, { ip: clientIp(request), userAgent: userAgent(request), mfaPending: mfaRequired });
   await setSessionCookie(token);
   await syncThemeCookieForUser(result.userId);
-  const user = await findUserById(result.userId);
-  const homePath = await homePathForUser(result.userId, user?.systemRole === "admin" ? "admin" : "user");
+  // Resolve the landing path only for a fully authenticated session; a pending
+  // MFA session must not receive workspace or admin hints (F7).
+  let homePath: string | null = null;
+  if (!mfaRequired) {
+    const user = await findUserById(result.userId);
+    homePath = await homePathForUser(result.userId, user?.systemRole === "admin" ? "admin" : "user");
+  }
   return Response.json({ ok: true, mfaRequired, data: { mfaRequired, homePath } });
 }

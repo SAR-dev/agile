@@ -76,7 +76,7 @@ export const pages = pgTable(
       .references(() => spaces.id, { onDelete: "cascade" }),
     parentId: uuid("parent_id").references((): AnyPgColumn => pages.id, { onDelete: "no action" }),
     title: text("title").notNull(),
-    rank: rankText("rank"),
+    rank: rankText("rank").notNull().default("a0"),
     // The FK to page_versions is deferrable and added in a custom migration.
     currentVersionId: uuid("current_version_id"),
     contentText: text("content_text"),
@@ -97,6 +97,7 @@ export const pages = pgTable(
     inheritSpaceAccess: boolean("inherit_space_access").notNull().default(true),
   },
   (t) => [
+    index("pages_parent_idx").on(t.parentId),
     index("pages_space_parent_rank_idx").on(t.spaceId, t.parentId, t.rank).where(sql`${t.deletedAt} is null`),
     index("pages_space_review_idx").on(t.spaceId, t.reviewDueOn).where(sql`${t.deletedAt} is null and ${t.archivedAt} is null`),
   ],
@@ -194,7 +195,7 @@ export const pageVersions = pgTable(
     message: text("message"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [unique("page_versions_page_number_uq").on(t.pageId, t.versionNumber)],
+  (t) => [unique("page_versions_page_number_uq").on(t.pageId, t.versionNumber), unique("page_versions_id_page_uq").on(t.id, t.pageId)],
 );
 
 export const pageDrafts = pgTable(
@@ -242,6 +243,7 @@ export const pageComments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("page_comments_parent_comment_idx").on(t.parentCommentId),
     index("page_comments_page_created_idx").on(t.pageId, t.createdAt).where(sql`${t.deletedAt} is null`),
     // The closed-thread list and its count.
     index("page_comments_closed_root_idx")

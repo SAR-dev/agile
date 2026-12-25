@@ -32,9 +32,10 @@ async function exchange(token: string, ip: string) {
   const { token: sessionToken } = await createSession(result.userId, { ip, mfaPending: result.mfaPending });
   await setSessionCookie(sessionToken);
   await syncThemeCookieForUser(result.userId);
+  if (result.mfaPending) return { mfaPending: true, homePath: null };
   const user = await findUserById(result.userId);
   return {
-    mfaPending: result.mfaPending,
+    mfaPending: false,
     homePath: await homePathForUser(result.userId, user?.systemRole === "admin" ? "admin" : "user"),
   };
 }
@@ -55,7 +56,10 @@ export async function POST(request: Request) {
     try {
       const exchanged = await exchange(token, clientIp(request));
       if (exchanged === null) return NextResponse.redirect(invalid, 303);
-      return NextResponse.redirect(new URL(exchanged.mfaPending ? "/login/2fa" : exchanged.homePath, env.APP_URL), 303);
+      return NextResponse.redirect(
+        new URL(exchanged.mfaPending || !exchanged.homePath ? "/login/2fa" : exchanged.homePath, env.APP_URL),
+        303,
+      );
     } catch (error) {
       logger.error({ err: error }, "magic link exchange failed");
       return NextResponse.redirect(new URL("/login", env.APP_URL), 303);

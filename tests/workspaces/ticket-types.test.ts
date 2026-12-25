@@ -74,6 +74,25 @@ describe("workspace ticket types", () => {
     expect(updated).toMatchObject({ key: "bug", name: "Defect", color: "epic", parentRule: "any" });
   });
 
+  it("rejects parentRule changes that invalidate existing children (downward check)", async () => {
+    const s = await setup();
+    const rows = await listTypes(s.ownerCtx, s.workspace.id);
+    const byKey = new Map(rows.map((row) => [row.key, row]));
+    const epic = byKey.get("epic") as (typeof rows)[number];
+    const task = byKey.get("task") as (typeof rows)[number];
+
+    // A subtask under an epic_child-typed parent, and an epic_child under a root parent.
+    const taskParent = await createTicket({ projectId: s.project.id, reporterId: s.ownerCtx.userId, type: "task" });
+    await createTicket({ projectId: s.project.id, reporterId: s.ownerCtx.userId, type: "subtask", parentId: taskParent.id });
+    const epicParent = await createTicket({ projectId: s.project.id, reporterId: s.ownerCtx.userId, type: "epic" });
+    await createTicket({ projectId: s.project.id, reporterId: s.ownerCtx.userId, type: "task", parentId: epicParent.id });
+
+    await expect(updateType(s.ownerCtx, s.workspace.id, task.id, { parentRule: "none" })).rejects.toBeInstanceOf(ValidationError);
+    await expect(updateType(s.ownerCtx, s.workspace.id, epic.id, { parentRule: "any" })).rejects.toBeInstanceOf(ValidationError);
+    expect((await listTypes(s.ownerCtx, s.workspace.id)).find((row) => row.id === task.id)?.parentRule).toBe("epic_child");
+    expect((await listTypes(s.ownerCtx, s.workspace.id)).find((row) => row.id === epic.id)?.parentRule).toBe("none");
+  });
+
   it("reorders active types and rejects partial orders", async () => {
     const s = await setup();
     const rows = await listTypes(s.ownerCtx, s.workspace.id);

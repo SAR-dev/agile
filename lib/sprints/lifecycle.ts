@@ -7,7 +7,7 @@ import { fireSprintCompleted } from "@/lib/automations/triggers";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
-import { lockSprintHistory, recordSprintJoin } from "./history";
+import { lockSprintHistory } from "./history";
 import { listForProject } from "./queries";
 import { projectScoped, sprintScoped } from "./scoped";
 import type { CompleteSprintInput, CompleteSprintResult, SprintInput, SprintStats } from "./types";
@@ -238,35 +238,60 @@ export async function completeSprint(
           ),
         );
     }
-    for (const ticket of members) {
-      const outcome =
-        ticket.category === "done" ? "completed" : input.destination === "backlog" ? "incomplete_to_backlog" : "incomplete_to_sprint";
-      const closed = await tx
-        .update(H)
-        .set({ removedAt: stamp, outcome, estimateAtEnd: ticket.estimate })
-        .where(and(eq(H.sprintId, sprint.id), eq(H.ticketId, ticket.id), isNull(H.removedAt)))
-        .returning({ id: H.id });
-      if (closed.length === 0) {
-        // Tickets assigned before history existed (or straight from the seed).
-        await tx.insert(H).values({
+    const incompleteOutcome: "incomplete_to_backlog" | "incomplete_to_sprint" =
+      input.destination === "backlog" ? "incomplete_to_backlog" : "incomplete_to_sprint";
+    const memberIds = members.map((ticket) => ticket.id);
+    // Set-based close of every open history row for this sprint's tickets.
+    const closed = await tx
+      .update(H)
+      .set({
+        removedAt: stamp,
+        outcome: sql`case when ${ST.category} = 'done' then 'completed'::sprint_outcome else ${incompleteOutcome}::sprint_outcome end`,
+        estimateAtEnd: I.estimate,
+      })
+      .from(I)
+      .innerJoin(ST, eq(ST.id, I.statusId))
+      .where(and(eq(H.sprintId, sprint.id), eq(H.ticketId, I.id), inArray(I.id, memberIds), isNull(H.removedAt)))
+      .returning({ ticketId: H.ticketId });
+    const closedIds = new Set(closed.map((row) => row.ticketId));
+    // Tickets assigned before history existed (or straight from the seed): one
+    // batched insert for the ones without an open row to close.
+    const missing = members.filter((ticket) => !closedIds.has(ticket.id));
+    if (missing.length > 0) {
+      await tx.insert(H).values(
+        missing.map((ticket) => ({
           sprintId: sprint.id,
           ticketId: ticket.id,
           addedAt: sprint.startedAt ?? sprint.createdAt,
           removedAt: stamp,
-          outcome,
+          outcome: (ticket.category === "done" ? "completed" : incompleteOutcome) as
+            | "completed"
+            | "incomplete_to_backlog"
+            | "incomplete_to_sprint",
           estimateAtAdd: ticket.estimate,
           estimateAtEnd: ticket.estimate,
-        });
-      }
+        })),
+      );
     }
     // Open destination history for rolled-over tickets (after the old rows
-    // above are closed, so recordSprintJoin's close-all-open step cannot
-    // clobber the outcomes just written): burndown/velocity then see the
-    // work arrive in the target sprint at rollover time.
-    if (targetSprintId) {
-      for (const ticket of unfinished) {
-        await recordSprintJoin(tx, targetSprintId, ticket.id, ticket.estimate);
-      }
+    // above are closed, so closing open rows below cannot clobber the outcomes
+    // just written): burndown/velocity then see the work arrive in the target
+    // sprint at rollover time.
+    if (targetSprintId && unfinished.length > 0) {
+      const rolloverIds = unfinished.map((ticket) => ticket.id);
+      // Mirrors recordSprintJoin's close-all-open step for legacy rows, once.
+      await tx
+        .update(H)
+        .set({ removedAt: stamp })
+        .where(and(inArray(H.ticketId, rolloverIds), isNull(H.removedAt)));
+      await tx.insert(H).values(
+        unfinished.map((ticket) => ({
+          sprintId: targetSprintId,
+          ticketId: ticket.id,
+          addedAt: stamp,
+          estimateAtAdd: ticket.estimate,
+        })),
+      );
     }
     return {
       sprintId: sprint.id,

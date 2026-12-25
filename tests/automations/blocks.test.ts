@@ -213,6 +213,7 @@ describe("if and for_each", () => {
     const row = { ...view, workspaceId: workspace.id } as unknown as Parameters<typeof executeRuleActions>[1];
     const steps = await executeRuleActions(workspace.id, row, detail);
     expect(steps).toMatchObject([{ type: "rule", ok: false, info: "disabled", reason: "actor_left" }]);
-    expect((await lastRun())?.status).toBe("failed");
+    // The departure trigger already disabled the rule, so no extra failed run is logged.
+    expect(await lastRun()).toBeUndefined();
   });
 });

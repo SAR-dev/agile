@@ -66,7 +66,8 @@ export function proxy(request: NextRequest) {
   response.headers.set("Content-Security-Policy", CSP);
   response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  // Feed subscription URLs carry a bearer token in the path, so never leak a referrer.
+  response.headers.set("Referrer-Policy", "no-referrer");
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
   response.headers.set("Cross-Origin-Opener-Policy", "same-origin");
   return response;

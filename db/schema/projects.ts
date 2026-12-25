@@ -89,7 +89,7 @@ export const projectFields = pgTable(
     required: boolean("required").notNull().default(false),
     /** Allowed values for `select` fields; null for other kinds. */
     options: jsonb("options").$type<string[]>(),
-    rank: rankText("rank"),
+    rank: rankText("rank").notNull().default("a0"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

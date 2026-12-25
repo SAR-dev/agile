@@ -1,4 +1,5 @@
-import { index, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { check, index, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { workspaces } from "./workspaces";
 
 /**
@@ -42,5 +43,8 @@ export const importRuns = pgTable(
     counts: jsonb("counts").$type<Record<string, number>>(),
     report: jsonb("report").$type<Record<string, unknown>>(),
   },
-  (t) => [index("import_runs_workspace_idx").on(t.workspaceId, t.startedAt)],
+  (t) => [
+    index("import_runs_workspace_idx").on(t.workspaceId, t.startedAt),
+    check("import_runs_status_check", sql`${t.status} in ('running', 'ready', 'completed', 'failed', 'cancelled')`),
+  ],
 );

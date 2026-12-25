@@ -10,6 +10,7 @@ const nodemailer = require("nodemailer");
 const pino = require("pino");
 const PgBoss = require("pg-boss");
 const { Pool } = require("pg");
+const { cleanupStatements } = require("./lib/jobs/cleanup-sql.mjs");
 const {
   CreateBucketCommand,
   DeleteObjectCommand,
@@ -208,17 +209,14 @@ async function handleCleanup() {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const codes = await client.query("DELETE FROM login_codes WHERE expires_at < now() - interval '7 days'");
-    const sessions = await client.query("DELETE FROM sessions WHERE expires_at < now() - interval '7 days'");
-    const limits = await client.query("DELETE FROM rate_limits WHERE window_start < now() - interval '2 hours'");
-    // Inbound delivery receipts (G2/G9) only need to outlive a provider's retry window.
-    const receipts = await client.query("DELETE FROM webhook_receipts WHERE received_at < now() - interval '30 days'");
-    const views = await client.query("DELETE FROM page_daily_views WHERE day < current_date - 400");
+    // Same retention DELETEs as runCleanup() in lib/jobs/cleanup.ts.
+    const counts = {};
+    for (const statement of cleanupStatements()) {
+      const result = await client.query(statement.sql, statement.params);
+      counts[statement.label] = result.rowCount;
+    }
     await client.query("COMMIT");
-    logger.info(
-      { codes: codes.rowCount, sessions: sessions.rowCount, limits: limits.rowCount, receipts: receipts.rowCount, views: views.rowCount },
-      "expired rows removed",
-    );
+    logger.info(counts, "expired rows removed");
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

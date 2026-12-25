@@ -37,21 +37,6 @@ export async function listForUser(ctx: Ctx) {
     .orderBy(workspaces.name);
 }
 
-/**
- * First workspace by name for a raw user id. Used before a session is fully
- * established (mid two-factor) where `getCtx()` is deliberately unavailable.
- */
-export async function firstWorkspaceForUser(userId: string): Promise<{ slug: string } | null> {
-  const [row] = await db
-    .select({ slug: workspaces.slug })
-    .from(memberships)
-    .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
-    .where(and(eq(memberships.userId, userId), isNull(workspaces.archivedAt)))
-    .orderBy(workspaces.name)
-    .limit(1);
-  return row ?? null;
-}
-
 /** How many owners each workspace has — the profile page refuses to drop the last one. */
 export async function ownerCounts(ctx: Ctx, workspaceIds: string[]): Promise<Record<string, number>> {
   // Only count workspaces the caller can actually see, whatever the page passed in.

@@ -21,6 +21,7 @@ import { computeSnoozeUntil } from "@/lib/notifications/snooze";
 import type { Ctx } from "@/lib/permissions/can";
 import * as preferences from "@/lib/preferences/service";
 import { formatTicketKey } from "@/lib/utils";
+import { createComment } from "../factories/comments";
 import { resetTestDb } from "../factories/test-db";
 import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -256,7 +257,8 @@ describe("notification service", () => {
 describe("notification bus and preferences", () => {
   it("creates a mention notification and queues one email", async () => {
     const s = await setup();
-    const commentId = randomUUID();
+    const comment = await createComment({ ticketId: s.ticket.id, authorId: s.actor.id, body: "@Member please review" });
+    const commentId = comment.id;
     await db.insert(mentions).values({ sourceType: "comment", sourceId: commentId, userId: s.member.id });
     await notifyUser({
       userId: s.member.id,

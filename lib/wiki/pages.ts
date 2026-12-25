@@ -267,9 +267,9 @@ async function isAncestorOf(
     .where(
       sql`EXISTS (
         WITH RECURSIVE ancestors AS (
-          SELECT id, parent_id FROM ${pages} WHERE id = ${candidateId}
-          UNION ALL
-          SELECT p.id, p.parent_id FROM ${pages} p JOIN ancestors a ON p.id = a.parent_id
+          SELECT id, parent_id, 0 AS depth FROM ${pages} WHERE id = ${candidateId}
+          UNION
+          SELECT p.id, p.parent_id, a.depth + 1 FROM ${pages} p JOIN ancestors a ON p.id = a.parent_id WHERE a.depth < 20
         )
         SELECT 1 FROM ancestors WHERE id = ${pageId}
       )`,

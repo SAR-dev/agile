@@ -5,6 +5,7 @@ import { sprints as S } from "@/db/schema/sprints";
 import { tickets as I, ticketFieldValues as IFV, ticketLabels as IL, ticketWatchers as IW } from "@/db/schema/tickets";
 import { statuses as ST } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
+import { likePattern } from "@/lib/like";
 import { assertCan, type Ctx, roleIn } from "@/lib/permissions/can";
 import { projectVisibleSql } from "@/lib/permissions/project-sql";
 import { parsedConditions } from "@/lib/search/conditions";
@@ -130,7 +131,7 @@ async function listConditions(
   if (filters.sprintId === null) conditions.push(isNull(I.sprintId));
   else if (filters.sprintId) conditions.push(eq(I.sprintId, filters.sprintId));
   if (filters.search) {
-    const term = `%${filters.search}%`;
+    const term = likePattern(filters.search);
     // Every branch must be indexable on tickets, or the OR scans the whole table.
     const textMatch = or(
       ilike(I.title, term),

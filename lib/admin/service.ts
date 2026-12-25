@@ -58,15 +58,30 @@ async function workspaceBySlug(slug: string) {
 
 export async function setUserActive(ctx: Ctx, userId: string, active: boolean) {
   requireAdmin(ctx);
-  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-  if (!user) throw new NotFoundError("User not found");
-  // One transaction: the account is never deactivated with live sessions or tokens.
-  await db.transaction(async (tx) => {
+  // One transaction: the account is never deactivated with live sessions or tokens,
+  // and self-deactivation / losing the last system admin are refused server-side.
+  const user = await db.transaction(async (tx) => {
+    const [target] = await tx.select().from(users).where(eq(users.id, userId)).limit(1);
+    if (!target) throw new NotFoundError("User not found");
+    if (!active) {
+      if (userId === ctx.userId) throw new ValidationError("You can't deactivate your own account");
+      if (target.systemRole === "admin" && !target.deactivatedAt) {
+        // Lock active admin rows in a stable order so concurrent deactivations
+        // cannot both pass the last-admin check.
+        const activeAdmins = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(and(eq(users.systemRole, "admin"), isNull(users.deactivatedAt)))
+          .orderBy(users.id)
+          .for("update");
+        if (activeAdmins.length <= 1) throw new ValidationError("The last system admin cannot be deactivated");
+      }
+    }
     await tx
       .update(users)
       .set({ deactivatedAt: active ? null : now(), updatedAt: now() })
       .where(eq(users.id, userId));
-    if (active) return;
+    if (active) return target;
     await tx
       .update(sessions)
       .set({ revokedAt: now() })
@@ -76,6 +91,7 @@ export async function setUserActive(ctx: Ctx, userId: string, active: boolean) {
       .update(apiTokens)
       .set({ revokedAt: now() })
       .where(and(eq(apiTokens.createdBy, userId), isNull(apiTokens.revokedAt)));
+    return target;
   });
   await logAdminAction(ctx, active ? "user:reactivate" : "user:deactivate", "user", userId, { email: user.email });
   return { userId, active };

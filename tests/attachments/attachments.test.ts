@@ -552,6 +552,7 @@ describe("virus scanning at confirm", () => {
     port = typeof address === "object" && address ? address.port : 0;
     vi.stubEnv("VIRUS_SCAN_HOST", "127.0.0.1");
     vi.stubEnv("VIRUS_SCAN_PORT", String(port));
+    vi.stubEnv("VIRUS_SCAN_ENABLED", "1");
   });
   afterAll(async () => {
     vi.unstubAllEnvs();

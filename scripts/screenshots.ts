@@ -8,6 +8,7 @@ import { db } from "../db/index";
 import { loginCodes, users } from "../db/schema/identity";
 import { invites } from "../db/schema/workspaces";
 import { seedBase } from "../db/seed";
+import { SEED_EMAILS } from "../db/seed-ids";
 import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
 import { now } from "../lib/time";
 
@@ -23,7 +24,8 @@ const only = (process.env.SCREENSHOT_ONLY ?? "")
 /** Reuse an already-running dev server (two `next dev` instances cannot share one project). */
 const externalBaseUrl = process.env.SCREENSHOT_BASE_URL?.replace(/\/$/, "");
 const baseUrl = externalBaseUrl ?? `http://localhost:${port}`;
-const email = "owner@example.test";
+const email = SEED_EMAILS.owner;
+const adminEmail = SEED_EMAILS.admin;
 const loginCode = "424242";
 const inviteToken = "screenshot-invite-token";
 
@@ -99,6 +101,17 @@ export const ROUTES: readonly string[] = [
   "/w/demo/settings/automations",
   "/w/demo/settings/storage",
   "/w/demo/settings/ai",
+  "/admin",
+  "/admin/users",
+  "/admin/workspaces",
+  "/admin/activity",
+  "/admin/health",
+  "/admin/announcements",
+  "/admin/audit",
+  "/admin/settings/images",
+  "/admin/settings/video",
+  "/admin/settings/virus-scan",
+  "/admin/settings/reactions",
 ];
 
 const selectedRoutes =
@@ -114,18 +127,22 @@ async function prepareFixtures() {
   await seedBase();
   const [owner] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   if (!owner) throw new Error(`Seed user ${email} is missing`);
+  const [admin] = await db.select().from(users).where(eq(users.email, adminEmail)).limit(1);
+  if (!admin) throw new Error(`Seed user ${adminEmail} is missing`);
 
-  await db
-    .update(loginCodes)
-    .set({ usedAt: now() })
-    .where(and(eq(loginCodes.email, email), isNull(loginCodes.usedAt)));
-  await db.insert(loginCodes).values({
-    email,
-    codeHash: codeHash(email, loginCode),
-    tokenHash: sha256Hex(newToken()),
-    expiresAt: new Date(now().getTime() + 10 * 60 * 1000),
-    createdAt: now(),
-  });
+  for (const address of [email, adminEmail]) {
+    await db
+      .update(loginCodes)
+      .set({ usedAt: now() })
+      .where(and(eq(loginCodes.email, address), isNull(loginCodes.usedAt)));
+    await db.insert(loginCodes).values({
+      email: address,
+      codeHash: codeHash(address, loginCode),
+      tokenHash: sha256Hex(newToken()),
+      expiresAt: new Date(now().getTime() + 10 * 60 * 1000),
+      createdAt: now(),
+    });
+  }
 
   await db
     .insert(invites)
@@ -208,6 +225,20 @@ async function main() {
     });
     if (!login.ok()) throw new Error(`Could not create screenshot session: ${await login.text()}`);
 
+    // System admins hold no workspace membership, so /admin/* needs its own session.
+    const adminContext = await browser.newContext({
+      viewport: isMobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      deviceScaleFactor: 1,
+      isMobile,
+      hasTouch: isMobile,
+    });
+    const adminLogin = await adminContext.request.post(`${baseUrl}/api/auth/verify-code`, {
+      data: { email: adminEmail, code: loginCode },
+      headers: { Origin: baseUrl },
+    });
+    if (!adminLogin.ok()) throw new Error(`Could not create system-admin screenshot session: ${await adminLogin.text()}`);
+    const adminPage = await adminContext.newPage();
+
     const page = await context.newPage();
     // The marketing landing page only renders for signed-out visitors (signed-in
     // users are redirected to their workspaces), so capture "/" without a session.
@@ -222,7 +253,7 @@ async function main() {
     const failures: { route: string; error: string }[] = [];
 
     for (const [index, route] of selectedRoutes.entries()) {
-      const capturePage = route.split("?")[0] === "/" ? landingPage : page;
+      const capturePage = route.startsWith("/admin") ? adminPage : route.split("?")[0] === "/" ? landingPage : page;
       try {
         const response = await capturePage.goto(`${baseUrl}${route}`, { waitUntil: "networkidle", timeout: 120_000 });
         // Let streaming segments finish so skeletons don't leak into captures.

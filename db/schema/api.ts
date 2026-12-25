@@ -27,6 +27,8 @@ export const apiTokens = pgTable(
       .references(() => users.id, { onDelete: "restrict" }),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /** Optional expiry (F12); null means no expiry for legacy/manual rows. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("api_tokens_workspace_idx").on(t.workspaceId), index("api_tokens_revoked_last_used_idx").on(t.revokedAt, t.lastUsedAt)],
@@ -75,6 +77,7 @@ export const webhookDeliveries = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("webhook_deliveries_created_idx").on(t.createdAt),
     index("webhook_deliveries_subscription_idx").on(t.subscriptionId),
     index("webhook_deliveries_workspace_idx").on(t.workspaceId),
     index("webhook_deliveries_status_created_idx").on(t.status, t.createdAt),
@@ -239,6 +242,8 @@ export const automationRuns = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("automation_runs_created_idx").on(t.createdAt),
+    index("automation_runs_ticket_idx").on(t.ticketId),
     index("automation_runs_workspace_created_idx").on(t.workspaceId, t.createdAt.desc()),
     index("automation_runs_rule_created_idx").on(t.ruleId, t.createdAt.desc()),
     check(

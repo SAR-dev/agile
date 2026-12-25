@@ -28,7 +28,7 @@ For release/backup/rollback details after launch, see the [Runbook](runbook.md).
 | `postgres` | `postgres:16` | Database | internal only |
 | `rustfs` | `rustfs/rustfs:1.0.7` | S3-compatible attachment storage | `127.0.0.1:9000` (override with `RUSTFS_PORT`) |
 | `diagrams` | pinned `jgraph/drawio` | Self-hosted draw.io editor; required for diagram editing | `127.0.0.1:8081` (profile `diagrams`) |
-| `clamav` | pinned `clamav/clamav` | Optional virus scanner (profile `security`) | internal only |
+| `clamav` | pinned `clamav/clamav` | Virus scanner (on by default) | internal only |
 | `mailpit` | `axllent/mailpit` | Catches outgoing email locally (profile `dev`) | `127.0.0.1:11025` (SMTP), `127.0.0.1:11125` (web UI) |
 
 No reverse proxy ships with the Compose stack. Every published port binds to loopback. On a public server you provide an HTTPS proxy in front of `127.0.0.1:4000`, `127.0.0.1:9000` and `127.0.0.1:8081` — for example a Cloudflare Tunnel ([`cloudflare.md`](cloudflare.md)).

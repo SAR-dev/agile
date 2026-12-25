@@ -90,6 +90,95 @@ const loadCtxForUserUncached = async (userId: string, workspaceId?: string): Pro
 };
 
 /**
+ * Batched context load for fan-out paths (mentions): four queries total for
+ * any number of users instead of four per user. System admins and deactivated
+ * accounts keep no workspace access, exactly as in loadCtxForUser.
+ */
+export async function loadCtxForUsers(userIds: string[]): Promise<Map<string, Ctx>> {
+  const ids = [...new Set(userIds)];
+  const out = new Map<string, Ctx>();
+  if (ids.length === 0) return out;
+
+  const accounts = await db
+    .select({ id: users.id, systemRole: users.systemRole, deactivatedAt: users.deactivatedAt })
+    .from(users)
+    .where(inArray(users.id, ids));
+  const byId = new Map(accounts.map((account) => [account.id, account]));
+  const activeIds: string[] = [];
+  for (const id of ids) {
+    const account = byId.get(id);
+    if (!account || account.deactivatedAt) {
+      out.set(id, { userId: id, memberships: new Map(), systemRole: "user", projectRoles: new Map(), restrictedProjects: new Set() });
+    } else if (account.systemRole === "admin") {
+      out.set(id, { userId: id, memberships: new Map(), systemRole: "admin", projectRoles: new Map(), restrictedProjects: new Set() });
+    } else {
+      activeIds.push(id);
+    }
+  }
+  if (activeIds.length === 0) return out;
+
+  const membershipRows = await db
+    .select({ userId: memberships.userId, workspaceId: memberships.workspaceId, role: memberships.role })
+    .from(memberships)
+    .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
+    .where(and(inArray(memberships.userId, activeIds), isNull(workspaces.archivedAt)));
+
+  const membershipsByUser = new Map<string, Map<string, WorkspaceRole>>();
+  for (const id of activeIds) membershipsByUser.set(id, new Map());
+  for (const row of membershipRows) {
+    if (row.role === "owner" || row.role === "member") {
+      membershipsByUser.get(row.userId)?.set(row.workspaceId, row.role);
+    }
+  }
+
+  const workspaceIds = [...new Set(membershipRows.map((row) => row.workspaceId))];
+  const projectRolesByUser = new Map<string, Map<string, ProjectRole>>();
+  const restrictedByUser = new Map<string, Set<string>>();
+  for (const id of activeIds) {
+    projectRolesByUser.set(id, new Map());
+    restrictedByUser.set(id, new Set());
+  }
+  if (workspaceIds.length > 0) {
+    const [ownRows, restrictedRows] = await Promise.all([
+      db
+        .select({ userId: projectMembers.userId, projectId: projectMembers.projectId, role: projectMembers.role })
+        .from(projectMembers)
+        .innerJoin(projects, eq(projects.id, projectMembers.projectId))
+        .where(and(inArray(projectMembers.userId, activeIds), inArray(projects.workspaceId, workspaceIds))),
+      db
+        .select({ workspaceId: projects.workspaceId, projectId: projects.id })
+        .from(projects)
+        .where(and(inArray(projects.workspaceId, workspaceIds), eq(projects.restricted, true))),
+    ]);
+    const usersByWorkspace = new Map<string, string[]>();
+    for (const [userId, map] of membershipsByUser) {
+      for (const workspaceId of map.keys()) {
+        const list = usersByWorkspace.get(workspaceId) ?? [];
+        list.push(userId);
+        usersByWorkspace.set(workspaceId, list);
+      }
+    }
+    for (const row of ownRows) projectRolesByUser.get(row.userId)?.set(row.projectId, row.role);
+    for (const row of restrictedRows) {
+      for (const userId of usersByWorkspace.get(row.workspaceId) ?? []) {
+        restrictedByUser.get(userId)?.add(row.projectId);
+      }
+    }
+  }
+
+  for (const id of activeIds) {
+    out.set(id, {
+      userId: id,
+      memberships: membershipsByUser.get(id) ?? new Map(),
+      systemRole: byId.get(id)?.systemRole ?? "user",
+      projectRoles: projectRolesByUser.get(id) ?? new Map(),
+      restrictedProjects: restrictedByUser.get(id) ?? new Set(),
+    });
+  }
+  return out;
+}
+
+/**
  * Per-request memoized context load: layouts and pages in the same request
  * share one load instead of re-querying memberships/project roles.
  * `workspaceId` scopes the project-role loads (API tokens pass their sole

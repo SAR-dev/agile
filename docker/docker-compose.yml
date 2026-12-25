@@ -19,6 +19,10 @@ services:
     volumes:
       # Operator logo files (docs/docker.md, Branding): ./branding next to .env.production.
       - ../branding:/app/public/branding:ro
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -42,6 +46,11 @@ services:
   worker:
     image: ${APP_IMAGE:-jira-wiki:dev}
     command: ["node", "worker.js"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    # The worker writes /tmp/worker-heartbeat (and temporary video files there).
+    tmpfs: ["/tmp"]
     healthcheck:
       test: ["CMD-SHELL", "find /tmp/worker-heartbeat -mmin -2 2>/dev/null | grep -q ."]
       interval: 30s
@@ -69,6 +78,10 @@ services:
       - pg_password
     volumes:
       - pg_data:/var/lib/postgresql/data
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    # The official entrypoint starts as root and uses gosu to become postgres.
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
     healthcheck:
       test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER:-postgres}" -d "$${POSTGRES_DB:-app}"']
       interval: 10s
@@ -90,6 +103,8 @@ services:
       RUSTFS_ROOT_PASSWORD: ${RUSTFS_SECRET_KEY:?RUSTFS_SECRET_KEY must be set in .env.production (see docs/env.md)}
     volumes:
       - rustfs_data:/data
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9000/minio/health/live >/dev/null 2>&1 || exit 1"]
       interval: 10s
@@ -99,14 +114,17 @@ services:
     restart: unless-stopped
     logging: *logging
 
-  # Optional ClamAV scanner (profile-gated; ~1-2 GB RAM for definitions).
-  # Start with: docker compose --profile security up -d clamav
-  # Uploads are scanned only when an admin enables it (/admin/settings/images).
+  # ClamAV scanner (~1-2 GB RAM for definitions), enabled by default.
+  # Admins toggle scanning at /admin/settings/images (on by default, or set
+  # VIRUS_SCAN_ENABLED=0 to hard-disable it).
   clamav:
     image: clamav/clamav:latest@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
-    profiles: ["security"]
     volumes:
       - clamav_data:/var/lib/clamav
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    # The entrypoint initializes definitions as root before dropping to clamav.
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
     restart: unless-stopped
     logging: *logging
     deploy:
@@ -129,6 +147,10 @@ services:
       - "8080"
     ports:
       - "127.0.0.1:${DIAGRAMS_PORT:-8081}:8080"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    # The draw.io entrypoint starts services as root before dropping privileges.
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
     restart: unless-stopped
     logging: *logging
 
@@ -138,6 +160,8 @@ services:
     ports:
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-11025}:1025"
       - "127.0.0.1:${MAILPIT_UI_PORT:-11125}:8025"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     restart: unless-stopped
     logging: *logging
 

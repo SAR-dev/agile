@@ -346,6 +346,7 @@ export interface ApiTokenInfo {
   scopes: ("read" | "write")[];
   lastUsedAt: string | null;
   revokedAt: string | null;
+  expiresAt: string | null;
   createdAt: string;
 }
 

@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
-import { webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
+import { automationRuns, webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
 import { attachments } from "@/db/schema/attachments";
 import { loginCodes, rateLimits } from "@/db/schema/identity";
+import { notifications } from "@/db/schema/notifications";
 import { encryptSecret } from "@/lib/auth/crypto";
 import { runCleanup, runOrphanAttachmentCleanup } from "@/lib/jobs/cleanup";
 import { deliverDueWebhooks } from "@/lib/webhooks/deliver";
@@ -46,6 +47,44 @@ describe("runCleanup", () => {
     expect(result.limits).toBe(1);
     const remaining = await db.select({ tokenHash: loginCodes.tokenHash }).from(loginCodes).where(eq(loginCodes.tokenHash, freshToken));
     expect(remaining.map((row) => row.tokenHash)).toEqual([freshToken]);
+  });
+
+  it("prunes old notifications, webhook deliveries and automation runs, keeping recent rows", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    const [subscription] = await db
+      .insert(webhookSubscriptions)
+      .values({
+        workspaceId: workspace.id,
+        url: "https://example.com/hook",
+        events: ["*"],
+        secret: encryptSecret("s"),
+        createdBy: owner.id,
+      })
+      .returning();
+    if (!subscription) throw new Error("subscription insert failed");
+
+    await db.insert(notifications).values([
+      { userId: owner.id, workspaceId: workspace.id, type: "assigned", createdAt: daysAgo(91) },
+      { userId: owner.id, workspaceId: workspace.id, type: "assigned", createdAt: daysAgo(10) },
+    ]);
+    await db.insert(webhookDeliveries).values([
+      { subscriptionId: subscription.id, workspaceId: workspace.id, event: "ticket.created", payload: {}, createdAt: daysAgo(31) },
+      { subscriptionId: subscription.id, workspaceId: workspace.id, event: "ticket.created", payload: {}, createdAt: daysAgo(1) },
+    ]);
+    await db.insert(automationRuns).values([
+      { workspaceId: workspace.id, ruleName: "old", trigger: "manual", status: "succeeded", createdAt: daysAgo(181) },
+      { workspaceId: workspace.id, ruleName: "fresh", trigger: "manual", status: "succeeded", createdAt: daysAgo(1) },
+    ]);
+
+    const result = await runCleanup(AT);
+    expect(result.notifications).toBe(1);
+    expect(result.webhookDeliveries).toBe(1);
+    expect(result.automationRuns).toBe(1);
+
+    expect((await db.select({ type: notifications.type }).from(notifications)).map((r) => r.type)).toEqual(["assigned"]);
+    expect((await db.select({ createdAt: webhookDeliveries.createdAt }).from(webhookDeliveries)).length).toBe(1);
+    expect((await db.select({ ruleName: automationRuns.ruleName }).from(automationRuns)).map((r) => r.ruleName)).toEqual(["fresh"]);
   });
 });
 

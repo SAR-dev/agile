@@ -11,10 +11,10 @@ lowlight.register("plantuml", () => ({ contains: [] }));
 
 let diagramCount = 0;
 
-/** Renders Mermaid source to SVG. Loaded on demand; strict mode sanitizes labels and disables click handlers. */
+/** Renders Mermaid source to SVG. Loaded on demand; sandbox mode renders in a sandboxed iframe with no script execution. */
 export async function renderMermaid(source: string, theme: ResolvedTheme = "light"): Promise<string> {
   const { default: mermaid } = await import("mermaid");
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: theme === "dark" ? "dark" : "neutral" });
+  mermaid.initialize({ startOnLoad: false, securityLevel: "sandbox", theme: theme === "dark" ? "dark" : "neutral" });
   await mermaid.parse(source);
   diagramCount += 1;
   return (await mermaid.render(`mermaid-${diagramCount}`, source)).svg;
@@ -30,7 +30,7 @@ export async function renderDiagram(language: DiagramLanguage, source: string, t
   const figure = document.createElement("div");
   figure.className = `${language}-diagram`;
   if (language === "mermaid") {
-    // SVG produced by Mermaid in strict mode.
+    // SVG produced by Mermaid in sandbox mode.
     figure.innerHTML = await renderMermaid(source, theme);
   } else {
     const image = document.createElement("img");

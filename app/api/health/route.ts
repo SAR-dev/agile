@@ -1,17 +1,18 @@
-import { ListBucketsCommand } from "@aws-sdk/client-s3";
+import { HeadBucketCommand } from "@aws-sdk/client-s3";
 import { NextResponse } from "next/server";
 import { pool } from "@/db/index";
 import journal from "@/db/migrations/meta/_journal.json";
+import { ipRateLimitGuard } from "@/lib/auth/http";
 import { logger } from "@/lib/logger";
 import { BUCKET, s3 } from "@/lib/storage/s3";
 
 /**
  * Readiness probe used by Compose and uptime checks: 200 only when the
- * database answers, every journal migration is applied, and the object
- * store is reachable with valid credentials (ListBuckets — bucket
- * existence is not required; ensureBucket creates it lazily). Worker
- * liveness is probed separately by its own Compose healthcheck
- * (heartbeat file), so a dead worker does not flap the app.
+ * database answers, every journal migration is applied, and the bucket
+ * is reachable with valid credentials (HeadBucket for BUCKET; the app
+ * creates the bucket at startup via ensureBucket). Worker liveness is
+ * probed separately by its own Compose healthcheck (heartbeat file), so
+ * a dead worker does not flap the app.
  */
 async function checkDatabase(): Promise<boolean> {
   try {
@@ -34,7 +35,7 @@ async function checkMigrations(): Promise<boolean> {
 async function checkStorage(): Promise<boolean> {
   try {
     await Promise.race([
-      s3.send(new ListBucketsCommand({})),
+      s3.send(new HeadBucketCommand({ Bucket: BUCKET })),
       new Promise((_, reject) => setTimeout(() => reject(new Error("storage check timed out")), 2_500).unref?.()),
     ]);
     return true;
@@ -44,7 +45,9 @@ async function checkStorage(): Promise<boolean> {
   }
 }
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: Request): Promise<NextResponse> {
+  const limited = await ipRateLimitGuard("health", request, 60, 60_000);
+  if (limited) return limited;
   const [database, migrations, storage] = await Promise.all([checkDatabase(), checkMigrations(), checkStorage()]);
   const checks = { database, migrations, storage };
   const ready = database && migrations && storage;

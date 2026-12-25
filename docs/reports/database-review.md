@@ -10,7 +10,7 @@
 
 **Status (25 December 2026):** findings 4–9, N3, N4 and N6 are fixed (migration `0043_db_review_guards`); see "Resolution of 4–9 and N3–N6" at the end. N5 was already fixed by the security follow-ups.
 
-**Re-audit (25 December 2026, HEAD `96582591`):** no High or Medium findings remain open — findings 1–9 and N1–N6 are fixed with no regressions. Still open: Low findings 10 (partial — unescaped `LIKE` in main search paths), 11, 12, 13, 14, 15, N7, N8, N9 and Low/Medium N10 (`lib/workspaces/ticket-types.ts:163-199` does not validate live children or `parent.deleted_at`), plus the undecided parent-deletion children policy (`lib/tickets/update.ts:363-381`).
+**Re-audit (25 December 2026):** **All review findings are fixed** with no regressions: 1–15 and N1–N10. Migration `0044` closes the departure/ACL watcher gap (security S3 residual, N7); migration `0045` adds page hierarchy/version/status-category guards, foreign-key and retention indexes, notification FKs, `NOT NULL` ranks, CHECK constraints, `search_path` pins, and consistent `deleted_at` parent checks; `lib/like.ts` escapes every `LIKE` pattern; retention cleanup has one shared source (`lib/jobs/cleanup-sql.mjs`); sprint history, mentions, coalescing, transitions, page ACLs, `movePage` and `updateType` are locked/batched/cycle-safe. Polymorphic references are filtered on read by design. The only remaining design question is what deleting a parent should do with its children (`lib/tickets/update.ts:363-381`).
 
 ## Summary
 

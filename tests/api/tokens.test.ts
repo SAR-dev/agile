@@ -1,6 +1,9 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as createTicket } from "@/app/api/v1/workspaces/[ws]/projects/[key]/tickets/route";
 import { POST as createProject, GET as listProjects } from "@/app/api/v1/workspaces/[ws]/projects/route";
+import { db } from "@/db/index";
+import { apiTokens } from "@/db/schema/api";
 import { getApiCtx } from "@/lib/api/auth";
 import { createToken, listTokens, revokeToken, verifyToken } from "@/lib/api/tokens";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
@@ -87,6 +90,23 @@ describe("api tokens service", () => {
     const revoked = await revokeToken(s.ownerCtx, s.workspace.id, token.id);
     expect(revoked.revokedAt).not.toBeNull();
     expect(await verifyToken(plainToken)).toBeNull();
+  });
+
+  it("expires new tokens after 90 days (F12)", async () => {
+    const s = await setup();
+    const { token, plainToken } = await createToken(s.ownerCtx, s.workspace.id, { name: "CI", scopes: ["read"] });
+    expect(token.expiresAt).not.toBeNull();
+    const days = (new Date(token.expiresAt!).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(89);
+    expect(days).toBeLessThan(91);
+    expect(await getApiCtx(bearer(plainToken))).not.toBeNull();
+
+    await db
+      .update(apiTokens)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(apiTokens.id, token.id));
+    expect(await verifyToken(plainToken)).toBeNull();
+    expect(await getApiCtx(bearer(plainToken))).toBeNull();
   });
 });
 

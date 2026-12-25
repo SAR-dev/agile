@@ -67,6 +67,15 @@ describe("feed tokens", () => {
     const second = await rotateFeedToken(s.ownerCtx);
     expect(await resolveFeedUserId(first)).toBeNull();
     expect(await resolveFeedUserId(second)).toBe(s.owner.id);
+
+    // Feed tokens expire after 90 days (F12).
+    const [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, s.owner.id));
+    expect(settings?.feedTokenExpiresAt).not.toBeNull();
+    await db
+      .update(userSettings)
+      .set({ feedTokenExpiresAt: new Date(Date.now() - 1000) })
+      .where(eq(userSettings.userId, s.owner.id));
+    expect(await resolveFeedUserId(second)).toBeNull();
   });
 });
 

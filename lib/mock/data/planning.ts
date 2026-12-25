@@ -342,6 +342,7 @@ export const API_TOKENS: ApiTokenInfo[] = [
     scopes: ["read", "write"],
     lastUsedAt: "2026-12-06T09:00:00Z",
     revokedAt: null,
+    expiresAt: "2027-01-30T09:00:00Z",
     createdAt: "2026-11-01T09:00:00Z",
   },
   {
@@ -352,6 +353,7 @@ export const API_TOKENS: ApiTokenInfo[] = [
     scopes: ["read"],
     lastUsedAt: null,
     revokedAt: "2026-12-01T09:00:00Z",
+    expiresAt: "2027-02-13T09:00:00Z",
     createdAt: "2026-11-15T09:00:00Z",
   },
 ];

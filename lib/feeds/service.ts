@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
 import { db } from "@/db/index";
 import { userSettings, users } from "@/db/schema/identity";
 import { meetingAttendees, meetings as meetingsTable } from "@/db/schema/meetings";
@@ -28,10 +28,11 @@ const appBase = () => env.APP_URL.replace(/\/$/, "");
 export async function rotateFeedToken(ctx: Ctx): Promise<string> {
   const token = newToken();
   const feedTokenHash = sha256Hex(token);
+  const feedTokenExpiresAt = new Date(now().getTime() + 90 * 86_400_000);
   await db
     .insert(userSettings)
-    .values({ userId: ctx.userId, feedTokenHash })
-    .onConflictDoUpdate({ target: userSettings.userId, set: { feedTokenHash } });
+    .values({ userId: ctx.userId, feedTokenHash, feedTokenExpiresAt })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { feedTokenHash, feedTokenExpiresAt } });
   return token;
 }
 
@@ -51,7 +52,13 @@ export async function resolveFeedUserId(token: string): Promise<string | null> {
     .select({ userId: userSettings.userId })
     .from(userSettings)
     .innerJoin(users, eq(users.id, userSettings.userId))
-    .where(and(eq(userSettings.feedTokenHash, sha256Hex(token)), isNull(users.deactivatedAt)))
+    .where(
+      and(
+        eq(userSettings.feedTokenHash, sha256Hex(token)),
+        isNull(users.deactivatedAt),
+        or(isNull(userSettings.feedTokenExpiresAt), gt(userSettings.feedTokenExpiresAt, now())),
+      ),
+    )
     .limit(1);
   return row?.userId ?? null;
 }

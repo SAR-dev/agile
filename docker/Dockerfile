@@ -45,6 +45,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 RUN rm -rf node_modules
 COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 COPY --chown=nextjs:nodejs migrate.js worker.js cli.js ./
+# Shared retention SQL required by worker.js at runtime.
+COPY --chown=nextjs:nodejs lib/jobs/cleanup-sql.mjs ./lib/jobs/
 # import.js is a build artifact (gitignored), so it comes from the builder.
 COPY --from=builder --chown=nextjs:nodejs /app/import.js ./import.js
 COPY --from=builder --chown=nextjs:nodejs /app/video-job.js ./video-job.js

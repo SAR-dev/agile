@@ -105,9 +105,9 @@ describe("rule actor", () => {
     await s.ticket("ENG");
     expect(await s.commented()).toEqual([]);
     expect(await s.stored(rule.id)).toMatchObject({ enabled: false, disabledReason: "actor_left" });
+    // Departure disables the rule in the database, so no run is logged at all.
     const runs = await db.select().from(automationRuns);
-    expect(runs).toHaveLength(1);
-    expect(runs[0]?.status).toBe("failed");
+    expect(runs).toHaveLength(0);
 
     await expect(updateRule(s.ctx, s.workspace.id, rule.id, { enabled: true })).rejects.toThrow(ValidationError);
     const fixed = await updateRule(s.ctx, s.workspace.id, rule.id, { actorId: null, enabled: true });

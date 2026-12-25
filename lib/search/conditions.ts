@@ -5,6 +5,7 @@ import { labels as L, projects as P, projectComponents as PC, projectFields as P
 import { sprints as S } from "@/db/schema/sprints";
 import { tickets as I, ticketFieldValues as IFV, ticketLabels as IL } from "@/db/schema/tickets";
 import { memberships as M, statuses as ST } from "@/db/schema/workspaces";
+import { likePattern } from "@/lib/like";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { typesByKey } from "@/lib/workspaces/ticket-types";
@@ -137,7 +138,7 @@ export async function parsedConditions(ctx: Ctx, workspaceId: string, parsed: Pa
         .select({ id: I.id })
         .from(I)
         .innerJoin(P, eq(P.id, I.projectId))
-        .where(and(eq(P.workspaceId, workspaceId), ilike(I.title, parsed.parent), isNull(I.deletedAt)));
+        .where(and(eq(P.workspaceId, workspaceId), ilike(I.title, likePattern(parsed.parent)), isNull(I.deletedAt)));
       conditions.push(
         parents.length > 0
           ? inArray(

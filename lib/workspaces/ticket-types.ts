@@ -171,7 +171,7 @@ export async function updateType(
           and(
             eq(tickets.typeId, row.id),
             isNull(tickets.deletedAt),
-            sql`exists (select 1 from "tickets" parent join "ticket_types" ptype on ptype.id = parent.type_id where parent.id = ${tickets.parentId} and ptype.parent_rule <> ${targetRule})`,
+            sql`exists (select 1 from "tickets" parent join "ticket_types" ptype on ptype.id = parent.type_id where parent.id = ${tickets.parentId} and parent.deleted_at is null and ptype.parent_rule <> ${targetRule})`,
           ),
         );
       if (rule === "none") {
@@ -195,6 +195,25 @@ export async function updateType(
             parentRule: "violates_existing",
           });
         }
+      }
+      // Downward check mirroring db/migrations/0043_db_review_guards.sql: live
+      // children of live tickets of this type must still fit the new rule
+      // (subtask children require an epic_child parent; epic_child children
+      // require a root/none parent). Deleted parents/children are ignored here
+      // and in the upward check, matching the trigger's `deleted_at is null` guards.
+      const downward = await tx.execute(sql`
+        select 1 from "tickets" c
+        join "tickets" parent on parent.id = c.parent_id
+        join "ticket_types" ct on ct.id = c.type_id
+        where parent.type_id = ${row.id} and parent.deleted_at is null and c.deleted_at is null
+          and ((ct.parent_rule = 'subtask' and ${rule}::text <> 'epic_child')
+            or (ct.parent_rule = 'epic_child' and ${rule}::text <> 'none'))
+        limit 1
+      `);
+      if (downward.rows.length > 0) {
+        throw new ValidationError("Some existing children would be invalid under the new parent rule; reparent them first", {
+          parentRule: "violates_existing",
+        });
       }
     }
     const [updated] = await tx

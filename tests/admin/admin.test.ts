@@ -283,6 +283,40 @@ describe("admin controls", () => {
     expect(actions).toEqual(expect.arrayContaining(["user:deactivate", "user:sessions-revoke", "user:totp-reset"]));
   });
 
+  it("refuses self-deactivation and leaves the account and audit log untouched", async () => {
+    const { ctx, userId } = await makeAdmin();
+    await expect(adminService.setUserActive(ctx, userId, false)).rejects.toThrow("You can't deactivate your own account");
+    const [row] = await db.select().from(users).where(eq(users.id, userId));
+    expect(row?.deactivatedAt).toBeNull();
+    expect(await db.select().from(adminAudit)).toHaveLength(0);
+  });
+
+  it("refuses to deactivate the last active system admin", async () => {
+    const first = await makeAdmin();
+    const second = await createUser();
+    await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, second.id));
+
+    // Deactivating one of two admins is allowed.
+    await adminService.setUserActive(first.ctx, second.id, false);
+    const [deactivated] = await db.select().from(users).where(eq(users.id, second.id));
+    expect(deactivated?.deactivatedAt).not.toBeNull();
+
+    // With only one active admin left, another admin-plane actor cannot deactivate them.
+    const staleAdminCtx: Ctx = {
+      userId: second.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "admin",
+    };
+    await expect(adminService.setUserActive(staleAdminCtx, first.userId, false)).rejects.toThrow(
+      "The last system admin cannot be deactivated",
+    );
+    const [survivor] = await db.select().from(users).where(eq(users.id, first.userId));
+    expect(survivor?.deactivatedAt).toBeNull();
+    expect((await db.select().from(adminAudit)).map((row) => row.action)).toEqual(["user:deactivate"]);
+  });
+
   it("hides an archived workspace from members and admins alike in the tenant plane, and restores it from the system plane", async () => {
     const { ctx } = await makeAdmin();
     const owner = await createUser();

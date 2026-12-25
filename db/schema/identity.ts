@@ -61,6 +61,8 @@ export const userSettings = pgTable("user_settings", {
   emailDigest: digestFrequency("email_digest").notNull().default("off"),
   /** SHA-256 of the personal iCalendar feed token (D7); the plaintext is shown once at rotation. */
   feedTokenHash: text("feed_token_hash").unique(),
+  /** Expiry for the current feed token (F12); null means no expiry for legacy rows. */
+  feedTokenExpiresAt: timestamp("feed_token_expires_at", { withTimezone: true }),
   /**
    * Where to send a returning user after sign-in (D3). Plain uuids on purpose: referencing
    * workspaces/projects here would make the identity schema import them back, and the read path
@@ -137,7 +139,7 @@ export const sessions = pgTable(
   },
   (t) => [
     index("sessions_expires_idx").on(t.expiresAt),
-    // Active sessions per user — hand-written in 0002_search.sql, declared
+    // Active sessions per user — hand-written in 0001_initial_schema.sql, declared
     // here so snapshots see it (see db/handwritten-migrations.json).
     index("sessions_active_user_idx").on(t.userId).where(sql`${t.revokedAt} is null`),
     index("sessions_active_seen_idx").on(t.userId, t.lastSeenAt).where(sql`${t.revokedAt} is null`),

@@ -62,7 +62,7 @@ export const invites = pgTable(
   },
   (t) => [
     index("invites_workspace_idx").on(t.workspaceId),
-    // One active invite per email per workspace (hand-written in 0002_search.sql;
+    // One active invite per email per workspace (hand-written in 0001_initial_schema.sql;
     // declared here so drizzle-kit snapshots see it — see db/handwritten-migrations.json).
     uniqueIndex("invites_one_active_per_email_idx")
       .on(t.workspaceId, t.email)
@@ -86,7 +86,7 @@ export const statuses = pgTable(
     name: text("name").notNull(),
     category: statusCategory("category").notNull(),
     color: text("color").notNull().default("todo"),
-    rank: rankText("rank"),
+    rank: rankText("rank").notNull().default("a0"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -109,7 +109,7 @@ export const ticketTypes = pgTable(
     name: text("name").notNull(),
     color: text("color").notNull().default("task"),
     parentRule: parentRule("parent_rule").notNull(),
-    rank: rankText("rank"),
+    rank: rankText("rank").notNull().default("a0"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -149,6 +149,8 @@ export const statusTransitions = pgTable(
   (t) => [
     unique("status_transitions_edge_uq").on(t.typeId, t.fromStatusId, t.toStatusId),
     index("status_transitions_type_from_idx").on(t.typeId, t.fromStatusId),
+    index("status_transitions_from_status_idx").on(t.fromStatusId),
+    index("status_transitions_to_status_idx").on(t.toStatusId),
     check("status_transitions_required_fields_array", sql`jsonb_typeof(${t.requiredFields}) = 'array'`),
   ],
 );

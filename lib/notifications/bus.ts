@@ -180,57 +180,65 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
 
   const subject = input.coalesce ? input.payload?.[input.coalesce.key] : undefined;
   let created: { id: string } | undefined;
-  if (input.coalesce && typeof subject === "string") {
-    const since = new Date(now().getTime() - input.coalesce.windowMinutes * 60_000);
-    const [existing] = await db
-      .select({ id: notifications.id })
-      .from(notifications)
-      .where(
-        allOf(
-          eq(notifications.userId, input.userId),
-          eq(notifications.workspaceId, input.workspaceId),
-          eq(notifications.type, input.type),
-          isNull(notifications.readAt),
-          isNull(notifications.archivedAt),
-          gte(notifications.createdAt, since),
-          sql`${notifications.payload} ->> ${input.coalesce.key} = ${subject}`,
-        ),
-      )
-      .orderBy(desc(notifications.createdAt))
-      .limit(1);
-    if (existing) {
-      await db
-        .update(notifications)
-        .set({
+  await db.transaction(async (tx) => {
+    if (input.coalesce && typeof subject === "string") {
+      // Serialize coalescing per (recipient, workspace, type, subject): two
+      // producers racing on the same burst must see each other's row instead
+      // of both inserting a fresh notification.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${`notify-coalesce:${input.userId}:${input.workspaceId}:${input.type}:${subject}`}))`,
+      );
+      const since = new Date(now().getTime() - input.coalesce.windowMinutes * 60_000);
+      const [existing] = await tx
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(
+          allOf(
+            eq(notifications.userId, input.userId),
+            eq(notifications.workspaceId, input.workspaceId),
+            eq(notifications.type, input.type),
+            isNull(notifications.readAt),
+            isNull(notifications.archivedAt),
+            gte(notifications.createdAt, since),
+            sql`${notifications.payload} ->> ${input.coalesce.key} = ${subject}`,
+          ),
+        )
+        .orderBy(desc(notifications.createdAt))
+        .limit(1);
+      if (existing) {
+        await tx
+          .update(notifications)
+          .set({
+            actorId: input.actorId,
+            payload: input.payload ?? null,
+            emailPending: emailEnabled,
+            emailedAt: null,
+            snoozedUntil: null,
+            createdAt: now(),
+          })
+          .where(eq(notifications.id, existing.id));
+        created = existing;
+      }
+    }
+    if (!created) {
+      [created] = await tx
+        .insert(notifications)
+        .values({
+          userId: input.userId,
+          workspaceId: input.workspaceId,
           actorId: input.actorId,
+          type: input.type,
+          ticketId: input.ticketId ?? null,
+          commentId: input.commentId ?? null,
+          pageId: input.pageId ?? null,
+          pageCommentId: input.pageCommentId ?? null,
           payload: input.payload ?? null,
           emailPending: emailEnabled,
-          emailedAt: null,
-          snoozedUntil: null,
           createdAt: now(),
         })
-        .where(eq(notifications.id, existing.id));
-      created = existing;
+        .returning({ id: notifications.id });
     }
-  }
-  if (!created) {
-    [created] = await db
-      .insert(notifications)
-      .values({
-        userId: input.userId,
-        workspaceId: input.workspaceId,
-        actorId: input.actorId,
-        type: input.type,
-        ticketId: input.ticketId ?? null,
-        commentId: input.commentId ?? null,
-        pageId: input.pageId ?? null,
-        pageCommentId: input.pageCommentId ?? null,
-        payload: input.payload ?? null,
-        emailPending: emailEnabled,
-        createdAt: now(),
-      })
-      .returning({ id: notifications.id });
-  }
+  });
   if (created) {
     await publishNotification(input.userId, {
       id: created.id,

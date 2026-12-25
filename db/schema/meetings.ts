@@ -1,4 +1,5 @@
-import { date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { check, date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity";
 import { projects } from "./projects";
 import { rankText } from "./rank";
@@ -47,8 +48,10 @@ export const meetings = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("meetings_agenda_page_idx").on(t.agendaPageId),
     index("meetings_project_date_idx").on(t.projectId, t.meetingDate),
     index("meetings_workspace_date_idx").on(t.workspaceId, t.meetingDate),
+    check("meetings_kind_check", sql`${t.kind} in ('standup', 'planning', 'retro', 'review', 'other')`),
   ],
 );
 
@@ -82,7 +85,7 @@ export const meetingActionItems = pgTable(
     ticketId: uuid("ticket_id").references(() => tickets.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("meeting_action_items_meeting_idx").on(t.meetingId)],
+  (t) => [index("meeting_action_items_meeting_idx").on(t.meetingId), index("meeting_action_items_ticket_idx").on(t.ticketId)],
 );
 
 /** Day-of reminder dedupe (idea G): one reminder row per (meeting, attendee). */

@@ -10,9 +10,11 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * tickets are locked in id order, so bulk writers cannot deadlock each other.
  */
 export async function lockSprintHistory(tx: Tx, ticketIds: string[]): Promise<void> {
-  for (const ticketId of [...ticketIds].sort()) {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`sprint-history:${ticketId}`}))`);
-  }
+  // One statement, sorted by key: deadlock-free even when several bulk writers
+  // lock overlapping sets of tickets in different orders.
+  const keys = [...new Set(ticketIds)].sort().map((ticketId) => `sprint-history:${ticketId}`);
+  if (keys.length === 0) return;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(key)) from unnest(${sql.param(keys)}::text[]) as key order by key`);
 }
 
 /** An ticket entering a sprint opens a history row; leaving closes it. */

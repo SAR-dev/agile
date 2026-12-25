@@ -2,6 +2,7 @@ import { and, desc, eq, ilike, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { pageBacklinks, pagePermissions, pages, spaceMembers, spaces } from "@/db/schema/wiki";
 import { NotFoundError } from "@/lib/errors";
+import { likePattern } from "@/lib/like";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { PAGE_LINK_ID, pageLinkIdsFromJson } from "./content";
 import { accessColumns, accessJoins, canRead } from "./page-visibility";
@@ -70,11 +71,6 @@ export type LinkablePage = { id: string; title: string; spaceKey: string };
 // restricted pages cannot crowd every readable match out of the first rows.
 const SEARCH_SCAN_LIMIT = 200;
 const SEARCH_RESULT_LIMIT = 20;
-
-/** Escape LIKE wildcards so a title search for "100%" or "a_b" matches literally. */
-function likePattern(term: string): string {
-  return `%${term.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
-}
 
 /**
  * Pages the caller may link to: live, non-archived pages of the workspace whose

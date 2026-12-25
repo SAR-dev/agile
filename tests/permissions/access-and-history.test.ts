@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
-import { apiTokens } from "@/db/schema/api";
+import { apiTokens, automationRules, webhookSubscriptions } from "@/db/schema/api";
 import { projectMemberChanges, projectMembers, projects } from "@/db/schema/projects";
 import { sprints, sprintTicketHistory } from "@/db/schema/sprints";
 import { tickets, ticketWatchers } from "@/db/schema/tickets";
+import { pagePermissions, pages, pageWatchers, spaces } from "@/db/schema/wiki";
 import { memberships } from "@/db/schema/workspaces";
 import { can } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
@@ -77,12 +78,31 @@ describe("member departure (S3, DB N1)", () => {
     await db.update(tickets).set({ assigneeId: s.member.id }).where(eq(tickets.id, ticket.id));
     await db.insert(ticketWatchers).values({ ticketId: ticket.id, userId: s.member.id });
     await db.insert(apiTokens).values({ workspaceId: s.workspace.id, name: "t", tokenHash: "h", tokenPrefix: "p", createdBy: s.member.id });
+    await db.insert(webhookSubscriptions).values({
+      workspaceId: s.workspace.id,
+      url: "https://hooks.example.test/events",
+      events: ["*"],
+      secret: "encrypted",
+      createdBy: s.member.id,
+    });
+    await db.insert(automationRules).values({
+      workspaceId: s.workspace.id,
+      projectId: s.project.id,
+      name: "Old rule",
+      trigger: "ticket.created",
+      actions: [],
+      createdBy: s.member.id,
+    });
     return { ...s, ticket };
   }
 
   async function expectNothingLeft(s: Awaited<ReturnType<typeof seeded>>) {
     expect(await db.select().from(projectMembers).where(eq(projectMembers.userId, s.member.id))).toEqual([]);
     expect(await db.select().from(ticketWatchers).where(eq(ticketWatchers.userId, s.member.id))).toEqual([]);
+    expect(await db.select().from(webhookSubscriptions).where(eq(webhookSubscriptions.createdBy, s.member.id))).toEqual([]);
+    const [rule] = await db.select().from(automationRules).where(eq(automationRules.createdBy, s.member.id));
+    expect(rule?.enabled).toBe(false);
+    expect(rule?.disabledReason).toBe("actor_left");
     const [project] = await db.select().from(projects).where(eq(projects.id, s.project.id));
     expect([project?.leadId, project?.triageAssigneeIds]).toEqual([null, []]);
     const [ticket] = await db.select().from(tickets).where(eq(tickets.id, s.ticket.id));
@@ -111,6 +131,33 @@ describe("member departure (S3, DB N1)", () => {
     const s = await seeded();
     await db.delete(memberships).where(eq(memberships.userId, s.member.id));
     await expectNothingLeft(s);
+  });
+});
+
+describe("ACL revocation cleans watchers (N7)", () => {
+  it("removing a project member drops their ticket watch", async () => {
+    const s = await setup();
+    await setProjectMember(s.ownerCtx, s.workspace.id, "ENG", { userId: s.member.id, role: "viewer" });
+    const ticket = await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "Watched" });
+    await db.insert(ticketWatchers).values({ ticketId: ticket.id, userId: s.member.id });
+    await setProjectMember(s.ownerCtx, s.workspace.id, "ENG", { userId: s.member.id, role: null });
+    expect(await db.select().from(ticketWatchers).where(eq(ticketWatchers.userId, s.member.id))).toEqual([]);
+  });
+
+  it("revoking a page grant drops that page watch", async () => {
+    const s = await setup();
+    const [space] = await db
+      .insert(spaces)
+      .values({ workspaceId: s.workspace.id, key: "DOCS", name: "Docs", createdBy: s.owner.id })
+      .returning();
+    const [page] = await db
+      .insert(pages)
+      .values({ spaceId: space!.id, title: "Guide", createdBy: s.owner.id, inheritSpaceAccess: false })
+      .returning();
+    await db.insert(pagePermissions).values({ pageId: page!.id, userId: s.member.id, access: "view" });
+    await db.insert(pageWatchers).values({ pageId: page!.id, userId: s.member.id });
+    await db.delete(pagePermissions).where(eq(pagePermissions.pageId, page!.id));
+    expect(await db.select().from(pageWatchers).where(eq(pageWatchers.userId, s.member.id))).toEqual([]);
   });
 });
 

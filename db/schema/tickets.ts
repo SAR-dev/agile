@@ -193,6 +193,7 @@ export const savedFilters = pgTable(
     // their own partial unique index (NULLs never compare equal).
     uniqueIndex("saved_filters_user_project_name_uq").on(t.userId, t.projectId, t.name).where(sql`${t.projectId} is not null`),
     uniqueIndex("saved_filters_user_workspace_name_uq").on(t.userId, t.workspaceId, t.name).where(sql`${t.projectId} is null`),
+    index("saved_filters_project_idx").on(t.projectId),
     index("saved_filters_user_project_idx").on(t.userId, t.projectId),
     index("saved_filters_user_workspace_created_idx").on(t.userId, t.workspaceId, t.createdAt),
   ],

@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
-import { webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
+import { automationRuns, webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
 import { loginCodes, sessions } from "@/db/schema/identity";
+import { notifications } from "@/db/schema/notifications";
 import { encryptSecret, newToken, sha256Hex } from "@/lib/auth/crypto";
 import { env } from "@/lib/env";
 import type { Ctx } from "@/lib/permissions/can";
@@ -107,6 +108,35 @@ describe("worker handleCleanup", () => {
     const views = await db.select().from(pageDailyViews);
     expect(views).toHaveLength(1);
     expect(views[0]?.views).toBe(1);
+  });
+
+  it("prunes old notifications, webhook deliveries and automation runs, keeping fresh rows", async () => {
+    const { owner, workspace } = await setupWorkspace();
+    const [subscription] = await db
+      .insert(webhookSubscriptions)
+      .values({ workspaceId: workspace.id, url: "https://example.com/hook", secret: encryptSecret("s"), createdBy: owner.id })
+      .returning();
+    if (!subscription) throw new Error("subscription insert failed");
+    const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000);
+
+    await db.insert(notifications).values([
+      { userId: owner.id, workspaceId: workspace.id, type: "assigned", createdAt: daysAgo(91) },
+      { userId: owner.id, workspaceId: workspace.id, type: "assigned", createdAt: daysAgo(1) },
+    ]);
+    await db.insert(webhookDeliveries).values([
+      { subscriptionId: subscription.id, workspaceId: workspace.id, event: "ticket.created", payload: {}, createdAt: daysAgo(31) },
+      { subscriptionId: subscription.id, workspaceId: workspace.id, event: "ticket.created", payload: {}, createdAt: daysAgo(1) },
+    ]);
+    await db.insert(automationRuns).values([
+      { workspaceId: workspace.id, ruleName: "old", trigger: "manual", status: "succeeded", createdAt: daysAgo(181) },
+      { workspaceId: workspace.id, ruleName: "fresh", trigger: "manual", status: "succeeded", createdAt: daysAgo(1) },
+    ]);
+
+    await worker.handleCleanup();
+
+    expect(await db.select().from(notifications)).toHaveLength(1);
+    expect(await db.select().from(webhookDeliveries)).toHaveLength(1);
+    expect((await db.select().from(automationRuns)).map((row) => row.ruleName)).toEqual(["fresh"]);
   });
 });
 

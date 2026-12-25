@@ -8,6 +8,7 @@ import { tickets as I } from "@/db/schema/tickets";
 import { pages as PG, pageVersions as PV, spaceMembers as SM, spaces as SP } from "@/db/schema/wiki";
 import { ticketTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
+import { likePattern } from "@/lib/like";
 import { assertCan, type Ctx, can, isOwnerIn } from "@/lib/permissions/can";
 import { projectVisibleSql } from "@/lib/permissions/project-sql";
 import { avatarSrc } from "@/lib/profile/avatar";
@@ -140,7 +141,7 @@ function ticketMatchSql(q: string): SQL | undefined {
   const tsq = tsQuerySql(q);
   const parts: SQL[] = [];
   if (tsq) parts.push(sql`${I}."search_vector" @@ to_tsquery('simple', ${tsq})`);
-  parts.push(ilike(I.title, `%${q}%`), ilike(I.descriptionText, `%${q}%`));
+  parts.push(ilike(I.title, likePattern(q)), ilike(I.descriptionText, likePattern(q)));
   // `or` drops the key branch when the term is not a ticket key.
   return or(...parts, ticketKeyMatchSql(q));
 }
@@ -148,9 +149,9 @@ function ticketMatchSql(q: string): SQL | undefined {
 /** Key matches rank above title matches, which rank above body-only matches. */
 function ticketRankSql(q: string): SQL {
   const tsq = tsQuerySql(q);
-  const title = ilike(I.title, `%${q}%`);
-  const key = ilike(sql`${P.key} || '-' || ${I.number}::text`, `%${q}%`);
-  const body = ilike(I.descriptionText, `%${q}%`);
+  const title = ilike(I.title, likePattern(q));
+  const key = ilike(sql`${P.key} || '-' || ${I.number}::text`, likePattern(q));
+  const body = ilike(I.descriptionText, likePattern(q));
   const fts = tsq ? sql`${I}."search_vector" @@ to_tsquery('simple', ${tsq})` : sql`false`;
   const rank = tsq ? sql`ts_rank(${I}."search_vector", to_tsquery('simple', ${tsq}))` : sql`0`;
   return sql`(CASE WHEN ${key} THEN 4 ELSE 0 END + CASE WHEN ${title} THEN 2 ELSE 0 END + CASE WHEN ${body} THEN 1 ELSE 0 END + CASE WHEN ${fts} THEN ${rank} ELSE 0 END)`;
@@ -160,14 +161,14 @@ function pageMatchSql(q: string): SQL | undefined {
   const tsq = tsQuerySql(q);
   const parts: SQL[] = [];
   if (tsq) parts.push(sql`${PG}."search_vector" @@ to_tsquery('simple', ${tsq})`);
-  parts.push(ilike(PG.title, `%${q}%`), ilike(PG.contentText, `%${q}%`));
+  parts.push(ilike(PG.title, likePattern(q)), ilike(PG.contentText, likePattern(q)));
   return or(...parts);
 }
 
 function pageRankSql(q: string): SQL {
   const tsq = tsQuerySql(q);
-  const title = ilike(PG.title, `%${q}%`);
-  const body = ilike(PG.contentText, `%${q}%`);
+  const title = ilike(PG.title, likePattern(q));
+  const body = ilike(PG.contentText, likePattern(q));
   const fts = tsq ? sql`${PG}."search_vector" @@ to_tsquery('simple', ${tsq})` : sql`false`;
   const rank = tsq ? sql`ts_rank(${PG}."search_vector", to_tsquery('simple', ${tsq}))` : sql`0`;
   return sql`(CASE WHEN ${title} THEN 2 ELSE 0 END + CASE WHEN ${body} THEN 1 ELSE 0 END + CASE WHEN ${fts} THEN ${rank} ELSE 0 END)`;
@@ -270,9 +271,9 @@ export async function globalSearch(
   if (text) {
     meetingConditions.push(
       or(
-        ilike(MT.title, `%${text}%`),
-        ilike(MT.outcomes, `%${text}%`),
-        sql`exists (select 1 from "meeting_action_items" mai where mai.meeting_id = ${MT.id} and mai.label ilike ${`%${text}%`})`,
+        ilike(MT.title, likePattern(text)),
+        ilike(MT.outcomes, likePattern(text)),
+        sql`exists (select 1 from "meeting_action_items" mai where mai.meeting_id = ${MT.id} and mai.label ilike ${likePattern(text)})`,
       ),
     );
   }
@@ -385,12 +386,12 @@ export async function globalSearch(
             projectName: P.name,
             matchedLabel: sql<
               string | null
-            >`(select label from "meeting_action_items" mai where mai.meeting_id = ${MT.id} and mai.label ilike ${`%${text}%`} order by mai.created_at limit 1)`,
+            >`(select label from "meeting_action_items" mai where mai.meeting_id = ${MT.id} and mai.label ilike ${likePattern(text)} order by mai.created_at limit 1)`,
           })
           .from(MT)
           .leftJoin(P, eq(MT.projectId, P.id))
           .where(and(...meetingConditions))
-          .orderBy(sql`case when ${ilike(MT.title, `%${text}%`)} then 0 else 1 end`, desc(MT.meetingDate), desc(MT.updatedAt))
+          .orderBy(sql`case when ${ilike(MT.title, likePattern(text))} then 0 else 1 end`, desc(MT.meetingDate), desc(MT.updatedAt))
           .limit(limitOf(input.meetingLimit, 20))
       : [];
 

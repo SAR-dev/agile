@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { OtpInput } from "@/components/ui/otp-input";
 import { postJson } from "@/lib/client/api";
 
-function TwoFactorForm({ homeHref }: { homeHref: string }) {
+function TwoFactorForm() {
   const router = useRouter();
   const t = useTranslations("auth");
   const [mode, setMode] = React.useState<"totp" | "recovery">("totp");
@@ -37,10 +37,10 @@ function TwoFactorForm({ homeHref }: { homeHref: string }) {
   const verifyTotp = async (value: string) => {
     if (pending || locked) return;
     setPending(true);
-    const result = await postJson<{ ok: true }>("/api/auth/2fa/verify", { code: value });
+    const result = await postJson<{ homePath?: string }>("/api/auth/2fa/verify", { code: value });
     if (result.ok) {
       setInvalid(false);
-      router.push(homeHref);
+      router.push(result.data.homePath ?? "/w");
     } else {
       handleFailure(result.error.code);
     }

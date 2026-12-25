@@ -48,7 +48,7 @@ export const sprintTicketHistory = pgTable(
   (t) => [
     index("sprint_ticket_history_sprint_idx").on(t.sprintId),
     index("sprint_ticket_history_ticket_idx").on(t.ticketId),
-    // One open history row per (sprint, ticket) — hand-written in 0002_search.sql,
+    // One open history row per ticket — hand-written in 0001_initial_schema.sql,
     // declared here so snapshots see it (see db/handwritten-migrations.json).
     uniqueIndex("sprint_ticket_history_open_idx").on(t.ticketId).where(sql`${t.removedAt} is null`),
     index("sprint_ticket_history_sprint_added_idx").on(t.sprintId, t.addedAt),
