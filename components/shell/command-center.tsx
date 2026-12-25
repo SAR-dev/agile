@@ -225,6 +225,9 @@ export function CommandCenter({ ws }: Props) {
   }, [base, editRequest, goProject, paletteOpen, push, ws]);
 
   const needle = query.trim().toLowerCase();
+  const visibleProjects = (data?.projects ?? []).filter(
+    (project) => !needle || project.name.toLowerCase().includes(needle) || project.key.toLowerCase().includes(needle),
+  );
   const actions = buildPaletteActions({
     t,
     base,
@@ -317,27 +320,23 @@ export function CommandCenter({ ws }: Props) {
                   ))}
                 </CommandGroup>
               ) : null}
-              {data.projects.length > 0 ? (
+              {visibleProjects.length > 0 ? (
                 <CommandGroup heading={t("projects")}>
-                  {data.projects
-                    .filter(
-                      (project) => !needle || project.name.toLowerCase().includes(needle) || project.key.toLowerCase().includes(needle),
-                    )
-                    .map((project) => (
-                      <CommandItem
-                        key={`project:${project.key}`}
-                        value={`project:${project.key}`}
-                        onSelect={() => {
-                          setPaletteOpen(false);
-                          push(`${base}/p/${project.key}/board`);
-                        }}
-                      >
-                        <ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} />
-                        <span className="min-w-0 flex-1 truncate">
-                          {project.key}-{project.name}
-                        </span>
-                      </CommandItem>
-                    ))}
+                  {visibleProjects.map((project) => (
+                    <CommandItem
+                      key={`project:${project.key}`}
+                      value={`project:${project.key}`}
+                      onSelect={() => {
+                        setPaletteOpen(false);
+                        push(`${base}/p/${project.key}/board`);
+                      }}
+                    >
+                      <ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} />
+                      <span className="min-w-0 flex-1 truncate">
+                        {project.key}-{project.name}
+                      </span>
+                    </CommandItem>
+                  ))}
                 </CommandGroup>
               ) : null}
               {visibleActions.length > 0 ? (

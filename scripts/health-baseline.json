@@ -10,7 +10,7 @@
     "app/w/[ws]/projects/projects-client.tsx": 520,
     "app/w/[ws]/search/search-client.tsx": 555,
     "components/wiki/editor/toolbar.tsx": 567,
-    "components/wiki/page-actions-client.tsx": 652,
+    "components/wiki/page-actions-client.tsx": 655,
     "components/wiki/page-tree.tsx": 577,
     "lib/admin/service.ts": 652,
     "lib/mock/types.ts": 507

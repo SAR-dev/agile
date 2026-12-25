@@ -354,13 +354,16 @@ export function PageActionsClient({
         disabled={watchBusy}
         onToggle={() => {
           if (watchBusy) return;
+          const previousWatching = watching;
+          const previousCount = watchCount;
           const next = !watching;
           setWatchBusy(true);
           setWatching(next);
           void togglePageWatchAction({ workspaceId, spaceKey, pageId })
             .then((result) => {
               if (!result.ok) {
-                setWatching(!next);
+                setWatching(previousWatching);
+                setWatchCount(previousCount);
                 toast.error(result.error.message);
                 return;
               }
