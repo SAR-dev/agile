@@ -4,6 +4,7 @@ import { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import { DefaultChatTransport } from "ai";
 import * as React from "react";
+import { deleteChatAction } from "@/app/actions/project-chat";
 
 export type ProjectChatMessageMetadata = {
   omitted?: number;
@@ -16,6 +17,32 @@ const MAX_STORED_MESSAGES = 50;
 
 function storageKeyFor(projectId: string, userId?: string): string {
   return userId ? `project-chat:v1:${userId}:${projectId}` : `project-chat:v1:${projectId}`;
+}
+
+/** `crypto.randomUUID` needs HTTPS; self-hosted installs may be on plain HTTP. */
+function newChatId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function readStoredChatId(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredChatId(key: string, chatId: string | null): void {
+  try {
+    if (chatId) window.localStorage.setItem(key, chatId);
+    else window.localStorage.removeItem(key);
+  } catch {
+    // Private mode: the id then lasts as long as the page.
+  }
 }
 
 function isValidMetadata(value: unknown): value is ProjectChatMessageMetadata {
@@ -120,6 +147,8 @@ export function ProjectChatProvider({
   children,
 }: ProjectChatProviderProps) {
   const storageKey = storageKeyFor(projectId, userId);
+  const chatIdKey = `${storageKey}:id`;
+  const chatIdRef = React.useRef<string | null>(null);
   const hydratedRef = React.useRef(false);
   const [hydrated, setHydrated] = React.useState(false);
   const [finishReasons, setFinishReasons] = React.useState<Record<string, string>>({});
@@ -131,22 +160,21 @@ export function ProjectChatProvider({
       new DefaultChatTransport({
         api: "/api/projects/chat",
         prepareSendMessagesRequest: ({ messages }) => {
-          const last = messages
-            .slice(-10)
-            .map((message) => ({
-              role: message.role,
-              content: (message.parts ?? [])
-                .map((part) => (part.type === "text" ? part.text : ""))
-                .join("")
-                .trim(),
-            }))
-            .filter((message) => message.content.length > 0 && (message.role === "user" || message.role === "assistant"));
+          const question = messages.findLast((message) => message.role === "user");
+          const content = (question?.parts ?? [])
+            .map((part) => (part.type === "text" ? part.text : ""))
+            .join("")
+            .trim();
+          if (!chatIdRef.current) {
+            chatIdRef.current = readStoredChatId(chatIdKey) ?? newChatId();
+            writeStoredChatId(chatIdKey, chatIdRef.current);
+          }
           return {
-            body: { projectId, workspaceId, locale, messages: last },
+            body: { projectId, workspaceId, locale, chatId: chatIdRef.current, message: { id: question?.id, content } },
           };
         },
       }),
-    [projectId, workspaceId, locale],
+    [projectId, workspaceId, locale, chatIdKey],
   );
 
   // Start empty on both SSR and initial client render to avoid hydration mismatches.
@@ -184,6 +212,9 @@ export function ProjectChatProvider({
         setOmitted(latestOmitted(chat.messages));
         return;
       }
+      // History saved before chats lived on the server has no id and is dropped.
+      chatIdRef.current = readStoredChatId(chatIdKey);
+      if (!chatIdRef.current) saveStoredMessages(storageKey, []);
       const stored = loadStoredMessages(storageKey);
       if (stored.length === 0) return;
       const restoredReasons: Record<string, string> = {};
@@ -194,7 +225,7 @@ export function ProjectChatProvider({
       setOmitted(latestOmitted(stored));
       setMessages(stored);
     },
-    [chat, storageKey],
+    [chat, storageKey, chatIdKey],
   );
 
   // Wait for the hydration render so the initial empty state never wipes stored history.
@@ -215,6 +246,11 @@ export function ProjectChatProvider({
       setOmitted(null);
       hydratedRef.current = true;
       setHydrated(true);
+      const chatId = chatIdRef.current ?? readStoredChatId(chatIdKey);
+      chatIdRef.current = null;
+      writeStoredChatId(chatIdKey, null);
+      // A failed delete leaves the chat to the 90-day cleanup.
+      if (chatId && workspaceSlug) void deleteChatAction({ ws: workspaceSlug, projectKey, chatId }).catch(() => undefined);
       if (typeof window !== "undefined") {
         try {
           window.localStorage.removeItem(storageKey);
@@ -223,7 +259,7 @@ export function ProjectChatProvider({
         }
       }
     },
-    [chat, storageKey],
+    [chat, storageKey, chatIdKey, workspaceSlug, projectKey],
   );
 
   // Stop any active reply only when leaving this project (provider unmounts).

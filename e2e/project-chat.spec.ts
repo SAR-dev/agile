@@ -199,7 +199,8 @@ test("hides the chat when AI is disabled or the project is restricted", async ({
         async (client) => (await client.query<{ id: string }>("SELECT id FROM workspaces WHERE slug = 'demo'")).rows[0]?.id,
       ),
       projectId: privateId,
-      messages: [{ role: "user", content: "hi" }],
+      chatId: "33333333-3333-4333-8333-333333333333",
+      message: { id: "m1", content: "hi" },
     },
   });
   expect(api.status()).toBe(404);

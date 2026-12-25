@@ -76,6 +76,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
       },
     ];
     window.localStorage.setItem("project-chat:v1:u1:p1", JSON.stringify(stored));
+    window.localStorage.setItem("project-chat:v1:u1:p1:id", "33333333-3333-4333-8333-333333333333");
     const otherUser = [{ id: "x", role: "user", parts: [{ type: "text", text: "secret" }] }];
     window.localStorage.setItem("project-chat:v1:u2:p1", JSON.stringify(otherUser));
 
@@ -104,6 +105,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
   });
 
   it("marks a reply incomplete when no finishReason was recorded (Stop or error)", () => {
+    window.localStorage.setItem("project-chat:v1:u1:p1:id", "33333333-3333-4333-8333-333333333333");
     window.localStorage.setItem(
       "project-chat:v1:u1:p1",
       JSON.stringify([{ id: "m2", role: "assistant", parts: [{ type: "text", text: "Partial answer" }] }]),
@@ -120,6 +122,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
   });
 
   it("renders answer lists and bold ticket keys, and links other-project keys nowhere", () => {
+    window.localStorage.setItem("project-chat:v1:u1:p1:id", "33333333-3333-4333-8333-333333333333");
     window.localStorage.setItem(
       "project-chat:v1:u1:p1",
       JSON.stringify([

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, count, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
+import { aiChats } from "@/db/schema/ai-chat";
 import { users } from "@/db/schema/identity";
 import { projects } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
@@ -234,6 +235,8 @@ export async function leaveWorkspace(ctx: Ctx, slug: string): Promise<{ workspac
     await assertNotLastOwner(workspace.id, ctx.userId, "member", tx);
     await recordDeparture(tx, workspace.id, ctx.userId, ctx.userId);
     await tx.delete(memberships).where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, ctx.userId)));
+    // Saved AI chats can quote project data, so they do not outlive the membership.
+    await tx.delete(aiChats).where(and(eq(aiChats.workspaceId, workspace.id), eq(aiChats.userId, ctx.userId)));
   });
   return { workspaceId: workspace.id };
 }
@@ -246,6 +249,8 @@ export async function removeMember(ctx: Ctx, slug: string, userId: string): Prom
     await assertNotLastOwner(workspace.id, userId, "member", tx);
     await recordDeparture(tx, workspace.id, found.userId, ctx.userId);
     await tx.delete(memberships).where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, found.userId)));
+    // Saved AI chats can quote project data, so they do not outlive the membership.
+    await tx.delete(aiChats).where(and(eq(aiChats.workspaceId, workspace.id), eq(aiChats.userId, found.userId)));
     return found;
   });
   // Removing another member has no "current" session to keep. A random id cannot

@@ -21,6 +21,7 @@ export type CleanupResult = {
   notifications: number;
   webhookDeliveries: number;
   automationRuns: number;
+  aiChats: number;
 };
 
 /**
@@ -45,6 +46,7 @@ export async function runCleanup(at: Date = now()): Promise<CleanupResult> {
     notifications: counts.get("notifications") ?? 0,
     webhookDeliveries: counts.get("webhookDeliveries") ?? 0,
     automationRuns: counts.get("automationRuns") ?? 0,
+    aiChats: counts.get("aiChats") ?? 0,
   };
   logger.info(result, "expired rows removed");
   return result;

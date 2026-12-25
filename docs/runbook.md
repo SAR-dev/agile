@@ -392,3 +392,7 @@ Run this on an isolated Compose project before a major release (in addition to a
 | Health | 200 normally, 503 when Postgres is stopped, 200 after recovery |
 
 Also run the `E2E_LOAD=1` load check before major releases when applicable.
+
+## Saved AI chats
+
+Project chat questions and replies are stored as plain text in `ai_chats` and `ai_chat_messages`, so database backups contain them. The daily cleanup deletes chats 90 days after their last message.

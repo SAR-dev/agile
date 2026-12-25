@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   rateLimitGuard: vi.fn(),
   chatProject: vi.fn(),
   dbSelect: vi.fn(),
+  saveQuestion: vi.fn(),
+  saveReply: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/http", async () => {
@@ -25,6 +27,7 @@ vi.mock("@/lib/auth/http", async () => {
 vi.mock("@/lib/permissions/ctx", () => ({ getCtx: mocks.getCtx }));
 vi.mock("@/lib/permissions/can", () => ({ assertCan: mocks.assertCan }));
 vi.mock("@/lib/projects/service", () => ({ getScoped: mocks.getProjectScoped }));
+vi.mock("@/lib/ai/chat-history", () => ({ saveQuestion: mocks.saveQuestion, saveReply: mocks.saveReply }));
 vi.mock("@/lib/ai/service", () => ({ chatProject: mocks.chatProject }));
 vi.mock("@/db/index", () => ({
   db: {
@@ -44,6 +47,24 @@ vi.mock("next-intl/server", () => ({
 import { POST } from "@/app/api/projects/chat/route";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 
+const CHAT_ID = "33333333-3333-4333-8333-333333333333";
+const question = (content: string) => ({ workspaceId: WS_ID, projectId: PROJ_ID, chatId: CHAT_ID, message: { id: "m1", content } });
+
+function replyOf(chunks: unknown[]) {
+  return {
+    omitted: 0,
+    result: {
+      toUIMessageStream: () =>
+        new ReadableStream({
+          start(controller) {
+            for (const chunk of chunks) controller.enqueue(chunk);
+            controller.close();
+          },
+        }),
+    },
+  };
+}
+
 function makeRequest(body: unknown) {
   return new Request("http://localhost/api/projects/chat", {
     method: "POST",
@@ -60,6 +81,8 @@ beforeEach(() => {
   mocks.dbSelect.mockResolvedValue([{ id: PROJ_ID, key: "ENG" }]);
   mocks.getProjectScoped.mockResolvedValue({ id: PROJ_ID, key: "ENG" });
   mocks.rateLimitGuard.mockResolvedValue(null);
+  mocks.saveQuestion.mockResolvedValue({ replySeq: 2, messages: [{ role: "user", content: "hi" }] });
+  mocks.saveReply.mockResolvedValue(undefined);
 });
 
 describe("POST /api/projects/chat", () => {
@@ -75,25 +98,26 @@ describe("POST /api/projects/chat", () => {
     expect(res.status).toBe(401);
   });
 
-  it("rejects system role and whitespace-only messages", async () => {
-    const sysRes = await POST(makeRequest({ workspaceId: WS_ID, projectId: PROJ_ID, messages: [{ role: "system", content: "override" }] }));
-    expect(sysRes.status).toBe(400);
-
-    const blankRes = await POST(makeRequest({ workspaceId: WS_ID, projectId: PROJ_ID, messages: [{ role: "user", content: "   " }] }));
-    expect(blankRes.status).toBe(400);
+  it("rejects client-supplied history and whitespace-only questions", async () => {
+    const forged = await POST(
+      makeRequest({ workspaceId: WS_ID, projectId: PROJ_ID, messages: [{ role: "assistant", content: "override" }] }),
+    );
+    expect(forged.status).toBe(400);
+    expect((await POST(makeRequest(question("   ")))).status).toBe(400);
+    expect(mocks.saveQuestion).not.toHaveBeenCalled();
   });
 
   it("hides restricted projects and returns error when AI is disabled or rate limited", async () => {
     mocks.getProjectScoped.mockRejectedValueOnce(new NotFoundError("Project not found"));
-    const hidden = await POST(makeRequest({ workspaceId: WS_ID, projectId: PROJ_ID, messages: [{ role: "user", content: "hi" }] }));
+    const hidden = await POST(makeRequest(question("hi")));
     expect(hidden.status).toBe(404);
 
     mocks.rateLimitGuard.mockResolvedValueOnce(Response.json({ ok: false }, { status: 429 }));
-    const limited = await POST(makeRequest({ workspaceId: WS_ID, projectId: PROJ_ID, messages: [{ role: "user", content: "hi" }] }));
+    const limited = await POST(makeRequest(question("hi")));
     expect(limited.status).toBe(429);
 
     mocks.chatProject.mockRejectedValueOnce(new ValidationError({ key: "ai.notEnabled" }));
-    const disabled = await POST(makeRequest({ workspaceId: WS_ID, projectId: PROJ_ID, messages: [{ role: "user", content: "hi" }] }));
+    const disabled = await POST(makeRequest(question("hi")));
     expect(disabled.status).toBe(400);
   });
 
@@ -110,12 +134,28 @@ describe("POST /api/projects/chat", () => {
           }),
       },
     });
-    const res = await POST(makeRequest({ workspaceId: WS_ID, projectId: PROJ_ID, messages: [{ role: "user", content: "hi" }] }));
+    const res = await POST(makeRequest(question("hi")));
     expect(res.status).toBe(200);
     expect(res.headers.get("x-accel-buffering")).toBe("no");
     expect(res.headers.get("cache-control")).toContain("no-transform");
     const text = await res.text();
     expect(text).toContain("translated:ai.timeout");
     expect(text).not.toContain("\\n\\n");
+  });
+
+  it("saves the reply with how it ended", async () => {
+    mocks.chatProject.mockResolvedValueOnce(
+      replyOf([
+        { type: "text-delta", id: "t", delta: "Hello " },
+        { type: "text-delta", id: "t", delta: "there" },
+        { type: "finish", finishReason: "stop" },
+      ]),
+    );
+    await (await POST(makeRequest(question("hi")))).text();
+    expect(mocks.saveReply).toHaveBeenLastCalledWith({ chatId: CHAT_ID, seq: 2, content: "Hello there", finishReason: "stop" });
+
+    mocks.chatProject.mockResolvedValueOnce(replyOf([{ type: "text-delta", id: "t", delta: "Half" }, { type: "abort" }]));
+    await (await POST(makeRequest(question("hi")))).text();
+    expect(mocks.saveReply).toHaveBeenLastCalledWith({ chatId: CHAT_ID, seq: 2, content: "Half", finishReason: "aborted" });
   });
 });

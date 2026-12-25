@@ -4,10 +4,12 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { db } from "@/db/index";
 import { projects } from "@/db/schema/projects";
+import { type ChatFinishReason, saveQuestion, saveReply } from "@/lib/ai/chat-history";
 import { AI_RATE_LIMITS } from "@/lib/ai/constants";
 import { chatProject } from "@/lib/ai/service";
 import { authError, jsonFail, originGuard, parseBody, rateLimitGuard } from "@/lib/auth/http";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
 import { assertCan } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { getScoped as getProjectScoped } from "@/lib/projects/service";
@@ -60,25 +62,19 @@ function findAiErrorKey(error: unknown): string {
   return "ai.unavailable";
 }
 
-const messageSchema = z
-  .object({
-    role: z.enum(["user", "assistant"]),
-    content: z.string().min(1).max(20_000),
-  })
-  .refine((value) => value.content.trim().length > 0, {
-    message: "Message cannot be empty",
-    path: ["content"],
-  })
-  .refine((value) => (value.role === "user" ? value.content.length <= 4_000 : true), {
-    message: "Message too long",
-    path: ["content"],
-  });
-
+// Only the new question is accepted: earlier turns come from the database, so they cannot be forged.
 const schema = z.object({
   projectId: z.string().uuid(),
   workspaceId: z.string().uuid(),
   locale: z.enum(["en", "ja"]).default("en"),
-  messages: z.array(messageSchema).min(1).max(10),
+  chatId: z.string().uuid(),
+  message: z.object({
+    id: z.string().min(1).max(64),
+    content: z
+      .string()
+      .max(4_000, "Message too long")
+      .refine((value) => value.trim().length > 0, "Message cannot be empty"),
+  }),
 });
 
 export async function POST(request: Request) {
@@ -126,19 +122,27 @@ export async function POST(request: Request) {
   );
   if (workspaceLimited) return workspaceLimited;
 
-  // 6. Build context and stream the reply.
+  // 6. Save the question, then build context and stream the reply.
+  const { chatId } = body.data;
   let chat: Awaited<ReturnType<typeof chatProject>>;
+  let replySeq: number;
   try {
+    const saved = await saveQuestion(
+      { ctx, workspaceId: body.data.workspaceId, projectId: scoped.id },
+      { chatId, messageId: body.data.message.id, content: body.data.message.content },
+    );
+    replySeq = saved.replySeq;
     chat = await chatProject({
       workspaceId: body.data.workspaceId,
       projectKey: scoped.key,
       userId: ctx.userId,
-      messages: body.data.messages,
+      messages: saved.messages,
       locale: body.data.locale,
       abortSignal: request.signal,
       verified: { ctx, projectId: scoped.id },
     });
   } catch (error) {
+    if (error instanceof ValidationError) return jsonFail("validation", error.message);
     return accessError(error);
   }
 
@@ -153,10 +157,25 @@ export async function POST(request: Request) {
         },
       });
       const reader = uiStream.getReader();
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        writer.write(value);
+      let text = "";
+      let finishReason: ChatFinishReason = "error";
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value.type === "text-delta") text += value.delta;
+          else if (value.type === "abort") finishReason = "aborted";
+          else if (value.type === "finish") {
+            finishReason = value.finishReason === "stop" || value.finishReason === "length" ? value.finishReason : "error";
+          }
+          writer.write(value);
+        }
+      } finally {
+        // Also runs for a stopped or failed reply, keeping what had arrived.
+        if (request.signal.aborted && finishReason === "error") finishReason = "aborted";
+        await saveReply({ chatId, seq: replySeq, content: text, finishReason }).catch((error) => {
+          logger.error({ err: error, chatId }, "Could not save the chat reply");
+        });
       }
     },
     onError: (error) => {
