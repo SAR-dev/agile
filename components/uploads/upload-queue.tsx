@@ -154,6 +154,13 @@ export function useUploadQueue(parent: UploadParent | null): UploadQueue {
       replace(localId, { status: "done", progress: 100, error: undefined });
       return;
     }
+    // A client-side validation error can never succeed on retry; re-check so
+    // Retry cannot bypass the file rules.
+    const problem = validateFile(item.file);
+    if (problem) {
+      replace(localId, { status: "error", error: problem });
+      return;
+    }
     replace(localId, { status: "queued", progress: 0, error: undefined });
     pendingRef.current.push(localId);
     pump();

@@ -173,7 +173,15 @@ export function BulkSelectionBar({
         onRetryFailed={retryFailed}
       />
 
-      <Dialog open={dialog !== null} onOpenChange={(open) => !open && !busy && setDialog(null)}>
+      <Dialog
+        open={dialog !== null}
+        onOpenChange={(open) => {
+          if (open || busy) return;
+          setQuery("");
+          setDueValue("");
+          setDialog(null);
+        }}
+      >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{dialog ? titles[dialog] : ""}</DialogTitle>

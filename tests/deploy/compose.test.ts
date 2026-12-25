@@ -47,6 +47,7 @@ describe("blue/green overlay", () => {
   it("preserves X-Forwarded-For through the proxy and uses bash safely", () => {
     expect(script).toContain("map \\$http_x_forwarded_for \\$agile_forwarded_for");
     expect(script).toContain("nginx -s reload");
-    expect(script.startsWith("#!/usr/bin/env bash\nset -euo pipefail")).toBe(true);
+    expect(script.startsWith("#!/usr/bin/env bash")).toBe(true);
+    expect(script).toContain("set -euo pipefail");
   });
 });

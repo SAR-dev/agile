@@ -204,7 +204,7 @@ function FilterBar(props: FilterBarProps) {
                   key={column}
                   checked={!hidden.includes(column)}
                   onCheckedChange={() => {
-                    setHidden(hidden.includes(column) ? [...hidden, column] : hidden.filter((item) => item !== column));
+                    setHidden(hidden.includes(column) ? hidden.filter((item) => item !== column) : [...hidden, column]);
                     props.onToggleColumn?.(column);
                   }}
                 >

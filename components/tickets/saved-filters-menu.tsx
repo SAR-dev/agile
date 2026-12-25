@@ -41,10 +41,12 @@ type Props = {
   onDeleteStored?: (filter: StoredFilter) => unknown;
 };
 
+const EMPTY_STORED: StoredFilter[] = [];
+
 /** The Saved filters menu and the dialog that names a new one (A10). */
 export function SavedFiltersMenu({
   saved,
-  stored: initialStored = [],
+  stored: initialStored = EMPTY_STORED,
   buildParams,
   onQuerySync,
   onApplySaved,
@@ -104,14 +106,15 @@ export function SavedFiltersMenu({
       shared: saveShared,
       mine: true,
     };
+    const previous = stored;
     const merged = [...stored.filter((item) => !(item.mine !== false && item.label === label)), next];
     setStored(merged);
     setSavePending(true);
     try {
       const saved = (await onSaveStoredFilter?.(next)) ?? true;
       if (saved === false) {
-        // Roll back the optimistic row, keep the dialog and typed name.
-        setStored((prev) => prev.filter((item) => item.id !== next.id));
+        // Restore the exact previous list, including any filter this save overwrote.
+        setStored(previous);
         setTimeout(() => saveNameRef.current?.focus(), 0);
         return;
       }
