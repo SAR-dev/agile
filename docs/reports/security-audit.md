@@ -24,7 +24,7 @@ No application code was changed for this audit.
 
 ## Security findings
 
-**Status:** S1, F1, S2, S3, S4 (decline and merge), P1, P2 and A1 are fixed in code. S3 leaves integration endpoints, webhook subscriptions and automation rules created by a departed member in place (see N6).
+**Status:** S1, F1, S2, S3, S4 (decline and merge), P1, P2 and A1 are fixed in code. S3 leaves integration endpoints, webhook subscriptions and automation rules created by a departed member in place (see N6). S8 is fixed: `mermaid` 11.17.2, a `katex` override to 0.18.2, and `cron-parser` 5.12.0 under `pg-boss` with `patches/pg-boss@10.4.2.patch` (pg-boss 10 calls the removed v4 API; drop the override and patch when upgrading pg-boss).
 
 ### S1. Account takeover through workspace invites (Critical)
 

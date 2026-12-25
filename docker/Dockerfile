@@ -7,6 +7,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# pnpm applies these during install (see "patchedDependencies" in package.json).
+COPY patches ./patches
 RUN pnpm install --frozen-lockfile
 
 # Production-only modules for the runner: prune devDependencies (typescript,
