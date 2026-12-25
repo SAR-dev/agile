@@ -1,6 +1,6 @@
 ---
 source: architecture.md
-source_hash: a9a7098c7fd979d96b5ac8639e688ad1b15b4d2bf2d6c2a32c12953134eff979
+source_hash: 59887f19db764fabc2eb3f09ef0a313dbd24e4372e80873863b3d028b1e2108c
 ---
 
 # アーキテクチャ

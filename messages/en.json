@@ -5539,5 +5539,27 @@
     "wrongType": "{name}: only JPEG, PNG, WebP and GIF photos are allowed",
     "tooBig": "{name} is larger than {size}",
     "tooMany": "You can add up to {max} photos"
+  },
+  "projectChat": {
+    "askAi": "Ask AI",
+    "title": "Project chat",
+    "placeholder": "Ask about this project…",
+    "send": "Send",
+    "stop": "Stop",
+    "clear": "Clear",
+    "copy": "Copy",
+    "copied": "Copied",
+    "retry": "Retry",
+    "thinking": "Thinking…",
+    "suggestions": {
+      "summarize": "Summarize open bugs and blockers.",
+      "atRisk": "What's at risk this sprint?",
+      "overloaded": "Who is overloaded?",
+      "status": "Draft a status update for stakeholders."
+    },
+    "incomplete": "This answer may be incomplete.",
+    "error": "Something went wrong. Please try again.",
+    "empty": "Ask a question about this project to get started.",
+    "announced": "Assistant reply ready."
   }
 }

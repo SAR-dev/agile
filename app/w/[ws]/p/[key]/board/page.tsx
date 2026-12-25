@@ -3,11 +3,14 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { SprintActions } from "@/components/board/sprint-actions";
 import { AccessRequestClient } from "@/components/projects/access-request-client";
+import { ProjectChatPanel } from "@/components/projects/project-chat-panel";
 import { ProjectIcon } from "@/components/projects/project-icon";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Progress } from "@/components/ui/progress";
+import * as aiSettings from "@/lib/ai/settings-service";
 import { formatDate } from "@/lib/format/date";
+import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { myPendingAccessRequest, projectForAccessRequest } from "@/lib/projects/access-requests";
 import * as projectService from "@/lib/projects/service";
@@ -110,6 +113,8 @@ export default async function BoardPage({ params, searchParams }: Props) {
     );
   });
   if (!("id" in project)) return project;
+  const aiConfig = await aiSettings.getSettings(workspace.id);
+  const aiEnabled = aiConfig.enabled && can(ctx, "ai:use", { workspaceId: workspace.id, projectId: project.id });
 
   // Sprint scope + persisted filters (A9): URL params drive the same
   // server-side filter model as the tickets list.
@@ -209,12 +214,23 @@ export default async function BoardPage({ params, searchParams }: Props) {
             )
           }
           actions={
-            <SprintActions
-              workspaceId={workspace.id}
-              projectKey={project.key}
-              sprints={openSprints.map((row) => ({ id: row.id, name: row.name, state: row.state }))}
-              incompleteCount={sprint?.incompleteCount ?? 0}
-            />
+            <div className="flex items-center gap-2">
+              <SprintActions
+                workspaceId={workspace.id}
+                projectKey={project.key}
+                sprints={openSprints.map((row) => ({ id: row.id, name: row.name, state: row.state }))}
+                incompleteCount={sprint?.incompleteCount ?? 0}
+              />
+              {aiEnabled ? (
+                <ProjectChatPanel
+                  workspaceId={workspace.id}
+                  projectKey={project.key}
+                  projectId={project.id}
+                  aiEnabled={aiEnabled}
+                  locale={locale === "ja" ? "ja" : "en"}
+                />
+              ) : null}
+            </div>
           }
         />
         {scopedSprint && (scopedSprint.goal || scopedSprint.totalPoints > 0) ? (

@@ -121,8 +121,9 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 
 - Public sign-up
 - Offline editing of workspace data
-- Built-in AI provider / AI chat assistant
+- Built-in AI provider (the app uses a workspace-configured OpenAI-compatible provider)
 - Native mobile apps
 - Plugin marketplace
 - Real-time co-editing
+- (New) Project-scoped AI chat assistant on the board page (Phase 3 UI) with streamed replies, suggested prompts, copy/clear, and an "Ask AI" button shown only when AI is enabled.
 - Per-user behavior tracking
