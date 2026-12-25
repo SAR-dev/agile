@@ -285,7 +285,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 **For:** Workspace member
 
-1. **Ask AI** beside the board's sprint actions opens a slide-over panel; **Open full page** switches to /w/demo/p/DEMO/chat without losing the conversation.
+1. **Ask AI** beside the board's sprint actions opens a slide-over panel; the project sidebar's **Chat** entry (shown when the workspace enables AI) opens the full-page chat at /w/demo/p/DEMO/chat, and **Open full page** switches there without losing the conversation.
 2. Ask about blocked work, assignee load, or a specific ticket key (for example DEMO-1); replies stream and can be stopped, copied, or cleared.
 3. Answers use only project tickets, the active sprint, mentioned ticket details and comments, and accessible recent wiki pages; partial context is flagged in the panel.
 

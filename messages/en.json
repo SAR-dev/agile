@@ -86,6 +86,7 @@
     "breadcrumb": "Breadcrumb",
     "bugs": "Bugs",
     "calendar": "Calendar",
+    "chat": "Chat",
     "commandKey": "⌘K",
     "create": "+ Create",
     "createTicket": "Create Ticket",
@@ -5566,6 +5567,11 @@
     "assistant": "Assistant",
     "openFullPage": "Open full page",
     "backToBoard": "Back to board",
-    "omittedNote": "Showing a partial list ({count} open tickets omitted)."
+    "omittedNote": "Showing a partial list ({count} open tickets omitted).",
+    "enterToSend": "Enter to send · Shift + Enter for a new line",
+    "scrollToBottom": "Scroll to bottom",
+    "suggestionsLabel": "Try asking",
+    "clearConfirm": "Clear this conversation?",
+    "delete": "Delete"
   }
 }

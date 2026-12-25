@@ -70,6 +70,7 @@ test("streams an answer in the board panel, links to the full page, and clears h
   await expect(sheet.getByRole("link", { name: "Open full page" })).toHaveAttribute("href", "/w/demo/p/DEMO/chat");
 
   await sheet.getByRole("button", { name: "Clear" }).click();
+  await sheet.getByRole("button", { name: "Delete" }).click();
   await expect(sheet.getByText("Mock draft for: What is blocked this sprint?")).toHaveCount(0);
 });
 

@@ -27,20 +27,22 @@ export default async function ProjectChatPage({ params }: { params: Promise<{ ws
     getTranslations("projectChat"),
   ]);
   return (
-    <div className="mx-auto w-full max-w-3xl p-5">
+    <div className="flex h-[calc(100dvh-44px-var(--banner-height))] min-h-[480px] w-full flex-col p-5">
       <ShellBreadcrumb items={[workspace.name, project.key, t("title")]} />
-      <PageHeader
-        title={t("title")}
-        actions={
-          <Button asChild variant="secondary" size="sm">
-            <Link href={`/w/${workspace.slug}/p/${project.key}/board`}>
-              <ArrowLeft className="size-4" aria-hidden="true" /> {t("backToBoard")}
-            </Link>
-          </Button>
-        }
-      />
-      <div className="h-[70vh]">
-        <ProjectChat sampleTicketKey={sampleRows[0]?.key ?? null} />
+      <div className="mx-auto flex w-full max-w-3xl min-h-0 flex-1 flex-col">
+        <PageHeader
+          title={t("title")}
+          actions={
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`/w/${workspace.slug}/p/${project.key}/board`}>
+                <ArrowLeft className="size-4" aria-hidden="true" /> {t("backToBoard")}
+              </Link>
+            </Button>
+          }
+        />
+        <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card">
+          <ProjectChat sampleTicketKey={sampleRows[0]?.key ?? null} />
+        </div>
       </div>
     </div>
   );

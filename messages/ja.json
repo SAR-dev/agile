@@ -86,6 +86,7 @@
     "breadcrumb": "パンくずリスト",
     "bugs": "バグ",
     "calendar": "カレンダー",
+    "chat": "チャット",
     "commandKey": "⌘K",
     "create": "+ 作成",
     "createTicket": "チケットを作成",
@@ -5566,6 +5567,11 @@
     "assistant": "アシスタント",
     "openFullPage": "全画面で開く",
     "backToBoard": "ボードに戻る",
-    "omittedNote": "一部のチケットのみ表示しています（未解決 {count} 件を省略）。"
+    "omittedNote": "一部のチケットのみ表示しています（未解決 {count} 件を省略）。",
+    "enterToSend": "Enter で送信 · Shift+Enter で改行",
+    "scrollToBottom": "一番下へスクロール",
+    "suggestionsLabel": "質問の例",
+    "clearConfirm": "この会話をクリアしますか？",
+    "delete": "削除"
   }
 }

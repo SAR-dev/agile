@@ -115,6 +115,7 @@ export const PROJECT_SECTIONS: readonly FrameSection[] = [
   "releases",
   "docs",
   "calendar",
+  "chat",
   "baselines",
   "project-settings",
   "ticket",
@@ -190,6 +191,8 @@ export type SidebarInput = {
   triage?: { enabled: boolean; count: number };
   /** Wiki spaces linked to the current project (D1); shown as the Docs group. */
   docs?: { key: string; name: string }[];
+  /** AI chat availability for the current project (AI enabled + `ai:use`); absent hides the Chat item. */
+  chatEnabled?: boolean;
   spaceKey?: string;
   accountPage?: string;
   settingsItem: string;
@@ -221,6 +224,7 @@ export function sidebarFor({
   projectKey,
   triage,
   docs,
+  chatEnabled,
   spaceKey,
   accountPage,
   settingsItem,
@@ -267,7 +271,7 @@ export function sidebarFor({
     return {
       title: t("project"),
       titleKey: projectKey,
-      items: projectSidebarItems({ t, workspaceSlug: workspace.slug, section, projectKey, triage, docs }),
+      items: projectSidebarItems({ t, workspaceSlug: workspace.slug, section, projectKey, triage, docs, chatEnabled }),
     };
   }
   if (section === "wiki" || section === "wiki-space") {

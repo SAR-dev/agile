@@ -80,6 +80,7 @@ function latestOmitted(messages: ProjectChatMessage[]): number | null {
 type ProjectChatContextValue = {
   chat: Chat<ProjectChatMessage>;
   workspaceId: string;
+  workspaceSlug: string | null;
   projectKey: string;
   projectId: string;
   locale: "en" | "ja";
@@ -101,6 +102,7 @@ export function useProjectChat(): ProjectChatContextValue {
 
 type ProjectChatProviderProps = {
   workspaceId: string;
+  workspaceSlug?: string;
   projectKey: string;
   projectId: string;
   userId?: string;
@@ -108,7 +110,15 @@ type ProjectChatProviderProps = {
   children: React.ReactNode;
 };
 
-export function ProjectChatProvider({ workspaceId, projectKey, projectId, userId, locale, children }: ProjectChatProviderProps) {
+export function ProjectChatProvider({
+  workspaceId,
+  workspaceSlug,
+  projectKey,
+  projectId,
+  userId,
+  locale,
+  children,
+}: ProjectChatProviderProps) {
   const storageKey = storageKeyFor(projectId, userId);
   const hydratedRef = React.useRef(false);
   const [hydrated, setHydrated] = React.useState(false);
@@ -227,6 +237,7 @@ export function ProjectChatProvider({ workspaceId, projectKey, projectId, userId
     () => ({
       chat,
       workspaceId,
+      workspaceSlug: workspaceSlug ?? null,
       projectKey,
       projectId,
       locale,
@@ -237,7 +248,20 @@ export function ProjectChatProvider({ workspaceId, projectKey, projectId, userId
       persistMessages,
       clearHistory,
     }),
-    [chat, workspaceId, projectKey, projectId, locale, finishReasons, omitted, finishedCount, hydrateOnce, persistMessages, clearHistory],
+    [
+      chat,
+      workspaceId,
+      workspaceSlug,
+      projectKey,
+      projectId,
+      locale,
+      finishReasons,
+      omitted,
+      finishedCount,
+      hydrateOnce,
+      persistMessages,
+      clearHistory,
+    ],
   );
 
   return <ProjectChatContext.Provider value={value}>{children}</ProjectChatContext.Provider>;

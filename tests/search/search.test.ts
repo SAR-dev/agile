@@ -14,6 +14,7 @@ import { createPage } from "@/lib/wiki/pages";
 import { archiveSpace, createSpace, setSpaceMember, updateSpace } from "@/lib/wiki/spaces";
 import { defaultStatus, ensureDefaultStatuses } from "@/lib/workspaces/statuses";
 import { defaultType, ensureDefaultTypes } from "@/lib/workspaces/ticket-types";
+import { createAiSettings } from "../factories/ai";
 import { resetTestDb } from "../factories/test-db";
 import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
@@ -457,7 +458,11 @@ describe("projectNavAction", () => {
     await login(owner);
 
     const off = await projectNavAction({ ws: workspace.slug, projectKey: project.key });
-    expect(off).toMatchObject({ ok: true, data: { triageEnabled: false, triageCount: 0 } });
+    expect(off).toMatchObject({ ok: true, data: { triageEnabled: false, triageCount: 0, aiChatEnabled: false } });
+
+    await createAiSettings({ workspaceId: workspace.id, userId: owner.id });
+    const chatty = await projectNavAction({ ws: workspace.slug, projectKey: project.key });
+    expect(chatty).toMatchObject({ ok: true, data: { aiChatEnabled: true } });
 
     await db.update(projects).set({ triageEnabled: true }).where(eq(projects.id, project.id));
     const queued = await createTicket({ projectId: project.id });

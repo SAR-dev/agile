@@ -28,7 +28,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, aiEnabled = false,
           <Bot className="size-4" aria-hidden="true" /> {t("askAi")}
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="w-full sm:max-w-md">
+      <SheetContent side="right" className="w-full sm:max-w-[30rem]">
         <SheetHeader className="flex flex-row items-center justify-between gap-2 pr-12">
           <SheetTitle className="text-base">{t("title")}</SheetTitle>
           <Button asChild variant="ghost" size="sm">
@@ -37,7 +37,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, aiEnabled = false,
             </Link>
           </Button>
         </SheetHeader>
-        <div className="flex-1 overflow-hidden px-4 pb-4">
+        <div className="min-h-0 flex-1 overflow-hidden">
           <ProjectChat sampleTicketKey={sampleTicketKey} />
         </div>
       </SheetContent>

@@ -50,7 +50,7 @@ type ShellStore = {
 const ShellContext = React.createContext<ShellStore | null>(null);
 
 /** Per-project shell data, kept across client navigations so the sidebar does not re-fetch or flicker. */
-type ProjectNavData = { triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[] };
+type ProjectNavData = { triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[]; aiChatEnabled: boolean };
 const projectNavCache = new Map<string, ProjectNavData>();
 
 // `useLayoutEffect` warns during SSR; the browser-only pick keeps the breadcrumb in
@@ -186,6 +186,20 @@ export function WorkspaceShell({
     };
   }, [workspace.slug, onHome]);
 
+  // AI settings are saved from the workspace settings pages, where no project is in
+  // scope and the reload below never registers: clear this workspace's cached nav
+  // data on the event so the next project visit refetches it (the Chat entry).
+  React.useEffect(() => {
+    if (!workspace.slug) return;
+    const clearCache = () => {
+      for (const key of [...projectNavCache.keys()]) {
+        if (key.startsWith(`${workspace.slug}:`)) projectNavCache.delete(key);
+      }
+    };
+    window.addEventListener(PROJECT_NAV_CHANGED, clearCache);
+    return () => window.removeEventListener(PROJECT_NAV_CHANGED, clearCache);
+  }, [workspace.slug]);
+
   // Triage is only a sidebar destination when the project enables it. Cached per project, so
   // returning to one is instant; the settings form fires PROJECT_NAV_CHANGED to force a reload.
   React.useEffect(() => {
@@ -227,6 +241,7 @@ export function WorkspaceShell({
     projectKey,
     triage: projectNav ? { enabled: projectNav.triageEnabled, count: projectNav.triageCount } : undefined,
     docs: projectNav?.spaces,
+    chatEnabled: projectNav?.aiChatEnabled,
     spaceKey,
     accountPage,
     settingsItem,

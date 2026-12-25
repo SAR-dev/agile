@@ -24,6 +24,7 @@ const SECTIONS: FrameSection[] = [
   "releases",
   "docs",
   "calendar",
+  "chat",
   "meetings",
   "todos",
   "baselines",
@@ -57,6 +58,7 @@ function sidebarOrNull(section: FrameSection, extra: Partial<SidebarInput> = {})
     section,
     projectKey: "ENG",
     triage: { enabled: true, count: 0 },
+    chatEnabled: true,
     spaceKey: "DOCS",
     accountPage: "profile",
     settingsItem: "general",
@@ -217,6 +219,7 @@ describe("sidebarFor", () => {
       "roadmap",
       "releases",
       "calendar",
+      "chat",
       "reports",
       "baselines",
       "project-settings",
@@ -248,6 +251,7 @@ describe("sidebarFor", () => {
       "plan", // roadmap
       "plan", // releases
       "plan", // calendar
+      "team", // chat
       "insights", // reports
       "insights", // baselines
       "none", // project settings
@@ -286,6 +290,17 @@ describe("sidebarFor", () => {
     // An old link to the page with nothing linked still shows where you are.
     expect(sidebar("docs").items.find((item) => item.id === "docs")?.active).toBe(true);
     expect(isProjectSection("docs")).toBe(true);
+  });
+
+  it("shows Chat under Team only when AI chat is enabled for this project", () => {
+    expect(sidebar("board", { chatEnabled: false }).items.map((item) => item.id)).not.toContain("chat");
+    expect(sidebar("board", { chatEnabled: undefined }).items.map((item) => item.id)).not.toContain("chat");
+    const on = sidebar("board", { chatEnabled: true }).items;
+    expect(on.find((item) => item.id === "chat")).toMatchObject({ href: "/w/acme/p/ENG/chat", group: "team", active: false });
+    expect(sidebar("chat", { chatEnabled: true }).items.find((item) => item.active)?.id).toBe("chat");
+    expect(isProjectSection("chat")).toBe(true);
+    // Unlike Docs there is no show-while-open exception: the chat page 404s while disabled.
+    expect(sidebar("chat", { chatEnabled: false }).items.find((item) => item.id === "chat")).toBeUndefined();
   });
 
   it("hides Triage when the project disables it and badges it with the open count", () => {

@@ -18,7 +18,9 @@ vi.mock("@/app/actions/notifications", () => ({
 }));
 vi.mock("@/app/actions/project-nav", () => ({
   homeNavAction: vi.fn().mockResolvedValue({ ok: true, data: {} }),
-  projectNavAction: vi.fn().mockResolvedValue({ ok: true, data: { triageEnabled: false, triageCount: 0, spaces: [] } }),
+  projectNavAction: vi
+    .fn()
+    .mockResolvedValue({ ok: true, data: { triageEnabled: false, triageCount: 0, spaces: [], aiChatEnabled: false } }),
   starredNavAction: vi.fn().mockResolvedValue({ ok: true, data: { items: [] } }),
 }));
 
