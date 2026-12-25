@@ -182,4 +182,4 @@ Every claim and technical assumption was checked against the current tree. No ap
 
 ### "Before starting" cross-check
 
-Database-review findings 1, 2 (editing bugs) and 3 (attachment cap) have since been fixed. Findings 4, 5, 6, 7 and 8 remain open.
+Database-review findings 1–15 and N1–N10 have since been fixed (migrations `0039`–`0045`), so none of them block these features any more. The High blockers listed above still apply.

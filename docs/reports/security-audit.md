@@ -110,7 +110,7 @@ These are product decisions, not holes. Each has a suggested change.
 | P3 | Viewers cannot comment | Reviewers and stakeholders usually need to give feedback | Allow viewers to comment, or add a "commenter" role |
 | P4 | Only `owner` and `member` at workspace level; inviting, creating projects and spaces are owner-only | Teams must hand out full ownership, which also grants member removal and workspace settings | Add an `admin` role, or workspace settings for who may invite and create |
 | P5 | Any member can start and complete sprints and manage labels | Easy to close a sprint by mistake, while other project settings are strict | Limit start and complete to leads, as an option per project |
-| P6 | Only reporter, lead or owner can archive an ticket | Duplicates and stale tickets pile up when the reporter is away; triage already allows it (S4) | Let project members archive, since it is reversible; keep the audit event |
+| P6 | Only reporter, lead or owner can archive an ticket | Duplicates and stale tickets pile up when the reporter is away | Let project members archive, since it is reversible; keep the audit event |
 | P7 | Removing someone from one workspace signs them out everywhere | Disrupts their work in other workspaces | Keep sessions: membership is already re-checked per request |
 | P8 | Day plan team view shows titles resolved with the item owner's access | Members can read titles from restricted projects and pages | Mask titles the viewer cannot open |
 | P9 | Meetings are visible and editable by all members, even when tagged to a restricted project | Sensitive meeting notes are not protected by the project restriction | Add a "private meeting" option, or warn when tagging |

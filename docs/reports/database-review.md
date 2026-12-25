@@ -6,11 +6,11 @@
 **Repository:** SAR-dev/agile, branch `develop` (HEAD `f79123ae`)
 **Date:** 24 December 2026
 
-**Status:** findings 1, 2 and 3 are fixed in code (3 by migration `0039_raise_attachment_size_cap`). What deleting a parent should do with its children, is still undecided. New findings N1 and N2 are also fixed (migrations `0040` and `0041`); removal unassigns open tickets and keeps the assignee on done ones.
+**Status:** findings 1, 2 and 3 are fixed in code (3 by migration `0039_raise_attachment_size_cap`). Deleting a parent keeps children attached to the soft-deleted parent (no cascade or detach); they stay editable and restore revalidates live links. New findings N1 and N2 are also fixed (migrations `0040` and `0041`); removal unassigns open tickets and keeps the assignee on done ones.
 
 **Status (25 December 2026):** findings 4–9, N3, N4 and N6 are fixed (migration `0043_db_review_guards`); see "Resolution of 4–9 and N3–N6" at the end. N5 was already fixed by the security follow-ups.
 
-**Re-audit (25 December 2026):** **All review findings are fixed** with no regressions: 1–15 and N1–N10. Migration `0044` closes the departure/ACL watcher gap (security S3 residual, N7); migration `0045` adds page hierarchy/version/status-category guards, foreign-key and retention indexes, notification FKs, `NOT NULL` ranks, CHECK constraints, `search_path` pins, and consistent `deleted_at` parent checks; `lib/like.ts` escapes every `LIKE` pattern; retention cleanup has one shared source (`lib/jobs/cleanup-sql.mjs`); sprint history, mentions, coalescing, transitions, page ACLs, `movePage` and `updateType` are locked/batched/cycle-safe. Polymorphic references are filtered on read by design. The only remaining design question is what deleting a parent should do with its children (`lib/tickets/update.ts:363-381`).
+**Re-audit (25 December 2026):** **All review findings are fixed** with no regressions: 1–15 and N1–N10. Migration `0044` closes the departure/ACL watcher gap (security S3 residual, N7); migration `0045` adds page hierarchy/version/status-category guards, foreign-key and retention indexes, notification FKs, `NOT NULL` ranks, CHECK constraints, `search_path` pins, and consistent `deleted_at` parent checks; `lib/like.ts` escapes every `LIKE` pattern; retention cleanup has one shared source (`lib/jobs/cleanup-sql.mjs`); sprint history, mentions, coalescing, transitions, page ACLs, `movePage` and `updateType` are locked/batched/cycle-safe. Polymorphic references are filtered on read by design. The parent-deletion policy is decided: children keep `parent_id` on the soft-deleted parent, remain editable (`update()` validates only changed parents/types), and `restoreTicket()` revalidates when the parent is live (`lib/tickets/update.ts:363-385`, `lib/tickets/restore.ts:49-60`).
 
 ## Summary
 
@@ -284,7 +284,7 @@ All 15 findings were re-checked against the current code and all 38 migrations, 
 
 ### Cross-references
 
-- Security audit S2/S3 correspond to N1; `docs/reports/ticket-wiki-management.md` depends on findings 1, 2 and 3 still being open.
+- Security audit S2/S3 correspond to N1 and are fixed; `docs/reports/ticket-wiki-management.md` is a separate feature proposal with its own High blockers.
 - Verification here was static (code + migrations); the isolated test Postgres was not running during the sweep, so EXPLAIN/timing numbers in findings 6 and 9 remain from the original synthetic-data run.
 
 ---

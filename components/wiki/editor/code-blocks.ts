@@ -80,7 +80,8 @@ function headerButton(name: string, label?: string) {
 }
 
 /** Highlights code, adds a header and draws diagram blocks in already sanitized, read-only HTML. */
-export function decorateCodeBlocks(root: HTMLElement, labels: CodeBlockLabels, theme: ResolvedTheme = "light"): void {
+export function decorateCodeBlocks(root: HTMLElement, labels: CodeBlockLabels, theme: ResolvedTheme = "light"): Promise<void> {
+  const pending: Promise<void>[] = [];
   for (const code of root.querySelectorAll<HTMLElement>("pre > code")) {
     const pre = code.parentElement as HTMLElement;
     if (pre.dataset.decorated) continue;
@@ -118,14 +119,17 @@ export function decorateCodeBlocks(root: HTMLElement, labels: CodeBlockLabels, t
         copy.before(...toggles.map(([, button]) => button));
         show("preview");
       };
-      void renderDiagram(language, source, theme)
-        .then(ready)
-        .catch(() => {
-          block.dataset.failed = "";
-          ready(element("p", "code-block-error", labels.invalid[language]));
-        });
+      pending.push(
+        renderDiagram(language, source, theme)
+          .then(ready)
+          .catch(() => {
+            block.dataset.failed = "";
+            ready(element("p", "code-block-error", labels.invalid[language]));
+          }),
+      );
     } else if (language && lowlight.registered(language)) {
       code.replaceChildren(...(lowlight.highlight(language, source).children as HastNode[]).map(toDom));
     }
   }
+  return Promise.all(pending).then(() => undefined);
 }

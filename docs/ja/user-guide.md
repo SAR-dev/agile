@@ -1,6 +1,6 @@
 ---
 source: user-guide.md
-source_hash: 617b36641be264277dfc4310e9ff06812260dd5cbb520bcc76e7b0b52637ad65
+source_hash: 08def391b9cf9e2fabd0dad2eef27bd3e0e00e04c4fd02fcd008fa4fa9d6066c
 ---
 
 # ユーザーガイド
@@ -36,6 +36,342 @@ source_hash: 617b36641be264277dfc4310e9ff06812260dd5cbb520bcc76e7b0b52637ad65
 - [よくある質問](#よくある質問)
 
 <!-- TUTORIAL:START -->
+## 図解クイックスタート（役割別ガイド）
+
+未ログインからシステム管理者まで、すべての画面と役割を順に案内します。写真はサンプルワークスペースの実際のアプリです。末尾に全ページの一覧があります。
+
+  - [0. 自分の役割を選ぶ](#tutorial-welcome)
+  - [1. メールコードでサインインする](#tutorial-sign-in)
+  - [2. 招待を受け入れる（新規メンバー）](#tutorial-invite)
+  - [3. ワークスペースの画面構成を知る](#tutorial-workspace)
+  - [4. チケットを作成・探す](#tutorial-tickets)
+  - [5. チケットで協力する](#tutorial-ticket-detail)
+  - [6. ボードとスプリントで計画する](#tutorial-board-sprints)
+  - [7. 一日・ToDo・通知を整理する](#tutorial-day-plan)
+  - [8. 会議とアクションアイテムを扱う](#tutorial-meetings)
+  - [9. Wiki ページを作成・公開する](#tutorial-wiki)
+  - [10. 個人設定・フィードバック・インストール](#tutorial-account)
+  - [11. ワークスペース設定（オーナー向け）](#tutorial-owner-settings)
+  - [12. 連携・ストレージ・AI（オーナー向け）](#tutorial-owner-integrations)
+  - [13. プロジェクト設定（リード向け）](#tutorial-project-lead)
+  - [14. システム管理者の概要とヘルス](#tutorial-admin-overview)
+  - [15. ユーザーとワークスペース（システム管理者）](#tutorial-admin-users)
+  - [16. 監査・アクティビティ・お知らせ（システム管理者）](#tutorial-admin-audit)
+  - [17. インスタンス設定（システム管理者）](#tutorial-admin-settings)
+
+### 0. 自分の役割を選ぶ
+
+**対象:** 全員（未ログインの訪問者を含む）
+
+1. **未ログインの訪問者:** ランディングページ (/)、ドキュメント (/docs, /docs/docker)、コンポーネント一覧 (/showcase)、サインイン画面は公開です。ワークスペース内は招待とサインインが必要です。
+2. **ワークスペースメンバー:** チケットの作成・編集、Wiki の閲覧、スプリントの開始、Day plan・ToDo・通知・個人設定の管理ができます。
+3. **プロジェクトリード:** 1つのプロジェクトの設定・ステータス・メンバー・リリース・コンポーネントを管理できるメンバーです。
+4. **ワークスペースオーナー:** メンバーの操作に加え、ワークスペース設定・メンバーと招待・連携・ストレージ・Wiki スペース作成ができます。
+5. **システム管理者:** /admin からインストール全体（ユーザー、ワークスペース、ヘルス、監査ログ、お知らせ、インスタンス設定）を管理します。ワークスペースの閲覧権限は別のメンバーアカウントが必要です。
+6. **閲覧者（プロジェクト権限）:** 制限付きプロジェクトに読み取り専用で登録された人です。登録されていない人は制限付きプロジェクトを一切見られません。
+
+![未ログイン向けの Agile ランディングページ](screenshots/01-welcome.png)
+
+*見える画面とできる操作は、未ログイン・メンバー・プロジェクトリード・オーナー・システム管理者で異なります。*
+
+### 1. メールコードでサインインする
+
+**対象:** 全員（未ログインの訪問者を含む）
+
+1. ワークスペースの URL を開き、招待されたメールアドレスを入力してコードを要求します (/login, /login/code)。
+2. メールで届いた6桁のコードを入力します。コードは一度きりで短時間で失効します。
+3. 二要素認証が有効な場合は /login/2fa で認証アプリのコードまたは復旧コードを入力します。
+4. /auth/magic/<token> のマジックリンクでもサインインできます。失効済みのリンク (/auth/magic/expired) は再発行を案内します。
+
+![メールアドレスを入力するサインイン画面](screenshots/02-sign-in.png)
+
+*招待制・パスワードレスです。メールアドレスを入力し、届いた6桁のコードを入力します。*
+
+### 2. 招待を受け入れる（新規メンバー）
+
+**対象:** ワークスペースオーナー
+
+1. 招待メールのリンク (/invite/<token>) を開き、表示名を決めます。
+2. すでにアカウントがある場合は先にサインインし、アカウントのワークスペース画面から参加します。
+3. 複数のワークスペースに所属する場合は /account/workspaces で切り替えられます。
+
+![名前とワークスペースを確認する招待画面](screenshots/03-invite.png)
+
+*招待リンクで新規アカウントを作成します。既存アカウントは先にサインインしてから受け入れます。*
+
+### 3. ワークスペースの画面構成を知る
+
+**対象:** ワークスペースメンバー
+
+1. ワークスペース選択 (/w) に所属一覧が並び、/w/demo で概要、/w/demo/projects でプロジェクト一覧が開けます。
+2. プロジェクト (/w/demo/p/DEMO) では概要・ボード・バックログ・チケット・トリアージ・エピック・スプリント・ロードマップ・リリース・プロジェクトドキュメント・カレンダー・ベースラインを扱えます。
+3. 上部のバーで言語・テーマ切替、通知、アカウントメニューにアクセスできます。
+4. レポートとダッシュボードは /w/demo/reports と /w/demo/dashboard、メンバーのプロフィールは /w/demo/people/<userId> です。
+
+![左側のナビゲーションとプロジェクト一覧が表示されたワークスペース画面](screenshots/04-workspace-home.png)
+
+*左のレールからプロジェクト・検索・Wiki・会議・Day plan・通知にすぐ移動できます。*
+
+### 4. チケットを作成・探す
+
+**対象:** ワークスペースメンバー
+
+1. **チケット** (/w/demo/p/DEMO/tickets) を開いて **チケットを作成**（または **C**）を押し、概要や種類を入力して保存します。
+2. ステータス・担当者・ラベル・文字で絞り込み、よく使う条件は保存ビューにできます。
+3. **トリアージ** (/w/demo/p/DEMO/triage) で受付中の依頼を、**エピック** (/w/demo/p/DEMO/epics) で階層を確認できます。
+4. **検索** (/w/demo/search) で `DEMO-1` などのキーやキーワードを探せます。結果は権限に従います。
+
+![フィルターやステータス、作成ボタンが並んだチケット一覧](screenshots/05-ticket-list.png)
+
+*チケット一覧は、プロジェクトの作業を確認・絞り込み・作成する最も速い入口です。*
+
+### 5. チケットで協力する
+
+**対象:** ワークスペースメンバー
+
+1. チケットキー (/w/demo/tickets/DEMO-1) を開き、ステータス・担当者・優先度・期限・見積もり・ラベル・カスタムフィールドを編集します。
+2. 説明やコメントで **@** はメンバーメンション、**#** はチケット参照になります。
+3. **⋯** メニューからリンク・複製・ウォッチ・アーカイブができ、変更は履歴に残ります。
+
+![説明・項目・履歴・コメント欄が表示されたチケット詳細画面](screenshots/06-ticket-detail.png)
+
+*1つの作業に関する項目・コメント・リンク・ウォッチ・履歴はすべてチケットページにまとまります。*
+
+### 6. ボードとスプリントで計画する
+
+**対象:** ワークスペースメンバー
+
+1. **ボード** (/w/demo/p/DEMO/board): カードを列間でドラッグしたり、上部の操作でグループ化・絞り込みを変えます。
+2. **バックログ** (/w/demo/p/DEMO/backlog): 今後の作業を並べ替え、アクティブなスプリントへ移動します。
+3. **スプリント** (/w/demo/p/DEMO/sprints): 開始、個別スプリントのバーンダウン確認 (/w/demo/p/DEMO/sprints/<id>)、完了時のロールオーバーを行います。
+4. **ロードマップ** (/w/demo/p/DEMO/roadmap) でタイムライン、**リリース**・**プロジェクトカレンダー**で日程、**プロジェクトドキュメント**・**ベースライン**で関連資料や比較を確認できます。
+
+![ステータス列とドラッグ可能なチケットカードが並んだカンバンボード](screenshots/07-board.png)
+
+*カードを列の間でドラッグしてステータスを更新したり、担当者・優先度・エピックでグループ化を変えられます。*
+
+### 7. 一日・ToDo・通知を整理する
+
+**対象:** ワークスペースメンバー
+
+1. **Day plan** (/w/demo/day-plan): 個人項目の追加・並べ替え・タイマー・完了ができ、**チームビュー** (/w/demo/team-now) で仲間の作業も見えます。
+2. **ToDo** (/w/demo/todos): 自分だけが見られる買い物リストやメモを管理できます。
+3. **通知** (/w/demo/notifications): メンション・割り当て・期限リマインダーを既読・延期・アーカイブできます。
+
+![担当作業やメモが並んだ個人の Day plan](screenshots/08-day-plan.png)
+
+*Day plan は自分の担当作業をまとめ、取り組む順番を決めるのに役立ちます。*
+
+### 8. 会議とアクションアイテムを扱う
+
+**対象:** ワークスペースメンバー
+
+1. **会議** (/w/demo/meetings) に予定と過去の会議が並び、カレンダー表示は /w/demo/meetings/calendar です。
+2. /w/demo/meetings/new で日付・種類・議事録ページ・参加者を指定して作成します。
+3. 詳細 (/w/demo/meetings/<id>) で結果の記録やアクションアイテムのチケット化ができ、/w/demo/meetings/<id>/edit で編集できます。
+
+![日付・種類・関連プロジェクトが並んだ会議一覧](screenshots/09-meetings.png)
+
+*会議は議事録 Wiki ページと結びつき、アクションアイテムからチケットを作成できます。*
+
+### 9. Wiki ページを作成・公開する
+
+**対象:** ワークスペースメンバー
+
+1. **Wiki** (/w/demo/wiki) と **すべてのページ** (/w/demo/wiki/pages) に閲覧できるスペースとページが並び、スペースは /w/demo/wiki/DOCS で開きます。
+2. **ページ** (/w/demo/wiki/DOCS/pages)・**レビュー** (/w/demo/wiki/DOCS/review)・**ラベル** (/w/demo/wiki/DOCS/labels) で整理と確認ができます。
+3. ページを作成してエディタ (/w/demo/wiki/DOCS/<pageId>/edit) で書き、**公開** します。**⋯** からウォッチ・リンク・印刷・履歴 (/w/demo/wiki/DOCS/<pageId>/history) が使えます。
+4. スペース管理者（オーナー）は /w/demo/wiki/DOCS/settings とテンプレート編集画面で権限やテンプレートを設定します。
+
+![タイトル・整形された本文・ページ操作が表示された Wiki ページ](screenshots/10-wiki-page.png)
+
+*Wiki スペースにはチームのドキュメントを置けます。#キー でチケットへの参照も挿入できます。*
+
+### 10. 個人設定・フィードバック・インストール
+
+**対象:** 全員（未ログインの訪問者を含む）
+
+1. **プロフィール** (/account/profile): 名前・アイコン・タイムゾーン・言語（日本語 / English）・テーマ（ライト / ダーク / システム）を変更します。
+2. **セキュリティ** (/account/security): 二要素認証の有効化、復旧コードの発行、セッション管理を行います。
+3. **通知** (/account/notifications): メール設定と個人カレンダーフィードの URL を確認します。
+4. **ワークスペース** (/account/workspaces): 所属一覧の確認と切替、**フィードバック** (/feedback): 改善要望や不具合の投稿ができます。インストール操作で端末のホーム画面に追加できます。
+
+![プロフィール・言語・テーマ・セキュリティの設定画面](screenshots/11-account.png)
+
+*アカウント設定では、名前・アイコン・言語・テーマ・二要素認証・カレンダーフィードを管理できます。*
+
+### 11. ワークスペース設定（オーナー向け）
+
+**対象:** ワークスペースオーナー
+
+1. **設定 → メンバー** (/w/demo/settings/members) と **招待** (/w/demo/settings/invites): 招待、役割変更、削除（権限とトークンも失効します）を行います。
+2. **ステータス** (/w/demo/settings/statuses) と **タイプ** (/w/demo/settings/types): ワークフローとチケット階層ルールを定義します。
+3. **設定** (/w/demo/settings): ワークスペース名・アイコン・全般オプションを変更します。
+
+![役割と招待操作が並んだワークスペースメンバー画面](screenshots/12-workspace-members.png)
+
+*オーナーはメンバー・招待・ステータス・タイプ・連携・ストレージ・AI を管理します。*
+
+### 12. 連携・ストレージ・AI（オーナー向け）
+
+**対象:** ワークスペースオーナー
+
+1. **API トークン** (/w/demo/settings/tokens): 読み取り・書き込みスコープ付きトークンを発行（一度だけ表示、90日で失効）し、必要なくなったら即座に失効させます。
+2. **Webhook** (/w/demo/settings/webhooks): イベント購読、署名シークレットのローテーション、ping、配信履歴の確認を行います。
+3. **自動化** (/w/demo/settings/automations): トリガー・条件・アクション・実行者を設定し、実行履歴を確認します。
+4. **ストレージ** (/w/demo/settings/storage) で添付容量を、**AI** (/w/demo/settings/ai) で任意の AI サーバーを設定します。
+
+![トークンのプレフィックスとスコープが表示された API トークン画面](screenshots/13-api-tokens.png)
+
+*API トークンは90日で失効します。Webhook のシークレットや自動化の実行者は作成者に紐づきます。*
+
+### 13. プロジェクト設定（リード向け）
+
+**対象:** プロジェクトリード
+
+1. **プロジェクト設定** (/w/demo/p/DEMO/settings) で名前・キー・リード・トリアージ担当者・アーカイブを管理します。
+2. メンバーを登録して **リード**・**メンバー**・**閲覧者** の役割を与え、**制限付きプロジェクト** スイッチでアクセスを制限できます。
+3. 最後の登録者を削除しても制限は解除されません。公開するにはスイッチを明示的にオフにします。
+
+![メンバー・制限スイッチ・全般設定が並んだプロジェクト設定画面](screenshots/14-project-settings.png)
+
+*プロジェクトリードはワークスペース全体の権限なしで、そのプロジェクトのアクセスと設定を管理できます。*
+
+### 14. システム管理者の概要とヘルス
+
+**対象:** システム管理者
+
+1. システム管理者アカウントでサインインし、**システム管理** (/admin) を開きます。
+2. **ヘルス** (/admin/health) でデータベース・マイグレーション・ストレージ・ワーカーの状態を確認します。
+3. 監査やアクティビティは閲覧できますが、ワークスペースの内容は別のメンバーアカウントで開きます。
+
+![インストール全体の項目が並んだシステム管理ダッシュボード](screenshots/15-admin-home.png)
+
+*システム管理者はワークスペース membership を持たず、/admin はインストール全体を運用する別の画面です。*
+
+### 15. ユーザーとワークスペース（システム管理者）
+
+**対象:** システム管理者
+
+1. **ユーザー** (/admin/users): アカウントの無効化・有効化、二要素認証の確認、システム管理者の昇格・降格（membership は持てません）を行います。
+2. **ワークスペース** (/admin/workspaces): 全ワークスペースの状態を確認し、メールのみのオーナー設定招待を発行します。
+
+![無効化・二要素認証の状態が並んだシステム管理者のユーザー一覧](screenshots/16-admin-users.png)
+
+*無効化でセッションと API トークンが失効します。最後のシステム管理者と自身の無効化は拒否されます。*
+
+### 16. 監査・アクティビティ・お知らせ（システム管理者）
+
+**対象:** システム管理者
+
+1. **監査** (/admin/audit): 昇格・無効化・トークン失効などの特権操作を確認します。
+2. **アクティビティ** (/admin/activity): 利用状況や古いトークン、Wiki・ストレージの概要を確認します。
+3. **お知らせ** (/admin/announcements): インストール全体に表示するバナーや案内を投稿します。
+
+![実行者・操作・日時が並んだシステム監査ログ](screenshots/17-admin-audit.png)
+
+*テナントの内容を読まずに、インストール全体の操作を確認できます。*
+
+### 17. インスタンス設定（システム管理者）
+
+**対象:** システム管理者
+
+1. **画像** (/admin/settings/images): 画像変換とサイズ上限を設定します。
+2. **動画** (/admin/settings/video): サーバー側／クライアント側の圧縮ポリシーを設定します。
+3. **ウイルススキャン** (/admin/settings/virus-scan): ClamAV スキャン、fail-closed、タイムアウトを設定します。
+4. **リアクション** (/admin/settings/reactions): インストール全体で使える絵文字を管理します。
+
+![画像処理のインスタンス設定画面](screenshots/18-admin-settings.png)
+
+*すべてのワークスペースで共有される処理上限とポリシーです。*
+
+### 全ページ早見表（役割別）
+
+| ページ | 主な対象 | 説明 |
+| --- | --- | --- |
+| `/` | 全員（未ログインの訪問者を含む） | [0. 自分の役割を選ぶ](#tutorial-welcome) |
+| `/docs` | 全員（未ログインの訪問者を含む） | [0. 自分の役割を選ぶ](#tutorial-welcome) |
+| `/docs/docker` | 全員（未ログインの訪問者を含む） | [0. 自分の役割を選ぶ](#tutorial-welcome) |
+| `/showcase` | 全員（未ログインの訪問者を含む） | [0. 自分の役割を選ぶ](#tutorial-welcome) |
+| `/no-access` | 全員（未ログインの訪問者を含む） | [0. 自分の役割を選ぶ](#tutorial-welcome) |
+| `/maintenance` | 全員（未ログインの訪問者を含む） | [0. 自分の役割を選ぶ](#tutorial-welcome) |
+| `/500` | 全員（未ログインの訪問者を含む） | [0. 自分の役割を選ぶ](#tutorial-welcome) |
+| `/login` | 全員（未ログインの訪問者を含む） | [1. メールコードでサインインする](#tutorial-sign-in) |
+| `/login/code?email=owner%40example.test` | 全員（未ログインの訪問者を含む） | [1. メールコードでサインインする](#tutorial-sign-in) |
+| `/login/2fa` | 全員（未ログインの訪問者を含む） | [1. メールコードでサインインする](#tutorial-sign-in) |
+| `/auth/magic/magic-demo-token` | 全員（未ログインの訪問者を含む） | [1. メールコードでサインインする](#tutorial-sign-in) |
+| `/auth/magic/expired` | 全員（未ログインの訪問者を含む） | [1. メールコードでサインインする](#tutorial-sign-in) |
+| `/invite/screenshot-invite-token` | ワークスペースオーナー | [2. 招待を受け入れる（新規メンバー）](#tutorial-invite) |
+| `/account/workspaces` | ワークスペースオーナー | [2. 招待を受け入れる（新規メンバー）](#tutorial-invite) |
+| `/w` | ワークスペースメンバー | [3. ワークスペースの画面構成を知る](#tutorial-workspace) |
+| `/w/demo` | ワークスペースメンバー | [3. ワークスペースの画面構成を知る](#tutorial-workspace) |
+| `/w/demo/projects` | ワークスペースメンバー | [3. ワークスペースの画面構成を知る](#tutorial-workspace) |
+| `/w/demo/p/DEMO` | ワークスペースメンバー | [3. ワークスペースの画面構成を知る](#tutorial-workspace) |
+| `/w/demo/dashboard` | ワークスペースメンバー | [3. ワークスペースの画面構成を知る](#tutorial-workspace) |
+| `/w/demo/reports` | ワークスペースメンバー | [3. ワークスペースの画面構成を知る](#tutorial-workspace) |
+| `/w/demo/people/00000000-0000-4000-8000-000000000002` | ワークスペースメンバー | [3. ワークスペースの画面構成を知る](#tutorial-workspace) |
+| `/w/demo/p/DEMO/tickets` | ワークスペースメンバー | [4. チケットを作成・探す](#tutorial-tickets) |
+| `/w/demo/p/DEMO/triage` | ワークスペースメンバー | [4. チケットを作成・探す](#tutorial-tickets) |
+| `/w/demo/p/DEMO/epics` | ワークスペースメンバー | [4. チケットを作成・探す](#tutorial-tickets) |
+| `/w/demo/search?q=DEMO-1` | ワークスペースメンバー | [4. チケットを作成・探す](#tutorial-tickets) |
+| `/w/demo/tickets/DEMO-1` | ワークスペースメンバー | [5. チケットで協力する](#tutorial-ticket-detail) |
+| `/w/demo/p/DEMO/board` | ワークスペースメンバー | [6. ボードとスプリントで計画する](#tutorial-board-sprints) |
+| `/w/demo/p/DEMO/backlog` | ワークスペースメンバー | [6. ボードとスプリントで計画する](#tutorial-board-sprints) |
+| `/w/demo/p/DEMO/sprints` | ワークスペースメンバー | [6. ボードとスプリントで計画する](#tutorial-board-sprints) |
+| `/w/demo/p/DEMO/sprints/00000000-0000-4000-8000-000000000050` | ワークスペースメンバー | [6. ボードとスプリントで計画する](#tutorial-board-sprints) |
+| `/w/demo/p/DEMO/roadmap` | ワークスペースメンバー | [6. ボードとスプリントで計画する](#tutorial-board-sprints) |
+| `/w/demo/p/DEMO/releases` | ワークスペースメンバー | [6. ボードとスプリントで計画する](#tutorial-board-sprints) |
+| `/w/demo/p/DEMO/docs` | ワークスペースメンバー | [6. ボードとスプリントで計画する](#tutorial-board-sprints) |
+| `/w/demo/p/DEMO/calendar` | ワークスペースメンバー | [6. ボードとスプリントで計画する](#tutorial-board-sprints) |
+| `/w/demo/p/DEMO/baselines` | ワークスペースメンバー | [6. ボードとスプリントで計画する](#tutorial-board-sprints) |
+| `/w/demo/day-plan` | ワークスペースメンバー | [7. 一日・ToDo・通知を整理する](#tutorial-day-plan) |
+| `/w/demo/team-now` | ワークスペースメンバー | [7. 一日・ToDo・通知を整理する](#tutorial-day-plan) |
+| `/w/demo/todos` | ワークスペースメンバー | [7. 一日・ToDo・通知を整理する](#tutorial-day-plan) |
+| `/w/demo/notifications` | ワークスペースメンバー | [7. 一日・ToDo・通知を整理する](#tutorial-day-plan) |
+| `/w/demo/meetings` | ワークスペースメンバー | [8. 会議とアクションアイテムを扱う](#tutorial-meetings) |
+| `/w/demo/meetings/calendar` | ワークスペースメンバー | [8. 会議とアクションアイテムを扱う](#tutorial-meetings) |
+| `/w/demo/meetings/new` | ワークスペースメンバー | [8. 会議とアクションアイテムを扱う](#tutorial-meetings) |
+| `/w/demo/meetings/00000000-0000-4000-8000-000000000074` | ワークスペースメンバー | [8. 会議とアクションアイテムを扱う](#tutorial-meetings) |
+| `/w/demo/meetings/00000000-0000-4000-8000-000000000074/edit` | ワークスペースメンバー | [8. 会議とアクションアイテムを扱う](#tutorial-meetings) |
+| `/w/demo/wiki` | ワークスペースメンバー | [9. Wiki ページを作成・公開する](#tutorial-wiki) |
+| `/w/demo/wiki/pages` | ワークスペースメンバー | [9. Wiki ページを作成・公開する](#tutorial-wiki) |
+| `/w/demo/wiki/DOCS` | ワークスペースメンバー | [9. Wiki ページを作成・公開する](#tutorial-wiki) |
+| `/w/demo/wiki/DOCS/pages` | ワークスペースメンバー | [9. Wiki ページを作成・公開する](#tutorial-wiki) |
+| `/w/demo/wiki/DOCS/review` | ワークスペースメンバー | [9. Wiki ページを作成・公開する](#tutorial-wiki) |
+| `/w/demo/wiki/DOCS/labels` | ワークスペースメンバー | [9. Wiki ページを作成・公開する](#tutorial-wiki) |
+| `/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071` | ワークスペースメンバー | [9. Wiki ページを作成・公開する](#tutorial-wiki) |
+| `/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/edit` | ワークスペースメンバー | [9. Wiki ページを作成・公開する](#tutorial-wiki) |
+| `/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/history` | ワークスペースメンバー | [9. Wiki ページを作成・公開する](#tutorial-wiki) |
+| `/w/demo/wiki/DOCS/settings` | ワークスペースメンバー | [9. Wiki ページを作成・公開する](#tutorial-wiki) |
+| `/w/demo/wiki/DOCS/settings/templates/00000000-0000-4000-8000-000000000090/edit` | ワークスペースメンバー | [9. Wiki ページを作成・公開する](#tutorial-wiki) |
+| `/account/profile` | 全員（未ログインの訪問者を含む） | [10. 個人設定・フィードバック・インストール](#tutorial-account) |
+| `/account/security` | 全員（未ログインの訪問者を含む） | [10. 個人設定・フィードバック・インストール](#tutorial-account) |
+| `/account/notifications` | 全員（未ログインの訪問者を含む） | [10. 個人設定・フィードバック・インストール](#tutorial-account) |
+| `/account/workspaces` | 全員（未ログインの訪問者を含む） | [10. 個人設定・フィードバック・インストール](#tutorial-account) |
+| `/feedback` | 全員（未ログインの訪問者を含む） | [10. 個人設定・フィードバック・インストール](#tutorial-account) |
+| `/w/demo/settings` | ワークスペースオーナー | [11. ワークスペース設定（オーナー向け）](#tutorial-owner-settings) |
+| `/w/demo/settings/members` | ワークスペースオーナー | [11. ワークスペース設定（オーナー向け）](#tutorial-owner-settings) |
+| `/w/demo/settings/invites` | ワークスペースオーナー | [11. ワークスペース設定（オーナー向け）](#tutorial-owner-settings) |
+| `/w/demo/settings/statuses` | ワークスペースオーナー | [11. ワークスペース設定（オーナー向け）](#tutorial-owner-settings) |
+| `/w/demo/settings/types` | ワークスペースオーナー | [11. ワークスペース設定（オーナー向け）](#tutorial-owner-settings) |
+| `/w/demo/settings/tokens` | ワークスペースオーナー | [12. 連携・ストレージ・AI（オーナー向け）](#tutorial-owner-integrations) |
+| `/w/demo/settings/webhooks` | ワークスペースオーナー | [12. 連携・ストレージ・AI（オーナー向け）](#tutorial-owner-integrations) |
+| `/w/demo/settings/automations` | ワークスペースオーナー | [12. 連携・ストレージ・AI（オーナー向け）](#tutorial-owner-integrations) |
+| `/w/demo/settings/storage` | ワークスペースオーナー | [12. 連携・ストレージ・AI（オーナー向け）](#tutorial-owner-integrations) |
+| `/w/demo/settings/ai` | ワークスペースオーナー | [12. 連携・ストレージ・AI（オーナー向け）](#tutorial-owner-integrations) |
+| `/w/demo/p/DEMO/settings` | プロジェクトリード | [13. プロジェクト設定（リード向け）](#tutorial-project-lead) |
+| `/admin` | システム管理者 | [14. システム管理者の概要とヘルス](#tutorial-admin-overview) |
+| `/admin/health` | システム管理者 | [14. システム管理者の概要とヘルス](#tutorial-admin-overview) |
+| `/admin/users` | システム管理者 | [15. ユーザーとワークスペース（システム管理者）](#tutorial-admin-users) |
+| `/admin/workspaces` | システム管理者 | [15. ユーザーとワークスペース（システム管理者）](#tutorial-admin-users) |
+| `/admin/audit` | システム管理者 | [16. 監査・アクティビティ・お知らせ（システム管理者）](#tutorial-admin-audit) |
+| `/admin/activity` | システム管理者 | [16. 監査・アクティビティ・お知らせ（システム管理者）](#tutorial-admin-audit) |
+| `/admin/announcements` | システム管理者 | [16. 監査・アクティビティ・お知らせ（システム管理者）](#tutorial-admin-audit) |
+| `/admin/settings/images` | システム管理者 | [17. インスタンス設定（システム管理者）](#tutorial-admin-settings) |
+| `/admin/settings/video` | システム管理者 | [17. インスタンス設定（システム管理者）](#tutorial-admin-settings) |
+| `/admin/settings/virus-scan` | システム管理者 | [17. インスタンス設定（システム管理者）](#tutorial-admin-settings) |
+| `/admin/settings/reactions` | システム管理者 | [17. インスタンス設定（システム管理者）](#tutorial-admin-settings) |
+
 <!-- TUTORIAL:END -->
 
 ## 誰が何をできるか

@@ -373,6 +373,10 @@ export async function archive(
   await db.transaction(async (tx) => {
     // History lock before the row lock, the same order as update() and sprint completion.
     await recordSprintLeave(tx, ticket.id);
+    // Parent-deletion policy: children keep their parent_id pointing at the
+    // soft-deleted parent (no cascade, no detach). Children stay editable
+    // because parent validation only runs when parentId/type changes and
+    // ignores deleted parents; restoring the parent validates live links.
     await tx
       .update(I)
       .set({ deletedAt: now() })

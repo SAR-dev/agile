@@ -79,7 +79,7 @@ Everything below is **not implemented or not verified**. Items marked "unit test
 - draw.io: with no URL configured, the real editor's unconfigured dialog was not checked by hand (showcase demo covers unconfigured and invalid states in e2e).
 - Excalidraw: create, save and re-edit a sketch with contents intact; closing with no changes creates no new version; fonts load with no blocked requests.
 - PlantUML: source over 20,000 characters is refused (unit tests; not checked by hand).
-- **Known failure:** Mermaid and PlantUML diagrams render in the browser only, so the print view shows their source instead of the diagram. Attachment-backed draw.io diagrams print as images.
+- **Fixed:** Mermaid and PlantUML diagrams in the print view now render before `window.print()` (the print view attaches `contentRef` and awaits `diagramsReady` with a bounded timeout); attachment-backed draw.io diagrams print as images.
 
 ### Cross-cutting UI checks
 
