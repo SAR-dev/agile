@@ -651,7 +651,9 @@ async function main() {
   await boss.createQueue("sprint.cycles");
   await boss.createQueue("meeting.reminders");
   await ensureBucket();
-  await boss.work("email.send", traced("email.send", handleEmail));
+  // Poll fast and in batches: notification email is user-facing latency, and
+  // the default fetch cadence let bursts of sign-in mails backlog for minutes.
+  await boss.work("email.send", { batchSize: 10, pollingIntervalSeconds: 1 }, traced("email.send", handleEmail));
   await boss.work("email.catchup", traced("email.catchup", handleEmailCatchup));
   await boss.work("cleanup.expired", traced("cleanup.expired", handleCleanup));
   await boss.work("cleanup.attachments", traced("cleanup.attachments", handleOrphanAttachments));

@@ -41,6 +41,8 @@ export type BoardContentProps = {
   labels: { id: string; name: string }[];
   ticketTypes: { key: string; name: string }[];
   currentUserId: string;
+  /** Whether the caller may create tickets here (`ticket:create`); hides the column create buttons. */
+  canCreate: boolean;
   /** Server-side total matching the loaded window (A2a honest counts). */
   totalTickets?: number;
   initialSelectedKey: string | null;

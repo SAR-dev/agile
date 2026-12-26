@@ -30,7 +30,7 @@ test("comment reaction picker opens horizontally on a mobile viewport", async ({
   expect(b?.x ?? 0).toBeGreaterThan(a?.x ?? 0);
 });
 
-test("system admin configures a project's reaction emojis on the admin page", async ({ context, page }) => {
+test("system admin configures a project's reaction emojis on the admin page", async ({ context, page, baseURL }) => {
   // The editor lives on the system plane (/admin/settings/reactions): the
   // account needs the system role and no workspace membership at all.
   const email = "reaction-admin@example.test";
@@ -45,7 +45,7 @@ test("system admin configures a project's reaction emojis on the admin page", as
     await client.end();
   }
 
-  await signInAs(context, "http://localhost:4000", email);
+  await signInAs(context, baseURL ?? "http://localhost:4000", email);
   await page.goto("/admin/settings/reactions?ws=demo");
   // Each project is its own card, headed by its key.
   const section = page.locator("section", { hasText: "DEMO" });

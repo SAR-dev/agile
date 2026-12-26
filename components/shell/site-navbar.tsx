@@ -53,7 +53,12 @@ export function SiteNavbar({
         {brandOnly ? null : (
           <nav aria-label={t("nav.label")} className="flex items-center gap-1">
             {languageSwitcher ? <LanguageSwitcher /> : null}
-            {themeSwitcher ? <ThemeSwitcher signedIn={signedIn} /> : null}
+            {/* Hidden below sm like the Showcase link: brand + language + theme + CTA overflow ~360px. */}
+            {themeSwitcher ? (
+              <span className="hidden sm:block">
+                <ThemeSwitcher signedIn={signedIn} />
+              </span>
+            ) : null}
             {/* Hidden below sm: the CTA ("Your workspaces" in ja is long) must
                 never be pushed off-screen by secondary links on ~390px. */}
             <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">

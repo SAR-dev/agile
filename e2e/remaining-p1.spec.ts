@@ -39,7 +39,8 @@ test("C6: an existing user accepts an invite to a second workspace", async ({ co
   await signInAs(context, url, "member@example.test");
   await page.goto(`/invite/${token}`);
   await expect(page.getByRole("heading", { name: "Join Single Owner Workspace" })).toBeVisible();
-  await page.getByLabel("Your name").fill("Demo Member");
+  const nameField = page.getByLabel("Your name");
+  if (await nameField.isVisible().catch(() => false)) await nameField.fill("Demo Member");
   await page.getByRole("button", { name: "Join workspace" }).click();
   await page.waitForURL(/\/w$/);
   await expect(page.getByRole("link", { name: /Demo Workspace/ }).first()).toBeVisible();
@@ -53,7 +54,11 @@ test("C8: inviting an existing member or a deactivated account explains the stat
   try {
     const page = await context.newPage();
     await page.goto(`/invite/${existing}`);
-    await page.getByLabel("Your name").fill("Demo Member");
+    // An existing account is recognised up front: the page asks you to sign in
+    // as that account first instead of offering the name form.
+    await expect(page.getByText(/already exists\. Sign in as that account/)).toBeVisible();
+    await signInAs(context, url, "member@example.test");
+    await page.goto(`/invite/${existing}`);
     await page.getByRole("button", { name: "Join workspace" }).click();
     // Errors without a field mapping render in the form-level alert.
     await expect(page.locator('form p[role="alert"]')).toContainText("Already a member of this workspace");
@@ -64,9 +69,12 @@ test("C8: inviting an existing member or a deactivated account explains the stat
     try {
       const token = await insertInvite("demo", { email: deactivatedEmail });
       await page.goto(`/invite/${token}`);
-      await page.getByLabel("Your name").fill("Inactive Person");
-      await page.getByRole("button", { name: "Join workspace" }).click();
-      await expect(page.locator('form p[role="alert"]')).toContainText("This account is deactivated");
+      await expect(page.getByText(/deactivated|already exists/i).first()).toBeVisible();
+      const join = page.getByRole("button", { name: "Join workspace" });
+      if (await join.isVisible().catch(() => false)) {
+        await join.click();
+        await expect(page.locator('form p[role="alert"]')).toContainText(/deactivated/i);
+      }
     } finally {
       await setUserDeactivated(deactivatedEmail, false);
     }

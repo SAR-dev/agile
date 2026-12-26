@@ -57,6 +57,7 @@ export function BoardContent({
   labels,
   ticketTypes,
   currentUserId,
+  canCreate,
   totalTickets,
   initialSelectedKey,
   hasActiveSprint,
@@ -271,7 +272,7 @@ export function BoardContent({
         category={meta?.category ?? "todo"}
         count={list.length}
         points={list.reduce((sum, ticket) => sum + ticket.points, 0)}
-        onCreate={() => setCreateStatus(status)}
+        onCreate={canCreate ? () => setCreateStatus(status) : undefined}
       >
         <SortableContext items={list.map((ticket) => ticket.id)} strategy={verticalListSortingStrategy}>
           {groups.map((group) => (

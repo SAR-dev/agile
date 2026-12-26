@@ -67,6 +67,12 @@ test("virus scanning section saves admin toggles", async ({ page }) => {
   const section = page.locator("section", { has: page.getByRole("heading", { name: "Scan settings" }) });
   await expect(section).toBeVisible();
   const toggle = section.getByLabel("Scan uploads");
+  // With scanning off in the server environment the controls are disabled by
+  // design (see the note on the page); there is nothing to save then.
+  if (await toggle.isDisabled()) {
+    await expect(section.getByText(/disabled by the server environment/)).toBeVisible();
+    return;
+  }
   const wasEnabled = (await toggle.getAttribute("aria-checked")) === "true";
   await toggle.click();
   await section.getByRole("button", { name: "Save virus scanning settings" }).click();

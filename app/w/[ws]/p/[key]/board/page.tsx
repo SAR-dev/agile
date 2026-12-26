@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Progress } from "@/components/ui/progress";
 import { formatDate } from "@/lib/format/date";
+import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { myPendingAccessRequest, projectForAccessRequest } from "@/lib/projects/access-requests";
 import * as projectService from "@/lib/projects/service";
@@ -245,6 +246,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
           labels={labels}
           ticketTypes={ticketTypes.map((type) => ({ key: type.key, name: type.name }))}
           currentUserId={ctx.userId}
+          canCreate={can(ctx, "ticket:create", { workspaceId: workspace.id, projectId: project.id })}
           totalTickets={totalTickets}
           initialSelectedKey={initialSelectedKey}
           hasActiveSprint={hasActiveSprint}

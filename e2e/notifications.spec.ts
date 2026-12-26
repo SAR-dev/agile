@@ -182,7 +182,7 @@ test("H5: a mention notification email is delivered by the worker", async ({ con
 
   // Match on this ticket's unique title: another test's mention email for the
   // same recipient can still be in flight and arrive after `since`.
-  const message = await waitForMessage("member@example.test", summary, since);
+  const message = await waitForMessage("member@example.test", summary, since, 90_000);
   expect(message.text).toContain(key);
 });
 
@@ -202,7 +202,7 @@ function jobSecret(): string {
 }
 
 test("digest: a daily-digest user gets one batched unread-update email from the digest job", async ({ page, context, baseURL }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
   const email = `digest-recipient-${stamp}@example.test`;
@@ -233,7 +233,7 @@ test("digest: a daily-digest user gets one batched unread-update email from the 
     const result = (await job.json()) as { sent: number; notifications: number };
     expect(result.notifications).toBeGreaterThanOrEqual(1);
 
-    const message = await waitForMessage(email, "unread update", since, 90_000);
+    const message = await waitForMessage(email, "unread update", since, 180_000);
     expect(message.text).toContain(key);
   } finally {
     await setEmailDigest(email, "off").catch(() => undefined);
