@@ -6,7 +6,7 @@ import { isLocale } from "@/i18n/config";
 import type { ActionResult } from "@/lib/action-result";
 import { testConnection } from "@/lib/ai/client";
 import { AI_RATE_LIMITS, INPUT_LIMITS } from "@/lib/ai/constants";
-import { aiEnabledSchema, aiSettingsSaveSchema, aiSettingsSlugSchema } from "@/lib/ai/schemas";
+import { aiEnabledSchema, aiSettingsSaveSchema, aiSettingsSlugSchema, aiUploadsSchema } from "@/lib/ai/schemas";
 import * as aiService from "@/lib/ai/service";
 import * as service from "@/lib/ai/settings-service";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
@@ -48,6 +48,18 @@ export async function setAiEnabledAction(input: unknown): Promise<ActionResult<s
     const workspace = await getBySlugScoped(ctx, data.slug);
     assertCan(ctx, "workspace:manage", { workspaceId: workspace.id });
     const view = await service.setEnabled(ctx, workspace.id, data.enabled);
+    refreshWorkspacePages();
+    return view;
+  });
+}
+
+export async function setAiUploadsAction(input: unknown): Promise<ActionResult<service.AiSettingsView>> {
+  return runAction(async () => {
+    const data = aiUploadsSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    assertCan(ctx, "workspace:manage", { workspaceId: workspace.id });
+    const view = await service.setUploads(ctx, workspace.id, data);
     refreshWorkspacePages();
     return view;
   });

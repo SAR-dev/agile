@@ -10,10 +10,22 @@ type Props = {
   projectId: string;
   locale: "en" | "ja";
   user?: ProjectChatUser;
+  pdfUploads?: boolean;
+  imageUploads?: boolean;
   children: React.ReactNode;
 };
 
-export function ProjectChatLayout({ workspaceId, workspaceSlug, projectKey, projectId, locale, user, children }: Props) {
+export function ProjectChatLayout({
+  workspaceId,
+  workspaceSlug,
+  projectKey,
+  projectId,
+  locale,
+  user,
+  pdfUploads,
+  imageUploads,
+  children,
+}: Props) {
   return (
     <ProjectChatProvider
       key={projectId}
@@ -23,6 +35,8 @@ export function ProjectChatLayout({ workspaceId, workspaceSlug, projectKey, proj
       projectId={projectId}
       locale={locale}
       user={user}
+      pdfUploads={pdfUploads}
+      imageUploads={imageUploads}
     >
       {children}
     </ProjectChatProvider>

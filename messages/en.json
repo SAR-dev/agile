@@ -651,12 +651,21 @@
         "cleartextPublic": "Use https for a public server.",
         "unresolved": "The host name could not be resolved."
       },
-      "fileType": "Only .txt, .md, .csv, .json and .log files are supported.",
-      "fileSize": "Files can be up to 1 MB.",
+      "fileType": "This file type is not supported. Text files (.txt, .md, .csv, .json, .log) always work; PDFs and images work when a workspace owner allows them.",
+      "fileSize": "Too large. The limit is 1 MB for text files, 10 MB for PDFs and 5 MB for images.",
       "fileEmpty": "The file is empty.",
       "fileNotText": "The file is not readable UTF-8 text.",
       "fileMissing": "A file is no longer available. Remove it and upload it again.",
-      "fileLimit": "A chat can hold up to {count} files, 3 per question."
+      "fileLimit": "A chat can hold up to {count} files, 3 per question.",
+      "fileNotImage": "This is not a readable PNG, JPG or WebP image.",
+      "imagesOff": "Image uploads are turned off for this workspace.",
+      "imagesRejected": "The AI server rejected the request with an image. If the model cannot read images, a workspace owner can turn “Allow image uploads” off under Settings → AI.",
+      "pdfEncrypted": "This PDF is password-protected. Remove the password and upload it again.",
+      "pdfPages": "PDFs can have up to {count} pages.",
+      "pdfScanned": "No text was found. This PDF looks scanned, and scanned PDFs cannot be read yet.",
+      "pdfTimeout": "Reading this PDF took too long. Try a smaller file.",
+      "pdfUnreadable": "This PDF could not be read.",
+      "pdfOff": "PDF uploads are turned off for this workspace."
     },
     "validation": {
       "invalidType": "Invalid value",
@@ -1251,7 +1260,12 @@
         "model": "The model ID exactly as your server lists it.",
         "apiKey": "The key or token your server expects, without the word <code>Bearer</code>. Leave it empty if the server needs none."
       }
-    }
+    },
+    "images": "Allow image uploads",
+    "imagesHint": "Turn on only if your model can read images. People can then attach images in project chat, and they are sent to your AI server.",
+    "uploads": "Chat uploads",
+    "pdfs": "Allow PDF uploads",
+    "pdfsHint": "People can attach PDFs in project chat. Their text is sent to your AI server. Text files can always be attached."
   },
   "notifications": {
     "unread": "Unread",
@@ -5743,7 +5757,7 @@
       "attachedMany2": "{count} items attached. What should we find in them?"
     },
     "moreOptions": "More options",
-    "addFile": "Attach a text file",
+    "addFile": "Attach a file",
     "filesFull": "Up to {count} files per question",
     "files": "Files",
     "referenceFiles": "Files from referenced items",

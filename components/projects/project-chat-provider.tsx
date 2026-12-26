@@ -19,7 +19,7 @@ import {
   updateFolderAction,
 } from "@/app/actions/project-chat";
 import { chatTitle } from "@/lib/ai/chat-export";
-import type { ChatFileView } from "@/lib/ai/chat-file-limits";
+import type { ChatFileView, ChatUploads } from "@/lib/ai/chat-file-limits";
 import { type ChatReference, MAX_REFERENCES, type ReferenceFile, type ReferenceId } from "@/lib/ai/reference-types";
 import type { PendingChatFile } from "./project-chat-files";
 import { useChatFiles } from "./use-chat-files";
@@ -123,6 +123,8 @@ type ProjectChatContextValue = {
   removeReferences: (chatId: string, removed: ReferenceId[]) => void;
   /** Removes a chip and saves that at once. False, with the chip back, when the server could not. */
   detachReference: (chatId: string, reference: ChatReference) => Promise<boolean>;
+  /** What can be attached besides text files. */
+  uploads: ChatUploads;
   /** Files waiting to be sent with the next question of the chat on screen. */
   pendingFiles: PendingChatFile[];
   addFiles: (chatId: string, added: readonly File[]) => void;
@@ -166,6 +168,9 @@ type ProjectChatProviderProps = {
   projectId: string;
   locale: "en" | "ja";
   user?: ProjectChatUser;
+  /** What the workspace allows to be attached besides text. The server enforces this too. */
+  pdfUploads?: boolean;
+  imageUploads?: boolean;
   children: React.ReactNode;
 };
 
@@ -176,6 +181,8 @@ export function ProjectChatProvider({
   projectId,
   locale,
   user,
+  pdfUploads = false,
+  imageUploads = false,
   children,
 }: ProjectChatProviderProps) {
   const [finishedCount, setFinishedCount] = React.useState(0);
@@ -233,7 +240,8 @@ export function ProjectChatProvider({
     [workspaceSlug, projectKey, addReferences, removeReferences],
   );
 
-  const { filesByChat, addFiles, removeFile, clearFiles } = useChatFiles(workspaceSlug, projectKey);
+  const uploads = React.useMemo(() => ({ pdf: pdfUploads, images: imageUploads }), [pdfUploads, imageUploads]);
+  const { filesByChat, addFiles, removeFile, clearFiles } = useChatFiles(workspaceSlug, projectKey, uploads);
 
   const transport = React.useMemo(
     () =>
@@ -478,6 +486,7 @@ export function ProjectChatProvider({
       addReferences,
       removeReferences,
       detachReference,
+      uploads,
       pendingFiles: filesByChat[chat.id] ?? [],
       addFiles,
       removeFile,
@@ -513,6 +522,7 @@ export function ProjectChatProvider({
       addReferences,
       removeReferences,
       detachReference,
+      uploads,
       filesByChat,
       addFiles,
       removeFile,

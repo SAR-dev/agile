@@ -9,7 +9,7 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CHAT_FILE_ACCEPT, MAX_FILES_PER_QUESTION } from "@/lib/ai/chat-file-limits";
+import { chatFileAccept, MAX_FILES_PER_QUESTION } from "@/lib/ai/chat-file-limits";
 import { type ChatReference, MAX_REFERENCES } from "@/lib/ai/reference-types";
 import { welcomeKey } from "@/lib/ai/welcome";
 import { formatDateTime, formatTimeOfDay } from "@/lib/format/date";
@@ -67,6 +67,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     addReferences,
     removeReferences,
     detachReference,
+    uploads,
     pendingFiles,
     addFiles,
     removeFile,
@@ -533,7 +534,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
             type="file"
             multiple
             hidden
-            accept={CHAT_FILE_ACCEPT}
+            accept={chatFileAccept(uploads)}
             onChange={(event) => {
               addFiles(chat.id, Array.from(event.target.files ?? []));
               // So the same file can be picked again after it is removed.

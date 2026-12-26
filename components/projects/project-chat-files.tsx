@@ -2,7 +2,7 @@
 
 import { FileText, Loader2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { ChatFileView } from "@/lib/ai/chat-file-limits";
+import { type ChatFileView, isChatImageName } from "@/lib/ai/chat-file-limits";
 
 /** A file in the composer. `id` exists once the server has accepted it. */
 export type PendingChatFile = { key: string; name: string; sizeBytes: number; id?: string; error?: string };
@@ -46,17 +46,24 @@ export function FileLinks({ label, files, base }: { label: string; files: ChatFi
   return (
     <ul aria-label={label} className="flex max-w-full flex-wrap items-center gap-1.5 text-xs">
       <li className="text-muted-foreground">{label}:</li>
-      {files.map((file) => (
-        <li key={file.id} className="max-w-full">
-          <a
-            href={`/api/${base}/${file.id}/download${base === "attachments" ? "?download=1" : ""}`}
-            className="flex items-center gap-1 rounded-md border border-border px-2 py-0.5 hover:bg-muted"
-          >
-            <FileText className="size-3 shrink-0" aria-hidden="true" />
-            <span className="max-w-48 truncate">{file.name}</span>
-          </a>
-        </li>
-      ))}
+      {files.map((file) => {
+        const href = `/api/${base}/${file.id}/download${base === "attachments" ? "?download=1" : ""}`;
+        // Uploaded images are re-encoded by the server, so they are safe to show.
+        const thumbnail = base === "ai-chat-files" && isChatImageName(file.name);
+        return (
+          <li key={file.id} className="max-w-full">
+            <a href={href} className="flex items-center gap-1 rounded-md border border-border px-2 py-0.5 hover:bg-muted">
+              {thumbnail ? (
+                // biome-ignore lint/performance/noImgElement: a private file behind a redirect, which next/image cannot fetch
+                <img src={href} alt="" loading="lazy" className="my-1 size-16 shrink-0 rounded object-cover" />
+              ) : (
+                <FileText className="size-3 shrink-0" aria-hidden="true" />
+              )}
+              <span className="max-w-48 truncate">{file.name}</span>
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }

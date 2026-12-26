@@ -12,6 +12,10 @@ export const workspaceAiSettings = pgTable("workspace_ai_settings", {
   /** Null when the server needs no key (Ollama, LM Studio, …). */
   apiKeyEnc: text("api_key_enc"),
   enabled: boolean("enabled").notNull().default(false),
+  /** Whether the model accepts images, so project chat may send them. */
+  supportsImages: boolean("supports_images").notNull().default(false),
+  /** Whether people may attach PDFs in project chat. */
+  allowPdfUploads: boolean("allow_pdf_uploads").notNull().default(false),
   createdBy: uuid("created_by")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),

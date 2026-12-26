@@ -1,0 +1,1 @@
+ALTER TABLE "workspace_ai_settings" ADD COLUMN "supports_images" boolean DEFAULT false NOT NULL;

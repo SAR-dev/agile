@@ -7,7 +7,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
-import { attachFiles, filesByMessage } from "./chat-files";
+import { attachFiles, filesByMessage, uploadsOf } from "./chat-files";
 import { cleanChatTitle, MAX_PINNED_CHATS } from "./chat-limits";
 import type { ReferenceId } from "./reference-types";
 
@@ -22,10 +22,11 @@ export function assertMayUse({ ctx, workspaceId, projectId }: ChatScope): void {
   assertCan(ctx, "ai:use", { workspaceId, projectId });
 }
 
-export async function assertEnabled(scope: ChatScope): Promise<void> {
+export async function assertEnabled(scope: ChatScope): Promise<aiSettings.AiSettingsView> {
   assertMayUse(scope);
   const settings = await aiSettings.getSettings(scope.workspaceId);
   if (!settings.enabled) throw new ValidationError({ key: "ai.notEnabled" });
+  return settings;
 }
 
 function ownedBy({ ctx, workspaceId, projectId }: ChatScope) {
@@ -209,7 +210,7 @@ export async function saveQuestion(
   scope: ChatScope,
   input: { chatId: string; messageId: string; content: string; fileIds?: string[] },
 ): Promise<{ questionIds: string[]; replySeq: number; messages: { role: "user" | "assistant"; content: string }[] }> {
-  await assertEnabled(scope);
+  const settings = await assertEnabled(scope);
   const at = now();
   return db.transaction(async (tx) => {
     const created = await tx
@@ -258,7 +259,7 @@ export async function saveQuestion(
         .returning({ id: aiChatMessages.id });
       const [question] = inserted;
       if (!question) throw new ValidationError("This message was already sent");
-      await attachFiles(tx, scope, chat.id, question.id, input.fileIds ?? []);
+      await attachFiles(tx, scope, chat.id, question.id, input.fileIds ?? [], uploadsOf(settings));
     }
     await tx.update(aiChats).set({ updatedAt: at }).where(eq(aiChats.id, chat.id));
 

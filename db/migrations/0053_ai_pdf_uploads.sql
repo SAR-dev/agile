@@ -1,0 +1,1 @@
+ALTER TABLE "workspace_ai_settings" ADD COLUMN "allow_pdf_uploads" boolean DEFAULT false NOT NULL;

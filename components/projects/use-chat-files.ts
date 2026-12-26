@@ -3,14 +3,14 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { confirmChatFileAction, removeChatFileAction, requestChatFileAction } from "@/app/actions/project-chat";
-import { chatFileProblem, MAX_FILES_PER_QUESTION } from "@/lib/ai/chat-file-limits";
+import { CHAT_FILE_PROBLEM_KEYS, type ChatUploads, chatFileProblem, MAX_FILES_PER_QUESTION } from "@/lib/ai/chat-file-limits";
 import type { PendingChatFile } from "./project-chat-files";
 
 /**
  * Files waiting in the composer, per chat. Held by the provider, so an upload carries on
  * while another chat is on screen.
  */
-export function useChatFiles(workspaceSlug: string, projectKey: string) {
+export function useChatFiles(workspaceSlug: string, projectKey: string, uploads: ChatUploads) {
   const t = useTranslations("projectChat");
   const te = useTranslations("errors");
   const [byChat, setByChat] = React.useState<Record<string, PendingChatFile[]>>({});
@@ -54,13 +54,13 @@ export function useChatFiles(workspaceSlug: string, projectKey: string) {
       for (const file of added.slice(0, Math.max(room, 0))) {
         counter.current += 1;
         const key = `file-${counter.current}`;
-        const problem = chatFileProblem(file.name, file.size);
-        const error = problem ? te(`ai.${problem === "type" ? "fileType" : problem === "size" ? "fileSize" : "fileEmpty"}`) : undefined;
+        const problem = chatFileProblem(file.name, file.size, uploads);
+        const error = problem ? te(`ai.${CHAT_FILE_PROBLEM_KEYS[problem]}`) : undefined;
         update(chatId, (files) => [...files, { key, name: file.name, sizeBytes: file.size, error }]);
         if (!problem) void upload(chatId, key, file);
       }
     },
-    [te, update, upload],
+    [te, update, upload, uploads],
   );
 
   const removeFile = React.useCallback(

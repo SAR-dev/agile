@@ -79,7 +79,16 @@ describe("AI settings actions: five cases", () => {
     const view = await getAiSettingsAction({ slug: workspace.slug });
     expect(view).toEqual({
       ok: true,
-      data: { baseUrl: null, model: null, enabled: false, hasApiKey: false, updatedAt: null, updatedByName: null },
+      data: {
+        baseUrl: null,
+        model: null,
+        enabled: false,
+        supportsImages: false,
+        allowPdfUploads: false,
+        hasApiKey: false,
+        updatedAt: null,
+        updatedByName: null,
+      },
     });
     expect(await saveAiSettingsAction({ slug: workspace.slug, baseUrl: "https://api.example.test/v1", model: "m" })).toMatchObject({
       ok: false,

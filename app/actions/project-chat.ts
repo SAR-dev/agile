@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
-import { MAX_CHAT_FILE_BYTES } from "@/lib/ai/chat-file-limits";
+import { LARGEST_CHAT_FILE_BYTES } from "@/lib/ai/chat-file-limits";
 import * as chatFiles from "@/lib/ai/chat-files";
 import * as folders from "@/lib/ai/chat-folders";
 import * as history from "@/lib/ai/chat-history";
@@ -190,7 +190,7 @@ export async function setChatEmojiAction(input: unknown): Promise<ActionResult<n
 
 const requestFileSchema = chatListSchema.extend({
   filename: z.string().min(1).max(200),
-  sizeBytes: z.number().int().positive().max(MAX_CHAT_FILE_BYTES),
+  sizeBytes: z.number().int().positive().max(LARGEST_CHAT_FILE_BYTES),
 });
 const fileSchema = chatListSchema.extend({ fileId: z.string().uuid() });
 

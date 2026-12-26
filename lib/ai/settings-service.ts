@@ -16,6 +16,8 @@ export type AiSettingsView = {
   baseUrl: string | null;
   model: string | null;
   enabled: boolean;
+  supportsImages: boolean;
+  allowPdfUploads: boolean;
   hasApiKey: boolean;
   updatedAt: string | null;
   updatedByName: string | null;
@@ -28,12 +30,15 @@ export type AiSettingsInternal = {
   model: string;
   apiKey: string | null;
   enabled: boolean;
+  supportsImages: boolean;
 };
 
 const EMPTY_VIEW: AiSettingsView = {
   baseUrl: null,
   model: null,
   enabled: false,
+  supportsImages: false,
+  allowPdfUploads: false,
   hasApiKey: false,
   updatedAt: null,
   updatedByName: null,
@@ -59,6 +64,8 @@ async function publicRow(workspaceId: string) {
       model: workspaceAiSettings.model,
       hasApiKey: workspaceAiSettings.apiKeyEnc,
       enabled: workspaceAiSettings.enabled,
+      supportsImages: workspaceAiSettings.supportsImages,
+      allowPdfUploads: workspaceAiSettings.allowPdfUploads,
       updatedAt: workspaceAiSettings.updatedAt,
       updatedByName: users.name,
     })
@@ -81,6 +88,8 @@ export async function getSettings(workspaceId: string): Promise<AiSettingsView> 
     baseUrl: row.baseUrl,
     model: row.model,
     enabled: row.enabled,
+    supportsImages: row.supportsImages,
+    allowPdfUploads: row.allowPdfUploads,
     hasApiKey: row.hasApiKey !== null,
     updatedAt: row.updatedAt.toISOString(),
     updatedByName: row.updatedByName,
@@ -97,6 +106,7 @@ export async function getInternalSettings(workspaceId: string): Promise<AiSettin
     model: row.model,
     apiKey: row.apiKeyEnc ? decryptAiKey(row.apiKeyEnc, workspaceId) : null,
     enabled: row.enabled,
+    supportsImages: row.supportsImages,
   };
 }
 
@@ -153,6 +163,27 @@ export async function setEnabled(ctx: Ctx, workspaceId: string, enabled: boolean
     host: hostOf(existing.baseUrl),
     model: existing.model,
   });
+  return getSettings(workspaceId);
+}
+
+/** Which files, besides text, people may attach in project chat. An omitted choice is left as it is. */
+export async function setUploads(
+  ctx: Ctx,
+  workspaceId: string,
+  choice: { supportsImages?: boolean; allowPdfUploads?: boolean },
+): Promise<AiSettingsView> {
+  await checkRateLimit(`ai:save:${workspaceId}`, AI_RATE_LIMITS.save.limit, AI_RATE_LIMITS.save.windowMs);
+  const existing = await internalRow(workspaceId);
+  if (!existing) throw new ValidationError({ key: "ai.notConfigured" });
+  const change = {
+    ...(choice.supportsImages !== undefined ? { supportsImages: choice.supportsImages } : {}),
+    ...(choice.allowPdfUploads !== undefined ? { allowPdfUploads: choice.allowPdfUploads } : {}),
+  };
+  await db
+    .update(workspaceAiSettings)
+    .set({ ...change, updatedBy: ctx.userId, updatedAt: now() })
+    .where(eq(workspaceAiSettings.workspaceId, workspaceId));
+  await logAiSettingsChange(ctx, "ai_settings:uploads", workspaceId, change);
   return getSettings(workspaceId);
 }
 

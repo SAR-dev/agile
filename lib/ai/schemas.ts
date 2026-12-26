@@ -21,5 +21,6 @@ export const aiSettingsSaveSchema = z.object({
 });
 
 export const aiEnabledSchema = z.object({ slug, enabled: z.boolean() });
+export const aiUploadsSchema = z.object({ slug, supportsImages: z.boolean().optional(), allowPdfUploads: z.boolean().optional() });
 
 export type AiSettingsSaveInput = z.infer<typeof aiSettingsSaveSchema>;

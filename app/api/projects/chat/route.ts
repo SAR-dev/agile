@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/db/index";
 import { projects } from "@/db/schema/projects";
 import { MAX_FILES_PER_QUESTION } from "@/lib/ai/chat-file-limits";
-import { loadFileContext } from "@/lib/ai/chat-files";
+import { loadChatImages, loadFileContext } from "@/lib/ai/chat-files";
 import { type ChatFinishReason, saveQuestion, saveReply } from "@/lib/ai/chat-history";
 import {
   detectReferences,
@@ -162,6 +162,7 @@ export async function POST(request: Request) {
   let shortened: string[] = [];
   let shortenedFiles: string[] = [];
   let files: ReferenceFile[] = [];
+  let sentImages = false;
   try {
     const saved = await saveQuestion(
       { ctx, workspaceId: body.data.workspaceId, projectId: scoped.id },
@@ -183,9 +184,11 @@ export async function POST(request: Request) {
     await replaceReferences(chatId, used);
     const references = await loadReferenceContext(scope, found);
     shortened = references.shortened;
-    const uploaded = await loadFileContext(saved.questionIds);
+    const uploaded = await loadFileContext(body.data.workspaceId, saved.questionIds);
     shortenedFiles = uploaded.shortened;
     files = await referenceFiles(used);
+    const images = await loadChatImages(body.data.workspaceId, saved.questionIds);
+    sentImages = images.some((list) => list.length > 0);
     chat = await chatProject({
       workspaceId: body.data.workspaceId,
       projectKey: scoped.key,
@@ -193,6 +196,7 @@ export async function POST(request: Request) {
       messages: saved.messages,
       references: { block: references.block, ticketKeys: used.filter((ref) => ref.kind === "ticket").map((ref) => ref.label) },
       files: uploaded.block,
+      images,
       locale: body.data.locale,
       abortSignal: request.signal,
       verified: { ctx, projectId: scoped.id },
@@ -203,7 +207,11 @@ export async function POST(request: Request) {
   }
 
   const t = await getTranslations("errors");
-  const errorText = (error: unknown) => t(findAiErrorKey(error) as Parameters<typeof t>[0]);
+  const errorText = (error: unknown) => {
+    const key = findAiErrorKey(error);
+    // A model without image support usually answers 400; say where to turn images off.
+    return t((sentImages && key === "ai.badRequest" ? "ai.imagesRejected" : key) as Parameters<typeof t>[0]);
+  };
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       const uiStream = chat.result.toUIMessageStream({

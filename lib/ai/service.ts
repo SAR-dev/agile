@@ -1,9 +1,11 @@
+import type { ModelMessage } from "ai";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { assertCan } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { getScoped } from "@/lib/projects/service";
+import type { ChatImage } from "./chat-files";
 import { chatCompletion } from "./client";
 import { AI_RATE_LIMITS, DRAFT_MAX_TOKENS } from "./constants";
 import { buildProjectContext, CONTEXT_CAP } from "./project-context";
@@ -112,6 +114,8 @@ export async function chatProject(input: {
   references?: { block: string; ticketKeys: string[] };
   /** Text of the files uploaded to this chat. Has its own cap, so it does not shrink the project context. */
   files?: string;
+  /** Uploaded images, one list per user message in `messages`, oldest first. */
+  images?: ChatImage[][];
   /** Pre-verified request context & project from the route handler to avoid duplicate checks and rate limiting. */
   verified?: { ctx: Awaited<ReturnType<typeof loadCtxForUser>>; projectId: string };
 }): Promise<{ result: Awaited<ReturnType<typeof import("ai").streamText>>; omitted: number }> {
@@ -144,10 +148,16 @@ export async function chatProject(input: {
   // Ticket and page text is written by other people, so it travels with the question, never as a system instruction.
   // The tag is broken up inside the data, so the data cannot close the block early.
   const fenced = `<project_data>\n${data.replace(/<(\/?)project_data/gi, "<$1 project_data")}\n</project_data>`;
-  const messages = input.messages.map(({ role, content }, index) => ({
-    role,
-    content: index === input.messages.length - 1 ? `${fenced}\n\nQuestion:\n${content}` : content,
-  }));
+  let asked = 0;
+  const messages = input.messages.map(({ role, content }, index): ModelMessage => {
+    const text = index === input.messages.length - 1 ? `${fenced}\n\nQuestion:\n${content}` : content;
+    if (role === "assistant") return { role, content: text };
+    const images = settings.supportsImages ? (input.images?.[asked] ?? []) : [];
+    asked += 1;
+    if (images.length === 0) return { role, content: text };
+    const parts = images.map(({ data, mediaType }) => ({ type: "file" as const, data, mediaType }));
+    return { role, content: [{ type: "text", text }, ...parts] };
+  });
 
   const { streamText } = await import("ai");
   const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");

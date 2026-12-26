@@ -3,7 +3,13 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { removeAiSettingsAction, saveAiSettingsAction, setAiEnabledAction, testAiConnectionAction } from "@/app/actions/ai";
+import {
+  removeAiSettingsAction,
+  saveAiSettingsAction,
+  setAiEnabledAction,
+  setAiUploadsAction,
+  testAiConnectionAction,
+} from "@/app/actions/ai";
 import { AI_CODE, AiSettingsGuide } from "@/components/settings/ai-settings-guide";
 import { InfoBox } from "@/components/system/info-box";
 import {
@@ -24,7 +30,16 @@ import { Lozenge } from "@/components/ui/lozenge";
 import { Switch } from "@/components/ui/switch";
 import type { AiSettingsView } from "@/lib/ai/settings-service";
 
-const EMPTY: AiSettingsView = { baseUrl: null, model: null, enabled: false, hasApiKey: false, updatedAt: null, updatedByName: null };
+const EMPTY: AiSettingsView = {
+  baseUrl: null,
+  model: null,
+  enabled: false,
+  supportsImages: false,
+  allowPdfUploads: false,
+  hasApiKey: false,
+  updatedAt: null,
+  updatedByName: null,
+};
 
 /** Owner form for the workspace AI server; members see the same fields read-only. */
 export function AiSettingsForm({ slug, initial, canManage }: { slug: string; initial: AiSettingsView; canManage: boolean }) {
@@ -111,6 +126,18 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
     if (pending) return;
     setPending(true);
     const result = await setAiEnabledAction({ slug, enabled });
+    setPending(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setView(result.data);
+  };
+
+  const toggleUploads = async (choice: { supportsImages?: boolean; allowPdfUploads?: boolean }) => {
+    if (pending) return;
+    setPending(true);
+    const result = await setAiUploadsAction({ slug, ...choice });
     setPending(false);
     if (!result.ok) {
       toast.error(result.error.message);
@@ -292,6 +319,35 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
           {!configured ? <span className="text-xs text-muted-foreground">{t("enableHint")}</span> : null}
         </div>
         <p className="text-xs text-muted-foreground">{t("privacyNote")}</p>
+        <h3 className="mt-2 text-sm font-semibold">{t("uploads")}</h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <Switch
+            id="ai-pdfs"
+            aria-label={t("pdfs")}
+            aria-describedby="ai-pdfs-hint"
+            checked={view.allowPdfUploads}
+            disabled={!canManage || !configured || pending}
+            onCheckedChange={(value) => void toggleUploads({ allowPdfUploads: value })}
+          />
+          <Label htmlFor="ai-pdfs">{t("pdfs")}</Label>
+        </div>
+        <p id="ai-pdfs-hint" className="text-xs text-muted-foreground">
+          {t("pdfsHint")}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Switch
+            id="ai-images"
+            aria-label={t("images")}
+            aria-describedby="ai-images-hint"
+            checked={view.supportsImages}
+            disabled={!canManage || !configured || pending}
+            onCheckedChange={(value) => void toggleUploads({ supportsImages: value })}
+          />
+          <Label htmlFor="ai-images">{t("images")}</Label>
+        </div>
+        <p id="ai-images-hint" className="text-xs text-muted-foreground">
+          {t("imagesHint")}
+        </p>
       </div>
 
       {canManage && configured ? (

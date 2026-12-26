@@ -20,11 +20,22 @@ vi.mock("@/app/actions/ai", () => ({
   testAiConnectionAction: (input: unknown) => spies.test(input),
 }));
 
-const EMPTY: AiSettingsView = { baseUrl: null, model: null, enabled: false, hasApiKey: false, updatedAt: null, updatedByName: null };
+const EMPTY: AiSettingsView = {
+  baseUrl: null,
+  model: null,
+  enabled: false,
+  supportsImages: false,
+  allowPdfUploads: false,
+  hasApiKey: false,
+  updatedAt: null,
+  updatedByName: null,
+};
 const CONFIGURED: AiSettingsView = {
   baseUrl: "https://api.example.test/v1",
   model: "m1",
   enabled: true,
+  supportsImages: false,
+  allowPdfUploads: false,
   hasApiKey: true,
   updatedAt: "2026-12-25T00:00:00.000Z",
   updatedByName: "Owner",

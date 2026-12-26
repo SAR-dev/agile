@@ -97,6 +97,34 @@ describe("chatProject", () => {
     expect(sentBody().max_tokens).toBe(1200);
   });
 
+  it("sends images inline on their own question, only while the workspace allows them", async () => {
+    const s = await setup();
+    const input = {
+      workspaceId: s.workspace.id,
+      projectKey: s.project.key,
+      userId: s.owner.id,
+      locale: "en" as const,
+      messages: [
+        { role: "user" as const, content: "Look" },
+        { role: "assistant" as const, content: "Seen" },
+        { role: "user" as const, content: "And now?" },
+      ],
+      images: [[{ name: "a.png", mediaType: "image/png", data: new Uint8Array([1, 2, 3]) }], []],
+    };
+
+    await collect(input);
+    expect(typeof sentBody().messages?.[1]?.content).toBe("string");
+
+    await db.update(workspaceAiSettings).set({ supportsImages: true });
+    await collect(input);
+    const [, first, , last] = sentBody().messages ?? [];
+    expect(first?.content).toEqual([
+      { type: "text", text: "Look" },
+      { type: "image_url", image_url: { url: "data:image/png;base64,AQID" } },
+    ]);
+    expect(typeof last?.content).toBe("string");
+  });
+
   it("refuses when AI is disabled without calling the provider", async () => {
     const s = await setup();
     await db.update(workspaceAiSettings).set({ enabled: false });
