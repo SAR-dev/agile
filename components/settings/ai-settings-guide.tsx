@@ -1,6 +1,5 @@
-import { Info } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type * as React from "react";
+import * as React from "react";
 
 export const AI_CODE = {
   code: (chunks: React.ReactNode) => (
@@ -8,33 +7,35 @@ export const AI_CODE = {
   ),
 };
 
-/** Maps the parts of a provider snippet (notably Cloudflare Workers AI) to the three form fields. */
-export function AiSettingsGuide() {
+const FIELDS = [
+  ["baseUrl", "guideBaseUrl"],
+  ["model", "guideModel"],
+  ["apiKey", "guideApiKey"],
+] as const;
+
+/** Where each form value comes from. Open until a server is saved, then collapsed. */
+export function AiSettingsGuide({ defaultOpen }: { defaultOpen: boolean }) {
   const t = useTranslations("ai");
+  const [open, setOpen] = React.useState(defaultOpen);
   return (
-    <div className="rounded-lg border border-border bg-muted/50 p-3">
-      <div className="flex gap-2">
-        <Info aria-hidden="true" className="mt-px size-4 shrink-0 text-muted-foreground" />
-        <div className="grid min-w-0 gap-2 text-xs wrap-anywhere">
-          <p className="font-semibold text-foreground">{t("guideTitle")}</p>
-          <p className="text-muted-foreground">{t.rich("guideIntro", AI_CODE)}</p>
-          <dl className="grid gap-2">
-            <div className="grid gap-0.5 sm:grid-cols-[110px_1fr] sm:gap-3">
-              <dt className="font-medium text-foreground">{t("baseUrl")}</dt>
-              <dd className="text-muted-foreground">{t.rich("guideBaseUrl", AI_CODE)}</dd>
+    <details
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="rounded-lg border border-border bg-muted/50 p-3 text-xs wrap-anywhere"
+    >
+      <summary className="cursor-pointer font-semibold text-foreground">{t("guideTitle")}</summary>
+      <div className="mt-2 grid gap-2 text-muted-foreground">
+        <p>{t("guideIntro")}</p>
+        <dl className="grid gap-2">
+          {FIELDS.map(([label, text]) => (
+            <div key={label} className="grid gap-0.5 sm:grid-cols-[110px_1fr] sm:gap-3">
+              <dt className="font-medium text-foreground">{t(label)}</dt>
+              <dd>{t.rich(text, AI_CODE)}</dd>
             </div>
-            <div className="grid gap-0.5 sm:grid-cols-[110px_1fr] sm:gap-3">
-              <dt className="font-medium text-foreground">{t("model")}</dt>
-              <dd className="text-muted-foreground">{t.rich("guideModel", AI_CODE)}</dd>
-            </div>
-            <div className="grid gap-0.5 sm:grid-cols-[110px_1fr] sm:gap-3">
-              <dt className="font-medium text-foreground">{t("apiKey")}</dt>
-              <dd className="text-muted-foreground">{t.rich("guideApiKey", AI_CODE)}</dd>
-            </div>
-          </dl>
-          <p className="text-muted-foreground">{t.rich("guideWorkersNote", AI_CODE)}</p>
-        </div>
+          ))}
+        </dl>
+        <p>{t.rich("guideWorkersNote", AI_CODE)}</p>
       </div>
-    </div>
+    </details>
   );
 }

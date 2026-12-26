@@ -100,6 +100,15 @@ describe("AiSettingsForm", () => {
     await waitFor(() => expect(spies.test).toHaveBeenCalledWith({ slug: "demo" }));
   });
 
+  it("shows the test result beside the button", async () => {
+    spies.test.mockResolvedValue({ ok: false, error: { message: "Could not reach the AI server." } });
+    renderForm();
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    expect(await screen.findByText("Could not reach the AI server.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "m2" } });
+    expect(screen.getByRole("status").textContent).toBe("Save your changes to test the connection.");
+  });
+
   it("removes the configuration only after confirmation", async () => {
     renderForm();
     fireEvent.click(screen.getByRole("button", { name: "Remove configuration" }));
@@ -127,10 +136,10 @@ describe("AiSettingsForm", () => {
 
   it("replaces the field hint with the validation error", async () => {
     renderForm(EMPTY);
-    expect(screen.getByText(/API root only/)).toBeTruthy();
+    expect(screen.getByText(/It is added for you/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Enter the base URL.")).toBeTruthy();
-    expect(screen.queryByText(/API root only/)).toBeNull();
+    expect(screen.queryByText(/It is added for you/)).toBeNull();
     expect(screen.getByLabelText("Base URL").getAttribute("aria-describedby")).toBe("ai-base-url-error");
   });
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { chatCompletion } from "@/lib/ai/client";
+import { chatCompletion, testConnection } from "@/lib/ai/client";
 import type { Resolve } from "@/lib/ai/url-policy";
 import { RateLimitError, UpstreamError, ValidationError } from "@/lib/errors";
 import { completion, type MockAiServer, startMockAiServer } from "./mock-ai-server";
@@ -141,5 +141,19 @@ describe("chatCompletion", () => {
     await start(() => ({ status: 500 }));
     const error = await failure(call());
     expect(JSON.stringify({ message: error.message, key: error.key })).not.toContain(KEY);
+  });
+});
+
+describe("testConnection", () => {
+  const run = () => testConnection({ baseUrl: server?.url ?? "", model: "test-model", allowPrivateNetwork: true, resolve: resolveLocal });
+
+  it("passes when a reasoning model returns no text", async () => {
+    await start(() => ({ body: completion(null) }));
+    await expect(run()).resolves.toEqual({ status: 200 });
+  });
+
+  it("fails on a 200 that is not a chat completion", async () => {
+    await start(() => ({ body: JSON.stringify({ ok: true }) }));
+    expect((await failure(run())).key).toBe("ai.badResponse");
   });
 });

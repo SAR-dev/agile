@@ -38,6 +38,8 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [removeOpen, setRemoveOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
+  const [testResult, setTestResult] = React.useState<{ ok: boolean; message: string } | null>(null);
+  const [testing, setTesting] = React.useState(false);
   const configured = view.baseUrl !== null;
   const dirty = baseUrl !== (view.baseUrl ?? "") || model !== (view.model ?? "") || apiKey.trim() !== "" || clearApiKey;
 
@@ -47,6 +49,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
     setModel(next.model ?? "");
     setApiKey("");
     setClearApiKey(false);
+    setTestResult(null);
   };
 
   const focusField = (id: string) => setTimeout(() => document.getElementById(id)?.focus(), 0);
@@ -96,13 +99,12 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
   const test = async () => {
     if (pending) return;
     setPending(true);
+    setTesting(true);
+    setTestResult(null);
     const result = await testAiConnectionAction({ slug });
+    setTesting(false);
     setPending(false);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
-    }
-    toast.success(t("testOk"));
+    setTestResult(result.ok ? { ok: true, message: t("testOk") } : { ok: false, message: result.error.message });
   };
 
   const toggle = async (enabled: boolean) => {
@@ -131,8 +133,10 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
     toast.success(t("removed"));
   };
 
+  const testHint = !configured ? t("testNeedsSave") : dirty ? t("testNeedsResave") : null;
+
   return (
-    <div className="flex max-w-4xl flex-col gap-5">
+    <div className="flex max-w-2xl flex-col gap-6">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-semibold">{t("status")}</span>
         {configured ? (
@@ -142,9 +146,10 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
         )}
       </div>
       {!configured ? <InfoBox>{t("notConfigured")}</InfoBox> : null}
-      <AiSettingsGuide />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="flex flex-col gap-4">
+        <h2 className="text-sm font-semibold">{t("stepConnect")}</h2>
+        <AiSettingsGuide defaultOpen={initial.baseUrl === null} />
         <div className="grid gap-1.5">
           <Label htmlFor="ai-base-url">{t("baseUrl")}</Label>
           <Input
@@ -199,7 +204,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
             </p>
           )}
         </div>
-        <div className="grid gap-1.5 sm:col-span-2">
+        <div className="grid gap-1.5">
           <Label htmlFor="ai-api-key">{t("apiKey")}</Label>
           <Input
             id="ai-api-key"
@@ -239,7 +244,43 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
           ) : null}
           {clearApiKey ? <p className="text-xs text-destructive">{t("keyWillBeRemoved")}</p> : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+
+        {error ? (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        ) : null}
+
+        {canManage ? (
+          <div className="grid gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" onClick={() => void save()} disabled={pending}>
+                {t("save")}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void test()}
+                disabled={!configured || dirty || pending}
+                aria-describedby="ai-test-status"
+              >
+                {testing ? t("testing") : t("test")}
+              </Button>
+            </div>
+            <p
+              id="ai-test-status"
+              role="status"
+              className={testResult && !testResult.ok && !testHint ? "text-xs text-destructive" : "text-xs text-muted-foreground"}
+            >
+              {testHint ?? testResult?.message}
+            </p>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="flex flex-col gap-2 border-t border-border pt-4">
+        <h2 className="text-sm font-semibold">{t("stepEnable")}</h2>
+        <div className="flex flex-wrap items-center gap-2">
           <Switch
             id="ai-enabled"
             aria-label={t("enabled")}
@@ -250,60 +291,44 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
           <Label htmlFor="ai-enabled">{t("enabled")}</Label>
           {!configured ? <span className="text-xs text-muted-foreground">{t("enableHint")}</span> : null}
         </div>
+        <p className="text-xs text-muted-foreground">{t("privacyNote")}</p>
       </div>
 
-      {error ? (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      ) : null}
-      <p className="text-xs text-muted-foreground">{t("privacyNote")}</p>
-
-      {canManage ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="secondary" onClick={() => void test()} disabled={!configured || dirty || pending}>
-              {t("test")}
-            </Button>
-            <Button type="button" onClick={() => void save()} disabled={pending}>
-              {t("save")}
-            </Button>
-          </div>
-          {configured ? (
-            <AlertDialog
-              open={removeOpen}
-              onOpenChange={(open) => {
-                if (!open && pending) return;
-                setRemoveOpen(open);
-              }}
-            >
-              <AlertDialogTrigger asChild>
-                <Button type="button" variant="destructive" disabled={pending}>
+      {canManage && configured ? (
+        <div className="border-t border-border pt-4">
+          <AlertDialog
+            open={removeOpen}
+            onOpenChange={(open) => {
+              if (!open && pending) return;
+              setRemoveOpen(open);
+            }}
+          >
+            <AlertDialogTrigger asChild>
+              <Button type="button" variant="destructive" disabled={pending}>
+                {t("remove")}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("removeTitle")}</AlertDialogTitle>
+                <AlertDialogDescription>{t("removeDescription")}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={pending}>{t("cancel")}</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  disabled={pending}
+                  aria-busy={pending || undefined}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void remove();
+                  }}
+                >
                   {t("remove")}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{t("removeTitle")}</AlertDialogTitle>
-                  <AlertDialogDescription>{t("removeDescription")}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel disabled={pending}>{t("cancel")}</AlertDialogCancel>
-                  <AlertDialogAction
-                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    disabled={pending}
-                    aria-busy={pending || undefined}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      void remove();
-                    }}
-                  >
-                    {t("remove")}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          ) : null}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       ) : null}
     </div>
