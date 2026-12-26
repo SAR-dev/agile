@@ -5584,7 +5584,10 @@
       "atRisk": "What's at risk this sprint?",
       "overloaded": "Who is overloaded?",
       "status": "Draft a status update for stakeholders.",
-      "summarizeTicket": "Summarize {key}."
+      "summarizeTicket": "Summarize {key}.",
+      "summarizeThis": "Summarize this",
+      "blocking": "What's blocking it?",
+      "actionItems": "List the action items"
     },
     "incomplete": "This answer may be incomplete.",
     "error": "Something went wrong. Please try again.",
@@ -5617,6 +5620,8 @@
     "referencesNone": "No matching ticket or page.",
     "referencesFull": "You can attach up to {count} references.",
     "referencesMissing": "{count, plural, one {# reference is} other {# references are}} no longer available.",
-    "referencesShortened": "Only part of these was read: {names}"
+    "referencesShortened": "Only part of these was read: {names}",
+    "regenerate": "Regenerate",
+    "removeReferenceError": "Couldn't remove the reference. Please try again."
   }
 }

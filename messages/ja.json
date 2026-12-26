@@ -5584,7 +5584,10 @@
       "atRisk": "このスプリントのリスクは？",
       "overloaded": "誰が過負荷か教えて。",
       "status": "ステークホルダー向けの進捗報告を下書きして。",
-      "summarizeTicket": "{key} を要約して。"
+      "summarizeTicket": "{key} を要約して。",
+      "summarizeThis": "これを要約して。",
+      "blocking": "何がブロックになっていますか？",
+      "actionItems": "アクションアイテムを一覧にして。"
     },
     "incomplete": "この回答は不完全な可能性があります。",
     "error": "問題が発生しました。もう一度お試しください。",
@@ -5617,6 +5620,8 @@
     "referencesNone": "一致するチケットやページはありません。",
     "referencesFull": "参照は {count} 件まで追加できます。",
     "referencesMissing": "{count} 件の参照は利用できなくなりました。",
-    "referencesShortened": "一部のみ読み込みました: {names}"
+    "referencesShortened": "一部のみ読み込みました: {names}",
+    "regenerate": "回答を再生成",
+    "removeReferenceError": "参照を削除できませんでした。もう一度お試しください。"
   }
 }

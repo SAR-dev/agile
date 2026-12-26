@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db/index";
 import { aiChatMessages, aiChats } from "@/db/schema/ai-chat";
-import { deleteChat, getChat, listChats, MAX_CHATS_PER_PROJECT, saveQuestion, saveReply } from "@/lib/ai/chat-history";
+import { deleteChat, detachReference, getChat, listChats, MAX_CHATS_PER_PROJECT, saveQuestion, saveReply } from "@/lib/ai/chat-history";
+import { replaceReferences, storedReferences } from "@/lib/ai/chat-references";
 import { runCleanup } from "@/lib/jobs/cleanup";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { removeMember } from "@/lib/workspaces/service";
@@ -56,11 +57,43 @@ describe("chat history", () => {
     const chatId = crypto.randomUUID();
     const first = await saveQuestion(mine, ask(chatId));
     await saveReply({ chatId, seq: first.replySeq, content: "Half", finishReason: "error" });
-    await saveQuestion(mine, ask(chatId));
-    expect((await getChat(mine, chatId)).messages.map((m) => m.role)).toEqual(["user"]);
+    const again = await saveQuestion(mine, ask(chatId));
+    // The half reply is not sent to the model, but stays saved until a new one overwrites it.
+    expect(again.messages.map((m) => m.role)).toEqual(["user"]);
+    expect((await getChat(mine, chatId)).messages.map((m) => m.role)).toEqual(["user", "assistant"]);
 
     await saveQuestion(mine, ask(chatId, "m2"));
     await expect(saveQuestion(mine, ask(chatId))).rejects.toThrow("already sent");
+  });
+
+  it("keeps the old answer until a retry replaces it, also after a reload", async () => {
+    const { mine } = await setup();
+    const chatId = crypto.randomUUID();
+    const first = await saveQuestion(mine, { chatId, messageId: "m1", content: "Status?" });
+    await saveReply({ chatId, seq: first.replySeq, content: "Old", finishReason: "stop" });
+
+    const [question] = (await getChat(mine, chatId)).messages;
+    expect(question?.id).toBe("m1");
+    const again = await saveQuestion(mine, { chatId, messageId: "m1", content: "Status?" });
+    expect(again.messages.map((m) => m.content)).toEqual(["Status?"]);
+    expect((await getChat(mine, chatId)).messages.map((m) => m.content)).toEqual(["Status?", "Old"]);
+
+    await saveReply({ chatId, seq: again.replySeq, content: "New", finishReason: "stop" });
+    expect((await getChat(mine, chatId)).messages.map((m) => m.content)).toEqual(["Status?", "New"]);
+  });
+
+  it("detaches a reference only for the chat's author", async () => {
+    const { mine, theirs } = await setup();
+    const chatId = crypto.randomUUID();
+    await saveQuestion(mine, { chatId, messageId: "m1", content: "Hi" });
+    const ref = { kind: "ticket" as const, id: crypto.randomUUID() };
+    await replaceReferences(chatId, [ref]);
+
+    await detachReference(theirs, chatId, ref);
+    expect(await storedReferences(chatId)).toEqual([ref]);
+    await detachReference(mine, chatId, ref);
+    expect(await storedReferences(chatId)).toEqual([]);
+    await expect(detachReference(mine, crypto.randomUUID(), ref)).resolves.toBeUndefined();
   });
 
   it("keeps the newest chats only", async () => {

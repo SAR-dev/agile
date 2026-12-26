@@ -151,6 +151,29 @@ describe("POST /api/projects/chat", () => {
     expect(text).not.toContain("\\n\\n");
   });
 
+  it.each([
+    ["a keyed error from the request", { key: "ai.rateLimited" }, "ai.rateLimited"],
+    ["a rate limit event inside the stream", { name: "AI_StreamProviderError", statusCode: 429 }, "ai.rateLimited"],
+    ["an unreadable chunk", { name: "AI_JSONParseError" }, "ai.badResponse"],
+    ["anything else", new Error("secret detail"), "ai.unavailable"],
+  ])("translates %s reported as a stream part", async (_name, error, key) => {
+    mocks.chatProject.mockResolvedValueOnce({
+      omitted: 0,
+      result: {
+        toUIMessageStream: ({ onError }: { onError: (error: unknown) => string }) =>
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue({ type: "error", errorText: onError(error) });
+              controller.close();
+            },
+          }),
+      },
+    });
+    const text = await (await POST(makeRequest(question("hi")))).text();
+    expect(text).toContain(`translated:${key}`);
+    expect(text).not.toContain("secret detail");
+  });
+
   it("saves the reply with how it ended", async () => {
     mocks.chatProject.mockResolvedValueOnce(
       replyOf([

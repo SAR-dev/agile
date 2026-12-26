@@ -83,6 +83,16 @@ export async function searchReferencesAction(input: unknown): Promise<ActionResu
   });
 }
 
+const detachSchema = chatSchema.extend({ reference: z.object({ kind: z.enum(["ticket", "page"]), id: z.string().uuid() }) });
+
+export async function removeChatReferenceAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = detachSchema.parse(input);
+    await history.detachReference(await chatScope(data), data.chatId, data.reference);
+    return null;
+  });
+}
+
 export async function deleteChatAction(input: unknown): Promise<ActionResult<null>> {
   return runAction(async () => {
     const data = chatSchema.parse(input);

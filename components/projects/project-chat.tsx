@@ -1,7 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { ArrowDown, AtSign, Cat, Loader2, Send, Square, Trash2 } from "lucide-react";
+import { ArrowDown, AtSign, Cat, Loader2, RefreshCw, Send, Square, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { COMPOSER_FRAME, COMPOSER_PLAIN_FIELD } from "@/components/comments/comment-composer-frame";
@@ -14,6 +14,9 @@ import { ProjectChatHistory } from "./project-chat-history";
 import { type ProjectChatMessage, useProjectChat } from "./project-chat-provider";
 import { mentionAt, ReferenceChips, ReferencePicker, UsedReferences, useReferenceSearch } from "./project-chat-references";
 import { ProjectChatText } from "./project-chat-text";
+
+/** Replies whose chip changes were applied. Outlives the view, so a removed chip is not added back on return. */
+const appliedReplies = new WeakMap<object, Set<string>>();
 
 type ProjectChatProps = {
   sampleTicketKey?: string | null;
@@ -46,12 +49,14 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     references,
     addReferences,
     removeReferences,
+    detachReference,
   } = useProjectChat();
   const { messages, sendMessage, status, stop, regenerate, error } = useChat<ProjectChatMessage>({ chat });
   const [input, setInput] = React.useState("");
   const [announced, setAnnounced] = React.useState("");
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [deleteFailed, setDeleteFailed] = React.useState(false);
+  const [removeFailed, setRemoveFailed] = React.useState(false);
   const [showScrollDown, setShowScrollDown] = React.useState(false);
   const initialFinishedRef = React.useRef(finishedCount);
   const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -101,16 +106,16 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   React.useEffect(() => setActiveOption(0), [mention?.query]);
 
   // Chips the server picked up or dropped are applied once per reply. Loaded chats carry neither.
-  const appliedRef = React.useRef(new Set<string>());
   React.useEffect(() => {
     const reply = messages.at(-1);
-    if (reply?.role !== "assistant" || appliedRef.current.has(reply.id)) return;
+    const applied = appliedReplies.get(chat) ?? new Set<string>();
+    if (reply?.role !== "assistant" || applied.has(reply.id)) return;
     const { added, missing } = reply.metadata ?? {};
     if (!added?.length && !missing?.length) return;
-    appliedRef.current.add(reply.id);
+    appliedReplies.set(chat, applied.add(reply.id));
     if (missing?.length) removeReferences(chat.id, missing);
     if (added?.length) addReferences(chat.id, added);
-  }, [messages, chat.id, addReferences, removeReferences]);
+  }, [messages, chat, addReferences, removeReferences]);
 
   const pick = (reference: ChatReference) => {
     if (!mention) return;
@@ -162,6 +167,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     setShowScrollDown(false);
     setConfirmDelete(false);
     setDeleteFailed(false);
+    setRemoveFailed(false);
     setAnnounced("");
     sendMessage({ text: trimmed });
     setInput("");
@@ -199,6 +205,19 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   const textOf = (message: ProjectChatMessage): string =>
     (message.parts ?? []).map((part) => (part.type === "text" ? part.text : "")).join("");
 
+  /** Asks the latest question again. If no new text arrives, the previous answer goes back on screen. */
+  const regenerateLast = async () => {
+    const previous = lastMessage?.role === "assistant" && textOf(lastMessage) ? lastMessage : null;
+    stickToBottomRef.current = true;
+    setShowScrollDown(false);
+    setAnnounced("");
+    // Resolves when the reply ends, failed or not.
+    await regenerate();
+    const reply = chat.messages.at(-1);
+    if (!previous || (reply?.role === "assistant" && textOf(reply))) return;
+    chat.messages = [...(reply?.role === "assistant" ? chat.messages.slice(0, -1) : chat.messages), previous];
+  };
+
   const parseError = (raw: string): string => {
     try {
       const parsed = JSON.parse(raw) as { error?: { message?: string } };
@@ -209,12 +228,16 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     return raw || t("error");
   };
 
-  const suggestionTexts = [
-    sampleTicketKey ? t("suggestions.summarizeTicket", { key: sampleTicketKey }) : t("suggestions.summarize"),
-    t("suggestions.atRisk"),
-    t("suggestions.overloaded"),
-    t("suggestions.status"),
-  ];
+  // With something attached, the questions are about that rather than the whole project.
+  const suggestionTexts =
+    references.length > 0
+      ? [t("suggestions.summarizeThis"), t("suggestions.blocking"), t("suggestions.actionItems")]
+      : [
+          sampleTicketKey ? t("suggestions.summarizeTicket", { key: sampleTicketKey }) : t("suggestions.summarize"),
+          t("suggestions.atRisk"),
+          t("suggestions.overloaded"),
+          t("suggestions.status"),
+        ];
 
   const onDeleteConfirmed = async () => {
     setConfirmDelete(false);
@@ -283,7 +306,22 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
                       {message.role === "user" ? t("you") : t("assistant")}
                     </span>
                     {message.role === "assistant" && text && !streamingReply ? (
-                      <CopyButton value={text} label={t("copy")} copiedLabel={t("copied")} iconOnly variant="ghost" />
+                      <span className="flex items-center gap-1">
+                        {/* With an error showing, its Retry does the same thing. */}
+                        {message.id === lastMessage?.id && ready && !busy && !error ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t("regenerate")}
+                            title={t("regenerate")}
+                            onClick={() => void regenerateLast()}
+                          >
+                            <RefreshCw className="size-4" aria-hidden="true" />
+                          </Button>
+                        ) : null}
+                        <CopyButton value={text} label={t("copy")} copiedLabel={t("copied")} iconOnly variant="ghost" />
+                      </span>
                     ) : null}
                   </div>
                   {message.role === "user" ? (
@@ -321,7 +359,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
                 className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
               >
                 <span>{parseError(error.message)}</span>
-                <Button type="button" variant="link" size="sm" onClick={() => void regenerate()}>
+                <Button type="button" variant="link" size="sm" onClick={() => void regenerateLast()}>
                   {t("retry")}
                 </Button>
               </div>
@@ -348,6 +386,11 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
             {t("deleteError")}
           </p>
         ) : null}
+        {removeFailed ? (
+          <p role="alert" className="pb-2 text-xs text-destructive">
+            {t("removeReferenceError")}
+          </p>
+        ) : null}
         {pickerOpen ? <ReferencePicker id={pickerId} results={options} active={activeOption} onPick={pick} /> : null}
         {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: clicking the frame padding only focuses the textarea, which is itself keyboard reachable */}
         <div
@@ -356,7 +399,15 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
             if (event.target === event.currentTarget) textareaRef.current?.focus();
           }}
         >
-          <ReferenceChips references={references} onRemove={(reference) => removeReferences(chat.id, [reference])} />
+          <ReferenceChips
+            references={references}
+            // The server writes the chips just before the reply starts, which would undo a removal made now.
+            disabled={submitted}
+            onRemove={(reference) => {
+              setRemoveFailed(false);
+              void detachReference(chat.id, reference).then((saved) => setRemoveFailed(!saved));
+            }}
+          />
           <textarea
             // The panel reads this so Escape closes the list, not the panel.
             data-picker-open={pickerOpen || undefined}

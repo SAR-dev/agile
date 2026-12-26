@@ -92,7 +92,15 @@ export function ReferencePicker({
   );
 }
 
-export function ReferenceChips({ references, onRemove }: { references: ChatReference[]; onRemove: (reference: ChatReference) => void }) {
+export function ReferenceChips({
+  references,
+  onRemove,
+  disabled = false,
+}: {
+  references: ChatReference[];
+  onRemove: (reference: ChatReference) => void;
+  disabled?: boolean;
+}) {
   const t = useTranslations("projectChat");
   if (references.length === 0) return null;
   return (
@@ -106,8 +114,9 @@ export function ReferenceChips({ references, onRemove }: { references: ChatRefer
           <button
             type="button"
             aria-label={t("removeReference", { name: reference.label })}
+            disabled={disabled}
             onClick={() => onRemove(reference)}
-            className="rounded p-0.5 hover:bg-background"
+            className="rounded p-0.5 hover:bg-background disabled:opacity-50"
           >
             <X className="size-3" aria-hidden="true" />
           </button>

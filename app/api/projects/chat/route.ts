@@ -57,6 +57,15 @@ function accessError(error: unknown) {
   return authError(error);
 }
 
+/** The SDK's own errors carry no key: an error event inside the stream, or a reply it cannot parse. */
+function classifySdkError(error: unknown): string | undefined {
+  const { name, statusCode } = error as { name?: unknown; statusCode?: unknown };
+  if (statusCode === 429) return "ai.rateLimited";
+  if (statusCode === 401 || statusCode === 403) return "ai.rejectedCredentials";
+  if (name === "AI_JSONParseError" || name === "AI_TypeValidationError") return "ai.badResponse";
+  return undefined;
+}
+
 function findAiErrorKey(error: unknown): string {
   const seen = new Set<unknown>();
   let current: unknown = error;
@@ -68,7 +77,7 @@ function findAiErrorKey(error: unknown): string {
     }
     current = candidate.cause ?? candidate.error;
   }
-  return "ai.unavailable";
+  return (typeof error === "object" && error !== null ? classifySdkError(error) : undefined) ?? "ai.unavailable";
 }
 
 // Only the new question is accepted: earlier turns come from the database, so they cannot be forged.
@@ -181,9 +190,12 @@ export async function POST(request: Request) {
   }
 
   const t = await getTranslations("errors");
+  const errorText = (error: unknown) => t(findAiErrorKey(error) as Parameters<typeof t>[0]);
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       const uiStream = chat.result.toUIMessageStream({
+        // Provider errors arrive as parts of this stream; without this they read "An error occurred."
+        onError: errorText,
         messageMetadata: ({ part }) => {
           if (part.type === "start") return { omitted: chat.omitted, references: used, added, missing, shortened };
           if (part.type === "finish") return { omitted: chat.omitted, finishReason: part.finishReason };
@@ -218,10 +230,7 @@ export async function POST(request: Request) {
         });
       }
     },
-    onError: (error) => {
-      const key = findAiErrorKey(error);
-      return t(key as Parameters<typeof t>[0]);
-    },
+    onError: errorText,
   });
 
   // Wrap the body to send an SSE ping comment every 15 s so proxies do not

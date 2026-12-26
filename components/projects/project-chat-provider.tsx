@@ -4,7 +4,7 @@ import { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import { DefaultChatTransport } from "ai";
 import * as React from "react";
-import { deleteChatAction, getChatAction, listChatsAction } from "@/app/actions/project-chat";
+import { deleteChatAction, getChatAction, listChatsAction, removeChatReferenceAction } from "@/app/actions/project-chat";
 import { type ChatReference, MAX_REFERENCES, type ReferenceId } from "@/lib/ai/reference-types";
 
 export type ProjectChatMessageMetadata = {
@@ -75,6 +75,8 @@ type ProjectChatContextValue = {
   references: ChatReference[];
   addReferences: (chatId: string, added: ChatReference[]) => void;
   removeReferences: (chatId: string, removed: ReferenceId[]) => void;
+  /** Removes a chip and saves that at once. False, with the chip back, when the server could not. */
+  detachReference: (chatId: string, reference: ChatReference) => Promise<boolean>;
   /** Opens the most recent saved chat, the first time the chat is shown. */
   ensureLoaded: () => void;
   retryLoad: () => void;
@@ -129,6 +131,26 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
     (chatId: string, removed: ReferenceId[]) =>
       updateReferences(chatId, (current) => current.filter((item) => !removed.some((ref) => ref.id === item.id))),
     [updateReferences],
+  );
+
+  const detachReference = React.useCallback(
+    async (chatId: string, reference: ChatReference) => {
+      removeReferences(chatId, [reference]);
+      try {
+        const result = await removeChatReferenceAction({
+          ws: workspaceSlug,
+          projectKey,
+          chatId,
+          reference: { kind: reference.kind, id: reference.id },
+        });
+        if (result.ok) return true;
+      } catch {
+        // Falls through to putting the chip back.
+      }
+      addReferences(chatId, [reference]);
+      return false;
+    },
+    [workspaceSlug, projectKey, addReferences, removeReferences],
   );
 
   const transport = React.useMemo(
@@ -297,6 +319,7 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
       references: referencesByChat[chat.id] ?? [],
       addReferences,
       removeReferences,
+      detachReference,
       ensureLoaded,
       retryLoad,
       newChat,
@@ -317,6 +340,7 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
       referencesByChat,
       addReferences,
       removeReferences,
+      detachReference,
       ensureLoaded,
       retryLoad,
       newChat,

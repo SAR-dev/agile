@@ -288,8 +288,8 @@ Step through every area of Agile, from your first sign-in to system administrati
 **For:** Workspace member
 
 1. **Ask AI** (the cat icon) in the top bar of any project page opens a slide-over panel; **Open full page** switches to /w/demo/p/DEMO/chat without losing the conversation.
-   To ask about a specific ticket or wiki page, type `@` in the message box (or press **Add reference**) and pick it. It stays attached to the chat until you remove it.
-2. Ask about blocked work, assignee load, or a specific ticket key (for example DEMO-1); replies stream and can be stopped or copied.
+   To ask about a specific ticket or wiki page, type `@` in the message box (or press **Add reference**) and pick it. It stays attached to the chat until you remove it; removal is saved at once. With something attached to an empty chat, the suggested questions are about the attachment.
+2. Ask about blocked work, assignee load, or a specific ticket key (for example DEMO-1); replies stream and can be stopped or copied. **Regenerate** on the last answer asks the same question again and replaces the answer.
 3. Answers use only project tickets, the active sprint, mentioned ticket details and comments, and accessible recent wiki pages; partial context is flagged in the panel.
 4. **New chat** starts a fresh conversation. **History** lists your past chats in this project, newest first: select one to reopen and continue it, or delete it. The trash button under the message box deletes the chat you are reading.
 5. Chats are saved on the server, so they follow you to other devices; opening the panel shows your most recent one. Only you can see them in the app. Each project keeps your 50 latest, and a chat is deleted 90 days after its last message.

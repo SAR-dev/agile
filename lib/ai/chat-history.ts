@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, lte } from "drizzle-orm";
 import { db } from "@/db/index";
-import { aiChatMessages, aiChats } from "@/db/schema/ai-chat";
+import { aiChatMessages, aiChatReferences, aiChats } from "@/db/schema/ai-chat";
 import * as aiSettings from "@/lib/ai/settings-service";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
@@ -51,6 +51,7 @@ export async function getChat(scope: ChatScope, chatId: string) {
   const messages = await db
     .select({
       id: aiChatMessages.id,
+      clientMessageId: aiChatMessages.clientMessageId,
       role: aiChatMessages.role,
       content: aiChatMessages.content,
       finishReason: aiChatMessages.finishReason,
@@ -59,7 +60,8 @@ export async function getChat(scope: ChatScope, chatId: string) {
     .from(aiChatMessages)
     .where(eq(aiChatMessages.chatId, chatId))
     .orderBy(asc(aiChatMessages.seq));
-  return { ...chat, messages };
+  // A question keeps the browser's id, so it can still be retried after a reload.
+  return { ...chat, messages: messages.map(({ clientMessageId, ...message }) => ({ ...message, id: clientMessageId ?? message.id })) };
 }
 
 /** Allowed while AI is switched off, so people can still remove what they wrote. */
@@ -72,10 +74,23 @@ export async function deleteChat(scope: ChatScope, chatId: string): Promise<void
   if (removed.length === 0) throw new NotFoundError("Chat not found");
 }
 
+/** Does nothing for a chat that is not saved yet, or is not the caller's. Allowed while AI is off, like deleting. */
+export async function detachReference(scope: ChatScope, chatId: string, ref: ReferenceId): Promise<void> {
+  assertMayUse(scope);
+  const owned = db
+    .select({ id: aiChats.id })
+    .from(aiChats)
+    .where(and(eq(aiChats.id, chatId), ownedBy(scope)));
+  await db
+    .delete(aiChatReferences)
+    .where(and(inArray(aiChatReferences.chatId, owned), eq(aiChatReferences.kind, ref.kind), eq(aiChatReferences.targetId, ref.id)));
+}
+
 /**
  * Saves a question, creating the chat on the first one, and returns the recent
  * conversation ending with it. Sending the latest question again (retry) reuses
- * the saved row and drops the reply that is about to be replaced.
+ * the saved row. Its reply stays until `saveReply` overwrites it, so a retry
+ * that fails before any text arrives loses nothing.
  */
 export async function saveQuestion(
   scope: ChatScope,
@@ -115,9 +130,7 @@ export async function saveQuestion(
 
     const retry = lastQuestion?.clientMessageId === input.messageId;
     const seq = retry ? lastQuestion.seq : (lastQuestion?.seq ?? -1) + 2;
-    if (retry) {
-      await tx.delete(aiChatMessages).where(and(eq(aiChatMessages.chatId, chat.id), eq(aiChatMessages.seq, seq + 1)));
-    } else {
+    if (!retry) {
       // An older question sent again hits the unique client id and is refused.
       const inserted = await tx
         .insert(aiChatMessages)
