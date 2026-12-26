@@ -1,6 +1,6 @@
 ---
 source: features.md
-source_hash: 73705920a54cd0c40fe2c870c17be52007b32af6d1668b37a22dc0e1bc5bcfc0
+source_hash: 457670620de92997bb27324b483780df741068d939957f7685f061ce95a063fd
 ---
 
 # 機能一覧
@@ -85,7 +85,8 @@ source_hash: 73705920a54cd0c40fe2c870c17be52007b32af6d1668b37a22dc0e1bc5bcfc0
 - `/api/v1/openapi.json` の**OpenAPI ドキュメント**。
 - **送信 Webhook**（署名付きの配信、再試行/ログ）。
 - **チャット通知**（Slack/Discord/Teams 互換の送信先）。
-- 対応する Git プロバイダー向けの**受信 Webhook**（HMAC 検証付きの汎用エンドポイントも）。
+- 対応する Git プロバイダー向けの**受信 Webhook**（HMAC 検証付きの汎用エンドポイントも）。エンドポイントごとの直近配信リスト付き。
+- リンクされたプル/マージリクエストとコミットに対する、GitHub と GitLab からの **CI 結果**。
 - **自動化**（トリガー + 条件 + アクション）— スケジュールと手動実行を含みます。
 - **Jira/Confluence インポーター**（CLI の移行ツール）。
 
