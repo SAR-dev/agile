@@ -337,6 +337,13 @@
       "when": 1798248536768,
       "tag": "0047_dev_link_removal_and_deliveries",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798257453887,
+      "tag": "0048_ai_chat_references",
+      "breakpoints": true
     }
   ]
 }

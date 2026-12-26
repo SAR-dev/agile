@@ -5,7 +5,16 @@ import { z } from "zod";
 import { db } from "@/db/index";
 import { projects } from "@/db/schema/projects";
 import { type ChatFinishReason, saveQuestion, saveReply } from "@/lib/ai/chat-history";
+import {
+  detectReferences,
+  loadReferenceContext,
+  lookupReferences,
+  publicReference,
+  replaceReferences,
+  storedReferences,
+} from "@/lib/ai/chat-references";
 import { AI_RATE_LIMITS } from "@/lib/ai/constants";
+import { type ChatReference, MAX_REFERENCES, type ReferenceId } from "@/lib/ai/reference-types";
 import { chatProject } from "@/lib/ai/service";
 import { authError, jsonFail, originGuard, parseBody, rateLimitGuard } from "@/lib/auth/http";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -68,6 +77,11 @@ const schema = z.object({
   workspaceId: z.string().uuid(),
   locale: z.enum(["en", "ja"]).default("en"),
   chatId: z.string().uuid(),
+  // The chips on screen. Left out, the chat keeps what it had.
+  references: z
+    .array(z.object({ kind: z.enum(["ticket", "page"]), id: z.string().uuid() }))
+    .max(MAX_REFERENCES)
+    .optional(),
   message: z.object({
     id: z.string().min(1).max(64),
     content: z
@@ -126,17 +140,37 @@ export async function POST(request: Request) {
   const { chatId } = body.data;
   let chat: Awaited<ReturnType<typeof chatProject>>;
   let replySeq: number;
+  let used: ChatReference[] = [];
+  let added: ChatReference[] = [];
+  let missing: ReferenceId[] = [];
+  let shortened: string[] = [];
   try {
     const saved = await saveQuestion(
       { ctx, workspaceId: body.data.workspaceId, projectId: scoped.id },
       { chatId, messageId: body.data.message.id, content: body.data.message.content },
     );
     replySeq = saved.replySeq;
+
+    // Access is checked on every question, not only when a reference is picked.
+    const scope = { ctx, workspaceId: body.data.workspaceId, projectId: scoped.id, projectKey: scoped.key };
+    const chosen = body.data.references ?? (await storedReferences(chatId));
+    const keyOf = (ref: ReferenceId) => `${ref.kind}:${ref.id}`;
+    const chosenKeys = new Set(chosen.map(keyOf));
+    const typed = (await detectReferences(scope, body.data.message.content)).filter((ref) => !chosenKeys.has(keyOf(ref)));
+    const found = (await lookupReferences(scope, [...chosen, ...typed])).slice(0, MAX_REFERENCES);
+    const foundKeys = new Set(found.map(keyOf));
+    missing = chosen.filter((ref) => !foundKeys.has(keyOf(ref)));
+    used = found.map(publicReference);
+    added = used.filter((ref) => !chosenKeys.has(keyOf(ref)));
+    await replaceReferences(chatId, used);
+    const references = await loadReferenceContext(scope, found);
+    shortened = references.shortened;
     chat = await chatProject({
       workspaceId: body.data.workspaceId,
       projectKey: scoped.key,
       userId: ctx.userId,
       messages: saved.messages,
+      references: { block: references.block, ticketKeys: used.filter((ref) => ref.kind === "ticket").map((ref) => ref.label) },
       locale: body.data.locale,
       abortSignal: request.signal,
       verified: { ctx, projectId: scoped.id },
@@ -151,7 +185,7 @@ export async function POST(request: Request) {
     execute: async ({ writer }) => {
       const uiStream = chat.result.toUIMessageStream({
         messageMetadata: ({ part }) => {
-          if (part.type === "start") return { omitted: chat.omitted };
+          if (part.type === "start") return { omitted: chat.omitted, references: used, added, missing, shortened };
           if (part.type === "finish") return { omitted: chat.omitted, finishReason: part.finishReason };
           return undefined;
         },
@@ -173,7 +207,13 @@ export async function POST(request: Request) {
       } finally {
         // Also runs for a stopped or failed reply, keeping what had arrived.
         if (request.signal.aborted && finishReason === "error") finishReason = "aborted";
-        await saveReply({ chatId, seq: replySeq, content: text, finishReason }).catch((error) => {
+        await saveReply({
+          chatId,
+          seq: replySeq,
+          content: text,
+          finishReason,
+          references: used.map(({ kind, id }) => ({ kind, id })),
+        }).catch((error) => {
           logger.error({ err: error, chatId }, "Could not save the chat reply");
         });
       }

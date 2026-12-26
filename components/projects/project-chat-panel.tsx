@@ -55,7 +55,13 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
             </Button>
           </SheetTrigger>
         </Tooltip>
-        <SheetContent side="right" className="w-full sm:max-w-[30rem]">
+        <SheetContent
+          onEscapeKeyDown={(event) => {
+            if ((event.target as HTMLElement | null)?.dataset.pickerOpen) event.preventDefault();
+          }}
+          side="right"
+          className="w-full sm:max-w-[30rem]"
+        >
           <SheetHeader className="flex flex-row items-center justify-between gap-2 pr-12">
             <SheetTitle className="min-w-0 truncate text-base">{t("title")}</SheetTitle>
             <div className="flex shrink-0 items-center gap-1">

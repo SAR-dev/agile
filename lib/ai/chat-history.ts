@@ -7,6 +7,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import type { ReferenceId } from "./reference-types";
 
 export const MAX_CHATS_PER_PROJECT = 50;
 const MAX_TITLE_LENGTH = 80;
@@ -53,6 +54,7 @@ export async function getChat(scope: ChatScope, chatId: string) {
       role: aiChatMessages.role,
       content: aiChatMessages.content,
       finishReason: aiChatMessages.finishReason,
+      references: aiChatMessages.references,
     })
     .from(aiChatMessages)
     .where(eq(aiChatMessages.chatId, chatId))
@@ -154,13 +156,19 @@ export async function saveQuestion(
 }
 
 /** Does nothing for an empty reply, or when the chat was deleted while it streamed. */
-export async function saveReply(input: { chatId: string; seq: number; content: string; finishReason: ChatFinishReason }): Promise<void> {
+export async function saveReply(input: {
+  chatId: string;
+  seq: number;
+  content: string;
+  finishReason: ChatFinishReason;
+  references?: ReferenceId[];
+}): Promise<void> {
   if (!input.content.trim()) return;
   const at = now();
   await db.transaction(async (tx) => {
     const [chat] = await tx.update(aiChats).set({ updatedAt: at }).where(eq(aiChats.id, input.chatId)).returning({ id: aiChats.id });
     if (!chat) return;
-    const reply = { content: input.content, finishReason: input.finishReason };
+    const reply = { content: input.content, finishReason: input.finishReason, references: input.references ?? null };
     await tx
       .insert(aiChatMessages)
       .values({ chatId: chat.id, seq: input.seq, role: "assistant", createdAt: at, ...reply })

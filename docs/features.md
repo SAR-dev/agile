@@ -117,7 +117,7 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 - **Public pages** (landing, docs, showcase) and social preview metadata.
 - **Self-hosted Docker deployment** and documented Vercel serverless option.
 - **Read-only mock API** for demos/tests.
-- **Project-scoped AI chat assistant** (when a workspace configures an OpenAI-compatible provider): available as an "Ask AI" (cat icon) slide-over panel from the top bar of project pages and as a full-page view at `/w/[ws]/p/[key]/chat`, with streamed replies, suggested prompts, copy, new chat, and a history list to reopen or delete past chats; history saved on the server, private to its author and deleted 90 days after the last message, and context covering project tickets, active sprint, mentioned ticket comments, and recent accessible workspace wiki pages.
+- **Project-scoped AI chat assistant** (when a workspace configures an OpenAI-compatible provider): available as an "Ask AI" (cat icon) slide-over panel from the top bar of project pages and as a full-page view at `/w/[ws]/p/[key]/chat`, with streamed replies, suggested prompts, copy, new chat, and a history list to reopen or delete past chats; history saved on the server, private to its author and deleted 90 days after the last message; type `@` to attach up to 5 tickets (this project) or published wiki pages you can read, and context covering project tickets, active sprint, mentioned ticket comments, and recent accessible workspace wiki pages.
 
 ## Intentionally not included
 

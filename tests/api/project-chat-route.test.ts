@@ -28,6 +28,14 @@ vi.mock("@/lib/permissions/ctx", () => ({ getCtx: mocks.getCtx }));
 vi.mock("@/lib/permissions/can", () => ({ assertCan: mocks.assertCan }));
 vi.mock("@/lib/projects/service", () => ({ getScoped: mocks.getProjectScoped }));
 vi.mock("@/lib/ai/chat-history", () => ({ saveQuestion: mocks.saveQuestion, saveReply: mocks.saveReply }));
+vi.mock("@/lib/ai/chat-references", () => ({
+  detectReferences: async () => [],
+  lookupReferences: async () => [],
+  loadReferenceContext: async () => ({ block: "", shortened: [] }),
+  publicReference: (ref: unknown) => ref,
+  replaceReferences: async () => undefined,
+  storedReferences: async () => [],
+}));
 vi.mock("@/lib/ai/service", () => ({ chatProject: mocks.chatProject }));
 vi.mock("@/db/index", () => ({
   db: {
@@ -152,10 +160,16 @@ describe("POST /api/projects/chat", () => {
       ]),
     );
     await (await POST(makeRequest(question("hi")))).text();
-    expect(mocks.saveReply).toHaveBeenLastCalledWith({ chatId: CHAT_ID, seq: 2, content: "Hello there", finishReason: "stop" });
+    expect(mocks.saveReply).toHaveBeenLastCalledWith({
+      chatId: CHAT_ID,
+      seq: 2,
+      content: "Hello there",
+      finishReason: "stop",
+      references: [],
+    });
 
     mocks.chatProject.mockResolvedValueOnce(replyOf([{ type: "text-delta", id: "t", delta: "Half" }, { type: "abort" }]));
     await (await POST(makeRequest(question("hi")))).text();
-    expect(mocks.saveReply).toHaveBeenLastCalledWith({ chatId: CHAT_ID, seq: 2, content: "Half", finishReason: "aborted" });
+    expect(mocks.saveReply).toHaveBeenLastCalledWith({ chatId: CHAT_ID, seq: 2, content: "Half", finishReason: "aborted", references: [] });
   });
 });

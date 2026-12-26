@@ -265,7 +265,7 @@ export function formatProjectContext(input: FormatProjectContextInput): ProjectC
   return { context, omitted, totalOpen: input.totalOpen };
 }
 
-function collectComments(nodes: Awaited<ReturnType<typeof listForTicket>>): ContextComment[] {
+export function collectComments(nodes: Awaited<ReturnType<typeof listForTicket>>): ContextComment[] {
   const flat: ContextComment[] = [];
   const visit = (list: typeof nodes) => {
     for (const node of list) {
@@ -300,6 +300,10 @@ export async function buildProjectContext(input: {
   projectKey: string;
   question: string;
   locale: Locale;
+  /** Characters available; referenced items take their share first. */
+  cap?: number;
+  /** Tickets already sent in full as references. */
+  skipKeys?: string[];
 }): Promise<ProjectChatContext> {
   const project = await getScoped(input.ctx, input.workspaceId, input.projectKey);
   const [openRows, totalOpen, activeSprint, wikiRows] = await Promise.all([
@@ -312,7 +316,7 @@ export async function buildProjectContext(input: {
     ? await listTickets(input.ctx, input.workspaceId, input.projectKey, { sprintId: activeSprint.id, category: "done", limit: 200 })
     : [];
 
-  const mentionedKeys = extractMentionedKeys(input.question, project.key, MENTIONED_LIMIT);
+  const mentionedKeys = extractMentionedKeys(input.question, project.key, MENTIONED_LIMIT).filter((key) => !input.skipKeys?.includes(key));
   const mentioned: ContextTicket[] = [];
   const commentsByTicket: Record<string, ContextComment[]> = {};
   for (const key of mentionedKeys) {
@@ -338,6 +342,7 @@ export async function buildProjectContext(input: {
   }
 
   return formatProjectContext({
+    cap: input.cap,
     project: { key: project.key, name: project.name, description: project.description ?? null },
     activeSprint: activeSprint
       ? {

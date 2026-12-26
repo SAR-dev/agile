@@ -6,7 +6,7 @@ import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { getScoped } from "@/lib/projects/service";
 import { chatCompletion } from "./client";
 import { AI_RATE_LIMITS, DRAFT_MAX_TOKENS } from "./constants";
-import { buildProjectContext } from "./project-context";
+import { buildProjectContext, CONTEXT_CAP } from "./project-context";
 import { getInternalSettings } from "./settings-service";
 import { streamFetch } from "./stream-fetch";
 import {
@@ -108,6 +108,7 @@ export async function chatProject(input: {
   messages: { role: "user" | "assistant"; content: string }[];
   locale: "en" | "ja";
   abortSignal?: AbortSignal;
+  references?: { block: string; ticketKeys: string[] };
   /** Pre-verified request context & project from the route handler to avoid duplicate checks and rate limiting. */
   verified?: { ctx: Awaited<ReturnType<typeof loadCtxForUser>>; projectId: string };
 }): Promise<{ result: Awaited<ReturnType<typeof import("ai").streamText>>; omitted: number }> {
@@ -132,9 +133,12 @@ export async function chatProject(input: {
     projectKey: input.projectKey,
     question: lastUser,
     locale: input.locale,
+    cap: CONTEXT_CAP - (input.references?.block.length ?? 0),
+    skipKeys: input.references?.ticketKeys,
   });
 
-  const system = `${buildProjectChatPrompt({ locale: input.locale })}\n\nProject data:\n${context}`;
+  const data = [input.references?.block, context].filter(Boolean).join("\n\n");
+  const system = `${buildProjectChatPrompt({ locale: input.locale })}\n\nProject data:\n${data}`;
 
   const { streamText } = await import("ai");
   const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");

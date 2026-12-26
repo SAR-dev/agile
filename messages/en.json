@@ -5609,6 +5609,14 @@
     "historyEmpty": "No saved chats yet.",
     "historyError": "Couldn't load your chats.",
     "loading": "Loading chat…",
-    "loadError": "Couldn't load the chat."
+    "loadError": "Couldn't load the chat.",
+    "addReference": "Add reference",
+    "references": "References",
+    "removeReference": "Remove {name}",
+    "referencesSearching": "Searching…",
+    "referencesNone": "No matching ticket or page.",
+    "referencesFull": "You can attach up to {count} references.",
+    "referencesMissing": "{count, plural, one {# reference is} other {# references are}} no longer available.",
+    "referencesShortened": "Only part of these was read: {names}"
   }
 }

@@ -5609,6 +5609,14 @@
     "historyEmpty": "保存されたチャットはまだありません。",
     "historyError": "チャット一覧を読み込めませんでした。",
     "loading": "チャットを読み込んでいます…",
-    "loadError": "チャットを読み込めませんでした。"
+    "loadError": "チャットを読み込めませんでした。",
+    "addReference": "参照を追加",
+    "references": "参照",
+    "removeReference": "{name} を削除",
+    "referencesSearching": "検索中…",
+    "referencesNone": "一致するチケットやページはありません。",
+    "referencesFull": "参照は {count} 件まで追加できます。",
+    "referencesMissing": "{count} 件の参照は利用できなくなりました。",
+    "referencesShortened": "一部のみ読み込みました: {names}"
   }
 }

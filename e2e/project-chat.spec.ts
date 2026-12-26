@@ -237,6 +237,28 @@ test("offers Ask AI in the top bar of project pages, but not on the full chat pa
   await expect(openPanel(page)).toHaveCount(0);
 });
 
+test("attaches a ticket with @ and keeps it for follow-ups", async ({ page }) => {
+  await gotoReady(page, "/w/demo/p/DEMO/backlog");
+  await openPanel(page).click();
+  const panel = page.getByRole("dialog");
+  const box = panel.getByPlaceholder("Ask about this project…");
+  await box.pressSequentially("@welcome");
+  await expect(panel.getByRole("option", { name: /Write the welcome page/ })).toBeVisible();
+  await box.press("Escape");
+  await expect(panel).toBeVisible();
+  await box.pressSequentially(" ");
+  await box.press("Backspace");
+  await box.press("Enter");
+  await expect(panel.getByRole("button", { name: "Remove DEMO-3" })).toBeVisible();
+
+  await box.fill("Summarize it");
+  await box.press("Enter");
+  await expect(panel.getByRole("link", { name: "DEMO-3" })).toBeVisible();
+  await page.reload();
+  await openPanel(page).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Remove DEMO-3" })).toBeVisible();
+});
+
 test("hides the chat when AI is disabled or the project is restricted", async ({ context, page, baseURL }) => {
   await resetAiSettings();
   await gotoReady(page, "/w/demo/p/DEMO/board");

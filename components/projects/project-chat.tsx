@@ -1,16 +1,18 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { ArrowDown, Cat, Loader2, Send, Square, Trash2 } from "lucide-react";
+import { ArrowDown, AtSign, Cat, Loader2, Send, Square, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { COMPOSER_FRAME, COMPOSER_PLAIN_FIELD } from "@/components/comments/comment-composer-frame";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { type ChatReference, MAX_REFERENCES } from "@/lib/ai/reference-types";
 import { cn } from "@/lib/utils";
 import { ProjectChatHistory } from "./project-chat-history";
 import { type ProjectChatMessage, useProjectChat } from "./project-chat-provider";
+import { mentionAt, ReferenceChips, ReferencePicker, UsedReferences, useReferenceSearch } from "./project-chat-references";
 import { ProjectChatText } from "./project-chat-text";
 
 type ProjectChatProps = {
@@ -33,7 +35,18 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
 function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   const t = useTranslations("projectChat");
   const tc = useTranslations("common");
-  const { chat, status: loadStatus, finishedCount, projectKey, workspaceSlug, retryLoad, deleteChat } = useProjectChat();
+  const {
+    chat,
+    status: loadStatus,
+    finishedCount,
+    projectKey,
+    workspaceSlug,
+    retryLoad,
+    deleteChat,
+    references,
+    addReferences,
+    removeReferences,
+  } = useProjectChat();
   const { messages, sendMessage, status, stop, regenerate, error } = useChat<ProjectChatMessage>({ chat });
   const [input, setInput] = React.useState("");
   const [announced, setAnnounced] = React.useState("");
@@ -72,6 +85,58 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   }, [input]);
 
   const ready = loadStatus === "ready";
+
+  const pickerId = React.useId();
+  const [caret, setCaret] = React.useState(0);
+  const [composing, setComposing] = React.useState(false);
+  const [dismissedAt, setDismissedAt] = React.useState<number | null>(null);
+  const [activeOption, setActiveOption] = React.useState(0);
+  const mention = ready ? mentionAt(input, caret) : null;
+  const full = references.length >= MAX_REFERENCES;
+  const pickerOpen = mention !== null && mention.start !== dismissedAt && !full;
+  const results = useReferenceSearch(workspaceSlug, projectKey, pickerOpen && !composing ? mention.query : null);
+  const options = results?.filter((item) => !references.some((chosen) => chosen.id === item.id)) ?? null;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new query is the trigger for going back to the first option
+  React.useEffect(() => setActiveOption(0), [mention?.query]);
+
+  // Chips the server picked up or dropped are applied once per reply. Loaded chats carry neither.
+  const appliedRef = React.useRef(new Set<string>());
+  React.useEffect(() => {
+    const reply = messages.at(-1);
+    if (reply?.role !== "assistant" || appliedRef.current.has(reply.id)) return;
+    const { added, missing } = reply.metadata ?? {};
+    if (!added?.length && !missing?.length) return;
+    appliedRef.current.add(reply.id);
+    if (missing?.length) removeReferences(chat.id, missing);
+    if (added?.length) addReferences(chat.id, added);
+  }, [messages, chat.id, addReferences, removeReferences]);
+
+  const pick = (reference: ChatReference) => {
+    if (!mention) return;
+    const next = input.slice(0, mention.start) + input.slice(caret);
+    addReferences(chat.id, [reference]);
+    setInput(next);
+    setCaret(mention.start);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(mention.start, mention.start);
+    });
+  };
+
+  const startMention = () => {
+    const el = textareaRef.current;
+    const at = el?.selectionStart ?? input.length;
+    const before = input.slice(0, at);
+    const insert = before && !/\s$/.test(before) ? " @" : "@";
+    setInput(before + insert + input.slice(at));
+    setDismissedAt(null);
+    setCaret(at + insert.length);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(at + insert.length, at + insert.length);
+    });
+  };
   const busy = status === "submitted" || status === "streaming";
   const submitted = status === "submitted";
   const lastMessage = messages.at(-1);
@@ -104,6 +169,25 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (pickerOpen && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+      const count = options?.length ?? 0;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setDismissedAt(mention.start);
+        return;
+      }
+      if (count > 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+        event.preventDefault();
+        setActiveOption((current) => (current + (event.key === "ArrowDown" ? 1 : count - 1)) % count);
+        return;
+      }
+      const choice = options?.[activeOption];
+      if (choice && (event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+        event.preventDefault();
+        pick(choice);
+        return;
+      }
+    }
     if (event.key !== "Enter" || event.shiftKey) return;
     // Confirming an IME conversion also sends Enter (keyCode 229 on Safari);
     // that Enter belongs to the conversion, not to submitting the half-typed question.
@@ -213,6 +297,17 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
                       <ProjectChatText text={text} projectKey={projectKey} workspaceSlug={workspaceSlug} />
                     </div>
                   )}
+                  {message.role === "assistant" && message.metadata?.references?.length ? (
+                    <UsedReferences references={message.metadata.references} workspaceSlug={workspaceSlug} />
+                  ) : null}
+                  {message.metadata?.missing?.length ? (
+                    <p className="text-xs text-muted-foreground">{t("referencesMissing", { count: message.metadata.missing.length })}</p>
+                  ) : null}
+                  {message.metadata?.shortened?.length ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t("referencesShortened", { names: message.metadata.shortened.join(", ") })}
+                    </p>
+                  ) : null}
                   {incomplete ? <p className="text-xs text-muted-foreground">{t("incomplete")}</p> : null}
                   {message.role === "assistant" && typeof omitted === "number" && omitted > 0 ? (
                     <p className="text-xs text-muted-foreground">{t("omittedNote", { count: omitted })}</p>
@@ -253,6 +348,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
             {t("deleteError")}
           </p>
         ) : null}
+        {pickerOpen ? <ReferencePicker id={pickerId} results={options} active={activeOption} onPick={pick} /> : null}
         {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: clicking the frame padding only focuses the textarea, which is itself keyboard reachable */}
         <div
           className={cn(COMPOSER_FRAME, "p-2")}
@@ -260,18 +356,41 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
             if (event.target === event.currentTarget) textareaRef.current?.focus();
           }}
         >
+          <ReferenceChips references={references} onRemove={(reference) => removeReferences(chat.id, [reference])} />
           <textarea
+            // The panel reads this so Escape closes the list, not the panel.
+            data-picker-open={pickerOpen || undefined}
+            aria-controls={pickerOpen && options?.length ? pickerId : undefined}
+            aria-activedescendant={pickerOpen && options?.length ? `${pickerId}-${activeOption}` : undefined}
+            onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={() => setComposing(false)}
             ref={textareaRef}
             rows={1}
             className={cn(COMPOSER_PLAIN_FIELD, "max-h-36 min-h-6 w-full resize-none px-1 py-0.5")}
             aria-label={t("placeholder")}
             placeholder={t("placeholder")}
             value={input}
-            onChange={(event) => setInput(event.target.value)}
+            onChange={(event) => {
+              setInput(event.target.value);
+              setCaret(event.target.selectionStart);
+              setDismissedAt(null);
+            }}
             onKeyDown={onKeyDown}
           />
           <div className="flex items-center gap-2 px-1">
             <span className="flex min-w-0 flex-1 items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("addReference")}
+                title={full ? t("referencesFull", { count: MAX_REFERENCES }) : t("addReference")}
+                disabled={!ready || full}
+                onClick={startMention}
+              >
+                <AtSign className="size-4" aria-hidden="true" />
+              </Button>
               {confirmDelete ? (
                 <>
                   <span className="text-xs">{t("deleteConfirm")}</span>

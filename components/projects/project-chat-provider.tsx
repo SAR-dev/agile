@@ -5,10 +5,16 @@ import type { UIMessage } from "ai";
 import { DefaultChatTransport } from "ai";
 import * as React from "react";
 import { deleteChatAction, getChatAction, listChatsAction } from "@/app/actions/project-chat";
+import { type ChatReference, MAX_REFERENCES, type ReferenceId } from "@/lib/ai/reference-types";
 
 export type ProjectChatMessageMetadata = {
   omitted?: number;
   finishReason?: string;
+  references?: ChatReference[];
+  /** Picked up from the question's text, so they become chips. */
+  added?: ChatReference[];
+  missing?: ReferenceId[];
+  shortened?: string[];
 };
 
 export type ProjectChatMessage = UIMessage<ProjectChatMessageMetadata>;
@@ -39,10 +45,20 @@ function removeBrowserHistory(): void {
   }
 }
 
-type SavedMessage = { id: string; role: "user" | "assistant"; content: string; finishReason: string | null };
+type SavedMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  finishReason: string | null;
+  references?: ChatReference[];
+};
 
-function toUiMessage({ id, role, content, finishReason }: SavedMessage): ProjectChatMessage {
-  return { id, role, parts: [{ type: "text", text: content }], ...(finishReason ? { metadata: { finishReason } } : {}) };
+function toUiMessage({ id, role, content, finishReason, references }: SavedMessage): ProjectChatMessage {
+  const metadata = {
+    ...(finishReason ? { finishReason } : {}),
+    ...(references?.length ? { references } : {}),
+  };
+  return { id, role, parts: [{ type: "text", text: content }], ...(Object.keys(metadata).length > 0 ? { metadata } : {}) };
 }
 
 type ProjectChatContextValue = {
@@ -55,6 +71,10 @@ type ProjectChatContextValue = {
   view: "chat" | "history";
   history: ProjectChatHistoryState;
   finishedCount: number;
+  /** Chips attached to the conversation on screen. */
+  references: ChatReference[];
+  addReferences: (chatId: string, added: ChatReference[]) => void;
+  removeReferences: (chatId: string, removed: ReferenceId[]) => void;
   /** Opens the most recent saved chat, the first time the chat is shown. */
   ensureLoaded: () => void;
   retryLoad: () => void;
@@ -89,6 +109,28 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
   const [view, setView] = React.useState<"chat" | "history">("chat");
   const [history, setHistory] = React.useState<ProjectChatHistoryState>({ status: "loading", chats: [] });
 
+  // Per chat, so switching conversations swaps the chips. The ref is what the transport reads.
+  const [referencesByChat, setReferencesByChat] = React.useState<Record<string, ChatReference[]>>({});
+  const referencesRef = React.useRef(referencesByChat);
+  const updateReferences = React.useCallback((chatId: string, update: (current: ChatReference[]) => ChatReference[]) => {
+    const next = { ...referencesRef.current, [chatId]: update(referencesRef.current[chatId] ?? []) };
+    referencesRef.current = next;
+    setReferencesByChat(next);
+  }, []);
+  const addReferences = React.useCallback(
+    (chatId: string, added: ChatReference[]) =>
+      updateReferences(chatId, (current) => {
+        const fresh = added.filter((ref) => !current.some((item) => item.id === ref.id));
+        return [...current, ...fresh].slice(0, MAX_REFERENCES);
+      }),
+    [updateReferences],
+  );
+  const removeReferences = React.useCallback(
+    (chatId: string, removed: ReferenceId[]) =>
+      updateReferences(chatId, (current) => current.filter((item) => !removed.some((ref) => ref.id === item.id))),
+    [updateReferences],
+  );
+
   const transport = React.useMemo(
     () =>
       new DefaultChatTransport<ProjectChatMessage>({
@@ -100,7 +142,8 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
             .map((part) => (part.type === "text" ? part.text : ""))
             .join("")
             .trim();
-          return { body: { projectId, workspaceId, locale, chatId: id, message: { id: question?.id, content } } };
+          const references = (referencesRef.current[id] ?? []).map((ref) => ({ kind: ref.kind, id: ref.id }));
+          return { body: { projectId, workspaceId, locale, chatId: id, references, message: { id: question?.id, content } } };
         },
       }),
     [projectId, workspaceId, locale],
@@ -162,12 +205,15 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
         }
         const found = await getChatAction({ ...scope, chatId: id });
         if (!found.ok) throw new Error(found.error.code);
-        if (request === switchRef.current) activate(createChat(id, found.data.messages.map(toUiMessage)));
+        if (request === switchRef.current) {
+          updateReferences(id, () => found.data.references ?? []);
+          activate(createChat(id, found.data.messages.map(toUiMessage)));
+        }
       } catch {
         if (request === switchRef.current) setStatus("error");
       }
     },
-    [workspaceSlug, projectKey, activate, createChat],
+    [workspaceSlug, projectKey, activate, createChat, updateReferences],
   );
 
   const ensureLoaded = React.useCallback(() => {
@@ -248,6 +294,9 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
       view,
       history,
       finishedCount,
+      references: referencesByChat[chat.id] ?? [],
+      addReferences,
+      removeReferences,
       ensureLoaded,
       retryLoad,
       newChat,
@@ -265,6 +314,9 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
       view,
       history,
       finishedCount,
+      referencesByChat,
+      addReferences,
+      removeReferences,
       ensureLoaded,
       retryLoad,
       newChat,
