@@ -138,7 +138,13 @@ export async function chatProject(input: {
   });
 
   const data = [input.references?.block, context].filter(Boolean).join("\n\n");
-  const system = `${buildProjectChatPrompt({ locale: input.locale })}\n\nProject data:\n${data}`;
+  // Ticket and page text is written by other people, so it travels with the question, never as a system instruction.
+  // The tag is broken up inside the data, so the data cannot close the block early.
+  const fenced = `<project_data>\n${data.replace(/<(\/?)project_data/gi, "<$1 project_data")}\n</project_data>`;
+  const messages = input.messages.map(({ role, content }, index) => ({
+    role,
+    content: index === input.messages.length - 1 ? `${fenced}\n\nQuestion:\n${content}` : content,
+  }));
 
   const { streamText } = await import("ai");
   const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
@@ -152,8 +158,8 @@ export async function chatProject(input: {
 
   const result = streamText({
     model: provider(settings.model),
-    system,
-    messages: input.messages.map((message) => ({ role: message.role, content: message.content })),
+    system: buildProjectChatPrompt({ locale: input.locale }),
+    messages,
     maxRetries: 0,
     maxOutputTokens: DRAFT_MAX_TOKENS[input.locale],
     abortSignal: input.abortSignal,

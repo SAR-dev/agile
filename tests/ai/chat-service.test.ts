@@ -50,7 +50,7 @@ function sentBody() {
 }
 
 describe("chatProject", () => {
-  it("streams an answer with the project context in the system prompt", async () => {
+  it("streams an answer with the project context beside the question, outside the system prompt", async () => {
     const s = await setup();
     const { text, omitted } = await collect({
       workspaceId: s.workspace.id,
@@ -64,10 +64,11 @@ describe("chatProject", () => {
     expect(omitted).toBe(0);
     const body = sentBody();
     expect(body.messages?.[0]?.content).toContain("You are a project assistant");
-    expect(body.messages?.[0]?.content).toContain("Project data:");
-    expect(body.messages?.[0]?.content).toContain(s.key);
-    expect(body.messages?.[0]?.content).toContain("Secret feature work");
-    expect(body.messages?.[1]).toMatchObject({ role: "user", content: "What is blocked?" });
+    expect(body.messages?.[0]?.content).not.toContain("Secret feature work");
+    expect(body.messages?.[1]?.role).toBe("user");
+    expect(body.messages?.[1]?.content).toMatch(/^<project_data>[\s\S]*<\/project_data>\n\nQuestion:\nWhat is blocked\?$/);
+    expect(body.messages?.[1]?.content).toContain(s.key);
+    expect(body.messages?.[1]?.content).toContain("Secret feature work");
     expect(body.max_tokens).toBe(700);
   });
 

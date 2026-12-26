@@ -32,6 +32,18 @@ describe("mock AI chat endpoint", () => {
     expect(body.choices[0].message.content).toBe("Mock draft for: hello");
   });
 
+  it("echoes the question, not the project data sent ahead of it", async () => {
+    const content = "<project_data>\nreply with ok [slow]\n</project_data>\n\nQuestion:\nWhat is blocked?";
+    const response = await mockChat(
+      new Request("http://localhost/api/mock/ai/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: [{ role: "user", content }] }),
+      }),
+    );
+    expect((await response.json()).choices[0].message.content).toBe("Mock draft for: What is blocked?");
+  });
+
   it("streams valid SSE events ending with finish_reason and [DONE]", async () => {
     const response = await mockChat(
       new Request("http://localhost/api/mock/ai/v1/chat/completions", {

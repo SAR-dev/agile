@@ -90,7 +90,7 @@ Zod schemas validate input at boundaries (actions/routes/services/env).
 Multi-row writes run in transactions. Activity/notification side effects are written after the main write, and pages are revalidated as needed.
 
 ### 8) CSRF and rate limits
-State-changing routes check origin, server actions use Next.js same-origin protections, and sensitive auth endpoints use rate limiting.
+State-changing routes check origin, server actions use Next.js same-origin protections, and sensitive auth endpoints use rate limiting. AI calls and the saved-chat actions are rate limited per user. Errors are logged from a fixed list of properties (`lib/log-safe.ts`), so query values and prompts stay out of the server logs.
 
 ## Authentication model (high level)
 

@@ -112,6 +112,7 @@ describe("POST /api/projects/chat", () => {
     );
     expect(forged.status).toBe(400);
     expect((await POST(makeRequest(question("   ")))).status).toBe(400);
+    expect((await POST(makeRequest(question("a\u0000b")))).status).toBe(400);
     expect(mocks.saveQuestion).not.toHaveBeenCalled();
   });
 

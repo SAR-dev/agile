@@ -4,7 +4,9 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import * as history from "@/lib/ai/chat-history";
 import * as references from "@/lib/ai/chat-references";
+import { AI_RATE_LIMITS } from "@/lib/ai/constants";
 import type { ChatReference } from "@/lib/ai/reference-types";
+import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { getScoped } from "@/lib/projects/service";
 import { listTickets } from "@/lib/tickets/read-model";
 import type { TicketFilters } from "@/lib/tickets/types";
@@ -36,8 +38,13 @@ const chatListSchema = sampleTicketSchema;
 const chatSchema = chatListSchema.extend({ chatId: z.string().uuid() });
 
 /** `getScoped` hides restricted and foreign projects before any chat is read. */
-async function chatScope(data: z.infer<typeof chatListSchema>): Promise<references.ReferenceScope> {
+async function chatScope(
+  data: z.infer<typeof chatListSchema>,
+  kind: "chatData" | "chatSearch" = "chatData",
+): Promise<references.ReferenceScope> {
   const ctx = await requireCtx();
+  const { limit, windowMs } = AI_RATE_LIMITS[kind];
+  await checkRateLimit(`ai:${kind}:user:${ctx.userId}`, limit, windowMs);
   const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
   const project = await getScoped(ctx, workspace.id, data.projectKey);
   return { ctx, workspaceId: workspace.id, projectId: project.id, projectKey: project.key };
@@ -79,7 +86,7 @@ const searchSchema = chatListSchema.extend({ query: z.string().max(100) });
 export async function searchReferencesAction(input: unknown): Promise<ActionResult<ChatReference[]>> {
   return runAction(async () => {
     const data = searchSchema.parse(input);
-    return references.searchReferences(await chatScope(data), data.query);
+    return references.searchReferences(await chatScope(data, "chatSearch"), data.query);
   });
 }
 

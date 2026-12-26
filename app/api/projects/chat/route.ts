@@ -96,7 +96,9 @@ const schema = z.object({
     content: z
       .string()
       .max(4_000, "Message too long")
-      .refine((value) => value.trim().length > 0, "Message cannot be empty"),
+      .refine((value) => value.trim().length > 0, "Message cannot be empty")
+      // PostgreSQL cannot store it.
+      .refine((value) => !value.includes("\u0000"), "Invalid character"),
   }),
 });
 
