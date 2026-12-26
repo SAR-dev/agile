@@ -15,12 +15,15 @@ describe("tree helpers", () => {
 
   it("flattenActions includes block contents", () => {
     const inner = { type: "add_comment", body: "hi" };
+    // biome-ignore lint/suspicious/noThenProperty: `then` is the stored name of an `if` block's branch
     const actions = [{ type: "if", conditions: [], then: [inner], else: [] }];
+    // biome-ignore lint/suspicious/noThenProperty: `then` is the stored name of an `if` block's branch
     expect(flattenActions(actions as any)).toEqual([{ type: "if", conditions: [], then: [inner], else: [] }, inner]);
   });
 
   it("blockConditions collects if conditions", () => {
     const cond = { field: "priority", op: "eq", value: "high" };
+    // biome-ignore lint/suspicious/noThenProperty: `then` is the stored name of an `if` block's branch
     const actions = [{ type: "if", conditions: [cond], then: [], else: [] }];
     expect(blockConditions(actions as any)).toEqual([cond]);
   });
