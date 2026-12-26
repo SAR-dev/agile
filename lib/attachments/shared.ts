@@ -1,5 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
+import { aiChatFiles as CF } from "@/db/schema/ai-chat";
 import { attachments as A } from "@/db/schema/attachments";
 import { meetings as M } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
@@ -158,7 +159,11 @@ export async function usedBytes(workspaceId: string, executor: Executor = db): P
     .select({ total: sql`coalesce(sum(${A.sizeBytes}), 0)` })
     .from(A)
     .where(and(eq(A.workspaceId, workspaceId), isNull(A.deletedAt)));
-  return Number(rows[0]?.total ?? 0);
+  const chat = await executor
+    .select({ total: sql`coalesce(sum(${CF.sizeBytes}), 0)` })
+    .from(CF)
+    .where(eq(CF.workspaceId, workspaceId));
+  return Number(rows[0]?.total ?? 0) + Number(chat[0]?.total ?? 0);
 }
 
 export type UploadTarget =

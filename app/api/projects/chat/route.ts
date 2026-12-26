@@ -4,6 +4,8 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { db } from "@/db/index";
 import { projects } from "@/db/schema/projects";
+import { MAX_FILES_PER_QUESTION } from "@/lib/ai/chat-file-limits";
+import { loadFileContext } from "@/lib/ai/chat-files";
 import { type ChatFinishReason, saveQuestion, saveReply } from "@/lib/ai/chat-history";
 import {
   detectReferences,
@@ -14,7 +16,8 @@ import {
   storedReferences,
 } from "@/lib/ai/chat-references";
 import { AI_RATE_LIMITS } from "@/lib/ai/constants";
-import { type ChatReference, MAX_REFERENCES, type ReferenceId } from "@/lib/ai/reference-types";
+import { referenceFiles } from "@/lib/ai/reference-files";
+import { type ChatReference, MAX_REFERENCES, type ReferenceFile, type ReferenceId } from "@/lib/ai/reference-types";
 import { chatProject } from "@/lib/ai/service";
 import { authError, jsonFail, originGuard, parseBody, rateLimitGuard } from "@/lib/auth/http";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -91,6 +94,8 @@ const schema = z.object({
     .array(z.object({ kind: z.enum(["ticket", "page"]), id: z.string().uuid() }))
     .max(MAX_REFERENCES)
     .optional(),
+  // Files uploaded for this question.
+  fileIds: z.array(z.string().uuid()).max(MAX_FILES_PER_QUESTION).optional(),
   message: z.object({
     id: z.string().min(1).max(64),
     content: z
@@ -155,10 +160,12 @@ export async function POST(request: Request) {
   let added: ChatReference[] = [];
   let missing: ReferenceId[] = [];
   let shortened: string[] = [];
+  let shortenedFiles: string[] = [];
+  let files: ReferenceFile[] = [];
   try {
     const saved = await saveQuestion(
       { ctx, workspaceId: body.data.workspaceId, projectId: scoped.id },
-      { chatId, messageId: body.data.message.id, content: body.data.message.content },
+      { chatId, messageId: body.data.message.id, content: body.data.message.content, fileIds: body.data.fileIds },
     );
     replySeq = saved.replySeq;
 
@@ -176,12 +183,16 @@ export async function POST(request: Request) {
     await replaceReferences(chatId, used);
     const references = await loadReferenceContext(scope, found);
     shortened = references.shortened;
+    const uploaded = await loadFileContext(saved.questionIds);
+    shortenedFiles = uploaded.shortened;
+    files = await referenceFiles(used);
     chat = await chatProject({
       workspaceId: body.data.workspaceId,
       projectKey: scoped.key,
       userId: ctx.userId,
       messages: saved.messages,
       references: { block: references.block, ticketKeys: used.filter((ref) => ref.kind === "ticket").map((ref) => ref.label) },
+      files: uploaded.block,
       locale: body.data.locale,
       abortSignal: request.signal,
       verified: { ctx, projectId: scoped.id },
@@ -200,7 +211,16 @@ export async function POST(request: Request) {
         onError: errorText,
         messageMetadata: ({ part }) => {
           if (part.type === "start")
-            return { createdAt: new Date().toISOString(), omitted: chat.omitted, references: used, added, missing, shortened };
+            return {
+              createdAt: new Date().toISOString(),
+              omitted: chat.omitted,
+              references: used,
+              added,
+              missing,
+              shortened,
+              shortenedFiles,
+              referenceFiles: files,
+            };
           if (part.type === "finish") return { omitted: chat.omitted, finishReason: part.finishReason };
           return undefined;
         },

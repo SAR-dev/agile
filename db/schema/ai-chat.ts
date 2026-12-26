@@ -1,7 +1,21 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { users } from "./identity";
 import { projects } from "./projects";
+import { workspaces } from "./workspaces";
 
 /** A person's own folder for their chats in one project. */
 export const aiChatFolders = pgTable(
@@ -99,5 +113,34 @@ export const aiChatReferences = pgTable(
   (t) => [
     primaryKey({ columns: [t.chatId, t.kind, t.targetId] }),
     check("ai_chat_references_kind_check", sql`${t.kind} in ('ticket', 'page')`),
+  ],
+);
+
+/**
+ * A file uploaded to a chat. Every owner column is nullable and set to null on delete, never cascaded:
+ * chats are removed by raw SQL, and a cascaded row would leave its object in storage with nothing
+ * pointing at it. `sweepChatFiles` removes rows that no message holds, object first.
+ */
+export const aiChatFiles = pgTable(
+  "ai_chat_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").references(() => workspaces.id, { onDelete: "set null" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    /** Null until the question is sent, and again once that question is deleted. */
+    messageId: uuid("message_id").references(() => aiChatMessages.id, { onDelete: "set null" }),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    ready: boolean("ready").notNull().default(false),
+    extractedText: text("extracted_text"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("ai_chat_files_message_idx").on(t.messageId),
+    index("ai_chat_files_workspace_idx").on(t.workspaceId),
+    index("ai_chat_files_unsent_idx").on(t.createdAt).where(sql`${t.messageId} is null`),
   ],
 );

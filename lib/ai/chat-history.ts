@@ -7,6 +7,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { attachFiles, filesByMessage } from "./chat-files";
 import { cleanChatTitle, MAX_PINNED_CHATS } from "./chat-limits";
 import type { ReferenceId } from "./reference-types";
 
@@ -78,8 +79,16 @@ export async function getChat(scope: ChatScope, chatId: string) {
     .from(aiChatMessages)
     .where(eq(aiChatMessages.chatId, chatId))
     .orderBy(asc(aiChatMessages.seq));
+  const files = await filesByMessage(messages.map((message) => message.id));
   // A question keeps the browser's id, so it can still be retried after a reload.
-  return { ...chat, messages: messages.map(({ clientMessageId, ...message }) => ({ ...message, id: clientMessageId ?? message.id })) };
+  return {
+    ...chat,
+    messages: messages.map(({ clientMessageId, ...message }) => ({
+      ...message,
+      id: clientMessageId ?? message.id,
+      files: files.get(message.id) ?? [],
+    })),
+  };
 }
 
 /** Allowed while AI is switched off, so people can still remove what they wrote. */
@@ -193,12 +202,13 @@ export async function detachReference(scope: ChatScope, chatId: string, ref: Ref
  * saved row. With the same text (retry), its reply stays until `saveReply`
  * overwrites it, so a retry that fails before any text arrives loses nothing.
  * With different text (edit), the question is rewritten and the old reply,
- * which answered something else, is removed. The title stays.
+ * which answered something else, is removed. The title stays. `fileIds` apply to a
+ * new question only: a saved one keeps the files it was first sent with.
  */
 export async function saveQuestion(
   scope: ChatScope,
-  input: { chatId: string; messageId: string; content: string },
-): Promise<{ replySeq: number; messages: { role: "user" | "assistant"; content: string }[] }> {
+  input: { chatId: string; messageId: string; content: string; fileIds?: string[] },
+): Promise<{ questionIds: string[]; replySeq: number; messages: { role: "user" | "assistant"; content: string }[] }> {
   await assertEnabled(scope);
   const at = now();
   return db.transaction(async (tx) => {
@@ -246,7 +256,9 @@ export async function saveQuestion(
         .values({ chatId: chat.id, seq, role: "user", content: input.content, clientMessageId: input.messageId, createdAt: at })
         .onConflictDoNothing()
         .returning({ id: aiChatMessages.id });
-      if (inserted.length === 0) throw new ValidationError("This message was already sent");
+      const [question] = inserted;
+      if (!question) throw new ValidationError("This message was already sent");
+      await attachFiles(tx, scope, chat.id, question.id, input.fileIds ?? []);
     }
     await tx.update(aiChats).set({ updatedAt: at }).where(eq(aiChats.id, chat.id));
 
@@ -268,12 +280,17 @@ export async function saveQuestion(
     }
 
     const recent = await tx
-      .select({ role: aiChatMessages.role, content: aiChatMessages.content })
+      .select({ id: aiChatMessages.id, role: aiChatMessages.role, content: aiChatMessages.content })
       .from(aiChatMessages)
       .where(and(eq(aiChatMessages.chatId, chat.id), lte(aiChatMessages.seq, seq)))
       .orderBy(desc(aiChatMessages.seq))
       .limit(CONTEXT_MESSAGES);
-    return { replySeq: seq + 1, messages: recent.reverse() };
+    recent.reverse();
+    return {
+      replySeq: seq + 1,
+      questionIds: recent.filter((message) => message.role === "user").map((message) => message.id),
+      messages: recent.map(({ role, content }) => ({ role, content })),
+    };
   });
 }
 

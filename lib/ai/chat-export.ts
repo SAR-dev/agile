@@ -1,8 +1,8 @@
 import { cleanChatTitle } from "./chat-limits";
 
-export type ExportMessage = { role: string; text: string; references?: string[] };
+export type ExportMessage = { role: string; text: string; references?: string[]; files?: string[] };
 
-type ExportLabels = { you: string; assistant: string; references: string };
+type ExportLabels = { you: string; assistant: string; references: string; files?: string };
 
 /** The first question, cut the way the server titles a saved chat. */
 export function chatTitle(messages: readonly ExportMessage[]): string {
@@ -17,7 +17,8 @@ export function chatToMarkdown(title: string, messages: readonly ExportMessage[]
     .map((message) => {
       const speaker = message.role === "user" ? labels.you : labels.assistant;
       const references = message.references?.length ? `\n\n_${labels.references}: ${message.references.join(", ")}_` : "";
-      return `## ${speaker}\n\n${message.text.trim()}${references}`;
+      const files = message.files?.length ? `\n\n_${labels.files}: ${message.files.join(", ")}_` : "";
+      return `## ${speaker}\n\n${message.text.trim()}${files}${references}`;
     });
   return `${[`# ${title}`, ...turns].join("\n\n")}\n`;
 }

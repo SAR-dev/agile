@@ -650,7 +650,13 @@
         "privateNetwork": "Private or local addresses are not allowed on this server.",
         "cleartextPublic": "Use https for a public server.",
         "unresolved": "The host name could not be resolved."
-      }
+      },
+      "fileType": "Only .txt, .md, .csv, .json and .log files are supported.",
+      "fileSize": "Files can be up to 1 MB.",
+      "fileEmpty": "The file is empty.",
+      "fileNotText": "The file is not readable UTF-8 text.",
+      "fileMissing": "A file is no longer available. Remove it and upload it again.",
+      "fileLimit": "A chat can hold up to {count} files, 3 per question."
     },
     "validation": {
       "invalidType": "Invalid value",
@@ -5736,6 +5742,17 @@
       "attachedMany1": "{count} items attached. Shall we compare them?",
       "attachedMany2": "{count} items attached. What should we find in them?"
     },
-    "moreOptions": "More options"
+    "moreOptions": "More options",
+    "addFile": "Attach a text file",
+    "filesFull": "Up to {count} files per question",
+    "files": "Files",
+    "referenceFiles": "Files from referenced items",
+    "uploading": "Uploading…",
+    "uploadFailed": "Upload failed",
+    "removeFile": "Remove {name}",
+    "filesShortened": "Only part of these files was read: {names}",
+    "filePrivacy": "Attached files are sent to the workspace’s AI server.",
+    "downloadCode": "Download code",
+    "downloadCsv": "Download table as CSV"
   }
 }

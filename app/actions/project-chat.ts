@@ -2,11 +2,14 @@
 
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
+import { MAX_CHAT_FILE_BYTES } from "@/lib/ai/chat-file-limits";
+import * as chatFiles from "@/lib/ai/chat-files";
 import * as folders from "@/lib/ai/chat-folders";
 import * as history from "@/lib/ai/chat-history";
 import * as references from "@/lib/ai/chat-references";
 import { AI_RATE_LIMITS } from "@/lib/ai/constants";
-import type { ChatReference } from "@/lib/ai/reference-types";
+import { referenceFileLookup } from "@/lib/ai/reference-files";
+import type { ChatReference, ReferenceFile } from "@/lib/ai/reference-types";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { REACTION_EMOJI_PALETTE } from "@/lib/projects/reaction-emojis";
 import { getScoped } from "@/lib/projects/service";
@@ -58,7 +61,7 @@ export async function listChatsAction(input: unknown): Promise<ActionResult<Awai
 
 type SavedChat = Awaited<ReturnType<typeof history.getChat>>;
 export type LoadedChat = Omit<SavedChat, "messages"> & {
-  messages: (Omit<SavedChat["messages"][number], "references"> & { references: ChatReference[] })[];
+  messages: (Omit<SavedChat["messages"][number], "references"> & { references: ChatReference[]; referenceFiles: ReferenceFile[] })[];
   references: ChatReference[];
 };
 
@@ -75,9 +78,14 @@ export async function getChatAction(input: unknown): Promise<ActionResult<Loaded
       (await references.lookupReferences(scope, unique)).map((ref) => [`${ref.kind}:${ref.id}`, references.publicReference(ref)]),
     );
     const named = (refs: { kind: string; id: string }[]) => refs.flatMap((ref) => found.get(`${ref.kind}:${ref.id}`) ?? []);
+    // Only for references the reader can still see, so lost access hides their files too.
+    const filesFor = await referenceFileLookup([...found.values()]);
     return {
       ...chat,
-      messages: chat.messages.map((message) => ({ ...message, references: named(message.references ?? []) })),
+      messages: chat.messages.map((message) => {
+        const visible = named(message.references ?? []);
+        return { ...message, references: visible, referenceFiles: filesFor(visible) };
+      }),
       references: named(attached),
     };
   });
@@ -176,6 +184,34 @@ export async function setChatEmojiAction(input: unknown): Promise<ActionResult<n
   return runAction(async () => {
     const data = chatEmojiSchema.parse(input);
     await history.setChatEmoji(await chatScope(data), data.chatId, data.emoji);
+    return null;
+  });
+}
+
+const requestFileSchema = chatListSchema.extend({
+  filename: z.string().min(1).max(200),
+  sizeBytes: z.number().int().positive().max(MAX_CHAT_FILE_BYTES),
+});
+const fileSchema = chatListSchema.extend({ fileId: z.string().uuid() });
+
+export async function requestChatFileAction(input: unknown): Promise<ActionResult<Awaited<ReturnType<typeof chatFiles.requestChatFile>>>> {
+  return runAction(async () => {
+    const data = requestFileSchema.parse(input);
+    return chatFiles.requestChatFile(await chatScope(data), data);
+  });
+}
+
+export async function confirmChatFileAction(input: unknown): Promise<ActionResult<Awaited<ReturnType<typeof chatFiles.confirmChatFile>>>> {
+  return runAction(async () => {
+    const data = fileSchema.parse(input);
+    return chatFiles.confirmChatFile(await chatScope(data), data.fileId);
+  });
+}
+
+export async function removeChatFileAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = fileSchema.parse(input);
+    await chatFiles.removeChatFile(await chatScope(data), data.fileId);
     return null;
   });
 }

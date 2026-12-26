@@ -56,7 +56,12 @@ describe("coveredSeconds", () => {
     const b = new Date("2026-12-23T02:00:00Z");
     const c = new Date("2026-12-23T01:00:00Z");
     const d = new Date("2026-12-23T03:00:00Z");
-    expect(coveredSeconds([{ start: a, end: b }, { start: c, end: d }])).toBe(10800);
+    expect(
+      coveredSeconds([
+        { start: a, end: b },
+        { start: c, end: d },
+      ]),
+    ).toBe(10800);
   });
   it("ignores empty intervals", () => {
     const a = new Date("2026-12-23T00:00:00Z");

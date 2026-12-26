@@ -19,7 +19,10 @@ import {
   updateFolderAction,
 } from "@/app/actions/project-chat";
 import { chatTitle } from "@/lib/ai/chat-export";
-import { type ChatReference, MAX_REFERENCES, type ReferenceId } from "@/lib/ai/reference-types";
+import type { ChatFileView } from "@/lib/ai/chat-file-limits";
+import { type ChatReference, MAX_REFERENCES, type ReferenceFile, type ReferenceId } from "@/lib/ai/reference-types";
+import type { PendingChatFile } from "./project-chat-files";
+import { useChatFiles } from "./use-chat-files";
 
 export type ProjectChatUser = { id: string; name: string; avatarUrl?: string | null };
 
@@ -33,6 +36,11 @@ export type ProjectChatMessageMetadata = {
   added?: ChatReference[];
   missing?: ReferenceId[];
   shortened?: string[];
+  shortenedFiles?: string[];
+  /** Uploaded with a question. */
+  files?: ChatFileView[];
+  /** Attachments of what a reply referenced. */
+  referenceFiles?: ReferenceFile[];
 };
 
 export type ProjectChatMessage = UIMessage<ProjectChatMessageMetadata>;
@@ -82,13 +90,17 @@ type SavedMessage = {
   finishReason: string | null;
   references?: ChatReference[];
   createdAt?: Date;
+  files?: ChatFileView[];
+  referenceFiles?: ReferenceFile[];
 };
 
-function toUiMessage({ id, role, content, finishReason, references, createdAt }: SavedMessage): ProjectChatMessage {
+function toUiMessage({ id, role, content, finishReason, references, createdAt, files, referenceFiles }: SavedMessage): ProjectChatMessage {
   const metadata = {
     ...(createdAt ? { createdAt: createdAt.toISOString() } : {}),
     ...(finishReason ? { finishReason } : {}),
     ...(references?.length ? { references } : {}),
+    ...(files?.length ? { files } : {}),
+    ...(referenceFiles?.length ? { referenceFiles } : {}),
   };
   return { id, role, parts: [{ type: "text", text: content }], ...(Object.keys(metadata).length > 0 ? { metadata } : {}) };
 }
@@ -111,6 +123,11 @@ type ProjectChatContextValue = {
   removeReferences: (chatId: string, removed: ReferenceId[]) => void;
   /** Removes a chip and saves that at once. False, with the chip back, when the server could not. */
   detachReference: (chatId: string, reference: ChatReference) => Promise<boolean>;
+  /** Files waiting to be sent with the next question of the chat on screen. */
+  pendingFiles: PendingChatFile[];
+  addFiles: (chatId: string, added: readonly File[]) => void;
+  removeFile: (chatId: string, file: PendingChatFile) => void;
+  clearFiles: (chatId: string) => void;
   /** Opens the most recent saved chat, the first time the chat is shown. */
   ensureLoaded: () => void;
   /** Unsent text per chat, kept in memory only, so a reload clears it. */
@@ -216,6 +233,8 @@ export function ProjectChatProvider({
     [workspaceSlug, projectKey, addReferences, removeReferences],
   );
 
+  const { filesByChat, addFiles, removeFile, clearFiles } = useChatFiles(workspaceSlug, projectKey);
+
   const transport = React.useMemo(
     () =>
       new DefaultChatTransport<ProjectChatMessage>({
@@ -228,7 +247,8 @@ export function ProjectChatProvider({
             .join("")
             .trim();
           const references = (referencesRef.current[id] ?? []).map((ref) => ({ kind: ref.kind, id: ref.id }));
-          return { body: { projectId, workspaceId, locale, chatId: id, references, message: { id: question?.id, content } } };
+          const fileIds = question?.metadata?.files?.map((file) => file.id);
+          return { body: { projectId, workspaceId, locale, chatId: id, references, fileIds, message: { id: question?.id, content } } };
         },
       }),
     [projectId, workspaceId, locale],
@@ -458,6 +478,10 @@ export function ProjectChatProvider({
       addReferences,
       removeReferences,
       detachReference,
+      pendingFiles: filesByChat[chat.id] ?? [],
+      addFiles,
+      removeFile,
+      clearFiles,
       ensureLoaded,
       getDraft,
       setDraft,
@@ -489,6 +513,10 @@ export function ProjectChatProvider({
       addReferences,
       removeReferences,
       detachReference,
+      filesByChat,
+      addFiles,
+      removeFile,
+      clearFiles,
       ensureLoaded,
       getDraft,
       setDraft,

@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  firstParam,
-  firstValues,
-  paramValues,
-  searchParamsKeepRepeated,
-  searchParamsToRecord,
-  toSearchParams,
-} from "@/lib/search-params";
+import { firstParam, firstValues, paramValues, searchParamsKeepRepeated, searchParamsToRecord, toSearchParams } from "@/lib/search-params";
 
 describe("firstParam", () => {
   it("returns the first value or null", () => {

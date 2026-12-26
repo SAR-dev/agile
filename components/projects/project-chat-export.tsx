@@ -13,6 +13,7 @@ function toExportMessage(message: ProjectChatMessage): ExportMessage {
     role: message.role,
     text: (message.parts ?? []).map((part) => (part.type === "text" ? part.text : "")).join(""),
     references: message.metadata?.references?.map((ref) => ref.label),
+    files: message.metadata?.files?.map((file) => file.name),
   };
 }
 
@@ -31,6 +32,7 @@ export function ProjectChatExport() {
       you: t("you"),
       assistant: t("assistant"),
       references: t("references"),
+      files: t("files"),
     });
 
   const copy = async () => {

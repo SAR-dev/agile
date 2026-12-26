@@ -1,7 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { ArrowDown, ArrowUp, AtSign, Cat, Loader2, Pencil, RefreshCw, Square, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, AtSign, Cat, Loader2, Paperclip, Pencil, RefreshCw, Square, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { COMPOSER_FRAME, COMPOSER_PLAIN_FIELD } from "@/components/comments/comment-composer-frame";
@@ -9,11 +9,13 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CHAT_FILE_ACCEPT, MAX_FILES_PER_QUESTION } from "@/lib/ai/chat-file-limits";
 import { type ChatReference, MAX_REFERENCES } from "@/lib/ai/reference-types";
 import { welcomeKey } from "@/lib/ai/welcome";
 import { formatDateTime, formatTimeOfDay } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 import { ProjectChatEdit } from "./project-chat-edit";
+import { FileLinks, PendingFileChips } from "./project-chat-files";
 import { ProjectChatHistory } from "./project-chat-history";
 import { type ProjectChatMessage, useProjectChat } from "./project-chat-provider";
 import { mentionAt, ReferenceChips, ReferencePicker, UsedReferences, useReferenceSearch } from "./project-chat-references";
@@ -65,6 +67,10 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     addReferences,
     removeReferences,
     detachReference,
+    pendingFiles,
+    addFiles,
+    removeFile,
+    clearFiles,
     getDraft,
     setDraft,
   } = useProjectChat();
@@ -110,6 +116,10 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   }, [input]);
 
   const ready = loadStatus === "ready";
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const filesFull = pendingFiles.length >= MAX_FILES_PER_QUESTION;
+  // A failed file must be removed first, so it is never left out without the person noticing.
+  const filesWaiting = pendingFiles.some((file) => !file.id);
 
   const pickerId = React.useId();
   const [caret, setCaret] = React.useState(0);
@@ -185,7 +195,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   /** With `messageId`, replaces that question and everything after it, keeping the composer's draft. */
   const submitText = (value: string, messageId?: string) => {
     const trimmed = value.trim();
-    if (!trimmed || busy || !ready) return;
+    if (!trimmed || busy || !ready || (!messageId && filesWaiting)) return;
     setEditingId(null);
     stickToBottomRef.current = true;
     setShowScrollDown(false);
@@ -194,9 +204,15 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     setRemoveFailed(false);
     setAnnounced("");
     // A rewritten question keeps its original time, as the saved copy does.
-    const createdAt = messages.find((message) => message.id === messageId)?.metadata?.createdAt ?? new Date().toISOString();
-    sendMessage({ text: trimmed, messageId, metadata: { createdAt } });
-    if (!messageId) setInput("");
+    const original = messages.find((message) => message.id === messageId)?.metadata;
+    const createdAt = original?.createdAt ?? new Date().toISOString();
+    // A rewritten question keeps its files; a new one takes those in the composer.
+    const files = messageId ? original?.files : pendingFiles.flatMap(({ id, name, sizeBytes }) => (id ? [{ id, name, sizeBytes }] : []));
+    sendMessage({ text: trimmed, messageId, metadata: { createdAt, ...(files?.length ? { files } : {}) } });
+    if (!messageId) {
+      setInput("");
+      clearFiles(chat.id);
+    }
     textareaRef.current?.focus();
   };
 
@@ -316,7 +332,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
                   variant="secondary"
                   className="h-auto justify-start px-3 py-2 whitespace-normal"
                   onClick={() => submitText(suggestion)}
-                  disabled={busy}
+                  disabled={busy || filesWaiting}
                 >
                   {suggestion}
                 </Button>
@@ -380,6 +396,17 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
                         <ProjectChatText text={text} projectKey={projectKey} workspaceSlug={workspaceSlug} />
                       </div>
                     )}
+                    {message.metadata?.files?.length ? (
+                      <FileLinks label={t("files")} files={message.metadata.files} base="ai-chat-files" />
+                    ) : null}
+                    {message.metadata?.referenceFiles?.length ? (
+                      <FileLinks label={t("referenceFiles")} files={message.metadata.referenceFiles} base="attachments" />
+                    ) : null}
+                    {message.metadata?.shortenedFiles?.length ? (
+                      <p className="text-xs text-muted-foreground">
+                        {t("filesShortened", { names: message.metadata.shortenedFiles.join(", ") })}
+                      </p>
+                    ) : null}
                     {message.role === "assistant" && message.metadata?.references?.length ? (
                       <UsedReferences references={message.metadata.references} workspaceSlug={workspaceSlug} />
                     ) : null}
@@ -477,6 +504,14 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
         {pickerOpen ? <ReferencePicker id={pickerId} results={options} active={activeOption} onPick={pick} /> : null}
         {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: clicking the frame padding only focuses the textarea, which is itself keyboard reachable */}
         <div
+          onDragOver={(event) => {
+            if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+          }}
+          onDrop={(event) => {
+            if (!event.dataTransfer.files.length) return;
+            event.preventDefault();
+            if (ready) addFiles(chat.id, Array.from(event.dataTransfer.files));
+          }}
           className={cn(COMPOSER_FRAME, "rounded-xl bg-background p-2 focus-within:border-ring/60 focus-within:bg-background")}
           onClick={(event) => {
             if (event.target === event.currentTarget) textareaRef.current?.focus();
@@ -491,7 +526,27 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
               void detachReference(chat.id, reference).then((saved) => setRemoveFailed(!saved));
             }}
           />
+          <PendingFileChips files={pendingFiles} onRemove={(file) => removeFile(chat.id, file)} />
+          {pendingFiles.length > 0 ? <p className="px-1 pb-1 text-[11px] text-muted-foreground">{t("filePrivacy")}</p> : null}
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            hidden
+            accept={CHAT_FILE_ACCEPT}
+            onChange={(event) => {
+              addFiles(chat.id, Array.from(event.target.files ?? []));
+              // So the same file can be picked again after it is removed.
+              event.target.value = "";
+            }}
+          />
           <textarea
+            onPaste={(event) => {
+              const pasted = Array.from(event.clipboardData?.files ?? []);
+              if (!pasted.length || !ready) return;
+              event.preventDefault();
+              addFiles(chat.id, pasted);
+            }}
             // The panel reads this so Escape closes the list, not the panel.
             data-picker-open={pickerOpen || undefined}
             aria-controls={pickerOpen && options?.length ? pickerId : undefined}
@@ -524,6 +579,17 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
                 onClick={startMention}
               >
                 <AtSign className="size-4" aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("addFile")}
+                title={filesFull ? t("filesFull", { count: MAX_FILES_PER_QUESTION }) : t("addFile")}
+                disabled={!ready || filesFull}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Paperclip className="size-4" aria-hidden="true" />
               </Button>
               {confirmDelete ? (
                 <>
@@ -566,7 +632,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
               type="button"
               size="icon-sm"
               className="rounded-full"
-              disabled={!input.trim() || busy || !ready}
+              disabled={!input.trim() || busy || !ready || filesWaiting}
               onClick={() => submitText(input)}
               aria-label={busy && submitted ? t("thinking") : t("send")}
               title={t("send")}

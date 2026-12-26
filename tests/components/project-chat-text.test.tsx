@@ -1,7 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, type RenderOptions, render as renderBare, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ProjectChatText } from "@/components/projects/project-chat-text";
+import messages from "@/messages/en.json";
+
+const WithMessages = ({ children }: { children: React.ReactNode }) => (
+  <NextIntlClientProvider locale="en" messages={messages}>
+    {children}
+  </NextIntlClientProvider>
+);
+const render = (ui: React.ReactElement, options?: RenderOptions) => renderBare(ui, { wrapper: WithMessages, ...options });
 
 afterEach(() => cleanup());
 

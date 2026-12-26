@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   dbSelect: vi.fn(),
   saveQuestion: vi.fn(),
   saveReply: vi.fn(),
+  loadFileContext: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/http", async () => {
@@ -27,6 +28,8 @@ vi.mock("@/lib/auth/http", async () => {
 vi.mock("@/lib/permissions/ctx", () => ({ getCtx: mocks.getCtx }));
 vi.mock("@/lib/permissions/can", () => ({ assertCan: mocks.assertCan }));
 vi.mock("@/lib/projects/service", () => ({ getScoped: mocks.getProjectScoped }));
+vi.mock("@/lib/ai/chat-files", () => ({ loadFileContext: mocks.loadFileContext }));
+vi.mock("@/lib/ai/reference-files", () => ({ referenceFiles: async () => [] }));
 vi.mock("@/lib/ai/chat-history", () => ({ saveQuestion: mocks.saveQuestion, saveReply: mocks.saveReply }));
 vi.mock("@/lib/ai/chat-references", () => ({
   detectReferences: async () => [],
@@ -89,11 +92,23 @@ beforeEach(() => {
   mocks.dbSelect.mockResolvedValue([{ id: PROJ_ID, key: "ENG" }]);
   mocks.getProjectScoped.mockResolvedValue({ id: PROJ_ID, key: "ENG" });
   mocks.rateLimitGuard.mockResolvedValue(null);
-  mocks.saveQuestion.mockResolvedValue({ replySeq: 2, messages: [{ role: "user", content: "hi" }] });
+  mocks.loadFileContext.mockResolvedValue({ block: "", shortened: [] });
+  mocks.saveQuestion.mockResolvedValue({ questionIds: ["q1"], replySeq: 2, messages: [{ role: "user", content: "hi" }] });
   mocks.saveReply.mockResolvedValue(undefined);
 });
 
 describe("POST /api/projects/chat", () => {
+  it("saves the question with its files and gives their text to the model", async () => {
+    const fileId = "44444444-4444-4444-8444-444444444444";
+    mocks.loadFileContext.mockResolvedValueOnce({ block: "file text", shortened: [] });
+    mocks.chatProject.mockResolvedValueOnce(replyOf([]));
+    await (await POST(makeRequest({ ...question("hi"), fileIds: [fileId] }))).text();
+    expect(mocks.saveQuestion.mock.calls[0]?.[1]).toMatchObject({ fileIds: [fileId] });
+    expect(mocks.loadFileContext).toHaveBeenCalledWith(["q1"]);
+    expect(mocks.chatProject.mock.calls[0]?.[0]).toMatchObject({ files: "file text" });
+    expect((await POST(makeRequest({ ...question("hi"), fileIds: ["a", "b", "c", "d"] }))).status).toBe(400);
+  });
+
   it("rejects bad origins", async () => {
     mocks.originGuard.mockReturnValue(Response.json({ ok: false }, { status: 403 }));
     const res = await POST(makeRequest({}));

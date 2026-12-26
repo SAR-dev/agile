@@ -1,7 +1,25 @@
 "use client";
 
+import { Download } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import type * as React from "react";
+import { codeFileName, saveTextFile, tableToCsv } from "@/lib/ai/reply-downloads";
+
+function DownloadButton({ label, onClick }: { label: "downloadCode" | "downloadCsv"; onClick: () => void }) {
+  const t = useTranslations("projectChat");
+  return (
+    <button
+      type="button"
+      aria-label={t(label)}
+      title={t(label)}
+      onClick={onClick}
+      className="ml-auto flex rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      <Download className="size-3.5" aria-hidden="true" />
+    </button>
+  );
+}
 
 type ProjectChatTextProps = {
   text: string;
@@ -135,6 +153,7 @@ export function ProjectChatText({ text, projectKey, workspaceSlug }: ProjectChat
     if (trimmed.startsWith("```")) {
       flushParagraph();
       const code: string[] = [];
+      const language = trimmed.slice(3).split(/\s/)[0] ?? "";
       i += 1;
       while (i < lines.length && !(lines[i] ?? "").trim().startsWith("```")) {
         code.push(lines[i] ?? "");
@@ -142,9 +161,12 @@ export function ProjectChatText({ text, projectKey, workspaceSlug }: ProjectChat
       }
       const key = `code-${blocks.length}`;
       blocks.push(
-        <pre key={key} className="overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs">
-          {code.join("\n")}
-        </pre>,
+        <div key={key}>
+          <div className="flex">
+            <DownloadButton label="downloadCode" onClick={() => saveTextFile(codeFileName(language), `${code.join("\n")}\n`)} />
+          </div>
+          <pre className="overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs">{code.join("\n")}</pre>
+        </div>,
       );
       continue;
     }
@@ -177,32 +199,41 @@ export function ProjectChatText({ text, projectKey, workspaceSlug }: ProjectChat
       // Cells are known only by position. Every row gets the header's number of columns.
       const columns = header.map((title, column) => ({ title, column, id: `${key}-${column}` }));
       blocks.push(
-        <div key={key} className="overflow-x-auto">
-          <table className="min-w-full border-collapse text-left text-xs">
-            <thead className="bg-muted">
-              <tr>
-                {columns.map(({ title, id }) => (
-                  <th key={id} className="border border-border px-2 py-1 font-semibold">
-                    {renderInline(title, opts, id)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((cells, row) => {
-                const rowKey = `${key}-row-${row}`;
-                return (
-                  <tr key={rowKey}>
-                    {columns.map(({ column, id }) => (
-                      <td key={id} className="min-w-24 border border-border px-2 py-1 align-top">
-                        {renderInline(cells[column] ?? "", opts, `${rowKey}-${column}`)}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div key={key}>
+          <div className="flex">
+            <DownloadButton
+              label="downloadCsv"
+              // The mark at the start tells Excel the file is UTF-8.
+              onClick={() => saveTextFile("table.csv", `\uFEFF${tableToCsv([header, ...rows])}`, "text/csv")}
+            />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full border-collapse text-left text-xs">
+              <thead className="bg-muted">
+                <tr>
+                  {columns.map(({ title, id }) => (
+                    <th key={id} className="border border-border px-2 py-1 font-semibold">
+                      {renderInline(title, opts, id)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((cells, row) => {
+                  const rowKey = `${key}-row-${row}`;
+                  return (
+                    <tr key={rowKey}>
+                      {columns.map(({ column, id }) => (
+                        <td key={id} className="min-w-24 border border-border px-2 py-1 align-top">
+                          {renderInline(cells[column] ?? "", opts, `${rowKey}-${column}`)}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>,
       );
       continue;

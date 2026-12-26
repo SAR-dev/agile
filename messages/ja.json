@@ -650,7 +650,13 @@
         "privateNetwork": "このサーバーではプライベートまたはローカルのアドレスは使用できません。",
         "cleartextPublic": "公開サーバーには https を使用してください。",
         "unresolved": "ホスト名を解決できませんでした。"
-      }
+      },
+      "fileType": "対応しているのは .txt、.md、.csv、.json、.log ファイルのみです。",
+      "fileSize": "ファイルは 1 MB までです。",
+      "fileEmpty": "ファイルが空です。",
+      "fileNotText": "UTF-8 のテキストとして読み込めないファイルです。",
+      "fileMissing": "利用できないファイルがあります。削除してもう一度アップロードしてください。",
+      "fileLimit": "1つのチャットには {count} 件まで（質問1件につき3件まで）添付できます。"
     },
     "validation": {
       "invalidType": "値が正しくありません",
@@ -5736,6 +5742,17 @@
       "attachedMany1": "{count} 件を添付しました。比較しますか？",
       "attachedMany2": "{count} 件を添付しました。何を調べましょうか？"
     },
-    "moreOptions": "その他の操作"
+    "moreOptions": "その他の操作",
+    "addFile": "テキストファイルを添付",
+    "filesFull": "質問1件につき {count} 件まで",
+    "files": "ファイル",
+    "referenceFiles": "参照した項目のファイル",
+    "uploading": "アップロード中…",
+    "uploadFailed": "アップロードに失敗しました",
+    "removeFile": "{name} を削除",
+    "filesShortened": "次のファイルは一部のみ読み込みました: {names}",
+    "filePrivacy": "添付したファイルはワークスペースの AI サーバーに送信されます。",
+    "downloadCode": "コードをダウンロード",
+    "downloadCsv": "表を CSV でダウンロード"
   }
 }

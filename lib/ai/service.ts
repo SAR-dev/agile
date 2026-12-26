@@ -110,6 +110,8 @@ export async function chatProject(input: {
   locale: "en" | "ja";
   abortSignal?: AbortSignal;
   references?: { block: string; ticketKeys: string[] };
+  /** Text of the files uploaded to this chat. Has its own cap, so it does not shrink the project context. */
+  files?: string;
   /** Pre-verified request context & project from the route handler to avoid duplicate checks and rate limiting. */
   verified?: { ctx: Awaited<ReturnType<typeof loadCtxForUser>>; projectId: string };
 }): Promise<{ result: Awaited<ReturnType<typeof import("ai").streamText>>; omitted: number }> {
@@ -138,7 +140,7 @@ export async function chatProject(input: {
     skipKeys: input.references?.ticketKeys,
   });
 
-  const data = [input.references?.block, context].filter(Boolean).join("\n\n");
+  const data = [input.files, input.references?.block, context].filter(Boolean).join("\n\n");
   // Ticket and page text is written by other people, so it travels with the question, never as a system instruction.
   // The tag is broken up inside the data, so the data cannot close the block early.
   const fenced = `<project_data>\n${data.replace(/<(\/?)project_data/gi, "<$1 project_data")}\n</project_data>`;

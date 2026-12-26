@@ -22,7 +22,15 @@ describe("escapeCsvCell", () => {
 
 describe("toCsv", () => {
   it("renders CRLF-terminated CSV", () => {
-    expect(toCsv(["a", "b"], [["1", "2"], ["3", "4"]])).toBe("a,b\r\n1,2\r\n3,4\r\n");
+    expect(
+      toCsv(
+        ["a", "b"],
+        [
+          ["1", "2"],
+          ["3", "4"],
+        ],
+      ),
+    ).toBe("a,b\r\n1,2\r\n3,4\r\n");
   });
 });
 
