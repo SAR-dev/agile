@@ -6,8 +6,13 @@ import { type AccessRequestView, decideAccessRequest, requestProjectAccess } fro
 import { type ComponentView, createComponent, deleteComponent, updateComponent } from "@/lib/projects/components";
 import { archiveField, createField, type ProjectFieldView, reorderFields, restoreField, updateField } from "@/lib/projects/fields";
 import { confirmIconUpload, requestIconUpload, setProjectIcon } from "@/lib/projects/icon-service";
-import { type BulkMemberResult, bulkSetProjectMembers, copyProjectTeam, setProjectMember } from "@/lib/projects/members";
-import { setProjectReactionEmojis } from "@/lib/projects/reaction-emojis-service";
+import {
+  type BulkMemberResult,
+  bulkSetProjectMembers,
+  copyProjectTeam,
+  setProjectMember,
+  setProjectRestricted,
+} from "@/lib/projects/members";
 import { createRelease, type ReleaseView, updateRelease } from "@/lib/projects/releases";
 import {
   applyRolePresetSchema,
@@ -32,7 +37,7 @@ import {
   requestProjectAccessSchema,
   setProjectIconSchema,
   setProjectMemberSchema,
-  setReactionEmojisSchema,
+  setProjectRestrictedSchema,
   toggleStarSchema,
   updateComponentSchema,
   updateFieldSchema,
@@ -81,6 +86,17 @@ export async function confirmIconUploadAction(input: unknown): Promise<ActionRes
     const data = confirmIconUploadSchema.parse(input);
     const ctx = await requireCtx();
     const result = await confirmIconUpload(ctx, data.workspaceId, data.key, data.storageKey);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+/** Turn the project's restricted-access switch on or off. */
+export async function setProjectRestrictedAction(input: unknown): Promise<ActionResult<{ restricted: boolean }>> {
+  return runAction(async () => {
+    const data = setProjectRestrictedSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await setProjectRestricted(ctx, data.workspaceId, data.key, data.restricted);
     refreshWorkspacePages();
     return result;
   });
@@ -146,20 +162,10 @@ export async function updateProjectSettingsAction(input: unknown): Promise<Actio
     const data = updateProjectSchema.parse(input);
     const ctx = await requireCtx();
     const project = await getScoped(ctx, data.workspaceId, data.key);
-    assertCan(ctx, "project:update", { workspaceId: project.workspaceId });
+    assertCan(ctx, "project:update", { workspaceId: project.workspaceId, projectId: project.id });
     const updated = await service.updateSettings(ctx, project.workspaceId, project.key, data);
     refreshWorkspacePages();
     return updated;
-  });
-}
-
-export async function setProjectReactionEmojisAction(input: unknown): Promise<ActionResult<string[]>> {
-  return runAction(async () => {
-    const data = setReactionEmojisSchema.parse(input);
-    const ctx = await requireCtx();
-    const emojis = await setProjectReactionEmojis(ctx, data.workspaceId, data.key, data.emojis);
-    refreshWorkspacePages();
-    return emojis;
   });
 }
 
@@ -168,7 +174,7 @@ export async function archiveProjectAction(input: unknown): Promise<ActionResult
     const data = archiveProjectSchema.parse(input);
     const ctx = await requireCtx();
     const project = await getScoped(ctx, data.workspaceId, data.key);
-    assertCan(ctx, "project:archive", { workspaceId: project.workspaceId });
+    assertCan(ctx, "project:archive", { workspaceId: project.workspaceId, projectId: project.id });
     const archived = await service.archive(ctx, project.workspaceId, project.key);
     refreshWorkspacePages();
     return archived;

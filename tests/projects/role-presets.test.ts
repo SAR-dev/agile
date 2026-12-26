@@ -62,7 +62,7 @@ describe("role presets (E4)", () => {
     expect((await applyRolePreset(s.ownerCtx, s.workspace.id, "ENG", "core-team")).changedCount).toBeGreaterThan(0);
     let rows = await rowsFor(s.project.id);
     expect(rows.map((row) => [row.userId, row.role])).toEqual([[s.lead.id, "lead"]]);
-    expect(deriveRolePreset(rows, people, s.lead.id)).toBe("core-team");
+    expect(deriveRolePreset(true, rows, people, s.lead.id)).toBe("core-team");
     // Unlisted member can no longer view the project (loaded-cache ctx, as getCtx builds).
     const restrictedMemberCtx: Ctx = { ...s.memberCtx, projectRoles: new Map(), restrictedProjects: new Set([s.project.id]) };
     expect(can(restrictedMemberCtx, "project:view", { workspaceId: s.workspace.id, projectId: s.project.id })).toBe(false);
@@ -75,12 +75,12 @@ describe("role presets (E4)", () => {
         expect.objectContaining({ userId: s.member.id, role: "viewer" }),
       ]),
     );
-    expect(deriveRolePreset(rows, people, s.lead.id)).toBe("stakeholders");
+    expect(deriveRolePreset(true, rows, people, s.lead.id)).toBe("stakeholders");
 
     await applyRolePreset(s.ownerCtx, s.workspace.id, "ENG", "open");
     rows = await rowsFor(s.project.id);
     expect(rows).toEqual([]);
-    expect(deriveRolePreset(rows, people, s.lead.id)).toBe("open");
+    expect(deriveRolePreset(false, rows, people, s.lead.id)).toBe("open");
   });
 
   it("keeps existing leads when core-team is applied over mixed rows", async () => {
@@ -120,6 +120,8 @@ describe("role presets (E4)", () => {
     expect(rows.some((row) => row.userId === s.owner.id)).toBe(false);
 
     const open = await create(s.ownerCtx, s.workspace.id, { key: "OPN", name: "OpenCo", leadId: s.lead.id, rolePreset: "open" });
-    expect(await rowsFor(open.id)).toEqual([]);
+    // The primary lead holds the lead role; the project stays open.
+    expect(open.restricted).toBe(false);
+    expect((await rowsFor(open.id)).map((row) => [row.userId, row.role])).toEqual([[s.lead.id, "lead"]]);
   });
 });

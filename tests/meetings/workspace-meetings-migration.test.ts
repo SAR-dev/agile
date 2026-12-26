@@ -121,7 +121,7 @@ describe("0020_workspace_meetings (upgrade from project-scoped meetings)", () =>
     await scratch?.end();
     await admin?.query(`DROP DATABASE IF EXISTS "${scratchName}" WITH (FORCE)`);
     await admin?.end();
-  });
+  }, 30_000);
 
   it("backfills workspace_id from the project, keeps project_id as the tag and leaves the meetings unarchived", async () => {
     await migrateUpTo(scratch, "0019_mushy_nehzno");

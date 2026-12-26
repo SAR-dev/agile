@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 export type { RailItem, SidebarItem } from "@/components/shell/nav-items";
 
-/** Context sidebar: resizable (220px by default) from 1280px up, a 52px icon strip from 768px. Content changes by area (issues, wiki, settings). */
+/** Context sidebar: resizable (220px by default) from 1024px up, a 52px icon strip from 768px. Content changes by area (tickets, wiki, settings). */
 export function Sidebar({
   title,
   titleKey,
@@ -33,7 +33,7 @@ export function Sidebar({
   titleIcon?: React.ReactNode;
   items: SidebarItem[];
   starred?: SidebarItem[];
-  /** Wiki spaces: the page tree. Drawn only in the 220px sidebar; below `xl` the content area opens it as a drawer. */
+  /** Wiki spaces: the page tree. Drawn only in the 220px sidebar; below `lg` the content area opens it as a drawer. */
   tree?: React.ReactNode;
   /** Pinned to the bottom; used where the sidebar is the only navigation column (admin). */
   footer?: React.ReactNode;
@@ -52,7 +52,7 @@ export function Sidebar({
         title={item.label}
         aria-current={item.active ? "page" : undefined}
         className={cn(
-          "flex h-[30px] items-center gap-2 rounded-md px-2.5 text-sm transition-colors hover:bg-accent max-xl:size-8 max-xl:justify-center max-xl:gap-0 max-xl:px-0",
+          "flex h-[30px] items-center gap-2 rounded-md px-2.5 text-sm transition-colors hover:bg-accent max-lg:size-8 max-lg:justify-center max-lg:gap-0 max-lg:px-0",
           "",
           item.active && "bg-primary-subtle font-semibold text-primary-strong hover:bg-primary-subtle",
         )}
@@ -63,13 +63,13 @@ export function Sidebar({
         ) : Icon ? (
           <Icon aria-hidden="true" className="size-4 shrink-0" />
         ) : null}
-        <span className="truncate max-xl:sr-only">{item.label}</span>
+        <span className="truncate max-lg:sr-only">{item.label}</span>
         {item.badge ? (
-          <span className="ml-auto rounded-full bg-primary-subtle px-1.5 text-[10px] font-semibold text-primary-strong max-xl:hidden">
+          <span className="ml-auto rounded-full bg-primary-subtle px-1.5 text-[10px] font-semibold text-primary-strong max-lg:hidden">
             {item.badge}
           </span>
         ) : null}
-        {item.dot ? <span className="ml-auto size-1.5 rounded-full bg-priority-high max-xl:hidden" /> : null}
+        {item.dot ? <span className="ml-auto size-1.5 rounded-full bg-priority-high max-lg:hidden" /> : null}
         <NavProgress />
       </Link>
     );
@@ -79,18 +79,18 @@ export function Sidebar({
       <aside
         aria-label={title}
         style={{ "--sidebar-width": `${panel.width}px` } as React.CSSProperties}
-        className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 xl:w-[var(--sidebar-width)] xl:items-stretch xl:px-2.5"
+        className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 lg:w-[var(--sidebar-width)] lg:items-stretch lg:px-2.5"
       >
         {header ? (
           header
         ) : titleKey ? (
           // Project header: static, same row metrics as the nav items below. Not a link, not a button.
-          <div className="hidden h-[30px] items-center gap-2 px-2.5 pb-0.5 text-sm font-semibold xl:flex">
+          <div className="hidden h-[30px] items-center gap-2 px-2.5 pb-0.5 text-sm font-semibold lg:flex">
             {titleIcon ?? <span aria-hidden="true" className="size-4 shrink-0" />}
             <span className="truncate">{title}</span>
           </div>
         ) : (
-          <div className="hidden px-2 pb-2.5 text-base font-semibold xl:block">{title}</div>
+          <div className="hidden px-2 pb-2.5 text-base font-semibold lg:block">{title}</div>
         )}
         {items.map((item, index) => {
           const group = item.group;
@@ -99,35 +99,35 @@ export function Sidebar({
             <Fragment key={item.id}>
               {startsGroup && group ? (
                 <>
-                  <div className="hidden px-2.5 pt-3 pb-1 text-xs text-muted-foreground xl:block">{t(PROJECT_GROUP_LABEL_KEYS[group])}</div>
-                  <div aria-hidden="true" className="my-1 w-6 border-t border-border xl:hidden" />
+                  <div className="hidden px-2.5 pt-3 pb-1 text-xs text-muted-foreground lg:block">{t(PROJECT_GROUP_LABEL_KEYS[group])}</div>
+                  <div aria-hidden="true" className="my-1 w-6 border-t border-border lg:hidden" />
                 </>
               ) : null}
-              {item.separated ? <div aria-hidden="true" className="my-1.5 w-full border-t border-border max-xl:w-6" /> : null}
+              {item.separated ? <div aria-hidden="true" className="my-1.5 w-full border-t border-border max-lg:w-6" /> : null}
               {link(item)}
             </Fragment>
           );
         })}
         {tree ? (
-          <div className="mt-3 hidden min-h-0 flex-1 flex-col gap-1 overflow-y-auto border-t border-border pt-3 xl:flex">
+          <div className="mt-3 hidden min-h-0 flex-1 flex-col gap-1 overflow-y-auto border-t border-border pt-3 lg:flex">
             <div className="px-2.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{tw("pagesHeading")}</div>
             {tree}
           </div>
         ) : null}
         {starred?.length ? (
           <>
-            <div className="hidden px-2.5 pt-[18px] pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground xl:block">
+            <div className="hidden px-2.5 pt-[18px] pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground lg:block">
               {t("starred")}
             </div>
-            <div aria-hidden="true" className="my-1.5 w-6 border-t border-border xl:hidden" />
+            <div aria-hidden="true" className="my-1.5 w-6 border-t border-border lg:hidden" />
             {starred.map(link)}
           </>
         ) : null}
         {footer ? (
-          <div className="mt-auto flex w-full shrink-0 flex-col gap-0.5 border-t border-border pt-1.5 max-xl:items-center">{footer}</div>
+          <div className="mt-auto flex w-full shrink-0 flex-col gap-0.5 border-t border-border pt-1.5 max-lg:items-center">{footer}</div>
         ) : null}
       </aside>
-      <ResizeHandle label={t("resizeSidebar")} edge="right" panel={panel} className="absolute inset-y-0 -right-1 z-40 hidden xl:flex" />
+      <ResizeHandle label={t("resizeSidebar")} edge="right" panel={panel} className="absolute inset-y-0 -right-1 z-40 hidden lg:flex" />
     </div>
   );
 }
@@ -197,9 +197,9 @@ export function Topbar({
         </button>
       ) : null}
       {onCreate ? (
-        <Button size="default" onClick={onCreate} aria-label={t("createIssue")} className="max-sm:size-8 max-sm:px-0">
+        <Button size="default" onClick={onCreate} aria-label={t("createTicket")} className="max-sm:size-8 max-sm:px-0">
           <Plus className="size-4" aria-hidden="true" />
-          <span className="max-sm:sr-only">{t("createIssue")}</span>
+          <span className="max-sm:sr-only">{t("createTicket")}</span>
         </Button>
       ) : null}
       {actions}

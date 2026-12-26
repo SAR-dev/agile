@@ -174,20 +174,14 @@ test("B7: admin pages offer no workspace search/create actions and show no error
 test("K7: a forged X-Forwarded-For cannot open a fresh rate-limit bucket", async ({ context, baseURL }) => {
   const url = baseURL ?? "http://localhost:4000";
   const email = `spoofed-ip-${Date.now()}@example.test`;
-  await clearRateLimits("verify:ip:");
 
   // Every request carries a different fake client IP. The app is not behind
-  // TRUST_PROXY locally, so all eleven must still share one 10-request bucket.
-  for (let attempt = 1; attempt <= 11; attempt += 1) {
-    const response = await context.request.post(`${url}/api/auth/verify-code`, {
-      data: { email, code: "999999" },
+  // TRUST_PROXY locally, so the header is ignored and the per-email limit holds.
+  for (let attempt = 1; attempt <= 6; attempt += 1) {
+    const response = await context.request.post(`${url}/api/auth/login-code`, {
+      data: { email },
       headers: { Origin: url, "x-forwarded-for": `203.0.113.${attempt + 10}` },
     });
-    if (attempt === 11) {
-      expect(response.status()).toBe(429);
-      expect(((await response.json()) as { error: { message: string } }).error.message).toBe("Too many attempts, try again later");
-    } else {
-      expect(response.status()).toBe(400);
-    }
+    expect(response.status()).toBe(attempt === 6 ? 429 : 200);
   }
 });

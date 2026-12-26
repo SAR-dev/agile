@@ -1,7 +1,7 @@
 import { expect, test } from "playwright/test";
 import { SEED_IDS } from "../db/seed-ids";
-import { linkPageToIssue, pageIssueRefs, setPageIssueLink } from "./fixtures";
-import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
+import { linkPageToTicket, pageTicketRefs, setPageTicketLink } from "./fixtures";
+import { createTicketWithKeyboard, gotoReady, signIn } from "./helpers";
 
 const PAGE_ID = SEED_IDS.page;
 const PAGE_URL = `/w/demo/wiki/DOCS/${PAGE_ID}`;
@@ -26,14 +26,14 @@ test("G5: wiki page comments can be added, replied to and resolved", async ({ pa
   await thread.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(page.getByText("Reply added")).toBeVisible();
 
-  // Resolve moved into the row's More actions menu (portaled to the body).
+  // Closing moved into the row's More actions menu (portaled to the body).
   await thread.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Resolve" }).click();
-  await expect(page.getByText("Thread resolved")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Close thread" }).click();
+  await expect(page.getByText("Thread closed")).toBeVisible();
 });
 
-test("G6: a linked issue shows Mentioned in and the wiki page shows a live chip", async ({ page }) => {
-  const key = await createIssueWithKeyboard(page, `Mentioned ${Date.now()}`);
+test("G6: a linked ticket shows Mentioned in and the wiki page shows a live chip", async ({ page }) => {
+  const key = await createTicketWithKeyboard(page, `Mentioned ${Date.now()}`);
   const title = `Ref page ${Date.now()}`;
   await gotoReady(page, "/w/demo/wiki/DOCS");
   await page.getByRole("button", { name: "Create page" }).first().click();
@@ -48,19 +48,19 @@ test("G6: a linked issue shows Mentioned in and the wiki page shows a live chip"
   await expect(page).not.toHaveURL(/\/edit/, { timeout: 15_000 });
 
   // Seed what publishing a KEY link produces: a link mark in the version and
-  // the resolved page_issue_refs row. (Chip authoring has no editor UI yet.)
-  await setPageIssueLink(pageId, key);
-  await linkPageToIssue(pageId, key);
-  expect(await pageIssueRefs(pageId)).toHaveLength(1);
+  // the resolved page_ticket_refs row. (Chip authoring has no editor UI yet.)
+  await setPageTicketLink(pageId, key);
+  await linkPageToTicket(pageId, key);
+  expect(await pageTicketRefs(pageId)).toHaveLength(1);
 
   await gotoReady(page, `/w/demo/wiki/DOCS/${pageId}?fresh=${Date.now()}`);
   await page.reload();
-  // Related issues is a collapsible section now: its title is a span, not a heading.
-  const related = page.locator('[data-slot="collapsible-section"]').filter({ hasText: "Related issues" });
+  // Related tickets is a collapsible section now: its title is a span, not a heading.
+  const related = page.locator('[data-slot="collapsible-section"]').filter({ hasText: "Related tickets" });
   await expect(related).toBeVisible();
   await expect(related.getByText(key).first()).toBeVisible();
 
-  await gotoReady(page, `/w/demo/issues/${key}`);
+  await gotoReady(page, `/w/demo/tickets/${key}`);
   await expect(page.getByRole("heading", { name: "Mentioned in" })).toBeVisible();
   await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
 });

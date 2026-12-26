@@ -1,7 +1,7 @@
 import type { StatusCategory } from "@/lib/workspaces/statuses";
 
 /**
- * Pure status-timeline folding for reports. Issues only record their current
+ * Pure status-timeline folding for reports. Tickets only record their current
  * status, so history is reconstructed from `status_changed` events (payloads
  * carry from/to status KEYS plus from/to categories; creation emits no status
  * event, so the first segment is synthesized from the first event's `from`,
@@ -43,7 +43,7 @@ export function categoryForKey(
   return categoryByKey.get(key) ?? LEGACY_CATEGORY[key] ?? "todo";
 }
 
-/** Fold one issue's status events into contiguous segments starting at creation. */
+/** Fold one ticket's status events into contiguous segments starting at creation. */
 export function buildTimeline(input: {
   createdAt: Date;
   currentKey: string;
@@ -87,7 +87,7 @@ export function buildTimeline(input: {
   return segments;
 }
 
-/** Category of the issue at an instant, or null before creation. */
+/** Category of the ticket at an instant, or null before creation. */
 export function categoryAt(segments: Segment[], at: Date): StatusCategory | null {
   if (segments.length === 0 || at.getTime() < segments[0].from.getTime()) return null;
   let category = segments[0].category;
@@ -98,7 +98,7 @@ export function categoryAt(segments: Segment[], at: Date): StatusCategory | null
   return category;
 }
 
-/** First time the issue entered a category (segment start), or null. */
+/** First time the ticket entered a category (segment start), or null. */
 export function firstEntryAt(segments: Segment[], category: StatusCategory): Date | null {
   const segment = segments.find((row) => row.category === category);
   return segment?.from ?? null;
@@ -106,7 +106,7 @@ export function firstEntryAt(segments: Segment[], category: StatusCategory): Dat
 
 /**
  * Start of the trailing run of segments sharing the current segment's
- * category: "how long has it been in this state". A reopened issue restarts
+ * category: "how long has it been in this state". A reopened ticket restarts
  * here even though its first-ever entry is older.
  */
 export function currentRunStart(segments: Segment[]): Date | null {

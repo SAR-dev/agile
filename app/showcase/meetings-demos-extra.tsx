@@ -4,9 +4,9 @@ import { MoreHorizontal, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { IssueChip } from "@/components/issues/issue-chip";
 import { MeetingAttachmentsView } from "@/components/meetings/meeting-attachments";
 import { MeetingDetailHeader, MeetingDetailsAside } from "@/components/meetings/meeting-detail-parts";
+import { TicketChip } from "@/components/tickets/ticket-chip";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import type { AttachmentView } from "@/lib/attachments/types";
@@ -81,7 +81,7 @@ export function MeetingAttachmentsDemo() {
   );
 }
 
-/** One action item: a one-click "Create issue" until it has been created, then the new issue chip. */
+/** One action item: a one-click "Create ticket" until it has been created, then the new ticket chip. */
 function ActionItemRow({ item, onCreate }: { item: DemoActionItem; onCreate: (id: string) => void }) {
   const t = useTranslations("showcase.wikiExtra");
   return (
@@ -95,11 +95,11 @@ function ActionItemRow({ item, onCreate }: { item: DemoActionItem; onCreate: (id
       {item.createdKey ? (
         <>
           <Lozenge tone="done">{t("actionCreated")}</Lozenge>
-          <IssueChip projectKey="ENG" number={Number(item.createdKey.replace("ENG-", ""))} title={item.label} category="todo" />
+          <TicketChip projectKey="ENG" number={Number(item.createdKey.replace("ENG-", ""))} title={item.label} category="todo" />
         </>
       ) : (
         <Button type="button" variant="secondary" size="sm" onClick={() => onCreate(item.id)}>
-          {t("actionCreateIssue")}
+          {t("actionCreateTicket")}
         </Button>
       )}
     </li>

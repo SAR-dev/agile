@@ -12,8 +12,8 @@ import { type VideoAttrs, VideoNodeBase } from "./video-node-base";
 
 // @vidstack/react (inside both) reads window.requestAnimationFrame while evaluating; they
 // only render inside the browser-created editor, so keep them out of the server bundle.
-const VideoBlock = dynamic(() => import("@/components/issues/video-block").then((mod) => mod.VideoBlock), { ssr: false });
-const ScreenRecordButton = dynamic(() => import("@/components/issues/screen-recorder").then((mod) => mod.ScreenRecordButton), {
+const VideoBlock = dynamic(() => import("@/components/tickets/video-block").then((mod) => mod.VideoBlock), { ssr: false });
+const ScreenRecordButton = dynamic(() => import("@/components/tickets/screen-recorder").then((mod) => mod.ScreenRecordButton), {
   ssr: false,
 });
 
@@ -31,9 +31,9 @@ export function insertVideoBlock(editor: Editor, attachmentId: string): void {
 
 /**
  * Uploads each file through the surface's upload callback (the same one images
- * use, already scoped to the current page or issue) and inserts a video block
+ * use, already scoped to the current page or ticket) and inserts a video block
  * for it. The callback returns the attachment's download URL; null means the
- * surface keeps the file as a plain attachment instead (a new issue that does
+ * surface keeps the file as a plain attachment instead (a new ticket that does
  * not exist yet), so nothing is inserted.
  */
 export async function uploadAndInsertVideos(

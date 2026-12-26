@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { localeFromRequest } from "@/i18n/request-locale";
 import { assertResendCooldown, requestLoginCode } from "@/lib/auth/codes";
-import { clientIp, GENERIC_CODE_MESSAGE, jsonOk, originGuard, parseBody, rateLimitGuard } from "@/lib/auth/http";
+import { clientIp, GENERIC_CODE_MESSAGE, ipRateLimitGuard, jsonOk, originGuard, parseBody } from "@/lib/auth/http";
 import { logger } from "@/lib/logger";
 
 const schema = z.object({ email: z.email() });
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   if (forbidden) return forbidden;
 
   const ip = clientIp(request);
-  const limited = await rateLimitGuard(`code:resend:${ip}`, 10, 60 * 60 * 1000);
+  const limited = await ipRateLimitGuard("code:resend", request, 10, 60 * 60 * 1000);
   if (limited) return limited;
 
   const body = await parseBody(request, schema);

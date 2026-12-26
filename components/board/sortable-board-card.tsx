@@ -5,8 +5,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { IssueCard } from "@/components/issues/issue-card";
-import type { Priority } from "@/components/ui/issue-meta";
+import { TicketCard } from "@/components/tickets/ticket-card";
+import type { Priority } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 
 type SortableBoardCardProps = {
@@ -62,7 +62,7 @@ function BoardCardFace({
   className,
 }: SortableBoardCardProps) {
   return (
-    <IssueCard
+    <TicketCard
       projectKey={projectKey}
       number={number}
       title={title}
@@ -114,7 +114,7 @@ function SortableCard(props: SortableBoardCardProps) {
       data-pending={pending ? "true" : undefined}
       className={cn(
         "group relative",
-        pending && "rounded-lg bg-card shadow-md ring-2 ring-primary [&_[data-slot=issue-card]]:border-transparent",
+        pending && "rounded-lg bg-card shadow-md ring-2 ring-primary [&_[data-slot=ticket-card]]:border-transparent",
         isDragging && "opacity-40",
       )}
     >
@@ -151,7 +151,7 @@ function SortableCard(props: SortableBoardCardProps) {
   );
 }
 
-/** dnd-kit sortable wrapper around IssueCard. Use `isOverlay` inside DragOverlay. */
+/** dnd-kit sortable wrapper around TicketCard. Use `isOverlay` inside DragOverlay. */
 function SortableBoardCard(props: SortableBoardCardProps) {
   return props.isOverlay ? <BoardCardFace {...props} /> : <SortableCard {...props} />;
 }

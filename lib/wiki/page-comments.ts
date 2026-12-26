@@ -35,7 +35,7 @@ type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 /**
  * Subset of mentioned users who can actually view this page. Mentions must
  * never notify (or email excerpts to) users without page access, mirroring
- * the project-visibility filter on issue comments.
+ * the project-visibility filter on ticket comments.
  */
 async function viewableMentions(
   workspaceId: string,

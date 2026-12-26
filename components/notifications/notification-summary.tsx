@@ -13,7 +13,7 @@ export function notificationTime(value: unknown, locale: string): string {
 }
 
 /**
- * The one notification line: actor, activity sentence with the issue key (or
+ * The one notification line: actor, activity sentence with the ticket key (or
  * page title), excerpt, time and the unread dot. It renders bare children so
  * the parent owns the row (a dropdown item or a link).
  */
@@ -28,7 +28,7 @@ export function NotificationSummary({ item }: { item: NotificationView }) {
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm">
           <span className="font-medium">{item.actor.name || tc("someone")}</span> {te(notificationVerbKey(item.type))}{" "}
-          {item.issueKey || item.pageTitle}
+          {item.ticketKey || item.pageTitle}
         </span>
         {item.excerpt ? <span className="block truncate text-xs text-muted-foreground">{item.excerpt}</span> : null}
         <span className="block text-xs text-muted-foreground">{notificationTime(item.createdAt, locale)}</span>

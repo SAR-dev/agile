@@ -1,97 +1,393 @@
 @import "tailwindcss";
 
 /*
- * Design system: "Warm Paper" (light only; no .dark block, no dark: classes).
+ * Design system: "Warm Paper" (light and dark tokens; no .dark block, no dark: classes).
  * Source of truth: .claude/skills/design-system/SKILL.md
  * Shadcn variables are mapped to the Warm Paper tokens below.
  */
 :root {
-  /* Set by AnnouncementBanner while an announcement shows. */
   --banner-height: 0px;
-
-  /* shadcn variables */
-  --background: #fbfaf7;
-  --foreground: #2b2622;
-  --card: #ffffff;
-  --card-foreground: #2b2622;
-  --popover: #ffffff;
-  --popover-foreground: #2b2622;
-  --primary: #0f766e;
-  --primary-foreground: #ffffff;
-  --secondary: #f1ede5;
-  --secondary-foreground: #2b2622;
-  --muted: #f7f4ee;
-  --muted-foreground: #6f655b;
-  --accent: #f1ede5;
-  --accent-foreground: #2b2622;
-  --destructive: #c9372c;
-  --destructive-foreground: #ffffff;
-  --border: #e3ddd0;
-  --input: #8f8577;
-  --ring: #0f766e;
   --radius: 0.5rem;
 
-  --sidebar: #f7f4ee;
-  --sidebar-foreground: #2b2622;
-  --sidebar-border: #e3ddd0;
+  --light-background: #fbfaf7;
+  --light-foreground: #2b2622;
+  --light-card: #ffffff;
+  --light-card-foreground: #2b2622;
+  --light-popover: #ffffff;
+  --light-popover-foreground: #2b2622;
+  --light-primary: #0f766e;
+  --light-primary-foreground: #ffffff;
+  --light-secondary: #f1ede5;
+  --light-secondary-foreground: #2b2622;
+  --light-muted: #f7f4ee;
+  --light-muted-foreground: #6f655b;
+  --light-accent: #f1ede5;
+  --light-accent-foreground: #2b2622;
+  --light-destructive: #c9372c;
+  --light-destructive-foreground: #ffffff;
+  --light-border: #e3ddd0;
+  --light-input: #8f8577;
+  --light-ring: #0f766e;
+  --light-sidebar: #f7f4ee;
+  --light-sidebar-foreground: #2b2622;
+  --light-sidebar-border: #e3ddd0;
+  --light-rail: #f1ede5;
+  --light-primary-subtle: #e6f2f0;
+  --light-primary-strong: #0b5f58;
+  --light-border-strong: #d3cbbb;
+  --light-rail-foreground: #6b6157;
+  --light-neutral-strong: #5c5249;
+  --light-danger-subtle: #fbe4e1;
+  --light-danger-strong: #9b2a20;
+  --light-highlight: #fbeba4;
+  --light-status-todo-bg: #ebe6db;
+  --light-status-todo-fg: #4f463d;
+  --light-status-todo-bar: #cfc6b5;
+  --light-status-progress-bg: #dce9fb;
+  --light-status-progress-fg: #1b4fc4;
+  --light-status-progress-bar: #7fb2f0;
+  --light-status-done-bg: #d5f0e3;
+  --light-status-done-fg: #0b5f58;
+  --light-status-done-bar: #6fcba6;
+  --light-avatar-1: #e9b872;
+  --light-avatar-2: #bfe3d4;
+  --light-avatar-3: #f4cf9a;
+  --light-avatar-4: #c9d8f5;
+  --light-avatar-5: #e7c7d8;
+  --light-avatar-6: #d9d2f0;
+  --light-priority-high: #c9372c;
+  --light-priority-medium: #b7791f;
+  --light-priority-low: #6f655b;
+  --light-type-story: #0f766e;
+  --light-type-bug: #c9372c;
+  --light-type-task: #2563eb;
+  --light-type-epic: #7c3aed;
+  --light-panel-info-bg: #e3edfb;
+  --light-panel-info-border: #b9d2f2;
+  --light-panel-info-fg: #1b4fc4;
+  --light-panel-note-bg: #f9efdb;
+  --light-panel-note-border: #e8cf9e;
+  --light-panel-note-fg: #8a5f14;
+  --light-panel-success-bg: #dcf0e4;
+  --light-panel-success-border: #a8d8bc;
+  --light-panel-success-fg: #0b5f58;
+  --light-panel-warning-bg: #fbeadc;
+  --light-panel-warning-border: #f3c49b;
+  --light-panel-warning-fg: #a34d12;
+  --light-panel-error-bg: #fbe4e1;
+  --light-panel-error-border: #f0b3ab;
+  --light-panel-error-fg: #9b2a20;
+  --light-overlay: color-mix(in srgb, var(--foreground) 20%, transparent);
+  --light-lightbox: #1b1916;
+  --light-lightbox-foreground: #ece7de;
 
-  /* Warm Paper extras */
-  --rail: #f1ede5;
-  --primary-subtle: #e6f2f0;
-  --primary-strong: #0b5f58;
-  --border-strong: #d3cbbb;
-  --rail-foreground: #6b6157;
-  --neutral-strong: #5c5249;
-  --danger-subtle: #fbe4e1;
-  --danger-strong: #9b2a20;
-  --highlight: #fbeba4;
+  --dark-background: #1b1916;
+  --dark-foreground: #ece7de;
+  --dark-card: #24211d;
+  --dark-card-foreground: #ece7de;
+  --dark-popover: #24211d;
+  --dark-popover-foreground: #ece7de;
+  --dark-primary: #4fc3b5;
+  --dark-primary-foreground: #0c201d;
+  --dark-secondary: #302c26;
+  --dark-secondary-foreground: #ece7de;
+  --dark-muted: #201e1a;
+  --dark-muted-foreground: #a89e91;
+  --dark-accent: #302c26;
+  --dark-accent-foreground: #ece7de;
+  --dark-destructive: #f07a6f;
+  --dark-destructive-foreground: #2a0d0a;
+  --dark-border: #3a352e;
+  --dark-input: #7d7467;
+  --dark-ring: #4fc3b5;
+  --dark-sidebar: #201e1a;
+  --dark-sidebar-foreground: #ece7de;
+  --dark-sidebar-border: #3a352e;
+  --dark-rail: #302c26;
+  --dark-primary-subtle: #17332f;
+  --dark-primary-strong: #7fd6ca;
+  --dark-border-strong: #4a443b;
+  --dark-rail-foreground: #b6ab9c;
+  --dark-neutral-strong: #c4b8a8;
+  --dark-danger-subtle: #43201c;
+  --dark-danger-strong: #f7aaa2;
+  --dark-highlight: #5a4a12;
+  --dark-status-todo-bg: #35302a;
+  --dark-status-todo-fg: #d5ccbd;
+  --dark-status-todo-bar: #5a5147;
+  --dark-status-progress-bg: #1e2c47;
+  --dark-status-progress-fg: #a8c5fa;
+  --dark-status-progress-bar: #3e5f96;
+  --dark-status-done-bg: #17362b;
+  --dark-status-done-fg: #8fd9bb;
+  --dark-status-done-bar: #2f7a5e;
+  --dark-avatar-1: #8a6230;
+  --dark-avatar-2: #3d6b5c;
+  --dark-avatar-3: #9a7440;
+  --dark-avatar-4: #465f8c;
+  --dark-avatar-5: #7a4e66;
+  --dark-avatar-6: #5b4f8a;
+  --dark-priority-high: #f07a6f;
+  --dark-priority-medium: #e0a84a;
+  --dark-priority-low: #a89e91;
+  --dark-type-story: #4fc3b5;
+  --dark-type-bug: #f07a6f;
+  --dark-type-task: #7fb2f0;
+  --dark-type-epic: #b494f0;
+  --dark-panel-info-bg: #1e2c47;
+  --dark-panel-info-border: #3e5f96;
+  --dark-panel-info-fg: #a8c5fa;
+  --dark-panel-note-bg: #3a301b;
+  --dark-panel-note-border: #6b562a;
+  --dark-panel-note-fg: #e8c47a;
+  --dark-panel-success-bg: #17362b;
+  --dark-panel-success-border: #2f7a5e;
+  --dark-panel-success-fg: #8fd9bb;
+  --dark-panel-warning-bg: #3d291c;
+  --dark-panel-warning-border: #8a5228;
+  --dark-panel-warning-fg: #f0b585;
+  --dark-panel-error-bg: #43201c;
+  --dark-panel-error-border: #8a4037;
+  --dark-panel-error-fg: #f7aaa2;
+  --dark-overlay: color-mix(in srgb, #000000 65%, transparent);
+  --dark-lightbox: #11100e;
+  --dark-lightbox-foreground: #ece7de;
 
-  /* status (lozenge background / text / column stripe) */
-  --status-todo-bg: #ebe6db;
-  --status-todo-fg: #4f463d;
-  --status-todo-bar: #cfc6b5;
-  --status-progress-bg: #dce9fb;
-  --status-progress-fg: #1b4fc4;
-  --status-progress-bar: #7fb2f0;
-  --status-done-bg: #d5f0e3;
-  --status-done-fg: #0b5f58;
-  --status-done-bar: #6fcba6;
+  --background: var(--light-background);
+  --foreground: var(--light-foreground);
+  --card: var(--light-card);
+  --card-foreground: var(--light-card-foreground);
+  --popover: var(--light-popover);
+  --popover-foreground: var(--light-popover-foreground);
+  --primary: var(--light-primary);
+  --primary-foreground: var(--light-primary-foreground);
+  --secondary: var(--light-secondary);
+  --secondary-foreground: var(--light-secondary-foreground);
+  --muted: var(--light-muted);
+  --muted-foreground: var(--light-muted-foreground);
+  --accent: var(--light-accent);
+  --accent-foreground: var(--light-accent-foreground);
+  --destructive: var(--light-destructive);
+  --destructive-foreground: var(--light-destructive-foreground);
+  --border: var(--light-border);
+  --input: var(--light-input);
+  --ring: var(--light-ring);
+  --sidebar: var(--light-sidebar);
+  --sidebar-foreground: var(--light-sidebar-foreground);
+  --sidebar-border: var(--light-sidebar-border);
+  --rail: var(--light-rail);
+  --primary-subtle: var(--light-primary-subtle);
+  --primary-strong: var(--light-primary-strong);
+  --border-strong: var(--light-border-strong);
+  --rail-foreground: var(--light-rail-foreground);
+  --neutral-strong: var(--light-neutral-strong);
+  --danger-subtle: var(--light-danger-subtle);
+  --danger-strong: var(--light-danger-strong);
+  --highlight: var(--light-highlight);
+  --status-todo-bg: var(--light-status-todo-bg);
+  --status-todo-fg: var(--light-status-todo-fg);
+  --status-todo-bar: var(--light-status-todo-bar);
+  --status-progress-bg: var(--light-status-progress-bg);
+  --status-progress-fg: var(--light-status-progress-fg);
+  --status-progress-bar: var(--light-status-progress-bar);
+  --status-done-bg: var(--light-status-done-bg);
+  --status-done-fg: var(--light-status-done-fg);
+  --status-done-bar: var(--light-status-done-bar);
+  --avatar-1: var(--light-avatar-1);
+  --avatar-2: var(--light-avatar-2);
+  --avatar-3: var(--light-avatar-3);
+  --avatar-4: var(--light-avatar-4);
+  --avatar-5: var(--light-avatar-5);
+  --avatar-6: var(--light-avatar-6);
+  --priority-high: var(--light-priority-high);
+  --priority-medium: var(--light-priority-medium);
+  --priority-low: var(--light-priority-low);
+  --type-story: var(--light-type-story);
+  --type-bug: var(--light-type-bug);
+  --type-task: var(--light-type-task);
+  --type-epic: var(--light-type-epic);
+  --panel-info-bg: var(--light-panel-info-bg);
+  --panel-info-border: var(--light-panel-info-border);
+  --panel-info-fg: var(--light-panel-info-fg);
+  --panel-note-bg: var(--light-panel-note-bg);
+  --panel-note-border: var(--light-panel-note-border);
+  --panel-note-fg: var(--light-panel-note-fg);
+  --panel-success-bg: var(--light-panel-success-bg);
+  --panel-success-border: var(--light-panel-success-border);
+  --panel-success-fg: var(--light-panel-success-fg);
+  --panel-warning-bg: var(--light-panel-warning-bg);
+  --panel-warning-border: var(--light-panel-warning-border);
+  --panel-warning-fg: var(--light-panel-warning-fg);
+  --panel-error-bg: var(--light-panel-error-bg);
+  --panel-error-border: var(--light-panel-error-border);
+  --panel-error-fg: var(--light-panel-error-fg);
+  --overlay: var(--light-overlay);
+  --lightbox: var(--light-lightbox);
+  --lightbox-foreground: var(--light-lightbox-foreground);
+}
 
-  /* avatar tints, picked by hashing the user id */
-  --avatar-1: #e9b872;
-  --avatar-2: #bfe3d4;
-  --avatar-3: #f4cf9a;
-  --avatar-4: #c9d8f5;
-  --avatar-5: #e7c7d8;
-  --avatar-6: #d9d2f0;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: var(--dark-background);
+  --foreground: var(--dark-foreground);
+  --card: var(--dark-card);
+  --card-foreground: var(--dark-card-foreground);
+  --popover: var(--dark-popover);
+  --popover-foreground: var(--dark-popover-foreground);
+  --primary: var(--dark-primary);
+  --primary-foreground: var(--dark-primary-foreground);
+  --secondary: var(--dark-secondary);
+  --secondary-foreground: var(--dark-secondary-foreground);
+  --muted: var(--dark-muted);
+  --muted-foreground: var(--dark-muted-foreground);
+  --accent: var(--dark-accent);
+  --accent-foreground: var(--dark-accent-foreground);
+  --destructive: var(--dark-destructive);
+  --destructive-foreground: var(--dark-destructive-foreground);
+  --border: var(--dark-border);
+  --input: var(--dark-input);
+  --ring: var(--dark-ring);
+  --sidebar: var(--dark-sidebar);
+  --sidebar-foreground: var(--dark-sidebar-foreground);
+  --sidebar-border: var(--dark-sidebar-border);
+  --rail: var(--dark-rail);
+  --primary-subtle: var(--dark-primary-subtle);
+  --primary-strong: var(--dark-primary-strong);
+  --border-strong: var(--dark-border-strong);
+  --rail-foreground: var(--dark-rail-foreground);
+  --neutral-strong: var(--dark-neutral-strong);
+  --danger-subtle: var(--dark-danger-subtle);
+  --danger-strong: var(--dark-danger-strong);
+  --highlight: var(--dark-highlight);
+  --status-todo-bg: var(--dark-status-todo-bg);
+  --status-todo-fg: var(--dark-status-todo-fg);
+  --status-todo-bar: var(--dark-status-todo-bar);
+  --status-progress-bg: var(--dark-status-progress-bg);
+  --status-progress-fg: var(--dark-status-progress-fg);
+  --status-progress-bar: var(--dark-status-progress-bar);
+  --status-done-bg: var(--dark-status-done-bg);
+  --status-done-fg: var(--dark-status-done-fg);
+  --status-done-bar: var(--dark-status-done-bar);
+  --avatar-1: var(--dark-avatar-1);
+  --avatar-2: var(--dark-avatar-2);
+  --avatar-3: var(--dark-avatar-3);
+  --avatar-4: var(--dark-avatar-4);
+  --avatar-5: var(--dark-avatar-5);
+  --avatar-6: var(--dark-avatar-6);
+  --priority-high: var(--dark-priority-high);
+  --priority-medium: var(--dark-priority-medium);
+  --priority-low: var(--dark-priority-low);
+  --type-story: var(--dark-type-story);
+  --type-bug: var(--dark-type-bug);
+  --type-task: var(--dark-type-task);
+  --type-epic: var(--dark-type-epic);
+  --panel-info-bg: var(--dark-panel-info-bg);
+  --panel-info-border: var(--dark-panel-info-border);
+  --panel-info-fg: var(--dark-panel-info-fg);
+  --panel-note-bg: var(--dark-panel-note-bg);
+  --panel-note-border: var(--dark-panel-note-border);
+  --panel-note-fg: var(--dark-panel-note-fg);
+  --panel-success-bg: var(--dark-panel-success-bg);
+  --panel-success-border: var(--dark-panel-success-border);
+  --panel-success-fg: var(--dark-panel-success-fg);
+  --panel-warning-bg: var(--dark-panel-warning-bg);
+  --panel-warning-border: var(--dark-panel-warning-border);
+  --panel-warning-fg: var(--dark-panel-warning-fg);
+  --panel-error-bg: var(--dark-panel-error-bg);
+  --panel-error-border: var(--dark-panel-error-border);
+  --panel-error-fg: var(--dark-panel-error-fg);
+  --overlay: var(--dark-overlay);
+  --lightbox: var(--dark-lightbox);
+  --lightbox-foreground: var(--dark-lightbox-foreground);
+}
 
-  /* priority */
-  --priority-high: #c9372c;
-  --priority-medium: #b7791f;
-  --priority-low: #6f655b;
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --background: var(--dark-background);
+    --foreground: var(--dark-foreground);
+    --card: var(--dark-card);
+    --card-foreground: var(--dark-card-foreground);
+    --popover: var(--dark-popover);
+    --popover-foreground: var(--dark-popover-foreground);
+    --primary: var(--dark-primary);
+    --primary-foreground: var(--dark-primary-foreground);
+    --secondary: var(--dark-secondary);
+    --secondary-foreground: var(--dark-secondary-foreground);
+    --muted: var(--dark-muted);
+    --muted-foreground: var(--dark-muted-foreground);
+    --accent: var(--dark-accent);
+    --accent-foreground: var(--dark-accent-foreground);
+    --destructive: var(--dark-destructive);
+    --destructive-foreground: var(--dark-destructive-foreground);
+    --border: var(--dark-border);
+    --input: var(--dark-input);
+    --ring: var(--dark-ring);
+    --sidebar: var(--dark-sidebar);
+    --sidebar-foreground: var(--dark-sidebar-foreground);
+    --sidebar-border: var(--dark-sidebar-border);
+    --rail: var(--dark-rail);
+    --primary-subtle: var(--dark-primary-subtle);
+    --primary-strong: var(--dark-primary-strong);
+    --border-strong: var(--dark-border-strong);
+    --rail-foreground: var(--dark-rail-foreground);
+    --neutral-strong: var(--dark-neutral-strong);
+    --danger-subtle: var(--dark-danger-subtle);
+    --danger-strong: var(--dark-danger-strong);
+    --highlight: var(--dark-highlight);
+    --status-todo-bg: var(--dark-status-todo-bg);
+    --status-todo-fg: var(--dark-status-todo-fg);
+    --status-todo-bar: var(--dark-status-todo-bar);
+    --status-progress-bg: var(--dark-status-progress-bg);
+    --status-progress-fg: var(--dark-status-progress-fg);
+    --status-progress-bar: var(--dark-status-progress-bar);
+    --status-done-bg: var(--dark-status-done-bg);
+    --status-done-fg: var(--dark-status-done-fg);
+    --status-done-bar: var(--dark-status-done-bar);
+    --avatar-1: var(--dark-avatar-1);
+    --avatar-2: var(--dark-avatar-2);
+    --avatar-3: var(--dark-avatar-3);
+    --avatar-4: var(--dark-avatar-4);
+    --avatar-5: var(--dark-avatar-5);
+    --avatar-6: var(--dark-avatar-6);
+    --priority-high: var(--dark-priority-high);
+    --priority-medium: var(--dark-priority-medium);
+    --priority-low: var(--dark-priority-low);
+    --type-story: var(--dark-type-story);
+    --type-bug: var(--dark-type-bug);
+    --type-task: var(--dark-type-task);
+    --type-epic: var(--dark-type-epic);
+    --panel-info-bg: var(--dark-panel-info-bg);
+    --panel-info-border: var(--dark-panel-info-border);
+    --panel-info-fg: var(--dark-panel-info-fg);
+    --panel-note-bg: var(--dark-panel-note-bg);
+    --panel-note-border: var(--dark-panel-note-border);
+    --panel-note-fg: var(--dark-panel-note-fg);
+    --panel-success-bg: var(--dark-panel-success-bg);
+    --panel-success-border: var(--dark-panel-success-border);
+    --panel-success-fg: var(--dark-panel-success-fg);
+    --panel-warning-bg: var(--dark-panel-warning-bg);
+    --panel-warning-border: var(--dark-panel-warning-border);
+    --panel-warning-fg: var(--dark-panel-warning-fg);
+    --panel-error-bg: var(--dark-panel-error-bg);
+    --panel-error-border: var(--dark-panel-error-border);
+    --panel-error-fg: var(--dark-panel-error-fg);
+    --overlay: var(--dark-overlay);
+    --lightbox: var(--dark-lightbox);
+    --lightbox-foreground: var(--dark-lightbox-foreground);
+  }
+}
 
-  /* issue type dots */
-  --type-story: #0f766e;
-  --type-bug: #c9372c;
-  --type-task: #2563eb;
-  --type-epic: #7c3aed;
-
-  /* panel kinds (wiki panel nodes): background / border / foreground glyph */
-  --panel-info-bg: #e3edfb;
-  --panel-info-border: #b9d2f2;
-  --panel-info-fg: #1b4fc4;
-  --panel-note-bg: #f9efdb;
-  --panel-note-border: #e8cf9e;
-  --panel-note-fg: #8a5f14;
-  --panel-success-bg: #dcf0e4;
-  --panel-success-border: #a8d8bc;
-  --panel-success-fg: #0b5f58;
-  --panel-warning-bg: #fbeadc;
-  --panel-warning-border: #f3c49b;
-  --panel-warning-fg: #a34d12;
-  --panel-error-bg: #fbe4e1;
-  --panel-error-border: #f0b3ab;
-  --panel-error-fg: #9b2a20;
+/* Full-width rail rows: always from 768px to 1023px; from 1024px only where no sidebar needs the room. */
+@custom-variant rail-wide {
+  @media (width >= 48rem) and (width < 64rem) {
+    @slot;
+  }
+  @media (width >= 64rem) {
+    &:where([data-rail="full"], [data-rail="full"] *) {
+      @slot;
+    }
+  }
 }
 
 @theme inline {
@@ -126,6 +422,9 @@
   --color-neutral-strong: var(--neutral-strong);
   --color-danger-subtle: var(--danger-subtle);
   --color-highlight: var(--highlight);
+  --color-overlay: var(--overlay);
+  --color-lightbox: var(--lightbox);
+  --color-lightbox-foreground: var(--lightbox-foreground);
   --color-danger-strong: var(--danger-strong);
 
   --color-status-todo-bg: var(--status-todo-bg);
@@ -321,7 +620,7 @@
 }
 
 /* Shared prose for wiki content: the page editor and the published view render
-   through this one class so what you edit is exactly what readers see. Issue
+   through this one class so what you edit is exactly what readers see. Ticket
    descriptions use it too (via EditorShell), keeping every TipTap surface alike.
    Only Warm Paper tokens — no raw hex. */
 @layer components {
@@ -541,8 +840,8 @@
       }
     }
 
-    /* Issue chips: inline references to an issue; the dot carries the status. */
-    .issue-chip {
+    /* Ticket chips: inline references to an ticket; the dot carries the status. */
+    .ticket-chip {
       display: inline-flex;
       align-items: baseline;
       gap: 0.375em;
@@ -589,13 +888,13 @@
         opacity: 0.55;
       }
 
-      .issue-chip-title {
+      .ticket-chip-title {
         overflow: hidden;
         text-overflow: ellipsis;
       }
     }
 
-    .issue-chip-key {
+    .ticket-chip-key {
       font-family: var(--font-mono);
       font-size: 0.92em;
     }
@@ -741,7 +1040,7 @@
     }
 
     /* Editor-only chrome: the published view has no .ProseMirror inside. The reserved height is for typing;
-       a read-only editor (issue description, read mode) takes only the height of its content. */
+       a read-only editor (ticket description, read mode) takes only the height of its content. */
     .ProseMirror {
       outline: none;
 
@@ -760,7 +1059,7 @@
   }
 }
 
-/* TipTap mounts its suggestion popups (slash, issue, mention, emoji) in a positioned
+/* TipTap mounts its suggestion popups (slash, ticket, mention, emoji) in a positioned
    `.react-renderer` wrapper with no z-index of its own, so they would paint under a modal
    dialog (z-50). Radix also sets `pointer-events: none` on the body while a modal is open,
    which the wrapper must opt back into or its options cannot be clicked. */
@@ -981,12 +1280,6 @@ span.code-block-language {
   --media-border-radius: 0;
 }
 
-/* Demo mode strip (components/auth/demo-banner.tsx, h-7): the sign-in and code pages render it above the
-   auth layout, which shrinks by its height instead of gaining page scroll. */
-[data-slot="demo-banner"] ~ .min-h-screen {
-  min-height: calc(100vh - 1.75rem);
-}
-
 /* Comment editor prose: the same rhythm as the posted body (CommentBody), so
    what you write looks like what gets posted. Only Warm Paper tokens. */
 @layer components {
@@ -1085,4 +1378,115 @@ span.code-block-language {
 /* Keep anchor and focus scrolling clear of the pinned announcement banner. */
 html {
   scroll-padding-top: var(--banner-height);
+}
+
+/* Stored highlights are pastel; give them dark-mode legible ink without rewriting content. */
+:root[data-theme="dark"] .wiki-prose mark[data-color],
+:root[data-theme="dark"] .comment-prose mark[data-color] {
+  color: var(--foreground);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .wiki-prose mark[data-color],
+  :root[data-theme="system"] .comment-prose mark[data-color] {
+    color: var(--foreground);
+  }
+}
+
+/* Printing is always Warm Paper light, regardless of theme. */
+@media print {
+  :root,
+  :root[data-theme="dark"],
+  :root[data-theme="system"] {
+    color-scheme: light;
+    --background: var(--light-background);
+    --foreground: var(--light-foreground);
+    --card: var(--light-card);
+    --card-foreground: var(--light-card-foreground);
+    --popover: var(--light-popover);
+    --popover-foreground: var(--light-popover-foreground);
+    --primary: var(--light-primary);
+    --primary-foreground: var(--light-primary-foreground);
+    --secondary: var(--light-secondary);
+    --secondary-foreground: var(--light-secondary-foreground);
+    --muted: var(--light-muted);
+    --muted-foreground: var(--light-muted-foreground);
+    --accent: var(--light-accent);
+    --accent-foreground: var(--light-accent-foreground);
+    --destructive: var(--light-destructive);
+    --destructive-foreground: var(--light-destructive-foreground);
+    --border: var(--light-border);
+    --input: var(--light-input);
+    --ring: var(--light-ring);
+    --sidebar: var(--light-sidebar);
+    --sidebar-foreground: var(--light-sidebar-foreground);
+    --sidebar-border: var(--light-sidebar-border);
+    --rail: var(--light-rail);
+    --primary-subtle: var(--light-primary-subtle);
+    --primary-strong: var(--light-primary-strong);
+    --border-strong: var(--light-border-strong);
+    --rail-foreground: var(--light-rail-foreground);
+    --neutral-strong: var(--light-neutral-strong);
+    --danger-subtle: var(--light-danger-subtle);
+    --danger-strong: var(--light-danger-strong);
+    --highlight: var(--light-highlight);
+    --status-todo-bg: var(--light-status-todo-bg);
+    --status-todo-fg: var(--light-status-todo-fg);
+    --status-todo-bar: var(--light-status-todo-bar);
+    --status-progress-bg: var(--light-status-progress-bg);
+    --status-progress-fg: var(--light-status-progress-fg);
+    --status-progress-bar: var(--light-status-progress-bar);
+    --status-done-bg: var(--light-status-done-bg);
+    --status-done-fg: var(--light-status-done-fg);
+    --status-done-bar: var(--light-status-done-bar);
+    --avatar-1: var(--light-avatar-1);
+    --avatar-2: var(--light-avatar-2);
+    --avatar-3: var(--light-avatar-3);
+    --avatar-4: var(--light-avatar-4);
+    --avatar-5: var(--light-avatar-5);
+    --avatar-6: var(--light-avatar-6);
+    --priority-high: var(--light-priority-high);
+    --priority-medium: var(--light-priority-medium);
+    --priority-low: var(--light-priority-low);
+    --type-story: var(--light-type-story);
+    --type-bug: var(--light-type-bug);
+    --type-task: var(--light-type-task);
+    --type-epic: var(--light-type-epic);
+    --panel-info-bg: var(--light-panel-info-bg);
+    --panel-info-border: var(--light-panel-info-border);
+    --panel-info-fg: var(--light-panel-info-fg);
+    --panel-note-bg: var(--light-panel-note-bg);
+    --panel-note-border: var(--light-panel-note-border);
+    --panel-note-fg: var(--light-panel-note-fg);
+    --panel-success-bg: var(--light-panel-success-bg);
+    --panel-success-border: var(--light-panel-success-border);
+    --panel-success-fg: var(--light-panel-success-fg);
+    --panel-warning-bg: var(--light-panel-warning-bg);
+    --panel-warning-border: var(--light-panel-warning-border);
+    --panel-warning-fg: var(--light-panel-warning-fg);
+    --panel-error-bg: var(--light-panel-error-bg);
+    --panel-error-border: var(--light-panel-error-border);
+    --panel-error-fg: var(--light-panel-error-fg);
+    --overlay: var(--light-overlay);
+    --lightbox: var(--light-lightbox);
+    --lightbox-foreground: var(--light-lightbox-foreground);
+  }
+}
+
+/* Ask AI: the cat tilts its head once when the button is hovered or keyboard focused. */
+@media (prefers-reduced-motion: no-preference) {
+  .ask-ai-button:is(:hover, :focus-visible) .ask-ai-cat {
+    animation: ask-ai-wiggle 0.6s ease-in-out;
+  }
+}
+
+@keyframes ask-ai-wiggle {
+  20% {
+    transform: rotate(-14deg) scale(1.15);
+  }
+  45% {
+    transform: rotate(12deg) scale(1.15);
+  }
+  70% {
+    transform: rotate(-6deg) scale(1.08);
+  }
 }

@@ -1,4 +1,5 @@
 import { common, createLowlight } from "lowlight";
+import type { ResolvedTheme } from "@/lib/theme";
 import { renderPlantUml } from "./plantuml";
 
 export const lowlight = createLowlight(common);
@@ -10,10 +11,10 @@ lowlight.register("plantuml", () => ({ contains: [] }));
 
 let diagramCount = 0;
 
-/** Renders Mermaid source to SVG. Loaded on demand; strict mode sanitizes labels and disables click handlers. */
-export async function renderMermaid(source: string): Promise<string> {
+/** Renders Mermaid source to SVG. Loaded on demand; sandbox mode renders in a sandboxed iframe with no script execution. */
+export async function renderMermaid(source: string, theme: ResolvedTheme = "light"): Promise<string> {
   const { default: mermaid } = await import("mermaid");
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral" });
+  mermaid.initialize({ startOnLoad: false, securityLevel: "sandbox", theme: theme === "dark" ? "dark" : "neutral" });
   await mermaid.parse(source);
   diagramCount += 1;
   return (await mermaid.render(`mermaid-${diagramCount}`, source)).svg;
@@ -25,12 +26,12 @@ export const isDiagramLanguage = (language: string | undefined): language is Dia
   language === "mermaid" || language === "plantuml";
 
 /** Draws a diagram block as a detached element, ready to be placed next to its source. */
-export async function renderDiagram(language: DiagramLanguage, source: string): Promise<HTMLElement> {
+export async function renderDiagram(language: DiagramLanguage, source: string, theme: ResolvedTheme = "light"): Promise<HTMLElement> {
   const figure = document.createElement("div");
   figure.className = `${language}-diagram`;
   if (language === "mermaid") {
-    // SVG produced by Mermaid in strict mode.
-    figure.innerHTML = await renderMermaid(source);
+    // SVG produced by Mermaid in sandbox mode.
+    figure.innerHTML = await renderMermaid(source, theme);
   } else {
     const image = document.createElement("img");
     image.src = await renderPlantUml(source);
@@ -79,7 +80,8 @@ function headerButton(name: string, label?: string) {
 }
 
 /** Highlights code, adds a header and draws diagram blocks in already sanitized, read-only HTML. */
-export function decorateCodeBlocks(root: HTMLElement, labels: CodeBlockLabels): void {
+export function decorateCodeBlocks(root: HTMLElement, labels: CodeBlockLabels, theme: ResolvedTheme = "light"): Promise<void> {
+  const pending: Promise<void>[] = [];
   for (const code of root.querySelectorAll<HTMLElement>("pre > code")) {
     const pre = code.parentElement as HTMLElement;
     if (pre.dataset.decorated) continue;
@@ -117,14 +119,17 @@ export function decorateCodeBlocks(root: HTMLElement, labels: CodeBlockLabels): 
         copy.before(...toggles.map(([, button]) => button));
         show("preview");
       };
-      void renderDiagram(language, source)
-        .then(ready)
-        .catch(() => {
-          block.dataset.failed = "";
-          ready(element("p", "code-block-error", labels.invalid[language]));
-        });
+      pending.push(
+        renderDiagram(language, source, theme)
+          .then(ready)
+          .catch(() => {
+            block.dataset.failed = "";
+            ready(element("p", "code-block-error", labels.invalid[language]));
+          }),
+      );
     } else if (language && lowlight.registered(language)) {
       code.replaceChildren(...(lowlight.highlight(language, source).children as HastNode[]).map(toDom));
     }
   }
+  return Promise.all(pending).then(() => undefined);
 }

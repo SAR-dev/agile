@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BacklogToolbar } from "@/app/w/[ws]/p/[key]/backlog/backlog-toolbar";
 import en from "@/messages/en.json";
 
-vi.mock("@/components/issues/saved-view-menu", () => ({ SavedViewMenu: () => null }));
+vi.mock("@/components/tickets/saved-view-menu", () => ({ SavedViewMenu: () => null }));
 
 afterEach(cleanup);
 

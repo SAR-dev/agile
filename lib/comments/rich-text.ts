@@ -4,7 +4,7 @@ import { checkContentJson, type EditorJson, isPlainObject } from "@/lib/editor/v
  * The comment formatting subset: everything beyond this list is rejected on
  * write (headings, tables, task lists, panels, link embeds).
  * The shared validator still runs first for size/depth/link-safety and the
- * attachment-only image rule (it also validates the issue chip's attributes),
+ * attachment-only image rule (it also validates the ticket chip's attributes),
  * then this walk enforces the narrower set.
  */
 export const COMMENT_NODE_TYPES = new Set([
@@ -18,7 +18,7 @@ export const COMMENT_NODE_TYPES = new Set([
   "orderedList",
   "listItem",
   "image",
-  "issue",
+  "ticket",
 ]);
 
 export const COMMENT_MARK_TYPES = new Set(["bold", "italic", "strike", "code", "link"]);
@@ -64,8 +64,8 @@ export function checkCommentJson(value: unknown): string | null {
   return checkContentJson(value, { label: "Comment" }) ?? checkSubset(value);
 }
 
-/** `PROJ-12` for a well-formed issue chip node (key upper-cased, as the chip node does on parse), otherwise an empty string. */
-export function issueChipKey(node: Record<string, unknown>): string {
+/** `PROJ-12` for a well-formed ticket chip node (key upper-cased, as the chip node does on parse), otherwise an empty string. */
+export function ticketChipKey(node: Record<string, unknown>): string {
   const attrs = isPlainObject(node.attrs) ? node.attrs : {};
   const { projectKey, number } = attrs;
   if (typeof projectKey !== "string" || !/^[A-Za-z][A-Za-z0-9]{0,9}$/.test(projectKey)) return "";
@@ -73,12 +73,12 @@ export function issueChipKey(node: Record<string, unknown>): string {
   return `${projectKey.toUpperCase()}-${number}`;
 }
 
-/** Whether a document has any visible content (text, an inline image or an issue chip). */
+/** Whether a document has any visible content (text, an inline image or an ticket chip). */
 export function hasCommentContent(doc: unknown): boolean {
   if (!isPlainObject(doc) || !Array.isArray(doc.content)) return false;
   const walk = (node: unknown): boolean => {
     if (!isPlainObject(node)) return false;
-    if (node.type === "image" || node.type === "issue") return true;
+    if (node.type === "image" || node.type === "ticket") return true;
     if (typeof node.text === "string" && node.text.trim() !== "") return true;
     return Array.isArray(node.content) && node.content.some(walk);
   };
@@ -97,9 +97,9 @@ export function plainTextFromCommentJson(doc: unknown): string {
     if (node.type === "text" && typeof node.text === "string") return node.text;
     if (node.type === "hardBreak") return "\n";
     if (node.type === "image") return "";
-    // An issue chip is an atom with no text child; keep its key so the stored
-    // text (search, notifications, emails) still says which issue was linked.
-    if (node.type === "issue") return issueChipKey(node);
+    // An ticket chip is an atom with no text child; keep its key so the stored
+    // text (search, notifications, emails) still says which ticket was linked.
+    if (node.type === "ticket") return ticketChipKey(node);
     return Array.isArray(node.content) ? node.content.map(inlineText).join("") : "";
   };
   const walkBlock = (node: unknown): void => {

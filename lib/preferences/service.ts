@@ -6,6 +6,7 @@ import { isLocale, type Locale } from "@/i18n/config";
 import { ValidationError } from "@/lib/errors";
 import type { NotificationView } from "@/lib/notifications/types";
 import type { Ctx } from "@/lib/permissions/can";
+import { DEFAULT_THEME, type Theme } from "@/lib/theme";
 import { now } from "@/lib/time";
 
 export type Digest = "off" | "daily";
@@ -16,6 +17,7 @@ export type ProjectLanding = (typeof projectLanding.enumValues)[number];
 export type PreferencesView = {
   timezone: string;
   locale: Locale | null;
+  theme: Theme;
   emailDigest: Digest;
   projectLanding: ProjectLanding;
   types: Record<string, PreferenceChannel>;
@@ -50,6 +52,7 @@ export async function listPreferences(ctx: Ctx): Promise<PreferencesView> {
     .select({
       timezone: userSettings.timezone,
       locale: userSettings.locale,
+      theme: userSettings.theme,
       emailDigest: userSettings.emailDigest,
       projectLanding: userSettings.projectLanding,
     })
@@ -66,6 +69,7 @@ export async function listPreferences(ctx: Ctx): Promise<PreferencesView> {
   return {
     timezone: settings?.timezone ?? "UTC",
     locale: isLocale(settings?.locale) ? settings.locale : null,
+    theme: settings?.theme ?? DEFAULT_THEME,
     emailDigest: settings?.emailDigest ?? "off",
     projectLanding: settings?.projectLanding ?? "overview",
     types,
@@ -94,6 +98,11 @@ export async function getProjectLanding(ctx: Ctx): Promise<ProjectLanding> {
 /** Stores the UI language for the session user (null means "follow the browser"). */
 export async function updateLocale(ctx: Ctx, locale: Locale | null): Promise<void> {
   await db.insert(userSettings).values({ userId: ctx.userId, locale }).onConflictDoUpdate({ target: userSettings.userId, set: { locale } });
+}
+
+/** Stores the UI colour theme for the session user. */
+export async function updateTheme(ctx: Ctx, theme: Theme): Promise<void> {
+  await db.insert(userSettings).values({ userId: ctx.userId, theme }).onConflictDoUpdate({ target: userSettings.userId, set: { theme } });
 }
 
 /** Whether the caller has an SSO identity linked (sign-in itself stays email-code based). */

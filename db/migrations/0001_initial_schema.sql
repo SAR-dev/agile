@@ -3,10 +3,10 @@ CREATE TYPE "public"."access_request_status" AS ENUM('pending', 'approved', 'dec
 CREATE TYPE "public"."attachment_status" AS ENUM('pending', 'ready');--> statement-breakpoint
 CREATE TYPE "public"."digest_frequency" AS ENUM('off', 'daily');--> statement-breakpoint
 CREATE TYPE "public"."field_kind" AS ENUM('text', 'number', 'select', 'user', 'date', 'checkbox');--> statement-breakpoint
-CREATE TYPE "public"."issue_event_type" AS ENUM('created', 'field_changed', 'status_changed', 'assigned', 'sprint_changed', 'parent_changed', 'label_added', 'label_removed', 'link_added', 'link_removed', 'comment_added', 'attachment_added', 'worklog_added', 'worklog_removed', 'checklist_changed', 'dev_link_added', 'dev_link_updated');--> statement-breakpoint
-CREATE TYPE "public"."issue_priority" AS ENUM('highest', 'high', 'medium', 'low', 'lowest');--> statement-breakpoint
+CREATE TYPE "public"."ticket_event_type" AS ENUM('created', 'field_changed', 'status_changed', 'assigned', 'sprint_changed', 'parent_changed', 'label_added', 'label_removed', 'link_added', 'link_removed', 'comment_added', 'attachment_added', 'worklog_added', 'worklog_removed', 'checklist_changed', 'dev_link_added', 'dev_link_updated');--> statement-breakpoint
+CREATE TYPE "public"."ticket_priority" AS ENUM('highest', 'high', 'medium', 'low', 'lowest');--> statement-breakpoint
 CREATE TYPE "public"."link_type" AS ENUM('blocks', 'relates', 'duplicates');--> statement-breakpoint
-CREATE TYPE "public"."mention_source" AS ENUM('issue', 'comment', 'page', 'page_comment');--> statement-breakpoint
+CREATE TYPE "public"."mention_source" AS ENUM('ticket', 'comment', 'page', 'page_comment');--> statement-breakpoint
 CREATE TYPE "public"."notification_type" AS ENUM('assigned', 'mentioned', 'replied', 'commented', 'status_changed', 'page_commented', 'due_soon', 'role_changed', 'page_review_due', 'page_published', 'page_updated', 'access_requested', 'access_decided');--> statement-breakpoint
 CREATE TYPE "public"."parent_rule" AS ENUM('none', 'epic_child', 'subtask', 'any');--> statement-breakpoint
 CREATE TYPE "public"."project_role" AS ENUM('lead', 'member', 'viewer');--> statement-breakpoint
@@ -69,10 +69,10 @@ CREATE TABLE "api_tokens" (
 CREATE TABLE "automation_rule_fires" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"rule_id" uuid NOT NULL,
-	"issue_id" uuid NOT NULL,
+	"ticket_id" uuid NOT NULL,
 	"due_date" date NOT NULL,
 	"fired_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "automation_rule_fires_rule_issue_due_uq" UNIQUE("rule_id","issue_id","due_date")
+	CONSTRAINT "automation_rule_fires_rule_ticket_due_uq" UNIQUE("rule_id","ticket_id","due_date")
 );
 --> statement-breakpoint
 CREATE TABLE "automation_rules" (
@@ -88,7 +88,7 @@ CREATE TABLE "automation_rules" (
 	"created_by" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "automation_rules_trigger_check" CHECK ("automation_rules"."trigger" IN ('issue.created', 'issue.status_changed', 'issue.assigned', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')),
+	CONSTRAINT "automation_rules_trigger_check" CHECK ("automation_rules"."trigger" IN ('ticket.created', 'ticket.status_changed', 'ticket.assigned', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')),
 	CONSTRAINT "automation_rules_conditions_array" CHECK (jsonb_typeof("automation_rules"."conditions") = 'array'),
 	CONSTRAINT "automation_rules_actions_array" CHECK (jsonb_typeof("automation_rules"."actions") = 'array')
 );
@@ -99,12 +99,12 @@ CREATE TABLE "automation_runs" (
 	"rule_id" uuid,
 	"rule_name" text NOT NULL,
 	"trigger" text NOT NULL,
-	"issue_id" uuid,
-	"issue_key" text,
+	"ticket_id" uuid,
+	"ticket_key" text,
 	"status" text NOT NULL,
 	"detail" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "automation_runs_trigger_check" CHECK ("automation_runs"."trigger" IN ('issue.created', 'issue.status_changed', 'issue.assigned', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')),
+	CONSTRAINT "automation_runs_trigger_check" CHECK ("automation_runs"."trigger" IN ('ticket.created', 'ticket.status_changed', 'ticket.assigned', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')),
 	CONSTRAINT "automation_runs_status_check" CHECK ("automation_runs"."status" IN ('succeeded', 'failed', 'partial')),
 	CONSTRAINT "automation_runs_detail_object_check" CHECK (jsonb_typeof("automation_runs"."detail") = 'object')
 );
@@ -123,10 +123,10 @@ CREATE TABLE "integration_endpoints" (
 	CONSTRAINT "integration_endpoints_provider_check" CHECK ("integration_endpoints"."provider" IN ('github', 'gitlab', 'gitea', 'forgejo', 'generic'))
 );
 --> statement-breakpoint
-CREATE TABLE "issue_dev_links" (
+CREATE TABLE "ticket_dev_links" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"workspace_id" uuid NOT NULL,
-	"issue_id" uuid NOT NULL,
+	"ticket_id" uuid NOT NULL,
 	"provider" text NOT NULL,
 	"kind" text NOT NULL,
 	"external_id" text NOT NULL,
@@ -138,10 +138,10 @@ CREATE TABLE "issue_dev_links" (
 	"last_seen_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "issue_dev_links_provider_external_issue_uq" UNIQUE("provider","external_id","issue_id"),
-	CONSTRAINT "issue_dev_links_provider_check" CHECK ("issue_dev_links"."provider" IN ('github', 'gitlab', 'gitea', 'forgejo', 'generic')),
-	CONSTRAINT "issue_dev_links_kind_check" CHECK ("issue_dev_links"."kind" IN ('branch', 'pr', 'mr', 'commit', 'deployment')),
-	CONSTRAINT "issue_dev_links_state_check" CHECK ("issue_dev_links"."state" IN ('open', 'draft', 'merged', 'closed', 'active', 'failed', 'success', 'unknown'))
+	CONSTRAINT "ticket_dev_links_provider_external_ticket_uq" UNIQUE("provider","external_id","ticket_id"),
+	CONSTRAINT "ticket_dev_links_provider_check" CHECK ("ticket_dev_links"."provider" IN ('github', 'gitlab', 'gitea', 'forgejo', 'generic')),
+	CONSTRAINT "ticket_dev_links_kind_check" CHECK ("ticket_dev_links"."kind" IN ('branch', 'pr', 'mr', 'commit', 'deployment')),
+	CONSTRAINT "ticket_dev_links_state_check" CHECK ("ticket_dev_links"."state" IN ('open', 'draft', 'merged', 'closed', 'active', 'failed', 'success', 'unknown'))
 );
 --> statement-breakpoint
 CREATE TABLE "webhook_deliveries" (
@@ -183,7 +183,7 @@ CREATE TABLE "attachments" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"workspace_id" uuid NOT NULL,
 	"uploader_id" uuid NOT NULL,
-	"issue_id" uuid,
+	"ticket_id" uuid,
 	"comment_id" uuid,
 	"page_id" uuid,
 	"filename" text NOT NULL,
@@ -197,7 +197,7 @@ CREATE TABLE "attachments" (
 	"deleted_at" timestamp with time zone,
 	CONSTRAINT "attachments_storage_key_unique" UNIQUE("storage_key"),
 	CONSTRAINT "attachments_size_nonneg" CHECK ("attachments"."size_bytes" >= 0),
-	CONSTRAINT "attachments_upload_context_valid" CHECK ("attachments"."upload_context" is null or "attachments"."upload_context" in ('issue', 'comment', 'wiki', 'project_icon'))
+	CONSTRAINT "attachments_upload_context_valid" CHECK ("attachments"."upload_context" is null or "attachments"."upload_context" in ('ticket', 'comment', 'wiki', 'project_icon'))
 );
 --> statement-breakpoint
 CREATE TABLE "comment_reactions" (
@@ -210,7 +210,7 @@ CREATE TABLE "comment_reactions" (
 --> statement-breakpoint
 CREATE TABLE "comments" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"issue_id" uuid NOT NULL,
+	"ticket_id" uuid NOT NULL,
 	"author_id" uuid NOT NULL,
 	"parent_comment_id" uuid,
 	"body_json" jsonb NOT NULL,
@@ -319,9 +319,9 @@ CREATE TABLE "import_runs" (
 	"report" jsonb
 );
 --> statement-breakpoint
-CREATE TABLE "issue_checklist_items" (
+CREATE TABLE "ticket_checklist_items" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"issue_id" uuid NOT NULL,
+	"ticket_id" uuid NOT NULL,
 	"label" text NOT NULL,
 	"done" boolean DEFAULT false NOT NULL,
 	"rank" text COLLATE "C" NOT NULL,
@@ -329,49 +329,49 @@ CREATE TABLE "issue_checklist_items" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "issue_events" (
-	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "issue_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
-	"issue_id" uuid NOT NULL,
+CREATE TABLE "ticket_events" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ticket_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"ticket_id" uuid NOT NULL,
 	"actor_id" uuid NOT NULL,
-	"type" "issue_event_type" NOT NULL,
+	"type" "ticket_event_type" NOT NULL,
 	"payload" jsonb NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "issue_field_values" (
-	"issue_id" uuid NOT NULL,
+CREATE TABLE "ticket_field_values" (
+	"ticket_id" uuid NOT NULL,
 	"field_id" uuid NOT NULL,
 	"value" jsonb,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "issue_field_values_issue_id_field_id_pk" PRIMARY KEY("issue_id","field_id")
+	CONSTRAINT "ticket_field_values_ticket_id_field_id_pk" PRIMARY KEY("ticket_id","field_id")
 );
 --> statement-breakpoint
-CREATE TABLE "issue_labels" (
-	"issue_id" uuid NOT NULL,
+CREATE TABLE "ticket_labels" (
+	"ticket_id" uuid NOT NULL,
 	"label_id" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "issue_labels_issue_id_label_id_pk" PRIMARY KEY("issue_id","label_id")
+	CONSTRAINT "ticket_labels_ticket_id_label_id_pk" PRIMARY KEY("ticket_id","label_id")
 );
 --> statement-breakpoint
-CREATE TABLE "issue_links" (
+CREATE TABLE "ticket_links" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"source_issue_id" uuid NOT NULL,
-	"target_issue_id" uuid NOT NULL,
+	"source_ticket_id" uuid NOT NULL,
+	"target_ticket_id" uuid NOT NULL,
 	"type" "link_type" NOT NULL,
 	"created_by" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "issue_links_pair_type_uq" UNIQUE("source_issue_id","target_issue_id","type")
+	CONSTRAINT "ticket_links_pair_type_uq" UNIQUE("source_ticket_id","target_ticket_id","type")
 );
 --> statement-breakpoint
-CREATE TABLE "issue_watchers" (
-	"issue_id" uuid NOT NULL,
+CREATE TABLE "ticket_watchers" (
+	"ticket_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
 	"reason" "watch_reason" DEFAULT 'manual' NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "issue_watchers_issue_id_user_id_pk" PRIMARY KEY("issue_id","user_id")
+	CONSTRAINT "ticket_watchers_ticket_id_user_id_pk" PRIMARY KEY("ticket_id","user_id")
 );
 --> statement-breakpoint
-CREATE TABLE "issues" (
+CREATE TABLE "tickets" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"project_id" uuid NOT NULL,
 	"number" integer NOT NULL,
@@ -381,7 +381,7 @@ CREATE TABLE "issues" (
 	"description_json" jsonb,
 	"description_text" text,
 	"status_id" uuid NOT NULL,
-	"priority" "issue_priority" DEFAULT 'medium' NOT NULL,
+	"priority" "ticket_priority" DEFAULT 'medium' NOT NULL,
 	"assignee_id" uuid,
 	"reporter_id" uuid NOT NULL,
 	"sprint_id" uuid,
@@ -397,9 +397,9 @@ CREATE TABLE "issues" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"deleted_at" timestamp with time zone,
-	CONSTRAINT "issues_project_number_uq" UNIQUE("project_id","number"),
-	CONSTRAINT "issues_number_positive" CHECK ("issues"."number" >= 1),
-	CONSTRAINT "issues_estimate_nonneg" CHECK ("issues"."estimate" is null or "issues"."estimate" >= 0)
+	CONSTRAINT "tickets_project_number_uq" UNIQUE("project_id","number"),
+	CONSTRAINT "tickets_number_positive" CHECK ("tickets"."number" >= 1),
+	CONSTRAINT "tickets_estimate_nonneg" CHECK ("tickets"."estimate" is null or "tickets"."estimate" >= 0)
 );
 --> statement-breakpoint
 CREATE TABLE "saved_filters" (
@@ -416,7 +416,7 @@ CREATE TABLE "saved_filters" (
 --> statement-breakpoint
 CREATE TABLE "worklogs" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"issue_id" uuid NOT NULL,
+	"ticket_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
 	"minutes" integer NOT NULL,
 	"started_on" date NOT NULL,
@@ -426,13 +426,13 @@ CREATE TABLE "worklogs" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "issue_due_alerts" (
+CREATE TABLE "ticket_due_alerts" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" uuid NOT NULL,
-	"issue_id" uuid NOT NULL,
+	"ticket_id" uuid NOT NULL,
 	"due_date" date NOT NULL,
 	"fired_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "issue_due_alerts_user_issue_due_uq" UNIQUE("user_id","issue_id","due_date")
+	CONSTRAINT "ticket_due_alerts_user_ticket_due_uq" UNIQUE("user_id","ticket_id","due_date")
 );
 --> statement-breakpoint
 CREATE TABLE "mentions" (
@@ -450,7 +450,7 @@ CREATE TABLE "notifications" (
 	"actor_id" uuid,
 	"workspace_id" uuid NOT NULL,
 	"type" "notification_type" NOT NULL,
-	"issue_id" uuid,
+	"ticket_id" uuid,
 	"comment_id" uuid,
 	"page_id" uuid,
 	"page_comment_id" uuid,
@@ -475,7 +475,7 @@ CREATE TABLE "baselines" (
 	CONSTRAINT "baselines_project_name_uq" UNIQUE("project_id","name")
 );
 --> statement-breakpoint
-CREATE TABLE "issue_templates" (
+CREATE TABLE "ticket_templates" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"workspace_id" uuid NOT NULL,
 	"project_id" uuid NOT NULL,
@@ -491,7 +491,7 @@ CREATE TABLE "issue_templates" (
 	"created_by" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "issue_templates_project_name_uq" UNIQUE("project_id","name")
+	CONSTRAINT "ticket_templates_project_name_uq" UNIQUE("project_id","name")
 );
 --> statement-breakpoint
 CREATE TABLE "labels" (
@@ -596,13 +596,13 @@ CREATE TABLE "projects" (
 	"triage_require_priority" boolean DEFAULT false NOT NULL,
 	"triage_assignee_ids" uuid[] DEFAULT '{}' NOT NULL,
 	"triage_rotation_index" integer DEFAULT 0 NOT NULL,
-	"next_issue_number" integer DEFAULT 1 NOT NULL,
+	"next_ticket_number" integer DEFAULT 1 NOT NULL,
 	"archived_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "projects_workspace_key_uq" UNIQUE("workspace_id","key"),
 	CONSTRAINT "projects_cycle_weeks_range" CHECK ("projects"."cycle_weeks" between 1 and 12),
-	CONSTRAINT "projects_next_issue_number_positive" CHECK ("projects"."next_issue_number" >= 1)
+	CONSTRAINT "projects_next_ticket_number_positive" CHECK ("projects"."next_ticket_number" >= 1)
 );
 --> statement-breakpoint
 CREATE TABLE "stars" (
@@ -623,10 +623,10 @@ CREATE TABLE "instance_settings" (
 	CONSTRAINT "instance_settings_key_unique" UNIQUE("key")
 );
 --> statement-breakpoint
-CREATE TABLE "sprint_issue_history" (
+CREATE TABLE "sprint_ticket_history" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"sprint_id" uuid NOT NULL,
-	"issue_id" uuid NOT NULL,
+	"ticket_id" uuid NOT NULL,
 	"added_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"removed_at" timestamp with time zone,
 	"outcome" "sprint_outcome",
@@ -684,11 +684,11 @@ CREATE TABLE "page_drafts" (
 	CONSTRAINT "page_drafts_page_id_user_id_pk" PRIMARY KEY("page_id","user_id")
 );
 --> statement-breakpoint
-CREATE TABLE "page_issue_refs" (
+CREATE TABLE "page_ticket_refs" (
 	"page_id" uuid NOT NULL,
-	"issue_id" uuid NOT NULL,
+	"ticket_id" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "page_issue_refs_page_id_issue_id_pk" PRIMARY KEY("page_id","issue_id")
+	CONSTRAINT "page_ticket_refs_page_id_ticket_id_pk" PRIMARY KEY("page_id","ticket_id")
 );
 --> statement-breakpoint
 CREATE TABLE "page_permissions" (
@@ -804,7 +804,7 @@ CREATE TABLE "invites" (
 	CONSTRAINT "invites_token_hash_unique" UNIQUE("token_hash")
 );
 --> statement-breakpoint
-CREATE TABLE "issue_types" (
+CREATE TABLE "ticket_types" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"workspace_id" uuid NOT NULL,
 	"key" text NOT NULL,
@@ -815,7 +815,7 @@ CREATE TABLE "issue_types" (
 	"archived_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "issue_types_workspace_key_uq" UNIQUE("workspace_id","key")
+	CONSTRAINT "ticket_types_workspace_key_uq" UNIQUE("workspace_id","key")
 );
 --> statement-breakpoint
 CREATE TABLE "memberships" (
@@ -876,17 +876,17 @@ ALTER TABLE "announcements" ADD CONSTRAINT "announcements_created_by_users_id_fk
 ALTER TABLE "api_tokens" ADD CONSTRAINT "api_tokens_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "api_tokens" ADD CONSTRAINT "api_tokens_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "automation_rule_fires" ADD CONSTRAINT "automation_rule_fires_rule_id_automation_rules_id_fk" FOREIGN KEY ("rule_id") REFERENCES "public"."automation_rules"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "automation_rule_fires" ADD CONSTRAINT "automation_rule_fires_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "automation_rule_fires" ADD CONSTRAINT "automation_rule_fires_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "automation_rules" ADD CONSTRAINT "automation_rules_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "automation_rules" ADD CONSTRAINT "automation_rules_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "automation_runs" ADD CONSTRAINT "automation_runs_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "automation_runs" ADD CONSTRAINT "automation_runs_rule_id_automation_rules_id_fk" FOREIGN KEY ("rule_id") REFERENCES "public"."automation_rules"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "automation_runs" ADD CONSTRAINT "automation_runs_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "automation_runs" ADD CONSTRAINT "automation_runs_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "integration_endpoints" ADD CONSTRAINT "integration_endpoints_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "integration_endpoints" ADD CONSTRAINT "integration_endpoints_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_dev_links" ADD CONSTRAINT "issue_dev_links_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_dev_links" ADD CONSTRAINT "issue_dev_links_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_dev_links" ADD CONSTRAINT "issue_dev_links_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_dev_links" ADD CONSTRAINT "ticket_dev_links_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_dev_links" ADD CONSTRAINT "ticket_dev_links_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_dev_links" ADD CONSTRAINT "ticket_dev_links_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "webhook_deliveries" ADD CONSTRAINT "webhook_deliveries_subscription_id_webhook_subscriptions_id_fk" FOREIGN KEY ("subscription_id") REFERENCES "public"."webhook_subscriptions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "webhook_deliveries" ADD CONSTRAINT "webhook_deliveries_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "webhook_receipts" ADD CONSTRAINT "webhook_receipts_endpoint_id_integration_endpoints_id_fk" FOREIGN KEY ("endpoint_id") REFERENCES "public"."integration_endpoints"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -894,12 +894,12 @@ ALTER TABLE "webhook_subscriptions" ADD CONSTRAINT "webhook_subscriptions_worksp
 ALTER TABLE "webhook_subscriptions" ADD CONSTRAINT "webhook_subscriptions_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attachments" ADD CONSTRAINT "attachments_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attachments" ADD CONSTRAINT "attachments_uploader_id_users_id_fk" FOREIGN KEY ("uploader_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "attachments" ADD CONSTRAINT "attachments_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "attachments" ADD CONSTRAINT "attachments_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attachments" ADD CONSTRAINT "attachments_comment_id_comments_id_fk" FOREIGN KEY ("comment_id") REFERENCES "public"."comments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attachments" ADD CONSTRAINT "attachments_page_id_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "comment_reactions" ADD CONSTRAINT "comment_reactions_comment_id_comments_id_fk" FOREIGN KEY ("comment_id") REFERENCES "public"."comments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "comment_reactions" ADD CONSTRAINT "comment_reactions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "comments" ADD CONSTRAINT "comments_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "comments" ADD CONSTRAINT "comments_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "comments" ADD CONSTRAINT "comments_author_id_users_id_fk" FOREIGN KEY ("author_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "comments" ADD CONSTRAINT "comments_parent_comment_id_comments_id_fk" FOREIGN KEY ("parent_comment_id") REFERENCES "public"."comments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notification_prefs" ADD CONSTRAINT "notification_prefs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -908,34 +908,34 @@ ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_users_id_fk" FOREIGN KEY
 ALTER TABLE "user_settings" ADD CONSTRAINT "user_settings_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "import_refs" ADD CONSTRAINT "import_refs_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "import_runs" ADD CONSTRAINT "import_runs_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_checklist_items" ADD CONSTRAINT "issue_checklist_items_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_events" ADD CONSTRAINT "issue_events_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_events" ADD CONSTRAINT "issue_events_actor_id_users_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_field_values" ADD CONSTRAINT "issue_field_values_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_field_values" ADD CONSTRAINT "issue_field_values_field_id_project_fields_id_fk" FOREIGN KEY ("field_id") REFERENCES "public"."project_fields"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_labels" ADD CONSTRAINT "issue_labels_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_labels" ADD CONSTRAINT "issue_labels_label_id_labels_id_fk" FOREIGN KEY ("label_id") REFERENCES "public"."labels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_links" ADD CONSTRAINT "issue_links_source_issue_id_issues_id_fk" FOREIGN KEY ("source_issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_links" ADD CONSTRAINT "issue_links_target_issue_id_issues_id_fk" FOREIGN KEY ("target_issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_links" ADD CONSTRAINT "issue_links_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_watchers" ADD CONSTRAINT "issue_watchers_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_watchers" ADD CONSTRAINT "issue_watchers_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issues" ADD CONSTRAINT "issues_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issues" ADD CONSTRAINT "issues_type_id_issue_types_id_fk" FOREIGN KEY ("type_id") REFERENCES "public"."issue_types"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issues" ADD CONSTRAINT "issues_parent_id_issues_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."issues"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issues" ADD CONSTRAINT "issues_status_id_statuses_id_fk" FOREIGN KEY ("status_id") REFERENCES "public"."statuses"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issues" ADD CONSTRAINT "issues_assignee_id_users_id_fk" FOREIGN KEY ("assignee_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issues" ADD CONSTRAINT "issues_reporter_id_users_id_fk" FOREIGN KEY ("reporter_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issues" ADD CONSTRAINT "issues_sprint_id_sprints_id_fk" FOREIGN KEY ("sprint_id") REFERENCES "public"."sprints"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issues" ADD CONSTRAINT "issues_release_id_project_releases_id_fk" FOREIGN KEY ("release_id") REFERENCES "public"."project_releases"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issues" ADD CONSTRAINT "issues_component_id_project_components_id_fk" FOREIGN KEY ("component_id") REFERENCES "public"."project_components"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_checklist_items" ADD CONSTRAINT "ticket_checklist_items_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_events" ADD CONSTRAINT "ticket_events_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_events" ADD CONSTRAINT "ticket_events_actor_id_users_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_field_values" ADD CONSTRAINT "ticket_field_values_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_field_values" ADD CONSTRAINT "ticket_field_values_field_id_project_fields_id_fk" FOREIGN KEY ("field_id") REFERENCES "public"."project_fields"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_labels" ADD CONSTRAINT "ticket_labels_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_labels" ADD CONSTRAINT "ticket_labels_label_id_labels_id_fk" FOREIGN KEY ("label_id") REFERENCES "public"."labels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_links" ADD CONSTRAINT "ticket_links_source_ticket_id_tickets_id_fk" FOREIGN KEY ("source_ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_links" ADD CONSTRAINT "ticket_links_target_ticket_id_tickets_id_fk" FOREIGN KEY ("target_ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_links" ADD CONSTRAINT "ticket_links_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_watchers" ADD CONSTRAINT "ticket_watchers_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_watchers" ADD CONSTRAINT "ticket_watchers_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tickets" ADD CONSTRAINT "tickets_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tickets" ADD CONSTRAINT "tickets_type_id_ticket_types_id_fk" FOREIGN KEY ("type_id") REFERENCES "public"."ticket_types"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tickets" ADD CONSTRAINT "tickets_parent_id_tickets_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."tickets"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tickets" ADD CONSTRAINT "tickets_status_id_statuses_id_fk" FOREIGN KEY ("status_id") REFERENCES "public"."statuses"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tickets" ADD CONSTRAINT "tickets_assignee_id_users_id_fk" FOREIGN KEY ("assignee_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tickets" ADD CONSTRAINT "tickets_reporter_id_users_id_fk" FOREIGN KEY ("reporter_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tickets" ADD CONSTRAINT "tickets_sprint_id_sprints_id_fk" FOREIGN KEY ("sprint_id") REFERENCES "public"."sprints"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tickets" ADD CONSTRAINT "tickets_release_id_project_releases_id_fk" FOREIGN KEY ("release_id") REFERENCES "public"."project_releases"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tickets" ADD CONSTRAINT "tickets_component_id_project_components_id_fk" FOREIGN KEY ("component_id") REFERENCES "public"."project_components"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "saved_filters" ADD CONSTRAINT "saved_filters_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "saved_filters" ADD CONSTRAINT "saved_filters_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "saved_filters" ADD CONSTRAINT "saved_filters_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "worklogs" ADD CONSTRAINT "worklogs_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "worklogs" ADD CONSTRAINT "worklogs_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "worklogs" ADD CONSTRAINT "worklogs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_due_alerts" ADD CONSTRAINT "issue_due_alerts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_due_alerts" ADD CONSTRAINT "issue_due_alerts_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_due_alerts" ADD CONSTRAINT "ticket_due_alerts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_due_alerts" ADD CONSTRAINT "ticket_due_alerts_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "mentions" ADD CONSTRAINT "mentions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_actor_id_users_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -943,10 +943,10 @@ ALTER TABLE "notifications" ADD CONSTRAINT "notifications_workspace_id_workspace
 ALTER TABLE "baselines" ADD CONSTRAINT "baselines_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "baselines" ADD CONSTRAINT "baselines_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "baselines" ADD CONSTRAINT "baselines_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_templates" ADD CONSTRAINT "issue_templates_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_templates" ADD CONSTRAINT "issue_templates_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_templates" ADD CONSTRAINT "issue_templates_type_id_issue_types_id_fk" FOREIGN KEY ("type_id") REFERENCES "public"."issue_types"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_templates" ADD CONSTRAINT "issue_templates_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_templates" ADD CONSTRAINT "ticket_templates_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_templates" ADD CONSTRAINT "ticket_templates_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_templates" ADD CONSTRAINT "ticket_templates_type_id_ticket_types_id_fk" FOREIGN KEY ("type_id") REFERENCES "public"."ticket_types"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_templates" ADD CONSTRAINT "ticket_templates_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "labels" ADD CONSTRAINT "labels_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "project_access_requests" ADD CONSTRAINT "project_access_requests_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "project_access_requests" ADD CONSTRAINT "project_access_requests_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -967,8 +967,8 @@ ALTER TABLE "projects" ADD CONSTRAINT "projects_workspace_id_workspaces_id_fk" F
 ALTER TABLE "projects" ADD CONSTRAINT "projects_lead_id_users_id_fk" FOREIGN KEY ("lead_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "stars" ADD CONSTRAINT "stars_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "instance_settings" ADD CONSTRAINT "instance_settings_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "sprint_issue_history" ADD CONSTRAINT "sprint_issue_history_sprint_id_sprints_id_fk" FOREIGN KEY ("sprint_id") REFERENCES "public"."sprints"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "sprint_issue_history" ADD CONSTRAINT "sprint_issue_history_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "sprint_ticket_history" ADD CONSTRAINT "sprint_ticket_history_sprint_id_sprints_id_fk" FOREIGN KEY ("sprint_id") REFERENCES "public"."sprints"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "sprint_ticket_history" ADD CONSTRAINT "sprint_ticket_history_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "sprints" ADD CONSTRAINT "sprints_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "page_comments" ADD CONSTRAINT "page_comments_page_id_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "page_comments" ADD CONSTRAINT "page_comments_parent_comment_id_page_comments_id_fk" FOREIGN KEY ("parent_comment_id") REFERENCES "public"."page_comments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -979,8 +979,8 @@ ALTER TABLE "page_daily_views" ADD CONSTRAINT "page_daily_views_page_id_pages_id
 ALTER TABLE "page_drafts" ADD CONSTRAINT "page_drafts_page_id_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "page_drafts" ADD CONSTRAINT "page_drafts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "page_drafts" ADD CONSTRAINT "page_drafts_base_version_id_page_versions_id_fk" FOREIGN KEY ("base_version_id") REFERENCES "public"."page_versions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "page_issue_refs" ADD CONSTRAINT "page_issue_refs_page_id_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "page_issue_refs" ADD CONSTRAINT "page_issue_refs_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "page_ticket_refs" ADD CONSTRAINT "page_ticket_refs_page_id_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "page_ticket_refs" ADD CONSTRAINT "page_ticket_refs_ticket_id_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "public"."tickets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "page_permissions" ADD CONSTRAINT "page_permissions_page_id_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "page_permissions" ADD CONSTRAINT "page_permissions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "page_reactions" ADD CONSTRAINT "page_reactions_page_id_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1005,12 +1005,12 @@ ALTER TABLE "spaces" ADD CONSTRAINT "spaces_created_by_users_id_fk" FOREIGN KEY 
 ALTER TABLE "invites" ADD CONSTRAINT "invites_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "invites" ADD CONSTRAINT "invites_invited_by_users_id_fk" FOREIGN KEY ("invited_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "invites" ADD CONSTRAINT "invites_accepted_by_users_id_fk" FOREIGN KEY ("accepted_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "issue_types" ADD CONSTRAINT "issue_types_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ticket_types" ADD CONSTRAINT "ticket_types_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_invited_by_users_id_fk" FOREIGN KEY ("invited_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "status_transitions" ADD CONSTRAINT "status_transitions_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "status_transitions" ADD CONSTRAINT "status_transitions_type_id_issue_types_id_fk" FOREIGN KEY ("type_id") REFERENCES "public"."issue_types"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "status_transitions" ADD CONSTRAINT "status_transitions_type_id_ticket_types_id_fk" FOREIGN KEY ("type_id") REFERENCES "public"."ticket_types"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "status_transitions" ADD CONSTRAINT "status_transitions_from_status_id_statuses_id_fk" FOREIGN KEY ("from_status_id") REFERENCES "public"."statuses"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "status_transitions" ADD CONSTRAINT "status_transitions_to_status_id_statuses_id_fk" FOREIGN KEY ("to_status_id") REFERENCES "public"."statuses"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "statuses" ADD CONSTRAINT "statuses_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1021,25 +1021,25 @@ CREATE INDEX "admin_audit_action_created_idx" ON "admin_audit" USING btree ("act
 CREATE INDEX "announcements_active_idx" ON "announcements" USING btree ("active","starts_at","ends_at");--> statement-breakpoint
 CREATE INDEX "api_tokens_workspace_idx" ON "api_tokens" USING btree ("workspace_id");--> statement-breakpoint
 CREATE INDEX "api_tokens_revoked_last_used_idx" ON "api_tokens" USING btree ("revoked_at","last_used_at");--> statement-breakpoint
-CREATE INDEX "automation_rule_fires_issue_idx" ON "automation_rule_fires" USING btree ("issue_id");--> statement-breakpoint
+CREATE INDEX "automation_rule_fires_ticket_idx" ON "automation_rule_fires" USING btree ("ticket_id");--> statement-breakpoint
 CREATE INDEX "automation_rules_workspace_idx" ON "automation_rules" USING btree ("workspace_id");--> statement-breakpoint
 CREATE INDEX "automation_rules_trigger_workspace_idx" ON "automation_rules" USING btree ("trigger","workspace_id") WHERE "automation_rules"."enabled" = true;--> statement-breakpoint
 CREATE INDEX "automation_runs_workspace_created_idx" ON "automation_runs" USING btree ("workspace_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "automation_runs_rule_created_idx" ON "automation_runs" USING btree ("rule_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "integration_endpoints_workspace_provider_idx" ON "integration_endpoints" USING btree ("workspace_id","provider");--> statement-breakpoint
-CREATE INDEX "issue_dev_links_issue_seen_idx" ON "issue_dev_links" USING btree ("issue_id","last_seen_at" DESC NULLS LAST);--> statement-breakpoint
-CREATE INDEX "issue_dev_links_workspace_idx" ON "issue_dev_links" USING btree ("workspace_id");--> statement-breakpoint
+CREATE INDEX "ticket_dev_links_ticket_seen_idx" ON "ticket_dev_links" USING btree ("ticket_id","last_seen_at" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "ticket_dev_links_workspace_idx" ON "ticket_dev_links" USING btree ("workspace_id");--> statement-breakpoint
 CREATE INDEX "webhook_deliveries_subscription_idx" ON "webhook_deliveries" USING btree ("subscription_id");--> statement-breakpoint
 CREATE INDEX "webhook_deliveries_workspace_idx" ON "webhook_deliveries" USING btree ("workspace_id");--> statement-breakpoint
 CREATE INDEX "webhook_deliveries_status_created_idx" ON "webhook_deliveries" USING btree ("status","created_at");--> statement-breakpoint
 CREATE INDEX "webhook_subscriptions_workspace_idx" ON "webhook_subscriptions" USING btree ("workspace_id");--> statement-breakpoint
-CREATE INDEX "attachments_issue_idx" ON "attachments" USING btree ("issue_id") WHERE "attachments"."deleted_at" is null;--> statement-breakpoint
+CREATE INDEX "attachments_ticket_idx" ON "attachments" USING btree ("ticket_id") WHERE "attachments"."deleted_at" is null;--> statement-breakpoint
 CREATE INDEX "attachments_comment_idx" ON "attachments" USING btree ("comment_id") WHERE "attachments"."deleted_at" is null;--> statement-breakpoint
 CREATE INDEX "attachments_page_idx" ON "attachments" USING btree ("page_id") WHERE "attachments"."deleted_at" is null;--> statement-breakpoint
 CREATE INDEX "attachments_workspace_idx" ON "attachments" USING btree ("workspace_id") WHERE "attachments"."deleted_at" is null;--> statement-breakpoint
 CREATE INDEX "attachments_pending_created_idx" ON "attachments" USING btree ("created_at") WHERE "attachments"."status" = 'pending';--> statement-breakpoint
 CREATE INDEX "attachments_deleted_idx" ON "attachments" USING btree ("deleted_at") WHERE "attachments"."deleted_at" is not null;--> statement-breakpoint
-CREATE INDEX "comments_issue_created_idx" ON "comments" USING btree ("issue_id","created_at") WHERE "comments"."deleted_at" is null;--> statement-breakpoint
+CREATE INDEX "comments_ticket_created_idx" ON "comments" USING btree ("ticket_id","created_at") WHERE "comments"."deleted_at" is null;--> statement-breakpoint
 CREATE INDEX "comments_parent_idx" ON "comments" USING btree ("parent_comment_id");--> statement-breakpoint
 CREATE INDEX "login_codes_email_created_idx" ON "login_codes" USING btree ("email","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "login_codes_expires_idx" ON "login_codes" USING btree ("expires_at");--> statement-breakpoint
@@ -1051,39 +1051,39 @@ CREATE UNIQUE INDEX "users_oidc_subject_uq" ON "users" USING btree ("oidc_subjec
 CREATE INDEX "users_last_login_idx" ON "users" USING btree ("last_login_at");--> statement-breakpoint
 CREATE INDEX "import_refs_entity_idx" ON "import_refs" USING btree ("entity_id");--> statement-breakpoint
 CREATE INDEX "import_runs_workspace_idx" ON "import_runs" USING btree ("workspace_id","started_at");--> statement-breakpoint
-CREATE INDEX "issue_checklist_items_issue_rank_idx" ON "issue_checklist_items" USING btree ("issue_id","rank");--> statement-breakpoint
-CREATE INDEX "issue_events_issue_id_idx" ON "issue_events" USING btree ("issue_id","id" DESC NULLS LAST);--> statement-breakpoint
-CREATE INDEX "issue_events_type_issue_created_idx" ON "issue_events" USING btree ("type","issue_id","created_at");--> statement-breakpoint
-CREATE INDEX "issue_field_values_field_idx" ON "issue_field_values" USING btree ("field_id");--> statement-breakpoint
-CREATE INDEX "issue_labels_label_idx" ON "issue_labels" USING btree ("label_id");--> statement-breakpoint
-CREATE INDEX "issue_links_target_idx" ON "issue_links" USING btree ("target_issue_id");--> statement-breakpoint
-CREATE INDEX "issue_watchers_user_idx" ON "issue_watchers" USING btree ("user_id");--> statement-breakpoint
-CREATE INDEX "issues_project_sprint_rank_idx" ON "issues" USING btree ("project_id","sprint_id","rank");--> statement-breakpoint
-CREATE INDEX "issues_project_status_idx" ON "issues" USING btree ("project_id","status_id") WHERE "issues"."deleted_at" is null;--> statement-breakpoint
-CREATE INDEX "issues_assignee_idx" ON "issues" USING btree ("assignee_id") WHERE "issues"."deleted_at" is null;--> statement-breakpoint
-CREATE INDEX "issues_parent_idx" ON "issues" USING btree ("parent_id");--> statement-breakpoint
-CREATE INDEX "issues_sprint_idx" ON "issues" USING btree ("sprint_id");--> statement-breakpoint
-CREATE INDEX "issues_release_idx" ON "issues" USING btree ("release_id") WHERE "issues"."deleted_at" is null;--> statement-breakpoint
-CREATE INDEX "issues_component_idx" ON "issues" USING btree ("component_id") WHERE "issues"."deleted_at" is null;--> statement-breakpoint
-CREATE INDEX "issues_status_idx" ON "issues" USING btree ("status_id") WHERE "issues"."deleted_at" is null;--> statement-breakpoint
-CREATE INDEX "issues_type_idx" ON "issues" USING btree ("type_id") WHERE "issues"."deleted_at" is null;--> statement-breakpoint
-CREATE INDEX "issues_due_idx" ON "issues" USING btree ("due_date") WHERE "issues"."deleted_at" is null and "issues"."due_date" is not null;--> statement-breakpoint
-CREATE INDEX "issues_triage_idx" ON "issues" USING btree ("project_id","created_at") WHERE "issues"."deleted_at" is null and "issues"."in_triage" = true;--> statement-breakpoint
+CREATE INDEX "ticket_checklist_items_ticket_rank_idx" ON "ticket_checklist_items" USING btree ("ticket_id","rank");--> statement-breakpoint
+CREATE INDEX "ticket_events_ticket_id_idx" ON "ticket_events" USING btree ("ticket_id","id" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "ticket_events_type_ticket_created_idx" ON "ticket_events" USING btree ("type","ticket_id","created_at");--> statement-breakpoint
+CREATE INDEX "ticket_field_values_field_idx" ON "ticket_field_values" USING btree ("field_id");--> statement-breakpoint
+CREATE INDEX "ticket_labels_label_idx" ON "ticket_labels" USING btree ("label_id");--> statement-breakpoint
+CREATE INDEX "ticket_links_target_idx" ON "ticket_links" USING btree ("target_ticket_id");--> statement-breakpoint
+CREATE INDEX "ticket_watchers_user_idx" ON "ticket_watchers" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "tickets_project_sprint_rank_idx" ON "tickets" USING btree ("project_id","sprint_id","rank");--> statement-breakpoint
+CREATE INDEX "tickets_project_status_idx" ON "tickets" USING btree ("project_id","status_id") WHERE "tickets"."deleted_at" is null;--> statement-breakpoint
+CREATE INDEX "tickets_assignee_idx" ON "tickets" USING btree ("assignee_id") WHERE "tickets"."deleted_at" is null;--> statement-breakpoint
+CREATE INDEX "tickets_parent_idx" ON "tickets" USING btree ("parent_id");--> statement-breakpoint
+CREATE INDEX "tickets_sprint_idx" ON "tickets" USING btree ("sprint_id");--> statement-breakpoint
+CREATE INDEX "tickets_release_idx" ON "tickets" USING btree ("release_id") WHERE "tickets"."deleted_at" is null;--> statement-breakpoint
+CREATE INDEX "tickets_component_idx" ON "tickets" USING btree ("component_id") WHERE "tickets"."deleted_at" is null;--> statement-breakpoint
+CREATE INDEX "tickets_status_idx" ON "tickets" USING btree ("status_id") WHERE "tickets"."deleted_at" is null;--> statement-breakpoint
+CREATE INDEX "tickets_type_idx" ON "tickets" USING btree ("type_id") WHERE "tickets"."deleted_at" is null;--> statement-breakpoint
+CREATE INDEX "tickets_due_idx" ON "tickets" USING btree ("due_date") WHERE "tickets"."deleted_at" is null and "tickets"."due_date" is not null;--> statement-breakpoint
+CREATE INDEX "tickets_triage_idx" ON "tickets" USING btree ("project_id","created_at") WHERE "tickets"."deleted_at" is null and "tickets"."in_triage" = true;--> statement-breakpoint
 CREATE UNIQUE INDEX "saved_filters_user_project_name_uq" ON "saved_filters" USING btree ("user_id","project_id","name") WHERE "saved_filters"."project_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "saved_filters_user_workspace_name_uq" ON "saved_filters" USING btree ("user_id","workspace_id","name") WHERE "saved_filters"."project_id" is null;--> statement-breakpoint
 CREATE INDEX "saved_filters_user_project_idx" ON "saved_filters" USING btree ("user_id","project_id");--> statement-breakpoint
 CREATE INDEX "saved_filters_user_workspace_created_idx" ON "saved_filters" USING btree ("user_id","workspace_id","created_at");--> statement-breakpoint
-CREATE INDEX "worklogs_issue_idx" ON "worklogs" USING btree ("issue_id","started_on","created_at");--> statement-breakpoint
+CREATE INDEX "worklogs_ticket_idx" ON "worklogs" USING btree ("ticket_id","started_on","created_at");--> statement-breakpoint
 CREATE INDEX "worklogs_user_idx" ON "worklogs" USING btree ("user_id");--> statement-breakpoint
-CREATE INDEX "issue_due_alerts_issue_idx" ON "issue_due_alerts" USING btree ("issue_id");--> statement-breakpoint
+CREATE INDEX "ticket_due_alerts_ticket_idx" ON "ticket_due_alerts" USING btree ("ticket_id");--> statement-breakpoint
 CREATE INDEX "mentions_user_created_idx" ON "mentions" USING btree ("user_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "notifications_user_created_idx" ON "notifications" USING btree ("user_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "notifications_user_workspace_created_idx" ON "notifications" USING btree ("user_id","workspace_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "notifications_unread_idx" ON "notifications" USING btree ("user_id") WHERE "notifications"."read_at" is null;--> statement-breakpoint
 CREATE INDEX "notifications_email_pending_idx" ON "notifications" USING btree ("created_at") WHERE "notifications"."email_pending" = true;--> statement-breakpoint
 CREATE INDEX "baselines_project_created_idx" ON "baselines" USING btree ("project_id","created_at" DESC NULLS LAST);--> statement-breakpoint
-CREATE UNIQUE INDEX "issue_templates_one_default_uq" ON "issue_templates" USING btree ("project_id","type_id") WHERE "issue_templates"."is_default";--> statement-breakpoint
-CREATE INDEX "issue_templates_project_type_idx" ON "issue_templates" USING btree ("project_id","type_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "ticket_templates_one_default_uq" ON "ticket_templates" USING btree ("project_id","type_id") WHERE "ticket_templates"."is_default";--> statement-breakpoint
+CREATE INDEX "ticket_templates_project_type_idx" ON "ticket_templates" USING btree ("project_id","type_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "project_access_requests_one_pending_uq" ON "project_access_requests" USING btree ("project_id","user_id") WHERE "project_access_requests"."status" = 'pending';--> statement-breakpoint
 CREATE INDEX "project_access_requests_project_status_idx" ON "project_access_requests" USING btree ("project_id","status","created_at");--> statement-breakpoint
 CREATE INDEX "project_components_project_idx" ON "project_components" USING btree ("project_id");--> statement-breakpoint
@@ -1092,14 +1092,14 @@ CREATE INDEX "project_member_changes_project_created_idx" ON "project_member_cha
 CREATE INDEX "project_members_user_idx" ON "project_members" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "project_releases_project_state_idx" ON "project_releases" USING btree ("project_id","state");--> statement-breakpoint
 CREATE INDEX "projects_workspace_idx" ON "projects" USING btree ("workspace_id");--> statement-breakpoint
-CREATE INDEX "sprint_issue_history_sprint_idx" ON "sprint_issue_history" USING btree ("sprint_id");--> statement-breakpoint
-CREATE INDEX "sprint_issue_history_issue_idx" ON "sprint_issue_history" USING btree ("issue_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "sprint_issue_history_open_idx" ON "sprint_issue_history" USING btree ("issue_id") WHERE "sprint_issue_history"."removed_at" is null;--> statement-breakpoint
-CREATE INDEX "sprint_issue_history_sprint_added_idx" ON "sprint_issue_history" USING btree ("sprint_id","added_at");--> statement-breakpoint
+CREATE INDEX "sprint_ticket_history_sprint_idx" ON "sprint_ticket_history" USING btree ("sprint_id");--> statement-breakpoint
+CREATE INDEX "sprint_ticket_history_ticket_idx" ON "sprint_ticket_history" USING btree ("ticket_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "sprint_ticket_history_open_idx" ON "sprint_ticket_history" USING btree ("ticket_id") WHERE "sprint_ticket_history"."removed_at" is null;--> statement-breakpoint
+CREATE INDEX "sprint_ticket_history_sprint_added_idx" ON "sprint_ticket_history" USING btree ("sprint_id","added_at");--> statement-breakpoint
 CREATE INDEX "sprints_project_state_idx" ON "sprints" USING btree ("project_id","state");--> statement-breakpoint
 CREATE UNIQUE INDEX "sprints_one_active_per_project_idx" ON "sprints" USING btree ("project_id") WHERE "sprints"."state" = 'active';--> statement-breakpoint
 CREATE INDEX "page_comments_page_created_idx" ON "page_comments" USING btree ("page_id","created_at") WHERE "page_comments"."deleted_at" is null;--> statement-breakpoint
-CREATE INDEX "page_issue_refs_issue_idx" ON "page_issue_refs" USING btree ("issue_id");--> statement-breakpoint
+CREATE INDEX "page_ticket_refs_ticket_idx" ON "page_ticket_refs" USING btree ("ticket_id");--> statement-breakpoint
 CREATE INDEX "page_permissions_user_idx" ON "page_permissions" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "page_templates_workspace_idx" ON "page_templates" USING btree ("workspace_id");--> statement-breakpoint
 CREATE INDEX "page_watchers_user_idx" ON "page_watchers" USING btree ("user_id");--> statement-breakpoint
@@ -1110,7 +1110,7 @@ CREATE INDEX "space_watchers_user_idx" ON "space_watchers" USING btree ("user_id
 CREATE INDEX "spaces_workspace_idx" ON "spaces" USING btree ("workspace_id");--> statement-breakpoint
 CREATE INDEX "invites_workspace_idx" ON "invites" USING btree ("workspace_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "invites_one_active_per_email_idx" ON "invites" USING btree ("workspace_id","email") WHERE "invites"."accepted_at" is null and "invites"."revoked_at" is null;--> statement-breakpoint
-CREATE INDEX "issue_types_workspace_rank_idx" ON "issue_types" USING btree ("workspace_id","rank");--> statement-breakpoint
+CREATE INDEX "ticket_types_workspace_rank_idx" ON "ticket_types" USING btree ("workspace_id","rank");--> statement-breakpoint
 CREATE INDEX "memberships_user_idx" ON "memberships" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "status_transitions_type_from_idx" ON "status_transitions" USING btree ("type_id","from_status_id");--> statement-breakpoint
 CREATE INDEX "statuses_workspace_rank_idx" ON "statuses" USING btree ("workspace_id","rank");

@@ -5,8 +5,8 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { createLabelAction, deleteLabelAction, renameLabelAction, updateProjectSettingsAction } from "@/app/actions/projects";
-import { LabelChip, LabelColorPicker } from "@/components/issues/label-color-picker";
 import { Section } from "@/components/system/section";
+import { LabelChip, LabelColorPicker } from "@/components/tickets/label-color-picker";
 import {
   AlertDialog,
   AlertDialogAction,

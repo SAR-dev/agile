@@ -1,16 +1,16 @@
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { assistIssueDescriptionAction } from "@/app/actions/ai";
+import { assistTicketDescriptionAction } from "@/app/actions/ai";
 import { db } from "@/db/index";
 import { workspaceAiSettings } from "@/db/schema/ai";
 import { rateLimits } from "@/db/schema/identity";
-import { issueEvents, issues } from "@/db/schema/issues";
+import { ticketEvents, tickets } from "@/db/schema/tickets";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
-import { formatIssueKey } from "@/lib/utils";
+import { formatTicketKey } from "@/lib/utils";
 import { createAiSettings } from "../factories/ai";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 import { completion, type MockAiServer, startMockAiServer } from "./mock-ai-server";
 
@@ -51,10 +51,10 @@ async function setup() {
   await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
   const otherWorkspace = await createWorkspace({ ownerId: outsider.id });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-  const issue = await createIssue({ projectId: project.id, reporterId: owner.id, title: "Secret draft title" });
-  const key = formatIssueKey(project.key, issue.number);
+  const ticket = await createTicket({ projectId: project.id, reporterId: owner.id, title: "Secret draft title" });
+  const key = formatTicketKey(project.key, ticket.number);
   await createAiSettings({ workspaceId: workspace.id, userId: owner.id, baseUrl: server.url, apiKey: "sk-assist-test", enabled: true });
-  return { owner, member, outsider, workspace, otherWorkspace, issue, key };
+  return { owner, member, outsider, workspace, otherWorkspace, ticket, key };
 }
 
 function systemPrompt(): string {
@@ -78,18 +78,18 @@ afterEach(async () => {
   await server.close();
 });
 
-describe("assistIssueDescriptionAction", () => {
+describe("assistTicketDescriptionAction", () => {
   it("writes the draft in the user's UI language with the matching token cap", async () => {
     const s = await setup();
     localeState.locale = "ja";
     await login(s.owner);
-    const result = await assistIssueDescriptionAction({ workspaceId: s.workspace.id, issueKey: s.key });
+    const result = await assistTicketDescriptionAction({ workspaceId: s.workspace.id, ticketKey: s.key });
     expect(result).toEqual({ ok: true, data: { text: "A drafted description" } });
     expect(systemPrompt()).toContain("Write the description in Japanese");
     expect(sentBody().max_tokens).toBe(1200);
 
     localeState.locale = "en";
-    await assistIssueDescriptionAction({ workspaceId: s.workspace.id, issueKey: s.key });
+    await assistTicketDescriptionAction({ workspaceId: s.workspace.id, ticketKey: s.key });
     expect(systemPrompt()).toContain("Write the description in English");
     expect(sentBody().max_tokens).toBe(700);
   });
@@ -98,7 +98,7 @@ describe("assistIssueDescriptionAction", () => {
     const s = await setup();
     localeState.locale = "ja";
     await login(s.owner);
-    await assistIssueDescriptionAction({ workspaceId: s.workspace.id, issueKey: s.key, locale: "en" });
+    await assistTicketDescriptionAction({ workspaceId: s.workspace.id, ticketKey: s.key, locale: "en" });
     expect(systemPrompt()).toContain("Write the description in Japanese");
   });
 
@@ -106,26 +106,26 @@ describe("assistIssueDescriptionAction", () => {
     const s = await setup();
     await login(s.owner);
     await db.update(workspaceAiSettings).set({ enabled: false });
-    const result = await assistIssueDescriptionAction({ workspaceId: s.workspace.id, issueKey: s.key });
+    const result = await assistTicketDescriptionAction({ workspaceId: s.workspace.id, ticketKey: s.key });
     expect(result).toMatchObject({ ok: false, error: { code: "validation", key: "ai.notEnabled" } });
     expect(server.requests).toHaveLength(0);
   });
 
-  it("lets a member draft without changing the issue or writing events", async () => {
+  it("lets a member draft without changing the ticket or writing events", async () => {
     const s = await setup();
     await login(s.member);
-    const before = await db.select({ updatedAt: issues.updatedAt }).from(issues).where(eq(issues.id, s.issue.id));
-    const result = await assistIssueDescriptionAction({ workspaceId: s.workspace.id, issueKey: s.key });
+    const before = await db.select({ updatedAt: tickets.updatedAt }).from(tickets).where(eq(tickets.id, s.ticket.id));
+    const result = await assistTicketDescriptionAction({ workspaceId: s.workspace.id, ticketKey: s.key });
     expect(result.ok).toBe(true);
-    const after = await db.select({ updatedAt: issues.updatedAt }).from(issues).where(eq(issues.id, s.issue.id));
+    const after = await db.select({ updatedAt: tickets.updatedAt }).from(tickets).where(eq(tickets.id, s.ticket.id));
     expect(after).toEqual(before);
-    expect(await db.select({ count: sql<number>`count(*)::int` }).from(issueEvents)).toEqual([{ count: 0 }]);
+    expect(await db.select({ count: sql<number>`count(*)::int` }).from(ticketEvents)).toEqual([{ count: 0 }]);
   });
 
   it("returns not found for another workspace", async () => {
     const s = await setup();
     await login(s.outsider);
-    const result = await assistIssueDescriptionAction({ workspaceId: s.workspace.id, issueKey: s.key });
+    const result = await assistTicketDescriptionAction({ workspaceId: s.workspace.id, ticketKey: s.key });
     expect(result).toMatchObject({ ok: false, error: { code: "not_found" } });
     expect(server.requests).toHaveLength(0);
   });
@@ -134,7 +134,7 @@ describe("assistIssueDescriptionAction", () => {
     const s = await setup();
     await login(s.owner);
     reply = () => ({ status: 500 });
-    expect(await assistIssueDescriptionAction({ workspaceId: s.workspace.id, issueKey: s.key })).toMatchObject({
+    expect(await assistTicketDescriptionAction({ workspaceId: s.workspace.id, ticketKey: s.key })).toMatchObject({
       ok: false,
       error: { code: "upstream", key: "ai.unavailable" },
     });
@@ -143,7 +143,7 @@ describe("assistIssueDescriptionAction", () => {
       .insert(rateLimits)
       .values({ key: `ai:use:${s.owner.id}`, count: 20, windowStart: new Date() })
       .onConflictDoUpdate({ target: rateLimits.key, set: { count: 20, windowStart: new Date() } });
-    expect(await assistIssueDescriptionAction({ workspaceId: s.workspace.id, issueKey: s.key })).toMatchObject({
+    expect(await assistTicketDescriptionAction({ workspaceId: s.workspace.id, ticketKey: s.key })).toMatchObject({
       ok: false,
       error: { code: "rate_limited" },
     });
@@ -153,7 +153,7 @@ describe("assistIssueDescriptionAction", () => {
     const s = await setup();
     await login(s.owner);
     const spy = vi.spyOn(logger, "info");
-    await assistIssueDescriptionAction({ workspaceId: s.workspace.id, issueKey: s.key });
+    await assistTicketDescriptionAction({ workspaceId: s.workspace.id, ticketKey: s.key });
     const logged = JSON.stringify(spy.mock.calls);
     expect(logged).not.toContain("Secret draft title");
     expect(logged).not.toContain("A drafted description");

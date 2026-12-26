@@ -10,7 +10,7 @@ Auth is the highest-risk code in the project. Follow these rules exactly, keep t
 
 ## Principles
 
-- **Invitation only.** No public signup route or endpoint exists. A `users` row is created only when an invite is accepted, or by the bootstrap CLI (which issues the same kind of invite).
+- **Invitation only.** No public signup route or endpoint exists. A `users` row is created only when an invite is accepted, or by the bootstrap CLI (which tickets the same kind of invite).
 - **Email and name are required.** The email comes from the invite and is read-only; the name is entered at registration (trimmed, 1-80 characters).
 - **No account enumeration.** Requesting a login code for an unknown email returns the same response and similar timing as a known one, and sends nothing.
 - Secrets are hashed or encrypted at rest; codes and tokens are single use and short lived.
@@ -70,7 +70,7 @@ Auth is the highest-risk code in the project. Follow these rules exactly, keep t
 ## Request protection
 
 - Server Actions already check the Origin header; for state-changing route handlers also verify the `Origin` matches our host.
-- Never put codes or tokens in URLs except the invite and magic-link tokens, and send `Referrer-Policy: strict-origin-when-cross-origin`. Invite and magic-link pages must not load third-party resources.
+- Never put codes or tokens in URLs except the invite, magic-link and calendar-feed tokens, and send `Referrer-Policy: no-referrer` so path credentials are never leaked. Invite and magic-link pages must not load third-party resources.
 
 ## Required tests
 

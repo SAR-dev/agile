@@ -55,7 +55,7 @@
       "idx": 7,
       "version": "7",
       "when": 1797380016830,
-      "tag": "0007_issue_start_date",
+      "tag": "0007_ticket_start_date",
       "breakpoints": true
     },
     {
@@ -202,7 +202,7 @@
       "idx": 28,
       "version": "7",
       "when": 1797976923382,
-      "tag": "0028_my_day_updated_at",
+      "tag": "0028_day_plan_updated_at",
       "breakpoints": true
     },
     {
@@ -245,6 +245,104 @@
       "version": "7",
       "when": 1798028574158,
       "tag": "0034_comment_threads",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798081584439,
+      "tag": "0035_feedback_board",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798081586246,
+      "tag": "0036_feedback_updated_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798097596620,
+      "tag": "0037_admin_no_memberships",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798115357140,
+      "tag": "0038_massive_korath",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798156807147,
+      "tag": "0039_raise_attachment_size_cap",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798159560501,
+      "tag": "0040_overrated_crusher_hogan",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798159561705,
+      "tag": "0041_access_and_history_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798162274612,
+      "tag": "0042_security_followups",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798165160849,
+      "tag": "0043_db_review_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798170000000,
+      "tag": "0044_departure_and_watch_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798171000000,
+      "tag": "0045_db_low_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798235611679,
+      "tag": "0046_ai_chat_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798248536768,
+      "tag": "0047_dev_link_removal_and_deliveries",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798257453887,
+      "tag": "0048_ai_chat_references",
       "breakpoints": true
     }
   ]

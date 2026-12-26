@@ -26,7 +26,7 @@ const NO_LEAD = "__none__";
 
 type Person = { id: string; name: string };
 
-/** Owner-managed components: rename, assign a lead, delete (issues keep working, unassigned). */
+/** Owner-managed components: rename, assign a lead, delete (tickets keep working, unassigned). */
 export function ComponentsClient({
   workspaceId,
   projectKey,

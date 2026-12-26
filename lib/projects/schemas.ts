@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { LABEL_COLORS } from "./constants";
 import { MAX_PROJECT_ICON_UPLOAD_BYTES, PROJECT_ICON_PRESETS } from "./icons";
-import { MAX_REACTION_EMOJIS } from "./reaction-emojis";
 
 export const projectKeySchema = z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/);
 
@@ -30,6 +29,10 @@ export const decideAccessRequestSchema = projectScope.extend({
   approve: z.boolean(),
 });
 
+export const setProjectRestrictedSchema = projectScope.extend({
+  restricted: z.boolean(),
+});
+
 export const applyRolePresetSchema = projectScope.extend({
   preset: z.enum(["open", "core-team", "stakeholders"]),
 });
@@ -54,10 +57,6 @@ export const updateProjectSchema = projectScope.extend({
   triageEnabled: z.boolean().optional(),
   triageRequirePriority: z.boolean().optional(),
   triageAssigneeIds: z.array(z.uuid()).max(50).optional(),
-});
-
-export const setReactionEmojisSchema = projectScope.extend({
-  emojis: z.array(z.string().min(1).max(64)).min(1).max(MAX_REACTION_EMOJIS),
 });
 
 export const archiveProjectSchema = projectScope;

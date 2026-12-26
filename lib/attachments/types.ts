@@ -30,7 +30,7 @@ export type WorkspaceFileView = {
   name: string;
   sizeBytes: number;
   kind: "image" | "document" | "archive";
-  /** Issue key (`ENG-42`) or wiki space key so the storage table can link back. */
+  /** Ticket key (`ENG-42`) or wiki space key so the storage table can link back. */
   attachedTo: string;
   uploader: { id: string; name: string };
   createdAt: string;

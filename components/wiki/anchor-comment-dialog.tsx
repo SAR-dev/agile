@@ -36,7 +36,7 @@ export function AnchorCommentDialog({
 }) {
   const router = useRouter();
   const t = useTranslations("wikiPage");
-  const ti = useTranslations("issues");
+  const ti = useTranslations("tickets");
   const terr = useTranslations("errors");
   const [posting, setPosting] = React.useState(false);
 

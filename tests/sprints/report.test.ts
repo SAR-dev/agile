@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { updateIssueAction } from "@/app/actions/issues";
+import { updateTicketAction } from "@/app/actions/tickets";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
-import { create } from "@/lib/issues/create";
 import type { Ctx } from "@/lib/permissions/can";
 import { completeSprint, createSprint, startSprint } from "@/lib/sprints/lifecycle";
 import { sprintReportData } from "@/lib/sprints/report";
-import { createIssue } from "../factories/issues";
+import { create } from "@/lib/tickets/create";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
@@ -48,7 +48,7 @@ beforeEach(async () => {
 });
 
 describe("sprintReportData (A1 history-based report)", () => {
-  it("counts completions and carryover from history after completion moves issues out", async () => {
+  it("counts completions and carryover from history after completion moves tickets out", async () => {
     const s = await setup();
     const sprint = await createSprint(s.ownerCtx, s.workspace.id, s.project.key, {
       name: "Report sprint",
@@ -65,7 +65,7 @@ describe("sprintReportData (A1 history-based report)", () => {
     expect(report.hasHistory).toBe(true);
     expect(report.scopeSize).toBe(3);
     expect(report.committedPoints).toBe(10);
-    expect(report.completedIssues).toBe(1);
+    expect(report.completedTickets).toBe(1);
     expect(report.completedPoints).toBe(3);
     expect(report.carriedOver).toBe(2);
   });
@@ -81,14 +81,14 @@ describe("sprintReportData (A1 history-based report)", () => {
     // Joins after the sprint started (recorded by the real create/update paths).
     const joined = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Joined late", estimate: 4, sprintId: sprint.id });
     const left = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Left early", estimate: 2, sprintId: sprint.id });
-    const result = await updateIssueAction({ workspaceId: s.workspace.id, key: `ENG-${left.number}`, sprintId: null });
+    const result = await updateTicketAction({ workspaceId: s.workspace.id, key: `ENG-${left.number}`, sprintId: null });
     expect(result.ok).toBe(true);
 
     const report = await sprintReportData(s.ownerCtx, s.workspace.id, s.project.key, sprint.id);
-    const byIssue = new Map(report.scopeChanges.map((change) => [change.issueId, change]));
-    expect(byIssue.get(joined.id)).toMatchObject({ change: "added", points: 4 });
-    expect(byIssue.get(left.id)).toMatchObject({ change: "removed", points: 2 });
-    expect(report.removedEntries.map((entry) => entry.issueId)).toEqual([left.id]);
+    const byTicket = new Map(report.scopeChanges.map((change) => [change.ticketId, change]));
+    expect(byTicket.get(joined.id)).toMatchObject({ change: "added", points: 4 });
+    expect(byTicket.get(left.id)).toMatchObject({ change: "removed", points: 2 });
+    expect(report.removedEntries.map((entry) => entry.ticketId)).toEqual([left.id]);
   });
 
   it("counts a same-sprint completion with no history rows as partial history", async () => {
@@ -98,13 +98,13 @@ describe("sprintReportData (A1 history-based report)", () => {
       startDate: dayOffset(-5),
       endDate: dayOffset(5),
     });
-    await createIssue({ projectId: s.project.id, sprintId: sprint.id, status: "done", estimate: 3 });
-    await createIssue({ projectId: s.project.id, sprintId: sprint.id, estimate: 5 });
+    await createTicket({ projectId: s.project.id, sprintId: sprint.id, status: "done", estimate: 3 });
+    await createTicket({ projectId: s.project.id, sprintId: sprint.id, estimate: 5 });
 
     const report = await sprintReportData(s.ownerCtx, s.workspace.id, s.project.key, sprint.id);
     expect(report.hasHistory).toBe(false);
     expect(report.committedPoints).toBe(8);
-    expect(report.completedIssues).toBe(1);
+    expect(report.completedTickets).toBe(1);
     expect(report.completedPoints).toBe(3);
     expect(report.scopeChanges).toEqual([]);
   });

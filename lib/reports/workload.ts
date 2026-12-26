@@ -4,11 +4,11 @@ import type { WorkloadRow } from "./analytics-types";
 const DAY_MS = 86_400_000;
 
 /** Workload by assignee over open work, with unassigned pinned last. */
-export function workloadReport({ openIssues, personOf, now }: AnalyticsInputs): WorkloadRow[] {
+export function workloadReport({ openTickets, personOf, now }: AnalyticsInputs): WorkloadRow[] {
   const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const weekEnd = new Date(todayStart.getTime() + 7 * DAY_MS);
   const workloadMap = new Map<string | null, WorkloadRow>();
-  for (const row of openIssues) {
+  for (const row of openTickets) {
     const entry = workloadMap.get(row.assigneeId) ?? {
       userId: row.assigneeId,
       name: personOf(row.assigneeId)?.name ?? "Unassigned",

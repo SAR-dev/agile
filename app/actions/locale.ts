@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { localeCookie } from "@/i18n/config";
@@ -16,6 +17,7 @@ export async function setLocaleCookieAction(input: unknown): Promise<ActionResul
   return runAction(async () => {
     const data = localeSchema.parse(input);
     (await cookies()).set(localeCookie, data.locale, { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365 });
+    revalidatePath("/", "layout");
     return { locale: data.locale };
   });
 }

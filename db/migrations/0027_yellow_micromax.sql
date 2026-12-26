@@ -1,4 +1,4 @@
-CREATE TYPE "public"."work_plan_source" AS ENUM('issue', 'page', 'comment', 'page_comment', 'meeting');--> statement-breakpoint
+CREATE TYPE "public"."work_plan_source" AS ENUM('ticket', 'page', 'comment', 'page_comment', 'meeting');--> statement-breakpoint
 CREATE TYPE "public"."work_plan_status" AS ENUM('planned', 'done', 'dropped');--> statement-breakpoint
 CREATE TABLE "work_plan_items" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

@@ -13,7 +13,7 @@ function renderRow(props: InlineCreateRowProps = {}) {
       <InlineCreateRow projectKey="ENG" {...props} />
     </NextIntlClientProvider>,
   );
-  return screen.getByRole("textbox", { name: en.board.newIssueTitle }) as HTMLTextAreaElement;
+  return screen.getByRole("textbox", { name: en.board.newTicketTitle }) as HTMLTextAreaElement;
 }
 
 const type = (field: HTMLTextAreaElement, value: string) => fireEvent.change(field, { target: { value } });

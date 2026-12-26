@@ -5,16 +5,16 @@ import { useTranslations } from "next-intl";
 import { type Dispatch, type SetStateAction, useState } from "react";
 import { toast } from "sonner";
 import { usePendingMoves } from "@/components/board/use-pending-moves";
-import { sectionOf, sprintOf, toCard } from "@/lib/issues/backlog-cards";
-import { applySaved, dropIndex, type Placement, placementAt, projectCards } from "@/lib/issues/pending-moves";
-import { formatIssueKey } from "@/lib/utils";
-import type { IssueView } from "./backlog-types";
+import { sectionOf, sprintOf, toCard } from "@/lib/tickets/backlog-cards";
+import { applySaved, dropIndex, type Placement, placementAt, projectCards } from "@/lib/tickets/pending-moves";
+import { formatTicketKey } from "@/lib/utils";
+import type { TicketView } from "./backlog-types";
 
 type Options = {
   workspaceId: string;
   projectKey: string;
-  items: IssueView[];
-  setItems: Dispatch<SetStateAction<IssueView[]>>;
+  items: TicketView[];
+  setItems: Dispatch<SetStateAction<TicketView[]>>;
 };
 
 /** Drag and bulk moves between sprint sections, held until they are submitted. */
@@ -32,11 +32,11 @@ export function useBacklogMoves({ workspaceId, projectKey, items, setItems }: Op
   });
 
   const cards = items.map(toCard);
-  const byId = new Map(items.map((issue) => [issue.id, issue]));
-  /** The issues as they look with held moves and the live drag preview applied. */
+  const byId = new Map(items.map((ticket) => [ticket.id, ticket]));
+  /** The tickets as they look with held moves and the live drag preview applied. */
   const shown = projectCards(cards, pending.moves, preview).flatMap((card) => {
-    const issue = byId.get(card.id);
-    return issue ? [{ ...issue, sprintId: sprintOf(card.status), rank: card.rank }] : [];
+    const ticket = byId.get(card.id);
+    return ticket ? [{ ...ticket, sprintId: sprintOf(card.status), rank: card.rank }] : [];
   });
 
   /** The section and index a drag event points at, or null outside the lists. */
@@ -45,9 +45,9 @@ export function useBacklogMoves({ workspaceId, projectKey, items, setItems }: Op
     const id = String(active.id);
     const overId = String(over.id);
     // Anything that is not a row is a section's drop zone.
-    const overIssue = shown.find((issue) => issue.id === overId);
-    const section = overIssue ? sectionOf(overIssue.sprintId) : overId;
-    const columnIds = shown.filter((issue) => sectionOf(issue.sprintId) === section).map((issue) => issue.id);
+    const overTicket = shown.find((ticket) => ticket.id === overId);
+    const section = overTicket ? sectionOf(overTicket.sprintId) : overId;
+    const columnIds = shown.filter((ticket) => sectionOf(ticket.sprintId) === section).map((ticket) => ticket.id);
     const rect = active.rect.current.translated;
     const below = rect !== null && rect.top + rect.height / 2 > over.rect.top + over.rect.height / 2;
     return { id, section, index: dropIndex(columnIds, id, overId, below) };
@@ -64,7 +64,7 @@ export function useBacklogMoves({ workspaceId, projectKey, items, setItems }: Op
   // row has to join the target list first.
   const onDragOver = (event: DragOverEvent) => {
     const target = dropTarget(event);
-    const current = shown.find((issue) => issue.id === target?.id);
+    const current = shown.find((ticket) => ticket.id === target?.id);
     if (!target || !current || sectionOf(current.sprintId) === target.section) return;
     setPreview({ id: target.id, ...placementAt(cards, pending.moves, target.id, target.section, target.index) });
   };
@@ -75,14 +75,14 @@ export function useBacklogMoves({ workspaceId, projectKey, items, setItems }: Op
     const dragged = byId.get(String(event.active.id));
     clearDrag();
     if (!target || !dragged) return;
-    pending.move(cards, dragged.id, formatIssueKey(projectKey, dragged.number), target.section, target.index);
+    pending.move(cards, dragged.id, formatTicketKey(projectKey, dragged.number), target.section, target.index);
   };
 
-  /** Queue the selected issues at the top of a section, keeping their order. */
+  /** Queue the selected tickets at the top of a section, keeping their order. */
   const moveSelected = (ids: string[], sprintId: string | null) => {
-    const chosen = shown.filter((issue) => ids.includes(issue.id));
-    for (const [index, issue] of chosen.entries()) {
-      pending.move(cards, issue.id, formatIssueKey(projectKey, issue.number), sectionOf(sprintId), index);
+    const chosen = shown.filter((ticket) => ids.includes(ticket.id));
+    for (const [index, ticket] of chosen.entries()) {
+      pending.move(cards, ticket.id, formatTicketKey(projectKey, ticket.number), sectionOf(sprintId), index);
     }
   };
 
@@ -95,7 +95,7 @@ export function useBacklogMoves({ workspaceId, projectKey, items, setItems }: Op
   return {
     pending,
     shown,
-    activeIssue: activeId ? (byId.get(activeId) ?? null) : null,
+    activeTicket: activeId ? (byId.get(activeId) ?? null) : null,
     dragHandlers: { onDragStart, onDragOver, onDragEnd, onDragCancel: clearDrag },
     moveSelected,
     submit,

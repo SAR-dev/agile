@@ -60,6 +60,7 @@ describe("TOTP and recovery codes", () => {
 
   it("accepts each recovery code once", async () => {
     const { user } = await createActiveUser();
+    await db.update(users).set({ totpEnabled: true }).where(eq(users.id, user.id));
     await insertRecoveryCode(user.id, "K7M2X9QWPA");
     await expect(verifyRecoveryCode(user.id, "k7m2x9qwpa")).resolves.toBeUndefined();
     await expect(verifyRecoveryCode(user.id, "K7M2X9QWPA")).rejects.toBeInstanceOf(ValidationError);
@@ -89,6 +90,24 @@ describe("TOTP and recovery codes", () => {
     expect(after?.totpEnabled).toBe(false);
     expect(after?.totpSecretEnc).toBeNull();
     expect(await db.select().from(recoveryCodes).where(eq(recoveryCodes.userId, user.id))).toHaveLength(0);
+  });
+
+  it("rejects recovery-code and disable operations for a deactivated user", async () => {
+    const { user } = await createActiveUser();
+    const { secret } = await setupTotp(user.id);
+    const codes = await confirmTotp(user.id, generateTotpCode(secret));
+    const recoveryCode = codes[0];
+    if (!recoveryCode) throw new Error("missing recovery code");
+    await db.update(users).set({ deactivatedAt: new Date() }).where(eq(users.id, user.id));
+
+    await expect(generateRecoveryCodes(user.id)).rejects.toBeInstanceOf(ValidationError);
+    await expect(verifyRecoveryCode(user.id, recoveryCode)).rejects.toBeInstanceOf(ValidationError);
+    setNow(new Date(base.getTime() + 60_000));
+    await expect(disableTotp(user.id, generateTotpCode(secret))).rejects.toBeInstanceOf(ValidationError);
+
+    const [after] = await db.select().from(users).where(eq(users.id, user.id));
+    expect(after?.totpEnabled).toBe(true);
+    expect(await db.select().from(recoveryCodes).where(eq(recoveryCodes.userId, user.id))).toHaveLength(10);
   });
 
   it("rate limits TOTP verification per session", async () => {

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { WorklogForm } from "@/components/issues/worklog-form";
+import { WorklogForm } from "@/components/tickets/worklog-form";
 import en from "@/messages/en.json";
 
 afterEach(cleanup);
@@ -18,7 +18,7 @@ const withIntl = (node: React.ReactNode) => (
 function form(props: Partial<React.ComponentProps<typeof WorklogForm>> = {}) {
   return (
     <WorklogForm
-      issueKey="ENG-1"
+      ticketKey="ENG-1"
       minutes=""
       startedOn="2026-12-21"
       comment=""
@@ -43,19 +43,19 @@ describe("WorklogForm", () => {
         </>,
       ),
     );
-    const ids = screen.getAllByLabelText(en.issues.worklogMinutes).map((input) => input.id);
+    const ids = screen.getAllByLabelText(en.tickets.worklogMinutes).map((input) => input.id);
     expect(new Set(ids).size).toBe(2);
   });
 
   it("exposes the minutes field to the caller so a server error can focus it", () => {
     const ref = React.createRef<HTMLInputElement>();
     render(withIntl(form({ minutesRef: ref })));
-    expect(ref.current).toBe(screen.getByLabelText(en.issues.worklogMinutes));
+    expect(ref.current).toBe(screen.getByLabelText(en.tickets.worklogMinutes));
   });
 
   it("announces a minutes error and ties it to the field", () => {
     render(withIntl(form({ minutes: "0", minutesError: "Too small" })));
-    const input = screen.getByLabelText(en.issues.worklogMinutes);
+    const input = screen.getByLabelText(en.tickets.worklogMinutes);
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toBe("Too small");
     expect(input.getAttribute("aria-describedby")).toBe(alert.id);
@@ -65,9 +65,9 @@ describe("WorklogForm", () => {
   it("submits with the button only when minutes are filled in", () => {
     const onSubmit = vi.fn();
     const { rerender } = render(withIntl(form({ onSubmit })));
-    expect((screen.getByRole("button", { name: en.issues.logTime }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: en.tickets.logTime }) as HTMLButtonElement).disabled).toBe(true);
     rerender(withIntl(form({ onSubmit, minutes: "30" })));
-    fireEvent.click(screen.getByRole("button", { name: en.issues.logTime }));
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.logTime }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 });

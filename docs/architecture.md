@@ -10,15 +10,15 @@ It's written for developers (and curious operators). If you're looking for setup
 
 Agile is a web app built with **Next.js + TypeScript**.
 
-- **PostgreSQL** stores app data (workspaces, issues, wiki pages, sessions, jobs, etc.)
+- **PostgreSQL** stores app data (workspaces, tickets, wiki pages, sessions, jobs, etc.)
 - **S3-compatible object storage** (RustFS in Docker) stores attachments
 - A **worker process** handles background jobs (email, cleanup, video processing)
-- **Caddy** sits in front as the public web server (HTTPS/reverse proxy)
+- An **operator-provided HTTPS proxy** (for example a [Cloudflare Tunnel](cloudflare.md)) sits in front as the public entry point
 
 In Docker, this usually looks like:
 
 ```text
-Browser ──HTTPS/Caddy──> Next.js app (pages + server actions + API routes)
+Browser ──HTTPS/proxy──> Next.js app (pages + server actions + API routes)
                           ├── PostgreSQL (data, sessions, search, job queue)
                           ├── RustFS (private attachment storage)
                           └── Worker (pg-boss jobs: email, cleanup, video)
@@ -26,9 +26,10 @@ Browser ──HTTPS/Caddy──> Next.js app (pages + server actions + API route
 
 ## Runtime shape (what runs where)
 
-- **Caddy** is the only public entry point. It terminates TLS and proxies:
-  - app traffic to `app:4000`
-  - `files.` traffic to RustFS (presigned URLs must keep their exact path/signature)
+- All published Compose ports bind to loopback. The HTTPS proxy terminates TLS and forwards:
+  - the app host to `127.0.0.1:4000`
+  - `files.` to RustFS on `127.0.0.1:9000` (presigned URLs must keep their exact path and `Host`)
+  - `diagrams.` to the draw.io sidecar on `127.0.0.1:8081`
 - **Next.js App Router** handles rendering and mutations:
   - Server Components read data
   - Server Actions (`app/actions/*`) handle most mutations
@@ -42,11 +43,11 @@ Browser ──HTTPS/Caddy──> Next.js app (pages + server actions + API route
 | Path | What you'll find |
 | --- | --- |
 | `app/login`, `app/invite/[token]`, `app/auth/magic/[token]` | Sign-in and invite flows |
-| `app/w/[ws]/...` | Main workspace/product pages (issues, board, backlog, wiki, reports, meetings, settings, etc.) |
+| `app/w/[ws]/...` | Main workspace/product pages (tickets, board, backlog, wiki, reports, meetings, settings, etc.) |
 | `app/account/...`, `app/admin/...` | Account settings and system-admin pages |
 | `app/actions/*`, `app/api/*` | Server actions and route handlers |
 | `components/*` | UI and feature components |
-| `lib/*` | Domain logic (auth, permissions, issues, wiki, notifications, search, etc.) |
+| `lib/*` | Domain logic (auth, permissions, tickets, wiki, notifications, search, etc.) |
 | `db/schema/*`, `db/migrations/*` | Drizzle schema and SQL migrations |
 | `worker.js`, `migrate.js`, `cli.js` | Worker entry, migration runner, admin/bootstrap CLI |
 | `scripts/*` | Dev/deploy/backup/release helper scripts |
@@ -74,7 +75,7 @@ The app resolves the locale (user setting, cookie, `Accept-Language`, fallback t
 
 Important design rule:
 - **Workspace/project/wiki access is membership-based.**
-- **System admin is not a shortcut into workspace content.** It only applies to installation admin features (`/admin`).
+- **System admin is not a shortcut into workspace content.** It only applies to installation admin features (`/admin`); system admins hold no workspace memberships at all, so in the tenant plane they see exactly what an outsider sees.
 
 ### 5) Data is queried with workspace scoping
 Services scope reads/writes to the correct workspace/project and apply permission checks.
@@ -89,7 +90,7 @@ Zod schemas validate input at boundaries (actions/routes/services/env).
 Multi-row writes run in transactions. Activity/notification side effects are written after the main write, and pages are revalidated as needed.
 
 ### 8) CSRF and rate limits
-State-changing routes check origin, server actions use Next.js same-origin protections, and sensitive auth endpoints use rate limiting.
+State-changing routes check origin, server actions use Next.js same-origin protections, and sensitive auth endpoints use rate limiting. AI calls and the saved-chat actions are rate limited per user. Errors are logged from a fixed list of properties (`lib/log-safe.ts`), so query values and prompts stay out of the server logs.
 
 ## Authentication model (high level)
 
@@ -106,9 +107,9 @@ For implementation details, see the code in `lib/auth/*` and the `auth-and-sessi
 | Scope | How access works |
 | --- | --- |
 | Workspace | `owner` / `member` membership |
-| Project | Open to workspace members unless restricted; restricted projects use `lead` / `member` / `viewer` |
+| Project | Open to workspace members unless the `restricted` switch is on; listed users have a `lead` / `member` / `viewer` role |
 | Wiki space | `none` / `view` / `edit` / `admin` (with space defaults + explicit grants) |
-| System admin | Installation-wide admin only (`/admin`), no implicit workspace access |
+| System admin | Installation-wide admin only (`/admin`); admins hold no workspace membership |
 | Attachments | Access is checked against the parent object before upload/download |
 
 The key rule to remember: **always check permissions on the server**.
@@ -120,21 +121,21 @@ The database is PostgreSQL 16 (with `citext`, `pg_trgm`, etc.). The schema lives
 Main areas:
 
 - **Identity/auth**: users, sessions, login codes, invites, recovery codes, rate limits
-- **Workspaces/projects/issues**: workspaces, memberships, projects, issues, sprints, labels, links, watchers, custom fields, saved filters
+- **Workspaces/projects/tickets**: workspaces, memberships, projects, tickets, sprints, labels, links, watchers, custom fields, saved filters
 - **Wiki**: spaces, pages, versions, drafts, comments, reactions, permissions, backlinks
 - **Meetings**: meetings, attendees, action items, reminders
 - **Collaboration**: comments, mentions, notifications, preferences
 - **Attachments/storage**: attachment records + object storage keys
-- **Todos / My day**: personal planning data
+- **Todos / Day plan**: personal planning data
 - **Admin/audit/jobs**: admin audit records, instance settings, pg-boss job tables
 
 ## A few important domain flows
 
 ### Closing comment threads
-Root comments on issues and wiki pages can be closed (`resolved_at`, `resolved_by`); replying reopens the thread. The default list returns open threads plus `closedCount`; closed threads are a separate paged read, filtered in the database. The UI reads them only when the disclosure opens; wiki pages also receive the closed threads' text anchors, so inline markers stay and open their thread. Each issue close, reopen, pin or unpin writes an issue event (moving the pin or closing a pinned thread writes one), which the home and project activity feeds leave out.
+Root comments on tickets and wiki pages can be closed (`resolved_at`, `resolved_by`); replying reopens the thread. The default list returns open threads plus `closedCount`; closed threads are a separate paged read, filtered in the database. The UI reads them only when the disclosure opens; wiki pages also receive the closed threads' text anchors, so inline markers stay and open their thread. Each ticket close, reopen, pin or unpin writes an ticket event (moving the pin or closing a pinned thread writes one), which the home and project activity feeds leave out.
 
 ### Pinned summaries
-One root comment per issue or page can be pinned (`pinned_at`, `pinned_by`): anyone with `issue:edit` on issues, space admins on wiki pages. The pinned thread is in neither the open nor the closed list; the first page returns it as `pinned`, and a `?comment=` link into it is flagged `focus.pinned`. Pinning locks the issue or page row, so simultaneous pins cannot collide on the unique index. A closed thread cannot be pinned; closing or deleting a pinned comment unpins it. In the UI it renders once, above the list, in the shared `PinnedComment` block; the client filters its id out of the lists it already holds, and on the wiki keeps an unpinned or displaced thread on screen by fetching it by id. The plan and later phases are in `docs/reports/comment-threads-plan.md`.
+One root comment per ticket or page can be pinned (`pinned_at`, `pinned_by`): anyone with `ticket:edit` on tickets, space admins on wiki pages. The pinned thread is in neither the open nor the closed list; the first page returns it as `pinned`, and a `?comment=` link into it is flagged `focus.pinned`. Pinning locks the ticket or page row, so simultaneous pins cannot collide on the unique index. A closed thread cannot be pinned; closing or deleting a pinned comment unpins it. In the UI it renders once, above the list, in the shared `PinnedComment` block; the client filters its id out of the lists it already holds, and on the wiki keeps an unpinned or displaced thread on screen by fetching it by id. The plan and later phases are in `docs/reports/comment-threads-plan.md`.
 
 ### Attachments
 Uploads use a two-phase flow:
@@ -161,6 +162,21 @@ Search uses Postgres full-text search plus fallback matching (useful for Japanes
 Notifications are stored in the DB, pushed live via SSE (best effort), and can also trigger email/digest jobs.
 
 The worker processes queued jobs (email, cleanup, digests/sweeps depending on mode, video processing).
+
+### Project AI chat
+`POST /api/projects/chat` accepts only the new question and a browser-chosen chat id. The server saves the question (`lib/ai/chat-history.ts`), loads the last 10 messages from `ai_chats` / `ai_chat_messages` as context, streams the reply and saves it when the stream ends, including the partial text of a stopped or failed reply. Retrying reuses the saved question.
+
+Every history call is filtered by user, workspace and project and needs `ai:use` plus current project access; another person's chat is "not found". A person keeps 50 chats per project. Chats are deleted 90 days after the last message (`lib/jobs/cleanup-sql.mjs`), or in the same transaction that ends the author's workspace membership. The chat provider in the project layout holds the current chat, so the top bar panel and the full page show the same one; nothing is kept in browser storage.
+
+## Inbound git events
+
+`app/api/integrations/[provider]` verifies the signature, parses the payload (`lib/integrations/normalize.ts`), saves it (`lib/integrations/process.ts`), then runs automations.
+
+- A failed save answers with an error and releases the delivery receipt, so the same delivery can be sent again. Writes are idempotent.
+- Only the delivery that performs a merge triggers `pr.merged`.
+- CI results (GitHub check runs and statuses, GitLab pipelines) are matched to links by commit sha. Each check is stored separately in `detail.checkRuns`: any failure shows "Checks failed" until that check passes or new commits arrive. Results are only recorded on links that already exist (or PRs/MRs the event names), so a result that arrives before the PR is opened is not copied onto it.
+- Unlinking sets `ticket_dev_links.removed_at`. The row stays so later events neither restore the link nor run automations for it.
+- `integration_deliveries` keeps the last 20 verified deliveries per endpoint.
 
 ## Frontend structure (high level)
 
@@ -197,7 +213,7 @@ This keeps installs convenient without storing private workspace content on devi
 | Change | Start here |
 | --- | --- |
 | New page/route | `app/w/[ws]/...` and shell nav files |
-| Issue behavior | `lib/issues/*`, `components/issues/*` |
+| Ticket behavior | `lib/tickets/*`, `components/tickets/*` |
 | Permissions | `lib/permissions/can.ts` (+ tests) |
 | DB/schema | `db/schema/*` + migrations |
 | Auth/session | `lib/auth/*`, `app/api/auth/*` |
@@ -208,4 +224,4 @@ This keeps installs convenient without storing private workspace content on devi
 
 ## Non-goals (by design)
 
-Some things are intentionally out of scope right now, including public signup, dark mode, offline editing, real-time co-editing, built-in AI provider/chatbot, and native mobile apps.
+Some things are intentionally out of scope right now, including public signup, offline editing, real-time co-editing, and native mobile apps. A project-scoped AI chat assistant (board slide-over panel and full-page `/w/[ws]/p/[key]/chat` view) is available when a workspace configures an OpenAI-compatible provider.

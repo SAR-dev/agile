@@ -4,9 +4,9 @@ import { Archive, Check, CircleCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { IssueKey, type Priority, PriorityIcon } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
 import { SnoozeMenu } from "@/components/ui/snooze-menu";
+import { type Priority, PriorityIcon, TicketKey } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 
 export type NotificationActor = {
@@ -23,8 +23,8 @@ export type NotificationItemProps = {
   action: string;
   projectKey: string;
   number: number;
-  /** Issue title, shown next to the key as a compact chip. */
-  issueTitle: string;
+  /** Ticket title, shown next to the key as a compact chip. */
+  ticketTitle: string;
   /** Single-line comment preview. */
   excerpt?: string;
   /** Already formatted for display, e.g. "12m ago". */
@@ -41,14 +41,14 @@ export type NotificationItemProps = {
   className?: string;
 };
 
-/** One inbox entry: avatar, activity sentence, issue chip, excerpt and read state. */
+/** One inbox entry: avatar, activity sentence, ticket chip, excerpt and read state. */
 function NotificationItem({
   id,
   actor,
   action,
   projectKey,
   number,
-  issueTitle,
+  ticketTitle,
   excerpt,
   time,
   unread = false,
@@ -79,9 +79,9 @@ function NotificationItem({
         <p className="text-sm">
           <span className="font-medium">{actor.name || tc("someone")}</span> {action}{" "}
           <Lozenge>
-            <IssueKey projectKey={projectKey} number={number} className="text-inherit" />
+            <TicketKey projectKey={projectKey} number={number} className="text-inherit" />
           </Lozenge>{" "}
-          <span className="text-muted-foreground">{issueTitle}</span>
+          <span className="text-muted-foreground">{ticketTitle}</span>
         </p>
         {excerpt ? <p className="mt-1 truncate text-xs text-muted-foreground">{excerpt}</p> : null}
         <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">

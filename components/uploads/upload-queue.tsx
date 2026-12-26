@@ -61,7 +61,7 @@ export type UploadQueue = {
 };
 
 /**
- * One upload queue for every surface that takes files: create dialog, issue page,
+ * One upload queue for every surface that takes files: create dialog, ticket page,
  * comments and the editor. Validates up front, uploads three at a time with real
  * progress, and supports cancel and retry without re-selecting the file.
  *
@@ -110,7 +110,7 @@ export function useUploadQueue(parent: UploadParent | null): UploadQueue {
     const parent = parentRef.current;
     if (!item) return;
     if (!parent) {
-      replace(localId, { status: "error", error: t("needIssueContext") });
+      replace(localId, { status: "error", error: t("needTicketContext") });
       return;
     }
     activeRef.current += 1;
@@ -152,6 +152,13 @@ export function useUploadQueue(parent: UploadParent | null): UploadQueue {
     if (item.attachment) {
       // Already on the server; retrying would upload it twice.
       replace(localId, { status: "done", progress: 100, error: undefined });
+      return;
+    }
+    // A client-side validation error can never succeed on retry; re-check so
+    // Retry cannot bypass the file rules.
+    const problem = validateFile(item.file);
+    if (problem) {
+      replace(localId, { status: "error", error: problem });
       return;
     }
     replace(localId, { status: "queued", progress: 0, error: undefined });

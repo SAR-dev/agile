@@ -59,18 +59,41 @@ export const contextImagePolicySchema = z.object({
   maxImageBytes: uploadBytesSchema.optional(),
   maxVideoBytes: uploadBytesSchema.optional(),
   maxAudioBytes: uploadBytesSchema.optional(),
-  /** Per-context upload limit: max files per target (issue/comment/page); 0 = unlimited; absent = context default. */
+  /** Per-context upload limit: max files per target (ticket/comment/page); 0 = unlimited; absent = context default. */
   maxFiles: z.number().int().min(0).max(999).optional(),
 });
 export type ContextImagePolicy = z.infer<typeof contextImagePolicySchema>;
 
+export const DEFAULT_FEEDBACK_USER_STORAGE_BYTES = 100 * 1024 * 1024;
+
+/**
+ * The feedback board's policy. It differs from the other contexts in being on by
+ * default (WebP 80, 1920 px, metadata stripped) and in having a per-user storage cap,
+ * because feedback photos belong to no workspace quota.
+ */
+export const feedbackImagePolicySchema = contextImagePolicySchema.extend({
+  runAt: imageRunAtSchema.default("server"),
+  preset: imagePresetSchema.default("custom"),
+  format: imageFormatSchema.default("webp"),
+  maxLongEdge: z.number().int().min(0).max(20_000).nullable().default(1920),
+  stripMetadata: z.boolean().default(true),
+  maxUserStorageBytes: z
+    .number()
+    .int()
+    .min(1024 * 1024)
+    .max(100 * 1024 * 1024 * 1024)
+    .default(DEFAULT_FEEDBACK_USER_STORAGE_BYTES),
+});
+export type FeedbackImagePolicy = z.infer<typeof feedbackImagePolicySchema>;
+
 const contextsSchema = z.object({
   // prefault (not default): the {} fallback is parsed through the policy
   // schema so every missing context gets the full default policy.
-  issue: contextImagePolicySchema.prefault({}),
+  ticket: contextImagePolicySchema.prefault({}),
   comment: contextImagePolicySchema.prefault({}),
   wiki: contextImagePolicySchema.prefault({}),
   project_icon: contextImagePolicySchema.prefault({}),
+  feedback: feedbackImagePolicySchema.prefault({}),
 });
 
 export const imageProcessingSettingsSchema = z.object({

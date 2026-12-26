@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { useIssueRefresh } from "@/components/issues/issue-refresh";
+import { useTicketRefresh } from "@/components/tickets/ticket-refresh";
 import type { AttachmentView } from "@/lib/attachments/types";
 
 const POLL_MS = 5_000;
@@ -12,7 +12,7 @@ let lastPoll = 0;
 
 /** Reloads the view while a video is being optimized; mounted only while one is. */
 function ProcessingPoll() {
-  const refresh = useIssueRefresh();
+  const refresh = useTicketRefresh();
   React.useEffect(() => {
     const timer = setInterval(() => {
       if (document.hidden || Date.now() - lastPoll < POLL_MS - 500) return;

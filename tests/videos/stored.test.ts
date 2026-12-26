@@ -81,14 +81,14 @@ describe("compressStoredVideo", () => {
     storage.objects.clear();
     storage.uploads.length = 0;
     storage.downloadedTo.length = 0;
-    storage.objects.set("ws/issue/clip.mp4", video);
+    storage.objects.set("ws/ticket/clip.mp4", video);
     before = await tempDirs();
   });
 
   const run = async (overrides: Partial<Parameters<typeof compressStoredVideo>[0]> = {}) =>
     compressStoredVideo({
-      sourceKey: "ws/issue/clip.mp4",
-      targetKey: "ws/issue/clip.encoded.mp4",
+      sourceKey: "ws/ticket/clip.mp4",
+      targetKey: "ws/ticket/clip.encoded.mp4",
       mimeType: "video/mp4",
       sizeBytes: (await stat(video)).size,
       policy: policy({ maxWidth: 160, maxHeight: 120, crf: 35, keepIfSmaller: false }),
@@ -100,11 +100,11 @@ describe("compressStoredVideo", () => {
     const outcome = await run();
     expect(outcome.kind).toBe("processed");
     if (outcome.kind !== "processed") return;
-    expect(outcome.storageKey).toBe("ws/issue/clip.encoded.mp4");
+    expect(outcome.storageKey).toBe("ws/ticket/clip.encoded.mp4");
     expect(outcome.mimeType).toBe("video/mp4");
     expect(storage.downloadedTo).toHaveLength(1);
     expect(storage.uploads).toHaveLength(1);
-    expect(storage.uploads[0]).toMatchObject({ key: "ws/issue/clip.encoded.mp4", contentType: "video/mp4", size: outcome.sizeBytes });
+    expect(storage.uploads[0]).toMatchObject({ key: "ws/ticket/clip.encoded.mp4", contentType: "video/mp4", size: outcome.sizeBytes });
     expect(outcome.sizeBytes).toBeLessThan((await stat(video)).size);
   }, 60_000);
 
@@ -130,7 +130,7 @@ describe("compressStoredVideo", () => {
   it("removes its temp directory on success, when the original is kept, and on failure", async () => {
     await run();
     await run({ maxBytes: 1 });
-    storage.objects.delete("ws/issue/clip.mp4");
+    storage.objects.delete("ws/ticket/clip.mp4");
     await expect(run()).rejects.toThrow("no such object");
     expect(await tempDirs()).toEqual(before);
   }, 60_000);

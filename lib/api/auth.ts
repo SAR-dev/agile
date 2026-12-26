@@ -93,7 +93,7 @@ export function apiError(error: unknown): NextResponse {
   }
   if (error instanceof z.ZodError) {
     const fields: Record<string, string> = {};
-    for (const issue of error.issues) fields[issue.path.join(".") || "_"] = issue.message;
+    for (const ticket of error.issues) fields[ticket.path.join(".") || "_"] = ticket.message;
     return NextResponse.json({ error: { code: "validation", message: "Invalid request", fields } }, { status: 400 });
   }
   logger.error({ err: error }, "api handler failed");

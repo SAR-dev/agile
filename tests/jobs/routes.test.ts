@@ -61,7 +61,7 @@ describe("GET /api/v1/openapi.json", () => {
     expect(doc.openapi).toBe("3.1.0");
     const paths = Object.keys(doc.paths);
     expect(paths.length).toBeGreaterThan(5);
-    expect(paths.some((path) => path.endsWith("/projects/{key}/issues"))).toBe(true);
-    expect(paths.some((path) => path.endsWith("/issues/{issueKey}"))).toBe(true);
+    expect(paths.some((path) => path.endsWith("/projects/{key}/tickets"))).toBe(true);
+    expect(paths.some((path) => path.endsWith("/tickets/{ticketKey}"))).toBe(true);
   });
 });

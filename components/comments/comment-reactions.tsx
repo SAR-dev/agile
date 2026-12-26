@@ -22,7 +22,7 @@ export function ReactionChip({
   onReact: (emoji: string) => void;
   disabled?: boolean;
 }) {
-  const t = useTranslations("issues");
+  const t = useTranslations("tickets");
   return (
     <button
       type="button"
@@ -52,7 +52,7 @@ export function ReactionEmojiPicker({
   disabled?: boolean;
   onReact: (emoji: string) => void;
 }) {
-  const t = useTranslations("issues");
+  const t = useTranslations("tickets");
   const [open, setOpen] = React.useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>

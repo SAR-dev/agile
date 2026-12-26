@@ -7,6 +7,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# pnpm applies these during install (see "patchedDependencies" in package.json).
+COPY patches ./patches
 RUN pnpm install --frozen-lockfile
 
 # Production-only modules for the runner: prune devDependencies (typescript,
@@ -15,6 +17,7 @@ FROM deps AS prod-deps
 RUN pnpm prune --prod
 
 FROM base AS builder
+ENV NODE_OPTIONS=--max-old-space-size=4096
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Release version (scripts/release.sh --version). Stamped into the service worker so
@@ -36,6 +39,9 @@ RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+# Tutorial screenshots live once in docs/screenshots (for GitHub Markdown) and
+# are copied into public/ here so /docs/user-guide can serve them at /docs/screenshots.
+COPY --from=builder --chown=nextjs:nodejs /app/docs/screenshots ./public/docs/screenshots
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 # Single node_modules in the image: the pruned production install below
 # replaces the standalone tracer's copy (same lockfile, so server and
@@ -43,6 +49,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 RUN rm -rf node_modules
 COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 COPY --chown=nextjs:nodejs migrate.js worker.js cli.js ./
+# Shared retention SQL required by worker.js at runtime.
+COPY --chown=nextjs:nodejs lib/jobs/cleanup-sql.mjs ./lib/jobs/
 # import.js is a build artifact (gitignored), so it comes from the builder.
 COPY --from=builder --chown=nextjs:nodejs /app/import.js ./import.js
 COPY --from=builder --chown=nextjs:nodejs /app/video-job.js ./video-job.js
@@ -51,9 +59,9 @@ COPY --chown=nextjs:nodejs db/migrations ./db/migrations
 # install needs, shipped inside the image so a server can run from the
 # published image alone, without a checkout of this repository. Extract with:
 #   docker run --rm --user root -v "$PWD:/out" <image> cp -rp /deploy/. /out/
-COPY --chown=nextjs:nodejs docker/docker-compose.yml docker/dev-host-ports.yml /deploy/docker/
+COPY --chown=nextjs:nodejs docker/docker-compose.yml docker/dev-host-ports.yml docker/docker-compose.bluegreen.yml /deploy/docker/
 COPY --chown=nextjs:nodejs .env.example /deploy/.env.example
-COPY --chown=nextjs:nodejs scripts/dev-up.sh scripts/quickstart.sh scripts/backup.sh scripts/backup-rustfs.sh scripts/restore.sh /deploy/scripts/
+COPY --chown=nextjs:nodejs scripts/dev-up.sh scripts/quickstart.sh scripts/backup.sh scripts/backup-rustfs.sh scripts/restore.sh scripts/deploy-blue-green.sh /deploy/scripts/
 COPY --chown=nextjs:nodejs docker/deploy-readme.md /deploy/README.md
 
 USER nextjs

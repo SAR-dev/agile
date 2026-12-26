@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { newToken } from "@/lib/auth/crypto";
 import { clientIp, sessionFor } from "@/lib/auth/http";
 import { buildAuthorizationUrl, discoverOidc, OidcError, oidcConfig } from "@/lib/auth/oidc";
-import { checkRateLimit } from "@/lib/auth/rate-limit";
+import { checkIpRateLimit } from "@/lib/auth/rate-limit";
 import { oidcRedirect, safeNext } from "@/lib/auth/redirect";
 import { env } from "@/lib/env";
 import { RateLimitError } from "@/lib/errors";
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     if (!session) return oidcRedirect("/login?next=/account/security");
   }
   try {
-    await checkRateLimit(`oidc:login:${clientIp(request)}`, 20, 15 * 60_000);
+    await checkIpRateLimit("oidc:login", clientIp(request), 20, 15 * 60_000);
   } catch (error) {
     if (error instanceof RateLimitError) return oidcRedirect(FAILURE);
     throw error;

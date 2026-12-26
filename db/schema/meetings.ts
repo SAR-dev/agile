@@ -1,15 +1,16 @@
-import { date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { check, date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity";
-import { issues } from "./issues";
 import { projects } from "./projects";
 import { rankText } from "./rank";
+import { tickets } from "./tickets";
 import { pages } from "./wiki";
 import { workspaces } from "./workspaces";
 
 /**
  * Lightweight meeting records (roadmap P3): the agenda lives in a real wiki
  * page (`agendaPageId`), outcomes are plain text on the meeting, attendees are
- * workspace members, and action items can be converted into issues.
+ * workspace members, and action items can be converted into tickets.
  *
  * A meeting belongs to a workspace (`workspaceId`) and may carry an optional
  * project tag (`projectId`). The tag is a filter and the default target for
@@ -47,8 +48,10 @@ export const meetings = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("meetings_agenda_page_idx").on(t.agendaPageId),
     index("meetings_project_date_idx").on(t.projectId, t.meetingDate),
     index("meetings_workspace_date_idx").on(t.workspaceId, t.meetingDate),
+    check("meetings_kind_check", sql`${t.kind} in ('standup', 'planning', 'retro', 'review', 'other')`),
   ],
 );
 
@@ -78,11 +81,11 @@ export const meetingActionItems = pgTable(
     dueDate: date("due_date"),
     /** Fractional rank within the meeting (idea E); backfilled by migration 0010. */
     rank: rankText("rank").notNull(),
-    /** The issue created from this item (one-click conversion), once converted. */
-    issueId: uuid("issue_id").references(() => issues.id, { onDelete: "set null" }),
+    /** The ticket created from this item (one-click conversion), once converted. */
+    ticketId: uuid("ticket_id").references(() => tickets.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("meeting_action_items_meeting_idx").on(t.meetingId)],
+  (t) => [index("meeting_action_items_meeting_idx").on(t.meetingId), index("meeting_action_items_ticket_idx").on(t.ticketId)],
 );
 
 /** Day-of reminder dedupe (idea G): one reminder row per (meeting, attendee). */

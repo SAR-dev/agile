@@ -19,9 +19,9 @@ import {
 import { citext } from "./citext";
 import { spaceAccess } from "./enums";
 import { users } from "./identity";
-import { issues } from "./issues";
 import { projects } from "./projects";
 import { rankText } from "./rank";
+import { tickets } from "./tickets";
 import { workspaces } from "./workspaces";
 
 export const spaces = pgTable(
@@ -76,7 +76,7 @@ export const pages = pgTable(
       .references(() => spaces.id, { onDelete: "cascade" }),
     parentId: uuid("parent_id").references((): AnyPgColumn => pages.id, { onDelete: "no action" }),
     title: text("title").notNull(),
-    rank: rankText("rank"),
+    rank: rankText("rank").notNull().default("a0"),
     // The FK to page_versions is deferrable and added in a custom migration.
     currentVersionId: uuid("current_version_id"),
     contentText: text("content_text"),
@@ -97,6 +97,7 @@ export const pages = pgTable(
     inheritSpaceAccess: boolean("inherit_space_access").notNull().default(true),
   },
   (t) => [
+    index("pages_parent_idx").on(t.parentId),
     index("pages_space_parent_rank_idx").on(t.spaceId, t.parentId, t.rank).where(sql`${t.deletedAt} is null`),
     index("pages_space_review_idx").on(t.spaceId, t.reviewDueOn).where(sql`${t.deletedAt} is null and ${t.archivedAt} is null`),
   ],
@@ -194,7 +195,7 @@ export const pageVersions = pgTable(
     message: text("message"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [unique("page_versions_page_number_uq").on(t.pageId, t.versionNumber)],
+  (t) => [unique("page_versions_page_number_uq").on(t.pageId, t.versionNumber), unique("page_versions_id_page_uq").on(t.id, t.pageId)],
 );
 
 export const pageDrafts = pgTable(
@@ -242,6 +243,7 @@ export const pageComments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("page_comments_parent_comment_idx").on(t.parentCommentId),
     index("page_comments_page_created_idx").on(t.pageId, t.createdAt).where(sql`${t.deletedAt} is null`),
     // The closed-thread list and its count.
     index("page_comments_closed_root_idx")
@@ -253,7 +255,7 @@ export const pageComments = pgTable(
   ],
 );
 
-/** Emoji reactions on page comments (mirrors `comment_reactions` for issue comments). */
+/** Emoji reactions on page comments (mirrors `comment_reactions` for ticket comments). */
 export const pageCommentReactions = pgTable(
   "page_comment_reactions",
   {
@@ -269,18 +271,18 @@ export const pageCommentReactions = pgTable(
   (t) => [primaryKey({ columns: [t.commentId, t.userId, t.emoji] }), index("page_comment_reactions_user_idx").on(t.userId)],
 );
 
-export const pageIssueRefs = pgTable(
-  "page_issue_refs",
+export const pageTicketRefs = pgTable(
+  "page_ticket_refs",
   {
     pageId: uuid("page_id")
       .notNull()
       .references(() => pages.id, { onDelete: "cascade" }),
-    issueId: uuid("issue_id")
+    ticketId: uuid("ticket_id")
       .notNull()
-      .references(() => issues.id, { onDelete: "cascade" }),
+      .references(() => tickets.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.pageId, t.issueId] }), index("page_issue_refs_issue_idx").on(t.issueId)],
+  (t) => [primaryKey({ columns: [t.pageId, t.ticketId] }), index("page_ticket_refs_ticket_idx").on(t.ticketId)],
 );
 
 export const pageTemplates = pgTable(
@@ -298,8 +300,8 @@ export const pageTemplates = pgTable(
   (t) => [index("page_templates_workspace_idx").on(t.workspaceId)],
 );
 
-// The plan calls these page_issue_refs / page_templates; these aliases match the agreed export contract.
-export const pageLinks = pageIssueRefs;
+// The plan calls these page_ticket_refs / page_templates; these aliases match the agreed export contract.
+export const pageLinks = pageTicketRefs;
 export const templates = pageTemplates;
 
 /** One row per page-to-page link found in a published version; rewritten with every new version. */
@@ -319,7 +321,7 @@ export const pageBacklinks = pgTable(
 
 /**
  * Free-form labels on a wiki page (Phase 3). Lowercased, case-insensitive and
- * unique per page. Separate from the project-scoped issue `labels` table.
+ * unique per page. Separate from the project-scoped ticket `labels` table.
  * Workspace ownership is reached through `pages.space_id`, so every query joins
  * pages and spaces and filters by workspace.
  */

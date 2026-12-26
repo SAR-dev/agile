@@ -1,11 +1,12 @@
-import { index, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { check, index, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { workspaces } from "./workspaces";
 
 /**
  * Maps an external Atlassian object to the row it was imported as, per
- * workspace: the same source issue may be imported into a rehearsal workspace
+ * workspace: the same source ticket may be imported into a rehearsal workspace
  * and later into the final one. `entityId` is polymorphic (user, project,
- * issue, comment, page, attachment, sprint), so there is no foreign key on it;
+ * ticket, comment, page, attachment, sprint), so there is no foreign key on it;
  * the importer is the only writer.
  */
 export const importRefs = pgTable(
@@ -42,5 +43,8 @@ export const importRuns = pgTable(
     counts: jsonb("counts").$type<Record<string, number>>(),
     report: jsonb("report").$type<Record<string, unknown>>(),
   },
-  (t) => [index("import_runs_workspace_idx").on(t.workspaceId, t.startedAt)],
+  (t) => [
+    index("import_runs_workspace_idx").on(t.workspaceId, t.startedAt),
+    check("import_runs_status_check", sql`${t.status} in ('running', 'ready', 'completed', 'failed', 'cancelled')`),
+  ],
 );

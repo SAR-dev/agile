@@ -10,6 +10,7 @@ import {
   copyProjectTeamAction,
   decideAccessRequestAction,
   setProjectMemberAction,
+  setProjectRestrictedAction,
 } from "@/app/actions/projects";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
@@ -17,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
 import { type PerItemResult, PerItemResults } from "@/components/ui/per-item-results";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import type { ProjectRole } from "@/lib/permissions/can";
 import type { AccessRequestView } from "@/lib/projects/access-requests";
 import type { ProjectMemberView } from "@/lib/projects/members";
@@ -36,14 +38,15 @@ export type MemberChangeRow = {
 };
 
 /**
- * Per-project membership (Phase 11): while nobody is listed the project is
- * open to every workspace member; the first row restricts it to listed users.
+ * Per-project membership (Phase 11): rows assign roles; the restricted switch
+ * decides whether unlisted workspace members keep access.
  */
 export function ProjectMembersClient({
   workspaceId,
   projectKey,
   people,
   initial,
+  restricted,
   primaryLeadId,
   canManage,
   changes = [],
@@ -54,6 +57,7 @@ export function ProjectMembersClient({
   projectKey: string;
   people: Person[];
   initial: ProjectMemberView[];
+  restricted: boolean;
   /** The project's primary lead (`projects.lead_id`), marked when listed (E1). */
   primaryLeadId?: string | null;
   canManage: boolean;
@@ -106,7 +110,26 @@ export function ProjectMembersClient({
     }
   };
 
+  const [restrictBusy, setRestrictBusy] = React.useState(false);
+  const toggleRestricted = async (next: boolean) => {
+    setRestrictBusy(true);
+    try {
+      const result = await setProjectRestrictedAction({ workspaceId, key: projectKey, restricted: next });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t(next ? "restrictedOn" : "restrictedOff"));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setRestrictBusy(false);
+    }
+  };
+
   const currentPreset = deriveRolePreset(
+    restricted,
     [...rows.entries()].map(([userId, role]) => ({ userId, role })),
     people,
     primaryLeadId ?? null,
@@ -248,6 +271,18 @@ export function ProjectMembersClient({
     <section className="rounded-lg border border-border bg-card p-4">
       <h2 className="text-base font-semibold">{t("membersTitle")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{t("membersHint")}</p>
+      <div className="mt-3 flex items-start gap-3 rounded-lg border border-border px-3 py-2">
+        <Switch
+          id="project-restricted"
+          checked={restricted}
+          disabled={!canManage || restrictBusy}
+          onCheckedChange={(next) => void toggleRestricted(next)}
+        />
+        <div className="flex flex-col gap-0.5">
+          <Label htmlFor="project-restricted">{t("restrictedLabel")}</Label>
+          <p className="text-xs text-muted-foreground">{t("restrictedHint")}</p>
+        </div>
+      </div>
       {canManage ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
           <span className="text-sm font-medium">{t("rolePreset")}</span>

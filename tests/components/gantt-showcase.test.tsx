@@ -86,7 +86,7 @@ describe("Gantt showcase", () => {
     fireEvent.click(screen.getByRole("button", { name: "Loading" }));
     expect(screen.getByRole("status").textContent).toContain("Loading the timeline");
     fireEvent.click(screen.getByRole("button", { name: "Empty" }));
-    expect(screen.getByText(/No dated issues yet/)).toBeTruthy();
+    expect(screen.getByText(/No dated tickets yet/)).toBeTruthy();
   });
 
   it("flags a start date after the due date using the shared date picker", () => {

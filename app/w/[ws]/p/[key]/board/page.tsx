@@ -8,28 +8,29 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Progress } from "@/components/ui/progress";
 import { formatDate } from "@/lib/format/date";
-import { buildPageFilters } from "@/lib/issues/page-filters";
-import { countIssues, listIssues } from "@/lib/issues/read-model";
-import { listSavedFilters } from "@/lib/issues/saved-filters";
-import { parseBoardViewParams } from "@/lib/issues/saved-view-params";
-import type { IssueSummary } from "@/lib/issues/types";
+import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { myPendingAccessRequest, projectForAccessRequest } from "@/lib/projects/access-requests";
 import * as projectService from "@/lib/projects/service";
 import { firstParam, searchParamsKeepRepeated, searchParamsToRecord } from "@/lib/search-params";
 import { getActiveSprint, listForProject } from "@/lib/sprints/queries";
+import { buildPageFilters } from "@/lib/tickets/page-filters";
+import { countTickets, listTickets } from "@/lib/tickets/read-model";
+import { listSavedFilters } from "@/lib/tickets/saved-filters";
+import { parseBoardViewParams } from "@/lib/tickets/saved-view-params";
+import type { TicketSummary } from "@/lib/tickets/types";
 import { daysUntil } from "@/lib/time";
-import { listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
-import { BoardContent, type IssueView } from "./board-client";
+import { listTypes } from "@/lib/workspaces/ticket-types";
+import { BoardContent, type TicketView } from "./board-client";
 
 type Props = {
   params: Promise<{ ws: string; key: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
 
-const ISSUE_KEY = /^[A-Z][A-Z0-9]{1,9}-\d+$/;
+const TICKET_KEY = /^[A-Z][A-Z0-9]{1,9}-\d+$/;
 
 function row(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
@@ -46,8 +47,8 @@ function count(value: unknown): number {
 }
 
 /** Normalize a service row into the plain shape the client board renders. */
-function toView(issue: IssueSummary, labels: { untitled: string; unassigned: string }): IssueView {
-  const r = row(issue);
+function toView(ticket: TicketSummary, labels: { untitled: string; unassigned: string }): TicketView {
+  const r = row(ticket);
   const a = row(r.assignee);
   const keyMatch = /^([A-Z][A-Z0-9]{1,9})-(\d+)$/.exec(str(r.key));
   const assigneeId = str(a.id) || str(r.assigneeId);
@@ -59,23 +60,23 @@ function toView(issue: IssueSummary, labels: { untitled: string; unassigned: str
     projectKey: str(r.projectKey) || keyMatch?.[1] || "",
     number: count(r.number) || Number(keyMatch?.[2] ?? 0),
     title: str(r.title, labels.untitled),
-    type: issue.type,
-    typeName: issue.typeName,
-    typeColor: issue.typeColor,
-    typeParentRule: issue.typeParentRule,
-    status: issue.status,
-    statusName: issue.statusName,
-    category: issue.category,
+    type: ticket.type,
+    typeName: ticket.typeName,
+    typeColor: ticket.typeColor,
+    typeParentRule: ticket.typeParentRule,
+    status: ticket.status,
+    statusName: ticket.statusName,
+    category: ticket.category,
     priority: priority === "highest" || priority === "high" || priority === "low" ? priority : "medium",
     assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, labels.unassigned)) } : null,
     points: count(r.estimate ?? r.points),
     labels: labelNames,
     epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     blocked: r.blocked === true || count(r.blockedBy ?? r.blockedByCount) > 0,
-    checklistDone: issue.checklistDone,
-    checklistTotal: issue.checklistTotal,
+    checklistDone: ticket.checklistDone,
+    checklistTotal: ticket.checklistTotal,
     rank: str(r.rank) || null,
-    updatedAt: issue.updatedAt,
+    updatedAt: ticket.updatedAt,
   };
 }
 
@@ -112,7 +113,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
   if (!("id" in project)) return project;
 
   // Sprint scope + persisted filters (A9): URL params drive the same
-  // server-side filter model as the issues list.
+  // server-side filter model as the tickets list.
   const sprintRows = await listForProject(ctx, workspace.id, project.key);
   const hasActiveSprint = sprintRows.some((row) => row.state === "active");
   const rawParams = searchParamsToRecord(query);
@@ -139,11 +140,11 @@ export default async function BoardPage({ params, searchParams }: Props) {
   if (view.scope === "backlog") filters.sprintId = null;
   if (view.scope === "active") filters.sprintState = "active";
 
-  const [issueRows, sprint, workspaceStatuses, totalIssues, savedViews, members, issueTypes] = await Promise.all([
-    listIssues(ctx, workspace.id, project.key, { ...filters, limit: 200 }),
+  const [ticketRows, sprint, workspaceStatuses, totalTickets, savedViews, members, ticketTypes] = await Promise.all([
+    listTickets(ctx, workspace.id, project.key, { ...filters, limit: 200 }),
     getActiveSprint(ctx, workspace.id, project.key),
     listStatuses(ctx, workspace.id),
-    countIssues(ctx, workspace.id, project.key, filters),
+    countTickets(ctx, workspace.id, project.key, filters),
     listSavedFilters(ctx, workspace.id, project.id).catch(() => []),
     workspaceService.listMembers(ctx, ws).catch(() => []),
     listTypes(ctx, workspace.id),
@@ -152,11 +153,11 @@ export default async function BoardPage({ params, searchParams }: Props) {
   const [t, nav, ti, tc, locale] = await Promise.all([
     getTranslations("boardPage"),
     getTranslations("nav"),
-    getTranslations("issues"),
+    getTranslations("tickets"),
     getTranslations("common"),
     getLocale(),
   ]);
-  const issues = issueRows.map((issue) => toView(issue, { untitled: tc("untitled"), unassigned: ti("unassigned") }));
+  const tickets = ticketRows.map((ticket) => toView(ticket, { untitled: tc("untitled"), unassigned: ti("unassigned") }));
   let meta: { range: string; points: string; goal: string | null } | null = null;
   if (sprint) {
     const start = formatDate(sprint.startDate, locale);
@@ -172,9 +173,9 @@ export default async function BoardPage({ params, searchParams }: Props) {
   }
 
   const selectedParam = firstParam(query.selected);
-  // Format-only validation: the sheet fetches and authorizes the issue
+  // Format-only validation: the sheet fetches and authorizes the ticket
   // itself, so no server round trip is needed just to derive the key.
-  const initialSelectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
+  const initialSelectedKey = selectedParam && TICKET_KEY.test(selectedParam) ? selectedParam : null;
 
   const goalPercent = sprint && sprint.totalPoints > 0 ? Math.round((sprint.completedPoints / sprint.totalPoints) * 100) : 0;
 
@@ -239,13 +240,14 @@ export default async function BoardPage({ params, searchParams }: Props) {
           workspaceSlug={workspace.slug}
           projectId={project.id}
           projectKey={project.key}
-          issues={issues}
+          tickets={tickets}
           statuses={workspaceStatuses}
           people={people}
           labels={labels}
-          issueTypes={issueTypes.map((type) => ({ key: type.key, name: type.name }))}
+          ticketTypes={ticketTypes.map((type) => ({ key: type.key, name: type.name }))}
           currentUserId={ctx.userId}
-          totalIssues={totalIssues}
+          canCreate={can(ctx, "ticket:create", { workspaceId: workspace.id, projectId: project.id })}
+          totalTickets={totalTickets}
           initialSelectedKey={initialSelectedKey}
           hasActiveSprint={hasActiveSprint}
           initialFilters={{

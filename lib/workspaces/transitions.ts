@@ -1,13 +1,13 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
-import { issueTypes as IT, statusTransitions as ST, statuses as STATUSES } from "@/db/schema/workspaces";
+import { ticketTypes as IT, statusTransitions as ST, statuses as STATUSES } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import type { Tx } from "@/lib/issues/types";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
+import type { Tx } from "@/lib/tickets/types";
 
-/** Issue fields a transition may require to hold a value before the status may change (D2). */
+/** Ticket fields a transition may require to hold a value before the status may change (D2). */
 export { TRANSITION_REQUIRED_FIELDS, type TransitionRequiredField } from "./transition-required-fields";
 
 import { TRANSITION_REQUIRED_FIELDS } from "./transition-required-fields";
@@ -45,7 +45,7 @@ async function typeScoped(workspaceId: string, typeId: string) {
       .where(and(eq(IT.id, typeId), eq(IT.workspaceId, workspaceId)))
       .limit(1),
   );
-  if (!row) throw new NotFoundError("Issue type not found");
+  if (!row) throw new NotFoundError("Ticket type not found");
   return row;
 }
 
@@ -103,6 +103,8 @@ export async function setTransitions(
     }
   }
   await db.transaction(async (tx) => {
+    // Serialize concurrent transition rewrites for the same type.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`status-transitions:${type.id}`}))`);
     await tx.delete(ST).where(eq(ST.typeId, type.id));
     if (normalized.length > 0) {
       await tx.insert(ST).values(normalized.map((edge) => ({ workspaceId, typeId: type.id, ...edge })));

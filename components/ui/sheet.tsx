@@ -10,7 +10,7 @@ const Sheet = SheetPrimitive.Root;
 const SheetTrigger = SheetPrimitive.Trigger;
 const SheetClose = SheetPrimitive.Close;
 
-/** Right-side panel. The issue panel uses this at ~60% width on desktop. */
+/** Right-side panel. The ticket panel uses this at ~60% width on desktop. */
 function SheetContent({
   className,
   children,
@@ -22,7 +22,7 @@ function SheetContent({
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay
         data-slot="sheet-overlay"
-        className="fixed inset-0 z-50 bg-foreground/20 data-[state=open]:overlay-in data-[state=closed]:overlay-out"
+        className="fixed inset-0 z-50 bg-overlay data-[state=open]:overlay-in data-[state=closed]:overlay-out"
       />
       <SheetPrimitive.Content
         data-slot="sheet-content"

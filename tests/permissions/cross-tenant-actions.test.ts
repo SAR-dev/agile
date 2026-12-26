@@ -4,11 +4,11 @@ import * as admin from "@/app/actions/admin";
 import * as attachments from "@/app/actions/attachments";
 import * as comments from "@/app/actions/comments";
 import * as invites from "@/app/actions/invites";
-import * as issues from "@/app/actions/issues";
 import * as notifications from "@/app/actions/notifications";
 import * as projects from "@/app/actions/projects";
 import * as palette from "@/app/actions/search";
 import * as sprints from "@/app/actions/sprints";
+import * as tickets from "@/app/actions/tickets";
 import * as wikiComments from "@/app/actions/wiki-comments";
 import * as wikiPages from "@/app/actions/wiki-pages";
 import * as wikiSpaces from "@/app/actions/wiki-spaces";
@@ -17,9 +17,9 @@ const wiki = { ...wikiSpaces, ...wikiPages, ...wikiComments };
 
 import * as workspaces from "@/app/actions/workspaces";
 import { db } from "@/db/index";
-import { issues as issueTable } from "@/db/schema/issues";
 import { labels as labelTable } from "@/db/schema/projects";
 import { sprints as sprintTable } from "@/db/schema/sprints";
+import { tickets as ticketTable } from "@/db/schema/tickets";
 import { pages as pageTable, spaces as spaceTable } from "@/db/schema/wiki";
 import { workspaces as workspaceTable } from "@/db/schema/workspaces";
 import type { ActionResult } from "@/lib/action-result";
@@ -77,29 +77,29 @@ const BSLUG = () => s.workspaceB.slug;
 const BKEY = "FOREIGN";
 const BPAGE = () => s.pageB.id;
 
-describe("K8: issue actions reject ids from workspace B", () => {
-  it("rejects reads and mutations of a foreign issue key", async () => {
-    await denied("getIssueView", () => issues.getIssueViewAction({ workspaceId: A(), key: "BBB-1" }));
-    await denied("updateIssue", () => issues.updateIssueAction({ workspaceId: A(), key: "BBB-1", title: "Hacked" }));
-    await denied("setStatus", () => issues.setIssueStatusAction({ workspaceId: A(), key: "BBB-1", status: "done" }));
-    await denied("archive", () => issues.archiveIssueAction({ workspaceId: A(), key: "BBB-1" }));
-    await denied("watch", () => issues.toggleWatcherAction({ workspaceId: A(), key: "BBB-1" }));
-    await denied("addLabel", () => issues.addIssueLabelAction({ workspaceId: A(), key: "BBB-1", labelId: s.labelB.id }));
-    await denied("removeLabel", () => issues.removeIssueLabelAction({ workspaceId: A(), key: "BBB-1", labelId: s.labelB.id }));
-    await denied("createIssue", () => issues.createIssueAction({ workspaceId: A(), projectKey: "BBB", title: "Hacked" }));
+describe("K8: ticket actions reject ids from workspace B", () => {
+  it("rejects reads and mutations of a foreign ticket key", async () => {
+    await denied("getTicketView", () => tickets.getTicketViewAction({ workspaceId: A(), key: "BBB-1" }));
+    await denied("updateTicket", () => tickets.updateTicketAction({ workspaceId: A(), key: "BBB-1", title: "Hacked" }));
+    await denied("setStatus", () => tickets.setTicketStatusAction({ workspaceId: A(), key: "BBB-1", status: "done" }));
+    await denied("archive", () => tickets.archiveTicketAction({ workspaceId: A(), key: "BBB-1" }));
+    await denied("watch", () => tickets.toggleWatcherAction({ workspaceId: A(), key: "BBB-1" }));
+    await denied("addLabel", () => tickets.addTicketLabelAction({ workspaceId: A(), key: "BBB-1", labelId: s.labelB.id }));
+    await denied("removeLabel", () => tickets.removeTicketLabelAction({ workspaceId: A(), key: "BBB-1", labelId: s.labelB.id }));
+    await denied("createTicket", () => tickets.createTicketAction({ workspaceId: A(), projectKey: "BBB", title: "Hacked" }));
   });
 
   it("rejects foreign paired ids and hides foreign search results", async () => {
-    await denied("createIssueOptions", () => issues.createIssueOptionsAction({ workspaceId: A(), projectKey: "BBB" }));
-    await denied("createIssueLink", () =>
-      issues.createIssueLinkAction({ workspaceId: A(), key: "AAA-1", targetKey: "BBB-1", relation: "relates to" }),
+    await denied("createTicketOptions", () => tickets.createTicketOptionsAction({ workspaceId: A(), projectKey: "BBB" }));
+    await denied("createTicketLink", () =>
+      tickets.createTicketLinkAction({ workspaceId: A(), key: "AAA-1", targetKey: "BBB-1", relation: "relates to" }),
     );
-    await denied("removeIssueLink", () =>
-      issues.removeIssueLinkAction({ workspaceId: A(), key: "AAA-1", targetId: s.linkB.targetIssueId, relation: "relates to" }),
+    await denied("removeTicketLink", () =>
+      tickets.removeTicketLinkAction({ workspaceId: A(), key: "AAA-1", targetId: s.linkB.targetTicketId, relation: "relates to" }),
     );
-    const searched = await issues.searchLinkableIssuesAction({ workspaceId: A(), query: "Foreign issue" });
+    const searched = await tickets.searchLinkableTicketsAction({ workspaceId: A(), query: "Foreign ticket" });
     if (searched.ok) {
-      expect(JSON.stringify(searched.data)).not.toContain(s.issueB.id);
+      expect(JSON.stringify(searched.data)).not.toContain(s.ticketB.id);
       expect(JSON.stringify(searched.data)).not.toContain("BBB-1");
     }
   });
@@ -107,11 +107,11 @@ describe("K8: issue actions reject ids from workspace B", () => {
 
 describe("K8: foreign nested ids are rejected under the caller's own workspace", () => {
   it("rejects foreign assignees, sprints, labels, leads and base versions", async () => {
-    await denied("updateIssue(assigneeId)", () => issues.updateIssueAction({ workspaceId: A(), key: "AAA-1", assigneeId: s.userB.id }));
-    await denied("createIssue(sprintId)", () =>
-      issues.createIssueAction({ workspaceId: A(), projectKey: "AAA", title: "Hacked", sprintId: s.sprintB.id }),
+    await denied("updateTicket(assigneeId)", () => tickets.updateTicketAction({ workspaceId: A(), key: "AAA-1", assigneeId: s.userB.id }));
+    await denied("createTicket(sprintId)", () =>
+      tickets.createTicketAction({ workspaceId: A(), projectKey: "AAA", title: "Hacked", sprintId: s.sprintB.id }),
     );
-    await denied("addIssueLabel(labelId)", () => issues.addIssueLabelAction({ workspaceId: A(), key: "AAA-1", labelId: s.labelB.id }));
+    await denied("addTicketLabel(labelId)", () => tickets.addTicketLabelAction({ workspaceId: A(), key: "AAA-1", labelId: s.labelB.id }));
     await denied("createProject(leadId)", () =>
       projects.createProjectAction({ workspaceId: A(), key: "BBB", name: "Hacked", leadId: s.userB.id }),
     );
@@ -130,7 +130,7 @@ describe("K8: foreign nested ids are rejected under the caller's own workspace",
 });
 
 describe("K8: comment actions reject foreign ids", () => {
-  it("rejects comments on a foreign issue and foreign comment ids", async () => {
+  it("rejects comments on a foreign ticket and foreign comment ids", async () => {
     await denied("createComment", () => comments.createCommentAction({ workspaceId: A(), key: "BBB-1", body: "Hacked", bodyJson: {} }));
     await denied("updateComment", () =>
       comments.updateCommentAction({ workspaceId: A(), key: "BBB-1", commentId: s.commentB.id, body: "Hacked", bodyJson: {} }),
@@ -149,8 +149,8 @@ describe("K8: comment actions reject foreign ids", () => {
 
 describe("K8: attachment actions reject foreign ids", () => {
   it("rejects upload, confirm, delete, cancel, list and link on B resources", async () => {
-    await denied("requestUpload(issue)", () =>
-      attachments.requestUploadAction({ filename: "hack.txt", sizeBytes: 4, mimeType: "text/plain", issueId: s.issueB.id }),
+    await denied("requestUpload(ticket)", () =>
+      attachments.requestUploadAction({ filename: "hack.txt", sizeBytes: 4, mimeType: "text/plain", ticketId: s.ticketB.id }),
     );
     await denied("requestUpload(page)", () =>
       attachments.requestUploadAction({ filename: "hack.txt", sizeBytes: 4, mimeType: "text/plain", pageId: BPAGE() }),
@@ -206,7 +206,7 @@ describe("K8: wiki actions reject foreign ids", () => {
     await denied("moveTargets", () => wiki.moveTargetsAction(scope));
     await denied("pageLinkSearch", () => wiki.pageLinkSearchAction({ workspaceId: B(), query: "x" }));
     await denied("pageLinkResolve", () => wiki.pageLinkResolveAction({ workspaceId: B(), ids: [BPAGE()] }));
-    await denied("linkIssueToPage", () => wiki.linkIssueToPageAction({ ...scope, issueKey: "AAA-1" }));
+    await denied("linkTicketToPage", () => wiki.linkTicketToPageAction({ ...scope, ticketKey: "AAA-1" }));
     await denied("createPage", () => wiki.createPageAction({ workspaceId: A(), spaceKey: BKEY, title: "Hacked" }));
     await denied("renamePage", () => wiki.renamePageAction({ ...scope, title: "Hacked" }));
     await denied("movePage", () => wiki.movePageAction({ ...scope, parentId: null, beforeId: null }));
@@ -229,7 +229,7 @@ describe("K8: wiki actions reject foreign ids", () => {
     await denied("listVersions", () => wiki.listVersionsAction(scope));
     await denied("getVersion", () => wiki.getVersionAction({ ...scope, versionNumber: 1 }));
     await denied("restoreVersion", () => wiki.restoreVersionAction({ ...scope, versionNumber: 1 }));
-    await denied("issueBacklinks", () => wiki.issueBacklinksAction({ workspaceId: A(), issueId: s.issueB.id }));
+    await denied("ticketBacklinks", () => wiki.ticketBacklinksAction({ workspaceId: A(), ticketId: s.ticketB.id }));
     await denied("listTemplates", () => wiki.listTemplatesAction({ workspaceId: B() }));
     await denied("createTemplate", () => wiki.createTemplateAction({ workspaceId: B(), name: "Hacked" }));
     await denied("listPageComments", () => wiki.listPageCommentsAction(scope));
@@ -264,7 +264,7 @@ describe("K8: notification, invite and workspace actions reject foreign ids", ()
 describe("K8: rejected actions leave foreign data untouched", () => {
   it("does not rename, archive or delete any row from workspace B", async () => {
     const before = await Promise.all([
-      db.select({ title: issueTable.title }).from(issueTable).where(eq(issueTable.id, s.issueB.id)).limit(1),
+      db.select({ title: ticketTable.title }).from(ticketTable).where(eq(ticketTable.id, s.ticketB.id)).limit(1),
       db.select({ name: workspaceTable.name }).from(workspaceTable).where(eq(workspaceTable.id, B())).limit(1),
       db.select({ title: pageTable.title }).from(pageTable).where(eq(pageTable.id, BPAGE())).limit(1),
       db.select({ name: labelTable.name }).from(labelTable).where(eq(labelTable.id, s.labelB.id)).limit(1),
@@ -272,8 +272,8 @@ describe("K8: rejected actions leave foreign data untouched", () => {
       db.select({ name: spaceTable.name }).from(spaceTable).where(eq(spaceTable.id, s.spaceB.id)).limit(1),
     ]);
 
-    await issues.updateIssueAction({ workspaceId: A(), key: "BBB-1", title: "Hacked" });
-    await issues.archiveIssueAction({ workspaceId: A(), key: "BBB-1" });
+    await tickets.updateTicketAction({ workspaceId: A(), key: "BBB-1", title: "Hacked" });
+    await tickets.archiveTicketAction({ workspaceId: A(), key: "BBB-1" });
     await workspaces.updateWorkspaceSettingsAction({ slug: BSLUG(), name: "Hacked" });
     await wiki.renamePageAction({ workspaceId: A(), spaceKey: BKEY, pageId: BPAGE(), title: "Hacked" });
     await wiki.archivePageAction({ workspaceId: A(), spaceKey: BKEY, pageId: BPAGE() });
@@ -285,7 +285,7 @@ describe("K8: rejected actions leave foreign data untouched", () => {
     await attachments.deleteAttachmentAction({ attachmentId: s.attachmentB.id });
 
     const after = await Promise.all([
-      db.select({ title: issueTable.title }).from(issueTable).where(eq(issueTable.id, s.issueB.id)).limit(1),
+      db.select({ title: ticketTable.title }).from(ticketTable).where(eq(ticketTable.id, s.ticketB.id)).limit(1),
       db.select({ name: workspaceTable.name }).from(workspaceTable).where(eq(workspaceTable.id, B())).limit(1),
       db.select({ title: pageTable.title }).from(pageTable).where(eq(pageTable.id, BPAGE())).limit(1),
       db.select({ name: labelTable.name }).from(labelTable).where(eq(labelTable.id, s.labelB.id)).limit(1),

@@ -143,7 +143,7 @@ export const ADMIN_HEALTH: AdminHealth = {
     { name: "email.send", state: "active", count: 0 },
     { name: "webhook.deliver", state: "active", count: 0 },
   ],
-  counts: { users: PEOPLE.length, workspaces: WORKSPACES.length, issues: 12 },
+  counts: { users: PEOPLE.length, workspaces: WORKSPACES.length, tickets: 12 },
   storageBytes: STORAGE_FILES.reduce((sum, file) => sum + file.sizeBytes, 0),
   lastAdminAction: "2026-12-08T02:00:00Z",
 };
@@ -177,15 +177,15 @@ export const ADMIN_ACTIVITY: AdminActivity = {
   },
   content: {
     weeks: [
-      { week: "2026-12-07", issues: 12, comments: 34 },
-      { week: "2026-11-30", issues: 8, comments: 21 },
+      { week: "2026-12-07", tickets: 12, comments: 34 },
+      { week: "2026-11-30", tickets: 8, comments: 21 },
     ],
     workspaceRanking: WORKSPACES.map((workspace, index) => ({
       id: workspace.id,
       name: workspace.name,
       slug: workspace.slug,
       archived: false,
-      issues: [42, 17][index] ?? 0,
+      tickets: [42, 17][index] ?? 0,
       members: workspace.memberCount,
     })),
   },

@@ -17,7 +17,7 @@ export const UPPER_UNIT: Record<Zoom, HeaderUnit> = { day: "month", week: "month
 
 export type Span = { start: number; end: number };
 
-export type GanttIssueInput = {
+export type GanttTicketInput = {
   id: string;
   key: string;
   title: string;
@@ -50,7 +50,7 @@ export type GanttLinkInput = { sourceId: string; targetId: string };
 
 export type GanttRow = Span & {
   id: string;
-  kind: "epic" | "issue";
+  kind: "epic" | "ticket";
   label: string;
   keyLabel: string;
   /** False when the row has nothing to draw; `start`/`end` are then meaningless. */
@@ -64,7 +64,7 @@ export type GanttRow = Span & {
   progress: number;
   /** Row ids that block this row (predecessors). */
   deps: string[];
-  issueKey?: string;
+  ticketKey?: string;
   /** Optimistic-locking marker the row was loaded with. */
   expectedUpdatedAt?: string;
 };
@@ -190,7 +190,7 @@ export function computeShifts(rows: GanttRow[], id: string, span: Span): { rows:
     .filter((row) => shifted.has(row.id))
     .map((row) => ({
       id: row.id,
-      label: row.issueKey ? `${row.issueKey} ${row.label}` : row.label,
+      label: row.ticketKey ? `${row.ticketKey} ${row.label}` : row.label,
       from: original.get(row.id) as Span,
       to: { start: row.start, end: row.end },
     }));
@@ -239,22 +239,22 @@ const MIN_RANGE_DAYS = 180;
 const LANE_LABEL_DAYS = 14;
 
 /**
- * Build the timeline: a tree of epics, their issues and subtasks (then work
- * outside any epic), plus sprint and release lanes. Undated issues keep a row.
+ * Build the timeline: a tree of epics, their tickets and subtasks (then work
+ * outside any epic), plus sprint and release lanes. Undated tickets keep a row.
  * An epic without its own dates spans its dated descendants.
  */
 export function buildGanttRows(input: {
-  issues: GanttIssueInput[];
+  tickets: GanttTicketInput[];
   releases: GanttReleaseInput[];
   sprints: GanttSprintInput[];
   links: GanttLinkInput[];
   todayIso: string;
 }): BuiltGantt {
-  const { issues, releases, sprints, links, todayIso } = input;
+  const { tickets, releases, sprints, links, todayIso } = input;
   const own = new Map<string, { startIso: string; endIso: string }>();
-  for (const issue of issues) {
-    const span = spanDates(issue.startDate, issue.dueDate);
-    if (span) own.set(issue.id, span);
+  for (const ticket of tickets) {
+    const span = spanDates(ticket.startDate, ticket.dueDate);
+    if (span) own.set(ticket.id, span);
   }
 
   const releaseSpans = releases.flatMap((release) => {
@@ -277,15 +277,15 @@ export function buildGanttRows(input: {
   const rangeDays = Math.max(MIN_RANGE_DAYS, Math.round((endMs - anchorMs) / DAY_MS));
   const toSpan = (startIso: string, endIso: string): Span => ({ start: dayOffset(startIso, anchorMs), end: dayOffset(endIso, anchorMs) });
 
-  const byId = new Map(issues.map((issue) => [issue.id, issue]));
-  const childrenOf = new Map<string, GanttIssueInput[]>();
-  const roots: GanttIssueInput[] = [];
-  for (const issue of issues) {
-    if (issue.parentId && byId.has(issue.parentId)) {
-      const list = childrenOf.get(issue.parentId) ?? [];
-      list.push(issue);
-      childrenOf.set(issue.parentId, list);
-    } else roots.push(issue);
+  const byId = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+  const childrenOf = new Map<string, GanttTicketInput[]>();
+  const roots: GanttTicketInput[] = [];
+  for (const ticket of tickets) {
+    if (ticket.parentId && byId.has(ticket.parentId)) {
+      const list = childrenOf.get(ticket.parentId) ?? [];
+      list.push(ticket);
+      childrenOf.set(ticket.parentId, list);
+    } else roots.push(ticket);
   }
   roots.sort((a, b) => Number(b.typeParentRule === "none") - Number(a.typeParentRule === "none"));
 
@@ -298,32 +298,32 @@ export function buildGanttRows(input: {
 
   const rows: GanttRow[] = [];
   const seen = new Set<string>();
-  const add = (issue: GanttIssueInput, ancestors: string[]): { startIso: string; endIso: string }[] => {
-    if (seen.has(issue.id)) return [];
-    seen.add(issue.id);
-    const children = childrenOf.get(issue.id) ?? [];
+  const add = (ticket: GanttTicketInput, ancestors: string[]): { startIso: string; endIso: string }[] => {
+    if (seen.has(ticket.id)) return [];
+    seen.add(ticket.id);
+    const children = childrenOf.get(ticket.id) ?? [];
     const done = children.filter((child) => child.category === "done").length;
-    const epic = issue.typeParentRule === "none";
+    const epic = ticket.typeParentRule === "none";
     const row: GanttRow = {
-      id: issue.id,
-      kind: epic ? "epic" : "issue",
-      label: issue.title,
-      keyLabel: issue.key,
-      issueKey: issue.key,
-      expectedUpdatedAt: issue.updatedAt,
+      id: ticket.id,
+      kind: epic ? "epic" : "ticket",
+      label: ticket.title,
+      keyLabel: ticket.key,
+      ticketKey: ticket.key,
+      expectedUpdatedAt: ticket.updatedAt,
       ancestors,
       childDone: done,
       childTotal: children.length,
-      progress: issue.category === "done" ? 100 : children.length > 0 ? Math.round((done / children.length) * 100) : 0,
-      deps: predecessors.get(issue.id) ?? [],
-      shiftable: issue.startDate !== null && issue.dueDate !== null,
+      progress: ticket.category === "done" ? 100 : children.length > 0 ? Math.round((done / children.length) * 100) : 0,
+      deps: predecessors.get(ticket.id) ?? [],
+      shiftable: ticket.startDate !== null && ticket.dueDate !== null,
       dated: false,
       start: 0,
       end: 0,
     };
     rows.push(row);
-    const below = children.flatMap((child) => add(child, [...ancestors, issue.id]));
-    const mine = own.get(issue.id);
+    const below = children.flatMap((child) => add(child, [...ancestors, ticket.id]));
+    const mine = own.get(ticket.id);
     let span = mine;
     if (!span && epic && below.length > 0) {
       span = {
@@ -354,12 +354,12 @@ export function buildGanttRows(input: {
     ),
     releases: packLanes(
       releaseSpans.map(({ release, startIso, endIso }) => {
-        const members = issues.filter((issue) => issue.releaseId === release.id);
+        const members = tickets.filter((ticket) => ticket.releaseId === release.id);
         return {
           id: release.id,
           name: release.name,
           state: release.state,
-          done: members.filter((issue) => issue.category === "done").length,
+          done: members.filter((ticket) => ticket.category === "done").length,
           total: members.length,
           ...toSpan(startIso, endIso),
         };
@@ -386,11 +386,11 @@ export function findViolations(rows: GanttRow[]): Violation[] {
  * Dated work that starts before, or ends after, the dates set on its epic.
  * An epic without its own dates spans its descendants, so nothing falls outside it.
  */
-export function findOutsideEpic(issues: GanttIssueInput[]): { id: string; epicId: string }[] {
-  const byId = new Map(issues.map((issue) => [issue.id, issue]));
-  const epicOf = (issue: GanttIssueInput) => {
-    const seen = new Set([issue.id]);
-    let parent = issue.parentId ? byId.get(issue.parentId) : undefined;
+export function findOutsideEpic(tickets: GanttTicketInput[]): { id: string; epicId: string }[] {
+  const byId = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+  const epicOf = (ticket: GanttTicketInput) => {
+    const seen = new Set([ticket.id]);
+    let parent = ticket.parentId ? byId.get(ticket.parentId) : undefined;
     while (parent && !seen.has(parent.id)) {
       if (parent.typeParentRule === "none") return parent;
       seen.add(parent.id);
@@ -398,12 +398,12 @@ export function findOutsideEpic(issues: GanttIssueInput[]): { id: string; epicId
     }
     return undefined;
   };
-  return issues.flatMap((issue) => {
-    const span = spanDates(issue.startDate, issue.dueDate);
-    const epic = span ? epicOf(issue) : undefined;
+  return tickets.flatMap((ticket) => {
+    const span = spanDates(ticket.startDate, ticket.dueDate);
+    const epic = span ? epicOf(ticket) : undefined;
     if (!span || !epic) return [];
     const early = epic.startDate !== null && span.startIso < epic.startDate;
     const late = epic.dueDate !== null && span.endIso > epic.dueDate;
-    return early || late ? [{ id: issue.id, epicId: epic.id }] : [];
+    return early || late ? [{ id: ticket.id, epicId: epic.id }] : [];
   });
 }

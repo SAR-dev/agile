@@ -3,18 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listCommentsPageAction, pinCommentAction } from "@/app/actions/comments";
 import { db } from "@/db/index";
 import { comments } from "@/db/schema/comments";
-import { issueEvents } from "@/db/schema/issues";
+import { ticketEvents } from "@/db/schema/tickets";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { create, pin, remove, resolve } from "@/lib/comments/mutations";
-import { listClosedForIssuePage, listForIssuePage } from "@/lib/comments/read-model";
+import { listClosedForTicketPage, listForTicketPage } from "@/lib/comments/read-model";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
-import { listEventsPage } from "@/lib/issues/read-model";
 import type { Ctx, ProjectRole } from "@/lib/permissions/can";
 import { getWorkspaceFeed, recentProjectActivity } from "@/lib/reports/dashboard";
-import { formatIssueKey } from "@/lib/utils";
+import { listEventsPage } from "@/lib/tickets/read-model";
+import { formatTicketKey } from "@/lib/utils";
 import { createComment } from "../factories/comments";
-import { createIssue } from "../factories/issues";
 import { resetTestDb, testPool } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
@@ -47,7 +47,7 @@ async function setup() {
   for (const user of [author, other]) await createMembership({ workspaceId: workspace.id, userId: user.id, role: "member" });
   const otherWorkspace = await createWorkspace({ ownerId: outsider.id });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-  const issue = await createIssue({ projectId: project.id, reporterId: owner.id });
+  const ticket = await createTicket({ projectId: project.id, reporterId: owner.id });
   const ctx = (userId: string, role: "owner" | "member" = "member", ws = workspace.id): Ctx => ({
     userId,
     memberships: new Map([[ws, role]]),
@@ -59,24 +59,25 @@ async function setup() {
     projectRoles: new Map([[project.id, role]]),
     restrictedProjects: new Set([project.id]),
   });
-  const root = await createComment({ issueId: issue.id, authorId: author.id, body: "Ship on Friday" });
-  const key = formatIssueKey(project.key, issue.number);
-  return { owner, author, other, outsider, workspace, otherWorkspace, issue, root, key, ctx, inProject };
+  const root = await createComment({ ticketId: ticket.id, authorId: author.id, body: "Ship on Friday" });
+  const key = formatTicketKey(project.key, ticket.number);
+  return { owner, author, other, outsider, workspace, otherWorkspace, ticket, root, key, ctx, inProject };
 }
 
 const stored = async (id: string) => (await db.select().from(comments).where(eq(comments.id, id)))[0];
-const events = (issueId: string) => db.select().from(issueEvents).where(eq(issueEvents.issueId, issueId)).orderBy(asc(issueEvents.id));
-const eventTypes = async (issueId: string) => (await events(issueId)).map((event) => event.type);
+const events = (ticketId: string) =>
+  db.select().from(ticketEvents).where(eq(ticketEvents.ticketId, ticketId)).orderBy(asc(ticketEvents.id));
+const eventTypes = async (ticketId: string) => (await events(ticketId)).map((event) => event.type);
 
 beforeEach(async () => {
   state.jar.clear();
   await resetTestDb();
 });
 
-describe("pinned summary on issue comments", () => {
+describe("pinned summary on ticket comments", () => {
   it("moves the single pin, records who pinned and ignores repeats", async () => {
-    const { workspace, key, issue, root, author, other, ctx } = await setup();
-    const second = await createComment({ issueId: issue.id, authorId: other.id });
+    const { workspace, key, ticket, root, author, other, ctx } = await setup();
+    const second = await createComment({ ticketId: ticket.id, authorId: other.id });
     const pinned = await pin(ctx(author.id), workspace.id, key, root.id, true);
     expect(pinned.pinnedBy).toEqual({ id: author.id, name: "Author" });
 
@@ -91,7 +92,7 @@ describe("pinned summary on issue comments", () => {
     expect((await stored(second.id))?.pinnedBy).toBe(other.id);
     await pin(ctx(other.id), workspace.id, key, second.id, false);
     await pin(ctx(other.id), workspace.id, key, second.id, false);
-    expect((await events(issue.id)).map((event) => [event.type, event.actorId, event.payload])).toEqual([
+    expect((await events(ticket.id)).map((event) => [event.type, event.actorId, event.payload])).toEqual([
       ["comment_pinned", author.id, { commentId: root.id }],
       ["comment_pinned", other.id, { commentId: second.id }],
       ["comment_unpinned", other.id, { commentId: second.id }],
@@ -99,8 +100,8 @@ describe("pinned summary on issue comments", () => {
   });
 
   it("keeps exactly one pin when two people pin at once", async () => {
-    const { workspace, key, issue, root, author, other, ctx } = await setup();
-    const second = await createComment({ issueId: issue.id, authorId: other.id });
+    const { workspace, key, ticket, root, author, other, ctx } = await setup();
+    const second = await createComment({ ticketId: ticket.id, authorId: other.id });
     for (let i = 0; i < 25; i++) {
       await Promise.all([pin(ctx(author.id), workspace.id, key, root.id, true), pin(ctx(other.id), workspace.id, key, second.id, true)]);
       const rows = [await stored(root.id), await stored(second.id)];
@@ -108,14 +109,14 @@ describe("pinned summary on issue comments", () => {
     }
   });
 
-  it("waits for the issue row lock, so pins run one at a time", async () => {
-    const { workspace, key, issue, root, author, ctx } = await setup();
+  it("waits for the ticket row lock, so pins run one at a time", async () => {
+    const { workspace, key, ticket, root, author, ctx } = await setup();
     const holder = await testPool.connect();
     let done = false;
     let pending: Promise<unknown> = Promise.resolve();
     try {
       await holder.query("begin");
-      await holder.query("select id from issues where id = $1 for no key update", [issue.id]);
+      await holder.query("select id from tickets where id = $1 for no key update", [ticket.id]);
       pending = pin(ctx(author.id), workspace.id, key, root.id, true).then(() => {
         done = true;
       });
@@ -130,8 +131,8 @@ describe("pinned summary on issue comments", () => {
   });
 
   it("survives a pin racing a close of the pinned thread", async () => {
-    const { workspace, key, issue, root, author, ctx } = await setup();
-    const second = await createComment({ issueId: issue.id, authorId: author.id });
+    const { workspace, key, ticket, root, author, ctx } = await setup();
+    const second = await createComment({ ticketId: ticket.id, authorId: author.id });
     for (let i = 0; i < 5; i++) {
       await resolve(ctx(author.id), workspace.id, key, root.id, false);
       await pin(ctx(author.id), workspace.id, key, root.id, true);
@@ -145,30 +146,30 @@ describe("pinned summary on issue comments", () => {
   });
 
   it("rejects replies, closed, deleted and unknown comments", async () => {
-    const { workspace, key, issue, root, author, ctx } = await setup();
+    const { workspace, key, ticket, root, author, ctx } = await setup();
     const reply = await create(ctx(author.id), workspace.id, key, { body: "Agreed", parentId: root.id });
     await expect(pin(ctx(author.id), workspace.id, key, reply.id, true)).rejects.toThrow(ValidationError);
     await resolve(ctx(author.id), workspace.id, key, root.id, true);
     await expect(pin(ctx(author.id), workspace.id, key, root.id, true)).rejects.toMatchObject({ key: "commentClosedCannotPin" });
-    const gone = await createComment({ issueId: issue.id, authorId: author.id });
+    const gone = await createComment({ ticketId: ticket.id, authorId: author.id });
     await remove(ctx(author.id), workspace.id, key, gone.id);
     await expect(pin(ctx(author.id), workspace.id, key, gone.id, true)).rejects.toThrow(NotFoundError);
     await expect(pin(ctx(author.id), workspace.id, key, crypto.randomUUID(), true)).rejects.toThrow(NotFoundError);
-    expect(await eventTypes(issue.id)).toEqual(["comment_resolved"]);
+    expect(await eventTypes(ticket.id)).toEqual(["comment_resolved"]);
   });
 
   it("unpins on close (one event) and on delete", async () => {
-    const { workspace, key, issue, root, author, ctx } = await setup();
+    const { workspace, key, ticket, root, author, ctx } = await setup();
     await pin(ctx(author.id), workspace.id, key, root.id, true);
     await resolve(ctx(author.id), workspace.id, key, root.id, true);
     expect(await stored(root.id)).toMatchObject({ pinnedAt: null, pinnedBy: null });
-    expect(await eventTypes(issue.id)).toEqual(["comment_pinned", "comment_resolved"]);
+    expect(await eventTypes(ticket.id)).toEqual(["comment_pinned", "comment_resolved"]);
 
     await resolve(ctx(author.id), workspace.id, key, root.id, false);
     await pin(ctx(author.id), workspace.id, key, root.id, true);
     await remove(ctx(author.id), workspace.id, key, root.id);
     expect(await stored(root.id)).toMatchObject({ pinnedAt: null, pinnedBy: null });
-    expect((await listForIssuePage(ctx(author.id), workspace.id, key)).pinned).toBeNull();
+    expect((await listForTicketPage(ctx(author.id), workspace.id, key)).pinned).toBeNull();
   });
 
   it("allows any member who can edit, but not viewers, read tokens or other workspaces", async () => {
@@ -183,31 +184,31 @@ describe("pinned summary on issue comments", () => {
   });
 
   it("returns an old pinned thread on page one only, outside both lists", async () => {
-    const { workspace, key, issue, root, author, ctx } = await setup();
+    const { workspace, key, ticket, root, author, ctx } = await setup();
     const reply = await create(ctx(author.id), workspace.id, key, { body: "Agreed", parentId: root.id });
     for (let i = 0; i < 2; i++) await create(ctx(author.id), workspace.id, key, { body: `later ${i}`, parentId: root.id });
-    for (let i = 0; i < 25; i++) await createComment({ issueId: issue.id, authorId: author.id });
+    for (let i = 0; i < 25; i++) await createComment({ ticketId: ticket.id, authorId: author.id });
     await pin(ctx(author.id), workspace.id, key, root.id, true);
 
-    const first = await listForIssuePage(ctx(author.id), workspace.id, key);
+    const first = await listForTicketPage(ctx(author.id), workspace.id, key);
     expect(first.pinned).toMatchObject({ id: root.id, replyCount: 3, pinnedBy: { name: "Author" } });
     expect(first.pinned?.replies).toHaveLength(2);
     expect(first.roots).toHaveLength(20);
-    const next = await listForIssuePage(ctx(author.id), workspace.id, key, { cursor: first.nextCursor });
+    const next = await listForTicketPage(ctx(author.id), workspace.id, key, { cursor: first.nextCursor });
     expect(next.pinned).toBeNull();
     expect(next.roots).toHaveLength(5);
     expect([...first.roots, ...next.roots].map((node) => node.id)).not.toContain(root.id);
-    expect((await listClosedForIssuePage(ctx(author.id), workspace.id, key)).roots).toHaveLength(0);
+    expect((await listClosedForTicketPage(ctx(author.id), workspace.id, key)).roots).toHaveLength(0);
     expect(first.closedCount).toBe(0);
 
     // A link to a reply outside the preview loads it into the pinned thread.
-    const linked = await listForIssuePage(ctx(author.id), workspace.id, key, { commentId: reply.id });
+    const linked = await listForTicketPage(ctx(author.id), workspace.id, key, { commentId: reply.id });
     expect(linked.focus).toEqual({ rootId: root.id, commentId: reply.id, pinned: true });
     expect(linked.pinned?.replies.map((node) => node.id)).toContain(reply.id);
     expect(linked.roots.map((node) => node.id)).not.toContain(root.id);
   });
 
-  it("shows the events in issue activity but not in the home or project feeds", async () => {
+  it("shows the events in ticket activity but not in the home or project feeds", async () => {
     const { workspace, key, root, author, ctx } = await setup();
     await pin(ctx(author.id), workspace.id, key, root.id, true);
     await pin(ctx(author.id), workspace.id, key, root.id, false);

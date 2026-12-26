@@ -6,11 +6,11 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { BacklogRow, type BacklogRowProps } from "@/components/board/backlog-row";
-import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
+import { CreateTicketDialog } from "@/components/tickets/create-ticket-dialog";
 import { Button } from "@/components/ui/button";
 import { ResultCount } from "@/components/ui/result-count";
-import { cn, formatIssueKey } from "@/lib/utils";
-import type { IssueView } from "./backlog-types";
+import { cn, formatTicketKey } from "@/lib/utils";
+import type { TicketView } from "./backlog-types";
 
 const CREATE_TRIGGER_CLASS = "h-8 w-full justify-center border border-dashed border-border-strong text-muted-foreground";
 
@@ -31,9 +31,9 @@ type Props = {
   /** The row's held move, if it has one. */
   pendingFor: (id: string) => BacklogRowProps["pending"];
   dragDisabled: boolean;
-  sectionIssues: IssueView[];
-  /** Unfiltered issues, used for the honest "shown of total" count. */
-  allIssues: IssueView[];
+  sectionTickets: TicketView[];
+  /** Unfiltered tickets, used for the honest "shown of total" count. */
+  allTickets: TicketView[];
   /** Server totals per section id ("backlog" or sprint id) for honest counts (A2a). */
   sectionTotals?: Record<string, number>;
   workspaceId: string;
@@ -41,10 +41,10 @@ type Props = {
   workspaceSlug: string;
   selectedIds: string[];
   setSelectedIds: Dispatch<SetStateAction<string[]>>;
-  onOpenIssue: (issue: IssueView, opener?: HTMLElement | null) => void;
+  onOpenTicket: (ticket: TicketView, opener?: HTMLElement | null) => void;
 };
 
-/** One collapsible backlog section: drop zone, sortable rows and its create-issue trigger. */
+/** One collapsible backlog section: drop zone, sortable rows and its create-ticket trigger. */
 export function BacklogSection({
   id,
   header,
@@ -52,43 +52,43 @@ export function BacklogSection({
   onToggle,
   pendingFor,
   dragDisabled,
-  sectionIssues,
-  allIssues,
+  sectionTickets,
+  allTickets,
   sectionTotals,
   workspaceId,
   projectKey,
   workspaceSlug,
   selectedIds,
   setSelectedIds,
-  onOpenIssue,
+  onOpenTicket,
 }: Props) {
   const t = useTranslations("backlog");
   const tn = useTranslations("nav");
   const Icon = isCollapsed ? ChevronRight : ChevronDown;
 
-  const renderRows = (rows: IssueView[]) => (
-    <SortableContext items={rows.map((issue) => issue.id)} strategy={verticalListSortingStrategy}>
-      {rows.map((issue) => (
+  const renderRows = (rows: TicketView[]) => (
+    <SortableContext items={rows.map((ticket) => ticket.id)} strategy={verticalListSortingStrategy}>
+      {rows.map((ticket) => (
         <BacklogRow
-          key={issue.id}
-          id={issue.id}
-          projectKey={issue.projectKey}
-          number={issue.number}
-          title={issue.title}
-          type={issue.type}
-          typeColor={issue.typeColor}
-          typeName={issue.typeName}
-          priority={issue.priority}
-          category={issue.category}
-          statusName={issue.statusName}
-          points={issue.points}
-          assignee={issue.assignee}
-          selected={selectedIds.includes(issue.id)}
-          pending={pendingFor(issue.id)}
+          key={ticket.id}
+          id={ticket.id}
+          projectKey={ticket.projectKey}
+          number={ticket.number}
+          title={ticket.title}
+          type={ticket.type}
+          typeColor={ticket.typeColor}
+          typeName={ticket.typeName}
+          priority={ticket.priority}
+          category={ticket.category}
+          statusName={ticket.statusName}
+          points={ticket.points}
+          assignee={ticket.assignee}
+          selected={selectedIds.includes(ticket.id)}
+          pending={pendingFor(ticket.id)}
           dragDisabled={dragDisabled}
-          onSelectChange={(checked) => setSelectedIds((prev) => (checked ? [...prev, issue.id] : prev.filter((id) => id !== issue.id)))}
-          href={`/w/${workspaceSlug}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
-          onOpen={(opener) => onOpenIssue(issue, opener)}
+          onSelectChange={(checked) => setSelectedIds((prev) => (checked ? [...prev, ticket.id] : prev.filter((id) => id !== ticket.id)))}
+          href={`/w/${workspaceSlug}/tickets/${formatTicketKey(ticket.projectKey, ticket.number)}`}
+          onOpen={(opener) => onOpenTicket(ticket, opener)}
         />
       ))}
     </SortableContext>
@@ -111,21 +111,21 @@ export function BacklogSection({
       </div>
       {isCollapsed ? null : (
         <SectionDropZone id={id}>
-          {renderRows(sectionIssues)}
-          {sectionIssues.length === 0 ? (
+          {renderRows(sectionTickets)}
+          {sectionTickets.length === 0 ? (
             <div className="flex h-8 items-center justify-center rounded-md border border-dashed border-border text-xs text-muted-foreground">
-              {t("dropIssues")}
+              {t("dropTickets")}
             </div>
           ) : null}
         </SectionDropZone>
       )}
       {(() => {
         const total = sectionTotals?.[id];
-        const shown = allIssues.filter((issue) => (id === "backlog" ? issue.sprintId === null : issue.sprintId === id)).length;
+        const shown = allTickets.filter((ticket) => (id === "backlog" ? ticket.sprintId === null : ticket.sprintId === id)).length;
         return total !== undefined && total > shown ? <ResultCount shown={shown} total={total} /> : null;
       })()}
       {isCollapsed ? null : (
-        <CreateIssueDialog
+        <CreateTicketDialog
           workspaceId={workspaceId}
           projectKey={projectKey}
           defaultSprintId={id === "backlog" ? undefined : id}

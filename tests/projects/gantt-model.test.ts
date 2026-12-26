@@ -5,8 +5,8 @@ import {
   computeShifts,
   dayOffset,
   formatIsoDate,
-  type GanttIssueInput,
   type GanttRow,
+  type GanttTicketInput,
   headerSegments,
   isoAtOffset,
   isoDayMs,
@@ -15,9 +15,9 @@ import {
   spanDates,
 } from "@/components/projects/gantt/gantt-model";
 
-const issue = (overrides: Partial<GanttIssueInput> & { id: string }): GanttIssueInput => ({
+const ticket = (overrides: Partial<GanttTicketInput> & { id: string }): GanttTicketInput => ({
   key: `ENG-${overrides.id}`,
-  title: `Issue ${overrides.id}`,
+  title: `Ticket ${overrides.id}`,
   category: "todo",
   typeParentRule: "epic_child",
   parentId: null,
@@ -58,7 +58,7 @@ describe("shiftSpan / resizeSpan", () => {
 });
 
 const row = (overrides: Partial<GanttRow> & { id: string }): GanttRow => ({
-  kind: "issue",
+  kind: "ticket",
   label: overrides.id,
   keyLabel: overrides.id.toUpperCase(),
   start: 0,
@@ -102,14 +102,14 @@ describe("computeShifts", () => {
 });
 
 describe("buildGanttRows", () => {
-  const epic = issue({ id: "e1", key: "ENG-1", title: "Epic", typeParentRule: "none" });
-  const childA = issue({ id: "a", key: "ENG-2", parentId: "e1", startDate: "2026-01-05", dueDate: "2026-01-09", category: "done" });
-  const childB = issue({ id: "b", key: "ENG-3", parentId: "e1", startDate: "2026-01-09", dueDate: "2026-01-16" });
-  const solo = issue({ id: "s", key: "ENG-4", startDate: "2026-01-20", dueDate: "2026-01-20" });
-  const undated = issue({ id: "u", key: "ENG-5" });
+  const epic = ticket({ id: "e1", key: "ENG-1", title: "Epic", typeParentRule: "none" });
+  const childA = ticket({ id: "a", key: "ENG-2", parentId: "e1", startDate: "2026-01-05", dueDate: "2026-01-09", category: "done" });
+  const childB = ticket({ id: "b", key: "ENG-3", parentId: "e1", startDate: "2026-01-09", dueDate: "2026-01-16" });
+  const solo = ticket({ id: "s", key: "ENG-4", startDate: "2026-01-20", dueDate: "2026-01-20" });
+  const undated = ticket({ id: "u", key: "ENG-5" });
 
   const built = buildGanttRows({
-    issues: [epic, childA, childB, solo, undated],
+    tickets: [epic, childA, childB, solo, undated],
     releases: [
       { id: "r1", name: "v1.4", state: "planned", startDate: "2026-01-01", releaseDate: "2026-02-01" },
       { id: "r2", name: "undated", state: "planned", startDate: null, releaseDate: null },
@@ -119,7 +119,7 @@ describe("buildGanttRows", () => {
     todayIso: "2026-01-12",
   });
 
-  it("lists the epic tree, then other work including undated issues", () => {
+  it("lists the epic tree, then other work including undated tickets", () => {
     expect(built.rows.map((entry) => entry.id)).toEqual(["e1", "a", "b", "s", "u"]);
     expect(built.releases.map((entry) => entry.id)).toEqual(["r1"]);
     const epicRow = built.rows.find((entry) => entry.id === "e1");
@@ -134,7 +134,7 @@ describe("buildGanttRows", () => {
     const bRow = built.rows.find((entry) => entry.id === "b");
     expect(bRow?.deps).toEqual(["a"]);
     expect(bRow?.ancestors).toEqual(["e1"]);
-    expect(bRow?.issueKey).toBe("ENG-3");
+    expect(bRow?.ticketKey).toBe("ENG-3");
     expect(bRow?.expectedUpdatedAt).toBe(bRow?.expectedUpdatedAt);
   });
 

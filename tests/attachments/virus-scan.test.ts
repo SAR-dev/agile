@@ -123,10 +123,10 @@ describe("virus scan settings service", () => {
   const ctxFor = (userId: string, systemRole: "admin" | "user"): Ctx =>
     ({ userId, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set(), systemRole }) as Ctx;
 
-  it("defaults to disabled + fail-closed when never set", async () => {
+  it("defaults to enabled + fail-closed when never set", async () => {
     const admin = await createUser();
     const settings = await getVirusScanSettings(ctxFor(admin.id, "admin"));
-    expect(settings).toEqual({ enabled: false, failClosed: true, timeoutMs: 120000 });
+    expect(settings).toEqual({ enabled: true, failClosed: true, timeoutMs: 120000 });
   });
 
   it("rejects non-admins on read and write", async () => {

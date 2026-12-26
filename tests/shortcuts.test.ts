@@ -5,7 +5,7 @@ describe("goChordForKey (B10a)", () => {
   it("maps every documented G chord", () => {
     expect(goChordForKey("o")).toBe("overview");
     expect(goChordForKey("b")).toBe("board");
-    expect(goChordForKey("I")).toBe("issues");
+    expect(goChordForKey("I")).toBe("tickets");
     expect(goChordForKey("w")).toBe("wiki");
     expect(goChordForKey("H")).toBe("home");
     expect(goChordForKey("d")).toBe("dashboard");

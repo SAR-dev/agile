@@ -5,7 +5,7 @@ import * as React from "react";
 /**
  * A picker that answers with a value: opening it parks the resolver, and the caller
  * settles it with the picked value — or null when the picker is dismissed. The
- * editor's issue and page pickers both work this way.
+ * editor's ticket and page pickers both work this way.
  */
 export function usePicker<T>() {
   const resolver = React.useRef<((value: T | null) => void) | null>(null);

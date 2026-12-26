@@ -12,6 +12,7 @@ vi.mock("@/app/actions/wiki-pages", () => ({
   saveDraftAction: vi.fn(),
   discardDraftAction: vi.fn(),
 }));
+vi.mock("@/app/actions/attachments", () => ({ deleteAttachmentAction: vi.fn() }));
 vi.mock("@/lib/editor/plain-json", () => ({ plainEditorJson: () => ({ type: "doc" }) }));
 
 describe("usePageDraft publish", () => {

@@ -24,12 +24,12 @@ describe("contentExtensions vs editorExtensions schema parity", () => {
     expect(Object.keys(comment.marks).filter((name) => !(name in full.marks))).toEqual([]);
   });
 
-  it("leaves the heavy blocks out of comments but keeps images, code blocks and issue chips", () => {
+  it("leaves the heavy blocks out of comments but keeps images, code blocks and ticket chips", () => {
     const comment = getSchema(commentExtensions(""));
     for (const heavy of ["panel", "table", "video", "audio", "collapsible", "taskList"]) {
       expect(comment.nodes[heavy], heavy).toBeUndefined();
     }
-    for (const kept of ["image", "codeBlock", "issue", "blockquote"]) {
+    for (const kept of ["image", "codeBlock", "ticket", "blockquote"]) {
       expect(comment.nodes[kept], kept).toBeDefined();
     }
   });

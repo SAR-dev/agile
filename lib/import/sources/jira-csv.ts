@@ -1,22 +1,22 @@
 /**
  * Jira CSV export reader.
  *
- * Jira's "all fields" CSV has one row per issue, repeated `Comment` columns in
+ * Jira's "all fields" CSV has one row per ticket, repeated `Comment` columns in
  * chronological order, multi-value fields repeated across columns and custom
  * fields named `Custom field (<display name>)`. Column names are matched
  * case-insensitively; anything unmapped is reported, never guessed.
  */
 import { parseCsv } from "@/lib/import/csv";
-import type { JiraReadResult, JiraSourceIssue } from "@/lib/import/jira-model";
+import type { JiraReadResult, JiraSourceTicket } from "@/lib/import/jira-model";
 import type { ImportWarning } from "@/lib/import/types";
 
-export type CsvIssue = JiraSourceIssue;
+export type CsvTicket = JiraSourceTicket;
 export type CsvReadResult = JiraReadResult & { warnings: ImportWarning[] };
 
 const KNOWN_COLUMNS = new Set([
-  "issue key",
+  "ticket key",
   "summary",
-  "issue type",
+  "ticket type",
   "status",
   "priority",
   "assignee",
@@ -55,19 +55,19 @@ export function readJiraCsv(text: string): CsvReadResult {
     .map((column) => column.index);
   const warnings: ImportWarning[] = [];
   const seen = new Set<string>();
-  const issues: CsvIssue[] = [];
+  const tickets: CsvTicket[] = [];
   const recordHeader = header.map((name) => name.trim());
 
   for (const cells of rows) {
     const record = Object.fromEntries(recordHeader.map((name, index) => [name, cells[index] ?? ""]));
-    const key = column(record, ["issue key"])?.trim() ?? "";
+    const key = column(record, ["ticket key"])?.trim() ?? "";
     const match = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(key);
     if (!match) {
-      warnings.push({ code: "csv.row-skipped", message: `Row without a valid issue key ("${key}")` });
+      warnings.push({ code: "csv.row-skipped", message: `Row without a valid ticket key ("${key}")` });
       continue;
     }
     if (seen.has(key)) {
-      warnings.push({ code: "csv.duplicate-key", message: `Issue ${key} appears more than once; the first row wins`, item: key });
+      warnings.push({ code: "csv.duplicate-key", message: `Ticket ${key} appears more than once; the first row wins`, item: key });
       continue;
     }
     seen.add(key);
@@ -82,12 +82,12 @@ export function readJiraCsv(text: string): CsvReadResult {
     const storyPoints = Number.parseFloat(
       column(record, ["story points", "custom field (story points)", "custom field (story point estimate)"]) ?? "",
     );
-    issues.push({
+    tickets.push({
       key,
       projectKey: match[1] ?? "IMP",
       number: Number(match[2]),
       summary: column(record, ["summary"])?.trim() ?? "(no summary)",
-      typeName: column(record, ["issue type"])?.trim() ?? "Task",
+      typeName: column(record, ["ticket type"])?.trim() ?? "Task",
       statusName: column(record, ["status"])?.trim() ?? "To Do",
       priorityName: column(record, ["priority"])?.trim() ?? "Medium",
       assignee: column(record, ["assignee"])?.trim() ? { displayName: column(record, ["assignee"])?.trim() ?? "" } : null,
@@ -106,12 +106,12 @@ export function readJiraCsv(text: string): CsvReadResult {
     });
   }
 
-  const projectKeys = new Set(issues.map((issue) => issue.projectKey));
+  const projectKeys = new Set(tickets.map((ticket) => ticket.projectKey));
   if (projectKeys.size > 1) {
     warnings.push({
       code: "csv.multiple-projects",
       message: `The CSV contains ${projectKeys.size} projects; each becomes its own project`,
     });
   }
-  return { projectKey: issues[0]?.projectKey ?? "IMP", issues, warnings };
+  return { projectKey: tickets[0]?.projectKey ?? "IMP", tickets, warnings };
 }

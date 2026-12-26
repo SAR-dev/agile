@@ -4,10 +4,10 @@ import type { AttachmentView } from "@/lib/attachments/types";
 import type { UploadContext } from "@/lib/images/context";
 
 /**
- * The parent an uploaded file belongs to: an issue, a wiki page or a meeting. `context` selects the image policy;
- * it defaults from the parent kind (page → wiki, issue and meeting → issue).
+ * The parent an uploaded file belongs to: an ticket, a wiki page or a meeting. `context` selects the image policy;
+ * it defaults from the parent kind (page → wiki, ticket and meeting → ticket).
  */
-export type UploadParent = ({ issueId: string } | { pageId: string } | { meetingId: string }) & { context?: UploadContext };
+export type UploadParent = ({ ticketId: string } | { pageId: string } | { meetingId: string }) & { context?: UploadContext };
 
 export type UploadHandle = {
   /** Resolves with the confirmed attachment; rejects with a user-facing message. */
@@ -75,7 +75,7 @@ export function startUpload(parent: UploadParent, file: File, onProgress?: (perc
   const promise = (async () => {
     const request = await requestUploadAction({
       ...parent,
-      context: parent.context ?? ("pageId" in parent ? "wiki" : "issue"),
+      context: parent.context ?? ("pageId" in parent ? "wiki" : "ticket"),
       filename: file.name,
       sizeBytes: file.size,
       mimeType: file.type || "application/octet-stream",
@@ -109,14 +109,14 @@ export async function uploadFile(parent: UploadParent, file: File, onProgress?: 
   return startUpload(parent, file, onProgress).promise;
 }
 
-/** Issue-scoped convenience wrapper. */
-export function uploadIssueFile(
-  issueId: string,
+/** Ticket-scoped convenience wrapper. */
+export function uploadTicketFile(
+  ticketId: string,
   file: File,
   onProgress?: (percent: number) => void,
-  context: UploadContext = "issue",
+  context: UploadContext = "ticket",
 ): Promise<AttachmentView> {
-  return uploadFile({ issueId, context }, file, onProgress);
+  return uploadFile({ ticketId, context }, file, onProgress);
 }
 
 /** Clipboard images arrive nameless; give pasted screenshots a stable, dated name. */

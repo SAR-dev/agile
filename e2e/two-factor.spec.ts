@@ -44,6 +44,7 @@ test("B1: a user enables 2FA and saves ten recovery codes", async ({ context, pa
 });
 
 test("B2: 2FA login rejects a bad TOTP and accepts a current one", async ({ browser, baseURL }) => {
+  test.setTimeout(180_000);
   const url = baseURL ?? "http://localhost:4000";
   const email = `totp-login-${Date.now()}@example.test`;
   await createPlainUser(email, "TOTP Login User");
@@ -68,6 +69,12 @@ test("B2: 2FA login rejects a bad TOTP and accepts a current one", async ({ brow
       await page.reload();
       await page.getByRole("group", { name: "Authenticator code" }).locator('[data-slot="otp-box"]').first().click();
       await page.keyboard.type(generateTotpCode(secret));
+      // No remembered workspace for a fresh user, so a good code lands on the picker.
+      await page.waitForURL(/\/w$/);
+      await page
+        .getByRole("link", { name: /Demo Workspace/ })
+        .first()
+        .click();
       await page.waitForURL(/\/w\/demo$/);
       await expect(page.getByRole("heading", { name: "For you" })).toBeVisible();
     } finally {

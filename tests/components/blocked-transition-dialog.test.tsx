@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { BlockedTransitionDialog } from "@/components/issues/blocked-transition-dialog";
+import { BlockedTransitionDialog } from "@/components/tickets/blocked-transition-dialog";
 import en from "@/messages/en.json";
 
 afterEach(() => cleanup());
@@ -26,7 +26,7 @@ describe("BlockedTransitionDialog", () => {
   it("offers the hand-confirm override to leads and lists the blockers", () => {
     const onConfirm = vi.fn();
     wrap(<BlockedTransitionDialog open onOpenChange={() => {}} blockers={blockers} canOverride onConfirm={onConfirm} />);
-    expect(screen.getByText("Blocked by open issues")).toBeTruthy();
+    expect(screen.getByText("Blocked by open tickets")).toBeTruthy();
     expect(screen.getByText("Login redirect")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Move anyway" }));
     expect(onConfirm).toHaveBeenCalledTimes(1);

@@ -64,7 +64,7 @@ export default async function SprintsPage({ params }: Props) {
                 <TableHead>{t("columnState")}</TableHead>
                 <TableHead>{t("columnDates")}</TableHead>
                 <TableHead>{t("columnGoal")}</TableHead>
-                <TableHead>{t("columnIssues")}</TableHead>
+                <TableHead>{t("columnTickets")}</TableHead>
                 <TableHead>{t("columnCommitted")}</TableHead>
                 <TableHead>{t("columnCompleted")}</TableHead>
                 <TableHead>{t("columnOpen")}</TableHead>
@@ -92,7 +92,7 @@ export default async function SprintsPage({ params }: Props) {
                       {formatDate(sprint.startDate, locale)} – {formatDate(sprint.endDate, locale)}
                     </TableCell>
                     <TableCell className="max-w-xs truncate text-xs text-muted-foreground">{sprint.goal ?? "—"}</TableCell>
-                    <TableCell className="font-mono text-xs">{sprint.issueCount}</TableCell>
+                    <TableCell className="font-mono text-xs">{sprint.ticketCount}</TableCell>
                     <TableCell className="font-mono text-xs">{sprint.pointsCommitted}</TableCell>
                     <TableCell className="font-mono text-xs">{sprint.pointsCompleted}</TableCell>
                     <TableCell className="font-mono text-xs">{sprint.openCount}</TableCell>
@@ -135,7 +135,7 @@ export default async function SprintsPage({ params }: Props) {
           ) : (
             <VelocityChart
               className="mt-3"
-              data={velocity.slice(-12).map((point) => ({ name: point.name, points: point.points, issues: point.issues }))}
+              data={velocity.slice(-12).map((point) => ({ name: point.name, points: point.points, tickets: point.tickets }))}
             />
           )}
         </section>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { adfToHtml } from "@/lib/import/convert/adf";
 import { htmlToTiptap } from "@/lib/import/convert/html-to-tiptap";
 import { storageToHtml } from "@/lib/import/convert/storage";
-import { descriptionJsonSchema } from "@/lib/issues/description";
+import { descriptionJsonSchema } from "@/lib/tickets/description";
 
 /** Seeded PRNG so a failing round is reproducible from the printed seed. */
 function rng(seed: number) {

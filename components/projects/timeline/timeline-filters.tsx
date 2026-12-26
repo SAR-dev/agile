@@ -11,7 +11,7 @@ type Option = { value: string; label: string };
 type Props = {
   basePath: string;
   state: TimelineFilterState;
-  /** Open issues past their due date in this project, ignoring the other filters. */
+  /** Open tickets past their due date in this project, ignoring the other filters. */
   overdueCount: number;
   options: { assignees: Option[]; types: Option[]; sprints: Option[] };
 };
@@ -27,7 +27,9 @@ export function TimelineFilters({ basePath, state, overdueCount, options }: Prop
   const router = useRouter();
 
   const categoryLabel = (value: TimelineCategory) =>
-    value === "all" ? t("filterAll") : te(value === "doing" ? "issueStatus.in_progress" : (`issueStatus.${value}` as "issueStatus.todo"));
+    value === "all"
+      ? t("filterAll")
+      : te(value === "doing" ? "ticketStatus.in_progress" : (`ticketStatus.${value}` as "ticketStatus.todo"));
   const optionName = (entries: Option[], value: string) => entries.find((entry) => entry.value === value)?.label ?? value;
 
   const active = [

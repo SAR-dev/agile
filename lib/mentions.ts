@@ -1,10 +1,10 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/index";
-import { spaceMembers } from "@/db/schema/wiki";
+import { pagePermissions, spaceMembers } from "@/db/schema/wiki";
 import { logger } from "@/lib/logger";
 import { notifyUser } from "@/lib/notifications/bus";
 import { can, type SpaceAccess } from "@/lib/permissions/can";
-import { loadCtxForUser } from "@/lib/permissions/ctx";
+import { loadCtxForUsers } from "@/lib/permissions/ctx";
 import { resolvePageAccess } from "@/lib/wiki/shared";
 
 /**
@@ -30,36 +30,46 @@ export function newlyMentionedUserIds(oldContent: unknown, newContent: unknown):
 }
 
 /**
- * Notifies people newly mentioned in an issue description, if they can view
- * the issue. The actor is never notified, and a failed lookup only skips that
+ * Notifies people newly mentioned in an ticket description, if they can view
+ * the ticket. The actor is never notified, and a failed lookup only skips that
  * one recipient.
  */
-export async function notifyIssueMentions(input: {
+export async function notifyTicketMentions(input: {
   actorId: string;
   workspaceId: string;
-  issueId: string;
+  ticketId: string;
   projectId: string;
-  issueKey: string;
-  issueTitle: string;
+  ticketKey: string;
+  ticketTitle: string;
   oldContent: unknown;
   newContent: unknown;
 }): Promise<void> {
-  for (const userId of newlyMentionedUserIds(input.oldContent, input.newContent)) {
-    if (userId === input.actorId) continue;
-    // Best-effort: this runs after the save committed, so one failure must not undo it.
+  const targets = newlyMentionedUserIds(input.oldContent, input.newContent).filter((id) => id !== input.actorId);
+  if (targets.length === 0) return;
+  // Batch the context loads; this runs after the save committed, so a failed
+  // lookup must not undo it.
+  let ctxs: Awaited<ReturnType<typeof loadCtxForUsers>>;
+  try {
+    ctxs = await loadCtxForUsers(targets);
+  } catch (error) {
+    logger.warn({ err: error, ticketId: input.ticketId }, "mention context lookup failed");
+    return;
+  }
+  for (const userId of targets) {
+    // Best-effort: one failed recipient must not skip the rest.
     try {
-      const userCtx = await loadCtxForUser(userId).catch(() => null);
-      if (!userCtx || !can(userCtx, "issue:view", { workspaceId: input.workspaceId, projectId: input.projectId })) continue;
+      const userCtx = ctxs.get(userId);
+      if (!userCtx || !can(userCtx, "ticket:view", { workspaceId: input.workspaceId, projectId: input.projectId })) continue;
       await notifyUser({
         userId,
         workspaceId: input.workspaceId,
         actorId: input.actorId,
         type: "mentioned",
-        issueId: input.issueId,
-        payload: { key: input.issueKey, title: input.issueTitle },
+        ticketId: input.ticketId,
+        payload: { key: input.ticketKey, title: input.ticketTitle },
       });
     } catch (error) {
-      logger.warn({ err: error, userId, issueId: input.issueId }, "mention notification failed");
+      logger.warn({ err: error, userId, ticketId: input.ticketId }, "mention notification failed");
     }
   }
 }
@@ -78,18 +88,45 @@ export async function notifyPageMentions(input: {
   newContent: unknown;
 }): Promise<string[]> {
   const notified: string[] = [];
-  for (const userId of newlyMentionedUserIds(input.oldContent, input.newContent)) {
-    if (userId === input.actorId) continue;
+  const targets = newlyMentionedUserIds(input.oldContent, input.newContent).filter((id) => id !== input.actorId);
+  if (targets.length === 0) return notified;
+  // Two batched loads instead of two queries per mentioned user.
+  let ctxs: Awaited<ReturnType<typeof loadCtxForUsers>>;
+  let memberAccess: Map<string, SpaceAccess>;
+  let pageGrantAccess: Map<string, SpaceAccess>;
+  try {
+    [ctxs, memberAccess, pageGrantAccess] = await Promise.all([
+      loadCtxForUsers(targets),
+      db
+        .select({ userId: spaceMembers.userId, access: spaceMembers.access })
+        .from(spaceMembers)
+        .where(and(eq(spaceMembers.spaceId, input.page.spaceId), inArray(spaceMembers.userId, targets)))
+        .then((rows) => new Map(rows.map((row) => [row.userId, row.access]))),
+      input.page.inheritSpaceAccess
+        ? Promise.resolve(new Map<string, SpaceAccess>())
+        : db
+            .select({ userId: pagePermissions.userId, access: pagePermissions.access })
+            .from(pagePermissions)
+            .where(and(eq(pagePermissions.pageId, input.page.id), inArray(pagePermissions.userId, targets)))
+            .then((rows) => new Map(rows.map((row) => [row.userId, row.access]))),
+    ]);
+  } catch (error) {
+    logger.warn({ err: error, pageId: input.page.id }, "mention context lookup failed");
+    return notified;
+  }
+  for (const userId of targets) {
     // Best-effort: this runs after the publish committed, so one failure must not undo it.
     try {
-      const userCtx = await loadCtxForUser(userId).catch(() => null);
+      const userCtx = ctxs.get(userId);
       if (!userCtx) continue;
-      const [member] = await db
-        .select({ access: spaceMembers.access })
-        .from(spaceMembers)
-        .where(and(eq(spaceMembers.spaceId, input.page.spaceId), eq(spaceMembers.userId, userId)))
-        .limit(1);
-      const access = await resolvePageAccess(userCtx, input.workspaceId, input.space, member?.access ?? null, input.page);
+      const access = await resolvePageAccess(
+        userCtx,
+        input.workspaceId,
+        input.space,
+        memberAccess.get(userId) ?? null,
+        input.page,
+        pageGrantAccess.get(userId) ?? null,
+      );
       if (!can(userCtx, "page:view", { workspaceId: input.workspaceId, pageAccess: access })) continue;
       await notifyUser({
         userId,

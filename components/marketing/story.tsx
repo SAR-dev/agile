@@ -7,18 +7,16 @@ import { Container } from "./sections";
 import { SCENES } from "./story-scenes";
 
 /**
- * The landing page story. Every section has the same shape: a heading that says what you can do, an animated
- * scene, and three short captions that light up as the scene reaches them.
+ * The landing page story. Every section has the same shape: a heading that says what you can do, what goes wrong
+ * without it, an animated problem-to-result scene, and three short captions that light up as the scene reaches them.
  */
 const CARDS = ["one", "two", "three"] as const;
-const IDS = ["tickets", "planning", "sprints", "git", "my-day", "team", "wiki", "discussions", "automation", "files"] as const;
-/** Sections that also name the chore that goes away. */
-const WITH_BEFORE: readonly string[] = ["tickets", "planning", "team", "discussions"];
+const IDS = ["ai", "tickets", "planning", "sprints", "git", "day-plan", "team", "wiki", "discussions", "automation", "files"] as const;
 
 function StorySection({ id, index }: { id: (typeof IDS)[number]; index: number }) {
   const t = useTranslations("landing");
-  const { scene: Scene, last, marks, ms = 800 }: (typeof SCENES)[typeof id] & { ms?: number } = SCENES[id];
-  const { ref, step } = useStory(last, ms);
+  const { scene: Scene, last, marks, ms }: (typeof SCENES)[typeof id] = SCENES[id];
+  const { ref, step, run } = useStory(last, ms);
   const current = step >= marks[1] ? 2 : step >= marks[0] ? 1 : 0;
   return (
     <section id={id} aria-labelledby={`${id}-title`} className={cn("scroll-mt-4 border-b border-border", index % 2 === 0 && "bg-muted")}>
@@ -28,7 +26,7 @@ function StorySection({ id, index }: { id: (typeof IDS)[number]; index: number }
             {t(`story.${id}.title`)}
           </h2>
           <p className="text-base text-muted-foreground">{t(`story.${id}.description`)}</p>
-          {WITH_BEFORE.includes(id) ? <p className="text-sm text-muted-foreground">{t(`story.${id}.before`)}</p> : null}
+          <p className="text-sm text-muted-foreground">{t(`story.${id}.before`)}</p>
           <ol className="mt-2 flex flex-col gap-1">
             {CARDS.map((card, i) => (
               <li
@@ -51,7 +49,7 @@ function StorySection({ id, index }: { id: (typeof IDS)[number]; index: number }
           aria-hidden="true"
           className="flex min-h-80 min-w-0 flex-col justify-center gap-3 overflow-hidden rounded-xl border border-border bg-background p-4 md:p-6"
         >
-          <Scene step={step} />
+          <Scene key={run} step={step} />
         </div>
       </Container>
     </section>

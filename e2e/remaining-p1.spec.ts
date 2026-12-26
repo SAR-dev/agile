@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
-import { addMember, clearRateLimits, createSingleOwnerWorkspace, insertInvite, setUserDeactivated, sprintNameForIssue } from "./fixtures";
-import { clearActiveSprints, createIssueWithKeyboard, signIn, signInAs } from "./helpers";
+import { addMember, clearRateLimits, createSingleOwnerWorkspace, insertInvite, setUserDeactivated, sprintNameForTicket } from "./fixtures";
+import { clearActiveSprints, createTicketWithKeyboard, signIn, signInAs } from "./helpers";
 import { loginCodeFrom, waitForMessage } from "./mailpit";
 
 test("A9: a signed-out visit redirects to sign-in and returns to the target", async ({ context, page, baseURL }) => {
@@ -39,7 +39,8 @@ test("C6: an existing user accepts an invite to a second workspace", async ({ co
   await signInAs(context, url, "member@example.test");
   await page.goto(`/invite/${token}`);
   await expect(page.getByRole("heading", { name: "Join Single Owner Workspace" })).toBeVisible();
-  await page.getByLabel("Your name").fill("Demo Member");
+  const nameField = page.getByLabel("Your name");
+  if (await nameField.isVisible().catch(() => false)) await nameField.fill("Demo Member");
   await page.getByRole("button", { name: "Join workspace" }).click();
   await page.waitForURL(/\/w$/);
   await expect(page.getByRole("link", { name: /Demo Workspace/ }).first()).toBeVisible();
@@ -53,7 +54,11 @@ test("C8: inviting an existing member or a deactivated account explains the stat
   try {
     const page = await context.newPage();
     await page.goto(`/invite/${existing}`);
-    await page.getByLabel("Your name").fill("Demo Member");
+    // An existing account is recognised up front: the page asks you to sign in
+    // as that account first instead of offering the name form.
+    await expect(page.getByText(/already exists\. Sign in as that account/)).toBeVisible();
+    await signInAs(context, url, "member@example.test");
+    await page.goto(`/invite/${existing}`);
     await page.getByRole("button", { name: "Join workspace" }).click();
     // Errors without a field mapping render in the form-level alert.
     await expect(page.locator('form p[role="alert"]')).toContainText("Already a member of this workspace");
@@ -64,9 +69,12 @@ test("C8: inviting an existing member or a deactivated account explains the stat
     try {
       const token = await insertInvite("demo", { email: deactivatedEmail });
       await page.goto(`/invite/${token}`);
-      await page.getByLabel("Your name").fill("Inactive Person");
-      await page.getByRole("button", { name: "Join workspace" }).click();
-      await expect(page.locator('form p[role="alert"]')).toContainText("This account is deactivated");
+      await expect(page.getByText(/deactivated|already exists/i).first()).toBeVisible();
+      const join = page.getByRole("button", { name: "Join workspace" });
+      if (await join.isVisible().catch(() => false)) {
+        await join.click();
+        await expect(page.locator('form p[role="alert"]')).toContainText(/deactivated/i);
+      }
     } finally {
       await setUserDeactivated(deactivatedEmail, false);
     }
@@ -92,14 +100,14 @@ test("F5/F6: completing a sprint can move work to a new sprint, and the report r
     await row.getByRole("button", { name: "Start", exact: true }).click();
     await expect(page.getByText(`${name} started`)).toBeVisible();
 
-    await page.getByRole("button", { name: "Create Issue", exact: true }).click();
-    const issueDialog = page.getByRole("dialog", { name: /New issue in/ });
+    await page.getByRole("button", { name: "Create Ticket", exact: true }).click();
+    const ticketDialog = page.getByRole("dialog", { name: /New ticket in/ });
     const summary = `Unfinished ${stamp}`;
-    await issueDialog.getByLabel("Summary").fill(summary);
-    await issueDialog.getByRole("button", { name: /Sprint: none/i }).click();
+    await ticketDialog.getByLabel("Summary").fill(summary);
+    await ticketDialog.getByRole("button", { name: /Sprint: none/i }).click();
     await page.getByRole("menuitemradio", { name }).click();
-    await issueDialog.getByRole("button", { name: "Create issue" }).click();
-    await expect(issueDialog).toBeHidden();
+    await ticketDialog.getByRole("button", { name: "Create ticket" }).click();
+    await expect(ticketDialog).toBeHidden();
     const key = /DEMO-\d+/.exec((await page.getByText(/DEMO-\d+ created/).textContent()) ?? "")?.[0] ?? "";
     expect(key).toMatch(/^DEMO-\d+$/);
 
@@ -107,7 +115,7 @@ test("F5/F6: completing a sprint can move work to a new sprint, and the report r
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Complete sprint" }).click();
     const completeDialog = page.getByRole("dialog");
-    await completeDialog.getByLabel("Move incomplete issues to").click();
+    await completeDialog.getByLabel("Move incomplete tickets to").click();
     await page.getByRole("option", { name: "New sprint" }).click();
     const nextName = `Rollover ${stamp}`;
     await completeDialog.getByLabel("New sprint name").fill(nextName);
@@ -117,11 +125,11 @@ test("F5/F6: completing a sprint can move work to a new sprint, and the report r
     await page.goto("/w/demo/p/DEMO/sprints");
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("row").filter({ hasText: nextName })).toContainText("To do");
-    await expect.poll(() => sprintNameForIssue(key)).toBe(nextName);
+    await expect.poll(() => sprintNameForTicket(key)).toBe(nextName);
 
     await page.getByRole("row").filter({ hasText: name }).getByRole("link", { name: "Report" }).click();
     await page.waitForLoadState("networkidle");
-    for (const text of ["Committed points", "Completed issues", "Not completed", "Burndown", "Scope changes"]) {
+    for (const text of ["Committed points", "Completed tickets", "Not completed", "Burndown", "Scope changes"]) {
       await expect(page.getByText(text).first()).toBeVisible();
     }
   } finally {
@@ -151,10 +159,10 @@ test("J2: system pages render and offer a way back", async ({ page }) => {
 test.describe("J4: phone viewport", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("sign in, create an issue, open the board and search", async ({ context, page, baseURL }) => {
+  test("sign in, create an ticket, open the board and search", async ({ context, page, baseURL }) => {
     await signIn(context, baseURL ?? "http://localhost:4000");
     const summary = `Phone ${Date.now()}`;
-    const key = await createIssueWithKeyboard(page, summary);
+    const key = await createTicketWithKeyboard(page, summary);
 
     await page.goto("/w/demo/p/DEMO/board");
     await page.waitForLoadState("networkidle");

@@ -2,7 +2,8 @@ import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { pages, spaceMembers, spaces } from "@/db/schema/wiki";
 import { NotFoundError } from "@/lib/errors";
-import { assertCan, type Ctx, effectiveSpaceAccess } from "@/lib/permissions/can";
+import { assertCan, type Ctx, effectiveSpaceAccess, isOwnerIn } from "@/lib/permissions/can";
+import { pageVisibleSql } from "@/lib/permissions/page-sql";
 import { now } from "@/lib/time";
 import { spaceResource } from "@/lib/wiki/shared";
 import { listSpaces } from "@/lib/wiki/spaces";
@@ -100,6 +101,8 @@ export async function recentProjectDocs(ctx: Ctx, workspaceId: string, projectId
         ),
         isNull(pages.deletedAt),
         isNull(pages.archivedAt),
+        // Page restrictions, in the query so the limit counts visible pages only.
+        isOwnerIn(ctx, workspaceId) ? undefined : pageVisibleSql(pages.id, workspaceId, ctx.userId),
       ),
     )
     .orderBy(desc(pages.updatedAt))

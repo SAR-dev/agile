@@ -8,15 +8,15 @@ import { toast } from "sonner";
 import { getDraftAction, pageLinkResolveAction } from "@/app/actions/wiki-pages";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ConflictBanner } from "@/components/wiki/conflict-banner";
-import type { IssueChipData } from "@/components/wiki/editor/issue-node";
-import { IssuePicker } from "@/components/wiki/editor/issue-picker";
 import { PagePicker } from "@/components/wiki/editor/page-picker";
-import { useIssueChipSearch } from "@/components/wiki/editor/use-issue-chip-search";
+import type { TicketChipData } from "@/components/wiki/editor/ticket-node";
+import { TicketPicker } from "@/components/wiki/editor/ticket-picker";
 import { useMemberSearch } from "@/components/wiki/editor/use-member-search";
 import { usePageSearch } from "@/components/wiki/editor/use-page-search";
+import { useTicketChipSearch } from "@/components/wiki/editor/use-ticket-chip-search";
 import type { PageCrumb } from "@/components/wiki/page-breadcrumb";
 import type { WikiTemplate } from "@/components/wiki/template-picker";
-import type { EditorJson } from "@/lib/issues/description";
+import type { EditorJson } from "@/lib/tickets/description";
 import type { LinkablePage, PageLinkTarget } from "@/lib/wiki/page-links";
 import { AiAssistSection } from "./ai-assist-section";
 import { EditorConfirmDialogs, InsertTemplateDialog, PublishDialog, SaveTemplateDialog } from "./editor-dialogs";
@@ -65,7 +65,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
   const tai = useTranslations("ai");
   const tc = useTranslations("common");
   const searchMembers = useMemberSearch(workspaceId);
-  const searchIssues = useIssueChipSearch(workspaceId);
+  const searchTickets = useTicketChipSearch(workspaceId);
   const searchPages = usePageSearch(workspaceId);
   const resolvePages = React.useCallback(
     async (ids: string[]): Promise<PageLinkTarget[]> => {
@@ -74,7 +74,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
     },
     [workspaceId],
   );
-  const issuePicker = usePicker<IssueChipData>();
+  const ticketPicker = usePicker<TicketChipData>();
   const pagePicker = usePicker<LinkablePage>();
   const [aiDialog, setAiDialog] = React.useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
   const editorRef = React.useRef<Editor | null>(null);
@@ -95,6 +95,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
     markChanged,
     publish,
     discardDraft,
+    redactImage,
   } = usePageDraft({
     workspaceSlug,
     workspaceId,
@@ -150,8 +151,9 @@ export function PageEditorClient(props: PageEditorClientProps) {
         editorRef={editorRef}
         editable={!discarding}
         onChange={markChanged}
-        onPickIssue={issuePicker.pick}
-        onSearchIssues={searchIssues}
+        onImageRedacted={redactImage}
+        onPickTicket={ticketPicker.pick}
+        onSearchTickets={searchTickets}
         onSearchMembers={searchMembers}
         onPickPage={pagePicker.pick}
         onSearchPages={searchPages}
@@ -227,7 +229,12 @@ export function PageEditorClient(props: PageEditorClientProps) {
         ) : null}
       </PageEditorPane>
 
-      <IssuePicker open={issuePicker.open} workspaceId={workspaceId} onOpenChange={issuePicker.onOpenChange} onPick={issuePicker.settle} />
+      <TicketPicker
+        open={ticketPicker.open}
+        workspaceId={workspaceId}
+        onOpenChange={ticketPicker.onOpenChange}
+        onPick={ticketPicker.settle}
+      />
       <PagePicker open={pagePicker.open} search={searchPages} onOpenChange={pagePicker.onOpenChange} onPick={pagePicker.settle} />
       <AiAssistSection
         workspaceId={workspaceId}

@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
-import { sessions } from "@/db/schema/identity";
+import { sessions, users } from "@/db/schema/identity";
 import { projects as projectsTable } from "@/db/schema/projects";
 import { memberships, workspaces } from "@/db/schema/workspaces";
 import { createSession } from "@/lib/auth/session";
@@ -217,6 +217,15 @@ describe("invites", () => {
       await invitesService.resendInvite(ownerCtx, invite.id);
     }
     await expect(invitesService.resendInvite(ownerCtx, invite.id)).rejects.toThrow(RateLimitError);
+  });
+
+  it("refuses to invite a system admin", async () => {
+    const { workspace, ownerCtx } = await setup();
+    const admin = await createUser();
+    await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, admin.id));
+
+    await expect(invitesService.invite(ownerCtx, workspace.slug, [admin.email], "member")).rejects.toThrow(ValidationError);
+    expect(await invitesService.listInvites(ownerCtx, workspace.slug)).toHaveLength(0);
   });
 });
 

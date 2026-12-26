@@ -14,7 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { citext } from "./citext";
-import { digestFrequency, notificationType, projectLanding as projectLandingEnum, systemRole } from "./enums";
+import { digestFrequency, notificationType, projectLanding as projectLandingEnum, systemRole, themePreference } from "./enums";
 
 export const users = pgTable(
   "users",
@@ -56,9 +56,13 @@ export const userSettings = pgTable("user_settings", {
   timezone: text("timezone").notNull().default("UTC"),
   /** UI language (`en` or `ja`); null means follow the browser. */
   locale: text("locale"),
+  /** UI colour theme: Light, Dark or follow the operating system (System). */
+  theme: themePreference("theme").notNull().default("light"),
   emailDigest: digestFrequency("email_digest").notNull().default("off"),
   /** SHA-256 of the personal iCalendar feed token (D7); the plaintext is shown once at rotation. */
   feedTokenHash: text("feed_token_hash").unique(),
+  /** Expiry for the current feed token (F12); null means no expiry for legacy rows. */
+  feedTokenExpiresAt: timestamp("feed_token_expires_at", { withTimezone: true }),
   /**
    * Where to send a returning user after sign-in (D3). Plain uuids on purpose: referencing
    * workspaces/projects here would make the identity schema import them back, and the read path
@@ -68,8 +72,8 @@ export const userSettings = pgTable("user_settings", {
   lastProjectId: uuid("last_project_id"),
   /** Where `/p/KEY` lands for this user (D2): Overview by default, Board for board-first users. */
   projectLanding: projectLandingEnum("project_landing").notNull().default("overview"),
-  /** The My day first-use notice was confirmed (its visibility text), so it is not shown again. */
-  myDayNoticeSeen: boolean("my_day_notice_seen").notNull().default(false),
+  /** The Day plan first-use notice was confirmed (its visibility text), so it is not shown again. */
+  dayPlanNoticeSeen: boolean("day_plan_notice_seen").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -135,7 +139,7 @@ export const sessions = pgTable(
   },
   (t) => [
     index("sessions_expires_idx").on(t.expiresAt),
-    // Active sessions per user — hand-written in 0002_search.sql, declared
+    // Active sessions per user — hand-written in 0001_initial_schema.sql, declared
     // here so snapshots see it (see db/handwritten-migrations.json).
     index("sessions_active_user_idx").on(t.userId).where(sql`${t.revokedAt} is null`),
     index("sessions_active_seen_idx").on(t.userId, t.lastSeenAt).where(sql`${t.revokedAt} is null`),

@@ -24,7 +24,7 @@ export type ImportWarning = {
   /** Stable code, e.g. `priority.unknown`, so tests and the report can filter. */
   code: string;
   message: string;
-  /** Source item the warning belongs to (issue key, page id, …). */
+  /** Source item the warning belongs to (ticket key, page id, …). */
   item?: string;
 };
 

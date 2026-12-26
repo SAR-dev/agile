@@ -42,14 +42,14 @@ would need. If it does, update all of these together, in the same commit:
    new endpoint, including unknown-workspace/unknown-key 404 and empty cases.
 
 Intentionally uncovered (do not add without a reason): all mutations — the
-mock API is read-only (`/api/v1` writes such as issue status changes, sprint
+mock API is read-only (`/api/v1` writes such as ticket status changes, sprint
 start/complete, token revoke and wiki page creation have no mock equivalent),
 and search is substring-only (the mock does not parse JQL). Meeting action items are also left out on purpose: the mock's `Meeting` mirrors `MeetingListItemView` (counts only), and the rows live on `MeetingDetailView`, which has no mock endpoint — add them together with a detail endpoint if a demo ever needs one. The personal
 iCalendar feed (`/api/feed/<token>.ics`) also has no mock equivalent: its
-token is a per-user credential, not fixture data. Personal to-dos (`/w/[ws]/todos`) are left out too: they are private per-user data. My day (`/w/[ws]/my-day`) and its team view (`/w/[ws]/team-now`) are left out for the same reason (docs/reports/my-day-plan.md, "Mock fixtures").
+token is a per-user credential, not fixture data. The feedback board (`/feedback`) is left out: it belongs to no workspace and is mostly mutations. Saved AI chats are left out: they are private per-user data. Personal to-dos (`/w/[ws]/todos`) are left out too: they are private per-user data. Day plan (`/w/[ws]/day-plan`) and its team view (`/w/[ws]/team-now`) are left out for the same reason (docs/reports/day-plan.md, "Mock fixtures").
 
 Known gaps as of the last audit — add fixtures when you next touch that area:
-issue relations/links and activity feed, per-sprint burndown series and scope
+ticket relations/links and activity feed, per-sprint burndown series and scope
 changes, wiki page comments/reactions/backlinks, notification preferences,
 workspace AI settings fixture, account 2FA/preference fields on `Person`.
 If you close one of these, delete it from this list.

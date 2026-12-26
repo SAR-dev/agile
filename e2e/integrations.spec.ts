@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { expect, test } from "playwright/test";
-import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
+import { createTicketWithKeyboard, gotoReady, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
@@ -59,13 +59,13 @@ test("inbound endpoints: create shows the secret once, rotate replaces it, disab
   await expect(page.getByText(name, { exact: true })).toHaveCount(0);
 });
 
-test("inbound receiver: a signed GitHub PR delivery links onto the issue Development panel", async ({ page, context, baseURL }) => {
+test("inbound receiver: a signed GitHub PR delivery links onto the ticket Development panel", async ({ page, context, baseURL }) => {
   test.setTimeout(90_000);
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
-  const key = await createIssueWithKeyboard(page, `Dev link probe ${stamp}`);
+  const key = await createTicketWithKeyboard(page, `Dev link probe ${stamp}`);
 
-  await gotoReady(page, `/w/demo/issues/${key}`);
+  await gotoReady(page, `/w/demo/tickets/${key}`);
   // The development panel is hidden while empty; it appears once the delivery links.
   const panel = page.locator('[data-slot="development-panel"]');
 
@@ -99,7 +99,7 @@ test("inbound receiver: a signed GitHub PR delivery links onto the issue Develop
   expect(delivery.status()).toBe(200);
   expect(await delivery.json()).toMatchObject({ ok: true, linked: 1 });
 
-  await gotoReady(page, `/w/demo/issues/${key}`);
+  await gotoReady(page, `/w/demo/tickets/${key}`);
   await expect(panel).toContainText(title);
   await expect(panel).toContainText("Open");
 });

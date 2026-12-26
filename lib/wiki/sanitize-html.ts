@@ -207,13 +207,13 @@ function sanitizeElement(element: Element, document: Document): void {
     element.setAttribute("class", "wiki-panel");
   }
   if (tag === "span") {
-    // Issue chips are the only allowed spans: the outer chip keeps validated
+    // Ticket chips are the only allowed spans: the outer chip keeps validated
     // data attributes, its key/title sub-spans keep their class. Anything else
     // is unwrapped, keeping its children.
     const cls = element.getAttribute("class") ?? "";
-    const isChip = element.hasAttribute("data-issue");
+    const isChip = element.hasAttribute("data-ticket");
     const isChipPart =
-      element.parentElement?.hasAttribute("data-issue") === true && (cls === "issue-chip-key" || cls === "issue-chip-title");
+      element.parentElement?.hasAttribute("data-ticket") === true && (cls === "ticket-chip-key" || cls === "ticket-chip-title");
     const isEmbedPart =
       element.closest("[data-link-embed]") !== null &&
       ["wiki-link-embed-link", "wiki-link-embed-body", "wiki-link-embed-title", "wiki-link-embed-desc", "wiki-link-embed-host"].includes(
@@ -232,7 +232,7 @@ function sanitizeElement(element: Element, document: Document): void {
         element.replaceWith(...Array.from(element.childNodes));
         return;
       }
-      element.setAttribute("class", "issue-chip");
+      element.setAttribute("class", "ticket-chip");
       const status = element.getAttribute("data-status");
       if (status !== "todo" && status !== "in_progress" && status !== "done") element.removeAttribute("data-status");
     } else {
@@ -240,7 +240,7 @@ function sanitizeElement(element: Element, document: Document): void {
     }
     for (const attr of Array.from(element.attributes)) {
       const name = attr.name.toLowerCase();
-      const allowed = isChip ? ["class", "data-issue", "data-project-key", "data-number", "data-status"].includes(name) : name === "class";
+      const allowed = isChip ? ["class", "data-ticket", "data-project-key", "data-number", "data-status"].includes(name) : name === "class";
       if (!allowed) element.removeAttribute(attr.name);
     }
     sanitizeElementChildren(element, document);

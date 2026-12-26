@@ -27,7 +27,7 @@ type Props = {
   members: { id: string; name: string }[];
   /** Spaces the viewer can create pages in (for agenda recreation). */
   spaces: { key: string; name: string }[];
-  /** Projects the viewer can create issues in: the picker for converting action items of an untagged meeting. */
+  /** Projects the viewer can create tickets in: the picker for converting action items of an untagged meeting. */
   projects: { key: string; name: string }[];
   /** The viewer's saved time zone: decides the Today/Upcoming/Past lozenge on server and client alike. */
   timeZone?: string;

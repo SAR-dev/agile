@@ -26,12 +26,12 @@ export const AUTOMATION_ACTION_TYPES = [
   "complete_children",
   "rollup_estimate",
   "create_from_template",
-  "create_issue",
+  "create_ticket",
   "add_label",
   "remove_label",
   "notify",
   "send_chat_message",
-  "link_issue",
+  "link_ticket",
   "if",
   "for_each",
 ] as const;
@@ -109,7 +109,7 @@ function normalizeSimple(action: Record<string, unknown>, kind: AutomationAction
   return action as AutomationAction;
 }
 
-/** `created` is shared along one path, so a later `link_issue` knows a `create_issue` came first. */
+/** `created` is shared along one path, so a later `link_ticket` knows a `create_ticket` came first. */
 function normalizeList(raw: unknown[], depth: number, seen: { created: boolean }): AutomationAction[] {
   return raw.map((entry, index) => {
     const action = (entry ?? {}) as Record<string, unknown>;
@@ -117,10 +117,10 @@ function normalizeList(raw: unknown[], depth: number, seen: { created: boolean }
     if (!(AUTOMATION_ACTION_TYPES as readonly unknown[]).includes(type)) throw badAction(`Action ${index + 1} has an unknown type`);
     const kind = type as AutomationAction["type"];
     if (kind !== "if" && kind !== "for_each") {
-      if (kind === "link_issue" && action.source === "created" && !seen.created) {
-        throw badAction(`Action ${index + 1} (link_issue) needs a create_issue action before it`);
+      if (kind === "link_ticket" && action.source === "created" && !seen.created) {
+        throw badAction(`Action ${index + 1} (link_ticket) needs a create_ticket action before it`);
       }
-      if (kind === "create_issue") seen.created = true;
+      if (kind === "create_ticket") seen.created = true;
       return normalizeSimple(action, kind, index);
     }
     if (depth >= MAX_BLOCK_DEPTH) throw badAction(`Blocks can be nested ${MAX_BLOCK_DEPTH} levels deep`);
@@ -129,7 +129,7 @@ function normalizeList(raw: unknown[], depth: number, seen: { created: boolean }
       if (!(FOR_EACH_TARGETS as readonly unknown[]).includes(action.target)) {
         throw badAction(`Action ${index + 1} (for_each) has an unknown target`);
       }
-      // Each related issue has its own "created" issue, so nothing carries out of the loop.
+      // Each related ticket has its own "created" ticket, so nothing carries out of the loop.
       const actions = children(action.actions, { ...seen });
       if (actions.length === 0) throw badAction(`Action ${index + 1} (for_each) needs at least one action`);
       return { type: kind, target: action.target, actions };

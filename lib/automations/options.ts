@@ -2,7 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { webhookSubscriptions } from "@/db/schema/api";
 import { users } from "@/db/schema/identity";
-import { issueTemplates, labels, projectComponents, projectFields, projectReleases, projects } from "@/db/schema/projects";
+import { labels, projectComponents, projectFields, projectReleases, projects, ticketTemplates } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
 import { memberships } from "@/db/schema/workspaces";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
@@ -67,11 +67,11 @@ export async function listRuleFormOptions(ctx: Ctx, workspaceId: string): Promis
         .where(inWorkspace)
         .orderBy(asc(projects.key), asc(projectComponents.name)),
       db
-        .select({ id: issueTemplates.id, name: issueTemplates.name, project: projects.key })
-        .from(issueTemplates)
-        .innerJoin(projects, eq(projects.id, issueTemplates.projectId))
+        .select({ id: ticketTemplates.id, name: ticketTemplates.name, project: projects.key })
+        .from(ticketTemplates)
+        .innerJoin(projects, eq(projects.id, ticketTemplates.projectId))
         .where(inWorkspace)
-        .orderBy(asc(projects.key), asc(issueTemplates.name)),
+        .orderBy(asc(projects.key), asc(ticketTemplates.name)),
       db
         .select({ key: projectFields.key, label: projectFields.label, kind: projectFields.kind, options: projectFields.options })
         .from(projectFields)

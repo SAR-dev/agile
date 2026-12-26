@@ -16,7 +16,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
     headers: {
       "content-type": "text/calendar; charset=utf-8",
       "content-disposition": 'inline; filename="agile-calendar.ics"',
-      "cache-control": "private, max-age=300",
+      "cache-control": "private, no-store",
     },
   });
 }

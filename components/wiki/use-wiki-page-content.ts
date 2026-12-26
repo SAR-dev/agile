@@ -5,6 +5,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { decorateCodeBlocks } from "@/components/wiki/editor/code-blocks";
 import type { OutlineItem } from "@/components/wiki/outline";
+import { useResolvedTheme } from "@/lib/theme/use-resolved-theme";
 import { headingIdsForTitles } from "@/lib/wiki/headings";
 import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
 
@@ -40,10 +41,16 @@ function selectionOffsets(root: HTMLElement, range: Range): { from: number; to: 
  * for inline comments. The ref callback, outline scan and selection capture
  * share one content node, so they live in one hook to preserve ordering.
  */
-export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: string; status: string }> | undefined, initialHtml?: string) {
+export function useWikiPageContent(
+  ticketLookup: ReadonlyMap<string, { title: string; status: string }> | undefined,
+  initialHtml?: string,
+  /** Override the resolved theme (print view always renders light diagrams). */
+  forceTheme?: "light" | "dark",
+) {
   const copyLinkLabel = useTranslations("sharedUi.headingAnchor")("copyLink");
   const copyFailedLabel = useTranslations("common")("copyFailed");
   const te = useTranslations("editor");
+  const resolvedTheme = useResolvedTheme();
   const contentRef = React.useRef<HTMLDivElement>(null);
   const [outline, setOutline] = React.useState<OutlineItem[]>([]);
   const [anchor, setAnchor] = React.useState<ContentSelection | null>(null);
@@ -54,6 +61,7 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
   // already shows the content — no empty flash, no TipTap on the read path.
   // The client still sanitizes on receipt (defense in depth, DOMParser).
   const [html, setHtml] = React.useState(() => (initialHtml ? sanitizeHtml(initialHtml) : ""));
+  const [diagramsReady, setDiagramsReady] = React.useState<Promise<void>>(() => Promise.resolve());
   React.useEffect(() => {
     setHtml(initialHtml ? sanitizeHtml(initialHtml) : "");
   }, [initialHtml]);
@@ -61,13 +69,17 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
   React.useLayoutEffect(() => {
     const root = contentRef.current;
     if (!root || !html) return;
+    // On first paint this is a no-op; on a theme change it restores the clean
+    // sanitized HTML so Mermaid and PlantUML diagrams redraw with the new tokens.
+    root.innerHTML = html;
+    root.dataset.contentTheme = resolvedTheme;
     const headings = [...root.querySelectorAll("h1, h2, h3")];
     const ids = headingIdsForTitles(headings.map((heading) => heading.textContent ?? ""));
     const items: OutlineItem[] = headings.map((heading, index) => {
       const id = ids[index] ?? `heading-${index + 1}`;
       heading.id = id;
       heading.classList.add("group", "scroll-mt-20");
-      // Copy-link button (C4), injected like the issue-chip refresh below because
+      // Copy-link button (C4), injected like the ticket-chip refresh below because
       // the content arrives as sanitized HTML, not React nodes. Guarded so a
       // re-run of this effect never adds a second button to the same heading.
       if (!heading.querySelector(":scope > button[data-heading-anchor]")) {
@@ -92,45 +104,53 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
     if (hash && items.some((item) => item.id === hash)) {
       document.getElementById(hash)?.scrollIntoView({ block: "start" });
     }
-  }, [html, copyLinkLabel, copyFailedLabel]);
+  }, [html, copyLinkLabel, copyFailedLabel, resolvedTheme]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resolvedTheme resets innerHTML in the preceding layout effect
   React.useLayoutEffect(() => {
     const root = contentRef.current;
     if (!root || !html) return;
-    decorateCodeBlocks(root, {
-      copy: te("copyCode"),
-      preview: te("codePreview"),
-      code: te("codeSource"),
-      invalid: { mermaid: te("mermaidInvalid"), plantuml: te("plantumlInvalid") },
-      onCopyError: () => toast.error(copyFailedLabel),
-    });
+    setDiagramsReady(
+      decorateCodeBlocks(
+        root,
+        {
+          copy: te("copyCode"),
+          preview: te("codePreview"),
+          code: te("codeSource"),
+          invalid: { mermaid: te("mermaidInvalid"), plantuml: te("plantumlInvalid") },
+          onCopyError: () => toast.error(copyFailedLabel),
+        },
+        forceTheme ?? resolvedTheme,
+      ),
+    );
     // The server renders the video download link in English; relabel it for the reader.
     for (const link of root.querySelectorAll(".wiki-video > a")) link.textContent = te("videoDownload");
     for (const link of root.querySelectorAll(".wiki-audio > a")) link.textContent = te("audioDownload");
-  }, [html, te, copyFailedLabel]);
+  }, [html, te, copyFailedLabel, forceTheme]);
 
-  // Refresh issue chips from the page's related-issue data so titles/statuses stay
-  // current; chips whose issue is gone or inaccessible turn muted instead of linking.
+  // Refresh ticket chips from the page's related-ticket data so titles/statuses stay
+  // current; chips whose ticket is gone or inaccessible turn muted instead of linking.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resolvedTheme resets innerHTML in the preceding layout effect
   React.useLayoutEffect(() => {
     const root = contentRef.current;
-    if (!root || !html || !issueLookup) return;
-    root.querySelectorAll<HTMLElement>("[data-issue]").forEach((chip) => {
+    if (!root || !html || !ticketLookup) return;
+    root.querySelectorAll<HTMLElement>("[data-ticket]").forEach((chip) => {
       const key = `${chip.getAttribute("data-project-key") ?? ""}-${chip.getAttribute("data-number") ?? ""}`;
-      const hit = issueLookup.get(key);
+      const hit = ticketLookup.get(key);
       if (!hit) {
         chip.classList.add("is-missing");
         return;
       }
       chip.setAttribute("data-status", hit.status);
-      let titleEl = chip.querySelector(".issue-chip-title");
+      let titleEl = chip.querySelector(".ticket-chip-title");
       if (!titleEl) {
         titleEl = document.createElement("span");
-        titleEl.className = "issue-chip-title";
+        titleEl.className = "ticket-chip-title";
         chip.append(titleEl);
       }
       titleEl.textContent = hit.title;
     });
-  }, [html, issueLookup]);
+  }, [html, ticketLookup, resolvedTheme]);
 
   /** Capture a text selection in the rendered content and show the inline-comment button. */
   const onContentSelectEnd = React.useCallback(() => {
@@ -179,5 +199,17 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
     return () => window.removeEventListener("scroll", clear, true);
   }, [anchor]);
 
-  return { html, contentRef, outline, contentRefCallback, anchor, setAnchor, anchorOpen, setAnchorOpen, anchorDraft, setAnchorDraft };
+  return {
+    html,
+    contentRef,
+    diagramsReady,
+    outline,
+    contentRefCallback,
+    anchor,
+    setAnchor,
+    anchorOpen,
+    setAnchorOpen,
+    anchorDraft,
+    setAnchorDraft,
+  };
 }

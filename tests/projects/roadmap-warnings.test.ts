@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildGanttRows, findOutsideEpic, findViolations, type GanttIssueInput } from "@/components/projects/gantt/gantt-model";
+import { buildGanttRows, findOutsideEpic, findViolations, type GanttTicketInput } from "@/components/projects/gantt/gantt-model";
 import { parseRoadmapView } from "@/components/projects/gantt/use-roadmap-view";
 
-const issue = (id: string, overrides: Partial<GanttIssueInput> = {}): GanttIssueInput => ({
+const ticket = (id: string, overrides: Partial<GanttTicketInput> = {}): GanttTicketInput => ({
   id,
   key: `ENG-${id}`,
   title: id,
@@ -18,26 +18,26 @@ const issue = (id: string, overrides: Partial<GanttIssueInput> = {}): GanttIssue
 const dates = (startDate: string | null, dueDate: string | null) => ({ startDate, dueDate });
 
 describe("findViolations", () => {
-  const rowsFor = (issues: GanttIssueInput[]) =>
-    buildGanttRows({ issues, releases: [], sprints: [], links: [{ sourceId: "a", targetId: "b" }], todayIso: "2026-01-12" }).rows;
+  const rowsFor = (tickets: GanttTicketInput[]) =>
+    buildGanttRows({ tickets, releases: [], sprints: [], links: [{ sourceId: "a", targetId: "b" }], todayIso: "2026-01-12" }).rows;
 
   it("reports a successor that starts before its blocker ends, not on the same day", () => {
-    const a = issue("a", dates("2026-01-05", "2026-01-09"));
-    expect(findViolations(rowsFor([a, issue("b", dates("2026-01-08", "2026-01-12"))]))).toEqual([{ sourceId: "a", targetId: "b" }]);
-    expect(findViolations(rowsFor([a, issue("b", dates("2026-01-09", "2026-01-12"))]))).toEqual([]);
+    const a = ticket("a", dates("2026-01-05", "2026-01-09"));
+    expect(findViolations(rowsFor([a, ticket("b", dates("2026-01-08", "2026-01-12"))]))).toEqual([{ sourceId: "a", targetId: "b" }]);
+    expect(findViolations(rowsFor([a, ticket("b", dates("2026-01-09", "2026-01-12"))]))).toEqual([]);
   });
 
   it("ignores links with an undated end", () => {
-    expect(findViolations(rowsFor([issue("a", dates("2026-01-05", "2026-01-09")), issue("b")]))).toEqual([]);
+    expect(findViolations(rowsFor([ticket("a", dates("2026-01-05", "2026-01-09")), ticket("b")]))).toEqual([]);
   });
 });
 
 describe("findOutsideEpic", () => {
-  const epic = (startDate: string | null, dueDate: string | null) => issue("e", { typeParentRule: "none", ...dates(startDate, dueDate) });
-  const story = issue("s", { parentId: "e", ...dates("2026-01-05", "2026-01-09") });
+  const epic = (startDate: string | null, dueDate: string | null) => ticket("e", { typeParentRule: "none", ...dates(startDate, dueDate) });
+  const story = ticket("s", { parentId: "e", ...dates("2026-01-05", "2026-01-09") });
 
   it("flags work that starts early or ends late, at any depth", () => {
-    const sub = issue("t", { parentId: "s", ...dates(null, "2026-01-30") });
+    const sub = ticket("t", { parentId: "s", ...dates(null, "2026-01-30") });
     expect(findOutsideEpic([epic("2026-01-06", "2026-01-31"), story, sub])).toEqual([{ id: "s", epicId: "e" }]);
     expect(findOutsideEpic([epic("2026-01-01", "2026-01-20"), story, sub])).toEqual([{ id: "t", epicId: "e" }]);
   });

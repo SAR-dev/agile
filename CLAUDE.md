@@ -25,7 +25,7 @@ A task is finished only when biome, tsc and the relevant tests all pass.
    (or the bootstrap CLI). Name is required at registration; the invited email cannot be changed.
 2. Every tenant query is scoped by workspace. Authorize with `can()` from `lib/permissions`. Never trust ids from the client. Admin-only services (`lib/admin/`) are the explicit exception; they must still be gated by `isSystemAdmin(ctx)`.
 3. Validate all input with Zod at the boundary (server actions, route handlers, env).
-4. Light theme only. No `dark:` classes. Use design tokens, never raw hex colors in components.
+4. Warm Paper light and dark tokens. No `dark:` classes or `.dark` block. Use tokens (with both light and dark values), never raw hex colors in components.
 5. Rich text and uploads are untrusted: sanitize, check type and size, validate structure.
 6. Secrets only come from environment variables. Never log codes, tokens, or secrets.
 7. Migrations are reviewed by a human before they are applied anywhere except the local dev database.
@@ -64,6 +64,6 @@ CI and releases: `.github/workflows/ci.yml` (one workflow: checks, then the rele
 ## Working loop
 
 Plan the change in a few lines and wait for approval for anything large, then build in small tasks,
-one commit each (conventional commits: `feat(issues): ...`). After each task run biome, tsc and tests,
+one commit each (conventional commits: `feat(tickets): ...`). After each task run biome, tsc and tests,
 then review your own diff against the golden rules (workspace scope, `can()`, validation, tests).
 When you make the same mistake twice, propose an update to the matching skill.

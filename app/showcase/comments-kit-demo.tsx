@@ -8,10 +8,10 @@ import { CommentComposerFrame } from "@/components/comments/comment-composer-fra
 import { CommentEmpty } from "@/components/comments/comment-empty";
 import { ReactionChip, ReactionEmojiPicker } from "@/components/comments/comment-reactions";
 import { CommentRow } from "@/components/comments/comment-row";
-import { CommentEditor } from "@/components/issues/comment-editor";
+import { CommentEditor } from "@/components/tickets/comment-editor";
 import { Button } from "@/components/ui/button";
 import type { EditorJson } from "@/lib/editor/validate-content";
-import { DEMO_PEOPLE } from "./demo-issue-data";
+import { DEMO_PEOPLE } from "./demo-ticket-data";
 
 const [rafi, ana, kenji] = DEMO_PEOPLE;
 const noop = () => {};

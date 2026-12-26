@@ -32,7 +32,7 @@ describe("pageIdFromPath", () => {
     expect(pageIdFromPath("/w/acme/wiki/ENG")).toBeUndefined();
     expect(pageIdFromPath("/w/acme/wiki/ENG/settings")).toBeUndefined();
     expect(pageIdFromPath("/w/acme/wiki/ENG/not-a-uuid")).toBeUndefined();
-    expect(pageIdFromPath(`/w/acme/issues/${PAGE}`)).toBeUndefined();
+    expect(pageIdFromPath(`/w/acme/tickets/${PAGE}`)).toBeUndefined();
   });
 });
 

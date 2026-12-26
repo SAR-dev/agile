@@ -12,6 +12,7 @@ import {
   updateProfileAction,
   updateProfileDetailsAction,
   updateProjectLandingAction,
+  updateThemeAction,
 } from "@/app/actions/preferences";
 import { AvatarUploader } from "@/components/auth/avatar-uploader";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { type ProfileDetails, profileDetailsSchema } from "@/lib/profile/details";
+import { THEME_CHOICES, type Theme } from "@/lib/theme";
 import { fromDetailsValues, ProfileDetailsFields, toDetailsValues } from "./profile-details-fields";
 
 /** The account screen only needs these fields; no mock types here. */
@@ -31,6 +33,7 @@ function ProfileForm({
   user,
   initialTimezone,
   initialLocale,
+  initialTheme,
   initialProjectLanding,
   initialAvatarSrc,
   initialDetails,
@@ -38,6 +41,7 @@ function ProfileForm({
   user: ProfileUser;
   initialTimezone: string;
   initialLocale: string;
+  initialTheme: Theme;
   initialProjectLanding: "overview" | "board";
   initialAvatarSrc: string | null;
   initialDetails: ProfileDetails;
@@ -51,6 +55,7 @@ function ProfileForm({
   const [timezone, setTimezone] = React.useState<string>(initialTimezone);
   const [timezoneError, setTimezoneError] = React.useState<string | null>(null);
   const [locale, setLocale] = React.useState<string>(initialLocale);
+  const [theme, setTheme] = React.useState<Theme>(initialTheme);
   const [pending, setPending] = React.useState(false);
   const [avatarSrc, setAvatarSrc] = React.useState<string | null>(initialAvatarSrc);
   const [savedLocale, setSavedLocale] = React.useState<string>(initialLocale);
@@ -58,6 +63,18 @@ function ProfileForm({
   const [savedLanding, setSavedLanding] = React.useState<"overview" | "board">(initialProjectLanding);
   const [details, setDetails] = React.useState(() => toDetailsValues(initialDetails));
   const nameRef = React.useRef<HTMLInputElement>(null);
+
+  const changeTheme = async (value: string) => {
+    const next = value as Theme;
+    setTheme(next);
+    const result = await updateThemeAction({ theme: next });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    document.documentElement.dataset.theme = next;
+    router.refresh();
+  };
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -200,6 +217,22 @@ function ProfileForm({
                 <SelectItem value="ja">{tc("languages.ja")}</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+          <div className="grid max-w-xs gap-1.5">
+            <Label htmlFor="profile-theme">{t("theme")}</Label>
+            <Select value={theme} disabled={pending} onValueChange={(value) => void changeTheme(value)}>
+              <SelectTrigger id="profile-theme">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {THEME_CHOICES.map((choice) => (
+                  <SelectItem key={choice} value={choice}>
+                    {tc(`theme${choice[0].toUpperCase()}${choice.slice(1)}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">{t("themeHint")}</p>
           </div>
           <div className="grid max-w-xs gap-1.5">
             <Label htmlFor="profile-landing">{t("projectLanding")}</Label>

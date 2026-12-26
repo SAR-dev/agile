@@ -27,6 +27,13 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Locale and session affect RSC payloads; a shared `s-maxage` cache
+        // would serve the previous language after a language switch.
+        source: "/(.*)",
+        has: [{ type: "header", key: "RSC" }],
+        headers: [{ key: "Cache-Control", value: "private, no-cache, no-store, must-revalidate" }],
+      },
+      {
         // The worker script must always be revalidated so updates roll out.
         source: "/sw.js",
         headers: [

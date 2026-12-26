@@ -17,11 +17,11 @@ export type MonthCalendarEntry = {
   /** ISO start date of a start-to-due span; the entry repeats (as a continuation bar) until `endDate`. */
   startDate?: string;
   endDate?: string;
-  /** Entry flavor (issue entries are the default). */
-  kind?: "issue" | "meeting";
+  /** Entry flavor (ticket entries are the default). */
+  kind?: "ticket" | "meeting";
   /** Timed start label shown on the chip, e.g. "10:00". */
   timeLabel?: string;
-  /** Due date already passed while the issue is still open. */
+  /** Due date already passed while the ticket is still open. */
   overdue?: boolean;
   /** Dimmed chip, for history that stays visible (archived meetings). */
   muted?: boolean;

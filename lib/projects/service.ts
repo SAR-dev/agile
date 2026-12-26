@@ -1,8 +1,8 @@
 import { and, count, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
 import { labels, projectMemberChanges, projectMembers, projects, stars } from "@/db/schema/projects";
+import { tickets } from "@/db/schema/tickets";
 import { spaceMembers, spaces } from "@/db/schema/wiki";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
 import { isUniqueViolation } from "@/lib/db/unique";
@@ -62,17 +62,17 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string) {
 }
 
 /**
- * Open (not done, not deleted) issue count per project key in a workspace. A project
- * with no open issues is absent from the map. "Open" matches the sprint list's rule.
+ * Open (not done, not deleted) ticket count per project key in a workspace. A project
+ * with no open tickets is absent from the map. "Open" matches the sprint list's rule.
  */
-export async function openIssueCounts(ctx: Ctx, workspaceId: string): Promise<Map<string, number>> {
+export async function openTicketCounts(ctx: Ctx, workspaceId: string): Promise<Map<string, number>> {
   assertCan(ctx, "project:view", { workspaceId });
   const rows = await db
-    .select({ id: projects.id, key: projects.key, open: count(issues.id) })
-    .from(issues)
-    .innerJoin(projects, eq(projects.id, issues.projectId))
-    .innerJoin(ST, eq(ST.id, issues.statusId))
-    .where(and(eq(projects.workspaceId, workspaceId), isNull(issues.deletedAt), ne(ST.category, "done")))
+    .select({ id: projects.id, key: projects.key, open: count(tickets.id) })
+    .from(tickets)
+    .innerJoin(projects, eq(projects.id, tickets.projectId))
+    .innerJoin(ST, eq(ST.id, tickets.statusId))
+    .where(and(eq(projects.workspaceId, workspaceId), isNull(tickets.deletedAt), ne(ST.category, "done")))
     .groupBy(projects.key, projects.id);
   return new Map(rows.filter((row) => can(ctx, "project:view", { workspaceId, projectId: row.id })).map((row) => [row.key, row.open]));
 }
@@ -91,9 +91,7 @@ async function assertLead(workspaceId: string, leadId?: string | null): Promise<
 
 /**
  * Primary lead ⇒ lead role (E1): the member role stays authoritative for
- * permissions. Any `project_members` row makes a project restricted, so on an
- * open project the primary lead is only the displayed pointer: writing a row
- * there would silently lock every other member out.
+ * permissions. A row never restricts the project (`projects.restricted` does).
  */
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -144,13 +142,7 @@ export async function notifyMemberRoleChanged(input: {
   });
 }
 
-async function upsertLeadRole(tx: Tx, projectId: string, leadId: string): Promise<{ userId: string; fromRole: ProjectRole | null } | null> {
-  const [anyRow] = await tx
-    .select({ userId: projectMembers.userId })
-    .from(projectMembers)
-    .where(eq(projectMembers.projectId, projectId))
-    .limit(1);
-  if (!anyRow) return null;
+async function upsertLeadRole(tx: Tx, projectId: string, leadId: string): Promise<{ userId: string; fromRole: ProjectRole | null }> {
   const [existing] = await tx
     .select({ role: projectMembers.role })
     .from(projectMembers)
@@ -206,6 +198,7 @@ export async function create(
         throw new ValidationError("Unknown role preset", { rolePreset: "invalid" });
       }
       await applyPresetRows(tx, workspaceId, created, input.rolePreset as (typeof ROLE_PRESETS)[number], ctx.userId);
+      created.restricted = true;
     }
     return created;
   });

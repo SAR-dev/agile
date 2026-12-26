@@ -24,14 +24,19 @@ export type ActorProblem = keyof typeof ACTOR_PROBLEMS;
 
 /** Why this person cannot run a rule here, or null when they can. */
 export async function actorProblem(workspaceId: string, userId: string, projectId: string | null): Promise<ActorProblem | null> {
-  const [account] = await db.select({ deactivatedAt: users.deactivatedAt }).from(users).where(eq(users.id, userId)).limit(1);
+  const [account] = await db
+    .select({ deactivatedAt: users.deactivatedAt, systemRole: users.systemRole })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
   if (account?.deactivatedAt) return "actor_deactivated";
   const [membership] = await db
     .select({ role: memberships.role })
     .from(memberships)
     .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.userId, userId)))
     .limit(1);
-  if (!account || !membership) return "actor_left";
+  // A system admin is outside every workspace, even with a leftover membership row.
+  if (!account || !membership || account.systemRole === "admin") return "actor_left";
   if (projectId && effectiveProjectRole(await loadCtxForUser(userId), { workspaceId, projectId }) === null) return "actor_no_access";
   return null;
 }
@@ -51,7 +56,7 @@ export type ActorCheck = { ok: true; ctx: Ctx } | { ok: false; outcomes: Automat
 export async function checkActor(
   rule: ActingRule,
   trigger: string,
-  issue: { id?: string; key?: string } | null = null,
+  ticket: { id?: string; key?: string } | null = null,
 ): Promise<ActorCheck> {
   const [workspace] = await db
     .select({ archivedAt: workspaces.archivedAt })
@@ -72,7 +77,7 @@ export async function checkActor(
   // Only the run that switches the rule off is logged, so history is not flooded.
   if (disabled) {
     logger.warn({ ruleId: rule.id, workspaceId: rule.workspaceId, reason }, "automation rule disabled");
-    await recordAutomationRun(rule.workspaceId, rule, trigger, issue, outcomes);
+    await recordAutomationRun(rule.workspaceId, rule, trigger, ticket, outcomes);
   }
   return { ok: false, outcomes };
 }

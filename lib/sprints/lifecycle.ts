@@ -1,13 +1,13 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issues as I } from "@/db/schema/issues";
-import { sprintIssueHistory as H, sprints as S } from "@/db/schema/sprints";
+import { sprintTicketHistory as H, sprints as S } from "@/db/schema/sprints";
+import { tickets as I } from "@/db/schema/tickets";
 import { statuses as ST } from "@/db/schema/workspaces";
 import { fireSprintCompleted } from "@/lib/automations/triggers";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
-import { recordSprintJoin } from "./history";
+import { lockSprintHistory } from "./history";
 import { listForProject } from "./queries";
 import { projectScoped, sprintScoped } from "./scoped";
 import type { CompleteSprintInput, CompleteSprintResult, SprintInput, SprintStats } from "./types";
@@ -74,13 +74,13 @@ export async function updateSprint(
   return statsOf(ctx, workspaceId, projectKey, sprint.id);
 }
 
-/** Only a sprint that never ran can be deleted; issues are never deleted with it. */
+/** Only a sprint that never ran can be deleted; tickets are never deleted with it. */
 export async function deleteSprint(ctx: Ctx, workspaceId: string, projectKey: string, sprintId: string): Promise<{ id: string }> {
   const { project, sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
   assertCan(ctx, "sprint:manage", { workspaceId, projectId: project.id });
   if (sprint.state !== "planned") throw new ValidationError("Only a sprint that has not started can be deleted");
   // Single-statement guard: state and emptiness are re-checked by the
-  // DELETE itself, so an issue landing in the sprint concurrently cannot
+  // DELETE itself, so an ticket landing in the sprint concurrently cannot
   // be silently nulled by the FK action.
   const [deleted] = await db
     .delete(S)
@@ -88,7 +88,7 @@ export async function deleteSprint(ctx: Ctx, workspaceId: string, projectKey: st
       and(
         eq(S.id, sprint.id),
         eq(S.state, "planned"),
-        sql`not exists (select 1 from "issues" where "issues"."sprint_id" = ${S.id} and "issues"."deleted_at" is null)`,
+        sql`not exists (select 1 from "tickets" where "tickets"."sprint_id" = ${S.id} and "tickets"."deleted_at" is null)`,
       ),
     )
     .returning({ id: S.id });
@@ -98,7 +98,7 @@ export async function deleteSprint(ctx: Ctx, workspaceId: string, projectKey: st
       .from(I)
       .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)))
       .limit(1);
-    if (assigned) throw new ValidationError("Move its issues out of the sprint before deleting it", { sprintId: "not_empty" });
+    if (assigned) throw new ValidationError("Move its tickets out of the sprint before deleting it", { sprintId: "not_empty" });
     throw new ValidationError("Only a sprint that has not started can be deleted");
   }
   return { id: sprint.id };
@@ -151,8 +151,8 @@ export async function startSprint(ctx: Ctx, workspaceId: string, projectKey: str
 }
 
 /**
- * `active → completed`. Unfinished issues move to the backlog, an existing sprint or
- * a brand-new one, and every issue in the sprint gets its `sprint_issue_history` row
+ * `active → completed`. Unfinished tickets move to the backlog, an existing sprint or
+ * a brand-new one, and every ticket in the sprint gets its `sprint_ticket_history` row
  * closed with an outcome — that table is what velocity and the burndown read.
  */
 export async function completeSprint(
@@ -173,7 +173,7 @@ export async function completeSprint(
   const result = await db.transaction(async (tx) => {
     // Claim the sprint inside the transaction: only the caller whose
     // active -> completed update lands proceeds. A concurrent retry sees
-    // zero claimed rows and fails instead of moving issues twice, writing
+    // zero claimed rows and fails instead of moving tickets twice, writing
     // duplicate history and firing the completion automation again.
     const [claimed] = await tx
       .update(S)
@@ -184,14 +184,15 @@ export async function completeSprint(
 
     let targetSprintId: string | null = null;
     if (input.destination === "next_sprint") {
-      if (!input.nextSprintId) throw new ValidationError("Choose the sprint to move unfinished issues to", { nextSprintId: "required" });
+      if (!input.nextSprintId) throw new ValidationError("Choose the sprint to move unfinished tickets to", { nextSprintId: "required" });
       const [target] = await tx
         .select({ id: S.id, state: S.state })
         .from(S)
         .where(and(eq(S.id, input.nextSprintId), eq(S.projectId, project.id)))
-        .limit(1);
+        .limit(1)
+        .for("share");
       if (!target) throw new NotFoundError("Sprint not found");
-      if (target.state === "completed") throw new ValidationError("A completed sprint cannot receive issues");
+      if (target.state === "completed") throw new ValidationError("A completed sprint cannot receive tickets");
       targetSprintId = target.id;
     } else if (input.destination === "new_sprint") {
       const values = normalize({ name: input.newSprintName ?? `${sprint.name} follow-up` });
@@ -203,12 +204,24 @@ export async function completeSprint(
       targetSprintId = created.id;
     }
 
+    // Take the same per-ticket locks as update(), then the rows, so no ticket can
+    // change sprint or status between the snapshot and the history writes. No
+    // ticket can join meanwhile: joining locks the sprint row claimed above.
+    const candidates = await tx
+      .select({ id: I.id })
+      .from(I)
+      .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)));
+    const candidateIds = candidates.map((ticket) => ticket.id);
+    await lockSprintHistory(tx, candidateIds);
+    await tx.select({ id: I.id }).from(I).where(inArray(I.id, candidateIds)).orderBy(I.id).for("update");
+
+    // Read in a new statement, after the locks, to see what concurrent writers committed.
     const members = await tx
       .select({ id: I.id, category: ST.category, estimate: I.estimate })
       .from(I)
       .innerJoin(ST, eq(ST.id, I.statusId))
       .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)));
-    const unfinished = members.filter((issue) => issue.category !== "done");
+    const unfinished = members.filter((ticket) => ticket.category !== "done");
 
     if (unfinished.length > 0) {
       await tx
@@ -219,41 +232,66 @@ export async function completeSprint(
             eq(I.sprintId, sprint.id),
             inArray(
               I.id,
-              unfinished.map((issue) => issue.id),
+              unfinished.map((ticket) => ticket.id),
             ),
             isNull(I.deletedAt),
           ),
         );
     }
-    for (const issue of members) {
-      const outcome =
-        issue.category === "done" ? "completed" : input.destination === "backlog" ? "incomplete_to_backlog" : "incomplete_to_sprint";
-      const closed = await tx
-        .update(H)
-        .set({ removedAt: stamp, outcome, estimateAtEnd: issue.estimate })
-        .where(and(eq(H.sprintId, sprint.id), eq(H.issueId, issue.id), isNull(H.removedAt)))
-        .returning({ id: H.id });
-      if (closed.length === 0) {
-        // Issues assigned before history existed (or straight from the seed).
-        await tx.insert(H).values({
+    const incompleteOutcome: "incomplete_to_backlog" | "incomplete_to_sprint" =
+      input.destination === "backlog" ? "incomplete_to_backlog" : "incomplete_to_sprint";
+    const memberIds = members.map((ticket) => ticket.id);
+    // Set-based close of every open history row for this sprint's tickets.
+    const closed = await tx
+      .update(H)
+      .set({
+        removedAt: stamp,
+        outcome: sql`case when ${ST.category} = 'done' then 'completed'::sprint_outcome else ${incompleteOutcome}::sprint_outcome end`,
+        estimateAtEnd: I.estimate,
+      })
+      .from(I)
+      .innerJoin(ST, eq(ST.id, I.statusId))
+      .where(and(eq(H.sprintId, sprint.id), eq(H.ticketId, I.id), inArray(I.id, memberIds), isNull(H.removedAt)))
+      .returning({ ticketId: H.ticketId });
+    const closedIds = new Set(closed.map((row) => row.ticketId));
+    // Tickets assigned before history existed (or straight from the seed): one
+    // batched insert for the ones without an open row to close.
+    const missing = members.filter((ticket) => !closedIds.has(ticket.id));
+    if (missing.length > 0) {
+      await tx.insert(H).values(
+        missing.map((ticket) => ({
           sprintId: sprint.id,
-          issueId: issue.id,
+          ticketId: ticket.id,
           addedAt: sprint.startedAt ?? sprint.createdAt,
           removedAt: stamp,
-          outcome,
-          estimateAtAdd: issue.estimate,
-          estimateAtEnd: issue.estimate,
-        });
-      }
+          outcome: (ticket.category === "done" ? "completed" : incompleteOutcome) as
+            | "completed"
+            | "incomplete_to_backlog"
+            | "incomplete_to_sprint",
+          estimateAtAdd: ticket.estimate,
+          estimateAtEnd: ticket.estimate,
+        })),
+      );
     }
-    // Open destination history for rolled-over issues (after the old rows
-    // above are closed, so recordSprintJoin's close-all-open step cannot
-    // clobber the outcomes just written): burndown/velocity then see the
-    // work arrive in the target sprint at rollover time.
-    if (targetSprintId) {
-      for (const issue of unfinished) {
-        await recordSprintJoin(tx, targetSprintId, issue.id, issue.estimate);
-      }
+    // Open destination history for rolled-over tickets (after the old rows
+    // above are closed, so closing open rows below cannot clobber the outcomes
+    // just written): burndown/velocity then see the work arrive in the target
+    // sprint at rollover time.
+    if (targetSprintId && unfinished.length > 0) {
+      const rolloverIds = unfinished.map((ticket) => ticket.id);
+      // Mirrors recordSprintJoin's close-all-open step for legacy rows, once.
+      await tx
+        .update(H)
+        .set({ removedAt: stamp })
+        .where(and(inArray(H.ticketId, rolloverIds), isNull(H.removedAt)));
+      await tx.insert(H).values(
+        unfinished.map((ticket) => ({
+          sprintId: targetSprintId,
+          ticketId: ticket.id,
+          addedAt: stamp,
+          estimateAtAdd: ticket.estimate,
+        })),
+      );
     }
     return {
       sprintId: sprint.id,

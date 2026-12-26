@@ -86,8 +86,8 @@ describe("hasCommentContent / inlineImageAttachmentIds / commentDocFromText", ()
   });
 });
 
-describe("issue chips in comments", () => {
-  const chip = (attrs: Record<string, unknown>) => ({ type: "issue", attrs });
+describe("ticket chips in comments", () => {
+  const chip = (attrs: Record<string, unknown>) => ({ type: "ticket", attrs });
   const valid = { projectKey: "AGL", number: 12, title: "Fix the toolbar", status: "in_progress" };
 
   it("accepts a chip and counts it as content", () => {
@@ -101,7 +101,7 @@ describe("issue chips in comments", () => {
     expect(checkCommentJson(doc([{ type: "paragraph", content: [chip({ ...valid, projectKey: "x y" })] }]))).toBeTruthy();
   });
 
-  it("keeps the issue key in the derived plain text", () => {
+  it("keeps the ticket key in the derived plain text", () => {
     const value = doc([{ type: "paragraph", content: [{ type: "text", text: "see " }, chip(valid), { type: "text", text: " please" }] }]);
     expect(plainTextFromCommentJson(value)).toBe("see AGL-12 please");
     expect(plainTextFromCommentJson(doc([{ type: "paragraph", content: [chip(valid)] }]))).toBe("AGL-12");

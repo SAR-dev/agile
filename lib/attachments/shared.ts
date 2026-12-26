@@ -1,9 +1,9 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
-import { issues as I } from "@/db/schema/issues";
 import { meetings as M } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
+import { tickets as I } from "@/db/schema/tickets";
 import { pagePermissions, pages as WP, spaces as WS, spaceMembers as WSM } from "@/db/schema/wiki";
 import { workspaces } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -19,7 +19,7 @@ export type AttachmentRow = {
   id: string;
   workspaceId: string;
   uploaderId: string;
-  issueId: string | null;
+  ticketId: string | null;
   pageId: string | null;
   commentId: string | null;
   meetingId: string | null;
@@ -34,13 +34,13 @@ export type AttachmentRow = {
   createdAt: Date;
 };
 
-/** Resolve an issue id to its workspace and project, or null. */
-export async function issueWorkspace(issueId: string): Promise<{ workspaceId: string; projectId: string } | null> {
+/** Resolve an ticket id to its workspace and project, or null. */
+export async function ticketWorkspace(ticketId: string): Promise<{ workspaceId: string; projectId: string } | null> {
   const rows = await db
     .select({ workspaceId: P.workspaceId, projectId: P.id })
     .from(I)
     .innerJoin(P, eq(I.projectId, P.id))
-    .where(eq(I.id, issueId));
+    .where(eq(I.id, ticketId));
   return rows[0] ?? null;
 }
 
@@ -103,21 +103,21 @@ export async function validateUpload(
 }
 
 /**
- * Per-target file-count limit (issue/wiki contexts; comment counts are
+ * Per-target file-count limit (ticket/wiki contexts; comment counts are
  * enforced when files link to a comment). Counts pending + ready rows so a
  * batch of sequential requests cannot race past the limit — callers hold
  * the per-workspace advisory lock.
  */
 export async function assertTargetFileCount(
   executor: Executor,
-  target: { kind: "issue"; issueId: string } | { kind: "page"; pageId: string } | { kind: "meeting"; meetingId: string },
-  context: "issue" | "wiki",
+  target: { kind: "ticket"; ticketId: string } | { kind: "page"; pageId: string } | { kind: "meeting"; meetingId: string },
+  context: "ticket" | "wiki",
   maxFiles: number,
 ): Promise<void> {
   if (maxFiles <= 0) return;
   const parent =
-    target.kind === "issue"
-      ? eq(A.issueId, target.issueId)
+    target.kind === "ticket"
+      ? eq(A.ticketId, target.ticketId)
       : target.kind === "page"
         ? eq(A.pageId, target.pageId)
         : eq(A.meetingId, target.meetingId);
@@ -162,19 +162,19 @@ export async function usedBytes(workspaceId: string, executor: Executor = db): P
 }
 
 export type UploadTarget =
-  | { kind: "issue"; workspaceId: string; issueId: string }
+  | { kind: "ticket"; workspaceId: string; ticketId: string }
   | { kind: "page"; workspaceId: string; pageId: string }
   | { kind: "meeting"; workspaceId: string; meetingId: string };
 
 /**
- * Resolve the upload's parent (issue, page or meeting) to its workspace and check
- * the matching permission: any workspace member may upload to an issue, a page
+ * Resolve the upload's parent (ticket, page or meeting) to its workspace and check
+ * the matching permission: any workspace member may upload to an ticket, a page
  * requires edit access to the page's space, and a meeting requires the same
  * edit right as the meeting itself and must not be archived.
  */
 export async function resolveUploadTarget(
   ctx: Ctx,
-  input: { issueId?: string; pageId?: string; meetingId?: string },
+  input: { ticketId?: string; pageId?: string; meetingId?: string },
 ): Promise<UploadTarget> {
   if (input.meetingId) {
     const meeting = await meetingWorkspace(input.meetingId);
@@ -190,11 +190,11 @@ export async function resolveUploadTarget(
     assertCan(ctx, "page:edit", resource);
     return { kind: "page", workspaceId: resource.workspaceId, pageId: input.pageId };
   }
-  if (!input.issueId) throw new NotFoundError("Not found");
-  const issue = await issueWorkspace(input.issueId);
-  if (!issue) throw new NotFoundError("Not found");
-  assertCan(ctx, "attachment:upload", { workspaceId: issue.workspaceId, projectId: issue.projectId });
-  return { kind: "issue", workspaceId: issue.workspaceId, issueId: input.issueId };
+  if (!input.ticketId) throw new NotFoundError("Not found");
+  const ticket = await ticketWorkspace(input.ticketId);
+  if (!ticket) throw new NotFoundError("Not found");
+  assertCan(ctx, "attachment:upload", { workspaceId: ticket.workspaceId, projectId: ticket.projectId });
+  return { kind: "ticket", workspaceId: ticket.workspaceId, ticketId: input.ticketId };
 }
 
 /** Load a row the caller's workspace can see, or 404. */

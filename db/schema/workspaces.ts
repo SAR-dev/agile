@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, check, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { citext } from "./citext";
 import { parentRule, statusCategory, workspaceRole } from "./enums";
 import { users } from "./identity";
@@ -54,13 +54,15 @@ export const invites = pgTable(
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "restrict" }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /** Issued by the system plane (admin UI / CLI create-workspace); only these can claim a pre-created account. */
+    setup: boolean("setup").notNull().default(false),
     /** Inviter's UI language, used for the invite email and the invitee's first setting. */
     locale: text("locale"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("invites_workspace_idx").on(t.workspaceId),
-    // One active invite per email per workspace (hand-written in 0002_search.sql;
+    // One active invite per email per workspace (hand-written in 0001_initial_schema.sql;
     // declared here so drizzle-kit snapshots see it — see db/handwritten-migrations.json).
     uniqueIndex("invites_one_active_per_email_idx")
       .on(t.workspaceId, t.email)
@@ -69,7 +71,7 @@ export const invites = pgTable(
 );
 
 /**
- * Workspace issue statuses (roadmap Phase 1). `key` is the stable slug stored
+ * Workspace ticket statuses (roadmap Phase 1). `key` is the stable slug stored
  * in events/filters; `category` drives completion/reporting; `color` picks one
  * of the three Warm Paper status token sets (todo/progress/done).
  */
@@ -84,7 +86,7 @@ export const statuses = pgTable(
     name: text("name").notNull(),
     category: statusCategory("category").notNull(),
     color: text("color").notNull().default("todo"),
-    rank: rankText("rank"),
+    rank: rankText("rank").notNull().default("a0"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -93,11 +95,11 @@ export const statuses = pgTable(
 );
 
 /**
- * Workspace issue types (roadmap Phase 2). `key` is the stable slug; `color`
+ * Workspace ticket types (roadmap Phase 2). `key` is the stable slug; `color`
  * picks one of the existing type-dot token sets; `parentRule` drives nesting.
  */
-export const issueTypes = pgTable(
-  "issue_types",
+export const ticketTypes = pgTable(
+  "ticket_types",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     workspaceId: uuid("workspace_id")
@@ -107,21 +109,21 @@ export const issueTypes = pgTable(
     name: text("name").notNull(),
     color: text("color").notNull().default("task"),
     parentRule: parentRule("parent_rule").notNull(),
-    rank: rankText("rank"),
+    rank: rankText("rank").notNull().default("a0"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    unique("issue_types_workspace_key_uq").on(t.workspaceId, t.key),
-    index("issue_types_workspace_rank_idx").on(t.workspaceId, t.rank),
+    unique("ticket_types_workspace_key_uq").on(t.workspaceId, t.key),
+    index("ticket_types_workspace_rank_idx").on(t.workspaceId, t.rank),
   ],
 );
 
 /**
- * Legal status transitions per issue type (D2). A type with no rows is
+ * Legal status transitions per ticket type (D2). A type with no rows is
  * unrestricted; once rows exist only the listed edges are allowed (staying
- * in the same status is always fine). `requiredFields` names issue fields
+ * in the same status is always fine). `requiredFields` names ticket fields
  * that must hold a value for the transition to succeed.
  */
 export const statusTransitions = pgTable(
@@ -133,7 +135,7 @@ export const statusTransitions = pgTable(
       .references(() => workspaces.id, { onDelete: "cascade" }),
     typeId: uuid("type_id")
       .notNull()
-      .references(() => issueTypes.id, { onDelete: "cascade" }),
+      .references(() => ticketTypes.id, { onDelete: "cascade" }),
     fromStatusId: uuid("from_status_id")
       .notNull()
       .references(() => statuses.id, { onDelete: "cascade" }),
@@ -147,6 +149,8 @@ export const statusTransitions = pgTable(
   (t) => [
     unique("status_transitions_edge_uq").on(t.typeId, t.fromStatusId, t.toStatusId),
     index("status_transitions_type_from_idx").on(t.typeId, t.fromStatusId),
+    index("status_transitions_from_status_idx").on(t.fromStatusId),
+    index("status_transitions_to_status_idx").on(t.toStatusId),
     check("status_transitions_required_fields_array", sql`jsonb_typeof(${t.requiredFields}) = 'array'`),
   ],
 );

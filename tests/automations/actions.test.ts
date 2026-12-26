@@ -2,16 +2,16 @@ import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { automationRuns, webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
-import { issueLinks, issues, issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
 import { labels, projectMembers } from "@/db/schema/projects";
+import { ticketLinks, tickets, ticketWatchers } from "@/db/schema/tickets";
 import { createRule, updateRule } from "@/lib/automations/service";
 import { ValidationError } from "@/lib/errors";
-import { create } from "@/lib/issues/create";
-import { getByKey } from "@/lib/issues/read-model";
 import type { Ctx } from "@/lib/permissions/can";
+import { create } from "@/lib/tickets/create";
+import { getByKey } from "@/lib/tickets/read-model";
 import { resetTestDb } from "../factories/test-db";
-import { createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
@@ -31,128 +31,129 @@ async function setup() {
     restrictedProjects: new Set(),
     systemRole: "user",
   };
-  const rule = (actions: unknown[], trigger = "issue.created", conditions: unknown[] = [{ field: "type", op: "eq", value: "story" }]) =>
+  const rule = (actions: unknown[], trigger = "ticket.created", conditions: unknown[] = [{ field: "type", op: "eq", value: "story" }]) =>
     createRule(ctx, workspace.id, { name: "rule", trigger, conditions, actions });
-  const issue = (title: string, extra: Record<string, unknown> = {}) =>
+  const ticket = (title: string, extra: Record<string, unknown> = {}) =>
     create(ctx, workspace.id, { projectKey: "ENG", title, type: "story", ...extra });
   const outcomes = async () => {
     const [run] = await db.select().from(automationRuns).where(eq(automationRuns.workspaceId, workspace.id));
     return (run?.detail as { actions: { type: string; ok: boolean; error?: string }[] } | undefined)?.actions ?? [];
   };
-  return { owner, workspace, project, ctx, rule, issue, outcomes };
+  return { owner, workspace, project, ctx, rule, ticket, outcomes };
 }
 
-const subtask = (title: string) => ({ type: "create_issue", issueType: "subtask", title, asSubtask: true });
+const subtask = (title: string) => ({ type: "create_ticket", ticketType: "subtask", title, asSubtask: true });
 const SLACK = "https://hooks.slack.com/services/T000/B000/abcd";
 
 beforeEach(async () => {
   await resetTestDb();
 });
 
-describe("create_issue and notify", () => {
+describe("create_ticket and notify", () => {
   it("gives a new story three subtasks and notifies the assignee, without email", async () => {
-    const { owner, workspace, rule, issue, outcomes } = await setup();
+    const { owner, workspace, rule, ticket, outcomes } = await setup();
     await rule([subtask("Design"), subtask("Build"), subtask("Test"), { type: "notify", to: "assignee", message: "Subtasks are ready" }]);
     const started = performance.now();
-    const story = await issue("Checkout", { assigneeId: owner.id });
+    const story = await ticket("Checkout", { assigneeId: owner.id });
     console.info(`create with 3 subtasks and a notification: ${Math.round(performance.now() - started)} ms`);
-    const children = await db.select().from(issues).where(eq(issues.parentId, story.id));
+    const children = await db.select().from(tickets).where(eq(tickets.parentId, story.id));
     expect(children.map((row) => row.title).sort()).toEqual(["Build", "Design", "Test"]);
     const notices = await db
       .select()
       .from(notifications)
       .where(and(eq(notifications.workspaceId, workspace.id), eq(notifications.type, "automation")));
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({ userId: owner.id, issueId: story.id, emailPending: false });
+    expect(notices[0]).toMatchObject({ userId: owner.id, ticketId: story.id, emailPending: false });
     expect((await outcomes()).every((outcome) => outcome.ok)).toBe(true);
   });
 
-  it("does not let an issue created by a rule trigger rules", async () => {
-    const { workspace, rule, issue } = await setup();
-    await rule([{ type: "create_issue", issueType: "story", title: "Follow-up" }]);
-    await issue("First");
-    const rows = await db.select({ title: issues.title }).from(issues);
+  it("does not let an ticket created by a rule trigger rules", async () => {
+    const { workspace, rule, ticket } = await setup();
+    await rule([{ type: "create_ticket", ticketType: "story", title: "Follow-up" }]);
+    await ticket("First");
+    const rows = await db.select({ title: tickets.title }).from(tickets);
     expect(rows.map((row) => row.title).sort()).toEqual(["First", "Follow-up"]);
     expect(await db.select().from(automationRuns).where(eq(automationRuns.workspaceId, workspace.id))).toHaveLength(1);
   });
 
-  it("drops recipients who cannot view the issue and records the failure", async () => {
-    const { owner, workspace, project, rule, issue, outcomes } = await setup();
+  it("drops recipients who cannot view the ticket and records the failure", async () => {
+    const { owner, workspace, project, rule, ticket, outcomes } = await setup();
     const outsider = await createUser();
     const { memberships } = await import("@/db/schema/workspaces");
     await db.insert(memberships).values({ workspaceId: workspace.id, userId: outsider.id, role: "member" });
-    // Listing anyone restricts the project to the listed people.
+    // Restrict the project to the listed people.
     await db.insert(projectMembers).values({ projectId: project.id, userId: owner.id, role: "lead" });
+    await restrictProject(project.id);
     await rule([{ type: "notify", to: outsider.id, message: "secret" }]);
-    await issue("Restricted");
+    await ticket("Restricted");
     expect(await db.select().from(notifications).where(eq(notifications.userId, outsider.id))).toHaveLength(0);
     expect(await outcomes()).toMatchObject([{ type: "notify", ok: false }]);
   });
 
   it("notifies watchers", async () => {
-    const { owner, rule, issue } = await setup();
+    const { owner, rule, ticket } = await setup();
     await rule([{ type: "notify", to: "watchers", message: "New story" }]);
-    const story = await issue("Watched");
-    expect(await db.select().from(issueWatchers).where(eq(issueWatchers.issueId, story.id))).toHaveLength(1);
+    const story = await ticket("Watched");
+    expect(await db.select().from(ticketWatchers).where(eq(ticketWatchers.ticketId, story.id))).toHaveLength(1);
     expect(await db.select().from(notifications).where(eq(notifications.userId, owner.id))).toHaveLength(1);
   });
 });
 
 describe("labels, fields, links and chat", () => {
   it("adds and removes a label by name, and records a label the project lacks", async () => {
-    const { workspace, project, ctx, rule, issue, outcomes } = await setup();
+    const { workspace, project, ctx, rule, ticket, outcomes } = await setup();
     await db.insert(labels).values({ projectId: project.id, name: "Urgent", color: "red" });
     await rule([
       { type: "add_label", label: "urgent" },
       { type: "add_label", label: "missing" },
     ]);
-    const story = await issue("Labelled");
+    const story = await ticket("Labelled");
     expect((await getByKey(ctx, workspace.id, story.key)).labels.map((label) => label.name)).toEqual(["Urgent"]);
     expect((await outcomes()).map((outcome) => outcome.ok)).toEqual([true, false]);
-    await rule([{ type: "remove_label", label: "Urgent" }], "issue.status_changed", []);
-    const { update } = await import("@/lib/issues/update");
+    await rule([{ type: "remove_label", label: "Urgent" }], "ticket.status_changed", []);
+    const { update } = await import("@/lib/tickets/update");
     await update(ctx, workspace.id, story.key, { status: "done" });
     expect((await getByKey(ctx, workspace.id, story.key)).labels).toEqual([]);
   });
 
   it("sets title, description, start date and estimate", async () => {
-    const { workspace, ctx, rule, issue } = await setup();
+    const { workspace, ctx, rule, ticket } = await setup();
     await rule([
       { type: "set_field", field: "title", value: "Renamed" },
       { type: "set_field", field: "description", value: "Template text" },
       { type: "set_field", field: "startDate", value: "2027-01-05" },
       { type: "set_field", field: "estimate", value: 3 },
     ]);
-    const story = await issue("Original");
+    const story = await ticket("Original");
     const detail = await getByKey(ctx, workspace.id, story.key);
     expect(detail).toMatchObject({ title: "Renamed", startDate: "2027-01-05" });
-    const [row] = await db.select().from(issues).where(eq(issues.id, story.id));
+    const [row] = await db.select().from(tickets).where(eq(tickets.id, story.id));
     expect(row).toMatchObject({ descriptionText: "Template text", estimate: "3.0" });
   });
 
-  it("links the issue the rule created to an existing one", async () => {
-    const { rule, issue, outcomes } = await setup();
-    const target = await issue("Target", { type: "task" });
+  it("links the ticket the rule created to an existing one", async () => {
+    const { rule, ticket, outcomes } = await setup();
+    const target = await ticket("Target", { type: "task" });
     await rule([
-      { type: "create_issue", issueType: "task", title: "Prepare" },
-      { type: "link_issue", source: "created", relation: "blocks", targetKey: target.key },
+      { type: "create_ticket", ticketType: "task", title: "Prepare" },
+      { type: "link_ticket", source: "created", relation: "blocks", targetKey: target.key },
     ]);
-    await issue("Trigger");
+    await ticket("Trigger");
     expect((await outcomes()).every((outcome) => outcome.ok)).toBe(true);
-    const links = await db.select().from(issueLinks);
-    expect(links).toMatchObject([{ targetIssueId: target.id, type: "blocks" }]);
+    const links = await db.select().from(ticketLinks);
+    expect(links).toMatchObject([{ targetTicketId: target.id, type: "blocks" }]);
   });
 
   it("queues a chat message for the chosen subscription only", async () => {
-    const { owner, workspace, rule, issue } = await setup();
+    const { owner, workspace, rule, ticket } = await setup();
     const [channel] = await db
       .insert(webhookSubscriptions)
       .values({ workspaceId: workspace.id, url: SLACK, events: ["page.published"], secret: "x", createdBy: owner.id })
       .returning();
     await rule([{ type: "send_chat_message", subscriptionId: channel?.id, message: "Ship it" }]);
-    const story = await issue("Chat");
+    const story = await ticket("Chat");
     const deliveries = await db.select().from(webhookDeliveries);
-    expect(deliveries).toMatchObject([{ event: "automation.message", payload: { issueKey: story.key, message: "Ship it" } }]);
+    expect(deliveries).toMatchObject([{ event: "automation.message", payload: { ticketKey: story.key, message: "Ship it" } }]);
   });
 });
 
@@ -161,11 +162,11 @@ describe("validation on save", () => {
     const { rule } = await setup();
     const stranger = await createUser();
     for (const action of [
-      { type: "create_issue", issueType: "task" },
-      { type: "create_issue", issueType: "subtask", title: "No parent" },
+      { type: "create_ticket", ticketType: "task" },
+      { type: "create_ticket", ticketType: "subtask", title: "No parent" },
       { type: "notify", to: stranger.id, message: "hi" },
       { type: "send_chat_message", subscriptionId: stranger.id, message: "hi" },
-      { type: "link_issue", source: "created", targetKey: "ENG-1" },
+      { type: "link_ticket", source: "created", targetKey: "ENG-1" },
       { type: "set_field", field: "estimate", value: "lots" },
     ]) {
       await expect(rule([action])).rejects.toBeInstanceOf(ValidationError);

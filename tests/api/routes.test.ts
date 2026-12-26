@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as feed } from "@/app/api/feed/[token]/route";
-import { GET as getIssue, PATCH as patchIssue } from "@/app/api/v1/workspaces/[ws]/issues/[issueKey]/route";
-import { POST as setStatus } from "@/app/api/v1/workspaces/[ws]/issues/[issueKey]/status/route";
 import { GET as getProject } from "@/app/api/v1/workspaces/[ws]/projects/[key]/route";
 import { POST as startSprintRoute } from "@/app/api/v1/workspaces/[ws]/projects/[key]/sprints/[sprintId]/start/route";
 import { POST as createSprintRoute, GET as listSprints } from "@/app/api/v1/workspaces/[ws]/projects/[key]/sprints/route";
 import { GET as search } from "@/app/api/v1/workspaces/[ws]/search/route";
+import { GET as getTicket, PATCH as patchTicket } from "@/app/api/v1/workspaces/[ws]/tickets/[ticketKey]/route";
+import { POST as setStatus } from "@/app/api/v1/workspaces/[ws]/tickets/[ticketKey]/status/route";
 import { DELETE as revokeTokenRoute } from "@/app/api/v1/workspaces/[ws]/tokens/[id]/route";
 import { GET as listPagesRoute } from "@/app/api/v1/workspaces/[ws]/wiki/spaces/[space]/pages/route";
 import { GET as listSpacesRoute } from "@/app/api/v1/workspaces/[ws]/wiki/spaces/route";
@@ -16,10 +16,10 @@ import { pages, spaces } from "@/db/schema/wiki";
 import { createToken, verifyToken } from "@/lib/api/tokens";
 import { rotateFeedToken } from "@/lib/feeds/service";
 import type { Ctx } from "@/lib/permissions/can";
-import { formatIssueKey } from "@/lib/utils";
+import { formatTicketKey } from "@/lib/utils";
 import { listStatuses } from "@/lib/workspaces/statuses";
-import { createIssue, createIssueLink } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket, createTicketLink } from "../factories/tickets";
 import { createMembership, createUser, createWorkspace, createProject as mkProject } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -61,21 +61,21 @@ beforeEach(async () => {
   await resetTestDb();
 });
 
-describe("v1 issue routes", () => {
-  it("gets, patches and transitions an issue; read tokens cannot write", async () => {
+describe("v1 ticket routes", () => {
+  it("gets, patches and transitions an ticket; read tokens cannot write", async () => {
     const s = await setup();
-    const issue = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Nebula report" });
-    const key = formatIssueKey("ENG", issue.number);
-    const routeParams = wsParams({ ws: s.workspace.slug, issueKey: key });
+    const ticket = await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "Nebula report" });
+    const key = formatTicketKey("ENG", ticket.number);
+    const routeParams = wsParams({ ws: s.workspace.slug, ticketKey: key });
 
-    expect((await getIssue(req(s.read.plainToken), routeParams)).status).toBe(200);
-    const detail = (await (await getIssue(req(s.read.plainToken), routeParams)).json()) as { key: string; title: string };
+    expect((await getTicket(req(s.read.plainToken), routeParams)).status).toBe(200);
+    const detail = (await (await getTicket(req(s.read.plainToken), routeParams)).json()) as { key: string; title: string };
     expect(detail).toMatchObject({ key, title: "Nebula report" });
-    expect((await getIssue(new Request("http://localhost/api/v1/x"), routeParams)).status).toBe(401);
-    expect((await getIssue(req(s.read.plainToken), wsParams({ ws: s.otherWorkspace.slug, issueKey: key }))).status).toBe(404);
+    expect((await getTicket(new Request("http://localhost/api/v1/x"), routeParams)).status).toBe(401);
+    expect((await getTicket(req(s.read.plainToken), wsParams({ ws: s.otherWorkspace.slug, ticketKey: key }))).status).toBe(404);
 
     const patch = (plain: string) =>
-      patchIssue(req(plain, { method: "PATCH", body: JSON.stringify({ title: "Nebula report v2" }) }), routeParams);
+      patchTicket(req(plain, { method: "PATCH", body: JSON.stringify({ title: "Nebula report v2" }) }), routeParams);
     expect((await patch(s.read.plainToken)).status).toBe(403);
     const patched = await patch(s.write.plainToken);
     expect(patched.status).toBe(200);
@@ -94,20 +94,20 @@ describe("v1 issue routes", () => {
 
   it("refuses Done past open blockers over HTTP; leads confirm with confirmBlocked", async () => {
     const s = await setup();
-    const issue = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Blocked over HTTP" });
-    const blocker = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "HTTP blocker" });
-    await createIssueLink({ sourceId: blocker.id, targetId: issue.id, type: "blocks", createdBy: s.owner.id });
-    const key = formatIssueKey("ENG", issue.number);
-    const routeParams = wsParams({ ws: s.workspace.slug, issueKey: key });
+    const ticket = await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "Blocked over HTTP" });
+    const blocker = await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "HTTP blocker" });
+    await createTicketLink({ sourceId: blocker.id, targetId: ticket.id, type: "blocks", createdBy: s.owner.id });
+    const key = formatTicketKey("ENG", ticket.number);
+    const routeParams = wsParams({ ws: s.workspace.slug, ticketKey: key });
     const postStatus = (plain: string, body: object) => setStatus(req(plain, { method: "POST", body: JSON.stringify(body) }), routeParams);
 
     const refused = await postStatus(s.write.plainToken, { status: "done" });
     expect(refused.status).toBe(400);
     const refusedBody = (await refused.json()) as { error: { code: string; fields?: Record<string, string> } };
-    expect(refusedBody.error.fields).toMatchObject({ status: "blocked_by_open_issues" });
+    expect(refusedBody.error.fields).toMatchObject({ status: "blocked_by_open_tickets" });
 
     // The PATCH route honours the same lead override (owner token = lead).
-    const patched = await patchIssue(
+    const patched = await patchTicket(
       req(s.write.plainToken, { method: "PATCH", body: JSON.stringify({ status: "done", confirmBlocked: true }) }),
       routeParams,
     );
@@ -148,9 +148,9 @@ describe("v1 project/sprint/search routes", () => {
     expect(rows.map((row) => row.id)).toContain(sprint.id);
   });
 
-  it("searches issues by text and requires a token", async () => {
+  it("searches tickets by text and requires a token", async () => {
     const s = await setup();
-    await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Zebra migration plan" });
+    await createTicket({ projectId: s.project.id, reporterId: s.owner.id, title: "Zebra migration plan" });
     const found = await search(
       new Request(`http://localhost/api/v1/workspaces/${s.workspace.slug}/search?q=Zebra`, {
         headers: { authorization: `Bearer ${s.read.plainToken}` },

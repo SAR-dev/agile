@@ -1,16 +1,17 @@
 import { and, desc, eq, gt, isNotNull, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
 import { projects } from "@/db/schema/projects";
+import { tickets } from "@/db/schema/tickets";
 import { pages, spaces } from "@/db/schema/wiki";
 import { workspaces } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
+import { pageVisibleSql } from "@/lib/permissions/page-sql";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
-import { formatIssueKey } from "@/lib/utils";
+import { formatTicketKey } from "@/lib/utils";
 import {
   type NotificationTab,
   type NotificationView,
@@ -30,10 +31,10 @@ type Row = {
   actorId: string | null;
   actorName: string | null;
   actorAvatarKey: string | null;
-  issueId: string | null;
-  issueNumber: number | null;
+  ticketId: string | null;
+  ticketNumber: number | null;
   projectKey: string | null;
-  issueTitle: string | null;
+  ticketTitle: string | null;
   pageId: string | null;
   pageTitle: string | null;
   spaceKey: string | null;
@@ -43,13 +44,13 @@ type Row = {
 };
 
 function toView(row: Row): NotificationView {
-  const issueKey = row.issueId && row.projectKey && row.issueNumber !== null ? formatIssueKey(row.projectKey, row.issueNumber) : null;
+  const ticketKey = row.ticketId && row.projectKey && row.ticketNumber !== null ? formatTicketKey(row.projectKey, row.ticketNumber) : null;
   return {
     id: row.id,
     actor: { id: row.actorId ?? "", name: row.actorName ?? "", src: avatarSrc(row.actorId ?? "", row.actorAvatarKey) },
     type: row.type,
-    issueKey,
-    issueTitle: row.issueTitle ?? payloadString(row.payload, "issueTitle"),
+    ticketKey,
+    ticketTitle: row.ticketTitle ?? payloadString(row.payload, "ticketTitle"),
     pageTitle: row.pageTitle ?? payloadString(row.payload, "pageTitle") ?? payloadString(row.payload, "meetingTitle"),
     excerpt: payloadString(row.payload, "excerpt"),
     createdAt: row.createdAt.toISOString(),
@@ -59,9 +60,9 @@ function toView(row: Row): NotificationView {
     priority: notificationPriority(row.type),
     targetHref: notificationHref({
       workspaceSlug: row.workspaceSlug,
-      issueId: row.issueId,
+      ticketId: row.ticketId,
       pageId: row.pageId,
-      issueKey,
+      ticketKey,
       spaceKey: row.spaceKey,
       commentId: row.commentId,
       meetingId: payloadString(row.payload, "meetingId"),
@@ -70,15 +71,25 @@ function toView(row: Row): NotificationView {
   };
 }
 
-/** All list reads join actor, issue and page and are scoped to the current user and workspace. */
+/**
+ * Titles are joined live, so every read re-checks current access: ticket rows
+ * against restricted projects, page rows against space and page restrictions.
+ */
+function visibility(ctx: Ctx, workspaceId: string): SQL[] {
+  if (isOwnerIn(ctx, workspaceId)) return [];
+  return [
+    sql`(${notifications.ticketId} is null or not exists (select 1 from "tickets" i join "projects" r on r.id = i.project_id and r.restricted where i.id = ${notifications.ticketId}) or exists (select 1 from "tickets" i join "project_members" pm on pm.project_id = i.project_id where i.id = ${notifications.ticketId} and pm.user_id = ${ctx.userId}))`,
+    sql`(${notifications.pageId} is null or ${pageVisibleSql(notifications.pageId, workspaceId, ctx.userId)})`,
+  ];
+}
+
+/** All list reads join actor, ticket and page and are scoped to the current user and workspace. */
 function query(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all", limit?: number, extra?: SQL): Promise<Row[]> {
-  const conditions: SQL[] = [eq(notifications.userId, ctx.userId), eq(notifications.workspaceId, workspaceId)];
-  // Restricted projects (Phase 11): their issue notifications stay hidden from unlisted members.
-  if (!isOwnerIn(ctx, workspaceId)) {
-    conditions.push(
-      sql`(${notifications.issueId} is null or not exists (select 1 from "project_members" r where r.project_id = ${projects.id}) or exists (select 1 from "project_members" pm where pm.project_id = ${projects.id} and pm.user_id = ${ctx.userId}))`,
-    );
-  }
+  const conditions: SQL[] = [
+    eq(notifications.userId, ctx.userId),
+    eq(notifications.workspaceId, workspaceId),
+    ...visibility(ctx, workspaceId),
+  ];
   // Inbox visibility (B2): snoozed items wait in their tab, archived items
   // only show in Archived; "any" is the unfiltered fetch for mutations.
   const stamp = now();
@@ -106,10 +117,10 @@ function query(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all", limi
       actorId: notifications.actorId,
       actorName: users.name,
       actorAvatarKey: users.avatarKey,
-      issueId: notifications.issueId,
-      issueNumber: issues.number,
+      ticketId: notifications.ticketId,
+      ticketNumber: tickets.number,
       projectKey: projects.key,
-      issueTitle: issues.title,
+      ticketTitle: tickets.title,
       pageId: notifications.pageId,
       pageTitle: pages.title,
       spaceKey: spaces.key,
@@ -120,8 +131,8 @@ function query(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all", limi
     .from(notifications)
     .innerJoin(workspaces, eq(notifications.workspaceId, workspaces.id))
     .leftJoin(users, eq(notifications.actorId, users.id))
-    .leftJoin(issues, eq(notifications.issueId, issues.id))
-    .leftJoin(projects, and(eq(issues.projectId, projects.id), eq(projects.workspaceId, notifications.workspaceId)))
+    .leftJoin(tickets, eq(notifications.ticketId, tickets.id))
+    .leftJoin(projects, and(eq(tickets.projectId, projects.id), eq(projects.workspaceId, notifications.workspaceId)))
     .leftJoin(pages, eq(notifications.pageId, pages.id))
     .leftJoin(spaces, and(eq(pages.spaceId, spaces.id), eq(spaces.workspaceId, notifications.workspaceId)))
     .where(and(...conditions))
@@ -153,11 +164,7 @@ export async function unreadCount(ctx: Ctx, workspaceId: string): Promise<number
     isNull(notifications.archivedAt),
     or(isNull(notifications.snoozedUntil), lte(notifications.snoozedUntil, stamp)) as SQL,
   ];
-  if (!isOwnerIn(ctx, workspaceId)) {
-    conditions.push(
-      sql`(${notifications.issueId} is null or not exists (select 1 from "issues" i join "project_members" r on r.project_id = i.project_id where i.id = ${notifications.issueId}) or exists (select 1 from "issues" i join "project_members" pm on pm.project_id = i.project_id where i.id = ${notifications.issueId} and pm.user_id = ${ctx.userId}))`,
-    );
-  }
+  conditions.push(...visibility(ctx, workspaceId));
   const rows = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(notifications)
@@ -174,11 +181,7 @@ export async function filterCounts(ctx: Ctx, workspaceId: string): Promise<{ unr
     eq(notifications.workspaceId, workspaceId),
     isNull(notifications.archivedAt),
   ];
-  if (!isOwnerIn(ctx, workspaceId)) {
-    conditions.push(
-      sql`(${notifications.issueId} is null or not exists (select 1 from "issues" i join "project_members" r on r.project_id = i.project_id where i.id = ${notifications.issueId}) or exists (select 1 from "issues" i join "project_members" pm on pm.project_id = i.project_id where i.id = ${notifications.issueId} and pm.user_id = ${ctx.userId}))`,
-    );
-  }
+  conditions.push(...visibility(ctx, workspaceId));
   // Same visibility rules as the lists: snoozed items leave Unread and Mentions until they wake up.
   const awake = sql`(${notifications.snoozedUntil} is null or ${notifications.snoozedUntil} <= ${stamp})`;
   const [row] = await db

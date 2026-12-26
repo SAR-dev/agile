@@ -260,7 +260,7 @@ test("I13: the admin UI has no promotion path", async ({ browser, baseURL }) => 
   }
 });
 
-test("I14: a system admin can create a workspace from the UI and receives the setup link", async ({ browser, baseURL }) => {
+test("I14: a system admin can create a workspace from the UI and the setup link is emailed", async ({ browser, baseURL }) => {
   const url = baseURL ?? "http://localhost:4000";
   const { context } = await adminSession(browser, url);
   try {
@@ -277,9 +277,14 @@ test("I14: a system admin can create a workspace from the UI and receives the se
     await dialog.getByLabel("Owner name").fill("UI Owner");
     await dialog.getByRole("button", { name: "Create workspace" }).click();
 
-    const setupInput = dialog.locator('input[value*="/invite/"]');
-    await expect(setupInput).toBeVisible();
+    // The one-time setup link goes out by email only: it is never rendered in the admin UI.
+    await expect(dialog.getByText("The owner received a one-time setup link by email. It expires in 7 days.")).toBeVisible();
     await expect(dialog.getByText(/Workspace slug:/)).toBeVisible();
+    await expect(dialog.locator('input[value*="/invite/"]')).toHaveCount(0);
+    const mail = await fetch(`${process.env.MAILPIT_URL ?? "http://127.0.0.1:11125"}/api/v1/messages?limit=20`);
+    expect(mail.ok, `Mailpit API returned ${mail.status}`).toBe(true);
+    const messages = (await mail.json()) as { messages: Array<{ To: Array<{ Address: string }>; Subject: string }> };
+    expect(messages.messages.some((m) => m.To.some((to) => to.Address === ownerEmail) && m.Subject.includes("Invitation to"))).toBe(true);
     await dialog.getByRole("button", { name: "Done" }).click();
     await expect(dialog).toBeHidden();
     const slug = name

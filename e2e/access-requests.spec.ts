@@ -1,4 +1,5 @@
 import { type BrowserContext, expect, type Page, test } from "playwright/test";
+import { TEST_DATABASE_URL } from "./db-guard";
 import { gotoReady, signIn, signInAs } from "./helpers";
 
 const VIEWER = "viewer@example.test";
@@ -26,9 +27,48 @@ async function createProject(page: Page, name: string, key: string, preset?: str
   await expect(page.getByText("Project created")).toBeVisible();
 }
 
+/**
+ * Parks a second listed lead directly in the DB.
+ *
+ * Restriction is explicit now (the switch, not the mere presence of rows), and
+ * the last listed lead cannot be demoted while restricted — so the flow below
+ * needs a spare lead who never signs in.
+ */
+async function addDbSecondLead(key: string): Promise<void> {
+  const { Client } = await import("pg");
+  const client = new Client({ connectionString: TEST_DATABASE_URL });
+  await client.connect();
+  try {
+    const ws = await client.query<{ id: string }>("SELECT id FROM workspaces WHERE slug = 'demo'");
+    const workspaceId = ws.rows[0]?.id;
+    if (!workspaceId) throw new Error("demo workspace missing");
+    const inserted = await client.query<{ id: string }>(
+      "INSERT INTO users (email, name) VALUES ('access-lead@example.test', 'Zzz Access Lead') ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email RETURNING id",
+    );
+    const userId = inserted.rows[0]?.id;
+    if (!userId) throw new Error("lead user missing");
+    await client.query(
+      "INSERT INTO memberships (workspace_id, user_id, role, joined_at) VALUES ($1, $2, 'member', NOW()) ON CONFLICT DO NOTHING",
+      [workspaceId, userId],
+    );
+    await client.query(
+      "INSERT INTO project_members (project_id, user_id, role) SELECT id, $2, 'lead' FROM projects WHERE key = $1 AND workspace_id = $3 ON CONFLICT DO NOTHING",
+      [key, userId, workspaceId],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
 /** Restrict a scratch project to Demo Member (viewer) only, via settings. */
 async function restrictToMember(page: Page, key: string): Promise<void> {
   await gotoReady(page, `/w/demo/p/${key}/settings`);
+  // Demo Member was created as the primary lead (with a lead row), so the
+  // explicit restricted switch can go on; then park a spare lead and demote
+  // Demo Member to Viewer (the last-lead guard needs the spare).
+  await page.locator("#project-restricted").click();
+  await expect(page.getByText("Project is now restricted")).toBeVisible();
+  await addDbSecondLead(key);
   const memberSelect = page.getByLabel("Project members: Demo Member");
   await memberSelect.click();
   await page.getByRole("option", { name: "Viewer" }).click();
@@ -142,7 +182,8 @@ test("E4: presets in settings rewrite member rows (Stakeholders → Core team �
 
   await gotoReady(page, `/w/demo/p/${key}/settings`);
   const roleSelect = (person: string) => page.getByLabel(`Project members: ${person}`);
-  await expect(roleSelect("Demo Member")).toContainText("Not listed");
+  // Creation lists the primary lead, so Demo Member already reads Lead.
+  await expect(roleSelect("Demo Member")).toContainText("Lead");
 
   const presetApplied = /Preset applied \(\d+ changes?\)/;
   const applyPreset = async (label: string, toast: RegExp) => {

@@ -1,6 +1,9 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { POST as createIssue } from "@/app/api/v1/workspaces/[ws]/projects/[key]/issues/route";
+import { POST as createTicket } from "@/app/api/v1/workspaces/[ws]/projects/[key]/tickets/route";
 import { POST as createProject, GET as listProjects } from "@/app/api/v1/workspaces/[ws]/projects/route";
+import { db } from "@/db/index";
+import { apiTokens } from "@/db/schema/api";
 import { getApiCtx } from "@/lib/api/auth";
 import { createToken, listTokens, revokeToken, verifyToken } from "@/lib/api/tokens";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
@@ -88,6 +91,23 @@ describe("api tokens service", () => {
     expect(revoked.revokedAt).not.toBeNull();
     expect(await verifyToken(plainToken)).toBeNull();
   });
+
+  it("expires new tokens after 90 days (F12)", async () => {
+    const s = await setup();
+    const { token, plainToken } = await createToken(s.ownerCtx, s.workspace.id, { name: "CI", scopes: ["read"] });
+    expect(token.expiresAt).not.toBeNull();
+    const days = (new Date(token.expiresAt!).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(89);
+    expect(days).toBeLessThan(91);
+    expect(await getApiCtx(bearer(plainToken))).not.toBeNull();
+
+    await db
+      .update(apiTokens)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(apiTokens.id, token.id));
+    expect(await verifyToken(plainToken)).toBeNull();
+    expect(await getApiCtx(bearer(plainToken))).toBeNull();
+  });
 });
 
 describe("token contexts enforce scopes inside can()", () => {
@@ -100,14 +120,14 @@ describe("token contexts enforce scopes inside can()", () => {
     expect(readCtx).not.toBeNull();
     if (!readCtx) throw new Error("expected ctx");
     expect(readCtx.memberships.size).toBe(1);
-    expect(can(readCtx, "issue:view", { workspaceId: s.workspace.id })).toBe(true);
-    expect(can(readCtx, "issue:create", { workspaceId: s.workspace.id })).toBe(false);
-    expect(can(readCtx, "issue:view", { workspaceId: s.otherWorkspace.id })).toBe(false);
+    expect(can(readCtx, "ticket:view", { workspaceId: s.workspace.id })).toBe(true);
+    expect(can(readCtx, "ticket:create", { workspaceId: s.workspace.id })).toBe(false);
+    expect(can(readCtx, "ticket:view", { workspaceId: s.otherWorkspace.id })).toBe(false);
 
     const writeCtx = await getApiCtx(bearer(write.plainToken));
     if (!writeCtx) throw new Error("expected ctx");
-    expect(can(writeCtx, "issue:create", { workspaceId: s.workspace.id })).toBe(true);
-    expect(can(writeCtx, "issue:view", { workspaceId: s.workspace.id })).toBe(true);
+    expect(can(writeCtx, "ticket:create", { workspaceId: s.workspace.id })).toBe(true);
+    expect(can(writeCtx, "ticket:view", { workspaceId: s.workspace.id })).toBe(true);
   });
 
   it("rejects missing and unknown bearer tokens", async () => {
@@ -141,7 +161,7 @@ describe("v1 route handlers", () => {
     const read = await createToken(s.ownerCtx, s.workspace.id, { name: "reader", scopes: ["read"] });
     const write = await createToken(s.ownerCtx, s.workspace.id, { name: "writer", scopes: ["write"] });
     const post = (plain: string) =>
-      createIssue(
+      createTicket(
         new Request("http://localhost/api/v1/x", {
           method: "POST",
           headers: { authorization: `Bearer ${plain}`, "content-type": "application/json" },

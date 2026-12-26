@@ -8,7 +8,7 @@ export async function POST(request: Request) {
 
   const session = await sessionFor("verified");
   if (!session) return jsonFail("unauthorized", "Sign in required", 401);
-  const limited = await rateLimitGuard(`2fa:setup:${session.id}`, 10, 15 * 60 * 1000);
+  const limited = await rateLimitGuard(`2fa:setup:${session.userId}`, 10, 15 * 60 * 1000);
   if (limited) return limited;
 
   const body = await parseBody(

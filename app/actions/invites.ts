@@ -9,7 +9,7 @@ import { assertCan } from "@/lib/permissions/can";
 import { getInviteScoped, invite, resendInvite, revokeInvite } from "@/lib/workspaces/invites";
 import { inviteIdSchema, inviteMembersSchema } from "@/lib/workspaces/schemas";
 import { getByIdScoped, getBySlugScoped } from "@/lib/workspaces/service";
-import type { SentInvite } from "@/lib/workspaces/types";
+import type { InviteResult, SentInvite } from "@/lib/workspaces/types";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 async function inviterName(userId: string): Promise<string> {
@@ -17,19 +17,21 @@ async function inviterName(userId: string): Promise<string> {
   return user?.name ?? "A teammate";
 }
 
-async function sendInvite(to: string, token: string, workspaceName: string, inviter: string, locale: string | null): Promise<void> {
-  // Best-effort like other invite mail: failures are logged in lib/email.ts
-  // and the invite itself is already persisted.
-  await sendInviteEmail(to, {
+/** Emails the link (its only way out of the server) and returns the token-free result. */
+async function sendInvite(sent: SentInvite, workspaceName: string, inviter: string): Promise<InviteResult> {
+  // Failures are logged in lib/email.ts and reported as `emailed: false`; the
+  // invite is persisted, so the owner can resend it.
+  const emailed = await sendInviteEmail(sent.email, {
     workspaceName,
     inviterName: inviter,
-    inviteUrl: `${env.APP_URL}/invite/${token}`,
+    inviteUrl: `${env.APP_URL}/invite/${sent.token}`,
     expiresInDays: 7,
-    locale: resolveLocale({ userLocale: locale }),
+    locale: resolveLocale({ userLocale: sent.locale }),
   });
+  return { id: sent.id, email: sent.email, role: sent.role, expiresAt: sent.expiresAt, emailed };
 }
 
-export async function inviteMembersAction(input: unknown): Promise<ActionResult<SentInvite[]>> {
+export async function inviteMembersAction(input: unknown): Promise<ActionResult<InviteResult[]>> {
   return runAction(async () => {
     const data = inviteMembersSchema.parse(input);
     const ctx = await requireCtx();
@@ -37,14 +39,14 @@ export async function inviteMembersAction(input: unknown): Promise<ActionResult<
     assertCan(ctx, "member:invite", { workspaceId: workspace.id });
     const invites = await invite(ctx, data.slug, data.emails, data.role);
     const inviter = await inviterName(ctx.userId);
-    // The raw token exists only here; the database stores its hash.
-    for (const invite of invites) await sendInvite(invite.email, invite.token, workspace.name, inviter, invite.locale);
+    const results: InviteResult[] = [];
+    for (const sent of invites) results.push(await sendInvite(sent, workspace.name, inviter));
     refreshWorkspacePages();
-    return invites;
+    return results;
   });
 }
 
-export async function resendInviteAction(input: unknown): Promise<ActionResult<SentInvite>> {
+export async function resendInviteAction(input: unknown): Promise<ActionResult<InviteResult>> {
   return runAction(async () => {
     const data = inviteIdSchema.parse(input);
     const ctx = await requireCtx();
@@ -53,9 +55,9 @@ export async function resendInviteAction(input: unknown): Promise<ActionResult<S
     const resent = await resendInvite(ctx, data.id);
     const workspace = await getByIdScoped(ctx, invite.workspaceId).catch(() => null);
     const inviter = await inviterName(ctx.userId);
-    await sendInvite(resent.email, resent.token, workspace?.name ?? "your workspace", inviter, resent.locale);
+    const result = await sendInvite(resent, workspace?.name ?? "your workspace", inviter);
     refreshWorkspacePages();
-    return resent;
+    return result;
   });
 }
 

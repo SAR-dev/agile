@@ -4,10 +4,10 @@ import { meetings } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
 import { memberships } from "@/db/schema/workspaces";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
-import { validateRefs } from "@/lib/issues/validate";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan, isOwnerIn } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
+import { validateRefs } from "@/lib/tickets/validate";
 
 export type MeetingRow = typeof meetings.$inferSelect;
 
@@ -58,7 +58,7 @@ export async function resolveProjectTag(
 ): Promise<{ id: string; key: string; name: string } | null> {
   if (!projectKey) return null;
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
+  assertCan(ctx, "ticket:view", { workspaceId, projectId: project.id });
   return { id: project.id, key: project.key, name: project.name };
 }
 

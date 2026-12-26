@@ -23,6 +23,8 @@ export type PendingInvite = {
   role: "owner" | "member";
   /** Already formatted for display, e.g. "2 hours ago". */
   invitedAt: string;
+  /** Expired invites can only be revoked or replaced. */
+  expired?: boolean;
 };
 
 const SAMPLE_INVITES: readonly PendingInvite[] = [
@@ -102,18 +104,20 @@ export function PendingInvitesTable({
               </TableCell>
               <TableCell>
                 <span className="flex items-center justify-end gap-1">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="max-sm:size-7 max-sm:px-0"
-                    aria-label={t("resendInvitationTo", { email: invite.email })}
-                    disabled={busyId === invite.id}
-                    onClick={() => void resend(invite.id)}
-                  >
-                    <RotateCw className="size-4" />
-                    <span className="max-sm:sr-only">{t("resend")}</span>
-                  </Button>
+                  {invite.expired ? null : (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="max-sm:size-7 max-sm:px-0"
+                      aria-label={t("resendInvitationTo", { email: invite.email })}
+                      disabled={busyId === invite.id}
+                      onClick={() => void resend(invite.id)}
+                    >
+                      <RotateCw className="size-4" />
+                      <span className="max-sm:sr-only">{t("resend")}</span>
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="ghost"

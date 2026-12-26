@@ -34,7 +34,7 @@ export default async function AdminPage() {
   const databaseUp = health.database === "ok";
   const failedJobs = health.jobs.filter((job) => job.state === "failed").reduce((sum, job) => sum + job.count, 0);
 
-  const issues = [
+  const tickets = [
     !databaseUp && { key: "database", urgent: true, text: t("attentionDatabase"), href: "/admin/health" },
     !health.storageReachable && { key: "storage", urgent: true, text: t("attentionStorage"), href: "/admin/health" },
     health.jobsError !== null && { key: "queue", urgent: true, text: t("jobsUnavailable"), href: "/admin/health" },
@@ -73,14 +73,14 @@ export default async function AdminPage() {
           <h2 id="attention-heading" className="text-lg font-semibold">
             {t("attentionTitle")}
           </h2>
-          {issues.length === 0 ? (
+          {tickets.length === 0 ? (
             <p className="flex items-center gap-2 rounded-lg border border-border bg-card p-3">
               <CircleCheck aria-hidden="true" className="size-4 text-primary" />
               {t("attentionNone")}
             </p>
           ) : (
             <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-              {issues.map((item) => (
+              {tickets.map((item) => (
                 <li key={item.key}>
                   <Link href={item.href} className="flex min-h-10 items-center gap-2 px-3 py-2 hover:bg-accent/60">
                     <TriangleAlert

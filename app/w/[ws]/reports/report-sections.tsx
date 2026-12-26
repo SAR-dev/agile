@@ -139,8 +139,8 @@ export async function ReportSection({
         csv={
           <CsvButton
             filename={csvFilename(["time-in-status"])}
-            headers={["status", "issues", "totalDays", "medianDays"]}
-            rows={data.timeInStatus.map((row) => [row.statusName, row.issues, row.totalDays, row.medianDays ?? ""])}
+            headers={["status", "tickets", "totalDays", "medianDays"]}
+            rows={data.timeInStatus.map((row) => [row.statusName, row.tickets, row.totalDays, row.medianDays ?? ""])}
           />
         }
       >

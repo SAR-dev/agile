@@ -4,8 +4,8 @@ import { Cog, Database, Globe, HardDrive, Server, ShieldCheck } from "lucide-rea
 import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { Fragment } from "react";
-import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
+import { TicketKey, type TicketType, TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 import { CodeBlock } from "./code-block";
 import { useStory } from "./motion";
@@ -62,13 +62,13 @@ export function PlanPreview() {
         </div>
         <div className="mt-4 flex items-center gap-4 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-0.5 w-4 bg-status-todo-bar" /> {te("issueStatus.todo")}
+            <span aria-hidden="true" className="h-0.5 w-4 bg-status-todo-bar" /> {te("ticketStatus.todo")}
           </span>
           <span className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-0.5 w-4 bg-status-progress-bar" /> {te("issueStatus.in_progress")}
+            <span aria-hidden="true" className="h-0.5 w-4 bg-status-progress-bar" /> {te("ticketStatus.in_progress")}
           </span>
           <span className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-0.5 w-4 bg-status-done-bar" /> {te("issueStatus.done")}
+            <span aria-hidden="true" className="h-0.5 w-4 bg-status-done-bar" /> {te("ticketStatus.done")}
           </span>
         </div>
         <p className="mt-4 text-sm font-semibold">{t("plan.myOpen")}</p>
@@ -77,23 +77,23 @@ export function PlanPreview() {
             {
               number: 12,
               titleKey: "reviewInvite" as const,
-              type: "task" as IssueType,
+              type: "task" as TicketType,
               tone: "neutral" as const,
               labelKey: "todo" as const,
             },
             {
               number: 8,
               titleKey: "dragBacklog" as const,
-              type: "story" as IssueType,
+              type: "story" as TicketType,
               tone: "progress" as const,
               labelKey: "in_progress" as const,
             },
           ].map((row) => (
             <div key={row.number} className="relative flex h-9 items-center gap-2 text-sm">
               <TypeDot type={row.type} />
-              <IssueKey projectKey="DEMO" number={row.number} />
+              <TicketKey projectKey="DEMO" number={row.number} />
               <span className="min-w-0 flex-1 truncate">{t(`sample.${row.titleKey}`)}</span>
-              <Lozenge tone={row.tone}>{te(`issueStatus.${row.labelKey}`)}</Lozenge>
+              <Lozenge tone={row.tone}>{te(`ticketStatus.${row.labelKey}`)}</Lozenge>
             </div>
           ))}
         </div>
@@ -128,7 +128,7 @@ export function PlatformPreview() {
   );
 }
 
-/** Deployment sketch: one request travels browser → Caddy → app → data services, and each stop stays lit. */
+/** Deployment sketch: one request travels browser → HTTPS proxy → app → data services, and each stop stays lit. */
 export function StackPreview() {
   const t = useTranslations("landing");
   const { ref, step, run } = useStory(6, 500);

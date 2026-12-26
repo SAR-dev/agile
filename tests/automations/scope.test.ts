@@ -9,13 +9,13 @@ import { memberships } from "@/db/schema/workspaces";
 import { changedRuleFields, fromConditionRows, scheduleRow, toConditionRows } from "@/lib/automations/form";
 import { dryRunConditions } from "@/lib/automations/runs";
 import { scanScheduledRules } from "@/lib/automations/schedule";
-import { SCHEDULE_ISSUE_CAP } from "@/lib/automations/scheduled-issues";
+import { SCHEDULE_TICKET_CAP } from "@/lib/automations/scheduled-tickets";
 import { createRule, updateRule } from "@/lib/automations/service";
 import { ValidationError } from "@/lib/errors";
-import { create } from "@/lib/issues/create";
 import type { Ctx } from "@/lib/permissions/can";
+import { create } from "@/lib/tickets/create";
 import { resetTestDb } from "../factories/test-db";
-import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
@@ -43,14 +43,14 @@ async function setup() {
     restrictedProjects: new Set(),
     systemRole: "user",
   };
-  const issue = (projectKey: string, type = "bug") => create(ctx, workspace.id, { projectKey, type, title: `${projectKey} ${type}` });
+  const ticket = (projectKey: string, type = "bug") => create(ctx, workspace.id, { projectKey, type, title: `${projectKey} ${type}` });
   const rule = (input: Record<string, unknown> = {}) =>
-    createRule(ctx, workspace.id, { name: "rule", trigger: "issue.created", actions: [comment], ...input });
-  const commented = async () => (await db.select().from(comments)).map((row) => ({ issueId: row.issueId, author: row.authorId }));
+    createRule(ctx, workspace.id, { name: "rule", trigger: "ticket.created", actions: [comment], ...input });
+  const commented = async () => (await db.select().from(comments)).map((row) => ({ ticketId: row.ticketId, author: row.authorId }));
   const stored = async (id: string) => (await db.select().from(automationRules).where(eq(automationRules.id, id)))[0];
   const leave = (userId: string) =>
     db.delete(memberships).where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, userId)));
-  return { owner, other, workspace, eng, ctx, issue, rule, commented, stored, leave };
+  return { owner, other, workspace, eng, ctx, ticket, rule, commented, stored, leave };
 }
 
 beforeEach(async () => {
@@ -58,18 +58,18 @@ beforeEach(async () => {
 });
 
 describe("project rules", () => {
-  it("run only for their project's issues", async () => {
+  it("run only for their project's tickets", async () => {
     const s = await setup();
     await s.rule({ projectId: s.eng.id });
-    await s.issue("OPS");
-    const inside = await s.issue("ENG");
-    expect((await s.commented()).map((row) => row.issueId)).toEqual([inside.id]);
+    await s.ticket("OPS");
+    const inside = await s.ticket("ENG");
+    expect((await s.commented()).map((row) => row.ticketId)).toEqual([inside.id]);
   });
 
   it("limit a dry run and reject a project of another workspace", async () => {
     const s = await setup();
-    await s.issue("ENG");
-    await s.issue("OPS");
+    await s.ticket("ENG");
+    await s.ticket("OPS");
     expect((await dryRunConditions(s.ctx, s.workspace.id, [isBug], s.eng.id)).matched).toBe(1);
     const stranger = await createWorkspace({ ownerId: s.owner.id });
     const foreign = await createProject({ workspaceId: stranger.id, key: "FOR" });
@@ -81,7 +81,7 @@ describe("rule actor", () => {
   it("lends the chosen person's identity and audits the change", async () => {
     const s = await setup();
     const rule = await s.rule({ actorId: s.other.id });
-    await s.issue("ENG");
+    await s.ticket("ENG");
     expect((await s.commented()).map((row) => row.author)).toEqual([s.other.id]);
     await updateRule(s.ctx, s.workspace.id, rule.id, { actorId: null });
     const entries = await db.select().from(adminAudit).orderBy(adminAudit.createdAt);
@@ -101,13 +101,13 @@ describe("rule actor", () => {
     const s = await setup();
     const rule = await s.rule({ actorId: s.other.id });
     await s.leave(s.other.id);
-    await s.issue("ENG");
-    await s.issue("ENG");
+    await s.ticket("ENG");
+    await s.ticket("ENG");
     expect(await s.commented()).toEqual([]);
     expect(await s.stored(rule.id)).toMatchObject({ enabled: false, disabledReason: "actor_left" });
+    // Departure disables the rule in the database, so no run is logged at all.
     const runs = await db.select().from(automationRuns);
-    expect(runs).toHaveLength(1);
-    expect(runs[0]?.status).toBe("failed");
+    expect(runs).toHaveLength(0);
 
     await expect(updateRule(s.ctx, s.workspace.id, rule.id, { enabled: true })).rejects.toThrow(ValidationError);
     const fixed = await updateRule(s.ctx, s.workspace.id, rule.id, { actorId: null, enabled: true });
@@ -115,24 +115,24 @@ describe("rule actor", () => {
   });
 });
 
-describe("scheduled rules on existing issues", () => {
+describe("scheduled rules on existing tickets", () => {
   const schedule = (s: Awaited<ReturnType<typeof setup>>, input: Record<string, unknown> = {}) =>
     s.rule({ trigger: "schedule", conditions: [onSchedule, isBug], ...input });
 
-  it("act on matching issues once per run date", async () => {
+  it("act on matching tickets once per run date", async () => {
     const s = await setup();
-    const bug = await s.issue("ENG");
-    await s.issue("ENG", "story");
-    await s.issue("OPS");
+    const bug = await s.ticket("ENG");
+    await s.ticket("ENG", "story");
+    await s.ticket("OPS");
     await schedule(s, { projectId: s.eng.id });
     expect(await scanScheduledRules()).toEqual({ fired: 1 });
     expect(await scanScheduledRules()).toEqual({ fired: 0 });
-    expect((await s.commented()).map((row) => row.issueId)).toEqual([bug.id]);
+    expect((await s.commented()).map((row) => row.ticketId)).toEqual([bug.id]);
   });
 
   it("do not run twice when two scans race", async () => {
     const s = await setup();
-    await s.issue("ENG");
+    await s.ticket("ENG");
     await schedule(s);
     await Promise.all([scanScheduledRules(), scanScheduledRules()]);
     expect(await s.commented()).toHaveLength(1);
@@ -143,11 +143,12 @@ describe("scheduled rules on existing issues", () => {
     const member = await createUser();
     await createMembership({ workspaceId: s.workspace.id, userId: member.id, role: "member" });
     await db.insert(projectMembers).values({ projectId: s.eng.id, userId: s.owner.id, role: "lead" });
-    await s.issue("ENG");
-    const open = await s.issue("OPS");
+    await restrictProject(s.eng.id);
+    await s.ticket("ENG");
+    const open = await s.ticket("OPS");
     await schedule(s, { actorId: member.id });
     expect(await scanScheduledRules()).toEqual({ fired: 1 });
-    expect((await s.commented()).map((row) => row.issueId)).toEqual([open.id]);
+    expect((await s.commented()).map((row) => row.ticketId)).toEqual([open.id]);
     await expect(schedule(s, { actorId: member.id, projectId: s.eng.id })).rejects.toThrow(ValidationError);
   });
 
@@ -161,16 +162,16 @@ describe("scheduled rules on existing issues", () => {
 
   it("stop at the cap and say so", async () => {
     const s = await setup();
-    for (let index = 0; index <= SCHEDULE_ISSUE_CAP; index += 1) await s.issue("ENG");
+    for (let index = 0; index <= SCHEDULE_TICKET_CAP; index += 1) await s.ticket("ENG");
     await schedule(s);
-    expect(await scanScheduledRules()).toEqual({ fired: SCHEDULE_ISSUE_CAP });
+    expect(await scanScheduledRules()).toEqual({ fired: SCHEDULE_TICKET_CAP });
     const runs = await db.select().from(automationRuns);
     expect(runs.map((run) => run.detail)).toContainEqual({ actions: [{ type: "rule", ok: false, info: "limit", count: 1 }] });
   }, 60_000);
 
   it("do not run when the actor has left", async () => {
     const s = await setup();
-    await s.issue("ENG");
+    await s.ticket("ENG");
     const rule = await schedule(s, { actorId: s.other.id });
     await s.leave(s.other.id);
     expect(await scanScheduledRules()).toEqual({ fired: 0 });
@@ -184,7 +185,7 @@ describe("scheduled rules on existing issues", () => {
     await expect(schedule(s, { actions: [hidden] })).rejects.toThrow(ValidationError);
   });
 
-  it("need a condition that selects issues", async () => {
+  it("need a condition that selects tickets", async () => {
     const s = await setup();
     await expect(schedule(s, { conditions: [onSchedule] })).rejects.toThrow(ValidationError);
     await expect(schedule(s, { conditions: [onSchedule, { field: "dueWithinDays", op: "eq", value: 1 }] })).rejects.toThrow(

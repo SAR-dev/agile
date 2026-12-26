@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "playwright/test";
 import { clearSavedFilters, createSingleOwnerWorkspace } from "./fixtures";
-import { createIssueWithKeyboard, signIn } from "./helpers";
+import { createTicketWithKeyboard, signIn } from "./helpers";
 
 const OWNER = "owner@example.test";
 
@@ -63,10 +63,10 @@ test("D5: project key rules are enforced, and a project can be edited and archiv
   await expect(page.getByText("Project archived")).toBeVisible();
 });
 
-test("D6: labels can be created, renamed and deleted, and deletion removes them from issues", async ({ page }) => {
+test("D6: labels can be created, renamed and deleted, and deletion removes them from tickets", async ({ page }) => {
   const label = `label-${Date.now()}`;
   const renamed = `${label}-renamed`;
-  const key = await createIssueWithKeyboard(page, `Labelled ${Date.now()}`);
+  const key = await createTicketWithKeyboard(page, `Labelled ${Date.now()}`);
 
   await page.goto("/w/demo/p/DEMO/settings");
   await page.getByRole("tab", { name: "Labels" }).click();
@@ -82,7 +82,7 @@ test("D6: labels can be created, renamed and deleted, and deletion removes them 
     .click();
   await expect(page.getByText("Label renamed")).toBeVisible();
 
-  await page.goto(`/w/demo/issues/${key}`);
+  await page.goto(`/w/demo/tickets/${key}`);
   await page.getByRole("button", { name: /^Labels:/ }).click();
   await page.getByRole("button", { name: renamed, exact: true }).click();
   // The trigger's accessible name lists ids; the visible lozenge shows the label name.
@@ -93,13 +93,13 @@ test("D6: labels can be created, renamed and deleted, and deletion removes them 
   await page.getByRole("button", { name: `Delete ${renamed}` }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete label" }).click();
   await expect(page.getByText("Label deleted")).toBeVisible();
-  await page.goto(`/w/demo/issues/${key}`);
+  await page.goto(`/w/demo/tickets/${key}`);
   await expect(page.getByRole("button", { name: /^Labels:/ })).not.toContainText(renamed);
 });
 
 test("D7: the storage page reflects an uploaded attachment", async ({ page }) => {
-  const key = await createIssueWithKeyboard(page, `Storage ${Date.now()}`);
-  await page.goto(`/w/demo/issues/${key}`);
+  const key = await createTicketWithKeyboard(page, `Storage ${Date.now()}`);
+  await page.goto(`/w/demo/tickets/${key}`);
   await page.waitForLoadState("networkidle");
   const filename = `storage-${Date.now()}.txt`;
   // The first file input on the page belongs to the description editor; the
@@ -123,7 +123,7 @@ test("F7: list sorting, grouping, columns, chips and a saved filter", async ({ p
   // Earlier runs each leave a "Saved <timestamp>" behind; a long menu pushes the
   // save action off the screen, so start from an empty one.
   await clearSavedFilters();
-  await page.goto("/w/demo/p/DEMO/issues");
+  await page.goto("/w/demo/p/DEMO/tickets");
   await page.waitForLoadState("networkidle");
 
   await page.getByRole("button", { name: /^Sort: Updated/ }).click();
@@ -157,9 +157,9 @@ test("F7: list sorting, grouping, columns, chips and a saved filter", async ({ p
 });
 
 test("F8: multi-select bulk changes status and assignee", async ({ page }) => {
-  const one = await createIssueWithKeyboard(page, `Bulk one ${Date.now()}`);
-  const two = await createIssueWithKeyboard(page, `Bulk two ${Date.now()}`);
-  await page.goto("/w/demo/p/DEMO/issues");
+  const one = await createTicketWithKeyboard(page, `Bulk one ${Date.now()}`);
+  const two = await createTicketWithKeyboard(page, `Bulk two ${Date.now()}`);
+  await page.goto("/w/demo/p/DEMO/tickets");
   await page.waitForLoadState("networkidle");
 
   await page.getByRole("checkbox", { name: `Select ${one}` }).check();
@@ -177,7 +177,10 @@ test("F8: multi-select bulk changes status and assignee", async ({ page }) => {
   const assigneeDialog = page.getByRole("dialog");
   await assigneeDialog.getByLabel("Search people").fill("Demo Member");
   await assigneeDialog.getByRole("button", { name: "Demo Member" }).click();
-  await page.goto(`/w/demo/issues/${one}`);
+  // Wait for the bulk action to finish before navigating away, or the pending
+  // request is aborted and the assignee stays Unassigned.
+  await expect(assigneeDialog).toBeHidden();
+  await page.goto(`/w/demo/tickets/${one}`);
   await expect(page.getByRole("button", { name: /^Assignee: Demo Member/ })).toBeVisible();
 });
 
@@ -209,7 +212,7 @@ test("D9: owners manage workspace statuses and a new status adds a board column"
   await expect(page.locator('[data-slot="board-column"]').filter({ hasText: name })).toHaveCount(0);
 });
 
-test("D10: owners manage workspace issue types", async ({ page }) => {
+test("D10: owners manage workspace ticket types", async ({ page }) => {
   const stamp = Date.now();
   const name = `Spike ${stamp}`;
 
@@ -217,7 +220,7 @@ test("D10: owners manage workspace issue types", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   await page.locator("#new-type-name").fill(name);
   await page.getByRole("button", { name: "Add type" }).click();
-  await expect(page.getByText("Issue type created")).toBeVisible();
+  await expect(page.getByText("Ticket type created")).toBeVisible();
   await page.waitForLoadState("networkidle");
 
   // The new type can be archived again from its row (the name lives in an input,
@@ -225,26 +228,26 @@ test("D10: owners manage workspace issue types", async ({ page }) => {
   const row = page.getByRole("row").filter({ has: page.getByRole("img", { name }) });
   await expect(row).toBeVisible();
   await row.getByRole("button", { name: "Archive" }).click();
-  await expect(page.getByText("Issue type archived")).toBeVisible();
+  await expect(page.getByText("Ticket type archived")).toBeVisible();
 });
 
-test("D11: a project custom field can be set at creation and edited on the issue", async ({ page }) => {
+test("D11: a project custom field can be set at creation and edited on the ticket", async ({ page }) => {
   const stamp = Date.now();
   const fieldLabel = `Review note ${stamp}`;
 
   await page.goto("/w/demo/p/DEMO/settings");
   await page.waitForLoadState("networkidle");
   await page.locator("#new-field-label").fill(fieldLabel);
-  // Only required fields are offered in the create dialog; optional ones are set on the issue.
+  // Only required fields are offered in the create dialog; optional ones are set on the ticket.
   await page.locator("#new-field-required").check();
   await page.getByRole("button", { name: "Add field" }).click();
   await expect(page.getByText("Field created")).toBeVisible();
 
-  // Create an issue with the custom field filled in the dialog.
+  // Create an ticket with the custom field filled in the dialog.
   await page.goto("/w/demo/p/DEMO/board");
   await page.waitForLoadState("networkidle");
   await page.keyboard.press("c");
-  const dialog = page.getByRole("dialog", { name: /New issue in/ });
+  const dialog = page.getByRole("dialog", { name: /New ticket in/ });
   try {
     await dialog.waitFor({ state: "visible", timeout: 8_000 });
   } catch {
@@ -256,15 +259,15 @@ test("D11: a project custom field can be set at creation and edited on the issue
   }
   await dialog.getByLabel("Summary").fill(`Field probe ${stamp}`);
   await dialog.getByLabel(fieldLabel).fill("ship it");
-  await dialog.getByRole("button", { name: "Create issue" }).click();
+  await dialog.getByRole("button", { name: "Create ticket" }).click();
   await dialog.waitFor({ state: "hidden" });
   const toast = page.getByText(/DEMO-\d+ created/);
   await expect(toast).toBeVisible();
   const key = (await toast.textContent())?.match(/DEMO-\d+/)?.[0];
   expect(key).toBeTruthy();
 
-  // The value shows in the issue fields column and can be edited there.
-  await page.goto(`/w/demo/issues/${key}`);
+  // The value shows in the ticket fields column and can be edited there.
+  await page.goto(`/w/demo/tickets/${key}`);
   await page.waitForLoadState("networkidle");
   const input = page.getByLabel(fieldLabel);
   await expect(input).toHaveValue("ship it");
@@ -284,7 +287,7 @@ test("D11: a project custom field can be set at creation and edited on the issue
   await expect(page.getByText("Field archived")).toBeVisible();
 });
 
-test("D12: a release created in settings can be assigned to an issue and shows on the roadmap", async ({ page }) => {
+test("D12: a release created in settings can be assigned to an ticket and shows on the roadmap", async ({ page }) => {
   const stamp = Date.now();
   const releaseName = `v9.${stamp % 1000} Launch`;
 
@@ -296,12 +299,12 @@ test("D12: a release created in settings can be assigned to an issue and shows o
   await page.getByRole("button", { name: "Add release" }).click();
   await expect(page.getByText("Release created")).toBeVisible();
 
-  // Create an issue and assign the release from the fields column.
+  // Create an ticket and assign the release from the fields column.
   const summary = `Release probe ${stamp}`;
   await page.goto("/w/demo/p/DEMO/board");
   await page.waitForLoadState("networkidle");
   await page.keyboard.press("c");
-  const dialog = page.getByRole("dialog", { name: /New issue in/ });
+  const dialog = page.getByRole("dialog", { name: /New ticket in/ });
   try {
     await dialog.waitFor({ state: "visible", timeout: 8_000 });
   } catch {
@@ -312,20 +315,20 @@ test("D12: a release created in settings can be assigned to an issue and shows o
     await dialog.waitFor({ state: "visible" });
   }
   await dialog.getByLabel("Summary").fill(summary);
-  await dialog.getByRole("button", { name: "Create issue" }).click();
+  await dialog.getByRole("button", { name: "Create ticket" }).click();
   await dialog.waitFor({ state: "hidden" });
   const toast = page.getByText(/DEMO-\d+ created/);
   await expect(toast).toBeVisible();
   const key = (await toast.textContent())?.match(/DEMO-\d+/)?.[0];
   expect(key).toBeTruthy();
 
-  await page.goto(`/w/demo/issues/${key}`);
+  await page.goto(`/w/demo/tickets/${key}`);
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: /^Release:/ }).click();
   await page.getByRole("menuitemradio", { name: releaseName }).click();
   await expect(page.getByRole("button", { name: new RegExp(`^Release: ${releaseName}`) })).toBeVisible({ timeout: 10_000 });
 
-  // The roadmap plots the release bar with its issue count.
+  // The roadmap plots the release bar with its ticket count.
   await page.goto("/w/demo/p/DEMO/roadmap");
   await page.waitForLoadState("networkidle");
   await expect(page.getByText(releaseName).first()).toBeVisible();

@@ -11,7 +11,7 @@ import { ProjectIcon } from "@/components/projects/project-icon";
 
 // Lazy: the 492-line dialog (with pickers + editor) should not ride in
 // the shell chunk of every workspace page; it is fetched on first open.
-const CreateIssueDialog = dynamic(() => import("@/components/issues/create-issue-dialog").then((module) => module.CreateIssueDialog), {
+const CreateTicketDialog = dynamic(() => import("@/components/tickets/create-ticket-dialog").then((module) => module.CreateTicketDialog), {
   ssr: false,
 });
 
@@ -33,8 +33,8 @@ const DEBOUNCE_MS = 150;
 const CHORD_TIMEOUT_MS = 1200;
 
 /**
- * Workspace command center: the ⌘K palette (FTS over issues and pages plus
- * jump actions), the global create-issue dialog, and the global shortcuts
+ * Workspace command center: the ⌘K palette (FTS over tickets and pages plus
+ * jump actions), the global create-ticket dialog, and the global shortcuts
  * (⌘K, /, C, G-chords, E, with `?` listing them).
  */
 export function CommandCenter({ ws }: Props) {
@@ -158,11 +158,11 @@ export function CommandCenter({ ws }: Props) {
     [base, data, projectFromPath, push, ws, terr],
   );
 
-  // `E`: open the wiki page editor, or focus the issue description editor.
+  // `E`: open the wiki page editor, or focus the ticket description editor.
   const editRequest = React.useCallback(() => {
     const target = editPathFor(pathname);
     if (target) push(target);
-    else if (/\/issues\/[^/]+$/.test(pathname ?? "")) requestEdit();
+    else if (/\/tickets\/[^/]+$/.test(pathname ?? "")) requestEdit();
   }, [pathname, push]);
 
   React.useEffect(() => {
@@ -225,6 +225,9 @@ export function CommandCenter({ ws }: Props) {
   }, [base, editRequest, goProject, paletteOpen, push, ws]);
 
   const needle = query.trim().toLowerCase();
+  const visibleProjects = (data?.projects ?? []).filter(
+    (project) => !needle || project.name.toLowerCase().includes(needle) || project.key.toLowerCase().includes(needle),
+  );
   const actions = buildPaletteActions({
     t,
     base,
@@ -263,20 +266,20 @@ export function CommandCenter({ ws }: Props) {
                   </Button>
                 </div>
               ) : null}
-              {data.issues.length > 0 ? (
-                <CommandGroup heading={t("issues")}>
-                  {data.issues.map((issue) => (
+              {data.tickets.length > 0 ? (
+                <CommandGroup heading={t("tickets")}>
+                  {data.tickets.map((ticket) => (
                     <CommandItem
-                      key={`issue:${issue.id}`}
-                      value={`issue:${issue.id}`}
+                      key={`ticket:${ticket.id}`}
+                      value={`ticket:${ticket.id}`}
                       onSelect={() => {
                         setPaletteOpen(false);
-                        push(`${base}/issues/${issue.key}`);
+                        push(`${base}/tickets/${ticket.key}`);
                       }}
                     >
                       <CircleDot className="text-muted-foreground" aria-hidden="true" />
-                      <span className="font-mono text-xs text-muted-foreground">{issue.key}</span>
-                      <span className="min-w-0 flex-1 truncate">{issue.title}</span>
+                      <span className="font-mono text-xs text-muted-foreground">{ticket.key}</span>
+                      <span className="min-w-0 flex-1 truncate">{ticket.title}</span>
                     </CommandItem>
                   ))}
                 </CommandGroup>
@@ -317,27 +320,23 @@ export function CommandCenter({ ws }: Props) {
                   ))}
                 </CommandGroup>
               ) : null}
-              {data.projects.length > 0 ? (
+              {visibleProjects.length > 0 ? (
                 <CommandGroup heading={t("projects")}>
-                  {data.projects
-                    .filter(
-                      (project) => !needle || project.name.toLowerCase().includes(needle) || project.key.toLowerCase().includes(needle),
-                    )
-                    .map((project) => (
-                      <CommandItem
-                        key={`project:${project.key}`}
-                        value={`project:${project.key}`}
-                        onSelect={() => {
-                          setPaletteOpen(false);
-                          push(`${base}/p/${project.key}/board`);
-                        }}
-                      >
-                        <ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} />
-                        <span className="min-w-0 flex-1 truncate">
-                          {project.key}-{project.name}
-                        </span>
-                      </CommandItem>
-                    ))}
+                  {visibleProjects.map((project) => (
+                    <CommandItem
+                      key={`project:${project.key}`}
+                      value={`project:${project.key}`}
+                      onSelect={() => {
+                        setPaletteOpen(false);
+                        push(`${base}/p/${project.key}/board`);
+                      }}
+                    >
+                      <ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} />
+                      <span className="min-w-0 flex-1 truncate">
+                        {project.key}-{project.name}
+                      </span>
+                    </CommandItem>
+                  ))}
                 </CommandGroup>
               ) : null}
               {visibleActions.length > 0 ? (
@@ -351,7 +350,7 @@ export function CommandCenter({ ws }: Props) {
                   ))}
                 </CommandGroup>
               ) : null}
-              {visibleActions.length === 0 && data.issues.length === 0 && data.pages.length === 0 ? (
+              {visibleActions.length === 0 && data.tickets.length === 0 && data.pages.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">{t("noResults", { query: query.trim() })}</p>
               ) : null}
             </>
@@ -360,7 +359,7 @@ export function CommandCenter({ ws }: Props) {
       </CommandDialog>
 
       {data !== null ? (
-        <CreateIssueDialog
+        <CreateTicketDialog
           key={projectFromPath() ?? data.firstProjectKey ?? "default"}
           workspaceId={data.workspaceId}
           projectKey={projectFromPath() ?? data.firstProjectKey ?? undefined}
@@ -368,7 +367,7 @@ export function CommandCenter({ ws }: Props) {
           people={data.people}
           open={createOpen}
           onOpenChange={setCreateOpen}
-          trigger={<button type="button" className="sr-only" aria-label={t("createIssue")} />}
+          trigger={<button type="button" className="sr-only" aria-label={t("createTicket")} />}
         />
       ) : null}
 

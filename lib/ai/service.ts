@@ -1,9 +1,21 @@
+import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { assertCan } from "@/lib/permissions/can";
+import { loadCtxForUser } from "@/lib/permissions/ctx";
+import { getScoped } from "@/lib/projects/service";
 import { chatCompletion } from "./client";
-import { DRAFT_MAX_TOKENS } from "./constants";
+import { AI_RATE_LIMITS, DRAFT_MAX_TOKENS } from "./constants";
+import { buildProjectContext, CONTEXT_CAP } from "./project-context";
 import { getInternalSettings } from "./settings-service";
-import { buildIssueDraftPrompt, buildPageSummaryPrompt, type IssueDraftInput, type PageSummaryInput } from "./tasks";
+import { streamFetch } from "./stream-fetch";
+import {
+  buildPageSummaryPrompt,
+  buildProjectChatPrompt,
+  buildTicketDraftPrompt,
+  type PageSummaryInput,
+  type TicketDraftInput,
+} from "./tasks";
 
 function hostOf(baseUrl: string): string | null {
   try {
@@ -54,9 +66,9 @@ async function complete(workspaceId: string, prompt: { system: string; user: str
   }
 }
 
-/** Drafts an issue description. */
-export async function draftIssueDescription(workspaceId: string, input: IssueDraftInput): Promise<{ text: string }> {
-  const { system, user } = buildIssueDraftPrompt(input);
+/** Drafts an ticket description. */
+export async function draftTicketDescription(workspaceId: string, input: TicketDraftInput): Promise<{ text: string }> {
+  const { system, user } = buildTicketDraftPrompt(input);
   return complete(workspaceId, { system, user }, DRAFT_MAX_TOKENS[input.outputLocale]);
 }
 
@@ -64,4 +76,99 @@ export async function draftIssueDescription(workspaceId: string, input: IssueDra
 export async function summariseWikiPage(workspaceId: string, input: PageSummaryInput): Promise<{ text: string }> {
   const { system, user } = buildPageSummaryPrompt(input);
   return complete(workspaceId, { system, user }, DRAFT_MAX_TOKENS[input.outputLocale]);
+}
+
+function findErrorMeta(input: unknown): { errorName: string; errorKey?: string; statusCode?: number } {
+  const seen = new Set<unknown>();
+  let current: unknown = input;
+  for (let depth = 0; depth < 8 && typeof current === "object" && current !== null && !seen.has(current); depth += 1) {
+    seen.add(current);
+    const record = current as { name?: unknown; key?: unknown; statusCode?: unknown; cause?: unknown; error?: unknown };
+    if (typeof record.key === "string" && record.key.startsWith("ai.")) {
+      return {
+        errorName: typeof record.name === "string" ? record.name : "Error",
+        errorKey: record.key,
+        statusCode: typeof record.statusCode === "number" ? record.statusCode : undefined,
+      };
+    }
+    current = record.cause ?? record.error;
+  }
+  const top = input as { name?: unknown; statusCode?: unknown } | null;
+  return {
+    errorName: typeof top?.name === "string" ? top.name : "Error",
+    statusCode: typeof top?.statusCode === "number" ? top.statusCode : undefined,
+  };
+}
+
+/** Streams a project-scoped chat answer. Metadata-only logging. */
+export async function chatProject(input: {
+  workspaceId: string;
+  projectKey: string;
+  userId: string;
+  messages: { role: "user" | "assistant"; content: string }[];
+  locale: "en" | "ja";
+  abortSignal?: AbortSignal;
+  references?: { block: string; ticketKeys: string[] };
+  /** Pre-verified request context & project from the route handler to avoid duplicate checks and rate limiting. */
+  verified?: { ctx: Awaited<ReturnType<typeof loadCtxForUser>>; projectId: string };
+}): Promise<{ result: Awaited<ReturnType<typeof import("ai").streamText>>; omitted: number }> {
+  const settings = await getInternalSettings(input.workspaceId);
+  if (!settings?.enabled) throw new ValidationError({ key: "ai.notEnabled" });
+
+  let ctx: Awaited<ReturnType<typeof loadCtxForUser>>;
+  if (input.verified) {
+    ctx = input.verified.ctx;
+  } else {
+    ctx = await loadCtxForUser(input.userId, input.workspaceId);
+    const project = await getScoped(ctx, input.workspaceId, input.projectKey);
+    assertCan(ctx, "ai:use", { workspaceId: input.workspaceId, projectId: project.id });
+    await checkRateLimit(`ai:use:user:${input.userId}`, AI_RATE_LIMITS.useUser.limit, AI_RATE_LIMITS.useUser.windowMs);
+    await checkRateLimit(`ai:use:workspace:${input.workspaceId}`, AI_RATE_LIMITS.useWorkspace.limit, AI_RATE_LIMITS.useWorkspace.windowMs);
+  }
+
+  const lastUser = [...input.messages].reverse().find((message) => message.role === "user")?.content ?? "";
+  const { context, omitted } = await buildProjectContext({
+    ctx,
+    workspaceId: input.workspaceId,
+    projectKey: input.projectKey,
+    question: lastUser,
+    locale: input.locale,
+    cap: CONTEXT_CAP - (input.references?.block.length ?? 0),
+    skipKeys: input.references?.ticketKeys,
+  });
+
+  const data = [input.references?.block, context].filter(Boolean).join("\n\n");
+  // Ticket and page text is written by other people, so it travels with the question, never as a system instruction.
+  // The tag is broken up inside the data, so the data cannot close the block early.
+  const fenced = `<project_data>\n${data.replace(/<(\/?)project_data/gi, "<$1 project_data")}\n</project_data>`;
+  const messages = input.messages.map(({ role, content }, index) => ({
+    role,
+    content: index === input.messages.length - 1 ? `${fenced}\n\nQuestion:\n${content}` : content,
+  }));
+
+  const { streamText } = await import("ai");
+  const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
+
+  const provider = createOpenAICompatible({
+    name: "agile",
+    baseURL: settings.baseUrl,
+    apiKey: settings.apiKey ?? undefined,
+    fetch: streamFetch,
+  });
+
+  const result = streamText({
+    model: provider(settings.model),
+    system: buildProjectChatPrompt({ locale: input.locale }),
+    messages,
+    maxRetries: 0,
+    maxOutputTokens: DRAFT_MAX_TOKENS[input.locale],
+    abortSignal: input.abortSignal,
+    experimental_telemetry: { isEnabled: false },
+    onError: (event) => {
+      const meta = findErrorMeta((event as { error?: unknown })?.error ?? event);
+      logger.error({ workspaceId: input.workspaceId, model: settings.model, host: hostOf(settings.baseUrl), ...meta }, "AI stream error");
+    },
+  });
+
+  return { result, omitted };
 }

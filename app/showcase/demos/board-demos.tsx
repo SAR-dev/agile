@@ -22,8 +22,8 @@ import { MultiSelectToolbar } from "@/components/board/multi-select-toolbar";
 import { SortableBoardCard, type SortableBoardCardProps } from "@/components/board/sortable-board-card";
 import { SprintSectionHeader } from "@/components/board/sprint-section-header";
 import { StartSprintDialog } from "@/components/board/start-sprint-dialog";
-import { IssueKey } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
+import { TicketKey } from "@/components/ui/ticket-meta";
 
 /**
  * Self-contained board demos shared by the /showcase catalogue and the
@@ -164,9 +164,9 @@ export function BoardDragDemo({ showDone = false, showCreate = true }: { showDon
       onDragEnd={endDrag}
     >
       <div className={showDone ? "flex gap-4 overflow-hidden" : "flex gap-4 overflow-x-auto"}>
-        {renderColumn("todo", te("issueStatus.todo"), "todo")}
-        {renderColumn("in_progress", te("issueStatus.in_progress"), "doing")}
-        {showDone ? renderColumn("done", te("issueStatus.done"), "done") : null}
+        {renderColumn("todo", te("ticketStatus.todo"), "todo")}
+        {renderColumn("in_progress", te("ticketStatus.in_progress"), "doing")}
+        {showDone ? renderColumn("done", te("ticketStatus.done"), "done") : null}
       </div>
       <DragOverlay>
         {activeCard ? (
@@ -215,14 +215,14 @@ export function SprintsDemo() {
         startDate="Nov 30"
         endDate="Dec 10"
         goal="Ship invite and session fixes"
-        issueCount={7}
+        ticketCount={7}
         points={24}
       />
       <SprintSectionHeader
         name="Sprint 15"
         startDate="Dec 11"
         endDate="Dec 22"
-        issueCount={5}
+        ticketCount={5}
         points={18}
         onStartSprint={() => setNotice(t("sprintStarted", { name: "Sprint 15" }))}
       />
@@ -246,15 +246,15 @@ export function EpicsDemo() {
   const t = useTranslations("showcase.board");
   return (
     <div className="flex flex-col gap-2">
-      <EpicRow projectKey="ENG" number={12} title={t("epicAuth")} issueCount={4} points={13} completedPoints={8} defaultExpanded>
+      <EpicRow projectKey="ENG" number={12} title={t("epicAuth")} ticketCount={4} points={13} completedPoints={8} defaultExpanded>
         <div className="flex h-8 items-center gap-2 text-sm">
-          <IssueKey projectKey="ENG" number={41} /> {t("issueRateLimit")}
+          <TicketKey projectKey="ENG" number={41} /> {t("ticketRateLimit")}
         </div>
         <div className="flex h-8 items-center gap-2 text-sm">
-          <IssueKey projectKey="ENG" number={52} /> {t("issueSafari")}
+          <TicketKey projectKey="ENG" number={52} /> {t("ticketSafari")}
         </div>
       </EpicRow>
-      <EpicRow projectKey="ENG" number={15} title={t("epicInvites")} issueCount={3} points={9} completedPoints={2} />
+      <EpicRow projectKey="ENG" number={15} title={t("epicInvites")} ticketCount={3} points={9} completedPoints={2} />
     </div>
   );
 }

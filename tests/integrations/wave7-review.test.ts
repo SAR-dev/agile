@@ -2,13 +2,13 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/integrations/[provider]/route";
 import { db } from "@/db/index";
-import { issueDevLinks, webhookReceipts } from "@/db/schema/api";
+import { ticketDevLinks, webhookReceipts } from "@/db/schema/api";
 import { rateLimits } from "@/db/schema/identity";
 import { upsertDevLink } from "@/lib/devlinks/service";
 import { createIntegrationEndpoint } from "@/lib/integrations/endpoints";
 import { normalizeEvent } from "@/lib/integrations/normalize";
-import { create } from "@/lib/issues/create";
 import type { Ctx } from "@/lib/permissions/can";
+import { create } from "@/lib/tickets/create";
 import { signPayload } from "@/lib/webhooks/service";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -57,7 +57,7 @@ beforeEach(async () => {
   await resetTestDb();
 });
 
-describe("branch events link by issue key (exit criterion: pushing a branch)", () => {
+describe("branch events link by ticket key (exit criterion: pushing a branch)", () => {
   const repo = { full_name: "x/y", html_url: "https://github.com/x/y" };
 
   it("GitHub create events carry the bare branch name, not refs/heads/", () => {
@@ -66,7 +66,7 @@ describe("branch events link by issue key (exit criterion: pushing a branch)", (
     expect(event?.devLinks).toEqual([
       expect.objectContaining({
         kind: "branch",
-        issueKey: "ENG-5",
+        ticketKey: "ENG-5",
         externalId: "x/y:ENG-5-fix-paste",
         state: "active",
         url: "https://github.com/x/y/tree/ENG-5-fix-paste",
@@ -81,7 +81,7 @@ describe("branch events link by issue key (exit criterion: pushing a branch)", (
       commits: [{ id: "abc1234", message: "wip" }],
       repository: repo,
     });
-    expect(event?.devLinks).toEqual([expect.objectContaining({ kind: "branch", issueKey: "ENG-5" })]);
+    expect(event?.devLinks).toEqual([expect.objectContaining({ kind: "branch", ticketKey: "ENG-5" })]);
   });
 
   it("a push links both the branch and commits that name keys", () => {
@@ -90,7 +90,7 @@ describe("branch events link by issue key (exit criterion: pushing a branch)", (
       commits: [{ id: "abc1234", message: "Fix ENG-7 crash" }],
       repository: repo,
     });
-    expect(event?.devLinks.map((link) => [link.kind, link.issueKey])).toEqual([
+    expect(event?.devLinks.map((link) => [link.kind, link.ticketKey])).toEqual([
       ["branch", "ENG-5"],
       ["commit", "ENG-7"],
     ]);
@@ -121,7 +121,7 @@ describe("branch events link by issue key (exit criterion: pushing a branch)", (
     expect(event?.devLinks).toEqual([
       expect.objectContaining({
         kind: "branch",
-        issueKey: "ENG-6",
+        ticketKey: "ENG-6",
         externalId: "x/y:ENG-6-x",
         url: "https://gitlab.example/x/y/-/tree/ENG-6-x",
       }),
@@ -129,20 +129,20 @@ describe("branch events link by issue key (exit criterion: pushing a branch)", (
   });
 });
 
-describe("branch names match issue keys case-insensitively", () => {
+describe("branch names match ticket keys case-insensitively", () => {
   it("links lowercased branches but keeps titles, bodies and commit messages strict", () => {
     const push = normalizeEvent("github", {
       ref: "refs/heads/user/eng-42-fix",
       commits: [{ id: "abc1234", message: "fix eng-43" }],
       repository: { full_name: "x/y" },
     });
-    expect(push?.devLinks.map((link) => [link.kind, link.issueKey])).toEqual([["branch", "ENG-42"]]);
+    expect(push?.devLinks.map((link) => [link.kind, link.ticketKey])).toEqual([["branch", "ENG-42"]]);
     const pr = normalizeEvent("github", {
       action: "opened",
       pull_request: { id: 2, number: 2, title: "see eng-9", body: "", head: { ref: "eng-8-x" }, user: {} },
       repository: { full_name: "x/y" },
     });
-    expect(pr?.devLinks.map((link) => link.issueKey)).toEqual(["ENG-8"]);
+    expect(pr?.devLinks.map((link) => link.ticketKey)).toEqual(["ENG-8"]);
   });
 });
 
@@ -198,12 +198,12 @@ describe("PR + CI adapters follow the G6 mapping", () => {
         pull_requests: [{ number: 3, head: { ref: "ENG-13-other" } }],
       },
     });
-    expect(event).toMatchObject({ action: "checks_failed", issueKeys: ["ENG-13", "ENG-12"] });
+    expect(event).toMatchObject({ action: "checks_failed", ticketKeys: ["ENG-13", "ENG-12"] });
   });
 
   it("commit status failures map to checks_failed via branch names", () => {
     const failed = normalizeEvent("github", { state: "failure", branches: [{ name: "ENG-14-x" }], commit: { commit: { message: "wip" } } });
-    expect(failed).toMatchObject({ action: "checks_failed", issueKeys: ["ENG-14"] });
+    expect(failed).toMatchObject({ action: "checks_failed", ticketKeys: ["ENG-14"] });
     expect(normalizeEvent("github", { state: "success", branches: [{ name: "ENG-14-x" }] })).toBeNull();
   });
 });
@@ -211,8 +211,8 @@ describe("PR + CI adapters follow the G6 mapping", () => {
 describe("receiver robustness", () => {
   it("accepts GitHub's default form-encoded delivery (signature is over the raw body)", async () => {
     const s = await setup();
-    const issue = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Target", type: "task" });
-    const json = JSON.stringify({ ref: `${issue.key}-fix`, ref_type: "branch", repository: { full_name: "x/y" } });
+    const ticket = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Target", type: "task" });
+    const json = JSON.stringify({ ref: `${ticket.key}-fix`, ref_type: "branch", repository: { full_name: "x/y" } });
     const body = new URLSearchParams({ payload: json }).toString();
     const res = await POST(
       new Request("http://localhost/api/integrations/github", {
@@ -302,19 +302,19 @@ describe("receiver robustness", () => {
 describe("dev-link upsert under concurrency (G1)", () => {
   it("two simultaneous first deliveries for the same PR both succeed and leave one row", async () => {
     const s = await setup();
-    const issue = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Race", type: "task" });
+    const ticket = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Race", type: "task" });
     const input = {
       workspaceId: s.workspace.id,
       provider: "github",
       kind: "pr" as const,
       externalId: "999",
-      issueKey: issue.key,
+      ticketKey: ticket.key,
       title: "Race PR",
       actorId: s.owner.id,
     };
     const [a, b] = await Promise.all([upsertDevLink({ ...input, state: "open" }), upsertDevLink({ ...input, state: "merged" })]);
     expect(a).not.toBeNull();
     expect(b).not.toBeNull();
-    expect(await db.select().from(issueDevLinks)).toHaveLength(1);
+    expect(await db.select().from(ticketDevLinks)).toHaveLength(1);
   });
 });

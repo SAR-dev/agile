@@ -9,7 +9,7 @@
  * `unassigned`; resolved tolerantly in ./resolve), `status:` (key or display
  * name, punctuation-insensitive),
  * `category:` (todo|doing|done), `label:` (repeatable), `sprint:` (state or
- * name), `type:`, `release:`, `component:`, `parent:` (issue key or epic
+ * name), `type:`, `release:`, `component:`, `parent:` (ticket key or epic
  * title), `due:` (overdue|none|week|today|YYYY-MM-DD) and `field_<key>:` for
  * custom-field equality, and `priority:` (highest … lowest).
  */
@@ -19,7 +19,7 @@ export type ParsedFieldFilter = { key: string; value: string };
 export type ParsedSearch = {
   /** Remaining full-text words, space-joined. */
   text: string;
-  issueKey?: { projectKey: string; number: number };
+  ticketKey?: { projectKey: string; number: number };
   assignee?: string;
   status?: string;
   category?: "todo" | "doing" | "done";
@@ -98,7 +98,7 @@ export function parseSearchQuery(q: string): ParsedSearch {
     switch (key) {
       case "key": {
         const keyMatch = KEY_RE.exec(value.trim());
-        if (keyMatch?.[1] && keyMatch[2]) out.issueKey = { projectKey: keyMatch[1].toUpperCase(), number: Number(keyMatch[2]) };
+        if (keyMatch?.[1] && keyMatch[2]) out.ticketKey = { projectKey: keyMatch[1].toUpperCase(), number: Number(keyMatch[2]) };
         else asText();
         break;
       }

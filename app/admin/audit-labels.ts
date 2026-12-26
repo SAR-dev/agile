@@ -8,6 +8,8 @@ const ACTION_LABELS: Record<string, string> = {
   "user:clearTitle": "Cleared a user's title",
   "workspace:archive": "Archived a workspace",
   "workspace:create": "Created a workspace",
+  "workspace:setup-resend": "Resent a setup email",
+  "workspace:set-owner": "Made a user a workspace owner",
   "workspace:restore": "Restored a workspace",
   "workspace:quota": "Changed attachment quota",
   "workspace:view": "Opened a workspace",
@@ -16,9 +18,14 @@ const ACTION_LABELS: Record<string, string> = {
   "announcement:activate": "Activated an announcement",
   "announcement:deactivate": "Deactivated an announcement",
   "admin:promote": "Promoted a system admin",
+  "admin:remove-memberships": "Removed a system admin's memberships",
   "admin:demote": "Demoted a system admin",
   "admin:2fa-setup": "Set up two-factor",
   "settings:image-processing": "Changed image processing settings",
+  "settings:reaction-emojis": "Changed reaction emojis",
+  "feedback:set-status": "Changed a feedback status",
+  "feedback:delete-post": "Deleted a feedback post",
+  "feedback:delete-reply": "Deleted a feedback reply",
 };
 
 export function auditActionLabel(action: string): string {

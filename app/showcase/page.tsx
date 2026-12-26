@@ -14,8 +14,9 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default async function ShowcasePage() {
   const session = await getSession();
   const locale = await getLocale();
+  // Key by locale so a client-side language switch re-initializes the nested provider's messages.
   return (
-    <NextIntlClientProvider locale={locale} messages={pickMessages(locale, SHOWCASE_NAMESPACES)}>
+    <NextIntlClientProvider key={locale} locale={locale} messages={pickMessages(locale, SHOWCASE_NAMESPACES)}>
       <Showcase signedIn={Boolean(session)} />
     </NextIntlClientProvider>
   );

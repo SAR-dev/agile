@@ -5,13 +5,13 @@ import { Check, Code2, Lightbulb, ListTodo, type LucideIcon, Table2 } from "luci
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
-import { TypeDot } from "@/components/ui/issue-meta";
+import { TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 
-export function IssueChip({ issueKey = "ENG-42" }: { issueKey?: string }) {
+export function TicketChip({ ticketKey = "ENG-42" }: { ticketKey?: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-md bg-primary-subtle px-1.5 py-0.5 font-mono text-xs text-primary-strong">
-      <TypeDot type="task" /> {issueKey}
+      <TypeDot type="task" /> {ticketKey}
     </span>
   );
 }
@@ -79,9 +79,9 @@ export function EditorNodes({ editor, className }: { editor?: Editor | null; cla
         </div>
       </NodePreview>
 
-      <NodePreview label={t("issueRef")} icon={ListTodo}>
+      <NodePreview label={t("ticketRef")} icon={ListTodo}>
         <p className="text-sm">
-          {t.rich("issueRefHelp", { key: "ENG-42", chip: (chunks: React.ReactNode) => <IssueChip issueKey={String(chunks)} /> })}
+          {t.rich("ticketRefHelp", { key: "ENG-42", chip: (chunks: React.ReactNode) => <TicketChip ticketKey={String(chunks)} /> })}
         </p>
       </NodePreview>
 

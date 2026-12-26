@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issueEvents as IE } from "@/db/schema/issues";
+import { ticketEvents as IE } from "@/db/schema/tickets";
 import { formatDate } from "@/lib/format/date";
 import type { Ctx } from "@/lib/permissions/can";
 import { loadSprintScope, scopeWeight } from "./scope";
@@ -8,10 +8,10 @@ import type { BurndownPoint } from "./types";
 
 /**
  * Simple burndown built from history: committed points minus everything finished by
- * that day, weighted by each issue's `estimateAtAdd` snapshot (current estimate as
- * fallback for pre-history rows; plain issue counts when the sprint has no points).
+ * that day, weighted by each ticket's `estimateAtAdd` snapshot (current estimate as
+ * fallback for pre-history rows; plain ticket counts when the sprint has no points).
  * Completion dates come from the `status_changed → done` event, falling back to
- * `updatedAt` for issues whose transition predates the event log. Days after today
+ * `updatedAt` for tickets whose transition predates the event log. Days after today
  * carry no actual value while the sprint is still running.
  */
 export async function sprintBurndown(
@@ -28,29 +28,29 @@ export async function sprintBurndown(
   const end = sprint.endDate ?? dateOnly(sprint.completedAt ?? new Date());
   if (start > end) return [];
 
-  const scope = new Map(entries.map((entry) => [entry.issueId, entry]));
-  const issueIds = entries.map((entry) => entry.issueId);
-  if (issueIds.length === 0) return [];
-  const weightByIssue = new Map(entries.map((entry) => [entry.issueId, scopeWeight(entry)]));
-  const snapshotPoints = (id: string) => weightByIssue.get(id) ?? 0;
+  const scope = new Map(entries.map((entry) => [entry.ticketId, entry]));
+  const ticketIds = entries.map((entry) => entry.ticketId);
+  if (ticketIds.length === 0) return [];
+  const weightByTicket = new Map(entries.map((entry) => [entry.ticketId, scopeWeight(entry)]));
+  const snapshotPoints = (id: string) => weightByTicket.get(id) ?? 0;
   const committedPoints = entries.reduce((sum, entry) => sum + scopeWeight(entry), 0);
-  // Points-less teams still get a burndown: fall back to counting issues.
+  // Points-less teams still get a burndown: fall back to counting tickets.
   const countMode = committedPoints <= 0;
   const points = (id: string) => (countMode ? 1 : snapshotPoints(id));
-  const committed = countMode ? issueIds.length : committedPoints;
+  const committed = countMode ? ticketIds.length : committedPoints;
 
-  // Earliest "done" per issue; the event log is the history, `updatedAt` the fallback.
+  // Earliest "done" per ticket; the event log is the history, `updatedAt` the fallback.
   const finishedAt = new Map<string, Date>();
   const events = await db
-    .select({ issueId: IE.issueId, payload: IE.payload, createdAt: IE.createdAt })
+    .select({ ticketId: IE.ticketId, payload: IE.payload, createdAt: IE.createdAt })
     .from(IE)
-    .where(and(inArray(IE.issueId, issueIds), eq(IE.type, "status_changed")));
+    .where(and(inArray(IE.ticketId, ticketIds), eq(IE.type, "status_changed")));
   for (const event of events) {
     if (event.payload.toCategory !== "done" && event.payload.to !== "done") continue;
-    const previous = finishedAt.get(event.issueId);
-    if (!previous || event.createdAt < previous) finishedAt.set(event.issueId, event.createdAt);
+    const previous = finishedAt.get(event.ticketId);
+    if (!previous || event.createdAt < previous) finishedAt.set(event.ticketId, event.createdAt);
   }
-  for (const id of issueIds) {
+  for (const id of ticketIds) {
     const row = scope.get(id);
     if (row?.category === "done" && !finishedAt.has(id)) finishedAt.set(id, row.updatedAt);
   }

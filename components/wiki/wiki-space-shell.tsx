@@ -64,7 +64,7 @@ export function WikiSpaceShell({ workspaceSlug, workspaceId, spaceKey, spaceName
   return (
     <>
       <ShellPageTreeSlot spaceKey={spaceKey}>{sidebarTree}</ShellPageTreeSlot>
-      <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 xl:hidden">
+      <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 lg:hidden">
         <Button
           ref={triggerRef}
           variant="secondary"

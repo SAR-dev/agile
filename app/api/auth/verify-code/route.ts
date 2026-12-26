@@ -5,6 +5,7 @@ import { createSession, setSessionCookie } from "@/lib/auth/session";
 import { findUserById } from "@/lib/auth/user";
 import { RateLimitError, ValidationError } from "@/lib/errors";
 import { homePathForUser } from "@/lib/navigation/last-visited";
+import { syncThemeCookieForUser } from "@/lib/theme/server";
 
 const schema = z.object({ email: z.email(), code: z.string().regex(/^\d{6}$/) });
 const BAD = "That code is not valid or has expired.";
@@ -29,7 +30,13 @@ export async function POST(request: Request) {
   const mfaRequired = result.mfaPending;
   const { token } = await createSession(result.userId, { ip: clientIp(request), userAgent: userAgent(request), mfaPending: mfaRequired });
   await setSessionCookie(token);
-  const user = await findUserById(result.userId);
-  const homePath = await homePathForUser(result.userId, user?.systemRole === "admin" ? "admin" : "user");
+  await syncThemeCookieForUser(result.userId);
+  // Resolve the landing path only for a fully authenticated session; a pending
+  // MFA session must not receive workspace or admin hints (F7).
+  let homePath: string | null = null;
+  if (!mfaRequired) {
+    const user = await findUserById(result.userId);
+    homePath = await homePathForUser(result.userId, user?.systemRole === "admin" ? "admin" : "user");
+  }
   return Response.json({ ok: true, mfaRequired, data: { mfaRequired, homePath } });
 }

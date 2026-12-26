@@ -2,15 +2,15 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { projects as P, projectMembers } from "@/db/schema/projects";
-import { sprintIssueHistory as H, sprints as S } from "@/db/schema/sprints";
-import { listIssues } from "@/lib/issues/read-model";
+import { sprintTicketHistory as H, sprints as S } from "@/db/schema/sprints";
 import type { Ctx } from "@/lib/permissions/can";
 import { getScoped, updateSettings } from "@/lib/projects/service";
 import { getRecentVelocityAverage } from "@/lib/reports/velocity";
 import { nextCycleWindow, nextSprintName, runCycleAutomation } from "@/lib/sprints/cycle";
 import { completeSprint, createSprint, startSprint } from "@/lib/sprints/lifecycle";
-import { createIssue } from "../factories/issues";
+import { listTickets } from "@/lib/tickets/read-model";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -125,8 +125,8 @@ describe("runCycleAutomation (B6)", () => {
       endDate: "2026-12-10",
     });
     await startSprint(s.ownerCtx, s.workspace.id, "ENG", active.id);
-    const done = await createIssue({ projectId: s.project.id, sprintId: active.id, status: "done", estimate: 3 });
-    const open = await createIssue({ projectId: s.project.id, sprintId: active.id, estimate: 5 });
+    const done = await createTicket({ projectId: s.project.id, sprintId: active.id, status: "done", estimate: 3 });
+    const open = await createTicket({ projectId: s.project.id, sprintId: active.id, estimate: 5 });
 
     const result = await runCycleAutomation(TODAY);
     expect(result).toMatchObject({ created: 1, completed: 1 });
@@ -136,11 +136,11 @@ describe("runCycleAutomation (B6)", () => {
     expect(next).toMatchObject({ name: "Sprint 13", startDate: "2026-12-11", endDate: "2026-12-24" });
     expect(sprints.find((row) => row.id === active.id)?.state).toBe("completed");
 
-    const rows = await listIssues(s.ownerCtx, s.workspace.id, "ENG", { limit: 50 });
+    const rows = await listTickets(s.ownerCtx, s.workspace.id, "ENG", { limit: 50 });
     expect(rows.find((row) => row.id === open.id)?.sprintId).toBe(next?.id);
     expect(rows.find((row) => row.id === done.id)?.sprintId).toBe(active.id);
 
-    const history = await db.select().from(H).where(eq(H.issueId, open.id));
+    const history = await db.select().from(H).where(eq(H.ticketId, open.id));
     expect(history[0]?.outcome).toBe("incomplete_to_sprint");
 
     // A rerun the same day neither completes again nor creates another sprint.
@@ -161,12 +161,12 @@ describe("runCycleAutomation (B6)", () => {
       endDate: "2026-12-27",
     });
     await startSprint(s.ownerCtx, s.workspace.id, "ENG", active.id);
-    const open = await createIssue({ projectId: s.project.id, sprintId: active.id });
+    const open = await createTicket({ projectId: s.project.id, sprintId: active.id });
 
     const result = await runCycleAutomation(TODAY);
     expect(result).toMatchObject({ created: 0, completed: 1 });
 
-    const rows = await listIssues(s.ownerCtx, s.workspace.id, "ENG", { limit: 50 });
+    const rows = await listTickets(s.ownerCtx, s.workspace.id, "ENG", { limit: 50 });
     expect(rows.find((row) => row.id === open.id)?.sprintId).toBe(planned.id);
     expect(await allSprints(s.project.id)).toHaveLength(2);
   });
@@ -192,7 +192,7 @@ describe("recent velocity average", () => {
     for (const [index, points] of [10, 20, 30, 40].entries()) {
       const sprint = await createSprint(s.ownerCtx, s.workspace.id, "ENG", { name: `Sprint ${index + 1}` });
       await startSprint(s.ownerCtx, s.workspace.id, "ENG", sprint.id);
-      await createIssue({ projectId: s.project.id, sprintId: sprint.id, status: "done", estimate: points });
+      await createTicket({ projectId: s.project.id, sprintId: sprint.id, status: "done", estimate: points });
       await completeSprint(s.ownerCtx, s.workspace.id, "ENG", sprint.id, { destination: "backlog" });
     }
 

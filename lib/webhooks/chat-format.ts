@@ -34,13 +34,13 @@ function textField(data: Record<string, unknown>, key: string): string | null {
 
 /** One-line description of a webhook event from the fields our payloads share. */
 export function summarizeEvent(event: string, data: Record<string, unknown>): string {
-  // An automation's own message: shown as written, after the issue key.
+  // An automation's own message: shown as written, after the ticket key.
   if (event === "automation.message") {
-    return ["[Agile]", textField(data, "issueKey"), textField(data, "message")].filter(Boolean).join(" · ").slice(0, MAX_MESSAGE_LENGTH);
+    return ["[Agile]", textField(data, "ticketKey"), textField(data, "message")].filter(Boolean).join(" · ").slice(0, MAX_MESSAGE_LENGTH);
   }
   const parts = [`[Agile] ${event}`];
   for (const part of [
-    textField(data, "key") ?? textField(data, "issueKey"),
+    textField(data, "key") ?? textField(data, "ticketKey"),
     textField(data, "title") ?? textField(data, "name"),
     textField(data, "statusName") ?? textField(data, "status"),
   ]) {

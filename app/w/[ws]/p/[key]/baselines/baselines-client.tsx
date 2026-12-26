@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { deleteBaselineAction } from "@/app/actions/issues";
+import { deleteBaselineAction } from "@/app/actions/tickets";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SetDiff, type SetDiffEntry } from "@/components/ui/set-diff";
 import { formatDate } from "@/lib/format/date";
-import type { BaselineDiff, BaselineView } from "@/lib/issues/baselines";
+import type { BaselineDiff, BaselineView } from "@/lib/tickets/baselines";
 import { cn } from "@/lib/utils";
 
 type Row = BaselineView & { canDelete: boolean };
@@ -48,8 +48,8 @@ export function BaselinesClient({
   selectedId: string | null;
   diff: BaselineDiff | null;
 }) {
-  const t = useTranslations("issuesPage");
-  const ti = useTranslations("issues");
+  const t = useTranslations("ticketsPage");
+  const ti = useTranslations("tickets");
   const terr = useTranslations("errors");
   const locale = useLocale();
   const router = useRouter();

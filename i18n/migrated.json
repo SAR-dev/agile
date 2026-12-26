@@ -10,7 +10,7 @@
   "components/board",
   "app/admin",
   "components/wiki",
-  "components/issues",
+  "components/tickets",
   "app",
   "components/ai",
   "components/home",

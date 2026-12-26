@@ -49,7 +49,7 @@ export async function SprintCard({
         <StatTile label={t("committed")} value={sprint.totalPoints} />
         <StatTile label={t("completed")} value={sprint.completedPoints} />
         <StatTile label={t("velocity")} value={velocity} hint={t("velocityHint")} />
-        <StatTile label={t("remainingIssues")} value={sprint.incompleteCount} />
+        <StatTile label={t("remainingTickets")} value={sprint.incompleteCount} />
       </div>
       <Progress value={sprint.completedPoints} max={Math.max(sprint.totalPoints, 1)} aria-label={t("sprintProgress")} />
       {burndown.length ? <BurndownChart data={burndown} className="h-48" /> : null}

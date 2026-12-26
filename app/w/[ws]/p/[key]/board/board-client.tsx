@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { deleteSavedFilterAction, saveSavedFilterAction } from "@/app/actions/issues";
+import { deleteSavedFilterAction, saveSavedFilterAction } from "@/app/actions/tickets";
 import { BoardColumn } from "@/components/board/board-column";
 import { BoardScroller } from "@/components/board/board-scroller";
 import { collisionDetection, useDragSensors } from "@/components/board/dnd-setup";
@@ -15,8 +15,8 @@ import { PendingMovesBar } from "@/components/board/pending-moves-bar";
 import { SortableBoardCard } from "@/components/board/sortable-board-card";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
 import { usePendingMoves } from "@/components/board/use-pending-moves";
-import { SavedViewMenu } from "@/components/issues/saved-view-menu";
-import { useSelectedIssue } from "@/components/issues/use-selected-issue";
+import { SavedViewMenu } from "@/components/tickets/saved-view-menu";
+import { useSelectedTicket } from "@/components/tickets/use-selected-ticket";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,30 +34,31 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResultCount } from "@/components/ui/result-count";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { matchesClientFilters } from "@/lib/issues/filter-model";
-import { applySaved, dropIndex, type Placement, placementAt, projectCards } from "@/lib/issues/pending-moves";
-import { type BoardViewState, boardViewParams, parseBoardViewParams } from "@/lib/issues/saved-view-params";
 import { toSearchParams } from "@/lib/search-params";
-import { formatIssueKey } from "@/lib/utils";
+import { matchesClientFilters } from "@/lib/tickets/filter-model";
+import { applySaved, dropIndex, type Placement, placementAt, projectCards } from "@/lib/tickets/pending-moves";
+import { type BoardViewState, boardViewParams, parseBoardViewParams } from "@/lib/tickets/saved-view-params";
+import { formatTicketKey } from "@/lib/utils";
 import { BoardOverlays } from "./board-overlays-client";
 import { type BoardFilters, BoardToolbar } from "./board-toolbar-client";
-import type { BoardContentProps, IssueView } from "./board-types";
+import type { BoardContentProps, TicketView } from "./board-types";
 
-export type { IssueView } from "./board-types";
+export type { TicketView } from "./board-types";
 
-/** Client shell for the board: filters, dnd-kit columns, quick create and the issue panel. */
+/** Client shell for the board: filters, dnd-kit columns, quick create and the ticket panel. */
 export function BoardContent({
   workspaceId,
   workspaceSlug,
   projectId,
   projectKey,
-  issues,
+  tickets,
   statuses,
   people,
   labels,
-  issueTypes,
+  ticketTypes,
   currentUserId,
-  totalIssues,
+  canCreate,
+  totalTickets,
   initialSelectedKey,
   hasActiveSprint,
   initialFilters,
@@ -69,24 +70,25 @@ export function BoardContent({
   const terr = useTranslations("errors");
   const td = useTranslations("board");
   const _te = useTranslations("enums");
-  const ti = useTranslations("issues");
+  const ti = useTranslations("tickets");
   const ts = useTranslations("shell");
-  const [items, setItems] = useState<IssueView[]>(issues);
+  const [items, setItems] = useState<TicketView[]>(tickets);
   const [filters, setFilters] = useState<BoardFilters>(initialFilters);
   const [activeViewId, setActiveViewId] = useState<string | undefined>(undefined);
   const [saveViewOpen, setSaveViewOpen] = useState(false);
   const [saveViewName, setSaveViewName] = useState("");
   const [savingView, setSavingView] = useState(false);
   const urlTimer = useRef<number | undefined>(undefined);
-  const { selected, openIssue: selectIssue, closeIssue } = useSelectedIssue(initialSelectedKey);
+  const { selected, openTicket: selectTicket, closeTicket } = useSelectedTicket(initialSelectedKey);
   const [createStatus, setCreateStatus] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const sensors = useDragSensors();
 
-  useEffect(() => setItems(issues), [issues]);
+  useEffect(() => setItems(tickets), [tickets]);
   useEffect(() => setFilters(initialFilters), [initialFilters]);
   useEffect(() => () => window.clearTimeout(urlTimer.current), []);
+
   const pending = usePendingMoves({
     workspaceId,
     toPatch: ({ to }) => ({ status: to.status, ...(to.rank ? { rank: to.rank } : {}) }),
@@ -100,18 +102,18 @@ export function BoardContent({
   const statusByKey = new Map(statuses.map((status) => [status.key, status]));
   const statusName = (key: string) => statusByKey.get(key)?.name ?? key;
 
-  // Shared filter predicate (lib/issues/filter-model): the board filters its
+  // Shared filter predicate (lib/tickets/filter-model): the board filters its
   // loaded sprint window in the browser with the same model the server runs.
-  const visible = shown.filter((issue) =>
+  const visible = shown.filter((ticket) =>
     matchesClientFilters(
       {
-        key: formatIssueKey(issue.projectKey, issue.number),
-        title: issue.title,
-        labels: issue.labels,
-        assigneeId: issue.assignee?.id ?? null,
-        type: issue.type,
-        epicTitle: issue.epicTitle,
-        blocked: issue.blocked,
+        key: formatTicketKey(ticket.projectKey, ticket.number),
+        title: ticket.title,
+        labels: ticket.labels,
+        assigneeId: ticket.assignee?.id ?? null,
+        type: ticket.type,
+        epicTitle: ticket.epicTitle,
+        blocked: ticket.blocked,
       },
       {
         text: filters.query,
@@ -124,9 +126,9 @@ export function BoardContent({
       },
     ),
   );
-  const epics = [...new Set(items.map((issue) => issue.epicTitle).filter(Boolean))];
-  const activeIssue = items.find((issue) => issue.id === activeId) ?? null;
-  const hiddenChanges = [...pending.moves.keys()].filter((id) => !visible.some((issue) => issue.id === id)).length;
+  const epics = [...new Set(items.map((ticket) => ticket.epicTitle).filter(Boolean))];
+  const activeTicket = items.find((ticket) => ticket.id === activeId) ?? null;
+  const hiddenChanges = [...pending.moves.keys()].filter((id) => !visible.some((ticket) => ticket.id === id)).length;
   const failedChanges = [...pending.moves.values()].filter((move) => move.error).length;
 
   const toViewState = (value: BoardFilters): BoardViewState => ({ ...value, q: value.query });
@@ -212,9 +214,9 @@ export function BoardContent({
     if (!over) return null;
     const id = String(active.id);
     const overId = String(over.id);
-    const status = statusByKey.has(overId) ? overId : shown.find((issue) => issue.id === overId)?.status;
+    const status = statusByKey.has(overId) ? overId : shown.find((ticket) => ticket.id === overId)?.status;
     if (!status) return null;
-    const columnIds = shown.filter((issue) => issue.status === status).map((issue) => issue.id);
+    const columnIds = shown.filter((ticket) => ticket.status === status).map((ticket) => ticket.id);
     const rect = active.rect.current.translated;
     const below = rect !== null && rect.top + rect.height / 2 > over.rect.top + over.rect.height / 2;
     return { id, status, index: dropIndex(columnIds, id, overId, below) };
@@ -224,7 +226,7 @@ export function BoardContent({
   // card has to join the target list first.
   const dragOver = (event: DragOverEvent) => {
     const target = dropTarget(event);
-    if (!target || shown.find((issue) => issue.id === target.id)?.status === target.status) return;
+    if (!target || shown.find((ticket) => ticket.id === target.id)?.status === target.status) return;
     setPreview({ id: target.id, ...placementAt(items, pending.moves, target.id, target.status, target.index) });
   };
 
@@ -236,10 +238,10 @@ export function BoardContent({
   /** Dropping only records the move; nothing is saved until Submit. */
   const endDrag = (event: DragEndEvent) => {
     const target = dropTarget(event);
-    const dragged = items.find((issue) => issue.id === String(event.active.id));
+    const dragged = items.find((ticket) => ticket.id === String(event.active.id));
     clearDrag();
     if (!target || !dragged) return;
-    pending.move(items, dragged.id, formatIssueKey(projectKey, dragged.number), target.status, target.index);
+    pending.move(items, dragged.id, formatTicketKey(projectKey, dragged.number), target.status, target.index);
   };
 
   const submitMoves = async () => {
@@ -250,15 +252,15 @@ export function BoardContent({
 
   const renderColumn = (status: string) => {
     const meta = statusByKey.get(status);
-    const list = visible.filter((issue) => issue.status === status);
-    const groups: { label: string; items: IssueView[] }[] = [];
+    const list = visible.filter((ticket) => ticket.status === status);
+    const groups: { label: string; items: TicketView[] }[] = [];
     if (filters.groupBy === "none") {
       groups.push({ label: "", items: list });
     } else {
-      const byKey = new Map<string, IssueView[]>();
-      for (const issue of list) {
-        const key = filters.groupBy === "assignee" ? (issue.assignee?.name ?? ti("unassigned")) : issue.epicTitle || t("noEpic");
-        byKey.set(key, [...(byKey.get(key) ?? []), issue]);
+      const byKey = new Map<string, TicketView[]>();
+      for (const ticket of list) {
+        const key = filters.groupBy === "assignee" ? (ticket.assignee?.name ?? ti("unassigned")) : ticket.epicTitle || t("noEpic");
+        byKey.set(key, [...(byKey.get(key) ?? []), ticket]);
       }
       for (const [label, groupItems] of byKey) groups.push({ label, items: groupItems });
     }
@@ -270,10 +272,10 @@ export function BoardContent({
         name={meta?.name ?? statusName(status)}
         category={meta?.category ?? "todo"}
         count={list.length}
-        points={list.reduce((sum, issue) => sum + issue.points, 0)}
-        onCreate={() => setCreateStatus(status)}
+        points={list.reduce((sum, ticket) => sum + ticket.points, 0)}
+        onCreate={canCreate ? () => setCreateStatus(status) : undefined}
       >
-        <SortableContext items={list.map((issue) => issue.id)} strategy={verticalListSortingStrategy}>
+        <SortableContext items={list.map((ticket) => ticket.id)} strategy={verticalListSortingStrategy}>
           {groups.map((group) => (
             <div key={group.label || "all"} className="flex flex-col gap-2">
               {group.label ? (
@@ -282,7 +284,7 @@ export function BoardContent({
                   label={group.label}
                   avatar={group.items[0]?.assignee}
                   count={group.items.length}
-                  points={group.items.reduce((sum, issue) => sum + issue.points, 0)}
+                  points={group.items.reduce((sum, ticket) => sum + ticket.points, 0)}
                   collapsed={collapsed.includes(group.label)}
                   onToggle={() =>
                     setCollapsed((prev) =>
@@ -293,11 +295,11 @@ export function BoardContent({
               ) : null}
               {collapsed.includes(group.label)
                 ? null
-                : group.items.map((issue) => {
-                    const move = pending.moves.get(issue.id);
+                : group.items.map((ticket) => {
+                    const move = pending.moves.get(ticket.id);
                     return (
                       <SortableBoardCard
-                        key={issue.id}
+                        key={ticket.id}
                         dragDisabled={pending.submitting}
                         pending={
                           move
@@ -305,26 +307,26 @@ export function BoardContent({
                                 fromStatus: move.from.status === move.to.status ? null : statusName(move.from.status),
                                 error: move.error,
                                 disabled: pending.submitting,
-                                onUndo: () => pending.undo(issue.id),
+                                onUndo: () => pending.undo(ticket.id),
                               }
                             : undefined
                         }
-                        id={issue.id}
-                        projectKey={issue.projectKey}
-                        number={issue.number}
-                        title={issue.title}
-                        type={issue.type}
-                        typeName={issue.typeName}
-                        typeColor={issue.typeColor}
-                        priority={issue.priority}
-                        points={issue.points}
-                        epic={issue.epicTitle || null}
-                        assignee={issue.assignee}
-                        blocked={issue.blocked}
-                        checklist={{ done: issue.checklistDone, total: issue.checklistTotal }}
-                        selected={selected === formatIssueKey(issue.projectKey, issue.number)}
-                        href={`/w/${workspaceSlug}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
-                        onSelect={(opener) => selectIssue(formatIssueKey(issue.projectKey, issue.number), opener)}
+                        id={ticket.id}
+                        projectKey={ticket.projectKey}
+                        number={ticket.number}
+                        title={ticket.title}
+                        type={ticket.type}
+                        typeName={ticket.typeName}
+                        typeColor={ticket.typeColor}
+                        priority={ticket.priority}
+                        points={ticket.points}
+                        epic={ticket.epicTitle || null}
+                        assignee={ticket.assignee}
+                        blocked={ticket.blocked}
+                        checklist={{ done: ticket.checklistDone, total: ticket.checklistTotal }}
+                        selected={selected === formatTicketKey(ticket.projectKey, ticket.number)}
+                        href={`/w/${workspaceSlug}/tickets/${formatTicketKey(ticket.projectKey, ticket.number)}`}
+                        onSelect={(opener) => selectTicket(formatTicketKey(ticket.projectKey, ticket.number), opener)}
                       />
                     );
                   })}
@@ -333,7 +335,7 @@ export function BoardContent({
         </SortableContext>
         {list.length === 0 ? (
           <div className="flex h-16 items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
-            {t("dropIssues")}
+            {t("dropTickets")}
           </div>
         ) : null}
       </BoardColumn>
@@ -382,22 +384,29 @@ export function BoardContent({
             onDelete={(id) => setDeleteViewTarget({ id, name: savedViews.find((view) => view.id === id)?.name ?? "" })}
           />
         </div>
-        <BoardToolbar filters={filters} people={people} labels={labels} issueTypes={issueTypes} epics={epics} onChange={onFiltersChange} />
+        <BoardToolbar
+          filters={filters}
+          people={people}
+          labels={labels}
+          ticketTypes={ticketTypes}
+          epics={epics}
+          onChange={onFiltersChange}
+        />
         {items.length === 0 ? (
           <EmptyState
-            title={t("noIssues")}
+            title={t("noTickets")}
             action={
               <Button
                 type="button"
                 onClick={() => setCreateStatus(statuses.find((s) => s.category === "todo")?.key ?? statuses[0]?.key ?? "todo")}
               >
-                {ts("createIssue")}
+                {ts("createTicket")}
               </Button>
             }
           />
         ) : null}
         <BoardScroller dragging={activeId !== null}>{statuses.map((column) => renderColumn(column.key))}</BoardScroller>
-        {totalIssues !== undefined && totalIssues > issues.length ? <ResultCount shown={issues.length} total={totalIssues} /> : null}
+        {totalTickets !== undefined && totalTickets > tickets.length ? <ResultCount shown={tickets.length} total={totalTickets} /> : null}
         {pending.moves.size > 0 ? (
           <PendingMovesBar
             count={pending.moves.size}
@@ -410,22 +419,22 @@ export function BoardContent({
         ) : null}
       </div>
       <DragOverlay>
-        {activeIssue ? (
+        {activeTicket ? (
           // No width here: DragOverlay is already the size of the card being dragged.
           <SortableBoardCard
-            id={activeIssue.id}
-            projectKey={activeIssue.projectKey}
-            number={activeIssue.number}
-            title={activeIssue.title}
-            type={activeIssue.type}
-            typeName={activeIssue.typeName}
-            typeColor={activeIssue.typeColor}
-            priority={activeIssue.priority}
-            points={activeIssue.points}
-            epic={activeIssue.epicTitle || null}
-            assignee={activeIssue.assignee}
-            blocked={activeIssue.blocked}
-            checklist={{ done: activeIssue.checklistDone, total: activeIssue.checklistTotal }}
+            id={activeTicket.id}
+            projectKey={activeTicket.projectKey}
+            number={activeTicket.number}
+            title={activeTicket.title}
+            type={activeTicket.type}
+            typeName={activeTicket.typeName}
+            typeColor={activeTicket.typeColor}
+            priority={activeTicket.priority}
+            points={activeTicket.points}
+            epic={activeTicket.epicTitle || null}
+            assignee={activeTicket.assignee}
+            blocked={activeTicket.blocked}
+            checklist={{ done: activeTicket.checklistDone, total: activeTicket.checklistTotal }}
             isOverlay
           />
         ) : null}
@@ -436,7 +445,7 @@ export function BoardContent({
         createStatus={createStatus}
         onCloseCreate={() => setCreateStatus(null)}
         selectedKey={selected}
-        onCloseIssue={closeIssue}
+        onCloseTicket={closeTicket}
       />
       <Dialog
         open={saveViewOpen}

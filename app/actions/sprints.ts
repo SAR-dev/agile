@@ -59,7 +59,7 @@ export async function startSprintAction(input: unknown): Promise<ActionResult<Sp
   });
 }
 
-/** `active → completed`, moving unfinished issues and recording `sprint_issue_history`. */
+/** `active → completed`, moving unfinished tickets and recording `sprint_ticket_history`. */
 export async function completeSprintAction(input: unknown): Promise<ActionResult<CompleteSprintResult>> {
   return runAction(async () => {
     const data = completeSprintSchema.parse(input);

@@ -123,7 +123,7 @@ export default async function WikiPageView({
         reactions={page.reactions}
         members={members.map((member) => ({ id: member.id, name: member.name, email: member.email }))}
         hasDraft={page.hasDraft}
-        relatedIssues={page.issues}
+        relatedTickets={page.tickets}
         backlinks={backlinks}
         labels={labels}
         attachments={attachments}

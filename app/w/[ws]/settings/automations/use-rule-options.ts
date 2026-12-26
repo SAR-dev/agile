@@ -9,7 +9,7 @@ import type { RuleFormData } from "./rule-types";
 /** Translated picker options for the rule builder. */
 export function useRuleOptions({ statuses, types, options }: RuleFormData) {
   const t = useTranslations("workspace");
-  const ti = useTranslations("issues");
+  const ti = useTranslations("tickets");
   const te = useTranslations("enums");
 
   const { members, sprints, releases, components, templates, labels, chatChannels, customFields } = options;
@@ -57,7 +57,7 @@ export function useRuleOptions({ statuses, types, options }: RuleFormData) {
   const statusOptions = statuses.map((status) => ({ value: status.key, label: status.name }));
   const valueOptions: Record<string, BuilderOption[]> = {
     status: statusOptions,
-    category: STATUS_CATEGORIES.map((value) => ({ value, label: te(`issueStatus.${value === "doing" ? "in_progress" : value}`) })),
+    category: STATUS_CATEGORIES.map((value) => ({ value, label: te(`ticketStatus.${value === "doing" ? "in_progress" : value}`) })),
     type: types.map((type) => ({ value: type.key, label: type.name })),
     priority: PRIORITIES.map((value) => ({ value, label: te(`priority.${value}`) })),
     assigneeId: members,
@@ -97,7 +97,7 @@ export function useRuleOptions({ statuses, types, options }: RuleFormData) {
       { value: "linked", label: t("ruleTargetLinked") },
     ],
     paramOptions: {
-      issueType: valueOptions.type ?? [],
+      ticketType: valueOptions.type ?? [],
       priority: valueOptions.priority ?? [],
       assigneeId: [{ value: "reporter", label: ti("reporter") }, { value: "assignee", label: ti("fieldAssignee") }, ...members],
       to: [
@@ -108,8 +108,8 @@ export function useRuleOptions({ statuses, types, options }: RuleFormData) {
       ],
       subscriptionId: chatChannels,
       source: [
-        { value: "trigger", label: t("ruleValueTriggerIssue") },
-        { value: "created", label: t("ruleValueCreatedIssue") },
+        { value: "trigger", label: t("ruleValueTriggerTicket") },
+        { value: "created", label: t("ruleValueCreatedTicket") },
       ],
       relation: LINK_RELATIONS.map(([value, key]) => ({ value, label: t(key) })),
     } satisfies Record<string, BuilderOption[]>,

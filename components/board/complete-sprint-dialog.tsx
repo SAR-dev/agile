@@ -24,13 +24,13 @@ type CompleteSprintDialogProps = {
   trigger?: ReactNode;
   sprintName?: string;
   incompleteCount?: number;
-  /** Planned sprints the unfinished issues can move to. */
+  /** Planned sprints the unfinished tickets can move to. */
   availableSprints?: { id: string; name: string }[];
   /** Return false (or resolve false) to keep the dialog open on failure. */
   onComplete?: (choice: CompleteSprintChoice) => unknown;
 };
 
-/** Closing a sprint: unfinished issues are moved to the chosen destination. */
+/** Closing a sprint: unfinished tickets are moved to the chosen destination. */
 function CompleteSprintDialog({
   open,
   onOpenChange,

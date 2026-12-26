@@ -14,4 +14,7 @@ export const AI_RATE_LIMITS = {
   test: { limit: 10, windowMs: 10 * 60 * 1000 },
   useUser: { limit: 20, windowMs: 5 * 60 * 1000 },
   useWorkspace: { limit: 100, windowMs: 60 * 60 * 1000 },
+  // Saved chats: no AI call, but database work. Search runs as the person types.
+  chatSearch: { limit: 120, windowMs: 60 * 1000 },
+  chatData: { limit: 120, windowMs: 60 * 1000 },
 } as const;

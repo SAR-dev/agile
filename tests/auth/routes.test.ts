@@ -10,7 +10,7 @@ import { POST as recoveryCode } from "@/app/api/auth/recovery-code/route";
 import { POST as verifyCode } from "@/app/api/auth/verify-code/route";
 import { db } from "@/db/index";
 import { sessions, users } from "@/db/schema/identity";
-import { invites } from "@/db/schema/workspaces";
+import { invites, memberships } from "@/db/schema/workspaces";
 import { sha256Hex } from "@/lib/auth/crypto";
 import { env } from "@/lib/env";
 import { setNow } from "@/lib/time";
@@ -98,8 +98,9 @@ describe("auth route handlers", () => {
     const response = await verifyCode(request("/api/auth/verify-code", { email: user.email, code: codeFromEmail() }));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ok: true, mfaRequired: false, data: { mfaRequired: false, homePath: "/w" } });
-    expect(state.setCalls).toHaveLength(1);
+    expect(state.setCalls).toHaveLength(2);
     expect(state.setCalls[0]).toMatchObject({ name: "__Host-session", options: { httpOnly: true, sameSite: "lax", path: "/" } });
+    expect(state.setCalls[1]).toMatchObject({ name: "theme", value: "light" });
 
     const token = state.jar.get("__Host-session");
     expect(token).toBeTruthy();
@@ -130,6 +131,8 @@ describe("auth route handlers", () => {
 
   it("signs in a system admin who has not configured 2FA, with no pending step", async () => {
     const { user } = await createActiveUser();
+    // System admins hold no memberships: drop the one the helper created.
+    await db.delete(memberships).where(eq(memberships.userId, user.id));
     await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, user.id));
     await insertLoginCode(user.email, "424242");
     const response = await verifyCode(request("/api/auth/verify-code", { email: user.email, code: "424242" }));
@@ -159,12 +162,36 @@ describe("auth route handlers", () => {
     state.jar.set("__Host-session", pending.token);
     expect((await setupTotpRoute(request("/api/auth/2fa/setup", {}))).status).toBe(401);
 
+    await db.update(users).set({ totpEnabled: true }).where(eq(users.id, user.id));
     await insertRecoveryCode(user.id, "K7M2X9QWPA");
     const verified = await recoveryCode(request("/api/auth/recovery-code", { code: "k7m2x9qwpa" }));
     expect(verified.status).toBe(200);
     const [row] = await db.select().from(sessions).where(eq(sessions.id, pending.row.id));
     expect(row?.mfaPending).toBe(false);
     expect((await verifyTotpRoute(request("/api/auth/2fa/verify", { code: "123456" }))).status).toBe(401);
+  });
+
+  it("refuses to sign in an existing account from an invite link", async () => {
+    const { user: victim } = await createActiveUser();
+    const { user: attacker, workspace } = await createActiveUser();
+    const token = "invite-token-for-takeover-test";
+    await insertInvite(workspace.id, attacker.id, token, { email: victim.email });
+
+    const response = await acceptInviteRoute(request("/api/auth/invite", { token, name: "Mallory" }));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ ok: false, error: { code: "sign_in_required" } });
+    expect(state.jar.has("__Host-session")).toBe(false);
+  });
+
+  it("does not give a new session more second-factor attempts", async () => {
+    const { user } = await createActiveUser();
+    await db.update(users).set({ totpEnabled: true }).where(eq(users.id, user.id));
+    const attempt = async () => {
+      state.jar.set("__Host-session", (await insertSession(user.id, { mfaPending: true })).token);
+      return recoveryCode(request("/api/auth/recovery-code", { code: "AAAAAAAAAA" }));
+    };
+    for (let i = 0; i < 10; i++) expect((await attempt()).status).toBe(400);
+    expect((await attempt()).status).toBe(429);
   });
 
   it("accepts an invite and sets the session cookie", async () => {

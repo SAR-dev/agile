@@ -8,11 +8,11 @@ export type AutomationActionOutcome = {
   type: string;
   ok: boolean;
   error?: string;
-  /** Set on steps that ran on a related issue rather than the trigger issue. */
-  issueKey?: string;
+  /** Set on steps that ran on a related ticket rather than the trigger ticket. */
+  ticketKey?: string;
   /** What a block or the rule itself did. Unless it failed, such an entry is history, not an action of its own. */
   info?: "then" | "else" | "skipped" | "each" | "empty" | "limit" | "disabled";
-  /** Issues visited (`each`) or left out (`limit`). */
+  /** Tickets visited (`each`) or left out (`limit`). */
   count?: number;
   /** Why the rule was switched off (`disabled`). */
   reason?: string;
@@ -28,7 +28,7 @@ export async function recordAutomationRun(
   workspaceId: string,
   rule: { id: string; name: string },
   trigger: string,
-  issue: { id?: string; key?: string } | null,
+  ticket: { id?: string; key?: string } | null,
   outcomes: AutomationActionOutcome[],
 ): Promise<void> {
   try {
@@ -40,8 +40,8 @@ export async function recordAutomationRun(
       ruleId: rule.id,
       ruleName: rule.name,
       trigger,
-      issueId: issue?.id ?? null,
-      issueKey: issue?.key ?? null,
+      ticketId: ticket?.id ?? null,
+      ticketKey: ticket?.key ?? null,
       status,
       detail: { actions: outcomes },
     });

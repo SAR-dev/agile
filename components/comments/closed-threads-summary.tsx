@@ -33,7 +33,7 @@ export function ClosedThreadsSummary({
   /** The loaded closed threads. */
   children?: React.ReactNode;
 }) {
-  const t = useTranslations("issues");
+  const t = useTranslations("tickets");
   const regionId = React.useId();
   if (count <= 0) return null;
   return (

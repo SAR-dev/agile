@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/integrations/[provider]/route";
 import { db } from "@/db/index";
-import { issueDevLinks } from "@/db/schema/api";
+import { ticketDevLinks } from "@/db/schema/api";
 import { ForbiddenError } from "@/lib/errors";
 import { createIntegrationEndpoint, listIntegrationEndpoints, setIntegrationEndpointEnabled } from "@/lib/integrations/endpoints";
 import { normalizeEvent } from "@/lib/integrations/normalize";
-import { create } from "@/lib/issues/create";
 import type { Ctx } from "@/lib/permissions/can";
+import { create } from "@/lib/tickets/create";
 import { signPayload } from "@/lib/webhooks/service";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -47,18 +47,18 @@ function githubRequest(secret: string, delivery: string, payload: Record<string,
   });
 }
 
-const prPayload = (issueKey: string) => ({
+const prPayload = (ticketKey: string) => ({
   action: "opened",
   pull_request: {
     id: 777,
     number: 9,
-    title: `Fix ${issueKey} paste handling`,
+    title: `Fix ${ticketKey} paste handling`,
     body: "Refs ENG-9999 too",
     html_url: "https://github.com/x/y/pull/9",
     draft: false,
     merged: false,
     state: "open",
-    head: { ref: `feature/${issueKey.toLowerCase()}-paste` },
+    head: { ref: `feature/${ticketKey.toLowerCase()}-paste` },
     user: { login: "dev" },
   },
   repository: { full_name: "x/y" },
@@ -73,15 +73,15 @@ describe("payload normalization (pure)", () => {
     const gh = normalizeEvent("github", prPayload("ENG-42"));
     expect(gh).toMatchObject({ action: "opened" });
     expect(gh?.devLinks).toEqual([
-      expect.objectContaining({ kind: "pr", externalId: "777", issueKey: "ENG-42", state: "open" }),
-      expect.objectContaining({ issueKey: "ENG-9999" }),
+      expect.objectContaining({ kind: "pr", externalId: "777", ticketKey: "ENG-42", state: "open" }),
+      expect.objectContaining({ ticketKey: "ENG-9999" }),
     ]);
 
     const push = normalizeEvent("github", {
       ref: "refs/heads/main",
       commits: [{ id: "abc1234", message: "Fix ENG-7 crash", url: "https://x/c/abc1234", author: { username: "dev" } }],
     });
-    expect(push?.devLinks).toEqual([expect.objectContaining({ kind: "commit", externalId: "abc1234", issueKey: "ENG-7" })]);
+    expect(push?.devLinks).toEqual([expect.objectContaining({ kind: "commit", externalId: "abc1234", ticketKey: "ENG-7" })]);
 
     const mr = normalizeEvent("gitlab", {
       object_kind: "merge_request",
@@ -98,7 +98,7 @@ describe("payload normalization (pure)", () => {
         url: null,
       },
     });
-    expect(mr?.devLinks).toEqual([expect.objectContaining({ kind: "mr", externalId: "x/y:5", issueKey: "ENG-3", state: "draft" })]);
+    expect(mr?.devLinks).toEqual([expect.objectContaining({ kind: "mr", externalId: "x/y:5", ticketKey: "ENG-3", state: "draft" })]);
     expect(mr?.devLinks[0]?.url).toBe("https://gitlab.example/x/y/-/merge_requests/5");
 
     const gitea = normalizeEvent("gitea", {
@@ -127,7 +127,7 @@ describe("payload normalization (pure)", () => {
         pull_requests: [{ title: "WIP ENG-12", body: "", head: { ref: "wip" } }],
       },
     });
-    expect(checks).toMatchObject({ action: "checks_failed", issueKeys: ["ENG-12"] });
+    expect(checks).toMatchObject({ action: "checks_failed", ticketKeys: ["ENG-12"] });
     expect(normalizeEvent("github", { zen: "hi" })).toBeNull();
   });
 });
@@ -135,28 +135,32 @@ describe("payload normalization (pure)", () => {
 describe("inbound receiver (G2)", () => {
   it("verifies signatures, dedupes redeliveries, and links known keys only", async () => {
     const s = await setup();
-    const issue = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Target", type: "task" });
+    const ticket = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Target", type: "task" });
     const endpoint = await createIntegrationEndpoint(s.ownerCtx, s.workspace.id, { provider: "github", name: "Main repo" });
     expect(endpoint.secret).toBeTruthy();
 
-    const ok = await POST(githubRequest(endpoint.secret, "d-1", prPayload(issue.key)), { params: Promise.resolve({ provider: "github" }) });
+    const ok = await POST(githubRequest(endpoint.secret, "d-1", prPayload(ticket.key)), {
+      params: Promise.resolve({ provider: "github" }),
+    });
     expect(ok.status).toBe(200);
     expect(await ok.json()).toMatchObject({ ok: true, linked: 1, skipped: 1 });
-    expect(await db.select().from(issueDevLinks)).toEqual([
-      expect.objectContaining({ provider: "github", externalId: "777", issueId: issue.id, state: "open" }),
+    expect(await db.select().from(ticketDevLinks)).toEqual([
+      expect.objectContaining({ provider: "github", externalId: "777", ticketId: ticket.id, state: "open" }),
     ]);
 
-    const dup = await POST(githubRequest(endpoint.secret, "d-1", prPayload(issue.key)), {
+    const dup = await POST(githubRequest(endpoint.secret, "d-1", prPayload(ticket.key)), {
       params: Promise.resolve({ provider: "github" }),
     });
     expect(await dup.json()).toMatchObject({ deduplicated: true });
-    expect(await db.select().from(issueDevLinks)).toHaveLength(1);
+    expect(await db.select().from(ticketDevLinks)).toHaveLength(1);
 
-    const bad = await POST(githubRequest("wrong-secret", "d-2", prPayload(issue.key)), { params: Promise.resolve({ provider: "github" }) });
+    const bad = await POST(githubRequest("wrong-secret", "d-2", prPayload(ticket.key)), {
+      params: Promise.resolve({ provider: "github" }),
+    });
     expect(bad.status).toBe(401);
 
     await setIntegrationEndpointEnabled(s.ownerCtx, s.workspace.id, endpoint.id, false);
-    const disabled = await POST(githubRequest(endpoint.secret, "d-3", prPayload(issue.key)), {
+    const disabled = await POST(githubRequest(endpoint.secret, "d-3", prPayload(ticket.key)), {
       params: Promise.resolve({ provider: "github" }),
     });
     expect(disabled.status).toBe(401);
@@ -164,7 +168,7 @@ describe("inbound receiver (G2)", () => {
 
   it("authenticates GitLab by token", async () => {
     const s = await setup();
-    const issue = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Target", type: "task" });
+    const ticket = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Target", type: "task" });
     const endpoint = await createIntegrationEndpoint(s.ownerCtx, s.workspace.id, { provider: "gitlab", name: "GL" });
     const body = JSON.stringify({
       object_kind: "merge_request",
@@ -172,7 +176,7 @@ describe("inbound receiver (G2)", () => {
       user: { username: "dev" },
       object_attributes: {
         iid: 5,
-        title: `Repair ${issue.key}`,
+        title: `Repair ${ticket.key}`,
         description: "",
         state: "opened",
         draft: false,
@@ -188,7 +192,7 @@ describe("inbound receiver (G2)", () => {
     });
     const res = await POST(request, { params: Promise.resolve({ provider: "gitlab" }) });
     expect(res.status).toBe(200);
-    expect(await db.select().from(issueDevLinks)).toEqual([expect.objectContaining({ provider: "gitlab", kind: "mr" })]);
+    expect(await db.select().from(ticketDevLinks)).toEqual([expect.objectContaining({ provider: "gitlab", kind: "mr" })]);
   });
 
   it("endpoint management is owner-only and never lists secrets", async () => {
@@ -201,6 +205,6 @@ describe("inbound receiver (G2)", () => {
     expect(listed).toHaveLength(1);
     expect(listed[0]).not.toHaveProperty("secret");
     expect(created.secret).toBeTruthy();
-    expect(await db.select().from(issueDevLinks)).toEqual([]);
+    expect(await db.select().from(ticketDevLinks)).toEqual([]);
   });
 });

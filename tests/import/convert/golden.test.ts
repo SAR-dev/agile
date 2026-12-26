@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { descriptionJsonSchema } from "@/lib/issues/description";
+import { descriptionJsonSchema } from "@/lib/tickets/description";
 import { convertMicroFixture, MICRO_DIR } from "../../../scripts/import-fixtures/micro";
 
 /**

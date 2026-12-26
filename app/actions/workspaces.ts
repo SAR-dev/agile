@@ -3,7 +3,6 @@
 import type { ActionResult } from "@/lib/action-result";
 import { assertCan } from "@/lib/permissions/can";
 import { confirmWorkspaceIconUpload, requestWorkspaceIconUpload, setWorkspaceIcon } from "@/lib/workspaces/icon-service";
-import { archiveType, createType, type IssueTypeView, reorderTypes, restoreType, updateType } from "@/lib/workspaces/issue-types";
 import {
   changeRoleSchema,
   confirmWorkspaceIconUploadSchema,
@@ -26,6 +25,7 @@ import {
 import * as service from "@/lib/workspaces/service";
 import { getBySlugScoped } from "@/lib/workspaces/service";
 import { archiveStatus, createStatus, reorderStatuses, restoreStatus, type StatusView, updateStatus } from "@/lib/workspaces/statuses";
+import { archiveType, createType, reorderTypes, restoreType, type TicketTypeView, updateType } from "@/lib/workspaces/ticket-types";
 import { type StatusTransitionView, setTransitions } from "@/lib/workspaces/transitions";
 import type { WorkspaceRow } from "@/lib/workspaces/types";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
@@ -128,7 +128,7 @@ export async function restoreStatusAction(input: unknown): Promise<ActionResult<
   });
 }
 
-export async function createTypeAction(input: unknown): Promise<ActionResult<IssueTypeView>> {
+export async function createTypeAction(input: unknown): Promise<ActionResult<TicketTypeView>> {
   return runAction(async () => {
     const data = createTypeSchema.parse(input);
     const ctx = await requireCtx();
@@ -139,7 +139,7 @@ export async function createTypeAction(input: unknown): Promise<ActionResult<Iss
   });
 }
 
-export async function updateTypeAction(input: unknown): Promise<ActionResult<IssueTypeView>> {
+export async function updateTypeAction(input: unknown): Promise<ActionResult<TicketTypeView>> {
   return runAction(async () => {
     const data = updateTypeSchema.parse(input);
     const ctx = await requireCtx();
@@ -150,7 +150,7 @@ export async function updateTypeAction(input: unknown): Promise<ActionResult<Iss
   });
 }
 
-export async function archiveTypeAction(input: unknown): Promise<ActionResult<IssueTypeView>> {
+export async function archiveTypeAction(input: unknown): Promise<ActionResult<TicketTypeView>> {
   return runAction(async () => {
     const data = typeTargetSchema.parse(input);
     const ctx = await requireCtx();
@@ -161,7 +161,7 @@ export async function archiveTypeAction(input: unknown): Promise<ActionResult<Is
   });
 }
 
-export async function restoreTypeAction(input: unknown): Promise<ActionResult<IssueTypeView>> {
+export async function restoreTypeAction(input: unknown): Promise<ActionResult<TicketTypeView>> {
   return runAction(async () => {
     const data = typeTargetSchema.parse(input);
     const ctx = await requireCtx();
@@ -172,7 +172,7 @@ export async function restoreTypeAction(input: unknown): Promise<ActionResult<Is
   });
 }
 
-export async function reorderTypesAction(input: unknown): Promise<ActionResult<IssueTypeView[]>> {
+export async function reorderTypesAction(input: unknown): Promise<ActionResult<TicketTypeView[]>> {
   return runAction(async () => {
     const data = reorderTypesSchema.parse(input);
     const ctx = await requireCtx();

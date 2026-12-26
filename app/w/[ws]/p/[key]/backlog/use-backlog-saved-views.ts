@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
-import { deleteSavedFilterAction, saveSavedFilterAction } from "@/app/actions/issues";
-import { boardViewParams } from "@/lib/issues/saved-view-params";
+import { deleteSavedFilterAction, saveSavedFilterAction } from "@/app/actions/tickets";
 import { paramValues } from "@/lib/search-params";
+import { boardViewParams } from "@/lib/tickets/saved-view-params";
 import type { BacklogFilters } from "./backlog-types";
 
 type Options = {

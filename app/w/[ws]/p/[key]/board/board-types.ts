@@ -1,9 +1,9 @@
-import type { Priority } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
+import type { Priority } from "@/components/ui/ticket-meta";
 import type { ParamRecord } from "@/lib/search-params";
 import type { BoardFilters, BoardPerson } from "./board-toolbar-client";
 
-export type IssueView = {
+export type TicketView = {
   id: string;
   projectKey: string;
   number: number;
@@ -26,7 +26,7 @@ export type IssueView = {
   checklistTotal: number;
   /** Fractional index inside its column; persisted on drag so reorders survive a reload. */
   rank: string | null;
-  /** Save marker: a submitted move is refused if the issue changed since. */
+  /** Save marker: a submitted move is refused if the ticket changed since. */
   updatedAt: string;
 };
 
@@ -35,14 +35,16 @@ export type BoardContentProps = {
   workspaceSlug: string;
   projectId: string;
   projectKey: string;
-  issues: IssueView[];
+  tickets: TicketView[];
   statuses: { key: string; name: string; category: StatusCategory }[];
   people: BoardPerson[];
   labels: { id: string; name: string }[];
-  issueTypes: { key: string; name: string }[];
+  ticketTypes: { key: string; name: string }[];
   currentUserId: string;
+  /** Whether the caller may create tickets here (`ticket:create`); hides the column create buttons. */
+  canCreate: boolean;
   /** Server-side total matching the loaded window (A2a honest counts). */
-  totalIssues?: number;
+  totalTickets?: number;
   initialSelectedKey: string | null;
   hasActiveSprint: boolean;
   initialFilters: BoardFilters;

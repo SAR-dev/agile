@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { pagePermissions, pages } from "@/db/schema/wiki";
@@ -52,6 +52,8 @@ export async function setPagePermissions(
   }
 
   await db.transaction(async (tx) => {
+    // Serialize concurrent ACL rewrites for this page.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`page-acl:${page.id}`}))`);
     await tx.update(pages).set({ inheritSpaceAccess: input.inheritSpaceAccess, updatedAt: now() }).where(eq(pages.id, page.id));
     await tx.delete(pagePermissions).where(eq(pagePermissions.pageId, page.id));
     if (grants.length > 0) {

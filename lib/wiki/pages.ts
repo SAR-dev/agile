@@ -2,16 +2,16 @@ import { and, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
 import { projects } from "@/db/schema/projects";
-import { pageIssueRefs, pagePermissions, pages, pageVersions } from "@/db/schema/wiki";
+import { tickets } from "@/db/schema/tickets";
+import { pagePermissions, pages, pageTicketRefs, pageVersions } from "@/db/schema/wiki";
 import { statuses } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, effectiveProjectRole } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
-import { issueRefsFromJson, textFromJson } from "./content";
+import { textFromJson, ticketRefsFromJson } from "./content";
 import { publish } from "./drafts";
 import { syncPageBacklinks } from "./page-links";
 import type { CreatePageInput, MovePageInput } from "./schemas";
@@ -226,13 +226,8 @@ export async function createPage(
     const siblings = await tx
       .select({ rank: pages.rank })
       .from(pages)
-      .where(
-        and(
-          eq(pages.spaceId, space.id),
-          parentId === null ? isNull(pages.parentId) : eq(pages.parentId, parentId),
-          isNull(pages.deletedAt),
-        ),
-      );
+      // Deleted siblings keep their rank, so they count too.
+      .where(and(eq(pages.spaceId, space.id), parentId === null ? isNull(pages.parentId) : eq(pages.parentId, parentId)));
     const lastRank =
       siblings
         .map((sibling) => sibling.rank ?? "")
@@ -272,9 +267,9 @@ async function isAncestorOf(
     .where(
       sql`EXISTS (
         WITH RECURSIVE ancestors AS (
-          SELECT id, parent_id FROM ${pages} WHERE id = ${candidateId}
-          UNION ALL
-          SELECT p.id, p.parent_id FROM ${pages} p JOIN ancestors a ON p.id = a.parent_id
+          SELECT id, parent_id, 0 AS depth FROM ${pages} WHERE id = ${candidateId}
+          UNION
+          SELECT p.id, p.parent_id, a.depth + 1 FROM ${pages} p JOIN ancestors a ON p.id = a.parent_id WHERE a.depth < 20
         )
         SELECT 1 FROM ancestors WHERE id = ${pageId}
       )`,
@@ -300,20 +295,15 @@ export async function movePage(ctx: Ctx, workspaceId: string, spaceKey: string, 
     if (newParentId && (await isAncestorOf(page.id, newParentId, tx)))
       throw new ValidationError("Cannot move a page under its own subpage");
     const siblingRows = await tx
-      .select({ id: pages.id, rank: pages.rank })
+      .select({ id: pages.id, rank: pages.rank, deletedAt: pages.deletedAt })
       .from(pages)
-      .where(
-        and(
-          eq(pages.spaceId, page.spaceId),
-          newParentId === null ? isNull(pages.parentId) : eq(pages.parentId, newParentId),
-          isNull(pages.deletedAt),
-        ),
-      );
+      .where(and(eq(pages.spaceId, page.spaceId), newParentId === null ? isNull(pages.parentId) : eq(pages.parentId, newParentId)));
+    // Deleted siblings keep their rank: never reuse it, but never target one.
     const siblings = siblingRows.filter((row) => row.id !== page.id).sort((a, b) => ((a.rank ?? "") < (b.rank ?? "") ? -1 : 1));
     let beforeRank: string | null = null;
     let afterRank: string | null = null;
     if (input.beforeId) {
-      const index = siblings.findIndex((row) => row.id === input.beforeId);
+      const index = siblings.findIndex((row) => row.id === input.beforeId && !row.deletedAt);
       if (index === -1) throw new ValidationError("Move target not found in this space");
       beforeRank = siblings.slice(0, index).at(-1)?.rank ?? null;
       afterRank = siblings[index].rank ?? null;
@@ -341,7 +331,7 @@ export async function restorePage(ctx: Ctx, workspaceId: string, spaceKey: strin
  * Duplicate a single page (C6; subtrees come later): the copy sits right after
  * the source among its siblings, starts at the source's published content as
  * version 1, and keeps the source's restriction posture (inherit flag, grants
- * and issue refs). Children, drafts, comments and reactions are not copied.
+ * and ticket refs). Children, drafts, comments and reactions are not copied.
  * Requires edit access to the source so a view-only grant cannot launder a
  * restricted page into a space-visible copy.
  */
@@ -361,15 +351,14 @@ export async function duplicatePage(
       .select({ id: pages.id, rank: pages.rank })
       .from(pages)
       .where(
-        and(
-          eq(pages.spaceId, source.spaceId),
-          source.parentId === null ? isNull(pages.parentId) : eq(pages.parentId, source.parentId),
-          isNull(pages.deletedAt),
-        ),
+        and(eq(pages.spaceId, source.spaceId), source.parentId === null ? isNull(pages.parentId) : eq(pages.parentId, source.parentId)),
       );
-    const siblings = siblingRows.sort((a, b) => ((a.rank ?? "") < (b.rank ?? "") ? -1 : 1));
-    const index = siblings.findIndex((row) => row.id === source.id);
-    const rank = rankBetween(source.rank, siblings[index + 1]?.rank ?? null);
+    // The next rank strictly above the source, deleted siblings included.
+    const next = siblingRows
+      .map((row) => row.rank ?? "")
+      .filter((rank) => rank > (source.rank ?? ""))
+      .sort()[0];
+    const rank = rankBetween(source.rank, next ?? null);
 
     const [inserted] = await tx
       .insert(pages)
@@ -418,9 +407,9 @@ export async function duplicatePage(
       }
     }
 
-    const refs = await tx.select({ issueId: pageIssueRefs.issueId }).from(pageIssueRefs).where(eq(pageIssueRefs.pageId, source.id));
+    const refs = await tx.select({ ticketId: pageTicketRefs.ticketId }).from(pageTicketRefs).where(eq(pageTicketRefs.pageId, source.id));
     if (refs.length > 0) {
-      await tx.insert(pageIssueRefs).values(refs.map((ref) => ({ pageId: inserted.id, issueId: ref.issueId })));
+      await tx.insert(pageTicketRefs).values(refs.map((ref) => ({ pageId: inserted.id, ticketId: ref.ticketId })));
     }
 
     return inserted;
@@ -429,32 +418,35 @@ export async function duplicatePage(
 }
 
 /**
- * Links an issue to a page from the reading view: appends an issue chip to the
+ * Links an ticket to a page from the reading view: appends an ticket chip to the
  * current content and publishes it as a new version (the same publish pipeline,
- * so refs and backlinks are synced). The issue is re-read workspace-scoped here;
+ * so refs and backlinks are synced). The ticket is re-read workspace-scoped here;
  * the key from the browser is never trusted for title or status.
  */
-export async function linkIssueToPage(
+export async function linkTicketToPage(
   ctx: Ctx,
   workspaceId: string,
   spaceKey: string,
   pageId: string,
-  issueKey: string,
+  ticketKey: string,
 ): Promise<{ versionNumber: number }> {
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
-  const match = /^([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,9})$/.exec(issueKey.trim());
-  if (!match?.[1] || !match[2]) throw new ValidationError("Invalid issue key", { issueKey: "invalid" });
+  const match = /^([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,9})$/.exec(ticketKey.trim());
+  if (!match?.[1] || !match[2]) throw new ValidationError("Invalid ticket key", { ticketKey: "invalid" });
   const projectKey = match[1].toUpperCase();
   const number = Number(match[2]);
 
-  const [issue] = await db
-    .select({ title: issues.title, category: statuses.category })
-    .from(issues)
-    .innerJoin(projects, eq(projects.id, issues.projectId))
-    .innerJoin(statuses, eq(statuses.id, issues.statusId))
-    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.key, projectKey), eq(issues.number, number)))
+  const [ticket] = await db
+    .select({ title: tickets.title, category: statuses.category, projectId: tickets.projectId })
+    .from(tickets)
+    .innerJoin(projects, eq(projects.id, tickets.projectId))
+    .innerJoin(statuses, eq(statuses.id, tickets.statusId))
+    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.key, projectKey), eq(tickets.number, number), isNull(tickets.deletedAt)))
     .limit(1);
-  if (!issue) throw new NotFoundError("Issue not found");
+  // Same error for a hidden and a missing ticket, so keys cannot be probed.
+  if (!ticket || effectiveProjectRole(ctx, { workspaceId, projectId: ticket.projectId }) === null) {
+    throw new NotFoundError("Ticket not found");
+  }
 
   const [current] = page.currentVersionId
     ? await db
@@ -468,12 +460,12 @@ export async function linkIssueToPage(
     content?: Record<string, unknown>[];
   };
   // Already referenced: no new version for a no-op.
-  if (issueRefsFromJson(content).some((ref) => ref.projectKey === projectKey && ref.number === number)) {
+  if (ticketRefsFromJson(content).some((ref) => ref.projectKey === projectKey && ref.number === number)) {
     return { versionNumber: current?.versionNumber ?? 0 };
   }
 
-  const status = issue.category === "done" ? "done" : issue.category === "doing" ? "in_progress" : "todo";
-  const chip = { type: "issue", attrs: { projectKey, number, title: issue.title, status } };
+  const status = ticket.category === "done" ? "done" : ticket.category === "doing" ? "in_progress" : "todo";
+  const chip = { type: "ticket", attrs: { projectKey, number, title: ticket.title, status } };
   const contentJson = { ...content, content: [...(content.content ?? []), { type: "paragraph", content: [chip] }] };
   const result = await publish(ctx, workspaceId, spaceKey, pageId, {
     title: page.title,

@@ -1,20 +1,20 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { updateIssueAction } from "@/app/actions/issues";
 import { completeSprintAction, createSprintAction, deleteSprintAction, startSprintAction, updateSprintAction } from "@/app/actions/sprints";
+import { updateTicketAction } from "@/app/actions/tickets";
 import { db } from "@/db/index";
-import { issues as issuesTable } from "@/db/schema/issues";
-import { sprintIssueHistory, sprints } from "@/db/schema/sprints";
+import { sprints, sprintTicketHistory } from "@/db/schema/sprints";
+import { tickets as ticketsTable } from "@/db/schema/tickets";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
-import { create } from "@/lib/issues/create";
-import { listIssues } from "@/lib/issues/read-model";
 import type { Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import { sprintBurndown } from "@/lib/sprints/burndown";
 import { completeSprint, createSprint, deleteSprint, startSprint } from "@/lib/sprints/lifecycle";
 import { listForProject, sprintCarryoverCount } from "@/lib/sprints/queries";
-import { createIssue } from "../factories/issues";
+import { create } from "@/lib/tickets/create";
+import { listTickets } from "@/lib/tickets/read-model";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
@@ -85,14 +85,14 @@ describe("sprint CRUD", () => {
       endDate: dayOffset(7),
     });
 
-    expect(sprint).toMatchObject({ name: "Sprint 12", goal: "Ship it", state: "planned", issueCount: 0 });
+    expect(sprint).toMatchObject({ name: "Sprint 12", goal: "Ship it", state: "planned", ticketCount: 0 });
 
-    await createIssue({ projectId: project.id, sprintId: sprint.id, estimate: 3, status: "done" });
-    await createIssue({ projectId: project.id, sprintId: sprint.id, estimate: 5 });
-    await createIssue({ projectId: project.id, title: "Backlog only", estimate: 8 });
+    await createTicket({ projectId: project.id, sprintId: sprint.id, estimate: 3, status: "done" });
+    await createTicket({ projectId: project.id, sprintId: sprint.id, estimate: 5 });
+    await createTicket({ projectId: project.id, title: "Backlog only", estimate: 8 });
 
     const [row] = await listForProject(ownerCtx, workspace.id, project.key);
-    expect(row).toMatchObject({ issueCount: 2, openCount: 1, pointsCommitted: 8, pointsCompleted: 3 });
+    expect(row).toMatchObject({ ticketCount: 2, openCount: 1, pointsCommitted: 8, pointsCompleted: 3 });
   });
 
   it("rejects an empty name and an end date before the start", async () => {
@@ -109,14 +109,14 @@ describe("sprint CRUD", () => {
     await expect(createSprint(strangerCtx, workspace.id, project.key, { name: "Nope" })).rejects.toThrow("Not found");
   });
 
-  it("deletes only a planned sprint that has no issues", async () => {
+  it("deletes only a planned sprint that has no tickets", async () => {
     const { ownerCtx, workspace, project } = await setup();
     const planned = await createSprint(ownerCtx, workspace.id, project.key, { name: "Empty" });
-    const withIssues = await createSprint(ownerCtx, workspace.id, project.key, { name: "Used" });
-    await createIssue({ projectId: project.id, sprintId: withIssues.id });
+    const withTickets = await createSprint(ownerCtx, workspace.id, project.key, { name: "Used" });
+    await createTicket({ projectId: project.id, sprintId: withTickets.id });
 
     expect(await deleteSprint(ownerCtx, workspace.id, project.key, planned.id)).toEqual({ id: planned.id });
-    await expect(deleteSprint(ownerCtx, workspace.id, project.key, withIssues.id)).rejects.toThrow(/Move its issues/i);
+    await expect(deleteSprint(ownerCtx, workspace.id, project.key, withTickets.id)).rejects.toThrow(/Move its tickets/i);
   });
 });
 
@@ -168,12 +168,12 @@ describe("sprint lifecycle: planned → active → completed", () => {
     );
   });
 
-  it("moves unfinished issues to the backlog and records history", async () => {
+  it("moves unfinished tickets to the backlog and records history", async () => {
     const { ownerCtx, workspace, project } = await setup();
     const sprint = await createSprint(ownerCtx, workspace.id, project.key, { name: "Closing" });
     await startSprint(ownerCtx, workspace.id, project.key, sprint.id);
-    const doneIssue = await createIssue({ projectId: project.id, sprintId: sprint.id, status: "done", estimate: 3 });
-    const openIssue = await createIssue({ projectId: project.id, sprintId: sprint.id, estimate: 5 });
+    const doneTicket = await createTicket({ projectId: project.id, sprintId: sprint.id, status: "done", estimate: 3 });
+    const openTicket = await createTicket({ projectId: project.id, sprintId: sprint.id, estimate: 5 });
 
     const result = await completeSprint(ownerCtx, workspace.id, project.key, sprint.id, { destination: "backlog" });
     expect(result).toMatchObject({ completed: 1, moved: 1, targetSprintId: null });
@@ -181,55 +181,55 @@ describe("sprint lifecycle: planned → active → completed", () => {
     const [row] = await listForProject(ownerCtx, workspace.id, project.key);
     expect(row?.state).toBe("completed");
 
-    const [doneRow, openRow] = await listIssues(ownerCtx, workspace.id, "ENG", { limit: 50 }).then((rows) => [
-      rows.find((issue) => issue.id === doneIssue.id),
-      rows.find((issue) => issue.id === openIssue.id),
+    const [doneRow, openRow] = await listTickets(ownerCtx, workspace.id, "ENG", { limit: 50 }).then((rows) => [
+      rows.find((ticket) => ticket.id === doneTicket.id),
+      rows.find((ticket) => ticket.id === openTicket.id),
     ]);
-    // Completed issues stay in the sprint; unfinished ones are rolled to the backlog.
+    // Completed tickets stay in the sprint; unfinished ones are rolled to the backlog.
     expect(doneRow?.sprintId).toBe(sprint.id);
     expect(openRow?.sprintId).toBeNull();
 
-    const history = await db.select().from(sprintIssueHistory);
+    const history = await db.select().from(sprintTicketHistory);
     expect(history).toHaveLength(2);
-    expect(history.find((row) => row.issueId === doneIssue.id)?.outcome).toBe("completed");
-    expect(history.find((row) => row.issueId === openIssue.id)?.outcome).toBe("incomplete_to_backlog");
+    expect(history.find((row) => row.ticketId === doneTicket.id)?.outcome).toBe("completed");
+    expect(history.find((row) => row.ticketId === openTicket.id)?.outcome).toBe("incomplete_to_backlog");
     expect(history.every((row) => row.removedAt !== null)).toBe(true);
   });
 
-  it("can roll unfinished issues into another sprint or a new one", async () => {
+  it("can roll unfinished tickets into another sprint or a new one", async () => {
     const { ownerCtx, workspace, project } = await setup();
     const current = await createSprint(ownerCtx, workspace.id, project.key, { name: "Current" });
     const next = await createSprint(ownerCtx, workspace.id, project.key, { name: "Next" });
     await startSprint(ownerCtx, workspace.id, project.key, current.id);
-    const openIssue = await createIssue({ projectId: project.id, sprintId: current.id });
+    const openTicket = await createTicket({ projectId: project.id, sprintId: current.id });
 
     const moved = await completeSprint(ownerCtx, workspace.id, project.key, current.id, {
       destination: "next_sprint",
       nextSprintId: next.id,
     });
     expect(moved.targetSprintId).toBe(next.id);
-    const rows = await listIssues(ownerCtx, workspace.id, "ENG", { limit: 50 });
-    expect(rows.find((issue) => issue.id === openIssue.id)?.sprintId).toBe(next.id);
+    const rows = await listTickets(ownerCtx, workspace.id, "ENG", { limit: 50 });
+    expect(rows.find((ticket) => ticket.id === openTicket.id)?.sprintId).toBe(next.id);
 
     // …or into a sprint created on the spot.
     const current2 = await createSprint(ownerCtx, workspace.id, project.key, { name: "Current 2" });
     await startSprint(ownerCtx, workspace.id, project.key, current2.id);
-    const another = await createIssue({ projectId: project.id, sprintId: current2.id });
+    const another = await createTicket({ projectId: project.id, sprintId: current2.id });
     const created = await completeSprint(ownerCtx, workspace.id, project.key, current2.id, {
       destination: "new_sprint",
       newSprintName: "Follow-up",
     });
     expect(created.targetSprintId).toBeTruthy();
-    const after = await listIssues(ownerCtx, workspace.id, "ENG", { limit: 50 });
-    expect(after.find((issue) => issue.id === another.id)?.sprintName).toBe("Follow-up");
+    const after = await listTickets(ownerCtx, workspace.id, "ENG", { limit: 50 });
+    expect(after.find((ticket) => ticket.id === another.id)?.sprintName).toBe("Follow-up");
   });
 });
 
-describe("issue ↔ sprint history", () => {
+describe("ticket ↔ sprint history", () => {
   it("subtasks inherit the parent's sprint", async () => {
     const { ownerCtx, workspace, project } = await setup();
     const sprint = await createSprint(ownerCtx, workspace.id, project.key, { name: "Carrying" });
-    const parent = await createIssue({ projectId: project.id, sprintId: sprint.id, type: "story" });
+    const parent = await createTicket({ projectId: project.id, sprintId: sprint.id, type: "story" });
 
     const child = await create(ownerCtx, workspace.id, {
       projectKey: project.key,
@@ -239,25 +239,25 @@ describe("issue ↔ sprint history", () => {
     });
 
     expect(child.sprintId).toBe(sprint.id);
-    const history = await db.select().from(sprintIssueHistory);
+    const history = await db.select().from(sprintTicketHistory);
     expect(history).toHaveLength(1);
     expect(history[0]?.sprintId).toBe(sprint.id);
   });
 
-  it("records a history row when an issue joins a sprint, and closes it when it leaves", async () => {
+  it("records a history row when an ticket joins a sprint, and closes it when it leaves", async () => {
     const { owner, ownerCtx, workspace, project } = await setup();
     await login(owner);
     const sprint = await createSprint(ownerCtx, workspace.id, project.key, { name: "Sprint" });
-    const issue = await createIssue({ projectId: project.id, title: "Mover" });
+    const ticket = await createTicket({ projectId: project.id, title: "Mover" });
 
-    const joined = await updateIssueAction({ workspaceId: workspace.id, key: `ENG-${issue.number}`, sprintId: sprint.id });
+    const joined = await updateTicketAction({ workspaceId: workspace.id, key: `ENG-${ticket.number}`, sprintId: sprint.id });
     expect(joined.ok ? "" : joined.error.message).toBe("");
-    let history = await db.select().from(sprintIssueHistory);
+    let history = await db.select().from(sprintTicketHistory);
     expect(history).toHaveLength(1);
     expect(history[0]?.removedAt).toBeNull();
 
-    await updateIssueAction({ workspaceId: workspace.id, key: `ENG-${issue.number}`, sprintId: null });
-    history = await db.select().from(sprintIssueHistory);
+    await updateTicketAction({ workspaceId: workspace.id, key: `ENG-${ticket.number}`, sprintId: null });
+    history = await db.select().from(sprintTicketHistory);
     expect(history).toHaveLength(1);
     expect(history[0]?.removedAt).not.toBeNull();
     expect(history[0]?.outcome).toBeNull();
@@ -265,29 +265,29 @@ describe("issue ↔ sprint history", () => {
 });
 
 describe("backlog ordering", () => {
-  it("re-ranks an issue when the client sends a new rank", async () => {
+  it("re-ranks an ticket when the client sends a new rank", async () => {
     const { owner, ownerCtx, workspace, project } = await setup();
     await login(owner);
-    // The service allocates ranks; the raw factory would give every issue the same one.
+    // The service allocates ranks; the raw factory would give every ticket the same one.
     const first = await create(ownerCtx, workspace.id, { projectKey: project.key, title: "First" });
     const second = await create(ownerCtx, workspace.id, { projectKey: project.key, title: "Second" });
 
-    const before = await listIssues(ownerCtx, workspace.id, "ENG", { limit: 50 });
+    const before = await listTickets(ownerCtx, workspace.id, "ENG", { limit: 50 });
     expect(before[0]?.id).toBe(second.id); // newest first
 
-    // Lift the older issue above the newer one.
-    const target = before.find((issue) => issue.id === first.id);
-    const other = before.find((issue) => issue.id === second.id);
+    // Lift the older ticket above the newer one.
+    const target = before.find((ticket) => ticket.id === first.id);
+    const other = before.find((ticket) => ticket.id === second.id);
     expect(target?.rank).toBeTruthy();
 
-    const result = await updateIssueAction({
+    const result = await updateTicketAction({
       workspaceId: workspace.id,
       key: `ENG-${first.number}`,
       rank: rankBetween(other?.rank ?? null, null),
     });
     expect(result.ok).toBe(true);
 
-    const after = await listIssues(ownerCtx, workspace.id, "ENG", { limit: 50 });
+    const after = await listTickets(ownerCtx, workspace.id, "ENG", { limit: 50 });
     expect(after[0]?.id).toBe(first.id);
   });
 });
@@ -301,8 +301,8 @@ describe("burndown from history", () => {
       endDate: dayOffset(10),
     });
     await startSprint(ownerCtx, workspace.id, project.key, sprint.id);
-    await createIssue({ projectId: project.id, sprintId: sprint.id, status: "done", estimate: 3 });
-    await createIssue({ projectId: project.id, sprintId: sprint.id, estimate: 5 });
+    await createTicket({ projectId: project.id, sprintId: sprint.id, status: "done", estimate: 3 });
+    await createTicket({ projectId: project.id, sprintId: sprint.id, estimate: 5 });
 
     const points = await sprintBurndown(ownerCtx, workspace.id, project.key, sprint.id);
     expect(points.length).toBeGreaterThan(5);
@@ -313,7 +313,7 @@ describe("burndown from history", () => {
     expect(points.at(-1)?.actual).toBeNull();
   });
 
-  it("weights issues by their estimateAtAdd snapshot, not the current estimate", async () => {
+  it("weights tickets by their estimateAtAdd snapshot, not the current estimate", async () => {
     const { ownerCtx, workspace, project } = await setup();
     const sprint = await createSprint(ownerCtx, workspace.id, project.key, {
       name: "Snapshots",
@@ -321,16 +321,16 @@ describe("burndown from history", () => {
       endDate: dayOffset(5),
     });
     await startSprint(ownerCtx, workspace.id, project.key, sprint.id);
-    const issue = await createIssue({ projectId: project.id, sprintId: sprint.id, estimate: 5 });
-    await db.insert(sprintIssueHistory).values({ sprintId: sprint.id, issueId: issue.id, estimateAtAdd: "5" });
+    const ticket = await createTicket({ projectId: project.id, sprintId: sprint.id, estimate: 5 });
+    await db.insert(sprintTicketHistory).values({ sprintId: sprint.id, ticketId: ticket.id, estimateAtAdd: "5" });
     // Estimating up mid-sprint must not rewrite the committed scope.
-    await db.update(issuesTable).set({ estimate: "9" }).where(eq(issuesTable.id, issue.id));
+    await db.update(ticketsTable).set({ estimate: "9" }).where(eq(ticketsTable.id, ticket.id));
 
     const points = await sprintBurndown(ownerCtx, workspace.id, project.key, sprint.id);
     expect(points[0]?.ideal).toBe(5);
   });
 
-  it("falls back to issue counts for points-less teams", async () => {
+  it("falls back to ticket counts for points-less teams", async () => {
     const { ownerCtx, workspace, project } = await setup();
     const sprint = await createSprint(ownerCtx, workspace.id, project.key, {
       name: "Counts",
@@ -338,8 +338,8 @@ describe("burndown from history", () => {
       endDate: dayOffset(5),
     });
     await startSprint(ownerCtx, workspace.id, project.key, sprint.id);
-    await createIssue({ projectId: project.id, sprintId: sprint.id, estimate: null });
-    await createIssue({ projectId: project.id, sprintId: sprint.id, estimate: null, status: "done" });
+    await createTicket({ projectId: project.id, sprintId: sprint.id, estimate: null });
+    await createTicket({ projectId: project.id, sprintId: sprint.id, estimate: null, status: "done" });
 
     const points = await sprintBurndown(ownerCtx, workspace.id, project.key, sprint.id);
     expect(points.length).toBeGreaterThan(3);
@@ -355,16 +355,16 @@ describe("burndown from history", () => {
       endDate: dayOffset(5),
     });
     await startSprint(ownerCtx, workspace.id, project.key, sprint.id);
-    await createIssue({ projectId: project.id, sprintId: sprint.id, status: "done" });
-    await createIssue({ projectId: project.id, sprintId: sprint.id });
-    await createIssue({ projectId: project.id, title: "Backlog issue outside the sprint" });
+    await createTicket({ projectId: project.id, sprintId: sprint.id, status: "done" });
+    await createTicket({ projectId: project.id, sprintId: sprint.id });
+    await createTicket({ projectId: project.id, title: "Backlog ticket outside the sprint" });
 
     expect(await sprintCarryoverCount(ownerCtx, workspace.id, project.key, sprint.id)).toBe(0);
     await completeSprint(ownerCtx, workspace.id, project.key, sprint.id, { destination: "backlog" });
     expect(await sprintCarryoverCount(ownerCtx, workspace.id, project.key, sprint.id)).toBe(1);
   });
 
-  it("is empty for a sprint with no issues and closed to outsiders", async () => {
+  it("is empty for a sprint with no tickets and closed to outsiders", async () => {
     const { ownerCtx, strangerCtx, workspace, project } = await setup();
     const sprint = await createSprint(ownerCtx, workspace.id, project.key, {
       name: "Empty",
@@ -419,7 +419,7 @@ describe("concurrent completion and rollover history", () => {
     const { ownerCtx, workspace, project } = await setup();
     const sprint = await createSprint(ownerCtx, workspace.id, project.key, { name: "Race Sprint" });
     await startSprint(ownerCtx, workspace.id, project.key, sprint.id);
-    const issue = await createIssue({ projectId: project.id, sprintId: sprint.id, estimate: 3 });
+    const ticket = await createTicket({ projectId: project.id, sprintId: sprint.id, estimate: 3 });
 
     const results = await Promise.allSettled([
       completeSprint(ownerCtx, workspace.id, project.key, sprint.id, { destination: "new_sprint", newSprintName: "Follow-up" }),
@@ -433,21 +433,21 @@ describe("concurrent completion and rollover history", () => {
     // Exactly one follow-up sprint and one closed history row exist.
     const all = await listForProject(ownerCtx, workspace.id, project.key);
     expect(all.filter((row) => row.name === "Follow-up")).toHaveLength(1);
-    const history = await db.select().from(sprintIssueHistory).where(eq(sprintIssueHistory.issueId, issue.id));
+    const history = await db.select().from(sprintTicketHistory).where(eq(sprintTicketHistory.ticketId, ticket.id));
     expect(history).toHaveLength(2);
     expect(history.filter((row) => row.outcome !== null)).toHaveLength(1);
   });
 
-  it("opens destination history for rolled-over issues", async () => {
+  it("opens destination history for rolled-over tickets", async () => {
     const { ownerCtx, workspace, project } = await setup();
     const current = await createSprint(ownerCtx, workspace.id, project.key, { name: "Current" });
     await startSprint(ownerCtx, workspace.id, project.key, current.id);
     const target = await createSprint(ownerCtx, workspace.id, project.key, { name: "Next" });
-    const issue = await createIssue({ projectId: project.id, sprintId: current.id, estimate: 5 });
+    const ticket = await createTicket({ projectId: project.id, sprintId: current.id, estimate: 5 });
 
     await completeSprint(ownerCtx, workspace.id, project.key, current.id, { destination: "next_sprint", nextSprintId: target.id });
 
-    const history = await db.select().from(sprintIssueHistory).where(eq(sprintIssueHistory.issueId, issue.id));
+    const history = await db.select().from(sprintTicketHistory).where(eq(sprintTicketHistory.ticketId, ticket.id));
     const destRow = history.find((row) => row.sprintId === target.id);
     expect(destRow).toBeTruthy();
     expect(destRow?.removedAt).toBeNull();

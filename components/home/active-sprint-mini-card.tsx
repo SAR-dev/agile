@@ -42,7 +42,7 @@ function ActiveSprintMiniCard({ name, daysLeft, completed, total, className }: A
         <div className="h-full rounded-full bg-status-progress-bar" style={{ width: `${percent}%` }} />
       </div>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>{t("issuesDone", { completed, total })}</span>
+        <span>{t("ticketsDone", { completed, total })}</span>
         <span className="font-mono">{percent}%</span>
       </div>
     </article>

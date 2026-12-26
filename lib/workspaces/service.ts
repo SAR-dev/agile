@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, count, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
+import { aiChats } from "@/db/schema/ai-chat";
 import { users } from "@/db/schema/identity";
 import { projects } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
@@ -10,9 +11,18 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, isOwnerRole, roleIn, type WorkspaceRole } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
+import { recordDeparture } from "./departure";
 import type { MemberRow, WorkspaceRow } from "./types";
 
+/**
+ * Workspaces the caller can see. Scoped by `ctx.memberships`, never by a raw
+ * user id: a system admin (or anyone else) with a leftover membership row
+ * must not appear here, because ctx is the authorization surface
+ * (lib/permissions/ctx.ts).
+ */
 export async function listForUser(ctx: Ctx) {
+  const ids = [...ctx.memberships.keys()];
+  if (ids.length === 0) return [];
   return db
     .select({
       id: workspaces.id,
@@ -24,23 +34,8 @@ export async function listForUser(ctx: Ctx) {
     })
     .from(memberships)
     .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
-    .where(and(eq(memberships.userId, ctx.userId), isNull(workspaces.archivedAt)))
+    .where(and(inArray(memberships.workspaceId, ids), eq(memberships.userId, ctx.userId), isNull(workspaces.archivedAt)))
     .orderBy(workspaces.name);
-}
-
-/**
- * First workspace by name for a raw user id. Used before a session is fully
- * established (mid two-factor) where `getCtx()` is deliberately unavailable.
- */
-export async function firstWorkspaceForUser(userId: string): Promise<{ slug: string } | null> {
-  const [row] = await db
-    .select({ slug: workspaces.slug })
-    .from(memberships)
-    .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
-    .where(and(eq(memberships.userId, userId), isNull(workspaces.archivedAt)))
-    .orderBy(workspaces.name)
-    .limit(1);
-  return row ?? null;
 }
 
 /** How many owners each workspace has — the profile page refuses to drop the last one. */
@@ -105,7 +100,7 @@ export async function pickerStats(ctx: Ctx, workspaceIds: string[]): Promise<Rec
   return stats;
 }
 
-/** Same rule as `getBySlugScoped`, for callers that already hold the id (the issue sheet). */
+/** Same rule as `getBySlugScoped`, for callers that already hold the id (the ticket sheet). */
 export async function getByIdScoped(ctx: Ctx, workspaceId: string): Promise<WorkspaceRow & { role: WorkspaceRole }> {
   const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
   if (!workspace || workspace.archivedAt) throw new NotFoundError("Workspace not found");
@@ -180,7 +175,8 @@ export async function searchMembers(
   return rows.map((row) => ({ id: row.id, name: row.name, avatarUrl: avatarSrc(row.id, row.avatarKey) }));
 }
 
-type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Executor = typeof db | Tx;
 
 async function loadMembership(workspaceId: string, userId: string, executor: Executor = db) {
   const [row] = await executor
@@ -208,7 +204,7 @@ async function assertNotLastOwner(workspaceId: string, userId: string, nextRole:
  * and the role change it guards cannot interleave with a concurrent
  * demotion/removal of another owner (write-skew would leave zero owners).
  */
-async function withOwnerLock<T>(workspaceId: string, work: (tx: Executor) => Promise<T>): Promise<T> {
+async function withOwnerLock<T>(workspaceId: string, work: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`workspace-owners:${workspaceId}`}))`);
     return work(tx);
@@ -237,7 +233,10 @@ export async function leaveWorkspace(ctx: Ctx, slug: string): Promise<{ workspac
   await withOwnerLock(workspace.id, async (tx) => {
     await loadMembership(workspace.id, ctx.userId, tx);
     await assertNotLastOwner(workspace.id, ctx.userId, "member", tx);
+    await recordDeparture(tx, workspace.id, ctx.userId, ctx.userId);
     await tx.delete(memberships).where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, ctx.userId)));
+    // Saved AI chats can quote project data, so they do not outlive the membership.
+    await tx.delete(aiChats).where(and(eq(aiChats.workspaceId, workspace.id), eq(aiChats.userId, ctx.userId)));
   });
   return { workspaceId: workspace.id };
 }
@@ -248,7 +247,10 @@ export async function removeMember(ctx: Ctx, slug: string, userId: string): Prom
   const target = await withOwnerLock(workspace.id, async (tx) => {
     const found = await loadMembership(workspace.id, userId, tx);
     await assertNotLastOwner(workspace.id, userId, "member", tx);
+    await recordDeparture(tx, workspace.id, found.userId, ctx.userId);
     await tx.delete(memberships).where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, found.userId)));
+    // Saved AI chats can quote project data, so they do not outlive the membership.
+    await tx.delete(aiChats).where(and(eq(aiChats.workspaceId, workspace.id), eq(aiChats.userId, found.userId)));
     return found;
   });
   // Removing another member has no "current" session to keep. A random id cannot

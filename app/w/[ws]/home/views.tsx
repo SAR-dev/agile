@@ -4,21 +4,21 @@ import { getTranslations } from "next-intl/server";
 import { ActiveSprintMiniCard } from "@/components/home/active-sprint-mini-card";
 import { ActivityCard, RecentWikiCard, SavedViewsCard } from "@/components/home/home-feed";
 import { HomeSectionCard } from "@/components/home/home-section-card";
-import { type IssueListRow, RecentRows } from "@/components/home/recent-starred-rows";
+import { RecentRows, type TicketListRow } from "@/components/home/recent-starred-rows";
 import { NotificationSummary } from "@/components/notifications/notification-summary";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { ResultCount } from "@/components/ui/result-count";
+import { type Priority, PriorityIcon, TicketKey, TypeDot } from "@/components/ui/ticket-meta";
 import { formatDate } from "@/lib/format/date";
-import { countIssues, listIssues } from "@/lib/issues/read-model";
-import type { IssueSummary } from "@/lib/issues/types";
 import * as notificationService from "@/lib/notifications/service";
 import type { Ctx } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
 import { getWorkspaceFeed } from "@/lib/reports/dashboard";
 import { listActiveForWorkspace } from "@/lib/sprints/queries";
-import { formatIssueKey } from "@/lib/utils";
+import { countTickets, listTickets } from "@/lib/tickets/read-model";
+import type { TicketSummary } from "@/lib/tickets/types";
+import { formatTicketKey } from "@/lib/utils";
 import { recentPages as loadRecentPages, starredSpaceIds as loadStarredSpaceIds } from "@/lib/wiki/read-model";
 import { listSpaces } from "@/lib/wiki/spaces";
 
@@ -31,38 +31,38 @@ export type HomeViewContext = {
 
 const PRIORITY_ORDER: Record<Priority, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
 
-function IssueRow({ base, issue }: { base: string; issue: IssueSummary }) {
+function TicketRow({ base, ticket }: { base: string; ticket: TicketSummary }) {
   return (
     <Link
-      key={issue.id}
-      href={`${base}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
+      key={ticket.id}
+      href={`${base}/tickets/${formatTicketKey(ticket.projectKey, ticket.number)}`}
       className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 transition-colors hover:bg-accent/60 sm:h-8 sm:flex-nowrap sm:py-0"
     >
-      <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
-      <IssueKey projectKey={issue.projectKey} number={issue.number} />
+      <TypeDot type={ticket.type} color={ticket.typeColor} label={ticket.typeName} />
+      <TicketKey projectKey={ticket.projectKey} number={ticket.number} />
       <span className="order-last line-clamp-2 basis-full pl-4 text-sm break-words sm:order-none sm:block sm:min-w-0 sm:flex-1 sm:basis-auto sm:truncate sm:pl-0">
-        {issue.title}
+        {ticket.title}
       </span>
-      <PriorityIcon priority={issue.priority} className="mr-auto sm:mr-0" />
-      {issue.sprintName ? <Lozenge tone="neutral">{issue.sprintName}</Lozenge> : null}
-      <StatusLozenge category={issue.category} label={issue.statusName} />
+      <PriorityIcon priority={ticket.priority} className="mr-auto sm:mr-0" />
+      {ticket.sprintName ? <Lozenge tone="neutral">{ticket.sprintName}</Lozenge> : null}
+      <StatusLozenge category={ticket.category} label={ticket.statusName} />
     </Link>
   );
 }
 
-/** Assigned to me (the default view): open issues grouped by project, priority-ordered. */
+/** Assigned to me (the default view): open tickets grouped by project, priority-ordered. */
 export async function AssignedView({ ctx, workspaceId, base }: HomeViewContext) {
   const t = await getTranslations("home");
   const [projectRows, assignedRows, assignedTotal] = await Promise.all([
     projectService.listForWorkspace(ctx, workspaceId),
-    listIssues(ctx, workspaceId, undefined, { assigneeId: ctx.userId, openOnly: true, limit: 200 }),
-    countIssues(ctx, workspaceId, undefined, { assigneeId: ctx.userId, openOnly: true }),
+    listTickets(ctx, workspaceId, undefined, { assigneeId: ctx.userId, openOnly: true, limit: 200 }),
+    countTickets(ctx, workspaceId, undefined, { assigneeId: ctx.userId, openOnly: true }),
   ]);
   const activeProjects = projectRows.filter((project) => project.archivedAt === null);
   const assigned = [...assignedRows].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
   const groups = activeProjects
-    .map((project) => ({ project, issues: assigned.filter((issue) => issue.projectKey === project.key) }))
-    .filter((group) => group.issues.length > 0);
+    .map((project) => ({ project, tickets: assigned.filter((ticket) => ticket.projectKey === project.key) }))
+    .filter((group) => group.tickets.length > 0);
 
   return (
     <HomeSectionCard title={t("assignedToMe")} meta={t("openCount", { count: assignedTotal })}>
@@ -70,14 +70,14 @@ export async function AssignedView({ ctx, workspaceId, base }: HomeViewContext) 
         <p className="px-2 py-3 text-xs text-muted-foreground">{t("nothingAssigned")}</p>
       ) : (
         <div className="flex flex-col gap-3">
-          {groups.map(({ project, issues }) => (
+          {groups.map(({ project, tickets }) => (
             <div key={project.id}>
               <p className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                 {project.name} · {project.key}
               </p>
               <div className="divide-y divide-border">
-                {issues.map((issue) => (
-                  <IssueRow key={issue.id} base={base} issue={issue} />
+                {tickets.map((ticket) => (
+                  <TicketRow key={ticket.id} base={base} ticket={ticket} />
                 ))}
               </div>
             </div>
@@ -89,12 +89,12 @@ export async function AssignedView({ ctx, workspaceId, base }: HomeViewContext) 
   );
 }
 
-/** Issues I watch, most recently updated first. */
+/** Tickets I watch, most recently updated first. */
 export async function WatchingView({ ctx, workspaceId, base }: HomeViewContext) {
   const t = await getTranslations("home");
   const [rows, total] = await Promise.all([
-    listIssues(ctx, workspaceId, undefined, { watchingUserId: ctx.userId, openOnly: true, limit: 200 }),
-    countIssues(ctx, workspaceId, undefined, { watchingUserId: ctx.userId, openOnly: true }),
+    listTickets(ctx, workspaceId, undefined, { watchingUserId: ctx.userId, openOnly: true, limit: 200 }),
+    countTickets(ctx, workspaceId, undefined, { watchingUserId: ctx.userId, openOnly: true }),
   ]);
   const watching = [...rows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 20);
   return (
@@ -103,8 +103,8 @@ export async function WatchingView({ ctx, workspaceId, base }: HomeViewContext) 
         <p className="px-2 py-3 text-xs text-muted-foreground">{t("nothingWatching")}</p>
       ) : (
         <div className="divide-y divide-border">
-          {watching.map((issue) => (
-            <IssueRow key={issue.id} base={base} issue={issue} />
+          {watching.map((ticket) => (
+            <TicketRow key={ticket.id} base={base} ticket={ticket} />
           ))}
         </div>
       )}
@@ -171,37 +171,37 @@ export async function SprintsView({ ctx, workspaceId, base }: HomeViewContext) {
   );
 }
 
-/** Recently viewed issues and pages, with the latest wiki updates. */
+/** Recently viewed tickets and pages, with the latest wiki updates. */
 export async function RecentView({ ctx, workspaceId, base, locale }: HomeViewContext) {
   const t = await getTranslations("home");
-  const [issues, pages, spaces] = await Promise.all([
-    listIssues(ctx, workspaceId),
+  const [tickets, pages, spaces] = await Promise.all([
+    listTickets(ctx, workspaceId),
     loadRecentPages(ctx, workspaceId, 6),
     listSpaces(ctx, workspaceId),
   ]);
   const spaceNames = new Map(spaces.filter((space) => space.access !== "none").map((space) => [space.key, space.name] as const));
-  const recentIssues: IssueListRow[] = [...issues]
+  const recentTickets: TicketListRow[] = [...tickets]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, 8)
-    .map((issue) => ({
-      id: issue.id,
-      projectKey: issue.projectKey,
-      number: issue.number,
-      title: issue.title,
-      statusName: issue.statusName,
-      category: issue.category,
-      type: issue.type,
-      meta: formatDate(issue.updatedAt, locale),
+    .map((ticket) => ({
+      id: ticket.id,
+      projectKey: ticket.projectKey,
+      number: ticket.number,
+      title: ticket.title,
+      statusName: ticket.statusName,
+      category: ticket.category,
+      type: ticket.type,
+      meta: formatDate(ticket.updatedAt, locale),
     }));
   const recentPages = pages.slice(0, 3);
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <HomeSectionCard title={t("recentlyViewed")}>
-        {recentIssues.length === 0 && recentPages.length === 0 ? (
+        {recentTickets.length === 0 && recentPages.length === 0 ? (
           <p className="px-2 py-3 text-xs text-muted-foreground">{t("nothingViewed")}</p>
         ) : (
           <div className="flex flex-col gap-2">
-            <RecentRows items={recentIssues} />
+            <RecentRows items={recentTickets} />
             {recentPages.length > 0 ? (
               <div className="divide-y divide-border border-t border-border">
                 {recentPages.map((page) => (

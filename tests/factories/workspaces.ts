@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { projects } from "@/db/schema/projects";
@@ -89,4 +90,9 @@ export async function createInvite(input: { workspaceId: string; invitedBy: stri
     .returning();
   if (!invite) throw new Error("Could not create test invite");
   return invite;
+}
+
+/** Turns on the restricted-access switch without going through the service. */
+export async function restrictProject(projectId: string): Promise<void> {
+  await db.update(projects).set({ restricted: true }).where(eq(projects.id, projectId));
 }

@@ -125,10 +125,10 @@ describe("rule form round trip", () => {
 
 describe("rule form round trip for multi-setting actions", () => {
   const stored = [
-    { type: "create_issue", issueType: "subtask", title: "Design", asSubtask: true },
+    { type: "create_ticket", ticketType: "subtask", title: "Design", asSubtask: true },
     { type: "add_label", label: "urgent" },
     { type: "notify", to: "assignee", message: "Ready" },
-    { type: "link_issue", targetKey: "ENG-1" },
+    { type: "link_ticket", targetKey: "ENG-1" },
   ];
 
   it("saves untouched actions back as they were", () => {
@@ -138,16 +138,16 @@ describe("rule form round trip for multi-setting actions", () => {
   it("does not restore a cleared setting from the stored action", () => {
     const [row] = toActionRows(stored);
     if (!row) throw new Error("no row");
-    const edited = { ...row, value: JSON.stringify({ issueType: "task", title: "Design" }) };
-    expect(fromActionRows([edited])).toEqual([{ type: "create_issue", issueType: "task", title: "Design" }]);
+    const edited = { ...row, value: JSON.stringify({ ticketType: "task", title: "Design" }) };
+    expect(fromActionRows([edited])).toEqual([{ type: "create_ticket", ticketType: "task", title: "Design" }]);
   });
 
   it("flags missing settings", () => {
     const incomplete = (action: string, value: string) => isIncompleteAction({ id: action, action, value });
-    expect(incomplete("create_issue", "")).toBe(true);
+    expect(incomplete("create_ticket", "")).toBe(true);
     expect(incomplete("notify", JSON.stringify({ to: "assignee" }))).toBe(true);
-    expect(incomplete("link_issue", JSON.stringify({ targetKey: "nope" }))).toBe(true);
-    expect(incomplete("link_issue", JSON.stringify({ targetKey: "ENG-2" }))).toBe(false);
+    expect(incomplete("link_ticket", JSON.stringify({ targetKey: "nope" }))).toBe(true);
+    expect(incomplete("link_ticket", JSON.stringify({ targetKey: "ENG-2" }))).toBe(false);
     expect(incomplete("set_field", "estimate:lots")).toBe(true);
   });
 });

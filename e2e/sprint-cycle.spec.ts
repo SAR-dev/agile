@@ -7,8 +7,8 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 /**
- * The sprint acceptance path: plan a sprint, start it, put an issue in it, complete
- * it and watch the unfinished issue roll back to the backlog.
+ * The sprint acceptance path: plan a sprint, start it, put an ticket in it, complete
+ * it and watch the unfinished ticket roll back to the backlog.
  */
 test("plans, starts and completes a sprint", async ({ page }) => {
   const stamp = Date.now();
@@ -32,15 +32,15 @@ test("plans, starts and completes a sprint", async ({ page }) => {
   await expect(page.getByText(`${name} started`)).toBeVisible();
   await expect(row).toContainText("In progress");
 
-  // Put an issue in it through the create dialog's sprint picker.
-  await page.getByRole("button", { name: "Create Issue", exact: true }).click();
-  const issueDialog = page.getByRole("dialog", { name: /New issue in/ });
+  // Put an ticket in it through the create dialog's sprint picker.
+  await page.getByRole("button", { name: "Create Ticket", exact: true }).click();
+  const ticketDialog = page.getByRole("dialog", { name: /New ticket in/ });
   const summary = `Rolled over ${stamp}`;
-  await issueDialog.getByLabel("Summary").fill(summary);
-  await issueDialog.getByRole("button", { name: /Sprint: none/i }).click();
+  await ticketDialog.getByLabel("Summary").fill(summary);
+  await ticketDialog.getByRole("button", { name: /Sprint: none/i }).click();
   await page.getByRole("menuitemradio", { name }).click();
-  await issueDialog.getByRole("button", { name: "Create issue" }).click();
-  await expect(issueDialog).toBeHidden();
+  await ticketDialog.getByRole("button", { name: "Create ticket" }).click();
+  await expect(ticketDialog).toBeHidden();
   await expect(page.getByText(/DEMO-\d+ created/)).toBeVisible();
 
   // Complete it from the board header.
@@ -52,7 +52,7 @@ test("plans, starts and completes a sprint", async ({ page }) => {
   await completeDialog.getByRole("button", { name: "Complete sprint" }).click();
   await expect(page.getByText(new RegExp(`${name} completed`))).toBeVisible();
 
-  // The sprint is finished, and the unfinished issue is back in the backlog.
+  // The sprint is finished, and the unfinished ticket is back in the backlog.
   await page.goto("/w/demo/p/DEMO/sprints");
   await page.waitForLoadState("networkidle");
   const finished = page.getByRole("row").filter({ hasText: name });
@@ -64,7 +64,7 @@ test("plans, starts and completes a sprint", async ({ page }) => {
   await expect(page.getByText(summary)).toBeVisible();
 });
 
-test("completing a sprint moves unfinished issues to the chosen next sprint and the report shows counts", async ({ page }) => {
+test("completing a sprint moves unfinished tickets to the chosen next sprint and the report shows counts", async ({ page }) => {
   const stamp = Date.now();
   const current = `Current ${stamp}`;
   const next = `Next ${stamp}`;
@@ -83,14 +83,14 @@ test("completing a sprint moves unfinished issues to the chosen next sprint and 
   await page.getByRole("row").filter({ hasText: current }).getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByText(`${current} started`)).toBeVisible();
 
-  // Two issues in the active sprint; the create dialog's sprint picker puts them there.
+  // Two tickets in the active sprint; the create dialog's sprint picker puts them there.
   async function createInCurrentSprint(summary: string): Promise<string> {
-    await page.getByRole("button", { name: "Create Issue", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: /New issue in/ });
+    await page.getByRole("button", { name: "Create Ticket", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: /New ticket in/ });
     await dialog.getByLabel("Summary").fill(summary);
     await dialog.getByRole("button", { name: /Sprint: none/i }).click();
     await page.getByRole("menuitemradio", { name: current }).click();
-    await dialog.getByRole("button", { name: "Create issue" }).click();
+    await dialog.getByRole("button", { name: "Create ticket" }).click();
     await expect(dialog).toBeHidden();
     const toast = page.getByText(/DEMO-\d+ created/).last();
     await expect(toast).toBeVisible();
@@ -99,29 +99,29 @@ test("completing a sprint moves unfinished issues to the chosen next sprint and 
   const doneKey = await createInCurrentSprint(`Finishes ${stamp}`);
   await createInCurrentSprint(`Carries ${stamp}`);
 
-  // Mark the first issue done through its fields column.
-  await page.goto(`/w/demo/issues/${doneKey}`);
+  // Mark the first ticket done through its fields column.
+  await page.goto(`/w/demo/tickets/${doneKey}`);
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: /^Status:/ }).click();
   await page.getByRole("menuitemradio", { name: "Done" }).click();
   await expect(page.getByRole("button", { name: "Status: Done" })).toBeVisible();
 
-  // Complete the sprint, moving unfinished issues to the planned next sprint.
+  // Complete the sprint, moving unfinished tickets to the planned next sprint.
   await page.goto("/w/demo/p/DEMO/board");
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Complete sprint" }).click();
   const completeDialog = page.getByRole("dialog");
   await expect(completeDialog).toContainText(`Complete ${current}?`);
-  await completeDialog.getByLabel("Move incomplete issues to", { exact: true }).click();
+  await completeDialog.getByLabel("Move incomplete tickets to", { exact: true }).click();
   await page.getByRole("option", { name: "Next sprint" }).click();
-  await completeDialog.getByLabel("Move unfinished issues to", { exact: true }).click();
+  await completeDialog.getByLabel("Move unfinished tickets to", { exact: true }).click();
   await page.getByRole("option", { name: next }).click();
   await completeDialog.getByRole("button", { name: "Complete sprint" }).click();
   await expect(page.getByText(`${current} completed · 1 done, 1 moved`)).toBeVisible();
 
   // The report splits the sprint into completed and not completed with counts.
-  // History-based (A1): scope is both issues that ever belonged, so the carried
-  // issue still appears under Not completed even though it moved to Next.
+  // History-based (A1): scope is both tickets that ever belonged, so the carried
+  // ticket still appears under Not completed even though it moved to Next.
   await page.goto("/w/demo/p/DEMO/sprints");
   await page.waitForLoadState("networkidle");
   await page.getByRole("row").filter({ hasText: current }).getByRole("link", { name: "Report" }).click();
@@ -130,7 +130,7 @@ test("completing a sprint moves unfinished issues to the chosen next sprint and 
   await expect(page.getByText(`Finishes ${stamp}`).first()).toBeVisible();
   await expect(page.getByText(`Carries ${stamp}`).first()).toBeVisible();
 
-  // Starting the next sprint shows the carried issue on its board.
+  // Starting the next sprint shows the carried ticket on its board.
   await page.goto("/w/demo/p/DEMO/sprints");
   await page.waitForLoadState("networkidle");
   await page.getByRole("row").filter({ hasText: next }).getByRole("button", { name: "Start", exact: true }).click();

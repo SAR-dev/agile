@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
 import { Button } from "@/components/ui/button";
-import { getPendingInvite } from "@/lib/auth/invites";
+import { getPendingInvite, inviteStep } from "@/lib/auth/invites";
+import { getVerifiedSession } from "@/lib/auth/session";
 import { InviteForm } from "./invite-form";
 
 export const instant = false;
@@ -31,6 +32,9 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     );
   }
 
+  const session = await getVerifiedSession();
+  const step = await inviteStep(invite, session?.userId);
+
   return (
     <AuthLayout>
       <AuthCard
@@ -39,7 +43,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
         description={t("joinDescription", { inviter: invite.inviterName, workspace: invite.workspaceName })}
         footer={t("inviteOnly")}
       >
-        <InviteForm token={token} email={invite.email} homeHref="/w" />
+        <InviteForm token={token} email={invite.email} step={step} homeHref="/w" />
       </AuthCard>
     </AuthLayout>
   );

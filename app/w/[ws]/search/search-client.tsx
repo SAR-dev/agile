@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { deleteSavedFilterAction, saveSavedFilterAction } from "@/app/actions/issues";
-import { searchIssuesPageAction } from "@/app/actions/search";
-import { SavedViewMenu } from "@/components/issues/saved-view-menu";
+import { searchTicketsPageAction } from "@/app/actions/search";
+import { deleteSavedFilterAction, saveSavedFilterAction } from "@/app/actions/tickets";
 import { PageHeader } from "@/components/shell/page-header";
+import { SavedViewMenu } from "@/components/tickets/saved-view-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,20 +25,20 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { IssueKey } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { ResultCount } from "@/components/ui/result-count";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TicketKey } from "@/components/ui/ticket-meta";
 import { VerificationBadge } from "@/components/wiki/verification-badge";
 import { cn } from "@/lib/utils";
 
 type Filters = { project?: string; space?: string; type?: string; status?: string; assignee?: string };
 type FilterKey = keyof Filters;
 type Option = { value: string; label: string };
-type Tab = "all" | "issues" | "pages" | "meetings";
-type IssueResult = {
+type Tab = "all" | "tickets" | "pages" | "meetings";
+type TicketResult = {
   id: string;
   projectKey: string;
   number: number;
@@ -100,7 +100,7 @@ function MeetingResults({ results, base }: { results: MeetingResult[]; base: str
 }
 
 /** Snippet with query terms highlighted as plain-text parts (never raw HTML). */
-function SearchResultSnippet({ snippet, snippetParts }: { snippet: string; snippetParts?: IssueResult["snippetParts"] }) {
+function SearchResultSnippet({ snippet, snippetParts }: { snippet: string; snippetParts?: TicketResult["snippetParts"] }) {
   const parts = snippetParts && snippetParts.length > 0 ? snippetParts : [{ text: snippet, highlight: false, offset: 0 }];
   return (
     <p className="truncate text-xs text-muted-foreground">
@@ -117,16 +117,16 @@ function SearchResultSnippet({ snippet, snippetParts }: { snippet: string; snipp
   );
 }
 
-function IssueResults({ results, base }: { results: IssueResult[]; base: string }) {
+function TicketResults({ results, base }: { results: TicketResult[]; base: string }) {
   return (
     <div className="divide-y divide-border rounded-lg border border-border bg-card">
       {results.map((result) => (
         <Link
           key={result.id}
-          href={`${base}/issues/${result.key}`}
+          href={`${base}/tickets/${result.key}`}
           className="flex items-start gap-3 px-3 py-2 transition-colors hover:bg-accent/60"
         >
-          <IssueKey projectKey={result.projectKey} number={result.number} className="mt-0.5 shrink-0" />
+          <TicketKey projectKey={result.projectKey} number={result.number} className="mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm">{result.title}</p>
             <SearchResultSnippet snippet={result.snippet} snippetParts={result.snippetParts} />
@@ -175,13 +175,13 @@ export function SearchClient({
   ws,
   q,
   sort,
-  nextIssueCursor,
+  nextTicketCursor,
   filters,
   savedViews,
-  issueResults,
+  ticketResults,
   pageResults,
   meetingResults,
-  issueTotal,
+  ticketTotal,
   pageTotal,
   projectOptions,
   spaceOptions,
@@ -194,13 +194,13 @@ export function SearchClient({
   workspaceId: string;
   q: string;
   sort: string;
-  nextIssueCursor: string | null;
+  nextTicketCursor: string | null;
   filters: Filters;
   savedViews: { id: string; name: string; mine: boolean; params: Record<string, string> }[];
-  issueResults: IssueResult[];
+  ticketResults: TicketResult[];
   pageResults: PageResult[];
   meetingResults: MeetingResult[];
-  issueTotal?: number;
+  ticketTotal?: number;
   pageTotal?: number;
   projectOptions: Option[];
   spaceOptions: Option[];
@@ -222,10 +222,10 @@ export function SearchClient({
   const [activeViewId, setActiveViewId] = useState<string | undefined>(undefined);
   const [tab, setTab] = useState<Tab>("all");
   const typeOptions: Option[] = [
-    { value: "story", label: te("issueType.story") },
-    { value: "bug", label: te("issueType.bug") },
-    { value: "task", label: te("issueType.task") },
-    { value: "epic", label: te("issueType.epic") },
+    { value: "story", label: te("ticketType.story") },
+    { value: "bug", label: te("ticketType.bug") },
+    { value: "task", label: te("ticketType.task") },
+    { value: "epic", label: te("ticketType.epic") },
   ];
   const groups: { key: FilterKey; label: string; options: Option[] }[] = [
     { key: "project", label: t("project"), options: projectOptions },
@@ -235,32 +235,32 @@ export function SearchClient({
     { key: "assignee", label: t("assignee"), options: peopleOptions },
   ];
 
-  const [extraIssues, setExtraIssues] = useState<IssueResult[]>([]);
-  const [cursor, setCursor] = useState<string | null>(nextIssueCursor);
+  const [extraTickets, setExtraTickets] = useState<TicketResult[]>([]);
+  const [cursor, setCursor] = useState<string | null>(nextTicketCursor);
   const [loadingMore, setLoadingMore] = useState(false);
   // A fresh server result set (new query/filters/sort) resets accumulation.
-  const [prevIssueResults, setPrevIssueResults] = useState(issueResults);
-  if (issueResults !== prevIssueResults) {
-    setPrevIssueResults(issueResults);
-    setExtraIssues([]);
-    setCursor(nextIssueCursor);
+  const [prevTicketResults, setPrevTicketResults] = useState(ticketResults);
+  if (ticketResults !== prevTicketResults) {
+    setPrevTicketResults(ticketResults);
+    setExtraTickets([]);
+    setCursor(nextTicketCursor);
   }
-  const allIssues = [...issueResults, ...extraIssues.filter((extra) => !issueResults.some((known) => known.id === extra.id))];
+  const allTickets = [...ticketResults, ...extraTickets.filter((extra) => !ticketResults.some((known) => known.id === extra.id))];
 
-  async function loadMoreIssues() {
+  async function loadMoreTickets() {
     if (!cursor || loadingMore) return;
     setLoadingMore(true);
     try {
-      const result = await searchIssuesPageAction({ ws, q, filters, sort, cursor });
+      const result = await searchTicketsPageAction({ ws, q, filters, sort, cursor });
       if (!result.ok) {
         toast.error(result.error.message);
         return;
       }
-      setExtraIssues((prev) => [
+      setExtraTickets((prev) => [
         ...prev,
-        ...result.data.issues.filter((issue) => ![...issueResults, ...prev].some((known) => known.id === issue.id)),
+        ...result.data.tickets.filter((ticket) => ![...ticketResults, ...prev].some((known) => known.id === ticket.id)),
       ]);
-      setCursor(result.data.nextIssueCursor);
+      setCursor(result.data.nextTicketCursor);
     } catch {
       toast.error(terr("unexpected"));
     } finally {
@@ -360,11 +360,11 @@ export function SearchClient({
     navigate(String(data.get("q") ?? "").trim(), filters);
   }
 
-  const hasIssues = allIssues.length > 0;
+  const hasTickets = allTickets.length > 0;
   const hasPages = pageResults.length > 0;
   const hasMeetings = meetingResults.length > 0;
   const hasResults =
-    tab === "all" ? hasIssues || hasPages || hasMeetings : tab === "issues" ? hasIssues : tab === "pages" ? hasPages : hasMeetings;
+    tab === "all" ? hasTickets || hasPages || hasMeetings : tab === "tickets" ? hasTickets : tab === "pages" ? hasPages : hasMeetings;
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
@@ -433,11 +433,11 @@ export function SearchClient({
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
         <TabsList>
           <TabsTrigger value="all">{t("tabAll")}</TabsTrigger>
-          <TabsTrigger value="issues">{t("issues")}</TabsTrigger>
+          <TabsTrigger value="tickets">{t("tickets")}</TabsTrigger>
           <TabsTrigger value="pages">{t("pages")}</TabsTrigger>
           <TabsTrigger value="meetings">{t("meetings")}</TabsTrigger>
         </TabsList>
-        {(["all", "issues", "pages", "meetings"] as const).map((value) => (
+        {(["all", "tickets", "pages", "meetings"] as const).map((value) => (
           <TabsContent key={value} value={value} className="flex flex-col gap-4 pt-4">
             {!hasResults ? (
               <EmptyState
@@ -451,15 +451,15 @@ export function SearchClient({
               />
             ) : (
               <>
-                {(tab === "all" || tab === "issues") && hasIssues ? (
+                {(tab === "all" || tab === "tickets") && hasTickets ? (
                   <section className="flex flex-col gap-2">
-                    <h2 className="text-base font-semibold">{t("issues")}</h2>
-                    <IssueResults results={allIssues} base={base} />
-                    {issueTotal !== undefined && allIssues.length > 0 ? (
+                    <h2 className="text-base font-semibold">{t("tickets")}</h2>
+                    <TicketResults results={allTickets} base={base} />
+                    {ticketTotal !== undefined && allTickets.length > 0 ? (
                       <ResultCount
-                        shown={allIssues.length}
-                        total={issueTotal}
-                        onLoadMore={cursor ? () => void loadMoreIssues() : undefined}
+                        shown={allTickets.length}
+                        total={ticketTotal}
+                        onLoadMore={cursor ? () => void loadMoreTickets() : undefined}
                         loading={loadingMore}
                       />
                     ) : null}

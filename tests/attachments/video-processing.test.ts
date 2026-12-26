@@ -16,8 +16,8 @@ import { downloadObjectToFile, ensureBucket, fetchObject, headObject, uploadObje
 import { processVideoJob } from "@/lib/videos/job";
 import { contextVideoPolicySchema, invalidateVideoPolicyCache, VIDEO_PROCESSING_KEY } from "@/lib/videos/policy";
 import { parseVideoSize } from "@/lib/videos/process";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({
@@ -106,8 +106,8 @@ async function setup() {
   const owner = await createUser({ name: "Owner" });
   const workspace = await createWorkspace({ ownerId: owner.id });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-  const issue = await createIssue({ projectId: project.id, reporterId: owner.id });
-  return { owner, issueId: issue.id };
+  const ticket = await createTicket({ projectId: project.id, reporterId: owner.id });
+  return { owner, ticketId: ticket.id };
 }
 
 async function login(user: { id: string }) {
@@ -117,7 +117,7 @@ async function login(user: { id: string }) {
 
 async function setVideoPolicy(policy: Record<string, unknown>) {
   const parsed = contextVideoPolicySchema.parse(policy);
-  const value = { contexts: { issue: parsed } };
+  const value = { contexts: { ticket: parsed } };
   await db
     .insert(instanceSettings)
     .values({ key: VIDEO_PROCESSING_KEY, value })
@@ -126,7 +126,7 @@ async function setVideoPolicy(policy: Record<string, unknown>) {
 }
 
 async function setMaxVideoBytes(maxVideoBytes: number) {
-  const value = { contexts: { issue: contextImagePolicySchema.parse({ maxVideoBytes }) } };
+  const value = { contexts: { ticket: contextImagePolicySchema.parse({ maxVideoBytes }) } };
   await db
     .insert(instanceSettings)
     .values({ key: IMAGE_PROCESSING_KEY, value })
@@ -134,9 +134,9 @@ async function setMaxVideoBytes(maxVideoBytes: number) {
   invalidateImagePolicyCache();
 }
 
-async function uploadAndConfirm(user: { id: string }, issueId: string, filename: string, bytes: Buffer) {
+async function uploadAndConfirm(user: { id: string }, ticketId: string, filename: string, bytes: Buffer) {
   await login(user);
-  const requested = await requestUploadAction({ issueId, filename, sizeBytes: bytes.length, mimeType: "video/mp4", context: "issue" });
+  const requested = await requestUploadAction({ ticketId, filename, sizeBytes: bytes.length, mimeType: "video/mp4", context: "ticket" });
   if (!requested.ok) throw new Error(`request failed: ${JSON.stringify(requested)}`);
   const put = await fetch(requested.data.uploadUrl, {
     method: "PUT",
@@ -167,7 +167,7 @@ async function queuedUpload() {
   const s = await setup();
   await setVideoPolicy({ runAt: "server", maxWidth: 160, maxHeight: 120, crf: 35, keepIfSmaller: false });
   const bytes = await makeVideo("queued.mp4", "640x480", 10, 1);
-  const view = await uploadAndConfirm(s.owner, s.issueId, "clip.mp4", bytes);
+  const view = await uploadAndConfirm(s.owner, s.ticketId, "clip.mp4", bytes);
   return { ...s, bytes, view, original: await onlyRow() };
 }
 
@@ -194,7 +194,7 @@ describe("confirmUpload video processing", () => {
   it("stores the original unchanged while the policy is off", async () => {
     const s = await setup();
     const bytes = await makeVideo("off.mp4", "320x240", 10, 1);
-    const view = await uploadAndConfirm(s.owner, s.issueId, "clip.mp4", bytes);
+    const view = await uploadAndConfirm(s.owner, s.ticketId, "clip.mp4", bytes);
     expect(view.sizeBytes).toBe(bytes.length);
     const [row] = await db.select().from(attachments);
     expect(row?.originalSizeBytes).toBe(bytes.length);
@@ -204,7 +204,7 @@ describe("confirmUpload video processing", () => {
     const s = await setup();
     await setVideoPolicy({ runAt: "server", maxWidth: 160, maxHeight: 120, crf: 35, keepIfSmaller: false });
     const bytes = await makeVideo("big.mp4", "640x480", 10, 1);
-    await uploadAndConfirm(s.owner, s.issueId, "clip.mp4", bytes);
+    await uploadAndConfirm(s.owner, s.ticketId, "clip.mp4", bytes);
     await runJob();
     const row = await onlyRow();
     const view = { sizeBytes: row.sizeBytes };
@@ -220,7 +220,7 @@ describe("confirmUpload video processing", () => {
     const s = await setup();
     await setVideoPolicy({ runAt: "server", maxWidth: 32, crf: 16, keepIfSmaller: true });
     const bytes = await makeVideo("tiny.mp4", "64x64", 51, 0.4);
-    await uploadAndConfirm(s.owner, s.issueId, "clip.mp4", bytes);
+    await uploadAndConfirm(s.owner, s.ticketId, "clip.mp4", bytes);
     await runJob();
     const [row] = await db.select().from(attachments);
     expect(await storedSize(row?.storageKey ?? "")).toEqual({ width: 32, height: 32 });
@@ -231,7 +231,7 @@ describe("confirmUpload video processing", () => {
     const bytes = await makeVideo("limit.mp4", "64x64", 51, 0.4);
     await setMaxVideoBytes(bytes.length);
     await setVideoPolicy({ runAt: "server", maxWidth: 128, crf: 16, keepIfSmaller: false });
-    const view = await uploadAndConfirm(s.owner, s.issueId, "clip.mp4", bytes);
+    const view = await uploadAndConfirm(s.owner, s.ticketId, "clip.mp4", bytes);
     await runJob();
     expect(view.sizeBytes).toBe(bytes.length);
     const [row] = await db.select().from(attachments);
@@ -270,7 +270,7 @@ describe("video job queueing", () => {
 
   it("queues nothing while the policy is off", async () => {
     const s = await setup();
-    await uploadAndConfirm(s.owner, s.issueId, "clip.mp4", await makeVideo("policy-off.mp4", "64x64", 30, 0.4));
+    await uploadAndConfirm(s.owner, s.ticketId, "clip.mp4", await makeVideo("policy-off.mp4", "64x64", 30, 0.4));
     expect(state.sent).toEqual([]);
   }, 60_000);
 });
@@ -293,7 +293,7 @@ describe("video job", () => {
     const s = await setup();
     await setVideoPolicy({ runAt: "server", crf: 16, maxWidth: 32, keepIfSmaller: false });
     const bytes = await makeVideo("quota.mp4", "64x64", 51, 0.4);
-    await uploadAndConfirm(s.owner, s.issueId, "clip.mp4", bytes);
+    await uploadAndConfirm(s.owner, s.ticketId, "clip.mp4", bytes);
     const original = await onlyRow();
     await db.update(workspaces).set({ attachmentQuotaBytes: bytes.length });
     await runJob();
@@ -332,7 +332,7 @@ describe("video job", () => {
     const bytes = await makeVideo("unmet.mp4", "64x64", 51, 0.4);
     await setMaxVideoBytes(bytes.length);
     await setVideoPolicy({ runAt: "server", maxWidth: 32, crf: 16, keepIfSmaller: true });
-    await uploadAndConfirm(s.owner, s.issueId, "clip.mp4", bytes);
+    await uploadAndConfirm(s.owner, s.ticketId, "clip.mp4", bytes);
     await runJob();
     expect((await onlyRow()).processingStatus).toBe("failed");
   }, 60_000);

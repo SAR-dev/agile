@@ -3,13 +3,13 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
 import { resolveImportedKey } from "@/lib/import/old-keys";
-import { getByKey } from "@/lib/issues/read-model";
-import { listSavedFilters } from "@/lib/issues/saved-filters";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { globalSearch } from "@/lib/search/service";
 import { firstValues } from "@/lib/search-params";
-import { formatIssueKey, parseIssueKey } from "@/lib/utils";
+import { getByKey } from "@/lib/tickets/read-model";
+import { listSavedFilters } from "@/lib/tickets/saved-filters";
+import { formatTicketKey, parseTicketKey } from "@/lib/utils";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
@@ -54,20 +54,20 @@ export default async function SearchPage({
     assignee: first(query.assignee),
   };
 
-  // An exact issue key (`ENG-42`) jumps straight to the issue.
-  if (parseIssueKey(q)) {
+  // An exact ticket key (`ENG-42`) jumps straight to the ticket.
+  if (parseTicketKey(q)) {
     const exact = await getByKey(ctx, workspace.id, q).catch(() => null);
-    if (exact) redirect(`/w/${workspace.slug}/issues/${formatIssueKey(exact.projectKey, exact.number)}`);
-    // An old Jira key from a migration resolves to the imported issue.
+    if (exact) redirect(`/w/${workspace.slug}/tickets/${formatTicketKey(exact.projectKey, exact.number)}`);
+    // An old Jira key from a migration resolves to the imported ticket.
     const imported = await resolveImportedKey(workspace.id, q);
-    if (imported) redirect(`/w/${workspace.slug}/issues/${imported}`);
+    if (imported) redirect(`/w/${workspace.slug}/tickets/${imported}`);
   }
 
   const sortParam = first(query.sort);
   const sort =
     sortParam === "updated" || sortParam === "created" || sortParam === "due" || sortParam === "priority" ? sortParam : "relevance";
   const [hits, projects, spaces, members, workspaceStatuses, savedViews] = await Promise.all([
-    globalSearch(ctx, workspace.id, { q, filters, issueLimit: 50, pageLimit: 50, sort }),
+    globalSearch(ctx, workspace.id, { q, filters, ticketLimit: 50, pageLimit: 50, sort }),
     projectService.listForWorkspace(ctx, workspace.id),
     listSpaces(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
@@ -75,19 +75,19 @@ export default async function SearchPage({
     listSavedFilters(ctx, workspace.id, null).catch(() => []),
   ]);
 
-  const issueResults = hits.issues.map((issue) => ({
-    id: issue.id,
-    projectKey: issue.projectKey,
-    number: issue.number,
-    key: issue.key,
-    title: issue.title,
-    snippet: issue.snippet,
-    snippetParts: issue.snippetParts,
-    status: issue.status,
-    statusName: issue.statusName,
-    category: issue.category,
-    assignee: issue.assignee,
-    projectName: issue.projectName,
+  const ticketResults = hits.tickets.map((ticket) => ({
+    id: ticket.id,
+    projectKey: ticket.projectKey,
+    number: ticket.number,
+    key: ticket.key,
+    title: ticket.title,
+    snippet: ticket.snippet,
+    snippetParts: ticket.snippetParts,
+    status: ticket.status,
+    statusName: ticket.statusName,
+    category: ticket.category,
+    assignee: ticket.assignee,
+    projectName: ticket.projectName,
   }));
 
   const meetingResults = hits.meetings.map((meeting) => ({
@@ -122,12 +122,12 @@ export default async function SearchPage({
         workspaceId={workspace.id}
         q={q}
         sort={sort}
-        nextIssueCursor={hits.nextIssueCursor}
+        nextTicketCursor={hits.nextTicketCursor}
         filters={filters}
-        issueResults={issueResults}
+        ticketResults={ticketResults}
         pageResults={pageResults}
         meetingResults={meetingResults}
-        issueTotal={hits.issueTotal}
+        ticketTotal={hits.ticketTotal}
         pageTotal={hits.pageTotal}
         projectOptions={projects.map((project) => ({ value: project.key, label: `${project.key}-${project.name}` }))}
         spaceOptions={spaces.map((space) => ({ value: space.key, label: space.name }))}

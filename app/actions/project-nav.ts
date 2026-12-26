@@ -2,8 +2,6 @@
 
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
-import { countIssues } from "@/lib/issues/read-model";
-import { listSavedFilters } from "@/lib/issues/saved-filters";
 import type { HomeViewCounts } from "@/lib/nav/views";
 import { filterCounts } from "@/lib/notifications/service";
 import { can } from "@/lib/permissions/can";
@@ -13,6 +11,8 @@ import { setProjectSpaceSchema } from "@/lib/projects/schemas";
 import * as service from "@/lib/projects/service";
 import { getScoped, starredNavRows } from "@/lib/projects/service";
 import { listActiveForWorkspace } from "@/lib/sprints/queries";
+import { countTickets } from "@/lib/tickets/read-model";
+import { listSavedFilters } from "@/lib/tickets/saved-filters";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
@@ -101,8 +101,9 @@ export async function myWorkspacesAction(): Promise<ActionResult<{ id: string; s
 
 /**
  * Triage availability, open count and linked docs for the shell's project sidebar.
- * Mirrors `starredNavAction`: scoped by workspace slug and project key, authorized
- * through `getScoped`, and cheap enough to call once per project navigation.
+ * Mirrors `starredNavAction`: scoped by workspace slug
+ * and project key, authorized through `getScoped`, and cheap enough to call once
+ * per project navigation.
  */
 export async function projectNavAction(
   input: unknown,
@@ -113,7 +114,7 @@ export async function projectNavAction(
     const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
     const project = await getScoped(ctx, workspace.id, data.projectKey);
     const spaces = await listProjectSpaces(ctx, workspace.id, project.id);
-    const triageCount = project.triageEnabled ? await countIssues(ctx, workspace.id, project.key, { inTriage: true }) : 0;
+    const triageCount = project.triageEnabled ? await countTickets(ctx, workspace.id, project.key, { inTriage: true }) : 0;
     return {
       triageEnabled: project.triageEnabled,
       triageCount,
@@ -143,8 +144,8 @@ export async function homeNavAction(input: unknown): Promise<ActionResult<HomeVi
     const ctx = await requireCtx();
     const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
     const [assigned, watching, notifications, activeSprints, savedViews] = await Promise.all([
-      countIssues(ctx, workspace.id, undefined, { assigneeId: ctx.userId, openOnly: true }),
-      countIssues(ctx, workspace.id, undefined, { watchingUserId: ctx.userId, openOnly: true }),
+      countTickets(ctx, workspace.id, undefined, { assigneeId: ctx.userId, openOnly: true }),
+      countTickets(ctx, workspace.id, undefined, { watchingUserId: ctx.userId, openOnly: true }),
       filterCounts(ctx, workspace.id),
       listActiveForWorkspace(ctx, workspace.id),
       listSavedFilters(ctx, workspace.id),

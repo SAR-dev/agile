@@ -35,20 +35,20 @@ export default defineConfig({
     // The AI tests use a local mock provider on 127.0.0.1. JOB_SECRET is a
     // fixed test-only value so /api/jobs/* route tests can authorize calls
     // (lib/jobs/authorize.ts accepts JOB_SECRET, falling back to CRON_SECRET).
-    env: { AI_ALLOW_PRIVATE_NETWORK: "1", JOB_SECRET: "test-only-job-secret-for-vitest" },
+    env: { AI_ALLOW_PRIVATE_NETWORK: "1", ALLOW_MOCK_API: "1", JOB_SECRET: "test-only-job-secret-for-vitest" },
     coverage: {
       provider: "v8",
       include: ["lib/**/*.ts", "components/**/*.{ts,tsx}"],
       exclude: ["lib/mock/**"],
       reporter: ["text-summary"],
-      // Ratchets: lib calibrated 2026-12-13 (measured lines 89.95,
-      // statements 85.57, functions 87.8, branches 74.29); components get a
-      // separate low floor (measured ~2.6% lines from the component tests)
-      // so their coverage is reported and cannot silently regress to zero.
-      // CI fails below these.
+      // Ratchets calibrated 2026-12-26 (measured lib lines 91.67, statements
+      // 87.85, functions 90.30, branches 78.18; components lines 57.30,
+      // statements 54.71, functions 50.35, branches 52.42), set about two
+      // points below measured. CI fails below these.
       thresholds: {
-        "lib/**/*.ts": { lines: 85, functions: 82, branches: 69, statements: 80 },
-        "components/**": { lines: 2, functions: 2, branches: 1, statements: 2 },
+        "lib/**/*.ts": { lines: 89, functions: 88, branches: 76, statements: 85 },
+        "lib/permissions/**/*.ts": { lines: 95, branches: 88 },
+        "components/**": { lines: 55, functions: 48, branches: 50, statements: 52 },
       },
     },
   },

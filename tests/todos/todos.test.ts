@@ -9,17 +9,17 @@ import {
   updateTodoAction,
 } from "@/app/actions/todos";
 import { db } from "@/db/index";
-import { issues } from "@/db/schema/issues";
 import { projectMembers } from "@/db/schema/projects";
+import { tickets } from "@/db/schema/tickets";
 import { todos } from "@/db/schema/todos";
 import { pageComments, pagePermissions, pages, spaces } from "@/db/schema/wiki";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { isUniqueViolation } from "@/lib/db/unique";
 import { TODO_PAGE_SIZE } from "@/lib/todos/service";
 import { createComment } from "../factories/comments";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
-import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createTicket } from "../factories/tickets";
+import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
 
@@ -74,7 +74,12 @@ async function list(workspaceId: string, status: "open" | "done" = "open", curso
 
 const stored = () => db.select().from(todos);
 
-async function insertFor(userId: string, workspaceId: string, sourceType: "issue" | "page" | "comment" | "page_comment", sourceId: string) {
+async function insertFor(
+  userId: string,
+  workspaceId: string,
+  sourceType: "ticket" | "page" | "comment" | "page_comment",
+  sourceId: string,
+) {
   const [row] = await db
     .insert(todos)
     .values({ userId, workspaceId, sourceType, sourceId, bodyJson: doc(`From a ${sourceType}`) })
@@ -199,17 +204,17 @@ describe("to-do actions", () => {
 });
 
 describe("to-dos with a source", () => {
-  async function withIssue() {
+  async function withTicket() {
     const base = await setup();
     const project = await createProject({ workspaceId: base.workspace.id });
-    const issue = await createIssue({ projectId: project.id, reporterId: base.owner.id, title: "Set up", number: 1 });
-    return { ...base, project, issue };
+    const ticket = await createTicket({ projectId: project.id, reporterId: base.owner.id, title: "Set up", number: 1 });
+    return { ...base, project, ticket };
   }
 
   it("keeps one open item per source", async () => {
-    const { member, workspace, issue } = await withIssue();
-    await insertFor(member.id, workspace.id, "issue", issue.id);
-    const error = await insertFor(member.id, workspace.id, "issue", issue.id).then(
+    const { member, workspace, ticket } = await withTicket();
+    await insertFor(member.id, workspace.id, "ticket", ticket.id);
+    const error = await insertFor(member.id, workspace.id, "ticket", ticket.id).then(
       () => null,
       (reason: unknown) => reason,
     );
@@ -217,10 +222,10 @@ describe("to-dos with a source", () => {
   });
 
   it("answers a reopen with the open item of the same source", async () => {
-    const { member, workspace, issue } = await withIssue();
-    const older = await insertFor(member.id, workspace.id, "issue", issue.id);
+    const { member, workspace, ticket } = await withTicket();
+    const older = await insertFor(member.id, workspace.id, "ticket", ticket.id);
     await setTodoDoneAction({ workspaceId: workspace.id, todoId: older.id, done: true });
-    const newer = await insertFor(member.id, workspace.id, "issue", issue.id);
+    const newer = await insertFor(member.id, workspace.id, "ticket", ticket.id);
 
     const result = await setTodoDoneAction({ workspaceId: workspace.id, todoId: older.id, done: false });
     expect(result.ok && result.data).toMatchObject({ alreadyOpen: true, todo: { id: newer.id } });
@@ -231,29 +236,30 @@ describe("to-dos with a source", () => {
   it("requires source type and id together", async () => {
     const { member, workspace } = await setup();
     await expect(
-      db.insert(todos).values({ userId: member.id, workspaceId: workspace.id, sourceType: "issue", bodyJson: doc("x") }),
+      db.insert(todos).values({ userId: member.id, workspaceId: workspace.id, sourceType: "ticket", bodyJson: doc("x") }),
     ).rejects.toThrow();
   });
 
-  it("hides an item once its issue is deleted", async () => {
-    const { member, workspace, issue } = await withIssue();
-    const todo = await insertFor(member.id, workspace.id, "issue", issue.id);
+  it("hides an item once its ticket is deleted", async () => {
+    const { member, workspace, ticket } = await withTicket();
+    const todo = await insertFor(member.id, workspace.id, "ticket", ticket.id);
     expect((await list(workspace.id)).items).toHaveLength(1);
 
-    await db.update(issues).set({ deletedAt: new Date() }).where(eq(issues.id, issue.id));
+    await db.update(tickets).set({ deletedAt: new Date() }).where(eq(tickets.id, ticket.id));
     expect((await list(workspace.id)).items).toEqual([]);
     const result = await updateTodoAction({ workspaceId: workspace.id, todoId: todo.id, bodyJson: doc("Peek") });
     expect(!result.ok && result.error.code).toBe("not_found");
   });
 
-  it("hides issue and comment items once the project is restricted to others", async () => {
-    const { owner, member, workspace, project, issue } = await withIssue();
-    const comment = await createComment({ issueId: issue.id, authorId: owner.id, body: "Please look" });
-    await insertFor(member.id, workspace.id, "issue", issue.id);
+  it("hides ticket and comment items once the project is restricted to others", async () => {
+    const { owner, member, workspace, project, ticket } = await withTicket();
+    const comment = await createComment({ ticketId: ticket.id, authorId: owner.id, body: "Please look" });
+    await insertFor(member.id, workspace.id, "ticket", ticket.id);
     await insertFor(member.id, workspace.id, "comment", comment.id);
     expect((await list(workspace.id)).items).toHaveLength(2);
 
     await db.insert(projectMembers).values({ projectId: project.id, userId: owner.id, role: "lead" });
+    await restrictProject(project.id);
     expect((await list(workspace.id)).items).toEqual([]);
   });
 
@@ -279,8 +285,8 @@ describe("Add to to-do", () => {
     const base = await setup();
     const { owner, workspace } = base;
     const project = await createProject({ workspaceId: workspace.id, key: "DEMO" });
-    const issue = await createIssue({ projectId: project.id, reporterId: owner.id, title: "Set up", number: 1 });
-    const comment = await createComment({ issueId: issue.id, authorId: owner.id, body: "Please look" });
+    const ticket = await createTicket({ projectId: project.id, reporterId: owner.id, title: "Set up", number: 1 });
+    const comment = await createComment({ ticketId: ticket.id, authorId: owner.id, body: "Please look" });
     const [space] = await db
       .insert(spaces)
       .values({ workspaceId: workspace.id, key: "DOCS", name: "Docs", createdBy: owner.id, defaultAccess: "view" })
@@ -293,23 +299,23 @@ describe("Add to to-do", () => {
       .values({ pageId: page.id, authorId: owner.id, bodyJson: {}, bodyText: "Check this" })
       .returning();
     if (!pageComment) throw new Error("Could not create a page comment");
-    return { ...base, issue, comment, page, pageComment };
+    return { ...base, ticket, comment, page, pageComment };
   }
 
   const text = (value: string) => ({ type: "text", text: value });
   const link = (value: string, href: string) => ({ ...text(value), marks: [{ type: "bold" }, { type: "link", attrs: { href } }] });
 
   it("writes the default message with a link to each kind of source", async () => {
-    const { workspace, issue, comment, page, pageComment } = await sources();
+    const { workspace, ticket, comment, page, pageComment } = await sources();
     const base = `/w/${workspace.slug}`;
-    const issueHref = `${base}/issues/DEMO-1`;
+    const ticketHref = `${base}/tickets/DEMO-1`;
     const pageHref = `${base}/wiki/DOCS/${page.id}`;
     const anchor = (id: string) => `?comment=${id}#comment-${id}`;
     const reply = text("Reply to Owner's comment on ");
     const cases = [
-      { sourceType: "issue", sourceId: issue.id, content: [text("Follow up on "), link("DEMO-1 · Set up", issueHref)] },
+      { sourceType: "ticket", sourceId: ticket.id, content: [text("Follow up on "), link("DEMO-1 · Set up", ticketHref)] },
       { sourceType: "page", sourceId: page.id, content: [text("Read "), link("Guide", pageHref)] },
-      { sourceType: "comment", sourceId: comment.id, content: [reply, link("DEMO-1", `${issueHref}${anchor(comment.id)}`)] },
+      { sourceType: "comment", sourceId: comment.id, content: [reply, link("DEMO-1", `${ticketHref}${anchor(comment.id)}`)] },
       { sourceType: "page_comment", sourceId: pageComment.id, content: [reply, link("Guide", `${pageHref}${anchor(pageComment.id)}`)] },
     ];
     for (const { sourceType, sourceId, content } of cases) {
@@ -323,8 +329,8 @@ describe("Add to to-do", () => {
   });
 
   it("keeps one open item, and makes a new one after it is done", async () => {
-    const { workspace, issue } = await sources();
-    const input = { workspaceId: workspace.id, sourceType: "issue", sourceId: issue.id };
+    const { workspace, ticket } = await sources();
+    const input = { workspaceId: workspace.id, sourceType: "ticket", sourceId: ticket.id };
     const [first, second] = await Promise.all([addSourceTodoAction(input), addSourceTodoAction(input)]);
     if (!first.ok || !second.ok) throw new Error("Add failed");
     expect(first.data.todo.id).toBe(second.data.todo.id);
@@ -337,7 +343,7 @@ describe("Add to to-do", () => {
   });
 
   it("refuses a source the caller cannot see, and writes nothing", async () => {
-    const { outsider, workspace, other, issue, page, pageComment } = await sources();
+    const { outsider, workspace, other, ticket, page, pageComment } = await sources();
     await db.update(pages).set({ inheritSpaceAccess: false }).where(eq(pages.id, page.id));
     for (const input of [
       { workspaceId: workspace.id, sourceType: "page", sourceId: page.id },
@@ -346,9 +352,9 @@ describe("Add to to-do", () => {
       const result = await addSourceTodoAction(input);
       expect(!result.ok && result.error.code).toBe("not_found");
     }
-    // Another workspace's issue, asked for from the caller's own workspace.
+    // Another workspace's ticket, asked for from the caller's own workspace.
     await signInAs(outsider.id);
-    const foreign = await addSourceTodoAction({ workspaceId: other.id, sourceType: "issue", sourceId: issue.id });
+    const foreign = await addSourceTodoAction({ workspaceId: other.id, sourceType: "ticket", sourceId: ticket.id });
     expect(!foreign.ok && foreign.error.code).toBe("not_found");
     expect(await stored()).toEqual([]);
   });

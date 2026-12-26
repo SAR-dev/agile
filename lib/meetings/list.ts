@@ -92,7 +92,7 @@ export async function listMeetings(
   const agendaRows = await loadAgendaRows(rows.map((r) => r.agendaPageId));
   const items = rows.length
     ? await db
-        .select({ meetingId: meetingActionItems.meetingId, issueId: meetingActionItems.issueId })
+        .select({ meetingId: meetingActionItems.meetingId, ticketId: meetingActionItems.ticketId })
         .from(meetingActionItems)
         .where(
           inArray(
@@ -105,7 +105,7 @@ export async function listMeetings(
   for (const item of items) {
     const c = counts.get(item.meetingId) ?? { total: 0, open: 0 };
     c.total += 1;
-    if (!item.issueId) c.open += 1;
+    if (!item.ticketId) c.open += 1;
     counts.set(item.meetingId, c);
   }
   const attachmentCounts = await countMeetingAttachments(rows.map((r) => r.id));

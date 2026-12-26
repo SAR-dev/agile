@@ -47,7 +47,7 @@ type ProjectRow = {
   starred: boolean;
   lead: { id: string; name: string; avatarUrl?: string | null };
   sprint: { name: string; pointsCompleted: number; pointsCommitted: number } | null;
-  openIssues: number;
+  openTickets: number;
   created: string;
 };
 
@@ -341,7 +341,7 @@ export function ProjectsClient({
                 <TableHead>{t("nameColumn")}</TableHead>
                 <TableHead>{t("leadColumn")}</TableHead>
                 <TableHead>{t("activeSprintColumn")}</TableHead>
-                <TableHead className="w-20">{t("openIssuesColumn")}</TableHead>
+                <TableHead className="w-20">{t("openTicketsColumn")}</TableHead>
                 <TableHead className="w-24">{t("createdColumn")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -402,7 +402,7 @@ export function ProjectsClient({
                         <span className="text-xs text-muted-foreground">{t("noActiveSprint")}</span>
                       )}
                     </TableCell>
-                    <TableCell className="font-mono text-xs">{row.openIssues}</TableCell>
+                    <TableCell className="font-mono text-xs">{row.openTickets}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">{row.created}</TableCell>
                   </TableRow>
                 );

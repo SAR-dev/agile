@@ -239,7 +239,7 @@ export default async function AdminActivityPage() {
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="pl-3">{t("week")}</TableHead>
-                      <TableHead className="text-right">{nav("issues")}</TableHead>
+                      <TableHead className="text-right">{nav("tickets")}</TableHead>
                       <TableHead className="pr-3 text-right">{t("comments")}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -247,7 +247,7 @@ export default async function AdminActivityPage() {
                     {content.weeks.map((row) => (
                       <TableRow key={row.week}>
                         <TableCell className="pl-3 font-mono text-xs">{row.week}</TableCell>
-                        <TableCell className="text-right tabular-nums">{row.issues}</TableCell>
+                        <TableCell className="text-right tabular-nums">{row.tickets}</TableCell>
                         <TableCell className="pr-3 text-right tabular-nums">{row.comments}</TableCell>
                       </TableRow>
                     ))}
@@ -257,7 +257,7 @@ export default async function AdminActivityPage() {
             )}
           </div>
           <div className="flex flex-col gap-2">
-            <h3 className="text-base font-semibold">{t("workspacesByIssues")}</h3>
+            <h3 className="text-base font-semibold">{t("workspacesByTickets")}</h3>
             {content.workspaceRanking.length === 0 ? (
               <EmptyState title={t("noWorkspacesAdmin")} />
             ) : (
@@ -266,7 +266,7 @@ export default async function AdminActivityPage() {
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="pl-3">{t("workspace")}</TableHead>
-                      <TableHead className="text-right">{t("issues")}</TableHead>
+                      <TableHead className="text-right">{t("tickets")}</TableHead>
                       <TableHead className="pr-3 text-right">{t("members")}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -277,7 +277,7 @@ export default async function AdminActivityPage() {
                           {row.name}
                           {row.archived ? <span className="text-xs text-muted-foreground"> · {t("archived")}</span> : null}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">{row.issues}</TableCell>
+                        <TableCell className="text-right tabular-nums">{row.tickets}</TableCell>
                         <TableCell className="pr-3 text-right tabular-nums">{row.members}</TableCell>
                       </TableRow>
                     ))}

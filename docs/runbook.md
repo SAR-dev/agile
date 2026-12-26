@@ -21,7 +21,7 @@ It covers the day-2 work: releases, backups/restores, rollback, health checks, a
 
 ## Deployment notes (important)
 
-- **Caddy is the only public entry point.** The app binds loopback; Postgres/RustFS stay on the Docker network.
+- **All published ports bind to loopback.** Put an HTTPS proxy (for example a [Cloudflare Tunnel](cloudflare.md)) in front of the app; Postgres/RustFS stay on the Docker network.
 - **Migrations are manual.** Never rely on app startup to run migrations.
 - **Pin image tags.** Use immutable release tags (not `:latest`) in production.
 - **Never run `docker compose down -v` on production.** It deletes DB and attachment volumes.
@@ -65,7 +65,7 @@ $COMPOSE run --rm app node cli.js setup-admin-2fa --email you@example.com   # op
 $COMPOSE up -d app worker
 ```
 
-Open `https://<domain>` (Caddy provisions TLS once DNS points to the server). Without `DOMAIN`, it serves localhost over plain HTTP.
+Open `https://<domain>` (your HTTPS proxy terminates TLS; see [cloudflare.md](cloudflare.md)).
 
 The image includes `server.js`, `worker.js`, `cli.js`, `migrate.js`, the bundled importer (`import.js`), and the deployment bundle under `/deploy`.
 
@@ -89,7 +89,7 @@ The image includes `server.js`, `worker.js`, `cli.js`, `migrate.js`, the bundled
 
 Diagram editing is a required feature in production.
 
-- Run the `drawio` service behind Caddy on its own host.
+- Run the `drawio` service behind your HTTPS proxy on its own host.
 - Set `DIAGRAMS_URL` to that HTTPS URL.
 - If diagrams fail to open, check: container health, DNS/host routing, and that `DIAGRAMS_URL` matches the actual origin exactly.
 
@@ -108,7 +108,17 @@ For the full step-by-step first install, use [Run Agile with Docker](docker.md) 
 7. Promote the first system admin: `cli.js promote-admin --email ...`
 8. (Optional) Pre-enroll admin 2FA: `cli.js setup-admin-2fa --email ...`
 
-For local development, use `scripts/dev-up.sh` (see [Run Agile with Docker](docker.md), Part A).
+### Upgrading: system admins leave every workspace
+
+A system admin holds no workspace membership. The migrations block new ones but do not remove existing rows, and the app already ignores them. After `migrate.js`:
+
+1. List them: `$COMPOSE run --rm app node cli.js admin-memberships`
+2. Where the admin is the only active owner, appoint another account (a different email): `cli.js set-owner --workspace <slug> --email <email> [--name "<name>"]`
+3. Remove the rest: `cli.js remove-admin-memberships --email <admin email>`. This also removes project and space memberships, revokes pending invites and API tokens, and clears the calendar feed link. Reassign the automation rules it lists.
+
+Setup links used to be shown to the admin who created a workspace. Check the audit log for `workspace:create` and the sessions of those owners if a link may have been misused.
+
+For local development, use `scripts/stack.sh dev up` (see [Run Agile with Docker](docker.md), Part A).
 
 ---
 
@@ -149,7 +159,7 @@ Omit `--push` for a local build. Set `IMAGE_NAME` / `REGISTRY` if needed.
    docker compose --env-file .env.production -f docker/docker-compose.yml up -d app worker
    ```
 5. Wait for `/api/health` to return `200`.
-6. Smoke test: sign in, open a board, create/delete a test issue.
+6. Smoke test: sign in, open a board, create/delete a test ticket.
 7. Verify email (for example `node cli.js test-email --to <address>`).
 
 ---
@@ -160,7 +170,7 @@ Agile is installable as a PWA (desktop/mobile). No extra deployment component is
 
 ### Requirements
 
-- Serve the app over **HTTPS** (Caddy handles this).
+- Serve the app over **HTTPS** (your HTTPS proxy handles this).
 - Do not block or rewrite `/sw.js`, `/manifest.webmanifest`, `/offline.html`, or `/icons/*`.
 - Keep `/sw.js` non-aggressively cached (`no-cache` is expected).
 
@@ -187,7 +197,7 @@ Builds without `release.sh` are stamped `dev`.
 | `sw.js` shows `__APP_VERSION__` | Image wasn't built via the normal Docker build path; rebuild with `scripts/release.sh` |
 | `sw.js` shows `dev` in production | Built without `APP_VERSION`; rebuild with a release tag |
 | Users see old version | `/sw.js` may be cached by a proxy/CDN; users can close/reopen the app |
-| User reports stale data | SW doesn't cache workspace data; investigate normal app/data issues |
+| User reports stale data | SW doesn't cache workspace data; investigate normal app/data tickets |
 
 ### PWA rollback/removal notes
 
@@ -225,7 +235,7 @@ node cli.js import --source jira --base-url https://site.atlassian.net --project
 1. Restore a production-shaped backup into a scratch DB.
 2. Run a full import into a fresh workspace.
 3. Record timing, object storage growth, and the generated report.
-4. Verify counts and spot-check issues/pages/attachments.
+4. Verify counts and spot-check tickets/pages/attachments.
 5. Repeat until two runs produce consistent results.
 
 ### Cutover checklist
@@ -263,7 +273,7 @@ The replace flow stops app/worker, restores, then starts them again.
 
 A backup you never restored is not a backup. Test monthly:
 - Restore latest dump to scratch
-- Check login, issues, and an attachment restored from RustFS mirror
+- Check login, tickets, and an attachment restored from RustFS mirror
 - Record the result
 
 ---
@@ -278,15 +288,15 @@ A backup you never restored is not a backup. Test monthly:
 Example:
 
 ```bash
-curl -H "Authorization: Bearer $TOKEN" https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/issues?open=1
+curl -H "Authorization: Bearer $TOKEN" https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/tickets?open=1
 ```
 
-Create issue example:
+Create ticket example:
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"title":"From CI","type":"task","priority":"high"}' \
-  https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/issues
+  https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/tickets
 ```
 
 ---
@@ -353,7 +363,7 @@ ALTER DATABASE app RESET log_min_duration_statement;
 ### Reproducing locally
 
 ```bash
-bash scripts/dev-up.sh
+bash scripts/stack.sh dev up
 pnpm migrate
 pnpm seed
 pnpm dev
@@ -373,12 +383,18 @@ Run this on an isolated Compose project before a major release (in addition to a
 
 | Check | Expected result |
 | --- | --- |
-| Runbook smoke | Migrate + CLI bootstrap + admin login + invite/accept + issue create/archive works |
+| Runbook smoke | Migrate + CLI bootstrap + admin login + invite/accept + ticket create/archive works |
 | Headers | Security headers/CSP present on app pages and API routes |
-| `files.` host | Upload/download via signed URLs works through Caddy |
+| `files.` host | Upload/download via signed URLs works through the HTTPS proxy with path and `Host` unchanged |
 | Worker restart | Queued job is delivered after worker restart |
 | Backup/restore | Restored scratch DB works; attachment restore works |
 | Rollback | Previous → next → previous image works; health returns 200 |
 | Health | 200 normally, 503 when Postgres is stopped, 200 after recovery |
 
 Also run the `E2E_LOAD=1` load check before major releases when applicable.
+
+## Saved AI chats
+
+Project chat questions and replies are stored as plain text in `ai_chats` and `ai_chat_messages`, so database backups contain them. The daily cleanup deletes chats 90 days after their last message. A person also keeps only their 50 latest chats per project, and leaving or being removed from a workspace deletes their chats there at once.
+
+Deleting a chat does not remove it from dumps taken earlier: it stays until those backups are pruned, and restoring one brings it back until the next cleanup or deletion. Treat dumps as sensitive data.

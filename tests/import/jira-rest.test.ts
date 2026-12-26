@@ -5,10 +5,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { comments } from "@/db/schema/comments";
-import { issueLinks, issues } from "@/db/schema/issues";
 import { projects } from "@/db/schema/projects";
-import { sprintIssueHistory, sprints } from "@/db/schema/sprints";
-import { importJiraIssues } from "@/lib/import/import-jira";
+import { sprints, sprintTicketHistory } from "@/db/schema/sprints";
+import { ticketLinks, tickets } from "@/db/schema/tickets";
+import { importJiraTickets } from "@/lib/import/import-jira";
 import { type AtlassianClient, createAtlassianClient } from "@/lib/import/sources/atlassian";
 import { readJiraRest } from "@/lib/import/sources/jira-rest";
 import type { Ctx } from "@/lib/permissions/can";
@@ -45,20 +45,20 @@ describe("Jira REST reader and import", () => {
   it("pages through the project and converts ADF, comments, links and attachments", async () => {
     const result = await readJiraRest(client, "ENG", { storyPointsField: "customfield_10016", pageSize: 10 });
     expect(result.projectKey).toBe("ENG");
-    expect(result.issues).toHaveLength(25);
+    expect(result.tickets).toHaveLength(25);
 
-    const first = result.issues[0];
+    const first = result.tickets[0];
     expect(first?.descriptionJson).toMatchObject({ type: "doc" });
     expect(first?.descriptionText?.length).toBeGreaterThan(0);
 
-    const withComments = result.issues.find((issue) => (issue.commentDetails?.length ?? 0) > 0);
+    const withComments = result.tickets.find((ticket) => (ticket.commentDetails?.length ?? 0) > 0);
     expect(withComments?.commentDetails?.[0]?.author?.displayName).toBeTruthy();
     expect(withComments?.commentDetails?.[0]?.bodyText).toBeTruthy();
 
-    const withLinks = result.issues.find((issue) => (issue.links?.length ?? 0) > 0);
+    const withLinks = result.tickets.find((ticket) => (ticket.links?.length ?? 0) > 0);
     expect(withLinks?.links?.[0]?.targetKey).toMatch(/^ENG-\d+$/);
 
-    const withAttachments = result.issues.find((issue) => (issue.attachments?.length ?? 0) > 0);
+    const withAttachments = result.tickets.find((ticket) => (ticket.attachments?.length ?? 0) > 0);
     expect(withAttachments?.attachments?.[0]?.bytes.length).toBeGreaterThan(0);
   });
 
@@ -73,8 +73,8 @@ describe("Jira REST reader and import", () => {
     };
     const result = await readJiraRest(client, "ENG", { includeSprints: true });
     expect(result.sprints).toHaveLength(2);
-    expect(result.issues.filter((issue) => issue.sprintExternalId).length).toBe(25);
-    const outcome = await importJiraIssues(
+    expect(result.tickets.filter((ticket) => ticket.sprintExternalId).length).toBe(25);
+    const outcome = await importJiraTickets(
       { ctx, workspace: { id: workspace.id, slug: workspace.slug, name: workspace.name }, update: false },
       result,
     );
@@ -83,7 +83,7 @@ describe("Jira REST reader and import", () => {
     expect(outcome.counts.sprintHistory).toBe(25);
     const rows = await db.select().from(sprints);
     expect(rows.map((row) => row.state).sort()).toEqual(["active", "completed"]);
-    const history = await db.select().from(sprintIssueHistory);
+    const history = await db.select().from(sprintTicketHistory);
     expect(history).toHaveLength(25);
   });
 
@@ -99,13 +99,13 @@ describe("Jira REST reader and import", () => {
     const target = { id: workspace.id, slug: workspace.slug, name: workspace.name };
     const base = await readJiraRest(client, "ENG", { includeAttachments: false, includeLinks: false });
 
-    await importJiraIssues({ ctx, workspace: target, update: false }, base);
+    await importJiraTickets({ ctx, workspace: target, update: false }, base);
     const before = (await db.select().from(comments)).length;
 
-    const first = base.issues[0] as (typeof base.issues)[number];
+    const first = base.tickets[0] as (typeof base.tickets)[number];
     const withNew = {
       ...base,
-      issues: [
+      tickets: [
         {
           ...first,
           commentDetails: [
@@ -118,10 +118,10 @@ describe("Jira REST reader and import", () => {
             },
           ],
         },
-        ...base.issues.slice(1),
+        ...base.tickets.slice(1),
       ],
     };
-    const outcome = await importJiraIssues({ ctx, workspace: target, update: true }, withNew);
+    const outcome = await importJiraTickets({ ctx, workspace: target, update: true }, withNew);
     expect(outcome.counts.comments).toBe(1);
     expect((await db.select().from(comments)).length).toBe(before + 1);
   });
@@ -136,7 +136,7 @@ describe("Jira REST reader and import", () => {
       restrictedProjects: new Set(),
     };
     const result = await readJiraRest(client, "ENG", { storyPointsField: "customfield_10016" });
-    const outcome = await importJiraIssues(
+    const outcome = await importJiraTickets(
       { ctx, workspace: { id: workspace.id, slug: workspace.slug, name: workspace.name }, update: false },
       result,
     );
@@ -150,12 +150,12 @@ describe("Jira REST reader and import", () => {
     const [project] = await db.select().from(projects).where(eq(projects.workspaceId, workspace.id));
     const rows = await db
       .select()
-      .from(issues)
-      .where(eq(issues.projectId, project?.id ?? ""));
+      .from(tickets)
+      .where(eq(tickets.projectId, project?.id ?? ""));
     expect(rows).toHaveLength(25);
     expect(rows.some((row) => row.descriptionJson !== null)).toBe(true);
     expect(await db.select().from(comments)).not.toHaveLength(0);
-    expect(await db.select().from(issueLinks)).not.toHaveLength(0);
+    expect(await db.select().from(ticketLinks)).not.toHaveLength(0);
     expect(await db.select().from(attachments)).not.toHaveLength(0);
   });
 });

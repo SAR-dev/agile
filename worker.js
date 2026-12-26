@@ -10,6 +10,7 @@ const nodemailer = require("nodemailer");
 const pino = require("pino");
 const PgBoss = require("pg-boss");
 const { Pool } = require("pg");
+const { cleanupStatements } = require("./lib/jobs/cleanup-sql.mjs");
 const {
   CreateBucketCommand,
   DeleteObjectCommand,
@@ -208,17 +209,14 @@ async function handleCleanup() {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const codes = await client.query("DELETE FROM login_codes WHERE expires_at < now() - interval '7 days'");
-    const sessions = await client.query("DELETE FROM sessions WHERE expires_at < now() - interval '7 days'");
-    const limits = await client.query("DELETE FROM rate_limits WHERE window_start < now() - interval '2 hours'");
-    // Inbound delivery receipts (G2/G9) only need to outlive a provider's retry window.
-    const receipts = await client.query("DELETE FROM webhook_receipts WHERE received_at < now() - interval '30 days'");
-    const views = await client.query("DELETE FROM page_daily_views WHERE day < current_date - 400");
+    // Same retention DELETEs as runCleanup() in lib/jobs/cleanup.ts.
+    const counts = {};
+    for (const statement of cleanupStatements()) {
+      const result = await client.query(statement.sql, statement.params);
+      counts[statement.label] = result.rowCount;
+    }
     await client.query("COMMIT");
-    logger.info(
-      { codes: codes.rowCount, sessions: sessions.rowCount, limits: limits.rowCount, receipts: receipts.rowCount, views: views.rowCount },
-      "expired rows removed",
-    );
+    logger.info(counts, "expired rows removed");
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -258,9 +256,32 @@ async function handleOrphanAttachments() {
       }
     }
     logger.info({ objects, rows }, "orphan attachments cleaned");
+    await removeStaleFeedbackPhotos(client);
   } finally {
     client.release();
   }
+}
+
+/** Mirrors runFeedbackPhotoCleanup in lib/jobs/cleanup.ts; keep the two in sync. */
+async function removeStaleFeedbackPhotos(client) {
+  await client.query(
+    "UPDATE feedback_photos SET deleted_at = now() WHERE status = 'ready' AND post_id IS NULL AND reply_id IS NULL AND deleted_at IS NULL AND created_at < now() - interval '1 day'",
+  );
+  const stale = await client.query(
+    "SELECT id, storage_key FROM feedback_photos WHERE (status = 'pending' AND created_at < now() - interval '1 hour') OR deleted_at < now() - interval '1 day' LIMIT 500",
+  );
+  let removed = 0;
+  for (const row of stale.rows) {
+    try {
+      await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: row.storage_key }));
+      await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: `${row.storage_key}.thumb.webp` })).catch(() => {});
+      await client.query("DELETE FROM feedback_photos WHERE id = $1", [row.id]);
+      removed += 1;
+    } catch (error) {
+      logger.warn({ err: error, photoId: row.id }, "feedback photo cleanup failed for one row");
+    }
+  }
+  logger.info({ removed }, "feedback photos cleaned");
 }
 
 /**
@@ -398,11 +419,11 @@ function chatTextField(data, key) {
 
 function chatSummary(event, data) {
   if (event === "automation.message") {
-    return ["[Agile]", chatTextField(data, "issueKey"), chatTextField(data, "message")].filter(Boolean).join(" · ").slice(0, 1900);
+    return ["[Agile]", chatTextField(data, "ticketKey"), chatTextField(data, "message")].filter(Boolean).join(" · ").slice(0, 1900);
   }
   const parts = [`[Agile] ${event}`];
   for (const part of [
-    chatTextField(data, "key") ?? chatTextField(data, "issueKey"),
+    chatTextField(data, "key") ?? chatTextField(data, "ticketKey"),
     chatTextField(data, "title") ?? chatTextField(data, "name"),
     chatTextField(data, "statusName") ?? chatTextField(data, "status"),
   ]) {
@@ -535,7 +556,7 @@ async function handleAutomationDue(jobs) {
   await postJobRoute("/api/jobs/automation-due", "automation.due_scan", "due-date automation scan done", jobs);
 }
 
-/** Recurring-issue schedules run in the app (lib/automations/schedule.ts) via its internal route. */
+/** Recurring-ticket schedules run in the app (lib/automations/schedule.ts) via its internal route. */
 async function handleAutomationSchedule(jobs) {
   await postJobRoute("/api/jobs/automation-schedule", "automation.schedule", "schedule automation scan done", jobs);
 }
@@ -630,7 +651,9 @@ async function main() {
   await boss.createQueue("sprint.cycles");
   await boss.createQueue("meeting.reminders");
   await ensureBucket();
-  await boss.work("email.send", traced("email.send", handleEmail));
+  // Poll fast and in batches: notification email is user-facing latency, and
+  // the default fetch cadence let bursts of sign-in mails backlog for minutes.
+  await boss.work("email.send", { batchSize: 10, pollingIntervalSeconds: 1 }, traced("email.send", handleEmail));
   await boss.work("email.catchup", traced("email.catchup", handleEmailCatchup));
   await boss.work("cleanup.expired", traced("cleanup.expired", handleCleanup));
   await boss.work("cleanup.attachments", traced("cleanup.attachments", handleOrphanAttachments));

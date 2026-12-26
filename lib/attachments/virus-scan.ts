@@ -16,7 +16,7 @@ import { logger } from "@/lib/logger";
 export const VIRUS_SCAN_KEY = "virus_scan";
 
 export const virusScanSettingsSchema = z.object({
-  enabled: z.boolean().default(false),
+  enabled: z.boolean().default(true),
   failClosed: z.boolean().default(true),
   timeoutMs: z.number().int().min(1000).max(600000).default(120000),
 });
@@ -56,7 +56,10 @@ export async function getVirusScanSettings(): Promise<VirusScanSettings> {
 /** Effective on/off: the env master switch gates the admin setting. */
 export async function virusScanEffective(): Promise<VirusScanSettings & { active: boolean }> {
   const settings = await getVirusScanSettings();
-  return { ...settings, active: settings.enabled && env.VIRUS_SCAN_ENABLED };
+  // Read the master switch dynamically so tests can stub it after env import.
+  const raw = process.env.VIRUS_SCAN_ENABLED;
+  const master = raw === undefined ? env.VIRUS_SCAN_ENABLED : raw === "1" || raw.toLowerCase() === "true";
+  return { ...settings, active: settings.enabled && master };
 }
 
 export type ScanResult = { status: "clean" } | { status: "infected"; detection: string } | { status: "error"; message: string };

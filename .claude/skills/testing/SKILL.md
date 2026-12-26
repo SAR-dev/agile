@@ -22,7 +22,7 @@ Do not mock the database. A mocked database cannot catch a missing workspace fil
 
 - Use a separate database `app_test` on the dev Postgres container. Never point tests at the dev data database.
 - Global setup runs migrations once. Each test file starts a transaction or truncates the tables it uses; keep tests independent and order-free.
-- Create data with factories in `tests/factories` (`createUser`, `createWorkspace({ ownerId })`, `createProject`, `createIssue`, `createSprint`). Factories use random emails like `user-<random>@example.test`; never use real addresses.
+- Create data with factories in `tests/factories` (`createUser`, `createWorkspace({ ownerId })`, `createProject`, `createTicket`, `createSprint`). Factories use random emails like `user-<random>@example.test`; never use real addresses.
 
 ## Authorization test pattern (required for every action that reads or writes data)
 
@@ -46,7 +46,7 @@ For each server action or route handler, test at least:
 - While fixing failures, use the dev server and run only the failing tests (`pnpm exec playwright test e2e/<spec>.ts -g "<test name>"`). Re-run the full suite against the production build once the fixes are in.
 - Provide a helper `loginAs(page, user)` that goes through the real email-code flow once and reuses stored session state.
 - Prefer role and label selectors (`getByRole`, `getByLabel`); avoid CSS selectors.
-- Critical flows to keep green: invite and register, login with 2FA (including admin 2FA bootstrap), create issue, comment with mention, drag on board, complete sprint, publish wiki page, upload attachment, roles/wiki-space access, marketing page, admin controls.
+- Critical flows to keep green: invite and register, login with 2FA (including admin 2FA bootstrap), create ticket, comment with mention, drag on board, complete sprint, publish wiki page, upload attachment, roles/wiki-space access, marketing page, admin controls.
 - Screenshots and traces on failure only.
 - Point e2e at the local services with `DATABASE_URL` (Postgres) and `MAILPIT_URL` (Mailpit HTTP API) when their published ports differ from the defaults.
 
@@ -56,7 +56,7 @@ For each server action or route handler, test at least:
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Auth        | Code expiry, single use, attempt limit, enumeration-safe response, TOTP and recovery codes, session revoke, invite accept rules |
 | Permissions | Matrix cases above, cross-workspace access                                                                                      |
-| Issues      | Parent rules (epic, subtask), sequence numbers under concurrency, soft delete, activity events                                  |
+| Tickets      | Parent rules (epic, subtask), sequence numbers under concurrency, soft delete, activity events                                  |
 | Comments    | One-level replies, mention diffing, delete rules                                                                                |
 | Sprints     | One active per project, completion rollover, history rows, subtasks move with parent                                            |
 | Ranking     | Insert between neighbours, rebalance when no gap                                                                                |

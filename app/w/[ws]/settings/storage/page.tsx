@@ -15,7 +15,7 @@ import { type ManageFile, StorageFilesTable } from "./storage-client";
 type FileKind = "image" | "document" | "archive";
 
 function parentHref(base: string, attachedTo: string) {
-  return /^[A-Z][A-Z0-9]*-\d+$/.test(attachedTo) ? `${base}/issues/${attachedTo}` : `${base}/wiki`;
+  return /^[A-Z][A-Z0-9]*-\d+$/.test(attachedTo) ? `${base}/tickets/${attachedTo}` : `${base}/wiki`;
 }
 
 export const instant = false;

@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issues } from "@/db/schema/issues";
+import { tickets } from "@/db/schema/tickets";
 import { statuses } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
@@ -88,7 +88,7 @@ export async function resolveStatus(workspaceId: string, key: string, allowArchi
   return row;
 }
 
-/** The status new issues start in: the first active `todo`-category status by rank. */
+/** The status new tickets start in: the first active `todo`-category status by rank. */
 export async function defaultStatus(workspaceId: string): Promise<StatusRow> {
   await ensureDefaultStatuses(workspaceId);
   const rows = await activeOrdered(workspaceId);
@@ -191,16 +191,16 @@ export async function updateStatus(
       .where(eq(statuses.id, row.id))
       .returning();
     if (!updated) throw new NotFoundError("Status not found");
-    // Category flips must re-evaluate resolved_at for this status's issues
+    // Category flips must re-evaluate resolved_at for this status's tickets
     // (the trigger only fires on status_id changes, so todo->done would
     // otherwise never stamp them).
     if (input.category && input.category !== row.category) {
       await tx
-        .update(issues)
+        .update(tickets)
         .set({
-          resolvedAt: sql`case when ${input.category} = 'done' then coalesce(${issues.resolvedAt}, now()) else null end`,
+          resolvedAt: sql`case when ${input.category} = 'done' then coalesce(${tickets.resolvedAt}, now()) else null end`,
         })
-        .where(eq(issues.statusId, row.id));
+        .where(eq(tickets.statusId, row.id));
     }
     return toView(updated);
   });
@@ -213,8 +213,8 @@ export async function archiveStatus(ctx: Ctx, workspaceId: string, statusId: str
     const row = await scopedStatus(workspaceId, statusId, tx);
     if (row.archivedAt) return toView(row);
     await assertNotLastInCategory(workspaceId, row, tx);
-    const [used] = await tx.select({ id: issues.id }).from(issues).where(eq(issues.statusId, row.id)).limit(1);
-    if (used) throw new ValidationError("Move issues out of this status first", { statusId: "in use" });
+    const [used] = await tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.statusId, row.id)).limit(1);
+    if (used) throw new ValidationError("Move tickets out of this status first", { statusId: "in use" });
     const [updated] = await tx.update(statuses).set({ archivedAt: now(), updatedAt: now() }).where(eq(statuses.id, row.id)).returning();
     if (!updated) throw new NotFoundError("Status not found");
     return toView(updated);

@@ -34,7 +34,7 @@ function QrCodeBox({
   const label = alt ?? t("qrAlt");
   return (
     <div data-slot="qr-code-box" className={cn("flex flex-col items-center gap-3", className)}>
-      <div className="flex size-[176px] items-center justify-center rounded-lg border border-border bg-card p-2">
+      <div className="flex size-[176px] items-center justify-center rounded-lg border border-border bg-white text-black p-2">
         {src ? (
           <Image src={src} alt={label} width={QR_SIZE} height={QR_SIZE} unoptimized className="size-full" />
         ) : children ? (

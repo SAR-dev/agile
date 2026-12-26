@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { attachmentIdFromDownloadUrl } from "@/lib/attachments/urls";
 import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import { pruneEditorJson, stableStringify } from "@/lib/editor/plain-json";
-import type { EditorJson } from "@/lib/issues/description";
+import type { EditorJson } from "@/lib/tickets/description";
 import { isAudioFile, uploadAndInsertAudio } from "./audio-node";
 import { can, type EditorCapabilities, resolveCapabilities } from "./capabilities";
 import { type DiagramStorage, DiagramStorageExtension } from "./diagram-node";
@@ -54,7 +54,7 @@ export type UseWikiEditorOptions = {
 };
 
 /**
- * The shared TipTap setup for the issue description editor and the wiki page
+ * The shared TipTap setup for the ticket description editor and the wiki page
  * editor. Owns image paste/drop upload, Cmd/Ctrl+Enter and following the
  * stored document when it changes underneath the editor.
  */
@@ -144,7 +144,7 @@ export function useWikiEditor({
   editorRef.current = editor;
 
   // Diagram saves reuse this surface's image upload (already parent-scoped by
-  // the caller: wiki page or issue), deriving the new attachment id from the
+  // the caller: wiki page or ticket), deriving the new attachment id from the
   // returned download URL. See diagram-node.tsx.
   React.useEffect(() => {
     if (!editor) return;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { capacityState, checklistProgress } from "@/lib/capacity";
-import { diffIssueSets, unmappedMappings } from "@/lib/issue-diff";
 import { computeNextRuns, monthGrid, toISODate } from "@/lib/schedule";
+import { diffTicketSets, unmappedMappings } from "@/lib/ticket-diff";
 
 describe("computeNextRuns", () => {
   it("returns daily runs starting at the start date", () => {
@@ -48,9 +48,9 @@ describe("capacityState", () => {
   });
 });
 
-describe("diffIssueSets", () => {
+describe("diffTicketSets", () => {
   it("splits added, removed and changed by id, title and status", () => {
-    const diff = diffIssueSets(
+    const diff = diffTicketSets(
       [
         { id: "1", title: "Same", status: "todo" },
         { id: "2", title: "Old title", status: "todo" },
@@ -62,9 +62,9 @@ describe("diffIssueSets", () => {
         { id: "4", title: "Fresh", status: "todo" },
       ],
     );
-    expect(diff.added.map((issue) => issue.id)).toEqual(["4"]);
-    expect(diff.removed.map((issue) => issue.id)).toEqual(["3"]);
-    expect(diff.changed.map((issue) => issue.id)).toEqual(["2"]);
+    expect(diff.added.map((ticket) => ticket.id)).toEqual(["4"]);
+    expect(diff.removed.map((ticket) => ticket.id)).toEqual(["3"]);
+    expect(diff.changed.map((ticket) => ticket.id)).toEqual(["2"]);
   });
 });
 

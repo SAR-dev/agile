@@ -37,7 +37,7 @@ export function AdminVideoSettingsClient({ initial }: { initial: VideoProcessing
   };
 
   const contextLabel = (context: VideoContext) =>
-    context === "issue" ? t("contextIssue") : context === "comment" ? t("contextComment") : t("contextWiki");
+    context === "ticket" ? t("contextTicket") : context === "comment" ? t("contextComment") : t("contextWiki");
 
   /** `kb` fields are stored in bytes but edited in kilobytes. */
   const numberField = (context: VideoContext, field: keyof ContextVideoPolicy, label: string, min = 0, kb = false, hint?: string) => {

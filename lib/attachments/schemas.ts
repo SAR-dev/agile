@@ -12,17 +12,17 @@ const fileFields = z.object({
   mimeType: z.string().min(3).max(127),
 });
 
-/** The upload's parent is an issue, a wiki page or a meeting — exactly one. `context` selects the image policy and must fit the parent (checked server-side). */
+/** The upload's parent is an ticket, a wiki page or a meeting — exactly one. `context` selects the image policy and must fit the parent (checked server-side). */
 export const requestUploadSchema = fileFields
   .extend({
-    issueId: z.string().uuid().optional(),
+    ticketId: z.string().uuid().optional(),
     pageId: z.string().uuid().optional(),
     meetingId: z.string().uuid().optional(),
     context: uploadContextSchema.optional(),
   })
-  .refine((data) => [data.issueId, data.pageId, data.meetingId].filter(Boolean).length === 1, {
-    message: "Provide exactly one of issueId, pageId or meetingId",
-    path: ["issueId"],
+  .refine((data) => [data.ticketId, data.pageId, data.meetingId].filter(Boolean).length === 1, {
+    message: "Provide exactly one of ticketId, pageId or meetingId",
+    path: ["ticketId"],
   });
 
 export const attachmentIdSchema = z.object({

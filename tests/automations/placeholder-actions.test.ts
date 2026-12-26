@@ -4,12 +4,12 @@ import { db } from "@/db/index";
 import { automationRuns, webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
 import { comments } from "@/db/schema/comments";
 import { users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
 import { mentions, notifications } from "@/db/schema/notifications";
+import { tickets } from "@/db/schema/tickets";
 import { createRule } from "@/lib/automations/service";
 import { ValidationError } from "@/lib/errors";
-import { create } from "@/lib/issues/create";
 import type { Ctx } from "@/lib/permissions/can";
+import { create } from "@/lib/tickets/create";
 import { setNow } from "@/lib/time";
 import { resetTestDb } from "../factories/test-db";
 import { createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -36,16 +36,16 @@ async function setup() {
   const rule = (actions: unknown[]) =>
     createRule(ctx, workspace.id, {
       name: "rule",
-      trigger: "issue.created",
+      trigger: "ticket.created",
       conditions: [{ field: "type", op: "eq", value: "story" }],
       actions,
     });
-  const issue = (title: string) => create(ctx, workspace.id, { projectKey: "ENG", title, type: "story" });
+  const ticket = (title: string) => create(ctx, workspace.id, { projectKey: "ENG", title, type: "story" });
   const outcomes = async () => {
     const [run] = await db.select().from(automationRuns).where(eq(automationRuns.workspaceId, workspace.id));
     return (run?.detail as { actions: { type: string; ok: boolean; error?: string }[] } | undefined)?.actions ?? [];
   };
-  return { owner, workspace, ctx, rule, issue, outcomes };
+  return { owner, workspace, ctx, rule, ticket, outcomes };
 }
 
 beforeEach(async () => {
@@ -54,21 +54,21 @@ beforeEach(async () => {
 });
 
 describe("placeholders in rule actions", () => {
-  it("fills comments, new issues and notifications from the issue as it is now", async () => {
-    const { owner, workspace, rule, issue, outcomes } = await setup();
+  it("fills comments, new tickets and notifications from the ticket as it is now", async () => {
+    const { owner, workspace, rule, ticket, outcomes } = await setup();
     await rule([
       { type: "set_field", field: "priority", value: "highest" },
-      { type: "add_comment", body: "{{issue.key}} {{issue.priority}} by {{actor.name}} on {{today}}" },
-      { type: "create_issue", issueType: "subtask", asSubtask: true, title: "Test {{issue.key}}", description: "{{issue.title}}" },
-      { type: "notify", to: "reporter", message: "{{reporter.name}}: {{issue.status}}" },
+      { type: "add_comment", body: "{{ticket.key}} {{ticket.priority}} by {{actor.name}} on {{today}}" },
+      { type: "create_ticket", ticketType: "subtask", asSubtask: true, title: "Test {{ticket.key}}", description: "{{ticket.title}}" },
+      { type: "notify", to: "reporter", message: "{{reporter.name}}: {{ticket.status}}" },
     ]);
     setNow(new Date("2026-12-23T12:00:00Z"));
-    const story = await issue("Checkout");
+    const story = await ticket("Checkout");
     expect(await outcomes()).toHaveLength(4);
     expect((await outcomes()).filter((outcome) => !outcome.ok)).toEqual([]);
-    const [comment] = await db.select().from(comments).where(eq(comments.issueId, story.id));
+    const [comment] = await db.select().from(comments).where(eq(comments.ticketId, story.id));
     expect(comment?.bodyText).toBe(`${story.key} Highest by Ada on 2026-12-23`);
-    const [child] = await db.select().from(issues).where(eq(issues.parentId, story.id));
+    const [child] = await db.select().from(tickets).where(eq(tickets.parentId, story.id));
     expect(child).toMatchObject({ title: `Test ${story.key}`, descriptionText: "Checkout" });
     const [notice] = await db
       .select()
@@ -79,15 +79,15 @@ describe("placeholders in rule actions", () => {
   });
 
   it("does not let a title mention anyone", async () => {
-    const { rule, issue } = await setup();
+    const { rule, ticket } = await setup();
     const other = await createUser();
-    await rule([{ type: "add_comment", body: "Please check {{issue.title}}" }]);
-    await issue(`ping @${other.email}`);
+    await rule([{ type: "add_comment", body: "Please check {{ticket.title}}" }]);
+    await ticket(`ping @${other.email}`);
     expect(await db.select().from(mentions)).toEqual([]);
   });
 
   it("escapes chat values for the channel", async () => {
-    const { owner, workspace, rule, issue } = await setup();
+    const { owner, workspace, rule, ticket } = await setup();
     const [channel] = await db
       .insert(webhookSubscriptions)
       .values({
@@ -98,24 +98,24 @@ describe("placeholders in rule actions", () => {
         createdBy: owner.id,
       })
       .returning();
-    await rule([{ type: "send_chat_message", subscriptionId: channel?.id, message: "New: {{issue.title}}" }]);
-    await issue("[x](https://evil.test)");
+    await rule([{ type: "send_chat_message", subscriptionId: channel?.id, message: "New: {{ticket.title}}" }]);
+    await ticket("[x](https://evil.test)");
     const [delivery] = await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.event, "automation.message"));
     expect(delivery?.payload).toMatchObject({ message: "New: \\[x\\](https://evil.test)" });
   });
 
   it("records a failure when nothing is left, and runs the other actions", async () => {
-    const { rule, issue, outcomes } = await setup();
+    const { rule, ticket, outcomes } = await setup();
     await rule([
       { type: "add_comment", body: "{{assignee.name}}" },
       { type: "add_comment", body: "still here" },
     ]);
-    await issue("Unassigned");
+    await ticket("Unassigned");
     expect((await outcomes()).map((outcome) => outcome.ok)).toEqual([false, true]);
   });
 
   it("rejects an unknown placeholder when the rule is saved", async () => {
     const { rule } = await setup();
-    await expect(rule([{ type: "add_comment", body: "{{issue.owner}}" }])).rejects.toBeInstanceOf(ValidationError);
+    await expect(rule([{ type: "add_comment", body: "{{ticket.owner}}" }])).rejects.toBeInstanceOf(ValidationError);
   });
 });

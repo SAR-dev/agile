@@ -3,15 +3,15 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
-import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
+import { TicketKey, TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 
 type EpicRowProps = {
   projectKey: string;
   number: number;
   title: string;
-  issueCount?: number;
+  ticketCount?: number;
   points?: number;
   completedPoints?: number;
   /** Wave 0 extension (A1): history is incomplete — marked, never estimated. */
@@ -26,7 +26,7 @@ function EpicRow({
   projectKey,
   number,
   title,
-  issueCount,
+  ticketCount,
   points,
   completedPoints,
   partialHistory,
@@ -55,11 +55,11 @@ function EpicRow({
           <Icon className="size-4" />
         </button>
         <TypeDot type="epic" />
-        <IssueKey projectKey={projectKey} number={number} />
+        <TicketKey projectKey={projectKey} number={number} />
         <span className="min-w-0 flex-1 truncate font-medium max-sm:order-last max-sm:basis-full max-sm:pl-8">{title}</span>
         {partialHistory ? <Lozenge className="hidden shrink-0 sm:inline-flex">{tp("partialHistory")}</Lozenge> : null}
         <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">
-          {t("issueCount", { count: issueCount ?? 0 })}
+          {t("ticketCount", { count: ticketCount ?? 0 })}
         </span>
         <div
           role="progressbar"

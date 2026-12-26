@@ -4,7 +4,7 @@ import { fileTypeFromBuffer } from "file-type";
 import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
 import { users as U } from "@/db/schema/identity";
-import { issueEvents as IE } from "@/db/schema/issues";
+import { ticketEvents as IE } from "@/db/schema/tickets";
 import { env } from "@/lib/env";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
 import { isUploadContext, maxBytesForMimeType, type UploadContext } from "@/lib/images/context";
@@ -29,26 +29,26 @@ const UPLOAD_TTL = 600;
  * Validate an upload and create a pending attachment row, then return a
  * presigned PUT. The bytes are not stored yet; `confirmUpload` runs after the
  * browser PUT and re-checks the real size and content type. The file belongs
- * to an issue, a wiki page or a meeting.
+ * to an ticket, a wiki page or a meeting.
  */
-/** The context must fit the parent: pages are wiki-only, issues are issue/comment, meetings use the issue policy. */
-function resolveContext(targetKind: "issue" | "page" | "meeting", context: UploadContext | undefined): UploadContext {
+/** The context must fit the parent: pages are wiki-only, tickets are ticket/comment, meetings use the ticket policy. */
+function resolveContext(targetKind: "ticket" | "page" | "meeting", context: UploadContext | undefined): UploadContext {
   if (targetKind === "page") {
     if (context && context !== "wiki") throw new ValidationError("Invalid upload context for a wiki page");
     return "wiki";
   }
   if (targetKind === "meeting") {
-    if (context && context !== "issue") throw new ValidationError("Invalid upload context for a meeting");
-    return "issue";
+    if (context && context !== "ticket") throw new ValidationError("Invalid upload context for a meeting");
+    return "ticket";
   }
-  if (context && context !== "issue" && context !== "comment") throw new ValidationError("Invalid upload context for an issue");
-  return context ?? "issue";
+  if (context && context !== "ticket" && context !== "comment") throw new ValidationError("Invalid upload context for an ticket");
+  return context ?? "ticket";
 }
 
 export async function requestUpload(
   ctx: Ctx,
   input: {
-    issueId?: string;
+    ticketId?: string;
     pageId?: string;
     meetingId?: string;
     context?: UploadContext;
@@ -64,14 +64,14 @@ export async function requestUpload(
   await validateUpload(input.filename, input.sizeBytes, target.workspaceId, db, maxBytes);
 
   const segment =
-    target.kind === "page" ? `pages/${target.pageId}` : target.kind === "meeting" ? `meetings/${target.meetingId}` : target.issueId;
+    target.kind === "page" ? `pages/${target.pageId}` : target.kind === "meeting" ? `meetings/${target.meetingId}` : target.ticketId;
   const storageKey = `${target.workspaceId}/${segment}/${randomUUID()}-${sanitizeName(input.filename)}`;
   // Quota reservation is atomic: the advisory lock serializes pending-row
   // creation per workspace so concurrent requests cannot oversubscribe it.
   const row = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${target.workspaceId}))`);
     await validateUpload(input.filename, input.sizeBytes, target.workspaceId, tx, maxBytes);
-    if (uploadContext === "issue" || uploadContext === "wiki") {
+    if (uploadContext === "ticket" || uploadContext === "wiki") {
       await assertTargetFileCount(tx, target, uploadContext, limits.maxFiles);
     }
     const [inserted] = await tx
@@ -79,7 +79,7 @@ export async function requestUpload(
       .values({
         workspaceId: target.workspaceId,
         uploaderId: ctx.userId,
-        issueId: target.kind === "issue" ? target.issueId : null,
+        ticketId: target.kind === "ticket" ? target.ticketId : null,
         pageId: target.kind === "page" ? target.pageId : null,
         meetingId: target.kind === "meeting" ? target.meetingId : null,
         filename: input.filename,
@@ -110,7 +110,7 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
 
   const head = await headObject(row.storageKey);
   if (!head) throw new ValidationError("The file was not received; please try again");
-  const context: UploadContext = isUploadContext(row.uploadContext) ? row.uploadContext : row.pageId ? "wiki" : "issue";
+  const context: UploadContext = isUploadContext(row.uploadContext) ? row.uploadContext : row.pageId ? "wiki" : "ticket";
   const limits = await getUploadLimitsSafe(context);
 
   // Sniff the real content type from the first bytes and reject executables.
@@ -261,10 +261,10 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
   }
   if (!updated) throw new ValidationError("This upload has already been processed");
 
-  if (row.issueId) {
+  if (row.ticketId) {
     await db
       .insert(IE)
-      .values({ issueId: row.issueId, actorId: ctx.userId, type: "attachment_added", payload: { filename: row.filename } });
+      .values({ ticketId: row.ticketId, actorId: ctx.userId, type: "attachment_added", payload: { filename: row.filename } });
   }
   // Sent after the commit, so the worker cannot pick the job up before the row is ready.
   if (queueVideo) {

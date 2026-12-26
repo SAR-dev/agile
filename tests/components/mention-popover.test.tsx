@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MentionPopover } from "@/components/issues/mention-popover";
+import { MentionPopover } from "@/components/tickets/mention-popover";
 import en from "@/messages/en.json";
 
 afterEach(() => cleanup());
@@ -15,7 +15,7 @@ const members = [
 
 function renderPopover(onSelect = vi.fn(), query = "") {
   render(
-    <NextIntlClientProvider locale="en" messages={{ issues: en.issues, common: en.common }}>
+    <NextIntlClientProvider locale="en" messages={{ tickets: en.tickets, common: en.common }}>
       <MentionPopover members={members} open onSelect={onSelect} query={query}>
         <button type="button">Mention</button>
       </MentionPopover>

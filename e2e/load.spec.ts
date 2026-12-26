@@ -17,7 +17,7 @@ test("K9: 50 concurrent users on board, list and search stay healthy", async ({ 
   const key = `L${Date.now().toString().slice(-5)}`;
   await seedScaleProject(key);
   const tokens = await createSessions("owner@example.test", 50);
-  const routes = [`/w/demo/p/${key}/board`, `/w/demo/p/${key}/issues`, "/w/demo/search?q=Scale%20issue%20499"];
+  const routes = [`/w/demo/p/${key}/board`, `/w/demo/p/${key}/tickets`, "/w/demo/search?q=Scale%20ticket%20499"];
 
   try {
     for (const route of routes) {

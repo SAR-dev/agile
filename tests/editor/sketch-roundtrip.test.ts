@@ -24,7 +24,7 @@ describe("sketch SVG round trip (real Excalidraw)", () => {
       { type: "arrow", x: 140, y: 40, width: 80, height: 0 },
     ]);
 
-    // The same options the editor uses when saving (see components/issues/sketch-canvas.tsx).
+    // The same options the editor uses when saving (see components/tickets/sketch-canvas.tsx).
     const svg = await exportToSvg({
       elements,
       appState: { exportEmbedScene: true, exportBackground: true, exportWithDarkMode: false },

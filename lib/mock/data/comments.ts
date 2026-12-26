@@ -1,7 +1,7 @@
 import type { Comment } from "@/lib/mock/types";
 import { PEOPLE } from "./people";
 
-export type CommentFixture = Comment & { workspaceId: string; issueId: string };
+export type CommentFixture = Comment & { workspaceId: string; ticketId: string };
 
 const base = Date.parse("2026-11-20T09:00:00Z");
 const at = (minutes: number) => new Date(base + minutes * 60_000).toISOString();
@@ -11,7 +11,7 @@ function root(index: number, body: string, replies: Comment[] = [], reaction = f
   return {
     id: `c-eng42-${index}`,
     workspaceId: "ws-acme",
-    issueId: "i-42",
+    ticketId: "i-42",
     author: person(index),
     body,
     createdAt: at(index * 60),

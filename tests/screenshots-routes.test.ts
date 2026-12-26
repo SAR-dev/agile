@@ -25,16 +25,7 @@ const SEGMENTS: Record<string, string> = {
 
 /** Pages the screenshot job cannot visit and why. Keep this list short. */
 const EXCLUDED = new Map<string, string>([
-  ["/admin", "needs a system-admin session"],
-  ["/admin/users", "needs a system-admin session"],
-  ["/admin/workspaces", "needs a system-admin session"],
-  ["/admin/activity", "needs a system-admin session"],
-  ["/admin/health", "needs a system-admin session"],
-  ["/admin/announcements", "needs a system-admin session"],
-  ["/admin/audit", "needs a system-admin session"],
-  ["/admin/settings/images", "needs a system-admin session"],
-  ["/admin/settings/video", "needs a system-admin session"],
-  ["/admin/settings/virus-scan", "needs a system-admin session"],
+  ["/feedback/00000000-0000-4000-8000-000000000050", "the seed has no feedback post"],
   ["/print/demo/DOCS/00000000-0000-4000-8000-000000000071", "opens the print dialog; the same page is captured at its view route"],
 ]);
 
@@ -44,7 +35,7 @@ function pageFiles(dir: string): string[] {
     .map((entry) => path.join(entry.parentPath, entry.name));
 }
 
-/** `app/w/[ws]/issues/[KEY-N]/page.tsx` → `/w/demo/issues/DEMO-1` */
+/** `app/w/[ws]/tickets/[KEY-N]/page.tsx` → `/w/demo/tickets/DEMO-1` */
 function toRoute(file: string): string {
   const parts = path
     .relative(path.resolve("app"), path.dirname(file))

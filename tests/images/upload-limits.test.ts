@@ -12,7 +12,7 @@ describe("project icon size ceiling", () => {
   });
 
   it("does not clamp other contexts below their own ceiling", () => {
-    expect(resolveUploadLimits("issue", { maxFileSizeBytes: 100 * MB }).maxFileSizeBytes).toBe(100 * MB);
+    expect(resolveUploadLimits("ticket", { maxFileSizeBytes: 100 * MB }).maxFileSizeBytes).toBe(100 * MB);
   });
 
   it("rejects an oversized icon limit at save time with a field-level path", () => {

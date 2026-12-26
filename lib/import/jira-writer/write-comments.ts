@@ -1,7 +1,7 @@
 import { db } from "@/db/index";
 import { comments } from "@/db/schema/comments";
 import { importRefs } from "@/db/schema/import";
-import type { JiraSourceIssue } from "@/lib/import/jira-model";
+import type { JiraSourceTicket } from "@/lib/import/jira-model";
 import { now } from "@/lib/time";
 import { richText } from "./mapping";
 import { refFor } from "./refs";
@@ -12,8 +12,8 @@ import type { ImportContext, ImportOutcome } from "./types";
 export async function importComments(
   context: ImportContext,
   outcome: ImportOutcome,
-  source: JiraSourceIssue,
-  issueId: string,
+  source: JiraSourceTicket,
+  ticketId: string,
   operatorId: string,
 ): Promise<void> {
   const authorOptions = { createUsers: context.createUsers ?? false, workspaceId: context.workspace.id };
@@ -43,7 +43,7 @@ export async function importComments(
     const authorId = await resolveAuthor(comment.authorEmail, comment.authorName ?? "Unknown", operatorId, authorOptions);
     const [row] = await db
       .insert(comments)
-      .values({ issueId, authorId, bodyJson: comment.bodyJson, bodyText: comment.bodyText, createdAt: comment.createdAt })
+      .values({ ticketId, authorId, bodyJson: comment.bodyJson, bodyText: comment.bodyText, createdAt: comment.createdAt })
       .returning({ id: comments.id });
     if (commentRef && row) {
       await db

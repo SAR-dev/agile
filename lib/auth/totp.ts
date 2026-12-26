@@ -94,9 +94,20 @@ export async function confirmTotp(userId: string, code: string, currentSessionId
   return codes;
 }
 
+/**
+ * Attempts at the sign-in second factor. Keyed by account, never by session,
+ * so signing in again does not buy more guesses. The daily cap is shared by
+ * authenticator and recovery codes.
+ */
+export async function limitSecondFactor(userId: string, method: "totp" | "recovery"): Promise<void> {
+  if (method === "totp") await checkRateLimit(`totp:${userId}`, 5, 5 * 60 * 1000);
+  else await checkRateLimit(`2fa:recovery:${userId}`, 10, 15 * 60 * 1000);
+  await checkRateLimit(`totp:day:${userId}`, 30, 24 * 60 * 60 * 1000);
+}
+
 /** Verifies the code, clears the pending flag and rotates the session token. Returns the new token. */
 export async function verifyTotp(userId: string, code: string, sessionId: string): Promise<string> {
-  await checkRateLimit(`totp:${sessionId}`, 5, 5 * 60 * 1000);
+  await limitSecondFactor(userId, "totp");
   const user = await findUserById(userId);
   if (!user || user.deactivatedAt || !user.totpEnabled || !user.totpSecretEnc) throw new ValidationError(BAD_CODE);
   const delta = deltaFor(code, decryptSecret(user.totpSecretEnc));
@@ -108,7 +119,9 @@ export async function verifyTotp(userId: string, code: string, sessionId: string
 /** An optional fresh code is required when a user regenerates codes from settings. */
 export async function generateRecoveryCodes(userId: string, code?: string): Promise<string[]> {
   const user = await findUserById(userId);
-  if (!user?.totpEnabled || !user.totpSecretEnc) throw new ValidationError("Enable two-factor authentication first");
+  if (!user || user.deactivatedAt || !user.totpEnabled || !user.totpSecretEnc) {
+    throw new ValidationError("Enable two-factor authentication first");
+  }
   if (code !== undefined) {
     const delta = deltaFor(code, decryptSecret(user.totpSecretEnc));
     if (delta === null || !(await consumeStep(userId, stepFor(delta)))) throw new ValidationError(BAD_CODE);
@@ -117,6 +130,8 @@ export async function generateRecoveryCodes(userId: string, code?: string): Prom
 }
 
 export async function verifyRecoveryCode(userId: string, code: string): Promise<void> {
+  const user = await findUserById(userId);
+  if (!user || user.deactivatedAt || !user.totpEnabled) throw new ValidationError(BAD_CODE);
   const normalized = code.trim().toUpperCase();
   if (!/^[A-Z2-9]{10}$/.test(normalized)) throw new ValidationError(BAD_CODE);
   const hash = recoveryHash(userId, normalized);
@@ -137,7 +152,7 @@ export async function verifyRecoveryCode(userId: string, code: string): Promise<
 /** Requires a fresh code; revokes other sessions (the route then rotates this one). */
 export async function disableTotp(userId: string, code: string, currentSessionId?: string): Promise<void> {
   const user = await findUserById(userId);
-  if (!user?.totpEnabled || !user.totpSecretEnc) throw new ValidationError(BAD_CODE);
+  if (!user || user.deactivatedAt || !user.totpEnabled || !user.totpSecretEnc) throw new ValidationError(BAD_CODE);
   const delta = deltaFor(code, decryptSecret(user.totpSecretEnc));
   if (delta === null) throw new ValidationError(BAD_CODE);
   if (!(await consumeStep(userId, stepFor(delta)))) throw new ValidationError(BAD_CODE);

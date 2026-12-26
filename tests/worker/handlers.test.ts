@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
-import { webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
+import { automationRuns, webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
 import { loginCodes, sessions } from "@/db/schema/identity";
+import { notifications } from "@/db/schema/notifications";
 import { encryptSecret, newToken, sha256Hex } from "@/lib/auth/crypto";
 import { env } from "@/lib/env";
 import type { Ctx } from "@/lib/permissions/can";
@@ -108,6 +109,35 @@ describe("worker handleCleanup", () => {
     expect(views).toHaveLength(1);
     expect(views[0]?.views).toBe(1);
   });
+
+  it("prunes old notifications, webhook deliveries and automation runs, keeping fresh rows", async () => {
+    const { owner, workspace } = await setupWorkspace();
+    const [subscription] = await db
+      .insert(webhookSubscriptions)
+      .values({ workspaceId: workspace.id, url: "https://example.com/hook", secret: encryptSecret("s"), createdBy: owner.id })
+      .returning();
+    if (!subscription) throw new Error("subscription insert failed");
+    const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000);
+
+    await db.insert(notifications).values([
+      { userId: owner.id, workspaceId: workspace.id, type: "assigned", createdAt: daysAgo(91) },
+      { userId: owner.id, workspaceId: workspace.id, type: "assigned", createdAt: daysAgo(1) },
+    ]);
+    await db.insert(webhookDeliveries).values([
+      { subscriptionId: subscription.id, workspaceId: workspace.id, event: "ticket.created", payload: {}, createdAt: daysAgo(31) },
+      { subscriptionId: subscription.id, workspaceId: workspace.id, event: "ticket.created", payload: {}, createdAt: daysAgo(1) },
+    ]);
+    await db.insert(automationRuns).values([
+      { workspaceId: workspace.id, ruleName: "old", trigger: "manual", status: "succeeded", createdAt: daysAgo(181) },
+      { workspaceId: workspace.id, ruleName: "fresh", trigger: "manual", status: "succeeded", createdAt: daysAgo(1) },
+    ]);
+
+    await worker.handleCleanup();
+
+    expect(await db.select().from(notifications)).toHaveLength(1);
+    expect(await db.select().from(webhookDeliveries)).toHaveLength(1);
+    expect((await db.select().from(automationRuns)).map((row) => row.ruleName)).toEqual(["fresh"]);
+  });
 });
 
 describe("worker handleOrphanAttachments", () => {
@@ -115,15 +145,15 @@ describe("worker handleOrphanAttachments", () => {
     const { owner, workspace } = await setupWorkspace();
     const { attachments } = await import("@/db/schema/attachments");
     const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-    const { createIssue } = await import("../factories/issues");
-    const issue = await createIssue({ projectId: project.id, reporterId: owner.id });
+    const { createTicket } = await import("../factories/tickets");
+    const ticket = await createTicket({ projectId: project.id, reporterId: owner.id });
     const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
     const [stale] = await db
       .insert(attachments)
       .values({
         workspaceId: workspace.id,
         uploaderId: owner.id,
-        issueId: issue.id,
+        ticketId: ticket.id,
         filename: "stale.bin",
         mimeType: "application/octet-stream",
         sizeBytes: 10,
@@ -137,7 +167,7 @@ describe("worker handleOrphanAttachments", () => {
       .values({
         workspaceId: workspace.id,
         uploaderId: owner.id,
-        issueId: issue.id,
+        ticketId: ticket.id,
         filename: "fresh.bin",
         mimeType: "application/octet-stream",
         sizeBytes: 10,
@@ -151,6 +181,31 @@ describe("worker handleOrphanAttachments", () => {
 
     const rows = await db.select().from(attachments);
     expect(rows.map((row) => row.id)).toEqual([fresh.id]);
+  });
+});
+
+describe("worker feedback photo cleanup", () => {
+  it("removes stale pending rows and marks old unposted photos as deleted", async () => {
+    const owner = await createUser();
+    const { feedbackPhotos } = await import("@/db/schema/feedback");
+    const photo = (name: string, status: "pending" | "ready", hoursAgo: number) => ({
+      uploaderId: owner.id,
+      filename: name,
+      mimeType: "image/png",
+      sizeBytes: 10,
+      storageKey: `feedback/${owner.id}/${name}`,
+      status,
+      createdAt: new Date(Date.now() - hoursAgo * 3_600_000),
+    });
+    await db.insert(feedbackPhotos).values([photo("stale", "pending", 2), photo("fresh", "pending", 0), photo("unposted", "ready", 25)]);
+
+    await worker.handleOrphanAttachments();
+
+    const rows = await db.select().from(feedbackPhotos);
+    expect(rows.map((row) => [row.filename, row.deletedAt !== null]).sort()).toEqual([
+      ["fresh", false],
+      ["unposted", true],
+    ]);
   });
 });
 
@@ -179,7 +234,7 @@ describe("worker handleWebhookDeliver", () => {
     if (!subscription) throw new Error("subscription insert failed");
     const [delivery] = await db
       .insert(webhookDeliveries)
-      .values({ subscriptionId: subscription.id, workspaceId: workspace.id, event: "issue.created", payload: { ok: true } })
+      .values({ subscriptionId: subscription.id, workspaceId: workspace.id, event: "ticket.created", payload: { ok: true } })
       .returning();
     if (!delivery) throw new Error("delivery insert failed");
     return { delivery };

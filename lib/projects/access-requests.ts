@@ -93,7 +93,7 @@ export async function requestProjectAccess(
     .where(and(eq(M.workspaceId, workspaceId), eq(M.userId, ctx.userId)))
     .limit(1);
   const rows = await db.select({ userId: PM.userId }).from(PM).where(eq(PM.projectId, project.id));
-  if (rows.length === 0) {
+  if (!project.restricted) {
     throw new ValidationError("This project is open to every workspace member — no request needed", { projectKey: "open_project" });
   }
   if (membership?.role === "owner" || rows.some((row) => row.userId === ctx.userId)) {
@@ -188,10 +188,10 @@ export async function decideAccessRequest(
     let roleChanged = false;
     if (approve) {
       const rows = await tx.select({ userId: PM.userId, role: PM.role }).from(PM).where(eq(PM.projectId, project.id));
-      // Zero rows = open project: the requester already has access, and inserting
-      // a row would flip the project to restricted and lock everyone else out.
+      // Open project: the requester already has access, so no row is written.
       // Already-listed users keep their role (never downgrade a lead to member).
-      if (rows.length > 0 && !rows.some((row) => row.userId === claimed.userId)) {
+      const [current] = await tx.select({ restricted: P.restricted }).from(P).where(eq(P.id, project.id)).limit(1);
+      if (current?.restricted && !rows.some((row) => row.userId === claimed.userId)) {
         await tx.insert(PM).values({ projectId: project.id, userId: claimed.userId, role: "member" });
         roleChanged = true;
         await projectService.recordMemberChange(tx, {

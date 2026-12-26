@@ -39,7 +39,7 @@ export const FiltersChipGraphic = dynamic(() => import("./feature-graphics").the
   ssr: false,
   loading,
 });
-export const IssuesChipGraphic = dynamic(() => import("./feature-graphics").then((m) => m.IssuesChipGraphic), {
+export const TicketsChipGraphic = dynamic(() => import("./feature-graphics").then((m) => m.TicketsChipGraphic), {
   ssr: false,
   loading,
 });
@@ -50,7 +50,7 @@ export const NotificationsChipGraphic = dynamic(() => import("./feature-graphics
 export const SearchGraphic = dynamic(() => import("./feature-graphics").then((m) => m.SearchGraphic), { ssr: false, loading });
 export const SprintGraphic = dynamic(() => import("./feature-graphics").then((m) => m.SprintGraphic), { ssr: false, loading });
 export const TriageGraphic = dynamic(() => import("./feature-graphics").then((m) => m.TriageGraphic), { ssr: false, loading });
-export const MyDayGraphic = dynamic(() => import("./my-day-graphic").then((m) => m.MyDayGraphic), { ssr: false, loading });
+export const DayPlanGraphic = dynamic(() => import("./day-plan-graphic").then((m) => m.DayPlanGraphic), { ssr: false, loading });
 export const PlanPreview = dynamic(() => import("./previews").then((m) => m.PlanPreview), { ssr: false, loading });
 export const PlatformPreview = dynamic(() => import("./previews").then((m) => m.PlatformPreview), { ssr: false, loading });
 export const StackPreview = dynamic(() => import("./previews").then((m) => m.StackPreview), { ssr: false, loading });

@@ -12,18 +12,19 @@ import { CollapsibleNode } from "./collapsible-node";
 import { DiagramNode } from "./diagram-node";
 import { createEmojiSuggestion } from "./emoji";
 import { SafeHighlight } from "./highlight";
-import { IssueNode } from "./issue-node";
 import { LinkEmbedNode } from "./link-embed-node";
 import { ChildPagesMacroNode, TocMacroNode } from "./macro-nodes";
+import { MarkdownPaste } from "./markdown-paste";
 import { MentionNodeBase } from "./mention-node-base";
 import { PageLinkNode } from "./page-link-node";
 import { Panel } from "./panel";
 import { SafeTableCell, SafeTableHeader, TablePasteGuard } from "./safe-table";
 import { SketchNode } from "./sketch-node";
+import { TicketNode } from "./ticket-node";
 import { VideoNode } from "./video-node";
 
 /**
- * The single extension list for every TipTap surface (issue descriptions, the
+ * The single extension list for every TipTap surface (ticket descriptions, the
  * wiki page editor and the published wiki view).
  *
  * `generateHTML` drops any node the rendering list and the editor list
@@ -40,11 +41,12 @@ export const contentExtensions: Extensions = [
   SafeTableCell,
   SafeTableHeader,
   TablePasteGuard,
+  MarkdownPaste,
   Image,
   SafeHighlight,
   TextAlign.configure({ types: ["heading", "paragraph"], defaultAlignment: undefined }),
   Panel,
-  IssueNode,
+  TicketNode,
   MentionNodeBase,
   PageLinkNode,
   LinkEmbedNode,

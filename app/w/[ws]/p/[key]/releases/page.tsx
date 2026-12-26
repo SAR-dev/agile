@@ -9,7 +9,7 @@ import { Lozenge } from "@/components/ui/lozenge";
 import { Progress } from "@/components/ui/progress";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
-import { listReleases, releaseIssueCounts } from "@/lib/projects/releases";
+import { listReleases, releaseTicketCounts } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import * as workspaceService from "@/lib/workspaces/service";
 
@@ -30,7 +30,7 @@ export default async function ReleasesPage({ params }: Props) {
 
   const [releases, counts, t, nav, te, locale] = await Promise.all([
     listReleases(ctx, workspace.id, project.key),
-    releaseIssueCounts(ctx, workspace.id, project.key),
+    releaseTicketCounts(ctx, workspace.id, project.key),
     getTranslations("releases"),
     getTranslations("nav"),
     getTranslations("enums"),
@@ -77,7 +77,7 @@ export default async function ReleasesPage({ params }: Props) {
                     </span>
                   </div>
                   <Button asChild variant="ghost" size="sm">
-                    <Link href={`${base}/issues?release=${release.id}`}>{t("viewIssues")}</Link>
+                    <Link href={`${base}/tickets?release=${release.id}`}>{t("viewTickets")}</Link>
                   </Button>
                 </div>
               );

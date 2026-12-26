@@ -115,16 +115,22 @@ export async function resolvePageAccess(
   space: { defaultAccess: SpaceAccess },
   memberAccess: SpaceAccess | null,
   page: { id: string; inheritSpaceAccess: boolean },
+  /** Preloaded grant for batched callers; omitted means load it here. */
+  grantAccess?: SpaceAccess | null,
 ): Promise<SpaceAccess> {
   if (page.inheritSpaceAccess || isOwnerIn(ctx, workspaceId)) {
     return pageAccessOf(ctx, workspaceId, { space, memberAccess, inheritSpaceAccess: true, grantAccess: null });
   }
-  const [grant] = await db
-    .select({ access: pagePermissions.access })
-    .from(pagePermissions)
-    .where(and(eq(pagePermissions.pageId, page.id), eq(pagePermissions.userId, ctx.userId)))
-    .limit(1);
-  return pageAccessOf(ctx, workspaceId, { space, memberAccess, inheritSpaceAccess: false, grantAccess: grant?.access ?? null });
+  let access = grantAccess;
+  if (access === undefined) {
+    const [grant] = await db
+      .select({ access: pagePermissions.access })
+      .from(pagePermissions)
+      .where(and(eq(pagePermissions.pageId, page.id), eq(pagePermissions.userId, ctx.userId)))
+      .limit(1);
+    access = grant?.access;
+  }
+  return pageAccessOf(ctx, workspaceId, { space, memberAccess, inheritSpaceAccess: false, grantAccess: access ?? null });
 }
 
 /** Asserts `page:view`/`page:edit` against the caller's effective access to one page. */

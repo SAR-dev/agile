@@ -6,7 +6,8 @@ import { memberships } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { isUniqueViolation } from "@/lib/db/unique";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { assertCan, type Ctx, effectiveSpaceAccess } from "@/lib/permissions/can";
+import { assertCan, type Ctx, effectiveSpaceAccess, isOwnerIn } from "@/lib/permissions/can";
+import { pageVisibleSql } from "@/lib/permissions/page-sql";
 import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import type { CreateSpaceInput, UpdateSpaceInput } from "./schemas";
@@ -41,24 +42,41 @@ export async function getSpace(
     .select({ pageCount: sql`count(${pages.id}) filter (where ${pages.deletedAt} is null)`.mapWith(Number) })
     .from(pages)
     .where(eq(pages.spaceId, space.id));
-  const memberRows = await db
-    .select({ userId: users.id, name: users.name, email: users.email, avatarKey: users.avatarKey, access: spaceMembers.access })
+  const [own] = await db
+    .select({ access: spaceMembers.access })
     .from(spaceMembers)
-    .innerJoin(users, eq(users.id, spaceMembers.userId))
-    .where(and(eq(spaceMembers.spaceId, space.id), isNull(users.deactivatedAt)))
-    .orderBy(asc(users.name));
-  const archivedRows = await db
-    .select({ id: pages.id, title: pages.title })
-    .from(pages)
-    .where(and(eq(pages.spaceId, space.id), isNull(pages.deletedAt), sql`${pages.archivedAt} is not null`))
-    .orderBy(asc(pages.title));
+    .where(and(eq(spaceMembers.spaceId, space.id), eq(spaceMembers.userId, ctx.userId)))
+    .limit(1);
+  const access = effectiveSpaceAccess(ctx, { workspaceId, space: spaceResource(space, own?.access ?? null) });
+  // The member list (with emails) and archived titles are settings data: space admins only.
+  const isAdmin = access === "admin";
+  const memberRows = isAdmin
+    ? await db
+        .select({ userId: users.id, name: users.name, email: users.email, avatarKey: users.avatarKey, access: spaceMembers.access })
+        .from(spaceMembers)
+        .innerJoin(users, eq(users.id, spaceMembers.userId))
+        .where(and(eq(spaceMembers.spaceId, space.id), isNull(users.deactivatedAt)))
+        .orderBy(asc(users.name))
+    : [];
+  const archivedRows = isAdmin
+    ? await db
+        .select({ id: pages.id, title: pages.title })
+        .from(pages)
+        .where(
+          and(
+            eq(pages.spaceId, space.id),
+            isNull(pages.deletedAt),
+            sql`${pages.archivedAt} is not null`,
+            // Being a space admin does not open a restricted page.
+            isOwnerIn(ctx, workspaceId) ? undefined : pageVisibleSql(pages.id, workspaceId, ctx.userId),
+          ),
+        )
+        .orderBy(asc(pages.title))
+    : [];
   return {
     ...toSpaceView(ctx, { s: space, memberAccess: null, pageCount: countRow?.pageCount ?? 0 }),
     // The current user's member row (or workspace-owner admin) must survive, not the default.
-    access: effectiveSpaceAccess(ctx, {
-      workspaceId,
-      space: spaceResource(space, memberRows.find((row) => row.userId === ctx.userId)?.access ?? null),
-    }),
+    access,
     members: memberRows.map((row) => ({
       userId: row.userId,
       name: row.name,

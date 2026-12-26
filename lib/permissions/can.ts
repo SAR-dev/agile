@@ -14,7 +14,7 @@ export type Ctx = {
   /**
    * Per-project memberships loaded with the context (roadmap Phase 11):
    * the caller's own rows by project id, plus the set of restricted projects
-   * (projects with at least one row) in the caller's workspaces. Required:
+   * (`projects.restricted`) in the caller's workspaces. Required:
    * absence used to mean "unrestricted", which let hand-built contexts
    * silently bypass restricted projects. Test shims pass empty collections
    * for the legacy unrestricted semantics.
@@ -45,7 +45,7 @@ export type Resource = {
   workspaceId: string;
   /** Set for project-scoped resources; enables per-project role checks (Phase 11). */
   projectId?: string;
-  /** Author/reporter/creator, used by "own only" rules such as issue:delete. */
+  /** Author/reporter/creator, used by "own only" rules such as ticket:delete. */
   ownerId?: string | null;
   space?: SpaceResource;
   /** Pre-resolved effective space access, when the caller already loaded it. */
@@ -73,13 +73,13 @@ export type Action =
   | "space:access"
   | "page:view"
   | "page:edit"
-  | "issue:view"
-  | "issue:create"
-  | "issue:edit"
-  | "issue:delete"
-  | "issue:move"
-  | "issue:comment"
-  | "issue:overrideBlocked"
+  | "ticket:view"
+  | "ticket:create"
+  | "ticket:edit"
+  | "ticket:delete"
+  | "ticket:move"
+  | "ticket:comment"
+  | "ticket:overrideBlocked"
   | "comment:create"
   | "comment:edit"
   | "comment:delete"
@@ -109,11 +109,12 @@ const MEMBER_ALLOWED: ReadonlySet<Action> = new Set<Action>([
   "workspace:view",
   "project:view",
   "label:manage",
-  "issue:view",
-  "issue:create",
-  "issue:edit",
-  "issue:move",
-  "issue:comment",
+  "ticket:view",
+  "ticket:create",
+  "ai:use",
+  "ticket:edit",
+  "ticket:move",
+  "ticket:comment",
   "comment:create",
   "comment:edit",
   "sprint:create",
@@ -126,14 +127,13 @@ const MEMBER_ALLOWED: ReadonlySet<Action> = new Set<Action>([
   // is a filter, never an access boundary, so these checks are never given a projectId.
   "meeting:view",
   "meeting:edit",
-  "ai:use",
 ]);
 
 /** Actions a read-scoped API token may perform; everything else needs `write`. */
 const READ_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   "workspace:view",
   "project:view",
-  "issue:view",
+  "ticket:view",
   "page:view",
   "attachment:download",
   "meeting:view",
@@ -201,14 +201,13 @@ export function isOwnerRole(role: WorkspaceRole | undefined): boolean {
 }
 
 /** Actions any effective project role (incl. viewer) may perform. */
-const PROJECT_VIEW_ACTIONS: ReadonlySet<Action> = new Set<Action>(["project:view", "issue:view", "page:view", "attachment:download"]);
+const PROJECT_VIEW_ACTIONS: ReadonlySet<Action> = new Set<Action>(["project:view", "ticket:view", "page:view", "attachment:download"]);
 
 /**
  * Effective per-project role (roadmap Phase 11), or null when the caller has
- * no access to the project: workspace owners are implicit leads; on a
- * restricted project (any `project_members` rows) only listed users keep
- * access; unrestricted projects treat every workspace member as a project
- * member (legacy behaviour). Hand-built contexts without the loaded caches
+ * no access to the project: workspace owners are implicit leads; listed users
+ * get their listed role; on a restricted project (`projects.restricted`)
+ * unlisted users have no access, otherwise they are project members. Hand-built contexts without the loaded caches
  * fall back to unrestricted semantics.
  */
 export function effectiveProjectRole(ctx: Ctx, resource: Resource): ProjectRole | null {
@@ -242,10 +241,10 @@ export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
     }
     // Enforced blocking: only a project lead (workspace owners are implicit
     // leads) may hand-confirm a move to Done past open blockers.
-    if (action === "issue:overrideBlocked") {
+    if (action === "ticket:overrideBlocked") {
       return eff === "lead";
     }
-    if (action === "issue:delete" || action === "comment:delete" || action === "attachment:delete") {
+    if (action === "ticket:delete" || action === "comment:delete" || action === "attachment:delete") {
       return role === "owner" || eff === "lead" || resource.ownerId === ctx.userId;
     }
     if (action === "space:access" || action === "page:edit") {
@@ -261,9 +260,9 @@ export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
   if (MEMBER_ALLOWED.has(action)) return true;
 
   switch (action) {
-    case "issue:overrideBlocked":
+    case "ticket:overrideBlocked":
       return role === "owner";
-    case "issue:delete":
+    case "ticket:delete":
     case "comment:delete":
     case "attachment:delete":
       return role === "owner" || resource.ownerId === ctx.userId;

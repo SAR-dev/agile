@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { createIssueAction, createIssueLinkAction, removeIssueLinkAction, rescheduleIssueAction } from "@/app/actions/issues";
-import { IssueSheet } from "@/components/issues/issue-sheet";
-import { useSelectedIssue } from "@/components/issues/use-selected-issue";
+import { createTicketAction, createTicketLinkAction, removeTicketLinkAction, rescheduleTicketAction } from "@/app/actions/tickets";
+import { TicketSheet } from "@/components/tickets/ticket-sheet";
+import { useSelectedTicket } from "@/components/tickets/use-selected-ticket";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import type { RoadmapIssue } from "@/lib/roadmap/read-model";
+import type { RoadmapTicket } from "@/lib/roadmap/read-model";
 import type { LinkRef } from "./dependency-layer";
 import {
   buildGanttRows,
@@ -58,7 +58,7 @@ type Props = {
   workspaceSlug: string;
   projectKey: string;
   canCreate: boolean;
-  issues: RoadmapIssue[];
+  tickets: RoadmapTicket[];
   statuses: { key: string; name: string }[];
   types: CreatableType[];
   initialFilters: RoadmapFilters;
@@ -69,8 +69,8 @@ type Props = {
 };
 
 /**
- * Interactive Gantt timeline over releases, epics and dated issues.
- * Dragging an issue bar (or its edges) previews the move plus every shifted
+ * Interactive Gantt timeline over releases, epics and dated tickets.
+ * Dragging an ticket bar (or its edges) previews the move plus every shifted
  * successor in a confirm dialog; confirming calls the reschedule service,
  * which recomputes successors server-side in one transaction.
  */
@@ -81,7 +81,7 @@ export function GanttTimeline({
   canEdit,
   canCreate,
   todayIso,
-  issues,
+  tickets,
   statuses,
   types,
   initialFilters,
@@ -94,8 +94,8 @@ export function GanttTimeline({
   const locale = useLocale();
   const router = useRouter();
   const built = React.useMemo(
-    () => buildGanttRows({ issues, releases, sprints, links, todayIso }),
-    [issues, releases, sprints, links, todayIso],
+    () => buildGanttRows({ tickets, releases, sprints, links, todayIso }),
+    [tickets, releases, sprints, links, todayIso],
   );
   const [rows, setRows] = React.useState<GanttRow[]>(built.rows);
   const { zoom, setZoom, collapsed, setCollapsed } = useRoadmapView(`roadmap:view:${workspaceId}:${projectKey}`);
@@ -109,23 +109,23 @@ export function GanttTimeline({
 
   const [filters, setFilters] = React.useState(initialFilters);
   const [composing, setComposing] = React.useState<Composing | null>(null);
-  const { selected, openIssue, closeIssue } = useSelectedIssue(initialSelectedKey);
+  const { selected, openTicket, closeTicket } = useSelectedTicket(initialSelectedKey);
   // Set while a pointer gesture moved a bar, so the click that ends it opens nothing.
   const draggedRef = React.useRef(false);
 
-  const issueMap = React.useMemo(() => new Map(issues.map((issue) => [issue.id, issue])), [issues]);
+  const ticketMap = React.useMemo(() => new Map(tickets.map((ticket) => [ticket.id, ticket])), [tickets]);
   const options = React.useMemo<FilterOptions>(() => {
     const unique = (entries: [string, string][]) => [...new Map(entries)].map(([value, label]) => ({ value, label }));
     return {
-      epic: issues.filter((i) => i.typeParentRule === "none").map((i) => ({ value: i.id, label: `${i.key} ${i.title}` })),
+      epic: tickets.filter((i) => i.typeParentRule === "none").map((i) => ({ value: i.id, label: `${i.key} ${i.title}` })),
       type: unique(types.map((type) => [type.key, type.name])),
       status: unique(statuses.map((status) => [status.key, status.name])),
       assignee: [
         { value: UNASSIGNED, label: t("unassigned") },
-        ...unique(issues.flatMap((i): [string, string][] => (i.assignee ? [[i.assignee.id, i.assignee.name]] : []))),
+        ...unique(tickets.flatMap((i): [string, string][] => (i.assignee ? [[i.assignee.id, i.assignee.name]] : []))),
       ],
     };
-  }, [issues, types, statuses, t]);
+  }, [tickets, types, statuses, t]);
   const changeFilters = (next: RoadmapFilters) => {
     setFilters(next);
     const url = new URL(window.location.href);
@@ -133,14 +133,14 @@ export function GanttTimeline({
     window.history.replaceState(null, "", url);
   };
 
-  const createIssue = async (title: string, type: string) => {
+  const createTicket = async (title: string, type: string) => {
     try {
-      const result = await createIssueAction({ workspaceId, projectKey, title, type, parentId: composing?.parentId ?? null });
+      const result = await createTicketAction({ workspaceId, projectKey, title, type, parentId: composing?.parentId ?? null });
       if (!result.ok) {
         toast.error(result.error.message);
         return false;
       }
-      toast.success(t("createdIssue", { key: result.data.key }));
+      toast.success(t("createdTicket", { key: result.data.key }));
       router.refresh();
       return true;
     } catch {
@@ -154,7 +154,7 @@ export function GanttTimeline({
   const linkOpenerRef = React.useRef<SVGPathElement | null>(null);
 
   /** Run a link action and reload; the server's message is shown when it refuses. */
-  const changeLink = async (action: () => ReturnType<typeof createIssueLinkAction>) => {
+  const changeLink = async (action: () => ReturnType<typeof createTicketLinkAction>) => {
     setLinkBusy(true);
     try {
       const result = await action();
@@ -173,11 +173,11 @@ export function GanttTimeline({
   };
 
   const addLink = async (sourceId: string, targetId: string) => {
-    const source = issueMap.get(sourceId);
-    const target = issueMap.get(targetId);
+    const source = ticketMap.get(sourceId);
+    const target = ticketMap.get(targetId);
     if (!source || !target || linkBusy) return false;
     const created = await changeLink(() =>
-      createIssueLinkAction({ workspaceId, key: source.key, targetKey: target.key, relation: "blocks" }),
+      createTicketLinkAction({ workspaceId, key: source.key, targetKey: target.key, relation: "blocks" }),
     );
     if (created) toast.success(t("linkCreated", { source: source.key, target: target.key }));
     return created;
@@ -189,18 +189,18 @@ export function GanttTimeline({
   };
 
   const removeLink = async ({ sourceId, targetId }: LinkRef) => {
-    const source = issueMap.get(sourceId);
+    const source = ticketMap.get(sourceId);
     if (!source || linkBusy) return;
-    const removed = await changeLink(() => removeIssueLinkAction({ workspaceId, key: source.key, targetId, relation: "blocks" }));
+    const removed = await changeLink(() => removeTicketLinkAction({ workspaceId, key: source.key, targetId, relation: "blocks" }));
     if (!removed) return;
     setSelectedLink(null);
-    const target = issueMap.get(targetId);
+    const target = ticketMap.get(targetId);
     toast.success(t("linkRemoved"), {
       action: target
         ? {
             label: t("undo"),
             onClick: () =>
-              void changeLink(() => createIssueLinkAction({ workspaceId, key: source.key, targetKey: target.key, relation: "blocks" })),
+              void changeLink(() => createTicketLinkAction({ workspaceId, key: source.key, targetKey: target.key, relation: "blocks" })),
           }
         : undefined,
     });
@@ -208,25 +208,25 @@ export function GanttTimeline({
 
   // Warnings describe the saved schedule, over every row, so hidden ones are reported too.
   const { warnings, rowWarnings } = React.useMemo(() => {
-    const keyOf = (id: string) => issueMap.get(id)?.key ?? "";
+    const keyOf = (id: string) => ticketMap.get(id)?.key ?? "";
     const found: (Warning & { rowId: string })[] = [
       ...findViolations(rows).map(({ sourceId, targetId }) => ({
         id: `${sourceId}:${targetId}`,
         rowId: targetId,
-        issueKey: keyOf(targetId),
+        ticketKey: keyOf(targetId),
         text: t("linkViolatedLabel", { source: keyOf(sourceId), target: keyOf(targetId) }),
       })),
-      ...findOutsideEpic(issues).map(({ id, epicId }) => ({
+      ...findOutsideEpic(tickets).map(({ id, epicId }) => ({
         id: `epic:${id}`,
         rowId: id,
-        issueKey: keyOf(id),
+        ticketKey: keyOf(id),
         text: t("warningOutsideEpic", { key: keyOf(id), epic: keyOf(epicId) }),
       })),
     ];
     const byRow = new Map<string, string>();
     for (const { rowId, text } of found) byRow.set(rowId, byRow.has(rowId) ? `${byRow.get(rowId)}\n${text}` : text);
     return { warnings: found, rowWarnings: byRow };
-  }, [rows, issues, issueMap, t]);
+  }, [rows, tickets, ticketMap, t]);
 
   const ppd = PX_PER_DAY[zoom];
   const anchorMs = React.useMemo(() => Date.parse(`${built.anchorIso}T00:00:00Z`), [built.anchorIso]);
@@ -234,7 +234,7 @@ export function GanttTimeline({
   const fmtRange = React.useCallback((span: Span) => t("ganttRange", { from: fmtFull(span.start), to: fmtFull(span.end) }), [t, fmtFull]);
 
   const displayRows = pending?.rows ?? rows;
-  const shownRows = filterRows(displayRows, issueMap, filters);
+  const shownRows = filterRows(displayRows, ticketMap, filters);
   // Forget the selection once its link is gone or one end is filtered out.
   const activeLink =
     selectedLink && shownRows.some((row) => row.id === selectedLink.targetId && row.deps.includes(selectedLink.sourceId))
@@ -254,7 +254,7 @@ export function GanttTimeline({
   const confirmMove = async () => {
     if (!pending || busy) return;
     const moved = pending.rows.find((row) => row.id === pending.id);
-    if (!moved?.issueKey || !moved.expectedUpdatedAt) {
+    if (!moved?.ticketKey || !moved.expectedUpdatedAt) {
       setPending(null);
       return;
     }
@@ -263,11 +263,11 @@ export function GanttTimeline({
       const successorExpectedUpdatedAt: Record<string, string> = {};
       for (const shift of pending.shifts) {
         const original = rows.find((row) => row.id === shift.id);
-        if (original?.issueKey && original.expectedUpdatedAt) successorExpectedUpdatedAt[original.issueKey] = original.expectedUpdatedAt;
+        if (original?.ticketKey && original.expectedUpdatedAt) successorExpectedUpdatedAt[original.ticketKey] = original.expectedUpdatedAt;
       }
-      const result = await rescheduleIssueAction({
+      const result = await rescheduleTicketAction({
         workspaceId,
-        key: moved.issueKey,
+        key: moved.ticketKey,
         startDate: isoAtOffset(anchorMs, pending.to.start),
         dueDate: isoAtOffset(anchorMs, pending.to.end),
         expectedUpdatedAt: moved.expectedUpdatedAt,
@@ -324,9 +324,9 @@ export function GanttTimeline({
     bar.addEventListener("pointercancel", cancel);
   };
 
-  /** Click or drag on an empty track to give an undated issue its dates. */
+  /** Click or drag on an empty track to give an undated ticket its dates. */
   const beginCreate = (event: React.PointerEvent<HTMLDivElement>, row: GanttRow) => {
-    // Touch keeps panning the grid; dates can be set from the issue sheet.
+    // Touch keeps panning the grid; dates can be set from the ticket sheet.
     if (!canEdit || event.button !== 0 || event.pointerType === "touch") return;
     const track = event.currentTarget;
     const left = track.getBoundingClientRect().left;
@@ -356,9 +356,9 @@ export function GanttTimeline({
   };
 
   const onBarKey = (event: React.KeyboardEvent<HTMLDivElement>, row: GanttRow) => {
-    if (event.key === "Enter" && row.issueKey) {
+    if (event.key === "Enter" && row.ticketKey) {
       event.preventDefault();
-      openIssue(row.issueKey, event.currentTarget);
+      openTicket(row.ticketKey, event.currentTarget);
       return;
     }
     if (!canEdit) return;
@@ -383,14 +383,14 @@ export function GanttTimeline({
           {t("noMatches")}
         </p>
       ) : null}
-      <RoadmapWarnings warnings={warnings} onOpen={openIssue} />
+      <RoadmapWarnings warnings={warnings} onOpen={openTicket} />
       <div className="relative flex min-h-0 flex-1 flex-col gap-3">
         <GanttTimelineGrid
           built={built}
           zoom={zoom}
           onZoomChange={setZoom}
           displayRows={shownRows}
-          issues={issueMap}
+          tickets={ticketMap}
           // Filtering opens the tree so a match is never hidden inside a collapsed parent.
           collapsed={hasRoadmapFilters(filters) ? new Set<string>() : collapsed}
           // The tree is forced open while filtering, so toggles then must not overwrite the saved view.
@@ -403,10 +403,10 @@ export function GanttTimeline({
           onBarKey={onBarKey}
           onTrackPointerDown={beginCreate}
           onOpen={(key, opener) => {
-            if (opener.dataset.ganttBar === undefined || !draggedRef.current) openIssue(key, opener);
+            if (opener.dataset.ganttBar === undefined || !draggedRef.current) openTicket(key, opener);
             draggedRef.current = false;
           }}
-          issueHref={(key) => `/w/${workspaceSlug}/issues/${key}`}
+          ticketHref={(key) => `/w/${workspaceSlug}/tickets/${key}`}
           canCreate={canCreate}
           types={types}
           composing={composing}
@@ -414,7 +414,7 @@ export function GanttTimeline({
             setComposing(next);
             if (next?.parentId) setCollapsed((current) => new Set([...current].filter((id) => id !== next.parentId)));
           }}
-          onCreate={createIssue}
+          onCreate={createTicket}
           fmtFull={fmtFull}
           fmtRange={fmtRange}
           rowWarnings={rowWarnings}
@@ -428,8 +428,8 @@ export function GanttTimeline({
         {activeLink ? (
           <LinkPanel
             key={`${activeLink.sourceId}:${activeLink.targetId}`}
-            source={issueMap.get(activeLink.sourceId)?.key ?? ""}
-            target={issueMap.get(activeLink.targetId)?.key ?? ""}
+            source={ticketMap.get(activeLink.sourceId)?.key ?? ""}
+            target={ticketMap.get(activeLink.targetId)?.key ?? ""}
             violated={violatedLink}
             canEdit={canEdit}
             busy={linkBusy}
@@ -439,12 +439,12 @@ export function GanttTimeline({
         ) : null}
       </div>
 
-      <IssueSheet
+      <TicketSheet
         workspaceId={workspaceId}
-        issueKey={selected}
+        ticketKey={selected}
         open={selected !== null}
         onOpenChange={(open) => {
-          if (!open) closeIssue();
+          if (!open) closeTicket();
         }}
       />
 

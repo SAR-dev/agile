@@ -10,9 +10,11 @@ type StarredNav = {
   icons: ProjectIconData[];
   projects: (ProjectIconData & { name: string })[];
   names: Record<string, string>;
+  /** False until the first answer, so an empty list is not announced while it is still loading. */
+  loaded: boolean;
 };
 
-const EMPTY: StarredNav = { starred: [], icons: [], projects: [], names: {} };
+const EMPTY: StarredNav = { starred: [], icons: [], projects: [], names: {}, loaded: false };
 
 /**
  * Starred entries and the caller's projects. Loads after the shell paints so a slow action never
@@ -30,7 +32,7 @@ export function useStarredNav(slug: string): StarredNav {
           if (cancelled || !result.ok) return;
           const { items, icons, projects, names } = result.data;
           const starred = items.map(({ id, label, href, project }) => ({ id, label, href, project, active: false }));
-          setNav({ starred, icons, projects, names });
+          setNav({ starred, icons, projects, names, loaded: true });
         })
         .catch(() => undefined);
     load();

@@ -91,7 +91,7 @@ describe("markdownFromJson", () => {
         {
           type: "paragraph",
           content: [
-            { type: "issue", attrs: { projectKey: "ENG", number: 4, title: "Cart" } },
+            { type: "ticket", attrs: { projectKey: "ENG", number: 4, title: "Cart" } },
             text(" "),
             { type: "mention", attrs: { userId: pageId, name: "Ana" } },
             text(" "),

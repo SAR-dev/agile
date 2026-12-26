@@ -8,7 +8,7 @@ import { fetchLinkEmbedAction } from "@/app/actions/wiki-pages";
 import { PageEditor } from "@/components/wiki/editor/page-editor";
 import { PageBreadcrumb, type PageCrumb } from "@/components/wiki/page-breadcrumb";
 import { uploadFile } from "@/lib/attachments/upload-client";
-import type { EditorJson } from "@/lib/issues/description";
+import type { EditorJson } from "@/lib/tickets/description";
 import type { EditorRef } from "./editor-ref";
 
 type PageEditorPaneProps = {
@@ -21,9 +21,10 @@ type PageEditorPaneProps = {
   editorRef: EditorRef;
   editable: boolean;
   onChange: () => void;
+  onImageRedacted: (attachmentId: string) => void;
   onTitleChange: (value: string) => void;
-  onPickIssue: React.ComponentProps<typeof PageEditor>["onPickIssue"];
-  onSearchIssues: React.ComponentProps<typeof PageEditor>["onSearchIssues"];
+  onPickTicket: React.ComponentProps<typeof PageEditor>["onPickTicket"];
+  onSearchTickets: React.ComponentProps<typeof PageEditor>["onSearchTickets"];
   onSearchMembers: React.ComponentProps<typeof PageEditor>["onSearchMembers"];
   onPickPage?: React.ComponentProps<typeof PageEditor>["onPickPage"];
   onSearchPages?: React.ComponentProps<typeof PageEditor>["onSearchPages"];
@@ -49,9 +50,10 @@ export function PageEditorPane({
   editorRef,
   editable,
   onChange,
+  onImageRedacted,
   onTitleChange,
-  onPickIssue,
-  onSearchIssues,
+  onPickTicket,
+  onSearchTickets,
   onSearchMembers,
   onPickPage,
   onSearchPages,
@@ -73,6 +75,7 @@ export function PageEditorPane({
       content={(initialContentJson ?? undefined) as EditorJson | undefined}
       pauseContentSync={contentSyncPaused}
       onChange={onChange}
+      onImageRedacted={onImageRedacted}
       onReady={(current: Editor) => {
         editorRef.current = current;
       }}
@@ -85,8 +88,8 @@ export function PageEditorPane({
           return null;
         }
       }}
-      onPickIssue={onPickIssue}
-      onSearchIssues={onSearchIssues}
+      onPickTicket={onPickTicket}
+      onSearchTickets={onSearchTickets}
       onSearchMembers={onSearchMembers}
       onPickPage={onPickPage}
       onSearchPages={onSearchPages}

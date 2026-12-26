@@ -1,5 +1,5 @@
 import { expect, test } from "playwright/test";
-import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
+import { createTicketWithKeyboard, gotoReady, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
@@ -15,10 +15,10 @@ const openDropzone = async (page: import("playwright/test").Page) => {
 
 const PNG_1X1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=", "base64");
 
-test("upload, preview in the lightbox, and delete an attachment from the issue page", async ({ page }) => {
+test("upload, preview in the lightbox, and delete an attachment from the ticket page", async ({ page }) => {
   const stamp = Date.now();
-  const key = await createIssueWithKeyboard(page, `Attachments ${stamp}`);
-  await gotoReady(page, `/w/demo/issues/${key}`);
+  const key = await createTicketWithKeyboard(page, `Attachments ${stamp}`);
+  await gotoReady(page, `/w/demo/tickets/${key}`);
 
   const textName = `notes-${stamp}.txt`;
   const imageName = `shot-${stamp}.png`;
@@ -54,8 +54,8 @@ test("upload, preview in the lightbox, and delete an attachment from the issue p
 
 test("cancel stops an in-flight upload and leaves nothing stored", async ({ page }) => {
   const stamp = Date.now();
-  const key = await createIssueWithKeyboard(page, `Cancel upload ${stamp}`);
-  await gotoReady(page, `/w/demo/issues/${key}`);
+  const key = await createTicketWithKeyboard(page, `Cancel upload ${stamp}`);
+  await gotoReady(page, `/w/demo/tickets/${key}`);
 
   // Hold every storage PUT so the upload stays in flight until cancelled.
   await page.route("**/*", async (route) => {
@@ -80,8 +80,8 @@ test("cancel stops an in-flight upload and leaves nothing stored", async ({ page
 
 test("a failed upload shows its error and Retry completes it", async ({ page }) => {
   const stamp = Date.now();
-  const key = await createIssueWithKeyboard(page, `Retry upload ${stamp}`);
-  await gotoReady(page, `/w/demo/issues/${key}`);
+  const key = await createTicketWithKeyboard(page, `Retry upload ${stamp}`);
+  await gotoReady(page, `/w/demo/tickets/${key}`);
 
   let failPuts = true;
   await page.route("**/*", async (route) => {

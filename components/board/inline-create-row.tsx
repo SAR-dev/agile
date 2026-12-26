@@ -26,7 +26,7 @@ type InlineCreateRowProps = {
 };
 
 /**
- * Always-visible title field for creating an issue in one step. It shows one line, grows as the
+ * Always-visible title field for creating an ticket in one step. It shows one line, grows as the
  * title wraps and scrolls past a maximum height. Enter creates (never a newline), Escape clears.
  */
 function InlineCreateRow({ placeholder, onCreate, onMoreOptions, onCancel, className }: InlineCreateRowProps) {
@@ -116,9 +116,9 @@ function InlineCreateRow({ placeholder, onCreate, onMoreOptions, onCancel, class
           disabled={pending}
           enterKeyHint="send"
           autoComplete="off"
-          aria-label={t("newIssueTitle")}
+          aria-label={t("newTicketTitle")}
           aria-describedby={hintId}
-          placeholder={placeholder ?? t("issueTitlePlaceholder")}
+          placeholder={placeholder ?? t("ticketTitlePlaceholder")}
           className="min-h-0 resize-none overflow-hidden leading-5"
           onChange={handleChange}
           onKeyDown={handleKeyDown}

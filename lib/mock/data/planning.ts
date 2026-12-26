@@ -5,8 +5,6 @@ import type {
   Baseline,
   Component,
   IntegrationEndpoint,
-  IssueTemplate,
-  IssueTypeDef,
   Meeting,
   ProjectAccessRequest,
   ProjectFieldDef,
@@ -14,6 +12,8 @@ import type {
   ProjectTemplate,
   Release,
   SavedFilter,
+  TicketTemplate,
+  TicketTypeDef,
   WebhookDelivery,
   WebhookSubscription,
   Worklog,
@@ -47,8 +47,8 @@ export const STATUSES: WorkspaceStatus[] = [
   { id: "st-done", workspaceId: "ws-acme", key: "done", name: "Done", category: "done", color: "done", rank: "a3", archived: false },
 ];
 
-/** Phase 2: configurable issue types with parent rules. */
-export const ISSUE_TYPES: IssueTypeDef[] = [
+/** Phase 2: configurable ticket types with parent rules. */
+export const TICKET_TYPES: TicketTypeDef[] = [
   { id: "it-epic", workspaceId: "ws-acme", key: "epic", name: "Epic", color: "epic", parentRule: "none", rank: "a0", archived: false },
   {
     id: "it-story",
@@ -136,8 +136,8 @@ export const COMPONENTS: Component[] = [
   { id: "cmp-billing", workspaceId: "ws-acme", projectKey: "ENG", name: "Billing", lead: PEOPLE[2] },
 ];
 
-/** Issue templates (B3) per project; checklists carry display ids like real items. */
-export const ISSUE_TEMPLATES: IssueTemplate[] = [
+/** Ticket templates (B3) per project; checklists carry display ids like real items. */
+export const TICKET_TEMPLATES: TicketTemplate[] = [
   {
     id: "it-bug",
     workspaceId: "ws-acme",
@@ -273,11 +273,11 @@ export const INTEGRATION_ENDPOINTS: IntegrationEndpoint[] = [
   },
 ];
 
-/** Phase 4: worklogs keyed by issue id. */
+/** Phase 4: worklogs keyed by ticket id. */
 export const WORKLOGS: Worklog[] = [
   {
     id: "w-1",
-    issueId: "i-42",
+    ticketId: "i-42",
     author: PEOPLE[0],
     minutes: 90,
     startedOn: "2026-12-05",
@@ -286,7 +286,7 @@ export const WORKLOGS: Worklog[] = [
   },
   {
     id: "w-2",
-    issueId: "i-42",
+    ticketId: "i-42",
     author: PEOPLE[2],
     minutes: 45,
     startedOn: "2026-12-06",
@@ -301,7 +301,7 @@ export const SAVED_FILTERS: SavedFilter[] = [
     id: "sf-1",
     workspaceId: "ws-acme",
     projectKey: "ENG",
-    label: "My open issues",
+    label: "My open tickets",
     chips: ["mine", "open"],
     query: "",
     params: { assignee: "me", open: "1" },
@@ -342,6 +342,7 @@ export const API_TOKENS: ApiTokenInfo[] = [
     scopes: ["read", "write"],
     lastUsedAt: "2026-12-06T09:00:00Z",
     revokedAt: null,
+    expiresAt: "2027-01-30T09:00:00Z",
     createdAt: "2026-11-01T09:00:00Z",
   },
   {
@@ -352,6 +353,7 @@ export const API_TOKENS: ApiTokenInfo[] = [
     scopes: ["read"],
     lastUsedAt: null,
     revokedAt: "2026-12-01T09:00:00Z",
+    expiresAt: "2027-02-13T09:00:00Z",
     createdAt: "2026-11-15T09:00:00Z",
   },
 ];
@@ -362,7 +364,7 @@ export const WEBHOOK_SUBSCRIPTIONS: WebhookSubscription[] = [
     id: "wh-1",
     workspaceId: "ws-acme",
     url: "https://example.com/hooks/agile",
-    events: ["issue.created", "issue.status_changed"],
+    events: ["ticket.created", "ticket.status_changed"],
     createdBy: PEOPLE[0],
     createdAt: "2026-11-20T09:00:00Z",
   },
@@ -373,7 +375,7 @@ export const WEBHOOK_DELIVERIES: WebhookDelivery[] = [
     id: "wd-1",
     workspaceId: "ws-acme",
     subscriptionId: "wh-1",
-    event: "issue.created",
+    event: "ticket.created",
     status: "delivered",
     attempts: 1,
     lastStatusCode: 200,
@@ -384,7 +386,7 @@ export const WEBHOOK_DELIVERIES: WebhookDelivery[] = [
     id: "wd-2",
     workspaceId: "ws-acme",
     subscriptionId: "wh-1",
-    event: "issue.status_changed",
+    event: "ticket.status_changed",
     status: "failed",
     attempts: 5,
     lastStatusCode: 500,
@@ -398,7 +400,7 @@ export const AUTOMATION_RULES: AutomationRule[] = [
     id: "ar-1",
     workspaceId: "ws-acme",
     name: "Bugs are high priority",
-    trigger: "issue.created",
+    trigger: "ticket.created",
     conditions: [{ field: "type", op: "eq", value: "bug" }],
     actions: [{ type: "set_field", field: "priority", value: "high" }],
     enabled: true,
@@ -452,7 +454,7 @@ export const AUTOMATION_RULES: AutomationRule[] = [
     id: "ar-4",
     workspaceId: "ws-acme",
     name: "Urgent work reaches subtasks",
-    trigger: "issue.status_changed",
+    trigger: "ticket.status_changed",
     conditions: [
       {
         any: [
@@ -479,8 +481,8 @@ export const AUTOMATION_RUNS: AutomationRun[] = [
     id: "run-1",
     workspaceId: "ws-acme",
     ruleName: "Bugs are high priority",
-    trigger: "issue.created",
-    issueKey: "ENG-43",
+    trigger: "ticket.created",
+    ticketKey: "ENG-43",
     status: "succeeded",
     detail: { actions: [{ type: "set_field", ok: true }] },
     createdAt: "2026-12-01T09:00:00Z",

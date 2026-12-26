@@ -11,7 +11,7 @@ const SIDEBAR_ITEMS = ["a", "b", "c", "d", "e", "f"];
  * cover that gap: it only wraps the page below its layout, so on a first or hard load the
  * layout suspends into a parent fallback that has no rail, sidebar or top bar.
  *
- * It mirrors `AppShell` geometry (52px rail on phones and 180px from 768px, 52px/220px sidebar, 44px top bar) so the real
+ * It mirrors `AppShell` geometry (52px rail on phones, 180px from 768px and 52px again from 1024px; 52px/220px sidebar, 44px top bar) so the real
  * shell replaces it without the page jumping.
  */
 export function ShellSkeleton({ rail = true }: { /** Admin has no rail. */ rail?: boolean }) {
@@ -23,7 +23,7 @@ export function ShellSkeleton({ rail = true }: { /** Admin has no rail. */ rail?
         <div
           aria-hidden="true"
           data-slot="shell-skeleton-rail"
-          className="flex h-full w-[52px] flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5 md:w-[180px] md:bg-sidebar"
+          className="flex h-full w-[52px] flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5 md:w-[180px] md:bg-sidebar lg:w-[52px]"
         >
           <Skeleton className="mb-2.5 size-8 rounded-lg" />
           {RAIL_ITEMS.map((id) => (
@@ -38,11 +38,11 @@ export function ShellSkeleton({ rail = true }: { /** Admin has no rail. */ rail?
         <div
           aria-hidden="true"
           data-slot="shell-skeleton-sidebar"
-          className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 xl:w-[220px] xl:items-stretch xl:px-2.5"
+          className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 lg:w-[220px] lg:items-stretch lg:px-2.5"
         >
-          <Skeleton className="mx-2 mb-2.5 hidden h-4 w-28 xl:block" />
+          <Skeleton className="mx-2 mb-2.5 hidden h-4 w-28 lg:block" />
           {SIDEBAR_ITEMS.map((id) => (
-            <Skeleton key={id} className="size-8 xl:h-[30px] xl:w-full" />
+            <Skeleton key={id} className="size-8 lg:h-[30px] lg:w-full" />
           ))}
         </div>
       </div>

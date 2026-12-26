@@ -15,7 +15,7 @@ Prerequisites: Node 22+, pnpm 10 (`corepack enable`), Docker (for Postgres/Mailp
 ```bash
 bash scripts/stack.sh dev up  # Postgres, RustFS, Mailpit (the app runs on the host)
 pnpm install                  # once
-pnpm migrate && pnpm seed     # demo data into the dev DB (host port 55432)
+pnpm migrate && pnpm seed     # development fixture into the dev DB (host port 55432)
 pnpm dev                      # next dev --port 4000, hot reload
 ```
 
@@ -55,7 +55,7 @@ First check whether a server is already running (it may be — in this environme
 
 `pnpm seed` (`db/seed.ts`, idempotent) creates:
 
-- Workspace `demo` ("Demo Workspace"), project `DEMO`, issues DEMO-1…3, a planned + a completed sprint, wiki space `DOCS` with a "Welcome" page.
+- Workspace `demo` ("Demo Workspace"), project `DEMO`, tickets DEMO-1…3, a planned + a completed sprint, wiki space `DOCS` with a "Welcome" page.
 - Users: `owner@example.test` (workspace owner), `member@example.test`, `viewer@example.test` (both ordinary members; "viewer" is only a name).
 
 Sign-in is invitation-only, passwordless: a 6-digit code is emailed. Three ways in, fastest first:
@@ -68,7 +68,7 @@ Rate limits: repeated sign-ins can exhaust the login-code budget. E2E global set
 
 ## 4. `/showcase` — no login, no seeded rows needed
 
-http://localhost:4000/showcase is the component catalogue: every `components/ui` component, board/issue/wiki/auth/settings/system demos, rendered from in-file fixtures (`app/showcase/demo-issue-data.ts`) and client components. It needs a running server but **no sign-in and no seeded data**, so it is the fastest visual check for component/style work. Sections are `<section data-showcase-section>` blocks with an `<h2>` title (en titles include "Buttons", "Fields", "Issue card", "Table", "Overlays", …). Two `next dev` notes: it is a client page, so first paint may stream — wait for `[aria-busy]` to clear before screenshotting (pattern in `scripts/screenshots.ts`).
+http://localhost:4000/showcase is the component catalogue: every `components/ui` component, board/ticket/wiki/auth/settings/system demos, rendered from in-file fixtures (`app/showcase/demo-ticket-data.ts`) and client components. It needs a running server but **no sign-in and no seeded data**, so it is the fastest visual check for component/style work. Sections are `<section data-showcase-section>` blocks with an `<h2>` title (en titles include "Buttons", "Fields", "Ticket card", "Table", "Overlays", …). Two `next dev` notes: it is a client page, so first paint may stream — wait for `[aria-busy]` to clear before screenshotting (pattern in `scripts/screenshots.ts`).
 
 ## 5. Playwright/Chromium screenshots and probes
 
@@ -122,7 +122,7 @@ Variants worth knowing:
 - **Full page:** `page.screenshot({ fullPage: true })` (what `scripts/screenshots.ts` uses for every app route).
 - **Signed-in pages:** create the session first (§3 option 2), then reuse the same context. For most routes the repo already has this: `pnpm screenshots` seeds, logs in, and captures all documented routes (desktop 1280×900; `SCREENSHOT_VIEWPORT=mobile` for 390×844, `SCREENSHOT_ONLY=board` to filter, `SCREENSHOT_BASE_URL=http://localhost:4000` to reuse a running server instead of spawning one on 3100). Output: `screenshots/{desktop,mobile}/*.png` + `report.json`.
 - **Touch emulation:** context `{ isMobile: true, hasTouch: true }` (as in `scripts/screenshots.ts`).
-- **Reduced motion:** context `{ reducedMotion: "reduce" }`, or per-page `page.emulateMedia({ media: "screen", reducedMotion: "reduce", colorScheme: "light" })`. The app's `prefers-reduced-motion` CSS block should neutralise motion — emulate it to confirm nothing animates/overlaps.
+- **Reduced motion:** context `{ reducedMotion: "reduce" }`, or per-page `page.emulateMedia({ media: "screen", reducedMotion: "reduce" })`. The app's `prefers-reduced-motion` CSS block should neutralise motion — emulate it to confirm nothing animates/overlaps.
 - **Layout probes** (run before guessing from pixels):
 
 ```js

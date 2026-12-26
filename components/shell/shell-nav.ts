@@ -15,7 +15,7 @@ export type FrameSection =
   | "overview"
   | "board"
   | "backlog"
-  | "issues"
+  | "tickets"
   | "triage"
   | "epics"
   | "sprints"
@@ -24,17 +24,19 @@ export type FrameSection =
   | "releases"
   | "docs"
   | "calendar"
+  | "chat"
   | "meetings"
   | "todos"
-  | "my-day"
+  | "day-plan"
   | "team"
   | "baselines"
   | "project-settings"
-  | "issue"
+  | "ticket"
   | "wiki"
   | "wiki-space"
   | "settings"
   | "account"
+  | "feedback"
   | "admin";
 
 function segments(pathname: string): string[] {
@@ -46,6 +48,7 @@ export function sectionFromPath(pathname: string): FrameSection {
   const parts = segments(pathname);
   if (parts[0] === "account") return "account";
   if (parts[0] === "admin") return "admin";
+  if (parts[0] === "feedback") return "feedback";
   if (parts[0] !== "w" || !parts[1]) return "home";
 
   const [area, second, third] = parts.slice(2);
@@ -55,19 +58,19 @@ export function sectionFromPath(pathname: string): FrameSection {
   if (area === "projects") return "projects";
   if (area === "meetings") return "meetings";
   if (area === "todos") return "todos";
-  if (area === "my-day") return "my-day";
+  if (area === "day-plan") return "day-plan";
   if (area === "team-now") return "team";
   if (area === "search") return "search";
   if (area === "notifications") return "notifications";
   if (area === "people") return "people";
-  if (area === "issues") return "issue";
+  if (area === "tickets") return "ticket";
   if (area === "settings") return "settings";
   if (area === "wiki") return parts.length === 3 ? "wiki" : "wiki-space";
   if (area === "p" && second) {
     if (!third) return "overview";
     if (third === "board") return "board";
     if (third === "backlog") return "backlog";
-    if (third === "issues") return "issues";
+    if (third === "tickets") return "tickets";
     if (third === "triage") return "triage";
     if (third === "epics") return "epics";
     if (third === "sprints") return parts[5] ? "sprint-report" : "sprints";
@@ -75,6 +78,7 @@ export function sectionFromPath(pathname: string): FrameSection {
     if (third === "releases") return "releases";
     if (third === "docs") return "docs";
     if (third === "calendar") return "calendar";
+    if (third === "chat") return "chat";
     if (third === "baselines") return "baselines";
     if (third === "settings") return "project-settings";
     return "board";
@@ -83,14 +87,14 @@ export function sectionFromPath(pathname: string): FrameSection {
 }
 
 /**
- * `/w/acme/p/ENG/board` → `ENG` (the sidebar's project scope). An issue page,
- * `/w/acme/issues/ENG-42`, has no `/p/` segment, so its project key is the issue key's prefix.
+ * `/w/acme/p/ENG/board` → `ENG` (the sidebar's project scope). An ticket page,
+ * `/w/acme/tickets/ENG-42`, has no `/p/` segment, so its project key is the ticket key's prefix.
  */
 export function projectKeyFromPath(pathname: string): string | undefined {
   const parts = segments(pathname);
   if (parts[0] !== "w") return undefined;
   if (parts[2] === "p") return parts[3];
-  if (parts[2] === "issues") return /^([A-Z][A-Z0-9]{1,9})-\d+$/.exec(parts[3] ?? "")?.[1];
+  if (parts[2] === "tickets") return /^([A-Z][A-Z0-9]{1,9})-\d+$/.exec(parts[3] ?? "")?.[1];
   return undefined;
 }
 
@@ -138,15 +142,21 @@ export type AdminPage =
   | "announcements"
   | "settings"
   | "video-settings"
-  | "virus-scan";
+  | "virus-scan"
+  | "reactions";
 
 /** `/admin/users` → `users` (which admin nav item is active). */
 export function adminPageFromPath(pathname: string): AdminPage {
   const parts = segments(pathname);
   if (parts[0] !== "admin") return "overview";
   const page = parts[1];
-  // Three pages live under /admin/settings, so the sub-path picks the active item.
-  if (page === "settings") return parts[2] === "video" ? "video-settings" : parts[2] === "virus-scan" ? "virus-scan" : "settings";
+  // Four pages live under /admin/settings, so the sub-path picks the active item.
+  if (page === "settings") {
+    if (parts[2] === "video") return "video-settings";
+    if (parts[2] === "virus-scan") return "virus-scan";
+    if (parts[2] === "reactions") return "reactions";
+    return "settings";
+  }
   return page === "users" ||
     page === "workspaces" ||
     page === "activity" ||

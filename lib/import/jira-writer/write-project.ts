@@ -2,14 +2,14 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { importRefs } from "@/db/schema/import";
 import { projects } from "@/db/schema/projects";
-import type { JiraSourceIssue } from "@/lib/import/jira-model";
+import type { JiraSourceTicket } from "@/lib/import/jira-model";
 import { refFor } from "./refs";
 import type { ImportContext, ImportOutcome, WarnFn } from "./types";
 
 export async function resolveProject(
   context: ImportContext,
   sourceKey: string,
-  projectIssues: JiraSourceIssue[],
+  projectTickets: JiraSourceTicket[],
   outcome: ImportOutcome,
   warn: WarnFn,
 ): Promise<string | null> {
@@ -43,7 +43,7 @@ export async function resolveProject(
     }
   }
   if (!projectId) {
-    outcome.failed += projectIssues.length;
+    outcome.failed += projectTickets.length;
     warn({ code: "project.failed", message: `Could not resolve project ${sourceKey}` });
     return null;
   }

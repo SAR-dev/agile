@@ -8,4 +8,5 @@ export const createIntegrationEndpointSchema = z.object({
 });
 
 export const integrationEndpointTargetSchema = z.object({ slug: slugSchema, id: z.uuid() });
+export const removeDevLinkSchema = z.object({ workspaceId: z.uuid(), key: z.string().min(1).max(32), linkId: z.uuid() });
 export const setIntegrationEndpointEnabledSchema = integrationEndpointTargetSchema.extend({ enabled: z.boolean() });

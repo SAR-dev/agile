@@ -4,7 +4,7 @@ import { db } from "@/db/index";
 /** A comment as selected for the read model, joined to its author, closer and pinner. */
 export type Row = {
   id: string;
-  issueId: string;
+  ticketId: string;
   authorId: string;
   parentCommentId: string | null;
   bodyText: string;
@@ -35,7 +35,7 @@ type ThreadExtraRow = {
   root_id: string;
   reply_count: number;
   reply_id: string | null;
-  reply_issue_id: string | null;
+  reply_ticket_id: string | null;
   reply_author_id: string | null;
   reply_body_text: string | null;
   reply_body_json: Record<string, unknown> | null;
@@ -53,10 +53,10 @@ export type ThreadExtra = { count: number; previews: Row[]; loaded: Row[] };
 const RAW_AT = `YYYY-MM-DD"T"HH24:MI:SS.US"Z"`;
 
 function previewFrom(row: ThreadExtraRow): Row | null {
-  if (!row.reply_id || !row.reply_issue_id || !row.reply_author_id || !row.reply_created_at || !row.reply_cursor_at) return null;
+  if (!row.reply_id || !row.reply_ticket_id || !row.reply_author_id || !row.reply_created_at || !row.reply_cursor_at) return null;
   return {
     id: row.reply_id,
-    issueId: row.reply_issue_id,
+    ticketId: row.reply_ticket_id,
     authorId: row.reply_author_id,
     parentCommentId: row.root_id,
     bodyText: row.reply_body_text ?? "",
@@ -93,7 +93,7 @@ export async function threadExtras(rootIds: string[]): Promise<Map<string, Threa
   const result = await db.execute<ThreadExtraRow>(sql`
     with roots(id) as (values ${values})
     select r.id as root_id, cnt.reply_count,
-           p.id as reply_id, p.issue_id as reply_issue_id, p.author_id as reply_author_id,
+           p.id as reply_id, p.ticket_id as reply_ticket_id, p.author_id as reply_author_id,
            p.body_text as reply_body_text, p.body_json as reply_body_json,
            to_char(p.edited_at at time zone 'UTC', ${RAW_AT}) as reply_edited_at,
            to_char(p.deleted_at at time zone 'UTC', ${RAW_AT}) as reply_deleted_at,

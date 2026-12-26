@@ -23,9 +23,9 @@ import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
 import { UserAvatar } from "@/components/ui/avatar";
-import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { Kbd } from "@/components/ui/kbd";
 import { Lozenge } from "@/components/ui/lozenge";
+import { TicketKey, type TicketType, TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 import { useStory } from "./motion";
 import { SPRINT } from "./sample-sprint";
@@ -34,7 +34,7 @@ import { SPRINT } from "./sample-sprint";
  * Decorative graphics for the Features section (bento cards and chips).
  * They are small sketches of the real product built from Warm Paper tokens and
  * existing components. The copy around them carries the meaning, so every graphic
- * is `aria-hidden`. Bento cards play once through `useStory`; chips are still.
+ * is `aria-hidden`. Bento cards loop through `useStory`; chips are still.
  */
 
 type SampleKey =
@@ -57,7 +57,7 @@ const FRAME = "relative overflow-hidden rounded-lg border border-border bg-muted
 const CURSOR = "absolute z-20 size-4 fill-foreground text-card";
 const CHIP_FRAME = "flex h-14 items-center justify-center gap-2 rounded-md bg-muted px-3";
 
-type MiniCardData = { number: number; titleKey: SampleKey; type: IssueType; assignee: string };
+type MiniCardData = { number: number; titleKey: SampleKey; type: TicketType; assignee: string };
 
 function MiniCard({ card, className, style }: { card: MiniCardData; className?: string; style?: CSSProperties }) {
   const t = useTranslations("landing");
@@ -66,7 +66,7 @@ function MiniCard({ card, className, style }: { card: MiniCardData; className?: 
       <p className="line-clamp-1 text-xs font-medium">{t(`sample.${card.titleKey}`)}</p>
       <div className="flex items-center gap-1.5">
         <TypeDot type={card.type} />
-        <IssueKey projectKey="DEMO" number={card.number} />
+        <TicketKey projectKey="DEMO" number={card.number} />
         <span className="ml-auto">
           <UserAvatar name={card.assignee} />
         </span>
@@ -115,7 +115,7 @@ export function BoardGraphic() {
             className={cn("min-w-0 flex-col gap-2 border-t-[3px] pt-1.5", col.status === "done" ? "hidden sm:flex" : "flex", col.bar)}
           >
             <div className="flex items-center gap-1.5 text-[11px]">
-              <span className="font-semibold">{te(`issueStatus.${col.status}`)}</span>
+              <span className="font-semibold">{te(`ticketStatus.${col.status}`)}</span>
             </div>
             {col.cards.map((card) => (
               <MiniCard key={card.number} card={card} />
@@ -137,7 +137,7 @@ export function BoardGraphic() {
   );
 }
 
-const SPRINT_ROWS: { titleKey: SampleKey; points: number; type: IssueType }[] = [
+const SPRINT_ROWS: { titleKey: SampleKey; points: number; type: TicketType }[] = [
   { titleKey: "dragBacklog" as const, points: 5, type: "story" },
   { titleKey: "retryUploads" as const, points: 2, type: "bug" },
   { titleKey: "codeInput" as const, points: 3, type: "story" },
@@ -221,7 +221,7 @@ const TRIAGE_ROWS = [
   { titleKey: "searchRank", type: "story" },
 ] as const;
 
-/** Incoming issues wait in a queue; a person accepts the first one. */
+/** Incoming tickets wait in a queue; a person accepts the first one. */
 export function TriageGraphic() {
   const t = useTranslations("landing");
   const { ref, step } = useStory(2, 800);
@@ -255,7 +255,7 @@ export function TriageGraphic() {
 
 const SEARCH_SHORTCUT = "⌘K";
 
-const SEARCH_RESULTS: { titleKey: SampleKey; type?: IssueType }[] = [
+const SEARCH_RESULTS: { titleKey: SampleKey; type?: TicketType }[] = [
   { titleKey: "connectSmtp", type: "task" },
   { titleKey: "setupGuide" },
   { titleKey: "retryUploads", type: "bug" },
@@ -307,18 +307,18 @@ export function SearchGraphic() {
   );
 }
 
-const ISSUE_DETAIL_ICONS = [
+const TICKET_DETAIL_ICONS = [
   { key: "attachment", icon: Paperclip },
   { key: "comment", icon: MessageSquare },
   { key: "link", icon: LinkIcon },
   { key: "watcher", icon: Eye },
 ] as const;
 
-/** Issue details: attachment, comment, link and watcher icons. */
-export function IssuesChipGraphic() {
+/** Ticket details: attachment, comment, link and watcher icons. */
+export function TicketsChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
-      {ISSUE_DETAIL_ICONS.map(({ key, icon: Icon }) => (
+      {TICKET_DETAIL_ICONS.map(({ key, icon: Icon }) => (
         <span key={key} className="flex size-7 items-center justify-center rounded-md border border-border bg-card">
           <Icon className="size-3.5 text-muted-foreground" />
         </span>

@@ -14,7 +14,16 @@ const JA_DIR = path.join(DOCS_DIR, "ja");
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;
 
 /** User-facing docs hosted under /docs (keep in sync with the product's public surface). */
-const PUBLIC_DOC_SLUGS = new Set(["architecture", "docker", "features", "glossary", "notifications", "runbook", "user-guide"]);
+const PUBLIC_DOC_SLUGS = new Set([
+  "architecture",
+  "cloudflare",
+  "docker",
+  "features",
+  "glossary",
+  "notifications",
+  "runbook",
+  "user-guide",
+]);
 
 export type DocEntry = { slug: string; title: string; summary: string };
 
@@ -63,9 +72,12 @@ function titleAndSummary(markdown: string): { title: string; summary: string } {
   return { title, summary };
 }
 
-export function listDocs(): DocEntry[] {
+/** Index cards in the viewer's language, falling back to English when no translation exists. */
+export function listDocs(locale = "en"): DocEntry[] {
   return docSlugs().map((slug) => {
-    const { title, summary } = titleAndSummary(readFileSync(path.join(DOCS_DIR, `${slug}.md`), "utf8"));
+    const jaPath = path.join(JA_DIR, `${slug}.md`);
+    const file = locale === "ja" && existsSync(jaPath) ? jaPath : path.join(DOCS_DIR, `${slug}.md`);
+    const { title, summary } = titleAndSummary(readFileSync(file, "utf8"));
     return { slug, title: title || slug, summary };
   });
 }

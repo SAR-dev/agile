@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { expandCalendarDays, filterCalendarDays, nextISODate } from "@/app/showcase/calendar-model";
 
-const ISSUES = [
+const TICKETS = [
   {
     id: "ENG-1",
     label: "Span",
@@ -23,7 +23,7 @@ const ISSUES = [
 
 describe("expandCalendarDays", () => {
   it("expands a start-to-due span into per-day entries", () => {
-    const days = expandCalendarDays(ISSUES, { from: "2026-12-01", to: "2026-12-31" });
+    const days = expandCalendarDays(TICKETS, { from: "2026-12-01", to: "2026-12-31" });
     expect(days.map((d) => d.date)).toEqual(["2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"]);
     expect(days[1]?.entries?.map((e) => e.id)).toEqual(["ENG-1", "ENG-2"]);
   });
@@ -46,7 +46,7 @@ describe("expandCalendarDays", () => {
   });
 
   it("filters by category and drops emptied days", () => {
-    const days = expandCalendarDays(ISSUES, { from: "2026-12-01", to: "2026-12-31" });
+    const days = expandCalendarDays(TICKETS, { from: "2026-12-01", to: "2026-12-31" });
     expect(filterCalendarDays(days, "todo").map((d) => d.date)).toEqual(["2026-12-04"]);
     expect(filterCalendarDays(days, null)).toHaveLength(4);
   });

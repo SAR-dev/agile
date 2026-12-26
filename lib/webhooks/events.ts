@@ -1,8 +1,8 @@
 /** Webhook event catalogue (client-safe: no server imports). */
 export const WEBHOOK_EVENTS = [
-  "issue.created",
-  "issue.updated",
-  "issue.status_changed",
+  "ticket.created",
+  "ticket.updated",
+  "ticket.status_changed",
   "comment.added",
   "sprint.completed",
   "page.published",

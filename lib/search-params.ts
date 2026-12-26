@@ -1,6 +1,6 @@
 /**
  * Shared search-param coercion for the project list pages
- * (backlog/board/issues): collapse `string | string[] | undefined` URL
+ * (backlog/board/tickets): collapse `string | string[] | undefined` URL
  * params to a flat record, skipping the given keys.
  */
 

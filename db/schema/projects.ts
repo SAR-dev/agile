@@ -18,7 +18,7 @@ import {
 import { accessRequestStatus, fieldKind, projectRole, releaseState, starTarget } from "./enums";
 import { users } from "./identity";
 import { rankText } from "./rank";
-import { issueTypes, workspaces } from "./workspaces";
+import { ticketTypes, workspaces } from "./workspaces";
 
 export const projects = pgTable(
   "projects",
@@ -36,17 +36,19 @@ export const projects = pgTable(
     /** B6 cycle automation: when on, the daily worker keeps one planned sprint ahead and rolls ended sprints over. */
     cycleEnabled: boolean("cycle_enabled").notNull().default(false),
     cycleWeeks: integer("cycle_weeks").notNull().default(2),
-    /** Triage queue (B1): API/integration-created issues land in the queue when on. */
+    /** Triage queue (B1): API/integration-created tickets land in the queue when on. */
     triageEnabled: boolean("triage_enabled").notNull().default(false),
-    /** When on, accepting a triage issue requires a non-default priority. */
+    /** When on, accepting a triage ticket requires a non-default priority. */
     triageRequirePriority: boolean("triage_require_priority").notNull().default(false),
     /** Round-robin triage assignees (user ids), assigned at intake when no assignee is supplied. */
     triageAssigneeIds: uuid("triage_assignee_ids").array().notNull().default([]),
     /** Monotonic rotation pointer into `triageAssigneeIds`. */
     triageRotationIndex: integer("triage_rotation_index").notNull().default(0),
-    /** Emoji reactions offered on this project's issue comments, in picker order (system-admin configured, 1–12). */
+    /** Emoji reactions offered on this project's ticket comments, in picker order (system-admin configured, 1–12). */
     reactionEmojis: jsonb("reaction_emojis").$type<string[]>().notNull().default(sql`'["👍","🎉","❤️","👀","🚀"]'::jsonb`),
-    nextIssueNumber: integer("next_issue_number").notNull().default(1),
+    /** Explicit access switch: when on, only listed `project_members` (plus workspace owners) keep access. */
+    restricted: boolean("restricted").notNull().default(false),
+    nextTicketNumber: integer("next_ticket_number").notNull().default(1),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -55,7 +57,7 @@ export const projects = pgTable(
     unique("projects_workspace_key_uq").on(t.workspaceId, t.key),
     index("projects_workspace_idx").on(t.workspaceId),
     check("projects_cycle_weeks_range", sql`${t.cycleWeeks} between 1 and 12`),
-    check("projects_next_issue_number_positive", sql`${t.nextIssueNumber} >= 1`),
+    check("projects_next_ticket_number_positive", sql`${t.nextTicketNumber} >= 1`),
   ],
 );
 
@@ -73,7 +75,7 @@ export const labels = pgTable(
   (t) => [unique("labels_project_name_uq").on(t.projectId, t.name)],
 );
 
-/** Per-project custom fields (roadmap Phase 2); values live in `issue_field_values`. */
+/** Per-project custom fields (roadmap Phase 2); values live in `ticket_field_values`. */
 export const projectFields = pgTable(
   "project_fields",
   {
@@ -87,7 +89,7 @@ export const projectFields = pgTable(
     required: boolean("required").notNull().default(false),
     /** Allowed values for `select` fields; null for other kinds. */
     options: jsonb("options").$type<string[]>(),
-    rank: rankText("rank"),
+    rank: rankText("rank").notNull().default("a0"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -95,7 +97,7 @@ export const projectFields = pgTable(
   (t) => [unique("project_fields_project_key_uq").on(t.projectId, t.key), index("project_fields_project_rank_idx").on(t.projectId, t.rank)],
 );
 
-/** A named release a project ships toward (roadmap Phase 3); issues point at it via `release_id`. */
+/** A named release a project ships toward (roadmap Phase 3); tickets point at it via `release_id`. */
 export const projectReleases = pgTable(
   "project_releases",
   {
@@ -116,7 +118,7 @@ export const projectReleases = pgTable(
   ],
 );
 
-/** A sub-area of the product a project owns (roadmap Phase 3); issues point at it via `component_id`. */
+/** A sub-area of the product a project owns (roadmap Phase 3); tickets point at it via `component_id`. */
 export const projectComponents = pgTable(
   "project_components",
   {
@@ -169,13 +171,13 @@ export type TemplateChecklistItem = { label: string; done: boolean };
 export type TemplateSubtask = { title: string; checklist: TemplateChecklistItem[] };
 
 /**
- * Per-project issue templates (B3): a named starting shape for new issues of
+ * Per-project ticket templates (B3): a named starting shape for new tickets of
  * one type — prefilled title/description, checklist, custom-field values and
  * subtask scaffolding. `is_default` marks at most one template per
  * (project, type), enforced by a partial unique index.
  */
-export const issueTemplates = pgTable(
-  "issue_templates",
+export const ticketTemplates = pgTable(
+  "ticket_templates",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     workspaceId: uuid("workspace_id")
@@ -186,9 +188,9 @@ export const issueTemplates = pgTable(
       .references(() => projects.id, { onDelete: "cascade" }),
     typeId: uuid("type_id")
       .notNull()
-      .references(() => issueTypes.id, { onDelete: "restrict" }),
+      .references(() => ticketTypes.id, { onDelete: "restrict" }),
     name: text("name").notNull(),
-    /** Prefilled issue title; empty means the creator types their own. */
+    /** Prefilled ticket title; empty means the creator types their own. */
     title: text("title").notNull().default(""),
     descriptionJson: jsonb("description_json").$type<Record<string, unknown>>(),
     descriptionText: text("description_text"),
@@ -204,13 +206,13 @@ export const issueTemplates = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    unique("issue_templates_project_name_uq").on(t.projectId, t.name),
-    uniqueIndex("issue_templates_one_default_uq").on(t.projectId, t.typeId).where(sql`${t.isDefault}`),
-    index("issue_templates_project_type_idx").on(t.projectId, t.typeId),
+    unique("ticket_templates_project_name_uq").on(t.projectId, t.name),
+    uniqueIndex("ticket_templates_one_default_uq").on(t.projectId, t.typeId).where(sql`${t.isDefault}`),
+    index("ticket_templates_project_type_idx").on(t.projectId, t.typeId),
   ],
 );
 
-/** One issue row inside a baseline snapshot (D4); status/assignee names are display labels captured at snapshot time. */
+/** One ticket row inside a baseline snapshot (D4); status/assignee names are display labels captured at snapshot time. */
 export type BaselineItem = {
   id: string;
   key: string;
@@ -228,8 +230,8 @@ export type BaselineItem = {
 };
 
 /**
- * Named snapshots of a filtered issue set (D4 baselines): the resolved
- * filters plus the matching issues' display fields at capture time. Diffs
+ * Named snapshots of a filtered ticket set (D4 baselines): the resolved
+ * filters plus the matching tickets' display fields at capture time. Diffs
  * re-run the stored filters and compare. Immutable — deleted, never edited.
  */
 export const baselines = pgTable(
@@ -243,7 +245,7 @@ export const baselines = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    /** Resolved `IssueFilters` (serializable subset) the snapshot was taken with. */
+    /** Resolved `TicketFilters` (serializable subset) the snapshot was taken with. */
     filters: jsonb("filters").$type<Record<string, unknown>>().notNull().default({}),
     items: jsonb("items").$type<BaselineItem[]>().notNull().default([]),
     createdBy: uuid("created_by")
@@ -289,9 +291,9 @@ export const projectAccessRequests = pgTable(
 );
 
 /**
- * Opt-in per-project membership (roadmap Phase 11): a project with NO rows is
- * open to every workspace member (legacy behaviour); once any row exists the
- * project is restricted and only listed users (plus workspace owners) keep access.
+ * Per-project roles (roadmap Phase 11). Rows assign a role; they do not by
+ * themselves restrict anything. `projects.restricted` decides whether unlisted
+ * members keep access.
  */
 export const projectMembers = pgTable(
   "project_members",

@@ -60,6 +60,10 @@ export function InvitesClient({
         })),
         ...current,
       ]);
+      const failed = result.data.filter((invite) => !invite.emailed).map((invite) => invite.email);
+      if (failed.length > 0) {
+        return { ok: false as const, error: { code: "email", message: t("inviteEmailFailed", { emails: failed.join(", ") }) } };
+      }
     }
     return result;
   };
@@ -68,6 +72,10 @@ export function InvitesClient({
     const result = await resendInviteAction({ id });
     if (!result.ok) {
       toast.error(result.error.message);
+      return false;
+    }
+    if (!result.data.emailed) {
+      toast.error(t("inviteEmailFailed", { emails: result.data.email }));
       return false;
     }
     return true;

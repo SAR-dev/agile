@@ -5,6 +5,7 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
+import { now } from "@/lib/time";
 import { listInviteHistory, listInvites } from "@/lib/workspaces/invites";
 import * as workspaceService from "@/lib/workspaces/service";
 import { InvitesClient } from "./invites-client";
@@ -24,7 +25,10 @@ export default async function InvitesSettingsPage({ params }: { params: Promise<
   const pending = isOwner ? await listInvites(ctx, ws) : [];
   const history = isOwner ? await listInviteHistory(ctx, workspace.id) : [];
 
+  const stamp = now().getTime();
   const pendingRows = pending.map((invite) => ({
+    // An expired invite cannot be resent, only replaced by a new one.
+    expired: invite.expiresAt.getTime() <= stamp,
     id: invite.id,
     email: invite.email,
     role: invite.role,

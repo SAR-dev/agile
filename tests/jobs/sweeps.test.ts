@@ -1,14 +1,15 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
-import { webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
+import { automationRuns, webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
 import { attachments } from "@/db/schema/attachments";
 import { loginCodes, rateLimits } from "@/db/schema/identity";
+import { notifications } from "@/db/schema/notifications";
 import { encryptSecret } from "@/lib/auth/crypto";
 import { runCleanup, runOrphanAttachmentCleanup } from "@/lib/jobs/cleanup";
 import { deliverDueWebhooks } from "@/lib/webhooks/deliver";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -47,6 +48,44 @@ describe("runCleanup", () => {
     const remaining = await db.select({ tokenHash: loginCodes.tokenHash }).from(loginCodes).where(eq(loginCodes.tokenHash, freshToken));
     expect(remaining.map((row) => row.tokenHash)).toEqual([freshToken]);
   });
+
+  it("prunes old notifications, webhook deliveries and automation runs, keeping recent rows", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    const [subscription] = await db
+      .insert(webhookSubscriptions)
+      .values({
+        workspaceId: workspace.id,
+        url: "https://example.com/hook",
+        events: ["*"],
+        secret: encryptSecret("s"),
+        createdBy: owner.id,
+      })
+      .returning();
+    if (!subscription) throw new Error("subscription insert failed");
+
+    await db.insert(notifications).values([
+      { userId: owner.id, workspaceId: workspace.id, type: "assigned", createdAt: daysAgo(91) },
+      { userId: owner.id, workspaceId: workspace.id, type: "assigned", createdAt: daysAgo(10) },
+    ]);
+    await db.insert(webhookDeliveries).values([
+      { subscriptionId: subscription.id, workspaceId: workspace.id, event: "ticket.created", payload: {}, createdAt: daysAgo(31) },
+      { subscriptionId: subscription.id, workspaceId: workspace.id, event: "ticket.created", payload: {}, createdAt: daysAgo(1) },
+    ]);
+    await db.insert(automationRuns).values([
+      { workspaceId: workspace.id, ruleName: "old", trigger: "manual", status: "succeeded", createdAt: daysAgo(181) },
+      { workspaceId: workspace.id, ruleName: "fresh", trigger: "manual", status: "succeeded", createdAt: daysAgo(1) },
+    ]);
+
+    const result = await runCleanup(AT);
+    expect(result.notifications).toBe(1);
+    expect(result.webhookDeliveries).toBe(1);
+    expect(result.automationRuns).toBe(1);
+
+    expect((await db.select({ type: notifications.type }).from(notifications)).map((r) => r.type)).toEqual(["assigned"]);
+    expect((await db.select({ createdAt: webhookDeliveries.createdAt }).from(webhookDeliveries)).length).toBe(1);
+    expect((await db.select({ ruleName: automationRuns.ruleName }).from(automationRuns)).map((r) => r.ruleName)).toEqual(["fresh"]);
+  });
 });
 
 describe("runOrphanAttachmentCleanup", () => {
@@ -54,8 +93,8 @@ describe("runOrphanAttachmentCleanup", () => {
     const owner = await createUser({ name: "Owner" });
     const workspace = await createWorkspace({ ownerId: owner.id });
     const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-    const issue = await createIssue({ projectId: project.id, reporterId: owner.id });
-    const base = { workspaceId: workspace.id, uploaderId: owner.id, issueId: issue.id, mimeType: "text/plain", sizeBytes: 12 };
+    const ticket = await createTicket({ projectId: project.id, reporterId: owner.id });
+    const base = { workspaceId: workspace.id, uploaderId: owner.id, ticketId: ticket.id, mimeType: "text/plain", sizeBytes: 12 };
     await db.insert(attachments).values([
       { ...base, filename: "stale.txt", storageKey: "stale-key", status: "pending", createdAt: hoursAgo(2) },
       { ...base, filename: "fresh.txt", storageKey: "fresh-key", status: "pending", createdAt: hoursAgo(0.5) },
@@ -93,7 +132,7 @@ describe("deliverDueWebhooks", () => {
       .values({
         subscriptionId: subscription?.id ?? "",
         workspaceId: workspace.id,
-        event: "issue.created",
+        event: "ticket.created",
         payload: { key: "ENG-1" },
         status: "pending",
       })

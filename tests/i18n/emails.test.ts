@@ -35,11 +35,11 @@ const builders: Builder[] = [
       notificationEmail({
         actorName: "Ada",
         type: "mentioned",
-        issueKey: "ENG-1",
-        issueTitle: "Fix the thing",
+        ticketKey: "ENG-1",
+        ticketTitle: "Fix the thing",
         pageTitle: null,
         excerpt: "Please review",
-        href: "/w/acme/issues/ENG-1",
+        href: "/w/acme/tickets/ENG-1",
         locale,
       }),
   },
@@ -48,7 +48,7 @@ const builders: Builder[] = [
     render: (locale) =>
       digestEmail({
         items: [
-          { actorName: "Ada", type: "assigned", target: "ENG-1 Fix the thing", href: "/w/acme/issues/ENG-1" },
+          { actorName: "Ada", type: "assigned", target: "ENG-1 Fix the thing", href: "/w/acme/tickets/ENG-1" },
           { actorName: "Bob", type: "page_commented", target: "Onboarding", href: "/w/acme/wiki/WIKI/page-1" },
         ],
         total: 5,

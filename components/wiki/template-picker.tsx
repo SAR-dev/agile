@@ -12,11 +12,11 @@ export type WikiTemplate = {
   title: string;
   description: string;
   icon?: "page" | "meeting" | "decision" | "roadmap";
-  /** Wave 0 extension: issue templates sit beside wiki templates. */
-  kind?: "wiki" | "issue";
+  /** Wave 0 extension: ticket templates sit beside wiki templates. */
+  kind?: "wiki" | "ticket";
 };
 
-export type TemplateKind = "wiki" | "issue";
+export type TemplateKind = "wiki" | "ticket";
 
 const ICONS: Record<NonNullable<WikiTemplate["icon"]>, LucideIcon> = {
   page: FileText,
@@ -29,7 +29,7 @@ type TemplatePickerProps = {
   templates: WikiTemplate[];
   selectedId?: string;
   onSelect?: (id: string) => void;
-  /** Wave 0 extension: show the wiki/issue kind tabs (auto-on when both kinds are present). */
+  /** Wave 0 extension: show the wiki/ticket kind tabs (auto-on when both kinds are present). */
   showKindTabs?: boolean;
   kind?: TemplateKind;
   onKindChange?: (kind: TemplateKind) => void;
@@ -54,7 +54,7 @@ export function TemplatePicker({
   const [internalKind, setInternalKind] = React.useState<TemplateKind>("wiki");
   const activeKind = kind ?? internalKind;
   const hasBothKinds =
-    templates.some((template) => template.kind === "issue") && templates.some((template) => (template.kind ?? "wiki") === "wiki");
+    templates.some((template) => template.kind === "ticket") && templates.some((template) => (template.kind ?? "wiki") === "wiki");
   const tabsVisible = showKindTabs ?? hasBothKinds;
   const visible = templates.filter(
     (template) =>
@@ -90,7 +90,7 @@ export function TemplatePicker({
       </div>
       {tabsVisible ? (
         <div className="flex items-center gap-1" role="tablist" aria-label={tw("wikiKind")}>
-          {(["wiki", "issue"] as TemplateKind[]).map((candidate) => (
+          {(["wiki", "ticket"] as TemplateKind[]).map((candidate) => (
             <button
               key={candidate}
               type="button"
@@ -102,7 +102,7 @@ export function TemplatePicker({
                 candidate === activeKind ? "bg-primary-subtle text-primary-strong" : "text-muted-foreground hover:bg-accent",
               )}
             >
-              {candidate === "wiki" ? tw("wikiKind") : tw("issueKind")}
+              {candidate === "wiki" ? tw("wikiKind") : tw("ticketKind")}
             </button>
           ))}
         </div>

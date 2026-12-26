@@ -1,7 +1,7 @@
 import { Inbox, Info, ListChecks, Plus, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
-import { IssueCard } from "@/components/issues/issue-card";
+import { TicketCard } from "@/components/tickets/ticket-card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Textarea } from "@/components/ui/input";
-import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { Progress } from "@/components/ui/progress";
@@ -20,6 +19,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Stepper } from "@/components/ui/stepper";
 import { Switch } from "@/components/ui/switch";
+import { type Priority, PriorityIcon, TicketKey, type TicketType, TypeDot } from "@/components/ui/ticket-meta";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ClosedThreadsCells } from "./closed-threads-cells";
 import { PagedExample } from "./paged-example";
@@ -34,11 +34,11 @@ import { Cell } from "./variant-cell";
  */
 
 const PRIORITIES: Priority[] = ["highest", "high", "medium", "low", "lowest"];
-const ISSUE_TYPES: IssueType[] = ["story", "bug", "task", "epic", "subtask"];
+const TICKET_TYPES: TicketType[] = ["story", "bug", "task", "epic", "subtask"];
 
 /**
  * Components listed in the jump index at the top of the page, in page order. A `Row` whose label is one of
- * these gets the anchor `#variant-<name>`; Button and IssueCard span several rows, so their wrappers set it.
+ * these gets the anchor `#variant-<name>`; Button and TicketCard span several rows, so their wrappers set it.
  */
 export const VARIANT_INDEX = [
   "Button",
@@ -53,7 +53,7 @@ export const VARIANT_INDEX = [
   "StatusLozenge",
   "PriorityIcon",
   "TypeDot",
-  "IssueKey",
+  "TicketKey",
   "UserAvatar",
   "Alert",
   "Progress",
@@ -66,7 +66,7 @@ export const VARIANT_INDEX = [
   "ClosedThreadsSummary",
   "PinnedComment",
   "SetupChecklist",
-  "IssueCard",
+  "TicketCard",
 ] as const;
 
 const INDEXED = new Set<string>(VARIANT_INDEX);
@@ -164,9 +164,9 @@ export function FieldVariants() {
   const te = useTranslations("enums");
   const statusItems = (
     <SelectContent>
-      <SelectItem value="todo">{te("issueStatus.todo")}</SelectItem>
-      <SelectItem value="in_progress">{te("issueStatus.in_progress")}</SelectItem>
-      <SelectItem value="done">{te("issueStatus.done")}</SelectItem>
+      <SelectItem value="todo">{te("ticketStatus.todo")}</SelectItem>
+      <SelectItem value="in_progress">{te("ticketStatus.in_progress")}</SelectItem>
+      <SelectItem value="done">{te("ticketStatus.done")}</SelectItem>
     </SelectContent>
   );
   return (
@@ -326,15 +326,15 @@ export function StatusVariants() {
           ))}
         </Row>
         <Row label="TypeDot">
-          {ISSUE_TYPES.map((type) => (
+          {TICKET_TYPES.map((type) => (
             <Cell key={type} caption={type}>
               <TypeDot type={type} />
             </Cell>
           ))}
         </Row>
-        <Row label="IssueKey">
+        <Row label="TicketKey">
           <Cell caption="projectKey + number">
-            <IssueKey projectKey="ENG" number={42} />
+            <TicketKey projectKey="ENG" number={42} />
           </Cell>
         </Row>
         <Row label="UserAvatar">
@@ -354,34 +354,34 @@ export function StatusVariants() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Issue card
+// Ticket card
 
-export function IssueCardVariants() {
+export function TicketCardVariants() {
   const t = useTranslations("showcase");
   const tv = useTranslations("showcase.variants");
-  const base = { projectKey: "ENG", number: 38, title: tv("issueCardShort"), type: "story", priority: "medium" as Priority };
+  const base = { projectKey: "ENG", number: 38, title: tv("ticketCardShort"), type: "story", priority: "medium" as Priority };
   const ana = { id: "u2", name: "Ana Novak" };
   const cards: { caption: string; card: React.ReactNode }[] = [
-    { caption: "default", card: <IssueCard {...base} points={5} epic={tv("issueCardEpic")} assignee={ana} /> },
-    { caption: "minimal", card: <IssueCard {...base} /> },
+    { caption: "default", card: <TicketCard {...base} points={5} epic={tv("ticketCardEpic")} assignee={ana} /> },
+    { caption: "minimal", card: <TicketCard {...base} /> },
     {
       caption: "long title",
-      card: <IssueCard {...base} title={tv("issueCardLong")} points={8} epic={tv("issueCardEpic")} assignee={ana} />,
+      card: <TicketCard {...base} title={tv("ticketCardLong")} points={8} epic={tv("ticketCardEpic")} assignee={ana} />,
     },
-    { caption: "blocked", card: <IssueCard {...base} blocked points={3} assignee={ana} /> },
-    { caption: "selected", card: <IssueCard {...base} selected points={3} assignee={ana} /> },
+    { caption: "blocked", card: <TicketCard {...base} blocked points={3} assignee={ana} /> },
+    { caption: "selected", card: <TicketCard {...base} selected points={3} assignee={ana} /> },
     {
       caption: "checklist + due",
-      card: <IssueCard {...base} points={2} assignee={ana} checklist={{ done: 2, total: 5 }} dueLabel={tv("issueCardDue")} />,
+      card: <TicketCard {...base} points={2} assignee={ana} checklist={{ done: 2, total: 5 }} dueLabel={tv("ticketCardDue")} />,
     },
-    ...ISSUE_TYPES.map((type) => ({
+    ...TICKET_TYPES.map((type) => ({
       caption: `type: ${type}`,
-      card: <IssueCard {...base} type={type} priority={PRIORITIES[ISSUE_TYPES.indexOf(type)]} points={1} assignee={ana} />,
+      card: <TicketCard {...base} type={type} priority={PRIORITIES[TICKET_TYPES.indexOf(type)]} points={1} assignee={ana} />,
     })),
   ];
   return (
-    <Section title={t("issueCard")} group="issues">
-      <div id={anchorId("IssueCard")} className={`grid gap-4 sm:grid-cols-2 xl:grid-cols-3 ${ANCHOR_OFFSET}`}>
+    <Section title={t("ticketCard")} group="tickets">
+      <div id={anchorId("TicketCard")} className={`grid gap-4 sm:grid-cols-2 xl:grid-cols-3 ${ANCHOR_OFFSET}`}>
         {cards.map(({ caption, card }) => (
           <Cell key={caption} caption={caption} className="max-w-xs">
             {/* min-w-0: the card's intrinsic width is wider than a 3-column cell at 1440px. */}

@@ -2,7 +2,7 @@ import { isIP } from "node:net";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
-import { checkRateLimit } from "@/lib/auth/rate-limit";
+import { checkIpRateLimit, checkRateLimit, UNKNOWN_IP } from "@/lib/auth/rate-limit";
 import { getSession } from "@/lib/auth/session";
 import { env } from "@/lib/env";
 import { ForbiddenError, NotFoundError, RateLimitError, ValidationError } from "@/lib/errors";
@@ -68,6 +68,16 @@ export async function rateLimitGuard(key: string, limit: number, windowMs: numbe
   }
 }
 
+/** `rateLimitGuard` keyed on the client address; a no-op when the address is unknown. */
+export async function ipRateLimitGuard(prefix: string, request: Request, limit: number, windowMs: number) {
+  try {
+    await checkIpRateLimit(prefix, clientIp(request), limit, windowMs);
+    return null;
+  } catch (error) {
+    return authError(error);
+  }
+}
+
 export function originGuard(request: Request) {
   return isAllowedOrigin(request) ? null : jsonFail("forbidden", "Invalid origin", 403);
 }
@@ -76,8 +86,8 @@ export function originGuard(request: Request) {
  * Rate-limit identity. X-Forwarded-For is only trustworthy when the app is
  * exclusively behind your own proxy (TRUST_PROXY=1), which overwrites it with the real
  * client IP. Next.js otherwise leaves a client-sent value in place, so in
- * local/unproxied deployments all such requests share one bucket — a forged
- * header cannot buy a fresh rate-limit window.
+ * local/unproxied deployments the address is unknown and per-address limits are
+ * skipped (`checkIpRateLimit`); a forged header is never believed.
  */
 export function clientIp(request: Request): string {
   if (env.TRUST_PROXY) {
@@ -92,7 +102,12 @@ export function clientIp(request: Request): string {
       if (isIP(hop)) return hop;
     }
   }
-  return "0.0.0.0";
+  return UNKNOWN_IP;
+}
+
+/** Per-address cap across accounts for the second-factor step. */
+export async function secondFactorIpGuard(request: Request) {
+  return ipRateLimitGuard("2fa:ip", request, 30, 15 * 60 * 1000);
 }
 
 export function userAgent(request: Request): string | undefined {

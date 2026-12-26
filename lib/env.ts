@@ -41,14 +41,6 @@ const schema = z.object({
     .string()
     .default("0")
     .transform((value) => value === "1" || value.toLowerCase() === "true"),
-  // Demo mode (internal demos only): the login page offers one-click demo roles and
-  // POST /api/auth/login-code returns the six-digit code for the demo accounts.
-  // Anyone who can reach the login endpoint can sign in as those accounts, so
-  // never enable it on a real or public deployment.
-  DEMO_MODE: z
-    .string()
-    .default("0")
-    .transform((value) => value === "1" || value.toLowerCase() === "true"),
   TEST_DATABASE_URL: z.string().url().default("postgres://postgres:dev@localhost:55432/app_test"),
   // Virus scanning transport (ClamAV). The on/off policy itself is an
   // instance setting edited by system admins; this env is the master
@@ -160,7 +152,7 @@ export type Env = z.infer<typeof schema>;
 const parsed = schema.safeParse(process.env);
 
 if (!parsed.success) {
-  throw new Error(`Invalid environment configuration: ${parsed.error.issues.map((issue) => issue.path.join(".")).join(", ")}`);
+  throw new Error(`Invalid environment configuration: ${parsed.error.issues.map((ticket) => ticket.path.join(".")).join(", ")}`);
 }
 
 export const env: Env = parsed.data;

@@ -1,0 +1,30 @@
+diff --git a/src/timekeeper.js b/src/timekeeper.js
+index 13ec8a7915d421496d56e79b7ab97e6f7b12dcf9..07285ea3870b024abd1525d9b6904b51ffad6e29 100644
+--- a/src/timekeeper.js
++++ b/src/timekeeper.js
+@@ -1,6 +1,6 @@
+ const EventEmitter = require('node:events')
+ const plans = require('./plans')
+-const cronParser = require('cron-parser')
++const { CronExpressionParser } = require('cron-parser')
+ const Attorney = require('./attorney')
+ 
+ const QUEUES = {
+@@ -152,7 +152,7 @@ class Timekeeper extends EventEmitter {
+   }
+ 
+   shouldSendIt (cron, tz) {
+-    const interval = cronParser.parseExpression(cron, { tz })
++    const interval = CronExpressionParser.parse(cron, { tz })
+ 
+     const prevTime = interval.prev()
+ 
+@@ -171,7 +171,7 @@ class Timekeeper extends EventEmitter {
+   async schedule (name, cron, data, options = {}) {
+     const { tz = 'UTC' } = options
+ 
+-    cronParser.parseExpression(cron, { tz })
++    CronExpressionParser.parse(cron, { tz })
+ 
+     Attorney.checkSendArgs([name, data, options], this.config)
+ 

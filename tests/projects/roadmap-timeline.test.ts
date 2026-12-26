@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildGanttRows,
   computeShifts,
-  type GanttIssueInput,
+  type GanttTicketInput,
   headerSegments,
   isoAtOffset,
   isoDayMs,
@@ -16,9 +16,9 @@ import {
   UNASSIGNED,
   writeRoadmapFilters,
 } from "@/components/projects/gantt/roadmap-filters";
-import type { RoadmapIssue } from "@/lib/roadmap/read-model";
+import type { RoadmapTicket } from "@/lib/roadmap/read-model";
 
-const issue = (id: string, overrides: Partial<GanttIssueInput> = {}): GanttIssueInput => ({
+const ticket = (id: string, overrides: Partial<GanttTicketInput> = {}): GanttTicketInput => ({
   id,
   key: `ENG-${id}`,
   title: id,
@@ -32,18 +32,18 @@ const issue = (id: string, overrides: Partial<GanttIssueInput> = {}): GanttIssue
   ...overrides,
 });
 const dates = (startDate: string, dueDate: string) => ({ startDate, dueDate });
-const build = (issues: GanttIssueInput[], extra: Partial<Parameters<typeof buildGanttRows>[0]> = {}) =>
-  buildGanttRows({ issues, releases: [], sprints: [], links: [], todayIso: "2026-01-12", ...extra });
+const build = (tickets: GanttTicketInput[], extra: Partial<Parameters<typeof buildGanttRows>[0]> = {}) =>
+  buildGanttRows({ tickets, releases: [], sprints: [], links: [], todayIso: "2026-01-12", ...extra });
 
 describe("roadmap tree", () => {
   const built = build([
-    issue("story", { parentId: "epic" }),
-    issue("sub", { parentId: "story", category: "done", ...dates("2026-01-05", "2026-01-09") }),
-    issue("epic", { typeParentRule: "none" }),
-    issue("orphan", { parentId: "not-loaded" }),
+    ticket("story", { parentId: "epic" }),
+    ticket("sub", { parentId: "story", category: "done", ...dates("2026-01-05", "2026-01-09") }),
+    ticket("epic", { typeParentRule: "none" }),
+    ticket("orphan", { parentId: "not-loaded" }),
   ]);
 
-  it("nests subtasks under issues under epics, epics first", () => {
+  it("nests subtasks under tickets under epics, epics first", () => {
     expect(built.rows.map((row) => [row.id, row.ancestors])).toEqual([
       ["epic", []],
       ["story", ["epic"]],
@@ -64,7 +64,7 @@ describe("roadmap tree", () => {
 
 describe("roadmap dependencies", () => {
   it("does not preview a shift for a successor the server cannot move", () => {
-    const built = build([issue("a", dates("2026-01-05", "2026-01-09")), issue("b", { dueDate: "2026-01-10" })], {
+    const built = build([ticket("a", dates("2026-01-05", "2026-01-09")), ticket("b", { dueDate: "2026-01-10" })], {
       links: [{ sourceId: "a", targetId: "b" }],
     });
     const a = built.rows[0];
@@ -78,8 +78,8 @@ describe("roadmap dependencies", () => {
 });
 
 describe("roadmap lanes and header", () => {
-  it("places sprints and counts release issues", () => {
-    const built = build([issue("a", { releaseId: "r", category: "done" }), issue("b", { releaseId: "r" })], {
+  it("places sprints and counts release tickets", () => {
+    const built = build([ticket("a", { releaseId: "r", category: "done" }), ticket("b", { releaseId: "r" })], {
       sprints: [{ id: "s", name: "Sprint 1", state: "active", startDate: "2026-01-05", endDate: "2026-01-18" }],
       releases: [{ id: "r", name: "v1", state: "planned", startDate: null, releaseDate: "2026-02-01" }],
     });
@@ -107,8 +107,8 @@ describe("roadmap lanes and header", () => {
 });
 
 describe("roadmap filters", () => {
-  const work = (id: string, overrides: Partial<RoadmapIssue> = {}): RoadmapIssue => ({
-    ...issue(id),
+  const work = (id: string, overrides: Partial<RoadmapTicket> = {}): RoadmapTicket => ({
+    ...ticket(id),
     status: "todo",
     statusName: "To do",
     typeKey: "story",
@@ -117,14 +117,14 @@ describe("roadmap filters", () => {
     assignee: null,
     ...overrides,
   });
-  const issues = [
+  const tickets = [
     work("epic", { typeParentRule: "none", typeKey: "epic" }),
     work("child", { parentId: "epic", status: "done", assignee: { id: "u1", name: "Aki", avatarUrl: null } }),
     work("other"),
   ];
-  const rows = build(issues).rows;
+  const rows = build(tickets).rows;
   const ids = (query: string) =>
-    filterRows(rows, new Map(issues.map((entry) => [entry.id, entry])), parseRoadmapFilters(new URLSearchParams(query))).map((r) => r.id);
+    filterRows(rows, new Map(tickets.map((entry) => [entry.id, entry])), parseRoadmapFilters(new URLSearchParams(query))).map((r) => r.id);
 
   it("keeps the parents of a match and combines filters", () => {
     expect(ids("status=done")).toEqual(["epic", "child"]);
@@ -152,9 +152,9 @@ describe("roadmap filters", () => {
   });
 });
 
-describe("roadmap scheduling an undated issue", () => {
+describe("roadmap scheduling an undated ticket", () => {
   it("previews the successors the server will shift", () => {
-    const built = build([issue("a"), issue("b", dates("2026-01-05", "2026-01-09"))], { links: [{ sourceId: "a", targetId: "b" }] });
+    const built = build([ticket("a"), ticket("b", dates("2026-01-05", "2026-01-09"))], { links: [{ sourceId: "a", targetId: "b" }] });
     const b = built.rows.find((row) => row.id === "b");
     const start = b?.start ?? 0;
     const { rows, shifts } = computeShifts(built.rows, "a", { start, end: start + 6 });

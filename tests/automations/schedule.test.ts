@@ -2,16 +2,16 @@ import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { automationRules } from "@/db/schema/api";
-import { issues } from "@/db/schema/issues";
-import { issueTemplates } from "@/db/schema/projects";
-import { issueTypes as IT } from "@/db/schema/workspaces";
+import { ticketTemplates } from "@/db/schema/projects";
+import { tickets } from "@/db/schema/tickets";
+import { ticketTypes as IT } from "@/db/schema/workspaces";
 import { parseSchedule, scanScheduledRules } from "@/lib/automations/schedule";
 import { createRecurringRule, createRule, listRecurringRules, updateRule } from "@/lib/automations/service";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
-import { listIssues } from "@/lib/issues/read-model";
-import { createIssueTemplate } from "@/lib/issues/templates";
 import type { Ctx } from "@/lib/permissions/can";
-import { ensureDefaultTypes } from "@/lib/workspaces/issue-types";
+import { listTickets } from "@/lib/tickets/read-model";
+import { createTicketTemplate } from "@/lib/tickets/templates";
+import { ensureDefaultTypes } from "@/lib/workspaces/ticket-types";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -41,7 +41,7 @@ async function setup() {
     .where(and(eq(IT.workspaceId, workspace.id), eq(IT.key, "task")))
     .limit(1);
   if (!taskType) throw new Error("task type missing");
-  const template = await createIssueTemplate(ctxFor(owner.id, "owner"), workspace.id, "ENG", {
+  const template = await createTicketTemplate(ctxFor(owner.id, "owner"), workspace.id, "ENG", {
     name: "Weekly bug",
     typeId: taskType.id,
     title: "Recurring bug",
@@ -67,7 +67,7 @@ const WEEKLY_MONDAY = { cadence: "weekly", weekdays: [1], monthDay: 1, startDate
 const DAILY = { cadence: "daily", weekdays: [], monthDay: 1, startDate: "2026-01-05" };
 
 async function titlesWith(s: { workspace: { id: string }; ownerCtx: Ctx }, title: string) {
-  const rows = await listIssues(s.ownerCtx, s.workspace.id, "ENG", { limit: 200 });
+  const rows = await listTickets(s.ownerCtx, s.workspace.id, "ENG", { limit: 200 });
   return rows.filter((row) => row.title === title);
 }
 
@@ -75,7 +75,7 @@ beforeEach(async () => {
   await resetTestDb();
 });
 
-describe("recurring issues (B4)", () => {
+describe("recurring tickets (B4)", () => {
   it("validates schedule shapes", () => {
     expect(parseSchedule(WEEKLY_MONDAY)).toEqual(WEEKLY_MONDAY);
     expect(() => parseSchedule({ cadence: "weekly", weekdays: [], monthDay: 1, startDate: "2026-01-05" })).toThrow(ValidationError);
@@ -114,7 +114,7 @@ describe("recurring issues (B4)", () => {
     await expect(
       createRule(s.ownerCtx, s.workspace.id, {
         name: "bad2",
-        trigger: "issue.created",
+        trigger: "ticket.created",
         actions: [{ type: "create_from_template", templateId: s.template.id }],
       }),
     ).rejects.toBeInstanceOf(ValidationError);
@@ -128,7 +128,7 @@ describe("recurring issues (B4)", () => {
     expect(await db.select().from(automationRules)).toHaveLength(0);
   });
 
-  it("scan creates the templated issue once per due date and advances the claim", async () => {
+  it("scan creates the templated ticket once per due date and advances the claim", async () => {
     const s = await setup();
     const rule = await createRecurringRule(s.ownerCtx, s.workspace.id, "ENG", s.template.id, WEEKLY_MONDAY);
     await db
@@ -172,7 +172,7 @@ describe("recurring issues (B4)", () => {
   it("skips occurrences whose template was deleted, without throwing or refiring", async () => {
     const s = await setup();
     const rule = await createRecurringRule(s.ownerCtx, s.workspace.id, "ENG", s.template.id, WEEKLY_MONDAY);
-    await db.delete(issueTemplates).where(eq(issueTemplates.id, s.template.id));
+    await db.delete(ticketTemplates).where(eq(ticketTemplates.id, s.template.id));
     await db
       .update(automationRules)
       .set({ nextRunAt: new Date("2026-01-05T00:00:00Z") })
@@ -182,7 +182,7 @@ describe("recurring issues (B4)", () => {
     expect(await titlesWith(s, "Recurring bug")).toEqual([]);
     const [row] = await db.select().from(automationRules).where(eq(automationRules.id, rule.id));
     expect(row?.nextRunAt?.toISOString()).toBe("2026-01-12T00:00:00.000Z");
-    expect(await db.select().from(issues)).toHaveLength(0);
+    expect(await db.select().from(tickets)).toHaveLength(0);
   });
   it("resuming a paused rule restarts the cadence instead of back-filling the paused days", async () => {
     const s = await setup();

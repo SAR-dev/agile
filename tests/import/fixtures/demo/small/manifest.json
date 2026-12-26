@@ -4,7 +4,7 @@
   "size": "small",
   "jira": {
     "projects": 1,
-    "issues": 25,
+    "tickets": 25,
     "comments": 18,
     "attachments": 18,
     "sprints": 2
@@ -17,7 +17,7 @@
     "attachments": 2
   },
   "samples": {
-    "jiraIssue": {
+    "jiraTicket": {
       "key": "ENG-1",
       "summary": "Epic 1: migrate demo data"
     },
@@ -29,7 +29,7 @@
   "traps": [
     "unknown priority 'Blocker'",
     "title over 255 characters",
-    "issue whose assignee has no visible email",
+    "ticket whose assignee has no visible email",
     "sub-task under a sub-task",
     "self link and the same link stored from both sides",
     "reply to a reply",

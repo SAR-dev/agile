@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
-import { DueDatePicker } from "@/components/issues/pickers/due-date-picker";
+import { DueDatePicker } from "@/components/tickets/pickers/due-date-picker";
 import { formatIsoDate, startAfterDue } from "./gantt-model";
 
 /** Static start-date picker reference for the Gantt showcase. */

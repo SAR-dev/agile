@@ -18,10 +18,10 @@ import {
 import { todayISO } from "@/lib/format/date";
 
 const NAME_KEYS = {
-  "issue.key": "issueKey",
-  "issue.title": "issueTitle",
-  "issue.status": "issueStatus",
-  "issue.priority": "issuePriority",
+  "ticket.key": "ticketKey",
+  "ticket.title": "ticketTitle",
+  "ticket.status": "ticketStatus",
+  "ticket.priority": "ticketPriority",
   "reporter.name": "reporterName",
   "assignee.name": "assigneeName",
   "actor.name": "actorName",
@@ -62,10 +62,10 @@ export function PlaceholderField({
   };
 
   const sample = (): PlaceholderValues => ({
-    "issue.key": "ENG-12",
-    "issue.title": t("placeholderSample.title"),
-    "issue.status": t("placeholderSample.status"),
-    "issue.priority": t("placeholderSample.priority"),
+    "ticket.key": "ENG-12",
+    "ticket.title": t("placeholderSample.title"),
+    "ticket.status": t("placeholderSample.status"),
+    "ticket.priority": t("placeholderSample.priority"),
     "reporter.name": t("placeholderSample.reporter"),
     "assignee.name": t("placeholderSample.assignee"),
     "actor.name": t("placeholderSample.actor"),

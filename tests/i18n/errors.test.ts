@@ -51,7 +51,7 @@ describe("runAction error translation", () => {
     if (!result.ok) expect(result.error.key).toBeUndefined();
   });
 
-  it("maps Zod issue codes to errors.validation.* and keeps the field map", async () => {
+  it("maps Zod ticket codes to errors.validation.* and keeps the field map", async () => {
     state.locale = "ja";
     const schema = z.object({ name: z.string().min(3) });
     const result = await runAction(async () => schema.parse({ name: "x" }));

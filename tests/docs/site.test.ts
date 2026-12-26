@@ -6,8 +6,17 @@ describe("docs site", () => {
   it("lists only the user-facing docs with a title", () => {
     const docs = listDocs();
     const slugs = docSlugs();
-    expect(slugs).toEqual(["architecture", "docker", "features", "glossary", "notifications", "runbook", "user-guide"]);
+    expect(slugs).toEqual(["architecture", "cloudflare", "docker", "features", "glossary", "notifications", "runbook", "user-guide"]);
     expect(docs.every((doc) => doc.title.length > 0)).toBe(true);
+  });
+
+  it("lists index cards in the viewer's language", () => {
+    const en = listDocs("en").find((doc) => doc.slug === "docker");
+    const ja = listDocs("ja").find((doc) => doc.slug === "docker");
+    expect(en?.title).toBe("Run Agile with Docker");
+    expect(ja?.title).toBe("Docker で Agile を動かす");
+    expect(ja?.summary).not.toBe(en?.summary);
+    expect(listDocs("ja").every((doc) => doc.title.length > 0)).toBe(true);
   });
 
   it("serves English, the Japanese translation when present, and refuses unknown or non-public slugs", () => {

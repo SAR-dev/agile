@@ -7,11 +7,11 @@ import { cn } from "@/lib/utils";
 import { RICH } from "./highlight";
 import { usePrefersReducedMotion } from "./motion";
 
-type NodeId = "browser" | "caddy" | "app" | "db" | "storage" | "worker" | "smtp" | "ai";
+type NodeId = "browser" | "proxy" | "app" | "db" | "storage" | "worker" | "smtp" | "ai";
 type EdgeId =
-  | "browser-caddy"
-  | "caddy-app"
-  | "caddy-storage"
+  | "browser-proxy"
+  | "proxy-app"
+  | "proxy-storage"
   | "app-db"
   | "app-storage"
   | "worker-db"
@@ -25,7 +25,7 @@ type Edge = { id: EdgeId; from: NodeId; to: NodeId; label?: string; dashed?: boo
 /** Fixed layout in the SVG's own coordinates (viewBox 0 0 820 380). */
 const NODES: Node[] = [
   { id: "browser", x: 20, y: 168, w: 130, h: 44 },
-  { id: "caddy", x: 200, y: 168, w: 130, h: 44 },
+  { id: "proxy", x: 200, y: 168, w: 130, h: 44 },
   { id: "app", x: 380, y: 60, w: 150, h: 44 },
   { id: "db", x: 600, y: 20, w: 190, h: 44 },
   { id: "storage", x: 600, y: 120, w: 190, h: 44 },
@@ -35,9 +35,9 @@ const NODES: Node[] = [
 ];
 
 const EDGES: Edge[] = [
-  { id: "browser-caddy", from: "browser", to: "caddy" },
-  { id: "caddy-app", from: "caddy", to: "app", label: "pages" },
-  { id: "caddy-storage", from: "caddy", to: "storage", label: "files" },
+  { id: "browser-proxy", from: "browser", to: "proxy" },
+  { id: "proxy-app", from: "proxy", to: "app", label: "pages" },
+  { id: "proxy-storage", from: "proxy", to: "storage", label: "files" },
   { id: "app-db", from: "app", to: "db" },
   { id: "app-storage", from: "app", to: "storage" },
   { id: "worker-db", from: "worker", to: "db", label: "jobs" },
@@ -48,8 +48,8 @@ const EDGES: Edge[] = [
 
 /** The three paths the switcher lights up; nodes and edges are listed in travel order. */
 const PATHS: { id: string; nodes: NodeId[]; edges: EdgeId[] }[] = [
-  { id: "page", nodes: ["browser", "caddy", "app", "db"], edges: ["browser-caddy", "caddy-app", "app-db"] },
-  { id: "upload", nodes: ["browser", "caddy", "storage"], edges: ["browser-caddy", "caddy-storage"] },
+  { id: "page", nodes: ["browser", "proxy", "app", "db"], edges: ["browser-proxy", "proxy-app", "app-db"] },
+  { id: "upload", nodes: ["browser", "proxy", "storage"], edges: ["browser-proxy", "proxy-storage"] },
   { id: "email", nodes: ["app", "db", "worker", "smtp"], edges: ["app-db", "worker-db", "worker-smtp"] },
 ];
 
@@ -80,8 +80,8 @@ function edgePoints(edge: Edge) {
 }
 
 /**
- * The deployment in one picture (docs/architecture.md): Caddy is the only
- * public entry point, the app and worker share Postgres and the object store,
+ * The deployment in one picture (docs/architecture.md): the operator's HTTPS
+ * proxy is the public entry point, the app and worker share Postgres and the object store,
  * and email leaves through SMTP. The switcher lights up one path at a time and
  * a dot travels along it; on phones the same picture is a stacked list.
  */

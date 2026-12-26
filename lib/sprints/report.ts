@@ -2,7 +2,7 @@ import type { Ctx } from "@/lib/permissions/can";
 import { loadSprintScope, type SprintScopeEntry, scopeWeight } from "./scope";
 
 export type SprintScopeChangeEntry = {
-  issueId: string;
+  ticketId: string;
   change: "added" | "removed";
   points: number | null;
   at: Date;
@@ -10,18 +10,18 @@ export type SprintScopeChangeEntry = {
 
 export type SprintReportData = {
   hasHistory: boolean;
-  /** Some scope entries predate `sprint_issue_history`: figures show what history exists, never estimates. */
+  /** Some scope entries predate `sprint_ticket_history`: figures show what history exists, never estimates. */
   partialHistory: boolean;
   committedPoints: number;
   completedPoints: number;
-  completedIssues: number;
-  notCompletedIssues: number;
+  completedTickets: number;
+  notCompletedTickets: number;
   carriedOver: number;
-  /** Distinct issues in the sprint's scope (ever belonged), for honest windows. */
+  /** Distinct tickets in the sprint's scope (ever belonged), for honest windows. */
   scopeSize: number;
   completedEntries: SprintScopeEntry[];
   remainingEntries: SprintScopeEntry[];
-  /** Issues that left the sprint mid-flight (removedAt set, no outcome); shown only via scope changes. */
+  /** Tickets that left the sprint mid-flight (removedAt set, no outcome); shown only via scope changes. */
   removedEntries: SprintScopeEntry[];
   scopeChanges: SprintScopeChangeEntry[];
 };
@@ -37,10 +37,10 @@ function isCompleted(entry: SprintScopeEntry): boolean {
 }
 
 /**
- * Sprint report figures from `sprint_issue_history` (A1): committed scope is
- * every issue that ever belonged to the sprint, weighted by its estimate
+ * Sprint report figures from `sprint_ticket_history` (A1): committed scope is
+ * every ticket that ever belonged to the sprint, weighted by its estimate
  * snapshot; completions follow history outcomes (category fallback while the
- * sprint is still running). Issues that completed and later left the sprint
+ * sprint is still running). Tickets that completed and later left the sprint
  * still count — the old current-`sprintId` query lost them. Sprints that
  * predate history simply have no rows: `hasHistory` is false and the report
  * shows current membership only, marked partial_history by the caller.
@@ -64,7 +64,7 @@ export async function sprintReportData(ctx: Ctx, workspaceId: string, projectKey
   for (const entry of entries) {
     if (entry.addedAt && entry.addedAt > boundary) {
       scopeChanges.push({
-        issueId: entry.issueId,
+        ticketId: entry.ticketId,
         change: "added",
         points:
           entry.snapshot !== undefined && entry.snapshot !== null
@@ -78,7 +78,7 @@ export async function sprintReportData(ctx: Ctx, workspaceId: string, projectKey
     if (isRemovedMidSprint(entry) && entry.removedAt) {
       const raw = entry.estimateAtEnd ?? entry.snapshot ?? entry.estimate;
       scopeChanges.push({
-        issueId: entry.issueId,
+        ticketId: entry.ticketId,
         change: "removed",
         points: raw === null || raw === undefined ? null : Number(raw),
         at: entry.removedAt,
@@ -92,8 +92,8 @@ export async function sprintReportData(ctx: Ctx, workspaceId: string, projectKey
     partialHistory: entries.length > 0 && (!hasHistory || entries.some((entry) => entry.addedAt === null)),
     committedPoints: entries.reduce((sum, entry) => sum + scopeWeight(entry), 0),
     completedPoints,
-    completedIssues: completed.length,
-    notCompletedIssues: remaining.length,
+    completedTickets: completed.length,
+    notCompletedTickets: remaining.length,
     carriedOver: carried.length,
     scopeSize: entries.length,
     completedEntries: completed,

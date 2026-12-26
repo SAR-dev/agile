@@ -1,6 +1,7 @@
 "use server";
 
 import type { ActionResult } from "@/lib/action-result";
+import { removeDevLink } from "@/lib/devlinks/service";
 import {
   type CreatedEndpoint,
   createIntegrationEndpoint,
@@ -12,6 +13,7 @@ import {
 import {
   createIntegrationEndpointSchema,
   integrationEndpointTargetSchema,
+  removeDevLinkSchema,
   setIntegrationEndpointEnabledSchema,
 } from "@/lib/integrations/schemas";
 import { getBySlugScoped } from "@/lib/workspaces/service";
@@ -60,6 +62,17 @@ export async function deleteIntegrationEndpointAction(input: unknown): Promise<A
     const ctx = await requireCtx();
     const workspace = await getBySlugScoped(ctx, data.slug);
     const removed = await deleteIntegrationEndpoint(ctx, workspace.id, data.id);
+    refreshWorkspacePages();
+    return removed;
+  });
+}
+
+/** Unlink a branch, commit or PR from a ticket. */
+export async function removeDevLinkAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const data = removeDevLinkSchema.parse(input);
+    const ctx = await requireCtx();
+    const removed = await removeDevLink(ctx, data.workspaceId, data.key, data.linkId);
     refreshWorkspacePages();
     return removed;
   });

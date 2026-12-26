@@ -6,9 +6,9 @@ import { announcements } from "@/db/schema/announcements";
 import { apiTokens } from "@/db/schema/api";
 import { attachments } from "@/db/schema/attachments";
 import { recoveryCodes, sessions, userSettings, users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
 import { projects } from "@/db/schema/projects";
 import { instanceSettings } from "@/db/schema/settings";
+import { tickets } from "@/db/schema/tickets";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
 import {
   invalidateVirusScanCache,
@@ -32,6 +32,8 @@ import {
 import { processImage } from "@/lib/images/process";
 import { type Ctx, isSystemAdmin } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
+import { normalizeReactionEmojis } from "@/lib/projects/reaction-emojis";
+import { setProjectReactionEmojis } from "@/lib/projects/reaction-emojis-service";
 import { now } from "@/lib/time";
 import {
   invalidateVideoPolicyCache,
@@ -42,6 +44,7 @@ import {
 } from "@/lib/videos/policy";
 import { INVITE_TTL_DAYS } from "@/lib/workspaces/constants";
 import { logAdminAction } from "./audit";
+import { setOwnerSchema } from "./schemas";
 
 function requireAdmin(ctx: Ctx): void {
   if (!isSystemAdmin(ctx)) throw new ForbiddenError("System admin required");
@@ -55,23 +58,41 @@ async function workspaceBySlug(slug: string) {
 
 export async function setUserActive(ctx: Ctx, userId: string, active: boolean) {
   requireAdmin(ctx);
-  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-  if (!user) throw new NotFoundError("User not found");
-  await db
-    .update(users)
-    .set({ deactivatedAt: active ? null : now(), updatedAt: now() })
-    .where(eq(users.id, userId));
-  if (!active) {
-    await db
+  // One transaction: the account is never deactivated with live sessions or tokens,
+  // and self-deactivation / losing the last system admin are refused server-side.
+  const user = await db.transaction(async (tx) => {
+    const [target] = await tx.select().from(users).where(eq(users.id, userId)).limit(1);
+    if (!target) throw new NotFoundError("User not found");
+    if (!active) {
+      if (userId === ctx.userId) throw new ValidationError("You can't deactivate your own account");
+      if (target.systemRole === "admin" && !target.deactivatedAt) {
+        // Lock active admin rows in a stable order so concurrent deactivations
+        // cannot both pass the last-admin check.
+        const activeAdmins = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(and(eq(users.systemRole, "admin"), isNull(users.deactivatedAt)))
+          .orderBy(users.id)
+          .for("update");
+        if (activeAdmins.length <= 1) throw new ValidationError("The last system admin cannot be deactivated");
+      }
+    }
+    await tx
+      .update(users)
+      .set({ deactivatedAt: active ? null : now(), updatedAt: now() })
+      .where(eq(users.id, userId));
+    if (active) return target;
+    await tx
       .update(sessions)
       .set({ revokedAt: now() })
       .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
     // API tokens die with the account too (getApiCtx also rejects deactivated creators).
-    await db
+    await tx
       .update(apiTokens)
       .set({ revokedAt: now() })
       .where(and(eq(apiTokens.createdBy, userId), isNull(apiTokens.revokedAt)));
-  }
+    return target;
+  });
   await logAdminAction(ctx, active ? "user:reactivate" : "user:deactivate", "user", userId, { email: user.email });
   return { userId, active };
 }
@@ -195,8 +216,11 @@ async function uniqueWorkspaceSlug(name: string, executor: Executor = db): Promi
 /**
  * Creates a workspace with its first owner, mirroring `cli.js create-workspace`:
  * the owner user is found or created, made owner-member, and issued a 7-day
- * setup invite. The raw setup token is returned once for the caller to email
- * (and show to the creating admin as a fallback); only its hash is stored.
+ * setup invite. The raw setup token is returned once, in this process only, so
+ * the caller can email it; only its hash is stored. It must never reach a
+ * client response — accepting a setup link proves nothing about email
+ * ownership, so showing it would let a system admin take over the owner
+ * account (see docs/decisions.md, "System admins never hold memberships").
  */
 export async function createWorkspace(
   ctx: Ctx,
@@ -208,11 +232,17 @@ export async function createWorkspace(
   const email = input.ownerEmail.trim().toLowerCase();
   const setupToken = newToken();
   const [existing] = await db
-    .select({ id: users.id, deactivatedAt: users.deactivatedAt, locale: userSettings.locale })
+    .select({ id: users.id, deactivatedAt: users.deactivatedAt, systemRole: users.systemRole, locale: userSettings.locale })
     .from(users)
     .leftJoin(userSettings, eq(userSettings.userId, users.id))
     .where(eq(users.email, email))
     .limit(1);
+  // A system admin holds no memberships, so making one the owner would leave
+  // the workspace ownerless (docs/decisions.md, "System admins never hold
+  // memberships").
+  if (existing?.systemRole === "admin") {
+    throw new ForbiddenError("A system admin can't be a workspace owner. Use a different email.");
+  }
   if (existing?.deactivatedAt) throw new ValidationError("Owner account is deactivated", { ownerEmail: "deactivated" });
 
   const created = await db.transaction(async (tx) => {
@@ -239,12 +269,101 @@ export async function createWorkspace(
       invitedBy: ctx.userId,
       expiresAt: new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000),
       locale: existing?.locale ?? null,
+      setup: true,
     });
     return { workspace, userId };
   });
 
   await logAdminAction(ctx, "workspace:create", "workspace", created.workspace.id, { slug: created.workspace.slug, email });
   return { ...created.workspace, ownerEmail: email, setupToken, locale: existing?.locale ?? null };
+}
+
+/**
+ * Rotates the pending owner setup invite so a failed or lost setup email can
+ * be sent again: a fresh raw token (the stored hash cannot be reversed) with
+ * a fresh 7-day expiry, invalidating the previous link.
+ */
+export async function resendWorkspaceSetup(
+  ctx: Ctx,
+  slug: string,
+): Promise<{ id: string; name: string; ownerEmail: string; setupToken: string; locale: string | null }> {
+  requireAdmin(ctx);
+  const [workspace] = await db.select().from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
+  if (!workspace) throw new NotFoundError("Workspace not found");
+  // The setup invite is the one addressed to someone who is already an owner;
+  // invites that owners send themselves go to people who are not members yet.
+  const [found] = await db
+    .select({ invite: invites })
+    .from(invites)
+    .innerJoin(users, eq(users.email, invites.email))
+    .innerJoin(memberships, and(eq(memberships.userId, users.id), eq(memberships.workspaceId, invites.workspaceId)))
+    .where(and(eq(invites.workspaceId, workspace.id), eq(memberships.role, "owner"), isPendingOwnerInvite()))
+    .orderBy(desc(invites.createdAt))
+    .limit(1);
+  const pending = found?.invite;
+  if (!pending) throw new ValidationError("This workspace has no pending setup invite", { slug: "no-invite" });
+
+  const setupToken = newToken();
+  await db
+    .update(invites)
+    .set({
+      tokenHash: sha256Hex(setupToken),
+      expiresAt: new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000),
+    })
+    .where(eq(invites.id, pending.id));
+  await logAdminAction(ctx, "workspace:setup-resend", "workspace", workspace.id, { slug });
+  return { id: workspace.id, name: workspace.name, ownerEmail: pending.email, setupToken, locale: pending.locale };
+}
+
+const isPendingOwnerInvite = () =>
+  and(eq(invites.setup, true), eq(invites.role, "owner"), isNull(invites.acceptedAt), isNull(invites.revokedAt));
+
+/**
+ * Appoint an active non-admin as a workspace owner from the system plane.
+ * Mirrors `cli.js set-owner` for `/admin/workspaces`, recording the human
+ * actor in admin_audit so a workspace with no usable owner can be repaired.
+ */
+export async function setWorkspaceOwner(
+  ctx: Ctx,
+  input: { slug: string; email: string; name?: string },
+): Promise<{ email: string; slug: string; created: boolean }> {
+  requireAdmin(ctx);
+  const { slug, name } = setOwnerSchema.parse(input);
+  const email = input.email.trim().toLowerCase();
+
+  const result = await db.transaction(async (tx) => {
+    const [workspace] = await tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
+    if (!workspace) throw new NotFoundError("Workspace not found");
+
+    const [existing] = await tx
+      .select({ id: users.id, systemRole: users.systemRole, deactivatedAt: users.deactivatedAt })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+    if (existing?.systemRole === "admin") {
+      throw new ValidationError("A system admin can't be a workspace owner. Use a different email.", { email: "systemAdmin" });
+    }
+    if (existing?.deactivatedAt) throw new ValidationError("The account is deactivated", { email: "deactivated" });
+
+    let userId = existing?.id;
+    let created = false;
+    if (!userId) {
+      if (!name) throw new ValidationError("No user with that email; enter a name to create the account", { name: "required" });
+      const [createdUser] = await tx.insert(users).values({ email, name }).returning({ id: users.id });
+      userId = createdUser?.id;
+      created = true;
+    }
+    if (!userId) throw new ValidationError("Owner could not be created", { ownerEmail: "invalid" });
+
+    await tx
+      .insert(memberships)
+      .values({ workspaceId: workspace.id, userId, role: "owner" })
+      .onConflictDoUpdate({ target: [memberships.workspaceId, memberships.userId], set: { role: "owner" } });
+    return { workspaceId: workspace.id, email, slug, created };
+  });
+
+  await logAdminAction(ctx, "workspace:set-owner", "workspace", result.workspaceId, { email, slug, source: "ui" });
+  return { email: result.email, slug: result.slug, created: result.created };
 }
 
 /** Overview counters + recent audit rows for the admin home page. */
@@ -311,18 +430,38 @@ export async function listAdminAnnouncements(ctx: Ctx) {
   return db.select().from(announcements).orderBy(desc(announcements.createdAt)).limit(50);
 }
 
-/** All workspaces plus per-workspace member/project/issue counts and storage bytes. */
+export type AdminWorkspaceOwner = { name: string; email: string; status: "active" | "deactivated" | "systemAdmin" };
+
+/** All workspaces plus per-workspace owner names, member/project/ticket counts and storage bytes. */
 export async function listAdminWorkspaces(ctx: Ctx) {
   requireAdmin(ctx);
-  const [rows, memberCounts, projectCounts, issueCounts, storage] = await Promise.all([
+  const [rows, owners, setupRows, memberCounts, projectCounts, ticketCounts, storage] = await Promise.all([
     db.select().from(workspaces).orderBy(workspaces.name),
+    db
+      .select({
+        workspaceId: memberships.workspaceId,
+        name: users.name,
+        email: users.email,
+        deactivatedAt: users.deactivatedAt,
+        systemRole: users.systemRole,
+      })
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(eq(memberships.role, "owner"))
+      .orderBy(users.name),
+    db
+      .select({ workspaceId: invites.workspaceId })
+      .from(invites)
+      .innerJoin(users, eq(users.email, invites.email))
+      .innerJoin(memberships, and(eq(memberships.userId, users.id), eq(memberships.workspaceId, invites.workspaceId)))
+      .where(and(eq(memberships.role, "owner"), isPendingOwnerInvite())),
     db.select({ id: memberships.workspaceId, n: count() }).from(memberships).groupBy(memberships.workspaceId),
     db.select({ id: projects.workspaceId, n: count() }).from(projects).groupBy(projects.workspaceId),
     db
       .select({ id: projects.workspaceId, n: count() })
-      .from(issues)
-      .innerJoin(projects, eq(issues.projectId, projects.id))
-      .where(isNull(issues.deletedAt))
+      .from(tickets)
+      .innerJoin(projects, eq(tickets.projectId, projects.id))
+      .where(isNull(tickets.deletedAt))
       .groupBy(projects.workspaceId),
     db
       .select({ id: attachments.workspaceId, n: sql<number>`coalesce(sum(${attachments.sizeBytes}), 0)` })
@@ -331,11 +470,22 @@ export async function listAdminWorkspaces(ctx: Ctx) {
       .groupBy(attachments.workspaceId),
   ]);
   const toMap = (rowsIn: { id: string; n: number }[]) => new Map(rowsIn.map((item) => [item.id, item.n]));
+  const ownersByWorkspace = new Map<string, AdminWorkspaceOwner[]>();
+  for (const owner of owners) {
+    const list = ownersByWorkspace.get(owner.workspaceId) ?? [];
+    const status = owner.systemRole === "admin" ? "systemAdmin" : owner.deactivatedAt ? "deactivated" : "active";
+    list.push({ name: owner.name, email: owner.email, status });
+    // Owners who can actually run the workspace come first.
+    list.sort((a, b) => Number(b.status === "active") - Number(a.status === "active"));
+    ownersByWorkspace.set(owner.workspaceId, list);
+  }
   return {
     workspaces: rows,
+    owners: ownersByWorkspace,
+    setupPending: new Set(setupRows.map((row) => row.workspaceId)),
     memberCounts: toMap(memberCounts),
     projectCounts: toMap(projectCounts),
-    issueCounts: toMap(issueCounts),
+    ticketCounts: toMap(ticketCounts),
     storageBytes: toMap(storage),
   };
 }
@@ -428,6 +578,52 @@ export type ImageProcessingTestResult = {
 
 const MAX_TEST_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_TEST_PREVIEW_BYTES = 1_500_000;
+
+/**
+ * Workspaces plus the projects of one of them, with their effective comment
+ * reaction emojis. Read from the system plane (`/admin/settings/reactions`),
+ * so it never goes through a membership: `slug` picks the workspace to edit
+ * (an unknown slug falls back to the first workspace, and with no workspaces
+ * at all `selected` is null).
+ */
+export async function listReactionTargets(ctx: Ctx, slug?: string) {
+  requireAdmin(ctx);
+  const rows = await db
+    .select({ id: workspaces.id, slug: workspaces.slug, name: workspaces.name })
+    .from(workspaces)
+    .orderBy(workspaces.name);
+  const selected = rows.find((row) => row.slug === slug) ?? rows[0] ?? null;
+  const projectRows = selected
+    ? await db
+        .select({
+          key: projects.key,
+          name: projects.name,
+          reactionEmojis: projects.reactionEmojis,
+          archivedAt: projects.archivedAt,
+        })
+        .from(projects)
+        .where(eq(projects.workspaceId, selected.id))
+        .orderBy(projects.key)
+    : [];
+  return {
+    workspaces: rows,
+    selected,
+    projects: projectRows.map((row) => ({
+      key: row.key,
+      name: row.name,
+      archived: Boolean(row.archivedAt),
+      emojis: normalizeReactionEmojis(row.reactionEmojis),
+    })),
+  };
+}
+
+/** Change one project's reaction emojis from the system plane, with an audit entry. */
+export async function setReactionEmojis(ctx: Ctx, workspaceId: string, key: string, emojis: unknown): Promise<string[]> {
+  requireAdmin(ctx);
+  const saved = await setProjectReactionEmojis(ctx, workspaceId, key, emojis);
+  await logAdminAction(ctx, "settings:reaction-emojis", "project", null, { workspaceId, key, emojis: saved });
+  return saved;
+}
 
 /**
  * Runs one context policy against sample bytes for the admin test panel.

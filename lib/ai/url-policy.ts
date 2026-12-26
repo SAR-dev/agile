@@ -28,30 +28,48 @@ function parseIPv4(address: string): [number, number, number, number] | null {
   return octets as [number, number, number, number];
 }
 
+/** Expands any textual IPv6 form (compressed, dotted tail, zone id) to eight 16-bit groups, or null. */
+function ipv6Groups(address: string): number[] | null {
+  let text = address.split("%")[0] ?? "";
+  const dotted = /^(.*:)(\d+\.\d+\.\d+\.\d+)$/.exec(text);
+  if (dotted?.[1] && dotted[2]) {
+    const octets = parseIPv4(dotted[2]);
+    if (!octets) return null;
+    const [a, b, c, d] = octets;
+    text = `${dotted[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const halves = text.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves[1] ? halves[1].split(":") : [];
+  const missing = 8 - (head.length + tail.length);
+  if (missing < 0) return null;
+  const groups = halves.length === 2 ? [...head, ...Array<string>(missing).fill("0"), ...tail] : head;
+  if (groups.length !== 8 || groups.some((group) => !/^[0-9a-f]{1,4}$/.test(group))) return null;
+  return groups.map((group) => Number.parseInt(group, 16));
+}
+
+/**
+ * The IPv4 carried inside an IPv6 address, or null: IPv4-mapped `::ffff:0:0/96`,
+ * IPv4-compatible `::/96`, IPv4-translated `::ffff:0:0:0/96`, NAT64
+ * `64:ff9b::/96` and 6to4 `2002::/16`.
+ */
+function embeddedIpv4(groups: readonly number[]): string | null {
+  const zero = (from: number, to: number) => groups.slice(from, to).every((group) => group === 0);
+  const dotted = (high = 0, low = 0) => `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`;
+  if (groups[0] === 0x2002) return dotted(groups[1], groups[2]);
+  const mapped = zero(0, 5) && groups[5] === 0xffff;
+  const compatible = zero(0, 6);
+  const translated = zero(0, 4) && groups[4] === 0xffff && groups[5] === 0;
+  const nat64 = groups[0] === 0x64 && groups[1] === 0xff9b && zero(2, 6);
+  return mapped || compatible || translated || nat64 ? dotted(groups[6], groups[7]) : null;
+}
+
 /**
  * Public addresses may be called over HTTPS. Loopback and private ranges need
  * the deployment flag. Link-local/metadata, unspecified and multicast are always
  * blocked (metadata endpoints must stay unreachable even with the flag on).
  */
-/** Extracts the embedded IPv4 from `::ffff:a.b.c.d` hex form and NAT64 `64:ff9b::/96`, or null. */
-function embeddedIpv4(address: string): string | null {
-  // Expand :: compression to eight 16-bit groups; bail on anything unusual.
-  const hasCompression = address.includes("::");
-  const halves = address.split("::");
-  if (halves.length > 2) return null;
-  const head = halves[0] ? halves[0].split(":").filter(Boolean) : [];
-  const tail = halves[1] ? halves[1].split(":").filter(Boolean) : [];
-  const missing = 8 - (head.length + tail.length);
-  if (hasCompression && missing < 0) return null;
-  const groups = [...head, ...Array(Math.max(missing, 0)).fill("0"), ...tail];
-  if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
-  const nums = groups.map((g) => parseInt(g, 16));
-  const isMapped = nums.slice(0, 5).every((n) => n === 0) && nums[5] === 0xffff;
-  const isNat64 = nums[0] === 0x64 && nums[1] === 0xff9b && nums.slice(2, 6).every((n) => n === 0);
-  if (!isMapped && !isNat64) return null;
-  return `${nums[6] >> 8}.${nums[6] & 0xff}.${nums[7] >> 8}.${nums[7] & 0xff}`;
-}
-
 export function classifyAddress(address: string): AddressClass {
   const version = isIP(address);
   if (version === 4) {
@@ -67,20 +85,23 @@ export function classifyAddress(address: string): AddressClass {
     return "public";
   }
   if (version === 6) {
-    const lower = address.toLowerCase();
-    if (lower === "::") return "blocked";
-    if (lower === "::1") return "private";
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-    if (mapped?.[1]) return classifyAddress(mapped[1]);
-    // Hex-mapped (`::ffff:7f00:1`) and NAT64 (`64:ff9b::a9fe:a9fe`) forms
-    // embed an IPv4 in the low 32 bits; classify that address instead of
-    // treating the literal as public.
-    const embedded = embeddedIpv4(lower);
+    const groups = ipv6Groups(address.toLowerCase());
+    if (!groups) return "blocked";
+    const first = groups[0] ?? 0;
+    if (groups.slice(0, 7).every((group) => group === 0)) {
+      if (groups[7] === 0) return "blocked"; // unspecified
+      if (groups[7] === 1) return "private"; // loopback
+    }
+    // Transition forms reach the embedded IPv4, so classify that address
+    // instead of treating the literal as public.
+    const embedded = embeddedIpv4(groups);
     if (embedded) return classifyAddress(embedded);
-    if (lower === "fd00:ec2::254") return "blocked"; // AWS IMDSv6
-    if (/^fe[89ab]/.test(lower)) return "blocked"; // fe80::/10 link-local
-    if (/^f[cd]/.test(lower)) return "private"; // unique local
-    if (lower.startsWith("ff")) return "blocked"; // multicast
+    if (first === 0xfd00 && groups[1] === 0x0ec2 && groups.slice(2, 7).every((group) => group === 0) && groups[7] === 0x254) {
+      return "blocked"; // AWS IMDSv6
+    }
+    if ((first & 0xffc0) === 0xfe80) return "blocked"; // fe80::/10 link-local
+    if ((first & 0xfe00) === 0xfc00) return "private"; // unique local
+    if ((first & 0xff00) === 0xff00) return "blocked"; // multicast
     return "public";
   }
   return "blocked";

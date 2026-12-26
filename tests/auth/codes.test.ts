@@ -127,6 +127,8 @@ describe("login codes", () => {
 
   it("accepts a magic link for a system admin without 2FA, with no pending step", async () => {
     const { user } = await createActiveUser();
+    // System admins hold no memberships: drop the one the helper created.
+    await db.delete(memberships).where(eq(memberships.userId, user.id));
     await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, user.id));
     await requestLoginCode(user.email, "203.0.113.22");
     const token = sentMagicToken();

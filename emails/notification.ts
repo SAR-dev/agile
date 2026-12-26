@@ -5,10 +5,10 @@ import { createEmailTranslator, emailVerbKey } from "./translate";
 export type NotificationEmailInput = {
   actorName: string;
   type: string;
-  issueKey: string | null;
-  issueTitle: string | null;
+  ticketKey: string | null;
+  ticketTitle: string | null;
   pageTitle: string | null;
-  /** Fallback target for notifications with neither an issue nor a page (e.g. role changes). */
+  /** Fallback target for notifications with neither an ticket nor a page (e.g. role changes). */
   targetLabel?: string | null;
   excerpt: string | null;
   href: string;
@@ -23,8 +23,8 @@ function escapeHtml(value: string): string {
 export function notificationEmail(input: NotificationEmailInput): EmailMessage {
   const t = createEmailTranslator(input.locale, "notification");
   const verb = t(emailVerbKey(input.type));
-  const target = input.issueKey
-    ? `${input.issueKey} ${input.issueTitle ?? ""}`.trim()
+  const target = input.ticketKey
+    ? `${input.ticketKey} ${input.ticketTitle ?? ""}`.trim()
     : (input.pageTitle ?? input.targetLabel ?? t("fallbackTarget"));
   const excerpt = input.excerpt?.trim() || null;
 

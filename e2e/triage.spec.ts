@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "playwright/test";
-import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
+import { createTicketWithKeyboard, gotoReady, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
@@ -59,9 +59,9 @@ async function revokeToken(page: Page, name: string): Promise<void> {
   }
 }
 
-/** Create an issue through the API (the only path that lands in triage). */
+/** Create an ticket through the API (the only path that lands in triage). */
 async function intake(page: Page, token: string, title: string): Promise<string> {
-  const res = await page.request.post("/api/v1/workspaces/demo/projects/DEMO/issues", {
+  const res = await page.request.post("/api/v1/workspaces/demo/projects/DEMO/tickets", {
     headers: { Authorization: `Bearer ${token}` },
     data: { title, priority: "high" },
   });
@@ -78,7 +78,7 @@ test("B1: API intake queues for triage; accept boards it, decline trashes it, me
   let token = "";
   try {
     const targetTitle = `Merge target ${stamp}`;
-    const targetKey = await createIssueWithKeyboard(page, targetTitle);
+    const targetKey = await createTicketWithKeyboard(page, targetTitle);
     await enableTriage(page);
     token = await mintWriteToken(page, tokenName);
 
@@ -94,7 +94,7 @@ test("B1: API intake queues for triage; accept boards it, decline trashes it, me
       page
         .locator('[data-slot="board-column"]')
         .filter({ hasText: "To do" })
-        .locator('[data-slot="issue-card"]')
+        .locator('[data-slot="ticket-card"]')
         .filter({ hasText: acceptTitle }),
     ).toBeVisible();
 
@@ -105,7 +105,7 @@ test("B1: API intake queues for triage; accept boards it, decline trashes it, me
     await triageRow(page, declineTitle, declineKey).getByRole("button", { name: "Decline" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Decline" }).click();
     await expect(page.getByText("Declined")).toBeVisible();
-    await gotoReady(page, "/w/demo/p/DEMO/issues?deleted=1");
+    await gotoReady(page, "/w/demo/p/DEMO/tickets?deleted=1");
     await expect(page.getByText(declineTitle)).toBeVisible();
 
     // Merge as duplicate of the UI-created target.
@@ -114,7 +114,7 @@ test("B1: API intake queues for triage; accept boards it, decline trashes it, me
     await gotoReady(page, TRIAGE_URL);
     await triageRow(page, mergeTitle, mergeKey).getByRole("button", { name: "Merge as duplicate" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Search for the existing issue").fill(targetTitle);
+    await dialog.getByLabel("Search for the existing ticket").fill(targetTitle);
     const candidate = dialog.getByRole("button").filter({ hasText: targetTitle });
     await expect(candidate.first()).toBeVisible();
     await candidate.first().click();
@@ -128,7 +128,7 @@ test("B1: API intake queues for triage; accept boards it, decline trashes it, me
   }
 });
 
-test("B1: snoozing parks a queued issue and counts it under the queue", async ({ page }) => {
+test("B1: snoozing parks a queued ticket and counts it under the queue", async ({ page }) => {
   test.setTimeout(240_000);
   const stamp = Date.now();
   const tokenName = `e2e-triage-snooze-${stamp}`;

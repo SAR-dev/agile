@@ -5,7 +5,7 @@ import { apiTokens } from "@/db/schema/api";
 import { attachments } from "@/db/schema/attachments";
 import { comments } from "@/db/schema/comments";
 import { sessions, users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
+import { tickets } from "@/db/schema/tickets";
 import { pageDailyViews, pages, pageVersions, spaces } from "@/db/schema/wiki";
 import {
   getActivitySummary,
@@ -19,8 +19,8 @@ import { NotFoundError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { createComment } from "../factories/comments";
-import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
+import { createTicket } from "../factories/tickets";
 import { createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
@@ -176,27 +176,27 @@ describe("admin activity", () => {
     expect(never.id).toBeTruthy();
   });
 
-  it("buckets content by week and ranks workspaces by non-deleted issues", async () => {
+  it("buckets content by week and ranks workspaces by non-deleted tickets", async () => {
     const { ctx } = await makeAdmin();
     const owner = await createUser({ name: "Content Owner" });
     const workspace = await createWorkspace({ ownerId: owner.id });
     const project = await createProject({ workspaceId: workspace.id, key: "ACT" });
-    const issue = await createIssue({ projectId: project.id, reporterId: owner.id });
-    const deleted = await createIssue({ projectId: project.id, reporterId: owner.id });
-    const comment = await createComment({ issueId: issue.id, authorId: owner.id });
+    const ticket = await createTicket({ projectId: project.id, reporterId: owner.id });
+    const deleted = await createTicket({ projectId: project.id, reporterId: owner.id });
+    const comment = await createComment({ ticketId: ticket.id, authorId: owner.id });
 
     const asOf = now();
     const thisWeek = new Date(asOf.getTime() - 2 * DAY_MS);
     const lastWeek = new Date(asOf.getTime() - 9 * DAY_MS);
-    await db.update(issues).set({ createdAt: thisWeek }).where(eq(issues.id, issue.id));
-    await db.update(issues).set({ createdAt: thisWeek, deletedAt: asOf }).where(eq(issues.id, deleted.id));
+    await db.update(tickets).set({ createdAt: thisWeek }).where(eq(tickets.id, ticket.id));
+    await db.update(tickets).set({ createdAt: thisWeek, deletedAt: asOf }).where(eq(tickets.id, deleted.id));
     await db.update(comments).set({ createdAt: lastWeek }).where(eq(comments.id, comment.id));
 
     const content = await getContentActivity(ctx, asOf);
-    expect(content.weeks.reduce((sum, row) => sum + row.issues, 0)).toBe(1);
+    expect(content.weeks.reduce((sum, row) => sum + row.tickets, 0)).toBe(1);
     expect(content.weeks.reduce((sum, row) => sum + row.comments, 0)).toBe(1);
     expect(content.workspaceRanking[0]?.id).toBe(workspace.id);
-    expect(content.workspaceRanking[0]?.issues).toBe(1);
+    expect(content.workspaceRanking[0]?.tickets).toBe(1);
     expect(content.workspaceRanking[0]?.members).toBeGreaterThanOrEqual(1);
   });
 
@@ -207,14 +207,14 @@ describe("admin activity", () => {
     const workspaceB = await createWorkspace({ ownerId: owner.id });
 
     const projectA = await createProject({ workspaceId: workspaceA.id, key: "STA" });
-    const issueA = await createIssue({ projectId: projectA.id, reporterId: owner.id });
+    const ticketA = await createTicket({ projectId: projectA.id, reporterId: owner.id });
     const projectB = await createProject({ workspaceId: workspaceB.id, key: "STB" });
-    const issueB = await createIssue({ projectId: projectB.id, reporterId: owner.id });
+    const ticketB = await createTicket({ projectId: projectB.id, reporterId: owner.id });
     async function addAttachment(workspaceId: string, filename: string, sizeBytes: number, status = "ready", deleted = false) {
       await db.insert(attachments).values({
         workspaceId,
         uploaderId: owner.id,
-        issueId: workspaceId === workspaceA.id ? issueA.id : issueB.id,
+        ticketId: workspaceId === workspaceA.id ? ticketA.id : ticketB.id,
         filename,
         mimeType: "text/plain",
         sizeBytes,

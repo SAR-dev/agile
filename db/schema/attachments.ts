@@ -3,8 +3,8 @@ import { bigint, check, index, pgTable, text, timestamp, uuid } from "drizzle-or
 import { comments } from "./comments";
 import { attachmentStatus } from "./enums";
 import { users } from "./identity";
-import { issues } from "./issues";
 import { meetings } from "./meetings";
+import { tickets } from "./tickets";
 import { pages } from "./wiki";
 import { workspaces } from "./workspaces";
 
@@ -18,7 +18,7 @@ export const attachments = pgTable(
     uploaderId: uuid("uploader_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    issueId: uuid("issue_id").references(() => issues.id, { onDelete: "cascade" }),
+    ticketId: uuid("ticket_id").references(() => tickets.id, { onDelete: "cascade" }),
     commentId: uuid("comment_id").references(() => comments.id, { onDelete: "cascade" }),
     pageId: uuid("page_id").references(() => pages.id, { onDelete: "cascade" }),
     meetingId: uuid("meeting_id").references(() => meetings.id, { onDelete: "cascade" }),
@@ -37,7 +37,7 @@ export const attachments = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => [
-    index("attachments_issue_idx").on(t.issueId).where(sql`${t.deletedAt} is null`),
+    index("attachments_ticket_idx").on(t.ticketId).where(sql`${t.deletedAt} is null`),
     index("attachments_comment_idx").on(t.commentId).where(sql`${t.deletedAt} is null`),
     index("attachments_page_idx").on(t.pageId).where(sql`${t.deletedAt} is null`),
     index("attachments_meeting_idx").on(t.meetingId).where(sql`${t.deletedAt} is null`),
@@ -45,13 +45,16 @@ export const attachments = pgTable(
     index("attachments_pending_created_idx").on(t.createdAt).where(sql`${t.status} = 'pending'`),
     index("attachments_deleted_idx").on(t.deletedAt).where(sql`${t.deletedAt} is not null`),
     check("attachments_size_nonneg", sql`${t.sizeBytes} >= 0`),
+    // 1 GiB: keep in step with ABSOLUTE_MAX_FILE_SIZE_BYTES (lib/images/context.ts).
+    // Per-context limits below this are enforced by the upload service.
+    check("attachments_size_cap_check", sql`${t.sizeBytes} <= 1073741824`),
     check(
       "attachments_processing_status_valid",
       sql`${t.processingStatus} is null or ${t.processingStatus} in ('queued', 'processing', 'failed')`,
     ),
     check(
       "attachments_upload_context_valid",
-      sql`${t.uploadContext} is null or ${t.uploadContext} in ('issue', 'comment', 'wiki', 'project_icon')`,
+      sql`${t.uploadContext} is null or ${t.uploadContext} in ('ticket', 'comment', 'wiki', 'project_icon')`,
     ),
   ],
 );

@@ -1,6 +1,6 @@
 import type { SpaceAccess } from "@/lib/permissions/can";
 import type { StatusCategory } from "@/lib/workspaces/statuses";
-import type { IssueRef } from "./content";
+import type { TicketRef } from "./content";
 import type { VerificationState } from "./verification-state";
 
 export type { VerificationState };
@@ -60,7 +60,7 @@ export type PageNavTree = {
   lazy: boolean;
 };
 
-export type RelatedIssue = {
+export type RelatedTicket = {
   key: string;
   projectKey: string;
   number: number;
@@ -91,9 +91,9 @@ export type PageView = {
   hasDraft: boolean;
   /** Ancestor chain, root first, ending at the page's direct parent. */
   ancestors: { id: string; title: string }[];
-  issueRefs: IssueRef[];
-  /** Issues referenced in the current version, with live status. */
-  issues: RelatedIssue[];
+  ticketRefs: TicketRef[];
+  /** Tickets referenced in the current version, with live status. */
+  tickets: RelatedTicket[];
   /** False when space access does not apply and only `pagePermissions` grants count. */
   inheritSpaceAccess: boolean;
   /** Current per-page grants; populated only for viewers who may manage restrictions. */

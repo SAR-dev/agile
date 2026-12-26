@@ -1,8 +1,8 @@
 import { Minus, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { IssueKey } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TicketKey } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 
 type ScopeChange = {
@@ -17,7 +17,7 @@ type ScopeChange = {
 
 type ScopeChangeListProps = {
   changes?: ScopeChange[];
-  /** Wave 0 extension (A1): history predates sprint_issue_history — show what exists, marked partial, never estimated. */
+  /** Wave 0 extension (A1): history predates sprint_ticket_history — show what exists, marked partial, never estimated. */
   partialHistory?: boolean;
   loading?: boolean;
   error?: string | null;
@@ -98,7 +98,7 @@ function ScopeChangeList({ changes, partialHistory, loading, error, className }:
               >
                 <Icon className="size-4" />
               </span>
-              <IssueKey projectKey={item.projectKey} number={item.number} className="mr-auto sm:mr-0" />
+              <TicketKey projectKey={item.projectKey} number={item.number} className="mr-auto sm:mr-0" />
               <span className="order-last line-clamp-2 basis-full break-words pl-6 sm:pl-0 sm:order-none sm:block sm:min-w-0 sm:flex-1 sm:basis-auto sm:truncate">
                 {item.title}
               </span>

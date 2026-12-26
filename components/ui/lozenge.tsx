@@ -40,7 +40,7 @@ function StatusLozenge({ category, label, className }: { category: StatusCategor
   const meta = STATUS_META[category];
   return (
     <Lozenge tone={meta.tone} className={className}>
-      {label ?? t(`issueStatus.${meta.labelKey}`)}
+      {label ?? t(`ticketStatus.${meta.labelKey}`)}
     </Lozenge>
   );
 }

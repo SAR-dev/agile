@@ -2,6 +2,7 @@ import { and, asc, desc, eq, ilike, isNull, or, type SQL, sql } from "drizzle-or
 import { db } from "@/db/index";
 import { pagePermissions, pages, spaceMembers, spaces } from "@/db/schema/wiki";
 import { NotFoundError } from "@/lib/errors";
+import { likePattern } from "@/lib/like";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { accessColumns, accessJoins, canRead } from "./page-visibility";
 import { loadSpace, spaceResource } from "./shared";
@@ -10,7 +11,7 @@ import { loadSpace, spaceResource } from "./shared";
  * The all-pages index of a space (and of the whole wiki): one query, the same
  * page ACL as everywhere else, then search, sort and pagination.
  *
- * The ACL runs in code (pageAccessOf), so the query is bounded like the issue
+ * The ACL runs in code (pageAccessOf), so the query is bounded like the ticket
  * lists; a space larger than that is served by the tree, not by this index.
  */
 
@@ -123,11 +124,6 @@ function outlineOrder<T extends { id: string; parentId: string | null }>(rows: T
   };
   walk(null);
   return out;
-}
-
-/** Escape LIKE wildcards so a title search for "100%" or "a_b" matches literally. */
-function likePattern(term: string): string {
-  return `%${term.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
 
 /** All pages of one space the caller can read. */

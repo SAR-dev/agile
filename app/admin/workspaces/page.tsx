@@ -10,7 +10,15 @@ export const instant = false;
 export default async function AdminWorkspacesPage() {
   const ctx = await requireAdminPage();
   const [t, nav] = await Promise.all([getTranslations("admin"), getTranslations("nav")]);
-  const { workspaces: rows, memberCounts, projectCounts, issueCounts, storageBytes } = await listAdminWorkspaces(ctx);
+  const {
+    workspaces: rows,
+    owners,
+    setupPending,
+    memberCounts,
+    projectCounts,
+    ticketCounts,
+    storageBytes,
+  } = await listAdminWorkspaces(ctx);
 
   return (
     <>
@@ -26,9 +34,11 @@ export default async function AdminWorkspacesPage() {
             // Opening a workspace is tenant-plane: only possible with a membership.
             canOpen: ctx.memberships.has(workspace.id),
             quotaBytes: workspace.attachmentQuotaBytes,
+            owners: owners.get(workspace.id) ?? [],
+            setupPending: setupPending.has(workspace.id),
             members: memberCounts.get(workspace.id) ?? 0,
             projects: projectCounts.get(workspace.id) ?? 0,
-            issues: issueCounts.get(workspace.id) ?? 0,
+            tickets: ticketCounts.get(workspace.id) ?? 0,
             storageBytes: Number(storageBytes.get(workspace.id) ?? 0),
           }))}
         />

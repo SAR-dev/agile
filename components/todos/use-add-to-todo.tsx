@@ -8,7 +8,7 @@ import { addSourceTodoAction } from "@/app/actions/todos";
 import { buttonVariants } from "@/components/ui/button";
 import type { TodoSourceType } from "@/lib/todos/sources";
 
-/** The one-click "Add to to-do" used by issues, wiki pages and both kinds of comment. */
+/** The one-click "Add to to-do" used by tickets, wiki pages and both kinds of comment. */
 export function useAddToTodo(workspaceId: string) {
   const t = useTranslations("todos");
   const [adding, setAdding] = React.useState(false);

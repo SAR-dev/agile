@@ -1,8 +1,8 @@
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
-import { issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
+import { ticketWatchers } from "@/db/schema/tickets";
 import { digestEmail } from "@/emails";
 import { pickMessages } from "@/i18n/pick-messages";
 import { resolveLocale } from "@/i18n/resolve";
@@ -40,7 +40,7 @@ export function isDigestHour(timezone: string, at: Date): boolean {
  * worker) cannot send the same digest twice. No notifications means no mail.
  *
  * Recipients are daily-digest opt-ins plus heavy watchers (F8: users watching
- * at least HEAVY_WATCHER_THRESHOLD issues), whose watcher activity is batched
+ * at least HEAVY_WATCHER_THRESHOLD tickets), whose watcher activity is batched
  * into this grouped rollup instead of per-comment emails.
  */
 export async function sendDailyDigests(at: Date = now(), options: { force?: boolean } = {}): Promise<DigestResult> {
@@ -50,12 +50,12 @@ export async function sendDailyDigests(at: Date = now(), options: { force?: bool
     .innerJoin(users, eq(users.id, userSettings.userId))
     .where(and(eq(userSettings.emailDigest, "daily"), isNull(users.deactivatedAt)));
   const heavyWatchers = await db
-    .select({ userId: issueWatchers.userId, email: users.email, locale: userSettings.locale, timezone: userSettings.timezone })
-    .from(issueWatchers)
-    .innerJoin(users, eq(users.id, issueWatchers.userId))
-    .leftJoin(userSettings, eq(userSettings.userId, issueWatchers.userId))
+    .select({ userId: ticketWatchers.userId, email: users.email, locale: userSettings.locale, timezone: userSettings.timezone })
+    .from(ticketWatchers)
+    .innerJoin(users, eq(users.id, ticketWatchers.userId))
+    .leftJoin(userSettings, eq(userSettings.userId, ticketWatchers.userId))
     .where(isNull(users.deactivatedAt))
-    .groupBy(issueWatchers.userId, users.email, userSettings.locale, userSettings.timezone)
+    .groupBy(ticketWatchers.userId, users.email, userSettings.locale, userSettings.timezone)
     .having(sql`count(*) >= ${HEAVY_WATCHER_THRESHOLD}`);
   const byUser = new Map<string, { userId: string; email: string; locale: string | null; timezone: string }>();
   for (const row of [...optedIn, ...heavyWatchers]) {
@@ -147,9 +147,9 @@ export async function sendDailyDigests(at: Date = now(), options: { force?: bool
         const items = group.map(({ message }) => ({
           actorName: message.actorName,
           type: message.type,
-          target: message.issueKey ?? message.pageTitle ?? updateText,
+          target: message.ticketKey ?? message.pageTitle ?? updateText,
           href: message.href,
-          groupKey: message.issueKey ?? message.pageTitle ?? message.type,
+          groupKey: message.ticketKey ?? message.pageTitle ?? message.type,
         }));
         const queued = await enqueueEmail({
           to: email,

@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
-type SegmentKey = "issues" | "wiki" | "attachments" | "other";
+type SegmentKey = "tickets" | "wiki" | "attachments" | "other";
 
 export type StorageSegment = {
   key: SegmentKey;
@@ -10,14 +10,14 @@ export type StorageSegment = {
 };
 
 const SAMPLE_SEGMENTS: readonly StorageSegment[] = [
-  { key: "issues", label: "Issues", bytes: 2_100_000_000 },
+  { key: "tickets", label: "Tickets", bytes: 2_100_000_000 },
   { key: "wiki", label: "Wiki", bytes: 1_400_000_000 },
   { key: "attachments", label: "Attachments", bytes: 890_000_000 },
   { key: "other", label: "Other", bytes: 410_000_000 },
 ];
 
 const SEGMENT_STYLES: Record<SegmentKey, string> = {
-  issues: "bg-primary",
+  tickets: "bg-primary",
   wiki: "bg-type-task",
   attachments: "bg-priority-medium",
   other: "bg-border-strong",

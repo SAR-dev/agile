@@ -1,50 +1,52 @@
-import { and, eq, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
-import { webhookReceipts } from "@/db/schema/api";
 import { attachments } from "@/db/schema/attachments";
-import { loginCodes, rateLimits, sessions } from "@/db/schema/identity";
-import { pageDailyViews } from "@/db/schema/wiki";
+import { feedbackPhotos } from "@/db/schema/feedback";
 import { thumbKeyFor } from "@/lib/attachments/thumbnail";
 import { logger } from "@/lib/logger";
 import { deleteObject } from "@/lib/storage/s3";
 import { now } from "@/lib/time";
+import { cleanupStatements } from "./cleanup-sql";
 
 const DAY_MS = 86_400_000;
 
+export type CleanupResult = {
+  codes: number;
+  sessions: number;
+  limits: number;
+  receipts: number;
+  views: number;
+  /** Alias of `views` for callers keying on the table name. */
+  pageDailyViews: number;
+  notifications: number;
+  webhookDeliveries: number;
+  automationRuns: number;
+  aiChats: number;
+};
+
 /**
- * Expired-row cleanup, ported from the standalone worker's daily pass so
- * serverless deployments can run it from a cron endpoint instead.
+ * Expired-row cleanup, sharing its retention SQL with the standalone worker's
+ * daily pass so serverless deployments and worker.js prune the same tables.
  */
-export async function runCleanup(at: Date = now()): Promise<{ codes: number; sessions: number; limits: number; receipts: number }> {
-  const codes = await db
-    .delete(loginCodes)
-    .where(lt(loginCodes.expiresAt, new Date(at.getTime() - 7 * DAY_MS)))
-    .returning({ id: loginCodes.tokenHash });
-  const expiredSessions = await db
-    .delete(sessions)
-    .where(lt(sessions.expiresAt, new Date(at.getTime() - 7 * DAY_MS)))
-    .returning({ id: sessions.tokenHash });
-  const limits = await db
-    .delete(rateLimits)
-    .where(lt(rateLimits.windowStart, new Date(at.getTime() - 2 * 3_600_000)))
-    .returning({ id: rateLimits.key });
-  // Inbound delivery receipts (G2/G9) only need to outlive a provider's retry window.
-  const receipts = await db
-    .delete(webhookReceipts)
-    .where(lt(webhookReceipts.receivedAt, new Date(at.getTime() - 30 * DAY_MS)))
-    .returning({ id: webhookReceipts.id });
-  // Page-view history is retention-bound (400 days): the header total is a
-  // rolling approximation, and the table stops growing forever.
-  const views = await db
-    .delete(pageDailyViews)
-    .where(lt(pageDailyViews.day, new Date(at.getTime() - 400 * DAY_MS).toISOString().slice(0, 10)))
-    .returning({ pageId: pageDailyViews.pageId });
-  const result = {
-    codes: codes.length,
-    sessions: expiredSessions.length,
-    limits: limits.length,
-    receipts: receipts.length,
-    views: views.length,
+export async function runCleanup(at: Date = now()): Promise<CleanupResult> {
+  const counts = new Map<string, number>();
+  for (const statement of cleanupStatements(at)) {
+    const [before, after] = statement.sql.split("$1");
+    const query = sql`${sql.raw(before ?? "")}${sql.param(statement.params[0])}${sql.raw(after ?? "")}`;
+    const result = await db.execute(query);
+    counts.set(statement.label, result.rowCount ?? 0);
+  }
+  const result: CleanupResult = {
+    codes: counts.get("codes") ?? 0,
+    sessions: counts.get("sessions") ?? 0,
+    limits: counts.get("limits") ?? 0,
+    receipts: counts.get("receipts") ?? 0,
+    views: counts.get("views") ?? 0,
+    pageDailyViews: counts.get("views") ?? 0,
+    notifications: counts.get("notifications") ?? 0,
+    webhookDeliveries: counts.get("webhookDeliveries") ?? 0,
+    automationRuns: counts.get("automationRuns") ?? 0,
+    aiChats: counts.get("aiChats") ?? 0,
   };
   logger.info(result, "expired rows removed");
   return result;
@@ -87,4 +89,52 @@ export async function runOrphanAttachmentCleanup(
   }
   logger.info({ objects, rows }, "orphan attachments cleaned");
   return { objects, rows };
+}
+
+/**
+ * The same housekeeping for feedback photos, plus one case attachments do not
+ * have: a photo uploaded to a post or reply that was never submitted. After a day
+ * it is soft-deleted here (which also stops it being attached), and removed with
+ * the other deleted photos a day later. Mirrored in worker.js.
+ */
+export async function runFeedbackPhotoCleanup(
+  at: Date = now(),
+  removeObject: (key: string) => Promise<void> = deleteObject,
+  cap = 500,
+): Promise<{ feedbackPhotos: number }> {
+  await db
+    .update(feedbackPhotos)
+    .set({ deletedAt: at })
+    .where(
+      and(
+        eq(feedbackPhotos.status, "ready"),
+        isNull(feedbackPhotos.postId),
+        isNull(feedbackPhotos.replyId),
+        isNull(feedbackPhotos.deletedAt),
+        lt(feedbackPhotos.createdAt, new Date(at.getTime() - DAY_MS)),
+      ),
+    );
+  const stale = await db
+    .select({ id: feedbackPhotos.id, storageKey: feedbackPhotos.storageKey })
+    .from(feedbackPhotos)
+    .where(
+      or(
+        and(eq(feedbackPhotos.status, "pending"), lt(feedbackPhotos.createdAt, new Date(at.getTime() - 3_600_000))),
+        and(isNotNull(feedbackPhotos.deletedAt), lt(feedbackPhotos.deletedAt, new Date(at.getTime() - DAY_MS))),
+      ),
+    )
+    .limit(cap);
+  let removed = 0;
+  for (const row of stale) {
+    try {
+      await removeObject(row.storageKey);
+      await removeObject(thumbKeyFor(row.storageKey)).catch(() => undefined);
+      await db.delete(feedbackPhotos).where(eq(feedbackPhotos.id, row.id));
+      removed += 1;
+    } catch (error) {
+      logger.warn({ err: error, photoId: row.id }, "feedback photo cleanup failed for one row");
+    }
+  }
+  logger.info({ removed }, "feedback photos cleaned");
+  return { feedbackPhotos: removed };
 }

@@ -2,9 +2,9 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { paletteSearchAction } from "@/app/actions/search";
 import { db } from "@/db/index";
-import { issues } from "@/db/schema/issues";
 import { projectMembers, projects, stars } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
+import { tickets } from "@/db/schema/tickets";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import type { Ctx } from "@/lib/permissions/can";
 import { globalSearch } from "@/lib/search/service";
@@ -12,11 +12,11 @@ import { getActiveSprint } from "@/lib/sprints/queries";
 import { publish } from "@/lib/wiki/drafts";
 import { createPage } from "@/lib/wiki/pages";
 import { archiveSpace, createSpace, setSpaceMember, updateSpace } from "@/lib/wiki/spaces";
-import { defaultType, ensureDefaultTypes } from "@/lib/workspaces/issue-types";
 import { defaultStatus, ensureDefaultStatuses } from "@/lib/workspaces/statuses";
-import { createIssue } from "../factories/issues";
+import { defaultType, ensureDefaultTypes } from "@/lib/workspaces/ticket-types";
 import { resetTestDb } from "../factories/test-db";
-import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createTicket } from "../factories/tickets";
+import { createMembership, createProject, createUser, createWorkspace, restrictProject } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
 
@@ -76,24 +76,24 @@ beforeEach(async () => {
 });
 
 describe("globalSearch: workspace scoping", () => {
-  it("finds issues by title, description and key but never crosses workspaces", async () => {
+  it("finds tickets by title, description and key but never crosses workspaces", async () => {
     const { ownerCtx, strangerCtx, project, otherProject, workspace } = await setup();
-    const mine = await createIssue({ projectId: project.id, title: "Deployment checklist" });
-    await db.update(issues).set({ descriptionText: "Roll out the caching layer" }).where(eq(issues.id, mine.id));
-    await createIssue({ projectId: otherProject.id, title: "Deployment elsewhere" });
+    const mine = await createTicket({ projectId: project.id, title: "Deployment checklist" });
+    await db.update(tickets).set({ descriptionText: "Roll out the caching layer" }).where(eq(tickets.id, mine.id));
+    await createTicket({ projectId: otherProject.id, title: "Deployment elsewhere" });
 
     const hits = await globalSearch(ownerCtx, workspace.id, { q: "deploy" });
-    expect(hits.issues.map((hit) => hit.key)).toContain(`ENG-${mine.number}`);
-    expect(hits.issues.every((hit) => hit.projectKey === "ENG")).toBe(true);
+    expect(hits.tickets.map((hit) => hit.key)).toContain(`ENG-${mine.number}`);
+    expect(hits.tickets.every((hit) => hit.projectKey === "ENG")).toBe(true);
 
     // Partial-word match through the description column (weight B).
     const byBody = await globalSearch(ownerCtx, workspace.id, { q: "caching" });
-    expect(byBody.issues.map((hit) => hit.id)).toEqual([mine.id]);
-    expect(byBody.issues[0]?.snippet).toContain("caching");
+    expect(byBody.tickets.map((hit) => hit.id)).toEqual([mine.id]);
+    expect(byBody.tickets[0]?.snippet).toContain("caching");
 
     // Exact rendered key (`ENG-1`) ranks and matches.
     const byKey = await globalSearch(ownerCtx, workspace.id, { q: `ENG-${mine.number}` });
-    expect(byKey.issues[0]?.id).toBe(mine.id);
+    expect(byKey.tickets[0]?.id).toBe(mine.id);
 
     // No membership at all: NotFound, not a leak.
     await expect(globalSearch(strangerCtx, workspace.id, { q: "deploy" })).rejects.toThrow("Not found");
@@ -101,25 +101,25 @@ describe("globalSearch: workspace scoping", () => {
 
   it("applies project, type and status filters", async () => {
     const { ownerCtx, project, workspace } = await setup();
-    const bug = await createIssue({ projectId: project.id, title: "Login form breaks", type: "bug", status: "in_progress" });
-    await createIssue({ projectId: project.id, title: "Login form polish", type: "task" });
+    const bug = await createTicket({ projectId: project.id, title: "Login form breaks", type: "bug", status: "in_progress" });
+    await createTicket({ projectId: project.id, title: "Login form polish", type: "task" });
 
     const bugs = await globalSearch(ownerCtx, workspace.id, { q: "login", filters: { type: "bug", status: "in_progress" } });
-    expect(bugs.issues.map((hit) => hit.id)).toEqual([bug.id]);
+    expect(bugs.tickets.map((hit) => hit.id)).toEqual([bug.id]);
 
     const otherProject = await createProject({ workspaceId: workspace.id, key: "OPS" });
     const scoped = await globalSearch(ownerCtx, workspace.id, { filters: { project: "OPS" } });
-    expect(scoped.issues.every((hit) => hit.projectKey === "OPS")).toBe(true);
+    expect(scoped.tickets.every((hit) => hit.projectKey === "OPS")).toBe(true);
     expect(otherProject.key).toBe("OPS");
   });
 
   it("resolves status display names and loose forms tolerantly (A14a)", async () => {
     const { ownerCtx, owner, member, project, workspace } = await setup();
-    const doing = await createIssue({ projectId: project.id, title: "Alpha needle", status: "in_progress", assigneeId: owner.id });
-    await createIssue({ projectId: project.id, title: "Beta needle", assigneeId: member.id });
-    await createIssue({ projectId: project.id, title: "Gamma needle" });
+    const doing = await createTicket({ projectId: project.id, title: "Alpha needle", status: "in_progress", assigneeId: owner.id });
+    await createTicket({ projectId: project.id, title: "Beta needle", assigneeId: member.id });
+    await createTicket({ projectId: project.id, title: "Gamma needle" });
 
-    const idsFor = async (q: string) => (await globalSearch(ownerCtx, workspace.id, { q })).issues.map((hit) => hit.id);
+    const idsFor = async (q: string) => (await globalSearch(ownerCtx, workspace.id, { q })).tickets.map((hit) => hit.id);
 
     expect(await idsFor('status:"In Progress"')).toEqual([doing.id]);
     expect(await idsFor("status:in-progress")).toEqual([doing.id]);
@@ -132,11 +132,11 @@ describe("globalSearch: workspace scoping", () => {
 
   it("resolves assignee first/last names and unassigned tolerantly (A14a)", async () => {
     const { ownerCtx, owner, member, project, workspace } = await setup();
-    const mine = await createIssue({ projectId: project.id, title: "Alpha needle", status: "in_progress", assigneeId: owner.id });
-    const theirs = await createIssue({ projectId: project.id, title: "Beta needle", assigneeId: member.id });
-    const free = await createIssue({ projectId: project.id, title: "Gamma needle" });
+    const mine = await createTicket({ projectId: project.id, title: "Alpha needle", status: "in_progress", assigneeId: owner.id });
+    const theirs = await createTicket({ projectId: project.id, title: "Beta needle", assigneeId: member.id });
+    const free = await createTicket({ projectId: project.id, title: "Gamma needle" });
 
-    const idsFor = async (q: string) => (await globalSearch(ownerCtx, workspace.id, { q })).issues.map((hit) => hit.id);
+    const idsFor = async (q: string) => (await globalSearch(ownerCtx, workspace.id, { q })).tickets.map((hit) => hit.id);
 
     expect(await idsFor("assignee:Ada")).toEqual([mine.id]);
     expect(await idsFor("assignee:Owner")).toEqual([mine.id]);
@@ -148,15 +148,15 @@ describe("globalSearch: workspace scoping", () => {
   it("reports full totals beyond the result window (A2a)", async () => {
     const { ownerCtx, project, workspace } = await setup();
     for (let i = 0; i < 3; i++) {
-      await createIssue({ projectId: project.id, title: `Deploy window ${i}` });
+      await createTicket({ projectId: project.id, title: `Deploy window ${i}` });
     }
-    const hits = await globalSearch(ownerCtx, workspace.id, { q: "deploy", issueLimit: 2 });
-    expect(hits.issues).toHaveLength(2);
-    expect(hits.issueTotal).toBe(3);
+    const hits = await globalSearch(ownerCtx, workspace.id, { q: "deploy", ticketLimit: 2 });
+    expect(hits.tickets).toHaveLength(2);
+    expect(hits.ticketTotal).toBe(3);
     expect(hits.pageTotal).toBe(0);
 
     const bugs = await globalSearch(ownerCtx, workspace.id, { q: "deploy", filters: { type: "bug" } });
-    expect(bugs.issueTotal).toBe(0);
+    expect(bugs.ticketTotal).toBe(0);
   });
 
   it("pages sorted search hits with a cursor (A2b)", async () => {
@@ -170,7 +170,7 @@ describe("globalSearch: workspace scoping", () => {
     const type = await defaultType(workspace.id);
     const mk = async (number: number, title: string, updatedAt: string) => {
       const [row] = await db
-        .insert(issues)
+        .insert(tickets)
         .values({
           projectId: project.id,
           number,
@@ -191,30 +191,30 @@ describe("globalSearch: workspace scoping", () => {
     const second = await mk(2, "Cursorneedle two", "2026-12-09T10:00:00Z");
     const third = await mk(3, "Cursorneedle three", "2026-12-08T10:00:00Z");
 
-    const page1 = await globalSearch(ownerCtx, workspace.id, { q: "cursorneedle", sort: "updated", issueLimit: 2 });
-    expect(page1.issues.map((hit) => hit.id)).toEqual([first.id, second.id]);
-    expect(page1.issueTotal).toBe(3);
-    expect(page1.nextIssueCursor).toBeTruthy();
+    const page1 = await globalSearch(ownerCtx, workspace.id, { q: "cursorneedle", sort: "updated", ticketLimit: 2 });
+    expect(page1.tickets.map((hit) => hit.id)).toEqual([first.id, second.id]);
+    expect(page1.ticketTotal).toBe(3);
+    expect(page1.nextTicketCursor).toBeTruthy();
 
     const page2 = await globalSearch(ownerCtx, workspace.id, {
       q: "cursorneedle",
       sort: "updated",
-      issueLimit: 2,
-      cursor: page1.nextIssueCursor ?? undefined,
+      ticketLimit: 2,
+      cursor: page1.nextTicketCursor ?? undefined,
     });
-    expect(page2.issues.map((hit) => hit.id)).toEqual([third.id]);
-    expect(page2.nextIssueCursor).toBeNull();
+    expect(page2.tickets.map((hit) => hit.id)).toEqual([third.id]);
+    expect(page2.nextTicketCursor).toBeNull();
 
     // Relevance (default) reports no cursor.
     const relevance = await globalSearch(ownerCtx, workspace.id, { q: "cursorneedle" });
-    expect(relevance.nextIssueCursor).toBeNull();
+    expect(relevance.nextTicketCursor).toBeNull();
   });
 
-  it("returns recent issues and pages when the query is empty", async () => {
+  it("returns recent tickets and pages when the query is empty", async () => {
     const { ownerCtx, project, workspace } = await setup();
-    await createIssue({ projectId: project.id, title: "Anything at all" });
+    await createTicket({ projectId: project.id, title: "Anything at all" });
     const hits = await globalSearch(ownerCtx, workspace.id, {});
-    expect(hits.issues).toHaveLength(1);
+    expect(hits.tickets).toHaveLength(1);
     expect(hits.pages).toHaveLength(0);
   });
 });
@@ -295,7 +295,7 @@ describe("paletteSearchAction: five cases", () => {
   it("returns workspace-scoped hits plus the palette boot data", async () => {
     const { owner, project, workspace } = await setup();
     await login(owner);
-    const issue = await createIssue({ projectId: project.id, title: "Searchable issue" });
+    const ticket = await createTicket({ projectId: project.id, title: "Searchable ticket" });
     const space = await createSpace(
       {
         userId: owner.id,
@@ -328,7 +328,7 @@ describe("paletteSearchAction: five cases", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.workspaceId).toBe(workspace.id);
-    expect(result.data.issues.map((hit) => hit.id)).toContain(issue.id);
+    expect(result.data.tickets.map((hit) => hit.id)).toContain(ticket.id);
     expect(result.data.pages.map((hit) => hit.id)).toContain(page.id);
     expect(result.data.projects).toEqual([{ id: project.id, key: "ENG", name: "Engineering", iconKey: null }]);
     expect(result.data.firstProjectKey).toBe("ENG");
@@ -338,10 +338,10 @@ describe("paletteSearchAction: five cases", () => {
   it("caps results so the palette never renders an unbounded list", async () => {
     const { ownerCtx, project, workspace } = await setup();
     for (let index = 0; index < 12; index += 1) {
-      await createIssue({ projectId: project.id, title: `Bulk item ${index}` });
+      await createTicket({ projectId: project.id, title: `Bulk item ${index}` });
     }
-    const hits = await globalSearch(ownerCtx, workspace.id, { q: "bulk", issueLimit: 6, pageLimit: 6 });
-    expect(hits.issues).toHaveLength(6);
+    const hits = await globalSearch(ownerCtx, workspace.id, { q: "bulk", ticketLimit: 6, pageLimit: 6 });
+    expect(hits.tickets).toHaveLength(6);
   });
 });
 
@@ -361,8 +361,8 @@ describe("getActiveSprint: read-only board header", () => {
         { projectId: project.id, name: "Sprint 3", state: "active", goal: "Ship it", startDate: "2026-12-01", endDate: "2026-12-14" },
       ])
       .returning();
-    await createIssue({ projectId: project.id, sprintId: active?.id ?? null, title: "Done already", status: "done", estimate: 3 });
-    await createIssue({
+    await createTicket({ projectId: project.id, sprintId: active?.id ?? null, title: "Done already", status: "done", estimate: 3 });
+    await createTicket({
       projectId: project.id,
       sprintId: active?.id ?? null,
       title: "Still open",
@@ -431,6 +431,7 @@ describe("starredNavAction", () => {
     const restricted = await add("SEC");
     await db.update(projects).set({ archivedAt: new Date() }).where(eq(projects.id, archived.id));
     await db.insert(projectMembers).values({ projectId: restricted.id, userId: owner.id, role: "lead" });
+    await restrictProject(restricted.id);
     await db.insert(stars).values({ userId: member.id, targetType: "project", targetId: starred.id });
 
     const { starredNavAction } = await import("@/app/actions/project-nav");
@@ -459,8 +460,8 @@ describe("projectNavAction", () => {
     expect(off).toMatchObject({ ok: true, data: { triageEnabled: false, triageCount: 0 } });
 
     await db.update(projects).set({ triageEnabled: true }).where(eq(projects.id, project.id));
-    const queued = await createIssue({ projectId: project.id });
-    await db.update(issues).set({ inTriage: true }).where(eq(issues.id, queued.id));
+    const queued = await createTicket({ projectId: project.id });
+    await db.update(tickets).set({ inTriage: true }).where(eq(tickets.id, queued.id));
     const on = await projectNavAction({ ws: workspace.slug, projectKey: project.key });
     expect(on).toMatchObject({ ok: true, data: { triageEnabled: true, triageCount: 1 } });
 
@@ -485,7 +486,7 @@ describe("projectNavAction", () => {
 describe("homeNavAction", () => {
   it("returns the caller's Home counts for this workspace only", async () => {
     const { owner, outsider, workspace, project } = await setup();
-    await createIssue({ projectId: project.id, assigneeId: owner.id });
+    await createTicket({ projectId: project.id, assigneeId: owner.id });
     const { homeNavAction } = await import("@/app/actions/project-nav");
     await login(owner);
     const result = await homeNavAction({ ws: workspace.slug });

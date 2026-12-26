@@ -13,6 +13,8 @@ import * as service from "@/lib/preferences/service";
 import { confirmAvatarUpload, removeAvatar, requestAvatarUpload } from "@/lib/profile/avatar-service";
 import { editableProfileFields, profileDetailsSchema } from "@/lib/profile/details";
 import { confirmAvatarUploadSchema, requestAvatarUploadSchema } from "@/lib/profile/schemas";
+import { THEME_CHOICES } from "@/lib/theme";
+import { setThemeCookie } from "@/lib/theme/server";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 const preferenceSchema = z.object({
@@ -33,6 +35,7 @@ const preferenceSchema = z.object({
 const digestSchema = z.object({ digest: z.enum(["off", "daily"]) });
 const localeSchema = z.object({ locale: z.enum(["en", "ja"]).nullable() });
 const projectLandingSchema = z.object({ landing: z.enum(["overview", "board"]) });
+const themeSchema = z.object({ theme: z.enum(THEME_CHOICES) });
 const profileSchema = z.object({
   name: z.string().trim().min(1).max(80),
   timezone: z
@@ -95,6 +98,18 @@ export async function updateLocaleAction(input: unknown): Promise<ActionResult<{
     else store.delete(localeCookie);
     revalidatePath("/", "layout");
     return { locale: data.locale };
+  });
+}
+
+/** Saves the colour theme and mirrors it to the cookie so signed-out pages follow it too. */
+export async function updateThemeAction(input: unknown): Promise<ActionResult<{ theme: (typeof THEME_CHOICES)[number] }>> {
+  return runAction(async () => {
+    const data = themeSchema.parse(input);
+    const ctx = await requireCtx();
+    await service.updateTheme(ctx, data.theme);
+    await setThemeCookie(data.theme);
+    revalidatePath("/", "layout");
+    return { theme: data.theme };
   });
 }
 

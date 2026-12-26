@@ -3,7 +3,7 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
-import { TypeDot } from "@/components/ui/issue-meta";
+import { TypeDot } from "@/components/ui/ticket-meta";
 import { cn } from "@/lib/utils";
 
 type SwimlaneHeaderProps = {
@@ -39,7 +39,7 @@ function SwimlaneHeader({ groupBy, label, avatar, count, points, collapsed, onTo
         <TypeDot type="epic" />
       )}
       <span className="font-semibold">{label}</span>
-      <span className="text-xs text-muted-foreground">{t("issueCount", { count: count ?? 0 })}</span>
+      <span className="text-xs text-muted-foreground">{t("ticketCount", { count: count ?? 0 })}</span>
       <div className="flex-1" />
       <span className="text-xs text-muted-foreground">{t("points", { count: points ?? 0 })}</span>
     </div>

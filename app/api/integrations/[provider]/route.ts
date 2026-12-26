@@ -2,14 +2,15 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { webhookReceipts } from "@/db/schema/api";
 import { clientIp } from "@/lib/auth/http";
-import { checkRateLimit } from "@/lib/auth/rate-limit";
-import { upsertDevLink } from "@/lib/devlinks/service";
+import { checkIpRateLimit, checkRateLimit } from "@/lib/auth/rate-limit";
 import { RateLimitError } from "@/lib/errors";
+import { recordDelivery } from "@/lib/integrations/delivery-log";
 import { dispatchDevLinkTriggers } from "@/lib/integrations/dispatch";
 import { decryptedEndpointSecret, enabledEndpointsForProvider, touchIntegrationEndpoint } from "@/lib/integrations/endpoints";
 import { dispatchGenericWebhook, parseGenericPayload } from "@/lib/integrations/generic";
 import { normalizeEvent } from "@/lib/integrations/normalize";
-import { type IntegrationProvider, isIntegrationProvider } from "@/lib/integrations/providers";
+import { storeEvent } from "@/lib/integrations/process";
+import { type DeliveryOutcome, type IntegrationProvider, isIntegrationProvider } from "@/lib/integrations/providers";
 import { deliveryIdFor, signatureMatches } from "@/lib/integrations/verify";
 import { logger } from "@/lib/logger";
 
@@ -35,57 +36,51 @@ function parsePayload(contentType: string | null, rawBody: string): unknown {
   }
 }
 
-async function processDelivery(provider: IntegrationProvider, endpoint: Endpoint, payload: unknown): Promise<Response> {
+type Handled = { response: Response; outcome: DeliveryOutcome; note?: string };
+
+async function processDelivery(provider: IntegrationProvider, endpoint: Endpoint, payload: unknown): Promise<Handled> {
   if (provider === "generic") {
     const generic = parseGenericPayload(payload);
-    if (!generic) return Response.json({ ok: true, ignored: true });
+    if (!generic) return { response: Response.json({ ok: true, ignored: true }), outcome: "ignored" };
     const { matched } = await dispatchGenericWebhook({
       workspaceId: endpoint.workspaceId,
       actorUserId: endpoint.createdBy,
       payload: generic,
     });
-    return Response.json({ ok: true, matched });
+    return { response: Response.json({ ok: true, matched }), outcome: "processed" };
   }
 
   const event = normalizeEvent(provider, payload);
   if (!event) {
-    return Response.json({ ok: true, ignored: true });
+    return { response: Response.json({ ok: true, ignored: true }), outcome: "ignored" };
   }
 
-  let linked = 0;
-  let skipped = 0;
-  for (const link of event.devLinks) {
-    const result = await upsertDevLink({
-      workspaceId: endpoint.workspaceId,
-      provider,
-      actorId: endpoint.createdBy,
-      ...link,
-    }).catch((error) => {
-      logger.error({ err: error, provider, externalId: link.externalId }, "dev-link upsert failed");
-      return null;
-    });
-    if (result) linked += 1;
-    else skipped += 1;
-  }
+  const stored = await storeEvent({ workspaceId: endpoint.workspaceId, actorUserId: endpoint.createdBy, event });
+  const { linked, skipped } = stored;
   if (skipped > 0) {
-    logger.info({ workspaceId: endpoint.workspaceId, provider, skipped }, "dev-link issue keys did not resolve in this workspace");
+    logger.info({ workspaceId: endpoint.workspaceId, provider, skipped }, "dev-link ticket keys did not resolve in this workspace");
   }
   // G6: fire PR automation triggers off the normalized stream; delivery
   // success never depends on rule outcomes.
-  await dispatchDevLinkTriggers({ workspaceId: endpoint.workspaceId, actorUserId: endpoint.createdBy, event });
-  return Response.json({ ok: true, action: event.action, linked, skipped });
+  await dispatchDevLinkTriggers({ workspaceId: endpoint.workspaceId, actorUserId: endpoint.createdBy, event: stored.event });
+  return {
+    response: Response.json({ ok: true, action: event.action, linked, skipped }),
+    outcome: stored.unknownKeys.length > 0 ? "no_ticket" : "processed",
+    note: stored.unknownKeys.join(", ") || undefined,
+  };
 }
 
 /**
  * Inbound integrations receiver (G2): the workspace is proven by the
  * signature, not the URL — verification tries each enabled endpoint secret
  * of the provider against the raw body. Verified deliveries dedupe on the
- * provider delivery id, normalize, and upsert dev links (G1); unknown issue
+ * provider delivery id, normalize, and upsert dev links (G1); unknown ticket
  * keys are counted, never fatal (providers retry on non-2xx).
  *
  * A receipt is only kept for deliveries that were actually handled: a
- * rate-limited request never records one, and an unexpected crash releases
+ * rate-limited request never records one, and a crash or failed save releases
  * it, so the provider's retry is processed instead of swallowed as a duplicate.
+ * Verified deliveries are listed in the settings screen with their outcome.
  */
 export async function POST(request: Request, { params }: RouteContext) {
   const { provider } = await params;
@@ -106,7 +101,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   // be throttled before that work (the per-endpoint limit below still
   // applies to matched generic deliveries).
   try {
-    await checkRateLimit(`webhook-ip:${provider}:${clientIp(request)}`, 300, 60_000);
+    await checkIpRateLimit(`webhook-ip:${provider}`, clientIp(request), 300, 60_000);
   } catch (error) {
     if (error instanceof RateLimitError) return Response.json({ error: "Rate limited" }, { status: 429 });
     throw error;
@@ -127,9 +122,12 @@ export async function POST(request: Request, { params }: RouteContext) {
     return Response.json({ error: "Invalid signature" }, { status: 401 });
   }
   const endpoint = matches[0] as Endpoint;
+  const eventName = request.headers.get(`x-${provider === "generic" ? "agile" : provider}-event`);
+  const log = (outcome: DeliveryOutcome, note?: string) => recordDelivery({ endpointId: endpoint.id, event: eventName, outcome, note });
 
   const payload = parsePayload(request.headers.get("content-type"), rawBody);
   if (payload === undefined) {
+    await log("invalid_payload");
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
@@ -137,7 +135,10 @@ export async function POST(request: Request, { params }: RouteContext) {
     try {
       await checkRateLimit(`webhook:${endpoint.id}`, 300, 60_000);
     } catch (error) {
-      if (error instanceof RateLimitError) return Response.json({ error: "Rate limited" }, { status: 429 });
+      if (error instanceof RateLimitError) {
+        await log("rate_limited");
+        return Response.json({ error: "Rate limited" }, { status: 429 });
+      }
       throw error;
     }
   }
@@ -151,6 +152,7 @@ export async function POST(request: Request, { params }: RouteContext) {
       .onConflictDoNothing()
       .returning({ id: webhookReceipts.id });
     if (!receipt) {
+      await log("duplicate");
       return Response.json({ ok: true, deduplicated: true });
     }
     receiptId = receipt.id;
@@ -158,8 +160,12 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   try {
     await touchIntegrationEndpoint(endpoint.id);
-    return await processDelivery(provider, endpoint, payload);
+    const handled = await processDelivery(provider, endpoint, payload);
+    await log(handled.outcome, handled.note);
+    return handled.response;
   } catch (error) {
+    logger.error({ err: error, provider, endpointId: endpoint.id }, "integration delivery failed");
+    await log("failed");
     if (receiptId) {
       await db
         .delete(webhookReceipts)

@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { date, index, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { sprintOutcome, sprintState } from "./enums";
-import { issues } from "./issues";
 import { projects } from "./projects";
+import { tickets } from "./tickets";
 
 export const sprints = pgTable(
   "sprints",
@@ -28,16 +28,16 @@ export const sprints = pgTable(
   ],
 );
 
-export const sprintIssueHistory = pgTable(
-  "sprint_issue_history",
+export const sprintTicketHistory = pgTable(
+  "sprint_ticket_history",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     sprintId: uuid("sprint_id")
       .notNull()
       .references(() => sprints.id, { onDelete: "cascade" }),
-    issueId: uuid("issue_id")
+    ticketId: uuid("ticket_id")
       .notNull()
-      .references(() => issues.id, { onDelete: "cascade" }),
+      .references(() => tickets.id, { onDelete: "cascade" }),
     addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
     removedAt: timestamp("removed_at", { withTimezone: true }),
     outcome: sprintOutcome("outcome"),
@@ -46,11 +46,11 @@ export const sprintIssueHistory = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    index("sprint_issue_history_sprint_idx").on(t.sprintId),
-    index("sprint_issue_history_issue_idx").on(t.issueId),
-    // One open history row per (sprint, issue) — hand-written in 0002_search.sql,
+    index("sprint_ticket_history_sprint_idx").on(t.sprintId),
+    index("sprint_ticket_history_ticket_idx").on(t.ticketId),
+    // One open history row per ticket — hand-written in 0001_initial_schema.sql,
     // declared here so snapshots see it (see db/handwritten-migrations.json).
-    uniqueIndex("sprint_issue_history_open_idx").on(t.issueId).where(sql`${t.removedAt} is null`),
-    index("sprint_issue_history_sprint_added_idx").on(t.sprintId, t.addedAt),
+    uniqueIndex("sprint_ticket_history_open_idx").on(t.ticketId).where(sql`${t.removedAt} is null`),
+    index("sprint_ticket_history_sprint_added_idx").on(t.sprintId, t.addedAt),
   ],
 );

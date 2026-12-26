@@ -11,6 +11,7 @@ import { GET as listSessionsRoute, DELETE as revokeOthers, POST as revokeSession
 import { db } from "@/db/index";
 import { loginCodes, sessions, users } from "@/db/schema/identity";
 import { newToken } from "@/lib/auth/crypto";
+import { loadSessionByToken } from "@/lib/auth/session";
 import { confirmTotp, generateTotpCode, setupTotp } from "@/lib/auth/totp";
 import { env } from "@/lib/env";
 import { setNow } from "@/lib/time";
@@ -75,7 +76,7 @@ afterEach(() => setNow(null));
 describe("2FA management routes", () => {
   it("confirms setup through the route and rejects a wrong code", async () => {
     const { user } = await createActiveUser();
-    await loginAs(user.id);
+    const oldToken = await loginAs(user.id);
 
     const setupRes = await setupTotpRoute(request("/api/auth/2fa/setup", {}));
     expect(setupRes.status).toBe(200);
@@ -92,6 +93,13 @@ describe("2FA management routes", () => {
     expect(ok.status).toBe(200);
     const [after] = await db.select().from(users).where(eq(users.id, user.id));
     expect(after?.totpEnabled).toBe(true);
+
+    // F9: the pre-2FA cookie is dead and the rotated one authenticates.
+    const newToken = state.jar.get("__Host-session");
+    expect(newToken).toBeTruthy();
+    expect(newToken).not.toBe(oldToken);
+    await expect(loadSessionByToken(oldToken)).resolves.toBeNull();
+    await expect(loadSessionByToken(newToken ?? "")).resolves.toMatchObject({ userId: user.id, mfaPending: false });
   });
 
   it("regenerates recovery codes with a fresh code and disables 2FA with a fresh code", async () => {

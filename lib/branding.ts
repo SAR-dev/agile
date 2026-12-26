@@ -1,6 +1,7 @@
 import "server-only";
 
 import { env } from "@/lib/env";
+import type { Theme } from "@/lib/theme";
 
 /** Instance branding (docs/docker.md, Branding), read from the environment at runtime. */
 
@@ -74,6 +75,34 @@ export function brandDescription(fallback: string): string {
 }
 
 /** Token override for a configured primary colour; `html:root` outranks the `:root` defaults. */
-export function brandColorCss(color: string): string {
-  return `html:root{--primary:${color};--ring:${color};--type-story:${color};--primary-strong:color-mix(in srgb,${color} 80%,black);--primary-subtle:color-mix(in srgb,${color} 10%,white)}`;
+export function brandColorCss(color: string, theme: Theme = "light"): string {
+  const light = `html:root{--primary:${color};--ring:${color};--type-story:${color};--primary-foreground:white;--primary-strong:color-mix(in srgb,${color} 80%,black);--primary-subtle:color-mix(in srgb,${color} 10%,white)}`;
+  if (theme === "light") return light;
+  // Lighten the brand colour for dark surfaces so it stays legible, then pick
+  // the foreground ink with the stronger WCAG contrast against that lightened hue.
+  const rgb = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16));
+  const dark = rgb.map((c) => Math.round(c + (255 - c) * 0.45));
+  const lum = (c: number[]) => {
+    const f = c.map((v) => {
+      const s = v / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2];
+  };
+  const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const darkL = lum(dark);
+  const foreground = ratio(darkL, lum([12, 32, 29])) >= ratio(darkL, lum([236, 231, 222])) ? "rgb(12 32 29)" : "rgb(236 231 222)";
+  const primary = `rgb(${dark.join(" ")})`;
+  const overrides = [
+    `--primary:${primary}`,
+    `--ring:${primary}`,
+    `--type-story:${primary}`,
+    `--primary-foreground:${foreground}`,
+    `--primary-strong:color-mix(in srgb, ${primary} 85%, white)`,
+    `--primary-subtle:color-mix(in srgb, ${primary} 18%, rgb(27 25 22))`,
+  ].join(";");
+  const darkRules = `html:root[data-theme="dark"]{${overrides}}`;
+  const systemRules = `@media (prefers-color-scheme: dark){html:root[data-theme="system"]{${overrides}}}`;
+  const printRules = `@media print{html:root[data-theme="dark"],html:root[data-theme="system"]{--primary:${color};--ring:${color};--type-story:${color};--primary-foreground:white;--primary-strong:color-mix(in srgb,${color} 80%,black);--primary-subtle:color-mix(in srgb,${color} 10%,white)}}`;
+  return light + darkRules + systemRules + printRules;
 }

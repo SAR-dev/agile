@@ -79,12 +79,12 @@ export const reorderStatusesSchema = z.object({
 
 export const parentRuleSchema = z.enum(["none", "epic_child", "subtask", "any"]);
 /** Type-dot colour tokens shared with the default types. */
-export const issueTypeColorSchema = z.enum(["story", "bug", "task", "epic"]);
+export const ticketTypeColorSchema = z.enum(["story", "bug", "task", "epic"]);
 
 export const createTypeSchema = z.object({
   slug: workspaceSlugSchema,
   name: z.string().trim().min(1).max(80),
-  color: issueTypeColorSchema.optional(),
+  color: ticketTypeColorSchema.optional(),
   parentRule: parentRuleSchema,
 });
 
@@ -92,7 +92,7 @@ export const updateTypeSchema = z.object({
   slug: workspaceSlugSchema,
   typeId: z.uuid(),
   name: z.string().trim().min(1).max(80).optional(),
-  color: issueTypeColorSchema.optional(),
+  color: ticketTypeColorSchema.optional(),
   parentRule: parentRuleSchema.optional(),
 });
 

@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, or } from "drizzle-orm";
 import { db } from "@/db/index";
 import { apiTokens } from "@/db/schema/api";
 import { logAdminAction } from "@/lib/admin/audit";
 import { sha256Hex } from "@/lib/auth/crypto";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { type ApiScope, assertCan, type Ctx } from "@/lib/permissions/can";
+import { now } from "@/lib/time";
 
 export type ApiTokenView = {
   id: string;
@@ -16,6 +17,8 @@ export type ApiTokenView = {
   createdBy: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
+  /** 90 days from creation for newly minted tokens; null for legacy rows. */
+  expiresAt: string | null;
   createdAt: string;
 };
 
@@ -30,6 +33,7 @@ function toView(row: TokenRow): ApiTokenView {
     createdBy: row.createdBy,
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
     revokedAt: row.revokedAt?.toISOString() ?? null,
+    expiresAt: row.expiresAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -74,6 +78,7 @@ export async function createToken(
       tokenPrefix: prefix,
       scopes: normalizeScopes(input.scopes),
       createdBy: ctx.userId,
+      expiresAt: new Date(now().getTime() + 90 * 86_400_000),
     })
     .returning();
   if (!row) throw new ValidationError("Token could not be created");
@@ -113,7 +118,7 @@ export async function verifyToken(plain: string): Promise<VerifiedToken | null> 
   const [row] = await db
     .select()
     .from(apiTokens)
-    .where(and(eq(apiTokens.tokenHash, hash), isNull(apiTokens.revokedAt)))
+    .where(and(eq(apiTokens.tokenHash, hash), isNull(apiTokens.revokedAt), or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, now()))))
     .limit(1);
   if (!row) return null;
   // Touch last-used at most once a minute so hot paths stay read-only.

@@ -55,7 +55,7 @@ function inline(node: JsonNode, options: MarkdownOptions): string {
       const name = node.attrs?.name;
       return typeof name === "string" ? `@${name}` : "";
     }
-    case "issue": {
+    case "ticket": {
       const { projectKey, number } = node.attrs ?? {};
       return typeof projectKey === "string" && typeof number === "number" ? `${projectKey}-${number}` : "";
     }

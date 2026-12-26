@@ -35,8 +35,8 @@ describe("proxy CSP", () => {
   });
 
   it("redirects signed-out visitors from guarded areas to sign-in with a return path", async () => {
-    const response = proxy(fakeRequest("https://example.test/w/demo/issues?status=open"));
-    expect(response.headers.get("location")).toBe("https://example.test/login?next=%2Fw%2Fdemo%2Fissues%3Fstatus%3Dopen");
+    const response = proxy(fakeRequest("https://example.test/w/demo/tickets?status=open"));
+    expect(response.headers.get("location")).toBe("https://example.test/login?next=%2Fw%2Fdemo%2Ftickets%3Fstatus%3Dopen");
   });
 
   it("adds no frame-src while DIAGRAMS_URL is unset (default unchanged)", async () => {
@@ -61,9 +61,17 @@ describe("proxy CSP", () => {
   });
 
   it("sets the security headers on non-guarded responses", async () => {
-    const response = proxy(fakeRequest("https://example.test/w/demo/issues?status=open", true));
+    const response = proxy(fakeRequest("https://example.test/w/demo/tickets?status=open", true));
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("strict-transport-security")).toContain("max-age=31536000");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+});
+
+describe("proxy sign-in guard", () => {
+  it("sends a signed-out visitor to sign in and back to the feedback board", () => {
+    const response = proxy(fakeRequest("https://example.test/feedback?kind=bug"));
+    expect(response.headers.get("location")).toContain("/login?next=%2Ffeedback%3Fkind%3Dbug");
   });
 });

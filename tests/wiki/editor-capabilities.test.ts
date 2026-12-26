@@ -7,7 +7,7 @@ describe("resolveCapabilities", () => {
     expect(resolveCapabilities()).toEqual({
       preset: "full",
       upload: false,
-      searchIssues: false,
+      searchTickets: false,
       searchMembers: false,
       searchPages: false,
       fetchLinkEmbed: false,
@@ -16,10 +16,10 @@ describe("resolveCapabilities", () => {
   });
 
   it("keeps the preset and every explicitly stated capability", () => {
-    expect(resolveCapabilities({ preset: "comment", upload: true, searchIssues: true })).toMatchObject({
+    expect(resolveCapabilities({ preset: "comment", upload: true, searchTickets: true })).toMatchObject({
       preset: "comment",
       upload: true,
-      searchIssues: true,
+      searchTickets: true,
       searchMembers: false,
     });
   });
@@ -41,7 +41,7 @@ describe("featureEnabled", () => {
   const host = (overrides: Partial<EditorCapabilities> = {}) =>
     resolveCapabilities({
       upload: true,
-      searchIssues: true,
+      searchTickets: true,
       searchMembers: true,
       searchPages: true,
       fetchLinkEmbed: true,
@@ -107,13 +107,13 @@ describe("featureEnabled", () => {
     }
   });
 
-  it("gates issue chips, page links, mentions, link embeds and the AI draft on their capabilities", () => {
-    expect(featureEnabled(host({ searchIssues: false }), "issueChip")).toBe(false);
+  it("gates ticket chips, page links, mentions, link embeds and the AI draft on their capabilities", () => {
+    expect(featureEnabled(host({ searchTickets: false }), "ticketChip")).toBe(false);
     expect(featureEnabled(host({ searchPages: false }), "pageLink")).toBe(false);
     expect(featureEnabled(host({ searchMembers: false }), "mention")).toBe(false);
     expect(featureEnabled(host({ fetchLinkEmbed: false }), "linkEmbed")).toBe(false);
     expect(featureEnabled(host({ ai: false }), "aiDraft")).toBe(false);
-    expect(featureEnabled(host(), "issueChip")).toBe(true);
+    expect(featureEnabled(host(), "ticketChip")).toBe(true);
     expect(featureEnabled(host(), "pageLink")).toBe(true);
     expect(featureEnabled(host(), "mention")).toBe(true);
   });
@@ -129,20 +129,20 @@ describe("insertCommandsFor", () => {
   const t = (key: string) => key;
   const ids = (input: Parameters<typeof insertCommandsFor>[0]) => insertCommandsFor(input).map((command) => command.id);
 
-  it("leaves out attachment and issue inserts a host cannot support (the template editor)", () => {
+  it("leaves out attachment and ticket inserts a host cannot support (the template editor)", () => {
     const listed = ids({ capabilities: resolveCapabilities({ searchMembers: true }), t });
     expect(listed).toEqual(expect.arrayContaining(["table", "panel", "codeBlock"]));
-    for (const missing of ["video", "audio", "issue"]) expect(listed, missing).not.toContain(missing);
+    for (const missing of ["video", "audio", "ticket"]) expect(listed, missing).not.toContain(missing);
   });
 
-  it("adds them back when upload and issue search exist", () => {
+  it("adds them back when upload and ticket search exist", () => {
     const listed = ids({
-      capabilities: resolveCapabilities({ upload: true, searchIssues: true }),
+      capabilities: resolveCapabilities({ upload: true, searchTickets: true }),
       t,
       onUploadImage: async () => null,
-      onPickIssue: async () => null,
+      onPickTicket: async () => null,
     });
-    expect(listed).toEqual(expect.arrayContaining(["video", "audio", "issue"]));
+    expect(listed).toEqual(expect.arrayContaining(["video", "audio", "ticket"]));
   });
 
   it("keeps the comment preset free of full-only blocks", () => {

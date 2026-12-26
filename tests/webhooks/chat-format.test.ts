@@ -18,34 +18,34 @@ describe("chat webhook body formatting (G11)", () => {
   });
 
   it("summarizes known event payloads and degrades gracefully for unknown ones", () => {
-    expect(summarizeEvent("issue.status_changed", data)).toBe("[Agile] issue.status_changed · ENG-12 · Fix paste · In Progress");
+    expect(summarizeEvent("ticket.status_changed", data)).toBe("[Agile] ticket.status_changed · ENG-12 · Fix paste · In Progress");
     expect(summarizeEvent("ping", { ping: true })).toBe("[Agile] ping");
   });
 
   it("builds the JSON shape each service requires", () => {
-    expect(JSON.parse(chatBody("slack", "issue.created", data))).toEqual({
-      text: "[Agile] issue.created · ENG-12 · Fix paste · In Progress",
+    expect(JSON.parse(chatBody("slack", "ticket.created", data))).toEqual({
+      text: "[Agile] ticket.created · ENG-12 · Fix paste · In Progress",
     });
-    expect(JSON.parse(chatBody("discord", "issue.created", data))).toEqual({
-      content: "[Agile] issue.created · ENG-12 · Fix paste · In Progress",
+    expect(JSON.parse(chatBody("discord", "ticket.created", data))).toEqual({
+      content: "[Agile] ticket.created · ENG-12 · Fix paste · In Progress",
       allowed_mentions: { parse: [] },
     });
-    expect(JSON.parse(chatBody("teams", "issue.created", data))).toEqual({
-      text: "[Agile] issue.created · ENG-12 · Fix paste · In Progress",
+    expect(JSON.parse(chatBody("teams", "ticket.created", data))).toEqual({
+      text: "[Agile] ticket.created · ENG-12 · Fix paste · In Progress",
     });
   });
 
-  it("shows an automation's own message after the issue key", () => {
-    expect(summarizeEvent("automation.message", { issueKey: "ENG-12", message: "Ship\nit" })).toBe("[Agile] · ENG-12 · Ship it");
+  it("shows an automation's own message after the ticket key", () => {
+    expect(summarizeEvent("automation.message", { ticketKey: "ENG-12", message: "Ship\nit" })).toBe("[Agile] · ENG-12 · Ship it");
   });
 
   it("neutralizes user-controlled mass mentions and caps length", () => {
     const hostile = { key: "ENG-1", title: "<!channel> <@U123> & @everyone" };
-    expect(JSON.parse(chatBody("slack", "issue.created", hostile)).text).toContain("&lt;!channel&gt; &lt;@U123&gt; &amp;");
-    const discord = JSON.parse(chatBody("discord", "issue.created", hostile));
+    expect(JSON.parse(chatBody("slack", "ticket.created", hostile)).text).toContain("&lt;!channel&gt; &lt;@U123&gt; &amp;");
+    const discord = JSON.parse(chatBody("discord", "ticket.created", hostile));
     expect(discord.allowed_mentions).toEqual({ parse: [] });
     expect(discord.content).not.toContain("@everyone");
-    expect(JSON.parse(chatBody("discord", "issue.created", { key: "ENG-1", title: "x".repeat(5000) })).content.length).toBeLessThanOrEqual(
+    expect(JSON.parse(chatBody("discord", "ticket.created", { key: "ENG-1", title: "x".repeat(5000) })).content.length).toBeLessThanOrEqual(
       1900,
     );
   });
@@ -81,7 +81,7 @@ describe("worker.js keeps a byte-for-byte equivalent formatter", () => {
     ];
     for (const target of ["slack", "discord", "teams"] as const) {
       for (const payload of payloads)
-        expect(worker.chatBody(target, "issue.created", payload)).toBe(chatBody(target, "issue.created", payload));
+        expect(worker.chatBody(target, "ticket.created", payload)).toBe(chatBody(target, "ticket.created", payload));
     }
   });
 });

@@ -47,11 +47,11 @@ export function projectSidebarItems({
     { id: "board", label: t("board"), href: `${project}/board`, icon: Columns3, active: section === "board", group: "work" },
     { id: "backlog", label: t("backlog"), href: `${project}/backlog`, icon: ListTodo, active: section === "backlog", group: "work" },
     {
-      id: "issues",
-      label: t("issues"),
-      href: `${project}/issues`,
+      id: "tickets",
+      label: t("tickets"),
+      href: `${project}/tickets`,
       icon: CircleDot,
-      active: section === "issues" || section === "issue",
+      active: section === "tickets" || section === "ticket",
       group: "work",
     },
     // Triage is only a destination when the project enables it; the page itself still

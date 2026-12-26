@@ -4,6 +4,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Bug,
   Building2,
   CalendarClock,
   FileText,
@@ -14,14 +15,17 @@ import {
   Home,
   Image as ImageIcon,
   LayoutGrid,
+  Lightbulb,
   ListTodo,
   type LucideIcon,
   Megaphone,
+  MessageSquare,
   MonitorPlay,
   ScanSearch,
   ScrollText,
   Settings,
   ShieldCheck,
+  SmilePlus,
   User,
   UserCog,
   Users,
@@ -31,6 +35,7 @@ import { projectSidebarItems } from "@/components/shell/project-nav-items";
 import { settingsSidebarItems } from "@/components/shell/settings-nav-items";
 import type { AdminPage, FrameSection, NotificationFilter } from "@/components/shell/shell-nav";
 import { type HomeViewCounts, homeSidebar, reportsSidebar } from "@/components/shell/view-nav-items";
+import { type ListQuery, listHref } from "@/lib/feedback/query";
 import type { HomeView, ReportView } from "@/lib/nav/views";
 import type { ProjectIconData } from "@/lib/projects/icons";
 /**
@@ -101,7 +106,7 @@ export const PROJECT_SECTIONS: readonly FrameSection[] = [
   "overview",
   "board",
   "backlog",
-  "issues",
+  "tickets",
   "triage",
   "epics",
   "sprints",
@@ -110,9 +115,10 @@ export const PROJECT_SECTIONS: readonly FrameSection[] = [
   "releases",
   "docs",
   "calendar",
+  "chat",
   "baselines",
   "project-settings",
-  "issue",
+  "ticket",
 ];
 
 export function isProjectSection(section: FrameSection): boolean {
@@ -149,7 +155,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
   // Personal entries, then the workspace's own areas, then Projects (its list follows it), then Settings.
   return [
     { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" || section === "dashboard" },
-    { id: "my-day", label: t("myDay"), href: `${base}/my-day`, icon: CalendarClock, active: section === "my-day" },
+    { id: "day-plan", label: t("dayPlan"), href: `${base}/day-plan`, icon: CalendarClock, active: section === "day-plan" },
     { id: "todos", label: t("todos"), href: `${base}/todos`, icon: ListTodo, active: section === "todos" },
     // Meetings are workspace-level: their own rail item, no sidebar. The rail opens the calendar by default.
     {
@@ -170,7 +176,8 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
       icon: FolderKanban,
       active: isProjectSection(section) || section === "projects",
     },
-    { id: "docs", label: t("docs"), href: "/docs", icon: BookOpen, active: false },
+    // Help and settings sit at the foot, so their place does not depend on how many projects are listed.
+    { id: "docs", label: t("docs"), href: "/docs", icon: BookOpen, active: false, bottom: true },
     { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings", bottom: true },
   ];
 }
@@ -200,6 +207,8 @@ export type SidebarInput = {
   reportView?: ReportView;
   /** Current Reports filter query (without `view`), kept when switching report. */
   reportQuery?: string;
+  /** Feedback list only: keeps status and sort when switching type. */
+  feedbackQuery?: ListQuery;
 };
 
 /**
@@ -223,6 +232,7 @@ export function sidebarFor({
   homeCounts,
   reportView,
   reportQuery,
+  feedbackQuery,
 }: SidebarInput): {
   title: string;
   titleKey?: string;
@@ -250,6 +260,7 @@ export function sidebarFor({
         item("settings", t("imageSettings"), "/admin/settings/images", ImageIcon),
         item("video-settings", t("videoSettings"), "/admin/settings/video", MonitorPlay),
         item("virus-scan", t("virusScanning"), "/admin/settings/virus-scan", ScanSearch),
+        item("reactions", t("reactionSettings"), "/admin/settings/reactions", SmilePlus),
       ],
     };
   }
@@ -275,6 +286,21 @@ export function sidebarFor({
     return {
       title: t("notifications"),
       items: notificationSidebarItems({ t, workspaceSlug: workspace.slug, filter: notificationFilter, counts: notificationCounts }),
+    };
+  }
+  if (section === "feedback") {
+    const kinds = [
+      { id: "all", kind: undefined, label: t("allPosts"), icon: MessageSquare },
+      { id: "bug", kind: "bug" as const, label: t("bugs"), icon: Bug },
+      { id: "feature", kind: "feature" as const, label: t("features"), icon: Lightbulb },
+    ];
+    return {
+      title: t("feedback"),
+      items: kinds.map(({ kind, ...item }) => ({
+        ...item,
+        href: listHref({ status: feedbackQuery?.status, sort: feedbackQuery?.sort, kind }),
+        active: Boolean(feedbackQuery) && feedbackQuery?.kind === kind,
+      })),
     };
   }
   if (section === "home") return homeSidebar(t, workspace.slug, homeView, homeCounts);

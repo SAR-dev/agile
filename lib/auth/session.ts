@@ -1,11 +1,11 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { and, eq, gt, isNull, ne } from "drizzle-orm";
+import { and, eq, getTableColumns, gt, isNull, ne } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { db } from "@/db/index";
-import { sessions } from "@/db/schema/identity";
+import { sessions, users } from "@/db/schema/identity";
 import { newToken } from "@/lib/auth/crypto";
 import { now } from "@/lib/time";
 
@@ -54,10 +54,13 @@ function toSession(row: Pick<SessionRow, "id" | "userId" | "mfaPending" | "expir
 
 /** Loads a session by its raw token. Kept separate from cookie access so it is testable. */
 export async function loadSessionByToken(token: string): Promise<Session | null> {
+  // Joined with the account: a sign-in that raced a deactivation can leave an
+  // unrevoked session behind, and it must still be dead.
   const [row] = await db
-    .select()
+    .select(getTableColumns(sessions))
     .from(sessions)
-    .where(and(eq(sessions.tokenHash, hashToken(token)), isNull(sessions.revokedAt)))
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(and(eq(sessions.tokenHash, hashToken(token)), isNull(sessions.revokedAt), isNull(users.deactivatedAt)))
     .limit(1);
   if (!row || row.expiresAt.getTime() <= now().getTime()) return null;
 
