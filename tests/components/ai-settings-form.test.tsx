@@ -114,6 +114,26 @@ describe("AiSettingsForm", () => {
     expect((screen.getByRole("button", { name: "Test connection" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("explains where each input value comes from, including Workers AI snippets", () => {
+    renderForm(EMPTY);
+    expect(screen.getByText("Where to find these values")).toBeTruthy();
+    expect(document.body.textContent).toContain("https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1");
+    expect(document.body.textContent).toContain("@cf/deepseek-ai/deepseek-v4.1-flash-1017");
+    expect(document.body.textContent).toContain("/ai/run/MODEL");
+    expect(screen.getByLabelText("Base URL").getAttribute("aria-describedby")).toBe("ai-base-url-hint");
+    expect(screen.getByLabelText("Model").getAttribute("aria-describedby")).toBe("ai-model-hint");
+    expect(screen.getByLabelText("API key").getAttribute("aria-describedby")).toBe("ai-api-key-help");
+  });
+
+  it("replaces the field hint with the validation error", async () => {
+    renderForm(EMPTY);
+    expect(screen.getByText(/API root only/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Enter the base URL.")).toBeTruthy();
+    expect(screen.queryByText(/API root only/)).toBeNull();
+    expect(screen.getByLabelText("Base URL").getAttribute("aria-describedby")).toBe("ai-base-url-error");
+  });
+
   it("is read-only for members who cannot manage", () => {
     renderForm(CONFIGURED, false);
     expect((screen.getByLabelText("Base URL") as HTMLInputElement).disabled).toBe(true);

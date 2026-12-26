@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { removeAiSettingsAction, saveAiSettingsAction, setAiEnabledAction, testAiConnectionAction } from "@/app/actions/ai";
+import { AI_CODE, AiSettingsGuide } from "@/components/settings/ai-settings-guide";
 import { InfoBox } from "@/components/system/info-box";
 import {
   AlertDialog,
@@ -141,6 +142,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
         )}
       </div>
       {!configured ? <InfoBox>{t("notConfigured")}</InfoBox> : null}
+      <AiSettingsGuide />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-1.5">
@@ -150,7 +152,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
             value={baseUrl}
             disabled={!canManage || pending}
             aria-invalid={fieldErrors.baseUrl ? true : undefined}
-            aria-describedby={fieldErrors.baseUrl ? "ai-base-url-error" : undefined}
+            aria-describedby={fieldErrors.baseUrl ? "ai-base-url-error" : "ai-base-url-hint"}
             placeholder={t("baseUrlPlaceholder")}
             autoComplete="off"
             spellCheck={false}
@@ -160,9 +162,15 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
               setFieldErrors((prev) => ({ ...prev, baseUrl: "" }));
             }}
           />
-          <p id="ai-base-url-error" role={fieldErrors.baseUrl ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-            {fieldErrors.baseUrl ?? ""}
-          </p>
+          {fieldErrors.baseUrl ? (
+            <p id="ai-base-url-error" role="alert" className="text-xs text-destructive">
+              {fieldErrors.baseUrl}
+            </p>
+          ) : (
+            <p id="ai-base-url-hint" className="text-xs text-muted-foreground">
+              {t.rich("baseUrlHint", AI_CODE)}
+            </p>
+          )}
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="ai-model">{t("model")}</Label>
@@ -171,7 +179,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
             value={model}
             disabled={!canManage || pending}
             aria-invalid={fieldErrors.model ? true : undefined}
-            aria-describedby={fieldErrors.model ? "ai-model-error" : undefined}
+            aria-describedby={fieldErrors.model ? "ai-model-error" : "ai-model-hint"}
             placeholder={t("modelPlaceholder")}
             autoComplete="off"
             spellCheck={false}
@@ -181,9 +189,15 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
               setFieldErrors((prev) => ({ ...prev, model: "" }));
             }}
           />
-          <p id="ai-model-error" role={fieldErrors.model ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-            {fieldErrors.model ?? ""}
-          </p>
+          {fieldErrors.model ? (
+            <p id="ai-model-error" role="alert" className="text-xs text-destructive">
+              {fieldErrors.model}
+            </p>
+          ) : (
+            <p id="ai-model-hint" className="text-xs text-muted-foreground">
+              {t.rich("modelHint", AI_CODE)}
+            </p>
+          )}
         </div>
         <div className="grid gap-1.5 sm:col-span-2">
           <Label htmlFor="ai-api-key">{t("apiKey")}</Label>
@@ -194,7 +208,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
             spellCheck={false}
             disabled={!canManage || clearApiKey || pending}
             aria-invalid={fieldErrors.apiKey ? true : undefined}
-            aria-describedby={fieldErrors.apiKey ? "ai-api-key-error" : undefined}
+            aria-describedby={fieldErrors.apiKey ? "ai-api-key-error" : "ai-api-key-help"}
             value={apiKey}
             placeholder={view.hasApiKey ? t("apiKeyHint") : t("apiKeyOptional")}
             onChange={(event) => {
@@ -203,9 +217,15 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
               setFieldErrors((prev) => ({ ...prev, apiKey: "" }));
             }}
           />
-          <p id="ai-api-key-error" role={fieldErrors.apiKey ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-            {fieldErrors.apiKey ?? ""}
-          </p>
+          {fieldErrors.apiKey ? (
+            <p id="ai-api-key-error" role="alert" className="text-xs text-destructive">
+              {fieldErrors.apiKey}
+            </p>
+          ) : (
+            <p id="ai-api-key-help" className="text-xs text-muted-foreground">
+              {t.rich("apiKeyHelp", AI_CODE)}
+            </p>
+          )}
           {view.hasApiKey ? (
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="font-mono">••••••••</span>
