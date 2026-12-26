@@ -193,7 +193,9 @@ jobs:
           # the runner's hostname, not loopback, so pin it for the curl checks.
           docker run -d --name app --network host -e DATABASE_URL -e APP_URL=http://localhost:4000 -e HOSTNAME=127.0.0.1 -e AUTH_SECRET=ci-only-auth-secret-0123456789abcdef -e TOTP_ENC_KEY=ci-only-totp-encryption-key-0123456789 -e AI_ENC_KEY=ci-only-ai-encryption-key-0123456789abcdef -e JOB_SECRET=ci-only-job-secret-0123456789abcdef -e RUSTFS_ACCESS_KEY=ci-rustfs-access-key -e RUSTFS_SECRET_KEY=ci-rustfs-secret-key-0123456789 "$IMAGE"
           for i in $(seq 1 30); do
-            if curl -fsS http://localhost:4000/api/health; then echo; break; fi
+            # Early attempts can hit connection-refused before Next binds; the
+            # retry loop is the point, so don't let set -e abort on a probe miss.
+            if curl -fsS http://localhost:4000/api/health 2>/dev/null; then echo; break; fi
             if [ "$i" = 30 ]; then echo "App did not become healthy" >&2; exit 1; fi
             sleep 2
           done
@@ -206,7 +208,7 @@ jobs:
           body="$(curl -fsS http://localhost:4000/)"
           grep -q 'href="/login"' <<< "$body"
           grep -q 'href="/showcase"' <<< "$body"
-          grep -q 'href="#self-hosting"' <<< "$body"
+          grep -q 'href="#run-locally"' <<< "$body"
 
       - name: Container logs
         if: failure()
