@@ -1,7 +1,7 @@
 "use client";
 
 import type * as React from "react";
-import { ProjectChatProvider } from "./project-chat-provider";
+import { ProjectChatProvider, type ProjectChatUser } from "./project-chat-provider";
 
 type Props = {
   workspaceId: string;
@@ -9,10 +9,11 @@ type Props = {
   projectKey: string;
   projectId: string;
   locale: "en" | "ja";
+  user?: ProjectChatUser;
   children: React.ReactNode;
 };
 
-export function ProjectChatLayout({ workspaceId, workspaceSlug, projectKey, projectId, locale, children }: Props) {
+export function ProjectChatLayout({ workspaceId, workspaceSlug, projectKey, projectId, locale, user, children }: Props) {
   return (
     <ProjectChatProvider
       key={projectId}
@@ -21,6 +22,7 @@ export function ProjectChatLayout({ workspaceId, workspaceSlug, projectKey, proj
       projectKey={projectKey}
       projectId={projectId}
       locale={locale}
+      user={user}
     >
       {children}
     </ProjectChatProvider>

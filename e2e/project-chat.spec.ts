@@ -69,7 +69,10 @@ test("streams an answer in the top bar panel, links to the full page, and delete
   await sheet.getByRole("button", { name: "Send" }).click();
 
   await expect(sheet.getByText("Mock draft for: What is blocked this sprint?")).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Open full page" })).toHaveAttribute("href", "/w/demo/p/DEMO/chat");
+  await sheet.getByRole("button", { name: "More options" }).click();
+  // The menu is rendered outside the sheet.
+  await expect(page.getByRole("menuitem", { name: "Open full page" })).toHaveAttribute("href", "/w/demo/p/DEMO/chat");
+  await page.keyboard.press("Escape");
 
   await sheet.getByRole("button", { name: "Delete chat", exact: true }).click();
   await sheet.getByRole("button", { name: "Delete" }).click();
@@ -88,13 +91,15 @@ test("keeps past chats on the server: new chat, reopen, reload, delete", async (
   await sheet.getByRole("button", { name: "Send" }).click();
   await expect(firstAnswer).toBeVisible();
 
-  await sheet.getByRole("button", { name: "New chat" }).click();
+  await sheet.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: "New chat" }).click();
   await expect(firstAnswer).toHaveCount(0);
   await box.fill("Second question");
   await sheet.getByRole("button", { name: "Send" }).click();
   await expect(secondAnswer).toBeVisible();
 
-  await sheet.getByRole("button", { name: "History" }).click();
+  await sheet.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: "History" }).click();
   await sheet.getByRole("button", { name: /^First question/ }).click();
   await expect(firstAnswer).toBeVisible();
   await expect(secondAnswer).toHaveCount(0);
@@ -108,7 +113,8 @@ test("keeps past chats on the server: new chat, reopen, reload, delete", async (
   await expect(sheet.getByText("Mock draft for: A follow-up")).toBeVisible();
   await expect(firstAnswer).toBeVisible();
 
-  await sheet.getByRole("button", { name: "History" }).click();
+  await sheet.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: "History" }).click();
   await sheet.getByRole("button", { name: "Options for chat: First question" }).click();
   // The menu is rendered outside the sheet.
   await page.getByRole("menuitem", { name: "Delete" }).click();
@@ -208,7 +214,8 @@ test("carries history from the panel to the full page and isolates other project
   await sheet.getByRole("button", { name: "Send" }).click();
   await expect(sheet.getByText("Mock draft for: Hello from the board")).toBeVisible();
 
-  await sheet.getByRole("link", { name: "Open full page" }).click();
+  await sheet.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: "Open full page" }).click();
   await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/chat$/);
   await expect(page.locator("#main").getByText("Mock draft for: Hello from the board")).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to board" })).toBeVisible();
@@ -236,7 +243,8 @@ test("offers Ask AI in the top bar of project pages, but not on the full chat pa
   await expect(page.getByRole("link", { name: "Chat", exact: true })).toHaveCount(0);
 
   await openPanel(page).click();
-  await page.getByRole("complementary", { name: "Project chat" }).getByRole("link", { name: "Open full page" }).click();
+  await page.getByRole("complementary", { name: "Project chat" }).getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: "Open full page" }).click();
   await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/chat$/);
   await expect(openPanel(page)).toHaveCount(0);
 });

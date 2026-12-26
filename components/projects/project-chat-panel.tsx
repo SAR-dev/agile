@@ -1,7 +1,6 @@
 "use client";
 
-import { Cat, Maximize2, X } from "lucide-react";
-import Link from "next/link";
+import { Cat, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -83,15 +82,6 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
     </Button>
   );
 
-  const fullPageLink = (
-    <Button asChild variant="ghost" size={dockable ? "icon-sm" : "sm"}>
-      <Link href={chatPath} onClick={() => setOpen(false)}>
-        <Maximize2 className="size-4" aria-hidden="true" />{" "}
-        <span className={dockable ? "sr-only" : "sr-only sm:not-sr-only"}>{t("openFullPage")}</span>
-      </Link>
-    </Button>
-  );
-
   const chat = (
     <div className="min-h-0 flex-1 overflow-hidden">
       <ProjectChat sampleTicketKey={sampleTicketKey} />
@@ -120,8 +110,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
               <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
                 <h2 className="min-w-0 truncate text-sm font-semibold">{t("title")}</h2>
                 <div className="flex shrink-0 items-center gap-1">
-                  <ProjectChatActions />
-                  <Tooltip label={t("openFullPage")}>{fullPageLink}</Tooltip>
+                  <ProjectChatActions fullPageHref={chatPath} onOpenFullPage={() => setOpen(false)} />
                   <Tooltip label={t("closePanel")}>
                     <Button type="button" variant="ghost" size="icon-sm" aria-label={t("closePanel")} onClick={close}>
                       <X className="size-4" aria-hidden="true" />
@@ -153,8 +142,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
           <SheetHeader className="flex flex-row items-center justify-between gap-2 pr-12">
             <SheetTitle className="min-w-0 truncate text-base">{t("title")}</SheetTitle>
             <div className="flex shrink-0 items-center gap-1">
-              <ProjectChatActions />
-              {fullPageLink}
+              <ProjectChatActions fullPageHref={chatPath} onOpenFullPage={() => setOpen(false)} />
             </div>
           </SheetHeader>
           {chat}

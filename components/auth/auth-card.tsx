@@ -1,16 +1,25 @@
 import Link from "next/link";
 import type * as React from "react";
+import { ResetOnLeave } from "@/components/auth/reset-on-leave";
 import { SiteNavbar } from "@/components/shell/site-navbar";
 import { BrandLogo } from "@/components/system/branding";
 import { cn } from "@/lib/utils";
 
+/**
+ * On screens tall enough, pads the bottom by the height of the navbar (and any announcement banner),
+ * so the card sits in the middle of the screen rather than of the space below them.
+ */
+const AUTH_CENTER = "[@media(min-height:40rem)]:pb-[calc(1.25rem+3.5rem+1px+var(--banner-height))]";
+
 /** Full-page wrapper for public auth pages: one card, centered, on the page background. */
 function AuthLayout({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div data-slot="auth-layout" className="flex min-h-screen flex-col bg-background">
+    <div data-slot="auth-layout" className="flex min-h-[calc(100dvh-var(--banner-height))] flex-col bg-background">
       <SiteNavbar languageSwitcher />
-      <main className={cn("flex flex-1 items-center justify-center p-5", className)}>
-        <div className="flex w-full max-w-[380px] flex-col gap-4">{children}</div>
+      <main className={cn("flex flex-1 items-center justify-center p-5", AUTH_CENTER, className)}>
+        <div className="flex w-full max-w-[380px] flex-col gap-4">
+          <ResetOnLeave>{children}</ResetOnLeave>
+        </div>
       </main>
     </div>
   );
@@ -61,4 +70,4 @@ function AuthCard({
   );
 }
 
-export { AuthCard, AuthLayout };
+export { AUTH_CENTER, AuthCard, AuthLayout };

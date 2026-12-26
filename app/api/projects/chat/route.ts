@@ -199,7 +199,8 @@ export async function POST(request: Request) {
         // Provider errors arrive as parts of this stream; without this they read "An error occurred."
         onError: errorText,
         messageMetadata: ({ part }) => {
-          if (part.type === "start") return { omitted: chat.omitted, references: used, added, missing, shortened };
+          if (part.type === "start")
+            return { createdAt: new Date().toISOString(), omitted: chat.omitted, references: used, added, missing, shortened };
           if (part.type === "finish") return { omitted: chat.omitted, finishReason: part.finishReason };
           return undefined;
         },

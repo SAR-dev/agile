@@ -129,6 +129,12 @@ const twoChats = () => ({
   [OLD]: { title: "Older question", messages: [question("Older question"), reply("Older answer", "aborted")] },
 });
 
+const openMenu = async () => fireEvent.keyDown(await screen.findByRole("button", { name: "More options" }), { key: "Enter" });
+const chooseFromMenu = async (item: string) => {
+  await openMenu();
+  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+};
+
 async function chooseOption(title: string, item: string) {
   fireEvent.keyDown(await screen.findByRole("button", { name: `Options for chat: ${title}` }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: item }));
@@ -153,11 +159,11 @@ describe("ProjectChat & ProjectChatProvider", () => {
     render(<Wrapper />);
     await screen.findByText("Newest answer");
 
-    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    await chooseFromMenu("New chat");
     expect(screen.getByText("Ask a question about this project to get started.")).toBeTruthy();
     expect(screen.queryByText("Newest answer")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     fireEvent.click(await screen.findByRole("button", { name: /^Older question/ }));
     expect(await screen.findByText("Older answer")).toBeTruthy();
     expect(screen.getByText("This answer may be incomplete.")).toBeTruthy();
@@ -167,7 +173,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     seed(twoChats());
     render(<Wrapper />);
     await screen.findByText("Newest answer");
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
 
     await chooseOption("Newest question", "Delete");
     expect(deleteSpy).not.toHaveBeenCalled();
@@ -213,7 +219,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     });
     render(<Wrapper />);
     await waitFor(() => expect(getSpy).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    await chooseFromMenu("New chat");
     await act(async () => gate.open?.());
     expect(screen.queryByText("Newest answer")).toBeNull();
     expect(screen.getByText("Ask a question about this project to get started.")).toBeTruthy();
@@ -230,7 +236,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
   it("sends a suggestion on click, and does not submit on the Enter that confirms IME input", async () => {
     render(<Wrapper />);
     fireEvent.click(await screen.findByRole("button", { name: "Summarize ENG-12." }));
-    expect(sendSpy).toHaveBeenCalledWith({ text: "Summarize ENG-12." });
+    expect(sendSpy).toHaveBeenCalledWith(expect.objectContaining({ text: "Summarize ENG-12." }));
 
     const box = screen.getByPlaceholderText("Ask about this project…") as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "こんにちは" } });
@@ -238,7 +244,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     fireEvent.keyDown(box, { key: "Enter", keyCode: 229 });
     expect(sendSpy).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(sendSpy).toHaveBeenCalledWith({ text: "こんにちは" });
+    expect(sendSpy).toHaveBeenCalledWith(expect.objectContaining({ text: "こんにちは" }));
   });
 
   it("shows Thinking and a working Stop button while a reply streams in", async () => {
@@ -282,7 +288,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     render(<Wrapper />);
     await screen.findByText("Newest answer");
     deleteSpy.mockResolvedValue({ ok: false, error: { code: "internal", message: "x" } });
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     await chooseOption("Newest question", "Delete");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("Couldn't delete the chat. Please try again.")).toBeTruthy();
@@ -296,7 +302,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     render(<Wrapper />);
     await screen.findByText("Newest answer");
     listSpy.mockResolvedValueOnce({ ok: false, error: { code: "internal", message: "x" } });
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     expect(await screen.findByText("Couldn't load your chats.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Newest question")).toBeTruthy();
@@ -304,7 +310,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
 
   it("shows the empty state in history when nothing is saved", async () => {
     render(<Wrapper />);
-    fireEvent.click(await screen.findByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     expect(await screen.findByText("No saved chats yet.")).toBeTruthy();
   });
 
@@ -312,7 +318,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     seed(twoChats());
     render(<Wrapper />);
     await screen.findByText("Newest answer");
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     fireEvent.click(await screen.findByRole("button", { name: /^Newest question/ }));
     expect(await screen.findByText("Newest answer")).toBeTruthy();
   });
@@ -321,7 +327,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     seed(twoChats());
     render(<Wrapper />);
     await screen.findByText("Newest answer");
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     await chooseOption("Older question", "Delete");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByText("Older question")).toBeNull());
@@ -334,7 +340,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     chatState.status = "streaming";
     render(<Wrapper />);
     await screen.findByText("Newest answer");
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     const deleteItem = async (title: string) => {
       fireEvent.keyDown(await screen.findByRole("button", { name: `Options for chat: ${title}` }), { key: "Enter" });
       return screen.findByRole("menuitem", { name: "Delete" });
@@ -380,7 +386,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     seed(twoChats());
     render(<Wrapper />);
     await screen.findByText("Newest answer");
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     const search = (await screen.findByRole("searchbox", { name: "Search chats" })) as HTMLInputElement;
 
     fireEvent.change(search, { target: { value: "older" } });
@@ -402,12 +408,12 @@ describe("ProjectChat & ProjectChatProvider", () => {
     const box = () => screen.getByPlaceholderText("Ask about this project…") as HTMLTextAreaElement;
     fireEvent.change(box(), { target: { value: "half a question" } });
 
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     fireEvent.click(await screen.findByRole("button", { name: /^Older question/ }));
     await screen.findByText("Older answer");
     expect(box().value).toBe("");
 
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     fireEvent.click(await screen.findByRole("button", { name: /^Newest question/ }));
     await screen.findByText("Newest answer");
     expect(box().value).toBe("half a question");
@@ -420,12 +426,13 @@ describe("ProjectChat & ProjectChatProvider", () => {
     render(<Wrapper />);
     await screen.findByText("Newest answer");
 
-    fireEvent.keyDown(screen.getByRole("button", { name: "Export chat" }), { key: "Enter" });
+    await openMenu();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Copy chat" }));
     expect(writeText).toHaveBeenCalledWith("# Newest question\n\n## You\n\nNewest question\n\n## Assistant\n\nNewest answer\n");
 
-    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
-    expect((screen.getByRole("button", { name: "Export chat" }) as HTMLButtonElement).disabled).toBe(true);
+    await chooseFromMenu("New chat");
+    await openMenu();
+    expect((await screen.findByRole("menuitem", { name: "Copy chat" })).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("renames from the title bar, and the IME Enter does not save", async () => {
@@ -447,7 +454,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     seed(twoChats());
     render(<Wrapper />);
     await screen.findByText("Newest answer");
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     await chooseOption("Older question", "Rename");
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Chat title" }), { key: "Escape" });
     expect(screen.queryByRole("textbox", { name: "Chat title" })).toBeNull();
@@ -459,7 +466,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     pinSpy.mockResolvedValueOnce({ ok: false, error: { code: "validation", message: "You can pin up to 10 chats." } });
     render(<Wrapper />);
     await screen.findByText("Newest answer");
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     await chooseOption("Older question", "Pin");
     expect(await screen.findByText("You can pin up to 10 chats.")).toBeTruthy();
     expect(pinSpy).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG", chatId: OLD, pinned: true });
@@ -472,7 +479,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     pinSpy.mockResolvedValue({ ok: true, data: null });
     render(<Wrapper />);
     await screen.findByText("Older answer");
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     expect(await screen.findByRole("heading", { name: "Pinned" })).toBeTruthy();
     await chooseOption("Older question", "Unpin");
     expect(pinSpy).not.toHaveBeenCalled();
@@ -494,7 +501,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
   const openHistory = async () => {
     render(<Wrapper />);
     await screen.findByText("Newest answer");
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     await screen.findByRole("region", { name: "Release" });
   };
 

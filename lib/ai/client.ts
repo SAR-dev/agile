@@ -4,6 +4,7 @@ import https from "node:https";
 import { env } from "@/lib/env";
 import { RateLimitError, UpstreamError, ValidationError } from "@/lib/errors";
 import { ASSIST_TIMEOUT_MS, MAX_OUTPUT_CHARS, MAX_RESPONSE_BYTES, TEST_TIMEOUT_MS } from "./constants";
+import { tokenLimitParam } from "./token-limit";
 import { type Resolve, type ValidatedUrl, validateAiBaseUrl } from "./url-policy";
 
 export type ChatMessage = { role: "system" | "user"; content: string };
@@ -132,7 +133,7 @@ async function requestCompletion(input: ChatCompletionInput): Promise<{ status: 
   const body = JSON.stringify({
     model: input.model,
     messages: input.messages,
-    max_tokens: input.maxTokens,
+    [tokenLimitParam(target.url)]: input.maxTokens,
     stream: false,
   });
   const headers: Record<string, string> = {};

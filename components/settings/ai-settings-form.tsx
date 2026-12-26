@@ -149,7 +149,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
 
       <div className="flex flex-col gap-4">
         <h2 className="text-sm font-semibold">{t("stepConnect")}</h2>
-        <AiSettingsGuide defaultOpen={initial.baseUrl === null} />
+        <AiSettingsGuide savedBaseUrl={initial.baseUrl} />
         <div className="grid gap-1.5">
           <Label htmlFor="ai-base-url">{t("baseUrl")}</Label>
           <Input

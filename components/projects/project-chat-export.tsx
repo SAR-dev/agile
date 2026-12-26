@@ -1,11 +1,10 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { Copy, Download, FileDown } from "lucide-react";
+import { Copy, Download } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { chatTitle, chatToMarkdown, type ExportMessage, exportFileName } from "@/lib/ai/chat-export";
 import { type ProjectChatMessage, useProjectChat } from "./project-chat-provider";
 
@@ -17,7 +16,7 @@ function toExportMessage(message: ProjectChatMessage): ExportMessage {
   };
 }
 
-/** Copy or download the conversation on screen as Markdown. Built in the browser. */
+/** Menu items to copy or download the conversation on screen as Markdown. Built in the browser. */
 export function ProjectChatExport() {
   const t = useTranslations("projectChat");
   const tc = useTranslations("common");
@@ -53,20 +52,15 @@ export function ProjectChatExport() {
   };
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={t("exportChat")} title={t("exportChat")} disabled={disabled}>
-          <FileDown className="size-4" aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => void copy()}>
-          <Copy aria-hidden="true" /> {t("copyChat")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={download}>
-          <Download aria-hidden="true" /> {t("downloadChat")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem disabled={disabled} onSelect={() => void copy()}>
+        <Copy aria-hidden="true" /> {t("copyChat")}
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={disabled} onSelect={download}>
+        <Download aria-hidden="true" /> {t("downloadChat")}
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+    </>
   );
 }

@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import type * as React from "react";
+import { AUTH_CENTER } from "@/components/auth/auth-card";
 import { SiteNavbar } from "@/components/shell/site-navbar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -12,9 +13,13 @@ import { cn } from "@/lib/utils";
 export async function PublicLoading({ children, centered = false }: { children: React.ReactNode; centered?: boolean }) {
   const t = await getTranslations("common");
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-[calc(100dvh-var(--banner-height))] flex-col bg-background">
       <SiteNavbar brandOnly />
-      <main aria-busy="true" aria-live="polite" className={cn("flex flex-1 flex-col", centered && "items-center justify-center p-5")}>
+      <main
+        aria-busy="true"
+        aria-live="polite"
+        className={cn("flex flex-1 flex-col", centered && ["items-center justify-center p-5", AUTH_CENTER])}
+      >
         <span className="sr-only">{t("loading")}</span>
         {children}
       </main>

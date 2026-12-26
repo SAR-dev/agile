@@ -1185,10 +1185,6 @@
     "testOk": "接続できました",
     "guideTitle": "各入力欄の値の見つけ方",
     "guideIntro": "AI サーバーは OpenAI の chat completions 形式に対応している必要があります。次の値をプロバイダーからコピーしてください。",
-    "guideBaseUrl": "<code>/chat/completions</code> より前のアドレスです。OpenAI の場合は <code>https://api.openai.com/v1</code>、Cloudflare Workers AI の場合は <code>https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1</code>（自分のアカウント ID に置き換えます）。",
-    "guideModel": "プロバイダーに記載されているとおりのモデル ID です。Cloudflare の ID は <code>@cf/</code> で始まります（例: <code>@cf/deepseek-ai/deepseek-v4.1-flash-1017</code>）。",
-    "guideApiKey": "プロバイダーの API キーまたはトークンです。<code>Bearer</code> という語は付けずに貼り付けてください。",
-    "guideWorkersNote": "Cloudflare のサンプルコードには <code>/ai/run/MODEL</code> を含むアドレスが表示されることがありますが、ここでは使えません。<code>/ai/v1</code> で終わるアドレスを使ってください。",
     "baseUrlHint": "<code>/chat/completions</code> は自動で追加されるため、入力しないでください。",
     "modelHint": "接頭辞を含む完全な ID をコピーしてください。",
     "apiKeyHelp": "ローカルサーバーではキーが不要な場合があります。",
@@ -1215,6 +1211,40 @@
       "button": "AI要約",
       "description": "現在の本文からページを要約します。挿入する前に確認してください。",
       "generate": "要約を生成"
+    },
+    "guideProviderLabel": "プロバイダー",
+    "guideProviders": {
+      "openai": {
+        "name": "OpenAI",
+        "baseUrl": "<code>https://api.openai.com/v1</code>",
+        "model": "OpenAI のモデル一覧にあるモデル ID です。",
+        "apiKey": "OpenAI プラットフォームの API keys ページでシークレットキーを作成します。"
+      },
+      "cloudflare": {
+        "name": "Cloudflare Workers AI",
+        "baseUrl": "<code>https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1</code>（自分のアカウント ID に置き換えます）。",
+        "model": "ID は <code>@cf/</code> で始まります（例: <code>@cf/deepseek-ai/deepseek-v4.1-flash-1017</code>）。",
+        "apiKey": "Workers AI の権限を持つ API トークンを作成します。<code>Bearer</code> という語は付けずに貼り付けてください。",
+        "note": "Cloudflare のサンプルコードには <code>/ai/run/MODEL</code> を含むアドレスが表示されることがありますが、ここでは使えません。<code>/ai/v1</code> で終わるアドレスを使ってください。"
+      },
+      "gemini": {
+        "name": "Google Gemini",
+        "baseUrl": "<code>https://generativelanguage.googleapis.com/v1beta/openai</code>",
+        "model": "Gemini のモデル ID です（例: <code>gemini-3.5-flash</code>）。",
+        "apiKey": "Google AI Studio で API キーを作成します。"
+      },
+      "openrouter": {
+        "name": "OpenRouter",
+        "baseUrl": "<code>https://openrouter.ai/api/v1</code>",
+        "model": "提供元の名前を含みます（例: <code>google/gemini-2.5-flash</code>）。",
+        "apiKey": "OpenRouter のアカウントで API キーを作成します。"
+      },
+      "others": {
+        "name": "その他",
+        "baseUrl": "<code>/chat/completions</code> より前のアドレスです。公開サーバーには HTTPS が必要です。プライベートネットワーク上のサーバーは、管理者が許可している場合のみ使えます。",
+        "model": "サーバーに表示されているとおりのモデル ID です。",
+        "apiKey": "サーバーが求めるキーまたはトークンです。<code>Bearer</code> という語は付けないでください。不要な場合は空欄にします。"
+      }
     }
   },
   "notifications": {
@@ -5612,7 +5642,6 @@
     "unpin": "ピン留めを解除",
     "pinError": "ピン留めを更新できませんでした。もう一度お試しください。",
     "unpinConfirm": "このチャットは {days} 日以上更新されていません。ピン留めを解除すると、次回のクリーンアップで削除されます。",
-    "exportChat": "チャットを書き出す",
     "copyChat": "チャットをコピー",
     "downloadChat": "Markdown でダウンロード",
     "searchChats": "チャットを検索",
@@ -5706,6 +5735,7 @@
       "attached3": "{name} について何でも聞いてください。",
       "attachedMany1": "{count} 件を添付しました。比較しますか？",
       "attachedMany2": "{count} 件を添付しました。何を調べましょうか？"
-    }
+    },
+    "moreOptions": "その他の操作"
   }
 }

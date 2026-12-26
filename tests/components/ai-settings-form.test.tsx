@@ -126,6 +126,10 @@ describe("AiSettingsForm", () => {
   it("explains where each input value comes from, including Workers AI snippets", () => {
     renderForm(EMPTY);
     expect(screen.getByText("Where to find these values")).toBeTruthy();
+    expect(document.body.textContent).toContain("https://api.openai.com/v1");
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Others" }));
+    expect(document.body.textContent).toContain("Public servers need HTTPS");
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Cloudflare Workers AI" }));
     expect(document.body.textContent).toContain("https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1");
     expect(document.body.textContent).toContain("@cf/deepseek-ai/deepseek-v4.1-flash-1017");
     expect(document.body.textContent).toContain("/ai/run/MODEL");

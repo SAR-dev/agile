@@ -95,7 +95,8 @@ describe("ProjectChatPanel in the shell top bar", () => {
     expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(sampleSpy).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG" });
     expect(await screen.findByRole("button", { name: "Summarize ENG-12." })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open full page" }).getAttribute("href")).toBe("/w/demo/p/ENG/chat");
+    fireEvent.keyDown(screen.getByRole("button", { name: "More options" }), { key: "Enter" });
+    expect((await screen.findByRole("menuitem", { name: "Open full page" })).getAttribute("href")).toBe("/w/demo/p/ENG/chat");
   });
 
   it("does not render the trigger on the full chat page itself", async () => {

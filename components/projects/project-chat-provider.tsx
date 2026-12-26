@@ -21,7 +21,11 @@ import {
 import { chatTitle } from "@/lib/ai/chat-export";
 import { type ChatReference, MAX_REFERENCES, type ReferenceId } from "@/lib/ai/reference-types";
 
+export type ProjectChatUser = { id: string; name: string; avatarUrl?: string | null };
+
 export type ProjectChatMessageMetadata = {
+  /** ISO time the message was written. */
+  createdAt?: string;
   omitted?: number;
   finishReason?: string;
   references?: ChatReference[];
@@ -77,10 +81,12 @@ type SavedMessage = {
   content: string;
   finishReason: string | null;
   references?: ChatReference[];
+  createdAt?: Date;
 };
 
-function toUiMessage({ id, role, content, finishReason, references }: SavedMessage): ProjectChatMessage {
+function toUiMessage({ id, role, content, finishReason, references, createdAt }: SavedMessage): ProjectChatMessage {
   const metadata = {
+    ...(createdAt ? { createdAt: createdAt.toISOString() } : {}),
     ...(finishReason ? { finishReason } : {}),
     ...(references?.length ? { references } : {}),
   };
@@ -92,6 +98,8 @@ type ProjectChatContextValue = {
   workspaceSlug: string;
   projectKey: string;
   locale: "en" | "ja";
+  /** The signed-in person, for their avatar beside their questions. */
+  user?: ProjectChatUser;
   /** State of the conversation on screen. */
   status: LoadState;
   view: "chat" | "history";
@@ -140,10 +148,19 @@ type ProjectChatProviderProps = {
   projectKey: string;
   projectId: string;
   locale: "en" | "ja";
+  user?: ProjectChatUser;
   children: React.ReactNode;
 };
 
-export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, projectId, locale, children }: ProjectChatProviderProps) {
+export function ProjectChatProvider({
+  workspaceId,
+  workspaceSlug,
+  projectKey,
+  projectId,
+  locale,
+  user,
+  children,
+}: ProjectChatProviderProps) {
   const [finishedCount, setFinishedCount] = React.useState(0);
   const [status, setStatus] = React.useState<LoadState>("loading");
   const [view, setView] = React.useState<"chat" | "history">("chat");
@@ -432,6 +449,7 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
       workspaceSlug,
       projectKey,
       locale,
+      user,
       status,
       view,
       history,
@@ -462,6 +480,7 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
       workspaceSlug,
       projectKey,
       locale,
+      user,
       status,
       view,
       history,

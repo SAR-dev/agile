@@ -1185,10 +1185,6 @@
     "testOk": "Connection works",
     "guideTitle": "Where to find these values",
     "guideIntro": "Your AI server must support the OpenAI chat completions format. Copy these values from your provider.",
-    "guideBaseUrl": "The address that comes before <code>/chat/completions</code>. For OpenAI: <code>https://api.openai.com/v1</code>. For Cloudflare Workers AI: <code>https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1</code>, with your account ID.",
-    "guideModel": "The model ID exactly as your provider lists it. Cloudflare IDs start with <code>@cf/</code>, for example <code>@cf/deepseek-ai/deepseek-v4.1-flash-1017</code>.",
-    "guideApiKey": "Your provider’s API key or token. Paste it without the word <code>Bearer</code>.",
-    "guideWorkersNote": "Cloudflare sample code may show an address containing <code>/ai/run/MODEL</code>. That address does not work here. Use the one ending in <code>/ai/v1</code>.",
     "baseUrlHint": "Leave off <code>/chat/completions</code>. It is added for you.",
     "modelHint": "Copy the full ID, including any prefix.",
     "apiKeyHelp": "Some local servers need no key.",
@@ -1215,6 +1211,40 @@
       "button": "AI summarise",
       "description": "Summarises the page from its current text. Review it before inserting.",
       "generate": "Generate summary"
+    },
+    "guideProviderLabel": "Provider",
+    "guideProviders": {
+      "openai": {
+        "name": "OpenAI",
+        "baseUrl": "<code>https://api.openai.com/v1</code>",
+        "model": "The model ID from OpenAI’s model list.",
+        "apiKey": "Create a secret key on the API keys page of the OpenAI platform."
+      },
+      "cloudflare": {
+        "name": "Cloudflare Workers AI",
+        "baseUrl": "<code>https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1</code>, with your account ID.",
+        "model": "IDs start with <code>@cf/</code>, for example <code>@cf/deepseek-ai/deepseek-v4.1-flash-1017</code>.",
+        "apiKey": "Create an API token with the Workers AI permission. Paste it without the word <code>Bearer</code>.",
+        "note": "Cloudflare sample code may show an address containing <code>/ai/run/MODEL</code>. That address does not work here. Use the one ending in <code>/ai/v1</code>."
+      },
+      "gemini": {
+        "name": "Google Gemini",
+        "baseUrl": "<code>https://generativelanguage.googleapis.com/v1beta/openai</code>",
+        "model": "The Gemini model ID, for example <code>gemini-3.5-flash</code>.",
+        "apiKey": "Create an API key in Google AI Studio."
+      },
+      "openrouter": {
+        "name": "OpenRouter",
+        "baseUrl": "<code>https://openrouter.ai/api/v1</code>",
+        "model": "Includes the maker’s name, for example <code>google/gemini-2.5-flash</code>.",
+        "apiKey": "Create an API key in your OpenRouter account."
+      },
+      "others": {
+        "name": "Others",
+        "baseUrl": "The address that comes before <code>/chat/completions</code>. Public servers need HTTPS. A server on a private network works only if your administrator allows it.",
+        "model": "The model ID exactly as your server lists it.",
+        "apiKey": "The key or token your server expects, without the word <code>Bearer</code>. Leave it empty if the server needs none."
+      }
     }
   },
   "notifications": {
@@ -5612,7 +5642,6 @@
     "unpin": "Unpin",
     "pinError": "Couldn't update the pin. Please try again.",
     "unpinConfirm": "This chat has been quiet for over {days} days. Unpinned, it will be removed at the next cleanup.",
-    "exportChat": "Export chat",
     "copyChat": "Copy chat",
     "downloadChat": "Download as Markdown",
     "searchChats": "Search chats",
@@ -5706,6 +5735,7 @@
       "attached3": "Ready when you are. Ask me anything about {name}.",
       "attachedMany1": "{count} items attached. Shall we compare them?",
       "attachedMany2": "{count} items attached. What should we find in them?"
-    }
+    },
+    "moreOptions": "More options"
   }
 }

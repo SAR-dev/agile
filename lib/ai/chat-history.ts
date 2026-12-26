@@ -73,6 +73,7 @@ export async function getChat(scope: ChatScope, chatId: string) {
       content: aiChatMessages.content,
       finishReason: aiChatMessages.finishReason,
       references: aiChatMessages.references,
+      createdAt: aiChatMessages.createdAt,
     })
     .from(aiChatMessages)
     .where(eq(aiChatMessages.chatId, chatId))

@@ -1,15 +1,17 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { ArrowDown, AtSign, Cat, Loader2, Pencil, RefreshCw, Send, Square, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, AtSign, Cat, Loader2, Pencil, RefreshCw, Square, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { COMPOSER_FRAME, COMPOSER_PLAIN_FIELD } from "@/components/comments/comment-composer-frame";
+import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type ChatReference, MAX_REFERENCES } from "@/lib/ai/reference-types";
 import { welcomeKey } from "@/lib/ai/welcome";
+import { formatDateTime, formatTimeOfDay } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 import { ProjectChatEdit } from "./project-chat-edit";
 import { ProjectChatHistory } from "./project-chat-history";
@@ -55,6 +57,8 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     finishedCount,
     projectKey,
     workspaceSlug,
+    locale,
+    user,
     retryLoad,
     deleteChat,
     references,
@@ -161,6 +165,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   const busy = status === "submitted" || status === "streaming";
   const submitted = status === "submitted";
   const lastMessage = messages.at(-1);
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const lastQuestionId = messages.findLast((message) => message.role === "user")?.id;
 
   const scrollToBottom = () => {
@@ -188,7 +193,9 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     setDeleteFailed(false);
     setRemoveFailed(false);
     setAnnounced("");
-    sendMessage({ text: trimmed, messageId });
+    // A rewritten question keeps its original time, as the saved copy does.
+    const createdAt = messages.find((message) => message.id === messageId)?.metadata?.createdAt ?? new Date().toISOString();
+    sendMessage({ text: trimmed, messageId, metadata: { createdAt } });
     if (!messageId) setInput("");
     textareaRef.current?.focus();
   };
@@ -327,29 +334,91 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
               const omitted = message.metadata?.omitted;
               const editable = message.id === lastQuestionId && ready && !busy;
               const editing = editable && editingId === message.id;
+              const mine = message.role === "user";
+              const createdAt = message.metadata?.createdAt;
+              const canRegenerate = !mine && message.id === lastMessage?.id && ready && !busy && !error;
+              const showActions = !editing && !streamingReply && Boolean(text);
               return (
-                <div key={message.id} className={cn("flex flex-col gap-1.5", message.role === "user" ? "items-end" : "items-start")}>
-                  <div className={cn("flex items-center gap-2", message.role === "assistant" && "w-full justify-between")}>
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                      {message.role === "assistant" ? <Cat className="size-4" aria-hidden="true" /> : null}
-                      {message.role === "user" ? t("you") : t("assistant")}
+                <div key={message.id} data-role={message.role} className="flex gap-2.5">
+                  {mine ? (
+                    <UserAvatar id={user?.id} name={user?.name ?? t("you")} src={user?.avatarUrl} className="size-7" />
+                  ) : (
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted">
+                      <Cat className="size-4" aria-hidden="true" />
                     </span>
-                    {editable && !editing ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("editQuestion")}
-                        title={t("editQuestion")}
-                        onClick={() => setEditingId(message.id)}
-                      >
-                        <Pencil className="size-4" aria-hidden="true" />
-                      </Button>
+                  )}
+                  <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                    <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
+                      <span className="font-semibold">{mine ? t("you") : t("assistant")}</span>
+                      {createdAt ? (
+                        <time dateTime={createdAt} title={formatDateTime(createdAt, locale, timeZone)} className="text-muted-foreground">
+                          {new Date(createdAt).toDateString() === new Date().toDateString()
+                            ? formatTimeOfDay(createdAt, locale, timeZone)
+                            : formatDateTime(createdAt, locale, timeZone)}
+                        </time>
+                      ) : null}
+                    </p>
+                    {editing ? (
+                      <ProjectChatEdit
+                        text={text}
+                        onSave={(next) => submitText(next, message.id)}
+                        onCancel={() => {
+                          setEditingId(null);
+                          textareaRef.current?.focus();
+                        }}
+                      />
+                    ) : message.role === "user" ? (
+                      <div className="max-w-full rounded-lg rounded-tl-sm bg-muted px-3 py-2 text-sm whitespace-pre-wrap break-words">
+                        {text}
+                      </div>
+                    ) : streamingReply && !text ? (
+                      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t("thinking")}
+                      </p>
+                    ) : (
+                      <div className="w-full min-w-0 text-sm leading-relaxed">
+                        <ProjectChatText text={text} projectKey={projectKey} workspaceSlug={workspaceSlug} />
+                      </div>
+                    )}
+                    {message.role === "assistant" && message.metadata?.references?.length ? (
+                      <UsedReferences references={message.metadata.references} workspaceSlug={workspaceSlug} />
                     ) : null}
-                    {message.role === "assistant" && text && !streamingReply ? (
-                      <span className="flex items-center gap-1">
+                    {message.metadata?.missing?.length ? (
+                      <p className="text-xs text-muted-foreground">{t("referencesMissing", { count: message.metadata.missing.length })}</p>
+                    ) : null}
+                    {message.metadata?.shortened?.length ? (
+                      <p className="text-xs text-muted-foreground">
+                        {t("referencesShortened", { names: message.metadata.shortened.join(", ") })}
+                      </p>
+                    ) : null}
+                    {incomplete ? <p className="text-xs text-muted-foreground">{t("incomplete")}</p> : null}
+                    {message.role === "assistant" && typeof omitted === "number" && omitted > 0 ? (
+                      <p className="text-xs text-muted-foreground">{t("omittedNote", { count: omitted })}</p>
+                    ) : null}
+                    {showActions ? (
+                      <div className="-ml-1.5 flex items-center text-muted-foreground">
+                        {editable ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t("editQuestion")}
+                            title={t("editQuestion")}
+                            onClick={() => setEditingId(message.id)}
+                          >
+                            <Pencil className="size-3.5" aria-hidden="true" />
+                          </Button>
+                        ) : null}
+                        <CopyButton
+                          value={text}
+                          label={t("copy")}
+                          copiedLabel={t("copied")}
+                          iconOnly
+                          variant="ghost"
+                          className="[&_svg]:size-3.5"
+                        />
                         {/* With an error showing, its Retry does the same thing. */}
-                        {message.id === lastMessage?.id && ready && !busy && !error ? (
+                        {canRegenerate ? (
                           <Button
                             type="button"
                             variant="ghost"
@@ -358,48 +427,12 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
                             title={t("regenerate")}
                             onClick={() => void regenerateLast()}
                           >
-                            <RefreshCw className="size-4" aria-hidden="true" />
+                            <RefreshCw className="size-3.5" aria-hidden="true" />
                           </Button>
                         ) : null}
-                        <CopyButton value={text} label={t("copy")} copiedLabel={t("copied")} iconOnly variant="ghost" />
-                      </span>
+                      </div>
                     ) : null}
                   </div>
-                  {editing ? (
-                    <ProjectChatEdit
-                      text={text}
-                      onSave={(next) => submitText(next, message.id)}
-                      onCancel={() => {
-                        setEditingId(null);
-                        textareaRef.current?.focus();
-                      }}
-                    />
-                  ) : message.role === "user" ? (
-                    <div className="max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-wrap break-words">{text}</div>
-                  ) : streamingReply && !text ? (
-                    <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t("thinking")}
-                    </p>
-                  ) : (
-                    <div className="w-full min-w-0 text-sm leading-relaxed">
-                      <ProjectChatText text={text} projectKey={projectKey} workspaceSlug={workspaceSlug} />
-                    </div>
-                  )}
-                  {message.role === "assistant" && message.metadata?.references?.length ? (
-                    <UsedReferences references={message.metadata.references} workspaceSlug={workspaceSlug} />
-                  ) : null}
-                  {message.metadata?.missing?.length ? (
-                    <p className="text-xs text-muted-foreground">{t("referencesMissing", { count: message.metadata.missing.length })}</p>
-                  ) : null}
-                  {message.metadata?.shortened?.length ? (
-                    <p className="text-xs text-muted-foreground">
-                      {t("referencesShortened", { names: message.metadata.shortened.join(", ") })}
-                    </p>
-                  ) : null}
-                  {incomplete ? <p className="text-xs text-muted-foreground">{t("incomplete")}</p> : null}
-                  {message.role === "assistant" && typeof omitted === "number" && omitted > 0 ? (
-                    <p className="text-xs text-muted-foreground">{t("omittedNote", { count: omitted })}</p>
-                  ) : null}
                 </div>
               );
             })}
@@ -444,7 +477,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
         {pickerOpen ? <ReferencePicker id={pickerId} results={options} active={activeOption} onPick={pick} /> : null}
         {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: clicking the frame padding only focuses the textarea, which is itself keyboard reachable */}
         <div
-          className={cn(COMPOSER_FRAME, "p-2")}
+          className={cn(COMPOSER_FRAME, "rounded-xl bg-background p-2 focus-within:border-ring/60 focus-within:bg-background")}
           onClick={(event) => {
             if (event.target === event.currentTarget) textareaRef.current?.focus();
           }}
@@ -468,7 +501,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
             onCompositionEnd={() => setComposing(false)}
             ref={textareaRef}
             rows={1}
-            className={cn(COMPOSER_PLAIN_FIELD, "max-h-36 min-h-6 w-full resize-none px-1 py-0.5")}
+            className={cn(COMPOSER_PLAIN_FIELD, "max-h-36 min-h-6 w-full resize-none px-1 py-0.5 focus-visible:outline-none")}
             aria-label={t("placeholder")}
             placeholder={t("placeholder")}
             value={input}
@@ -525,19 +558,24 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
               )}
             </span>
             {busy ? (
-              <Button type="button" variant="secondary" size="sm" onClick={() => stop()}>
-                <Square className="size-4" aria-hidden="true" /> {t("stop")}
+              <Button type="button" variant="secondary" size="icon-sm" aria-label={t("stop")} title={t("stop")} onClick={() => stop()}>
+                <Square className="size-3.5" aria-hidden="true" />
               </Button>
             ) : null}
             <Button
               type="button"
-              size="sm"
+              size="icon-sm"
+              className="rounded-full"
               disabled={!input.trim() || busy || !ready}
               onClick={() => submitText(input)}
-              aria-label={busy && submitted ? t("thinking") : undefined}
+              aria-label={busy && submitted ? t("thinking") : t("send")}
+              title={t("send")}
             >
-              {submitted ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Send className="size-4" aria-hidden="true" />}{" "}
-              {t("send")}
+              {submitted ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <ArrowUp className="size-4" aria-hidden="true" />
+              )}
             </Button>
           </div>
         </div>

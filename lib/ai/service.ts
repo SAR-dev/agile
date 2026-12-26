@@ -16,6 +16,7 @@ import {
   type PageSummaryInput,
   type TicketDraftInput,
 } from "./tasks";
+import { tokenLimitParam } from "./token-limit";
 
 function hostOf(baseUrl: string): string | null {
   try {
@@ -149,11 +150,13 @@ export async function chatProject(input: {
   const { streamText } = await import("ai");
   const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
 
+  const { baseUrl } = settings;
   const provider = createOpenAICompatible({
     name: "agile",
     baseURL: settings.baseUrl,
     apiKey: settings.apiKey ?? undefined,
     fetch: streamFetch,
+    transformRequestBody: ({ max_tokens, ...body }) => ({ ...body, [tokenLimitParam(baseUrl)]: max_tokens }),
   });
 
   const result = streamText({
