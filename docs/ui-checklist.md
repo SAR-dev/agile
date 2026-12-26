@@ -4,6 +4,8 @@ This is a manual checklist for a human reviewer working at 1280px and 390px, in 
 
 Tick a row only after you have checked it yourself. Japanese screenshots need a CJK font installed (for example `fonts-noto-cjk`).
 
+**Always verify from a production build:** `pnpm build`, then `pnpm exec next start -p 4000` against the seeded dev stack (with local `DATABASE_URL`, `RUSTFS_ENDPOINT`, `RUSTFS_PUBLIC_ENDPOINT` and `APP_URL=http://localhost:4000` exported so `.env.production` does not override them). `pnpm dev` is for editing only — on-demand route compilation is memory-heavy and its dev badge/CSP differ from production. When capturing all routes, point `SCREENSHOT_BASE_URL=http://localhost:4000` at that running production server.
+
 The sections follow the order you would normally review the app: language, public page, the main shell and board, tickets and the wiki, account settings, system admin, the announcement banner, and the installable app.
 
 ## Language (English / Japanese)

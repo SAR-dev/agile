@@ -434,13 +434,13 @@ export const CHAPTERS = [
     steps: {
       en: [
         "**API tokens** (/w/demo/settings/tokens): mint a read/write scoped token (shown once, expires after 90 days) and revoke it immediately when no longer needed.",
-        "**Webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.",
+        "**Webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.\n   - **Inbound endpoints** (same page) connect a git host. Open **Setup and recent deliveries** on an endpoint to see which events to enable and what happened to the last 20 deliveries. A delivery with a wrong secret is not listed; check your git host's own log for it.\n   - Linked branches, commits and pull requests show in a ticket's **Development** panel. CI results are read from GitHub and GitLab. If something is linked to the wrong ticket, anyone who can edit the ticket can remove the link; later events will not add it back.",
         "**Automations** (/w/demo/settings/automations): configure triggers, conditions, actions, and actor; review run history.",
         "**Storage** (/w/demo/settings/storage) sets attachment quotas; **AI** (/w/demo/settings/ai) connects an optional AI server for drafting, summaries, and project chat.",
       ],
       ja: [
         "**API トークン** (/w/demo/settings/tokens): 読み取り・書き込みスコープ付きトークンを発行（一度だけ表示、90日で失効）し、必要なくなったら即座に失効させます。",
-        "**Webhook** (/w/demo/settings/webhooks): イベント購読、署名シークレットのローテーション、ping、配信履歴の確認を行います。",
+        "**Webhook** (/w/demo/settings/webhooks): イベント購読、署名シークレットのローテーション、ping、配信履歴の確認を行います。\n   - **受信エンドポイント**（同じページ）で Git ホストを接続します。エンドポイントの **Setup and recent deliveries** を開くと有効化すべきイベントと直近 20 件の配信結果が確認できます。シークレットが間違っていた配信は一覧に表示されません。その場合は Git ホスト側のログを確認してください。\n   - リンクされたブランチ、コミット、プルリクエストはチケットの **Development** パネルに表示されます。CI の結果は GitHub と GitLab から読み取られます。誤ったチケットにリンクされている場合は、チケットを編集できる人なら誰でもリンクを削除できます。以降のイベントで再びリンクされることはありません。",
         "**自動化** (/w/demo/settings/automations): トリガー・条件・アクション・実行者を設定し、実行履歴を確認します。",
         "**ストレージ** (/w/demo/settings/storage) で添付容量を、**AI** (/w/demo/settings/ai) で下書き・要約・プロジェクトチャット用の任意の AI サーバーを設定します。",
       ],
@@ -600,14 +600,18 @@ export const CHAPTERS = [
     },
     steps: {
       en: [
-        "**Ask AI** (the cat icon) in the top bar of any project page opens a slide-over panel; **Open full page** switches to /w/demo/p/DEMO/chat without losing the conversation.",
-        "Ask about blocked work, assignee load, or a specific ticket key (for example DEMO-1); replies stream and can be stopped, copied, or cleared.",
+        "**Ask AI** (the cat icon) in the top bar of any project page opens a slide-over panel; **Open full page** switches to /w/demo/p/DEMO/chat without losing the conversation.\n   To ask about a specific ticket or wiki page, type `@` in the message box (or press **Add reference**) and pick it. It stays attached to the chat until you remove it; removal is saved at once. With something attached to an empty chat, the suggested questions are about the attachment.",
+        "Ask about blocked work, assignee load, or a specific ticket key (for example DEMO-1); replies stream and can be stopped or copied. **Regenerate** on the last answer asks the same question again and replaces the answer. The pencil on your latest question lets you reword it: the new question and its answer replace the old pair, and the chat keeps its title. Answers can include tables, italics and web links (hover a link to see its address). An empty chat greets you with a line that follows your local time of day, the day of the week, or what you have attached.",
         "Answers use only project tickets, the active sprint, mentioned ticket details and comments, and accessible recent wiki pages; partial context is flagged in the panel.",
+        "**New chat** starts a fresh conversation. **History** lists your past chats in this project, newest first: select one to reopen and continue it, or delete it. The trash button under the message box deletes the chat you are reading.",
+        "Chats are saved on the server, so they follow you to other devices; opening the panel shows your most recent one. Only you can see them in the app. Each project keeps your 50 latest, and a chat is deleted 90 days after its last message.",
       ],
       ja: [
-        "プロジェクトの各ページの上部バーにある **AI に質問**（猫のアイコン） でスライドオーバーパネルが開き、**全画面で開く** で /w/demo/p/DEMO/chat へ会話を保ったまま切り替えられます。",
-        "ブロッカー、担当者の負荷、特定のチケットキー（例: DEMO-1）について質問できます。回答はストリーミングされ、停止・コピー・クリアができます。",
+        "プロジェクトの各ページの上部バーにある **AI に質問**（猫のアイコン）でスライドオーバーパネルが開き、**全画面で開く** で /w/demo/p/DEMO/chat へ会話を保ったまま切り替えられます。\n   特定のチケットや Wiki ページについて聞くには、入力欄で `@` と入力する（または **参照を追加** を押す）と選択できます。削除するまでチャットに添付されたままになります。削除はすぐに保存されます。空のチャットに何か添付すると、質問の例は添付した項目についてのものになります。",
+        "ブロッカー、担当者の負荷、特定のチケットキー（例: DEMO-1）について質問できます。回答はストリーミングされ、停止・コピーができます。最後の回答の **回答を再生成** を押すと、同じ質問をもう一度送り、回答を置き換えます。最新の質問の鉛筆ボタンを押すと、質問を書き直せます。新しい質問と回答が以前の組を置き換え、チャット名は変わりません。回答には表、斜体、Web リンクが表示されます（リンクにカーソルを合わせるとアドレスを確認できます）。空のチャットでは、現地の時間帯、曜日、添付した項目に合わせた挨拶文が表示されます。",
         "回答はプロジェクトのチケット、アクティブスプリント、言及チケットの詳細とコメント、アクセス可能な最近の Wiki ページのみを根拠とし、一部のみの場合はパネルに表示されます。",
+        "**新しいチャット** で会話を始め直せます。**履歴** にはこのプロジェクトでの過去のチャットが新しい順に並び、選んで開き直して続けるか、削除できます。入力欄の下のゴミ箱ボタンは、表示中のチャットを削除します。",
+        "チャットはサーバーに保存されるため、別の端末からも参照できます。パネルを開くと直近のチャットが表示されます。アプリ上で参照できるのは本人だけです。プロジェクトごとに最新の 50 件が保存され、最後のメッセージから 90 日後に削除されます。",
       ],
     },
     pages: ["/w/demo/p/DEMO/chat"],

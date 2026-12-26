@@ -4,28 +4,39 @@ name: browser-dev
 description: How to launch and visually debug this app in a browser with seeded/demo data, and how to drive Playwright/Chromium yourself to screenshot pages (desktop/mobile, en/ja) and probe layout bugs. Use this skill whenever you need to start the dev server, sign in locally, look at a page, check a UI change by eye, take screenshots, debug overflow/overlap/hit-testing, or run a single e2e spec — i.e. any browser-based verification beyond reading code.
 ---
 
-# Browser dev: launch, seeded sign-in, Playwright screenshots
+# Browser verification: seeded sign-in, Playwright screenshots
+
+**Always use a production build for browser verification, screenshots and e2e** (`pnpm build` then `pnpm exec next start -p 4000`). `pnpm dev` is only for hot-reload while editing code: on-demand Turbopack compilation of the full route tree is memory-heavy (it gets SIGKILLed mid-capture on constrained machines), shows a dev badge, and does not match production CSP/streaming behaviour. If you change code, rebuild before taking screenshots.
 
 Commands first. Everything below is verified against this repo (`package.json`, `.env.example`, `playwright.config.ts`, `e2e/`, `scripts/screenshots.ts`, `db/seed.ts`). For test-writing rules see the `testing` skill; for what the UI should look like see `design-system`.
 
 ## 1. Start the stack
 
-Prerequisites: Node 22+, pnpm 10 (`corepack enable`), Docker (for Postgres/Mailpit/RustFS). Copy `.env.example` to `.env` on a fresh checkout (`.env` already exists in the usual dev env), then then:
+Prerequisites: Node 22+, pnpm 10 (`corepack enable`), Docker (for Postgres/Mailpit/RustFS). Copy `.env.example` to `.env` on a fresh checkout (`.env` already exists in the usual dev env), then:
 
 ```bash
 bash scripts/stack.sh dev up  # Postgres, RustFS, Mailpit (the app runs on the host)
 pnpm install                  # once
 pnpm migrate && pnpm seed     # development fixture into the dev DB (host port 55432)
-pnpm dev                      # next dev --port 4000, hot reload
+pnpm build                    # production build — always use this for browser checks
+pnpm exec next start -p 4000  # production server on :4000
 ```
 
-To check a container build, use `bash scripts/stack.sh local up` (`http://127.0.0.1:4100`, Mailpit on 11126). It has its own database. `pnpm dev` alone is not enough on a fresh checkout: it needs Postgres up and the demo data seeded.
+`next start` loads `.env.production` *before* `.env`, so when running against the dev stack you must export the local values explicitly so production secrets/hostnames do not hijack them:
+
+```bash
+export DATABASE_URL=postgres://postgres:dev@localhost:55432/app \
+  RUSTFS_ENDPOINT=http://localhost:9000 RUSTFS_PUBLIC_ENDPOINT=http://localhost:9000 \
+  APP_URL=http://localhost:4000 VIRUS_SCAN_ENABLED=0
+```
+
+To check a container build, use `bash scripts/stack.sh local up` (`http://127.0.0.1:4100`, Mailpit on 11126). It has its own database. Neither `pnpm dev` nor `next start` alone is enough on a fresh checkout: both need Postgres up and the demo data seeded.
 
 Ports (host defaults):
 
 | Port  | Service                       | Notes                                                                                             |
 | ----- | ----------------------------- | ------------------------------------------------------------------------------------------------- |
-| 4000  | App                           | `pnpm dev`; `APP_URL=http://localhost:4000`                                                       |
+| 4000  | App                           | `pnpm build` + `next start -p 4000` (production); `APP_URL=http://localhost:4000`                 |
 | 55432 | Postgres (host) → 5432        | `DATABASE_URL=postgres://postgres:dev@localhost:55432/app`; tests use `app_test` on the same port |
 | 11025 | Mailpit SMTP (host) → 1025    | `SMTP_PORT=11025` — mail _sending_, not the UI                                                    |
 | 11125 | Mailpit HTTP/UI (host) → 8025 | Read codes here; `MAILPIT_URL` default `http://127.0.0.1:11125`                                   |
@@ -39,17 +50,18 @@ curl -fs http://localhost:4000/api/health
 
 ## 2. Sandbox rule: server + browser test in ONE shell command
 
-In some agent sandboxes a background process dies when the tool call returns. Do not start `pnpm dev` in one call and screenshot in the next. Start the server, wait for health, run the script, and kill the server — all in the same command:
+In some agent sandboxes a background process dies when the tool call returns. Do not start the server in one call and screenshot in the next. Build, start the production server, wait for health, run the script, and kill the server — all in the same command:
 
 ```bash
-pnpm dev > /tmp/opencode/dev.log 2>&1 &
+pnpm build > /tmp/opencode/build.log 2>&1
+pnpm exec next start -p 4000 > /tmp/opencode/dev.log 2>&1 &
 DEV=$!; trap 'kill $DEV 2>/dev/null' EXIT
 for i in $(seq 1 60); do curl -fs http://localhost:4000/api/health >/dev/null && break; sleep 2; done
 node shot.mjs        # your Playwright script, from repo root
-# trap kills the dev server when the shell exits
+# trap kills the production server when the shell exits
 ```
 
-First check whether a server is already running (it may be — in this environment `curl` to `/api/health` returned 200 before anything was started). If health already passes, reuse it and just run `node shot.mjs`: two `next dev` instances cannot share one project (see `scripts/screenshots.ts`), and a second one will fail on the port anyway.
+First check whether a server is already running (it may be — in this environment `curl` to `/api/health` returned 200 before anything was started). If health already passes, reuse it and just run `node shot.mjs`: two servers cannot share port 4000, and a second one will fail on the port anyway.
 
 ## 3. Seeded data and sign-in
 
@@ -120,7 +132,7 @@ Variants worth knowing:
 
 - **Element shot:** `await page.locator("…").screenshot({ path })` — auto-scrolls to the element. Prefer role/label locators (`getByRole`, `getByLabel`) over CSS.
 - **Full page:** `page.screenshot({ fullPage: true })` (what `scripts/screenshots.ts` uses for every app route).
-- **Signed-in pages:** create the session first (§3 option 2), then reuse the same context. For most routes the repo already has this: `pnpm screenshots` seeds, logs in, and captures all documented routes (desktop 1280×900; `SCREENSHOT_VIEWPORT=mobile` for 390×844, `SCREENSHOT_ONLY=board` to filter, `SCREENSHOT_BASE_URL=http://localhost:4000` to reuse a running server instead of spawning one on 3100). Output: `screenshots/{desktop,mobile}/*.png` + `report.json`.
+- **Signed-in pages:** create the session first (§3 option 2), then reuse the same context. For most routes the repo already has this: start a production build on :4000, then `pnpm screenshots` seeds, logs in, and captures all documented routes (desktop 1280×900; `SCREENSHOT_VIEWPORT=mobile` for 390×844, `SCREENSHOT_ONLY=board` to filter, `SCREENSHOT_BASE_URL=http://localhost:4000` to reuse the running production server instead of spawning `next dev` on 3100). Output: `screenshots/{desktop,mobile}/*.png` + `report.json`.
 - **Touch emulation:** context `{ isMobile: true, hasTouch: true }` (as in `scripts/screenshots.ts`).
 - **Reduced motion:** context `{ reducedMotion: "reduce" }`, or per-page `page.emulateMedia({ media: "screen", reducedMotion: "reduce" })`. The app's `prefers-reduced-motion` CSS block should neutralise motion — emulate it to confirm nothing animates/overlaps.
 - **Layout probes** (run before guessing from pixels):
@@ -161,15 +173,15 @@ pnpm exec playwright test e2e/login.spec.ts -g "sign in with an email code"   # 
 - [ ] Both widths: 1280px desktop and 390px mobile (touch) — layout, wrapping, tap targets.
 - [ ] Both locales: `en` and `ja` (`NEXT_LOCALE` cookie). Japanese changes line breaks, button widths, and overflow behaviour (see `design-system`); a page that fits in English may not in Japanese.
 - [ ] Reduced motion on: no animation should be visible or break layout.
-- [ ] Ignore in screenshots: the Next.js dev badge (bottom-left in `pnpm dev`) and any sticky-nav overlap at the very top of a section shot — scroll a little and re-shoot rather than "fixing" the app for them. Use `elementFromPoint` (§5) to confirm it's the badge/nav before dismissing a real overlap.
+- [ ] Ignore in screenshots: any sticky-nav overlap at the very top of a section shot — scroll a little and re-shoot rather than "fixing" the app for them. Use `elementFromPoint` (§5) to confirm it's the nav before dismissing a real overlap. Capture from a production build so there is no dev badge.
 - [ ] No horizontal overflow at either width (probe in §5 returns 0), no `[aria-busy]` skeletons left in captures.
 - [ ] Component changed? It must appear on `/showcase` first (see `design-system`), then in the real page (seeded sign-in), then `pnpm biome check --write .`, `pnpm tsc --noEmit`, `pnpm build` (see `testing`).
 
 ## 8. Troubleshooting (observed in this repo)
 
-- **Port 4000 already in use / second `next dev` fails:** a server is already running. Check `curl -fs http://localhost:4000/api/health`; if 200, reuse it (§2). Two instances cannot share one project directory.
-- **Health returns 503 or the page 500s:** Postgres is down or `DATABASE_URL` is wrong — `/api/health` does `SELECT 1`, so 503 means DB, not app. Check the stack (`bash scripts/stack.sh dev up`) and `.env` port (55432 host vs 5432 inside Compose).
-- **Edits not showing:** `pnpm dev` hot-reloads; if a screenshot looks stale, hard-reload in the script (`page.reload()`) and wait for `networkidle` + no `[aria-busy]`. The `local` container stack does not pick up host edits.
+- **Port 4000 already in use / second server fails:** a server is already running. Check `curl -fs http://localhost:4000/api/health`; if 200, reuse it (§2). Two instances cannot share port 4000.
+- **Health returns 503 or the page 500s:** Postgres/RustFS is down or local env was overridden by `.env.production` — `/api/health` checks DB, migrations and storage, so 503 means infrastructure, not app. Check the stack (`bash scripts/stack.sh dev up`) and export explicit `DATABASE_URL`/`RUSTFS_*` for `next start` (§1).
+- **Edits not showing:** production does not hot-reload; run `pnpm build` again, restart `next start`, then re-capture. Do not use `pnpm dev` for screenshots.
 - **Login code never arrives:** you are probably reading the wrong Mailpit port — SMTP is 11025, the HTTP API/UI is 11125. Or the worker isn't running (the code is sent by the pg-boss worker). The repo's own specs poll Mailpit for up to 30s (`e2e/login.spec.ts`) — do the same, don't screenshot after 2s.
 - **Sign-in rate-limited after many runs:** clear `login:%`/`verify:%` rows from `rate_limits` in the dev DB (what `e2e/global-setup.ts` does), or use the DB-inserted-code flow (§3.2).
 - **Build/prerender log noise about Postgres DNS:** harmless in local builds when the DB host only resolves inside Compose; judge the build by its exit code and `/api/health`, not by log lines.
