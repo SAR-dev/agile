@@ -14,6 +14,7 @@ import { createEmojiSuggestion } from "./emoji";
 import { SafeHighlight } from "./highlight";
 import { LinkEmbedNode } from "./link-embed-node";
 import { ChildPagesMacroNode, TocMacroNode } from "./macro-nodes";
+import { MarkdownPaste } from "./markdown-paste";
 import { MentionNodeBase } from "./mention-node-base";
 import { PageLinkNode } from "./page-link-node";
 import { Panel } from "./panel";
@@ -40,6 +41,7 @@ export const contentExtensions: Extensions = [
   SafeTableCell,
   SafeTableHeader,
   TablePasteGuard,
+  MarkdownPaste,
   Image,
   SafeHighlight,
   TextAlign.configure({ types: ["heading", "paragraph"], defaultAlignment: undefined }),

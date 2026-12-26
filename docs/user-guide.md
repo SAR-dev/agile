@@ -550,6 +550,7 @@ The create form asks for the basics (project, type, summary, description, assign
 Descriptions use rich text: headings, lists, task lists, quotes, code, tables, links, and images.
 
 - Paste or drop images to attach them.
+- Paste Markdown source as plain text to insert it formatted (headings, lists, tables, code and so on); in comments, headings become bold lines and tables stay as code blocks. Use Ctrl/Cmd+Shift+V to paste it literally.
 - Draft edits are kept locally until you press **Save**.
 - If someone else changed the description first, Agile warns you instead of overwriting their work.
 
