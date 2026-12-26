@@ -26,11 +26,8 @@ vi.mock("@/db/index", () => ({
 
 vi.mock("@/lib/storage/s3", () => ({
   BUCKET: "attachments-test",
-  s3: {
-    send: async () => {
-      if (state.storageDown) throw new Error("storage unreachable");
-      return {};
-    },
+  ensureBucket: async () => {
+    if (state.storageDown) throw new Error("storage unreachable");
   },
 }));
 
