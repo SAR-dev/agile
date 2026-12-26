@@ -15,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tooltip } from "@/components/ui/tooltip";
 import { postJson } from "@/lib/client/api";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +35,9 @@ const AVATAR = { rail: "rail-wide:size-5 rail-wide:text-[9px]", sidebar: "md:siz
 export function UserMenu({
   user,
   variant = "rail",
+  tooltip = false,
 }: {
+  tooltip?: boolean;
   user: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
   variant?: keyof typeof TRIGGER;
 }) {
@@ -59,20 +62,22 @@ export function UserMenu({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={nav("accountNamed", { name: user.name })}
-          aria-haspopup="menu"
-          className={cn(
-            "flex shrink-0 items-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none",
-            TRIGGER[variant],
-          )}
-        >
-          <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} className={cn("size-[26px]", AVATAR[variant])} />
-          <span className={cn("min-w-0 truncate text-sm", NAME[variant])}>{user.name}</span>
-        </button>
-      </DropdownMenuTrigger>
+      <Tooltip label={user.name} side="right" enabled={tooltip}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={nav("accountNamed", { name: user.name })}
+            aria-haspopup="menu"
+            className={cn(
+              "flex shrink-0 items-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none",
+              TRIGGER[variant],
+            )}
+          >
+            <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} className={cn("size-[26px]", AVATAR[variant])} />
+            <span className={cn("min-w-0 truncate text-sm", NAME[variant])}>{user.name}</span>
+          </button>
+        </DropdownMenuTrigger>
+      </Tooltip>
       <DropdownMenuContent align="start" side={variant === "panel" ? "top" : "right"} className="w-56">
         <DropdownMenuLabel className="flex flex-col gap-0.5 normal-case">
           <span className="truncate text-sm font-medium text-foreground">{user.name}</span>

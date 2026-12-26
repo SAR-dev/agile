@@ -106,6 +106,29 @@ describe("ProjectChatPanel in the shell top bar", () => {
   });
 });
 
+describe("ProjectChatPanel docked on a wide screen", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("opens a right sidebar, collapses the left one, and closes again", async () => {
+    const view = renderShell();
+    const askAi = await screen.findByRole("button", { name: "Ask AI" });
+    fireEvent.click(askAi);
+
+    expect(await screen.findByRole("complementary", { name: "Project chat" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(view.container.querySelector("[data-collapsed]")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close chat" }));
+    expect(screen.queryByRole("complementary", { name: "Project chat" })).toBeNull();
+    expect(view.container.querySelector("[data-collapsed]")).toBeNull();
+  });
+});
+
 function Probe() {
   const { workspaceSlug, projectKey, locale } = useProjectChat();
   return <div>{`${workspaceSlug}:${projectKey}:${locale}`}</div>;

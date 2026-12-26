@@ -10,6 +10,7 @@ import { PROJECT_GROUP_LABEL_KEYS, type SidebarItem } from "@/components/shell/n
 import { NavProgress } from "@/components/shell/nav-progress";
 import { Button } from "@/components/ui/button";
 import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
+import { Tooltip } from "@/components/ui/tooltip";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +26,10 @@ export function Sidebar({
   tree,
   footer,
   header,
+  collapsed = false,
 }: {
+  /** Icon strip with tooltips, whatever the screen width. */
+  collapsed?: boolean;
   /** Heading of the area; for a project it is the project name. */
   title: string;
   /** Set in project areas: switches the heading to the static project row (the key itself is not shown). */
@@ -45,14 +49,13 @@ export function Sidebar({
   const panel = useResizableWidth("layout:sidebar-width", { defaultWidth: 220, min: 180, max: 400 });
   const link = (item: SidebarItem) => {
     const Icon = item.icon;
-    return (
+    const anchor = (
       <Link
-        key={item.id}
         href={item.href}
-        title={item.label}
+        title={collapsed ? undefined : item.label}
         aria-current={item.active ? "page" : undefined}
         className={cn(
-          "flex h-[30px] items-center gap-2 rounded-md px-2.5 text-sm transition-colors hover:bg-accent max-lg:size-8 max-lg:justify-center max-lg:gap-0 max-lg:px-0",
+          "flex h-[30px] items-center gap-2 rounded-md px-2.5 text-sm transition-colors hover:bg-accent side-narrow:size-8 side-narrow:justify-center side-narrow:gap-0 side-narrow:px-0",
           "",
           item.active && "bg-primary-subtle font-semibold text-primary-strong hover:bg-primary-subtle",
         )}
@@ -63,34 +66,39 @@ export function Sidebar({
         ) : Icon ? (
           <Icon aria-hidden="true" className="size-4 shrink-0" />
         ) : null}
-        <span className="truncate max-lg:sr-only">{item.label}</span>
+        <span className="truncate side-narrow:sr-only">{item.label}</span>
         {item.badge ? (
-          <span className="ml-auto rounded-full bg-primary-subtle px-1.5 text-[10px] font-semibold text-primary-strong max-lg:hidden">
+          <span className="ml-auto rounded-full bg-primary-subtle px-1.5 text-[10px] font-semibold text-primary-strong side-narrow:hidden">
             {item.badge}
           </span>
         ) : null}
-        {item.dot ? <span className="ml-auto size-1.5 rounded-full bg-priority-high max-lg:hidden" /> : null}
+        {item.dot ? <span className="ml-auto size-1.5 rounded-full bg-priority-high side-narrow:hidden" /> : null}
         <NavProgress />
       </Link>
     );
+    return (
+      <Tooltip key={item.id} label={item.label} side="right" enabled={collapsed}>
+        {anchor}
+      </Tooltip>
+    );
   };
   return (
-    <div className="relative flex h-full shrink-0">
+    <div className="relative flex h-full shrink-0" data-collapsed={collapsed || undefined}>
       <aside
         aria-label={title}
         style={{ "--sidebar-width": `${panel.width}px` } as React.CSSProperties}
-        className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 lg:w-[var(--sidebar-width)] lg:items-stretch lg:px-2.5"
+        className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 side-wide:w-[var(--sidebar-width)] side-wide:items-stretch side-wide:px-2.5"
       >
         {header ? (
           header
         ) : titleKey ? (
           // Project header: static, same row metrics as the nav items below. Not a link, not a button.
-          <div className="hidden h-[30px] items-center gap-2 px-2.5 pb-0.5 text-sm font-semibold lg:flex">
+          <div className="hidden h-[30px] items-center gap-2 px-2.5 pb-0.5 text-sm font-semibold side-wide:flex">
             {titleIcon ?? <span aria-hidden="true" className="size-4 shrink-0" />}
             <span className="truncate">{title}</span>
           </div>
         ) : (
-          <div className="hidden px-2 pb-2.5 text-base font-semibold lg:block">{title}</div>
+          <div className="hidden px-2 pb-2.5 text-base font-semibold side-wide:block">{title}</div>
         )}
         {items.map((item, index) => {
           const group = item.group;
@@ -99,35 +107,44 @@ export function Sidebar({
             <Fragment key={item.id}>
               {startsGroup && group ? (
                 <>
-                  <div className="hidden px-2.5 pt-3 pb-1 text-xs text-muted-foreground lg:block">{t(PROJECT_GROUP_LABEL_KEYS[group])}</div>
-                  <div aria-hidden="true" className="my-1 w-6 border-t border-border lg:hidden" />
+                  <div className="hidden px-2.5 pt-3 pb-1 text-xs text-muted-foreground side-wide:block">
+                    {t(PROJECT_GROUP_LABEL_KEYS[group])}
+                  </div>
+                  <div aria-hidden="true" className="my-1 w-6 border-t border-border side-wide:hidden" />
                 </>
               ) : null}
-              {item.separated ? <div aria-hidden="true" className="my-1.5 w-full border-t border-border max-lg:w-6" /> : null}
+              {item.separated ? <div aria-hidden="true" className="my-1.5 w-full border-t border-border side-narrow:w-6" /> : null}
               {link(item)}
             </Fragment>
           );
         })}
         {tree ? (
-          <div className="mt-3 hidden min-h-0 flex-1 flex-col gap-1 overflow-y-auto border-t border-border pt-3 lg:flex">
+          <div className="mt-3 hidden min-h-0 flex-1 flex-col gap-1 overflow-y-auto border-t border-border pt-3 side-wide:flex">
             <div className="px-2.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{tw("pagesHeading")}</div>
             {tree}
           </div>
         ) : null}
         {starred?.length ? (
           <>
-            <div className="hidden px-2.5 pt-[18px] pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground lg:block">
+            <div className="hidden px-2.5 pt-[18px] pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground side-wide:block">
               {t("starred")}
             </div>
-            <div aria-hidden="true" className="my-1.5 w-6 border-t border-border lg:hidden" />
+            <div aria-hidden="true" className="my-1.5 w-6 border-t border-border side-wide:hidden" />
             {starred.map(link)}
           </>
         ) : null}
         {footer ? (
-          <div className="mt-auto flex w-full shrink-0 flex-col gap-0.5 border-t border-border pt-1.5 max-lg:items-center">{footer}</div>
+          <div className="mt-auto flex w-full shrink-0 flex-col gap-0.5 border-t border-border pt-1.5 side-narrow:items-center">
+            {footer}
+          </div>
         ) : null}
       </aside>
-      <ResizeHandle label={t("resizeSidebar")} edge="right" panel={panel} className="absolute inset-y-0 -right-1 z-40 hidden lg:flex" />
+      <ResizeHandle
+        label={t("resizeSidebar")}
+        edge="right"
+        panel={panel}
+        className="absolute inset-y-0 -right-1 z-40 hidden side-wide:flex"
+      />
     </div>
   );
 }
@@ -140,7 +157,10 @@ export function Topbar({
   onSearch,
   onCreate,
   actions,
+  compact = false,
 }: {
+  /** Search shrinks to its icon, when a docked panel narrows the bar. */
+  compact?: boolean;
   breadcrumb: string[];
   /** Its icon is drawn before the breadcrumb part that equals the project key. */
   breadcrumbProject?: ProjectIconData;
@@ -187,13 +207,14 @@ export function Topbar({
           type="button"
           onClick={onSearch}
           aria-label={t("searchOrJump")}
-          className="flex size-[30px] shrink-0 items-center justify-center rounded-lg border border-border bg-card text-sm text-muted-foreground hover:border-border-strong lg:w-60 lg:justify-between lg:px-2.5"
+          className="flex size-[30px] shrink-0 items-center justify-center rounded-lg border border-border bg-card text-sm text-muted-foreground hover:border-border-strong lg:w-60 lg:justify-between lg:px-2.5 data-compact:w-[30px] data-compact:justify-center data-compact:px-0"
+          data-compact={compact || undefined}
         >
           <span className="flex items-center gap-2">
             <Search className="size-4" />
-            <span className="hidden lg:inline">{t("searchOrJump")}</span>
+            <span className={cn("hidden", !compact && "lg:inline")}>{t("searchOrJump")}</span>
           </span>
-          <kbd className="hidden font-mono text-[11px] lg:inline">{t("commandKey")}</kbd>
+          <kbd className={cn("hidden font-mono text-[11px]", !compact && "lg:inline")}>{t("commandKey")}</kbd>
         </button>
       ) : null}
       {onCreate ? (
@@ -213,8 +234,11 @@ export function AppShell({
   sidebar,
   topbar,
   mobileNav,
+  dock,
   children,
 }: {
+  /** Right-hand column beside the page, such as the AI chat. */
+  dock?: React.ReactNode;
   /** Omitted where the sidebar carries everything (admin). */
   rail?: React.ReactNode;
   sidebar?: React.ReactNode;
@@ -245,6 +269,7 @@ export function AppShell({
           {children}
         </main>
       </div>
+      {dock}
     </div>
   );
 }

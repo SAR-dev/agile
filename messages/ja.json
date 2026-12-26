@@ -5610,6 +5610,8 @@
       "lastWeek": "過去7日間",
       "older": "それ以前"
     },
+    "closePanel": "チャットを閉じる",
+    "resizePanel": "チャットの幅を変更",
     "askAi": "AI に質問",
     "title": "プロジェクトチャット",
     "placeholder": "このプロジェクトについて質問…",

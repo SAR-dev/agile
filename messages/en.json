@@ -5610,6 +5610,8 @@
       "lastWeek": "Last 7 days",
       "older": "Older"
     },
+    "closePanel": "Close chat",
+    "resizePanel": "Resize chat",
     "askAi": "Ask AI",
     "title": "Project chat",
     "placeholder": "Ask about this project…",

@@ -379,6 +379,23 @@
 }
 
 /* Full-width rail rows: always from 768px to 1023px; from 1024px only where no sidebar needs the room. */
+/* The context sidebar is an icon strip below 1024px, or at any width inside [data-collapsed]. */
+@custom-variant side-narrow {
+  @media (width < 64rem) {
+    @slot;
+  }
+  &:where([data-collapsed], [data-collapsed] *) {
+    @slot;
+  }
+}
+@custom-variant side-wide {
+  @media (width >= 64rem) {
+    &:where(:not([data-collapsed], [data-collapsed] *)) {
+      @slot;
+    }
+  }
+}
+
 @custom-variant rail-wide {
   @media (width >= 48rem) and (width < 64rem) {
     @slot;

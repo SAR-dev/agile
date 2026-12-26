@@ -8,6 +8,7 @@ import type { RailItem } from "@/components/shell/nav-items";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { UserMenu } from "@/components/shell/user-menu";
 import { WorkspaceSwitcher } from "@/components/shell/workspace-switcher";
+import { Tooltip } from "@/components/ui/tooltip";
 import { WorkspaceIcon } from "@/components/workspaces/workspace-icon";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { cn } from "@/lib/utils";
@@ -32,7 +33,10 @@ export function Rail({
   workspaceHref = "/",
   switchable = false,
   compact = false,
+  tooltips = false,
 }: {
+  /** Styled hover labels in place of the native `title`, for the icon-only rail. */
+  tooltips?: boolean;
   workspaceId?: string;
   workspaceInitials: string;
   /** `workspaces.icon_key`: a preset glyph, or null for the workspace's initials. */
@@ -54,12 +58,17 @@ export function Rail({
   compact?: boolean;
 }) {
   const t = useTranslations("nav");
-  const railLink = (item: RailItem) => (
+  const tip = (key: string, label: string, child: React.ReactNode) => (
+    <Tooltip key={key} label={label} side="right" enabled={tooltips}>
+      {child}
+    </Tooltip>
+  );
+  const nativeTitle = (label: string) => (tooltips ? undefined : label);
+  const anchor = (item: RailItem) => (
     <Link
-      key={item.id}
       href={item.href}
       aria-label={item.label}
-      title={item.label}
+      title={nativeTitle(item.label)}
       aria-current={item.active ? "page" : undefined}
       className={cn(
         "relative flex size-[34px] shrink-0 flex-col items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 rail-wide:h-[30px] rail-wide:w-full rail-wide:shrink-0 rail-wide:flex-row rail-wide:justify-start rail-wide:gap-2 rail-wide:rounded-md rail-wide:px-2.5 rail-wide:text-sm rail-wide:text-foreground rail-wide:hover:bg-accent [&_svg]:size-4 rail-wide:[&_svg]:stroke-2",
@@ -77,6 +86,7 @@ export function Rail({
       ) : null}
     </Link>
   );
+  const railLink = (item: RailItem) => tip(item.id, item.label, anchor(item));
   const projectSection = (all: RailItem) => {
     // On the all-projects page itself; inside a project its own row is the marked one.
     const onAll = all.active && !projects.some((project) => project.active);
@@ -97,24 +107,26 @@ export function Rail({
         <ul aria-label={t("projects")} className="flex min-h-0 w-full flex-col gap-0.5 overflow-y-auto">
           {projects.map((project) => (
             <li key={project.projectId} className="flex w-full shrink-0 justify-center">
-              <Link
-                href={project.href}
-                title={project.name}
-                aria-current={project.active ? "true" : undefined}
-                className={cn(
-                  "flex size-[34px] items-center justify-center gap-2 rounded-md text-sm transition-colors hover:bg-accent rail-wide:h-[30px] rail-wide:w-full rail-wide:justify-start rail-wide:px-2.5",
-                  project.active && "bg-primary-subtle font-semibold text-primary-strong hover:bg-primary-subtle",
-                )}
-              >
-                <NavProgress />
-                <ProjectIcon
-                  projectId={project.projectId}
-                  projectKey={project.projectKey}
-                  iconKey={project.iconKey}
-                  className="size-4 shrink-0 rounded-full"
-                />
-                <span className="min-w-0 truncate sr-only rail-wide:not-sr-only rail-wide:truncate">{project.name}</span>
-              </Link>
+              <Tooltip label={project.name} side="right" enabled={tooltips}>
+                <Link
+                  href={project.href}
+                  title={nativeTitle(project.name)}
+                  aria-current={project.active ? "true" : undefined}
+                  className={cn(
+                    "flex size-[34px] items-center justify-center gap-2 rounded-md text-sm transition-colors hover:bg-accent rail-wide:h-[30px] rail-wide:w-full rail-wide:justify-start rail-wide:px-2.5",
+                    project.active && "bg-primary-subtle font-semibold text-primary-strong hover:bg-primary-subtle",
+                  )}
+                >
+                  <NavProgress />
+                  <ProjectIcon
+                    projectId={project.projectId}
+                    projectKey={project.projectKey}
+                    iconKey={project.iconKey}
+                    className="size-4 shrink-0 rounded-full"
+                  />
+                  <span className="min-w-0 truncate sr-only rail-wide:not-sr-only rail-wide:truncate">{project.name}</span>
+                </Link>
+              </Tooltip>
             </li>
           ))}
         </ul>
@@ -137,6 +149,7 @@ export function Rail({
           iconKey={workspaceIconKey}
           name={workspaceName}
           href={workspaceHref}
+          tooltip={tooltips}
         />
       ) : (
         <Link
@@ -163,7 +176,7 @@ export function Rail({
       <div className="flex-1" />
       <div className="flex w-full shrink-0 flex-col items-center gap-1.5 border-t border-border pt-1.5 rail-wide:items-stretch rail-wide:gap-0.5">
         {items.filter((item) => item.bottom).map(railLink)}
-        {signedIn && user ? <UserMenu user={user} /> : null}
+        {signedIn && user ? <UserMenu user={user} tooltip={tooltips} /> : null}
       </div>
     </nav>
   );
