@@ -41,15 +41,14 @@ export default defineConfig({
       include: ["lib/**/*.ts", "components/**/*.{ts,tsx}"],
       exclude: ["lib/mock/**"],
       reporter: ["text-summary"],
-      // Ratchets: lib calibrated 2026-12-13 (measured lines 89.95,
-      // statements 85.57, functions 87.8, branches 74.29); components get a
-      // separate low floor (measured ~2.6% lines from the component tests)
-      // so their coverage is reported and cannot silently regress to zero.
-      // CI fails below these.
+      // Ratchets calibrated 2026-12-26 (measured lib lines 91.67, statements
+      // 87.85, functions 90.30, branches 78.18; components lines 57.30,
+      // statements 54.71, functions 50.35, branches 52.42), set about two
+      // points below measured. CI fails below these.
       thresholds: {
-        "lib/**/*.ts": { lines: 84, functions: 84, branches: 72, statements: 81 },
+        "lib/**/*.ts": { lines: 89, functions: 88, branches: 76, statements: 85 },
         "lib/permissions/**/*.ts": { lines: 95, branches: 88 },
-        "components/**": { lines: 51, functions: 46, branches: 47, statements: 49 },
+        "components/**": { lines: 55, functions: 48, branches: 50, statements: 52 },
       },
     },
   },
