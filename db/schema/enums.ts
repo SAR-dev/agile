@@ -41,6 +41,7 @@ export const ticketEventType = pgEnum("ticket_event_type", [
   "checklist_changed",
   "dev_link_added",
   "dev_link_updated",
+  "dev_link_removed",
   "comment_resolved",
   "comment_reopened",
   "comment_pinned",

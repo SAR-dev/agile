@@ -331,7 +331,7 @@ export function TicketView({
               </Link>
             </p>
           ) : null}
-          <TicketDevSection links={devLinks} />
+          <TicketDevSection links={devLinks} workspaceId={workspaceId} ticketKey={key} canEdit={canEditChecklist} />
           <TicketMentionedIn ws={ws} pages={mentionedIn} />
           <TicketDiscussionTabs
             workspaceId={workspaceId}

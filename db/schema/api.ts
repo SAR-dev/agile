@@ -110,6 +110,8 @@ export const ticketDevLinks = pgTable(
     state: text("state").notNull().default("unknown"),
     detail: jsonb("detail").$type<Record<string, unknown>>(),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    /** Unlinked by a person; the row stays so later deliveries do not link it again. */
+    removedAt: timestamp("removed_at", { withTimezone: true }),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -171,6 +173,22 @@ export const webhookReceipts = pgTable(
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique("webhook_receipts_endpoint_external_uq").on(t.endpointId, t.externalId)],
+);
+
+/** The last few verified deliveries per endpoint, so owners can see what arrived and what failed. */
+export const integrationDeliveries = pgTable(
+  "integration_deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    endpointId: uuid("endpoint_id")
+      .notNull()
+      .references(() => integrationEndpoints.id, { onDelete: "cascade" }),
+    event: text("event"),
+    outcome: text("outcome").notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("integration_deliveries_endpoint_created_idx").on(t.endpointId, t.createdAt.desc())],
 );
 
 /** Workspace automations (roadmap Phase 8): trigger + JSON conditions/actions, evaluated in the service layer. */

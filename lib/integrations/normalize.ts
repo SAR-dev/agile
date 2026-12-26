@@ -19,12 +19,28 @@ export type NormalizedDevLink = {
   detail: Record<string, unknown>;
 };
 
+export type CheckOutcome = "passed" | "failed" | "skipped";
+
+/** One CI result for one commit; matched to dev links by that commit, never by name alone. */
+export type CheckResult = {
+  sha: string;
+  /** Stable per check, so a rerun replaces its earlier result and other checks keep theirs. */
+  name: string;
+  outcome: CheckOutcome;
+  /** Branch the run belongs to, when the provider says. */
+  branch?: string;
+  /** The sha is not the PR/MR head (GitLab merged results): match by MR, skip the staleness test. */
+  syntheticSha?: boolean;
+};
+
 export type NormalizedEvent = {
   provider: IntegrationProvider;
   action: string;
   devLinks: NormalizedDevLink[];
   /** Ticket keys for events without dev links (e.g. checks_failed, G6). */
   ticketKeys: string[];
+  /** Set for CI results. `devLinks` then only name the PRs/MRs the result belongs to. */
+  check?: CheckResult;
 };
 
 type Rec = Record<string, unknown>;
@@ -61,18 +77,23 @@ function githubStylePr(provider: IntegrationProvider, payload: Rec): NormalizedE
   const repository = rec(payload.repository);
   const head = rec(pr.head);
   const user = rec(pr.user);
-  const merged = bool(pr.merged);
+  const merged = bool(pr.merged) || Boolean(str(pr.merged_at));
   const state = prState({ merged, state: str(pr.state), draft: bool(pr.draft) });
   const number = num(pr.number);
   const externalId = num(pr.id) !== null ? String(pr.id) : number !== null ? `${str(repository.full_name) ?? provider}#${number}` : null;
   if (!externalId) return null;
   const trail: Trail = { branches: [str(head.ref)], texts: [str(pr.title), str(pr.body)] };
-  const mappedAction = merged
-    ? "merged"
-    : action === "ready_for_review"
+  // Only the delivery that performs the merge is "merged"; later events on a
+  // merged PR (labels, edits, comments) must not fire the automation again.
+  const newCommits = action === "opened" || action === "synchronize" || action === "synchronized";
+  const headSha = str(head.sha);
+  const mappedAction =
+    action === "ready_for_review"
       ? "ready"
       : action === "closed"
-        ? "closed"
+        ? merged
+          ? "merged"
+          : "closed"
         : action === "opened" || action === "reopened"
           ? "opened"
           : "synchronized";
@@ -87,13 +108,14 @@ function githubStylePr(provider: IntegrationProvider, payload: Rec): NormalizedE
         title: str(pr.title) ?? `PR #${number ?? ""}`,
         url: str(pr.html_url),
         state,
-        // A fresh PR event supersedes any earlier checks-failed detail (the
-        // upsert merges detail, so an explicit "pending" clears the badge).
+        // Only new commits reset checks. The upsert also compares `headSha`,
+        // which catches commits pushed while the PR was closed.
         detail: {
           number: number ?? undefined,
           branch: str(head.ref) ?? undefined,
           author: str(user.login) ?? undefined,
-          checks: "pending",
+          ...(headSha ? { headSha } : {}),
+          ...(newCommits ? { checks: "pending" } : {}),
         },
       },
       trail,
@@ -167,7 +189,8 @@ function pushEvent(provider: IntegrationProvider, payload: Rec, fromCreateEvent:
           externalId: sha,
           title,
           url: str(commit.url),
-          state: "success",
+          // No check has run yet: null keeps any result already recorded.
+          state: null,
           detail: { sha: sha.slice(0, 7), author: str(author.username) ?? str(author.name) ?? undefined },
         },
         { texts: [message] },
@@ -200,20 +223,24 @@ function gitlabMr(payload: Rec): NormalizedEvent | null {
         ? "draft"
         : "open";
   const rawAction = str(attrs.action) ?? "update";
+  const headSha = str(rec(attrs.last_commit).id);
+  // `oldrev` is only sent when an update carries new commits.
+  const newCommits = rawAction === "open" || Boolean(str(attrs.oldrev));
   const changes = rec(payload.changes);
   const draftChange = rec(changes.draft ?? changes.work_in_progress);
   const draftCleared = draftChange.previous === true && draftChange.current === false;
-  const action = merged
-    ? "merged"
-    : draftCleared
-      ? "ready"
-      : rawAction === "open"
-        ? "opened"
-        : rawAction === "close"
-          ? "closed"
-          : rawAction === "update"
-            ? "synchronized"
-            : rawAction;
+  const action =
+    rawAction === "merge"
+      ? "merged"
+      : draftCleared
+        ? "ready"
+        : rawAction === "open" || rawAction === "reopen"
+          ? "opened"
+          : rawAction === "close"
+            ? "closed"
+            : rawAction === "update"
+              ? "synchronized"
+              : rawAction;
   const trail: Trail = { branches: [str(attrs.source_branch)], texts: [title, str(attrs.description)] };
   const webUrl = str(attrs.url) ?? (str(project.web_url) ? `${project.web_url}/-/merge_requests/${iid}` : null);
   const user = rec(payload.user);
@@ -232,7 +259,8 @@ function gitlabMr(payload: Rec): NormalizedEvent | null {
           number: iid,
           branch: str(attrs.source_branch) ?? undefined,
           author: str(user.username) ?? undefined,
-          checks: "pending",
+          ...(headSha ? { headSha } : {}),
+          ...(newCommits ? { checks: "pending" } : {}),
         },
       },
       trail,
@@ -240,37 +268,66 @@ function gitlabMr(payload: Rec): NormalizedEvent | null {
   };
 }
 
-function failedChecks(provider: IntegrationProvider, trail: Trail): NormalizedEvent | null {
+const OUTCOMES: Record<string, CheckOutcome> = {
+  success: "passed",
+  passed: "passed",
+  failure: "failed",
+  failed: "failed",
+  error: "failed",
+  timed_out: "failed",
+  startup_failure: "failed",
+  neutral: "skipped",
+  skipped: "skipped",
+};
+
+/** Null for results that say nothing yet (pending, running, cancelled, warning). */
+const outcomeOf = (value: unknown): CheckOutcome | null => OUTCOMES[str(value) ?? ""] ?? null;
+
+/**
+ * A CI event. Without a commit sha only a failure is useful (it can still
+ * fire automations by ticket key); a pass has no link it could safely clear.
+ */
+function checkEvent(
+  provider: IntegrationProvider,
+  check: Omit<CheckResult, "sha"> & { sha: string | null },
+  trail: Trail,
+  devLinks: NormalizedDevLink[] = [],
+): NormalizedEvent | null {
   const ticketKeys = keysFor(trail);
-  if (ticketKeys.length === 0) return null;
-  return { provider, action: "checks_failed", ticketKeys, devLinks: [] };
+  if (!check.sha && (check.outcome !== "failed" || ticketKeys.length === 0)) return null;
+  return {
+    provider,
+    action: check.outcome === "failed" ? "checks_failed" : "checks_passed",
+    ticketKeys,
+    devLinks,
+    ...(check.sha ? { check: { ...check, sha: check.sha } } : {}),
+  };
 }
 
 /**
- * GitHub `check_run` failures. Real payloads list pull requests with head
+ * GitHub `check_run` results. Real payloads list pull requests with head
  * refs only (no title/body), so the suite's head branch is read as well.
  */
-function checkRunFailed(provider: IntegrationProvider, payload: Rec): NormalizedEvent | null {
-  const check = rec(payload.check_run);
-  if (str(payload.action) !== "completed" || str(check.conclusion) !== "failure") return null;
+function checkRun(provider: IntegrationProvider, payload: Rec): NormalizedEvent | null {
+  const run = rec(payload.check_run);
+  const outcome = outcomeOf(run.conclusion);
+  if (str(payload.action) !== "completed" || !outcome) return null;
+  const suite = rec(run.check_suite);
+  const headBranch = str(suite.head_branch);
   const branches: (string | null)[] = [];
   const texts: (string | null)[] = [];
   const repository = rec(payload.repository);
   const repoName = str(repository.full_name) ?? provider;
   const devLinks: NormalizedDevLink[] = [];
-  for (const pr of arr(check.pull_requests)) {
+  for (const pr of arr(run.pull_requests)) {
     const head = rec(pr.head);
     branches.push(str(head.ref));
     texts.push(str(pr.title), str(pr.body));
-    // A failed suite says nothing about the PR's own state, so this is a
-    // detail-only update (state: null): the existing open/merged state and
-    // title survive, and the panel derives its "Checks failed" badge from
-    // `detail.checks`. PRs without an id/number cannot be matched to the
-    // link a `pull_request` event created, so they only contribute keys.
+    // These only name the PR (state: null keeps its state). PRs without an
+    // id/number cannot be matched to the link a `pull_request` event created.
     const number = num(pr.number);
     const externalId = num(pr.id) !== null ? String(num(pr.id)) : number !== null ? `${repoName}#${number}` : null;
     if (!externalId) continue;
-    const trail: Trail = { branches: [str(head.ref)], texts: [str(pr.title), str(pr.body)] };
     devLinks.push(
       ...linksForKeys(
         {
@@ -279,26 +336,74 @@ function checkRunFailed(provider: IntegrationProvider, payload: Rec): Normalized
           title: str(pr.title) ?? (number !== null ? `PR #${number}` : externalId),
           url: str(pr.html_url),
           state: null,
-          detail: { number: number ?? undefined, branch: str(head.ref) ?? undefined, checks: "failed" },
+          detail: { number: number ?? undefined, branch: str(head.ref) ?? undefined, checks: outcome },
         },
-        trail,
+        { branches: [str(head.ref)], texts: [str(pr.title), str(pr.body)] },
       ),
     );
   }
-  branches.push(str(rec(check.check_suite).head_branch));
-  const base = failedChecks(provider, { branches, texts });
-  if (!base) return null;
-  return { ...base, devLinks };
+  branches.push(headBranch);
+  // Job names repeat across workflows, so the app and suite are part of the identity.
+  const name = [str(rec(run.app).slug), num(suite.id), str(run.name) ?? "check"].filter((part) => part !== null).join(":");
+  return checkEvent(
+    provider,
+    { sha: str(run.head_sha) ?? str(suite.head_sha), name, outcome, ...(headBranch ? { branch: headBranch } : {}) },
+    { branches, texts },
+    devLinks,
+  );
 }
 
-/** GitHub commit `status` failures: keys come from the branches the commit heads and its message. */
-function commitStatusFailed(provider: IntegrationProvider, payload: Rec): NormalizedEvent | null {
-  const state = str(payload.state);
-  if (state !== "failure" && state !== "error") return null;
-  return failedChecks(provider, {
-    branches: arr(payload.branches).map((branch) => str(branch.name)),
-    texts: [str(rec(rec(payload.commit).commit).message)],
-  });
+/** GitHub commit `status`: keys come from the branches the commit heads and its message. */
+function commitStatus(provider: IntegrationProvider, payload: Rec): NormalizedEvent | null {
+  const outcome = outcomeOf(payload.state);
+  if (!outcome) return null;
+  const branches = arr(payload.branches).map((branch) => str(branch.name));
+  const commit = rec(payload.commit);
+  return checkEvent(
+    provider,
+    { sha: str(payload.sha), name: `status:${str(payload.context) ?? "default"}`, outcome },
+    { branches, texts: [str(rec(commit.commit).message)] },
+  );
+}
+
+/** GitLab `pipeline` events: the pipeline's overall result. */
+function gitlabPipeline(payload: Rec): NormalizedEvent | null {
+  const attrs = rec(payload.object_attributes);
+  const outcome = outcomeOf(attrs.status);
+  if (!outcome) return null;
+  const mr = rec(payload.merge_request);
+  const project = rec(payload.project);
+  const iid = num(mr.iid);
+  const ref = str(attrs.ref);
+  const sourceBranch = str(mr.source_branch);
+  // MR pipelines report "refs/merge-requests/N/…"; tag pipelines report the tag.
+  const branch = sourceBranch ?? (ref && !ref.startsWith("refs/") && !bool(attrs.tag) ? ref : null);
+  const devLinks =
+    iid === null
+      ? []
+      : linksForKeys(
+          {
+            kind: "mr",
+            externalId: `${str(project.path_with_namespace) ?? "gitlab"}:${iid}`,
+            title: str(mr.title) ?? `MR !${iid}`,
+            url: str(mr.url),
+            state: null,
+            detail: { number: iid, branch: sourceBranch ?? undefined, checks: outcome },
+          },
+          { branches: [sourceBranch], texts: [str(mr.title)] },
+        );
+  return checkEvent(
+    "gitlab",
+    {
+      sha: str(attrs.sha),
+      name: `pipeline:${str(attrs.source) ?? "default"}`,
+      outcome,
+      ...(branch ? { branch } : {}),
+      ...(ref && /^refs\/merge-requests\/\d+\/(merge|train)$/.test(ref) ? { syntheticSha: true } : {}),
+    },
+    { branches: [branch], texts: [str(mr.title), str(rec(payload.commit).message)] },
+    devLinks,
+  );
 }
 
 /** Normalizes one provider delivery; null when the shape carries nothing linkable. */
@@ -307,8 +412,8 @@ export function normalizeEvent(provider: IntegrationProvider, payload: unknown):
   switch (provider) {
     case "github": {
       if (body.pull_request) return githubStylePr(provider, body);
-      if (body.check_run) return checkRunFailed(provider, body);
-      if (typeof body.state === "string" && Array.isArray(body.branches)) return commitStatusFailed(provider, body);
+      if (body.check_run) return checkRun(provider, body);
+      if (typeof body.state === "string" && Array.isArray(body.branches)) return commitStatus(provider, body);
       if (Array.isArray(body.commits)) return pushEvent(provider, body, false);
       if (str(body.ref_type) === "branch") return pushEvent(provider, body, true);
       return null;
@@ -326,6 +431,7 @@ export function normalizeEvent(provider: IntegrationProvider, payload: unknown):
     case "gitlab": {
       if (str(body.object_kind) === "merge_request") return gitlabMr(body);
       if (str(body.object_kind) === "push") return pushEvent(provider, body, false);
+      if (str(body.object_kind) === "pipeline") return gitlabPipeline(body);
       return null;
     }
     case "generic":

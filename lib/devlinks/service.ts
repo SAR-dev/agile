@@ -4,6 +4,7 @@ import { ticketDevLinks as DL } from "@/db/schema/api";
 import { projects as P } from "@/db/schema/projects";
 import { tickets as I, ticketEvents } from "@/db/schema/tickets";
 import { one } from "@/lib/db/one";
+import { NotFoundError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { ticketByKey } from "@/lib/tickets/lookup";
 import { now } from "@/lib/time";
@@ -48,6 +49,8 @@ export type UpsertDevLinkInput = {
   detail?: Record<string, unknown> | null;
   /** User the event is attributed to (endpoint creator for inbound, null for pure system posts). */
   actorId?: string | null;
+  /** Leave an existing link untouched (CI events only name the PR; they know less about it). */
+  createOnly?: boolean;
 };
 
 type DevLinkRow = typeof DL.$inferSelect;
@@ -68,11 +71,29 @@ function toView(row: DevLinkRow, ticketKey: string): DevLinkView {
 }
 
 /**
+ * Merges incoming detail over the stored one. Check results belong to a head
+ * commit: a new head resets them, the same head keeps them.
+ */
+function mergeDetail(existing: Record<string, unknown> | null, incoming: Record<string, unknown>): Record<string, unknown> {
+  const next = { ...incoming };
+  const previousSha = existing?.headSha;
+  if (previousSha && next.headSha) {
+    if (previousSha === next.headSha) delete next.checks;
+    else next.checks = "pending";
+  }
+  const merged = { ...(existing ?? {}), ...next };
+  if (next.checks === "pending") delete merged.checkRuns;
+  return merged;
+}
+
+/**
  * Creates or updates one dev link for an ticket key in this workspace.
  * Returns null when the key does not resolve inside the workspace (callers
  * count and log; delivery must never fail on unknown keys).
  */
-export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: DevLinkView; created: boolean; changed: boolean } | null> {
+export async function upsertDevLink(
+  input: UpsertDevLinkInput,
+): Promise<{ link: DevLinkView; created: boolean; changed: boolean; removed?: boolean } | null> {
   const parsed = parseTicketKey(input.ticketKey);
   if (!parsed) return null;
   const ticket = await one(
@@ -143,9 +164,12 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
       existing = await findExisting();
       if (!existing) return null;
     }
+    // Someone unlinked this from the ticket: later deliveries must not bring it back.
+    if (existing.removedAt) return { link: toView(existing, input.ticketKey), created: false, changed: false, removed: true };
+    if (input.createOnly) return { link: toView(existing, input.ticketKey), created: false, changed: false };
     const nextState: DevLinkState = input.state ?? (existing.state as DevLinkState);
     const nextTitle = incomingTitle ?? existing.title;
-    const nextDetail = input.detail ? { ...(existing.detail ?? {}), ...input.detail } : existing.detail;
+    const nextDetail = input.detail ? mergeDetail(existing.detail, input.detail) : existing.detail;
     const changed =
       existing.state !== nextState ||
       existing.title !== nextTitle ||
@@ -187,6 +211,34 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
 /** Dev links for one ticket, most recently seen first (callers need ticket:view). */
 export async function listDevLinks(ctx: Ctx, workspaceId: string, key: string): Promise<DevLinkView[]> {
   const { ticket } = await ticketByKey(ctx, workspaceId, key, "ticket:view");
-  const rows = await db.select().from(DL).where(eq(DL.ticketId, ticket.id)).orderBy(desc(DL.lastSeenAt), desc(DL.createdAt));
+  const rows = await db
+    .select()
+    .from(DL)
+    .where(and(eq(DL.ticketId, ticket.id), isNull(DL.removedAt)))
+    .orderBy(desc(DL.lastSeenAt), desc(DL.createdAt));
   return rows.map((row) => toView(row, key));
+}
+
+/**
+ * Unlinks one dev link from a ticket (needs ticket:edit). The row is kept,
+ * marked removed, so the next provider event does not link it again.
+ */
+export async function removeDevLink(ctx: Ctx, workspaceId: string, key: string, linkId: string): Promise<{ id: string }> {
+  const { ticket } = await ticketByKey(ctx, workspaceId, key, "ticket:edit");
+  return db.transaction(async (tx) => {
+    const stamp = now();
+    const [removed] = await tx
+      .update(DL)
+      .set({ removedAt: stamp, updatedAt: stamp })
+      .where(and(eq(DL.id, linkId), eq(DL.ticketId, ticket.id), isNull(DL.removedAt)))
+      .returning();
+    if (!removed) throw new NotFoundError("Link not found");
+    await tx.insert(ticketEvents).values({
+      ticketId: ticket.id,
+      actorId: ctx.userId,
+      type: "dev_link_removed",
+      payload: { provider: removed.provider, kind: removed.kind, externalId: removed.externalId, title: removed.title },
+    });
+    return { id: removed.id };
+  });
 }

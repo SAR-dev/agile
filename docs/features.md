@@ -80,7 +80,8 @@ If you want the "how do I use this?" version, see the [User guide](user-guide.md
 - **OpenAPI document** at `/api/v1/openapi.json`.
 - **Outbound webhooks** (signed deliveries, retry/logging).
 - **Chat notifications** (Slack/Discord/Teams-compatible destinations).
-- **Inbound webhooks** for supported Git providers (and generic HMAC-verified endpoints).
+- **Inbound webhooks** for supported Git providers (and generic HMAC-verified endpoints), with a recent-delivery list per endpoint.
+- **CI results** from GitHub and GitLab on linked pull/merge requests and commits.
 - **Automations** (trigger + conditions + actions), including schedules and manual runs.
 - **Jira/Confluence importer** (CLI migration tool).
 

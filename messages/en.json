@@ -1122,7 +1122,29 @@
     "ruleRelationBlocks": "blocks",
     "ruleRelationBlockedBy": "is blocked by",
     "ruleRelationDuplicates": "duplicates",
-    "ruleRelationDuplicatedBy": "is duplicated by"
+    "ruleRelationDuplicatedBy": "is duplicated by",
+    "endpointDetails": "Setup and recent deliveries",
+    "endpointEvents": "Enable these events: {events}",
+    "endpointSetup": {
+      "github": "In the repository, open Settings → Webhooks, paste the URL and secret, choose “Let me select individual events” and tick the events above.",
+      "gitlab": "In the project, open Settings → Webhooks, paste the URL, put the secret in “Secret token” and tick the triggers above.",
+      "gitea": "In the repository settings, add a webhook with the URL and secret and choose custom events. CI results are read from GitHub and GitLab only.",
+      "forgejo": "In the repository settings, add a webhook with the URL and secret and choose custom events. CI results are read from GitHub and GitLab only.",
+      "generic": "Send JSON with the secret in the x-agile-token header, or an HMAC-SHA256 of the body in x-agile-signature."
+    },
+    "endpointDeliveries": "Recent deliveries",
+    "endpointNoDeliveries": "Nothing recorded yet.",
+    "endpointRejectedHint": "Requests with a wrong secret, or sent while the endpoint is off, are not listed here. Check the delivery log at your provider.",
+    "endpointLastFailed": "Last delivery failed",
+    "deliveryOutcome": {
+      "processed": "Processed",
+      "ignored": "Ignored: nothing to link",
+      "duplicate": "Ignored: already received",
+      "no_ticket": "No ticket found for {keys}",
+      "invalid_payload": "Error: the body was not valid JSON",
+      "rate_limited": "Error: too many requests",
+      "failed": "Error: could not be saved. Send it again from your provider."
+    }
   },
   "ai": {
     "title": "AI",
@@ -2417,7 +2439,12 @@
     "threadPinned": "Pinned as summary",
     "threadUnpinned": "Summary unpinned",
     "threadClosed": "Thread closed",
-    "threadReopened": "Thread reopened"
+    "threadReopened": "Thread reopened",
+    "activityDevLinkRemoved": "unlinked {label}",
+    "devLinkRemove": "Remove link",
+    "devLinkRemoveTitle": "Remove this link from {key}?",
+    "devLinkRemoveBody": "“{label}” will no longer show on this ticket, and later events will not add it back.",
+    "devLinkRemoved": "Link removed"
   },
   "workspaces": {
     "pickerMetaAdmin": "System admin: your workspaces",
@@ -4342,7 +4369,8 @@
       "mr": "Merge request",
       "commit": "Commit",
       "deployment": "Deployment",
-      "open": "Open"
+      "open": "Open",
+      "remove": "Remove link to {label}"
     },
     "health": {
       "onTrack": "On track",

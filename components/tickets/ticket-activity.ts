@@ -154,6 +154,8 @@ function wordEvent(event: TicketEvent, lookup: Lookup): Wording {
     }
     case "dev_link_added":
       return { action: t("activityDevLinkAdded", { label: str("title") ?? t("activityDevLink") }) };
+    case "dev_link_removed":
+      return { action: t("activityDevLinkRemoved", { label: str("title") ?? t("activityDevLink") }) };
     case "dev_link_updated":
       return { action: t("activityDevLinkUpdated", { label: str("title") ?? t("activityDevLink") }) };
     default:

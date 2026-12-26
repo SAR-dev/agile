@@ -168,6 +168,16 @@ The worker processes queued jobs (email, cleanup, digests/sweeps depending on mo
 
 Every history call is filtered by user, workspace and project and needs `ai:use` plus current project access; another person's chat is "not found". A person keeps 50 chats per project. Chats are deleted 90 days after the last message (`lib/jobs/cleanup-sql.mjs`), or in the same transaction that ends the author's workspace membership. The chat provider in the project layout holds the current chat, so the top bar panel and the full page show the same one; nothing is kept in browser storage.
 
+## Inbound git events
+
+`app/api/integrations/[provider]` verifies the signature, parses the payload (`lib/integrations/normalize.ts`), saves it (`lib/integrations/process.ts`), then runs automations.
+
+- A failed save answers with an error and releases the delivery receipt, so the same delivery can be sent again. Writes are idempotent.
+- Only the delivery that performs a merge triggers `pr.merged`.
+- CI results (GitHub check runs and statuses, GitLab pipelines) are matched to links by commit sha. Each check is stored separately in `detail.checkRuns`: any failure shows "Checks failed" until that check passes or new commits arrive. Results are only recorded on links that already exist (or PRs/MRs the event names), so a result that arrives before the PR is opened is not copied onto it.
+- Unlinking sets `ticket_dev_links.removed_at`. The row stays so later events neither restore the link nor run automations for it.
+- `integration_deliveries` keeps the last 20 verified deliveries per endpoint.
+
 ## Frontend structure (high level)
 
 - App shell/layout is shared across workspace/account/admin areas.

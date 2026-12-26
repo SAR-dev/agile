@@ -24,16 +24,71 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Lozenge } from "@/components/ui/lozenge";
 import { SecretReveal } from "@/components/ui/secret-reveal";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatDateTime } from "@/lib/format/date";
+import type { IntegrationDeliveryView } from "@/lib/integrations/delivery-log";
 import type { CreatedEndpoint, IntegrationEndpointView } from "@/lib/integrations/endpoints";
-import type { IntegrationProvider } from "@/lib/integrations/providers";
+import { type IntegrationProvider, PROVIDER_EVENTS } from "@/lib/integrations/providers";
 
 const PROVIDERS: IntegrationProvider[] = ["github", "gitlab", "gitea", "forgejo", "generic"];
 
+const FAILED_OUTCOMES = new Set(["failed", "invalid_payload", "rate_limited"]);
+
+/** Setup steps and the latest deliveries for one endpoint. */
+function EndpointDetails({
+  provider,
+  url,
+  deliveries,
+  defaultOpen,
+}: {
+  provider: IntegrationProvider;
+  url: string;
+  deliveries: IntegrationDeliveryView[];
+  defaultOpen: boolean;
+}) {
+  const t = useTranslations("workspace");
+  const locale = useLocale();
+  const events = PROVIDER_EVENTS[provider];
+  return (
+    <details className="w-full text-sm" open={defaultOpen || undefined}>
+      <summary className="cursor-pointer text-xs font-medium text-primary-strong">{t("endpointDetails")}</summary>
+      <div className="mt-2 grid gap-2">
+        <p className="break-all font-mono text-xs" suppressHydrationWarning>
+          {url}
+        </p>
+        {events.length > 0 ? <p>{t("endpointEvents", { events: events.join(", ") })}</p> : null}
+        <p className="text-muted-foreground">{t(`endpointSetup.${provider}`)}</p>
+        <h3 className="mt-1 font-semibold">{t("endpointDeliveries")}</h3>
+        {deliveries.length === 0 ? <p className="text-muted-foreground">{t("endpointNoDeliveries")}</p> : null}
+        <ul className="grid gap-1">
+          {deliveries.map((delivery) => (
+            <li key={delivery.id} className="flex flex-wrap items-baseline gap-x-2 text-xs">
+              <span className="whitespace-nowrap text-muted-foreground">{formatDateTime(delivery.createdAt, locale)}</span>
+              {delivery.event ? <span className="font-mono">{delivery.event}</span> : null}
+              <span className={FAILED_OUTCOMES.has(delivery.outcome) ? "font-medium text-destructive" : undefined}>
+                {t(`deliveryOutcome.${delivery.outcome}`, { keys: delivery.note ?? "" })}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted-foreground">{t("endpointRejectedHint")}</p>
+      </div>
+    </details>
+  );
+}
+
 /** Inbound webhook endpoints (G2): create with show-once secret, rotate, enable/disable, delete. */
-export function IntegrationEndpointsClient({ slug, initial }: { slug: string; initial: IntegrationEndpointView[] }) {
+export function IntegrationEndpointsClient({
+  slug,
+  initial,
+  deliveries = [],
+}: {
+  slug: string;
+  initial: IntegrationEndpointView[];
+  deliveries?: IntegrationDeliveryView[];
+}) {
   const t = useTranslations("workspace");
   const locale = useLocale();
   const [rows, setRows] = React.useState(initial);
@@ -134,6 +189,9 @@ export function IntegrationEndpointsClient({ slug, initial }: { slug: string; in
       <div className="mt-3 divide-y divide-border rounded-lg border border-border">
         {rows.map((row) => (
           <div key={row.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+            {deliveries.find((d) => d.endpointId === row.id)?.outcome === "failed" ? (
+              <Lozenge tone="danger">{t("endpointLastFailed")}</Lozenge>
+            ) : null}
             <span className="text-sm font-medium">{row.name}</span>
             <span className="font-mono text-xs text-muted-foreground">{row.provider}</span>
             <span className="text-xs text-muted-foreground">
@@ -165,6 +223,12 @@ export function IntegrationEndpointsClient({ slug, initial }: { slug: string; in
                 {t("deleteEndpoint")}
               </Button>
             </span>
+            <EndpointDetails
+              provider={row.provider}
+              url={endpointUrl(row.provider)}
+              deliveries={deliveries.filter((d) => d.endpointId === row.id)}
+              defaultOpen={revealed?.id === row.id}
+            />
           </div>
         ))}
         {rows.length === 0 ? <p className="px-3 py-2 text-sm text-muted-foreground">{t("integrationsEmpty")}</p> : null}

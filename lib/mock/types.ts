@@ -279,6 +279,7 @@ export interface IntegrationEndpoint {
 
 /** External dev link (G1), mirroring `DevLinkView` in lib/devlinks/service. */
 export interface DevLink {
+  detail?: Record<string, unknown> | null;
   id: string;
   provider: string;
   kind: "branch" | "pr" | "mr" | "commit" | "deployment";
@@ -292,7 +293,6 @@ export interface DevLink {
 
 /** Project meeting (roadmap P3), mirroring `MeetingListItemView` in lib/meetings/types. */
 export type { Meeting } from "./meeting-types";
-
 /** Baseline snapshot (D4), mirroring `BaselineView` in lib/tickets/baselines. */
 export interface Baseline {
   id: string;

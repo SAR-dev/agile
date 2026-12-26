@@ -327,6 +327,7 @@ export const TICKET_DEV_LINKS: Record<string, import("@/lib/mock/types").DevLink
       title: "Auto-advance between OTP boxes",
       url: "https://github.com/example/agile/commit/abc1234",
       state: "success",
+      detail: { checks: "passed" },
       ticketKey: "ENG-42",
       lastSeenAt: "2026-12-05T13:00:00Z",
       createdAt: "2026-12-05T13:00:00Z",

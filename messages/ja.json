@@ -1122,7 +1122,29 @@
     "ruleRelationBlocks": "ブロックする",
     "ruleRelationBlockedBy": "ブロックされている",
     "ruleRelationDuplicates": "重複している",
-    "ruleRelationDuplicatedBy": "重複されている"
+    "ruleRelationDuplicatedBy": "重複されている",
+    "endpointDetails": "設定方法と最近の受信",
+    "endpointEvents": "次のイベントを有効にしてください：{events}",
+    "endpointSetup": {
+      "github": "リポジトリの Settings → Webhooks で URL とシークレットを入力し、「Let me select individual events」を選んで上記のイベントにチェックを入れます。",
+      "gitlab": "プロジェクトの Settings → Webhooks で URL を入力し、シークレットを「Secret token」に設定して、上記のトリガーにチェックを入れます。",
+      "gitea": "リポジトリの設定で URL とシークレットを指定した Webhook を追加し、カスタムイベントを選びます。CI の結果を読み取るのは GitHub と GitLab のみです。",
+      "forgejo": "リポジトリの設定で URL とシークレットを指定した Webhook を追加し、カスタムイベントを選びます。CI の結果を読み取るのは GitHub と GitLab のみです。",
+      "generic": "x-agile-token ヘッダーにシークレットを指定するか、本文の HMAC-SHA256 を x-agile-signature に指定して JSON を送信します。"
+    },
+    "endpointDeliveries": "最近の受信",
+    "endpointNoDeliveries": "まだ記録はありません。",
+    "endpointRejectedHint": "シークレットが誤っているリクエストや、エンドポイントが無効な間のリクエストはここに表示されません。プロバイダー側の送信ログを確認してください。",
+    "endpointLastFailed": "直近の受信に失敗",
+    "deliveryOutcome": {
+      "processed": "処理済み",
+      "ignored": "無視：リンク対象なし",
+      "duplicate": "無視：受信済み",
+      "no_ticket": "{keys} に該当するチケットがありません",
+      "invalid_payload": "エラー：本文が正しい JSON ではありません",
+      "rate_limited": "エラー：リクエストが多すぎます",
+      "failed": "エラー：保存できませんでした。プロバイダーから再送してください。"
+    }
   },
   "ai": {
     "title": "AI",
@@ -2417,7 +2439,12 @@
     "threadPinned": "まとめとして固定しました",
     "threadUnpinned": "固定を解除しました",
     "threadClosed": "スレッドを閉じました",
-    "threadReopened": "スレッドを再開しました"
+    "threadReopened": "スレッドを再開しました",
+    "activityDevLinkRemoved": "{label} のリンクを解除しました",
+    "devLinkRemove": "リンクを削除",
+    "devLinkRemoveTitle": "{key} からこのリンクを削除しますか？",
+    "devLinkRemoveBody": "「{label}」はこのチケットに表示されなくなり、以降のイベントでも再追加されません。",
+    "devLinkRemoved": "リンクを削除しました"
   },
   "workspaces": {
     "pickerMetaAdmin": "システム管理者: 参加中のワークスペース",
@@ -4342,7 +4369,8 @@
       "mr": "マージリクエスト",
       "commit": "コミット",
       "deployment": "デプロイメント",
-      "open": "開く"
+      "open": "開く",
+      "remove": "{label} へのリンクを削除"
     },
     "health": {
       "onTrack": "順調",
