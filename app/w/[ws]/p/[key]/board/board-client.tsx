@@ -88,6 +88,7 @@ export function BoardContent({
   useEffect(() => setItems(tickets), [tickets]);
   useEffect(() => setFilters(initialFilters), [initialFilters]);
   useEffect(() => () => window.clearTimeout(urlTimer.current), []);
+
   const pending = usePendingMoves({
     workspaceId,
     toPatch: ({ to }) => ({ status: to.status, ...(to.rank ? { rank: to.rank } : {}) }),

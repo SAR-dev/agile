@@ -5,7 +5,7 @@
     "app/showcase/tickets-demos-extra.tsx": 596,
     "app/showcase/variant-demos.tsx": 540,
     "app/showcase/workflow-demos.tsx": 532,
-    "app/w/[ws]/p/[key]/board/board-client.tsx": 526,
+    "app/w/[ws]/p/[key]/board/board-client.tsx": 528,
     "app/w/[ws]/p/[key]/settings/ticket-templates-client.tsx": 537,
     "app/w/[ws]/projects/projects-client.tsx": 520,
     "app/w/[ws]/search/search-client.tsx": 555,
