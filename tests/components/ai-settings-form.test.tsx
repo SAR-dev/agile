@@ -20,11 +20,22 @@ vi.mock("@/app/actions/ai", () => ({
   testAiConnectionAction: (input: unknown) => spies.test(input),
 }));
 
-const EMPTY: AiSettingsView = { baseUrl: null, model: null, enabled: false, hasApiKey: false, updatedAt: null, updatedByName: null };
+const EMPTY: AiSettingsView = {
+  baseUrl: null,
+  model: null,
+  enabled: false,
+  supportsImages: false,
+  allowPdfUploads: false,
+  hasApiKey: false,
+  updatedAt: null,
+  updatedByName: null,
+};
 const CONFIGURED: AiSettingsView = {
   baseUrl: "https://api.example.test/v1",
   model: "m1",
   enabled: true,
+  supportsImages: false,
+  allowPdfUploads: false,
   hasApiKey: true,
   updatedAt: "2026-12-25T00:00:00.000Z",
   updatedByName: "Owner",
@@ -100,6 +111,15 @@ describe("AiSettingsForm", () => {
     await waitFor(() => expect(spies.test).toHaveBeenCalledWith({ slug: "demo" }));
   });
 
+  it("shows the test result beside the button", async () => {
+    spies.test.mockResolvedValue({ ok: false, error: { message: "Could not reach the AI server." } });
+    renderForm();
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    expect(await screen.findByText("Could not reach the AI server.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "m2" } });
+    expect(screen.getByRole("status").textContent).toBe("Save your changes to test the connection.");
+  });
+
   it("removes the configuration only after confirmation", async () => {
     renderForm();
     fireEvent.click(screen.getByRole("button", { name: "Remove configuration" }));
@@ -112,6 +132,30 @@ describe("AiSettingsForm", () => {
     await waitFor(() => expect(spies.remove).toHaveBeenCalledWith({ slug: "demo" }));
     await waitFor(() => expect((screen.getByLabelText("Base URL") as HTMLInputElement).value).toBe(""));
     expect((screen.getByRole("button", { name: "Test connection" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("explains where each input value comes from, including Workers AI snippets", () => {
+    renderForm(EMPTY);
+    expect(screen.getByText("Where to find these values")).toBeTruthy();
+    expect(document.body.textContent).toContain("https://api.openai.com/v1");
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Others" }));
+    expect(document.body.textContent).toContain("Public servers need HTTPS");
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Cloudflare Workers AI" }));
+    expect(document.body.textContent).toContain("https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1");
+    expect(document.body.textContent).toContain("@cf/deepseek-ai/deepseek-v4.1-flash-1017");
+    expect(document.body.textContent).toContain("/ai/run/MODEL");
+    expect(screen.getByLabelText("Base URL").getAttribute("aria-describedby")).toBe("ai-base-url-hint");
+    expect(screen.getByLabelText("Model").getAttribute("aria-describedby")).toBe("ai-model-hint");
+    expect(screen.getByLabelText("API key").getAttribute("aria-describedby")).toBe("ai-api-key-help");
+  });
+
+  it("replaces the field hint with the validation error", async () => {
+    renderForm(EMPTY);
+    expect(screen.getByText(/It is added for you/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Enter the base URL.")).toBeTruthy();
+    expect(screen.queryByText(/It is added for you/)).toBeNull();
+    expect(screen.getByLabelText("Base URL").getAttribute("aria-describedby")).toBe("ai-base-url-error");
   });
 
   it("is read-only for members who cannot manage", () => {

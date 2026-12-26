@@ -4,6 +4,7 @@ import https from "node:https";
 import { env } from "@/lib/env";
 import { RateLimitError, UpstreamError, ValidationError } from "@/lib/errors";
 import { ASSIST_TIMEOUT_MS, MAX_OUTPUT_CHARS, MAX_RESPONSE_BYTES, TEST_TIMEOUT_MS } from "./constants";
+import { tokenLimitParam } from "./token-limit";
 import { type Resolve, type ValidatedUrl, validateAiBaseUrl } from "./url-policy";
 
 export type ChatMessage = { role: "system" | "user"; content: string };
@@ -122,8 +123,8 @@ function parseContent(body: string): string {
   return trimmed.slice(0, MAX_OUTPUT_CHARS);
 }
 
-/** One non-streaming chat completion against the workspace's OpenAI-compatible server. */
-export async function chatCompletion(input: ChatCompletionInput): Promise<ChatCompletionResult> {
+/** Sends one non-streaming chat completion; returns the body of a 2xx response. */
+async function requestCompletion(input: ChatCompletionInput): Promise<{ status: number; body: string }> {
   const target = await validateAiBaseUrl(input.baseUrl, {
     allowPrivateNetwork: input.allowPrivateNetwork ?? env.AI_ALLOW_PRIVATE_NETWORK,
     resolve: input.resolve ?? defaultResolve,
@@ -132,7 +133,7 @@ export async function chatCompletion(input: ChatCompletionInput): Promise<ChatCo
   const body = JSON.stringify({
     model: input.model,
     messages: input.messages,
-    max_tokens: input.maxTokens,
+    [tokenLimitParam(target.url)]: input.maxTokens,
     stream: false,
   });
   const headers: Record<string, string> = {};
@@ -145,10 +146,30 @@ export async function chatCompletion(input: ChatCompletionInput): Promise<ChatCo
     mapNetworkError(error as Error);
   }
   if (response.status < 200 || response.status >= 300) mapStatus(response.status, response.body);
+  return response;
+}
+
+/** One non-streaming chat completion against the workspace's OpenAI-compatible server. */
+export async function chatCompletion(input: ChatCompletionInput): Promise<ChatCompletionResult> {
+  const response = await requestCompletion(input);
   return { text: parseContent(response.body), status: response.status };
 }
 
-/** Cheapest possible request: one token, "Reply with OK". */
+/** True for a chat completion envelope, whether or not the model produced any text. */
+function isCompletion(body: string): boolean {
+  try {
+    const data = JSON.parse(body) as { choices?: { message?: unknown }[] } | null;
+    const message = data?.choices?.[0]?.message;
+    return typeof message === "object" && message !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A small "Reply with OK" request. Empty text still passes: reasoning models can
+ * spend the whole token budget before writing any answer.
+ */
 export async function testConnection(input: {
   baseUrl: string;
   apiKey?: string | null;
@@ -156,11 +177,12 @@ export async function testConnection(input: {
   allowPrivateNetwork?: boolean;
   resolve?: Resolve;
 }): Promise<{ status: number }> {
-  const result = await chatCompletion({
+  const response = await requestCompletion({
     ...input,
     messages: [{ role: "user", content: "Reply with OK" }],
-    maxTokens: 1,
+    maxTokens: 16,
     timeoutMs: TEST_TIMEOUT_MS,
   });
-  return { status: result.status };
+  if (!isCompletion(response.body)) throw new UpstreamError({ key: "ai.badResponse" });
+  return { status: response.status };
 }

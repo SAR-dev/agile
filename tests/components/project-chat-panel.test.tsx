@@ -31,14 +31,17 @@ vi.mock("@/app/actions/project-nav", () => ({
 }));
 vi.mock("@/app/actions/project-chat", () => ({
   listChatsAction: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+  listFoldersAction: vi.fn().mockResolvedValue({ ok: true, data: [] }),
   getChatAction: vi.fn().mockResolvedValue({ ok: true, data: null }),
   deleteChatAction: vi.fn().mockResolvedValue({ ok: true, data: null }),
   chatSampleTicketAction: (input: unknown) => sampleSpy(input),
 }));
 vi.mock("@ai-sdk/react", () => {
   class MockChat {
+    id: string;
     messages: ProjectChatMessage[];
-    constructor(opts: { messages?: ProjectChatMessage[] }) {
+    constructor(opts: { id: string; messages?: ProjectChatMessage[] }) {
+      this.id = opts.id;
       this.messages = opts.messages ?? [];
     }
     stop() {
@@ -92,7 +95,8 @@ describe("ProjectChatPanel in the shell top bar", () => {
     expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(sampleSpy).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG" });
     expect(await screen.findByRole("button", { name: "Summarize ENG-12." })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open full page" }).getAttribute("href")).toBe("/w/demo/p/ENG/chat");
+    fireEvent.keyDown(screen.getByRole("button", { name: "More options" }), { key: "Enter" });
+    expect((await screen.findByRole("menuitem", { name: "Open full page" })).getAttribute("href")).toBe("/w/demo/p/ENG/chat");
   });
 
   it("does not render the trigger on the full chat page itself", async () => {
@@ -100,6 +104,29 @@ describe("ProjectChatPanel in the shell top bar", () => {
     renderShell();
     expect(await screen.findByText("page body")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ask AI" })).toBeNull();
+  });
+});
+
+describe("ProjectChatPanel docked on a wide screen", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("opens a right sidebar, collapses the left one, and closes again", async () => {
+    const view = renderShell();
+    const askAi = await screen.findByRole("button", { name: "Ask AI" });
+    fireEvent.click(askAi);
+
+    expect(await screen.findByRole("complementary", { name: "Project chat" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(view.container.querySelector("[data-collapsed]")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close chat" }));
+    expect(screen.queryByRole("complementary", { name: "Project chat" })).toBeNull();
+    expect(view.container.querySelector("[data-collapsed]")).toBeNull();
   });
 });
 

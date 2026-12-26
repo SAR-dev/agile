@@ -2,6 +2,7 @@ import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { feedbackPhotos } from "@/db/schema/feedback";
+import { sweepChatFiles } from "@/lib/ai/chat-files";
 import { thumbKeyFor } from "@/lib/attachments/thumbnail";
 import { logger } from "@/lib/logger";
 import { deleteObject } from "@/lib/storage/s3";
@@ -88,6 +89,8 @@ export async function runOrphanAttachmentCleanup(
     }
   }
   logger.info({ objects, rows }, "orphan attachments cleaned");
+  // Kept out of the counts: this is the same hourly pass, over a different table.
+  await sweepChatFiles(at, removeObject, cap);
   return { objects, rows };
 }
 

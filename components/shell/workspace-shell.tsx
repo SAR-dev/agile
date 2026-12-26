@@ -47,6 +47,8 @@ type ShellStore = {
   pageTree: ShellPageTree | null;
   setPageTree: (tree: ShellPageTree | null) => void;
   topbarSlot: HTMLElement | null;
+  dockSlot: HTMLElement | null;
+  setDocked: (docked: boolean) => void;
 };
 
 const ShellContext = React.createContext<ShellStore | null>(null);
@@ -101,6 +103,20 @@ export function ShellTopbarSlot({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * Draws its children as a right-hand column. While one is mounted the left
+ * navigation is icon-only, so the page keeps its room.
+ */
+export function ShellDock({ children }: { children: React.ReactNode }) {
+  const store = React.useContext(ShellContext);
+  const setDocked = store?.setDocked;
+  useIsoLayoutEffect(() => {
+    setDocked?.(true);
+    return () => setDocked?.(false);
+  }, [setDocked]);
+  return store?.dockSlot ? createPortal(children, store.dockSlot) : null;
+}
+
+/**
  * The app shell for one workspace: rail, sidebar, top bar and the command palette.
  * Rendered by `app/w/[ws]/layout.tsx` (and `app/account/layout.tsx`), so it survives
  * navigation — only the content behind it changes.
@@ -145,9 +161,11 @@ export function WorkspaceShell({
   }, []);
   const [pageTree, setPageTree] = React.useState<ShellPageTree | null>(null);
   const [topbarSlot, setTopbarSlot] = React.useState<HTMLElement | null>(null);
+  const [dockSlot, setDockSlot] = React.useState<HTMLElement | null>(null);
+  const [docked, setDocked] = React.useState(false);
   const store = React.useMemo(
-    () => ({ breadcrumb, setBreadcrumb, pageTree, setPageTree, topbarSlot }),
-    [breadcrumb, setBreadcrumb, pageTree, topbarSlot],
+    () => ({ breadcrumb, setBreadcrumb, pageTree, setPageTree, topbarSlot, dockSlot, setDocked }),
+    [breadcrumb, setBreadcrumb, pageTree, topbarSlot, dockSlot],
   );
 
   const loadBell = React.useCallback(() => {
@@ -341,6 +359,7 @@ export function WorkspaceShell({
               signedIn={signedIn}
               switchable={Boolean(workspace.slug)}
               compact={Boolean(sidebar)}
+              tooltips={docked}
               workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
             />
           )
@@ -356,6 +375,7 @@ export function WorkspaceShell({
               tree={treeSlot}
               footer={footer("sidebar")}
               header={header("sidebar")}
+              collapsed={docked}
             />
           ) : null
         }
@@ -370,8 +390,10 @@ export function WorkspaceShell({
             />
           ) : null
         }
+        dock={<div ref={setDockSlot} className="contents" />}
         topbar={
           <Topbar
+            compact={docked}
             breadcrumb={trail}
             breadcrumbProject={currentProject}
             homeHref={workspace.slug ? undefined : feedback ? "/feedback" : "/"}

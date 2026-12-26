@@ -2,11 +2,16 @@
 
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
+import { LARGEST_CHAT_FILE_BYTES } from "@/lib/ai/chat-file-limits";
+import * as chatFiles from "@/lib/ai/chat-files";
+import * as folders from "@/lib/ai/chat-folders";
 import * as history from "@/lib/ai/chat-history";
 import * as references from "@/lib/ai/chat-references";
 import { AI_RATE_LIMITS } from "@/lib/ai/constants";
-import type { ChatReference } from "@/lib/ai/reference-types";
+import { referenceFileLookup } from "@/lib/ai/reference-files";
+import type { ChatReference, ReferenceFile } from "@/lib/ai/reference-types";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
+import { REACTION_EMOJI_PALETTE } from "@/lib/projects/reaction-emojis";
 import { getScoped } from "@/lib/projects/service";
 import { listTickets } from "@/lib/tickets/read-model";
 import type { TicketFilters } from "@/lib/tickets/types";
@@ -56,7 +61,7 @@ export async function listChatsAction(input: unknown): Promise<ActionResult<Awai
 
 type SavedChat = Awaited<ReturnType<typeof history.getChat>>;
 export type LoadedChat = Omit<SavedChat, "messages"> & {
-  messages: (Omit<SavedChat["messages"][number], "references"> & { references: ChatReference[] })[];
+  messages: (Omit<SavedChat["messages"][number], "references"> & { references: ChatReference[]; referenceFiles: ReferenceFile[] })[];
   references: ChatReference[];
 };
 
@@ -73,9 +78,14 @@ export async function getChatAction(input: unknown): Promise<ActionResult<Loaded
       (await references.lookupReferences(scope, unique)).map((ref) => [`${ref.kind}:${ref.id}`, references.publicReference(ref)]),
     );
     const named = (refs: { kind: string; id: string }[]) => refs.flatMap((ref) => found.get(`${ref.kind}:${ref.id}`) ?? []);
+    // Only for references the reader can still see, so lost access hides their files too.
+    const filesFor = await referenceFileLookup([...found.values()]);
     return {
       ...chat,
-      messages: chat.messages.map((message) => ({ ...message, references: named(message.references ?? []) })),
+      messages: chat.messages.map((message) => {
+        const visible = named(message.references ?? []);
+        return { ...message, references: visible, referenceFiles: filesFor(visible) };
+      }),
       references: named(attached),
     };
   });
@@ -104,6 +114,104 @@ export async function deleteChatAction(input: unknown): Promise<ActionResult<nul
   return runAction(async () => {
     const data = chatSchema.parse(input);
     await history.deleteChat(await chatScope(data), data.chatId);
+    return null;
+  });
+}
+
+const renameSchema = chatSchema.extend({ title: z.string().max(500) });
+
+export async function renameChatAction(input: unknown): Promise<ActionResult<string>> {
+  return runAction(async () => {
+    const data = renameSchema.parse(input);
+    return history.renameChat(await chatScope(data), data.chatId, data.title);
+  });
+}
+
+const pinSchema = chatSchema.extend({ pinned: z.boolean() });
+
+export async function pinChatAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = pinSchema.parse(input);
+    await history.setPinned(await chatScope(data), data.chatId, data.pinned);
+    return null;
+  });
+}
+
+const emojiSchema = z.enum(REACTION_EMOJI_PALETTE).nullable();
+const folderInputSchema = chatListSchema.extend({ name: z.string().max(200), emoji: emojiSchema });
+const folderSchema = chatListSchema.extend({ folderId: z.string().uuid() });
+
+export async function listFoldersAction(input: unknown): Promise<ActionResult<Awaited<ReturnType<typeof folders.listFolders>>>> {
+  return runAction(async () => folders.listFolders(await chatScope(chatListSchema.parse(input))));
+}
+
+export async function createFolderAction(input: unknown): Promise<ActionResult<string>> {
+  return runAction(async () => {
+    const data = folderInputSchema.parse(input);
+    return folders.createFolder(await chatScope(data), data);
+  });
+}
+
+export async function updateFolderAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = folderInputSchema.extend(folderSchema.shape).parse(input);
+    await folders.updateFolder(await chatScope(data), data.folderId, data);
+    return null;
+  });
+}
+
+export async function deleteFolderAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = folderSchema.parse(input);
+    await folders.deleteFolder(await chatScope(data), data.folderId);
+    return null;
+  });
+}
+
+const moveSchema = chatSchema.extend({ folderId: z.string().uuid().nullable() });
+
+export async function moveChatAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = moveSchema.parse(input);
+    await history.moveChat(await chatScope(data), data.chatId, data.folderId);
+    return null;
+  });
+}
+
+const chatEmojiSchema = chatSchema.extend({ emoji: emojiSchema });
+
+export async function setChatEmojiAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = chatEmojiSchema.parse(input);
+    await history.setChatEmoji(await chatScope(data), data.chatId, data.emoji);
+    return null;
+  });
+}
+
+const requestFileSchema = chatListSchema.extend({
+  filename: z.string().min(1).max(200),
+  sizeBytes: z.number().int().positive().max(LARGEST_CHAT_FILE_BYTES),
+});
+const fileSchema = chatListSchema.extend({ fileId: z.string().uuid() });
+
+export async function requestChatFileAction(input: unknown): Promise<ActionResult<Awaited<ReturnType<typeof chatFiles.requestChatFile>>>> {
+  return runAction(async () => {
+    const data = requestFileSchema.parse(input);
+    return chatFiles.requestChatFile(await chatScope(data), data);
+  });
+}
+
+export async function confirmChatFileAction(input: unknown): Promise<ActionResult<Awaited<ReturnType<typeof chatFiles.confirmChatFile>>>> {
+  return runAction(async () => {
+    const data = fileSchema.parse(input);
+    return chatFiles.confirmChatFile(await chatScope(data), data.fileId);
+  });
+}
+
+export async function removeChatFileAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = fileSchema.parse(input);
+    await chatFiles.removeChatFile(await chatScope(data), data.fileId);
     return null;
   });
 }

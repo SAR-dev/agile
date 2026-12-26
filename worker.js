@@ -257,9 +257,28 @@ async function handleOrphanAttachments() {
     }
     logger.info({ objects, rows }, "orphan attachments cleaned");
     await removeStaleFeedbackPhotos(client);
+    await removeStaleChatFiles(client);
   } finally {
     client.release();
   }
+}
+
+/** Mirrors sweepChatFiles in lib/ai/chat-files.ts; keep the two in sync. */
+async function removeStaleChatFiles(client) {
+  const stale = await client.query(
+    "SELECT id, storage_key FROM ai_chat_files WHERE message_id IS NULL AND (created_at < now() - interval '1 day' OR (NOT ready AND created_at < now() - interval '1 hour')) LIMIT 500",
+  );
+  let removed = 0;
+  for (const row of stale.rows) {
+    try {
+      await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: row.storage_key }));
+      await client.query("DELETE FROM ai_chat_files WHERE id = $1", [row.id]);
+      removed += 1;
+    } catch (error) {
+      logger.warn({ err: error, fileId: row.id }, "chat file cleanup failed for one row");
+    }
+  }
+  logger.info({ removed }, "chat files cleaned");
 }
 
 /** Mirrors runFeedbackPhotoCleanup in lib/jobs/cleanup.ts; keep the two in sync. */

@@ -14,11 +14,23 @@ const chatState = vi.hoisted(() => ({ status: "ready" as string, error: null as 
 const listSpy = vi.fn();
 const getSpy = vi.fn();
 const deleteSpy = vi.fn();
+const renameSpy = vi.fn();
+const pinSpy = vi.fn();
+const foldersSpy = vi.fn();
+const createFolderSpy = vi.fn();
+const deleteFolderSpy = vi.fn();
+const moveSpy = vi.fn();
 
 vi.mock("@/app/actions/project-chat", () => ({
   listChatsAction: (input: unknown) => listSpy(input),
   getChatAction: (input: unknown) => getSpy(input),
   deleteChatAction: (input: unknown) => deleteSpy(input),
+  renameChatAction: (input: unknown) => renameSpy(input),
+  pinChatAction: (input: unknown) => pinSpy(input),
+  listFoldersAction: (input: unknown) => foldersSpy(input),
+  createFolderAction: (input: unknown) => createFolderSpy(input),
+  deleteFolderAction: (input: unknown) => deleteFolderSpy(input),
+  moveChatAction: (input: unknown) => moveSpy(input),
 }));
 
 vi.mock("@ai-sdk/react", () => {
@@ -65,11 +77,30 @@ beforeEach(() => {
   chatState.status = "ready";
   chatState.error = null;
   regenerateSpy.mockClear();
-  for (const spy of [stopSpy, sendSpy, listSpy, getSpy, deleteSpy]) spy.mockReset();
+  for (const spy of [
+    stopSpy,
+    sendSpy,
+    listSpy,
+    getSpy,
+    deleteSpy,
+    renameSpy,
+    pinSpy,
+    foldersSpy,
+    createFolderSpy,
+    deleteFolderSpy,
+    moveSpy,
+  ])
+    spy.mockReset();
   seed({});
+  foldersSpy.mockResolvedValue({ ok: true, data: [] });
   listSpy.mockImplementation(async () => ({
     ok: true,
-    data: Object.entries(saved).map(([id, chat]) => ({ id, title: chat.title, updatedAt: new Date("2026-12-25T00:00:00Z") })),
+    data: Object.entries(saved).map(([id, chat]) => ({
+      id,
+      title: chat.title,
+      updatedAt: new Date("2026-12-25T00:00:00Z"),
+      pinnedAt: null,
+    })),
   }));
   getSpy.mockImplementation(async ({ chatId }: { chatId: string }) => ({ ok: true, data: { id: chatId, ...saved[chatId] } }));
   deleteSpy.mockImplementation(async ({ chatId }: { chatId: string }) => {
@@ -98,6 +129,17 @@ const twoChats = () => ({
   [OLD]: { title: "Older question", messages: [question("Older question"), reply("Older answer", "aborted")] },
 });
 
+const openMenu = async () => fireEvent.keyDown(await screen.findByRole("button", { name: "More options" }), { key: "Enter" });
+const chooseFromMenu = async (item: string) => {
+  await openMenu();
+  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+};
+
+async function chooseOption(title: string, item: string) {
+  fireEvent.keyDown(await screen.findByRole("button", { name: `Options for chat: ${title}` }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+}
+
 describe("ProjectChat & ProjectChatProvider", () => {
   it("loads the most recent saved chat and removes old browser history", async () => {
     seed(twoChats());
@@ -117,11 +159,11 @@ describe("ProjectChat & ProjectChatProvider", () => {
     render(<Wrapper />);
     await screen.findByText("Newest answer");
 
-    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    await chooseFromMenu("New chat");
     expect(screen.getByText("Ask a question about this project to get started.")).toBeTruthy();
     expect(screen.queryByText("Newest answer")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     fireEvent.click(await screen.findByRole("button", { name: /^Older question/ }));
     expect(await screen.findByText("Older answer")).toBeTruthy();
     expect(screen.getByText("This answer may be incomplete.")).toBeTruthy();
@@ -131,9 +173,9 @@ describe("ProjectChat & ProjectChatProvider", () => {
     seed(twoChats());
     render(<Wrapper />);
     await screen.findByText("Newest answer");
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Delete chat: Newest question" }));
+    await chooseOption("Newest question", "Delete");
     expect(deleteSpy).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByText("Newest question")).toBeNull());
@@ -177,7 +219,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     });
     render(<Wrapper />);
     await waitFor(() => expect(getSpy).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    await chooseFromMenu("New chat");
     await act(async () => gate.open?.());
     expect(screen.queryByText("Newest answer")).toBeNull();
     expect(screen.getByText("Ask a question about this project to get started.")).toBeTruthy();
@@ -194,7 +236,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
   it("sends a suggestion on click, and does not submit on the Enter that confirms IME input", async () => {
     render(<Wrapper />);
     fireEvent.click(await screen.findByRole("button", { name: "Summarize ENG-12." }));
-    expect(sendSpy).toHaveBeenCalledWith({ text: "Summarize ENG-12." });
+    expect(sendSpy).toHaveBeenCalledWith(expect.objectContaining({ text: "Summarize ENG-12." }));
 
     const box = screen.getByPlaceholderText("Ask about this project…") as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "こんにちは" } });
@@ -202,7 +244,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     fireEvent.keyDown(box, { key: "Enter", keyCode: 229 });
     expect(sendSpy).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(sendSpy).toHaveBeenCalledWith({ text: "こんにちは" });
+    expect(sendSpy).toHaveBeenCalledWith(expect.objectContaining({ text: "こんにちは" }));
   });
 
   it("shows Thinking and a working Stop button while a reply streams in", async () => {
@@ -246,8 +288,8 @@ describe("ProjectChat & ProjectChatProvider", () => {
     render(<Wrapper />);
     await screen.findByText("Newest answer");
     deleteSpy.mockResolvedValue({ ok: false, error: { code: "internal", message: "x" } });
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Delete chat: Newest question" }));
+    await chooseFromMenu("History");
+    await chooseOption("Newest question", "Delete");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("Couldn't delete the chat. Please try again.")).toBeTruthy();
     // Cancelling the confirm brings the row (and its title) back.
@@ -260,7 +302,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     render(<Wrapper />);
     await screen.findByText("Newest answer");
     listSpy.mockResolvedValueOnce({ ok: false, error: { code: "internal", message: "x" } });
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     expect(await screen.findByText("Couldn't load your chats.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Newest question")).toBeTruthy();
@@ -268,7 +310,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
 
   it("shows the empty state in history when nothing is saved", async () => {
     render(<Wrapper />);
-    fireEvent.click(await screen.findByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     expect(await screen.findByText("No saved chats yet.")).toBeTruthy();
   });
 
@@ -276,7 +318,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     seed(twoChats());
     render(<Wrapper />);
     await screen.findByText("Newest answer");
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    await chooseFromMenu("History");
     fireEvent.click(await screen.findByRole("button", { name: /^Newest question/ }));
     expect(await screen.findByText("Newest answer")).toBeTruthy();
   });
@@ -285,8 +327,8 @@ describe("ProjectChat & ProjectChatProvider", () => {
     seed(twoChats());
     render(<Wrapper />);
     await screen.findByText("Newest answer");
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Delete chat: Older question" }));
+    await chooseFromMenu("History");
+    await chooseOption("Older question", "Delete");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByText("Older question")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
@@ -298,9 +340,15 @@ describe("ProjectChat & ProjectChatProvider", () => {
     chatState.status = "streaming";
     render(<Wrapper />);
     await screen.findByText("Newest answer");
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
-    expect(((await screen.findByRole("button", { name: "Delete chat: Newest question" })) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "Delete chat: Older question" }) as HTMLButtonElement).disabled).toBe(false);
+    await chooseFromMenu("History");
+    const deleteItem = async (title: string) => {
+      fireEvent.keyDown(await screen.findByRole("button", { name: `Options for chat: ${title}` }), { key: "Enter" });
+      return screen.findByRole("menuitem", { name: "Delete" });
+    };
+    const current = await deleteItem("Newest question");
+    expect(current.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.keyDown(current, { key: "Escape" });
+    expect((await deleteItem("Older question")).getAttribute("aria-disabled")).toBeNull();
   });
 
   it("surfaces a failed getChat for the most recent chat and recovers on Retry", async () => {
@@ -332,5 +380,173 @@ describe("ProjectChat & ProjectChatProvider", () => {
 
     unmount();
     expect(stopSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("searches titles in history, and Escape clears the search", async () => {
+    seed(twoChats());
+    render(<Wrapper />);
+    await screen.findByText("Newest answer");
+    await chooseFromMenu("History");
+    const search = (await screen.findByRole("searchbox", { name: "Search chats" })) as HTMLInputElement;
+
+    fireEvent.change(search, { target: { value: "older" } });
+    expect(screen.queryByText("Newest question")).toBeNull();
+    expect(screen.getByText("Older question")).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: "nothing like it" } });
+    expect(screen.getByText("No chats match.")).toBeTruthy();
+
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(search.value).toBe("");
+    expect(screen.getByText("Newest question")).toBeTruthy();
+  });
+
+  it("keeps each chat's draft across History and chat switches", async () => {
+    seed(twoChats());
+    render(<Wrapper />);
+    await screen.findByText("Newest answer");
+    const box = () => screen.getByPlaceholderText("Ask about this project…") as HTMLTextAreaElement;
+    fireEvent.change(box(), { target: { value: "half a question" } });
+
+    await chooseFromMenu("History");
+    fireEvent.click(await screen.findByRole("button", { name: /^Older question/ }));
+    await screen.findByText("Older answer");
+    expect(box().value).toBe("");
+
+    await chooseFromMenu("History");
+    fireEvent.click(await screen.findByRole("button", { name: /^Newest question/ }));
+    await screen.findByText("Newest answer");
+    expect(box().value).toBe("half a question");
+  });
+
+  it("copies the conversation as Markdown, and offers nothing for an empty chat", async () => {
+    seed(twoChats());
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(<Wrapper />);
+    await screen.findByText("Newest answer");
+
+    await openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Copy chat" }));
+    expect(writeText).toHaveBeenCalledWith("# Newest question\n\n## You\n\nNewest question\n\n## Assistant\n\nNewest answer\n");
+
+    await chooseFromMenu("New chat");
+    await openMenu();
+    expect((await screen.findByRole("menuitem", { name: "Copy chat" })).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("renames from the title bar, and the IME Enter does not save", async () => {
+    seed(twoChats());
+    renameSpy.mockImplementation(async ({ title }: { title: string }) => ({ ok: true, data: title }));
+    render(<Wrapper />);
+    fireEvent.click(await screen.findByRole("button", { name: "Rename chat: Newest question" }));
+    const field = screen.getByRole("textbox", { name: "Chat title" });
+    fireEvent.change(field, { target: { value: "リリース" } });
+    expect(fireEvent.keyDown(field, { key: "Enter", keyCode: 229 })).toBe(false);
+    expect(renameSpy).not.toHaveBeenCalled();
+
+    fireEvent.submit(field.closest("form") as HTMLFormElement);
+    expect(await screen.findByRole("button", { name: "Rename chat: リリース" })).toBeTruthy();
+    expect(renameSpy).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG", chatId: NEW, title: "リリース" });
+  });
+
+  it("cancels a rename from history with Escape", async () => {
+    seed(twoChats());
+    render(<Wrapper />);
+    await screen.findByText("Newest answer");
+    await chooseFromMenu("History");
+    await chooseOption("Older question", "Rename");
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Chat title" }), { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Chat title" })).toBeNull();
+    expect(renameSpy).not.toHaveBeenCalled();
+  });
+
+  it("pins from the row menu and shows why the server refused", async () => {
+    seed(twoChats());
+    pinSpy.mockResolvedValueOnce({ ok: false, error: { code: "validation", message: "You can pin up to 10 chats." } });
+    render(<Wrapper />);
+    await screen.findByText("Newest answer");
+    await chooseFromMenu("History");
+    await chooseOption("Older question", "Pin");
+    expect(await screen.findByText("You can pin up to 10 chats.")).toBeTruthy();
+    expect(pinSpy).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG", chatId: OLD, pinned: true });
+  });
+
+  it("lists pinned chats first and confirms before unpinning an old one", async () => {
+    seed(twoChats());
+    const old = new Date(Date.now() - 100 * 86_400_000);
+    listSpy.mockResolvedValue({ ok: true, data: [{ id: OLD, title: "Older question", updatedAt: old, pinnedAt: old }] });
+    pinSpy.mockResolvedValue({ ok: true, data: null });
+    render(<Wrapper />);
+    await screen.findByText("Older answer");
+    await chooseFromMenu("History");
+    expect(await screen.findByRole("heading", { name: "Pinned" })).toBeTruthy();
+    await chooseOption("Older question", "Unpin");
+    expect(pinSpy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Unpin" }));
+    await waitFor(() => expect(pinSpy).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG", chatId: OLD, pinned: false }));
+  });
+
+  const FOLDER = "44444444-4444-4444-8444-444444444444";
+  const listWithFolder = () => {
+    foldersSpy.mockResolvedValue({ ok: true, data: [{ id: FOLDER, name: "Release", emoji: "🚀" }] });
+    listSpy.mockResolvedValue({
+      ok: true,
+      data: [
+        { id: NEW, title: "Newest question", updatedAt: new Date(), pinnedAt: null, folderId: null, emoji: null },
+        { id: OLD, title: "Older question", updatedAt: new Date(), pinnedAt: null, folderId: FOLDER, emoji: "🔥" },
+      ],
+    });
+  };
+  const openHistory = async () => {
+    render(<Wrapper />);
+    await screen.findByText("Newest answer");
+    await chooseFromMenu("History");
+    await screen.findByRole("region", { name: "Release" });
+  };
+
+  it("closes a folder, remembers it, and opens it for a search match", async () => {
+    seed(twoChats());
+    listWithFolder();
+    await openHistory();
+    fireEvent.click(screen.getByRole("button", { name: /Release 1/ }));
+    expect(screen.queryByText("Older question")).toBeNull();
+    expect(window.localStorage.getItem("ai-chat-folders:closed:demo:ENG")).toBe(JSON.stringify([FOLDER]));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "older" } });
+    expect(screen.getByText("Older question")).toBeTruthy();
+  });
+
+  it("moves a chat into a folder from its menu", async () => {
+    seed(twoChats());
+    listWithFolder();
+    moveSpy.mockResolvedValue({ ok: true, data: null });
+    await openHistory();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Options for chat: Newest question" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Release" }));
+    await waitFor(() => expect(moveSpy).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG", chatId: NEW, folderId: FOLDER }));
+  });
+
+  it("creates a folder with an emoji", async () => {
+    seed(twoChats());
+    listWithFolder();
+    createFolderSpy.mockResolvedValue({ ok: true, data: "x" });
+    await openHistory();
+    fireEvent.click(screen.getByRole("button", { name: "New folder" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Folder name" }), { target: { value: " Bugs " } });
+    fireEvent.click(screen.getByRole("button", { name: "🎯" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save folder" }));
+    await waitFor(() => expect(createFolderSpy).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG", name: "Bugs", emoji: "🎯" }));
+  });
+
+  it("deletes a folder only after a confirmation", async () => {
+    seed(twoChats());
+    listWithFolder();
+    deleteFolderSpy.mockResolvedValue({ ok: true, data: null });
+    await openHistory();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Options for folder: Release" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    expect(deleteFolderSpy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(deleteFolderSpy).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG", folderId: FOLDER }));
   });
 });

@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/docs": ["./docs/**/*.md"],
     "/docs/\\[slug\\]": ["./docs/**/*.md"],
+    // Imported by name inside a worker (lib/ai/chat-pdf.ts), which tracing cannot see.
+    "/w/**": ["./node_modules/unpdf/**/*"],
   },
   async rewrites() {
     return [

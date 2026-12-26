@@ -2,9 +2,11 @@ import { getLocale } from "next-intl/server";
 import { ProjectChatLayout } from "@/components/projects/project-chat-layout";
 import { ProjectChatPanel } from "@/components/projects/project-chat-panel";
 import * as aiSettings from "@/lib/ai/settings-service";
+import { findUserById } from "@/lib/auth/user";
 import { rememberProject } from "@/lib/navigation/last-visited";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
+import { avatarSrc } from "@/lib/profile/avatar";
 import * as projectService from "@/lib/projects/service";
 import * as workspaceService from "@/lib/workspaces/service";
 
@@ -35,6 +37,7 @@ export default async function ProjectLayout({
     // Fails soft like the lookups above: without settings there is just no Ask AI button.
     const aiConfig = await aiSettings.getSettings(workspace.id).catch(() => null);
     const aiEnabled = Boolean(aiConfig?.enabled) && can(ctx, "ai:use", { workspaceId: workspace.id, projectId: project.id });
+    const user = await findUserById(ctx.userId);
     return (
       <ProjectChatLayout
         key={project.id}
@@ -43,6 +46,9 @@ export default async function ProjectLayout({
         projectKey={project.key}
         projectId={project.id}
         locale={locale}
+        pdfUploads={Boolean(aiConfig?.allowPdfUploads)}
+        imageUploads={Boolean(aiConfig?.supportsImages)}
+        user={user ? { id: ctx.userId, name: user.name, avatarUrl: avatarSrc(ctx.userId, user.avatarKey) } : undefined}
       >
         {aiEnabled ? <ProjectChatPanel workspaceSlug={workspace.slug} projectKey={project.key} /> : null}
         {children}

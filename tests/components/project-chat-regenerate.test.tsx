@@ -110,4 +110,54 @@ describe("project chat: regenerate, errors and attachments", () => {
     expect(await screen.findByText("Couldn't remove the reference. Please try again.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remove ENG-7" })).toBeTruthy();
   });
+
+  it("edits the latest question in place, under the same message id", async () => {
+    saved(exchange);
+    fetchSpy.mockResolvedValue(answer("New answer"));
+    renderChat();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit question" }));
+    const field = screen.getByRole("textbox", { name: "Edit question" });
+    fireEvent.change(field, { target: { value: "Status of login?" } });
+    // Enter that confirms an IME conversion must not send.
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    expect(await screen.findByText("New answer")).toBeTruthy();
+    expect(screen.getByText("Status of login?")).toBeTruthy();
+    expect(screen.queryByText("Status?")).toBeNull();
+    expect(screen.queryByText("Old answer")).toBeNull();
+    expect(JSON.parse(fetchSpy.mock.calls[0]?.[1].body).message).toEqual({ id: "m1", content: "Status of login?" });
+  });
+
+  it("sends nothing when the edit is cancelled or changes nothing", async () => {
+    saved(exchange);
+    renderChat();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit question" }));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Edit question" }), { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Edit question" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit question" }));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Edit question" }), { key: "Enter" });
+    expect(screen.queryByRole("textbox", { name: "Edit question" })).toBeNull();
+    expect(screen.getByText("Old answer")).toBeTruthy();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps the edited question with Retry when the reply fails", async () => {
+    saved(exchange);
+    fetchSpy.mockResolvedValueOnce(sse([{ type: "start" }, { type: "error", errorText: "Model is busy." }]));
+    fetchSpy.mockResolvedValueOnce(answer("Second try"));
+    renderChat();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit question" }));
+    const field = screen.getByRole("textbox", { name: "Edit question" });
+    fireEvent.change(field, { target: { value: "Edited?" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    expect(await screen.findByText("Model is busy.")).toBeTruthy();
+    expect(screen.queryByText("Old answer")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Second try")).toBeTruthy();
+    expect(JSON.parse(fetchSpy.mock.calls[1]?.[1].body).message).toEqual({ id: "m1", content: "Edited?" });
+  });
 });
