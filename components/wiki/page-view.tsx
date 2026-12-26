@@ -346,7 +346,7 @@ export function PageViewClient(props: PageViewClientProps) {
 
         <div className="mt-6 flex flex-col gap-6">
           {outline.length >= 3 ? (
-            <div className="xl:hidden">
+            <div className="lg:hidden">
               <Outline variant="sidebar" items={outline} activeId={activeHeading} onSelect={selectHeading} />
             </div>
           ) : null}

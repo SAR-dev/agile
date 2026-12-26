@@ -17,7 +17,7 @@ test("the page tree stays in the shell sidebar on view, edit, history and settin
   }
 });
 
-test("below xl the Pages button opens the tree drawer, Escape closes it and returns focus", async ({ page }) => {
+test("below lg the Pages button opens the tree drawer, Escape closes it and returns focus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoReady(page, WELCOME_PAGE);
 

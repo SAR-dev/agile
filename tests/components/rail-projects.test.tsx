@@ -39,6 +39,15 @@ describe("rail project list", () => {
     expect(screen.queryByText(en.nav.noProjects)).toBeNull();
   });
 
+  it("marks the rail compact only when asked, keeping project names accessible", () => {
+    show({
+      compact: true,
+      projects: [{ projectId: "1", projectKey: "AL", iconKey: null, name: "Alpha", href: "/w/acme/p/AL", active: false }],
+    });
+    expect(screen.getByRole("navigation").getAttribute("data-rail")).toBe("compact");
+    expect(screen.getByRole("link", { name: "Alpha" })).toBeTruthy();
+  });
+
   it("keeps Docs and Settings together at the foot", () => {
     expect(items.filter((item) => item.bottom).map((item) => item.id)).toEqual(["docs", "settings"]);
   });

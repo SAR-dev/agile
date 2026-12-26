@@ -378,6 +378,18 @@
   }
 }
 
+/* Full-width rail rows: always from 768px to 1023px; from 1024px only where no sidebar needs the room. */
+@custom-variant rail-wide {
+  @media (width >= 48rem) and (width < 64rem) {
+    @slot;
+  }
+  @media (width >= 64rem) {
+    &:where([data-rail="full"], [data-rail="full"] *) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

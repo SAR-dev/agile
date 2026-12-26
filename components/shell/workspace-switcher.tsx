@@ -57,11 +57,11 @@ export function WorkspaceSwitcher({
           type="button"
           aria-label={t("workspaceMenuNamed", { name })}
           title={name}
-          className="mb-2.5 flex shrink-0 items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none md:h-9 md:w-full md:border md:border-border md:bg-card md:px-2 md:hover:bg-accent md:[&>*:first-child]:size-5 md:[&>*:first-child]:text-[9px]"
+          className="mb-2.5 flex shrink-0 items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none rail-wide:h-9 rail-wide:w-full rail-wide:border rail-wide:border-border rail-wide:bg-card rail-wide:px-2 rail-wide:hover:bg-accent rail-wide:[&>*:first-child]:size-5 rail-wide:[&>*:first-child]:text-[9px]"
         >
           <WorkspaceIcon workspaceId={workspaceId} initials={initials} iconKey={iconKey} />
-          <span className="hidden min-w-0 flex-1 truncate text-left text-sm font-semibold md:block">{name}</span>
-          <ChevronsUpDown aria-hidden="true" className="hidden size-3.5 shrink-0 text-muted-foreground md:block" />
+          <span className="hidden min-w-0 flex-1 truncate text-left text-sm font-semibold rail-wide:block">{name}</span>
+          <ChevronsUpDown aria-hidden="true" className="hidden size-3.5 shrink-0 text-muted-foreground rail-wide:block" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">

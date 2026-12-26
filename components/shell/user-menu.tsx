@@ -20,11 +20,12 @@ import { cn } from "@/lib/utils";
 
 /** Trigger layout for each place the menu sits: the rail, the admin sidebar, or the phone menu panel. */
 const TRIGGER = {
-  rail: "size-[34px] justify-center md:h-[30px] md:w-full md:justify-start md:gap-2 md:rounded-md md:px-2.5 md:hover:bg-accent hover:bg-card/70",
-  sidebar: "h-[30px] w-full gap-2 rounded-md px-2.5 hover:bg-accent max-xl:size-8 max-xl:justify-center max-xl:px-0",
+  rail: "size-[34px] justify-center rail-wide:h-[30px] rail-wide:w-full rail-wide:justify-start rail-wide:gap-2 rail-wide:rounded-md rail-wide:px-2.5 rail-wide:hover:bg-accent hover:bg-card/70",
+  sidebar: "h-[30px] w-full gap-2 rounded-md px-2.5 hover:bg-accent max-lg:size-8 max-lg:justify-center max-lg:px-0",
   panel: "h-10 w-full gap-3 rounded-md px-2.5 hover:bg-accent",
 };
-const NAME = { rail: "hidden md:block", sidebar: "max-xl:sr-only", panel: "" };
+const NAME = { rail: "sr-only rail-wide:not-sr-only rail-wide:truncate", sidebar: "max-lg:sr-only", panel: "" };
+const AVATAR = { rail: "rail-wide:size-5 rail-wide:text-[9px]", sidebar: "md:size-5 md:text-[9px]", panel: "md:size-5 md:text-[9px]" };
 
 /**
  * Top-bar account menu (section 8): the avatar opens Profile, Account settings,
@@ -68,7 +69,7 @@ export function UserMenu({
             TRIGGER[variant],
           )}
         >
-          <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} className="size-[26px] md:size-5 md:text-[9px]" />
+          <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} className={cn("size-[26px]", AVATAR[variant])} />
           <span className={cn("min-w-0 truncate text-sm", NAME[variant])}>{user.name}</span>
         </button>
       </DropdownMenuTrigger>
