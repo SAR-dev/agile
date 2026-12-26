@@ -11,6 +11,7 @@ const deleteSpy = vi.fn();
 
 vi.mock("@/app/actions/project-chat", () => ({
   listChatsAction: (input: unknown) => listSpy(input),
+  listFoldersAction: async () => ({ ok: true, data: [] }),
   getChatAction: (input: unknown) => getSpy(input),
   deleteChatAction: (input: unknown) => deleteSpy(input),
 }));

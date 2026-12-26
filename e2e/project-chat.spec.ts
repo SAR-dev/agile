@@ -109,7 +109,9 @@ test("keeps past chats on the server: new chat, reopen, reload, delete", async (
   await expect(firstAnswer).toBeVisible();
 
   await sheet.getByRole("button", { name: "History" }).click();
-  await sheet.getByRole("button", { name: "Delete chat: First question" }).click();
+  await sheet.getByRole("button", { name: "Options for chat: First question" }).click();
+  // The menu is rendered outside the sheet.
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await sheet.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(sheet.getByRole("button", { name: /^First question/ })).toHaveCount(0);
   await expect(sheet.getByRole("button", { name: /^Second question/ })).toBeVisible();

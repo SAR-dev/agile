@@ -2,11 +2,13 @@
 
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
+import * as folders from "@/lib/ai/chat-folders";
 import * as history from "@/lib/ai/chat-history";
 import * as references from "@/lib/ai/chat-references";
 import { AI_RATE_LIMITS } from "@/lib/ai/constants";
 import type { ChatReference } from "@/lib/ai/reference-types";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
+import { REACTION_EMOJI_PALETTE } from "@/lib/projects/reaction-emojis";
 import { getScoped } from "@/lib/projects/service";
 import { listTickets } from "@/lib/tickets/read-model";
 import type { TicketFilters } from "@/lib/tickets/types";
@@ -104,6 +106,76 @@ export async function deleteChatAction(input: unknown): Promise<ActionResult<nul
   return runAction(async () => {
     const data = chatSchema.parse(input);
     await history.deleteChat(await chatScope(data), data.chatId);
+    return null;
+  });
+}
+
+const renameSchema = chatSchema.extend({ title: z.string().max(500) });
+
+export async function renameChatAction(input: unknown): Promise<ActionResult<string>> {
+  return runAction(async () => {
+    const data = renameSchema.parse(input);
+    return history.renameChat(await chatScope(data), data.chatId, data.title);
+  });
+}
+
+const pinSchema = chatSchema.extend({ pinned: z.boolean() });
+
+export async function pinChatAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = pinSchema.parse(input);
+    await history.setPinned(await chatScope(data), data.chatId, data.pinned);
+    return null;
+  });
+}
+
+const emojiSchema = z.enum(REACTION_EMOJI_PALETTE).nullable();
+const folderInputSchema = chatListSchema.extend({ name: z.string().max(200), emoji: emojiSchema });
+const folderSchema = chatListSchema.extend({ folderId: z.string().uuid() });
+
+export async function listFoldersAction(input: unknown): Promise<ActionResult<Awaited<ReturnType<typeof folders.listFolders>>>> {
+  return runAction(async () => folders.listFolders(await chatScope(chatListSchema.parse(input))));
+}
+
+export async function createFolderAction(input: unknown): Promise<ActionResult<string>> {
+  return runAction(async () => {
+    const data = folderInputSchema.parse(input);
+    return folders.createFolder(await chatScope(data), data);
+  });
+}
+
+export async function updateFolderAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = folderInputSchema.extend(folderSchema.shape).parse(input);
+    await folders.updateFolder(await chatScope(data), data.folderId, data);
+    return null;
+  });
+}
+
+export async function deleteFolderAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = folderSchema.parse(input);
+    await folders.deleteFolder(await chatScope(data), data.folderId);
+    return null;
+  });
+}
+
+const moveSchema = chatSchema.extend({ folderId: z.string().uuid().nullable() });
+
+export async function moveChatAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = moveSchema.parse(input);
+    await history.moveChat(await chatScope(data), data.chatId, data.folderId);
+    return null;
+  });
+}
+
+const chatEmojiSchema = chatSchema.extend({ emoji: emojiSchema });
+
+export async function setChatEmojiAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = chatEmojiSchema.parse(input);
+    await history.setChatEmoji(await chatScope(data), data.chatId, data.emoji);
     return null;
   });
 }

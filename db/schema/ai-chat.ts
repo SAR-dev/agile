@@ -3,7 +3,31 @@ import { check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, ti
 import { users } from "./identity";
 import { projects } from "./projects";
 
-/** A saved project chat. Private to its author; removed 90 days after the last message. */
+/** A person's own folder for their chats in one project. */
+export const aiChatFolders = pgTable(
+  "ai_chat_folders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    emoji: text("emoji"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "ai_chat_folders_project_same_workspace",
+      columns: [t.projectId, t.workspaceId],
+      foreignColumns: [projects.id, projects.workspaceId],
+    }).onDelete("cascade"),
+    index("ai_chat_folders_user_project_idx").on(t.userId, t.projectId),
+  ],
+);
+
+/** A saved project chat. Private to its author; removed 90 days after the last message unless pinned. */
 export const aiChats = pgTable(
   "ai_chats",
   {
@@ -17,6 +41,11 @@ export const aiChats = pgTable(
     title: text("title").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Null means not pinned. Pinned chats are exempt from the chat cap and the retention cleanup. */
+    pinnedAt: timestamp("pinned_at", { withTimezone: true }),
+    /** Deleting a folder keeps its chats. The service checks that the folder is the chat owner's. */
+    folderId: uuid("folder_id").references(() => aiChatFolders.id, { onDelete: "set null" }),
+    emoji: text("emoji"),
   },
   (t) => [
     // The project must belong to the workspace.
@@ -27,6 +56,7 @@ export const aiChats = pgTable(
     }).onDelete("cascade"),
     index("ai_chats_user_project_updated_idx").on(t.userId, t.projectId, t.updatedAt.desc()),
     index("ai_chats_updated_idx").on(t.updatedAt),
+    index("ai_chats_folder_idx").on(t.folderId),
   ],
 );
 

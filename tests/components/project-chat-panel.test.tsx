@@ -31,14 +31,17 @@ vi.mock("@/app/actions/project-nav", () => ({
 }));
 vi.mock("@/app/actions/project-chat", () => ({
   listChatsAction: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+  listFoldersAction: vi.fn().mockResolvedValue({ ok: true, data: [] }),
   getChatAction: vi.fn().mockResolvedValue({ ok: true, data: null }),
   deleteChatAction: vi.fn().mockResolvedValue({ ok: true, data: null }),
   chatSampleTicketAction: (input: unknown) => sampleSpy(input),
 }));
 vi.mock("@ai-sdk/react", () => {
   class MockChat {
+    id: string;
     messages: ProjectChatMessage[];
-    constructor(opts: { messages?: ProjectChatMessage[] }) {
+    constructor(opts: { id: string; messages?: ProjectChatMessage[] }) {
+      this.id = opts.id;
       this.messages = opts.messages ?? [];
     }
     stop() {

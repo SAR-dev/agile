@@ -1,7 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { ArrowDown, AtSign, Cat, Loader2, RefreshCw, Send, Square, Trash2 } from "lucide-react";
+import { ArrowDown, AtSign, Cat, Loader2, Pencil, RefreshCw, Send, Square, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { COMPOSER_FRAME, COMPOSER_PLAIN_FIELD } from "@/components/comments/comment-composer-frame";
@@ -9,11 +9,14 @@ import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type ChatReference, MAX_REFERENCES } from "@/lib/ai/reference-types";
+import { welcomeKey } from "@/lib/ai/welcome";
 import { cn } from "@/lib/utils";
+import { ProjectChatEdit } from "./project-chat-edit";
 import { ProjectChatHistory } from "./project-chat-history";
 import { type ProjectChatMessage, useProjectChat } from "./project-chat-provider";
 import { mentionAt, ReferenceChips, ReferencePicker, UsedReferences, useReferenceSearch } from "./project-chat-references";
 import { ProjectChatText } from "./project-chat-text";
+import { ProjectChatTitle } from "./project-chat-title";
 
 /** Replies whose chip changes were applied. Outlives the view, so a removed chip is not added back on return. */
 const appliedReplies = new WeakMap<object, Set<string>>();
@@ -32,7 +35,15 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
   // Closing the panel or leaving the page returns to the conversation.
   React.useEffect(() => showChat, [showChat]);
 
-  return view === "history" ? <ProjectChatHistory /> : <Conversation key={chat.id} sampleTicketKey={sampleTicketKey} />;
+  if (view === "history") return <ProjectChatHistory />;
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <ProjectChatTitle />
+      <div className="min-h-0 flex-1">
+        <Conversation key={chat.id} sampleTicketKey={sampleTicketKey} />
+      </div>
+    </div>
+  );
 }
 
 function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
@@ -50,14 +61,19 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     addReferences,
     removeReferences,
     detachReference,
+    getDraft,
+    setDraft,
   } = useProjectChat();
   const { messages, sendMessage, status, stop, regenerate, error } = useChat<ProjectChatMessage>({ chat });
-  const [input, setInput] = React.useState("");
+  // The view is keyed by chat id, so this reads the draft of the chat on screen.
+  const [input, setInput] = React.useState(() => getDraft(chat.id));
+  React.useEffect(() => setDraft(chat.id, input), [chat.id, input, setDraft]);
   const [announced, setAnnounced] = React.useState("");
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [deleteFailed, setDeleteFailed] = React.useState(false);
   const [removeFailed, setRemoveFailed] = React.useState(false);
   const [showScrollDown, setShowScrollDown] = React.useState(false);
+  const [editingId, setEditingId] = React.useState<string | null>(null);
   const initialFinishedRef = React.useRef(finishedCount);
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
@@ -145,6 +161,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   const busy = status === "submitted" || status === "streaming";
   const submitted = status === "submitted";
   const lastMessage = messages.at(-1);
+  const lastQuestionId = messages.findLast((message) => message.role === "user")?.id;
 
   const scrollToBottom = () => {
     stickToBottomRef.current = true;
@@ -160,17 +177,19 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     setShowScrollDown(!nearBottom);
   };
 
-  const submitText = (value: string) => {
+  /** With `messageId`, replaces that question and everything after it, keeping the composer's draft. */
+  const submitText = (value: string, messageId?: string) => {
     const trimmed = value.trim();
     if (!trimmed || busy || !ready) return;
+    setEditingId(null);
     stickToBottomRef.current = true;
     setShowScrollDown(false);
     setConfirmDelete(false);
     setDeleteFailed(false);
     setRemoveFailed(false);
     setAnnounced("");
-    sendMessage({ text: trimmed });
-    setInput("");
+    sendMessage({ text: trimmed, messageId });
+    if (!messageId) setInput("");
     textareaRef.current?.focus();
   };
 
@@ -208,6 +227,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   /** Asks the latest question again. If no new text arrives, the previous answer goes back on screen. */
   const regenerateLast = async () => {
     const previous = lastMessage?.role === "assistant" && textOf(lastMessage) ? lastMessage : null;
+    setEditingId(null);
     stickToBottomRef.current = true;
     setShowScrollDown(false);
     setAnnounced("");
@@ -272,7 +292,14 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
           </div>
         ) : messages.length === 0 ? (
           <div className="px-4 py-6 sm:px-5">
-            <p className="text-base font-medium">{t("empty")}</p>
+            <p className="text-base font-medium">
+              {t(`welcome.${welcomeKey({ now: new Date(), seed: chat.id, attached: references.length })}`, {
+                project: projectKey,
+                name: references[0]?.label ?? "",
+                count: references.length,
+              })}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("empty")}</p>
             <p className="mt-5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("suggestionsLabel")}</p>
             <div className="mt-2 flex flex-col gap-2">
               {suggestionTexts.map((suggestion) => (
@@ -298,6 +325,8 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
               if (message.role === "assistant" && !text && !streamingReply) return null;
               const incomplete = message.role === "assistant" && !streamingReply && reason !== "stop";
               const omitted = message.metadata?.omitted;
+              const editable = message.id === lastQuestionId && ready && !busy;
+              const editing = editable && editingId === message.id;
               return (
                 <div key={message.id} className={cn("flex flex-col gap-1.5", message.role === "user" ? "items-end" : "items-start")}>
                   <div className={cn("flex items-center gap-2", message.role === "assistant" && "w-full justify-between")}>
@@ -305,6 +334,18 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
                       {message.role === "assistant" ? <Cat className="size-4" aria-hidden="true" /> : null}
                       {message.role === "user" ? t("you") : t("assistant")}
                     </span>
+                    {editable && !editing ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("editQuestion")}
+                        title={t("editQuestion")}
+                        onClick={() => setEditingId(message.id)}
+                      >
+                        <Pencil className="size-4" aria-hidden="true" />
+                      </Button>
+                    ) : null}
                     {message.role === "assistant" && text && !streamingReply ? (
                       <span className="flex items-center gap-1">
                         {/* With an error showing, its Retry does the same thing. */}
@@ -324,7 +365,16 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
                       </span>
                     ) : null}
                   </div>
-                  {message.role === "user" ? (
+                  {editing ? (
+                    <ProjectChatEdit
+                      text={text}
+                      onSave={(next) => submitText(next, message.id)}
+                      onCancel={() => {
+                        setEditingId(null);
+                        textareaRef.current?.focus();
+                      }}
+                    />
+                  ) : message.role === "user" ? (
                     <div className="max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-wrap break-words">{text}</div>
                   ) : streamingReply && !text ? (
                     <p className="flex items-center gap-2 text-sm text-muted-foreground">

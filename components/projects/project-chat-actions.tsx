@@ -4,9 +4,10 @@ import { History, SquarePen } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
+import { ProjectChatExport } from "./project-chat-export";
 import { useProjectChat } from "./project-chat-provider";
 
-/** New chat and History, for the panel header and the full page header. */
+/** New chat, export and History, for the panel header and the full page header. */
 export function ProjectChatActions() {
   const t = useTranslations("projectChat");
   const { view, newChat, showHistory, showChat } = useProjectChat();
@@ -18,6 +19,7 @@ export function ProjectChatActions() {
           <SquarePen className="size-4" aria-hidden="true" />
         </Button>
       </Tooltip>
+      <ProjectChatExport />
       <Tooltip label={t("history")}>
         <Button
           type="button"

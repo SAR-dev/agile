@@ -4,7 +4,21 @@ import { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import { DefaultChatTransport } from "ai";
 import * as React from "react";
-import { deleteChatAction, getChatAction, listChatsAction, removeChatReferenceAction } from "@/app/actions/project-chat";
+import {
+  createFolderAction,
+  deleteChatAction,
+  deleteFolderAction,
+  getChatAction,
+  listChatsAction,
+  listFoldersAction,
+  moveChatAction,
+  pinChatAction,
+  removeChatReferenceAction,
+  renameChatAction,
+  setChatEmojiAction,
+  updateFolderAction,
+} from "@/app/actions/project-chat";
+import { chatTitle } from "@/lib/ai/chat-export";
 import { type ChatReference, MAX_REFERENCES, type ReferenceId } from "@/lib/ai/reference-types";
 
 export type ProjectChatMessageMetadata = {
@@ -19,11 +33,23 @@ export type ProjectChatMessageMetadata = {
 
 export type ProjectChatMessage = UIMessage<ProjectChatMessageMetadata>;
 
-export type ProjectChatSummary = { id: string; title: string; updatedAt: Date };
+export type ProjectChatSummary = {
+  id: string;
+  title: string;
+  updatedAt: Date;
+  pinnedAt: Date | null;
+  folderId: string | null;
+  emoji: string | null;
+};
+
+export type ProjectChatFolder = { id: string; name: string; emoji: string | null };
+
+/** `message` is the server's reason, when it gave one. */
+export type ChatChangeResult = { ok: true } | { ok: false; message?: string };
 
 type LoadState = "loading" | "ready" | "error";
 
-export type ProjectChatHistoryState = { status: LoadState; chats: ProjectChatSummary[] };
+export type ProjectChatHistoryState = { status: LoadState; chats: ProjectChatSummary[]; folders: ProjectChatFolder[] };
 
 /** `crypto.randomUUID` needs HTTPS; self-hosted installs may be on plain HTTP. */
 function newChatId(): string {
@@ -79,11 +105,23 @@ type ProjectChatContextValue = {
   detachReference: (chatId: string, reference: ChatReference) => Promise<boolean>;
   /** Opens the most recent saved chat, the first time the chat is shown. */
   ensureLoaded: () => void;
+  /** Unsent text per chat, kept in memory only, so a reload clears it. */
+  getDraft: (chatId: string) => string;
+  setDraft: (chatId: string, text: string) => void;
   retryLoad: () => void;
   newChat: () => void;
   openChat: (chatId: string) => void;
   /** False when the server could not delete it. */
   deleteChat: (chatId: string) => Promise<boolean>;
+  /** Title of the conversation on screen. Null until it is saved. */
+  title: string | null;
+  renameChat: (chatId: string, title: string) => Promise<ChatChangeResult>;
+  setPinned: (chatId: string, pinned: boolean) => Promise<ChatChangeResult>;
+  /** Creates a folder when `folderId` is null. */
+  saveFolder: (folderId: string | null, input: { name: string; emoji: string | null }) => Promise<ChatChangeResult>;
+  deleteFolder: (folderId: string) => Promise<ChatChangeResult>;
+  moveChat: (chatId: string, folderId: string | null) => Promise<ChatChangeResult>;
+  setChatEmoji: (chatId: string, emoji: string | null) => Promise<ChatChangeResult>;
   showHistory: () => void;
   showChat: () => void;
 };
@@ -109,7 +147,15 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
   const [finishedCount, setFinishedCount] = React.useState(0);
   const [status, setStatus] = React.useState<LoadState>("loading");
   const [view, setView] = React.useState<"chat" | "history">("chat");
-  const [history, setHistory] = React.useState<ProjectChatHistoryState>({ status: "loading", chats: [] });
+  const [history, setHistory] = React.useState<ProjectChatHistoryState>({ status: "loading", chats: [], folders: [] });
+
+  // A ref: typing must not re-render everything that reads this context.
+  const draftsRef = React.useRef(new Map<string, string>());
+  const getDraft = React.useCallback((chatId: string) => draftsRef.current.get(chatId) ?? "", []);
+  const setDraft = React.useCallback((chatId: string, text: string) => {
+    if (text) draftsRef.current.set(chatId, text);
+    else draftsRef.current.delete(chatId);
+  }, []);
 
   // Per chat, so switching conversations swaps the chips. The ref is what the transport reads.
   const [referencesByChat, setReferencesByChat] = React.useState<Record<string, ChatReference[]>>({});
@@ -171,6 +217,7 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
     [projectId, workspaceId, locale],
   );
 
+  const [titles, setTitles] = React.useState<Record<string, string>>({});
   const activeRef = React.useRef<Chat<ProjectChatMessage> | null>(null);
   const createChat = React.useCallback(
     (id: string, messages: ProjectChatMessage[] = []) => {
@@ -180,6 +227,14 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
         transport,
         // A reply stopped by switching chats must not be announced on the next one.
         onFinish: () => {
+          // A reply means the question was saved, so a new chat now has a title.
+          if (next.messages.at(-1)?.role === "assistant") {
+            const first = next.messages.map((message) => ({
+              role: message.role,
+              text: (message.parts ?? []).map((part) => (part.type === "text" ? part.text : "")).join(""),
+            }));
+            setTitles((current) => (current[id] ? current : { ...current, [id]: chatTitle(first) }));
+          }
           if (activeRef.current === next) setFinishedCount((count) => count + 1);
         },
       });
@@ -229,6 +284,8 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
         if (!found.ok) throw new Error(found.error.code);
         if (request === switchRef.current) {
           updateReferences(id, () => found.data.references ?? []);
+          const chatId = id;
+          setTitles((current) => ({ ...current, [chatId]: found.data.title }));
           activate(createChat(id, found.data.messages.map(toUiMessage)));
         }
       } catch {
@@ -269,14 +326,16 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
     setView("history");
     historyRequestRef.current += 1;
     const request = historyRequestRef.current;
-    setHistory((previous) => ({ status: "loading", chats: previous.chats }));
-    void listChatsAction({ ws: workspaceSlug, projectKey })
-      .then((result) => {
+    setHistory((previous) => ({ ...previous, status: "loading" }));
+    const failed: ProjectChatHistoryState = { status: "error", chats: [], folders: [] };
+    const scope = { ws: workspaceSlug, projectKey };
+    void Promise.all([listChatsAction(scope), listFoldersAction(scope)])
+      .then(([chats, folders]) => {
         if (request !== historyRequestRef.current) return;
-        setHistory(result.ok ? { status: "ready", chats: result.data } : { status: "error", chats: [] });
+        setHistory(chats.ok && folders.ok ? { status: "ready", chats: chats.data, folders: folders.data } : failed);
       })
       .catch(() => {
-        if (request === historyRequestRef.current) setHistory({ status: "error", chats: [] });
+        if (request === historyRequestRef.current) setHistory(failed);
       });
   }, [workspaceSlug, projectKey]);
 
@@ -291,6 +350,7 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
       } catch {
         return false;
       }
+      draftsRef.current.delete(chatId);
       setHistory((previous) => ({ ...previous, chats: previous.chats.filter((item) => item.id !== chatId) }));
       if (activeRef.current?.id === chatId) {
         switchRef.current += 1;
@@ -299,6 +359,66 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
       return true;
     },
     [workspaceSlug, projectKey, activate, createChat],
+  );
+
+  const renameChat = React.useCallback(
+    async (chatId: string, title: string): Promise<ChatChangeResult> => {
+      try {
+        const result = await renameChatAction({ ws: workspaceSlug, projectKey, chatId, title });
+        if (!result.ok) return { ok: false, message: result.error.message };
+        const saved = result.data;
+        setTitles((current) => ({ ...current, [chatId]: saved }));
+        setHistory((previous) => ({
+          ...previous,
+          chats: previous.chats.map((item) => (item.id === chatId ? { ...item, title: saved } : item)),
+        }));
+        return { ok: true };
+      } catch {
+        return { ok: false };
+      }
+    },
+    [workspaceSlug, projectKey],
+  );
+
+  /** Saves a change to the list, then reads it again, since the server decides order and grouping. */
+  const changeHistory = React.useCallback(
+    async (
+      action: (scope: { ws: string; projectKey: string }) => Promise<{ ok: true } | { ok: false; error: { message: string } }>,
+    ): Promise<ChatChangeResult> => {
+      try {
+        const result = await action({ ws: workspaceSlug, projectKey });
+        if (!result.ok) return { ok: false, message: result.error.message };
+      } catch {
+        return { ok: false };
+      }
+      showHistory();
+      return { ok: true };
+    },
+    [workspaceSlug, projectKey, showHistory],
+  );
+
+  const setPinned = React.useCallback(
+    (chatId: string, pinned: boolean) => changeHistory((scope) => pinChatAction({ ...scope, chatId, pinned })),
+    [changeHistory],
+  );
+  const saveFolder = React.useCallback(
+    (folderId: string | null, input: { name: string; emoji: string | null }) =>
+      changeHistory((scope) =>
+        folderId ? updateFolderAction({ ...scope, ...input, folderId }) : createFolderAction({ ...scope, ...input }),
+      ),
+    [changeHistory],
+  );
+  const deleteFolder = React.useCallback(
+    (folderId: string) => changeHistory((scope) => deleteFolderAction({ ...scope, folderId })),
+    [changeHistory],
+  );
+  const moveChat = React.useCallback(
+    (chatId: string, folderId: string | null) => changeHistory((scope) => moveChatAction({ ...scope, chatId, folderId })),
+    [changeHistory],
+  );
+  const setChatEmoji = React.useCallback(
+    (chatId: string, emoji: string | null) => changeHistory((scope) => setChatEmojiAction({ ...scope, chatId, emoji })),
+    [changeHistory],
   );
 
   React.useEffect(() => removeBrowserHistory(), []);
@@ -321,10 +441,19 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
       removeReferences,
       detachReference,
       ensureLoaded,
+      getDraft,
+      setDraft,
       retryLoad,
       newChat,
       openChat,
       deleteChat,
+      title: titles[chat.id] ?? null,
+      renameChat,
+      setPinned,
+      saveFolder,
+      deleteFolder,
+      moveChat,
+      setChatEmoji,
       showHistory,
       showChat,
     }),
@@ -342,10 +471,19 @@ export function ProjectChatProvider({ workspaceId, workspaceSlug, projectKey, pr
       removeReferences,
       detachReference,
       ensureLoaded,
+      getDraft,
+      setDraft,
       retryLoad,
       newChat,
       openChat,
       deleteChat,
+      titles,
+      renameChat,
+      setPinned,
+      saveFolder,
+      deleteFolder,
+      moveChat,
+      setChatEmoji,
       showHistory,
       showChat,
     ],
