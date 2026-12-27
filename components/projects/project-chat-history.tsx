@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, FolderPlus } from "lucide-react";
+import { ArrowLeft, FolderPlus, SquarePen } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -37,9 +37,9 @@ function useClosedFolders(key: string) {
 }
 
 /** The person's saved chats in this project: pinned, then folders, then by date. Only rendered in the browser. */
-export function ProjectChatHistory() {
+export function ProjectChatHistory({ aside = false }: { /** A column beside the conversation, with no way "back". */ aside?: boolean }) {
   const t = useTranslations("projectChat");
-  const { history, workspaceSlug, projectKey, showHistory, showChat } = useProjectChat();
+  const { history, workspaceSlug, projectKey, refreshHistory, showChat, newChat } = useProjectChat();
   const [query, setQuery] = React.useState("");
   const [creating, setCreating] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -87,11 +87,11 @@ export function ProjectChatHistory() {
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label={t("backToChat")}
-          title={t("backToChat")}
-          onClick={showChat}
+          aria-label={aside ? t("newChat") : t("backToChat")}
+          title={aside ? t("newChat") : t("backToChat")}
+          onClick={aside ? newChat : showChat}
         >
-          <ArrowLeft className="size-4" aria-hidden="true" />
+          {aside ? <SquarePen className="size-4" aria-hidden="true" /> : <ArrowLeft className="size-4" aria-hidden="true" />}
         </Button>
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{t("history")}</h2>
         <Button
@@ -136,7 +136,7 @@ export function ProjectChatHistory() {
         {history.status === "error" ? (
           <div role="alert" className="flex flex-col items-start gap-2 py-3">
             <p className="text-sm">{t("historyError")}</p>
-            <Button type="button" variant="secondary" size="sm" onClick={showHistory}>
+            <Button type="button" variant="secondary" size="sm" onClick={refreshHistory}>
               {t("retry")}
             </Button>
           </div>

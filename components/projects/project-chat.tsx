@@ -25,11 +25,10 @@ import { ProjectChatTitle } from "./project-chat-title";
 /** Replies whose chip changes were applied. Outlives the view, so a removed chip is not added back on return. */
 const appliedReplies = new WeakMap<object, Set<string>>();
 
-type ProjectChatProps = {
-  sampleTicketKey?: string | null;
-};
+/** `historyInView`: history is already listed beside the chat, so it never replaces the conversation. */
+type ProjectChatProps = { sampleTicketKey?: string | null; historyInView?: boolean };
 
-export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
+export function ProjectChat({ sampleTicketKey = null, historyInView = false }: ProjectChatProps) {
   const { chat, view, ensureLoaded, showChat } = useProjectChat();
 
   React.useEffect(() => {
@@ -39,7 +38,7 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
   // Closing the panel or leaving the page returns to the conversation.
   React.useEffect(() => showChat, [showChat]);
 
-  if (view === "history") return <ProjectChatHistory />;
+  if (view === "history" && !historyInView) return <ProjectChatHistory />;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ProjectChatTitle />

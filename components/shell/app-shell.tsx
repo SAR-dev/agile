@@ -240,10 +240,15 @@ export function AppShell({
   topbar,
   mobileNav,
   dock,
+  fullScreen = false,
+  fullScreenSlot,
   children,
 }: {
   /** Right-hand column beside the page, such as the AI chat. */
   dock?: React.ReactNode;
+  /** Hides the sidebar, section tabs, page and dock, leaving `fullScreenSlot` under the top bar. */
+  fullScreen?: boolean;
+  fullScreenSlot?: React.ReactNode;
   /** Omitted where the sidebar carries everything (admin). */
   rail?: React.ReactNode;
   sidebar?: React.ReactNode;
@@ -265,16 +270,24 @@ export function AppShell({
         <div className="sticky top-[var(--banner-height)] h-[calc(100dvh-var(--banner-height))] shrink-0 self-start">{rail}</div>
       ) : null}
       {sidebar ? (
-        <div className="sticky top-[var(--banner-height)] hidden h-[calc(100dvh-var(--banner-height))] self-start md:flex">{sidebar}</div>
+        <div
+          className={cn(
+            "sticky top-[var(--banner-height)] hidden h-[calc(100dvh-var(--banner-height))] self-start",
+            !fullScreen && "md:flex",
+          )}
+        >
+          {sidebar}
+        </div>
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
         {topbar}
-        {mobileNav}
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        <div className={fullScreen ? "hidden" : "contents"}>{mobileNav}</div>
+        {fullScreenSlot}
+        <main id="main" tabIndex={-1} className={cn("min-w-0 flex-1 outline-none", fullScreen && "hidden")}>
           {children}
         </main>
       </div>
-      {dock}
+      <div className={fullScreen ? "hidden" : "contents"}>{dock}</div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { Cat, X } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { chatSampleTicketAction } from "@/app/actions/project-chat";
@@ -12,17 +12,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { Tooltip } from "@/components/ui/tooltip";
 import { ProjectChat } from "./project-chat";
 import { ProjectChatActions } from "./project-chat-actions";
-
-/** From 768px the chat is a column beside the page; below that it slides over it. */
-const DOCK_QUERY = "(min-width: 48rem)";
-
-function subscribeDock(onChange: () => void) {
-  const query = window.matchMedia?.(DOCK_QUERY);
-  query?.addEventListener("change", onChange);
-  return () => query?.removeEventListener("change", onChange);
-}
-
-const canDock = () => Boolean(window.matchMedia?.(DOCK_QUERY).matches);
+import { ProjectChatFull } from "./project-chat-full";
+import { useWideScreen } from "./use-wide-screen";
 
 type ProjectChatPanelProps = {
   workspaceSlug: string;
@@ -32,18 +23,32 @@ type ProjectChatPanelProps = {
 export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanelProps) {
   const t = useTranslations("projectChat");
   const pathname = usePathname();
-  const dockable = React.useSyncExternalStore(subscribeDock, canDock, () => false);
+  const dockable = useWideScreen();
   const panel = useResizableWidth("layout:chat-width", { defaultWidth: 380, min: 320, max: 520 });
   const trigger = React.useRef<HTMLButtonElement>(null);
   const [isOpen, setOpen] = React.useState(false);
-  // The docked column stays while you move around the project; the slide-over covers the page, so it closes.
-  const [lastPath, setLastPath] = React.useState(pathname);
-  if (lastPath !== pathname) {
-    setLastPath(pathname);
-    if (!dockable) setOpen(false);
+  const [isFull, setFull] = React.useState(false);
+  // The docked column stays while you move around the project; the slide-over and full screen cover the page, so they close.
+  const location = `${pathname}?${useSearchParams().toString()}`;
+  const [last, setLast] = React.useState({ pathname, location });
+  if (last.location !== location) {
+    setLast({ pathname, location });
+    if (!dockable && last.pathname !== pathname) setOpen(false);
+    setFull(false);
   }
   const chatPath = `/w/${workspaceSlug}/p/${projectKey}/chat`;
   const [sampleTicketKey, setSampleTicketKey] = React.useState<string | null>(null);
+
+  // A navigation link to the page already underneath changes no address, but should still uncover it.
+  React.useEffect(() => {
+    if (!isFull) return;
+    const onClick = (event: MouseEvent) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if ((event.target as Element).closest("nav a[href], header a[href]")) setFull(false);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [isFull]);
 
   // Looked up only once the panel is opened. A failure keeps the generic suggestion.
   React.useEffect(() => {
@@ -67,6 +72,18 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
     trigger.current?.focus();
   };
 
+  const openFull = () => {
+    if (!dockable) setOpen(false);
+    setFull(true);
+  };
+
+  const closeFull = () => {
+    setFull(false);
+    trigger.current?.focus();
+  };
+
+  const full = isFull ? <ProjectChatFull sampleTicketKey={sampleTicketKey} onClose={closeFull} /> : null;
+
   const button = (
     <Button
       ref={trigger}
@@ -75,7 +92,14 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
       size="icon"
       aria-label={t("askAi")}
       aria-expanded={dockable ? isOpen : undefined}
-      onClick={dockable ? () => setOpen(!isOpen) : undefined}
+      onClick={
+        dockable
+          ? () => {
+              setFull(false);
+              setOpen(isFull || !isOpen);
+            }
+          : undefined
+      }
       className="ask-ai-button"
     >
       <Cat className="ask-ai-cat size-4" aria-hidden="true" />
@@ -94,7 +118,9 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
         <ShellTopbarSlot>
           <Tooltip label={t("askAi")}>{button}</Tooltip>
         </ShellTopbarSlot>
-        {isOpen ? (
+        {full}
+        {/* Unmounted under the full screen view, so only one composer exists; the draft is in the provider. */}
+        {isOpen && !isFull ? (
           <ShellDock>
             <aside
               aria-label={t("title")}
@@ -110,7 +136,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
               <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
                 <h2 className="min-w-0 truncate text-sm font-semibold">{t("title")}</h2>
                 <div className="flex shrink-0 items-center gap-1">
-                  <ProjectChatActions fullPageHref={chatPath} onOpenFullPage={() => setOpen(false)} />
+                  <ProjectChatActions onOpenFullPage={openFull} />
                   <Tooltip label={t("closePanel")}>
                     <Button type="button" variant="ghost" size="icon-sm" aria-label={t("closePanel")} onClick={close}>
                       <X className="size-4" aria-hidden="true" />
@@ -128,6 +154,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
 
   return (
     <ShellTopbarSlot>
+      {full}
       <Sheet open={isOpen} onOpenChange={setOpen}>
         <Tooltip label={t("askAi")}>
           <SheetTrigger asChild>{button}</SheetTrigger>
@@ -142,7 +169,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
           <SheetHeader className="flex flex-row items-center justify-between gap-2 pr-12">
             <SheetTitle className="min-w-0 truncate text-base">{t("title")}</SheetTitle>
             <div className="flex shrink-0 items-center gap-1">
-              <ProjectChatActions fullPageHref={chatPath} onOpenFullPage={() => setOpen(false)} />
+              <ProjectChatActions onOpenFullPage={openFull} />
             </div>
           </SheetHeader>
           {chat}

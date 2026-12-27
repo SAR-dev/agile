@@ -88,7 +88,7 @@ afterEach(() => {
 });
 
 describe("ProjectChatPanel in the shell top bar", () => {
-  it("opens the panel, fetches the sample ticket prompt, and links to the full page", async () => {
+  it("opens the panel, fetches the sample ticket prompt, and offers the full screen view", async () => {
     renderShell();
     fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
 
@@ -96,7 +96,7 @@ describe("ProjectChatPanel in the shell top bar", () => {
     expect(sampleSpy).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG" });
     expect(await screen.findByRole("button", { name: "Summarize ENG-12." })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("button", { name: "More options" }), { key: "Enter" });
-    expect((await screen.findByRole("menuitem", { name: "Open full page" })).getAttribute("href")).toBe("/w/demo/p/ENG/chat");
+    expect(await screen.findByRole("menuitem", { name: "Open full page" })).toBeTruthy();
   });
 
   it("does not render the trigger on the full chat page itself", async () => {
@@ -127,6 +127,23 @@ describe("ProjectChatPanel docked on a wide screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close chat" }));
     expect(screen.queryByRole("complementary", { name: "Project chat" })).toBeNull();
     expect(view.container.querySelector("[data-collapsed]")).toBeNull();
+  });
+
+  it("opens full screen with history beside it, and returns to the docked chat", async () => {
+    renderShell();
+    fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More options" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Open full page" }));
+
+    expect(await screen.findByRole("region", { name: "Project chat" })).toBeTruthy();
+    expect(screen.queryByRole("complementary", { name: "Project chat" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "History" })).toBeTruthy();
+    // The page is hidden, not removed.
+    expect(screen.getByText("page body").closest("main")?.classList.contains("hidden")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Close chat" }));
+    expect(screen.queryByRole("region", { name: "Project chat" })).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Project chat" })).toBeTruthy();
   });
 });
 

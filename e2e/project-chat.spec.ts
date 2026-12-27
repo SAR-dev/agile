@@ -71,7 +71,7 @@ test("streams an answer in the top bar panel, links to the full page, and delete
   await expect(sheet.getByText("Mock draft for: What is blocked this sprint?")).toBeVisible();
   await sheet.getByRole("button", { name: "More options" }).click();
   // The menu is rendered outside the sheet.
-  await expect(page.getByRole("menuitem", { name: "Open full page" })).toHaveAttribute("href", "/w/demo/p/DEMO/chat");
+  await expect(page.getByRole("menuitem", { name: "Open full page" })).toBeVisible();
   await page.keyboard.press("Escape");
 
   await sheet.getByRole("button", { name: "Delete chat", exact: true }).click();
@@ -216,12 +216,13 @@ test("carries history from the panel to the full page and isolates other project
 
   await sheet.getByRole("button", { name: "More options" }).click();
   await page.getByRole("menuitem", { name: "Open full page" }).click();
-  await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/chat$/);
-  await expect(page.locator("#main").getByText("Mock draft for: Hello from the board")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Back to board" })).toBeVisible();
+  const full = page.getByRole("region", { name: "Project chat" });
+  await expect(full.getByText("Mock draft for: Hello from the board")).toBeVisible();
+  await expect(full.getByRole("heading", { name: "History" })).toBeVisible();
+  await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/board$/);
 
-  await page.getByRole("link", { name: "Back to board" }).click();
-  await openPanel(page).click();
+  // Closing returns to the docked chat that was open underneath.
+  await full.getByRole("button", { name: "Close chat" }).click();
   await expect(page.getByRole("complementary", { name: "Project chat" }).getByText("Mock draft for: Hello from the board")).toBeVisible();
 
   await createProject(SECOND_PROJECT_KEY);

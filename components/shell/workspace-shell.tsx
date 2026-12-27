@@ -49,6 +49,8 @@ type ShellStore = {
   topbarSlot: HTMLElement | null;
   dockSlot: HTMLElement | null;
   setDocked: (docked: boolean) => void;
+  fullSlot: HTMLElement | null;
+  setFullScreen: (fullScreen: boolean) => void;
 };
 
 const ShellContext = React.createContext<ShellStore | null>(null);
@@ -117,6 +119,26 @@ export function ShellDock({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * Draws its children over the content area. While one is mounted the sidebar and
+ * page are hidden, not removed, so unsaved work on the page survives.
+ */
+export function ShellFullScreen({ children }: { children: React.ReactNode }) {
+  const store = React.useContext(ShellContext);
+  const setFullScreen = store?.setFullScreen;
+  useIsoLayoutEffect(() => {
+    const { href } = window.location;
+    const top = window.scrollY;
+    setFullScreen?.(true);
+    return () => {
+      setFullScreen?.(false);
+      // Back on the same page, at the same place, once it is shown again.
+      if (top > 0) window.requestAnimationFrame(() => window.location.href === href && window.scrollTo(0, top));
+    };
+  }, [setFullScreen]);
+  return store?.fullSlot ? createPortal(children, store.fullSlot) : null;
+}
+
+/**
  * The app shell for one workspace: rail, sidebar, top bar and the command palette.
  * Rendered by `app/w/[ws]/layout.tsx` (and `app/account/layout.tsx`), so it survives
  * navigation — only the content behind it changes.
@@ -163,9 +185,11 @@ export function WorkspaceShell({
   const [topbarSlot, setTopbarSlot] = React.useState<HTMLElement | null>(null);
   const [dockSlot, setDockSlot] = React.useState<HTMLElement | null>(null);
   const [docked, setDocked] = React.useState(false);
+  const [fullSlot, setFullSlot] = React.useState<HTMLElement | null>(null);
+  const [fullScreen, setFullScreen] = React.useState(false);
   const store = React.useMemo(
-    () => ({ breadcrumb, setBreadcrumb, pageTree, setPageTree, topbarSlot, dockSlot, setDocked }),
-    [breadcrumb, setBreadcrumb, pageTree, topbarSlot, dockSlot],
+    () => ({ breadcrumb, setBreadcrumb, pageTree, setPageTree, topbarSlot, dockSlot, setDocked, fullSlot, setFullScreen }),
+    [breadcrumb, setBreadcrumb, pageTree, topbarSlot, dockSlot, fullSlot],
   );
 
   const loadBell = React.useCallback(() => {
@@ -391,6 +415,10 @@ export function WorkspaceShell({
           ) : null
         }
         dock={<div ref={setDockSlot} className="contents" />}
+        fullScreen={fullScreen}
+        fullScreenSlot={
+          <div ref={setFullSlot} className={fullScreen ? "flex h-[calc(100dvh-44px-var(--banner-height))] min-h-0" : "hidden"} />
+        }
         topbar={
           <Topbar
             compact={docked}

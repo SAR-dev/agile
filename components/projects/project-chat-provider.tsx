@@ -22,6 +22,7 @@ import { chatTitle } from "@/lib/ai/chat-export";
 import type { ChatFileView, ChatUploads } from "@/lib/ai/chat-file-limits";
 import { type ChatReference, MAX_REFERENCES, type ReferenceFile, type ReferenceId } from "@/lib/ai/reference-types";
 import type { PendingChatFile } from "./project-chat-files";
+import { newChatId, removeBrowserHistory, toUiMessage } from "./project-chat-messages";
 import { useChatFiles } from "./use-chat-files";
 
 export type ProjectChatUser = { id: string; name: string; avatarUrl?: string | null };
@@ -62,48 +63,6 @@ export type ChatChangeResult = { ok: true } | { ok: false; message?: string };
 type LoadState = "loading" | "ready" | "error";
 
 export type ProjectChatHistoryState = { status: LoadState; chats: ProjectChatSummary[]; folders: ProjectChatFolder[] };
-
-/** `crypto.randomUUID` needs HTTPS; self-hosted installs may be on plain HTTP. */
-function newChatId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
-  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-/** Chats used to live in the browser. Those copies are removed, never imported. */
-function removeBrowserHistory(): void {
-  try {
-    for (const key of Object.keys(window.localStorage)) {
-      if (key.startsWith("project-chat:")) window.localStorage.removeItem(key);
-    }
-  } catch {
-    // Storage blocked: there is nothing we could have saved either.
-  }
-}
-
-type SavedMessage = {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  finishReason: string | null;
-  references?: ChatReference[];
-  createdAt?: Date;
-  files?: ChatFileView[];
-  referenceFiles?: ReferenceFile[];
-};
-
-function toUiMessage({ id, role, content, finishReason, references, createdAt, files, referenceFiles }: SavedMessage): ProjectChatMessage {
-  const metadata = {
-    ...(createdAt ? { createdAt: createdAt.toISOString() } : {}),
-    ...(finishReason ? { finishReason } : {}),
-    ...(references?.length ? { references } : {}),
-    ...(files?.length ? { files } : {}),
-    ...(referenceFiles?.length ? { referenceFiles } : {}),
-  };
-  return { id, role, parts: [{ type: "text", text: content }], ...(Object.keys(metadata).length > 0 ? { metadata } : {}) };
-}
 
 type ProjectChatContextValue = {
   chat: Chat<ProjectChatMessage>;
@@ -150,6 +109,8 @@ type ProjectChatContextValue = {
   moveChat: (chatId: string, folderId: string | null) => Promise<ChatChangeResult>;
   setChatEmoji: (chatId: string, emoji: string | null) => Promise<ChatChangeResult>;
   showHistory: () => void;
+  /** Reads the saved chats again without leaving the conversation. */
+  refreshHistory: () => void;
   showChat: () => void;
 };
 
@@ -367,8 +328,7 @@ export function ProjectChatProvider({
     [load],
   );
 
-  const showHistory = React.useCallback(() => {
-    setView("history");
+  const refreshHistory = React.useCallback(() => {
     historyRequestRef.current += 1;
     const request = historyRequestRef.current;
     setHistory((previous) => ({ ...previous, status: "loading" }));
@@ -383,6 +343,11 @@ export function ProjectChatProvider({
         if (request === historyRequestRef.current) setHistory(failed);
       });
   }, [workspaceSlug, projectKey]);
+
+  const showHistory = React.useCallback(() => {
+    setView("history");
+    refreshHistory();
+  }, [refreshHistory]);
 
   const showChat = React.useCallback(() => setView("chat"), []);
 
@@ -436,10 +401,10 @@ export function ProjectChatProvider({
       } catch {
         return { ok: false };
       }
-      showHistory();
+      refreshHistory();
       return { ok: true };
     },
-    [workspaceSlug, projectKey, showHistory],
+    [workspaceSlug, projectKey, refreshHistory],
   );
 
   const setPinned = React.useCallback(
@@ -506,6 +471,7 @@ export function ProjectChatProvider({
       moveChat,
       setChatEmoji,
       showHistory,
+      refreshHistory,
       showChat,
     }),
     [
@@ -542,6 +508,7 @@ export function ProjectChatProvider({
       moveChat,
       setChatEmoji,
       showHistory,
+      refreshHistory,
       showChat,
     ],
   );
