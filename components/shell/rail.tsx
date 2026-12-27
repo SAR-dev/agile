@@ -18,7 +18,7 @@ export type RailProject = ProjectIconData & { name: string; href: string; active
 /**
  * Light rail: workspace menu, personal entries, workspace areas, the caller's projects, then
  * Settings and the account menu pinned at the bottom. 52px and icon-only on phones; from 768px a 180px column of full-width rows, icon left and name right.
- * With `compact` (a sidebar sits beside it) it goes back to icon-only from 1024px.
+ * With `compact` (a sidebar sits beside it) it stays icon-only at every width.
  */
 export function Rail({
   workspaceId,
@@ -54,7 +54,7 @@ export function Rail({
   workspaceHref?: string;
   /** The tile opens the workspace menu; otherwise it is a plain link to `workspaceHref`. */
   switchable?: boolean;
-  /** Icon-only from 1024px, leaving the width to the sidebar beside it. */
+  /** Icon-only, leaving the width to the sidebar beside it. */
   compact?: boolean;
 }) {
   const t = useTranslations("nav");

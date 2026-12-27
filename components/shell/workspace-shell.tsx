@@ -308,31 +308,31 @@ export function WorkspaceShell({
         title={workspace.name}
         className={
           variant === "sidebar"
-            ? "mb-2.5 flex h-9 w-full shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2 max-lg:size-8 max-lg:justify-center max-lg:px-0"
+            ? "mb-2.5 flex h-9 w-full shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2 side-narrow:size-8 side-narrow:justify-center side-narrow:px-0"
             : "flex h-10 shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2.5"
         }
       >
         <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />
-        <span className={variant === "sidebar" ? "truncate text-sm font-semibold max-lg:sr-only" : "truncate text-sm font-semibold"}>
+        <span className={variant === "sidebar" ? "truncate text-sm font-semibold side-narrow:sr-only" : "truncate text-sm font-semibold"}>
           {workspace.name}
         </span>
       </div>
     ) : undefined;
   // The board belongs to no workspace, so its sidebar leads back to the app. `/` picks the right place per user.
   const feedbackHeader = (variant: "sidebar" | "panel") => (
-    <div className="mb-2.5 flex w-full shrink-0 flex-col gap-2.5 max-lg:items-center">
+    <div className="mb-2.5 flex w-full shrink-0 flex-col gap-2.5 side-narrow:items-center">
       <Link
         href="/"
         title={t("backToApp")}
         className={cn(
           "flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none",
-          variant === "sidebar" ? "h-9 max-lg:size-8 max-lg:justify-center max-lg:px-0" : "h-10",
+          variant === "sidebar" ? "h-9 side-narrow:size-8 side-narrow:justify-center side-narrow:px-0" : "h-10",
         )}
       >
         <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
-        <span className={variant === "sidebar" ? "truncate max-lg:sr-only" : "truncate"}>{t("backToApp")}</span>
+        <span className={variant === "sidebar" ? "truncate side-narrow:sr-only" : "truncate"}>{t("backToApp")}</span>
       </Link>
-      {variant === "sidebar" ? <div className="px-2 text-base font-semibold max-lg:hidden">{t("feedback")}</div> : null}
+      {variant === "sidebar" ? <div className="px-2 text-base font-semibold side-narrow:hidden">{t("feedback")}</div> : null}
     </div>
   );
   const header = feedback ? feedbackHeader : adminHeader;

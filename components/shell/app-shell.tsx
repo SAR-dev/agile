@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 export type { RailItem, SidebarItem } from "@/components/shell/nav-items";
 
-/** Context sidebar: resizable (220px by default) from 1024px up, a 52px icon strip from 768px. Content changes by area (tickets, wiki, settings). */
+/** Context sidebar: resizable (220px by default) from 768px up, a 52px icon strip while something is docked. Content changes by area (tickets, wiki, settings). */
 export function Sidebar({
   title,
   titleKey,
@@ -37,7 +37,7 @@ export function Sidebar({
   titleIcon?: React.ReactNode;
   items: SidebarItem[];
   starred?: SidebarItem[];
-  /** Wiki spaces: the page tree. Drawn only in the 220px sidebar; below `lg` the content area opens it as a drawer. */
+  /** Wiki spaces: the page tree. Drawn only in the 220px sidebar; below `md` the content area opens it as a drawer. */
   tree?: React.ReactNode;
   /** Pinned to the bottom; used where the sidebar is the only navigation column (admin). */
   footer?: React.ReactNode;
