@@ -11,6 +11,7 @@ export * from "./feedback";
 export * from "./identity";
 export * from "./import";
 export * from "./meetings";
+export * from "./notes";
 export * from "./notifications";
 export * from "./projects";
 export * from "./rank";

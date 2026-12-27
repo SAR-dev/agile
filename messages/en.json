@@ -5840,14 +5840,5 @@
     "discard": "Discard changes",
     "discardConfirm": "Discard your unsaved changes to this note? This cannot be undone.",
     "emptyBody": "This note is empty."
-  },
-  "desktopOnly": {
-    "title": "Open this page on a larger screen",
-    "body": "This part of Agile is designed for a desktop or tablet screen. Your place is saved — open the same link on a larger device to continue.",
-    "copyLink": "Copy link",
-    "back": "Back to mobile pages",
-    "home": "Workspace home",
-    "todos": "To-do list",
-    "wiki": "Wiki"
   }
 }

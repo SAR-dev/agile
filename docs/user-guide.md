@@ -488,12 +488,6 @@ Chats are private to their author and are deleted 90 days after the last message
 - **Team view** (`/w/<ws>/team-now`): shared day timeline; hidden items stay private.
 - **Notifications:** in-app inbox with read, snooze and archive, optional email notifications and a daily digest, per-type preferences, due-date alerts and a personal `.ics` feed.
 
-## Using Agile on a phone
-
-Agile works on a phone for reading and quick capture: sign-in, workspace home, projects, tickets list and detail, wiki reading, to-dos, day plan, search, notifications, AI chat and feedback all fit a narrow screen.
-
-Some pages are intentionally desktop-only because they rely on drag-and-drop, a full formatting toolbar or dense tables: system admin, the component showcase, private notes, board, backlog, roadmap, calendars, sprints, reports, dashboard, settings, wiki editing and wiki space management. Opening one of these on a phone shows a "larger screen" notice with a **Copy link** button so you can open the same address on a laptop, plus links back to mobile-friendly pages.
-
 ## Private notes
 
 `/notes` (the **Notes** item at the bottom of the rail) is your own notebook, shared with nobody and kept outside workspaces. The left column lists your notes in your own drag order, showing the title, the first few lines and the last updated date; drag the grip on a row to reorder. The right pane lets you edit the title and body with the wiki formatting tools — headings, lists, tables, quotes, code blocks, links and panels. Uploads, diagrams, embeds, mentions and ticket chips are not available, and local file drops are ignored.
