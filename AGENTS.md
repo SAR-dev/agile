@@ -36,8 +36,8 @@ would need. If it does, update all of these together, in the same commit:
 3. `lib/mock/api.ts` — accessor with the same scoping/alias rules (`demo`→
    `acme`, `DEMO`→`ENG`, `DOCS`→`AUTH`).
 4. `app/api/mock/[...path]/route.ts` — path case + the doc comment path list.
-5. `README.md` — the endpoint example list (tests assert every documented
-   endpoint is served).
+5. `docs/mock-api.md` — the endpoint example list (tests assert every documented
+   endpoint is served), linked from `README.md`.
 6. `tests/mock-api.test.ts` / `tests/mock-route.test.ts` — coverage for the
    new endpoint, including unknown-workspace/unknown-key 404 and empty cases.
 
