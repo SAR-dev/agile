@@ -88,7 +88,7 @@ Each workspace can connect one OpenAI-compatible provider with an encrypted API 
 ## Platform
 
 - English and Japanese UI, with user-authored content left untranslated.
-- Installable PWA with online-only workspace data.
+- Installable PWA with online-only workspace data; phones support reading and quick capture, while admin, configuration, rich editors and drag-and-drop views are desktop-only.
 - Keyboard-friendly navigation and command palette; Warm Paper design system.
 - Public pages (landing, docs, showcase), social preview metadata, self-hosted Docker deployment and a documented serverless option.
 - Read-only mock API for demos and tests.

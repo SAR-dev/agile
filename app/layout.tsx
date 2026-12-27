@@ -14,6 +14,7 @@ import "@fontsource/ibm-plex-mono/500.css";
 import mono500Url from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2";
 import sans400Url from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2";
 import sans600Url from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2";
+import { MobileViewportSync } from "@/components/shell/mobile-viewport-sync";
 import { ActionErrorGuard } from "@/components/system/action-error-guard";
 import { AnnouncementBanner } from "@/components/system/announcement-banner";
 import { BrandingProvider } from "@/components/system/branding";
@@ -88,6 +89,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             namespaces via nested providers (see i18n/pick-messages.ts). */}
         <NextIntlClientProvider locale={locale} messages={pickMessages(locale, BASE_NAMESPACES)}>
           <BrandingProvider logoUrl={logoUrl}>
+            <MobileViewportSync />
             <AnnouncementBanner />
             {children}
             <Toaster />

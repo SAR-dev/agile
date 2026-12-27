@@ -1,6 +1,6 @@
 ---
 source: architecture.md
-source_hash: 9a4f89935f0b044539e9d72f3186925247ceb2fd6abb143199cbcc67991c5eee
+source_hash: 018cffde23d11b7cd9d39a9c0a89220e164d77327c1d7f1c18d199fcc512ee15
 ---
 
 # アーキテクチャ
@@ -101,6 +101,10 @@ PostgreSQL 16 を使い、`citext`、`pg_trgm`、生成列 `tsvector` を利用�
 ### 検索とナビゲーション
 
 Postgres の全文検索（`simple` 設定）に加え、日本語テキスト向けに trigram を使った `ILIKE` のフォールバックを備えます。`ENG-42` のようなチケットキーは、プロジェクトキーと番号から直接検索します。`⌘K` でコマンドパレットを開きます。
+
+### モバイル向けルート制限
+
+Agile はスマートフォンでも画面が崩れないように作られていますが、モバイル専用製品ではありません。`lib/nav/mobile-policy.ts` がデスクトップ専用画面の一覧（管理、ショーケース、メモ、印刷、ドラッグ操作のボード／バックログ／ロードマップ／カレンダー、スプリント、レポート、設定、リッチエディター、Wiki 管理）を 1 か所で定義します。適用箇所は `proxy.ts` のみです。`MobileViewportSync` が `matchMedia` で同期する `mobile` Cookie、または `Sec-CH-Viewport-Width` クライアントヒントが 768px 未満を示すと、該当ルートは共通の `/desktop-only` 案内へ書き換えられます。元の URL は保持され、リンクコピーとモバイル向けページへの導線を表示します。認証・公開・日常の閲覧／入力画面はそのまま利用できます。
 
 ### プライベートメモ
 

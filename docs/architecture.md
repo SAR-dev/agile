@@ -87,7 +87,11 @@ Spaces hold nested pages with drafts, publish, version history and restore. Publ
 
 Postgres full-text search (`simple` configuration) plus trigram-backed `ILIKE` fallback for Japanese text. Ticket keys like `ENG-42` are looked up directly by project key and number. `⌘K` opens the command palette.
 
-#### Private notes
+#### Mobile route policy
+
+Agile is responsive on phones, not a mobile product. `lib/nav/mobile-policy.ts` holds the single list of desktop-only surfaces (admin, showcase, notes, print, drag-and-drop boards/backlogs/roadmaps/calendars, sprints, reports, settings, rich editors and wiki management). `proxy.ts` is the only enforcement point: when the `mobile` cookie (kept in sync by `MobileViewportSync` via `matchMedia`) or the `Sec-CH-Viewport-Width` client hint reports a viewport below 768px, blocked routes are rewritten to the shared `/desktop-only` notice, which preserves the original URL and offers a copy-link button. Auth, public and everyday read/capture routes stay open.
+
+## Private notes
 
 `/notes` is a single global notebook per user, outside every workspace. `notes` rows are scoped only by `user_id`, with a `rank text COLLATE "C"` fractional key for drag-and-drop ordering (`rankBetween`) and a plain-text twin `body_text` for list excerpts. The editor uses the `notes` capability preset: text and formatting only, with media, embeds and shared references forbidden in both the toolbar and `checkContentJson`. Rank changes take a per-user advisory lock, `updated_at` moves only when the title or body changes (it is the save's version check), and unsaved drafts live in the browser with the version they were typed over (`lib/notes/draft.ts`).
 

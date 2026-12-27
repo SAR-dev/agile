@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "@/lib/env";
+import { isMobileBlocked } from "@/lib/nav/mobile-policy";
 
 /**
  * A static CSP is the second line of defence after TipTap JSON validation and
@@ -62,7 +63,19 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // One central mobile policy. The cookie is kept in sync by MobileViewportSync;
+  // Sec-CH-Viewport-Width covers the first request where the cookie is not set yet.
+  const hintWidth = Number(request.headers.get("sec-ch-viewport-width"));
+  const mobile = request.cookies.get("mobile")?.value === "1" || (Number.isFinite(hintWidth) && hintWidth > 0 && hintWidth < 768);
+  if (mobile && pathname !== "/desktop-only" && isMobileBlocked(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/desktop-only";
+    url.search = `?from=${encodeURIComponent(pathname + search)}`;
+    return NextResponse.rewrite(url);
+  }
+
   const response = NextResponse.next();
+  response.headers.set("Accept-CH", "Sec-CH-Viewport-Width");
   response.headers.set("Content-Security-Policy", CSP);
   response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   response.headers.set("X-Content-Type-Options", "nosniff");
