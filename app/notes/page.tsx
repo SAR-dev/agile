@@ -16,5 +16,13 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
     typeof requested === "string" && UUID_RE.test(requested) ? getNote(ctx, requested).catch(() => null) : Promise.resolve(null),
   ]);
   const initialNote = selected ?? page.items[0] ?? null;
-  return <NotesWorkspace initialNotes={page.items} initialNote={initialNote} initialCursor={page.nextCursor} />;
+  return (
+    <NotesWorkspace
+      initialNotes={page.items}
+      initialNote={initialNote}
+      initialCursor={page.nextCursor}
+      // Without a note in the address, a phone starts on the list.
+      openedFromUrl={selected !== null}
+    />
+  );
 }

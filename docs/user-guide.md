@@ -492,7 +492,9 @@ Chats are private to their author and are deleted 90 days after the last message
 
 `/notes` (the **Notes** item at the bottom of the rail) is your own notebook, shared with nobody and kept outside workspaces. The left column lists your notes in your own drag order, showing the title, the first few lines and the last updated date; drag the grip on a row to reorder. The right pane lets you edit the title and body with the wiki formatting tools — headings, lists, tables, quotes, code blocks, links and panels. Uploads, diagrams, embeds, mentions and ticket chips are not available, and local file drops are ignored.
 
-Changes are saved only when you press **Save** (or `⌘/Ctrl+Enter`); an unsaved draft stays in this browser. Delete asks for confirmation and cannot be undone.
+A note opens in a read view; **Edit** switches to the editor, and new notes or notes with an unsaved draft open there directly. **Save** (or `⌘/Ctrl+Enter`) returns to reading, `⌘/Ctrl+S` saves and keeps you editing, and **Discard changes** drops the draft.
+
+Changes are saved only when you press **Save** (or `⌘/Ctrl+S`, `⌘/Ctrl+Enter`). Until then the draft stays in this browser, is restored after a refresh, and the note carries a dot in the list. If the note was saved elsewhere in the meantime, you choose between **Keep my draft** (then Save to replace the other version) and **Use saved version**. The search box finds notes by title or text; drag order cannot be changed while searching. Delete asks for confirmation and cannot be undone.
 
 ## Feedback, language and installation
 

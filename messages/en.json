@@ -5826,10 +5826,19 @@
     "titleLabel": "Title",
     "searchNotes": "Search your notes",
     "loadMore": "Load more notes",
-    "conflict": "This note changed elsewhere.",
-    "reload": "Reload",
-    "dragHint": "Drag to reorder",
     "resizeList": "Resize notes list",
-    "footerHint": "Select text for quick formatting · uploads are not available in notes"
+    "footerHint": "Select text for quick formatting · uploads are not available in notes",
+    "dragNote": "Drag to reorder {title}",
+    "unsaved": "Unsaved changes",
+    "useSaved": "Use saved version",
+    "keepDraft": "Keep my draft",
+    "noResults": "No notes match your search.",
+    "draftKept": "Your unsaved text is from an older version of this note.",
+    "conflict": "This note changed elsewhere.",
+    "edit": "Edit",
+    "done": "Done",
+    "discard": "Discard changes",
+    "discardConfirm": "Discard your unsaved changes to this note? This cannot be undone.",
+    "emptyBody": "This note is empty."
   }
 }

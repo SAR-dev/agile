@@ -1,28 +1,17 @@
-import { and, asc, eq, getTableColumns, gt, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, gt, ilike, or, sql } from "drizzle-orm";
+import { generateNKeysBetween } from "fractional-indexing";
 import { db } from "@/db/index";
 import { notes } from "@/db/schema/notes";
 import { checkContentJson, type EditorJson } from "@/lib/editor/validate-content";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
+import { NOTE_DENIED_NODES, plainTextFromNoteJson } from "./content";
+
+export { plainTextFromNoteJson };
 
 export const NOTE_PAGE_SIZE = 50;
 export const NOTE_MAX_TITLE = 120;
-
-/** Node types that belong to shared wiki content but are forbidden in private notes. */
-const DENIED_NODES = [
-  "image",
-  "video",
-  "audio",
-  "diagram",
-  "sketch",
-  "linkEmbed",
-  "ticket",
-  "pageLink",
-  "mention",
-  "tocMacro",
-  "childPagesMacro",
-];
 
 const columns = {
   ...getTableColumns(notes),
@@ -59,19 +48,10 @@ function owned(ctx: Ctx) {
   return eq(notes.userId, ctx.userId);
 }
 
-export function plainTextFromNoteJson(value: unknown): string {
-  if (!value || typeof value !== "object") return "";
-  const node = value as EditorJson;
-  const parts: string[] = [];
-  if (typeof node.text === "string") parts.push(node.text);
-  if (Array.isArray(node.content)) for (const child of node.content) parts.push(plainTextFromNoteJson(child));
-  return parts.join(" ").replace(/\s+/g, " ").trim();
-}
-
 function validateNote(title: string, bodyJson: unknown): { bodyText: string } {
   const cleanTitle = title.trim();
   if (cleanTitle.length > NOTE_MAX_TITLE) throw new ValidationError({ key: "notes.titleTooLong" }, { title: "too_long" });
-  const problem = checkContentJson(bodyJson, { label: "Note", deniedNodeTypes: DENIED_NODES });
+  const problem = checkContentJson(bodyJson, { label: "Note", deniedNodeTypes: NOTE_DENIED_NODES });
   if (problem) throw new ValidationError({ key: "notes.invalidContent" }, { bodyJson: problem });
   const bodyText = plainTextFromNoteJson(bodyJson);
   if (bodyText.length > 20_000) throw new ValidationError({ key: "notes.tooLong" }, { bodyJson: "too_long" });
@@ -88,16 +68,41 @@ async function loadNote(ctx: Ctx, noteId: string): Promise<Row> {
   return row;
 }
 
-/** One page of the caller's notes in drag order, starting at the top when no cursor is given. */
-export async function listNotes(ctx: Ctx, input: { cursor?: string } = {}): Promise<NotePage> {
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Serializes rank changes for one user, so two requests cannot hand out the same rank. */
+async function lockOwnerList(tx: Tx, ctx: Ctx): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`notes:${ctx.userId}`}))`);
+}
+
+const CURSOR_RE = /^([0-9A-Za-z]+):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+/** Rows after the cursor in (rank, id) order. */
+function after(cursor: string | undefined) {
+  const match = cursor ? CURSOR_RE.exec(cursor) : null;
+  if (!match) return undefined;
+  const [, rank, id] = match as unknown as [string, string, string];
+  return or(gt(notes.rank, rank), and(eq(notes.rank, rank), gt(notes.id, id)));
+}
+
+function matching(query: string | undefined) {
+  const term = query?.trim();
+  if (!term) return undefined;
+  const pattern = `%${term.replace(/[\\%_]/g, "\\$&")}%`;
+  return or(ilike(notes.title, pattern), ilike(notes.bodyText, pattern));
+}
+
+/** One page of the caller's notes in drag order, optionally only those containing `query`. */
+export async function listNotes(ctx: Ctx, input: { cursor?: string; query?: string } = {}): Promise<NotePage> {
   const rows = await db
     .select(columns)
     .from(notes)
-    .where(and(owned(ctx), input.cursor ? gt(notes.rank, input.cursor) : undefined))
+    .where(and(owned(ctx), after(input.cursor), matching(input.query)))
     .orderBy(asc(notes.rank), asc(notes.id))
     .limit(NOTE_PAGE_SIZE + 1);
   const items = rows.slice(0, NOTE_PAGE_SIZE).map(toView);
-  return { items, nextCursor: rows.length > NOTE_PAGE_SIZE ? (items.at(-1)?.rank ?? null) : null };
+  const last = items.at(-1);
+  return { items, nextCursor: rows.length > NOTE_PAGE_SIZE && last ? `${last.rank}:${last.id}` : null };
 }
 
 export async function getNote(ctx: Ctx, noteId: string): Promise<NoteView> {
@@ -106,61 +111,93 @@ export async function getNote(ctx: Ctx, noteId: string): Promise<NoteView> {
 
 export async function createNote(ctx: Ctx, input: { title: string; bodyJson: unknown }): Promise<NoteView> {
   const { bodyText } = validateNote(input.title, input.bodyJson);
-  const [first] = await db.select({ rank: notes.rank }).from(notes).where(owned(ctx)).orderBy(asc(notes.rank)).limit(1);
-  const rank = rankBetween(null, first?.rank ?? null);
-  const [row] = await db
-    .insert(notes)
-    .values({ userId: ctx.userId, title: input.title.trim() || "Untitled", bodyJson: input.bodyJson, bodyText, rank })
-    .returning(columns);
-  if (!row) throw new Error("Could not create the note");
-  return toView(row);
+  return db.transaction(async (tx) => {
+    await lockOwnerList(tx, ctx);
+    const [first] = await tx.select({ rank: notes.rank }).from(notes).where(owned(ctx)).orderBy(asc(notes.rank)).limit(1);
+    const [row] = await tx
+      .insert(notes)
+      // An untitled note is stored empty; the interface shows the translated placeholder.
+      .values({
+        userId: ctx.userId,
+        title: input.title.trim(),
+        bodyJson: input.bodyJson,
+        bodyText,
+        rank: rankBetween(null, first?.rank ?? null),
+      })
+      .returning(columns);
+    if (!row) throw new Error("Could not create the note");
+    return toView(row);
+  });
 }
 
 export async function updateNote(
   ctx: Ctx,
   input: { noteId: string; title: string; bodyJson: unknown; expectedUpdatedAt?: string },
 ): Promise<NoteView> {
-  const current = await loadNote(ctx, input.noteId);
-  if (input.expectedUpdatedAt && current.updatedAtExact !== input.expectedUpdatedAt) {
-    throw new ValidationError({ key: "notes.changed" }, { expectedUpdatedAt: "stale" });
-  }
-  const { bodyText } = validateNote(input.title, input.bodyJson);
-  const [row] = await db
-    .update(notes)
-    .set({ title: input.title.trim() || "Untitled", bodyJson: input.bodyJson, bodyText })
-    .where(and(owned(ctx), eq(notes.id, input.noteId)))
-    .returning(columns);
-  if (!row) throw new NotFoundError({ key: "notes.notFound" });
-  return toView(row);
-}
-
-/** Moves one note between two neighbours using a fractional rank; nothing else is renumbered. */
-export async function reorderNote(ctx: Ctx, input: { noteId: string; beforeId: string | null; afterId: string | null }): Promise<NoteView> {
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select 1 from ${notes} where ${notes.id} = ${input.noteId} and ${notes.userId} = ${ctx.userId} for update`);
-    const [before] = input.beforeId
-      ? await tx
-          .select({ rank: notes.rank })
-          .from(notes)
-          .where(and(owned(ctx), eq(notes.id, input.beforeId)))
-          .limit(1)
-      : [];
-    const [after] = input.afterId
-      ? await tx
-          .select({ rank: notes.rank })
-          .from(notes)
-          .where(and(owned(ctx), eq(notes.id, input.afterId)))
-          .limit(1)
-      : [];
-    if ((input.beforeId && !before) || (input.afterId && !after)) {
-      throw new NotFoundError({ key: "notes.notFound" });
+    // The row lock keeps a second save from passing the version check at the same time.
+    const [current] = await tx
+      .select(columns)
+      .from(notes)
+      .where(and(owned(ctx), eq(notes.id, input.noteId)))
+      .for("update");
+    if (!current) throw new NotFoundError({ key: "notes.notFound" });
+    if (input.expectedUpdatedAt && current.updatedAtExact !== input.expectedUpdatedAt) {
+      throw new ValidationError({ key: "notes.changed" }, { expectedUpdatedAt: "stale" });
     }
-    const rank = rankBetween(before?.rank ?? null, after?.rank ?? null);
+    const { bodyText } = validateNote(input.title, input.bodyJson);
     const [row] = await tx
       .update(notes)
-      .set({ rank })
+      .set({ title: input.title.trim(), bodyJson: input.bodyJson, bodyText })
       .where(and(owned(ctx), eq(notes.id, input.noteId)))
       .returning(columns);
+    if (!row) throw new NotFoundError({ key: "notes.notFound" });
+    return toView(row);
+  });
+}
+
+/**
+ * Moves one note next to a neighbour: after `beforeId`, or else in front of `afterId`.
+ * The other side is read from the database, so a partly loaded or stale client list
+ * cannot send the note past notes it never saw.
+ */
+export async function reorderNote(ctx: Ctx, input: { noteId: string; beforeId: string | null; afterId: string | null }): Promise<NoteView> {
+  return db.transaction(async (tx) => {
+    await lockOwnerList(tx, ctx);
+    const all = await tx.select({ id: notes.id, rank: notes.rank }).from(notes).where(owned(ctx)).orderBy(asc(notes.rank), asc(notes.id));
+    const others = all.filter((row) => row.id !== input.noteId);
+    const anchorId = input.beforeId ?? input.afterId;
+    const anchor = others.findIndex((row) => row.id === anchorId);
+    const known = (id: string | null) => !id || others.some((row) => row.id === id);
+    if (others.length === all.length || !known(input.beforeId) || !known(input.afterId)) {
+      throw new NotFoundError({ key: "notes.notFound" });
+    }
+    if (anchorId) {
+      const index = input.beforeId ? anchor + 1 : anchor;
+      const previous = others[index - 1]?.rank ?? null;
+      const next = others[index]?.rank ?? null;
+      if (previous !== null && next !== null && previous >= next) {
+        // Two notes share a rank, so nothing fits between them: renumber this user's list once.
+        const ids = others.map((row) => row.id);
+        ids.splice(index, 0, input.noteId);
+        const ranks = generateNKeysBetween(null, null, ids.length);
+        for (const [position, id] of ids.entries()) {
+          await tx
+            .update(notes)
+            .set({ rank: ranks[position] as string })
+            .where(and(owned(ctx), eq(notes.id, id)));
+        }
+      } else {
+        await tx
+          .update(notes)
+          .set({ rank: rankBetween(previous, next) })
+          .where(and(owned(ctx), eq(notes.id, input.noteId)));
+      }
+    }
+    const [row] = await tx
+      .select(columns)
+      .from(notes)
+      .where(and(owned(ctx), eq(notes.id, input.noteId)));
     if (!row) throw new NotFoundError({ key: "notes.notFound" });
     return toView(row);
   });

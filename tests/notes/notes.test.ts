@@ -1,3 +1,4 @@
+import { getSchema } from "@tiptap/react";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -9,10 +10,13 @@ import {
   updateNoteAction,
 } from "@/app/actions/notes";
 import { featureEnabled, resolveCapabilities } from "@/components/wiki/editor/capabilities";
+import { noteExtensions } from "@/components/wiki/editor/extensions";
 import { db } from "@/db/index";
 import { notes } from "@/db/schema/notes";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
-import { createNote, listNotes, reorderNote } from "@/lib/notes/service";
+import { NOTE_DENIED_NODES } from "@/lib/notes/content";
+import type { NoteView } from "@/lib/notes/service";
+import { createNote, listNotes, plainTextFromNoteJson, reorderNote, updateNote } from "@/lib/notes/service";
 import type { Ctx } from "@/lib/permissions/can";
 import { resetTestDb } from "../factories/test-db";
 import { createUser } from "../factories/workspaces";
@@ -158,6 +162,79 @@ describe("private notes", () => {
     }
     const remaining = await listNotesAction({});
     expect(remaining.ok && remaining.data.items).toEqual([]);
+  });
+});
+
+describe("private notes ordering, search and versions", () => {
+  const titles = async (ctx: Ctx, query?: string) => (await listNotes(ctx, { query })).items.map((item) => item.title);
+
+  it("does not change the version when a note is only reordered", async () => {
+    const ctx = ctxOf((await createUser()).id);
+    const a = await createNote(ctx, { title: "A", bodyJson: doc("a") });
+    const b = await createNote(ctx, { title: "B", bodyJson: doc("b") });
+    const moved = await reorderNote(ctx, { noteId: a.id, beforeId: null, afterId: b.id });
+    expect(moved.updatedAt).toBe(a.updatedAt);
+    const saved = await updateNote(ctx, { noteId: a.id, title: "A2", bodyJson: doc("a"), expectedUpdatedAt: a.updatedAt });
+    expect(saved.title).toBe("A2");
+  });
+
+  it("gives concurrent creates distinct ranks", async () => {
+    const ctx = ctxOf((await createUser()).id);
+    await Promise.all(["1", "2", "3", "4"].map((title) => createNote(ctx, { title, bodyJson: doc(title) })));
+    const ranks = (await listNotes(ctx)).items.map((item) => item.rank);
+    expect(new Set(ranks).size).toBe(4);
+  });
+
+  it("repairs duplicate ranks when a note is dragged between them", async () => {
+    const ctx = ctxOf((await createUser()).id);
+    for (const title of ["A", "B", "C"]) await createNote(ctx, { title, bodyJson: doc(title) });
+    await db.update(notes).set({ rank: "a0" });
+    const [first, second, third] = (await listNotes(ctx)).items as [NoteView, NoteView, NoteView];
+    await reorderNote(ctx, { noteId: third.id, beforeId: first.id, afterId: second.id });
+    expect(await titles(ctx)).toEqual([first.title, third.title, second.title]);
+  });
+
+  it("keeps a move at the end of a loaded page ahead of the unloaded notes", async () => {
+    const ctx = ctxOf((await createUser()).id);
+    for (const title of ["C", "B", "A"]) await createNote(ctx, { title, bodyJson: doc(title) });
+    const [a, b] = (await listNotes(ctx)).items as [NoteView, NoteView];
+    // The client only knows A and B, and drops A after B: C must stay last.
+    await reorderNote(ctx, { noteId: a.id, beforeId: b.id, afterId: null });
+    expect(await titles(ctx)).toEqual(["B", "A", "C"]);
+  });
+
+  it("pages through every note once", async () => {
+    const ctx = ctxOf((await createUser()).id);
+    for (let index = 0; index < 52; index += 1) await createNote(ctx, { title: String(index), bodyJson: doc("x") });
+    const first = await listNotes(ctx);
+    const second = await listNotes(ctx, { cursor: first.nextCursor ?? undefined });
+    expect(new Set([...first.items, ...second.items].map((item) => item.id)).size).toBe(52);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it("searches title and body as literal text, and stores no placeholder title", async () => {
+    const ctx = ctxOf((await createUser()).id);
+    await createNote(ctx, { title: "Groceries", bodyJson: doc("milk 100%") });
+    const untitled = await createNote(ctx, { title: "  ", bodyJson: doc("other") });
+    expect(untitled.title).toBe("");
+    expect(await titles(ctx, "GROC")).toEqual(["Groceries"]);
+    expect(await titles(ctx, "100%")).toEqual(["Groceries"]);
+    expect(await titles(ctx, "_")).toEqual([]);
+    expect(await titles(ctxOf((await createUser()).id), "milk")).toEqual([]);
+  });
+
+  it("keeps partly formatted words whole in the excerpt", () => {
+    const text = (value: string) => ({ type: "text", text: value });
+    const paragraph = (...content: unknown[]) => ({ type: "paragraph", content });
+    expect(plainTextFromNoteJson({ type: "doc", content: [paragraph(text("hel"), text("lo")), paragraph(text("world"))] })).toBe(
+      "hello world",
+    );
+  });
+
+  it("leaves forbidden nodes out of the editor schema", () => {
+    const names = Object.keys(getSchema(noteExtensions("")).nodes);
+    for (const denied of NOTE_DENIED_NODES) expect(names, denied).not.toContain(denied);
+    expect(names).toContain("table");
   });
 });
 

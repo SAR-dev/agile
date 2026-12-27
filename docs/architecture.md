@@ -89,7 +89,7 @@ Postgres full-text search (`simple` configuration) plus trigram-backed `ILIKE` f
 
 #### Private notes
 
-`/notes` is a single global notebook per user, outside every workspace. `notes` rows are scoped only by `user_id`, with a `rank text COLLATE "C"` fractional key for drag-and-drop ordering (`rankBetween`) and a plain-text twin `body_text` for list excerpts. The editor uses the `notes` capability preset: text and formatting only, with media, embeds and shared references forbidden in both the toolbar and `checkContentJson`.
+`/notes` is a single global notebook per user, outside every workspace. `notes` rows are scoped only by `user_id`, with a `rank text COLLATE "C"` fractional key for drag-and-drop ordering (`rankBetween`) and a plain-text twin `body_text` for list excerpts. The editor uses the `notes` capability preset: text and formatting only, with media, embeds and shared references forbidden in both the toolbar and `checkContentJson`. Rank changes take a per-user advisory lock, `updated_at` moves only when the title or body changes (it is the save's version check), and unsaved drafts live in the browser with the version they were typed over (`lib/notes/draft.ts`).
 
 ## Notifications and jobs
 
