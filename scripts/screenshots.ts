@@ -113,7 +113,7 @@ export const ROUTES: readonly string[] = [
   "/admin/settings/video",
   "/admin/settings/virus-scan",
   "/admin/settings/reactions",
-  "/w/demo/p/DEMO/chat",
+  "/w/demo/chat",
 ];
 
 const selectedRoutes =

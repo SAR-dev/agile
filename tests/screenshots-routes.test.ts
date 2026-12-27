@@ -27,6 +27,7 @@ const SEGMENTS: Record<string, string> = {
 const EXCLUDED = new Map<string, string>([
   ["/feedback/00000000-0000-4000-8000-000000000050", "the seed has no feedback post"],
   ["/print/demo/DOCS/00000000-0000-4000-8000-000000000071", "opens the print dialog; the same page is captured at its view route"],
+  ["/w/demo/p/DEMO/chat", "redirects to the workspace chat at /w/demo/chat"],
 ]);
 
 function pageFiles(dir: string): string[] {

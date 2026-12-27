@@ -1,54 +1,52 @@
-# Roadmap: remaining work
+# Roadmap
 
-What is still planned. For what already exists, see `docs/features.md` and the GitHub releases.
+Work that is still planned. For what already exists, see [Features](features.md) and the GitHub releases.
+
+## Priorities and effort
+
+| Code | Meaning |
+| --- | --- |
+| **P1 / P2 / P3** | Build first / next / when time allows |
+| **S / M / L / XL** | ≤ 1 day / 2–3 days / ~1 week / multi-week spike |
+| **(last)** | Implement after everything else |
 
 ## Remaining additions
 
-Effort: **S** ≤ 1 day, **M** 2–3 days, **L** ~1 week, **XL** multi-week/spike. Priority: **P1** build first, **P2** next, **P3** when time allows. **(last)** marks items to implement after everything else.
+### Search
 
-| Feature                                          | Priority  | Effort | Shape                                                                                                           |
-| ------------------------------------------------ | --------- | ------ | --------------------------------------------------------------------------------------------------------------- |
-| Semantic search, phase 1 (AI expansion over FTS) | P3 (last) | M      | Query expansion + highlighting/summarization via the workspace AI provider over the existing `tsvector` search. |
-| Semantic search, phase 2 (vector embeddings)     | (last)    | XL     | pgvector-backed embeddings over tickets/wiki/comments; only if phase 1 proves insufficient.                      |
+| Feature | Priority | Effort | Shape |
+| --- | --- | --- | --- |
+| Semantic search, phase 1 | P3 (last) | M | Query expansion plus highlighting and summarization through the workspace AI provider, over the existing `tsvector` search. |
+| Semantic search, phase 2 | (last) | XL | `pgvector` embeddings over tickets, wiki pages and comments, only if phase 1 is insufficient. |
 
 ### Richer tickets
 
-Descriptions and wiki pages share one editor, so editor blocks work in both.
+Descriptions and wiki pages share one editor, so new blocks work in both surfaces and must pass the content validator and sanitizer. Check the CSP before adding external frames.
 
-| Feature     | Priority  | Effort | Shape                                                                                                               |
-| ----------- | --------- | ------ | ------------------------------------------------------------------------------------------------------------------- |
-| Figma embed | P2 (last) | M      | Paste a frame link to preview it and open it in Figma; plain link card if it cannot load. Figma access rules apply. |
-
-- Every new editor block passes the content validator and sanitizer.
-- Check the content security policy before adding external frames.
-- Math formulas and PlantUML may follow if teams ask.
+| Feature | Priority | Effort | Shape |
+| --- | --- | --- | --- |
+| Figma embed | P2 (last) | M | Paste a frame link to preview and open it in Figma; fall back to a plain link card when it cannot load. Figma access rules apply. |
+| Audio recorder | — | — | Recording and unsupported-browser states (player states already exist). |
 
 ### Editor
 
-The toolbar, bubble menu, `/` menu, image paste and drop, and draw.io already exist.
+The toolbar, bubble menu, `/` menu, image paste and drop, and draw.io embed already exist.
 
-| Feature           | Priority  | Effort | Shape                                                                                   |
-| ----------------- | --------- | ------ | --------------------------------------------------------------------------------------- |
-| Table of contents | P2 (last) | M      | Built from headings, updates as they change, click to jump.                             |
-| Drag handle       | P2 (last) | M      | Move paragraphs, lists, tables and other blocks, with a visible drop position and undo. |
+| Feature | Priority | Effort | Shape |
+| --- | --- | --- | --- |
+| Table of contents | P2 (last) | M | Built from headings, updates as they change, click to jump. |
+| Drag handle | P2 (last) | M | Move paragraphs, lists, tables and other blocks with a visible drop position and undo. |
 
-## UI components: `/showcase` first
+## Showcase-first rule
 
-Per `docs/architecture.md`, UI changes start in the `/showcase` catalogue (`app/showcase/`) with demo data, before any route uses them. Each item lists the demos for it, in priority order, and the showcase file they belong in. Where a planned component name was built inline inside its section rather than as a separate export, the planned name is still listed. Reused primitives (`MonthCalendar`, `TransitionMatrix`, `SecretReveal`, `EventLog`, `TicketChip`, `BlockedBadge`, the due-date picker) are named where they apply rather than rebuilt.
+New UI components start in the `/showcase` catalogue (`app/showcase/`) with demo data before any route uses them. Each section must:
 
-**Every showcase section must:**
+- Add strings to `messages/en.json` and `messages/ja.json`, and include the namespace in `SHOWCASE_NAMESPACES`.
+- Use the `Section` wrapper with a short `nav` label.
+- Declare a `group` from `app/showcase/groups.ts` so the grouped side nav and mobile jump-to select list it.
+- Pass the no-horizontal-overflow check at 390px and 1280px (`e2e/showcase-overflow.spec.ts`); wide content scrolls inside its own container.
+- Show static variants once each (`app/showcase/variant-demos.tsx`), with no controls, since the page is public and uses demo data only.
 
-- Add strings to both `messages/en.json` and `messages/ja.json`, and make sure the namespace is in `SHOWCASE_NAMESPACES`.
-- Use the `Section` wrapper with a short `nav` label so the side nav stays readable.
-- Declare a `group` (one of the nine ids in `app/showcase/groups.ts`) so the side nav lists the section under that group's heading (groups in the order of `SHOWCASE_GROUPS`). The nav's search box narrows the list by section or group name, and the mobile jump-to select is grouped the same way; the page itself always shows every section.
-- Pass the no-horizontal-overflow check at 390px and 1280px (see `e2e/showcase-overflow.spec.ts`; wide content scrolls inside its own container).
-- Show each component once, as static variants (`app/showcase/variant-demos.tsx`): every variant, size and state side by side, no controls. The page is public: demo data only.
+The planned sections are `tickets-demos-extra.tsx` (`FigmaEmbed`, `AudioRecorder`) and `wiki-demos-extra.tsx` (`TableOfContents`, `BlockDragHandle`). Reused primitives such as `MonthCalendar`, `TransitionMatrix`, `SecretReveal`, `EventLog`, `TicketChip`, `BlockedBadge` and the due-date picker are extended where they apply rather than rebuilt.
 
-**Richer tickets** — `tickets-demos-extra.tsx`
-
-- `FigmaEmbed`: including unsupported and failed-load states.
-- `AudioRecorder`: recording and unsupported-browser states (the player states are built).
-
-**Editor** — `wiki-demos-extra.tsx`
-
-- `TableOfContents`, `BlockDragHandle`.
+Math formulas and PlantUML may follow if teams ask for them.
