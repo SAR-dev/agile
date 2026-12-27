@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { db } from "../db/index";
 import { workspaceAiSettings } from "../db/schema/ai";
 import { loginCodes, users } from "../db/schema/identity";
+import { notes } from "../db/schema/notes";
 import { invites } from "../db/schema/workspaces";
 import { seedBase } from "../db/seed";
 import { SEED_EMAILS } from "../db/seed-ids";
@@ -114,6 +115,7 @@ export const ROUTES: readonly string[] = [
   "/admin/settings/virus-scan",
   "/admin/settings/reactions",
   "/w/demo/chat",
+  "/notes",
 ];
 
 const selectedRoutes =
@@ -157,6 +159,36 @@ async function prepareFixtures() {
       expiresAt: new Date(now().getTime() + 7 * 24 * 60 * 60 * 1000),
     })
     .onConflictDoNothing();
+
+  // A sample private note so the notes chapter shows the list and editor together.
+  const [existingNote] = await db.select({ id: notes.id }).from(notes).where(eq(notes.userId, owner.id)).limit(1);
+  if (!existingNote) {
+    await db.insert(notes).values({
+      userId: owner.id,
+      title: "Welcome to your notes",
+      bodyJson: {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "Personal notes stay private to you, outside every workspace." }] },
+          { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Formatting you can use" }] },
+          {
+            type: "bulletList",
+            content: [
+              {
+                type: "listItem",
+                content: [{ type: "paragraph", content: [{ type: "text", text: "Headings, lists, quotes and code blocks" }] }],
+              },
+              { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Tables, panels and links" }] }] },
+            ],
+          },
+          { type: "paragraph", content: [{ type: "text", text: "Drag the grip in the list to change the order." }] },
+        ],
+      },
+      bodyText:
+        "Personal notes stay private to you, outside every workspace. Formatting you can use Headings, lists, quotes and code blocks Tables, panels and links Drag the grip in the list to change the order.",
+      rank: "a0",
+    });
+  }
 
   // The project chat page is only available when the workspace has enabled an AI server.
   await db

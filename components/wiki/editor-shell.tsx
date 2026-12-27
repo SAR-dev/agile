@@ -59,6 +59,8 @@ export type EditorShellProps = {
    * prompt. The editor stays mounted behind it, so switching to editing keeps one editor instance.
    */
   emptyFallback?: React.ReactNode;
+  /** Overrides the framed editor's footer hint (for example when uploads are disabled). */
+  footerHint?: string;
   /**
    * What this surface can do (see `capabilities.ts`). Omitted entries are
    * derived from the callbacks above, so existing call sites keep their
@@ -84,6 +86,7 @@ export function EditorShell({
   ai,
   className,
   emptyFallback,
+  footerHint,
   capabilities,
 }: EditorShellProps) {
   const t = useTranslations("ai");
@@ -196,7 +199,9 @@ export function EditorShell({
         }}
         className={cn("wiki-prose", framed && "px-4 py-3", showFallback && "hidden")}
       />
-      {framed ? <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{te("footerHint")}</div> : null}
+      {framed ? (
+        <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{footerHint ?? te("footerHint")}</div>
+      ) : null}
       {/* Selecting text to copy it in the read view must not offer formatting. */}
       {editable ? (
         <EditorBubbleMenu

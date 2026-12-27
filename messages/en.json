@@ -174,7 +174,8 @@
     "workspaceMenuNamed": "Workspace menu: {name}",
     "workspaces": "Workspaces",
     "yourWorkspaces": "Your workspaces",
-    "noProjects": "No projects yet"
+    "noProjects": "No projects yet",
+    "notes": "Notes"
   },
   "shell": {
     "newTicket": "New ticket",
@@ -733,6 +734,13 @@
       "futureTime": "That time is in the future.",
       "tooLong": "A session can be at most 12 hours.",
       "noticeRequired": "Confirm the Day plan visibility notice first."
+    },
+    "notes": {
+      "notFound": "Note not found.",
+      "titleTooLong": "The title is too long.",
+      "invalidContent": "The note contains unsupported content.",
+      "tooLong": "The note is too long.",
+      "changed": "This note changed elsewhere. Reload to see the latest version."
     }
   },
   "filters": {
@@ -5803,5 +5811,25 @@
     "back": "Back",
     "askNamed": "Ask {name}",
     "placeholderNamed": "Ask {name}…"
+  },
+  "notes": {
+    "title": "Notes",
+    "newNote": "New note",
+    "untitled": "Untitled",
+    "save": "Save",
+    "saved": "Note saved",
+    "delete": "Delete note",
+    "deleteConfirm": "Delete this note? This cannot be undone.",
+    "empty": "No notes yet. Create one to get started.",
+    "noSelection": "Select a note or create a new one.",
+    "privateNotice": "Only you can see your notes.",
+    "titleLabel": "Title",
+    "searchNotes": "Search your notes",
+    "loadMore": "Load more notes",
+    "conflict": "This note changed elsewhere.",
+    "reload": "Reload",
+    "dragHint": "Drag to reorder",
+    "resizeList": "Resize notes list",
+    "footerHint": "Select text for quick formatting · uploads are not available in notes"
   }
 }

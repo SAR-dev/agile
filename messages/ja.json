@@ -174,7 +174,8 @@
     "workspaceMenuNamed": "ワークスペースメニュー：{name}",
     "workspaces": "ワークスペース",
     "yourWorkspaces": "あなたのワークスペース",
-    "noProjects": "プロジェクトはまだありません"
+    "noProjects": "プロジェクトはまだありません",
+    "notes": "メモ"
   },
   "shell": {
     "newTicket": "新しいチケット",
@@ -733,6 +734,13 @@
       "futureTime": "未来の時刻は指定できません。",
       "tooLong": "セッションは最長12時間です。",
       "noticeRequired": "先に一日の計画の公開範囲の説明を確認してください。"
+    },
+    "notes": {
+      "notFound": "メモが見つかりません。",
+      "titleTooLong": "タイトルが長すぎます。",
+      "invalidContent": "メモにサポートされていない内容が含まれています。",
+      "tooLong": "メモが長すぎます。",
+      "changed": "このメモは別の場所で更新されました。再読み込みしてください。"
     }
   },
   "filters": {
@@ -5803,5 +5811,25 @@
     "back": "戻る",
     "askNamed": "{name}に質問",
     "placeholderNamed": "{name}に質問…"
+  },
+  "notes": {
+    "title": "メモ",
+    "newNote": "新しいメモ",
+    "untitled": "無題",
+    "save": "保存",
+    "saved": "メモを保存しました",
+    "delete": "メモを削除",
+    "deleteConfirm": "このメモを削除しますか？元に戻せません。",
+    "empty": "メモはまだありません。新しく作成してください。",
+    "noSelection": "メモを選ぶか、新しく作成してください。",
+    "privateNotice": "メモはあなただけが閲覧できます。",
+    "titleLabel": "タイトル",
+    "searchNotes": "メモを検索",
+    "loadMore": "さらに読み込む",
+    "conflict": "このメモは別の場所で更新されました。",
+    "reload": "再読み込み",
+    "dragHint": "ドラッグして並び替え",
+    "resizeList": "メモ一覧の幅を変更",
+    "footerHint": "選択したテキストを素早く書式設定できます · メモではアップロードは利用できません"
   }
 }

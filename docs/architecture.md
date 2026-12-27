@@ -60,7 +60,7 @@ PostgreSQL 16 with `citext`, `pg_trgm` and generated `tsvector` columns. Schema 
 - **Wiki:** spaces, pages, versions, drafts, comments, reactions, permissions, backlinks, templates.
 - **Meetings:** meetings, attendees, action items.
 - **Collaboration:** mentions, notifications, notification preferences.
-- **Personal:** to-dos, day plan, team view.
+- **Personal:** to-dos, day plan, team view, private notes.
 - **Admin:** audit records, instance settings, announcements, pg-boss tables.
 
 Database conventions: UUID primary keys; `citext` emails; `rank text COLLATE "C"` with `rankBetween()` (`lib/rank.ts`) for fractional ordering; `deleted_at` for tickets, comments, pages, page comments and attachments; `ON DELETE RESTRICT` for author and actor references; `set_updated_at()` trigger on mutable tables. Database-enforced rules include one active sprint per project, parent-type checks, reply-depth limits, same-space page parents and attachment single-parent checks.
@@ -87,7 +87,11 @@ Spaces hold nested pages with drafts, publish, version history and restore. Publ
 
 Postgres full-text search (`simple` configuration) plus trigram-backed `ILIKE` fallback for Japanese text. Ticket keys like `ENG-42` are looked up directly by project key and number. `⌘K` opens the command palette.
 
-### Notifications and jobs
+#### Private notes
+
+`/notes` is a single global notebook per user, outside every workspace. `notes` rows are scoped only by `user_id`, with a `rank text COLLATE "C"` fractional key for drag-and-drop ordering (`rankBetween`) and a plain-text twin `body_text` for list excerpts. The editor uses the `notes` capability preset: text and formatting only, with media, embeds and shared references forbidden in both the toolbar and `checkContentJson`.
+
+## Notifications and jobs
 
 Notifications are stored in Postgres, pushed best-effort over SSE, and can trigger email or digest jobs. `worker.js` processes pg-boss jobs; serverless deployments use `/api/jobs/*` sweeps instead.
 

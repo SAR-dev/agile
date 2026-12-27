@@ -31,6 +31,8 @@ export type ContentValidationOptions = {
   label: string;
   /** Node types this surface allows on top of the shared editor set. */
   extraNodeTypes?: readonly string[];
+  /** Node types from the shared set this surface must reject (e.g. media in private notes). */
+  deniedNodeTypes?: readonly string[];
 };
 
 /** Panel (`panel` node) kinds, mirroring the editor extension in `components/wiki/editor/panel.ts`. */
@@ -333,6 +335,7 @@ function checkMarks(label: string, marks: unknown): string | null {
 function checkNode(
   label: string,
   nodeTypes: ReadonlySet<string>,
+  deniedNodeTypes: ReadonlySet<string>,
   value: unknown,
   depth: number,
   counter: { nodes: number },
@@ -343,7 +346,8 @@ function checkNode(
   if (!isPlainObject(value)) return `${label} contains an invalid part`;
 
   const type = value.type;
-  if (typeof type !== "string" || !nodeTypes.has(type)) return `${label} contains an unsupported block (${String(type)})`;
+  if (typeof type !== "string" || !nodeTypes.has(type) || deniedNodeTypes.has(type))
+    return `${label} contains an unsupported block (${String(type)})`;
   if ((type === "diagram" || type === "sketch") && !isPlainObject(value.attrs))
     return `${label} contains a ${type} that is not an attachment`;
   if ((type === "video" || type === "audio") && !isPlainObject(value.attrs)) return `${label} contains a ${type} that is not an attachment`;
@@ -382,7 +386,7 @@ function checkNode(
   if (value.content !== undefined) {
     if (!Array.isArray(value.content)) return `${label} contains invalid blocks`;
     for (const child of value.content) {
-      const problem = checkNode(label, nodeTypes, child, depth + 1, counter);
+      const problem = checkNode(label, nodeTypes, deniedNodeTypes, child, depth + 1, counter);
       if (problem) return problem;
     }
   }
@@ -396,5 +400,6 @@ export function checkContentJson(value: unknown, options: ContentValidationOptio
   if (value.type !== "doc") return `${label} must be a document`;
   if (JSON.stringify(value).length > MAX_JSON_CHARS) return `${label} is too large`;
   const nodeTypes = options.extraNodeTypes?.length ? new Set([...BASE_NODE_TYPES, ...options.extraNodeTypes]) : BASE_NODE_TYPES;
-  return checkNode(label, nodeTypes, value, 0, { nodes: 0 });
+  const deniedNodeTypes = new Set(options.deniedNodeTypes ?? []);
+  return checkNode(label, nodeTypes, deniedNodeTypes, value, 0, { nodes: 0 });
 }

@@ -44,6 +44,7 @@ A snapshot of what Agile provides today. For step-by-step usage, see the [User g
 - **To-do list**, private per user and workspace, with links back to source items.
 - **Day plan** with timers, notes, carryover and reports.
 - **Team view** for shared day timelines; hidden items stay private.
+- **Private notes** (`/notes`): one notebook per user with a wiki-style text and formatting editor, title, excerpt and date in a drag-sorted list, and no uploads, embeds or sharing.
 
 ## Notifications
 

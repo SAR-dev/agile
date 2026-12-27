@@ -207,8 +207,10 @@ export function useWikiEditor({
   const takeMedia = (files: FileList | null | undefined, event: ClipboardEvent | DragEvent): boolean => {
     const media = Array.from(files ?? []).filter((file) => file.type.startsWith("image/") || isVideoFile(file) || isAudioFile(file));
     if (media.length === 0) return false;
-    // Claim the event so the browser never also opens or inserts the file itself.
+    // Claim the event so the browser never also opens or inserts the file itself,
+    // even on surfaces where uploads are disabled.
     event.preventDefault();
+    if (!can(capabilitiesRef.current, "upload")) return true;
     void (async () => {
       for (const file of media) {
         if (isVideoFile(file)) {

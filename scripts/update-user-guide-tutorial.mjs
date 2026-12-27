@@ -614,6 +614,36 @@ export const CHAPTERS = [
     },
     pages: ["/w/demo/chat"],
   },
+  {
+    id: "tutorial-notes",
+    role: "member",
+    title: { en: "19. Private notes", ja: "19. プライベートメモ" },
+    route: "/notes",
+    image: "20-notes.png",
+    alt: {
+      en: "Private notes with a drag-sorted list beside the editor",
+      ja: "ドラッグで並べ替えられる一覧とエディターが並んだプライベートメモ画面",
+    },
+    caption: {
+      en: "Keep personal notes outside workspaces, with wiki formatting but no uploads or sharing.",
+      ja: "ワークスペースの外に自分だけのメモを、アップロードや共有なしで Wiki の書式で残せます。",
+    },
+    steps: {
+      en: [
+        "**Notes** at the bottom of the rail opens `/notes`, your private notebook outside every workspace. Nobody else can see your notes.",
+        "The left column lists your notes in your own order with the title, the first few lines and the last updated date. Drag the grip on a row to reorder; the list saves the new order.",
+        "Create a note with **+**, type a title and write with the wiki formatting tools (headings, lists, tables, quotes, code blocks, links and panels). Uploads, diagrams, embeds and shared references are not available.",
+        "Press **Save** (or `⌘/Ctrl+Enter`) to store the note; an unsaved draft stays in this browser. Delete asks for confirmation and cannot be undone.",
+      ],
+      ja: [
+        "レール下部の **メモ** で `/notes` を開くと、ワークスペースの外にある自分専用のノートブックが表示されます。他の人はメモを見られません。",
+        "左の一覧にはタイトル、冒頭数行、最終更新日が自分の並び順で表示されます。行のグリップをドラッグすると並び替えられ、順序が保存されます。",
+        "**＋** でメモを作成し、タイトルと本文を Wiki の書式ツール（見出し、リスト、表、引用、コードブロック、リンク、パネル）で書きます。アップロード、図、埋め込み、共有参照は利用できません。",
+        "**保存**（または `⌘/Ctrl+Enter`）で保存されます。未保存の下書きはこのブラウザーに残ります。削除には確認があり、元に戻せません。",
+      ],
+    },
+    pages: ["/notes"],
+  },
 ];
 
 function t(value, locale) {

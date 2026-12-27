@@ -1,6 +1,6 @@
 ---
 source: architecture.md
-source_hash: 9f2b697cab4ff174f2242998041df6154b4411d5772609f0081333854ae8ad07
+source_hash: a5177e30bd4a7b543ab8e1479d4a7346b7fce33f52686d8cc991f5df395de219
 ---
 
 # アーキテクチャ
@@ -67,7 +67,7 @@ PostgreSQL 16 を使い、`citext`、`pg_trgm`、生成列 `tsvector` を利用�
 - **Wiki:** spaces、pages、versions、drafts、comments、reactions、permissions、backlinks、templates
 - **会議:** meetings、attendees、action items
 - **コラボレーション:** mentions、notifications、notification preferences
-- **個人用:** to-dos、day plan、team view
+- **個人用:** to-dos、day plan、team view、プライベートメモ
 - **管理:** audit records、instance settings、announcements、pg-boss のテーブル
 
 データベースの規約は次のとおりです。
@@ -101,6 +101,10 @@ PostgreSQL 16 を使い、`citext`、`pg_trgm`、生成列 `tsvector` を利用�
 ### 検索とナビゲーション
 
 Postgres の全文検索（`simple` 設定）に加え、日本語テキスト向けに trigram を使った `ILIKE` のフォールバックを備えます。`ENG-42` のようなチケットキーは、プロジェクトキーと番号から直接検索します。`⌘K` でコマンドパレットを開きます。
+
+### プライベートメモ
+
+`/notes` はワークスペースの外にある、ユーザーごとに 1 つのノートブックです。`notes` は `user_id` のみをスコープとし、ドラッグによる並び替えのための分数ランキングキー `rank text COLLATE "C"`（`rankBetween`）と、一覧の抜粋用のプレーンテキスト twin `body_text` を持ちます。エディターは `notes` ケイパビリティプリセットを使い、テキストと書式のみを許可します。メディア、埋め込み、共有参照はツールバーと `checkContentJson` の両方で拒否されます。
 
 ### 通知とジョブ
 

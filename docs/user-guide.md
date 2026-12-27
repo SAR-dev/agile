@@ -54,6 +54,7 @@ Step through every area of Agile, from your first sign-in to system administrati
   - [16. Audit, activity, and announcements (system admin)](#tutorial-admin-audit)
   - [17. Instance settings (system admin)](#tutorial-admin-settings)
   - [18. Workspace AI chat](#tutorial-project-chat)
+  - [19. Private notes](#tutorial-notes)
 
 ### 0. Choose your path
 
@@ -296,6 +297,19 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 *When the workspace enables an AI server, members can chat from the full-screen workspace view or from an Ask AI panel on project, ticket and wiki pages.*
 
+### 19. Private notes
+
+**For:** Workspace member
+
+1. **Notes** at the bottom of the rail opens `/notes`, your private notebook outside every workspace. Nobody else can see your notes.
+2. The left column lists your notes in your own order with the title, the first few lines and the last updated date. Drag the grip on a row to reorder; the list saves the new order.
+3. Create a note with **+**, type a title and write with the wiki formatting tools (headings, lists, tables, quotes, code blocks, links and panels). Uploads, diagrams, embeds and shared references are not available.
+4. Press **Save** (or `⌘/Ctrl+Enter`) to store the note; an unsaved draft stays in this browser. Delete asks for confirmation and cannot be undone.
+
+![Private notes with a drag-sorted list beside the editor](screenshots/20-notes.png)
+
+*Keep personal notes outside workspaces, with wiki formatting but no uploads or sharing.*
+
 ### Complete page map (who can open each page)
 
 | Page | Primary role | Explained in |
@@ -383,6 +397,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 | `/admin/settings/virus-scan` | System admin | [17. Instance settings (system admin)](#tutorial-admin-settings) |
 | `/admin/settings/reactions` | System admin | [17. Instance settings (system admin)](#tutorial-admin-settings) |
 | `/w/demo/chat` | Workspace member | [18. Workspace AI chat](#tutorial-project-chat) |
+| `/notes` | Workspace member | [19. Private notes](#tutorial-notes) |
 
 <!-- TUTORIAL:END -->
 
@@ -472,6 +487,12 @@ Chats are private to their author and are deleted 90 days after the last message
 - **Day plan** (`/w/<ws>/day-plan`): daily plan with timers, notes, carryover and reports.
 - **Team view** (`/w/<ws>/team-now`): shared day timeline; hidden items stay private.
 - **Notifications:** in-app inbox with read, snooze and archive, optional email notifications and a daily digest, per-type preferences, due-date alerts and a personal `.ics` feed.
+
+## Private notes
+
+`/notes` (the **Notes** item at the bottom of the rail) is your own notebook, shared with nobody and kept outside workspaces. The left column lists your notes in your own drag order, showing the title, the first few lines and the last updated date; drag the grip on a row to reorder. The right pane lets you edit the title and body with the wiki formatting tools — headings, lists, tables, quotes, code blocks, links and panels. Uploads, diagrams, embeds, mentions and ticket chips are not available, and local file drops are ignored.
+
+Changes are saved only when you press **Save** (or `⌘/Ctrl+Enter`); an unsaved draft stays in this browser. Delete asks for confirmation and cannot be undone.
 
 ## Feedback, language and installation
 
