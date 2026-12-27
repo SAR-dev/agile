@@ -27,13 +27,10 @@ import {
   Webhook,
   Workflow,
 } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ArchitectureDiagram } from "./architecture-diagram";
-import { CommandBlock } from "./command-block";
 import { RICH } from "./highlight";
 import {
   BaselinesChipGraphic,
@@ -53,7 +50,6 @@ import {
   WorklogsChipGraphic,
 } from "./lazy-graphics";
 import { RoadmapDemo } from "./roadmap-demo";
-import { RUN_LINES } from "./run-commands";
 
 function Container({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("mx-auto w-full max-w-[1120px] px-5", className)} {...props} />;
@@ -118,6 +114,8 @@ const FEATURE_CHIPS: { icon: IconComponent; key: FeatureKey; graphic: React.Comp
   { icon: Timer, key: "worklogs", graphic: WorklogsChipGraphic },
   { icon: GitCompare, key: "baselines", graphic: BaselinesChipGraphic },
 ];
+
+const EXTRAS = ["ai", "planning", "team", "discussions", "automation", "files"] as const;
 
 const GLANCE: { icon: IconComponent; key: "docker" | "languages" | "ai" }[] = [
   { icon: ContainerIcon, key: "docker" },
@@ -204,6 +202,14 @@ export function Features() {
                 <h3 className="text-base leading-snug font-semibold">{t(`features.items.${key}.title`)}</h3>
               </div>
               <p className="sr-only">{t(`features.items.${key}.body`)}</p>
+            </li>
+          ))}
+        </ul>
+        <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+          {EXTRAS.map((key) => (
+            <li key={key} className="flex items-start gap-2 text-sm font-medium">
+              <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+              {t(`story.${key}.title`)}
             </li>
           ))}
         </ul>
@@ -357,30 +363,36 @@ export function GitWiki() {
   );
 }
 
-/** Last step before the footer: the command to run the app on your own machine, and the docs page for customizing it. */
-export function RunLocally() {
+const STACK = ["Next.js", "TypeScript", "PostgreSQL", "Drizzle ORM", "Tailwind CSS", "S3-compatible storage", "Docker Compose"];
+const INCLUDED = ["app", "docs", "tests", "deploy", "brand", "languages"] as const;
+
+/** The buyer's section: what comes with the source. A solid band, so it stands apart from the feature sections. */
+export function SourceCode() {
   const t = useTranslations("landing");
   return (
-    <section id="run-locally" aria-labelledby="run-locally-title" className="scroll-mt-4 border-b border-border">
-      <Container className="flex flex-col gap-6 py-12 md:py-16">
-        <SectionHeading id="run-locally-title" eyebrow={t("runLocally.eyebrow")} title={t("runLocally.title")}>
-          {t.rich("runLocally.description", RICH)}
-        </SectionHeading>
-        <div className="max-w-[720px]">
-          <CommandBlock
-            lines={RUN_LINES}
-            label={t("runLocally.commandLabel")}
-            copyLabel={t("runLocally.copy")}
-            copiedLabel={t("runLocally.copied")}
-          />
+    <section id="source" aria-labelledby="source-title" className="scroll-mt-4 bg-primary text-primary-foreground">
+      <Container className="grid gap-10 py-16 md:grid-cols-2 md:py-24">
+        <div className="flex flex-col gap-4">
+          <h2 id="source-title" className="text-[32px] leading-tight font-semibold tracking-tight md:text-[40px]">
+            {t("source.title")}
+          </h2>
+          <p className="text-lg">{t("source.description")}</p>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {STACK.map((name) => (
+              <li key={name} className="rounded-md border border-primary-foreground/40 px-3 py-1 text-sm font-medium">
+                {name}
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="max-w-[720px] text-sm text-muted-foreground">{t("runLocally.next")}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button asChild>
-            <Link href="/docs/docker">{t("runLocally.docsCta")}</Link>
-          </Button>
-          <span className="text-xs text-muted-foreground">{t("runLocally.requirements")}</span>
-        </div>
+        <ul className="flex flex-col divide-y divide-primary-foreground/25">
+          {INCLUDED.map((key) => (
+            <li key={key} className="flex items-center gap-3 py-3 text-base">
+              <Check className="size-5 shrink-0" aria-hidden="true" />
+              {t(`source.items.${key}`)}
+            </li>
+          ))}
+        </ul>
       </Container>
     </section>
   );

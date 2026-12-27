@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { BoardPreview } from "./hero-board";
 import { RICH } from "./highlight";
+import { Brand, Migrate, Security } from "./highlights";
 import { PauseButton } from "./motion";
-import { Container, RunLocally, SelfHosting } from "./sections";
+import { Container, Features, Glance, Plan, SelfHosting, SourceCode } from "./sections";
 import { SiteHeader } from "./site-header";
 import { Story } from "./story";
 
@@ -25,10 +26,10 @@ function Hero() {
           <p className="text-lg text-muted-foreground md:text-xl">{t.rich("hero.description", RICH)}</p>
           <div className="flex flex-wrap items-center gap-3">
             <Button asChild>
-              <Link href="#run-locally">{t("hero.primaryCta")}</Link>
+              <Link href="#source">{t("hero.primaryCta")}</Link>
             </Button>
             <Button asChild variant="secondary">
-              <Link href="#tickets">{t("hero.secondaryCta")}</Link>
+              <Link href="#features">{t("hero.secondaryCta")}</Link>
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">{t("hero.inviteNote")}</p>
@@ -74,16 +75,22 @@ function SiteFooter() {
   );
 }
 
-/** Public marketing page for logged-out visitors at `/`. There is no public signup: sign in and run-it-locally are the only calls to action. */
+/** Public marketing page for logged-out visitors at `/`. It addresses buyers of the source code; there is no public signup. */
 export function LandingPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
       <main>
         <Hero />
+        <Glance />
+        <Features />
         <Story />
+        <Plan />
+        <SourceCode />
+        <Brand />
+        <Migrate />
+        <Security />
         <SelfHosting />
-        <RunLocally />
       </main>
       <SiteFooter />
       <PauseButton />

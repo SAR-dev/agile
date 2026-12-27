@@ -46,19 +46,25 @@ function useDragScroll() {
 
 const FADE = "pointer-events-none absolute inset-y-0 w-12 from-muted to-transparent transition-opacity";
 
-/** Column each loop drags the top card out of, into the next one. Kept to the left so it stays on screen. */
-const DRAGS = [0, 1, 2] as const;
+/**
+ * Column each loop drags the top card out of, into the next one. Kept to the left so it stays on screen, and ordered
+ * right to left so each drag picks a different card.
+ */
+const DRAGS = [2, 1, 0] as const;
 
-/** 0 rest, 1 pointer arrives, 2 lift, 3 carry, 4-5 dropped, 6 back to the starting board. */
+/** 0 rest, 1 pointer arrives, 2 lift, 3 carry, 4-6 dropped. Moves add up until every drag has played, then reset. */
 function dragged(step: number, run: number) {
-  const from = DRAGS[run % DRAGS.length] ?? 0;
-  const dropped = step === 4 || step === 5;
+  const turn = run % DRAGS.length;
+  const from = DRAGS[turn] ?? 0;
+  const dropped = step >= 4;
   const columns = SPRINT_COLUMNS.map((col) => ({ ...col, cards: [...col.cards] as (typeof col.cards)[number][] }));
+  const move = (source: number) => {
+    const card = columns[source]?.cards.shift();
+    if (card) columns[source + 1]?.cards.unshift(card);
+  };
+  DRAGS.slice(0, turn).forEach(move);
   const card = columns[from]?.cards[0];
-  if (dropped && card) {
-    columns[from]?.cards.shift();
-    columns[from + 1]?.cards.unshift(card);
-  }
+  if (dropped) move(from);
   return { columns, from, held: card?.number, dropped };
 }
 

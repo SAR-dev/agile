@@ -4775,12 +4775,12 @@
       "docs": "ドキュメント"
     },
     "hero": {
-      "badge": "セルフホスト · 招待制",
-      "title": "スプリント管理もドキュメントも、自分のサーバーのひとつのアプリで",
-      "description": "チーム向けのセルフホスト型ツールです。チケット、スプリント、Wiki、日報。",
+      "badge": "ソースコード・セルフホスト",
+      "title": "自社仕様にできるチケット管理とWiki",
+      "description": "スプリント、チケット、Wiki、日報のソースコードを入手できます。自社ブランドで、自社サーバーに。",
       "secondaryCta": "機能を見る",
-      "inviteNote": "ワークスペースを作ってチームを招待。データはすべて手元に残ります。",
-      "primaryCta": "自分のマシンで動かす"
+      "inviteNote": "Next.js、TypeScript、PostgreSQL で構築。",
+      "primaryCta": "含まれるものを見る"
     },
     "preview": {
       "pause": "アニメーションを停止",
@@ -4884,15 +4884,7 @@
       "extras": "REST API、Webhook、自動化ルール、チャットやGitとの連携も。名前・ロゴ・色も自由に設定できます。"
     },
     "runLocally": {
-      "eyebrow": "ローカルで動かす",
-      "title": "手元のマシンで、動くところを確かめる。",
-      "description": "リポジトリを取得し、1つのスクリプトでローカルのスタックを起動します。<mark>ホスティングもアカウントも不要</mark>です。",
-      "commandLabel": "ターミナル",
-      "copy": "コマンドをコピー",
-      "copied": "コピーしました",
-      "next": "起動したら http://localhost:4000/login を開き、owner@example.test でサインインします。6桁のコードは http://localhost:11125 の Mailpit に届きます。",
-      "docsCta": "セットアップをカスタマイズ",
-      "requirements": "Docker（Compose v2）、Node 22以上、pnpm 10（Corepack）が必要です。"
+      "copied": "コピーしました"
     },
     "footer": {
       "note": "{appName} · あなたの仕事を、あなたのサーバーで",
@@ -5290,7 +5282,7 @@
         }
       },
       "day-plan": {
-        "title": "作業時間を計るだけで、日報ができあがる",
+        "title": "日報は自動でできあがる",
         "description": "マイデイは、今日やることをまとめたリストです。",
         "cards": {
           "one": {
@@ -5335,7 +5327,7 @@
         }
       },
       "wiki": {
-        "title": "互いの変更を上書きせずに、一緒に編集",
+        "title": "互いの変更を上書きせずに公開",
         "description": "仕様書や手順書をチケットのそばに置けます。",
         "cards": {
           "one": {
@@ -5423,6 +5415,18 @@
           "problem": "感染したファイルがアップロードされます",
           "result": "感染は遮断、ほかは軽量化"
         }
+      }
+    },
+    "source": {
+      "title": "製品一式をソースコードで",
+      "description": "読んで、変更して、自社サーバーで動かせます。",
+      "items": {
+        "app": "Webアプリとバックグラウンドワーカー",
+        "docs": "利用者・運用者・開発者向けガイド",
+        "tests": "単体・結合・E2Eテスト",
+        "deploy": "セルフホスト用の Docker Compose 構成",
+        "brand": "独自の名前、ロゴ、カラー",
+        "languages": "英語と日本語のUI"
       }
     }
   },

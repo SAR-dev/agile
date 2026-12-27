@@ -4775,12 +4775,12 @@
       "docs": "Docs"
     },
     "hero": {
-      "badge": "Self-hosted · Invitation only",
-      "title": "Manage sprints and write docs in one app, on your own server",
-      "description": "A self-hosted tool for teams: tickets, sprints, a wiki and daily reports.",
+      "badge": "Source code · Self-hosted",
+      "title": "A ticket tracker and wiki you can make your own",
+      "description": "Get the source for sprints, tickets, a wiki and daily reports. Put your brand on it and host it yourself.",
       "secondaryCta": "Explore the features",
-      "inviteNote": "Create your workspace, invite your team and keep every bit of the data.",
-      "primaryCta": "Run it on your machine"
+      "inviteNote": "Built with Next.js, TypeScript and PostgreSQL.",
+      "primaryCta": "See what's included"
     },
     "preview": {
       "pause": "Pause animations",
@@ -4884,15 +4884,7 @@
       "extras": "Also: a REST API, webhooks, automation rules and chat or Git integrations. Set your own name, logo and colour."
     },
     "runLocally": {
-      "eyebrow": "Run it locally",
-      "title": "See it running on your machine.",
-      "description": "Clone the repository and start the local stack with one script. <mark>No hosted service, no account.</mark>",
-      "commandLabel": "Terminal",
-      "copy": "Copy command",
-      "copied": "Copied",
-      "next": "Then open http://localhost:4000/login, sign in as owner@example.test and read the six-digit code in Mailpit at http://localhost:11125.",
-      "docsCta": "Customize your setup",
-      "requirements": "Needs Docker with Compose v2, Node 22+ and pnpm 10 (Corepack)."
+      "copied": "Copied"
     },
     "footer": {
       "note": "{appName} · Your work, on your server",
@@ -5290,7 +5282,7 @@
         }
       },
       "day-plan": {
-        "title": "Time your work and get your daily report without writing it",
+        "title": "Your daily report writes itself",
         "description": "Day plan is one list of what you are doing today.",
         "cards": {
           "one": {
@@ -5335,7 +5327,7 @@
         }
       },
       "wiki": {
-        "title": "Edit documents together without overwriting each other",
+        "title": "Publish changes without overwriting each other",
         "description": "Specs and guides live next to your tickets.",
         "cards": {
           "one": {
@@ -5423,6 +5415,18 @@
           "problem": "Someone uploads an infected file",
           "result": "Blocked, and the rest is smaller"
         }
+      }
+    },
+    "source": {
+      "title": "The whole product, as source code",
+      "description": "Read it, change it and run it on your own servers.",
+      "items": {
+        "app": "Web app and background worker",
+        "docs": "Guides for users, operators and developers",
+        "tests": "Unit, integration and end-to-end tests",
+        "deploy": "Docker Compose setup for self-hosting",
+        "brand": "Your own name, logo and color",
+        "languages": "English and Japanese interface"
       }
     }
   },

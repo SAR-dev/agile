@@ -400,7 +400,7 @@ const IMPORT_LINES = [
 export function Migrate() {
   const t = useTranslations("landing");
   return (
-    <Split id="migrate" muted pointKeys={["fresh", "dryRun", "import"]}>
+    <Split id="migrate" pointKeys={["fresh", "dryRun", "import"]}>
       <CommandBlock
         lines={IMPORT_LINES}
         label={t("migrate.commandLabel")}

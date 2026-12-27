@@ -11,7 +11,7 @@ import { SCENES } from "./story-scenes";
  * without it, an animated problem-to-result scene, and three short captions that light up as the scene reaches them.
  */
 const CARDS = ["one", "two", "three"] as const;
-const IDS = ["ai", "tickets", "planning", "sprints", "git", "day-plan", "team", "wiki", "discussions", "automation", "files"] as const;
+const IDS = ["sprints", "wiki", "git", "day-plan"] as const;
 
 function StorySection({ id, index }: { id: (typeof IDS)[number]; index: number }) {
   const t = useTranslations("landing");
