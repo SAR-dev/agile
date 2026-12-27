@@ -287,16 +287,14 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 **For:** Workspace member
 
-1. **Ask AI** (the cat icon) in the top bar of any project page opens the chat in a right sidebar (a slide-over panel on screens under 1024px); while it is open the left navigation shows icons only, with names on hover. The **⋯** menu at the top of the chat holds New chat, History, Copy chat, Download as Markdown and Open full page. **Open full page** switches to /w/demo/chat without losing the conversation.
-   To ask about a specific ticket or wiki page, type `@` in the message box (or press **Add reference**) and pick it. It stays attached to the chat until you remove it; removal is saved at once. With something attached to an empty chat, the suggested questions are about the attachment.
-2. Ask about blocked work, assignee load, or a specific ticket key (for example DEMO-1); replies stream and can be stopped. Each message shows who wrote it and when, with small buttons below it to copy, edit or regenerate. **Regenerate** on the last answer asks the same question again and replaces the answer. The pencil on your latest question lets you reword it: the new question and its answer replace the old pair, and the chat keeps its title. Answers can include tables, italics and web links (hover a link to see its address). An empty chat greets you with a line that follows your local time of day, the day of the week, or what you have attached.
-3. Answers use only project tickets, the active sprint, mentioned ticket details and comments, and accessible recent wiki pages; partial context is flagged in the panel.
-4. **New chat** starts a fresh conversation. **History** lists your past chats in this project, newest first: select one to reopen and continue it, or delete it. The trash button under the message box deletes the chat you are reading.
-5. Chats are saved on the server, so they follow you to other devices; opening the panel shows your most recent one. Only you can see them in the app. Each project keeps your 50 latest, and a chat is deleted 90 days after its last message.
+1. **AI chat** in the left rail opens `/w/demo/chat` with your chat history beside the conversation. The **project picker** lets you choose a project or **No project**; changing the choice starts a new chat. On project pages, the top bar's **Ask AI** (the cat icon) opens the same chat in a slide-over panel.
+2. On a ticket page or the ticket side panel, **Ask AI** continues your last chat about that ticket and reads the ticket, its comments, parent, children, linked tickets and mentioning wiki pages that you can open. A context chip above the message box lists what is read and lets you remove items. A published wiki page works the same way with its page, open comments, child pages, linked pages and mentioned tickets.
+3. Type `@` in the message box to attach up to five readable tickets or published wiki pages. Ask about blocked work, assignee load or a specific ticket key (for example DEMO-1); replies stream and can be stopped, copied, edited or regenerated.
+4. **New chat** starts a fresh conversation. **History** lists your chats across the workspace, labelled by project, ticket or page; folders are shared across the workspace. Chats are private to their author and are deleted 90 days after the last message; up to 10 pinned chats stay regardless of age.
 
-![Project AI chat page with suggested prompts and a message composer](screenshots/19-project-chat.png)
+![Workspace AI chat with history beside the conversation and a project picker](screenshots/19-workspace-chat.png)
 
-*When the workspace enables an AI server, members can ask read-only questions about a project from the top bar's Ask AI panel or the full-page chat.*
+*When the workspace enables an AI server, members can chat from the full-screen workspace view or from an Ask AI panel on project, ticket and wiki pages.*
 
 ### Complete page map (who can open each page)
 
