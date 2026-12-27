@@ -15,37 +15,37 @@ import { ProjectChat } from "./project-chat";
 import { ProjectChatActions } from "./project-chat-actions";
 import { ProjectChatFull } from "./project-chat-full";
 import { useProjectChat } from "./project-chat-provider";
-import { ChatPageTicketContext } from "./project-chat-subject";
+import { ChatPageSubjectContext } from "./project-chat-subject";
 import { useWideScreen } from "./use-wide-screen";
 
 type ProjectChatPanelProps = {
   workspaceSlug: string;
-  projectKey: string;
-  /** Set on a ticket page: opening the chat there continues the chat about that ticket. */
-  ticket?: ChatSubject;
+  projectKey: string | null;
+  /** Set on a ticket or wiki page: opening the chat there continues the chat about it. */
+  subject?: ChatSubject;
 };
 
-export function ProjectChatPanel({ workspaceSlug, projectKey, ticket }: ProjectChatPanelProps) {
+export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: ProjectChatPanelProps) {
   const t = useTranslations("projectChat");
   const pathname = usePathname();
   const dockable = useWideScreen();
   const panel = useResizableWidth("layout:chat-width", { defaultWidth: 380, min: 320, max: 520 });
   const trigger = React.useRef<HTMLButtonElement>(null);
-  const { chat: conversation, openForTicket, panelWasOpen, rememberPanel } = useProjectChat();
-  const [isOpen, setOpenState] = React.useState(() => Boolean(ticket) && dockable && panelWasOpen());
+  const { chat: conversation, openAbout, panelWasOpen, rememberPanel } = useProjectChat();
+  const [isOpen, setOpenState] = React.useState(() => Boolean(subject) && dockable && panelWasOpen());
   const setOpen = (open: boolean) => {
-    if (ticket) {
+    if (subject) {
       rememberPanel(open);
-      if (open) openForTicket(ticket);
+      if (open) openAbout(subject);
     }
     setOpenState(open);
   };
 
-  // Left open on another ticket: a conversation not yet started follows along; a started one stays.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only when arriving on a ticket
+  // Left open on another ticket or page: a conversation not yet started follows along; a started one stays.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when arriving on a ticket or page
   React.useEffect(() => {
-    if (ticket && isOpen && conversation.messages.length === 0) openForTicket(ticket);
-  }, [ticket?.id]);
+    if (subject && isOpen && conversation.messages.length === 0) openAbout(subject);
+  }, [subject?.id]);
   const [isFull, setFull] = React.useState(false);
   // The docked column stays while you move around the project; the slide-over and full screen cover the page, so they close.
   const location = `${pathname}?${useSearchParams().toString()}`;
@@ -55,7 +55,8 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, ticket }: ProjectC
     if (!dockable && last.pathname !== pathname) setOpen(false);
     setFull(false);
   }
-  const chatPath = `/w/${workspaceSlug}/p/${projectKey}/chat`;
+  const chatPath = projectKey ? `/w/${workspaceSlug}/p/${projectKey}/chat` : null;
+  const title = projectKey ? t("title") : t("generalTitle");
   const [sampleTicketKey, setSampleTicketKey] = React.useState<string | null>(null);
 
   // A navigation link to the page already underneath changes no address, but should still uncover it.
@@ -71,7 +72,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, ticket }: ProjectC
 
   // Looked up only once the panel is opened. A failure keeps the generic suggestion.
   React.useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !projectKey) return;
     let cancelled = false;
     void chatSampleTicketAction({ ws: workspaceSlug, projectKey })
       .then((result) => {
@@ -102,9 +103,9 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, ticket }: ProjectC
   };
 
   const full = isFull ? (
-    <ChatPageTicketContext.Provider value={ticket ?? null}>
+    <ChatPageSubjectContext.Provider value={subject ?? null}>
       <ProjectChatFull sampleTicketKey={sampleTicketKey} onClose={closeFull} />
-    </ChatPageTicketContext.Provider>
+    </ChatPageSubjectContext.Provider>
   ) : null;
 
   const button = (
@@ -131,9 +132,9 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, ticket }: ProjectC
 
   const chat = (
     <div className="min-h-0 flex-1 overflow-hidden">
-      <ChatPageTicketContext.Provider value={ticket ?? null}>
+      <ChatPageSubjectContext.Provider value={subject ?? null}>
         <ProjectChat sampleTicketKey={sampleTicketKey} />
-      </ChatPageTicketContext.Provider>
+      </ChatPageSubjectContext.Provider>
     </div>
   );
 
@@ -148,7 +149,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, ticket }: ProjectC
         {isOpen && !isFull ? (
           <ShellDock>
             <aside
-              aria-label={t("title")}
+              aria-label={title}
               style={{ "--chat-width": `${panel.width}px` } as React.CSSProperties}
               onKeyDown={(event) => {
                 // Menus and the @ picker claim Escape first.
@@ -159,7 +160,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, ticket }: ProjectC
             >
               <ResizeHandle label={t("resizePanel")} edge="left" panel={panel} className="absolute inset-y-0 -left-1 z-40 hidden lg:flex" />
               <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-                <h2 className="min-w-0 truncate text-sm font-semibold">{t("title")}</h2>
+                <h2 className="min-w-0 truncate text-sm font-semibold">{title}</h2>
                 <div className="flex shrink-0 items-center gap-1">
                   <ProjectChatActions onOpenFullPage={openFull} />
                   <Tooltip label={t("closePanel")}>
@@ -192,7 +193,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, ticket }: ProjectC
           className="w-full sm:max-w-[30rem]"
         >
           <SheetHeader className="flex flex-row items-center justify-between gap-2 pr-12">
-            <SheetTitle className="min-w-0 truncate text-base">{t("title")}</SheetTitle>
+            <SheetTitle className="min-w-0 truncate text-base">{title}</SheetTitle>
             <div className="flex shrink-0 items-center gap-1">
               <ProjectChatActions onOpenFullPage={openFull} />
             </div>

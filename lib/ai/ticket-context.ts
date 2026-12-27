@@ -119,13 +119,14 @@ export async function buildTicketContext(
   ticketId: string,
   cap = CONTEXT_CAP,
 ): Promise<TicketContextView & { block: string }> {
-  if (!(await isProjectTicket(scope, ticketId))) throw new NotFoundError("Ticket not found");
+  const { projectKey } = scope;
+  if (!projectKey || !(await isProjectTicket(scope, ticketId))) throw new NotFoundError("Ticket not found");
   const [row] = await db
     .select({ number: tickets.number })
     .from(tickets)
     .where(inArray(tickets.id, [ticketId]));
   if (!row) throw new NotFoundError("Ticket not found");
-  const key = formatTicketKey(scope.projectKey, row.number);
+  const key = formatTicketKey(projectKey, row.number);
   const detail = await getByKey(scope.ctx, scope.workspaceId, key);
   const [{ comments, more }, related, pages] = await Promise.all([
     loadComments(scope, key),

@@ -33,7 +33,8 @@ export function ProjectChatFullRoute({ sampleTicketKey, boardHref }: { sampleTic
 function FullChat({ sampleTicketKey, onClose }: { sampleTicketKey: string | null; onClose: () => void }) {
   const t = useTranslations("projectChat");
   const wide = useWideScreen();
-  const { finishedCount, refreshHistory } = useProjectChat();
+  const { finishedCount, refreshHistory, projectKey } = useProjectChat();
+  const title = projectKey ? t("title") : t("generalTitle");
   const root = React.useRef<HTMLElement>(null);
 
   React.useEffect(() => root.current?.focus(), []);
@@ -48,7 +49,7 @@ function FullChat({ sampleTicketKey, onClose }: { sampleTicketKey: string | null
     <section
       ref={root}
       tabIndex={-1}
-      aria-label={t("title")}
+      aria-label={title}
       onKeyDown={(event) => {
         // Menus, inline fields and the @ picker claim Escape first.
         const target = event.target as HTMLElement;
@@ -63,7 +64,7 @@ function FullChat({ sampleTicketKey, onClose }: { sampleTicketKey: string | null
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-          <h1 className="min-w-0 truncate text-sm font-semibold">{t("title")}</h1>
+          <h1 className="min-w-0 truncate text-sm font-semibold">{title}</h1>
           <div className="flex shrink-0 items-center gap-1">
             <ProjectChatActions historyInView={wide} />
             <Button type="button" variant="ghost" size="icon-sm" aria-label={t("closePanel")} title={t("closePanel")} onClick={onClose}>

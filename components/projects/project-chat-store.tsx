@@ -11,7 +11,10 @@ import { useChatFiles } from "./use-chat-files";
 
 type LoadState = ProjectChatHistoryState["status"];
 
-export type ChatProjectScope = { workspaceId: string; workspaceSlug: string; projectId: string; projectKey: string };
+/** Null ids are the chats of no project, such as a chat about a page in a space without one. */
+export type ChatProjectScope = { workspaceId: string; workspaceSlug: string; projectId: string | null; projectKey: string | null };
+
+export const slotKeyOf = (projectId: string | null) => projectId ?? "none";
 
 /** What one project's chat keeps while its pages are not on screen. */
 type ChatSlot = {
@@ -67,10 +70,10 @@ function useChatStore(workspaceSlug: string) {
   const files = useChatFiles(workspaceSlug);
 
   /** Changes a project's slot and re-renders its readers. */
-  const patch = React.useCallback((projectId: string, change: Partial<ChatSlot> | ((current: ChatSlot) => Partial<ChatSlot>)) => {
-    const current = slotsRef.current.get(projectId);
+  const patch = React.useCallback((slotKey: string, change: Partial<ChatSlot> | ((current: ChatSlot) => Partial<ChatSlot>)) => {
+    const current = slotsRef.current.get(slotKey);
     if (!current) return;
-    slotsRef.current.set(projectId, { ...current, ...(typeof change === "function" ? change(current) : change) });
+    slotsRef.current.set(slotKey, { ...current, ...(typeof change === "function" ? change(current) : change) });
     render();
   }, []);
 
@@ -109,7 +112,8 @@ function useChatStore(workspaceSlug: string) {
             }));
             setTitles((current) => (current[id] ? current : { ...current, [id]: chatTitle(first) }));
           }
-          if (slotsRef.current.get(projectId)?.chat === next) patch(projectId, (slot) => ({ finishedCount: slot.finishedCount + 1 }));
+          const slotKey = slotKeyOf(projectId);
+          if (slotsRef.current.get(slotKey)?.chat === next) patch(slotKey, (slot) => ({ finishedCount: slot.finishedCount + 1 }));
         },
       });
       return next;
@@ -120,7 +124,7 @@ function useChatStore(workspaceSlug: string) {
   /** The project's slot, made with an empty chat on the first visit. */
   const slotFor = React.useCallback(
     (scope: ChatProjectScope): ChatSlot => {
-      let slot = slotsRef.current.get(scope.projectId);
+      let slot = slotsRef.current.get(slotKeyOf(scope.projectId));
       if (!slot) {
         slot = {
           chat: createChat(scope, newChatId()),
@@ -135,7 +139,7 @@ function useChatStore(workspaceSlug: string) {
           panelOpen: false,
           historyRequest: 0,
         };
-        slotsRef.current.set(scope.projectId, slot);
+        slotsRef.current.set(slotKeyOf(scope.projectId), slot);
       }
       return slot;
     },

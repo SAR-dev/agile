@@ -19,7 +19,7 @@ export function mentionAt(text: string, caret: number): { start: number; query: 
 }
 
 /** Results for the picker, debounced; `null` while loading. */
-export function useReferenceSearch(ws: string, projectKey: string, query: string | null): ChatReference[] | null {
+export function useReferenceSearch(ws: string, projectKey: string | null, query: string | null): ChatReference[] | null {
   const [state, setState] = React.useState<{ query: string; results: ChatReference[] } | null>(null);
   React.useEffect(() => {
     if (query === null) return;

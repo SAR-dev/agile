@@ -20,8 +20,8 @@ vi.mock("@/app/actions/tickets", () => ({
 }));
 vi.mock("@/components/tickets/ticket-view", () => ({ TicketView: () => <div>Full ticket body</div> }));
 vi.mock("@/app/actions/project-chat", () => ({
-  latestTicketChatAction: (input: unknown) => latest(input),
-  ticketContextAction: vi.fn(async () => ({
+  latestSubjectChatAction: (input: unknown) => latest(input),
+  subjectContextAction: vi.fn(async () => ({
     ok: true,
     data: {
       items: [
@@ -47,7 +47,7 @@ describe("Ask AI in the ticket side panel", () => {
       </NextIntlClientProvider>,
     );
     fireEvent.click(await screen.findByRole("button", { name: en.projectChat.askAi }));
-    expect(latest).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG", ticketId: "t1" });
+    expect(latest).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG", subject: { kind: "ticket", id: "t1" } });
 
     fireEvent.click(await screen.findByRole("button", { name: "ENG-1 + 1 ticket" }));
     expect(screen.getByRole("link", { name: "ENG-2" }).getAttribute("href")).toBe("/w/demo/tickets/ENG-2");

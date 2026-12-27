@@ -12,7 +12,7 @@ import { ProjectChatHistoryRow } from "./project-chat-history-row";
 import { type ProjectChatSummary, useProjectChat } from "./project-chat-provider";
 
 /** Not under `project-chat:`, which the provider clears. */
-const closedKey = (workspaceSlug: string, projectKey: string) => `ai-chat-folders:closed:${workspaceSlug}:${projectKey}`;
+const closedKey = (workspaceSlug: string, projectKey: string | null) => `ai-chat-folders:closed:${workspaceSlug}:${projectKey ?? "none"}`;
 
 /** Which folders this viewer has closed, remembered in the browser. */
 function useClosedFolders(key: string) {
@@ -36,7 +36,7 @@ function useClosedFolders(key: string) {
   return { closed, toggle };
 }
 
-/** The person's saved chats in this project: pinned, then folders, then by date. Only rendered in the browser. */
+/** The person's saved chats in this project (or in none): pinned, then folders, then by date. Only rendered in the browser. */
 export function ProjectChatHistory({ aside = false }: { /** A column beside the conversation, with no way "back". */ aside?: boolean }) {
   const t = useTranslations("projectChat");
   const { history, workspaceSlug, projectKey, refreshHistory, showChat, newChat } = useProjectChat();

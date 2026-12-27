@@ -6,7 +6,7 @@ import { removeChatSubjectAction } from "@/app/actions/project-chat";
 import type { ChatSubject } from "@/lib/ai/reference-types";
 import { newChatId } from "./project-chat-messages";
 import type { ProjectChatMessage } from "./project-chat-provider";
-import type { ChatProjectScope, ChatStore } from "./project-chat-store";
+import { type ChatProjectScope, type ChatStore, slotKeyOf } from "./project-chat-store";
 
 type Props = {
   store: ChatStore;
@@ -17,30 +17,31 @@ type Props = {
   load: (chatId: string | null, about?: ChatSubject | null) => Promise<void>;
 };
 
-/** The parts of a project's chat that concern the ticket it is about. */
-export function useTicketChat({ store, scope, slotNow, nextSwitch, activate, load }: Props) {
+/** The parts of a chat that concern the ticket or page it is about. */
+export function useSubjectChat({ store, scope, slotNow, nextSwitch, activate, load }: Props) {
   const { subjectsRef, setSubject, createChat, patch } = store;
   const { projectId, projectKey, workspaceSlug } = scope;
+  const slotKey = slotKeyOf(projectId);
 
-  const openForTicket = React.useCallback(
-    (ticket: ChatSubject) => {
-      patch(projectId, { view: "chat" });
+  const openAbout = React.useCallback(
+    (subject: ChatSubject) => {
+      patch(slotKey, { view: "chat" });
       const slot = slotNow();
-      if (slot?.started && slot.status === "ready" && subjectsRef.current[slot.chat.id]?.id === ticket.id) return;
-      void load(null, ticket);
+      if (slot?.started && slot.status === "ready" && subjectsRef.current[slot.chat.id]?.id === subject.id) return;
+      void load(null, subject);
     },
-    [patch, projectId, slotNow, subjectsRef, load],
+    [patch, slotKey, slotNow, subjectsRef, load],
   );
 
   const newChatAbout = React.useCallback(
-    (ticket: ChatSubject) => {
+    (subject: ChatSubject) => {
       nextSwitch();
       const id = newChatId();
-      setSubject(id, ticket);
+      setSubject(id, subject);
       activate(createChat(scope, id));
-      patch(projectId, { view: "chat" });
+      patch(slotKey, { view: "chat" });
     },
-    [nextSwitch, setSubject, activate, createChat, scope, patch, projectId],
+    [nextSwitch, setSubject, activate, createChat, scope, patch, slotKey],
   );
 
   const removeSubject = React.useCallback(async () => {
@@ -59,7 +60,7 @@ export function useTicketChat({ store, scope, slotNow, nextSwitch, activate, loa
   }, [slotNow, subjectsRef, setSubject, workspaceSlug, projectKey]);
 
   const panelWasOpen = React.useCallback(() => slotNow()?.panelOpen ?? false, [slotNow]);
-  const rememberPanel = React.useCallback((open: boolean) => patch(projectId, { panelOpen: open }), [patch, projectId]);
+  const rememberPanel = React.useCallback((open: boolean) => patch(slotKey, { panelOpen: open }), [patch, slotKey]);
 
-  return { openForTicket, newChatAbout, removeSubject, panelWasOpen, rememberPanel };
+  return { openAbout, newChatAbout, removeSubject, panelWasOpen, rememberPanel };
 }

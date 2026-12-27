@@ -40,7 +40,13 @@ async function setup() {
   return { ticket, child, hidden, secret, mine: await scopeFor(member.id), theirs: await scopeFor(owner.id) };
 }
 
-const ask = (chatId: string, subjectTicketId?: string) => ({ chatId, messageId: "m1", content: "Why?", subjectTicketId });
+const ticketSubject = (id: string) => ({ kind: "ticket" as const, id });
+const ask = (chatId: string, ticketId?: string) => ({
+  chatId,
+  messageId: "m1",
+  content: "Why?",
+  subject: ticketId ? ticketSubject(ticketId) : undefined,
+});
 
 describe("ticket context", () => {
   it("leaves out linked tickets the reader cannot open", async () => {
@@ -96,15 +102,15 @@ describe("ticket chats", () => {
   it("continues the author's chat about a ticket until the context is removed", async () => {
     const { ticket, mine, theirs } = await setup();
     const chatId = crypto.randomUUID();
-    expect((await saveQuestion(mine, ask(chatId, ticket.id))).subjectTicketId).toBe(ticket.id);
-    expect(await latestChatAbout(mine, ticket.id)).toBe(chatId);
-    expect(await latestChatAbout(theirs, ticket.id)).toBeNull();
+    expect((await saveQuestion(mine, ask(chatId, ticket.id))).subject).toEqual(ticketSubject(ticket.id));
+    expect(await latestChatAbout(mine, ticketSubject(ticket.id))).toBe(chatId);
+    expect(await latestChatAbout(theirs, ticketSubject(ticket.id))).toBeNull();
 
     await removeSubject(theirs, chatId);
     expect((await getChat(mine, chatId)).subjectId).toBe(ticket.id);
     await removeSubject(mine, chatId);
-    expect(await latestChatAbout(mine, ticket.id)).toBeNull();
-    expect((await saveQuestion(mine, ask(chatId, ticket.id))).subjectTicketId).toBeNull();
+    expect(await latestChatAbout(mine, ticketSubject(ticket.id))).toBeNull();
+    expect((await saveQuestion(mine, ask(chatId, ticket.id))).subject).toBeNull();
   });
 
   it("does not create a chat about a ticket outside the project", async () => {

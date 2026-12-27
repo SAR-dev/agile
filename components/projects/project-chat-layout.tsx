@@ -6,8 +6,8 @@ import { ProjectChatProvider, type ProjectChatUser } from "./project-chat-provid
 type Props = {
   workspaceId: string;
   workspaceSlug: string;
-  projectKey: string;
-  projectId: string;
+  projectKey: string | null;
+  projectId: string | null;
   locale: "en" | "ja";
   user?: ProjectChatUser;
   pdfUploads?: boolean;
@@ -28,7 +28,7 @@ export function ProjectChatLayout({
 }: Props) {
   return (
     <ProjectChatProvider
-      key={projectId}
+      key={projectId ?? "none"}
       workspaceId={workspaceId}
       workspaceSlug={workspaceSlug}
       projectKey={projectKey}

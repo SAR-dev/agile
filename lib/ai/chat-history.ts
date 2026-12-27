@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { aiChatFolders, aiChatMessages, aiChatReferences, aiChats } from "@/db/schema/ai-chat";
 import * as aiSettings from "@/lib/ai/settings-service";
@@ -9,18 +10,23 @@ import { assertCan } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { attachFiles, filesByMessage, uploadsOf } from "./chat-files";
 import { cleanChatTitle, MAX_PINNED_CHATS } from "./chat-limits";
-import { isProjectTicket, subjectVisible } from "./chat-subject";
+import { isSubject, subjectVisible } from "./chat-subject";
 import type { ReferenceId } from "./reference-types";
 
 export const MAX_CHATS_PER_PROJECT = 50;
 const CONTEXT_MESSAGES = 10;
 
-/** The caller must already have loaded the project through `getScoped`. */
-export type ChatScope = { ctx: Ctx; workspaceId: string; projectId: string };
+/** The caller must already have loaded a project through `getScoped`. Null is the chats of no project. */
+export type ChatScope = { ctx: Ctx; workspaceId: string; projectId: string | null };
 export type ChatFinishReason = "stop" | "length" | "aborted" | "error";
 
 export function assertMayUse({ ctx, workspaceId, projectId }: ChatScope): void {
-  assertCan(ctx, "ai:use", { workspaceId, projectId });
+  assertCan(ctx, "ai:use", { workspaceId, projectId: projectId ?? undefined });
+}
+
+/** Matches one project's rows, or the rows without a project. */
+export function inProject(column: AnyPgColumn, projectId: string | null) {
+  return projectId ? eq(column, projectId) : isNull(column);
 }
 
 export async function assertEnabled(scope: ChatScope): Promise<aiSettings.AiSettingsView> {
@@ -31,7 +37,7 @@ export async function assertEnabled(scope: ChatScope): Promise<aiSettings.AiSett
 }
 
 function ownedBy({ ctx, workspaceId, projectId }: ChatScope) {
-  return and(eq(aiChats.userId, ctx.userId), eq(aiChats.workspaceId, workspaceId), eq(aiChats.projectId, projectId));
+  return and(eq(aiChats.userId, ctx.userId), eq(aiChats.workspaceId, workspaceId), inProject(aiChats.projectId, projectId));
 }
 
 export async function listChats(scope: ChatScope) {
@@ -49,12 +55,12 @@ export async function listChats(scope: ChatScope) {
     db
       .select(columns)
       .from(aiChats)
-      .where(and(ownedBy(scope), subjectVisible(), isNotNull(aiChats.pinnedAt)))
+      .where(and(ownedBy(scope), subjectVisible(scope), isNotNull(aiChats.pinnedAt)))
       .orderBy(desc(aiChats.pinnedAt)),
     db
       .select(columns)
       .from(aiChats)
-      .where(and(ownedBy(scope), subjectVisible(), isNull(aiChats.pinnedAt)))
+      .where(and(ownedBy(scope), subjectVisible(scope), isNull(aiChats.pinnedAt)))
       .orderBy(desc(aiChats.updatedAt))
       .limit(MAX_CHATS_PER_PROJECT),
   ]);
@@ -72,7 +78,7 @@ export async function getChat(scope: ChatScope, chatId: string) {
       subjectId: aiChats.subjectId,
     })
     .from(aiChats)
-    .where(and(eq(aiChats.id, chatId), ownedBy(scope), subjectVisible()));
+    .where(and(eq(aiChats.id, chatId), ownedBy(scope), subjectVisible(scope)));
   if (!chat) throw new NotFoundError("Chat not found");
   const messages = await db
     .select({
@@ -99,19 +105,19 @@ export async function getChat(scope: ChatScope, chatId: string) {
   };
 }
 
-/** The person's most recently used chat about a ticket, or null. */
-export async function latestChatAbout(scope: ChatScope, ticketId: string): Promise<string | null> {
+/** The person's most recently used chat about a ticket or page, or null. */
+export async function latestChatAbout(scope: ChatScope, subject: ReferenceId): Promise<string | null> {
   await assertEnabled(scope);
   const [chat] = await db
     .select({ id: aiChats.id })
     .from(aiChats)
-    .where(and(ownedBy(scope), subjectVisible(), eq(aiChats.subjectKind, "ticket"), eq(aiChats.subjectId, ticketId)))
+    .where(and(ownedBy(scope), subjectVisible(scope), eq(aiChats.subjectKind, subject.kind), eq(aiChats.subjectId, subject.id)))
     .orderBy(desc(aiChats.updatedAt))
     .limit(1);
   return chat?.id ?? null;
 }
 
-/** Turns a ticket chat into a plain project chat. Does nothing for a chat that is not the caller's. */
+/** Turns a ticket or page chat into a plain chat. Does nothing for a chat that is not the caller's. */
 export async function removeSubject(scope: ChatScope, chatId: string): Promise<void> {
   assertMayUse(scope);
   await db
@@ -188,7 +194,7 @@ export async function moveChat(scope: ChatScope, chatId: string, folderId: strin
             eq(aiChatFolders.id, folderId),
             eq(aiChatFolders.userId, scope.ctx.userId),
             eq(aiChatFolders.workspaceId, scope.workspaceId),
-            eq(aiChatFolders.projectId, scope.projectId),
+            inProject(aiChatFolders.projectId, scope.projectId),
           ),
         )
         .for("share");
@@ -233,19 +239,19 @@ export async function detachReference(scope: ChatScope, chatId: string, ref: Ref
  * With different text (edit), the question is rewritten and the old reply,
  * which answered something else, is removed. The title stays. `fileIds` apply to a
  * new question only: a saved one keeps the files it was first sent with.
- * `subjectTicketId` likewise applies only when this question creates the chat.
+ * `subject` likewise applies only when this question creates the chat.
  */
 export async function saveQuestion(
   scope: ChatScope,
-  input: { chatId: string; messageId: string; content: string; fileIds?: string[]; subjectTicketId?: string },
+  input: { chatId: string; messageId: string; content: string; fileIds?: string[]; subject?: ReferenceId },
 ): Promise<{
-  subjectTicketId: string | null;
+  subject: ReferenceId | null;
   questionIds: string[];
   replySeq: number;
   messages: { role: "user" | "assistant"; content: string }[];
 }> {
   const settings = await assertEnabled(scope);
-  const subjectId = input.subjectTicketId && (await isProjectTicket(scope, input.subjectTicketId)) ? input.subjectTicketId : null;
+  const subject = input.subject && (await isSubject(scope, input.subject)) ? input.subject : null;
   const at = now();
   return db.transaction(async (tx) => {
     const created = await tx
@@ -256,21 +262,23 @@ export async function saveQuestion(
         projectId: scope.projectId,
         userId: scope.ctx.userId,
         title: cleanChatTitle(input.content),
-        ...(subjectId ? { subjectKind: "ticket" as const, subjectId } : {}),
+        ...(subject ? { subjectKind: subject.kind, subjectId: subject.id } : {}),
         createdAt: at,
         updatedAt: at,
       })
       .onConflictDoNothing()
       .returning({ id: aiChats.id });
 
-    // Asked for a ticket that cannot be opened: roll the new chat back.
-    if (created.length > 0 && input.subjectTicketId && !subjectId) throw new NotFoundError("Ticket not found");
+    // Asked for a ticket or page that cannot be opened: roll the new chat back.
+    if (created.length > 0 && input.subject && !subject) {
+      throw new NotFoundError(input.subject.kind === "page" ? "Page not found" : "Ticket not found");
+    }
 
     // The row lock keeps two tabs from taking the same number. Someone else's id is "not found".
     const [chat] = await tx
       .select({ id: aiChats.id, subjectKind: aiChats.subjectKind, subjectId: aiChats.subjectId })
       .from(aiChats)
-      .where(and(eq(aiChats.id, input.chatId), ownedBy(scope), subjectVisible()))
+      .where(and(eq(aiChats.id, input.chatId), ownedBy(scope), subjectVisible(scope)))
       .for("update");
     if (!chat) throw new NotFoundError("Chat not found");
 
@@ -327,7 +335,7 @@ export async function saveQuestion(
       .limit(CONTEXT_MESSAGES);
     recent.reverse();
     return {
-      subjectTicketId: chat.subjectKind === "ticket" ? chat.subjectId : null,
+      subject: chat.subjectKind && chat.subjectId ? { kind: chat.subjectKind, id: chat.subjectId } : null,
       replySeq: seq + 1,
       questionIds: recent.filter((message) => message.role === "user").map((message) => message.id),
       messages: recent.map(({ role, content }) => ({ role, content })),

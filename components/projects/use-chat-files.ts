@@ -23,7 +23,7 @@ export function useChatFiles(workspaceSlug: string) {
   }, []);
 
   const upload = React.useCallback(
-    async (projectKey: string, chatId: string, key: string, file: File) => {
+    async (projectKey: string | null, chatId: string, key: string, file: File) => {
       const scope = { ws: workspaceSlug, projectKey };
       const patch = (change: Partial<PendingChatFile>) =>
         update(chatId, (files) => files.map((item) => (item.key === key ? { ...item, ...change } : item)));
@@ -49,7 +49,7 @@ export function useChatFiles(workspaceSlug: string) {
   );
 
   const addFiles = React.useCallback(
-    ({ projectKey, uploads }: { projectKey: string; uploads: ChatUploads }, chatId: string, added: readonly File[]) => {
+    ({ projectKey, uploads }: { projectKey: string | null; uploads: ChatUploads }, chatId: string, added: readonly File[]) => {
       const room = MAX_FILES_PER_QUESTION - (ref.current[chatId]?.length ?? 0);
       for (const file of added.slice(0, Math.max(room, 0))) {
         counter.current += 1;
@@ -64,7 +64,7 @@ export function useChatFiles(workspaceSlug: string) {
   );
 
   const removeFile = React.useCallback(
-    (projectKey: string, chatId: string, file: PendingChatFile) => {
+    (projectKey: string | null, chatId: string, file: PendingChatFile) => {
       update(chatId, (files) => files.filter((item) => item.key !== file.key));
       // Best effort: the hourly sweep removes whatever is left.
       if (file.id) void removeChatFileAction({ ws: workspaceSlug, projectKey, fileId: file.id }).catch(() => undefined);

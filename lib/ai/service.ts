@@ -106,7 +106,8 @@ function findErrorMeta(input: unknown): { errorName: string; errorKey?: string; 
 /** Streams a project-scoped chat answer. Metadata-only logging. */
 export async function chatProject(input: {
   workspaceId: string;
-  projectKey: string;
+  /** Null for a chat of no project, which reads no project data. */
+  projectKey: string | null;
   userId: string;
   messages: { role: "user" | "assistant"; content: string }[];
   locale: "en" | "ja";
@@ -114,12 +115,12 @@ export async function chatProject(input: {
   references?: { block: string; ticketKeys: string[] };
   /** Text of the files uploaded to this chat. Has its own cap, so it does not shrink the project context. */
   files?: string;
-  /** A ticket chat's context. Sent instead of the project data. */
+  /** A ticket or page chat's context. Sent instead of the project data. */
   subjectContext?: string;
   /** Uploaded images, one list per user message in `messages`, oldest first. */
   images?: ChatImage[][];
   /** Pre-verified request context & project from the route handler to avoid duplicate checks and rate limiting. */
-  verified?: { ctx: Awaited<ReturnType<typeof loadCtxForUser>>; projectId: string };
+  verified?: { ctx: Awaited<ReturnType<typeof loadCtxForUser>>; projectId: string | null };
 }): Promise<{ result: Awaited<ReturnType<typeof import("ai").streamText>>; omitted: number }> {
   const settings = await getInternalSettings(input.workspaceId);
   if (!settings?.enabled) throw new ValidationError({ key: "ai.notEnabled" });
@@ -129,15 +130,15 @@ export async function chatProject(input: {
     ctx = input.verified.ctx;
   } else {
     ctx = await loadCtxForUser(input.userId, input.workspaceId);
-    const project = await getScoped(ctx, input.workspaceId, input.projectKey);
-    assertCan(ctx, "ai:use", { workspaceId: input.workspaceId, projectId: project.id });
+    const project = input.projectKey === null ? null : await getScoped(ctx, input.workspaceId, input.projectKey);
+    assertCan(ctx, "ai:use", { workspaceId: input.workspaceId, projectId: project?.id });
     await checkRateLimit(`ai:use:user:${input.userId}`, AI_RATE_LIMITS.useUser.limit, AI_RATE_LIMITS.useUser.windowMs);
     await checkRateLimit(`ai:use:workspace:${input.workspaceId}`, AI_RATE_LIMITS.useWorkspace.limit, AI_RATE_LIMITS.useWorkspace.windowMs);
   }
 
   const lastUser = [...input.messages].reverse().find((message) => message.role === "user")?.content ?? "";
   const { context, omitted } =
-    input.subjectContext === undefined
+    input.subjectContext === undefined && input.projectKey !== null
       ? await buildProjectContext({
           ctx,
           workspaceId: input.workspaceId,
@@ -147,7 +148,7 @@ export async function chatProject(input: {
           cap: CONTEXT_CAP - (input.references?.block.length ?? 0),
           skipKeys: input.references?.ticketKeys,
         })
-      : { context: input.subjectContext, omitted: 0 };
+      : { context: input.subjectContext ?? "", omitted: 0 };
 
   const data = [input.files, input.references?.block, context].filter(Boolean).join("\n\n");
   // Ticket and page text is written by other people, so it travels with the question, never as a system instruction.

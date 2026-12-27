@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { ProjectChat } from "@/components/projects/project-chat";
 import { ProjectChatActions } from "@/components/projects/project-chat-actions";
 import { useProjectChat } from "@/components/projects/project-chat-provider";
-import { ChatPageTicketContext } from "@/components/projects/project-chat-subject";
+import { ChatPageSubjectContext } from "@/components/projects/project-chat-subject";
 import { Button } from "@/components/ui/button";
 import type { ChatSubject } from "@/lib/ai/reference-types";
 
@@ -20,7 +20,7 @@ export function TicketSheetAskAi({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslations("projectChat");
-  const { openForTicket } = useProjectChat();
+  const { openAbout } = useProjectChat();
   return (
     <Button
       type="button"
@@ -31,7 +31,7 @@ export function TicketSheetAskAi({
       aria-expanded={open}
       className="ask-ai-button ml-auto"
       onClick={() => {
-        if (!open) openForTicket(ticket);
+        if (!open) openAbout(ticket);
         onOpenChange(!open);
       }}
     >
@@ -55,9 +55,9 @@ export function TicketSheetChat({ ticket, onClose }: { ticket: ChatSubject; onCl
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-hidden">
-        <ChatPageTicketContext.Provider value={ticket}>
+        <ChatPageSubjectContext.Provider value={ticket}>
           <ProjectChat />
-        </ChatPageTicketContext.Provider>
+        </ChatPageSubjectContext.Provider>
       </div>
     </aside>
   );

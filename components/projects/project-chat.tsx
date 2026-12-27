@@ -11,16 +11,16 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { chatFileAccept, MAX_FILES_PER_QUESTION } from "@/lib/ai/chat-file-limits";
 import { type ChatReference, MAX_REFERENCES } from "@/lib/ai/reference-types";
-import { welcomeKey } from "@/lib/ai/welcome";
 import { formatDateTime, formatTimeOfDay } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 import { ProjectChatEdit } from "./project-chat-edit";
+import { ProjectChatEmpty } from "./project-chat-empty";
 import { FileLinks, PendingFileChips } from "./project-chat-files";
 import { ProjectChatHistory } from "./project-chat-history";
 import { ReplyNotes } from "./project-chat-notes";
 import { type ProjectChatMessage, useProjectChat } from "./project-chat-provider";
 import { mentionAt, ReferenceChips, ReferencePicker, UsedReferences, useReferenceSearch } from "./project-chat-references";
-import { NewTicketChat, TicketContextChip } from "./project-chat-subject";
+import { NewSubjectChat, SubjectContextChip } from "./project-chat-subject";
 import { ProjectChatText } from "./project-chat-text";
 import { ProjectChatTitle } from "./project-chat-title";
 
@@ -44,7 +44,7 @@ export function ProjectChat({ sampleTicketKey = null, historyInView = false }: P
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ProjectChatTitle />
-      <NewTicketChat />
+      <NewSubjectChat />
       <div className="min-h-0 flex-1">
         <Conversation key={chat.id} sampleTicketKey={sampleTicketKey} />
       </div>
@@ -275,16 +275,10 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     return raw || t("error");
   };
 
-  // With something attached, the questions are about that rather than the whole project.
   const attached = references.length + (subject ? 1 : 0);
-  const suggestionTexts = attached
-    ? [t("suggestions.summarizeThis"), t("suggestions.blocking"), t("suggestions.actionItems")]
-    : [
-        sampleTicketKey ? t("suggestions.summarizeTicket", { key: sampleTicketKey }) : t("suggestions.summarize"),
-        t("suggestions.atRisk"),
-        t("suggestions.overloaded"),
-        t("suggestions.status"),
-      ];
+  // What the empty chat and the message box invite questions about.
+  const hint = subject?.kind === "page" ? "page" : projectKey ? "project" : "general";
+  const composerLabel = t(({ page: "placeholderPage", project: "placeholder", general: "placeholderGeneral" } as const)[hint]);
 
   const onDeleteConfirmed = async () => {
     setConfirmDelete(false);
@@ -318,31 +312,14 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
             </Button>
           </div>
         ) : messages.length === 0 ? (
-          <div className="px-4 py-6 sm:px-5">
-            <p className="text-base font-medium">
-              {t(`welcome.${welcomeKey({ now: new Date(), seed: chat.id, attached })}`, {
-                project: projectKey,
-                name: subject?.label ?? references[0]?.label ?? "",
-                count: attached,
-              })}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">{t("empty")}</p>
-            <p className="mt-5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("suggestionsLabel")}</p>
-            <div className="mt-2 flex flex-col gap-2">
-              {suggestionTexts.map((suggestion) => (
-                <Button
-                  key={suggestion}
-                  type="button"
-                  variant="secondary"
-                  className="h-auto justify-start px-3 py-2 whitespace-normal"
-                  onClick={() => submitText(suggestion)}
-                  disabled={busy || filesWaiting}
-                >
-                  {suggestion}
-                </Button>
-              ))}
-            </div>
-          </div>
+          <ProjectChatEmpty
+            hint={hint}
+            name={subject?.label ?? references[0]?.label ?? ""}
+            attached={attached}
+            sampleTicketKey={sampleTicketKey}
+            disabled={busy || filesWaiting}
+            onAsk={submitText}
+          />
         ) : (
           <div className="space-y-6 px-4 py-4 sm:px-5">
             {messages.map((message) => {
@@ -517,7 +494,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
             if (event.target === event.currentTarget) textareaRef.current?.focus();
           }}
         >
-          <TicketContextChip disabled={busy} />
+          <SubjectContextChip disabled={busy} />
           <ReferenceChips
             references={references}
             // The server writes the chips just before the reply starts, which would undo a removal made now.
@@ -558,8 +535,8 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
             ref={textareaRef}
             rows={1}
             className={cn(COMPOSER_PLAIN_FIELD, "max-h-36 min-h-6 w-full resize-none px-1 py-0.5 focus-visible:outline-none")}
-            aria-label={t("placeholder")}
-            placeholder={t("placeholder")}
+            aria-label={composerLabel}
+            placeholder={composerLabel}
             value={input}
             onChange={(event) => {
               setInput(event.target.value);

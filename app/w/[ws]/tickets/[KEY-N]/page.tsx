@@ -78,7 +78,7 @@ export default async function TicketPage({ params, searchParams }: Props) {
       <ProjectChatPanel
         workspaceSlug={data.ws}
         projectKey={data.chat.projectKey}
-        ticket={{ kind: "ticket", id: data.ticket.id, label: key }}
+        subject={{ kind: "ticket", id: data.ticket.id, label: key }}
       />
       {page}
     </ProjectChatLayout>

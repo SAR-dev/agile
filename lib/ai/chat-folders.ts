@@ -3,13 +3,17 @@ import { and, count, eq, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { aiChatFolders } from "@/db/schema/ai-chat";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { assertEnabled, assertMayUse, type ChatScope } from "./chat-history";
+import { assertEnabled, assertMayUse, type ChatScope, inProject } from "./chat-history";
 import { cleanFolderName, MAX_CHAT_FOLDERS } from "./chat-limits";
 
 export type FolderInput = { name: string; emoji: string | null };
 
 function ownedBy({ ctx, workspaceId, projectId }: ChatScope) {
-  return and(eq(aiChatFolders.userId, ctx.userId), eq(aiChatFolders.workspaceId, workspaceId), eq(aiChatFolders.projectId, projectId));
+  return and(
+    eq(aiChatFolders.userId, ctx.userId),
+    eq(aiChatFolders.workspaceId, workspaceId),
+    inProject(aiChatFolders.projectId, projectId),
+  );
 }
 
 function cleanName(value: string): string {

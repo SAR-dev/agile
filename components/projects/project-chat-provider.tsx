@@ -8,7 +8,7 @@ import {
   deleteChatAction,
   deleteFolderAction,
   getChatAction,
-  latestTicketChatAction,
+  latestSubjectChatAction,
   listChatsAction,
   listFoldersAction,
   moveChatAction,
@@ -22,8 +22,8 @@ import type { ChatFileView, ChatUploads } from "@/lib/ai/chat-file-limits";
 import { type ChatReference, type ChatSubject, MAX_REFERENCES, type ReferenceFile, type ReferenceId } from "@/lib/ai/reference-types";
 import type { PendingChatFile } from "./project-chat-files";
 import { newChatId, toUiMessage } from "./project-chat-messages";
-import { ProjectChatStoreContext, ProjectChatStoreProvider } from "./project-chat-store";
-import { useTicketChat } from "./use-ticket-chat";
+import { ProjectChatStoreContext, ProjectChatStoreProvider, slotKeyOf } from "./project-chat-store";
+import { useSubjectChat } from "./use-subject-chat";
 
 export type ProjectChatUser = { id: string; name: string; avatarUrl?: string | null };
 
@@ -70,7 +70,8 @@ export type ProjectChatHistoryState = { status: LoadState; chats: ProjectChatSum
 type ProjectChatContextValue = {
   chat: Chat<ProjectChatMessage>;
   workspaceSlug: string;
-  projectKey: string;
+  /** Null for the chats of no project. */
+  projectKey: string | null;
   locale: "en" | "ja";
   /** The signed-in person, for their avatar beside their questions. */
   user?: ProjectChatUser;
@@ -79,11 +80,11 @@ type ProjectChatContextValue = {
   view: "chat" | "history";
   history: ProjectChatHistoryState;
   finishedCount: number;
-  /** The ticket the conversation on screen is about. */
+  /** The ticket or page the conversation on screen is about. */
   subject: ChatSubject | null;
-  /** Continues the last chat about a ticket, or starts one. */
-  openForTicket: (ticket: ChatSubject) => void;
-  newChatAbout: (ticket: ChatSubject) => void;
+  /** Continues the last chat about a ticket or page, or starts one. */
+  openAbout: (subject: ChatSubject) => void;
+  newChatAbout: (subject: ChatSubject) => void;
   /** False, with the context back, when the server could not remove it. */
   removeSubject: () => Promise<boolean>;
   panelWasOpen: () => boolean;
@@ -137,8 +138,8 @@ export function useProjectChat(): ProjectChatContextValue {
 type ProjectChatProviderProps = {
   workspaceId: string;
   workspaceSlug: string;
-  projectKey: string;
-  projectId: string;
+  projectKey: string | null;
+  projectId: string | null;
   locale: "en" | "ja";
   user?: ProjectChatUser;
   /** What the workspace allows to be attached besides text. The server enforces this too. */
@@ -147,7 +148,7 @@ type ProjectChatProviderProps = {
   children: React.ReactNode;
 };
 
-/** One project's view of the chat. Without a store above it, it keeps its own. */
+/** The view of one project's chats, or of those without a project. Without a store above it, it keeps its own. */
 export function ProjectChatProvider(props: ProjectChatProviderProps) {
   const store = React.useContext(ProjectChatStoreContext);
   if (store) return <ScopedChat {...props} />;
@@ -175,6 +176,7 @@ function ScopedChat({
   const { subjects, setSubject } = store;
   store.localeRef.current = locale;
 
+  const slotKey = slotKeyOf(projectId);
   const scope = React.useMemo(
     () => ({ workspaceId, workspaceSlug, projectId, projectKey }),
     [workspaceId, workspaceSlug, projectId, projectKey],
@@ -226,36 +228,36 @@ function ScopedChat({
     [removeUpload, projectKey],
   );
 
-  const slotNow = React.useCallback(() => slotsRef.current.get(projectId), [slotsRef, projectId]);
+  const slotNow = React.useCallback(() => slotsRef.current.get(slotKey), [slotsRef, slotKey]);
 
   /** Starts a switch of conversation and returns its number. */
   const nextSwitch = React.useCallback(() => {
     const switchId = (slotNow()?.switchId ?? 0) + 1;
-    patch(projectId, { switchId, started: true });
+    patch(slotKey, { switchId, started: true });
     return switchId;
-  }, [slotNow, patch, projectId]);
+  }, [slotNow, patch, slotKey]);
 
   const activate = React.useCallback(
     (next: Chat<ProjectChatMessage>) => {
       // The server keeps whatever part of the reply had arrived.
       const previous = slotNow()?.chat;
       if (previous !== next) void previous?.stop();
-      patch(projectId, { chat: next, status: "ready" });
+      patch(slotKey, { chat: next, status: "ready" });
     },
-    [slotNow, patch, projectId],
+    [slotNow, patch, slotKey],
   );
 
   /** Loads `chatId`. When it is null: the last chat about `about`, or else the most recent chat. */
   const load = React.useCallback(
     async (chatId: string | null, about: ChatSubject | null = null) => {
       const request = nextSwitch();
-      patch(projectId, { wanted: chatId, wantedSubject: about, status: "loading" });
+      patch(slotKey, { wanted: chatId, wantedSubject: about, status: "loading" });
       const current = () => request === slotNow()?.switchId;
       const target = { ws: workspaceSlug, projectKey };
       try {
         let id = chatId;
         if (!id && about) {
-          const latest = await latestTicketChatAction({ ...target, ticketId: about.id });
+          const latest = await latestSubjectChatAction({ ...target, subject: { kind: about.kind, id: about.id } });
           if (!latest.ok) throw new Error(latest.error.code);
           id = latest.data;
           if (!id) {
@@ -272,7 +274,7 @@ function ScopedChat({
           id = list.data[0]?.id ?? null;
         }
         if (!id) {
-          if (current()) patch(projectId, { status: "ready" });
+          if (current()) patch(slotKey, { status: "ready" });
           return;
         }
         const found = await getChatAction({ ...target, chatId: id });
@@ -285,23 +287,10 @@ function ScopedChat({
           activate(createChat(scope, id, found.data.messages.map(toUiMessage)));
         }
       } catch {
-        if (current()) patch(projectId, { status: "error" });
+        if (current()) patch(slotKey, { status: "error" });
       }
     },
-    [
-      scope,
-      workspaceSlug,
-      projectKey,
-      projectId,
-      nextSwitch,
-      patch,
-      slotNow,
-      activate,
-      createChat,
-      updateReferences,
-      setTitles,
-      setSubject,
-    ],
+    [scope, workspaceSlug, projectKey, slotKey, nextSwitch, patch, slotNow, activate, createChat, updateReferences, setTitles, setSubject],
   );
 
   const ensureLoaded = React.useCallback(() => {
@@ -310,7 +299,7 @@ function ScopedChat({
 
   const retryLoad = React.useCallback(() => void load(slotNow()?.wanted ?? null, slotNow()?.wantedSubject), [slotNow, load]);
 
-  const { openForTicket, newChatAbout, removeSubject, panelWasOpen, rememberPanel } = useTicketChat({
+  const { openAbout, newChatAbout, removeSubject, panelWasOpen, rememberPanel } = useSubjectChat({
     store,
     scope,
     slotNow,
@@ -322,54 +311,54 @@ function ScopedChat({
   const newChat = React.useCallback(() => {
     nextSwitch();
     activate(createChat(scope, newChatId()));
-    patch(projectId, { view: "chat" });
-  }, [nextSwitch, activate, createChat, scope, patch, projectId]);
+    patch(slotKey, { view: "chat" });
+  }, [nextSwitch, activate, createChat, scope, patch, slotKey]);
 
   const openChat = React.useCallback(
     (chatId: string) => {
-      patch(projectId, { view: "chat" });
+      patch(slotKey, { view: "chat" });
       const open = slotNow()?.chat;
       if (open?.id === chatId) {
         nextSwitch();
-        patch(projectId, { status: "ready" });
+        patch(slotKey, { status: "ready" });
         return;
       }
       void open?.stop();
       void load(chatId);
     },
-    [patch, projectId, slotNow, nextSwitch, load],
+    [patch, slotKey, slotNow, nextSwitch, load],
   );
 
   const setHistory = React.useCallback(
     (update: (previous: ProjectChatHistoryState) => ProjectChatHistoryState) =>
-      patch(projectId, (slot) => ({ history: update(slot.history) })),
-    [patch, projectId],
+      patch(slotKey, (slot) => ({ history: update(slot.history) })),
+    [patch, slotKey],
   );
 
   const refreshHistory = React.useCallback(() => {
     const request = (slotNow()?.historyRequest ?? 0) + 1;
-    patch(projectId, (slot) => ({ historyRequest: request, history: { ...slot.history, status: "loading" } }));
+    patch(slotKey, (slot) => ({ historyRequest: request, history: { ...slot.history, status: "loading" } }));
     const failed: ProjectChatHistoryState = { status: "error", chats: [], folders: [] };
     const target = { ws: workspaceSlug, projectKey };
     const current = () => request === slotNow()?.historyRequest;
     void Promise.all([listChatsAction(target), listFoldersAction(target)])
       .then(([chats, folders]) => {
         if (!current()) return;
-        patch(projectId, {
+        patch(slotKey, {
           history: chats.ok && folders.ok ? { status: "ready", chats: chats.data, folders: folders.data } : failed,
         });
       })
       .catch(() => {
-        if (current()) patch(projectId, { history: failed });
+        if (current()) patch(slotKey, { history: failed });
       });
-  }, [workspaceSlug, projectKey, projectId, slotNow, patch]);
+  }, [workspaceSlug, projectKey, slotKey, slotNow, patch]);
 
   const showHistory = React.useCallback(() => {
-    patch(projectId, { view: "history" });
+    patch(slotKey, { view: "history" });
     refreshHistory();
-  }, [patch, projectId, refreshHistory]);
+  }, [patch, slotKey, refreshHistory]);
 
-  const showChat = React.useCallback(() => patch(projectId, { view: "chat" }), [patch, projectId]);
+  const showChat = React.useCallback(() => patch(slotKey, { view: "chat" }), [patch, slotKey]);
 
   const deleteChat = React.useCallback(
     async (chatId: string) => {
@@ -413,7 +402,7 @@ function ScopedChat({
   /** Saves a change to the list, then reads it again, since the server decides order and grouping. */
   const changeHistory = React.useCallback(
     async (
-      action: (scope: { ws: string; projectKey: string }) => Promise<{ ok: true } | { ok: false; error: { message: string } }>,
+      action: (scope: { ws: string; projectKey: string | null }) => Promise<{ ok: true } | { ok: false; error: { message: string } }>,
     ): Promise<ChatChangeResult> => {
       try {
         const result = await action({ ws: workspaceSlug, projectKey });
@@ -463,7 +452,7 @@ function ScopedChat({
       history,
       finishedCount,
       subject: subjects[chat.id] ?? null,
-      openForTicket,
+      openAbout,
       newChatAbout,
       removeSubject,
       panelWasOpen,
@@ -506,7 +495,7 @@ function ScopedChat({
       history,
       finishedCount,
       subjects,
-      openForTicket,
+      openAbout,
       newChatAbout,
       removeSubject,
       panelWasOpen,
