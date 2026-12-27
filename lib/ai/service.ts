@@ -7,7 +7,7 @@ import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { getScoped } from "@/lib/projects/service";
 import type { ChatImage } from "./chat-files";
 import { chatCompletion } from "./client";
-import { AI_RATE_LIMITS, DRAFT_MAX_TOKENS } from "./constants";
+import { AI_RATE_LIMITS, CHAT_MAX_TOKENS, DRAFT_MAX_TOKENS } from "./constants";
 import { buildProjectContext, CONTEXT_CAP } from "./project-context";
 import { getInternalSettings } from "./settings-service";
 import { streamFetch } from "./stream-fetch";
@@ -176,7 +176,7 @@ export async function chatProject(input: {
     system: buildProjectChatPrompt({ locale: input.locale }),
     messages,
     maxRetries: 0,
-    maxOutputTokens: DRAFT_MAX_TOKENS[input.locale],
+    maxOutputTokens: CHAT_MAX_TOKENS[input.locale],
     abortSignal: input.abortSignal,
     experimental_telemetry: { isEnabled: false },
     onError: (event) => {

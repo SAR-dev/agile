@@ -64,12 +64,14 @@ describe("chatProject", () => {
     expect(omitted).toBe(0);
     const body = sentBody();
     expect(body.messages?.[0]?.content).toContain("You are a project assistant");
+    expect(body.messages?.[0]?.content).toContain("You also answer general questions");
+    expect(body.messages?.[0]?.content).toContain("use only the project data");
     expect(body.messages?.[0]?.content).not.toContain("Secret feature work");
     expect(body.messages?.[1]?.role).toBe("user");
     expect(body.messages?.[1]?.content).toMatch(/^<project_data>[\s\S]*<\/project_data>\n\nQuestion:\nWhat is blocked\?$/);
     expect(body.messages?.[1]?.content).toContain(s.key);
     expect(body.messages?.[1]?.content).toContain("Secret feature work");
-    expect(body.max_tokens).toBe(700);
+    expect(body.max_tokens).toBe(2000);
   });
 
   it("skips rate limiting for the route-verified path and honours the ja token cap", async () => {
@@ -94,7 +96,7 @@ describe("chatProject", () => {
     const { text } = await collect({ ...base, verified: { ctx, projectId: s.project.id } });
     expect(text).toBe("Mock answer");
     expect(sentBody().messages?.[0]?.content).toContain("Reply in Japanese");
-    expect(sentBody().max_tokens).toBe(1200);
+    expect(sentBody().max_tokens).toBe(3000);
   });
 
   it("sends images inline on their own question, only while the workspace allows them", async () => {

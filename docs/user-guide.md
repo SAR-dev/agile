@@ -297,7 +297,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 ![Project AI chat page with suggested prompts and a message composer](screenshots/19-project-chat.png)
 
-*When the workspace enables an AI server, members can ask read-only questions about a project from the top bar's Ask AI panel or the full-page chat.*
+*When the workspace enables an AI server, members can ask about a project, or ask general questions, from the top bar's Ask AI panel or the full-page chat.*
 
 ### Complete page map (who can open each page)
 

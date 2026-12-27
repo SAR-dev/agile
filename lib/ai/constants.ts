@@ -6,6 +6,8 @@ export const MAX_OUTPUT_CHARS = 20_000;
 
 /** Japanese costs more tokens per character, so the draft cap is per locale. */
 export const DRAFT_MAX_TOKENS = { en: 700, ja: 1_200 } as const;
+/** Chat replies may carry code or step-by-step answers, so they get more room than a draft. */
+export const CHAT_MAX_TOKENS = { en: 2_000, ja: 3_000 } as const;
 
 export const INPUT_LIMITS = { title: 300, instruction: 500, currentText: 12_000 } as const;
 
