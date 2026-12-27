@@ -35,6 +35,7 @@ import {
   reorderFieldsSchema,
   requestIconUploadSchema,
   requestProjectAccessSchema,
+  setProjectChatNameSchema,
   setProjectIconSchema,
   setProjectMemberSchema,
   setProjectRestrictedSchema,
@@ -58,6 +59,16 @@ export async function createProjectAction(input: unknown): Promise<ActionResult<
     const project = await service.create(ctx, data.workspaceId, data);
     refreshWorkspacePages();
     return project;
+  });
+}
+
+export async function setProjectChatNameAction(input: unknown): Promise<ActionResult<{ name: string | null }>> {
+  return runAction(async () => {
+    const data = setProjectChatNameSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await service.setChatName(ctx, data.workspaceId, data.key, data.name);
+    refreshWorkspacePages();
+    return result;
   });
 }
 

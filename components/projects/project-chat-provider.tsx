@@ -66,6 +66,8 @@ type ProjectChatContextValue = {
   locale: "en" | "ja";
   /** The signed-in person, for their avatar beside their questions. */
   user?: ProjectChatUser;
+  /** The name the project gave its chat; null for the default. */
+  assistantName: string | null;
   /** State of the conversation on screen. */
   status: LoadState;
   view: "chat" | "history";
@@ -133,6 +135,7 @@ type ProjectChatProviderProps = {
   projectId: string | null;
   locale: "en" | "ja";
   user?: ProjectChatUser;
+  assistantName?: string | null;
   /** What the workspace allows to be attached besides text. The server enforces this too. */
   pdfUploads?: boolean;
   imageUploads?: boolean;
@@ -162,6 +165,7 @@ function ScopedChat({
   projectId,
   locale,
   user,
+  assistantName = null,
   pdfUploads = false,
   imageUploads = false,
   allProjects,
@@ -354,6 +358,7 @@ function ScopedChat({
       projectKey,
       locale,
       user,
+      assistantName,
       status,
       view,
       history,
@@ -397,6 +402,7 @@ function ScopedChat({
       projectKey,
       locale,
       user,
+      assistantName,
       status,
       view,
       history,

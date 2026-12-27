@@ -13,6 +13,7 @@ import { chatFileAccept, MAX_FILES_PER_QUESTION } from "@/lib/ai/chat-file-limit
 import { type ChatReference, MAX_REFERENCES } from "@/lib/ai/reference-types";
 import { formatDateTime, formatTimeOfDay } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
+import { CHAT_COLUMN } from "./chat-column";
 import { ProjectChatEdit } from "./project-chat-edit";
 import { ProjectChatEmpty } from "./project-chat-empty";
 import { FileLinks, PendingFileChips } from "./project-chat-files";
@@ -28,9 +29,14 @@ import { ProjectChatTitle } from "./project-chat-title";
 const appliedReplies = new WeakMap<object, Set<string>>();
 
 /** `historyInView`: history is already listed beside the chat, so it never replaces the conversation. */
-type ProjectChatProps = { sampleTicketKey?: string | null; historyInView?: boolean };
+type ProjectChatProps = {
+  sampleTicketKey?: string | null;
+  historyInView?: boolean;
+  /** The full page: an empty chat puts the greeting and message box in the middle. */
+  roomy?: boolean;
+};
 
-export function ProjectChat({ sampleTicketKey = null, historyInView = false }: ProjectChatProps) {
+export function ProjectChat({ sampleTicketKey = null, historyInView = false, roomy = false }: ProjectChatProps) {
   const { chat, view, ensureLoaded, showChat } = useProjectChat();
 
   React.useEffect(() => {
@@ -46,13 +52,13 @@ export function ProjectChat({ sampleTicketKey = null, historyInView = false }: P
       <ProjectChatTitle />
       <NewSubjectChat />
       <div className="min-h-0 flex-1">
-        <Conversation key={chat.id} sampleTicketKey={sampleTicketKey} />
+        <Conversation key={chat.id} sampleTicketKey={sampleTicketKey} roomy={roomy} />
       </div>
     </div>
   );
 }
 
-function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
+function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | null; roomy: boolean }) {
   const t = useTranslations("projectChat");
   const tc = useTranslations("common");
   const {
@@ -63,6 +69,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     workspaceSlug,
     locale,
     user,
+    assistantName,
     retryLoad,
     deleteChat,
     subject,
@@ -278,7 +285,10 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   const attached = references.length + (subject ? 1 : 0);
   // What the empty chat and the message box invite questions about.
   const hint = subject?.kind === "page" ? "page" : projectKey ? "project" : "general";
-  const composerLabel = t(({ page: "placeholderPage", project: "placeholder", general: "placeholderGeneral" } as const)[hint]);
+  const composerLabel = assistantName
+    ? t("placeholderNamed", { name: assistantName })
+    : t(({ page: "placeholderPage", project: "placeholder", general: "placeholderGeneral" } as const)[hint]);
+  const centered = roomy && loadStatus === "ready" && messages.length === 0;
 
   const onDeleteConfirmed = async () => {
     setConfirmDelete(false);
@@ -288,7 +298,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className={cn("flex h-full min-h-0 flex-col", centered && "justify-center")}>
       <div aria-live="polite" className="sr-only">
         {announced}
       </div>
@@ -296,16 +306,16 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
         ref={scrollRef}
         data-slot="project-chat-scroll"
         onScroll={onScroll}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        className={cn("min-h-0 overflow-y-auto overscroll-contain", !centered && "flex-1")}
       >
         {loadStatus === "loading" ? (
-          <div aria-busy="true" className="flex flex-col gap-3 px-4 py-4 sm:px-5">
+          <div aria-busy="true" className={cn(CHAT_COLUMN, "flex flex-col gap-3 px-4 py-4 sm:px-5")}>
             <Skeleton className="ml-auto h-9 w-2/3" />
             <Skeleton className="h-24 w-full" />
             <span className="sr-only">{t("loading")}</span>
           </div>
         ) : loadStatus === "error" ? (
-          <div role="alert" className="flex flex-col items-start gap-2 px-4 py-6 sm:px-5">
+          <div role="alert" className={cn(CHAT_COLUMN, "flex flex-col items-start gap-2 px-4 py-6 sm:px-5")}>
             <p className="text-sm">{t("loadError")}</p>
             <Button type="button" variant="secondary" size="sm" onClick={retryLoad}>
               {t("retry")}
@@ -313,6 +323,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
           </div>
         ) : messages.length === 0 ? (
           <ProjectChatEmpty
+            centered={centered}
             hint={hint}
             name={subject?.label ?? references[0]?.label ?? ""}
             attached={attached}
@@ -321,7 +332,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
             onAsk={submitText}
           />
         ) : (
-          <div className="space-y-6 px-4 py-4 sm:px-5">
+          <div className={cn(CHAT_COLUMN, "space-y-6 px-4 py-4 sm:px-5")}>
             {messages.map((message) => {
               const text = textOf(message);
               const reason = message.metadata?.finishReason;
@@ -346,7 +357,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
                   )}
                   <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
                     <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
-                      <span className="font-semibold">{mine ? t("you") : t("assistant")}</span>
+                      <span className="font-semibold">{mine ? t("you") : (assistantName ?? t("generalTitle"))}</span>
                       {createdAt ? (
                         <time dateTime={createdAt} title={formatDateTime(createdAt, locale, timeZone)} className="text-muted-foreground">
                           {new Date(createdAt).toDateString() === new Date().toDateString()
@@ -454,7 +465,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
           </div>
         )}
       </div>
-      <div className="relative shrink-0 border-t border-border px-3 py-3 sm:px-4">
+      <div className={cn(CHAT_COLUMN, "relative shrink-0 px-3 py-3 sm:px-4", !centered && !roomy && "border-t border-border")}>
         {showScrollDown ? (
           <Button
             type="button"

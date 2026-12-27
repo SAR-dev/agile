@@ -1,6 +1,6 @@
 ---
 source: architecture.md
-source_hash: 4b6dbd715ae97a40d8c29bdf116fc1ef561b3c32655f10349b988f57cfe23ee1
+source_hash: 9f2b697cab4ff174f2242998041df6154b4411d5772609f0081333854ae8ad07
 ---
 
 # アーキテクチャ
@@ -62,7 +62,7 @@ Compose ファイルは [Docker](docker.md)、運用手順は [ランブック](
 PostgreSQL 16 を使い、`citext`、`pg_trgm`、生成列 `tsvector` を利用します。スキーマファイルは `db/schema/*`、マイグレーションは `db/migrations/*` に置かれます。
 
 - **識別情報:** users、sessions、login codes、invites、recovery codes、rate limits、OIDC links
-- **ワークスペース:** workspaces、memberships、projects、statuses、ticket types、labels、custom fields、API tokens、integrations
+- **ワークスペース:** workspaces、memberships、projects、statuses、ticket types、labels、custom fields、API tokens、integrations。`projects.chat_name` はプロジェクトの AI アシスタントの任意の名前です（1〜30文字。null の場合は「AI チャット」）
 - **チケット:** tickets、sprints、sprint history、comments、attachments、links、watchers、saved filters、worklogs
 - **Wiki:** spaces、pages、versions、drafts、comments、reactions、permissions、backlinks、templates
 - **会議:** meetings、attendees、action items
@@ -110,7 +110,7 @@ Postgres の全文検索（`simple` 設定）に加え、日本語テキスト�
 
 ワークスペースごとに OpenAI 互換のプロバイダーを 1 つ設定できます。API キーは AES-256-GCM で暗号化して保存します。AI による下書きは、挿入前にプレビューできます。
 
-ワークスペースのチャットは `/w/[ws]/chat` にあり、履歴の横に全画面ビュー、プロジェクト画面にはスライドオーバーのパネルを表示します。チャットはプロジェクト、チケット、Wiki ページ、またはプロジェクトなしに紐づけられます。
+ワークスペースのチャットは `/w/[ws]/chat` にあり、履歴の横に全画面ビュー、プロジェクト画面にはスライドオーバーのパネルを表示します。チャットはプロジェクト、チケット、Wiki ページ、またはプロジェクトなしに紐づけられます。プロジェクトリードまたはワークスペースオーナーはプロジェクトのアシスタントに名前を付けられ（`projects.chat_name`）、チャット画面・Markdown エクスポート・システムプロンプトで使われます。
 
 質問ごとのコンテキストは、チャットの対象（チケットの詳細・コメント・関連チケット・言及しているページ、または Wiki ページの本文・コメント・リンク先ページ）と明示的な `@` 参照から組み立て、それぞれ閲覧者のアクセス権で絞り込みます。
 

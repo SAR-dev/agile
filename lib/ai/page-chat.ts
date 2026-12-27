@@ -17,7 +17,7 @@ export async function pageChatConfig(ctx: Ctx, workspaceId: string, spaceId: str
   const settings = await getSettings(workspaceId);
   if (!settings.enabled) return null;
   const [linked] = await db
-    .select({ id: projects.id, key: projects.key })
+    .select({ id: projects.id, key: projects.key, chatName: projects.chatName })
     .from(spaces)
     .innerJoin(projects, eq(projects.id, spaces.projectId))
     .where(and(eq(spaces.id, spaceId), eq(spaces.workspaceId, workspaceId), eq(projects.workspaceId, workspaceId)));
@@ -26,6 +26,7 @@ export async function pageChatConfig(ctx: Ctx, workspaceId: string, spaceId: str
   return {
     projectId: project?.id ?? null,
     projectKey: project?.key ?? null,
+    assistantName: project?.chatName ?? null,
     pdfUploads: settings.allowPdfUploads,
     imageUploads: settings.supportsImages,
     user: user ? { id: ctx.userId, name: user.name, avatarUrl: avatarSrc(ctx.userId, user.avatarKey) } : undefined,

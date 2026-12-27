@@ -10,6 +10,8 @@ type Props = {
   projectId: string | null;
   locale: "en" | "ja";
   user?: ProjectChatUser;
+  /** The name the project gave its chat; null for the default. */
+  assistantName?: string | null;
   pdfUploads?: boolean;
   imageUploads?: boolean;
   children: React.ReactNode;
@@ -22,6 +24,7 @@ export function ProjectChatLayout({
   projectId,
   locale,
   user,
+  assistantName,
   pdfUploads,
   imageUploads,
   children,
@@ -35,6 +38,7 @@ export function ProjectChatLayout({
       projectId={projectId}
       locale={locale}
       user={user}
+      assistantName={assistantName}
       pdfUploads={pdfUploads}
       imageUploads={imageUploads}
     >

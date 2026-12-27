@@ -55,7 +55,7 @@ The full decision tree is in [permission-tree.md](permission-tree.md).
 PostgreSQL 16 with `citext`, `pg_trgm` and generated `tsvector` columns. Schema files live in `db/schema/*`, migrations in `db/migrations/*`.
 
 - **Identity:** users, sessions, login codes, invites, recovery codes, rate limits, OIDC links.
-- **Workspaces:** workspaces, memberships, projects, statuses, ticket types, labels, custom fields, API tokens, integrations.
+- **Workspaces:** workspaces, memberships, projects, statuses, ticket types, labels, custom fields, API tokens, integrations. `projects.chat_name` is the optional name of a project's AI assistant (1–30 characters; null means “AI chat”).
 - **Tickets:** tickets, sprints, sprint history, comments, attachments, links, watchers, saved filters, worklogs.
 - **Wiki:** spaces, pages, versions, drafts, comments, reactions, permissions, backlinks, templates.
 - **Meetings:** meetings, attendees, action items.
@@ -95,7 +95,7 @@ Notifications are stored in Postgres, pushed best-effort over SSE, and can trigg
 
 Workspaces can configure one OpenAI-compatible provider; API keys are encrypted with AES-256-GCM. AI drafts are previewed before insertion.
 
-Workspace chat lives at `/w/[ws]/chat`, with a full-screen view beside its history and a slide-over panel on project pages. A chat can belong to a project, a ticket, a wiki page or no project at all.
+Workspace chat lives at `/w/[ws]/chat`, with a full-screen view beside its history and a slide-over panel on project pages. A chat can belong to a project, a ticket, a wiki page or no project at all. A project lead or workspace owner can name a project's assistant (`projects.chat_name`); the chat UI, Markdown export and system prompt use it.
 
 Context is assembled per question from the chat's subject (ticket details, comments, relatives and mentioning pages, or wiki page content, comments and linked pages) plus explicit `@` references, each filtered by the reader's access. Questions and replies are private to their author, saved as plain text, and kept for 90 days after the last message; up to 10 pinned chats per author are exempt from age and count limits. Chat files are private and stored in object storage.
 

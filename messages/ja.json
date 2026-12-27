@@ -2775,7 +2775,12 @@
       "heart": "ハート",
       "leaf": "葉",
       "compass": "コンパス"
-    }
+    },
+    "chatName": "アシスタント名",
+    "chatNameHint": "このプロジェクトでの AI チャットの呼び名です（{max}文字まで）。空欄の場合は「AI チャット」になります。",
+    "chatNameDefault": "AI チャット",
+    "chatNameSave": "名前を保存",
+    "chatNameSaved": "アシスタント名を保存しました。"
   },
   "projects": {
     "activeCount": "{count}件アクティブ",
@@ -5679,7 +5684,6 @@
     "closePanel": "チャットを閉じる",
     "resizePanel": "チャットの幅を変更",
     "askAi": "AI に質問",
-    "title": "プロジェクトチャット",
     "generalTitle": "AI チャット",
     "placeholder": "このプロジェクトについて質問…",
     "placeholderPage": "このページについて質問…",
@@ -5699,17 +5703,19 @@
       "summarizeThis": "これを要約して。",
       "blocking": "何がブロックになっていますか？",
       "openQuestions": "まだ決まっていないことは何ですか？",
-      "actionItems": "アクションアイテムを一覧にして。"
+      "actionItems": "アクションアイテムを一覧にして。",
+      "breakDown": "大きなタスクを小さな手順に分けるのを手伝ってください。",
+      "bugReport": "分かりやすいバグ報告の書き方を教えてください。",
+      "statusUpdate": "短い進捗報告の下書きを手伝ってください。"
     },
     "incomplete": "この回答は不完全な可能性があります。",
     "error": "問題が発生しました。もう一度お試しください。",
     "empty": "このプロジェクトについて質問すると、回答が表示されます。",
     "emptyPage": "このページについて質問して始めましょう。",
-    "emptyGeneral": "一般的な質問を入力するか、@ で Wiki ページを添付してください。",
-    "welcomeGeneral": "何をお手伝いしましょうか？",
+    "emptyGeneral": "何でも聞いてください。@ で Wiki ページを添付できます。",
+    "welcomeGeneral": "今日は何に取り組みますか？",
     "announced": "アシスタントの回答が完了しました。",
     "you": "あなた",
-    "assistant": "アシスタント",
     "openFullPage": "全画面で開く",
     "backToBoard": "ボードに戻る",
     "omittedNote": "一部のチケットのみ表示しています（未解決 {count} 件を省略）。",
@@ -5723,7 +5729,7 @@
     "deleteChat": "チャットを削除",
     "deleteConfirm": "このチャットを削除しますか？",
     "deleteError": "チャットを削除できませんでした。もう一度お試しください。",
-    "historyEmpty": "保存されたチャットはまだありません。",
+    "historyEmpty": "チャットはここに表示されます。",
     "historyError": "チャット一覧を読み込めませんでした。",
     "loading": "チャットを読み込んでいます…",
     "loadError": "チャットを読み込めませんでした。",
@@ -5791,6 +5797,9 @@
       "unavailable": "コンテキストの一覧を読み込めませんでした。",
       "cut": "上限に収めるため省略または短縮しました: {names}。",
       "commentsCut": "一部のコメントは省略または短縮しました。"
-    }
+    },
+    "back": "戻る",
+    "askNamed": "{name}に質問",
+    "placeholderNamed": "{name}に質問…"
   }
 }

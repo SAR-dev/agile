@@ -8,6 +8,7 @@ import { subjectContextAction } from "@/app/actions/project-chat";
 import { Button } from "@/components/ui/button";
 import type { ChatSubject, TicketContextView } from "@/lib/ai/reference-types";
 import { cn } from "@/lib/utils";
+import { CHAT_COLUMN } from "./chat-column";
 import { useProjectChat } from "./project-chat-provider";
 
 /** The ticket or wiki page on screen beside the chat, when there is one. */
@@ -20,10 +21,12 @@ export function NewSubjectChat() {
   const { subject, status, newChatAbout } = useProjectChat();
   if (!onScreen || status !== "ready" || subject?.id === onScreen.id) return null;
   return (
-    <div className="flex shrink-0 border-b border-border px-3 py-1.5 sm:px-4">
-      <Button type="button" variant="secondary" size="sm" onClick={() => newChatAbout(onScreen)}>
-        <SquarePen className="size-3.5" aria-hidden="true" /> {t(onScreen.kind === "page" ? "context.newPageChat" : "context.newChat")}
-      </Button>
+    <div className="shrink-0 border-b border-border">
+      <div className={cn(CHAT_COLUMN, "flex px-3 py-1.5 sm:px-4")}>
+        <Button type="button" variant="secondary" size="sm" onClick={() => newChatAbout(onScreen)}>
+          <SquarePen className="size-3.5" aria-hidden="true" /> {t(onScreen.kind === "page" ? "context.newPageChat" : "context.newChat")}
+        </Button>
+      </div>
     </div>
   );
 }

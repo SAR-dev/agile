@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { canUseAiChat } from "@/lib/ai/availability";
 import { listRecurringRules } from "@/lib/automations/service";
 import { formatDate } from "@/lib/format/date";
 import { getUploadLimits } from "@/lib/images/policy";
@@ -18,6 +19,7 @@ import { listTicketTemplates } from "@/lib/tickets/templates";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listTypes } from "@/lib/workspaces/ticket-types";
+import { ChatNameSection } from "./chat-name-section";
 import { ComponentsClient } from "./components-client";
 import { ProjectFieldsClient } from "./fields-client";
 import { ProjectIconSection } from "./icon-section-client";
@@ -92,6 +94,9 @@ export default async function ProjectSettingsPage({ params }: Props) {
           canManage={canManageProject}
           maxBytes={(await getUploadLimits("project_icon")).maxFileSizeBytes}
         />
+        {canManageProject && (await canUseAiChat(ctx, workspace.id)) ? (
+          <ChatNameSection workspaceId={workspace.id} projectKey={project.key} initial={project.chatName ?? ""} />
+        ) : null}
         <ProjectMembersClient
           workspaceId={workspace.id}
           projectKey={project.key}

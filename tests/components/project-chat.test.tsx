@@ -311,7 +311,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
   it("shows the empty state in history when nothing is saved", async () => {
     render(<Wrapper />);
     await chooseFromMenu("History");
-    expect(await screen.findByText("No saved chats yet.")).toBeTruthy();
+    expect(await screen.findByText("Your chats will show up here.")).toBeTruthy();
   });
 
   it("reopening the chat already on screen returns to it", async () => {
@@ -428,7 +428,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
 
     await openMenu();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Copy chat" }));
-    expect(writeText).toHaveBeenCalledWith("# Newest question\n\n## You\n\nNewest question\n\n## Assistant\n\nNewest answer\n");
+    expect(writeText).toHaveBeenCalledWith("# Newest question\n\n## You\n\nNewest question\n\n## AI chat\n\nNewest answer\n");
 
     await chooseFromMenu("New chat");
     await openMenu();

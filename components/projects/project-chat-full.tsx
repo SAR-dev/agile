@@ -1,7 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { type ChatWorkspace, chatSampleTicketAction, chatWorkspaceAction } from "@/app/actions/project-chat";
@@ -9,6 +8,7 @@ import { ShellFullScreen } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { ProjectChat } from "./project-chat";
 import { ProjectChatActions } from "./project-chat-actions";
 import { ProjectChatHistory } from "./project-chat-history";
@@ -24,7 +24,8 @@ type FullProps = {
   workspaceSlug: string;
   /** The project to start in, null for none. Left out, the last one picked here. */
   initialProjectKey?: string | null;
-  onClose: (projectKey: string | null) => void;
+  /** Set when opened over a page; the `/chat` address has nothing to go back to. */
+  onBack?: () => void;
 };
 
 /**
@@ -39,22 +40,15 @@ export function ProjectChatFull(props: FullProps) {
   );
 }
 
-/** The `/w/[ws]/chat` address: the same view, and closing it goes to the board or the workspace. */
-export function ProjectChatFullRoute({ workspaceSlug, initialProjectKey }: Omit<FullProps, "onClose">) {
-  const router = useRouter();
-  return (
-    <ProjectChatFull
-      workspaceSlug={workspaceSlug}
-      initialProjectKey={initialProjectKey}
-      onClose={(key) => router.push(key ? `/w/${workspaceSlug}/p/${key}/board` : `/w/${workspaceSlug}`)}
-    />
-  );
+/** The `/w/[ws]/chat` address: the same view as a page of its own. */
+export function ProjectChatFullRoute(props: Omit<FullProps, "onBack">) {
+  return <ProjectChatFull {...props} />;
 }
 
 /** A conversation to show once the chat has moved to its project. A null id is a new one. */
 type Request = { projectKey: string | null; chatId: string | null };
 
-function WorkspaceChat({ workspaceSlug, initialProjectKey, onClose }: FullProps) {
+function WorkspaceChat({ workspaceSlug, initialProjectKey, onBack }: FullProps) {
   const t = useTranslations("projectChat");
   const locale = useLocale() === "ja" ? "ja" : "en";
   const lastPicked = React.useContext(ProjectChatStoreContext)?.fullProjectRef;
@@ -129,6 +123,7 @@ function WorkspaceChat({ workspaceSlug, initialProjectKey, onClose }: FullProps)
       projectId={project?.id ?? null}
       locale={locale}
       user={info.user}
+      assistantName={project?.assistantName}
       pdfUploads={info.pdfUploads}
       imageUploads={info.imageUploads}
       allProjects={allProjects}
@@ -140,7 +135,7 @@ function WorkspaceChat({ workspaceSlug, initialProjectKey, onClose }: FullProps)
         // The ticket or page underneath belongs to the project the view was opened from.
         onItsProject={projectKey === (initialProjectKey ?? null)}
         onPick={(key) => switchTo(key, null)}
-        onClose={() => onClose(projectKey)}
+        onBack={onBack}
       />
     </ProjectChatProvider>
   );
@@ -161,15 +156,15 @@ type ViewProps = {
   projects: ChatWorkspace["projects"];
   onItsProject: boolean;
   onPick: (projectKey: string | null) => void;
-  onClose: () => void;
+  onBack?: () => void;
 };
 
-function FullChat({ projects, onItsProject, onPick, onClose }: ViewProps) {
+function FullChat({ projects, onItsProject, onPick, onBack }: ViewProps) {
   const t = useTranslations("projectChat");
   const wide = useWideScreen();
   const pageSubject = React.useContext(ChatPageSubjectContext);
-  const { finishedCount, refreshHistory, workspaceSlug, projectKey } = useProjectChat();
-  const title = projectKey ? t("title") : t("generalTitle");
+  const { finishedCount, refreshHistory, workspaceSlug, projectKey, assistantName } = useProjectChat();
+  const title = assistantName ?? t("generalTitle");
   const root = React.useRef<HTMLElement>(null);
   const [sample, setSample] = React.useState<{ projectKey: string; ticket: string | null } | null>(null);
 
@@ -203,7 +198,7 @@ function FullChat({ projects, onItsProject, onPick, onClose }: ViewProps) {
       onKeyDown={(event) => {
         // Menus, inline fields and the @ picker claim Escape first.
         const target = event.target as HTMLElement;
-        if (event.key === "Escape" && !event.defaultPrevented && !target.dataset.pickerOpen) onClose();
+        if (event.key === "Escape" && !event.defaultPrevented && !target.dataset.pickerOpen) onBack?.();
       }}
       className="flex min-h-0 min-w-0 flex-1 bg-card outline-none"
     >
@@ -215,7 +210,13 @@ function FullChat({ projects, onItsProject, onPick, onClose }: ViewProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
           <div className="flex min-w-0 items-center gap-3">
-            <h1 className="truncate text-sm font-semibold max-sm:sr-only">{title}</h1>
+            {onBack ? (
+              <Button type="button" variant="ghost" size="sm" onClick={onBack}>
+                <ArrowLeft className="size-4" aria-hidden="true" /> {t("back")}
+              </Button>
+            ) : null}
+            {/* The page's top bar already says "AI chat", so only a project's own name is repeated here. */}
+            <h1 className={cn("truncate text-sm font-semibold max-sm:sr-only", !onBack && !assistantName && "sr-only")}>{title}</h1>
             <Select value={projectKey ?? NONE} onValueChange={(value) => onPick(value === NONE ? null : value)}>
               <SelectTrigger aria-label={t("projectPicker")} className="h-7 w-52 max-w-full">
                 <SelectValue />
@@ -234,14 +235,11 @@ function FullChat({ projects, onItsProject, onPick, onClose }: ViewProps) {
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <ProjectChatActions historyInView={wide} />
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={t("closePanel")} title={t("closePanel")} onClick={onClose}>
-              <X className="size-4" aria-hidden="true" />
-            </Button>
           </div>
         </div>
-        <div className="mx-auto min-h-0 w-full max-w-3xl flex-1">
+        <div className="min-h-0 w-full flex-1">
           <ChatPageSubjectContext.Provider value={onItsProject ? pageSubject : null}>
-            <ProjectChat sampleTicketKey={sample && sample.projectKey === projectKey ? sample.ticket : null} historyInView={wide} />
+            <ProjectChat sampleTicketKey={sample && sample.projectKey === projectKey ? sample.ticket : null} historyInView={wide} roomy />
           </ChatPageSubjectContext.Provider>
         </div>
       </div>

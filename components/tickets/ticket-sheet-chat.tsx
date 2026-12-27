@@ -20,14 +20,15 @@ export function TicketSheetAskAi({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslations("projectChat");
-  const { openAbout } = useProjectChat();
+  const { openAbout, assistantName } = useProjectChat();
+  const label = assistantName ? t("askNamed", { name: assistantName }) : t("askAi");
   return (
     <Button
       type="button"
       variant={open ? "subtle" : "secondary"}
       size="icon-sm"
-      aria-label={t("askAi")}
-      title={t("askAi")}
+      aria-label={label}
+      title={label}
       aria-expanded={open}
       className="ask-ai-button ml-auto"
       onClick={() => {
@@ -43,10 +44,12 @@ export function TicketSheetAskAi({
 /** The chat column inside the side panel. On a narrow screen it takes the ticket's place. */
 export function TicketSheetChat({ ticket, onClose }: { ticket: ChatSubject; onClose: () => void }) {
   const t = useTranslations("projectChat");
+  const { assistantName } = useProjectChat();
+  const title = assistantName ?? t("generalTitle");
   return (
-    <aside aria-label={t("title")} className="flex min-h-0 w-full flex-col border-border bg-card md:w-96 md:shrink-0 md:border-l">
+    <aside aria-label={title} className="flex min-h-0 w-full flex-col border-border bg-card md:w-96 md:shrink-0 md:border-l">
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-        <h3 className="min-w-0 truncate text-sm font-semibold">{t("title")}</h3>
+        <h3 className="min-w-0 truncate text-sm font-semibold">{title}</h3>
         <div className="flex shrink-0 items-center gap-1">
           <ProjectChatActions />
           <Button type="button" variant="ghost" size="icon-sm" aria-label={t("closePanel")} title={t("closePanel")} onClick={onClose}>

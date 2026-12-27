@@ -1,4 +1,7 @@
 import type { ModelMessage } from "ai";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db/index";
+import { projects } from "@/db/schema/projects";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -165,6 +168,14 @@ export async function chatProject(input: {
     return { role, content: [{ type: "text", text }, ...parts] };
   });
 
+  const [named] =
+    input.projectKey === null
+      ? []
+      : await db
+          .select({ chatName: projects.chatName })
+          .from(projects)
+          .where(and(eq(projects.workspaceId, input.workspaceId), eq(projects.key, input.projectKey)));
+
   const { streamText } = await import("ai");
   const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
 
@@ -179,7 +190,7 @@ export async function chatProject(input: {
 
   const result = streamText({
     model: provider(settings.model),
-    system: buildProjectChatPrompt({ locale: input.locale }),
+    system: buildProjectChatPrompt({ locale: input.locale, name: named?.chatName }),
     messages,
     maxRetries: 0,
     maxOutputTokens: CHAT_MAX_TOKENS[input.locale],

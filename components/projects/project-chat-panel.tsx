@@ -1,6 +1,6 @@
 "use client";
 
-import { Cat, X } from "lucide-react";
+import { X } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -31,7 +31,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
   const dockable = useWideScreen();
   const panel = useResizableWidth("layout:chat-width", { defaultWidth: 380, min: 320, max: 520 });
   const trigger = React.useRef<HTMLButtonElement>(null);
-  const { chat: conversation, openAbout, panelWasOpen, rememberPanel } = useProjectChat();
+  const { chat: conversation, openAbout, panelWasOpen, rememberPanel, assistantName } = useProjectChat();
   const [isOpen, setOpenState] = React.useState(() => Boolean(subject) && dockable && panelWasOpen());
   const setOpen = (open: boolean) => {
     if (subject) {
@@ -55,7 +55,8 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
     if (!dockable && last.pathname !== pathname) setOpen(false);
     setFull(false);
   }
-  const title = projectKey ? t("title") : t("generalTitle");
+  const title = assistantName ?? t("generalTitle");
+  const askLabel = assistantName ? t("askNamed", { name: assistantName }) : t("askAi");
   const [sampleTicketKey, setSampleTicketKey] = React.useState<string | null>(null);
 
   // A navigation link to the page already underneath changes no address, but should still uncover it.
@@ -103,7 +104,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
 
   const full = isFull ? (
     <ChatPageSubjectContext.Provider value={subject ?? null}>
-      <ProjectChatFull workspaceSlug={workspaceSlug} initialProjectKey={projectKey} onClose={closeFull} />
+      <ProjectChatFull workspaceSlug={workspaceSlug} initialProjectKey={projectKey} onBack={closeFull} />
     </ChatPageSubjectContext.Provider>
   ) : null;
 
@@ -112,8 +113,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
       ref={trigger}
       type="button"
       variant={dockable && isOpen ? "subtle" : "secondary"}
-      size="icon"
-      aria-label={t("askAi")}
+      size="sm"
       aria-expanded={dockable ? isOpen : undefined}
       onClick={
         dockable
@@ -123,9 +123,8 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
             }
           : undefined
       }
-      className="ask-ai-button"
     >
-      <Cat className="ask-ai-cat size-4" aria-hidden="true" />
+      <span className="max-w-32 truncate sm:max-w-56">{askLabel}</span>
     </Button>
   );
 
@@ -140,9 +139,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
   if (dockable) {
     return (
       <>
-        <ShellTopbarSlot>
-          <Tooltip label={t("askAi")}>{button}</Tooltip>
-        </ShellTopbarSlot>
+        <ShellTopbarSlot>{button}</ShellTopbarSlot>
         {full}
         {/* Unmounted under the full screen view, so only one composer exists; the draft is in the provider. */}
         {isOpen && !isFull ? (
@@ -181,9 +178,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
     <ShellTopbarSlot>
       {full}
       <Sheet open={isOpen} onOpenChange={setOpen}>
-        <Tooltip label={t("askAi")}>
-          <SheetTrigger asChild>{button}</SheetTrigger>
-        </Tooltip>
+        <SheetTrigger asChild>{button}</SheetTrigger>
         <SheetContent
           onEscapeKeyDown={(event) => {
             if ((event.target as HTMLElement | null)?.dataset.pickerOpen) event.preventDefault();

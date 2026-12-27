@@ -21,7 +21,7 @@ function toExportMessage(message: ProjectChatMessage): ExportMessage {
 export function ProjectChatExport() {
   const t = useTranslations("projectChat");
   const tc = useTranslations("common");
-  const { chat, view, status: loadStatus, title } = useProjectChat();
+  const { chat, view, status: loadStatus, title, assistantName } = useProjectChat();
   const { messages, status } = useChat<ProjectChatMessage>({ chat });
   const busy = status === "submitted" || status === "streaming";
   const disabled = view !== "chat" || loadStatus !== "ready" || busy || messages.length === 0;
@@ -30,7 +30,7 @@ export function ProjectChatExport() {
   const markdown = () =>
     chatToMarkdown(currentTitle(), messages.map(toExportMessage), {
       you: t("you"),
-      assistant: t("assistant"),
+      assistant: assistantName ?? t("generalTitle"),
       references: t("references"),
       files: t("files"),
     });

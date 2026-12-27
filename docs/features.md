@@ -66,7 +66,7 @@ A snapshot of what Agile provides today. For step-by-step usage, see the [User g
 Each workspace can connect one OpenAI-compatible provider with an encrypted API key. No provider key ships with the app.
 
 - **AI drafting** for ticket descriptions and related flows, reviewed before saving.
-- **Workspace AI chat** at `/w/[ws]/chat`, with a project picker (including "No project"): streamed replies, suggested prompts, copy, folders shared across the workspace, and a private history of your chats labelled by project, ticket or page.
+- **Workspace AI chat** at `/w/[ws]/chat`, with a project picker (including "No project"): streamed replies, suggested prompts, copy, folders shared across the workspace, and a private history of your chats labelled by project, ticket or page. Project leads can give the assistant its own name per project.
 - **Context-aware chat** from a ticket page or side panel (ticket, comments, parent, children, linked tickets and mentioning wiki pages, filtered by your access) or a published wiki page (page, open comments, child pages, linked pages and mentioned tickets).
 - **References:** type `@` to attach up to five readable tickets or published wiki pages.
 - **File uploads** in chat: text always; PDFs and images only when a workspace owner enables each switch.

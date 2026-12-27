@@ -1,0 +1,2 @@
+ALTER TABLE "projects" ADD COLUMN "chat_name" text;--> statement-breakpoint
+ALTER TABLE "projects" ADD CONSTRAINT "projects_chat_name_length" CHECK (char_length("projects"."chat_name") between 1 and 30);

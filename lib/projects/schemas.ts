@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_CHAT_NAME } from "@/lib/ai/chat-name";
 import { LABEL_COLORS } from "./constants";
 import { MAX_PROJECT_ICON_UPLOAD_BYTES, PROJECT_ICON_PRESETS } from "./icons";
 
@@ -69,6 +70,15 @@ export const setProjectSpaceSchema = z.object({
 });
 
 export const setProjectIconSchema = projectScope.extend({ preset: z.enum(PROJECT_ICON_PRESETS).nullable() });
+
+/** One line of text. Empty puts the default name back. */
+export const setProjectChatNameSchema = projectScope.extend({
+  name: z
+    .string()
+    .trim()
+    .max(MAX_CHAT_NAME)
+    .regex(/^[^\p{Cc}\u2028\u2029]*$/u),
+});
 
 export const requestIconUploadSchema = projectScope.extend({
   mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]),

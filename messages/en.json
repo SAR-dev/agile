@@ -2775,7 +2775,12 @@
       "heart": "Heart",
       "leaf": "Leaf",
       "compass": "Compass"
-    }
+    },
+    "chatName": "Assistant name",
+    "chatNameHint": "What the AI chat is called in this project, up to {max} characters. Leave empty to use “AI chat”.",
+    "chatNameDefault": "AI chat",
+    "chatNameSave": "Save name",
+    "chatNameSaved": "Assistant name saved."
   },
   "projects": {
     "activeCount": "{count, plural, one {# active} other {# active}}",
@@ -5679,11 +5684,10 @@
     "closePanel": "Close chat",
     "resizePanel": "Resize chat",
     "askAi": "Ask AI",
-    "title": "Project chat",
     "generalTitle": "AI chat",
     "placeholder": "Ask about this project…",
     "placeholderPage": "Ask about this page…",
-    "placeholderGeneral": "Ask a question…",
+    "placeholderGeneral": "Type your question…",
     "send": "Send",
     "stop": "Stop",
     "copy": "Copy",
@@ -5699,17 +5703,19 @@
       "summarizeThis": "Summarize this",
       "blocking": "What's blocking it?",
       "openQuestions": "What is still undecided?",
-      "actionItems": "List the action items"
+      "actionItems": "List the action items",
+      "breakDown": "Help me break a big task into smaller steps.",
+      "bugReport": "How do I write a clear bug report?",
+      "statusUpdate": "Help me draft a short status update."
     },
     "incomplete": "This answer may be incomplete.",
     "error": "Something went wrong. Please try again.",
     "empty": "Ask a question about this project to get started.",
     "emptyPage": "Ask a question about this page to get started.",
-    "emptyGeneral": "Ask a general question, or type @ to attach a wiki page.",
-    "welcomeGeneral": "What can I help you with?",
+    "emptyGeneral": "Ask anything, or type @ to attach a wiki page.",
+    "welcomeGeneral": "What are you working on?",
     "announced": "Assistant reply ready.",
     "you": "You",
-    "assistant": "Assistant",
     "openFullPage": "Open full page",
     "backToBoard": "Back to board",
     "omittedNote": "Showing a partial list ({count} open tickets omitted).",
@@ -5723,7 +5729,7 @@
     "deleteChat": "Delete chat",
     "deleteConfirm": "Delete this chat?",
     "deleteError": "Couldn't delete the chat. Please try again.",
-    "historyEmpty": "No saved chats yet.",
+    "historyEmpty": "Your chats will show up here.",
     "historyError": "Couldn't load your chats.",
     "loading": "Loading chat…",
     "loadError": "Couldn't load the chat.",
@@ -5791,6 +5797,9 @@
       "unavailable": "Could not load the context list.",
       "cut": "Shortened or left out to fit: {names}.",
       "commentsCut": "Some comments were shortened or left out."
-    }
+    },
+    "back": "Back",
+    "askNamed": "Ask {name}",
+    "placeholderNamed": "Ask {name}…"
   }
 }

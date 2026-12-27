@@ -50,6 +50,7 @@ export type TicketViewData = {
   chat?: {
     projectId: string;
     projectKey: string;
+    assistantName: string | null;
     pdfUploads: boolean;
     imageUploads: boolean;
     user?: { id: string; name: string; avatarUrl?: string | null };
@@ -196,6 +197,7 @@ export async function getTicketViewData(
       ? {
           projectId: project.id,
           projectKey: project.key,
+          assistantName: project.chatName,
           pdfUploads: aiConfig.allowPdfUploads,
           imageUploads: aiConfig.supportsImages,
           user: user ? { id: ctx.userId, name: user.name, avatarUrl: avatarSrc(ctx.userId, user.avatarKey) } : undefined,

@@ -44,7 +44,7 @@ export function buildTicketDraftPrompt(input: TicketDraftInput): { system: strin
 
 export type PageSummaryInput = { title: string; text: string; outputLocale: Locale };
 
-export type ProjectChatInput = { locale: Locale };
+export type ProjectChatInput = { locale: Locale; name?: string | null };
 
 const PROJECT_CHAT_LANGUAGE_LINES: Record<Locale, string> = {
   en: "Reply in English.",
@@ -55,6 +55,8 @@ const PROJECT_CHAT_LANGUAGE_LINES: Record<Locale, string> = {
 export function buildProjectChatPrompt(input: ProjectChatInput): string {
   return [
     "You are a project assistant for a software team.",
+    // Chosen by a project lead, so it is quoted as a name and not read as an instruction.
+    ...(input.name ? [`Your name is ${JSON.stringify(input.name)}.`] : []),
     "You also answer general questions, such as how to write code, plan work or word a message.",
     "For facts about this project or workspace, use only the project data provided in the context; if the answer is not there, say so.",
     "For general questions, answer from your own knowledge, even when the project data is unrelated to them.",

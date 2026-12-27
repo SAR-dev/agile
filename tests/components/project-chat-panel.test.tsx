@@ -131,6 +131,24 @@ describe("ProjectChatPanel in the shell top bar", () => {
   });
 });
 
+describe("a project's own assistant name", () => {
+  it("is written on the top bar button and titles the chat", async () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <WorkspaceShell workspace={workspace} user={user}>
+          <ProjectChatLayout workspaceId="w1" workspaceSlug="demo" projectKey="ENG" projectId="p1" locale="en" assistantName="Nekochat">
+            <ProjectChatPanel workspaceSlug="demo" projectKey="ENG" />
+          </ProjectChatLayout>
+        </WorkspaceShell>
+      </NextIntlClientProvider>,
+    );
+    const button = await screen.findByRole("button", { name: "Ask Nekochat" });
+    expect(button.textContent).toBe("Ask Nekochat");
+    fireEvent.click(button);
+    expect(await screen.findByRole("heading", { name: "Nekochat" })).toBeTruthy();
+  });
+});
+
 describe("ProjectChatPanel docked on a wide screen", () => {
   beforeEach(() => {
     vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -144,12 +162,12 @@ describe("ProjectChatPanel docked on a wide screen", () => {
     const askAi = await screen.findByRole("button", { name: "Ask AI" });
     fireEvent.click(askAi);
 
-    expect(await screen.findByRole("complementary", { name: "Project chat" })).toBeTruthy();
+    expect(await screen.findByRole("complementary", { name: "AI chat" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(view.container.querySelector("[data-collapsed]")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Close chat" }));
-    expect(screen.queryByRole("complementary", { name: "Project chat" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "AI chat" })).toBeNull();
     expect(view.container.querySelector("[data-collapsed]")).toBeNull();
   });
 
@@ -159,8 +177,8 @@ describe("ProjectChatPanel docked on a wide screen", () => {
     fireEvent.keyDown(await screen.findByRole("button", { name: "More options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Open full page" }));
 
-    expect(await screen.findByRole("region", { name: "Project chat" })).toBeTruthy();
-    expect(screen.queryByRole("complementary", { name: "Project chat" })).toBeNull();
+    expect(await screen.findByRole("region", { name: "AI chat" })).toBeTruthy();
+    expect(screen.queryByRole("complementary", { name: "AI chat" })).toBeNull();
     expect(screen.getByRole("heading", { name: "History" })).toBeTruthy();
     // The project on screen is picked, and history covers the whole workspace.
     expect(screen.getByRole("combobox", { name: "Project" }).textContent).toContain("ENG Engineering");
@@ -172,9 +190,9 @@ describe("ProjectChatPanel docked on a wide screen", () => {
     // The page is hidden, not removed.
     expect(screen.getByText("page body").closest("main")?.classList.contains("hidden")).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "Close chat" }));
-    expect(screen.queryByRole("region", { name: "Project chat" })).toBeNull();
-    expect(screen.getByRole("complementary", { name: "Project chat" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.queryByRole("region", { name: "AI chat" })).toBeNull();
+    expect(screen.getByRole("complementary", { name: "AI chat" })).toBeTruthy();
   });
 });
 

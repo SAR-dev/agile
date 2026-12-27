@@ -3,9 +3,13 @@
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { welcomeKey } from "@/lib/ai/welcome";
+import { cn } from "@/lib/utils";
+import { CHAT_COLUMN } from "./chat-column";
 import { useProjectChat } from "./project-chat-provider";
 
 type Props = {
+  /** In the middle of the full page, above the message box. */
+  centered?: boolean;
   /** What the chat invites questions about. */
   hint: "page" | "project" | "general";
   /** The name of the first attached item, and how many there are. */
@@ -17,7 +21,7 @@ type Props = {
 };
 
 /** A chat with no messages yet: a greeting and questions to try. */
-export function ProjectChatEmpty({ hint, name, attached, sampleTicketKey, disabled, onAsk }: Props) {
+export function ProjectChatEmpty({ centered = false, hint, name, attached, sampleTicketKey, disabled, onAsk }: Props) {
   const t = useTranslations("projectChat");
   const { chat, projectKey } = useProjectChat();
   const projectSuggestions = projectKey
@@ -27,7 +31,7 @@ export function ProjectChatEmpty({ hint, name, attached, sampleTicketKey, disabl
         t("suggestions.overloaded"),
         t("suggestions.status"),
       ]
-    : [];
+    : [t("suggestions.breakDown"), t("suggestions.bugReport"), t("suggestions.statusUpdate")];
   // With something attached, the questions are about that rather than the whole project.
   const suggestions = attached
     ? [
@@ -38,8 +42,8 @@ export function ProjectChatEmpty({ hint, name, attached, sampleTicketKey, disabl
     : projectSuggestions;
 
   return (
-    <div className="px-4 py-6 sm:px-5">
-      <p className="text-base font-medium">
+    <div className={cn(CHAT_COLUMN, "px-4 py-6 sm:px-5", centered && "text-center")}>
+      <p className={cn("font-medium", centered ? "text-xl" : "text-base")}>
         {projectKey || attached
           ? t(`welcome.${welcomeKey({ now: new Date(), seed: chat.id, attached })}`, {
               project: projectKey ?? "",
@@ -54,7 +58,7 @@ export function ProjectChatEmpty({ hint, name, attached, sampleTicketKey, disabl
       {suggestions.length > 0 ? (
         <>
           <p className="mt-5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("suggestionsLabel")}</p>
-          <div className="mt-2 flex flex-col gap-2">
+          <div className={cn("mt-2 grid gap-2", centered && "text-left sm:grid-cols-2")}>
             {suggestions.map((suggestion) => (
               <Button
                 key={suggestion}

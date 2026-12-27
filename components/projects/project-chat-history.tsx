@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, FolderPlus, SquarePen } from "lucide-react";
+import { ArrowLeft, FolderPlus, History, SquarePen } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -81,31 +81,13 @@ export function ProjectChatHistory({ aside = false }: { /** A column beside the 
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2 sm:px-4">
-        <Button
-          ref={backRef}
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={aside ? t("newChat") : t("backToChat")}
-          title={aside ? t("newChat") : t("backToChat")}
-          onClick={aside ? newChat : showChat}
-        >
-          {aside ? <SquarePen className="size-4" aria-hidden="true" /> : <ArrowLeft className="size-4" aria-hidden="true" />}
-        </Button>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{t("history")}</h2>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("newFolder")}
-          title={t("newFolder")}
-          disabled={history.status !== "ready"}
-          onClick={() => setCreating(true)}
-        >
-          <FolderPlus className="size-4" aria-hidden="true" />
-        </Button>
-      </div>
+      {aside ? (
+        <div className="shrink-0 px-3 pt-3 sm:px-4">
+          <Button ref={backRef} type="button" variant="secondary" className="w-full justify-start" onClick={newChat}>
+            <SquarePen className="size-4" aria-hidden="true" /> {t("newChat")}
+          </Button>
+        </div>
+      ) : null}
       {history.status !== "error" && history.chats.length > 0 ? (
         <div className="shrink-0 px-3 pt-2 sm:px-4">
           <Input
@@ -122,6 +104,35 @@ export function ProjectChatHistory({ aside = false }: { /** A column beside the 
           />
         </div>
       ) : null}
+      <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2 sm:px-4">
+        {aside ? (
+          <History className="size-4 text-muted-foreground" aria-hidden="true" />
+        ) : (
+          <Button
+            ref={backRef}
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("backToChat")}
+            title={t("backToChat")}
+            onClick={showChat}
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </Button>
+        )}
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{t("history")}</h2>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("newFolder")}
+          title={t("newFolder")}
+          disabled={history.status !== "ready"}
+          onClick={() => setCreating(true)}
+        >
+          <FolderPlus className="size-4" aria-hidden="true" />
+        </Button>
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2 sm:px-4">
         {error ? (
           <p role="alert" className="py-2 text-xs text-destructive">

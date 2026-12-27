@@ -7,5 +7,5 @@ export async function chatProjects(ctx: Ctx, workspaceId: string) {
   const projects = await listForWorkspace(ctx, workspaceId);
   return projects
     .filter((project) => can(ctx, "ai:use", { workspaceId, projectId: project.id }))
-    .map(({ id, key, name, archivedAt }) => ({ id, key, name, archived: archivedAt !== null }));
+    .map(({ id, key, name, archivedAt, chatName }) => ({ id, key, name, archived: archivedAt !== null, assistantName: chatName }));
 }

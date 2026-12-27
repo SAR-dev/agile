@@ -285,16 +285,17 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 ### 18. Workspace AI chat
 
-**For:** Workspace member
+**For:** Workspace member (naming the assistant: project lead or workspace owner)
 
-1. **AI chat** in the left rail opens `/w/demo/chat` with your chat history beside the conversation. The **project picker** lets you choose a project or **No project**; changing the choice starts a new chat. On project pages, the top bar's **Ask AI** (the cat icon) opens the same chat in a slide-over panel.
+1. **AI chat** in the left rail opens `/w/demo/chat` with your chat history beside the conversation. The **project picker** lets you choose a project or **No project**; changing the choice starts a new chat. On project pages, the top bar's **Ask AI** button opens the same chat in a side panel (a slide-over on narrow screens). **Open full page** in the panel's **⋯** menu widens it, and **Back** returns to the panel or page underneath.
 2. On a ticket page or the ticket side panel, **Ask AI** continues your last chat about that ticket and reads the ticket, its comments, parent, children, linked tickets and mentioning wiki pages that you can open. A context chip above the message box lists what is read and lets you remove items. A published wiki page works the same way with its page, open comments, child pages, linked pages and mentioned tickets.
 3. Type `@` in the message box to attach up to five readable tickets or published wiki pages. Ask about blocked work, assignee load or a specific ticket key (for example DEMO-1); replies stream and can be stopped, copied, edited or regenerated.
-4. **New chat** starts a fresh conversation. **History** lists your chats across the workspace, labelled by project, ticket or page; folders are shared across the workspace. Chats are private to their author and are deleted 90 days after the last message; up to 10 pinned chats stay regardless of age.
+4. The **New chat** button starts a fresh conversation. The **History** list below it shows your chats across the workspace, labelled by project, ticket or page; folders are shared across the workspace. Chats are private to their author and are deleted 90 days after the last message; up to 10 pinned chats stay regardless of age.
+5. A project lead or workspace owner can name the project's assistant under **Settings** → **Assistant name** (up to 30 characters). The name replaces “AI chat” in that project's chat title, replies, message box, Markdown export and model instructions, and the top bar button reads **Ask {name}**. Leave the field empty to go back to **Ask AI**. Chats with **No project** are always called **AI chat**.
 
 ![Workspace AI chat with history beside the conversation and a project picker](screenshots/19-workspace-chat.png)
 
-*When the workspace enables an AI server, members can chat from the full-screen workspace view or from an Ask AI panel on project, ticket and wiki pages.*
+*When the workspace enables an AI server, members can chat from the full-screen workspace view or from a side panel on project, ticket and wiki pages.*
 
 ### Complete page map (who can open each page)
 

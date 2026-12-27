@@ -51,6 +51,7 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string) {
       triageRequirePriority: projects.triageRequirePriority,
       triageAssigneeIds: projects.triageAssigneeIds,
       triageRotationIndex: projects.triageRotationIndex,
+      chatName: projects.chatName,
       archivedAt: projects.archivedAt,
       createdAt: projects.createdAt,
     })
@@ -270,6 +271,18 @@ export async function updateSettings(ctx: Ctx, workspaceId: string, key: string,
     });
   }
   return updated;
+}
+
+/** Names the AI chat inside one project. An empty name puts the default back. */
+export async function setChatName(ctx: Ctx, workspaceId: string, key: string, name: string): Promise<{ name: string | null }> {
+  const project = await getScoped(ctx, workspaceId, key);
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
+  const chatName = name.trim() || null;
+  await db
+    .update(projects)
+    .set({ chatName, updatedAt: now() })
+    .where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)));
+  return { name: chatName };
 }
 
 export async function archive(ctx: Ctx, workspaceId: string, key: string) {
