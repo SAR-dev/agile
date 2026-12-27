@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import * as React from "react";
 import { DayPlanNoticeHost } from "@/components/day-plan/day-plan-notice-host";
+import { ProjectChatStoreProvider } from "@/components/projects/project-chat-store";
 import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
@@ -44,26 +45,28 @@ async function WorkspaceShellLoader({ params, children }: { params: Promise<{ ws
   const [locale] = await Promise.all([getLocale(), rememberWorkspace(ctx.userId, workspace.id)]);
   return (
     <NextIntlClientProvider locale={locale} messages={pickMessages(locale, APP_NAMESPACES)}>
-      <WorkspaceShell
-        key={workspace.id}
-        workspace={{
-          id: workspace.id,
-          slug: workspace.slug,
-          name: workspace.name,
-          initials: workspace.name.slice(0, 2).toUpperCase(),
-          iconKey: workspace.iconKey,
-          role: workspace.role,
-        }}
-        user={{
-          id: ctx.userId,
-          name: user?.name ?? te("workspaceRole.member"),
-          email: user?.email,
-          avatarUrl: avatarSrc(ctx.userId, user?.avatarKey),
-        }}
-      >
-        {children}
-        <DayPlanNoticeHost />
-      </WorkspaceShell>
+      <ProjectChatStoreProvider key={workspace.id} workspaceSlug={workspace.slug}>
+        <WorkspaceShell
+          key={workspace.id}
+          workspace={{
+            id: workspace.id,
+            slug: workspace.slug,
+            name: workspace.name,
+            initials: workspace.name.slice(0, 2).toUpperCase(),
+            iconKey: workspace.iconKey,
+            role: workspace.role,
+          }}
+          user={{
+            id: ctx.userId,
+            name: user?.name ?? te("workspaceRole.member"),
+            email: user?.email,
+            avatarUrl: avatarSrc(ctx.userId, user?.avatarKey),
+          }}
+        >
+          {children}
+          <DayPlanNoticeHost />
+        </WorkspaceShell>
+      </ProjectChatStoreProvider>
     </NextIntlClientProvider>
   );
 }

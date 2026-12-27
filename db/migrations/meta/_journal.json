@@ -379,6 +379,13 @@
       "when": 1798313864451,
       "tag": "0053_ai_pdf_uploads",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798333169737,
+      "tag": "0054_ai_chat_workspace",
+      "breakpoints": true
     }
   ]
 }

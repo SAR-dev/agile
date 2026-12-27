@@ -1,0 +1,167 @@
+"use client";
+
+import { Chat } from "@ai-sdk/react";
+import { DefaultChatTransport } from "ai";
+import * as React from "react";
+import { chatTitle } from "@/lib/ai/chat-export";
+import type { ChatReference } from "@/lib/ai/reference-types";
+import { newChatId, removeBrowserHistory } from "./project-chat-messages";
+import type { ProjectChatHistoryState, ProjectChatMessage } from "./project-chat-provider";
+import { useChatFiles } from "./use-chat-files";
+
+type LoadState = ProjectChatHistoryState["status"];
+
+type ChatProjectScope = { workspaceId: string; workspaceSlug: string; projectId: string; projectKey: string };
+
+/** What one project's chat keeps while its pages are not on screen. */
+type ChatSlot = {
+  chat: Chat<ProjectChatMessage>;
+  status: LoadState;
+  view: "chat" | "history";
+  history: ProjectChatHistoryState;
+  finishedCount: number;
+  /** Bumped on every switch, so a slow load never replaces a chat chosen after it. */
+  switchId: number;
+  started: boolean;
+  wanted: string | null;
+  historyRequest: number;
+};
+
+/**
+ * Holds every project's conversation for as long as the workspace is open, so a
+ * draft, an upload or a reply still arriving survives moving around the workspace.
+ */
+function useChatStore(workspaceSlug: string) {
+  const slotsRef = React.useRef(new Map<string, ChatSlot>());
+  const [version, render] = React.useReducer((count: number) => count + 1, 0);
+  const localeRef = React.useRef<"en" | "ja">("en");
+
+  // A ref: typing must not re-render everything that reads this context.
+  const draftsRef = React.useRef(new Map<string, string>());
+  const getDraft = React.useCallback((chatId: string) => draftsRef.current.get(chatId) ?? "", []);
+  const setDraft = React.useCallback((chatId: string, text: string) => {
+    if (text) draftsRef.current.set(chatId, text);
+    else draftsRef.current.delete(chatId);
+  }, []);
+
+  // Per chat, so switching conversations swaps the chips. The ref is what the transport reads.
+  const [referencesByChat, setReferencesByChat] = React.useState<Record<string, ChatReference[]>>({});
+  const referencesRef = React.useRef(referencesByChat);
+  const updateReferences = React.useCallback((chatId: string, update: (current: ChatReference[]) => ChatReference[]) => {
+    const next = { ...referencesRef.current, [chatId]: update(referencesRef.current[chatId] ?? []) };
+    referencesRef.current = next;
+    setReferencesByChat(next);
+  }, []);
+
+  const [titles, setTitles] = React.useState<Record<string, string>>({});
+  const files = useChatFiles(workspaceSlug);
+
+  /** Changes a project's slot and re-renders its readers. */
+  const patch = React.useCallback((projectId: string, change: Partial<ChatSlot> | ((current: ChatSlot) => Partial<ChatSlot>)) => {
+    const current = slotsRef.current.get(projectId);
+    if (!current) return;
+    slotsRef.current.set(projectId, { ...current, ...(typeof change === "function" ? change(current) : change) });
+    render();
+  }, []);
+
+  const createChat = React.useCallback(
+    ({ projectId, workspaceId }: ChatProjectScope, id: string, messages: ProjectChatMessage[] = []) => {
+      // One transport per chat: a reply keeps its own project after the reader moves to another.
+      const transport = new DefaultChatTransport<ProjectChatMessage>({
+        api: "/api/projects/chat",
+        // Only the new question is sent; the server loads earlier turns itself.
+        prepareSendMessagesRequest: ({ id, messages }) => {
+          const question = messages.findLast((message) => message.role === "user");
+          const content = (question?.parts ?? [])
+            .map((part) => (part.type === "text" ? part.text : ""))
+            .join("")
+            .trim();
+          const references = (referencesRef.current[id] ?? []).map((ref) => ({ kind: ref.kind, id: ref.id }));
+          const fileIds = question?.metadata?.files?.map((file) => file.id);
+          const locale = localeRef.current;
+          return { body: { projectId, workspaceId, locale, chatId: id, references, fileIds, message: { id: question?.id, content } } };
+        },
+      });
+      const next: Chat<ProjectChatMessage> = new Chat<ProjectChatMessage>({
+        id,
+        messages,
+        transport,
+        // A reply stopped by switching chats must not be announced on the next one.
+        onFinish: () => {
+          // A reply means the question was saved, so a new chat now has a title.
+          if (next.messages.at(-1)?.role === "assistant") {
+            const first = next.messages.map((message) => ({
+              role: message.role,
+              text: (message.parts ?? []).map((part) => (part.type === "text" ? part.text : "")).join(""),
+            }));
+            setTitles((current) => (current[id] ? current : { ...current, [id]: chatTitle(first) }));
+          }
+          if (slotsRef.current.get(projectId)?.chat === next) patch(projectId, (slot) => ({ finishedCount: slot.finishedCount + 1 }));
+        },
+      });
+      return next;
+    },
+    [patch],
+  );
+
+  /** The project's slot, made with an empty chat on the first visit. */
+  const slotFor = React.useCallback(
+    (scope: ChatProjectScope): ChatSlot => {
+      let slot = slotsRef.current.get(scope.projectId);
+      if (!slot) {
+        slot = {
+          chat: createChat(scope, newChatId()),
+          status: "loading",
+          view: "chat",
+          history: { status: "loading", chats: [], folders: [] },
+          finishedCount: 0,
+          switchId: 0,
+          started: false,
+          wanted: null,
+          historyRequest: 0,
+        };
+        slotsRef.current.set(scope.projectId, slot);
+      }
+      return slot;
+    },
+    [createChat],
+  );
+
+  React.useEffect(() => removeBrowserHistory(), []);
+
+  // Stop active replies only when leaving the workspace (the store unmounts).
+  React.useEffect(
+    () => () => {
+      for (const slot of slotsRef.current.values()) void slot.chat.stop();
+    },
+    [],
+  );
+
+  return React.useMemo(
+    () => ({
+      version,
+      slotsRef,
+      localeRef,
+      draftsRef,
+      getDraft,
+      setDraft,
+      referencesByChat,
+      updateReferences,
+      titles,
+      setTitles,
+      files,
+      patch,
+      createChat,
+      slotFor,
+    }),
+    [version, getDraft, setDraft, referencesByChat, updateReferences, titles, files, patch, createChat, slotFor],
+  );
+}
+
+export const ProjectChatStoreContext = React.createContext<ReturnType<typeof useChatStore> | null>(null);
+
+/** Goes in the workspace layout, above every `ProjectChatProvider`. */
+export function ProjectChatStoreProvider({ workspaceSlug, children }: { workspaceSlug: string; children: React.ReactNode }) {
+  const store = useChatStore(workspaceSlug);
+  return <ProjectChatStoreContext.Provider value={store}>{children}</ProjectChatStoreContext.Provider>;
+}
