@@ -218,9 +218,14 @@ export function Topbar({
         </button>
       ) : null}
       {onCreate ? (
-        <Button size="default" onClick={onCreate} aria-label={t("createTicket")} className="max-sm:size-8 max-sm:px-0">
+        <Button
+          size="default"
+          onClick={onCreate}
+          aria-label={t("createTicket")}
+          className={cn("max-sm:size-8 max-sm:px-0", compact && "max-lg:size-8 max-lg:px-0")}
+        >
           <Plus className="size-4" aria-hidden="true" />
-          <span className="max-sm:sr-only">{t("createTicket")}</span>
+          <span className={cn("max-sm:sr-only", compact && "max-lg:sr-only")}>{t("createTicket")}</span>
         </Button>
       ) : null}
       {actions}

@@ -13,8 +13,8 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { ProjectChat } from "./project-chat";
 import { ProjectChatActions } from "./project-chat-actions";
 
-/** From 1024px the chat is a column beside the page; below that it slides over it. */
-const DOCK_QUERY = "(min-width: 64rem)";
+/** From 768px the chat is a column beside the page; below that it slides over it. */
+const DOCK_QUERY = "(min-width: 48rem)";
 
 function subscribeDock(onChange: () => void) {
   const query = window.matchMedia?.(DOCK_QUERY);
@@ -98,15 +98,15 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
           <ShellDock>
             <aside
               aria-label={t("title")}
-              style={{ width: panel.width }}
+              style={{ "--chat-width": `${panel.width}px` } as React.CSSProperties}
               onKeyDown={(event) => {
                 // Menus and the @ picker claim Escape first.
                 const target = event.target as HTMLElement;
                 if (event.key === "Escape" && !event.defaultPrevented && !target.dataset.pickerOpen) close();
               }}
-              className="sticky top-[var(--banner-height)] flex h-[calc(100dvh-var(--banner-height))] shrink-0 flex-col self-start border-l border-border bg-card"
+              className="sticky top-[var(--banner-height)] flex w-80 lg:w-[var(--chat-width)] h-[calc(100dvh-var(--banner-height))] shrink-0 flex-col self-start border-l border-border bg-card"
             >
-              <ResizeHandle label={t("resizePanel")} edge="left" panel={panel} className="absolute inset-y-0 -left-1 z-40 flex" />
+              <ResizeHandle label={t("resizePanel")} edge="left" panel={panel} className="absolute inset-y-0 -left-1 z-40 hidden lg:flex" />
               <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
                 <h2 className="min-w-0 truncate text-sm font-semibold">{t("title")}</h2>
                 <div className="flex shrink-0 items-center gap-1">
