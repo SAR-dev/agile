@@ -114,6 +114,8 @@ export async function chatProject(input: {
   references?: { block: string; ticketKeys: string[] };
   /** Text of the files uploaded to this chat. Has its own cap, so it does not shrink the project context. */
   files?: string;
+  /** A ticket chat's context. Sent instead of the project data. */
+  subjectContext?: string;
   /** Uploaded images, one list per user message in `messages`, oldest first. */
   images?: ChatImage[][];
   /** Pre-verified request context & project from the route handler to avoid duplicate checks and rate limiting. */
@@ -134,15 +136,18 @@ export async function chatProject(input: {
   }
 
   const lastUser = [...input.messages].reverse().find((message) => message.role === "user")?.content ?? "";
-  const { context, omitted } = await buildProjectContext({
-    ctx,
-    workspaceId: input.workspaceId,
-    projectKey: input.projectKey,
-    question: lastUser,
-    locale: input.locale,
-    cap: CONTEXT_CAP - (input.references?.block.length ?? 0),
-    skipKeys: input.references?.ticketKeys,
-  });
+  const { context, omitted } =
+    input.subjectContext === undefined
+      ? await buildProjectContext({
+          ctx,
+          workspaceId: input.workspaceId,
+          projectKey: input.projectKey,
+          question: lastUser,
+          locale: input.locale,
+          cap: CONTEXT_CAP - (input.references?.block.length ?? 0),
+          skipKeys: input.references?.ticketKeys,
+        })
+      : { context: input.subjectContext, omitted: 0 };
 
   const data = [input.files, input.references?.block, context].filter(Boolean).join("\n\n");
   // Ticket and page text is written by other people, so it travels with the question, never as a system instruction.

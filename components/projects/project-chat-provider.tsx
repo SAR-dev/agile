@@ -8,6 +8,7 @@ import {
   deleteChatAction,
   deleteFolderAction,
   getChatAction,
+  latestTicketChatAction,
   listChatsAction,
   listFoldersAction,
   moveChatAction,
@@ -18,10 +19,11 @@ import {
   updateFolderAction,
 } from "@/app/actions/project-chat";
 import type { ChatFileView, ChatUploads } from "@/lib/ai/chat-file-limits";
-import { type ChatReference, MAX_REFERENCES, type ReferenceFile, type ReferenceId } from "@/lib/ai/reference-types";
+import { type ChatReference, type ChatSubject, MAX_REFERENCES, type ReferenceFile, type ReferenceId } from "@/lib/ai/reference-types";
 import type { PendingChatFile } from "./project-chat-files";
 import { newChatId, toUiMessage } from "./project-chat-messages";
 import { ProjectChatStoreContext, ProjectChatStoreProvider } from "./project-chat-store";
+import { useTicketChat } from "./use-ticket-chat";
 
 export type ProjectChatUser = { id: string; name: string; avatarUrl?: string | null };
 
@@ -35,6 +37,9 @@ export type ProjectChatMessageMetadata = {
   added?: ChatReference[];
   missing?: ReferenceId[];
   shortened?: string[];
+  /** Parts of the ticket context that did not fit. */
+  contextShortened?: string[];
+  contextCommentsCut?: boolean;
   shortenedFiles?: string[];
   /** Uploaded with a question. */
   files?: ChatFileView[];
@@ -74,6 +79,15 @@ type ProjectChatContextValue = {
   view: "chat" | "history";
   history: ProjectChatHistoryState;
   finishedCount: number;
+  /** The ticket the conversation on screen is about. */
+  subject: ChatSubject | null;
+  /** Continues the last chat about a ticket, or starts one. */
+  openForTicket: (ticket: ChatSubject) => void;
+  newChatAbout: (ticket: ChatSubject) => void;
+  /** False, with the context back, when the server could not remove it. */
+  removeSubject: () => Promise<boolean>;
+  panelWasOpen: () => boolean;
+  rememberPanel: (open: boolean) => void;
   /** Chips attached to the conversation on screen. */
   references: ChatReference[];
   addReferences: (chatId: string, added: ChatReference[]) => void;
@@ -158,6 +172,7 @@ function ScopedChat({
   const store = React.useContext(ProjectChatStoreContext);
   if (!store) throw new Error("ScopedChat needs a ProjectChatStoreProvider");
   const { slotsRef, draftsRef, getDraft, setDraft, referencesByChat, updateReferences, titles, setTitles, patch, createChat } = store;
+  const { subjects, setSubject } = store;
   store.localeRef.current = locale;
 
   const scope = React.useMemo(
@@ -230,15 +245,27 @@ function ScopedChat({
     [slotNow, patch, projectId],
   );
 
-  /** Loads `chatId`, or the most recent chat when it is null. */
+  /** Loads `chatId`. When it is null: the last chat about `about`, or else the most recent chat. */
   const load = React.useCallback(
-    async (chatId: string | null) => {
+    async (chatId: string | null, about: ChatSubject | null = null) => {
       const request = nextSwitch();
-      patch(projectId, { wanted: chatId, status: "loading" });
+      patch(projectId, { wanted: chatId, wantedSubject: about, status: "loading" });
       const current = () => request === slotNow()?.switchId;
       const target = { ws: workspaceSlug, projectKey };
       try {
         let id = chatId;
+        if (!id && about) {
+          const latest = await latestTicketChatAction({ ...target, ticketId: about.id });
+          if (!latest.ok) throw new Error(latest.error.code);
+          id = latest.data;
+          if (!id) {
+            if (!current()) return;
+            const fresh = newChatId();
+            setSubject(fresh, about);
+            activate(createChat(scope, fresh));
+            return;
+          }
+        }
         if (!id) {
           const list = await listChatsAction(target);
           if (!list.ok) throw new Error(list.error.code);
@@ -252,6 +279,7 @@ function ScopedChat({
         if (!found.ok) throw new Error(found.error.code);
         if (current()) {
           updateReferences(id, () => found.data.references ?? []);
+          setSubject(id, found.data.subject ?? null);
           const chatId = id;
           setTitles((titles) => ({ ...titles, [chatId]: found.data.title }));
           activate(createChat(scope, id, found.data.messages.map(toUiMessage)));
@@ -260,14 +288,36 @@ function ScopedChat({
         if (current()) patch(projectId, { status: "error" });
       }
     },
-    [scope, workspaceSlug, projectKey, projectId, nextSwitch, patch, slotNow, activate, createChat, updateReferences, setTitles],
+    [
+      scope,
+      workspaceSlug,
+      projectKey,
+      projectId,
+      nextSwitch,
+      patch,
+      slotNow,
+      activate,
+      createChat,
+      updateReferences,
+      setTitles,
+      setSubject,
+    ],
   );
 
   const ensureLoaded = React.useCallback(() => {
     if (!slotNow()?.started) void load(null);
   }, [slotNow, load]);
 
-  const retryLoad = React.useCallback(() => void load(slotNow()?.wanted ?? null), [slotNow, load]);
+  const retryLoad = React.useCallback(() => void load(slotNow()?.wanted ?? null, slotNow()?.wantedSubject), [slotNow, load]);
+
+  const { openForTicket, newChatAbout, removeSubject, panelWasOpen, rememberPanel } = useTicketChat({
+    store,
+    scope,
+    slotNow,
+    nextSwitch,
+    activate,
+    load,
+  });
 
   const newChat = React.useCallback(() => {
     nextSwitch();
@@ -412,6 +462,12 @@ function ScopedChat({
       view,
       history,
       finishedCount,
+      subject: subjects[chat.id] ?? null,
+      openForTicket,
+      newChatAbout,
+      removeSubject,
+      panelWasOpen,
+      rememberPanel,
       references: referencesByChat[chat.id] ?? [],
       addReferences,
       removeReferences,
@@ -449,6 +505,12 @@ function ScopedChat({
       view,
       history,
       finishedCount,
+      subjects,
+      openForTicket,
+      newChatAbout,
+      removeSubject,
+      panelWasOpen,
+      rememberPanel,
       referencesByChat,
       addReferences,
       removeReferences,

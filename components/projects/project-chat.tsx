@@ -17,8 +17,10 @@ import { cn } from "@/lib/utils";
 import { ProjectChatEdit } from "./project-chat-edit";
 import { FileLinks, PendingFileChips } from "./project-chat-files";
 import { ProjectChatHistory } from "./project-chat-history";
+import { ReplyNotes } from "./project-chat-notes";
 import { type ProjectChatMessage, useProjectChat } from "./project-chat-provider";
 import { mentionAt, ReferenceChips, ReferencePicker, UsedReferences, useReferenceSearch } from "./project-chat-references";
+import { NewTicketChat, TicketContextChip } from "./project-chat-subject";
 import { ProjectChatText } from "./project-chat-text";
 import { ProjectChatTitle } from "./project-chat-title";
 
@@ -42,6 +44,7 @@ export function ProjectChat({ sampleTicketKey = null, historyInView = false }: P
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ProjectChatTitle />
+      <NewTicketChat />
       <div className="min-h-0 flex-1">
         <Conversation key={chat.id} sampleTicketKey={sampleTicketKey} />
       </div>
@@ -62,6 +65,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     user,
     retryLoad,
     deleteChat,
+    subject,
     references,
     addReferences,
     removeReferences,
@@ -272,15 +276,15 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   };
 
   // With something attached, the questions are about that rather than the whole project.
-  const suggestionTexts =
-    references.length > 0
-      ? [t("suggestions.summarizeThis"), t("suggestions.blocking"), t("suggestions.actionItems")]
-      : [
-          sampleTicketKey ? t("suggestions.summarizeTicket", { key: sampleTicketKey }) : t("suggestions.summarize"),
-          t("suggestions.atRisk"),
-          t("suggestions.overloaded"),
-          t("suggestions.status"),
-        ];
+  const attached = references.length + (subject ? 1 : 0);
+  const suggestionTexts = attached
+    ? [t("suggestions.summarizeThis"), t("suggestions.blocking"), t("suggestions.actionItems")]
+    : [
+        sampleTicketKey ? t("suggestions.summarizeTicket", { key: sampleTicketKey }) : t("suggestions.summarize"),
+        t("suggestions.atRisk"),
+        t("suggestions.overloaded"),
+        t("suggestions.status"),
+      ];
 
   const onDeleteConfirmed = async () => {
     setConfirmDelete(false);
@@ -316,10 +320,10 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
         ) : messages.length === 0 ? (
           <div className="px-4 py-6 sm:px-5">
             <p className="text-base font-medium">
-              {t(`welcome.${welcomeKey({ now: new Date(), seed: chat.id, attached: references.length })}`, {
+              {t(`welcome.${welcomeKey({ now: new Date(), seed: chat.id, attached })}`, {
                 project: projectKey,
-                name: references[0]?.label ?? "",
-                count: references.length,
+                name: subject?.label ?? references[0]?.label ?? "",
+                count: attached,
               })}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">{t("empty")}</p>
@@ -402,23 +406,19 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
                     {message.metadata?.referenceFiles?.length ? (
                       <FileLinks label={t("referenceFiles")} files={message.metadata.referenceFiles} base="attachments" />
                     ) : null}
-                    {message.metadata?.shortenedFiles?.length ? (
-                      <p className="text-xs text-muted-foreground">
-                        {t("filesShortened", { names: message.metadata.shortenedFiles.join(", ") })}
-                      </p>
-                    ) : null}
                     {message.role === "assistant" && message.metadata?.references?.length ? (
                       <UsedReferences references={message.metadata.references} workspaceSlug={workspaceSlug} />
                     ) : null}
-                    {message.metadata?.missing?.length ? (
-                      <p className="text-xs text-muted-foreground">{t("referencesMissing", { count: message.metadata.missing.length })}</p>
-                    ) : null}
-                    {message.metadata?.shortened?.length ? (
+                    <ReplyNotes metadata={message.metadata} />
+                    {incomplete ? <p className="text-xs text-muted-foreground">{t("incomplete")}</p> : null}
+                    {message.metadata?.contextShortened?.length ? (
                       <p className="text-xs text-muted-foreground">
-                        {t("referencesShortened", { names: message.metadata.shortened.join(", ") })}
+                        {t("context.cut", { names: message.metadata.contextShortened.join(", ") })}
                       </p>
                     ) : null}
-                    {incomplete ? <p className="text-xs text-muted-foreground">{t("incomplete")}</p> : null}
+                    {message.metadata?.contextCommentsCut ? (
+                      <p className="text-xs text-muted-foreground">{t("context.commentsCut")}</p>
+                    ) : null}
                     {message.role === "assistant" && typeof omitted === "number" && omitted > 0 ? (
                       <p className="text-xs text-muted-foreground">{t("omittedNote", { count: omitted })}</p>
                     ) : null}
@@ -517,6 +517,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
             if (event.target === event.currentTarget) textareaRef.current?.focus();
           }}
         >
+          <TicketContextChip disabled={busy} />
           <ReferenceChips
             references={references}
             // The server writes the chips just before the reply starts, which would undo a removal made now.

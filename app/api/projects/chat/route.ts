@@ -16,9 +16,11 @@ import {
   storedReferences,
 } from "@/lib/ai/chat-references";
 import { AI_RATE_LIMITS } from "@/lib/ai/constants";
+import { CONTEXT_CAP } from "@/lib/ai/project-context";
 import { referenceFiles } from "@/lib/ai/reference-files";
 import { type ChatReference, MAX_REFERENCES, type ReferenceFile, type ReferenceId } from "@/lib/ai/reference-types";
 import { chatProject } from "@/lib/ai/service";
+import { buildTicketContext } from "@/lib/ai/ticket-context";
 import { authError, jsonFail, originGuard, parseBody, rateLimitGuard } from "@/lib/auth/http";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -94,6 +96,8 @@ const schema = z.object({
     .array(z.object({ kind: z.enum(["ticket", "page"]), id: z.string().uuid() }))
     .max(MAX_REFERENCES)
     .optional(),
+  // The ticket a new chat is about. A saved chat keeps its own.
+  subject: z.object({ kind: z.literal("ticket"), id: z.string().uuid() }).optional(),
   // Files uploaded for this question.
   fileIds: z.array(z.string().uuid()).max(MAX_FILES_PER_QUESTION).optional(),
   message: z.object({
@@ -163,10 +167,18 @@ export async function POST(request: Request) {
   let shortenedFiles: string[] = [];
   let files: ReferenceFile[] = [];
   let sentImages = false;
+  let contextShortened: string[] = [];
+  let contextCommentsCut = false;
   try {
     const saved = await saveQuestion(
       { ctx, workspaceId: body.data.workspaceId, projectId: scoped.id },
-      { chatId, messageId: body.data.message.id, content: body.data.message.content, fileIds: body.data.fileIds },
+      {
+        chatId,
+        messageId: body.data.message.id,
+        content: body.data.message.content,
+        fileIds: body.data.fileIds,
+        subjectTicketId: body.data.subject?.id,
+      },
     );
     replySeq = saved.replySeq;
 
@@ -175,21 +187,35 @@ export async function POST(request: Request) {
     const chosen = body.data.references ?? (await storedReferences(chatId));
     const keyOf = (ref: ReferenceId) => `${ref.kind}:${ref.id}`;
     const chosenKeys = new Set(chosen.map(keyOf));
-    const typed = (await detectReferences(scope, body.data.message.content)).filter((ref) => !chosenKeys.has(keyOf(ref)));
+    const typed = (await detectReferences(scope, body.data.message.content)).filter(
+      // The chat's own ticket is already in its context.
+      (ref) => !chosenKeys.has(keyOf(ref)) && ref.id !== saved.subjectTicketId,
+    );
     const found = (await lookupReferences(scope, [...chosen, ...typed])).slice(0, MAX_REFERENCES);
     const foundKeys = new Set(found.map(keyOf));
     missing = chosen.filter((ref) => !foundKeys.has(keyOf(ref)));
     used = found.map(publicReference);
     added = used.filter((ref) => !chosenKeys.has(keyOf(ref)));
     await replaceReferences(chatId, used);
-    const references = await loadReferenceContext(scope, found);
+    const references = await loadReferenceContext(
+      scope,
+      found.filter((ref) => ref.id !== saved.subjectTicketId),
+    );
     shortened = references.shortened;
     const uploaded = await loadFileContext(body.data.workspaceId, saved.questionIds);
     shortenedFiles = uploaded.shortened;
     files = await referenceFiles(used);
     const images = await loadChatImages(body.data.workspaceId, saved.questionIds);
     sentImages = images.some((list) => list.length > 0);
+    let subjectContext: string | undefined;
+    if (saved.subjectTicketId) {
+      const context = await buildTicketContext(scope, saved.subjectTicketId, CONTEXT_CAP - references.block.length);
+      subjectContext = context.block;
+      contextShortened = context.cut;
+      contextCommentsCut = context.commentsCut;
+    }
     chat = await chatProject({
+      subjectContext,
       workspaceId: body.data.workspaceId,
       projectKey: scoped.key,
       userId: ctx.userId,
@@ -226,6 +252,8 @@ export async function POST(request: Request) {
               added,
               missing,
               shortened,
+              contextShortened,
+              contextCommentsCut,
               shortenedFiles,
               referenceFiles: files,
             };

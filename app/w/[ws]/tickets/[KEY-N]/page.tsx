@@ -1,4 +1,7 @@
 import { notFound, redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
+import { ProjectChatLayout } from "@/components/projects/project-chat-layout";
+import { ProjectChatPanel } from "@/components/projects/project-chat-panel";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { TicketView } from "@/components/tickets/ticket-view";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -32,7 +35,9 @@ export default async function TicketPage({ params, searchParams }: Props) {
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const data = await getTicketViewData(ctx, workspace.id, key, { commentId }).catch(() => notFound());
 
-  return (
+  const locale = (await getLocale()) === "ja" ? "ja" : "en";
+
+  const page = (
     <>
       <ShellBreadcrumb items={data.breadcrumb} />
       {/* No padding here, so the column borders meet the shell's. 2.75rem is the top bar. */}
@@ -65,5 +70,17 @@ export default async function TicketPage({ params, searchParams }: Props) {
         />
       </div>
     </>
+  );
+  if (!data.chat) return page;
+
+  return (
+    <ProjectChatLayout key={data.chat.projectId} workspaceId={data.workspaceId} workspaceSlug={data.ws} locale={locale} {...data.chat}>
+      <ProjectChatPanel
+        workspaceSlug={data.ws}
+        projectKey={data.chat.projectKey}
+        ticket={{ kind: "ticket", id: data.ticket.id, label: key }}
+      />
+      {page}
+    </ProjectChatLayout>
   );
 }

@@ -26,7 +26,7 @@ export type ReferenceScope = { ctx: Ctx; workspaceId: string; projectId: string;
 const keyOf = (ref: ReferenceId) => `${ref.kind}:${ref.id}`;
 
 /** Published, live pages this person may read. Drafts, archived and deleted pages are never offered. */
-async function readablePages(ctx: Ctx, workspaceId: string, filter: { ids?: string[]; query?: string }) {
+export async function readablePages(ctx: Ctx, workspaceId: string, filter: { ids?: string[]; query?: string }) {
   const { spaceMembersJoin, pagePermissionsJoin } = accessJoins(ctx);
   const rows = await db
     .select({

@@ -9,7 +9,8 @@ import * as history from "@/lib/ai/chat-history";
 import * as references from "@/lib/ai/chat-references";
 import { AI_RATE_LIMITS } from "@/lib/ai/constants";
 import { referenceFileLookup } from "@/lib/ai/reference-files";
-import type { ChatReference, ReferenceFile } from "@/lib/ai/reference-types";
+import type { ChatReference, ChatSubject, ReferenceFile, TicketContextView } from "@/lib/ai/reference-types";
+import { buildTicketContext } from "@/lib/ai/ticket-context";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { REACTION_EMOJI_PALETTE } from "@/lib/projects/reaction-emojis";
 import { getScoped } from "@/lib/projects/service";
@@ -60,7 +61,8 @@ export async function listChatsAction(input: unknown): Promise<ActionResult<Awai
 }
 
 type SavedChat = Awaited<ReturnType<typeof history.getChat>>;
-export type LoadedChat = Omit<SavedChat, "messages"> & {
+export type LoadedChat = Omit<SavedChat, "messages" | "subjectKind" | "subjectId"> & {
+  subject: ChatSubject | null;
   messages: (Omit<SavedChat["messages"][number], "references"> & { references: ChatReference[]; referenceFiles: ReferenceFile[] })[];
   references: ChatReference[];
 };
@@ -70,7 +72,9 @@ export async function getChatAction(input: unknown): Promise<ActionResult<Loaded
   return runAction(async () => {
     const data = chatSchema.parse(input);
     const scope = await chatScope(data);
-    const chat = await history.getChat(scope, data.chatId);
+    const { subjectKind, subjectId, ...chat } = await history.getChat(scope, data.chatId);
+    const [about] =
+      subjectKind === "ticket" && subjectId ? await references.lookupReferences(scope, [{ kind: "ticket", id: subjectId }]) : [];
     const attached = await references.storedReferences(chat.id);
     const all = [...attached, ...chat.messages.flatMap((message) => message.references ?? [])];
     const unique = [...new Map(all.map((ref) => [`${ref.kind}:${ref.id}`, ref])).values()];
@@ -82,12 +86,42 @@ export async function getChatAction(input: unknown): Promise<ActionResult<Loaded
     const filesFor = await referenceFileLookup([...found.values()]);
     return {
       ...chat,
+      subject: about ? { kind: "ticket" as const, id: about.id, label: about.label } : null,
       messages: chat.messages.map((message) => {
         const visible = named(message.references ?? []);
         return { ...message, references: visible, referenceFiles: filesFor(visible) };
       }),
       references: named(attached),
     };
+  });
+}
+
+const ticketSchema = chatListSchema.extend({ ticketId: z.string().uuid() });
+
+/** The chat to continue when the chat is opened on a ticket. */
+export async function latestTicketChatAction(input: unknown): Promise<ActionResult<string | null>> {
+  return runAction(async () => {
+    const data = ticketSchema.parse(input);
+    return history.latestChatAbout(await chatScope(data), data.ticketId);
+  });
+}
+
+/** What the AI would read about a ticket, without the text itself. */
+export async function ticketContextAction(input: unknown): Promise<ActionResult<TicketContextView>> {
+  return runAction(async () => {
+    const data = ticketSchema.parse(input);
+    const scope = await chatScope(data);
+    await history.assertEnabled(scope);
+    const { items, cut, commentsCut } = await buildTicketContext(scope, data.ticketId);
+    return { items, cut, commentsCut };
+  });
+}
+
+export async function removeChatSubjectAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = chatSchema.parse(input);
+    await history.removeSubject(await chatScope(data), data.chatId);
+    return null;
   });
 }
 

@@ -4,14 +4,14 @@ import { Chat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import * as React from "react";
 import { chatTitle } from "@/lib/ai/chat-export";
-import type { ChatReference } from "@/lib/ai/reference-types";
+import type { ChatReference, ChatSubject } from "@/lib/ai/reference-types";
 import { newChatId, removeBrowserHistory } from "./project-chat-messages";
 import type { ProjectChatHistoryState, ProjectChatMessage } from "./project-chat-provider";
 import { useChatFiles } from "./use-chat-files";
 
 type LoadState = ProjectChatHistoryState["status"];
 
-type ChatProjectScope = { workspaceId: string; workspaceSlug: string; projectId: string; projectKey: string };
+export type ChatProjectScope = { workspaceId: string; workspaceSlug: string; projectId: string; projectKey: string };
 
 /** What one project's chat keeps while its pages are not on screen. */
 type ChatSlot = {
@@ -24,6 +24,9 @@ type ChatSlot = {
   switchId: number;
   started: boolean;
   wanted: string | null;
+  wantedSubject: ChatSubject | null;
+  /** Whether the chat was left open on a ticket page, so it stays open on the next one. */
+  panelOpen: boolean;
   historyRequest: number;
 };
 
@@ -53,6 +56,13 @@ function useChatStore(workspaceSlug: string) {
     setReferencesByChat(next);
   }, []);
 
+  const [subjects, setSubjects] = React.useState<Record<string, ChatSubject | null>>({});
+  const subjectsRef = React.useRef(subjects);
+  const setSubject = React.useCallback((chatId: string, subject: ChatSubject | null) => {
+    subjectsRef.current = { ...subjectsRef.current, [chatId]: subject };
+    setSubjects(subjectsRef.current);
+  }, []);
+
   const [titles, setTitles] = React.useState<Record<string, string>>({});
   const files = useChatFiles(workspaceSlug);
 
@@ -79,7 +89,10 @@ function useChatStore(workspaceSlug: string) {
           const references = (referencesRef.current[id] ?? []).map((ref) => ({ kind: ref.kind, id: ref.id }));
           const fileIds = question?.metadata?.files?.map((file) => file.id);
           const locale = localeRef.current;
-          return { body: { projectId, workspaceId, locale, chatId: id, references, fileIds, message: { id: question?.id, content } } };
+          const about = subjectsRef.current[id];
+          const subject = about ? { kind: about.kind, id: about.id } : undefined;
+          const message = { id: question?.id, content };
+          return { body: { projectId, workspaceId, locale, chatId: id, subject, references, fileIds, message } };
         },
       });
       const next: Chat<ProjectChatMessage> = new Chat<ProjectChatMessage>({
@@ -118,6 +131,8 @@ function useChatStore(workspaceSlug: string) {
           switchId: 0,
           started: false,
           wanted: null,
+          wantedSubject: null,
+          panelOpen: false,
           historyRequest: 0,
         };
         slotsRef.current.set(scope.projectId, slot);
@@ -147,6 +162,9 @@ function useChatStore(workspaceSlug: string) {
       setDraft,
       referencesByChat,
       updateReferences,
+      subjects,
+      subjectsRef,
+      setSubject,
       titles,
       setTitles,
       files,
@@ -154,9 +172,11 @@ function useChatStore(workspaceSlug: string) {
       createChat,
       slotFor,
     }),
-    [version, getDraft, setDraft, referencesByChat, updateReferences, titles, files, patch, createChat, slotFor],
+    [version, getDraft, setDraft, referencesByChat, updateReferences, subjects, setSubject, titles, files, patch, createChat, slotFor],
   );
 }
+
+export type ChatStore = ReturnType<typeof useChatStore>;
 
 export const ProjectChatStoreContext = React.createContext<ReturnType<typeof useChatStore> | null>(null);
 

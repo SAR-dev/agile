@@ -5767,6 +5767,18 @@
     "filesShortened": "次のファイルは一部のみ読み込みました: {names}",
     "filePrivacy": "添付したファイルはワークスペースの AI サーバーに送信されます。",
     "downloadCode": "コードをダウンロード",
-    "downloadCsv": "表を CSV でダウンロード"
+    "downloadCsv": "表を CSV でダウンロード",
+    "context": {
+      "newChat": "このチケットについて新しいチャット",
+      "tickets": "チケット{count}件",
+      "pages": "ページ{count}件",
+      "separator": "、",
+      "list": "AIが読み込む内容",
+      "remove": "チケットのコンテキストを外す",
+      "removeError": "コンテキストを外せませんでした。もう一度お試しください。",
+      "unavailable": "コンテキストの一覧を読み込めませんでした。",
+      "cut": "上限に収めるため省略または短縮しました: {names}。",
+      "commentsCut": "一部のコメントは省略または短縮しました。"
+    }
   }
 }

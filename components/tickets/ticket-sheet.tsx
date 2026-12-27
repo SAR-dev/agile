@@ -2,14 +2,18 @@
 
 import { ExternalLink, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { getTicketViewAction } from "@/app/actions/tickets";
+import { ProjectChatLayout } from "@/components/projects/project-chat-layout";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { ChatSubject } from "@/lib/ai/reference-types";
 import type { TicketViewData } from "@/lib/tickets/view-data";
+import { cn } from "@/lib/utils";
 import { TicketRefreshContext } from "./ticket-refresh";
+import { TicketSheetAskAi, TicketSheetChat } from "./ticket-sheet-chat";
 import { TicketView } from "./ticket-view";
 
 type TicketSheetProps = {
@@ -82,28 +86,39 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
       });
   }, [workspaceId]);
 
-  return (
-    <Sheet open={open && Boolean(ticketKey)} onOpenChange={onOpenChange}>
-      {/* Fixed header, one scrollable body: only the ticket scrolls, the sheet frame stays put. */}
-      <SheetContent data-slot="ticket-sheet" className="w-full overflow-hidden p-0 sm:max-w-[60%]">
-        <SheetHeader className="flex shrink-0 flex-row items-center justify-between border-b border-border px-5 py-3 pr-14">
-          <SheetTitle className="font-mono text-sm">{ticketKey ?? t("ticketFallback")}</SheetTitle>
-          {ticketKey && data ? (
-            // The reading page is the stable URL: open it beside the current view, never in the sheet.
-            <Link
-              href={`/w/${data.ws}/tickets/${ticketKey}`}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={t("openTicket", { key: ticketKey, title: data.ticket.title })}
-              title={t("openTicket", { key: ticketKey, title: data.ticket.title })}
-              className="rounded-md p-1.5 text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              <ExternalLink className="size-4" aria-hidden="true" />
-            </Link>
-          ) : null}
-          <SheetDescription className="sr-only">{t("ticketDetails")}</SheetDescription>
-        </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+  const locale = useLocale() === "ja" ? "ja" : "en";
+  const [chatOpen, setChatOpen] = React.useState(false);
+  // Each visit to the sheet starts with the chat closed.
+  React.useEffect(() => {
+    if (!open) setChatOpen(false);
+  }, [open]);
+  const chat = data?.chat;
+  const about: ChatSubject | null = chat && data && ticketKey ? { kind: "ticket", id: data.ticket.id, label: ticketKey } : null;
+  const showChat = chatOpen && about !== null;
+
+  const content = (
+    <>
+      <SheetHeader className="flex shrink-0 flex-row items-center justify-between border-b border-border px-5 py-3 pr-14">
+        <SheetTitle className="font-mono text-sm">{ticketKey ?? t("ticketFallback")}</SheetTitle>
+        {ticketKey && data ? (
+          // The reading page is the stable URL: open it beside the current view, never in the sheet.
+          <Link
+            href={`/w/${data.ws}/tickets/${ticketKey}`}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t("openTicket", { key: ticketKey, title: data.ticket.title })}
+            title={t("openTicket", { key: ticketKey, title: data.ticket.title })}
+            className="rounded-md p-1.5 text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            <ExternalLink className="size-4" aria-hidden="true" />
+          </Link>
+        ) : null}
+        {about ? <TicketSheetAskAi ticket={about} open={showChat} onOpenChange={setChatOpen} /> : null}
+        <SheetDescription className="sr-only">{t("ticketDetails")}</SheetDescription>
+      </SheetHeader>
+      <div className="flex min-h-0 flex-1">
+        {/* Hidden rather than removed on narrow screens, so typed text survives. */}
+        <div className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto", showChat && "hidden md:block")}>
           {!ticketKey ? null : failed === "unavailable" ? (
             <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
               <p role="alert" className="text-sm text-muted-foreground">
@@ -137,6 +152,29 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
             </div>
           )}
         </div>
+        {showChat ? <TicketSheetChat ticket={about} onClose={() => setChatOpen(false)} /> : null}
+      </div>
+    </>
+  );
+
+  return (
+    <Sheet open={open && Boolean(ticketKey)} onOpenChange={onOpenChange}>
+      {/* Fixed header, one scrollable body: only the ticket scrolls, the sheet frame stays put. */}
+      <SheetContent
+        data-slot="ticket-sheet"
+        className={cn("w-full overflow-hidden p-0", showChat ? "sm:max-w-[90%]" : "sm:max-w-[60%]")}
+        onEscapeKeyDown={(event) => {
+          // The chat's @ list and search claim Escape first.
+          if ((event.target as HTMLElement | null)?.dataset.pickerOpen) event.preventDefault();
+        }}
+      >
+        {chat && data ? (
+          <ProjectChatLayout workspaceId={workspaceId} workspaceSlug={data.ws} locale={locale} {...chat}>
+            {content}
+          </ProjectChatLayout>
+        ) : (
+          content
+        )}
       </SheetContent>
     </Sheet>
   );

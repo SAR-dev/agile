@@ -5767,6 +5767,18 @@
     "filesShortened": "Only part of these files was read: {names}",
     "filePrivacy": "Attached files are sent to the workspace’s AI server.",
     "downloadCode": "Download code",
-    "downloadCsv": "Download table as CSV"
+    "downloadCsv": "Download table as CSV",
+    "context": {
+      "newChat": "New chat about this ticket",
+      "tickets": "{count, plural, one {# ticket} other {# tickets}}",
+      "pages": "{count, plural, one {# page} other {# pages}}",
+      "separator": ", ",
+      "list": "What the AI reads",
+      "remove": "Remove ticket context",
+      "removeError": "Could not remove the context. Try again.",
+      "unavailable": "Could not load the context list.",
+      "cut": "Shortened or left out to fit: {names}.",
+      "commentsCut": "Some comments were shortened or left out."
+    }
   }
 }

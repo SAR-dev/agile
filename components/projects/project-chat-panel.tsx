@@ -10,23 +10,42 @@ import { Button } from "@/components/ui/button";
 import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip } from "@/components/ui/tooltip";
+import type { ChatSubject } from "@/lib/ai/reference-types";
 import { ProjectChat } from "./project-chat";
 import { ProjectChatActions } from "./project-chat-actions";
 import { ProjectChatFull } from "./project-chat-full";
+import { useProjectChat } from "./project-chat-provider";
+import { ChatPageTicketContext } from "./project-chat-subject";
 import { useWideScreen } from "./use-wide-screen";
 
 type ProjectChatPanelProps = {
   workspaceSlug: string;
   projectKey: string;
+  /** Set on a ticket page: opening the chat there continues the chat about that ticket. */
+  ticket?: ChatSubject;
 };
 
-export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanelProps) {
+export function ProjectChatPanel({ workspaceSlug, projectKey, ticket }: ProjectChatPanelProps) {
   const t = useTranslations("projectChat");
   const pathname = usePathname();
   const dockable = useWideScreen();
   const panel = useResizableWidth("layout:chat-width", { defaultWidth: 380, min: 320, max: 520 });
   const trigger = React.useRef<HTMLButtonElement>(null);
-  const [isOpen, setOpen] = React.useState(false);
+  const { chat: conversation, openForTicket, panelWasOpen, rememberPanel } = useProjectChat();
+  const [isOpen, setOpenState] = React.useState(() => Boolean(ticket) && dockable && panelWasOpen());
+  const setOpen = (open: boolean) => {
+    if (ticket) {
+      rememberPanel(open);
+      if (open) openForTicket(ticket);
+    }
+    setOpenState(open);
+  };
+
+  // Left open on another ticket: a conversation not yet started follows along; a started one stays.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when arriving on a ticket
+  React.useEffect(() => {
+    if (ticket && isOpen && conversation.messages.length === 0) openForTicket(ticket);
+  }, [ticket?.id]);
   const [isFull, setFull] = React.useState(false);
   // The docked column stays while you move around the project; the slide-over and full screen cover the page, so they close.
   const location = `${pathname}?${useSearchParams().toString()}`;
@@ -82,7 +101,11 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
     trigger.current?.focus();
   };
 
-  const full = isFull ? <ProjectChatFull sampleTicketKey={sampleTicketKey} onClose={closeFull} /> : null;
+  const full = isFull ? (
+    <ChatPageTicketContext.Provider value={ticket ?? null}>
+      <ProjectChatFull sampleTicketKey={sampleTicketKey} onClose={closeFull} />
+    </ChatPageTicketContext.Provider>
+  ) : null;
 
   const button = (
     <Button
@@ -108,7 +131,9 @@ export function ProjectChatPanel({ workspaceSlug, projectKey }: ProjectChatPanel
 
   const chat = (
     <div className="min-h-0 flex-1 overflow-hidden">
-      <ProjectChat sampleTicketKey={sampleTicketKey} />
+      <ChatPageTicketContext.Provider value={ticket ?? null}>
+        <ProjectChat sampleTicketKey={sampleTicketKey} />
+      </ChatPageTicketContext.Provider>
     </div>
   );
 
