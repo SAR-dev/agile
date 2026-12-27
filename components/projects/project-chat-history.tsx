@@ -11,8 +11,8 @@ import { ProjectChatFolderForm, ProjectChatFolderSection } from "./project-chat-
 import { ProjectChatHistoryRow } from "./project-chat-history-row";
 import { type ProjectChatSummary, useProjectChat } from "./project-chat-provider";
 
-/** Not under `project-chat:`, which the provider clears. */
-const closedKey = (workspaceSlug: string, projectKey: string | null) => `ai-chat-folders:closed:${workspaceSlug}:${projectKey ?? "none"}`;
+/** Not under `project-chat:`, which the provider clears. Folders are workspace-wide, so this is too. */
+const closedKey = (workspaceSlug: string) => `ai-chat-folders:closed:${workspaceSlug}`;
 
 /** Which folders this viewer has closed, remembered in the browser. */
 function useClosedFolders(key: string) {
@@ -36,14 +36,14 @@ function useClosedFolders(key: string) {
   return { closed, toggle };
 }
 
-/** The person's saved chats in this project (or in none): pinned, then folders, then by date. Only rendered in the browser. */
+/** The person's saved chats (this project's, or all of the workspace's in full screen): pinned, then folders, then by date. */
 export function ProjectChatHistory({ aside = false }: { /** A column beside the conversation, with no way "back". */ aside?: boolean }) {
   const t = useTranslations("projectChat");
-  const { history, workspaceSlug, projectKey, refreshHistory, showChat, newChat } = useProjectChat();
+  const { history, workspaceSlug, refreshHistory, showChat, newChat } = useProjectChat();
   const [query, setQuery] = React.useState("");
   const [creating, setCreating] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const { closed, toggle } = useClosedFolders(closedKey(workspaceSlug, projectKey));
+  const { closed, toggle } = useClosedFolders(closedKey(workspaceSlug));
   const backRef = React.useRef<HTMLButtonElement>(null);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 

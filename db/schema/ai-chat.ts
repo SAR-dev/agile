@@ -17,7 +17,7 @@ import { users } from "./identity";
 import { projects } from "./projects";
 import { workspaces } from "./workspaces";
 
-/** A person's own folder for their chats. Without a project it belongs to the whole workspace. */
+/** A person's own folder for their chats, shared by the whole workspace. Older rows may still name a project. */
 export const aiChatFolders = pgTable(
   "ai_chat_folders",
   {

@@ -67,6 +67,7 @@
     "update": "update"
   },
   "nav": {
+    "aiChat": "AI chat",
     "account": "Account",
     "accountNamed": "Account: {name}",
     "activity": "Activity",
@@ -5638,6 +5639,8 @@
     "tooMany": "You can add up to {max} photos"
   },
   "projectChat": {
+    "noProject": "No project",
+    "projectPicker": "Project",
     "emoji": "Emoji",
     "noEmoji": "No emoji",
     "setEmoji": "Set emoji",

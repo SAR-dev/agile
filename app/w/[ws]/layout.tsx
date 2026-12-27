@@ -7,8 +7,10 @@ import { ProjectChatStoreProvider } from "@/components/projects/project-chat-sto
 import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
+import * as aiSettings from "@/lib/ai/settings-service";
 import { findUserById } from "@/lib/auth/user";
 import { rememberWorkspace } from "@/lib/navigation/last-visited";
+import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { avatarSrc } from "@/lib/profile/avatar";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -40,6 +42,9 @@ async function WorkspaceShellLoader({ params, children }: { params: Promise<{ ws
     findUserById(ctx.userId),
     getTranslations("enums"),
   ]);
+  // Fails soft: without settings there is just no "AI chat" item.
+  const aiConfig = await aiSettings.getSettings(workspace.id).catch(() => null);
+  const aiChat = Boolean(aiConfig?.enabled) && can(ctx, "ai:use", { workspaceId: workspace.id });
 
   // Remember where the user is for the next sign-in (D3); the upsert is a no-op when unchanged.
   const [locale] = await Promise.all([getLocale(), rememberWorkspace(ctx.userId, workspace.id)]);
@@ -55,6 +60,7 @@ async function WorkspaceShellLoader({ params, children }: { params: Promise<{ ws
             initials: workspace.name.slice(0, 2).toUpperCase(),
             iconKey: workspace.iconKey,
             role: workspace.role,
+            aiChat,
           }}
           user={{
             id: ctx.userId,

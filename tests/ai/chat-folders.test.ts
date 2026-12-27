@@ -62,15 +62,22 @@ describe("chat folders", () => {
     expect((await listChats(mine))[0]).toMatchObject({ id: chatId, folderId: null });
   });
 
-  it("refuses another person's or another project's folder", async () => {
-    const { mine, theirs, elsewhere } = await setup();
+  it("shares one person's folders between projects", async () => {
+    const { mine, elsewhere } = await setup();
     const chatId = await newChat(mine);
-    for (const scope of [theirs, elsewhere]) {
-      const foreign = await createFolder(scope, folder("Foreign"));
-      await expect(moveChat(mine, chatId, foreign)).rejects.toThrow("Folder not found");
-      await expect(updateFolder(mine, foreign, folder("x"))).rejects.toThrow("Folder not found");
-      await expect(deleteFolder(mine, foreign)).rejects.toThrow("Folder not found");
-    }
+    const folderId = await createFolder(elsewhere, folder("Shared"));
+    await moveChat(mine, chatId, folderId);
+    expect((await listFolders(mine)).map((item) => item.id)).toEqual([folderId]);
+    expect((await listChats(mine))[0]).toMatchObject({ folderId });
+  });
+
+  it("refuses another person's folder", async () => {
+    const { mine, theirs } = await setup();
+    const chatId = await newChat(mine);
+    const foreign = await createFolder(theirs, folder("Foreign"));
+    await expect(moveChat(mine, chatId, foreign)).rejects.toThrow("Folder not found");
+    await expect(updateFolder(mine, foreign, folder("x"))).rejects.toThrow("Folder not found");
+    await expect(deleteFolder(mine, foreign)).rejects.toThrow("Folder not found");
     const own = await createFolder(mine, folder("Own"));
     await expect(moveChat(theirs, chatId, null)).rejects.toThrow("Chat not found");
     await expect(setChatEmoji(theirs, chatId, "🔥")).rejects.toThrow("Chat not found");

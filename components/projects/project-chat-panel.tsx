@@ -55,7 +55,6 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
     if (!dockable && last.pathname !== pathname) setOpen(false);
     setFull(false);
   }
-  const chatPath = projectKey ? `/w/${workspaceSlug}/p/${projectKey}/chat` : null;
   const title = projectKey ? t("title") : t("generalTitle");
   const [sampleTicketKey, setSampleTicketKey] = React.useState<string | null>(null);
 
@@ -84,8 +83,8 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
     };
   }, [isOpen, workspaceSlug, projectKey]);
 
-  // The full-page view already is the chat.
-  if (pathname === chatPath) return null;
+  // The full screen chat's own address already is the chat.
+  if (pathname === `/w/${workspaceSlug}/chat`) return null;
 
   const close = () => {
     setOpen(false);
@@ -104,7 +103,7 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
 
   const full = isFull ? (
     <ChatPageSubjectContext.Provider value={subject ?? null}>
-      <ProjectChatFull sampleTicketKey={sampleTicketKey} onClose={closeFull} />
+      <ProjectChatFull workspaceSlug={workspaceSlug} initialProjectKey={projectKey} onClose={closeFull} />
     </ChatPageSubjectContext.Provider>
   ) : null;
 

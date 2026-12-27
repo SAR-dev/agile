@@ -7,6 +7,7 @@ import {
   Bug,
   Building2,
   CalendarClock,
+  Cat,
   FileText,
   Folder,
   FolderKanban,
@@ -55,6 +56,8 @@ export type ShellWorkspace = {
   initials: string;
   iconKey?: string | null;
   role?: "owner" | "member";
+  /** AI is on for the workspace and the person may use it. */
+  aiChat?: boolean;
 };
 
 export type RailItem = {
@@ -116,7 +119,6 @@ export const PROJECT_SECTIONS: readonly FrameSection[] = [
   "releases",
   "docs",
   "calendar",
-  "chat",
   "baselines",
   "project-settings",
   "ticket",
@@ -158,6 +160,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
     { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" || section === "dashboard" },
     { id: "day-plan", label: t("dayPlan"), href: `${base}/day-plan`, icon: CalendarClock, active: section === "day-plan" },
     { id: "todos", label: t("todos"), href: `${base}/todos`, icon: ListTodo, active: section === "todos" },
+    ...(workspace.aiChat ? [{ id: "ai-chat", label: t("aiChat"), href: `${base}/chat`, icon: Cat, active: section === "chat" }] : []),
     // Meetings are workspace-level: their own rail item, no sidebar. The rail opens the calendar by default.
     {
       id: "meetings",

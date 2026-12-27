@@ -7,12 +7,15 @@ import * as chatFiles from "@/lib/ai/chat-files";
 import * as folders from "@/lib/ai/chat-folders";
 import * as history from "@/lib/ai/chat-history";
 import * as references from "@/lib/ai/chat-references";
+import { chatProjects } from "@/lib/ai/chat-workspace";
 import { AI_RATE_LIMITS } from "@/lib/ai/constants";
 import { referenceFileLookup } from "@/lib/ai/reference-files";
 import type { ChatReference, ChatSubject, ReferenceFile, TicketContextView } from "@/lib/ai/reference-types";
 import { buildSubjectContext } from "@/lib/ai/subject-context";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
+import { findUserById } from "@/lib/auth/user";
 import { assertCan } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { REACTION_EMOJI_PALETTE } from "@/lib/projects/reaction-emojis";
 import { getScoped } from "@/lib/projects/service";
 import { listTickets } from "@/lib/tickets/read-model";
@@ -61,6 +64,51 @@ async function chatScope(
 
 export async function listChatsAction(input: unknown): Promise<ActionResult<Awaited<ReturnType<typeof history.listChats>>>> {
   return runAction(async () => history.listChats(await chatScope(chatListSchema.parse(input))));
+}
+
+const workspaceSchema = z.object({ ws: sampleTicketSchema.shape.ws });
+
+async function workspaceScope(input: unknown) {
+  const { ws } = workspaceSchema.parse(input);
+  const ctx = await requireCtx();
+  const { limit, windowMs } = AI_RATE_LIMITS.chatData;
+  await checkRateLimit(`ai:chatData:user:${ctx.userId}`, limit, windowMs);
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws);
+  assertCan(ctx, "ai:use", { workspaceId: workspace.id });
+  return { ctx, workspaceId: workspace.id };
+}
+
+/** What the full screen chat needs before it can show a conversation. */
+export type ChatWorkspace = {
+  workspaceId: string;
+  projects: Awaited<ReturnType<typeof chatProjects>>;
+  pdfUploads: boolean;
+  imageUploads: boolean;
+  user?: { id: string; name: string; avatarUrl: string | null };
+};
+
+export async function chatWorkspaceAction(input: unknown): Promise<ActionResult<ChatWorkspace>> {
+  return runAction(async () => {
+    const { ctx, workspaceId } = await workspaceScope(input);
+    const settings = await history.assertEnabled({ ctx, workspaceId, projectId: null });
+    const [projects, user] = await Promise.all([chatProjects(ctx, workspaceId), findUserById(ctx.userId)]);
+    return {
+      workspaceId,
+      projects,
+      pdfUploads: Boolean(settings.allowPdfUploads),
+      imageUploads: Boolean(settings.supportsImages),
+      user: user ? { id: ctx.userId, name: user.name, avatarUrl: avatarSrc(ctx.userId, user.avatarKey) ?? null } : undefined,
+    };
+  });
+}
+
+export async function listWorkspaceChatsAction(
+  input: unknown,
+): Promise<ActionResult<Awaited<ReturnType<typeof history.listWorkspaceChats>>>> {
+  return runAction(async () => {
+    const { ctx, workspaceId } = await workspaceScope(input);
+    return history.listWorkspaceChats(ctx, workspaceId);
+  });
 }
 
 type SavedChat = Awaited<ReturnType<typeof history.getChat>>;

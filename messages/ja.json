@@ -67,6 +67,7 @@
     "update": "更新"
   },
   "nav": {
+    "aiChat": "AIチャット",
     "account": "アカウント",
     "accountNamed": "アカウント: {name}",
     "activity": "アクティビティ",
@@ -5638,6 +5639,8 @@
     "tooMany": "写真は {max} 枚まで追加できます"
   },
   "projectChat": {
+    "noProject": "プロジェクトなし",
+    "projectPicker": "プロジェクト",
     "emoji": "絵文字",
     "noEmoji": "絵文字なし",
     "setEmoji": "絵文字を設定",

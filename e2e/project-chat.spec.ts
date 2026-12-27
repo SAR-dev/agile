@@ -246,8 +246,13 @@ test("offers Ask AI in the top bar of project pages, but not on the full chat pa
   await openPanel(page).click();
   await page.getByRole("complementary", { name: "Project chat" }).getByRole("button", { name: "More options" }).click();
   await page.getByRole("menuitem", { name: "Open full page" }).click();
-  await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/chat$/);
-  await expect(openPanel(page)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Project chat" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Project" })).toContainText("DEMO");
+
+  // The old project address moves to the workspace chat.
+  await gotoReady(page, "/w/demo/p/DEMO/chat");
+  await expect(page).toHaveURL(/\/w\/demo\/chat\?project=DEMO$/);
+  await expect(page.getByRole("link", { name: "AI chat" })).toBeVisible();
 });
 
 test("attaches a ticket with @ and keeps it for follow-ups", async ({ page }) => {

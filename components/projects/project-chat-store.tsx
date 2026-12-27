@@ -66,6 +66,17 @@ function useChatStore(workspaceSlug: string) {
     setSubjects(subjectsRef.current);
   }, []);
 
+  // Every chat in the workspace, for the full screen view. The ref is read by row actions.
+  const [workspaceHistory, setWorkspaceState] = React.useState<ProjectChatHistoryState>({ status: "loading", chats: [], folders: [] });
+  const workspaceHistoryRef = React.useRef(workspaceHistory);
+  const workspaceRequestRef = React.useRef(0);
+  const setWorkspaceHistory = React.useCallback((update: (previous: ProjectChatHistoryState) => ProjectChatHistoryState) => {
+    workspaceHistoryRef.current = update(workspaceHistoryRef.current);
+    setWorkspaceState(workspaceHistoryRef.current);
+  }, []);
+  /** The project last picked in the full screen view. */
+  const fullProjectRef = React.useRef<string | null>(null);
+
   const [titles, setTitles] = React.useState<Record<string, string>>({});
   const files = useChatFiles(workspaceSlug);
 
@@ -146,6 +157,20 @@ function useChatStore(workspaceSlug: string) {
     [createChat],
   );
 
+  /** Swaps a deleted chat for an empty one, in whichever project has it open. */
+  const discard = React.useCallback(
+    (workspaceId: string, chatId: string) => {
+      for (const [key, slot] of slotsRef.current) {
+        if (slot.chat.id !== chatId) continue;
+        void slot.chat.stop();
+        const projectId = key === slotKeyOf(null) ? null : key;
+        const chat = createChat({ workspaceId, workspaceSlug, projectId, projectKey: null }, newChatId());
+        patch(key, { chat, status: "ready", started: true, switchId: slot.switchId + 1 });
+      }
+    },
+    [createChat, patch, workspaceSlug],
+  );
+
   React.useEffect(() => removeBrowserHistory(), []);
 
   // Stop active replies only when leaving the workspace (the store unmounts).
@@ -175,8 +200,30 @@ function useChatStore(workspaceSlug: string) {
       patch,
       createChat,
       slotFor,
+      discard,
+      workspaceHistory,
+      workspaceHistoryRef,
+      workspaceRequestRef,
+      setWorkspaceHistory,
+      fullProjectRef,
     }),
-    [version, getDraft, setDraft, referencesByChat, updateReferences, subjects, setSubject, titles, files, patch, createChat, slotFor],
+    [
+      version,
+      getDraft,
+      setDraft,
+      referencesByChat,
+      updateReferences,
+      subjects,
+      setSubject,
+      titles,
+      files,
+      patch,
+      createChat,
+      slotFor,
+      discard,
+      workspaceHistory,
+      setWorkspaceHistory,
+    ],
   );
 }
 

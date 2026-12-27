@@ -511,7 +511,7 @@ describe("ProjectChat & ProjectChatProvider", () => {
     await openHistory();
     fireEvent.click(screen.getByRole("button", { name: /Release 1/ }));
     expect(screen.queryByText("Older question")).toBeNull();
-    expect(window.localStorage.getItem("ai-chat-folders:closed:demo:ENG")).toBe(JSON.stringify([FOLDER]));
+    expect(window.localStorage.getItem("ai-chat-folders:closed:demo")).toBe(JSON.stringify([FOLDER]));
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "older" } });
     expect(screen.getByText("Older question")).toBeTruthy();
   });

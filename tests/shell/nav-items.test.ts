@@ -38,7 +38,7 @@ const SECTIONS: FrameSection[] = [
 ];
 
 /** Areas with no sidebar of their own: the page gets the full width (sections 4 and 7 of sidenav-rework.md). */
-const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search", "meetings", "todos", "people"];
+const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search", "meetings", "todos", "people", "chat"];
 const WITH_SIDEBAR = SECTIONS.filter((section) => !NO_SIDEBAR.includes(section));
 
 /** Throws on a missing key, so a typo or a catalog gap fails the test instead of rendering the key. */
@@ -49,7 +49,7 @@ const tFor = (messages: { nav: Record<string, string> }) => (key: string) => {
 };
 const t = tFor(en);
 
-const workspace = { slug: "acme", name: "Acme", initials: "AC" };
+const workspace = { slug: "acme", name: "Acme", initials: "AC", aiChat: true };
 
 function sidebarOrNull(section: FrameSection, extra: Partial<SidebarInput> = {}) {
   return sidebarFor({
@@ -80,6 +80,12 @@ describe("railItems", () => {
       const active = railItems(t, workspace, section, false).filter((item) => item.active);
       expect(active, section).toHaveLength(1);
     }
+  });
+
+  it("offers AI chat only where it can be used", () => {
+    const ids = (aiChat: boolean) => railItems(t, { ...workspace, aiChat }, "chat", false).map((item) => item.id);
+    expect(ids(true)).toContain("ai-chat");
+    expect(ids(false)).not.toContain("ai-chat");
   });
 
   it("marks nothing active on a person's profile", () => {
@@ -136,6 +142,7 @@ describe("railItems", () => {
       "home",
       "day-plan",
       "todos",
+      "ai-chat",
       "meetings",
       "team",
       "reports",
@@ -291,7 +298,7 @@ describe("sidebarFor", () => {
 
   it("has no Chat entry: the top bar's Ask AI button is the way in", () => {
     expect(sidebar("board").items.map((item) => item.id)).not.toContain("chat");
-    expect(isProjectSection("chat")).toBe(true);
+    expect(isProjectSection("chat")).toBe(false);
   });
 
   it("hides Triage when the project disables it and badges it with the open count", () => {
@@ -370,7 +377,7 @@ describe("sidebarFor", () => {
 
   it("has an active item for each project, settings and admin page", () => {
     // Chat has no sidebar entry, so its page highlights nothing.
-    for (const section of SECTIONS.filter(isProjectSection).filter((section) => section !== "chat")) {
+    for (const section of SECTIONS.filter(isProjectSection)) {
       const active = sidebar(section).items.filter((item) => item.active);
       expect(active, section).toHaveLength(1);
     }

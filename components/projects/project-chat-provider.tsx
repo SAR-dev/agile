@@ -3,26 +3,13 @@
 import type { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import * as React from "react";
-import {
-  createFolderAction,
-  deleteChatAction,
-  deleteFolderAction,
-  getChatAction,
-  latestSubjectChatAction,
-  listChatsAction,
-  listFoldersAction,
-  moveChatAction,
-  pinChatAction,
-  removeChatReferenceAction,
-  renameChatAction,
-  setChatEmojiAction,
-  updateFolderAction,
-} from "@/app/actions/project-chat";
+import { getChatAction, latestSubjectChatAction, listChatsAction, removeChatReferenceAction } from "@/app/actions/project-chat";
 import type { ChatFileView, ChatUploads } from "@/lib/ai/chat-file-limits";
 import { type ChatReference, type ChatSubject, MAX_REFERENCES, type ReferenceFile, type ReferenceId } from "@/lib/ai/reference-types";
 import type { PendingChatFile } from "./project-chat-files";
 import { newChatId, toUiMessage } from "./project-chat-messages";
 import { ProjectChatStoreContext, ProjectChatStoreProvider, slotKeyOf } from "./project-chat-store";
+import { useChatHistoryActions } from "./use-chat-history-actions";
 import { useSubjectChat } from "./use-subject-chat";
 
 export type ProjectChatUser = { id: string; name: string; avatarUrl?: string | null };
@@ -56,6 +43,10 @@ export type ProjectChatSummary = {
   pinnedAt: Date | null;
   folderId: string | null;
   emoji: string | null;
+  /** The two below are set in the workspace-wide list only. Null is a chat of no project. */
+  projectKey?: string | null;
+  /** The ticket, page or project the chat belongs to. */
+  label?: string | null;
 };
 
 export type ProjectChatFolder = { id: string; name: string; emoji: string | null };
@@ -145,6 +136,11 @@ type ProjectChatProviderProps = {
   /** What the workspace allows to be attached besides text. The server enforces this too. */
   pdfUploads?: boolean;
   imageUploads?: boolean;
+  /**
+   * Set where history lists every chat in the workspace. A chat of another project
+   * is handed to `openElsewhere`, which switches to that project first.
+   */
+  allProjects?: { openElsewhere: (projectKey: string | null, chatId: string) => void };
   children: React.ReactNode;
 };
 
@@ -168,12 +164,15 @@ function ScopedChat({
   user,
   pdfUploads = false,
   imageUploads = false,
+  allProjects,
   children,
 }: ProjectChatProviderProps) {
   const store = React.useContext(ProjectChatStoreContext);
   if (!store) throw new Error("ScopedChat needs a ProjectChatStoreProvider");
-  const { slotsRef, draftsRef, getDraft, setDraft, referencesByChat, updateReferences, titles, setTitles, patch, createChat } = store;
-  const { subjects, setSubject } = store;
+  const { slotsRef, getDraft, setDraft, referencesByChat, updateReferences, titles, setTitles, patch, createChat } = store;
+  const { subjects, setSubject, workspaceHistory, workspaceHistoryRef } = store;
+  const everywhere = Boolean(allProjects);
+  const openElsewhere = allProjects?.openElsewhere;
   store.localeRef.current = locale;
 
   const slotKey = slotKeyOf(projectId);
@@ -181,7 +180,18 @@ function ScopedChat({
     () => ({ workspaceId, workspaceSlug, projectId, projectKey }),
     [workspaceId, workspaceSlug, projectId, projectKey],
   );
-  const { chat, status, view, history, finishedCount } = store.slotFor(scope);
+  const slot = store.slotFor(scope);
+  const { chat, status, view, finishedCount } = slot;
+  const history = everywhere ? workspaceHistory : slot.history;
+
+  /** A chat's own project, which in the workspace-wide list may not be the one on screen. */
+  const projectKeyOf = React.useCallback(
+    (chatId: string) => {
+      const row = everywhere ? workspaceHistoryRef.current.chats.find((item) => item.id === chatId) : undefined;
+      return row?.projectKey === undefined ? projectKey : row.projectKey;
+    },
+    [everywhere, projectKey, workspaceHistoryRef],
+  );
 
   const addReferences = React.useCallback(
     (chatId: string, added: ChatReference[]) =>
@@ -316,6 +326,11 @@ function ScopedChat({
 
   const openChat = React.useCallback(
     (chatId: string) => {
+      const owner = projectKeyOf(chatId);
+      if (openElsewhere && owner !== projectKey) {
+        openElsewhere(owner, chatId);
+        return;
+      }
       patch(slotKey, { view: "chat" });
       const open = slotNow()?.chat;
       if (open?.id === chatId) {
@@ -326,119 +341,11 @@ function ScopedChat({
       void open?.stop();
       void load(chatId);
     },
-    [patch, slotKey, slotNow, nextSwitch, load],
+    [patch, slotKey, slotNow, nextSwitch, load, projectKeyOf, openElsewhere, projectKey],
   );
 
-  const setHistory = React.useCallback(
-    (update: (previous: ProjectChatHistoryState) => ProjectChatHistoryState) =>
-      patch(slotKey, (slot) => ({ history: update(slot.history) })),
-    [patch, slotKey],
-  );
-
-  const refreshHistory = React.useCallback(() => {
-    const request = (slotNow()?.historyRequest ?? 0) + 1;
-    patch(slotKey, (slot) => ({ historyRequest: request, history: { ...slot.history, status: "loading" } }));
-    const failed: ProjectChatHistoryState = { status: "error", chats: [], folders: [] };
-    const target = { ws: workspaceSlug, projectKey };
-    const current = () => request === slotNow()?.historyRequest;
-    void Promise.all([listChatsAction(target), listFoldersAction(target)])
-      .then(([chats, folders]) => {
-        if (!current()) return;
-        patch(slotKey, {
-          history: chats.ok && folders.ok ? { status: "ready", chats: chats.data, folders: folders.data } : failed,
-        });
-      })
-      .catch(() => {
-        if (current()) patch(slotKey, { history: failed });
-      });
-  }, [workspaceSlug, projectKey, slotKey, slotNow, patch]);
-
-  const showHistory = React.useCallback(() => {
-    patch(slotKey, { view: "history" });
-    refreshHistory();
-  }, [patch, slotKey, refreshHistory]);
-
-  const showChat = React.useCallback(() => patch(slotKey, { view: "chat" }), [patch, slotKey]);
-
-  const deleteChat = React.useCallback(
-    async (chatId: string) => {
-      try {
-        const result = await deleteChatAction({ ws: workspaceSlug, projectKey, chatId });
-        // "Not found" means nothing is saved under this id: already gone, or never stored.
-        if (!result.ok && result.error.code !== "not_found") return false;
-      } catch {
-        return false;
-      }
-      draftsRef.current.delete(chatId);
-      setHistory((previous) => ({ ...previous, chats: previous.chats.filter((item) => item.id !== chatId) }));
-      if (slotNow()?.chat.id === chatId) {
-        nextSwitch();
-        activate(createChat(scope, newChatId()));
-      }
-      return true;
-    },
-    [workspaceSlug, projectKey, scope, draftsRef, setHistory, slotNow, nextSwitch, activate, createChat],
-  );
-
-  const renameChat = React.useCallback(
-    async (chatId: string, title: string): Promise<ChatChangeResult> => {
-      try {
-        const result = await renameChatAction({ ws: workspaceSlug, projectKey, chatId, title });
-        if (!result.ok) return { ok: false, message: result.error.message };
-        const saved = result.data;
-        setTitles((current) => ({ ...current, [chatId]: saved }));
-        setHistory((previous) => ({
-          ...previous,
-          chats: previous.chats.map((item) => (item.id === chatId ? { ...item, title: saved } : item)),
-        }));
-        return { ok: true };
-      } catch {
-        return { ok: false };
-      }
-    },
-    [workspaceSlug, projectKey, setHistory, setTitles],
-  );
-
-  /** Saves a change to the list, then reads it again, since the server decides order and grouping. */
-  const changeHistory = React.useCallback(
-    async (
-      action: (scope: { ws: string; projectKey: string | null }) => Promise<{ ok: true } | { ok: false; error: { message: string } }>,
-    ): Promise<ChatChangeResult> => {
-      try {
-        const result = await action({ ws: workspaceSlug, projectKey });
-        if (!result.ok) return { ok: false, message: result.error.message };
-      } catch {
-        return { ok: false };
-      }
-      refreshHistory();
-      return { ok: true };
-    },
-    [workspaceSlug, projectKey, refreshHistory],
-  );
-
-  const setPinned = React.useCallback(
-    (chatId: string, pinned: boolean) => changeHistory((scope) => pinChatAction({ ...scope, chatId, pinned })),
-    [changeHistory],
-  );
-  const saveFolder = React.useCallback(
-    (folderId: string | null, input: { name: string; emoji: string | null }) =>
-      changeHistory((scope) =>
-        folderId ? updateFolderAction({ ...scope, ...input, folderId }) : createFolderAction({ ...scope, ...input }),
-      ),
-    [changeHistory],
-  );
-  const deleteFolder = React.useCallback(
-    (folderId: string) => changeHistory((scope) => deleteFolderAction({ ...scope, folderId })),
-    [changeHistory],
-  );
-  const moveChat = React.useCallback(
-    (chatId: string, folderId: string | null) => changeHistory((scope) => moveChatAction({ ...scope, chatId, folderId })),
-    [changeHistory],
-  );
-  const setChatEmoji = React.useCallback(
-    (chatId: string, emoji: string | null) => changeHistory((scope) => setChatEmojiAction({ ...scope, chatId, emoji })),
-    [changeHistory],
-  );
+  const { refreshHistory, showHistory, showChat, deleteChat, renameChat, setPinned, saveFolder, deleteFolder, moveChat, setChatEmoji } =
+    useChatHistoryActions({ store, scope, everywhere, projectKeyOf, slotNow });
 
   const value = React.useMemo(
     () => ({

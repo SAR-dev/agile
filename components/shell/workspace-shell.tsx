@@ -382,8 +382,8 @@ export function WorkspaceShell({
               user={user}
               signedIn={signedIn}
               switchable={Boolean(workspace.slug)}
-              compact={Boolean(sidebar)}
-              tooltips={docked}
+              compact={Boolean(sidebar) || fullScreen || section === "chat"}
+              tooltips={docked || fullScreen || section === "chat"}
               workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
             />
           )

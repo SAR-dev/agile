@@ -3,17 +3,14 @@ import { and, count, eq, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { aiChatFolders } from "@/db/schema/ai-chat";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { assertEnabled, assertMayUse, type ChatScope, inProject } from "./chat-history";
+import { assertEnabled, assertMayUse, type ChatScope } from "./chat-history";
 import { cleanFolderName, MAX_CHAT_FOLDERS } from "./chat-limits";
 
 export type FolderInput = { name: string; emoji: string | null };
 
-function ownedBy({ ctx, workspaceId, projectId }: ChatScope) {
-  return and(
-    eq(aiChatFolders.userId, ctx.userId),
-    eq(aiChatFolders.workspaceId, workspaceId),
-    inProject(aiChatFolders.projectId, projectId),
-  );
+/** Folders belong to the workspace, whichever project the person is in. */
+function ownedBy({ ctx, workspaceId }: ChatScope) {
+  return and(eq(aiChatFolders.userId, ctx.userId), eq(aiChatFolders.workspaceId, workspaceId));
 }
 
 function cleanName(value: string): string {
@@ -36,7 +33,7 @@ export async function createFolder(scope: ChatScope, input: FolderInput): Promis
   const name = cleanName(input.name);
   return db.transaction(async (tx) => {
     // Without this, two tabs could both pass the count.
-    const lock = `ai-chat-folder:${scope.ctx.userId}:${scope.projectId}`;
+    const lock = `ai-chat-folder:${scope.ctx.userId}:${scope.workspaceId}`;
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock}, 0))`);
     const [row] = await tx.select({ total: count() }).from(aiChatFolders).where(ownedBy(scope));
     if ((row?.total ?? 0) >= MAX_CHAT_FOLDERS) {
@@ -44,7 +41,7 @@ export async function createFolder(scope: ChatScope, input: FolderInput): Promis
     }
     const [folder] = await tx
       .insert(aiChatFolders)
-      .values({ workspaceId: scope.workspaceId, projectId: scope.projectId, userId: scope.ctx.userId, name, emoji: input.emoji })
+      .values({ workspaceId: scope.workspaceId, userId: scope.ctx.userId, name, emoji: input.emoji })
       .returning({ id: aiChatFolders.id });
     if (!folder) throw new Error("Folder was not saved");
     return folder.id;

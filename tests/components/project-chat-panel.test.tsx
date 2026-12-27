@@ -35,6 +35,30 @@ vi.mock("@/app/actions/project-chat", () => ({
   getChatAction: vi.fn().mockResolvedValue({ ok: true, data: null }),
   deleteChatAction: vi.fn().mockResolvedValue({ ok: true, data: null }),
   chatSampleTicketAction: (input: unknown) => sampleSpy(input),
+  chatWorkspaceAction: vi.fn().mockResolvedValue({
+    ok: true,
+    data: {
+      workspaceId: "w1",
+      projects: [{ id: "p1", key: "ENG", name: "Engineering", archived: false }],
+      pdfUploads: false,
+      imageUploads: false,
+    },
+  }),
+  listWorkspaceChatsAction: vi.fn().mockResolvedValue({
+    ok: true,
+    data: [
+      {
+        id: "c9",
+        title: "Old question",
+        updatedAt: new Date("2026-01-01T00:00:00Z"),
+        pinnedAt: null,
+        folderId: null,
+        emoji: null,
+        projectKey: null,
+        label: null,
+      },
+    ],
+  }),
 }));
 vi.mock("@ai-sdk/react", () => {
   class MockChat {
@@ -100,7 +124,7 @@ describe("ProjectChatPanel in the shell top bar", () => {
   });
 
   it("does not render the trigger on the full chat page itself", async () => {
-    pathState.pathname = "/w/demo/p/ENG/chat";
+    pathState.pathname = "/w/demo/chat";
     renderShell();
     expect(await screen.findByText("page body")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ask AI" })).toBeNull();
@@ -138,6 +162,13 @@ describe("ProjectChatPanel docked on a wide screen", () => {
     expect(await screen.findByRole("region", { name: "Project chat" })).toBeTruthy();
     expect(screen.queryByRole("complementary", { name: "Project chat" })).toBeNull();
     expect(screen.getByRole("heading", { name: "History" })).toBeTruthy();
+    // The project on screen is picked, and history covers the whole workspace.
+    expect(screen.getByRole("combobox", { name: "Project" }).textContent).toContain("ENG Engineering");
+    expect(await screen.findByText("No project")).toBeTruthy();
+    // Opening a chat of no project moves the picker there.
+    fireEvent.click(screen.getByRole("button", { name: /^Old question/ }));
+    expect(await screen.findByRole("region", { name: "AI chat" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Project" }).textContent).toContain("No project");
     // The page is hidden, not removed.
     expect(screen.getByText("page body").closest("main")?.classList.contains("hidden")).toBe(true);
 

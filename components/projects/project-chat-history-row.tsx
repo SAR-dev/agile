@@ -128,6 +128,9 @@ export function ProjectChatHistoryRow({ item, onDeleted, onError }: Props) {
           {item.emoji ? <span className="mr-1">{item.emoji}</span> : null}
           {item.title}
         </span>
+        {item.label !== undefined ? (
+          <span className="block truncate text-xs text-muted-foreground">{item.label ?? t("noProject")}</span>
+        ) : null}
         <span className="block text-xs text-muted-foreground">{formatDateTime(item.updatedAt.toISOString(), locale, timeZone)}</span>
       </button>
       <DropdownMenu>

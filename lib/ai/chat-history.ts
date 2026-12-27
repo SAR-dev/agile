@@ -1,16 +1,20 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { aiChatFolders, aiChatMessages, aiChatReferences, aiChats } from "@/db/schema/ai-chat";
+import { tickets } from "@/db/schema/tickets";
+import { pages } from "@/db/schema/wiki";
 import * as aiSettings from "@/lib/ai/settings-service";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { formatTicketKey } from "@/lib/utils";
 import { attachFiles, filesByMessage, uploadsOf } from "./chat-files";
 import { cleanChatTitle, MAX_PINNED_CHATS } from "./chat-limits";
 import { isSubject, subjectVisible } from "./chat-subject";
+import { chatProjects } from "./chat-workspace";
 import type { ReferenceId } from "./reference-types";
 
 export const MAX_CHATS_PER_PROJECT = 50;
@@ -65,6 +69,59 @@ export async function listChats(scope: ChatScope) {
       .limit(MAX_CHATS_PER_PROJECT),
   ]);
   return [...pinned, ...recent];
+}
+
+/**
+ * Every chat of the person in the workspace that they may still open, each with its
+ * project and what to call it: the ticket, the page, or else the project. A chat of no
+ * project has neither. No limit of its own: the caps are applied when chats are saved.
+ */
+export async function listWorkspaceChats(ctx: Ctx, workspaceId: string) {
+  await assertEnabled({ ctx, workspaceId, projectId: null });
+  const projects = new Map((await chatProjects(ctx, workspaceId)).map((project) => [project.id, project.key]));
+  const rows = await db
+    .select({
+      id: aiChats.id,
+      title: aiChats.title,
+      updatedAt: aiChats.updatedAt,
+      pinnedAt: aiChats.pinnedAt,
+      folderId: aiChats.folderId,
+      emoji: aiChats.emoji,
+      projectId: aiChats.projectId,
+      subjectKind: aiChats.subjectKind,
+      subjectId: aiChats.subjectId,
+    })
+    .from(aiChats)
+    .where(
+      and(
+        eq(aiChats.userId, ctx.userId),
+        eq(aiChats.workspaceId, workspaceId),
+        or(isNull(aiChats.projectId), projects.size > 0 ? inArray(aiChats.projectId, [...projects.keys()]) : undefined),
+        subjectVisible({ ctx, workspaceId, projectId: null }),
+      ),
+    )
+    .orderBy(desc(aiChats.updatedAt));
+
+  // `subjectVisible` has already checked access, so the names can be read by id.
+  const idsOf = (kind: "ticket" | "page") => rows.flatMap((row) => (row.subjectKind === kind && row.subjectId ? [row.subjectId] : []));
+  const ticketIds = idsOf("ticket");
+  const pageIds = idsOf("page");
+  const [ticketRows, pageRows] = await Promise.all([
+    ticketIds.length > 0 ? db.select({ id: tickets.id, number: tickets.number }).from(tickets).where(inArray(tickets.id, ticketIds)) : [],
+    pageIds.length > 0 ? db.select({ id: pages.id, title: pages.title }).from(pages).where(inArray(pages.id, pageIds)) : [],
+  ]);
+  const numbers = new Map(ticketRows.map((row) => [row.id, row.number]));
+  const titles = new Map(pageRows.map((row) => [row.id, row.title]));
+
+  const chats = rows.map(({ projectId, subjectKind, subjectId, ...chat }) => {
+    const projectKey = projectId ? (projects.get(projectId) ?? null) : null;
+    const number = subjectKind === "ticket" && subjectId ? numbers.get(subjectId) : undefined;
+    const page = subjectKind === "page" && subjectId ? titles.get(subjectId) : undefined;
+    const label = projectKey && number !== undefined ? formatTicketKey(projectKey, number) : (page ?? projectKey);
+    return { ...chat, projectKey, label };
+  });
+  const pinnedFirst = chats.filter((chat) => chat.pinnedAt).sort((a, b) => Number(b.pinnedAt) - Number(a.pinnedAt));
+  return [...pinnedFirst, ...chats.filter((chat) => !chat.pinnedAt)];
 }
 
 export async function getChat(scope: ChatScope, chatId: string) {
@@ -180,7 +237,7 @@ export async function setPinned(scope: ChatScope, chatId: string, pinned: boolea
   });
 }
 
-/** Moves a chat into a folder, or out with null. Does not touch `updatedAt`. */
+/** Moves a chat into one of the person's folders in this workspace, or out with null. Does not touch `updatedAt`. */
 export async function moveChat(scope: ChatScope, chatId: string, folderId: string | null): Promise<void> {
   assertMayUse(scope);
   await db.transaction(async (tx) => {
@@ -190,12 +247,7 @@ export async function moveChat(scope: ChatScope, chatId: string, folderId: strin
         .select({ id: aiChatFolders.id })
         .from(aiChatFolders)
         .where(
-          and(
-            eq(aiChatFolders.id, folderId),
-            eq(aiChatFolders.userId, scope.ctx.userId),
-            eq(aiChatFolders.workspaceId, scope.workspaceId),
-            inProject(aiChatFolders.projectId, scope.projectId),
-          ),
+          and(eq(aiChatFolders.id, folderId), eq(aiChatFolders.userId, scope.ctx.userId), eq(aiChatFolders.workspaceId, scope.workspaceId)),
         )
         .for("share");
       if (!folder) throw new NotFoundError("Folder not found");

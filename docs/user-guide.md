@@ -287,7 +287,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 **For:** Workspace member
 
-1. **Ask AI** (the cat icon) in the top bar of any project page opens the chat in a right sidebar (a slide-over panel on screens under 768px); while it is open the left navigation shows icons only, with names on hover. The **⋯** menu at the top of the chat holds New chat, History, Copy chat, Download as Markdown and Open full page. **Open full page** opens the chat over the current page, keeping the left-hand rail and top bar; from 768px the history stays listed on the left. Closing it returns to the page. The same view is at /w/demo/p/DEMO/chat.
+1. **Ask AI** (the cat icon) in the top bar of any project page opens the chat in a right sidebar (a slide-over panel on screens under 768px); while it is open the left navigation shows icons only, with names on hover. The **⋯** menu at the top of the chat holds New chat, History, Copy chat, Download as Markdown and Open full page. **Open full page** opens the chat over the current page, keeping the left-hand rail and top bar; from 768px the history stays listed on the left. Closing it returns to the page. **AI chat** in the rail opens the same view at /w/demo/chat. Pick a project there, or **No project** for general questions that read no workspace data; picking a different one starts a new chat. Its history lists all your chats, each labelled with its project, ticket or page, and opening one switches to it. Folders are the same everywhere.
 
 **Ask about a ticket.** A ticket page and the ticket side panel have their own **Ask AI** button. It continues your last chat about that ticket, or starts one. The AI then reads the ticket, its comments, its parent, child and linked tickets, and wiki pages that mention it or are linked from its description, leaving out anything you cannot open. The chip above the message box (for example "DEMO-12 + 4 tickets, 2 pages") lists what it reads and says if something was cut to fit; **×** removes it. A chat you have open stays as it is when the ticket changes, and **New chat about this ticket** starts one for the ticket on screen. If the ticket is deleted or moved to another project, its chats are hidden. Attachments on linked items are not read, and the AI does not change anything.
    **Ask about a wiki page.** A published wiki page has its own **Ask AI** button, which works like the one on a ticket. The AI reads the page, its open comment threads, its child pages, the pages it links to and the tickets it mentions, leaving out anything you cannot open. If the space belongs to a project where you may use AI, the chat is saved with that project. Otherwise it has no project: it is listed only beside other chats without a project, and `@` offers wiki pages but not tickets. If the page is archived, deleted or closed to you, its chats are hidden.
@@ -388,7 +388,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 | `/admin/settings/video` | System admin | [17. Instance settings (system admin)](#tutorial-admin-settings) |
 | `/admin/settings/virus-scan` | System admin | [17. Instance settings (system admin)](#tutorial-admin-settings) |
 | `/admin/settings/reactions` | System admin | [17. Instance settings (system admin)](#tutorial-admin-settings) |
-| `/w/demo/p/DEMO/chat` | Workspace member | [18. Project AI chat](#tutorial-project-chat) |
+| `/w/demo/chat` | Workspace member | [18. Project AI chat](#tutorial-project-chat) |
 
 <!-- TUTORIAL:END -->
 
