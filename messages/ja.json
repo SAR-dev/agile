@@ -141,6 +141,8 @@
     "reportViewTimeInStatus": "ステータス滞在時間",
     "reportViewWorkload": "ワークロード",
     "reports": "レポート",
+    "collapseRail": "ナビゲーションを折りたたむ",
+    "expandRail": "ナビゲーションを展開",
     "resizeSidebar": "サイドバーの幅を変更",
     "roadmap": "ロードマップ",
     "search": "検索",
