@@ -34,7 +34,7 @@ vi.mock("@/components/tickets/comment-composer", () => ({
 
 const root: CommentData = {
   id: "c1",
-  author: { id: "u1", name: "Demo Owner", email: "owner@example.test" },
+  author: { id: "u1", name: "Demo Owner" },
   body: "Root comment",
   bodyJson: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Root comment" }] }] },
   createdAt: "2026-12-28T10:00:00.000Z",
