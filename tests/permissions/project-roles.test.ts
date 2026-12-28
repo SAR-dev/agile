@@ -11,6 +11,7 @@ import { listForTicket as listComments } from "@/lib/comments/read-model";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx, can } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
+import { projectForAccessRequest } from "@/lib/projects/access-requests";
 import { listProjectMembers, setProjectMember } from "@/lib/projects/members";
 import * as projectService from "@/lib/projects/service";
 import { create } from "@/lib/tickets/create";
@@ -183,6 +184,7 @@ describe("project membership restriction (integration)", () => {
     const leadCtx = await loadCtxForUser(s.memberA.id);
     expect(can(leadCtx, "project:view", { workspaceId: s.workspace.id, projectId: archived.ok ? archived.data.id : "" })).toBe(false);
     expect(can(leadCtx, "project:restore", { workspaceId: s.workspace.id, projectId: archived.ok ? archived.data.id : "" })).toBe(true);
+    await expect(projectForAccessRequest(leadCtx, s.workspace.id, "ENG")).rejects.toThrow("Project not found");
     actor.ctx = leadCtx;
     expect((await updateProjectSettingsAction({ ...target, name: "While archived" })).ok).toBe(false);
     expect(await restoreProjectAction(target)).toMatchObject({ ok: true, data: { archivedAt: null } });
