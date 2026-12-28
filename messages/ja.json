@@ -1824,7 +1824,10 @@
     "feedbackMaxPhotoMb": "写真1枚の最大サイズ（MB）",
     "feedbackMaxPhotos": "投稿・返信ごとの最大写真数",
     "hintZeroNoUploads": "0 でアップロードを無効化",
-    "feedbackUserStorageMb": "ユーザーごとの写真容量（MB）"
+    "feedbackUserStorageMb": "ユーザーごとの写真容量（MB）",
+    "showFrom": "表示開始",
+    "startNow": "今すぐ",
+    "startLater": "日時を指定"
   },
   "wiki": {
     "pagesHeading": "ページ",

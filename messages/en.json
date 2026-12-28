@@ -1824,7 +1824,10 @@
     "feedbackMaxPhotoMb": "Max size per photo (MB)",
     "feedbackMaxPhotos": "Max photos per post or reply",
     "hintZeroNoUploads": "0 turns uploads off",
-    "feedbackUserStorageMb": "Photo storage per user (MB)"
+    "feedbackUserStorageMb": "Photo storage per user (MB)",
+    "showFrom": "Show from",
+    "startNow": "Now",
+    "startLater": "Pick a time"
   },
   "wiki": {
     "pagesHeading": "Pages",

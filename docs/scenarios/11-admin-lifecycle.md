@@ -48,7 +48,7 @@ An operator bootstraps the installation, invites the first workspace owner, tune
 **Screen:** `/admin/announcements`; `/admin/audit`; app shell.
 
 **Do**
-1. Publish a `maintenance` announcement with an **end** window (there is no start-date picker — see Known errors); show one non-dismissable `role="status"` strip across the app, switched with arrows if several are live.
+1. Publish a `maintenance` announcement: set **Show from** = Pick a time (future start), **Show until** = 1 day, then show one non-dismissable `role="status"` strip across the app only once the start time arrives (and arrows if several are live).
 2. Take the banner down with **Take down** (or let its end time pass and refresh).
 3. Open **Audit** and show readable labels for quota and image-policy changes with actor and time. (Ordinary workspace role changes are not system-audit events — use `/admin/workspaces` → **Set owner** to show the "Made a user a workspace owner" label.)
 
@@ -76,8 +76,7 @@ An operator bootstraps the installation, invites the first workspace owner, tune
 
 System-admin / tenant plane separation · CLI bootstrap · invites · memberships & roles · runtime branding · quota overrides · per-context image policies · ClamAV fail-closed scan · announcements · audit log · health checks · deactivation & reactivation.
 
-## Known errors (QA 2026-12-28)
+## Known errors / corrections (QA 2026-12-28)
 
-- **APP BUG — announcement start date cannot be set.** The `announcements.starts_at` column and the active-announcement filter exist, but the Zod schema, service and admin UI only accept an end time, so a scheduled announcement goes live immediately. Workaround for filming: disable it right after creating, or demo the end window only.
-- **APP BUG — missing audit label for virus-scan settings.** Saving virus-scan settings writes `settings:virus-scan` to `admin_audit`, but `ACTION_LABELS` has no entry for it, so `/admin/audit` shows the raw code instead of a readable label.
+- Both admin bugs (no announcement start-time picker, missing `settings:virus-scan` audit label) were **fixed** on 2026-12-28: **Show from** supports scheduling a future start, and `/admin/audit` now displays "Changed virus scanning settings".
 - Reactivation only clears `deactivated_at`: previously revoked sessions and API tokens stay revoked (users must sign in afresh and mint new tokens). Ordinary workspace role changes are also not written to the system audit log — only system-plane actions (including **Set owner**) are.
