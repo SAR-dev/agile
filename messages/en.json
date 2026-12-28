@@ -5428,6 +5428,57 @@
         "brand": "Your own name, logo and color",
         "languages": "English and Japanese interface"
       }
+    },
+    "aiDemo": {
+      "title": "An assistant that knows your work",
+      "description": "Built into tickets, the wiki and a workspace chat. It runs on the AI server you choose.",
+      "assistant": "Demo assistant",
+      "footnote": "Sample replies. Connect any OpenAI-compatible server.",
+      "modes": {
+        "context": {
+          "title": "Ask about any ticket",
+          "body": "It reads the ticket, comments and linked work you have access to.",
+          "question": "Why is this ticket blocked?",
+          "chips": {
+            "one": "DEMO-9",
+            "two": "Comments",
+            "three": "Linked tickets"
+          },
+          "reply": "Uploads fail when the connection drops.\nThe retry is waiting on DEMO-12, which is still in To do.\nNext step: pick up DEMO-12 first.",
+          "action": "Copy"
+        },
+        "reference": {
+          "title": "Point it at pages and tickets",
+          "body": "Type @ to attach up to five tickets or wiki pages.",
+          "question": "Does @Runbook cover what @DEMO-9 needs?",
+          "chips": {
+            "one": "Runbook",
+            "two": "DEMO-9"
+          },
+          "reply": "Partly. The runbook covers backups and health checks.\nIt has no steps for a failed upload. Add a short section on retrying.",
+          "action": "Copy"
+        },
+        "files": {
+          "title": "Share a file",
+          "body": "Text files always work. Owners can also allow PDFs and images.",
+          "question": "What failed in this log?",
+          "chips": {
+            "one": "console.log"
+          },
+          "reply": "The upload request timed out, and nothing retried it.\nStart by checking the retry handling.",
+          "action": "Copy"
+        },
+        "draft": {
+          "title": "Draft a clear ticket",
+          "body": "Turn one line into a description. You review it before saving.",
+          "question": "upload broken",
+          "chips": {
+            "one": "AI draft"
+          },
+          "reply": "Steps: attach a large file, then lose the connection.\nExpected: the upload is retried.\nActual: the file is silently lost.",
+          "action": "Insert"
+        }
+      }
     }
   },
   "dayPlan": {

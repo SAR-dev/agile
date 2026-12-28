@@ -115,7 +115,7 @@ const FEATURE_CHIPS: { icon: IconComponent; key: FeatureKey; graphic: React.Comp
   { icon: GitCompare, key: "baselines", graphic: BaselinesChipGraphic },
 ];
 
-const EXTRAS = ["ai", "planning", "team", "discussions", "automation", "files"] as const;
+const EXTRAS = ["planning", "team", "discussions", "automation", "files"] as const;
 
 const GLANCE: { icon: IconComponent; key: "docker" | "languages" | "ai" }[] = [
   { icon: ContainerIcon, key: "docker" },
