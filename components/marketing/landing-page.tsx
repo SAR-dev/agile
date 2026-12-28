@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/system/branding";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
+import { AiDemo } from "./ai-demo";
 import { BoardPreview } from "./hero-board";
 import { RICH } from "./highlight";
 import { Brand, Migrate, Security } from "./highlights";
@@ -84,6 +85,7 @@ export function LandingPage() {
         <Hero />
         <Glance />
         <Features />
+        <AiDemo />
         <Story />
         <Plan />
         <SourceCode />
