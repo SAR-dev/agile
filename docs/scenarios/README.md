@@ -4,7 +4,7 @@ Practical, end-to-end walkthroughs for exercising Agile as a whole product, not 
 
 Use them for demos, release QA, and onboarding new contributors to the product's flows.
 
-Files verified against the app on 2026-12-28 carry a **Known errors** section listing app bugs found during QA (fix pending) and script corrections made at that time. Scenario 12 is the execution log for scenario 01.
+Files verified against the app on 2026-12-28 carry a **Known errors / corrections** section documenting script corrections and any app bugs found during QA — every app bug found has since been fixed and re-verified end-to-end. Scenario 12 is the execution log for scenario 01.
 
 | # | Scenario | Feature combination |
 | --- | --- | --- |
