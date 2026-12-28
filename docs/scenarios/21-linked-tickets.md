@@ -32,7 +32,7 @@ A team links tickets as duplicates, dependencies and related work, sees the Bloc
 1. On the board, show the **Blocked** badge on `Export button misaligned` while its blocker is open.
 2. As `member@example.test`, try moving `Export button misaligned` to **Done**: show the blocked dialog (`blockedTransitionBody`) refusing the move.
 3. As `owner@example.test` (project lead), choose **Move anyway**; show the status changes to Done and the override is recorded in Activity.
-4. Move the blocker to Done, remove the override case for another blocked ticket, and show the Blocked badge clears when the link is removed via **Remove link to …** → **Remove link**.
+4. Move the blocker to Done, and show the Blocked badge clears when the link is removed via the **Remove link to …** button (removal is immediate, no confirmation dialog).
 
 **Say:** "Blocking is enforced on the blocked ticket entering a done-category status. Ordinary members are stopped; a project lead can override explicitly, and the history keeps that decision."
 
@@ -41,7 +41,7 @@ A team links tickets as duplicates, dependencies and related work, sees the Bloc
 **Screen:** Linked tickets.
 
 **Do**
-1. With `A blocks B` and `B blocks C` already in place, try to add `C blocks A`.
+1. With `B blocks A` and `A blocks C` already in place, try to add `C blocks B` (closing `B → A → C → B`).
 2. Show the cycle is refused (`linkCycle`), including when the link is attempted through the inverse relation (*is blocked by*), and no row is inserted.
 3. Delete/archive one of the tickets, restore it, and show the restored ticket does not resurrect a forbidden loop.
 
