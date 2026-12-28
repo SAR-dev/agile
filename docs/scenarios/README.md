@@ -21,6 +21,11 @@ Files verified against the app on 2026-12-28 carry a **Known errors / correction
 | 11 | [Operator onboarding and admin controls](11-admin-lifecycle.md) | Invites, workspace setup, quotas, announcements, image/virus settings, audit, deactivation |
 | 12 | [Executed sprint QA run](12-sprint-qa-run.md) | QA log of scenario 01: DB assertions and four bugs found & fixed |
 | 13 | [Drag by handle, then click the card](13-board-drag-then-click.md) | Board drag handle, unsaved moves, docked ticket panel, click-after-drag regression |
+| 14 | [Full scenario execution log](14-full-scenario-qa-run.md) | QA log for all scenarios: bugs found, fixed and pushed |
+| 15 | [Ticket template to estimate accuracy](15-template-to-worklog.md) | Templates, default-by-type, checklists, subtasks, worklogs, estimate accuracy, recurring repeats |
+| 16 | [Moving a ticket across projects](16-cross-project-move.md) | Cross-project move, renumbering, label mapping, subtree, sprint history, links, restrictions |
+| 17 | [Restricted wiki, mentions and two-factor login](17-restricted-wiki-2fa.md) | Space ACLs, page restrictions, search ACLs, mentions, TOTP 2FA, recovery codes, admin reset |
+| 18 | [Workspace archive, API gating and restore](18-workspace-archive-restore.md) | Tenant archive/restore, session/API/feed gating, admin audit, health checks |
 
 ## How to use these
 
