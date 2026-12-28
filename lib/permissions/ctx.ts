@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
@@ -70,8 +70,9 @@ const loadCtxForUserUncached = async (userId: string, workspaceId?: string): Pro
   const workspaceIds = workspaceId ? [workspaceId] : [...map.keys()];
   const projectRoles = new Map<string, ProjectRole>();
   const restrictedProjects = new Set<string>();
+  const archivedProjectIds = new Set<string>();
   if (workspaceIds.length > 0) {
-    const [ownRows, restrictedRows] = await Promise.all([
+    const [ownRows, restrictedRows, archivedRows] = await Promise.all([
       db
         .select({ projectId: projectMembers.projectId, role: projectMembers.role })
         .from(projectMembers)
@@ -81,12 +82,17 @@ const loadCtxForUserUncached = async (userId: string, workspaceId?: string): Pro
         .select({ projectId: projects.id })
         .from(projects)
         .where(and(inArray(projects.workspaceId, workspaceIds), eq(projects.restricted, true))),
+      db
+        .select({ projectId: projects.id })
+        .from(projects)
+        .where(and(inArray(projects.workspaceId, workspaceIds), isNotNull(projects.archivedAt))),
     ]);
     for (const row of ownRows) projectRoles.set(row.projectId, row.role);
     for (const row of restrictedRows) restrictedProjects.add(row.projectId);
+    for (const row of archivedRows) archivedProjectIds.add(row.projectId);
   }
 
-  return { userId, memberships: map, systemRole: account?.systemRole ?? "user", projectRoles, restrictedProjects };
+  return { userId, memberships: map, systemRole: account?.systemRole ?? "user", projectRoles, restrictedProjects, archivedProjectIds };
 };
 
 /**
@@ -134,12 +140,14 @@ export async function loadCtxForUsers(userIds: string[]): Promise<Map<string, Ct
   const workspaceIds = [...new Set(membershipRows.map((row) => row.workspaceId))];
   const projectRolesByUser = new Map<string, Map<string, ProjectRole>>();
   const restrictedByUser = new Map<string, Set<string>>();
+  const archivedByUser = new Map<string, Set<string>>();
   for (const id of activeIds) {
     projectRolesByUser.set(id, new Map());
     restrictedByUser.set(id, new Set());
+    archivedByUser.set(id, new Set());
   }
   if (workspaceIds.length > 0) {
-    const [ownRows, restrictedRows] = await Promise.all([
+    const [ownRows, restrictedRows, archivedRows] = await Promise.all([
       db
         .select({ userId: projectMembers.userId, projectId: projectMembers.projectId, role: projectMembers.role })
         .from(projectMembers)
@@ -149,6 +157,10 @@ export async function loadCtxForUsers(userIds: string[]): Promise<Map<string, Ct
         .select({ workspaceId: projects.workspaceId, projectId: projects.id })
         .from(projects)
         .where(and(inArray(projects.workspaceId, workspaceIds), eq(projects.restricted, true))),
+      db
+        .select({ workspaceId: projects.workspaceId, projectId: projects.id })
+        .from(projects)
+        .where(and(inArray(projects.workspaceId, workspaceIds), isNotNull(projects.archivedAt))),
     ]);
     const usersByWorkspace = new Map<string, string[]>();
     for (const [userId, map] of membershipsByUser) {
@@ -164,6 +176,11 @@ export async function loadCtxForUsers(userIds: string[]): Promise<Map<string, Ct
         restrictedByUser.get(userId)?.add(row.projectId);
       }
     }
+    for (const row of archivedRows) {
+      for (const userId of usersByWorkspace.get(row.workspaceId) ?? []) {
+        archivedByUser.get(userId)?.add(row.projectId);
+      }
+    }
   }
 
   for (const id of activeIds) {
@@ -173,6 +190,7 @@ export async function loadCtxForUsers(userIds: string[]): Promise<Map<string, Ct
       systemRole: byId.get(id)?.systemRole ?? "user",
       projectRoles: projectRolesByUser.get(id) ?? new Map(),
       restrictedProjects: restrictedByUser.get(id) ?? new Set(),
+      archivedProjectIds: archivedByUser.get(id) ?? new Set(),
     });
   }
   return out;

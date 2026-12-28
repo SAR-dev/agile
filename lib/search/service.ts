@@ -213,7 +213,12 @@ export async function globalSearch(
   const owner = isOwnerIn(ctx, workspaceId);
   const canViewMeetings = can(ctx, "meeting:view", { workspaceId });
 
-  const ticketConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt), eq(I.inTriage, false)];
+  const ticketConditions: (SQL | undefined)[] = [
+    eq(P.workspaceId, workspaceId),
+    isNull(P.archivedAt),
+    isNull(I.deletedAt),
+    eq(I.inTriage, false),
+  ];
   // Restricted projects (Phase 11) stay invisible to unlisted members.
   if (!owner) {
     ticketConditions.push(projectVisibleSql(I.projectId, ctx.userId));

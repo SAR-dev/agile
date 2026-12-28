@@ -193,6 +193,7 @@ describe("loadCtxForUsers edge cases", () => {
       systemRole: "user",
       projectRoles: new Map(),
       restrictedProjects: new Set(),
+      archivedProjectIds: new Set(),
     });
   });
 });

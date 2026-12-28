@@ -2801,7 +2801,9 @@
     "chatNameHint": "このプロジェクトでの AI チャットの呼び名です（{max}文字まで）。空欄の場合は「AI チャット」になります。",
     "chatNameDefault": "AI チャット",
     "chatNameSave": "名前を保存",
-    "chatNameSaved": "アシスタント名を保存しました。"
+    "chatNameSaved": "アシスタント名を保存しました。",
+    "projectRestored": "プロジェクトを復元しました",
+    "restoreProject": "プロジェクトを復元"
   },
   "projects": {
     "activeCount": "{count}件アクティブ",

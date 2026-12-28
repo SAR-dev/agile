@@ -18,6 +18,7 @@ import * as projectService from "@/lib/projects/service";
 import { listTicketTemplates } from "@/lib/tickets/templates";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listTypes } from "@/lib/workspaces/ticket-types";
+import { ArchiveProjectSection } from "./archive-project-section";
 import { ChatNameSection } from "./chat-name-section";
 import { ComponentsClient } from "./components-client";
 import { ProjectFieldsClient } from "./fields-client";
@@ -37,15 +38,32 @@ export default async function ProjectSettingsPage({ params }: Props) {
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
-  const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
+  const project = await projectService.getScopedIncludingArchived(ctx, workspace.id, key).catch(() => notFound());
   // Project lead and workspace owners only; checked before any settings data is loaded.
   const canManageProject = workspace.role === "owner" || isProjectLead(ctx, workspace.id, project.id);
   if (!canManageProject) notFound();
-  const [labels, members, nav, fields, releases, components, projectMembers, memberChanges, locale, ticketTemplates, workspaceTypes] =
+  const nav = await getTranslations("nav");
+  if (project.archivedAt) {
+    return (
+      <>
+        <ShellBreadcrumb items={[workspace.name, project.key, nav("settings")]} />
+        <div className="flex flex-col gap-5 p-5">
+          <PageHeader title={project.name} meta={nav("settings")} />
+          <ArchiveProjectSection
+            workspaceId={workspace.id}
+            projectKey={project.key}
+            projectName={project.name}
+            canArchive={canManageProject}
+            archived
+          />
+        </div>
+      </>
+    );
+  }
+  const [labels, members, fields, releases, components, projectMembers, memberChanges, locale, ticketTemplates, workspaceTypes] =
     await Promise.all([
       projectService.listLabels(ctx, workspace.id, key),
       workspaceService.listMembers(ctx, ws),
-      getTranslations("nav"),
       listAllFields(ctx, workspace.id, key),
       listReleases(ctx, workspace.id, key),
       listComponents(ctx, workspace.id, key),

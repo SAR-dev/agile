@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { archiveProjectAction, updateProjectSettingsAction } from "@/app/actions/projects";
+import { archiveProjectAction, restoreProjectAction, updateProjectSettingsAction } from "@/app/actions/projects";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { projects } from "@/db/schema/projects";
@@ -178,6 +178,16 @@ describe("project membership restriction (integration)", () => {
     expect(await updateProjectSettingsAction({ ...target, name: "By lead" })).toMatchObject({ ok: true, data: { name: "By lead" } });
     const archived = await archiveProjectAction(target);
     expect(archived.ok && archived.data.archivedAt).toBeTruthy();
+
+    // Archived projects are hidden from normal reads/writes; a lead can restore.
+    const leadCtx = await loadCtxForUser(s.memberA.id);
+    expect(can(leadCtx, "project:view", { workspaceId: s.workspace.id, projectId: archived.ok ? archived.data.id : "" })).toBe(false);
+    expect(can(leadCtx, "project:restore", { workspaceId: s.workspace.id, projectId: archived.ok ? archived.data.id : "" })).toBe(true);
+    actor.ctx = leadCtx;
+    expect((await updateProjectSettingsAction({ ...target, name: "While archived" })).ok).toBe(false);
+    expect(await restoreProjectAction(target)).toMatchObject({ ok: true, data: { archivedAt: null } });
+    actor.ctx = await loadCtxForUser(s.memberA.id);
+    expect(await updateProjectSettingsAction({ ...target, name: "After restore" })).toMatchObject({ ok: true });
   });
 
   it("unlisting everyone leaves the project restricted; non-leads cannot manage members", async () => {

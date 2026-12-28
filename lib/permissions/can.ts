@@ -21,6 +21,8 @@ export type Ctx = {
    */
   projectRoles: Map<string, ProjectRole>;
   restrictedProjects: ReadonlySet<string>;
+  /** Archived projects are hidden and read-only; restoration is a dedicated action. */
+  archivedProjectIds?: ReadonlySet<string>;
   /** Always set by getCtx(); optional only for hand-built test contexts. */
   systemRole?: SystemRole;
   /**
@@ -68,6 +70,7 @@ export type Action =
   | "project:members"
   | "project:update"
   | "project:archive"
+  | "project:restore"
   | "label:manage"
   | "space:create"
   | "space:access"
@@ -227,6 +230,8 @@ export function isProjectLead(ctx: Ctx, workspaceId: string, projectId: string):
 }
 
 export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
+  // Archived projects expose no actions except restoration from their settings page.
+  if (resource.projectId && ctx.archivedProjectIds?.has(resource.projectId) && action !== "project:restore") return false;
   if (!scopeAllows(ctx, action)) return false;
   const role = ctx.memberships.get(resource.workspaceId);
   if (!role) return false;
@@ -236,7 +241,7 @@ export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
     if (!eff) return false;
     if (PROJECT_VIEW_ACTIONS.has(action)) return true;
     if (eff === "viewer") return false;
-    if (action === "project:members" || action === "project:update" || action === "project:archive") {
+    if (action === "project:members" || action === "project:update" || action === "project:archive" || action === "project:restore") {
       return eff === "lead";
     }
     // Enforced blocking: only a project lead (workspace owners are implicit
@@ -286,7 +291,10 @@ export function assertCan(ctx: Ctx, action: Action, resource: Resource): void {
     throw new NotFoundError("Not found");
   }
   // Restricted projects the caller is not listed on are indistinguishable from missing ones.
-  if (resource.projectId && effectiveProjectRole(ctx, resource) === null) {
+  if (
+    resource.projectId &&
+    ((ctx.archivedProjectIds?.has(resource.projectId) && action !== "project:restore") || effectiveProjectRole(ctx, resource) === null)
+  ) {
     throw new NotFoundError("Not found");
   }
   if (!can(ctx, action, resource)) {

@@ -192,6 +192,18 @@ export async function archiveProjectAction(input: unknown): Promise<ActionResult
   });
 }
 
+export async function restoreProjectAction(input: unknown): Promise<ActionResult<service.ProjectRow>> {
+  return runAction(async () => {
+    const data = archiveProjectSchema.parse(input);
+    const ctx = await requireCtx();
+    const project = await service.getScopedIncludingArchived(ctx, data.workspaceId, data.key);
+    assertCan(ctx, "project:restore", { workspaceId: project.workspaceId, projectId: project.id });
+    const restored = await service.restore(ctx, project.workspaceId, project.key);
+    refreshWorkspacePages();
+    return restored;
+  });
+}
+
 export async function createLabelAction(input: unknown): Promise<ActionResult<service.LabelRow>> {
   return runAction(async () => {
     const data = createLabelSchema.parse(input);

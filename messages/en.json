@@ -2801,7 +2801,9 @@
     "chatNameHint": "What the AI chat is called in this project, up to {max} characters. Leave empty to use “AI chat”.",
     "chatNameDefault": "AI chat",
     "chatNameSave": "Save name",
-    "chatNameSaved": "Assistant name saved."
+    "chatNameSaved": "Assistant name saved.",
+    "projectRestored": "Project restored",
+    "restoreProject": "Restore project"
   },
   "projects": {
     "activeCount": "{count, plural, one {# active} other {# active}}",

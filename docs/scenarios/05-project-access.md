@@ -57,29 +57,28 @@ A workspace owner creates a restricted project, a member asks for access, the le
 
 **Say:** "Templates remove the repetitive setup without overriding the fields you choose explicitly."
 
-## Scene 5: Archive (4:15–5:00) — known errors, do not film restore
+## Scene 5: Archive and restore (4:15–5:00)
 
-**Screen:** Project settings.
+**Screen:** Project settings → Danger zone.
 
 **Do**
-1. Archive `MOB`; show it leaves the project list and rail (nav-hiding only — see Known errors).
-2. Stop here. There is **no restore action or UI** for projects today, despite settings copy promising one; restoration is database-only.
+1. Archive `MOB`; show it leaves the project list, rail, board/backlog URLs and ticket search.
+2. Open its settings URL directly: show the **Restore project** button and click it; the project and its tickets return with history intact.
 
-**Say:** "Archiving removes a project from everyday navigation. Right now that's where it ends — there is no restore button yet, so we only archive projects we mean to retire."
+**Say:** "Archiving makes a project read-only and hides it from navigation and search, while keeping all its data — and its lead can restore it from the settings page."
 
 ## Expected results
 
 - Restricted project is hidden from lists and search for unlisted members; the board deep link shows a Request-access gate. A listed Viewer gets read-only access (approval grants Member first — set Viewer explicitly).
 - Role changes take effect immediately; config changes appear in create dialogs and ticket details.
 - Template applies defaults while explicit caller values win.
-- Archive hides the project from lists/rail only (see Known errors); there is no restore — do not promise one on camera.
+- Archived project is hidden from lists, rail, board/backlog URLs and ticket search, is read-only, and can be restored from its settings page by a lead/owner.
 
 ## Feature combinations exercised
 
 Project restricted switch · project roles & access requests · workspace/project settings · custom statuses/types/fields · labels/components/releases · ticket templates & checklist · project icons · archive/restore.
 
-## Known errors (QA 2026-12-28)
+## Known errors / corrections (QA 2026-12-28)
 
-- **APP BUG — archiving a project is nav-hiding only.** Archive sets `archivedAt`, but direct board/backlog URLs still render the project (scoped reads ignore `archivedAt`) and ticket search has no archived-project filter, so its tickets still appear in search. The settings copy also promises read-only behaviour that no edit guard enforces.
-- **APP BUG — no project restore exists.** Despite "You can restore it later" copy, there is no restore service, action or UI for projects; only the database can clear `archivedAt`.
-- Approval of an access request grants **Member**, not Viewer (set the role separately afterwards). A board deep link for an unlisted member shows the restricted gate with Request access rather than a plain 404.
+- Both archived-project bugs (no read-only/hide enforcement and no restore) were **fixed** on 2026-12-28: archived projects are now hidden and read-only through `Ctx.archivedProjectIds` (including board/backlog/ticket search), and their settings page offers **Restore project**.
+- Approval of an access request still grants **Member**, not Viewer (set the role separately afterwards). A board deep link for an unlisted member shows the restricted gate with Request access rather than a plain 404.
