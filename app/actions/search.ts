@@ -33,7 +33,7 @@ export async function paletteSearchAction(input: unknown): Promise<ActionResult<
     return {
       workspaceId: workspace.id,
       projects: active.map((project) => ({ id: project.id, key: project.key, name: project.name, iconKey: project.iconKey })),
-      people: members.map((member) => ({ id: member.id, name: member.name })),
+      people: members.map((member) => ({ id: member.id, name: member.name, deactivated: member.deactivatedAt !== null })),
       firstProjectKey: active[0]?.key ?? null,
       tickets: hits.tickets.map((ticket) => ({ id: ticket.id, key: ticket.key, title: ticket.title, status: ticket.status })),
       pages: hits.pages.map((page) => ({ id: page.id, title: page.title, spaceKey: page.spaceKey })),

@@ -231,6 +231,7 @@ export function TicketView({
         workspaceId={workspaceId}
         ticket={ticket}
         people={people}
+        currentUserId={discussion.viewerId}
         statuses={statuses}
         types={types}
         fields={fields}

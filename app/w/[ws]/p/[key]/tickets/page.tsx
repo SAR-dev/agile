@@ -130,7 +130,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
     .map((ticket) => ({ id: ticket.id, projectKey: ticket.projectKey, number: ticket.number, title: ticket.title }));
 
   const rows = tickets.map((ticket) => toTicketListRow(ticket, locale));
-  const people = members.map((member) => ({ id: member.id, name: member.name }));
+  const people = members.map((member) => ({ id: member.id, name: member.name, deactivated: member.deactivatedAt !== null }));
   const sprintOptions = sprintRows.map((sprint) => ({
     id: sprint.id,
     name: sprint.name,

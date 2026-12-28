@@ -607,6 +607,9 @@
     "announcementPosition": "{current} / {total}"
   },
   "errors": {
+    "tickets": {
+      "assigneeDeactivated": "このユーザーのアカウントは無効化されています。別のユーザーを選択してください。"
+    },
     "feedback": {
       "uploadsOff": "写真のアップロードは無効になっています",
       "photoType": "写真は JPEG、PNG、WebP、GIF のみ使用できます",
@@ -2084,6 +2087,7 @@
     "collapsibleCollapse": "セクションを折りたたむ"
   },
   "tickets": {
+    "assignToMe": "自分に割り当てる",
     "resizeDetails": "詳細パネルの幅を変更",
     "fromMeeting": "会議から作成: {title}",
     "fromMeetingArchived": "会議から作成: {title}（アーカイブ済み）",

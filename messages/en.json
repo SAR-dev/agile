@@ -607,6 +607,9 @@
     "announcementPosition": "{current} / {total}"
   },
   "errors": {
+    "tickets": {
+      "assigneeDeactivated": "This person's account is deactivated. Choose someone else."
+    },
     "feedback": {
       "uploadsOff": "Photo uploads are turned off",
       "photoType": "Only JPEG, PNG, WebP and GIF photos are allowed",
@@ -2084,6 +2087,7 @@
     "collapsibleCollapse": "Collapse section"
   },
   "tickets": {
+    "assignToMe": "Assign to me",
     "resizeDetails": "Resize details panel",
     "fromMeeting": "From meeting: {title}",
     "fromMeetingArchived": "From meeting: {title} (archived)",

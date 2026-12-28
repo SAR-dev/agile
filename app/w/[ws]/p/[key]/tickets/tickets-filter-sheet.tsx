@@ -39,7 +39,8 @@ export function TicketsFilterSheet({
 
   /** Archived values are offered only while one is applied. */
   const offered = (rows: ArchivableOption[], applied: string | undefined) => rows.filter((row) => !row.archived || row.id === applied);
-  const people = [...sources.people].sort(byName);
+  // Deactivated people are offered only while one is applied.
+  const people = sources.people.filter((person) => !person.deactivated || person.id === params.assignee).sort(byName);
   if (params.assignee && params.assignee !== "me" && !people.some((person) => person.id === params.assignee)) {
     people.push({ id: params.assignee, name: tf("formerMember") });
   }

@@ -55,7 +55,8 @@ export async function updateActionItem(
   assertNotArchived(meeting);
   await db.transaction(async (tx) => {
     const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
-    if (input.assigneeId) {
+    // An unchanged assignee who has since been deactivated must not block other edits.
+    if (input.assigneeId && input.assigneeId !== item.assigneeId) {
       await validateAssignee(tx, workspaceId, input.assigneeId);
     }
     const patch: Partial<typeof meetingActionItems.$inferInsert> = {};

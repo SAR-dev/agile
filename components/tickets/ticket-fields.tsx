@@ -38,6 +38,7 @@ type Props = {
   workspaceId: string;
   ticket: TicketDetail;
   people: TicketPerson[];
+  currentUserId?: string;
   statuses?: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   types?: { key: string; name: string; color: string }[];
   fields?: import("@/lib/projects/fields").ProjectFieldView[];
@@ -66,6 +67,7 @@ export function TicketFieldsClient({
   workspaceId,
   ticket,
   people,
+  currentUserId,
   statuses,
   types,
   fields,
@@ -290,6 +292,7 @@ export function TicketFieldsClient({
     <FieldRow label={t("assignee")} busy={pendingFields.has("assigneeId")} disabled={pendingFields.has("assigneeId")}>
       <AssigneePicker
         users={people}
+        currentUserId={currentUserId}
         value={pick("assigneeId", ticket.assignee?.id ?? "")}
         onValueChange={(value) => change("assigneeId", value || null)}
       />

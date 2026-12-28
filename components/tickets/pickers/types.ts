@@ -1,6 +1,12 @@
 import type { Priority } from "@/components/ui/ticket-meta";
 
-export type TicketPerson = { id: string; name: string; avatarUrl?: string | null };
+export type TicketPerson = {
+  id: string;
+  name: string;
+  avatarUrl?: string | null;
+  /** Deactivated accounts stay listed, to name history and filters, but assignee pickers do not offer them. */
+  deactivated?: boolean;
+};
 /** The database sprint states; `planned` was previously called `future` here. */
 export type SprintOption = { id: string; name: string; state?: "planned" | "active" | "completed" };
 export type LabelOption = { id: string; name: string; color?: string };

@@ -17,7 +17,7 @@ import type { BulkTicketChange } from "@/lib/tickets/bulk";
 import { formatTicketKey } from "@/lib/utils";
 
 type SelectedTicket = { id: string; projectKey: string; number: number };
-type Person = { id: string; name: string };
+type Person = { id: string; name: string; deactivated?: boolean };
 type Status = string;
 
 export type BulkFieldOption = { id: string; label: string; kind: string; options?: string[] | null };
@@ -120,7 +120,9 @@ export function BulkSelectionBar({
     setDialog(kind);
   };
 
-  const matches = people.filter((person) => person.name.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 20);
+  const matches = people
+    .filter((person) => !person.deactivated && person.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .slice(0, 20);
   const openSprints = sprints.filter((sprint) => sprint.state !== "completed");
   const customValueValid =
     activeField !== null && customValue.trim() !== "" && (activeField.kind !== "number" || Number.isFinite(Number(customValue)));

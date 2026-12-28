@@ -9,11 +9,12 @@ import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { chatTargetFor } from "@/lib/webhooks/chat-format";
 
 export type PickerOption = { value: string; label: string };
+export type MemberOption = PickerOption & { deactivated?: boolean };
 export type CustomFieldOption = { key: string; label: string; kind: string; options: string[] };
 
 export type RuleFormOptions = {
   projects: PickerOption[];
-  members: PickerOption[];
+  members: MemberOption[];
   sprints: PickerOption[];
   releases: PickerOption[];
   components: PickerOption[];
@@ -43,7 +44,7 @@ export async function listRuleFormOptions(ctx: Ctx, workspaceId: string): Promis
     [
       db.select({ id: projects.id, key: projects.key, name: projects.name }).from(projects).where(inWorkspace).orderBy(asc(projects.key)),
       db
-        .select({ value: users.id, label: users.name })
+        .select({ value: users.id, label: users.name, deactivatedAt: users.deactivatedAt })
         .from(memberships)
         .innerJoin(users, eq(users.id, memberships.userId))
         .where(eq(memberships.workspaceId, workspaceId))
@@ -102,7 +103,7 @@ export async function listRuleFormOptions(ctx: Ctx, workspaceId: string): Promis
 
   return {
     projects: projectRows.map((row) => ({ value: row.id, label: `${row.key} · ${row.name}` })),
-    members,
+    members: members.map(({ deactivatedAt, ...member }) => (deactivatedAt ? { ...member, deactivated: true } : member)),
     sprints: scoped(sprintRows),
     releases: scoped(releaseRows),
     components: scoped(componentRows),

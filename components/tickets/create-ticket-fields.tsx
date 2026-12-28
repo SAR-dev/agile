@@ -202,6 +202,7 @@ export function CreateTicketFields(props: CreateTicketFieldsProps) {
             ariaInvalid={Boolean(errors.assigneeId)}
             ariaDescribedBy={errors.assigneeId ? errorId("assigneeId") : undefined}
             users={options.people}
+            currentUserId={options.currentUserId}
             value={assigneeId}
             onValueChange={onAssigneeChange}
             className="w-full border border-border"

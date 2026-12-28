@@ -12,7 +12,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { isParamAction } from "@/lib/automations/action-params";
 import { type ActionRow, splitSetField } from "@/lib/automations/form";
 
-export type BuilderOption = { value: string; label: string };
+export type BuilderOption = {
+  value: string;
+  label: string;
+  /** Offered only while it is the stored value. */
+  hidden?: boolean | undefined;
+};
 
 /** Keeps a stored value selectable even when it is no longer offered. */
 export function withCurrent(options: BuilderOption[], value: string): BuilderOption[] {
@@ -57,7 +62,10 @@ export function ValueControl({
         <SelectValue placeholder={label} />
       </SelectTrigger>
       <SelectContent>
-        {withCurrent(options, value).map((option) => (
+        {withCurrent(
+          options.filter((option) => !option.hidden || option.value === value),
+          value,
+        ).map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}
           </SelectItem>

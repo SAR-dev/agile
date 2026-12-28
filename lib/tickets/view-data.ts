@@ -58,7 +58,7 @@ export type TicketViewData = {
   ticket: TicketDetail;
   descriptionContent: string | EditorJson;
   attachments: AttachmentView[];
-  people: { id: string; name: string }[];
+  people: { id: string; name: string; deactivated?: boolean }[];
   sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
   labels: { id: string; name: string; color: string }[];
   parents: { id: string; projectKey: string; number: number; title: string }[];
@@ -206,7 +206,7 @@ export async function getTicketViewData(
     ticket,
     descriptionContent: descriptionContent(ticket),
     attachments: attachmentViews,
-    people: members.map((member) => ({ id: member.id, name: member.name })),
+    people: members.map((member) => ({ id: member.id, name: member.name, deactivated: member.deactivatedAt !== null })),
     sprints: sprintRows.map((sprint) => ({ id: sprint.id, name: sprint.name, state: sprint.state })),
     labels: labels.map(({ id, name, color }) => ({ id, name, color })),
     parents,

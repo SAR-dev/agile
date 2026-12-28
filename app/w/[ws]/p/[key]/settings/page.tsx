@@ -84,7 +84,12 @@ export default async function ProjectSettingsPage({ params }: Props) {
         <PageHeader title={nav("projectSettings")} meta={project.key} />
         <ProjectSettingsContent
           project={view}
-          people={members.map((member) => ({ id: member.id, name: member.name, email: member.email }))}
+          people={members.map((member) => ({
+            id: member.id,
+            name: member.name,
+            email: member.email,
+            deactivated: member.deactivatedAt !== null,
+          }))}
           canArchive={canManageProject}
           canManage={canManageProject}
           canManageLabels={can(ctx, "label:manage", { workspaceId: workspace.id, projectId: project.id })}
@@ -142,7 +147,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
           canManageRecurring={workspace.role === "owner"}
           types={workspaceTypes.map((type) => ({ id: type.id, key: type.key, name: type.name }))}
           fields={fields.filter((field) => !field.archived)}
-          people={members.map((member) => ({ id: member.id, name: member.name }))}
+          people={members.map((member) => ({ id: member.id, name: member.name, deactivated: member.deactivatedAt !== null }))}
           canManage={canManageProject}
         />
       </div>

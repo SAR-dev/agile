@@ -130,6 +130,8 @@ Step through every area of Agile, from your first sign-in to system administrati
 2. Write a description or comment; type **@** to mention a teammate or **#** to reference another ticket.
 3. Use the **⋯** menu to link, clone, watch, or archive; the activity trail records every change.
 
+The assignee picker offers **Assign to me** and leaves out deactivated people. A ticket keeps showing a deactivated assignee until you change it. Where nobody picks the person by hand, they are not assigned: a clone, a ticket made by an automation or from a meeting action item starts unassigned, an automation's assign step is skipped, and triage moves to the next active person in the rotation.
+
 ![Ticket detail view showing description, fields, activity, and comment box](screenshots/06-ticket-detail.png)
 
 *Everything about one piece of work lives on its ticket page: fields, comments, links, watchers, and history.*

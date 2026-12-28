@@ -54,6 +54,8 @@ export function useRuleOptions({ statuses, types, options }: RuleFormData) {
     { value: "commentText", label: t("ruleFieldCommentText") },
   ];
 
+  // Actions that assign do not offer deactivated people; conditions and notifications still name them.
+  const assignees = members.map((member) => ({ ...member, hidden: member.deactivated }));
   const statusOptions = statuses.map((status) => ({ value: status.key, label: status.name }));
   const valueOptions: Record<string, BuilderOption[]> = {
     status: statusOptions,
@@ -99,7 +101,7 @@ export function useRuleOptions({ statuses, types, options }: RuleFormData) {
     paramOptions: {
       ticketType: valueOptions.type ?? [],
       priority: valueOptions.priority ?? [],
-      assigneeId: [{ value: "reporter", label: ti("reporter") }, { value: "assignee", label: ti("fieldAssignee") }, ...members],
+      assigneeId: [{ value: "reporter", label: ti("reporter") }, { value: "assignee", label: ti("fieldAssignee") }, ...assignees],
       to: [
         { value: "reporter", label: ti("reporter") },
         { value: "assignee", label: ti("fieldAssignee") },
@@ -116,7 +118,7 @@ export function useRuleOptions({ statuses, types, options }: RuleFormData) {
     actionOptions: AUTOMATION_ACTION_LABELS.map(([value, key]) => ({ value, label: t(key) })),
     actionValueOptions: {
       set_status: statusOptions,
-      assign: [{ value: "reporter", label: ti("reporter") }, ...members],
+      assign: [{ value: "reporter", label: ti("reporter") }, ...assignees],
       create_from_template: templates,
       add_label: labels,
       remove_label: labels,

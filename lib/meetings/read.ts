@@ -134,7 +134,7 @@ export async function getMeeting(
       ticketCategory: ST.category,
     })
     .from(meetingActionItems)
-    .leftJoin(U, and(eq(meetingActionItems.assigneeId, U.id), isNull(U.deactivatedAt)))
+    .leftJoin(U, eq(meetingActionItems.assigneeId, U.id))
     .leftJoin(I, and(eq(meetingActionItems.ticketId, I.id), isNull(I.deletedAt)))
     .leftJoin(IP, eq(I.projectId, IP.id))
     .leftJoin(ST, eq(I.statusId, ST.id))

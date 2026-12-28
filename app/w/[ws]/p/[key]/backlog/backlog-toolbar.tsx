@@ -10,7 +10,7 @@ import type { BacklogFilters, SavedView } from "./backlog-types";
 
 type Props = {
   filters: BacklogFilters;
-  people: { id: string; name: string }[];
+  people: { id: string; name: string; deactivated?: boolean }[];
   labelOptions: { id: string; name: string }[];
   epicOptions: { value: string; label: string }[];
   savedViews: SavedView[];
@@ -113,11 +113,13 @@ export function BacklogToolbar({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={ANY}>{t("anyAssignee")}</SelectItem>
-                    {people.map((person) => (
-                      <SelectItem key={person.id} value={person.id}>
-                        {person.name}
-                      </SelectItem>
-                    ))}
+                    {people
+                      .filter((person) => !person.deactivated || person.id === draft.assignee)
+                      .map((person) => (
+                        <SelectItem key={person.id} value={person.id}>
+                          {person.name}
+                        </SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
               </FilterField>

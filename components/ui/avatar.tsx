@@ -43,9 +43,22 @@ function AvatarFallback({ className, ...props }: React.ComponentProps<typeof Ava
 }
 
 /** Convenience: avatar from a user's name (and optional image). */
-function UserAvatar({ name, src, id, className }: { name: string; src?: string | null; id?: string; className?: string }) {
+function UserAvatar({
+  name,
+  src,
+  id,
+  className,
+  nativeTitle = true,
+}: {
+  name: string;
+  src?: string | null | undefined;
+  id?: string;
+  className?: string;
+  /** Off where a tooltip already names the person. */
+  nativeTitle?: boolean;
+}) {
   return (
-    <Avatar className={className} title={name}>
+    <Avatar className={className} title={nativeTitle ? name : undefined}>
       {src ? <AvatarImage src={src} alt={name} /> : null}
       <AvatarFallback className={avatarTint(id ?? name)}>{initials(name)}</AvatarFallback>
     </Avatar>

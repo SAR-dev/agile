@@ -74,11 +74,11 @@ Three rail tests in `tests/shell/nav-items.test.ts` and `tests/components/rail-p
 
 ### Deactivated users
 
-- [ ] Hide them in assignee pickers and filters on the ticket view, board, backlog, tickets and settings pages.
-- [ ] Filter in the pickers, not in the shared `people` data, which also supplies names for activity history.
-- [ ] Keep a ticket's current assignee visible.
-- [ ] Reject a newly chosen deactivated assignee in `validateRefs`.
-- [ ] Handle indirect assignment as below.
+- [x] Hide them in assignee pickers and filters on the ticket view, board, backlog, tickets and settings pages.
+- [x] Filter in the pickers, not in the shared `people` data, which also supplies names for activity history.
+- [x] Keep a ticket's current assignee visible.
+- [x] Reject a newly chosen deactivated assignee in `validateRefs`.
+- [x] Handle indirect assignment as below.
 
 | Path | Behavior when the person is deactivated |
 | --- | --- |
@@ -88,17 +88,27 @@ Three rail tests in `tests/shell/nav-items.test.ts` and `tests/components/rail-p
 | API triage | Use the next active person in the rotation, or leave unassigned if there is none. |
 | Meeting action item to ticket | Already creates it unassigned; keep this. |
 
-- [ ] When editing a meeting action item, validate the assignee only if it changed.
-- [ ] Add tests for each row above.
+- [x] When editing a meeting action item, validate the assignee only if it changed.
+- [x] Add tests for each row above.
 
 ### Picker improvements
 
-- [ ] Add **Assign to me** at the top of the picker, visible while searching and hidden when the ticket is already yours. Cover the create dialog.
-- [ ] Make it opt-in, so custom "user" fields that reuse `AssigneePicker` don't get it.
-- [ ] In `option-picker.tsx`, add `gap-1` to the list and `min-h-9 px-2.5 py-1.5` to options.
-- [ ] In the board filter, show selected assignees as avatars with a name tooltip. Suppress the avatar's native `title` and keep the name as the accessible label.
+- [x] Add **Assign to me** at the top of the picker, visible while searching and hidden when the ticket is already yours. Cover the create dialog.
+- [x] Make it opt-in, so custom "user" fields that reuse `AssigneePicker` don't get it.
+- [x] In `option-picker.tsx`, add `gap-1` to the list and `min-h-9 px-2.5 py-1.5` to options.
+- [x] In the board filter, show selected assignees as avatars with a name tooltip. Suppress the avatar's native `title` and keep the name as the accessible label.
 
 **Done when:** only active people can be newly assigned, you can assign yourself in one click, and hovering a board avatar shows one tooltip.
+
+**Status (28 December 2026):** implemented. The new tests and the tickets, meetings, automations, components, i18n, search, projects and permissions folders were run; neither the full suite nor a browser check was.
+
+Implementation notes:
+
+- Clone and API triage also treat someone who has left the workspace as unassignable. Triage moves the rotation past skipped people, so turns stay even.
+- Meeting action items now show a deactivated assignee, so editing an item no longer clears them.
+- The board's avatars are the selected values inside its Filters panel. The chips under the toolbar are unchanged.
+- Automation assign actions no longer offer deactivated people. Project lead and component lead pickers are unchanged.
+- Saving project settings is still refused while a deactivated person is in the triage rotation; remove their chip first.
 
 ## Phase 4: Tickets search
 

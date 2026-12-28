@@ -22,7 +22,7 @@ import { getByKey, writeEvent } from "./read-model";
 import type { CreateTicketInput } from "./schemas";
 import { type LoadedTemplate, loadTemplateForCreate } from "./templates";
 import type { TicketDetail, Tx, WatchReason } from "./types";
-import { descriptionValues, validateLabels, validateParent, validateRefs } from "./validate";
+import { assigneeStatus, descriptionValues, validateLabels, validateParent, validateRefs } from "./validate";
 
 /** An ticket row that is inserted but not yet fully "created": see {@link createWithin}. */
 export type StagedTicket = { id: string; key: string; projectKey: string; templateSubtasks: TemplateSubtask[] };
@@ -100,12 +100,22 @@ async function stageCreate(
           .where(eq(P.id, project.id))
           .returning({ index: sql<number>`${P.triageRotationIndex} - 1` }),
       );
+      // The next active person in the rotation; nobody when there is none.
+      const rotation = project.triageAssigneeIds;
       const before = rotated?.index ?? 0;
-      const pick =
-        project.triageAssigneeIds[
-          ((before % project.triageAssigneeIds.length) + project.triageAssigneeIds.length) % project.triageAssigneeIds.length
-        ];
-      if (pick) effectiveInput = { ...input, assigneeId: pick };
+      for (let skipped = 0; skipped < rotation.length; skipped += 1) {
+        const pick = rotation[(((before + skipped) % rotation.length) + rotation.length) % rotation.length];
+        if (!pick || (await assigneeStatus(tx, workspaceId, pick)) !== "active") continue;
+        effectiveInput = { ...input, assigneeId: pick };
+        // Move past the skipped people too, so the person after them does not get two turns.
+        if (skipped > 0) {
+          await tx
+            .update(P)
+            .set({ triageRotationIndex: sql`${P.triageRotationIndex} + ${skipped}` })
+            .where(eq(P.id, project.id));
+        }
+        break;
+      }
     }
     await validateParent(tx, typeRow, parentId, project.id);
     await validateLabels(tx, input.labelIds ?? [], project.id);

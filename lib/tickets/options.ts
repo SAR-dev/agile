@@ -47,6 +47,7 @@ export async function createTicketOptions(ctx: Ctx, workspaceId: string, project
   const typeByKey = await typesByKey(workspaceId);
   const templates = scoped && projectKey ? await listTicketTemplates(ctx, workspaceId, projectKey).catch(() => []) : [];
   return {
+    currentUserId: ctx.userId,
     // Restricted projects (Phase 11) are not offered to unlisted members.
     projects: projects
       .filter((project) => can(ctx, "project:view", { workspaceId, projectId: project.id }))

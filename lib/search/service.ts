@@ -104,7 +104,7 @@ export type MeetingHit = {
 export type PaletteData = {
   workspaceId: string;
   projects: { id: string; key: string; name: string; iconKey: string | null }[];
-  people: { id: string; name: string }[];
+  people: { id: string; name: string; deactivated?: boolean }[];
   firstProjectKey: string | null;
   tickets: { id: string; key: string; title: string; status: string }[];
   pages: { id: string; title: string; spaceKey: string }[];

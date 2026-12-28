@@ -224,6 +224,8 @@ export type LinkableTicket = {
 };
 
 export type CreateTicketOptions = {
+  /** Who is creating, for "Assign to me". */
+  currentUserId: string;
   projects: { key: string; name: string }[];
   statuses: { key: string; name: string }[];
   people: { id: string; name: string }[];

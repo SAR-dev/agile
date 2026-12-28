@@ -2,12 +2,14 @@
 
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { UserAvatar } from "@/components/ui/avatar";
 import { ActiveFilterChips, FilterField, FilterSheet, type MultiFilterValues } from "@/components/ui/filter-sheet";
 import { Input } from "@/components/ui/input";
 import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-select";
 import { Toggle, ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tooltip } from "@/components/ui/tooltip";
 
-export type BoardPerson = { id: string; name: string; avatarUrl?: string | null };
+export type BoardPerson = { id: string; name: string; avatarUrl?: string | null; deactivated?: boolean };
 
 export type BoardFilters = {
   scope: "active" | "backlog" | "all";
@@ -63,6 +65,26 @@ export function BoardToolbar({ filters, people, labels, ticketTypes, epics, onCh
       : (ticketTypes.find((item) => item.key === type)?.name ?? type.replace(/-/g, " "));
   const personName = (id: string) => people.find((person) => person.id === id)?.name ?? id;
 
+  const avatarChip = ({ value, label }: MultiSelectOption) => (
+    <Tooltip label={label}>
+      <span
+        role="img"
+        aria-label={label}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users open the name tooltip by focusing the avatar
+        tabIndex={0}
+        className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      >
+        <UserAvatar
+          id={value}
+          name={label}
+          src={people.find((person) => person.id === value)?.avatarUrl}
+          className="size-5"
+          nativeTitle={false}
+        />
+      </span>
+    </Tooltip>
+  );
+
   const chips = (key: ListKey, values: string[], label: (value: string) => string) =>
     values.map((value) => ({ key: `${key}:${value}`, label: label(value) }));
   const active = [
@@ -101,7 +123,8 @@ export function BoardToolbar({ filters, people, labels, ticketTypes, epics, onCh
       key: "assignee",
       label: ti("assignee"),
       placeholder: t("anyone"),
-      options: people.map((person) => ({ value: person.id, label: person.name })),
+      // A selected deactivated person comes back through `withSelected`, so the filter stays removable.
+      options: people.filter((person) => !person.deactivated).map((person) => ({ value: person.id, label: person.name })),
       name: personName,
     },
     {
@@ -164,6 +187,7 @@ export function BoardToolbar({ filters, people, labels, ticketTypes, epics, onCh
                     placeholder={field.placeholder}
                     options={withSelected(field.options, list(draft[field.key]), field.name)}
                     values={list(draft[field.key])}
+                    renderSelected={field.key === "assignee" ? avatarChip : undefined}
                     onValuesChange={(values) => set(field.key, values)}
                   />
                 </FilterField>

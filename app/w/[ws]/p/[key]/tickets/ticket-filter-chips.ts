@@ -18,7 +18,7 @@ export type FilterSources = {
 };
 
 export type FilterOptionSources = FilterSources & {
-  people: Named[];
+  people: (Named & { deactivated?: boolean })[];
   sprints: (Named & { state?: string })[];
   labels: Named[];
   components: Named[];
