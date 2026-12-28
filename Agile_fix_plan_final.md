@@ -13,7 +13,10 @@
 | Deactivated user picked by hand | Return an error. |
 | Deactivated user picked indirectly | Carry on without assigning them (see Phase 3). |
 | Custom query | Remove it. Use plain text search and the Filters panel. |
-| Reports | Add a project page and keep the workspace report. |
+| Rail and project sidebar | Rail pages show everything. Project sidebar pages show only that project, offer nothing to pick another, and have a button to the rail page. |
+| Reports | Add a project page and keep the workspace report. The project page keeps the type, assignee and date filters. |
+| Project Docs | Keep one set of wiki pages under `/wiki`. The sidebar follows the space: a space linked to a project shows that project's sidebar, also when opened from the rail Wiki. |
+| Rail Docs (help guides) | Rename to **Documentation**. |
 | Project settings | Project lead and workspace owners only. |
 | Wiki linking | Fix both problems. |
 
@@ -26,7 +29,7 @@
 | 3 | Assignee experience | 2 (code), 3, 4, 5 |
 | 4 | Tickets search | 7 |
 | 5 | Project Reports page | 9 |
-| 6 | Wiki linking | 11 |
+| 6 | Project Docs and wiki linking | 11, sidebar scope, rail label |
 
 Ship each phase as its own pull request, in order. For every phase, run `pnpm biome ci .`, `pnpm tsc --noEmit` and `pnpm vitest run`. Add new text to both `messages/en.json` and `messages/ja.json`, and update the mock API and docs where affected.
 
@@ -125,17 +128,44 @@ Implementation notes:
 
 - [ ] Add `/w/[ws]/p/[key]/reports`, and add `reports` to the project sections and `sectionFromPath`.
 - [ ] Enforce project view permission on the new page.
-- [ ] Share the report components, with the 8 views as tabs on the project page.
-- [ ] Hide the project selector on the project page only.
+- [ ] Share the report components with the workspace page, with the 8 views as tabs on the project page.
+- [ ] Take the project from the URL path and ignore a `project` query parameter.
+- [ ] On the project page only, remove the project selector. Keep the type, assignee and date filters.
+- [ ] Changing a view or filter, or clearing filters, stays on the project page.
+- [ ] Add a **Workspace reports** button that opens `/w/[ws]/reports` on the same view, with no project selected.
 - [ ] Point the project sidebar and overview links to the new page.
 - [ ] Update tests, both user guides and screenshots.
 
-**Done when:** Reports opens with project navigation intact, and the workspace report still covers all projects.
+**Done when:** Reports opens with the project sidebar, nothing on the page can switch to another project, the button opens the workspace report, and the workspace report still covers all projects.
 
-## Phase 6: Wiki linking
+## Phase 6: Project Docs and wiki linking
+
+Project Docs is a view of the wiki, filtered to the spaces linked to the project. The pages are the same wiki pages.
+
+### Project Docs
+
+No new wiki routes. Pages, links, search results and notifications stay at `/w/[ws]/wiki/[space]`.
+
+- [ ] On every `/wiki/[space]` page, show the linked project's sidebar with **Docs** active, if the user can view that project.
+- [ ] Otherwise, including unlinked and archived spaces, keep the Wiki sidebar.
+- [ ] Resolve the project on the server, so the Wiki sidebar does not flash first. Keep the existing space and page permission checks.
+- [ ] When the project sidebar shows, mark that project, not **Wiki**, as active in the rail. Apply the same to the mobile navigation.
+- [ ] Offer no list or picker of other spaces in the project sidebar.
+- [ ] Add an **All spaces** button, opening `/w/[ws]/wiki`, on the project Docs page and on space pages that show the project sidebar.
+
+### Wiki linking
 
 - [ ] In project settings, offer only spaces that are not linked to any project.
 - [ ] Make the server reject linking a space that belongs to another project. To move it, unlink it first.
 - [ ] Fire `PROJECT_NAV_CHANGED` after linking or unlinking.
 
-**Done when:** a space cannot move by accident, and the **Docs** menu updates without a page reload.
+### Rail label
+
+- [ ] Rename the rail's **Docs** item (`/docs`) to **Documentation**, using a new `nav.documentation` key. The project sidebar keeps **Docs** and `nav.docs`. In Japanese, use `ヘルプドキュメント` so the two items differ.
+
+### Tests and docs
+
+- [ ] Test which sidebar shows (linked, unlinked, archived, no project access) and the linking rules.
+- [ ] Update the navigation tests, both user guides and screenshots.
+
+**Done when:** every page of a linked space shows its project's sidebar to people who can view the project, other spaces keep the Wiki sidebar, the **All spaces** button opens the Wiki, a space cannot move by accident, the **Docs** menu updates without a page reload, and the rail shows **Documentation**.
