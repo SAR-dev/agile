@@ -65,8 +65,8 @@ A team writes an onboarding guide together, resolves a publishing conflict, rest
 
 **Do**
 1. Add labels `onboarding` and `hr`, then browse pages by label.
-2. Set a page owner (there is **no UI to set a review due date** — see Known errors; verification defaults to +90 days, so the page enters the stale queue only after 90 unverified days or a DB backdate).
-3. Mark it verified from the review queue to show it leave the stale list.
+2. Set a page owner, then open **More page actions → Mark verified** and pick a **Review due date (optional)** (leave empty for no due date; the dialog's date input saves the chosen day, and omitting it defaults to +90 days).
+3. Show the verified page leave the stale list in the **Review queue** when its due date is in the future (or backdate `review_due_on` to demo a stale page).
 
 **Say:** "Owners, review dates and stale views keep documentation trustworthy without a separate audit tool."
 
@@ -76,7 +76,7 @@ A team writes an onboarding guide together, resolves a publishing conflict, rest
 
 **Do**
 1. Archive the page; show its children are **not** archived — they surface as top-level pages in the tree — and its URL still opens with an "archived" banner.
-2. Show it disappears from the tree. (Search currently still finds archived pages — see Known errors.)
+2. Show it disappears from the tree **and** from search (archived pages are excluded from global search).
 3. Restore it from space settings.
 
 **Say:** "Archiving hides a page from everyday navigation and search while keeping its history — and it's reversible."
@@ -86,14 +86,13 @@ A team writes an onboarding guide together, resolves a publishing conflict, rest
 - Non-overlapping concurrent publishes merge; same-block conflicts produce a conflict panel.
 - Restore appends a new version; no version is mutated.
 - Ticket chips show live status; backlinks appear on the linked targets.
-- Archived page leaves the tree but remains reachable by URL and in space settings; archived-page search exclusion is currently broken (see Known errors).
+- Archived page leaves the tree and search but remains reachable by URL and in space settings; verification supports an explicit review due date.
 
 ## Feature combinations exercised
 
 Wiki spaces & ACLs · nested tree · drafts · three-way merge · version history & restore · ticket chips & backlinks · inline comments & pinning · labels · verification/review · archive.
 
-## Known errors (QA 2026-12-28)
+## Known errors / corrections (QA 2026-12-28)
 
-- **APP BUG — no UI to set a review due date.** `verifyPageAction` and the schema accept `reviewDueOn`, but the only UI caller passes nothing, so verification always defaults to +90 days and the stale queue cannot be reached through the UI on a fresh page (existing e2e backdates via DB fixtures). Scene 5 has been rewritten to say so instead of promising a date picker.
-- **APP BUG — archived pages still appear in search.** `lib/search/service.ts` filters archived *spaces* and deleted pages, but not `pages.archivedAt`, so an archived page remains findable by full-text search even though it leaves the tree. (This contradicts the earlier assumption in this scenario; the tree exclusion and URL access work as described.)
+- Both wiki bugs (no UI to set a review due date, archived pages appearing in search) were **fixed** on 2026-12-28 and re-verified end-to-end: **More page actions → Mark verified** now offers a review-due-date picker, and `lib/search/service.ts` excludes archived pages.
 - Script corrections also applied: starred pages appear on Wiki home (not the shell sidebar), the Draft chip is on the view-page meta while the editor shows Saving…/Saved, same-block conflicts resolve via "View their version" → Edit → fix panels → Publish (Overwrite republishes only your version), the headings are **Linked from** / **Mentioned in**, seed tickets `DEMO-2`/`DEMO-3` keep their seeded titles, and pinning a wiki summary thread is space-admin only.
