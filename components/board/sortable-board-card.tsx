@@ -94,15 +94,39 @@ function SortableCard(props: SortableBoardCardProps) {
   // Drag runs from the grip handle only (pointer, touch and keyboard): the card
   // itself keeps its click-to-open behaviour.
   const wasDraggingRef = React.useRef(false);
+  const dragEndedAtRef = React.useRef(0);
   React.useEffect(() => {
-    if (isDragging) wasDraggingRef.current = true;
-  }, [isDragging]);
-  const handleSelect = (opener: HTMLElement) => {
-    // A drag ends with a click on the card; that click must not open it.
-    if (wasDraggingRef.current) {
-      wasDraggingRef.current = false;
+    if (!isDragging) {
+      if (wasDraggingRef.current) dragEndedAtRef.current = Date.now();
       return;
     }
+    wasDraggingRef.current = true;
+    dragEndedAtRef.current = 0;
+    // A drag ends with a click dispatched wherever the pointer was released —
+    // often not on the card or the handle, so no card click handler ever clears
+    // the suppression flag and the next genuine click would be swallowed.
+    // Swallow that one drag-end click at capture phase (registered at drag
+    // start, consumed by the drag-end click itself); the timestamp check in
+    // handleSelect is the backstop for clicks that slip past it.
+    const swallow = (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    window.addEventListener("click", swallow, { capture: true, once: true });
+    return () => window.removeEventListener("click", swallow, { capture: true });
+  }, [isDragging]);
+  const handleSelect = (opener: HTMLElement) => {
+    // Suppress only the click that ends the drag: one arriving before the
+    // drag-end transition was recorded, or within a beat of it. A later click
+    // is a genuine attempt to open the ticket.
+    const endedAt = dragEndedAtRef.current;
+    if (wasDraggingRef.current && (endedAt === 0 || Date.now() - endedAt < 250)) {
+      wasDraggingRef.current = false;
+      dragEndedAtRef.current = 0;
+      return;
+    }
+    wasDraggingRef.current = false;
+    dragEndedAtRef.current = 0;
     onSelect?.(opener);
   };
 
@@ -126,6 +150,12 @@ function SortableCard(props: SortableBoardCardProps) {
         className="absolute top-1 right-1 inline-flex min-h-6 min-w-6 touch-none items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-70"
         {...attributes}
         {...listeners}
+        // The click that ends a handle drag lands on this button, not the card,
+        // so it must clear the suppression flag the drag set — otherwise the
+        // next genuine card click is swallowed instead of opening the ticket.
+        onClick={() => {
+          wasDraggingRef.current = false;
+        }}
       >
         <GripVertical className="size-4" />
       </button>

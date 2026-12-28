@@ -51,6 +51,17 @@ test("F1: board columns render and dragging a card changes and persists its stat
   await expect(column(page, "In progress").locator('[data-slot="ticket-card"]').filter({ hasText: title })).toBeVisible();
 });
 
+test("dragging by the handle does not swallow the next card click", async ({ page }) => {
+  const title = `Handle click ${Date.now()}`;
+  await createTicketWithKeyboard(page, title);
+  const card = column(page, "To do").locator('[data-slot="sortable-board-card"]').filter({ hasText: title });
+  await drag(page, card.getByRole("button", { name: /^Drag / }), column(page, "Done").locator('[data-slot="board-column-dropzone"]'));
+  // The drag ended with a click somewhere on the board; the next click on the card itself must open it.
+  await page.waitForTimeout(300);
+  await page.locator('[data-slot="sortable-board-card"]').filter({ hasText: title }).locator('[data-slot="ticket-card"]').click();
+  await expect(page.locator('[data-slot="ticket-sheet"]')).toBeVisible({ timeout: 10_000 });
+});
+
 test("F2: backlog drag reorders tickets and survives reload", async ({ page }) => {
   const key = await createTicketWithKeyboard(page, `Backlog DnD ${Date.now()}`);
   await page.goto("/w/demo/p/DEMO/backlog");
