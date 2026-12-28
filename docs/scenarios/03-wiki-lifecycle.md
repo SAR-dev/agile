@@ -65,7 +65,7 @@ A team writes an onboarding guide together, resolves a publishing conflict, rest
 
 **Do**
 1. Add labels `onboarding` and `hr`, then browse pages by label.
-2. Set a page owner, then open **More page actions → Mark verified** and pick a **Review due date (optional)** (leave empty for no due date; the dialog's date input saves the chosen day, and omitting it defaults to +90 days).
+2. Set a page owner. **More page actions → Mark verified** verifies immediately with the default +90-day review window; to choose a specific day use **Mark verified with review date…** and fill **Review due date (optional)** (empty = no due date).
 3. Show the verified page leave the stale list in the **Review queue** when its due date is in the future (or backdate `review_due_on` to demo a stale page).
 
 **Say:** "Owners, review dates and stale views keep documentation trustworthy without a separate audit tool."

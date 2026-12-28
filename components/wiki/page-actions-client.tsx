@@ -279,11 +279,11 @@ export function PageActionsClient({
     router.refresh();
   };
 
-  const markVerified = async () => {
+  const markVerified = async (due?: string | null) => {
     if (actionBusy) return;
     setActionBusy(true);
     try {
-      const result = await verifyPageAction({ workspaceId, spaceKey, pageId, reviewDueOn: reviewDueOn || null });
+      const result = await verifyPageAction({ workspaceId, spaceKey, pageId, reviewDueOn: due });
       if (!result.ok) {
         toast.error(result.error?.message ?? terr("internal"));
         return;
@@ -461,6 +461,11 @@ export function PageActionsClient({
             </DropdownMenuItem>
           ) : null}
           {canEdit && !archived ? (
+            <DropdownMenuItem disabled={actionBusy} onSelect={() => void markVerified()}>
+              <BadgeCheck className="size-4" /> {t("markVerified")}
+            </DropdownMenuItem>
+          ) : null}
+          {canEdit && !archived ? (
             <DropdownMenuItem
               disabled={actionBusy}
               onSelect={() => {
@@ -468,7 +473,7 @@ export function PageActionsClient({
                 setVerifyOpen(true);
               }}
             >
-              <BadgeCheck className="size-4" /> {t("markVerified")}
+              <BadgeCheck className="size-4" /> {t("markVerifiedWithDueDate")}
             </DropdownMenuItem>
           ) : null}
           {isVerified && canClearVerification ? (
@@ -500,7 +505,7 @@ export function PageActionsClient({
             <Button variant="secondary" onClick={() => setVerifyOpen(false)}>
               {tc("cancel")}
             </Button>
-            <Button disabled={actionBusy} onClick={() => void markVerified()}>
+            <Button disabled={actionBusy} onClick={() => void markVerified(reviewDueOn || null)}>
               {t("markVerified")}
             </Button>
           </DialogFooter>
