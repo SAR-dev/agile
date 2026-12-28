@@ -52,7 +52,7 @@ A teammate opens a rich-text discussion on a ticket, mentions a colleague, repli
 **Screen:** `viewer@example.test` session on `DEMO-2` and Welcome.
 
 **Do**
-1. Show no comment composer on the ticket (viewer has no `ticket:comment`).
+1. Restrict `DEMO` and list `Demo Viewer` as **Viewer** on that project; show no comment composer or Reply button on the ticket (a workspace member on an open project still has `ticket:comment` — the name "Viewer" is not a role).
 2. Show the viewer can read existing comments and reactions but cannot edit, delete, pin or close threads.
 
 **Say:** "Reading a conversation does not grant write access — comment actions follow the same project and space permissions as the underlying content."
