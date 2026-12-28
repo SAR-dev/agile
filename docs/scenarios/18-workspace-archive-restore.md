@@ -30,7 +30,7 @@ An operator archives an entire workspace, verifies that sessions, REST tokens, f
 **Do**
 1. Click **Archive** on `Demo Engineering`, read the confirmation ("Its N members lose access right away. Nothing is deleted, and you can restore it from this page."), and confirm.
 2. As `owner@example.test`, reload `/w/demo`: show the workspace is gone from the rail and direct URLs return "Page not found".
-3. Call the API with the token and fetch the `.ics` feed: show both are denied while archived.
+3. Call the API with the token (401) and fetch the `.ics` feed: show the API is denied and the feed renders an empty calendar (no events leak).
 4. On `/admin/workspaces`, show the workspace listed under **Archived** with a **Restore** button.
 
 **Say:** "Workspace archive is enforced in the request context, not just the navigation — sessions, API tokens and personal feeds all lose access at once, while every row stays in the database."
@@ -59,7 +59,7 @@ An operator archives an entire workspace, verifies that sessions, REST tokens, f
 
 ## Expected results
 
-- Archiving removes workspace access through pages, sessions, REST API and personal `.ics` feed immediately.
+- Archiving removes workspace access through pages, sessions and REST API immediately, and the personal `.ics` feed renders no events.
 - No rows or memberships are deleted; restore brings all of them back, including still-valid tokens and feed links.
 - Both archive and restore appear in `/admin/audit` with readable labels; `/api/health` stays healthy throughout.
 
