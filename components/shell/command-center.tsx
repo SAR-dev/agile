@@ -126,7 +126,14 @@ export function CommandCenter({ ws }: Props) {
 
   const push = useGuardedNavigate();
 
-  const projectFromPath = React.useCallback(() => /^\/w\/[^/]+\/p\/([^/]+)/.exec(pathname ?? "")?.[1] ?? null, [pathname]);
+  const projectFromPath = React.useCallback(
+    () =>
+      /^\/w\/[^/]+\/p\/([^/]+)/.exec(pathname ?? "")?.[1] ??
+      // Full ticket pages carry the project in the ticket key (`WEB-42`), not the path.
+      /^\/w\/[^/]+\/tickets\/([A-Z][A-Z0-9]*)-\d+/.exec(pathname ?? "")?.[1] ??
+      null,
+    [pathname],
+  );
 
   const goProject = React.useCallback(
     async (suffix: string) => {
@@ -237,6 +244,11 @@ export function CommandCenter({ ws }: Props) {
     openCreate: () => setCreateOpen(true),
   });
   const visibleActions = needle ? actions.filter((action) => action.label.toLowerCase().includes(needle)) : actions;
+  // The create dialog starts in the current page's project (ticket pages carry it in the key).
+  const dialogProjectKey = (d: NonNullable<typeof data>) => {
+    const fromPath = projectFromPath();
+    return fromPath && d.projects.some((project) => project.key === fromPath) ? fromPath : (d.firstProjectKey ?? null);
+  };
 
   return (
     <>
@@ -360,9 +372,9 @@ export function CommandCenter({ ws }: Props) {
 
       {data !== null ? (
         <CreateTicketDialog
-          key={projectFromPath() ?? data.firstProjectKey ?? "default"}
+          key={dialogProjectKey(data) ?? "default"}
           workspaceId={data.workspaceId}
-          projectKey={projectFromPath() ?? data.firstProjectKey ?? undefined}
+          projectKey={dialogProjectKey(data) ?? undefined}
           projects={data.projects}
           people={data.people}
           open={createOpen}

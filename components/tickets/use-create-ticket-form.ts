@@ -35,6 +35,7 @@ export function useCreateTicketForm({
   const [sprintId, setSprintId] = React.useState(defaultSprintId ?? "");
   const [parentId, setParentId] = React.useState("");
   const [dueDate, setDueDate] = React.useState("");
+  const [estimate, setEstimate] = React.useState<number | null>(null);
   const [customFields, setCustomFields] = React.useState<Record<string, unknown>>({});
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [formError, setFormError] = React.useState("");
@@ -53,6 +54,7 @@ export function useCreateTicketForm({
     setSprintId(defaultSprintId ?? draft.sprintId);
     setParentId(defaultParentId ?? draft.parentId);
     setDueDate(draft.dueDate);
+    setEstimate(draft.estimate ?? null);
     setCustomFields(draft.customFields ?? {});
     setErrors({});
     setFormError("");
@@ -75,10 +77,26 @@ export function useCreateTicketForm({
         parentId,
         customFields,
         dueDate,
+        estimate,
       });
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [isOpen, workspaceId, key, hasContent, title, description, type, priority, assigneeId, sprintId, parentId, customFields, dueDate]);
+  }, [
+    isOpen,
+    workspaceId,
+    key,
+    hasContent,
+    title,
+    description,
+    type,
+    priority,
+    assigneeId,
+    sprintId,
+    parentId,
+    customFields,
+    dueDate,
+    estimate,
+  ]);
 
   const changeOpen = (next: boolean) => {
     if (!next && !createdRef.current && workspaceId && key && hasContent) {
@@ -92,6 +110,7 @@ export function useCreateTicketForm({
         parentId,
         customFields,
         dueDate,
+        estimate,
       });
     }
     if (!next) createdRef.current = false;
@@ -108,6 +127,7 @@ export function useCreateTicketForm({
     setSprintId(defaultSprintId ?? "");
     setParentId("");
     setDueDate("");
+    setEstimate(null);
     setType(defaultType ?? "task");
     setPriority("medium");
     setCustomFields({});
@@ -134,6 +154,8 @@ export function useCreateTicketForm({
     setParentId,
     dueDate,
     setDueDate,
+    estimate,
+    setEstimate,
     customFields,
     setCustomFields,
     errors,

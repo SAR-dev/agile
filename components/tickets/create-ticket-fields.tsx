@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { Priority } from "@/components/ui/ticket-meta";
 import { CustomFieldInput } from "./custom-field-input";
 import { AssigneePicker, ParentPicker, SprintPicker } from "./pickers/entity-pickers";
+import { EstimatePicker } from "./pickers/enum-pickers";
 import type { CreateTicketOptionsData } from "./use-create-ticket-options";
 
 export type CreateTicketFieldsProps = {
@@ -37,6 +38,8 @@ export type CreateTicketFieldsProps = {
   onSprintChange: (value: string) => void;
   dueDate: string;
   onDueDateChange: (value: string) => void;
+  estimate: number | null;
+  onEstimateChange: (value: number | null) => void;
   parentId: string;
   onParentChange: (value: string) => void;
   options: CreateTicketOptionsData;
@@ -72,6 +75,8 @@ export function CreateTicketFields(props: CreateTicketFieldsProps) {
     onSprintChange,
     dueDate,
     onDueDateChange,
+    estimate,
+    onEstimateChange,
     parentId,
     onParentChange,
     options,
@@ -240,6 +245,18 @@ export function CreateTicketFields(props: CreateTicketFieldsProps) {
             onChange={(event) => onDueDateChange(event.target.value)}
           />
           {fieldError("dueDate")}
+        </div>
+        <div className="grid gap-1.5">
+          <Label>{t("estimatePoints")}</Label>
+          <EstimatePicker
+            id={`${id}-estimate`}
+            value={estimate}
+            onValueChange={onEstimateChange}
+            className="w-full border border-border"
+            ariaInvalid={Boolean(errors.estimate)}
+            ariaDescribedBy={errors.estimate ? errorId("estimate") : undefined}
+          />
+          {fieldError("estimate")}
         </div>
         {needsParent ? (
           <div className="grid gap-1.5">
