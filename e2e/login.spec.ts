@@ -76,7 +76,7 @@ test("sign in with an email code", async ({ page }) => {
   // With nothing remembered the picker is shown again (the single-workspace auto-skip is gone),
   // so wait for either landing shape, then open the workspace the way a user would.
   const shell = page.getByRole("button", { name: /^Account: / });
-  const pickerLink = page.getByRole("link", { name: /Demo Workspace/ }).first();
+  const pickerLink = page.getByRole("link", { name: /Demo Engineering/ }).first();
   await expect(shell.or(pickerLink).first()).toBeVisible({ timeout: 15_000 });
   if ((await shell.count()) === 0) await pickerLink.click();
   await expect(shell).toBeVisible();

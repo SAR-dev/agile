@@ -10,6 +10,30 @@ import { now } from "@/lib/time";
  * non-alphanumerics to one dot, and use the reserved .test TLD (RFC 6761) so
  * the account is recognisably synthetic.
  */
+/** Readable placeholder names for anonymized source IDs (e.g. `000184878be0`). */
+const IMPORTED_NAMES = [
+  "Ava Chen",
+  "Liam Patel",
+  "Maya Sato",
+  "Noah Brooks",
+  "Sofia Rossi",
+  "Ethan Park",
+  "Zoe Martin",
+  "Omar Haddad",
+  "Emma Wilson",
+  "Kai Nakamura",
+  "Nora Lind",
+  "Leo Garcia",
+];
+
+function readableName(displayName: string): string {
+  const clean = displayName.trim();
+  if (!/^[0-9a-f]{8,}$/i.test(clean)) return clean.slice(0, 80);
+  let hash = 0;
+  for (const char of clean) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return IMPORTED_NAMES[Math.abs(hash) % IMPORTED_NAMES.length] ?? "Imported user";
+}
+
 function derivedEmail(displayName: string): string | undefined {
   const slug = displayName
     .toLowerCase()
@@ -34,7 +58,8 @@ export async function resolveAuthor(
   fallbackId: string,
   options: { createUsers: boolean; workspaceId: string },
 ): Promise<string> {
-  const normalised = email?.trim().toLowerCase() || derivedEmail(displayName.trim());
+  const name = readableName(displayName);
+  const normalised = email?.trim().toLowerCase() || derivedEmail(name);
   if (!normalised) return fallbackId;
   const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, normalised)).limit(1);
   if (user) return user.id;
@@ -42,7 +67,7 @@ export async function resolveAuthor(
 
   const [created] = await db
     .insert(users)
-    .values({ email: normalised, name: displayName.slice(0, 80) || "Imported user", deactivatedAt: now() })
+    .values({ email: normalised, name, deactivatedAt: now() })
     .onConflictDoNothing()
     .returning({ id: users.id });
   let id = created?.id;

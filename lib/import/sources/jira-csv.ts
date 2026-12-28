@@ -60,12 +60,15 @@ export function readJiraCsv(text: string): CsvReadResult {
 
   for (const cells of rows) {
     const record = Object.fromEntries(recordHeader.map((name, index) => [name, cells[index] ?? ""]));
-    const key = column(record, ["ticket key"])?.trim() ?? "";
-    const match = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(key);
+    const rawKey = column(record, ["ticket key"])?.trim() ?? "";
+    const match = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(rawKey);
     if (!match) {
-      warnings.push({ code: "csv.row-skipped", message: `Row without a valid ticket key ("${key}")` });
+      warnings.push({ code: "csv.row-skipped", message: `Row without a valid ticket key ("${rawKey}")` });
       continue;
     }
+    // Keep imported project keys short (max 4 characters) so generated keys stay readable.
+    const projectKey = (match[1] ?? "IMP").slice(0, 4);
+    const key = `${projectKey}-${match[2]}`;
     if (seen.has(key)) {
       warnings.push({ code: "csv.duplicate-key", message: `Ticket ${key} appears more than once; the first row wins`, item: key });
       continue;
@@ -84,7 +87,7 @@ export function readJiraCsv(text: string): CsvReadResult {
     );
     tickets.push({
       key,
-      projectKey: match[1] ?? "IMP",
+      projectKey,
       number: Number(match[2]),
       summary: column(record, ["summary"])?.trim() ?? "(no summary)",
       typeName: column(record, ["ticket type"])?.trim() ?? "Task",

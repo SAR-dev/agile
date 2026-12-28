@@ -99,7 +99,7 @@ export async function seedBase(): Promise<void> {
 
   await db
     .insert(workspaces)
-    .values({ id: ids.workspace, slug: "demo", name: "Demo Workspace", createdBy: ids.owner })
+    .values({ id: ids.workspace, slug: "demo", name: "Demo Engineering", createdBy: ids.owner })
     .onConflictDoNothing();
 
   await db

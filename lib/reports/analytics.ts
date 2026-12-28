@@ -177,7 +177,7 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
     .select({ id: U.id, name: U.name, avatarKey: U.avatarKey })
     .from(U)
     .innerJoin(M, eq(M.userId, U.id))
-    .where(eq(M.workspaceId, workspaceId))
+    .where(and(eq(M.workspaceId, workspaceId), isNull(U.deactivatedAt)))
     .orderBy(asc(U.name));
   const personById = new Map(peopleRows.map((row) => [row.id, row]));
   const personOf = (userId: string | null) => {

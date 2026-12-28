@@ -70,7 +70,7 @@ First check whether a server is already running (it may be — in this environme
 
 `pnpm seed` (`db/seed.ts`, idempotent) creates:
 
-- Workspace `demo` ("Demo Workspace"), project `DEMO`, tickets DEMO-1…3, a planned + a completed sprint, wiki space `DOCS` with a "Welcome" page.
+- Workspace `demo` ("Demo Engineering"), project `DEMO`, tickets DEMO-1…3, a planned + a completed sprint, wiki space `DOCS` with a "Welcome" page.
 - Users: `owner@example.test` (workspace owner), `member@example.test`, `viewer@example.test` (both ordinary members; "viewer" is only a name).
 
 Sign-in is invitation-only, passwordless: a 6-digit code is emailed. Three ways in, fastest first:

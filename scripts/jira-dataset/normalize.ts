@@ -19,11 +19,15 @@
  *   splits "labels" on whitespace/";" — so the repeated Labels columns are
  *   merged into a single column joined with "; ". All other repeated columns
  *   are dropped (not imported).
+ * - Anonymized hex user ids, historical dates and flattened descriptions are
+ *   curated by curate.ts into readable demo data (short keys, named people,
+ *   balanced statuses/types/priorities, recent dates, paragraph breaks).
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseCsv } from "../../lib/import/csv";
+import { curateRows } from "./curate";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const DATA_DIR = path.join(ROOT, "data", "jira-dataset");
@@ -106,7 +110,8 @@ async function main() {
     );
   }
 
-  const body = out.map((row) => row.map(csvCell).join(",")).join("\n");
+  const curated = curateRows(outColumns, out.slice(1));
+  const body = [outColumns, ...curated].map((row) => row.map(csvCell).join(",")).join("\n");
   await mkdir(DATA_DIR, { recursive: true });
   await writeFile(OUT, `${body}\n`, "utf8");
   console.log(
