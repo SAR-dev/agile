@@ -251,10 +251,7 @@ export function PageEditor({
 
   if (!editor) {
     return (
-      <div
-        data-slot="page-editor"
-        className={cn("flex items-center gap-2 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground", className)}
-      >
+      <div data-slot="page-editor" className={cn("flex items-center gap-2 p-4 text-sm text-muted-foreground", className)}>
         <Spinner /> {te("loading")}
       </div>
     );

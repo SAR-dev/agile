@@ -23,14 +23,14 @@ export type EditorShellProps = {
   /** TipTap takes the stored document JSON directly — HTML round-trips lose marks. */
   content?: string | EditorJson;
   placeholder?: string;
-  /** `false` renders the read-only view: no typing, links still clickable. Unless `variant` says otherwise, that view is plain content with no box. */
+  /** `false` renders the read-only view: no typing, links still clickable. Neither view has a box. */
   editable?: boolean;
   /**
-   * `plain` is content on the page (no box, toolbar or footer); `field` is the bordered editor chrome.
-   * Defaults to `field` while editable and `plain` while read-only. A form that locks its editor while
-   * it submits passes `field`, so the box does not collapse for the moment it is disabled.
+   * `plain` is content on the page; `canvas` adds a borderless toolbar for writing.
+   * Defaults to `canvas` while editable and `plain` while read-only. A form that locks its editor while
+   * it submits passes `canvas`, so the toolbar does not disappear for the moment it is disabled.
    */
-  variant?: "plain" | "field";
+  variant?: "plain" | "canvas";
   onChange?: (html: string) => void;
   onReady?: (editor: Editor) => void;
   /** Ctrl/Cmd+Enter. Wired to the ticket page's Save. */
@@ -59,8 +59,6 @@ export type EditorShellProps = {
    * prompt. The editor stays mounted behind it, so switching to editing keeps one editor instance.
    */
   emptyFallback?: React.ReactNode;
-  /** Overrides the framed editor's footer hint (for example when uploads are disabled). */
-  footerHint?: string;
   /**
    * What this surface can do (see `capabilities.ts`). Omitted entries are
    * derived from the callbacks above, so existing call sites keep their
@@ -86,12 +84,11 @@ export function EditorShell({
   ai,
   className,
   emptyFallback,
-  footerHint,
   capabilities,
 }: EditorShellProps) {
   const t = useTranslations("ai");
   const te = useTranslations("editor");
-  const framed = (variant ?? (editable ? "field" : "plain")) === "field";
+  const writing = (variant ?? (editable ? "canvas" : "plain")) === "canvas";
   const resolved = resolveCapabilities({
     ...capabilities,
     upload: capabilities?.upload ?? Boolean(onUploadImage),
@@ -147,30 +144,25 @@ export function EditorShell({
 
   if (!editor) {
     return (
-      <div
-        data-slot="editor-shell"
-        className={cn(
-          "flex items-center gap-2 text-sm text-muted-foreground",
-          framed ? "rounded-lg border border-border bg-card p-4" : "py-2",
-          className,
-        )}
-      >
+      <div data-slot="editor-shell" className={cn("flex items-center gap-2 py-2 text-sm text-muted-foreground", className)}>
         <Spinner /> {te("loading")}
       </div>
     );
   }
 
-  // Reading is plain content on the page: no box, no toolbar, no footer. The bordered editor chrome is for editing.
+  // Reading and writing are both plain content on the page; writing only adds the toolbar.
   const showFallback = !editable && emptyFallback !== undefined && editor.isEmpty;
   return (
     <div
       data-slot="editor-shell"
       data-editable={editable || undefined}
-      data-framed={framed || undefined}
-      className={cn("flex flex-col", framed && "rounded-lg border border-border bg-card", className)}
+      data-canvas={writing || undefined}
+      className={cn("flex flex-col", className)}
     >
-      {framed ? (
+      {writing ? (
         <EditorToolbar
+          // Pulls the first button's padding out, so its icon lines up with the text.
+          className="-mx-2"
           editor={editor}
           capabilities={resolved}
           insertCommands={insertCommands}
@@ -187,9 +179,9 @@ export function EditorShell({
         editor={editor}
         aria-label={te("contentAria")}
         onClick={(event) => {
-          // A framed editor is a form field (even while locked): never navigate away from it. Plain read-only
-          // content does not handle clicks, so follow links ourselves.
-          if (framed) return;
+          // A writing surface (even while locked) never navigates away. Plain read-only content does not
+          // handle clicks, so follow links ourselves.
+          if (writing) return;
           const anchor = (event.target as HTMLElement).closest("a");
           const href = anchor?.getAttribute("href");
           if (!href) return;
@@ -197,11 +189,8 @@ export function EditorShell({
           if (/^https?:\/\//i.test(href)) window.open(href, "_blank", "noopener");
           else window.location.assign(href);
         }}
-        className={cn("wiki-prose", framed && "px-4 py-3", showFallback && "hidden")}
+        className={cn("wiki-prose", writing && "mt-2", showFallback && "hidden")}
       />
-      {framed ? (
-        <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{footerHint ?? te("footerHint")}</div>
-      ) : null}
       {/* Selecting text to copy it in the read view must not offer formatting. */}
       {editable ? (
         <EditorBubbleMenu

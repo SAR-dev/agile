@@ -38,6 +38,7 @@ import type { EditorJson } from "@/lib/editor/validate-content";
 import { formatDate, formatDateTime } from "@/lib/format/date";
 import { clearDraft, readDraft, sameNoteContent, writeDraft } from "@/lib/notes/draft";
 import type { NoteView } from "@/lib/notes/service";
+import { toSingleLine } from "@/lib/single-line";
 import { cn } from "@/lib/utils";
 
 const EMPTY_DOC: EditorJson = { type: "doc", content: [{ type: "paragraph" }] };
@@ -580,8 +581,8 @@ export function NotesWorkspace({
             ) : null}
             <div className="min-h-0 flex-1 overflow-y-auto p-5">
               {mode === "read" ? (
-                <article className="flex w-full flex-col gap-4">
-                  <header className="border-b border-border pb-3">
+                <article className="mx-auto flex w-full max-w-[760px] flex-col gap-4">
+                  <header>
                     <h1 className="text-2xl font-semibold break-words">{selected.title || t("untitled")}</h1>
                     <time dateTime={selected.updatedAt} className="mt-1 block text-xs text-muted-foreground">
                       {formatDateTime(selected.updatedAt, locale)}
@@ -596,27 +597,39 @@ export function NotesWorkspace({
                   />
                 </article>
               ) : (
-                <div className="flex w-full flex-col gap-4">
-                  <label className="flex flex-col gap-1">
-                    <span className="text-xs font-medium">{t("titleLabel")}</span>
-                    <input
+                <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4">
+                  {/* Same type and spacing as the read view, so nothing moves when editing starts. */}
+                  <header>
+                    <textarea
+                      // Grows with the text; `field-sizing` is not available in every browser.
+                      ref={(field) => {
+                        if (!field) return;
+                        field.style.height = "auto";
+                        field.style.height = `${field.scrollHeight}px`;
+                      }}
+                      aria-label={t("titleLabel")}
+                      rows={1}
                       value={title}
-                      onChange={(event) => edit({ title: event.target.value })}
+                      onChange={(event) => edit({ title: toSingleLine(event.target.value) })}
                       onKeyDown={(event) => {
-                        if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void save(true);
+                        if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                        event.preventDefault();
+                        if (event.metaKey || event.ctrlKey) void save(true);
+                        else editorRef.current?.commands.focus("start");
                       }}
                       maxLength={120}
                       placeholder={t("untitled")}
-                      className="h-8 w-full rounded-lg border border-border bg-card px-2.5 text-base font-semibold outline-none focus:ring-2 focus:ring-ring/40"
+                      className="block w-full resize-none overflow-hidden bg-transparent text-2xl font-semibold break-words outline-none placeholder:text-muted-foreground/60 focus-visible:outline-none"
                     />
-                  </label>
+                    <time dateTime={selected.updatedAt} className="mt-1 block text-xs text-muted-foreground">
+                      {formatDateTime(selected.updatedAt, locale)}
+                    </time>
+                  </header>
                   <EditorShell
                     key={`${selected.id}:${revision}:edit`}
                     content={content}
                     editable
-                    variant="field"
                     capabilities={{ preset: "notes" }}
-                    footerHint={t("footerHint")}
                     onReady={(editor) => {
                       editorRef.current = editor;
                     }}

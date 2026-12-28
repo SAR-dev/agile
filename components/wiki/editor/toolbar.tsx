@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import { AudioInsertButton } from "./audio-node";
 import { type EditorCapabilities, type EditorFeature, featureEnabled } from "./capabilities";
 import { insertCollapsible } from "./collapsible-node";
@@ -96,6 +97,7 @@ export function InsertDropdown({ editor, commands, children }: { editor: Editor;
 }
 
 export type EditorToolbarProps = {
+  className?: string;
   editor: Editor;
   /** What this surface can do; every control below is shown only when its feature is enabled. */
   capabilities: EditorCapabilities;
@@ -158,6 +160,7 @@ export function EditorToolbar({
   linkOpen,
   onLinkOpenChange,
   rightSlot,
+  className,
 }: EditorToolbarProps) {
   const te = useTranslations("editor");
   const tc = useTranslations("common");
@@ -250,7 +253,7 @@ export function EditorToolbar({
       role="toolbar"
       aria-label={te("toolbar")}
       data-slot="wiki-toolbar"
-      className="sticky top-0 z-20 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-background px-2 py-1.5"
+      className={cn("sticky top-0 z-20 flex flex-wrap items-center gap-x-2 gap-y-1 bg-background px-2 py-1.5", className)}
     >
       {/* Wide screens: one row, tools left, page actions right. Narrow screens: page actions (save state, Done, Publish) on top so Publish is never clipped, and the tools scroll sideways on their own row below. */}
       <div className="relative order-2 min-w-0 basis-full md:order-1 md:flex-1 md:basis-0">

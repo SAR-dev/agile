@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorShell } from "@/components/wiki/editor-shell";
 import en from "@/messages/en.json";
 
@@ -25,23 +25,34 @@ describe("EditorShell read-only view", () => {
     const shell = container.querySelector('[data-slot="editor-shell"]');
     expect(shell?.hasAttribute("data-editable")).toBe(false);
     expect(shell?.className).not.toMatch(/\bborder\b|\bbg-card\b/);
-    expect(screen.queryByText(en.editor.footerHint)).toBeNull();
+    expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
-  it("keeps the bordered editor chrome and footer hint while editing", async () => {
+  it("writes on a borderless canvas with a toolbar", async () => {
     const { container } = render(withIntl(<EditorShell content={doc} />));
-    await screen.findByText(en.editor.footerHint);
+    await screen.findByRole("toolbar");
     const shell = container.querySelector('[data-slot="editor-shell"]');
     expect(shell?.hasAttribute("data-editable")).toBe(true);
-    expect(shell?.className).toMatch(/\bborder\b/);
+    expect(shell?.className).not.toMatch(/\bborder\b|\bbg-card\b/);
+    expect(screen.getByRole("toolbar").className).not.toMatch(/\bborder/);
   });
 
-  it("keeps the frame, toolbar and footer when a form locks its editor (variant=field)", async () => {
-    const { container } = render(withIntl(<EditorShell editable={false} variant="field" content={doc} />));
-    await screen.findByText(en.editor.footerHint);
-    const shell = container.querySelector('[data-slot="editor-shell"]');
-    expect(shell?.hasAttribute("data-framed")).toBe(true);
-    expect(shell?.className).toMatch(/\bborder\b/);
+  it("keeps the toolbar and does not follow links when a form locks its editor (variant=canvas)", async () => {
+    const linked = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "Spec", marks: [{ type: "link", attrs: { href: "https://example.com" } }] }],
+        },
+      ],
+    };
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    render(withIntl(<EditorShell editable={false} variant="canvas" content={linked} />));
+    await screen.findByRole("toolbar");
+    fireEvent.click(screen.getByText("Spec"));
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
   });
 
   it("shows the empty prompt only when read-only and empty", async () => {
@@ -55,7 +66,7 @@ describe("EditorShell read-only view", () => {
     expect(screen.queryByText("Add a description…")).toBeNull();
 
     rerender(withIntl(<EditorShell editable content={empty} emptyFallback={prompt} />));
-    await screen.findByText(en.editor.footerHint);
+    await screen.findByRole("toolbar");
     expect(screen.queryByText("Add a description…")).toBeNull();
   });
 });

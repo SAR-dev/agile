@@ -39,10 +39,11 @@ Check from a production build: `pnpm build`, then `pnpm exec next start -p 4000`
 - [ ] Ticket sheet and full page use the same fields and content; inline status/assignee edits, `Esc` closes, drafts survive folding.
 - [ ] Person profile shows two columns from `md` and one at 390px; empty, deactivated and long-link cases read well.
 - [ ] Description read view has no box or border; pencil Edit on hover/focus (always on touch); empty shows one muted "Add a description" line.
+- [ ] Ticket title, description and notes editors have no border, fill or focus ring; text does not move between read and edit.
 - [ ] Description editor: formatting, paste/drop images, draft warning, explicit Save, conflict banner, shared prose styles.
 - [ ] Attachments: grid, preview, delete, progress/cancel/retry on uploads.
 - [ ] Ticket fields are one copy at every width, retain picker and draft state across the `lg` breakpoint, and follow the documented tab order.
-- [ ] Comments: no card or border around a comment (only the composer is framed), one-line untouched composer, action row on focus, single-line scrolling format row, draft survives blur, `M` focuses the composer, one-level flat replies, 40px+ controls on touch.
+- [ ] Comments: no card or border around a comment (the composer has no box either), one-line untouched composer, action row on focus, single-line scrolling format row, draft survives blur, `M` focuses the composer, one-level flat replies, 40px+ controls on touch.
 - [ ] Ticket activity: latest 10 entries under `Today` / `Yesterday` / date headings, actor avatar and readable sentence, grouped changes by one person within 5 minutes, paging past 200 events.
 - [ ] Meeting forms are pages with skeletons and a discard confirmation; archived meetings and viewers go back to the meeting.
 - [ ] Meeting reading view shows title, time-state lozenge, date, time, duration and type; copy invite details works; archive/restore sits under `…`; phone layout moves details under the header.
