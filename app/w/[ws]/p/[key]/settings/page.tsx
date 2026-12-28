@@ -39,6 +39,9 @@ export default async function ProjectSettingsPage({ params }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
+  // Project lead and workspace owners only; checked before any settings data is loaded.
+  const canManageProject = workspace.role === "owner" || isProjectLead(ctx, workspace.id, project.id);
+  if (!canManageProject) notFound();
   const [labels, members, nav, fields, releases, components, projectMembers, memberChanges, locale, ticketTemplates, workspaceTypes] =
     await Promise.all([
       projectService.listLabels(ctx, workspace.id, key),
@@ -59,7 +62,6 @@ export default async function ProjectSettingsPage({ params }: Props) {
   const unlinkedSpaces = allSpaces
     .filter((space) => space.access !== "none" && !linkedIds.has(space.id))
     .map((space) => ({ id: space.id, key: space.key, name: space.name }));
-  const canManageProject = workspace.role === "owner" || isProjectLead(ctx, workspace.id, project.id);
   const recurringRules = workspace.role === "owner" ? await listRecurringRules(ctx, workspace.id, key).catch(() => []) : [];
 
   const view = {

@@ -380,7 +380,7 @@ pnpm vitest run tests/<path>
 `scripts/reset-and-seed.sh` rebuilds the dev database from scratch and fills
 it with the public [jira-dataset-public](https://www.kaggle.com/datasets/cesaranasco/jira-dataset-public)
 dataset (1,000 real tickets from Atlassian's Sourcetree-for-Windows tracker,
-project key `SRCTREEWIN`):
+imported as project `SRCTREEWIN` with key `SRCN`):
 
 ```bash
 pnpm dev   # stop this first if it is running
@@ -403,10 +403,8 @@ What happens, in order:
 3. `node migrate.js` (all migrations), `pnpm seed` (base demo data: workspace
    `demo`, users `owner@example.test` / `member@` / `viewer@` /
    `admin@example.test`, demo project `DEMO`).
-4. Normalizes the dataset CSV (`scripts/jira-dataset/normalize.ts` →
-   `data/jira-dataset/import.csv`). The raw file repeats every ticket 49
-   times (only `Last Viewed` differs) and uses Jira Cloud column names, so the
-   importer would skip all rows without this step.
+4. `scripts/jira-dataset/seed-people.ts` creates the 12 fictional people in
+   `scripts/jira-dataset/people.ts` as active members of `demo`.
 5. Imports through the bundled Jira importer — `pnpm import:build` then
    `node import.js --source jira --input scripts/jira-dataset/import.csv
    --workspace demo --user owner@example.test --create-users`. The bundle is the
@@ -414,13 +412,10 @@ What happens, in order:
    through tsx with `--conditions=react-server` (its module graph loads
    next-intl's React hooks, which crash under the react-server condition) or
    via `pnpm import` (pnpm's built-in `import` subcommand shadows the package
-   script). It creates the `SRCTREEWIN` project, 1,000 tickets (844 Bug, 156
-   Task), ~882 deactivated placeholder users for the 878 unique reporters
-   (the dataset has no emails, so the importer derives one per display name:
-   `name@imported.test`; assignees are not imported by the writer), labels and
-   priorities. The dataset has no comments, sprints or epic links, so those
-   stay empty; its 8 status names collapse onto the workspace's To do / In
-   progress / Done.
+   script). It creates the `SRCTREEWIN` project with 1,000 tickets (356 Task,
+   346 Story, 288 Bug, 10 Epic), labels and priorities. Reporters and assignees
+   resolve to the 12 seeded people; about a third of the tickets are unassigned.
+   The dataset has no comments, sprints or epic links, so those stay empty.
 6. Writes an import report to `data/jira-dataset/import-report-*.json`.
 
 To reuse: stop `pnpm dev`, re-run the script, confirm. The dataset is committed

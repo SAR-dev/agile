@@ -32,28 +32,43 @@ Ship each phase as its own pull request, in order. For every phase, run `pnpm bi
 
 ## Phase 1: Seed data
 
-- [ ] In `scripts/reset-and-seed.sh`, delete the second, unconditional `normalize.ts` call. The missing-CSV branch already handles regeneration.
-- [ ] Add `@faker-js/faker` as a dev dependency, pinned to an exact version so the seeded names stay stable. Keep it out of `lib/import`.
-- [ ] Create one shared list of 12 faker people with a fixed seed. Use it in both `curate.ts` and the new seed script.
-- [ ] In `curate.ts`, map every non-empty reporter to that list, including UUIDs, usernames and email addresses. Pick assignees from the same list.
-- [ ] In `curate.ts`, produce the `SRCN` key prefix.
-- [ ] Rewrite only the `ticket key`, `assignee` and `reporter` columns of the committed `import.csv`, using a one-off script. Do not run all of `curateRows` again, as it would change other fields. Keep blank assignees blank.
-- [ ] In `write-project.ts`, map `SRCN` to the name `SRCTREEWIN`.
-- [ ] Add a seed script that creates the 12 people as active workspace members, and run it before the import. Their emails must match the importer's derived `name.surname@imported.test` form. Keep them out of `seedBase`.
-- [ ] Make the importer write the assignee on create and update. A blank or unresolved assignee must stay empty, not fall back to the person running the import.
-- [ ] On create, add the assignee as a watcher.
-- [ ] Update import tests and the runbook, then reset the database.
+- [x] In `scripts/reset-and-seed.sh`, delete the second, unconditional `normalize.ts` call. The missing-CSV branch already handles regeneration.
+- [x] Add `@faker-js/faker` as a dev dependency, pinned to an exact version so the seeded names stay stable. Keep it out of `lib/import`.
+- [x] Create one shared list of 12 faker people with a fixed seed. Use it in both `curate.ts` and the new seed script.
+- [x] In `curate.ts`, map every non-empty reporter to that list, including UUIDs, usernames and email addresses. Pick assignees from the same list.
+- [x] In `curate.ts`, produce the `SRCN` key prefix.
+- [x] Rewrite only the `ticket key`, `assignee` and `reporter` columns of the committed `import.csv`, using a one-off script. Do not run all of `curateRows` again, as it would change other fields. Keep blank assignees blank.
+- [x] In `write-project.ts`, map `SRCN` to the name `SRCTREEWIN`.
+- [x] Add a seed script that creates the 12 people as active workspace members, and run it before the import. Their emails must match the importer's derived `name.surname@imported.test` form. Keep them out of `seedBase`.
+- [x] Make the importer write the assignee on create and update. A blank or unresolved assignee must stay empty, not fall back to the person running the import.
+- [x] On create, add the assignee as a watcher.
+- [x] Update import tests and the runbook.
+- [ ] Reset the database with `scripts/reset-and-seed.sh`.
+
+**Status (28 December 2026):** implemented. Migrations, both seeds and the import were run on a local Postgres: 1,000 `SRCN` tickets, 652 with an assignee, no deactivated users. The shell script itself was not run, as it needs Docker.
+
+Implementation notes:
+
+- An unresolved assignee adds an `assignee.unresolved` warning. On update, it leaves the current assignee in place.
+- Only workspace members can be assigned by the importer.
+- `tests/import/jira-rest.test.ts` needs object storage on port 9000 and was not verified.
 
 **Done when:** the script runs on a fresh clone, the project is `SRCN` / `SRCTREEWIN`, the assignee and reporter columns contain only the 12 names (or a blank assignee), and imported tickets show their assignees.
 
 ## Phase 2: Access and navigation
 
-- [ ] Project settings: return not found unless the user is project lead or workspace owner.
-- [ ] For everyone else, hide the Settings sidebar item, the Docs page's Manage button and both Manage buttons on the Releases page.
-- [ ] Collapsed rail: from tablet width up, do not mark **Projects** active when a listed project matches the URL.
-- [ ] Calendar: add `items-start` to the `TimelineFilters` wrapper.
+- [x] Project settings: return not found unless the user is project lead or workspace owner.
+- [x] For everyone else, hide the Settings sidebar item, the Docs page's Manage button and both Manage buttons on the Releases page.
+- [x] Collapsed rail: from tablet width up, do not mark **Projects** active when a listed project matches the URL.
+- [x] Calendar: add `items-start` to the `TimelineFilters` wrapper.
 
 **Done when:** a member opening the settings URL gets not found, no visible button leads them there, only the current project is highlighted, and the Filters button is button-sized with and without dated tickets.
+
+**Status (28 December 2026):** implemented. On a local dev server, a member got the not-found page for project settings and saw no Manage buttons, while the owner saw both. The rail highlight and the Filters button were not checked in a browser.
+
+Side effect: members can no longer manage labels from project settings.
+
+Three rail tests in `tests/shell/nav-items.test.ts` and `tests/components/rail-projects.test.tsx` already failed before this phase, because they don't expect the Notes entry.
 
 ## Phase 3: Assignee experience
 

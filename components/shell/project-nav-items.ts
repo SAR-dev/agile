@@ -29,6 +29,7 @@ export function projectSidebarItems({
   projectKey,
   triage,
   docs,
+  canManageProject,
 }: {
   t: NavT;
   workspaceSlug: string;
@@ -36,6 +37,7 @@ export function projectSidebarItems({
   projectKey?: string;
   triage?: { enabled: boolean; count: number };
   docs?: { key: string; name: string }[];
+  canManageProject?: boolean;
 }): SidebarItem[] {
   const base = `/w/${workspaceSlug}`;
   const project = `${base}/p/${projectKey ?? ""}`;
@@ -111,12 +113,17 @@ export function projectSidebarItems({
       active: section === "baselines",
       group: "insights",
     },
-    {
-      id: "project-settings",
-      label: t("settings"),
-      href: `${project}/settings`,
-      icon: Settings,
-      active: section === "project-settings",
-    },
+    // The settings page is not found for everyone else, so they get no link to it.
+    ...(canManageProject
+      ? [
+          {
+            id: "project-settings",
+            label: t("settings"),
+            href: `${project}/settings`,
+            icon: Settings,
+            active: section === "project-settings",
+          },
+        ]
+      : []),
   ];
 }

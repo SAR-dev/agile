@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import type { HomeViewCounts } from "@/lib/nav/views";
 import { filterCounts } from "@/lib/notifications/service";
-import { can } from "@/lib/permissions/can";
+import { can, isProjectLead } from "@/lib/permissions/can";
 import { listProjectSpaces, setSpaceProject } from "@/lib/projects/docs";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { setProjectSpaceSchema } from "@/lib/projects/schemas";
@@ -107,7 +107,9 @@ export async function myWorkspacesAction(): Promise<ActionResult<{ id: string; s
  */
 export async function projectNavAction(
   input: unknown,
-): Promise<ActionResult<{ triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[] }>> {
+): Promise<
+  ActionResult<{ canManageProject: boolean; triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[] }>
+> {
   return runAction(async () => {
     const data = projectNavSchema.parse(input);
     const ctx = await requireCtx();
@@ -116,6 +118,7 @@ export async function projectNavAction(
     const spaces = await listProjectSpaces(ctx, workspace.id, project.id);
     const triageCount = project.triageEnabled ? await countTickets(ctx, workspace.id, project.key, { inTriage: true }) : 0;
     return {
+      canManageProject: isProjectLead(ctx, workspace.id, project.id),
       triageEnabled: project.triageEnabled,
       triageCount,
       spaces: spaces.map((space) => ({ key: space.key, name: space.name })),

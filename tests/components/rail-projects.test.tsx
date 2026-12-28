@@ -47,6 +47,24 @@ describe("rail project list", () => {
     expect(screen.getByRole("link", { name: "Alpha" })).toBeTruthy();
   });
 
+  it("marks only the project, not Projects, from tablet width up", () => {
+    const inProject = railItems((key) => key, { slug: "acme", name: "Acme", initials: "AC" }, "board", false);
+    show({
+      items: inProject,
+      projects: [{ projectId: "1", projectKey: "AL", iconKey: null, name: "Alpha", href: "/w/acme/p/AL", active: true }],
+    });
+    const all = screen.getByRole("link", { name: "projects" });
+    expect(all.getAttribute("aria-current")).toBeNull();
+    expect(all.className.split(" ")).toContain("max-md:bg-card");
+    expect(all.className.split(" ")).not.toContain("bg-card");
+    expect(screen.getByRole("link", { name: "Alpha" }).getAttribute("aria-current")).toBe("true");
+  });
+
+  it("keeps Projects marked when the current project is not listed", () => {
+    show({ items: railItems((key) => key, { slug: "acme", name: "Acme", initials: "AC" }, "board", false) });
+    expect(screen.getByRole("link", { name: "projects" }).getAttribute("aria-current")).toBe("page");
+  });
+
   it("keeps Docs and Settings together at the foot", () => {
     expect(items.filter((item) => item.bottom).map((item) => item.id)).toEqual(["docs", "settings"]);
   });

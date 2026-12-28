@@ -57,6 +57,7 @@ function sidebarOrNull(section: FrameSection, extra: Partial<SidebarInput> = {})
     workspace,
     section,
     projectKey: "ENG",
+    canManageProject: true,
     triage: { enabled: true, count: 0 },
     spaceKey: "DOCS",
     accountPage: "profile",
@@ -241,6 +242,13 @@ describe("sidebarFor", () => {
       "storage",
       "ai",
     ]);
+  });
+
+  it("offers project settings only to people who can manage the project", () => {
+    for (const canManageProject of [false, undefined]) {
+      const ids = sidebar("board", { canManageProject }).items.map((item) => item.id);
+      expect(ids).not.toContain("project-settings");
+    }
   });
 
   it("groups project navigation as Overview, Work, Plan, Team, Insights, then Settings", () => {

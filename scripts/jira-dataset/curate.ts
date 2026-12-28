@@ -2,21 +2,7 @@
  * Curates the normalized Kaggle export into a demo-friendly fixture (option B).
  * Deterministic: the same input always produces the same CSV.
  */
-
-const PEOPLE = [
-  "Ava Chen",
-  "Liam Patel",
-  "Maya Sato",
-  "Noah Brooks",
-  "Sofia Rossi",
-  "Ethan Park",
-  "Zoe Martin",
-  "Omar Haddad",
-  "Emma Wilson",
-  "Kai Nakamura",
-  "Nora Lind",
-  "Leo Garcia",
-];
+import { PEOPLE } from "./people";
 
 const LABELS = ["ui", "backend", "performance", "regression", "auth", "windows", "git", "onboarding", "docs", "security"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -36,9 +22,8 @@ function pick<T>(list: readonly T[], seed: string): T {
 }
 
 function person(raw: string): string {
-  const clean = raw.trim();
-  if (/^[0-9a-f]{8,}$/i.test(clean)) return pick(PEOPLE, `person:${clean}`);
-  return clean || pick(PEOPLE, `person:empty`);
+  // Every source value (hex id, UUID, username, email) becomes a fictional name.
+  return pick(PEOPLE, `person:${raw.trim() || "empty"}`);
 }
 
 function formatDate(date: Date): string {
@@ -103,7 +88,7 @@ export function curateRows(columns: string[], rows: string[][]): string[][] {
     const rawKey = next[iKey] ?? "";
     const match = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(rawKey);
     const number = match?.[2] ?? String(index + 1);
-    const key = `${(match?.[1] ?? "SRC").slice(0, 4)}-${number}`;
+    const key = `SRCN-${number}`;
     next[iKey] = key;
     const seed = `ticket:${key}`;
     const roll = hash(seed) % 100;

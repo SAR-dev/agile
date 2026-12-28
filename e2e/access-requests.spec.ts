@@ -146,7 +146,7 @@ test("E10: denying a request reopens the gate for a fresh request; listed non-le
     await gotoReady(page2, `/w/demo/p/${key}/board`);
     await submitRequest(page2, `first ask ${stamp}`);
 
-    // Listed as Viewer only: no inbox, no decision buttons.
+    // A non-lead cannot open project settings at all: no inbox, no decision buttons.
     const memberPage = await member.newPage();
     await gotoReady(memberPage, `/w/demo/p/${key}/settings`);
     await expect(memberPage.getByRole("heading", { name: "Access requests" })).toHaveCount(0);

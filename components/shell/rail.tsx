@@ -84,15 +84,21 @@ export function Rail({
     </Tooltip>
   );
   const nativeTitle = (label: string) => (showTips ? undefined : label);
+  const inListedProject = projects.some((project) => project.active);
+  // Inside a listed project its own row is the marked one. That list only shows from 768px,
+  // so on phones Projects keeps the highlight.
+  const activeOnPhonesOnly = (item: RailItem) => item.id === "projects" && inListedProject;
   const anchor = (item: RailItem) => (
     <Link
       href={item.href}
       aria-label={item.label}
       title={nativeTitle(item.label)}
-      aria-current={item.active ? "page" : undefined}
+      aria-current={item.active && !activeOnPhonesOnly(item) ? "page" : undefined}
       className={cn(
         "relative flex size-[34px] shrink-0 flex-col items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 rail-wide:h-[30px] rail-wide:w-full rail-wide:shrink-0 rail-wide:flex-row rail-wide:justify-start rail-wide:gap-2 rail-wide:rounded-md rail-wide:px-2.5 rail-wide:text-sm rail-wide:text-foreground rail-wide:hover:bg-accent [&_svg]:size-4 rail-wide:[&_svg]:stroke-2",
+        item.active && activeOnPhonesOnly(item) && "max-md:bg-card max-md:text-primary max-md:shadow-sm",
         item.active &&
+          !activeOnPhonesOnly(item) &&
           "bg-card text-primary shadow-sm rail-wide:bg-primary-subtle rail-wide:font-semibold rail-wide:text-primary-strong rail-wide:hover:bg-primary-subtle rail-wide:shadow-none",
         // From 768px the "Projects" heading link stands in for this item.
         item.id === "projects" && "rail-wide:hidden",
@@ -109,7 +115,7 @@ export function Rail({
   const railLink = (item: RailItem) => tip(item.id, item.label, anchor(item));
   const projectSection = (all: RailItem) => {
     // On the all-projects page itself; inside a project its own row is the marked one.
-    const onAll = all.active && !projects.some((project) => project.active);
+    const onAll = all.active && !inListedProject;
     return (
       <div key="rail-projects" className="hidden min-h-24 w-full shrink flex-col items-center gap-0.5 md:flex rail-wide:items-stretch">
         <Link

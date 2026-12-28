@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { memberships } from "@/db/schema/workspaces";
@@ -34,7 +34,7 @@ function readableName(displayName: string): string {
   return IMPORTED_NAMES[Math.abs(hash) % IMPORTED_NAMES.length] ?? "Imported user";
 }
 
-function derivedEmail(displayName: string): string | undefined {
+export function derivedEmail(displayName: string): string | undefined {
   const slug = displayName
     .toLowerCase()
     .normalize("NFKD")
@@ -52,12 +52,12 @@ function derivedEmail(displayName: string): string | undefined {
  * A system admin keeps no membership — their system role governs only /admin
  * (docs/decisions.md) — so the import records their authorship alone.
  */
-export async function resolveAuthor(
+export async function resolveAuthor<Fallback extends string | null>(
   email: string | undefined,
   displayName: string,
-  fallbackId: string,
+  fallbackId: Fallback,
   options: { createUsers: boolean; workspaceId: string },
-): Promise<string> {
+): Promise<string | Fallback> {
   const name = readableName(displayName);
   const normalised = email?.trim().toLowerCase() || derivedEmail(name);
   if (!normalised) return fallbackId;
@@ -88,4 +88,24 @@ export async function resolveAuthor(
     .values({ workspaceId: options.workspaceId, userId: id, role: "member", joinedAt: now() })
     .onConflictDoNothing();
   return id;
+}
+
+/**
+ * The account for a source assignee, or null when there is none to use. Unlike
+ * authorship, assignment never falls back to the operator, and only workspace
+ * members can be assignees.
+ */
+export async function resolveAssignee(
+  email: string | undefined,
+  displayName: string,
+  options: { createUsers: boolean; workspaceId: string },
+): Promise<string | null> {
+  const userId = await resolveAuthor(email, displayName, null, options);
+  if (!userId) return null;
+  const [membership] = await db
+    .select({ userId: memberships.userId })
+    .from(memberships)
+    .where(and(eq(memberships.workspaceId, options.workspaceId), eq(memberships.userId, userId)))
+    .limit(1);
+  return membership?.userId ?? null;
 }

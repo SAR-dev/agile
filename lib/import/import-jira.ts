@@ -9,11 +9,11 @@
  */
 import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
-import { tickets } from "@/db/schema/tickets";
+import { tickets, ticketWatchers } from "@/db/schema/tickets";
 import type { JiraReadResult, JiraSourceTicket } from "@/lib/import/jira-model";
 import { PRIORITY, richText, STATUS, TYPE } from "@/lib/import/jira-writer/mapping";
 import { refFor } from "@/lib/import/jira-writer/refs";
-import { resolveAuthor } from "@/lib/import/jira-writer/resolve-author";
+import { resolveAssignee, resolveAuthor } from "@/lib/import/jira-writer/resolve-author";
 import type { ImportContext, ImportOutcome } from "@/lib/import/jira-writer/types";
 import { importComments } from "@/lib/import/jira-writer/write-comments";
 import { applyParentsSprintsAndLinks } from "@/lib/import/jira-writer/write-parents-and-links";
@@ -67,6 +67,12 @@ export async function importJiraTickets(context: ImportContext, csv: JiraReadRes
       const ticketReporterId = source.reporter
         ? await resolveAuthor(source.reporter.email, source.reporter.displayName ?? "", reporterId, authorOptions)
         : reporterId;
+      const assigneeId = source.assignee
+        ? await resolveAssignee(source.assignee.email, source.assignee.displayName ?? "", authorOptions)
+        : null;
+      if (source.assignee && !assigneeId) {
+        warn({ code: "assignee.unresolved", message: "Assignee has no matching workspace member", item: source.key });
+      }
       // --- ticket -----------------------------------------------------------------
       const existingTicketId = await refFor(context.workspace.id, "jira", `ticket:${source.key}`);
       if (existingTicketId) {
@@ -89,15 +95,23 @@ export async function importJiraTickets(context: ImportContext, csv: JiraReadRes
             descriptionText: description?.text ?? null,
             estimate: source.storyPoints === null ? null : source.storyPoints.toFixed(1),
             reporterId: ticketReporterId,
+            // A named but unresolved assignee leaves the current one in place.
+            ...(source.assignee && !assigneeId ? {} : { assigneeId }),
           })
           .where(eq(tickets.id, existingTicketId));
+        if (assigneeId) {
+          await db
+            .insert(ticketWatchers)
+            .values({ ticketId: existingTicketId, userId: assigneeId, reason: "assignee" })
+            .onConflictDoNothing();
+        }
         await importComments(context, outcome, source, existingTicketId, ticketReporterId);
         outcome.counts.updated = (outcome.counts.updated ?? 0) + 1;
         continue;
       }
 
       try {
-        await writeTicket(context, outcome, source, projectId, reporterId, ticketReporterId, description, warn);
+        await writeTicket(context, outcome, source, projectId, reporterId, ticketReporterId, assigneeId, description, warn);
 
         await importComments(
           context,

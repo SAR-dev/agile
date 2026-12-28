@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Progress } from "@/components/ui/progress";
 import { formatDate } from "@/lib/format/date";
+import { isProjectLead } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listReleases, releaseTicketCounts } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
@@ -27,6 +28,7 @@ export default async function ReleasesPage({ params }: Props) {
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
   const base = `/w/${workspace.slug}/p/${project.key}`;
+  const canManage = isProjectLead(ctx, workspace.id, project.id);
 
   const [releases, counts, t, nav, te, locale] = await Promise.all([
     listReleases(ctx, workspace.id, project.key),
@@ -45,18 +47,22 @@ export default async function ReleasesPage({ params }: Props) {
           title={t("title")}
           meta={t("meta", { count: releases.length })}
           actions={
-            <Button asChild variant="secondary" size="sm">
-              <Link href={`${base}/settings`}>{t("manage")}</Link>
-            </Button>
+            canManage ? (
+              <Button asChild variant="secondary" size="sm">
+                <Link href={`${base}/settings`}>{t("manage")}</Link>
+              </Button>
+            ) : undefined
           }
         />
         {releases.length === 0 ? (
           <EmptyState
             title={t("empty")}
             action={
-              <Button asChild variant="secondary" size="sm">
-                <Link href={`${base}/settings`}>{t("manage")}</Link>
-              </Button>
+              canManage ? (
+                <Button asChild variant="secondary" size="sm">
+                  <Link href={`${base}/settings`}>{t("manage")}</Link>
+                </Button>
+              ) : undefined
             }
           />
         ) : (

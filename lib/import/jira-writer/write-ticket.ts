@@ -28,6 +28,7 @@ export async function writeTicket(
   projectId: string,
   reporterId: string,
   ticketReporterId: string,
+  assigneeId: string | null,
   description: Description,
   warn: WarnFn,
 ): Promise<void> {
@@ -113,7 +114,7 @@ export async function writeTicket(
           descriptionText: description?.text ?? null,
           statusId: statusRow.id,
           priority: PRIORITY[source.priorityName.toLowerCase()] ?? "medium",
-          assigneeId: null,
+          assigneeId,
           reporterId: ticketReporterId,
           estimate: source.storyPoints === null ? null : source.storyPoints.toFixed(1),
           rank,
@@ -125,6 +126,9 @@ export async function writeTicket(
       outcome.counts.tickets = (outcome.counts.tickets ?? 0) + 1;
 
       await tx.insert(ticketWatchers).values({ ticketId, userId: reporterId, reason: "reporter" }).onConflictDoNothing();
+      if (assigneeId) {
+        await tx.insert(ticketWatchers).values({ ticketId, userId: assigneeId, reason: "assignee" }).onConflictDoNothing();
+      }
       await tx
         .insert(ticketEvents)
         .values({ ticketId, actorId: reporterId, type: "created", payload: { source: "jira", key: source.key } });

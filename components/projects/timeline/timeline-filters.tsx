@@ -56,7 +56,7 @@ export function TimelineFilters({ basePath, state, overdueCount, options }: Prop
   };
 
   return (
-    <div className="flex flex-col gap-2" data-slot="timeline-filters">
+    <div className="flex flex-col items-start gap-2" data-slot="timeline-filters">
       <FilterSheet
         active={active}
         initial={initial}

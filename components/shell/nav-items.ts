@@ -197,6 +197,8 @@ export type SidebarInput = {
   triage?: { enabled: boolean; count: number };
   /** Wiki spaces linked to the current project (D1); shown as the Docs group. */
   docs?: { key: string; name: string }[];
+  /** The viewer leads the current project or owns the workspace; shows its Settings item. */
+  canManageProject?: boolean;
   spaceKey?: string;
   accountPage?: string;
   settingsItem: string;
@@ -228,6 +230,7 @@ export function sidebarFor({
   projectKey,
   triage,
   docs,
+  canManageProject,
   spaceKey,
   accountPage,
   settingsItem,
@@ -274,7 +277,7 @@ export function sidebarFor({
     return {
       title: t("project"),
       titleKey: projectKey,
-      items: projectSidebarItems({ t, workspaceSlug: workspace.slug, section, projectKey, triage, docs }),
+      items: projectSidebarItems({ t, workspaceSlug: workspace.slug, section, projectKey, triage, docs, canManageProject }),
     };
   }
   if (section === "wiki" || section === "wiki-space") {

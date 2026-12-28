@@ -10,8 +10,8 @@
 #      scripts/jira-dataset/download-dataset.py and runs normalize.ts.
 #   2. DROPs and recreates the dev app database (after confirmation).
 #   3. Applies migrations, seeds the base demo data (workspace "demo" +
-#      login users), and imports the dataset's 1,000 tickets through the Jira
-#      importer (lib/import/cli.ts) as owner@example.test.
+#      login users) and the dataset's 12 people, and imports the 1,000 tickets
+#      through the Jira importer (lib/import/cli.ts) as owner@example.test.
 #
 # Stop `pnpm dev` before running (or restart it afterwards): a running dev
 # server keeps its connection pool open against the dropped database.
@@ -66,13 +66,13 @@ if [ -z "$("${DC[@]}" ps -q --status running postgres)" ]; then
   scripts/stack.sh dev up
 fi
 
-# 4. Drop & recreate, then migrate, seed base, normalize and import.
+# 4. Drop & recreate, then migrate, seed base and people, and import.
 "${DC[@]}" exec -T postgres psql -U "$PG_USER" -d postgres -c "DROP DATABASE IF EXISTS \"$APP_DB\""
 "${DC[@]}" exec -T postgres psql -U "$PG_USER" -d postgres -c "CREATE DATABASE \"$APP_DB\""
 
 node migrate.js
 pnpm seed
-node --conditions=react-server --import tsx scripts/jira-dataset/normalize.ts
+node --conditions=react-server --import tsx scripts/jira-dataset/seed-people.ts
 # The importer runs from the esbuild bundle (same import.js as the production
 # image). Not `pnpm import` (pnpm's built-in subcommand shadows the package
 # script) and not tsx + --conditions=react-server (the import graph loads

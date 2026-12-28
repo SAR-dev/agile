@@ -56,7 +56,7 @@ type ShellStore = {
 const ShellContext = React.createContext<ShellStore | null>(null);
 
 /** Per-project shell data, kept across client navigations so the sidebar does not re-fetch or flicker. */
-type ProjectNavData = { triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[] };
+type ProjectNavData = { canManageProject: boolean; triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[] };
 const projectNavCache = new Map<string, ProjectNavData>();
 
 // `useLayoutEffect` warns during SSR; the browser-only pick keeps the breadcrumb in
@@ -284,6 +284,7 @@ export function WorkspaceShell({
     projectKey,
     triage: projectNav ? { enabled: projectNav.triageEnabled, count: projectNav.triageCount } : undefined,
     docs: projectNav?.spaces,
+    canManageProject: projectNav?.canManageProject,
     spaceKey,
     accountPage,
     settingsItem,

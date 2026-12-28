@@ -28,7 +28,7 @@ export async function resolveProject(
         .values({
           workspaceId: context.workspace.id,
           key: sourceKey,
-          name: ({ SRCT: "SourceTree for Windows" } as Record<string, string>)[sourceKey] ?? `${sourceKey} Project`,
+          name: ({ SRCN: "SRCTREEWIN" } as Record<string, string>)[sourceKey] ?? `${sourceKey} Project`,
         })
         .returning({ id: projects.id });
       projectId = created?.id ?? null;
