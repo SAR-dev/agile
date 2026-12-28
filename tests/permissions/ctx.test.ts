@@ -126,6 +126,23 @@ describe("loadCtxForUser", () => {
     const missing = await loadCtxForUser("00000000-0000-4000-8000-000000000000");
     expect(missing.memberships.size).toBe(0);
     expect(missing.systemRole).toBe("user");
+    expect(missing.archivedProjectIds?.size).toBe(0);
+  });
+
+  it("loads archived project ids for both unscoped and workspace-scoped contexts", async () => {
+    const owner = await createUser();
+    const member = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
+    const open = await createProject({ workspaceId: workspace.id, key: "OPEN" });
+    const archived = await createProject({ workspaceId: workspace.id, key: "OLD" });
+    await db.update(projects).set({ archivedAt: new Date() }).where(eq(projects.id, archived.id));
+
+    const full = await loadCtxForUser(member.id);
+    expect([...(full.archivedProjectIds ?? [])]).toEqual([archived.id]);
+    expect(full.archivedProjectIds?.has(open.id)).toBe(false);
+    const scoped = await loadCtxForUser(member.id, workspace.id);
+    expect([...(scoped.archivedProjectIds ?? [])]).toEqual([archived.id]);
   });
 });
 
@@ -179,7 +196,21 @@ describe("loadCtxForUsers", () => {
     await db.update(users).set({ deactivatedAt: new Date() }).where(eq(users.id, inactive.id));
     const contexts = await loadCtxForUsers([admin.id, inactive.id]);
     expect(contexts.get(admin.id)?.systemRole).toBe("admin");
+    expect(contexts.get(admin.id)?.archivedProjectIds?.size).toBe(0);
     expect(contexts.get(inactive.id)?.memberships.size).toBe(0);
+  });
+
+  it("batches archived project ids for active members", async () => {
+    const owner = await createUser();
+    const member = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
+    const archived = await createProject({ workspaceId: workspace.id, key: "OLD" });
+    await db.update(projects).set({ archivedAt: new Date() }).where(eq(projects.id, archived.id));
+
+    const contexts = await loadCtxForUsers([member.id, owner.id]);
+    expect([...(contexts.get(member.id)?.archivedProjectIds ?? [])]).toEqual([archived.id]);
+    expect([...(contexts.get(owner.id)?.archivedProjectIds ?? [])]).toEqual([archived.id]);
   });
 });
 

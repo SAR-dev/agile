@@ -177,4 +177,23 @@ describe("assertCan() with memberships loaded from Postgres", () => {
     expect(() => assertCan(memberCtx, "workspace:manage", { workspaceId: workspace.id })).toThrow(ForbiddenError);
     expect(() => assertCan(outsiderCtx, "project:view", { workspaceId: workspace.id })).toThrow(NotFoundError);
   });
+
+  it("blocks every action on an archived project except project:restore", () => {
+    const projectId = "55555555-5555-4555-8555-555555555555";
+    const ctx: Ctx = {
+      ...ctxFor(OWNER),
+      projectRoles: new Map([[projectId, "lead"]]),
+      archivedProjectIds: new Set([projectId]),
+    };
+    const scoped: Resource = { workspaceId: WORKSPACE, projectId };
+    expect(can(ctx, "ticket:view", scoped)).toBe(false);
+    expect(can(ctx, "project:update", scoped)).toBe(false);
+    expect(can(ctx, "project:restore", scoped)).toBe(true);
+    expect(() => assertCan(ctx, "ticket:view", scoped)).toThrow(NotFoundError);
+    expect(() => assertCan(ctx, "project:restore", scoped)).not.toThrow();
+
+    // Hand-built legacy contexts without archivedProjectIds keep their old behaviour.
+    const legacy: Ctx = { ...ctxFor(OWNER), projectRoles: new Map([[projectId, "lead"]]) };
+    expect(can(legacy, "ticket:view", scoped)).toBe(true);
+  });
 });

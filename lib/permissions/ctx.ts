@@ -114,9 +114,9 @@ export async function loadCtxForUsers(userIds: string[]): Promise<Map<string, Ct
   for (const id of ids) {
     const account = byId.get(id);
     if (!account || account.deactivatedAt) {
-      out.set(id, { userId: id, memberships: new Map(), systemRole: "user", projectRoles: new Map(), restrictedProjects: new Set() });
+      out.set(id, { userId: id, memberships: new Map(), systemRole: "user", projectRoles: new Map(), restrictedProjects: new Set(), archivedProjectIds: new Set() });
     } else if (account.systemRole === "admin") {
-      out.set(id, { userId: id, memberships: new Map(), systemRole: "admin", projectRoles: new Map(), restrictedProjects: new Set() });
+      out.set(id, { userId: id, memberships: new Map(), systemRole: "admin", projectRoles: new Map(), restrictedProjects: new Set(), archivedProjectIds: new Set() });
     } else {
       activeIds.push(id);
     }
