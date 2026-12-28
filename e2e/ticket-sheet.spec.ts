@@ -85,10 +85,10 @@ test("closing the sheet keeps the board alive when the description holds a link 
       .toBeVisible({ timeout: 10_000 })
       .catch(() => undefined);
 
-    // Open the sheet on the board (URL-driven, like the ticket-wiki spec), then close it by clicking outside.
+    // Open the sheet on the board (URL-driven, like the ticket-wiki spec), then close it.
     await page.goto("/w/demo/p/DEMO/board?selected=DEMO-1");
     await expect(sheet(page)).toBeVisible();
-    await page.mouse.click(20, 450);
+    await sheet(page).getByRole("button", { name: "Close" }).click();
     await expect(sheet(page)).toBeHidden({ timeout: 5000 });
 
     // Destroying the embed's node view must not throw or replace the board with a 500.

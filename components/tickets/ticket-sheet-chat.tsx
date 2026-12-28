@@ -8,6 +8,7 @@ import { useProjectChat } from "@/components/projects/project-chat-provider";
 import { ChatPageSubjectContext } from "@/components/projects/project-chat-subject";
 import { Button } from "@/components/ui/button";
 import type { ChatSubject } from "@/lib/ai/reference-types";
+import { cn } from "@/lib/utils";
 
 /** Ask AI in the ticket side panel, which covers the page and so its docked chat. */
 export function TicketSheetAskAi({
@@ -41,13 +42,16 @@ export function TicketSheetAskAi({
   );
 }
 
-/** The chat column inside the side panel. On a narrow screen it takes the ticket's place. */
-export function TicketSheetChat({ ticket, onClose }: { ticket: ChatSubject; onClose: () => void }) {
+/** The chat column inside the side panel. On a narrow screen, or with `fill`, it takes the ticket's place. */
+export function TicketSheetChat({ ticket, onClose, fill = false }: { ticket: ChatSubject; onClose: () => void; fill?: boolean }) {
   const t = useTranslations("projectChat");
   const { assistantName } = useProjectChat();
   const title = assistantName ?? t("generalTitle");
   return (
-    <aside aria-label={title} className="flex min-h-0 w-full flex-col border-border bg-card md:w-96 md:shrink-0 md:border-l">
+    <aside
+      aria-label={title}
+      className={cn("flex min-h-0 w-full flex-col border-border bg-card", !fill && "md:w-96 md:shrink-0 md:border-l")}
+    >
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
         <h3 className="min-w-0 truncate text-sm font-semibold">{title}</h3>
         <div className="flex shrink-0 items-center gap-1">

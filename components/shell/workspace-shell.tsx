@@ -41,6 +41,9 @@ export type { ShellWorkspace } from "@/components/shell/nav-items";
 /** What a wiki space layout registers for the sidebar: the page tree, tagged with the space it belongs to. */
 export type ShellPageTree = { spaceKey: string; node: React.ReactNode };
 
+/** A `ticket` dock also collapses the rail and takes the place of any other dock. */
+type DockKind = "panel" | "ticket";
+
 type ShellStore = {
   breadcrumb: string[];
   setBreadcrumb: (items: string[]) => void;
@@ -48,7 +51,9 @@ type ShellStore = {
   setPageTree: (tree: ShellPageTree | null) => void;
   topbarSlot: HTMLElement | null;
   dockSlot: HTMLElement | null;
-  setDocked: (docked: boolean) => void;
+  /** Registers a mounted dock; returns its removal. */
+  addDock: (kind: DockKind) => () => void;
+  ticketDocked: boolean;
   fullSlot: HTMLElement | null;
   setFullScreen: (fullScreen: boolean) => void;
 };
@@ -108,14 +113,17 @@ export function ShellTopbarSlot({ children }: { children: React.ReactNode }) {
  * Draws its children as a right-hand column. While one is mounted the left
  * navigation is icon-only, so the page keeps its room.
  */
-export function ShellDock({ children }: { children: React.ReactNode }) {
+export function ShellDock({ kind = "panel", children }: { kind?: DockKind; children: React.ReactNode }) {
   const store = React.useContext(ShellContext);
-  const setDocked = store?.setDocked;
-  useIsoLayoutEffect(() => {
-    setDocked?.(true);
-    return () => setDocked?.(false);
-  }, [setDocked]);
+  const addDock = store?.addDock;
+  useIsoLayoutEffect(() => addDock?.(kind), [addDock, kind]);
   return store?.dockSlot ? createPortal(children, store.dockSlot) : null;
+}
+
+/** Whether there is a shell to dock into, and whether a ticket holds the dock. */
+export function useShellDock() {
+  const store = React.useContext(ShellContext);
+  return { available: Boolean(store), ticketDocked: store?.ticketDocked ?? false };
 }
 
 /**
@@ -190,12 +198,18 @@ export function WorkspaceShell({
   const [pageTree, setPageTree] = React.useState<ShellPageTree | null>(null);
   const [topbarSlot, setTopbarSlot] = React.useState<HTMLElement | null>(null);
   const [dockSlot, setDockSlot] = React.useState<HTMLElement | null>(null);
-  const [docked, setDocked] = React.useState(false);
+  const [docks, setDocks] = React.useState<Record<DockKind, number>>({ panel: 0, ticket: 0 });
+  const addDock = React.useCallback((kind: DockKind) => {
+    setDocks((previous) => ({ ...previous, [kind]: previous[kind] + 1 }));
+    return () => setDocks((previous) => ({ ...previous, [kind]: previous[kind] - 1 }));
+  }, []);
+  const ticketDocked = docks.ticket > 0;
+  const docked = ticketDocked || docks.panel > 0;
   const [fullSlot, setFullSlot] = React.useState<HTMLElement | null>(null);
   const [fullScreen, setFullScreen] = React.useState(false);
   const store = React.useMemo(
-    () => ({ breadcrumb, setBreadcrumb, pageTree, setPageTree, topbarSlot, dockSlot, setDocked, fullSlot, setFullScreen }),
-    [breadcrumb, setBreadcrumb, pageTree, topbarSlot, dockSlot, fullSlot],
+    () => ({ breadcrumb, setBreadcrumb, pageTree, setPageTree, topbarSlot, dockSlot, addDock, ticketDocked, fullSlot, setFullScreen }),
+    [breadcrumb, setBreadcrumb, pageTree, topbarSlot, dockSlot, addDock, ticketDocked, fullSlot],
   );
 
   const loadBell = React.useCallback(() => {
@@ -392,6 +406,7 @@ export function WorkspaceShell({
               signedIn={signedIn}
               switchable={Boolean(workspace.slug)}
               tooltips={docked || fullScreen || section === "chat"}
+              forceCompact={ticketDocked}
               workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
             />
           )

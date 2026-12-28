@@ -36,7 +36,10 @@ export function Rail({
   workspaceHref = "/",
   switchable = false,
   tooltips = false,
+  forceCompact = false,
 }: {
+  /** Icon-only for now, whatever the user chose; the saved choice is untouched. */
+  forceCompact?: boolean;
   /** Styled hover labels in place of the native `title`, for the icon-only rail. */
   tooltips?: boolean;
   workspaceId?: string;
@@ -77,7 +80,8 @@ export function Rail({
       return next;
     });
   }, []);
-  const showTips = tooltips || !expanded;
+  const isExpanded = expanded && !forceCompact;
+  const showTips = tooltips || !isExpanded;
   const tip = (key: string, label: string, child: React.ReactNode) => (
     <Tooltip key={key} label={label} side="right" enabled={showTips}>
       {child}
@@ -166,7 +170,7 @@ export function Rail({
     <nav
       id="rail-primary-nav"
       aria-label={t("areas")}
-      data-rail={expanded ? "full" : "compact"}
+      data-rail={isExpanded ? "full" : "compact"}
       className="flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-r border-border bg-rail py-2.5 rail-wide:w-[180px] rail-wide:items-stretch rail-wide:gap-0.5 rail-wide:bg-sidebar rail-wide:px-2.5 rail-wide:py-3.5"
     >
       {switchable ? (
@@ -204,20 +208,22 @@ export function Rail({
       <div className="flex w-full shrink-0 flex-col items-center gap-1.5 border-t border-border pt-1.5 rail-wide:items-stretch rail-wide:gap-0.5">
         {items.filter((item) => item.bottom).map(railLink)}
         {signedIn && user ? <UserMenu user={user} tooltip={showTips} /> : null}
-        <Tooltip label={expanded ? t("collapseRail") : t("expandRail")} side="right" enabled={showTips}>
-          <button
-            type="button"
-            onClick={toggle}
-            aria-expanded={expanded}
-            aria-controls="rail-primary-nav"
-            aria-label={expanded ? t("collapseRail") : t("expandRail")}
-            title={showTips ? undefined : expanded ? t("collapseRail") : t("expandRail")}
-            className="hidden size-[34px] shrink-0 items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 rail-wide:h-[30px] rail-wide:w-full rail-wide:justify-start rail-wide:gap-2 rail-wide:rounded-md rail-wide:px-2.5 rail-wide:text-sm rail-wide:text-foreground rail-wide:hover:bg-accent md:flex [&_svg]:size-4"
-          >
-            {expanded ? <PanelLeftClose aria-hidden="true" strokeWidth={1.5} /> : <PanelLeftOpen aria-hidden="true" strokeWidth={1.5} />}
-            <span className="hidden min-w-0 truncate rail-wide:block">{expanded ? t("collapseRail") : t("expandRail")}</span>
-          </button>
-        </Tooltip>
+        {forceCompact ? null : (
+          <Tooltip label={expanded ? t("collapseRail") : t("expandRail")} side="right" enabled={showTips}>
+            <button
+              type="button"
+              onClick={toggle}
+              aria-expanded={expanded}
+              aria-controls="rail-primary-nav"
+              aria-label={expanded ? t("collapseRail") : t("expandRail")}
+              title={showTips ? undefined : expanded ? t("collapseRail") : t("expandRail")}
+              className="hidden size-[34px] shrink-0 items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 rail-wide:h-[30px] rail-wide:w-full rail-wide:justify-start rail-wide:gap-2 rail-wide:rounded-md rail-wide:px-2.5 rail-wide:text-sm rail-wide:text-foreground rail-wide:hover:bg-accent md:flex [&_svg]:size-4"
+            >
+              {expanded ? <PanelLeftClose aria-hidden="true" strokeWidth={1.5} /> : <PanelLeftOpen aria-hidden="true" strokeWidth={1.5} />}
+              <span className="hidden min-w-0 truncate rail-wide:block">{expanded ? t("collapseRail") : t("expandRail")}</span>
+            </button>
+          </Tooltip>
+        )}
       </div>
     </nav>
   );

@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { chatSampleTicketAction } from "@/app/actions/project-chat";
-import { ShellDock, ShellTopbarSlot } from "@/components/shell/workspace-shell";
+import { ShellDock, ShellTopbarSlot, useShellDock } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -29,6 +29,8 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
   const t = useTranslations("projectChat");
   const pathname = usePathname();
   const dockable = useWideScreen();
+  // A docked ticket takes this column; the chat stays open in state and returns when the ticket closes.
+  const { ticketDocked } = useShellDock();
   const panel = useResizableWidth("layout:chat-width", { defaultWidth: 380, min: 320, max: 520 });
   const trigger = React.useRef<HTMLButtonElement>(null);
   const { chat: conversation, openAbout, panelWasOpen, rememberPanel, assistantName } = useProjectChat();
@@ -139,10 +141,10 @@ export function ProjectChatPanel({ workspaceSlug, projectKey, subject }: Project
   if (dockable) {
     return (
       <>
-        <ShellTopbarSlot>{button}</ShellTopbarSlot>
+        <ShellTopbarSlot>{ticketDocked ? null : button}</ShellTopbarSlot>
         {full}
         {/* Unmounted under the full screen view, so only one composer exists; the draft is in the provider. */}
-        {isOpen && !isFull ? (
+        {isOpen && !isFull && !ticketDocked ? (
           <ShellDock>
             <aside
               aria-label={title}

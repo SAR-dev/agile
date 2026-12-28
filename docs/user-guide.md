@@ -434,6 +434,7 @@ Agile has two workspace roles and a separate system-admin role.
 - **Create:** press `C` in a project, or use **Create ticket**. Enter a summary, type and fields, then save.
 - **Find:** the ticket list’s search box matches plain text. **Filters** covers status, assignee (including **Unassigned**), priority and label, and you can save frequent views. Search (`/w/<ws>/search`) accepts keys such as `DEMO-1`, keywords and filters, and respects permissions.
 - **Edit:** open the full ticket page (`/w/<ws>/tickets/<KEY-N>`) or the side panel to change status, assignee, priority, due date, estimate, labels and custom fields inline.
+- **Side panel:** on screens 768px and wider it sits beside the board or list, which stays usable: pick another ticket to switch to it. The navigation shrinks to icons until you close the panel (Close button or `Esc` while in the panel). On narrower screens it covers the page.
 - **Describe and discuss:** write rich-text descriptions and comments, type `@` to mention a teammate, and use `#` to reference a ticket. Comments support one level of replies, reactions, closing and reopening threads, and one pinned summary thread per ticket.
 - **Attach and link:** upload files to a ticket or comment; link related tickets (blocks, relates, duplicates), watchers, subtasks and Git pull requests or branches. Every change appears in the Activity tab.
 - **Archive:** use the `⋯` menu. A ticket with live subtasks cannot be archived; other children are detached and restoring the parent does not reattach them.

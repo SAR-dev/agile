@@ -2137,6 +2137,7 @@
     "addChild": "子チケットを追加",
     "childProgressAria": "子チケット {done}/{total}件完了",
     "ticketFallback": "チケット",
+    "resizeTicket": "チケットパネルの幅を変更",
     "ticketDetails": "チケットの詳細",
     "ticketUnavailable": "このチケットは利用できません。削除されたか、アクセス権がない可能性があります。",
     "ticketLoadFailed": "そのチケットを読み込めませんでした。",

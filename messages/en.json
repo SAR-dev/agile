@@ -2137,6 +2137,7 @@
     "addChild": "Add child",
     "childProgressAria": "{done} of {total} child tickets done",
     "ticketFallback": "Ticket",
+    "resizeTicket": "Resize ticket panel",
     "ticketDetails": "Ticket details",
     "ticketUnavailable": "This ticket is not available. It may have been deleted, or you may not have access to it.",
     "ticketLoadFailed": "That ticket could not be loaded.",
