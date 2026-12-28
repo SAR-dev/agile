@@ -255,7 +255,12 @@ export async function globalSearch(
       );
   }
 
-  const pageConditions: (SQL | undefined)[] = [eq(SP.workspaceId, workspaceId), isNull(SP.archivedAt), isNull(PG.deletedAt)];
+  const pageConditions: (SQL | undefined)[] = [
+    eq(SP.workspaceId, workspaceId),
+    isNull(SP.archivedAt),
+    isNull(PG.deletedAt),
+    isNull(PG.archivedAt),
+  ];
   if (!owner) {
     // Inherited pages follow space access; restricted pages need a grant row.
     pageConditions.push(
