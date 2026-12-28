@@ -26,6 +26,10 @@ Files verified against the app on 2026-12-28 carry a **Known errors / correction
 | 16 | [Moving a ticket across projects](16-cross-project-move.md) | Cross-project move, renumbering, label mapping, subtree, sprint history, links, restrictions |
 | 17 | [Restricted wiki, mentions and two-factor login](17-restricted-wiki-2fa.md) | Space ACLs, page restrictions, search ACLs, mentions, TOTP 2FA, recovery codes, admin reset |
 | 18 | [Workspace archive, API gating and restore](18-workspace-archive-restore.md) | Tenant archive/restore, session/API/feed gating, admin audit, health checks |
+| 19 | [Comments on tickets and wiki pages](19-comments-lifecycle.md) | Rich comments, mentions, replies, reactions, pinning, close/reopen, wiki inline comments, viewer ACLs |
+| 20 | [Editor input parsing](20-editor-input-parsing.md) | Wiki/ticket/comment editors, Markdown paste, TipTap JSON validation, safe links, XSS inertness |
+| 21 | [Linked tickets and the blocking graph](21-linked-tickets.md) | All five link relations, inverses, Blocked badge, lead override, cycle prevention, cross-project ACLs |
+| 22 | [Child tickets and hierarchy rules](22-child-tickets.md) | Subtasks, progress rollup, sprint inheritance, parent-type/cycle/depth checks, subtree move, archive guard |
 
 ## How to use these
 
