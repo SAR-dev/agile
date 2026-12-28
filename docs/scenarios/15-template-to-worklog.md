@@ -17,7 +17,7 @@ A lead defines a reusable ticket template with a checklist and subtasks, makes i
 **Screen:** Project settings → Ticket templates.
 
 **Do**
-1. Click **Add ticket template**; name it `Bug fix starter`, type **Bug**, prefilled title `Investigate: `, description `Reproduce, diagnose, fix, verify.`
+1. Click **Add template**; name it `Bug fix starter`, type **Bug**, prefilled title `Investigate: `, description `Reproduce, diagnose, fix, verify.`
 2. Checklist (one item per line): `[ ] Reproduce with a sample file`, `[ ] Root-cause in code`, `[x] Add regression test plan`.
 3. Subtasks (one title per line): `Write failing test`, `Implement fix`.
 4. Check **Use as the default template for this type** and save; show the **Default** lozenge.
@@ -51,7 +51,7 @@ A lead defines a reusable ticket template with a checklist and subtasks, makes i
 **Screen:** Ticket detail → Time tracking, then Reports.
 
 **Do**
-1. Log `3h 30m` against the parent with a short note, and `30m` against one subtask; show both entries and the total on the parent/ticket.
+1. Expand **Time tracking**, click **Log time** to open the inline form, and log `3h 30m` against the parent with a short note (and `30m` against one subtask); show both entries and the total.
 2. Open **Reports → Estimate accuracy** and show "Estimate vs logged time" including the new ticket (5 points estimated, 4h logged).
 3. Open **Reports → Workload** and show open work ignores the date range by design.
 

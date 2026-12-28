@@ -26,7 +26,7 @@ A ticket is filed in the wrong project. A lead moves it (with its subtasks) to t
 
 ## Scene 2: Move to project (1:30–3:00)
 
-**Screen:** Ticket detail → `Move` → **Move to project…**.
+**Screen:** Ticket detail → **More ticket actions** → **Move to project…**.
 
 **Do**
 1. Open **Move to project…**, choose `WEB`, and confirm **Move ticket**.
