@@ -18,15 +18,16 @@ The app runs on one server with Docker Compose. Keep it boring and recoverable: 
 | `worker`   | same image as `app`, command `node worker.js` | pg-boss jobs: email, cleanup                                                     |
 | `postgres` | `postgres:16`                                 | Data volume; not exposed publicly                                                |
 | `rustfs`   | `rustfs/rustfs` (pin a version tag)           | S3-compatible object store; private bucket for attachments; not exposed publicly |
-| `diagrams` | `jgraph/drawio` (pin a version tag)           | draw.io embed editor for diagram blocks in tickets and wiki pages; **required**   |
-| `mailpit`  | `axllent/mailpit`                             | **Development only**                                                             |
+| `diagrams` | `jgraph/drawio` (pin a version tag)           | Optional profile `diagrams`; self-hosted draw.io embed editor at `127.0.0.1:8081` |
+| `mailpit`  | `axllent/mailpit`                             | Profile `dev`; local SMTP catcher (`127.0.0.1:11025` SMTP, `11125` UI)            |
 
 No Caddy or other proxy ships with the base stack. Published ports bind to loopback only. A public server needs an HTTPS proxy run by the operator (see Reverse proxy). The opt-in blue/green overlay adds a loopback nginx proxy inside Docker to switch between two warm app slots without dropping requests.
 
-**draw.io is part of every deployment.** Diagram editing is a product feature, so
-`diagrams` is not an optional profile: run it in production, route it through the HTTPS proxy and set
-`DIAGRAMS_URL`. Without it the diagram block shows its unconfigured state and people cannot
-edit diagrams.
+**Diagram editing needs `DIAGRAMS_URL` set to an HTTPS draw.io embed origin.** Either self-host the sidecar with `docker compose --profile diagrams up -d diagrams` and route `diagrams.<DOMAIN>` through the HTTPS proxy to `127.0.0.1:8081`, or point `DIAGRAMS_URL` at an external HTTPS embed origin. Unset disables diagram insertion; the editor only ever frames the exact configured origin.
+
+**Host DNS caveat:** on hosts whose `/etc/resolv.conf` uses a loopback stub such as `127.0.0.53` (systemd-resolved), Docker copies that stub into containers and service names fail with `EAI_AGAIN`. Configure a real DNS server in `/etc/docker/daemon.json` or pass a DNS override when recreating containers.
+
+**Runtime branding:** `APP_NAME`, `APP_TAGLINE`, `APP_LOGO_URL` and `APP_PRIMARY_COLOR` override the shipped catalog names (including the public navbar brand) with no rebuild.
 
 ## Three stacks on one machine
 
@@ -54,7 +55,7 @@ The Compose files are the source of truth; do not add a proxy service to them. O
 
 - `.env.production` and `secrets/` are never committed. Commit `.env.example` with every variable name and a safe placeholder.
 - Required secrets: database password, `AUTH_SECRET` (code HMAC), `TOTP_ENC_KEY` (32 bytes), SMTP credentials, RustFS keys.
-- Required settings: `APP_URL`, `DATABASE_URL`, `RUSTFS_*` storage values and `DIAGRAMS_URL` (the https URL of the `diagrams` host).
+- Required settings: `APP_URL`, `DATABASE_URL`, `RUSTFS_*` storage values, plus `DIAGRAMS_URL` (the HTTPS draw.io embed origin) when diagram editing is enabled.
 - Rotating a secret is a documented step in the runbook; changing `TOTP_ENC_KEY` requires re-encrypting stored secrets.
 
 ## Release procedure
@@ -108,7 +109,7 @@ Because both app versions can serve requests during a cutover, **never use destr
 
 - Run `docker compose down -v`, `docker volume rm`, `DROP`, or `TRUNCATE` on a server without explicit approval from the user.
 - Expose Postgres, RustFS or draw.io ports publicly (draw.io goes through the HTTPS proxy).
-- Deploy without the `diagrams` service and `DIAGRAMS_URL`: diagram editing is a required feature.
+- Point `DIAGRAMS_URL` at an HTTP origin in production (HTTPS is required outside development), or frame an origin other than the configured one.
 - Put secrets in the Dockerfile, the image, or the compose file.
 - Deploy `latest` to production; it is published for convenience, but pin `APP_IMAGE` to an immutable tag.
 - Run migrations automatically on app start in production.
