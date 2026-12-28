@@ -3571,7 +3571,7 @@
     "react": "React",
     "reviewDueDate": "Review due date (optional)",
     "reviewDueHint": "Set when this page should next be reviewed. Leave empty for no due date.",
-    "markVerifiedWithDueDate": "Mark verified with review date…"
+    "setReviewDueDate": "Set review date…"
   },
   "spaceSettings": {
     "title": "Space settings",

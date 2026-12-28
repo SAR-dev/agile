@@ -41,9 +41,11 @@ test("calendar: a dated ticket is a bar on the timeline; zoom and the status fil
     await expect(page).not.toHaveURL(/category=/);
     await expect(bar).toBeVisible();
 
-    // The bar opens the ticket sheet in place instead of leaving the page.
+    // The bar opens the ticket panel in place instead of leaving the page
+    // (docked on desktop, modal dialog on narrow screens).
     await bar.click();
-    await expect(page.getByRole("dialog")).toContainText("Write the welcome page");
+    const panel = page.getByRole("dialog").or(page.locator('[data-slot="ticket-sheet"]')).first();
+    await expect(panel).toContainText("Write the welcome page");
     await expect(page).toHaveURL(/\/calendar/);
   } finally {
     await setTicketDates("DEMO-3", null, null);

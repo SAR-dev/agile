@@ -473,7 +473,7 @@ export function PageActionsClient({
                 setVerifyOpen(true);
               }}
             >
-              <BadgeCheck className="size-4" /> {t("markVerifiedWithDueDate")}
+              <BadgeCheck className="size-4" /> {t("setReviewDueDate")}
             </DropdownMenuItem>
           ) : null}
           {isVerified && canClearVerification ? (

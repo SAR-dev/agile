@@ -3571,7 +3571,7 @@
     "react": "リアクション",
     "reviewDueDate": "次回のレビュー期限（任意）",
     "reviewDueHint": "次にこのページを見直す日付を設定します。空欄にすると期限を設けません。",
-    "markVerifiedWithDueDate": "レビュー期限を指定して確認済みにする…"
+    "setReviewDueDate": "レビュー期限を設定…"
   },
   "spaceSettings": {
     "title": "スペース設定",
