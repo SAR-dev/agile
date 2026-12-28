@@ -9,7 +9,7 @@ A team runs a weekly sync with a wiki agenda, invites attendees, records outcome
 ## Before you record
 
 1. Start from the base seed (`pnpm seed`); workspace `demo`.
-2. Create a wiki page `Weekly sync agenda` in space `DOCS` with a short "Topics" heading.
+2. (No agenda page to pre-create — the form's **Agenda space** auto-creates one titled after the meeting.)
 3. Ensure `member@example.test` is a workspace member.
 
 ## Scene 1: Schedule the meeting (0:00–1:00)
@@ -17,12 +17,12 @@ A team runs a weekly sync with a wiki agenda, invites attendees, records outcome
 **Screen:** Meetings → New meeting (a full page, not a dialog).
 
 **Do**
-1. Title it `Signup weekly sync`, set a date/time today, duration 30 minutes, and type `Video call`.
-2. Choose `Weekly sync agenda` as the agenda page.
+1. Title it `Signup weekly sync`; Date = today and set a **Start time** (blank means all-day — the timed calendar block and Join button need it); Duration 30 min; Kind = pick a listed value (Standup/Planning/Retro/Review/Other); Location = `Video call`; **Live meeting link** = e.g. `https://meet.google.com/...` (this enables the provider-named Join button).
+2. Choose **Agenda space** = Documentation (DOCS); on save, an agenda page titled `Signup weekly sync` is created for you.
 3. Add `Demo Owner` and `Demo Member` as attendees.
-4. Upload a short `agenda.pdf` or screenshot as a meeting attachment; show the form note that files are added after saving.
+4. Show the form note "You can attach files once the meeting is saved", create the meeting, then upload a short `agenda.pdf` from the saved meeting's Attachments card.
 
-**Say:** "Meetings link a wiki agenda, attendees and files to one dated record, so the context is ready before the call starts."
+**Say:** "Meetings link an auto-created wiki agenda page, attendees and files to one dated record, so the context is ready before the call starts."
 
 ## Scene 2: Meeting reading view (1:00–2:00)
 
@@ -42,7 +42,7 @@ A team runs a weekly sync with a wiki agenda, invites attendees, records outcome
 **Do**
 1. Add a bullet list of outcomes and save.
 2. Add an action item: `Draft verification email template`, assigned to `Demo Member`.
-3. Click **Convert to ticket** on that action item; pick project `DEMO` and show the new ticket key.
+3. Click **Create ticket** on that action item (that is its label); if the meeting is untagged, first set **Create tickets in** = Demo Project (DEMO) or the button stays disabled, then show the new ticket key.
 4. Open the ticket and show its link back to the meeting.
 
 **Say:** "Decisions and action items don't die in the meeting notes — one click turns an item into a tracked ticket with an assignee."
@@ -70,10 +70,14 @@ A team runs a weekly sync with a wiki agenda, invites attendees, records outcome
 
 ## Expected results
 
-- Meeting page carries agenda page, attendees, attachments, outcomes and action items.
-- Action item converts to a `DEMO-*` ticket linked back to the meeting.
+- Meeting page carries the auto-created agenda page, attendees, attachments, outcomes and action items.
+- Action item converts (button labelled **Create ticket**) to a `DEMO-*` ticket linked back to the meeting.
 - Calendar Month/Week and list share filters; archive removes the edit route and shows Archived state.
 
 ## Feature combinations exercised
 
 Meetings · wiki agenda · attendees · attachments · outcomes · action items → tickets · calendar Month/Week · filters · archive/restore.
+
+## Known errors / corrections (QA 2026-12-28)
+
+- No app bugs found; the script invented controls that do not exist. There is **no agenda-page picker** (choose an Agenda *space*; the page is auto-created), **no "Video call" meeting type** (Kind is Standup/Planning/Retro/Review/Other, plus separate Location and Live-meeting-link fields), **no upload control on the create form** (files attach after saving), and the convert button is labelled **Create ticket** with a project picker only for untagged meetings. The Join button and timed calendar block require a Start time and a provider link. Steps above have been corrected.

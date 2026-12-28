@@ -17,7 +17,7 @@ One person starts their morning in the Day plan, pulls work in from tickets and 
 **Screen:** Day plan (`/w/demo/day-plan`).
 
 **Do**
-1. Add two personal plan items and a ticket-backed item; show carried-over items from yesterday.
+1. Add items by searching tickets, pages and comments in the add box (there are no free-text personal day-plan items — typed personal tasks live in **To-dos**); show yesterday's unfinished banner and carry items over with **Move to today**.
 2. Press **Start** on one item and show the timer running; stop it and show the duration/session.
 3. Write a short note on the item and mark it done; show the daily report building itself.
 
@@ -62,10 +62,10 @@ One person starts their morning in the Day plan, pulls work in from tickets and 
 
 **Do**
 1. Snooze one notification and archive another; reload to confirm both persist.
-2. Switch to the **Mentions** tab and mark all read; show the bell count drop live via SSE.
-3. Enable the daily digest and set the timezone in Account → Notifications.
+2. Switch to the **Mentions** tab and mark all read; show the count refresh (new notifications arrive live via SSE; marking read refreshes the count).
+3. Enable the daily digest in Account → Notifications (sent at 08:00 in your timezone) and set the timezone itself in Account → **Profile**.
 
-**Say:** "The inbox keeps the noise manageable with snooze, archive and tabs, and the same preferences govern email and digests."
+**Say:** "The inbox keeps the noise manageable with snooze, archive and tabs; new arrivals push live over SSE, while read-state changes refresh the count. Digest time follows the timezone on your Profile."
 
 ## Scene 6: Calendar feed and install (4:30–5:00)
 
@@ -73,9 +73,9 @@ One person starts their morning in the Day plan, pulls work in from tickets and 
 
 **Do**
 1. Copy the personal calendar feed URL and show due work plus attended meetings in a calendar app (or show the URL/token).
-2. Show the app's install option and the static offline page; confirm workspace data is not cached offline.
+2. Show the browser's install prompt (there is no in-app install button) and the static offline page; confirm workspace data is not cached offline.
 
-**Say:** "Due dates and meetings also follow you into your own calendar, and the installed app stays online-only so private data never sits on the device."
+**Say:** "Due dates, sprint boundaries and attended meetings follow you into your own calendar, and the installed app stays online-only so private data never sits on the device."
 
 ## Expected results
 
@@ -87,3 +87,7 @@ One person starts their morning in the Day plan, pulls work in from tickets and 
 ## Feature combinations exercised
 
 Day plan & timers · daily report · to-dos & source links · team view privacy · private notes & drag ordering · text-only editor capabilities · notification inbox & SSE · email digest · `.ics` feed · PWA.
+
+## Known errors / corrections (QA 2026-12-28)
+
+- No app bugs found; the script overstated three things. Day plan has **no free-text personal items** (sources are tickets, pages, comments and meetings; typed tasks belong in To-dos, and carryover is manual via **Move to today**). SSE pushes *new* notifications live — marking read refreshes the bell via `router.refresh()`. The **Timezone** field is on Account → Profile, while the digest toggle is on Account → Notifications. There is also no in-app install button; installation uses the browser prompt.
