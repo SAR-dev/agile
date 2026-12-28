@@ -19,6 +19,7 @@ import { MarkdownPaste } from "./markdown-paste";
 import { MentionNodeBase } from "./mention-node-base";
 import { PageLinkNode } from "./page-link-node";
 import { Panel } from "./panel";
+import { SafePaste } from "./safe-paste";
 import { SafeTableCell, SafeTableHeader, TablePasteGuard } from "./safe-table";
 import { SketchNode } from "./sketch-node";
 import { TicketNode } from "./ticket-node";
@@ -42,6 +43,7 @@ export const contentExtensions: Extensions = [
   SafeTableCell,
   SafeTableHeader,
   TablePasteGuard,
+  SafePaste,
   MarkdownPaste,
   Image,
   SafeHighlight,
