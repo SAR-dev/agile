@@ -351,6 +351,7 @@ export function TicketView({
             canCloseOthers={canCloseOthers}
             pinned={pinned}
             canPin={canPin}
+            canComment={canCloseOwn}
             events={events}
             hasMoreEvents={hasMoreEvents}
             loadOlderEvents={loadOlderEvents}

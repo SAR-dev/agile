@@ -46,6 +46,7 @@ type CommentItemProps = {
   members?: MentionMember[];
   canEdit?: boolean;
   canDelete?: boolean;
+  canComment?: boolean;
   onReply?: (body: string) => void;
   onEdit?: () => void;
   onDelete?: () => void;
@@ -84,6 +85,7 @@ function CommentItem({
   members = [],
   canEdit = true,
   canDelete = true,
+  canComment = true,
   onReply,
   onEdit,
   onDelete,
@@ -354,7 +356,7 @@ function CommentItem({
         }
         actions={
           <CommentActions
-            onReply={variant === "root" ? () => setReplyOpen(!replyOpen) : undefined}
+            onReply={variant === "root" && canComment !== false ? () => setReplyOpen(!replyOpen) : undefined}
             onReopen={canSetResolved && closed ? () => onSetResolved?.(comment.id, false) : undefined}
             reopenDisabled={resolving}
             react={<ReactionEmojiPicker emojis={reactionEmojis} disabled={busy} onReact={(emoji) => void react(emoji)} />}
@@ -362,7 +364,7 @@ function CommentItem({
           />
         }
         composer={
-          replyOpen ? (
+          replyOpen && canComment !== false ? (
             <CommentComposer
               compact
               workspaceId={workspaceId}

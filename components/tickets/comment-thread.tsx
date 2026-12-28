@@ -46,6 +46,8 @@ type CommentThreadProps = {
   pinned?: CommentData | null;
   /** The viewer may pin and unpin. */
   canPin?: boolean;
+  /** The viewer may write comments and replies (defaults to true for showcase/component use). */
+  canComment?: boolean;
   className?: string;
 };
 
@@ -95,6 +97,7 @@ export function CommentThread({
   canCloseOthers = false,
   pinned: initialPinned = null,
   canPin = false,
+  canComment = true,
   className,
 }: CommentThreadProps) {
   const t = useTranslations("tickets");
@@ -361,6 +364,7 @@ export function CommentThread({
         {...context}
         viewerId={viewerId}
         canModerate={canModerate}
+        canComment={canComment}
         canEdit={mine}
         canDelete={mine || canModerate}
         repliesExpanded={expandedRoots.has(comment.id)}
@@ -382,7 +386,9 @@ export function CommentThread({
 
   return (
     <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
-      <CommentComposer {...context} ticketId={ticketId} maxFiles={maxFiles} onCreated={handleCreatedTop} onSuccess={handleCreatedTop} />
+      {canComment ? (
+        <CommentComposer {...context} ticketId={ticketId} maxFiles={maxFiles} onCreated={handleCreatedTop} onSuccess={handleCreatedTop} />
+      ) : null}
       {!pinned && listed.length === 0 && closedCount === 0 ? <CommentEmpty title={t("noComments")} /> : null}
       <CommentMutationContext.Provider value={mutationApi}>
         {pinned?.pinnedAt ? (
