@@ -73,7 +73,7 @@ A customer reports a failing export. The team triages it, links the duplicate, d
 **Screen:** Activity feed, then search.
 
 **Do**
-1. Open home/project **Activity** and show the sequence of events (skip pinned/close noise as designed).
+1. Open home **Activity** (`/w/demo?view=activity`) and show the sequence of events (skip pinned/close noise as designed; there is no separate project Activity view).
 2. Search for `mojibake` and jump straight back to the ticket from the command palette (`⌘K`).
 
 **Say:** "Every step is traceable, and search finds the ticket by its title even months later."
