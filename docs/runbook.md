@@ -375,6 +375,87 @@ Run a single test file with:
 pnpm vitest run tests/<path>
 ```
 
+### Resetting and seeding the dev database (Kaggle dataset)
+
+`scripts/reset-and-seed.sh` rebuilds the dev database from scratch and fills
+it with the public [jira-dataset-public](https://www.kaggle.com/datasets/cesaranasco/jira-dataset-public)
+dataset (1,000 real tickets from Atlassian's Sourcetree-for-Windows tracker,
+project key `SRCTREEWIN`):
+
+```bash
+pnpm dev   # stop this first if it is running
+scripts/reset-and-seed.sh
+# type 'reset' to confirm
+```
+
+What happens, in order:
+
+1. Prepared dataset check — uses the committed `scripts/jira-dataset/import.csv`
+   (the 1,000 pre-normalized tickets, ~800 KB), so no download or Python is
+   needed. If the file is ever missing, the script regenerates it: downloads
+   the raw Kaggle CSV into `data/jira-dataset/` (gitignored) via
+   `scripts/jira-dataset/download-dataset.py` (`pip install kagglehub` once; no
+   Kaggle account or token needed) and runs `normalize.ts`. Commit the
+   regenerated file.
+2. Confirmation, then `DROP DATABASE` / `CREATE DATABASE` on the dev `app`
+   database (Postgres must be up; the script starts it with
+   `scripts/stack.sh dev up` if not).
+3. `node migrate.js` (all migrations), `pnpm seed` (base demo data: workspace
+   `demo`, users `owner@example.test` / `member@` / `viewer@` /
+   `admin@example.test`, demo project `DEMO`).
+4. Normalizes the dataset CSV (`scripts/jira-dataset/normalize.ts` →
+   `data/jira-dataset/import.csv`). The raw file repeats every ticket 49
+   times (only `Last Viewed` differs) and uses Jira Cloud column names, so the
+   importer would skip all rows without this step.
+5. Imports through the bundled Jira importer — `pnpm import:build` then
+   `node import.js --source jira --input scripts/jira-dataset/import.csv
+   --workspace demo --user owner@example.test --create-users`. The bundle is the
+   same `import.js` the production image ships; the importer must not be run
+   through tsx with `--conditions=react-server` (its module graph loads
+   next-intl's React hooks, which crash under the react-server condition) or
+   via `pnpm import` (pnpm's built-in `import` subcommand shadows the package
+   script). It creates the `SRCTREEWIN` project, 1,000 tickets (844 Bug, 156
+   Task), ~882 deactivated placeholder users for the 878 unique reporters
+   (the dataset has no emails, so the importer derives one per display name:
+   `name@imported.test`; assignees are not imported by the writer), labels and
+   priorities. The dataset has no comments, sprints or epic links, so those
+   stay empty; its 8 status names collapse onto the workspace's To do / In
+   progress / Done.
+6. Writes an import report to `data/jira-dataset/import-report-*.json`.
+
+To reuse: stop `pnpm dev`, re-run the script, confirm. The dataset is committed
+in the repo, so re-runs need no network access.
+
+### Running the built app in a local Docker stack
+
+`scripts/stack.sh local up` builds the app and worker images from this
+checkout (`jira-wiki:local`) and runs the full production stack beside the dev
+stack on its own ports (app `:4800`, RustFS `:9100`, Mailpit `:11126`).
+Stop it with `scripts/stack.sh local down`. Two caveats:
+
+- The default `APP_PORT=4100` may sit inside a Windows Hyper-V port exclusion
+  range (`netsh interface ipv4 show excludedportrange protocol=tcp`). If the
+  app container cannot bind, change `APP_PORT` / `APP_URL` in
+  `.env.docker-local` (e.g. to `4800`) before `up`.
+- Production refuses to start with the dev-default `RUSTFS_ACCESS_KEY` /
+  `RUSTFS_SECRET_KEY`. Put random values in `.env.docker-local`; the RustFS
+  service reads the same two variables, so one edit configures both sides.
+
+To run the stack with the seeded data, copy it from the dev database (custom
+format dump; stop the containers first so the drop can succeed):
+
+```bash
+DEV="docker compose -p jira-wiki-dev --env-file .env -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev"
+LOC="docker compose -p jira-wiki-local --env-file .env.docker-local -f docker/docker-compose.yml -f docker/docker-compose.build.yml --profile dev"
+
+$DEV exec -T postgres pg_dump -U postgres -Fc app > /tmp/app.dump
+$LOC stop app worker
+$LOC exec -T postgres psql -U postgres -d postgres -c 'DROP DATABASE IF EXISTS app' -c 'CREATE DATABASE app'
+$LOC exec -T postgres pg_restore -U postgres -d app < /tmp/app.dump
+$LOC start app worker
+curl -s http://127.0.0.1:4800/api/health   # expect {"status":"ok", ...}
+```
+
 ---
 
 ## Production verification checklist

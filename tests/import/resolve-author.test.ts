@@ -57,6 +57,38 @@ describe("jira import author resolution", () => {
     expect(project.id).toBeTruthy();
   });
 
+  it("derives a synthetic email from the display name when the source has no email", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+
+    const id = await resolveAuthor(undefined, "John Q. Public", owner.id, { createUsers: true, workspaceId: workspace.id });
+
+    expect(id).not.toBe(owner.id);
+    const [created] = await db.select().from(users).where(eq(users.id, id));
+    expect(created?.email).toBe("john.q.public@imported.test");
+    expect(created?.name).toBe("John Q. Public");
+    expect(created?.deactivatedAt).toBeTruthy();
+  });
+
+  it("resolves a previously created derived placeholder even without --create-users", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+
+    const first = await resolveAuthor(undefined, "Jane Roe", owner.id, { createUsers: true, workspaceId: workspace.id });
+    const second = await resolveAuthor(undefined, "jane roe", owner.id, { createUsers: false, workspaceId: workspace.id });
+
+    expect(second).toBe(first);
+  });
+
+  it("falls back to the operator when neither email nor name can derive one", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+
+    const id = await resolveAuthor(undefined, "   ", owner.id, { createUsers: true, workspaceId: workspace.id });
+
+    expect(id).toBe(owner.id);
+  });
+
   it("never adds a membership for an account that already exists", async () => {
     const owner = await createUser();
     const workspace = await createWorkspace({ ownerId: owner.id });

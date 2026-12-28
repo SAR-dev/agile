@@ -62,12 +62,11 @@ export async function importJiraTickets(context: ImportContext, csv: JiraReadRes
         : source.description
           ? richText(source.description)
           : null;
-      const ticketReporterId = await resolveAuthor(
-        source.reporter?.email,
-        source.reporter?.displayName ?? "Unknown",
-        reporterId,
-        authorOptions,
-      );
+      // No reporter: the operator stands in. An empty name derives no email,
+      // so resolveAuthor falls back without minting a placeholder.
+      const ticketReporterId = source.reporter
+        ? await resolveAuthor(source.reporter.email, source.reporter.displayName ?? "", reporterId, authorOptions)
+        : reporterId;
       // --- ticket -----------------------------------------------------------------
       const existingTicketId = await refFor(context.workspace.id, "jira", `ticket:${source.key}`);
       if (existingTicketId) {

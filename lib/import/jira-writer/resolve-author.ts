@@ -5,8 +5,26 @@ import { memberships } from "@/db/schema/workspaces";
 import { now } from "@/lib/time";
 
 /**
+ * Name-only sources (CSV exports without emails) still need a stable key for
+ * placeholder accounts: lower-case the display name, collapse every run of
+ * non-alphanumerics to one dot, and use the reserved .test TLD (RFC 6761) so
+ * the account is recognisably synthetic.
+ */
+function derivedEmail(displayName: string): string | undefined {
+  const slug = displayName
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, ".")
+    .replace(/^\.+|\.+$/g, "");
+  return slug ? `${slug}@imported.test` : undefined;
+}
+
+/**
  * Existing account for an email; with --create-users, a deactivated
  * placeholder account with a membership (decision D2); otherwise the operator.
+ * Sources without emails key the lookup on an email derived from the display
+ * name, so re-imports resolve the placeholders a previous run created.
  * A system admin keeps no membership — their system role governs only /admin
  * (docs/decisions.md) — so the import records their authorship alone.
  */
@@ -16,7 +34,7 @@ export async function resolveAuthor(
   fallbackId: string,
   options: { createUsers: boolean; workspaceId: string },
 ): Promise<string> {
-  const normalised = email?.trim().toLowerCase();
+  const normalised = email?.trim().toLowerCase() || derivedEmail(displayName.trim());
   if (!normalised) return fallbackId;
   const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, normalised)).limit(1);
   if (user) return user.id;
