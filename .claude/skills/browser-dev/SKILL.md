@@ -27,8 +27,11 @@ pnpm exec next start -p 4000  # production server on :4000
 ```bash
 export DATABASE_URL=postgres://postgres:dev@localhost:55432/app \
   RUSTFS_ENDPOINT=http://localhost:9000 RUSTFS_PUBLIC_ENDPOINT=http://localhost:9000 \
-  APP_URL=http://localhost:4000 VIRUS_SCAN_ENABLED=0
+  APP_URL=http://localhost:4000 VIRUS_SCAN_ENABLED=0 \
+  SMTP_HOST=localhost SMTP_PORT=11025 DIAGRAMS_URL=
 ```
+
+`SMTP_HOST`/`SMTP_PORT`: without these the host server uses `.env.production`'s in-container values (`mailpit:1025`) and every outgoing mail (login codes, invites) fails with `ENOTFOUND mailpit`. `DIAGRAMS_URL`: the in-container value is `http://`, which the env schema rejects under a production `NODE_ENV` — export it empty (feature unconfigured) for `pnpm build` **and** `next start`.
 
 To check a container build, use `bash scripts/stack.sh local up` (`http://127.0.0.1:4100`, Mailpit on 11126). It has its own database. Neither `pnpm dev` nor `next start` alone is enough on a fresh checkout: both need Postgres up and the demo data seeded.
 

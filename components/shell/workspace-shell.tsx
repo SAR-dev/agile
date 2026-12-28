@@ -399,6 +399,8 @@ export function WorkspaceShell({
               footer={footer("sidebar")}
               header={header("sidebar")}
               collapsed={docked}
+              // Admin's single column can collapse to the 52px icon strip, like the rail.
+              collapsible={section === "admin"}
             />
           ) : null
         }
