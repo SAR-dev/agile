@@ -1,0 +1,116 @@
+# Agile: final fix plan
+
+`SAR-dev/agile`, branch `feat/experimental` at `55ff3533`, 28 December 2026
+
+## Decisions
+
+| Topic | Decision |
+| --- | --- |
+| Existing data | Development phase. No backfill or migration; reset the database. |
+| Old URLs | No redirect from `/reports?project=KEY`. |
+| Project | Key `SRCN`, name `SRCTREEWIN`. |
+| Seed names | Faker with a fixed seed. Rewrite both `assignee` and `reporter`. |
+| Deactivated user picked by hand | Return an error. |
+| Deactivated user picked indirectly | Carry on without assigning them (see Phase 3). |
+| Custom query | Remove it. Use plain text search and the Filters panel. |
+| Reports | Add a project page and keep the workspace report. |
+| Project settings | Project lead and workspace owners only. |
+| Wiki linking | Fix both problems. |
+
+## Phases
+
+| Phase | Goal | Items |
+| --- | --- | --- |
+| 1 | Clean, working seed data | 1, 2 (data) |
+| 2 | Access and navigation | 10, 6, 8 |
+| 3 | Assignee experience | 2 (code), 3, 4, 5 |
+| 4 | Tickets search | 7 |
+| 5 | Project Reports page | 9 |
+| 6 | Wiki linking | 11 |
+
+Ship each phase as its own pull request, in order. For every phase, run `pnpm biome ci .`, `pnpm tsc --noEmit` and `pnpm vitest run`. Add new text to both `messages/en.json` and `messages/ja.json`, and update the mock API and docs where affected.
+
+## Phase 1: Seed data
+
+- [ ] In `scripts/reset-and-seed.sh`, delete the second, unconditional `normalize.ts` call. The missing-CSV branch already handles regeneration.
+- [ ] Add `@faker-js/faker` as a dev dependency, pinned to an exact version so the seeded names stay stable. Keep it out of `lib/import`.
+- [ ] Create one shared list of 12 faker people with a fixed seed. Use it in both `curate.ts` and the new seed script.
+- [ ] In `curate.ts`, map every non-empty reporter to that list, including UUIDs, usernames and email addresses. Pick assignees from the same list.
+- [ ] In `curate.ts`, produce the `SRCN` key prefix.
+- [ ] Rewrite only the `ticket key`, `assignee` and `reporter` columns of the committed `import.csv`, using a one-off script. Do not run all of `curateRows` again, as it would change other fields. Keep blank assignees blank.
+- [ ] In `write-project.ts`, map `SRCN` to the name `SRCTREEWIN`.
+- [ ] Add a seed script that creates the 12 people as active workspace members, and run it before the import. Their emails must match the importer's derived `name.surname@imported.test` form. Keep them out of `seedBase`.
+- [ ] Make the importer write the assignee on create and update. A blank or unresolved assignee must stay empty, not fall back to the person running the import.
+- [ ] On create, add the assignee as a watcher.
+- [ ] Update import tests and the runbook, then reset the database.
+
+**Done when:** the script runs on a fresh clone, the project is `SRCN` / `SRCTREEWIN`, the assignee and reporter columns contain only the 12 names (or a blank assignee), and imported tickets show their assignees.
+
+## Phase 2: Access and navigation
+
+- [ ] Project settings: return not found unless the user is project lead or workspace owner.
+- [ ] For everyone else, hide the Settings sidebar item, the Docs page's Manage button and both Manage buttons on the Releases page.
+- [ ] Collapsed rail: from tablet width up, do not mark **Projects** active when a listed project matches the URL.
+- [ ] Calendar: add `items-start` to the `TimelineFilters` wrapper.
+
+**Done when:** a member opening the settings URL gets not found, no visible button leads them there, only the current project is highlighted, and the Filters button is button-sized with and without dated tickets.
+
+## Phase 3: Assignee experience
+
+### Deactivated users
+
+- [ ] Hide them in assignee pickers and filters on the ticket view, board, backlog, tickets and settings pages.
+- [ ] Filter in the pickers, not in the shared `people` data, which also supplies names for activity history.
+- [ ] Keep a ticket's current assignee visible.
+- [ ] Reject a newly chosen deactivated assignee in `validateRefs`.
+- [ ] Handle indirect assignment as below.
+
+| Path | Behavior when the person is deactivated |
+| --- | --- |
+| Clone | Create the copy unassigned. |
+| Automation: assign | Skip that step, keep the current assignee and run the other actions. |
+| Automation: create ticket | Create the ticket unassigned. |
+| API triage | Use the next active person in the rotation, or leave unassigned if there is none. |
+| Meeting action item to ticket | Already creates it unassigned; keep this. |
+
+- [ ] When editing a meeting action item, validate the assignee only if it changed.
+- [ ] Add tests for each row above.
+
+### Picker improvements
+
+- [ ] Add **Assign to me** at the top of the picker, visible while searching and hidden when the ticket is already yours. Cover the create dialog.
+- [ ] Make it opt-in, so custom "user" fields that reuse `AssigneePicker` don't get it.
+- [ ] In `option-picker.tsx`, add `gap-1` to the list and `min-h-9 px-2.5 py-1.5` to options.
+- [ ] In the board filter, show selected assignees as avatars with a name tooltip. Suppress the avatar's native `title` and keep the name as the accessible label.
+
+**Done when:** only active people can be newly assigned, you can assign yourself in one click, and hovering a board avatar shows one tooltip.
+
+## Phase 4: Tickets search
+
+- [ ] Turn off `jql` in the tickets `page.tsx` and both calls in `app/actions/tickets.ts`.
+- [ ] Remove the help popover and the "press Enter" hint. Keep `lib/search/query.ts` for global search.
+- [ ] Add **Unassigned** to the assignee filter. Handle it in `page-filters.ts`, the filter chips and saved views.
+- [ ] Add a **Priority** field using the existing `priorities` parameter. Keep the High chip working.
+- [ ] Fetch the parent list only when the create dialog opens.
+- [ ] Update the query and page-filter tests.
+
+**Done when:** the box searches plain text, and Filters covers assignee, unassigned and priority, including after saving and reopening a view.
+
+## Phase 5: Project Reports
+
+- [ ] Add `/w/[ws]/p/[key]/reports`, and add `reports` to the project sections and `sectionFromPath`.
+- [ ] Enforce project view permission on the new page.
+- [ ] Share the report components, with the 8 views as tabs on the project page.
+- [ ] Hide the project selector on the project page only.
+- [ ] Point the project sidebar and overview links to the new page.
+- [ ] Update tests, both user guides and screenshots.
+
+**Done when:** Reports opens with project navigation intact, and the workspace report still covers all projects.
+
+## Phase 6: Wiki linking
+
+- [ ] In project settings, offer only spaces that are not linked to any project.
+- [ ] Make the server reject linking a space that belongs to another project. To move it, unlink it first.
+- [ ] Fire `PROJECT_NAV_CHANGED` after linking or unlinking.
+
+**Done when:** a space cannot move by accident, and the **Docs** menu updates without a page reload.
