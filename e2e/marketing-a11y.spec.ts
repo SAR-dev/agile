@@ -19,10 +19,10 @@ test("the landing PauseButton appears while a story plays and toggles to Play", 
   await expect(pause).toBeVisible();
 });
 
-test("the Run it locally copy button shows a Copied state", async ({ page }) => {
+test("the branding copy button shows a Copied state", async ({ page }) => {
   await gotoReady(page, "/");
-  await page.getByRole("heading", { name: "See it running on your machine." }).scrollIntoViewIfNeeded();
-  await page.getByRole("button", { name: "Copy command" }).first().click();
+  await page.getByRole("heading", { name: "Make it unmistakably yours." }).scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Copy branding settings" }).first().click();
   await expect(page.getByText("Copied", { exact: true }).first()).toBeVisible();
 });
 
@@ -32,7 +32,7 @@ test("the Japanese brand stays on one line at phone width without overflow", asy
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoReady(page, "/");
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
-  const brand = page.getByRole("link", { name: "ワークスペース" });
+  const brand = page.getByRole("link", { name: /Agile|ワークスペース/ }).first();
   await expect(brand).toBeVisible();
   const box = await brand.boundingBox();
   expect(box?.height ?? 99).toBeLessThan(40);

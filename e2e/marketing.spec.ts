@@ -7,7 +7,7 @@ test("a signed-out visitor sees the marketing page and can only sign in", async 
   await page.goto("/");
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Manage sprints and write docs");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("A ticket tracker and wiki you can make your own");
 
   // No public signup: the one account call to action is Sign in, never signup.
   await expect(page.getByRole("link", { name: /sign up|create account|get started|register/i })).toHaveCount(0);
@@ -89,6 +89,6 @@ test("the workspace menu links back to the workspace home and the top bar does n
 test("the Day plan section says what it does, down to the daily report", async ({ page }) => {
   await page.goto("/");
   const section = page.locator("#day-plan");
-  await expect(section.getByRole("heading", { level: 2 })).toContainText("get your daily report");
+  await expect(section.getByRole("heading", { level: 2 })).toContainText("Your daily report writes itself");
   await expect(section.getByRole("listitem")).toContainText(["Add your tasks", "Press Start", "Get your report"]);
 });

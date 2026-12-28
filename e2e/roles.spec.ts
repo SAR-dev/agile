@@ -41,7 +41,7 @@ test("a member can work on tickets but cannot change workspace settings", async 
   await expect(page.getByText(/member comment \d+/).last()).toBeVisible();
 
   await page.goto("/w/demo/settings/members");
-  await expect(page.getByText(/Only owners can change workspace settings/)).toBeVisible();
+  await expect(page.getByText(/Only owners can change workspace settings/).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Invite people" })).toHaveCount(0);
 });
 
