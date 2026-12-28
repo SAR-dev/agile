@@ -8,7 +8,7 @@ import { listComponents } from "@/lib/projects/components";
 import { listFields } from "@/lib/projects/fields";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
-import { coerceFieldValue, isStructuredQuery, parseSearchQuery } from "@/lib/search/query";
+import { coerceFieldValue } from "@/lib/search/query";
 import { listForProject } from "@/lib/sprints/queries";
 import { formatTicketKey } from "@/lib/utils";
 import { listStatuses } from "@/lib/workspaces/statuses";
@@ -46,8 +46,6 @@ export async function buildPageFilters(
   workspaceId: string,
   projectKey: string,
   params: Record<string, string>,
-  /** `jql`: read `key:value` tokens in `q` as filters (Tickets list only; Board and Backlog search text). */
-  options: { jql?: boolean } = {},
 ): Promise<{ filters: TicketFilters; filterParams: Record<string, string> }> {
   const { cursor: _cursor, ...filterParams } = params;
   const projectFields = await listFields(ctx, workspaceId, projectKey).catch(() => []);
@@ -75,16 +73,13 @@ export async function buildPageFilters(
       ? ids(projectService.listLabels(ctx, workspaceId, projectKey)).then((list) => labelParam.filter((id) => list.includes(id)))
       : [],
   ]);
-  const parsed = options.jql && filterParams.q ? parseSearchQuery(filterParams.q) : null;
-  const jql = parsed && isStructuredQuery(parsed) ? parsed : null;
-  // `me` is pinned to the person asking, because a baseline re-runs its filters for others.
-  if (jql?.assignee?.toLowerCase() === "me") jql.meUserId = ctx.userId;
   const filters: TicketFilters = {
-    search: (jql ? jql.text : filterParams.q) || undefined,
-    jql: jql ?? undefined,
+    search: filterParams.q || undefined,
     openOnly: filterParams.open === "1",
     blockedOnly: filterParams.blocked === "1",
+    // `me` is pinned to the person asking, because a baseline re-runs its filters for others.
     assigneeId: assignee === "me" ? ctx.userId : assignee && isFilterId(assignee) ? assignee : undefined,
+    unassigned: assignee === "unassigned",
     watchingUserId: filterParams.watching === "1" ? ctx.userId : undefined,
     type,
     status,

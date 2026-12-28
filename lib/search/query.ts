@@ -157,11 +157,6 @@ export function isStructuredQuery({ text: _text, meUserId: _me, labels, fields, 
   return labels.length > 0 || fields.length > 0 || Object.values(filters).some((value) => value !== undefined);
 }
 
-/** Whether the search box waits for Enter: a known key is being typed, even with no value yet. */
-export function waitsForEnter(q: string): boolean {
-  return /(^|\s)"?(key|assignee|status|category|label|sprint|type|release|component|parent|due|priority|field_\w+):/i.test(q);
-}
-
 /**
  * Coerces a raw query value to the typed jsonb value a custom field of the
  * given kind stores. Returns `{ ok: false }` when the text cannot be that kind.

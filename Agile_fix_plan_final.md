@@ -112,12 +112,12 @@ Implementation notes:
 
 ## Phase 4: Tickets search
 
-- [ ] Turn off `jql` in the tickets `page.tsx` and both calls in `app/actions/tickets.ts`.
-- [ ] Remove the help popover and the "press Enter" hint. Keep `lib/search/query.ts` for global search.
-- [ ] Add **Unassigned** to the assignee filter. Handle it in `page-filters.ts`, the filter chips and saved views.
-- [ ] Add a **Priority** field using the existing `priorities` parameter. Keep the High chip working.
-- [ ] Fetch the parent list only when the create dialog opens.
-- [ ] Update the query and page-filter tests.
+- [x] Turn off `jql` in the tickets `page.tsx` and both calls in `app/actions/tickets.ts`.
+- [x] Remove the help popover and the "press Enter" hint. Keep `lib/search/query.ts` for global search.
+- [x] Add **Unassigned** to the assignee filter. Handle it in `page-filters.ts`, the filter chips and saved views.
+- [x] Add a **Priority** field using the existing `priorities` parameter. Keep the High chip working.
+- [x] Fetch the parent list only when the create dialog opens.
+- [x] Update the query and page-filter tests.
 
 **Done when:** the box searches plain text, and Filters covers assignee, unassigned and priority, including after saving and reopening a view.
 

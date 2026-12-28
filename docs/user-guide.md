@@ -114,7 +114,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 **For:** Workspace member
 
 1. Open **Tickets** (/w/demo/p/DEMO/tickets) and press **Create ticket** (or **C**); enter a summary, type, and other fields, then save.
-2. Filter by status, assignee, label, or free text; save a frequent filter as a saved view.
+2. Search by plain text, or use **Filters** for status, assignee (including **Unassigned**), priority and label; save a frequent filter as a saved view.
 3. Open **Triage** (/w/demo/p/DEMO/triage) for incoming requests and **Epics** (/w/demo/p/DEMO/epics) for the hierarchy.
 4. Use **Search** (/w/demo/search) with a key such as `DEMO-1`, keywords, or filters; results respect project and page permissions.
 
@@ -433,7 +433,7 @@ Agile has two workspace roles and a separate system-admin role.
 ## Working with tickets
 
 - **Create:** press `C` in a project, or use **Create ticket**. Enter a summary, type and fields, then save.
-- **Find:** filter the ticket list by status, assignee, label or text, and save frequent views. Search (`/w/<ws>/search`) accepts keys such as `DEMO-1`, keywords and filters, and respects permissions.
+- **Find:** the ticket list’s search box matches plain text. **Filters** covers status, assignee (including **Unassigned**), priority and label, and you can save frequent views. Search (`/w/<ws>/search`) accepts keys such as `DEMO-1`, keywords and filters, and respects permissions.
 - **Edit:** open the full ticket page (`/w/<ws>/tickets/<KEY-N>`) or the side panel to change status, assignee, priority, due date, estimate, labels and custom fields inline.
 - **Describe and discuss:** write rich-text descriptions and comments, type `@` to mention a teammate, and use `#` to reference a ticket. Comments support one level of replies, reactions, closing and reopening threads, and one pinned summary thread per ticket.
 - **Attach and link:** upload files to a ticket or comment; link related tickets (blocks, relates, duplicates), watchers, subtasks and Git pull requests or branches. Every change appears in the Activity tab.

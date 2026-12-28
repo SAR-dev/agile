@@ -44,6 +44,7 @@ export function useTicketFilterChips(params: Record<string, string>, sources: Fi
   const label = (param: string, value: string): string | null => {
     switch (param) {
       case "assignee": {
+        if (value === "unassigned") return t("chipAssignee", { name: t("unassigned") });
         if (!isFilterId(value)) return null;
         return t("chipAssignee", { name: nameIn(sources.people, value) ?? t("formerMember") });
       }

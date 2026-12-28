@@ -770,6 +770,7 @@
     "chipTo": "終了: {date}",
     "any": "指定なし",
     "me": "自分",
+    "unassigned": "担当者なし",
     "formerMember": "以前のメンバー",
     "chipStatus": "ステータス: {name}",
     "chipRelease": "リリース: {name}",
@@ -3228,10 +3229,7 @@
     "actEvent": "を更新しました"
   },
   "ticketsPage": {
-    "searchPlaceholder": "チケットを検索、または status:todo と入力",
-    "pressEnter": "Enter キーで検索",
-    "searchHelp": "検索のヘルプ",
-    "searchHelpText": "単語と次のようなフィルターを組み合わせて、Enter キーを押します。",
+    "searchPlaceholder": "チケットを検索",
     "meta": "{key}のチケット {count}件",
     "columnKey": "キー",
     "columnTitle": "タイトル",

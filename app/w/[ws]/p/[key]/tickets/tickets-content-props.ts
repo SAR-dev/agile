@@ -1,6 +1,6 @@
 import type { BulkFieldOption } from "@/components/tickets/bulk-selection-bar";
 import type { StoredFilter } from "@/components/tickets/filter-bar";
-import type { LabelOption, ParentOption, SprintOption, TicketPerson } from "@/components/tickets/pickers/types";
+import type { LabelOption, SprintOption, TicketPerson } from "@/components/tickets/pickers/types";
 import type { TicketSort } from "@/lib/tickets/pagination";
 import type { FilterSources } from "./ticket-filter-chips";
 import type { TicketRow } from "./tickets-row";
@@ -33,5 +33,4 @@ export type TicketsContentProps = {
   /** Active server-side filter params (everything except `selected`). */
   filterParams: Record<string, string>;
   queryText: string;
-  parentOptions: ParentOption[];
 };

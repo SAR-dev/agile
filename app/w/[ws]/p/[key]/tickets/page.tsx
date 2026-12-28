@@ -17,7 +17,7 @@ import * as projectService from "@/lib/projects/service";
 import { firstParam, firstValues, searchParamsToRecord } from "@/lib/search-params";
 import { listForProject } from "@/lib/sprints/queries";
 import { buildPageFilters, findParentKey, toTicketListRow } from "@/lib/tickets/page-filters";
-import { countTickets, listDeletedTickets, listTickets, listTicketsPage } from "@/lib/tickets/read-model";
+import { countTickets, listDeletedTickets, listTicketsPage } from "@/lib/tickets/read-model";
 import { listSavedFilters } from "@/lib/tickets/saved-filters";
 import { formatTicketKey, parseTicketKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -85,7 +85,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
   // Structured filters arrive as URL params (chips toggle them); execution is
   // server-side through the shared filter model in read-model.
   const filterParams = searchParamsToRecord(query);
-  const { filters } = await buildPageFilters(ctx, workspace.id, project.key, filterParams, { jql: true });
+  const { filters } = await buildPageFilters(ctx, workspace.id, project.key, filterParams);
 
   const [
     ticketPage,
@@ -123,12 +123,6 @@ export default async function TicketsPage({ params, searchParams }: Props) {
     getTranslations("tickets"),
   ]);
   const tickets = ticketPage.items;
-  // Parent candidates for the create dialog must not shrink with the active filters.
-  const parentSource = Object.keys(filterParams).length === 0 ? tickets : await listTickets(ctx, workspace.id, project.key, { limit: 200 });
-  const parentOptions = parentSource
-    .filter((ticket) => ticket.typeParentRule === "none")
-    .map((ticket) => ({ id: ticket.id, projectKey: ticket.projectKey, number: ticket.number, title: ticket.title }));
-
   const rows = tickets.map((ticket) => toTicketListRow(ticket, locale));
   const people = members.map((member) => ({ id: member.id, name: member.name, deactivated: member.deactivatedAt !== null }));
   const sprintOptions = sprintRows.map((sprint) => ({
@@ -188,7 +182,6 @@ export default async function TicketsPage({ params, searchParams }: Props) {
           fields={projectFields.map((field) => ({ id: field.id, label: field.label, kind: field.kind, options: field.options }))}
           filterParams={filterParams}
           queryText={filterParams.q ?? ""}
-          parentOptions={parentOptions}
         />
       </div>
     </>

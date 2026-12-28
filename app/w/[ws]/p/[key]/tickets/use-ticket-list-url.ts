@@ -2,7 +2,6 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { waitsForEnter } from "@/lib/search/query";
 import { applyTicketSheetParams, chipsToParams, clearTicketFilterParams } from "@/lib/tickets/filter-model";
 import { parseTicketSort, type TicketSort } from "@/lib/tickets/pagination";
 import { SORT_KEYS, SORT_LABELS } from "./tickets-row";
@@ -54,8 +53,7 @@ export function useTicketListUrl({ filterParams, queryText, selectedKey, initial
   const onQueryChange = (value: string) => {
     setQuery(value);
     window.clearTimeout(queryTimer.current);
-    // A half-typed `status:` would empty the list, so structured queries apply on Enter.
-    if (!waitsForEnter(value)) queryTimer.current = window.setTimeout(() => applyQuery(value), 350);
+    queryTimer.current = window.setTimeout(() => applyQuery(value), 350);
   };
   const applySheet = (draft: Record<string, string>) => replaceParams(applyTicketSheetParams(filterParams, draft));
   const clearFilters = () => replaceParams(clearTicketFilterParams(filterParams));

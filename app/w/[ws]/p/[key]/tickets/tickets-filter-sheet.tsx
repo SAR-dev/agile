@@ -13,6 +13,7 @@ import type { ArchivableOption, FilterOptionSources } from "./ticket-filter-chip
 const ANY = "__any";
 const CHIP = "h-7 px-2.5 text-xs";
 const SPRINT_ORDER = ["active", "planned", "completed"];
+const PRIORITIES = ["highest", "high", "medium", "low", "lowest"] as const;
 
 type Option = { id: string; name: string };
 const byName = (a: Option, b: Option) => a.name.localeCompare(b.name);
@@ -36,16 +37,26 @@ export function TicketsFilterSheet({
   const t = useTranslations("ticketsPage");
   const ti = useTranslations("tickets");
   const tf = useTranslations("filters");
+  const te = useTranslations("enums");
 
   /** Archived values are offered only while one is applied. */
   const offered = (rows: ArchivableOption[], applied: string | undefined) => rows.filter((row) => !row.archived || row.id === applied);
   // Deactivated people are offered only while one is applied.
   const people = sources.people.filter((person) => !person.deactivated || person.id === params.assignee).sort(byName);
-  if (params.assignee && params.assignee !== "me" && !people.some((person) => person.id === params.assignee)) {
+  if (
+    params.assignee &&
+    params.assignee !== "me" &&
+    params.assignee !== "unassigned" &&
+    !people.some((person) => person.id === params.assignee)
+  ) {
     people.push({ id: params.assignee, name: tf("formerMember") });
   }
   const selects: { param: string; label: string; options: Option[] }[] = [
-    { param: "assignee", label: t("columnAssignee"), options: [{ id: "me", name: tf("me") }, ...people] },
+    {
+      param: "assignee",
+      label: t("columnAssignee"),
+      options: [{ id: "me", name: tf("me") }, { id: "unassigned", name: tf("unassigned") }, ...people],
+    },
     { param: "status", label: t("columnStatus"), options: offered(sources.statuses, params.status) },
     { param: "type", label: t("columnType"), options: offered(sources.types, params.type) },
     {
@@ -56,6 +67,7 @@ export function TicketsFilterSheet({
     { param: "release", label: ti("release"), options: offered(sources.releases, params.release) },
     { param: "component", label: ti("component"), options: sources.components },
   ];
+  const priorityOptions = PRIORITIES.map((value) => ({ value, label: te(`priority.${value}`) }));
   const labelOptions = [...sources.labels].sort(byName).map((label) => ({ value: label.id, label: label.name }));
 
   const select = (param: string, draft: FilterValues, set: (key: string, value: string) => void) => {
@@ -108,6 +120,14 @@ export function TicketsFilterSheet({
           {select("assignee", draft, set)}
           {select("status", draft, set)}
           {select("type", draft, set)}
+          <FilterField label={t("columnPriority")}>
+            <MultiSelect
+              ariaLabel={t("columnPriority")}
+              options={priorityOptions}
+              values={draft.priorities?.split(",").filter(Boolean) ?? []}
+              onValuesChange={(values) => set("priorities", values.join(","))}
+            />
+          </FilterField>
           {select("sprint", draft, set)}
           {labelOptions.length > 0 || params.label ? (
             <FilterField label={t("columnLabels")}>

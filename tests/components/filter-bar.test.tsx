@@ -93,7 +93,7 @@ function ColumnsHarness({ onToggleColumn }: { onToggleColumn: (column: string) =
 }
 
 describe("filter bar", () => {
-  it("shows the search box, its accessible hint, help content and an optional filter sheet", () => {
+  it("shows the search box, its placeholder and an optional filter sheet", () => {
     render(
       <NextIntlClientProvider locale="en" messages={en}>
         <FilterBar />
@@ -105,35 +105,26 @@ describe("filter bar", () => {
 
     render(
       <NextIntlClientProvider locale="en" messages={en}>
-        <FilterBar
-          searchPlaceholder="Search by key or JQL"
-          searchHint="Press Enter to search"
-          searchHelp={<span>JQL help</span>}
-          filterSheet={<button type="button">Open filter sheet</button>}
-        />
+        <FilterBar searchPlaceholder="Search by key" filterSheet={<button type="button">Open filter sheet</button>} />
       </NextIntlClientProvider>,
     );
     const search = screen.getByRole("textbox", { name: en.tickets.searchTickets });
-    expect((search as HTMLInputElement).placeholder).toBe("Search by key or JQL");
-    const hint = screen.getByRole("status");
-    expect(hint.textContent).toBe("Press Enter to search");
-    expect(search.getAttribute("aria-describedby")).toBe(hint.id);
-    expect(screen.getByText("JQL help")).toBeTruthy();
+    expect((search as HTMLInputElement).placeholder).toBe("Search by key");
     expect(button("Open filter sheet")).toBeTruthy();
   });
 
-  it("reports text/JQL input changes, submits on Enter and clears the query with the Clear button", () => {
+  it("reports input changes, submits on Enter and clears the query with the Clear button", () => {
     const { onQueryChange, onQuerySubmit } = renderBar();
     const search = screen.getByRole("textbox", { name: en.tickets.searchTickets }) as HTMLInputElement;
-    const jql = 'assignee = ada AND status = "In progress"';
-    fireEvent.change(search, { target: { value: jql } });
-    expect(search.value).toBe(jql);
-    expect(onQueryChange).toHaveBeenCalledWith(jql);
+    const text = 'login "In progress"';
+    fireEvent.change(search, { target: { value: text } });
+    expect(search.value).toBe(text);
+    expect(onQueryChange).toHaveBeenCalledWith(text);
     expect(screen.queryByRole("button", { name: en.tickets.clear })).toBeTruthy();
 
     fireEvent.keyDown(search, { key: "Enter" });
     expect(onQuerySubmit).toHaveBeenCalledTimes(1);
-    expect(onQuerySubmit).toHaveBeenCalledWith(jql);
+    expect(onQuerySubmit).toHaveBeenCalledWith(text);
 
     fireEvent.click(button(en.tickets.clear));
     expect(search.value).toBe("");

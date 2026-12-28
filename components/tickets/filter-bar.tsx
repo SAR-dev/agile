@@ -27,10 +27,6 @@ type FilterBarProps = {
   /** Enter in the search box. */
   onQuerySubmit?: (query: string) => void;
   searchPlaceholder?: string;
-  /** Shown below the search box. */
-  searchHint?: string;
-  /** Sits right of the search box. */
-  searchHelp?: React.ReactNode;
   filters?: FilterChip[];
   onToggleFilter?: (id: string) => void;
   /** Restore a whole filter state (full param record), used by saved filters. */
@@ -78,7 +74,6 @@ function useValue<T>(external: T | undefined, fallback: T) {
 /** Dense ticket-list toolbar: search, filter chips, sort, group, columns, saved filters. */
 function FilterBar(props: FilterBarProps) {
   const t = useTranslations("tickets");
-  const hintId = React.useId();
   const [query, setQuery] = useValue(props.query, "");
   const [sort, setSort] = useValue(props.sort, "Updated");
   const [groupBy, setGroupBy] = useValue(props.groupBy, "None");
@@ -124,7 +119,6 @@ function FilterBar(props: FilterBarProps) {
           <TicketSearchInput
             label={t("searchTickets")}
             placeholder={props.searchPlaceholder ?? t("searchTickets")}
-            aria-describedby={props.searchHint ? hintId : undefined}
             onKeyDown={(event) => {
               // Enter also confirms an IME composition; that is not a search.
               if (event.key === "Enter" && !event.nativeEvent.isComposing) props.onQuerySubmit?.(query);
@@ -140,13 +134,7 @@ function FilterBar(props: FilterBarProps) {
             }}
             inputClassName="h-7 text-xs"
           />
-          {props.searchHint ? (
-            <p id={hintId} role="status" className="text-xs text-muted-foreground">
-              {props.searchHint}
-            </p>
-          ) : null}
         </div>
-        {props.searchHelp}
         {props.filterSheet}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <DropdownMenu>

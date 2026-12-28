@@ -770,6 +770,7 @@
     "chipTo": "To: {date}",
     "any": "Any",
     "me": "Me",
+    "unassigned": "Unassigned",
     "formerMember": "Former member",
     "chipStatus": "Status: {name}",
     "chipRelease": "Release: {name}",
@@ -3228,10 +3229,7 @@
     "actEvent": "updated"
   },
   "ticketsPage": {
-    "searchPlaceholder": "Search tickets or type status:todo",
-    "pressEnter": "Press Enter to search",
-    "searchHelp": "Search help",
-    "searchHelpText": "Mix words with filters like these, then press Enter.",
+    "searchPlaceholder": "Search tickets",
     "meta": "{count, plural, one {# ticket} other {# tickets}} in {key}",
     "columnKey": "Key",
     "columnTitle": "Title",
