@@ -12,6 +12,7 @@ import { findUserById } from "@/lib/auth/user";
 import { rememberWorkspace } from "@/lib/navigation/last-visited";
 import { getCtx } from "@/lib/permissions/ctx";
 import { avatarSrc } from "@/lib/profile/avatar";
+import { listSpaceProjects } from "@/lib/projects/docs";
 import * as workspaceService from "@/lib/workspaces/service";
 
 /** The shell does request-specific work (session, workspace) on every navigation. */
@@ -41,7 +42,8 @@ async function WorkspaceShellLoader({ params, children }: { params: Promise<{ ws
     findUserById(ctx.userId),
     getTranslations("enums"),
   ]);
-  const aiChat = await canUseAiChat(ctx, workspace.id);
+  // Resolved here so a linked wiki space renders its project sidebar on the first paint.
+  const [aiChat, spaceProjects] = await Promise.all([canUseAiChat(ctx, workspace.id), listSpaceProjects(ctx, workspace.id)]);
 
   // Remember where the user is for the next sign-in (D3); the upsert is a no-op when unchanged.
   const [locale] = await Promise.all([getLocale(), rememberWorkspace(ctx.userId, workspace.id)]);
@@ -50,6 +52,7 @@ async function WorkspaceShellLoader({ params, children }: { params: Promise<{ ws
       <ProjectChatStoreProvider key={workspace.id} workspaceSlug={workspace.slug}>
         <WorkspaceShell
           key={workspace.id}
+          spaceProjects={spaceProjects}
           workspace={{
             id: workspace.id,
             slug: workspace.slug,

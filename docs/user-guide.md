@@ -101,7 +101,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 **For:** Workspace member
 
 1. The workspace picker (/w) lists every workspace you belong to; /w/demo opens its overview, and /w/demo/projects lists its projects.
-2. Open a project (/w/demo/p/DEMO) for its overview, board, backlog, tickets, triage, epics, sprints, roadmap, releases, project docs, calendar, and baselines.
+2. Open a project (/w/demo/p/DEMO) for its overview, board, backlog, tickets, triage, epics, sprints, roadmap, releases, project docs, calendar, reports, and baselines.
 3. The top bar lets you switch language or theme, open notifications, and reach your account menu.
 4. Workspace reports and the dashboard live at /w/demo/reports and /w/demo/dashboard; a teammate's profile is at /w/demo/people/<userId>.
 
@@ -114,7 +114,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 **For:** Workspace member
 
 1. Open **Tickets** (/w/demo/p/DEMO/tickets) and press **Create ticket** (or **C**); enter a summary, type, and other fields, then save.
-2. Search by plain text, or use **Filters** for status, assignee (including **Unassigned**), priority and label; save a frequent filter as a saved view.
+2. Filter by status, assignee, label, or free text; save a frequent filter as a saved view.
 3. Open **Triage** (/w/demo/p/DEMO/triage) for incoming requests and **Epics** (/w/demo/p/DEMO/epics) for the hierarchy.
 4. Use **Search** (/w/demo/search) with a key such as `DEMO-1`, keywords, or filters; results respect project and page permissions.
 
@@ -129,8 +129,6 @@ Step through every area of Agile, from your first sign-in to system administrati
 1. Open a ticket by its key (/w/demo/tickets/DEMO-1) and edit status, assignee, priority, due date, estimate, labels, and custom fields.
 2. Write a description or comment; type **@** to mention a teammate or **#** to reference another ticket.
 3. Use the **⋯** menu to link, clone, watch, or archive; the activity trail records every change.
-
-The assignee picker offers **Assign to me** and leaves out deactivated people. A ticket keeps showing a deactivated assignee until you change it. Where nobody picks the person by hand, they are not assigned: a clone, a ticket made by an automation or from a meeting action item starts unassigned, an automation's assign step is skipped, and triage moves to the next active person in the rotation.
 
 ![Ticket detail view showing description, fields, activity, and comment box](screenshots/06-ticket-detail.png)
 
@@ -228,7 +226,7 @@ The assignee picker offers **Assign to me** and leaves out deactivated people. A
 
 ### 13. Project settings (leads)
 
-**For:** Project lead and workspace owners. Other people get "not found" and see no Settings link.
+**For:** Project lead
 
 1. Open **Project settings** (/w/demo/p/DEMO/settings) to edit the name, key, lead, triage assignees, and archive state.
 2. List members and grant **lead**, **member**, or **viewer** roles; flip **Restricted project** to limit access to listed people.
@@ -336,6 +334,7 @@ The assignee picker offers **Assign to me** and leaves out deactivated people. A
 | `/w/demo/p/DEMO` | Workspace member | [3. Find your way around the workspace](#tutorial-workspace) |
 | `/w/demo/dashboard` | Workspace member | [3. Find your way around the workspace](#tutorial-workspace) |
 | `/w/demo/reports` | Workspace member | [3. Find your way around the workspace](#tutorial-workspace) |
+| `/w/demo/p/DEMO/reports` | Workspace member | [3. Find your way around the workspace](#tutorial-workspace) |
 | `/w/demo/people/00000000-0000-4000-8000-000000000002` | Workspace member | [3. Find your way around the workspace](#tutorial-workspace) |
 | `/w/demo/p/DEMO/tickets` | Workspace member | [4. Create and find tickets](#tutorial-tickets) |
 | `/w/demo/p/DEMO/triage` | Workspace member | [4. Create and find tickets](#tutorial-tickets) |
@@ -460,11 +459,14 @@ Project settings cover the project name and key, icon, restricted-access switch 
 
 ## Reports and meetings
 
-- **Reports** (`/w/<ws>/reports`) show status timelines, cycle and lead time, throughput, workload, aging and sprint commitment. Sprint reports add burndown and scope.
+- **Reports** show status timelines, cycle and lead time, throughput, workload, aging and sprint commitment. Sprint reports add burndown and scope.
+  - **Workspace reports** (`/w/<ws>/reports`, from the left rail) cover every project you can view, and **Filters** can narrow them to one.
+  - **Project reports** (`/w/<ws>/p/<KEY>/reports`, from the project sidebar or overview) cover that project only. Pick a report from the tabs; **Filters** covers type, assignee and dates. **Workspace reports** opens the same report across all projects.
 - **Meetings** (`/w/<ws>/meetings`) support agendas, attendees, outcomes, action items, attachments and a Month/Week calendar view.
 
 ## Wiki
 
+- **Project docs:** a space linked to a project (**Project settings**, project lead or workspace owner) is that project’s Docs. Its pages show the project sidebar to people who can view the project, with **All spaces** leading back to the wiki. A space belongs to one project at a time: unlink it before linking it elsewhere. The rail’s **Documentation** item is the app’s own help guides, not your wiki.
 - **Spaces and pages:** spaces have their own access levels; pages form a hierarchy shown in the sidebar tree. Page-level permissions add finer control.
 - **Edit and publish:** editing autosaves a private draft. Publishing merges non-overlapping changes with the current version and shows conflict panels when the same block changed on both sides. Every publish creates a version you can inspect or restore.
 - **Collaboration:** inline comments, reactions, labels, backlinks, ticket references and page templates. Closed and pinned comment threads work as on tickets.

@@ -92,6 +92,7 @@
     "create": "+ Create",
     "createTicket": "Create Ticket",
     "dashboard": "Dashboard",
+    "documentation": "Documentation",
     "docs": "Docs",
     "epics": "Epics",
     "features": "Features",
@@ -607,6 +608,9 @@
     "announcementPosition": "{current} / {total}"
   },
   "errors": {
+    "projects": {
+      "spaceLinkedElsewhere": "This space is linked to another project. Unlink it there first."
+    },
     "tickets": {
       "assigneeDeactivated": "This person's account is deactivated. Choose someone else."
     },
@@ -1309,6 +1313,8 @@
   "reports": {
     "title": "Reports",
     "meta": "Flow, cycle time and workload across the workspace",
+    "workspaceReports": "Workspace reports",
+    "viewsLabel": "Report views",
     "filters": "Report filters",
     "anyOption": "Any",
     "project": "Project",

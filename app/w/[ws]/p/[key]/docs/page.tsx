@@ -1,4 +1,4 @@
-import { Folder } from "lucide-react";
+import { Folder, LayoutGrid } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -46,7 +46,21 @@ export default async function ProjectDocsPage({ params }: Props) {
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("docs")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={t("title")} meta={t("meta", { count: spaces.length })} actions={manage} />
+        <PageHeader
+          title={t("title")}
+          meta={t("meta", { count: spaces.length })}
+          actions={
+            <>
+              <Button asChild variant="secondary" size="sm">
+                <Link href={`/w/${workspace.slug}/wiki`}>
+                  <LayoutGrid aria-hidden="true" className="size-4" />
+                  {nav("allSpaces")}
+                </Link>
+              </Button>
+              {manage}
+            </>
+          }
+        />
         {spaces.length === 0 ? (
           <EmptyState title={t("empty")} action={manage} />
         ) : (

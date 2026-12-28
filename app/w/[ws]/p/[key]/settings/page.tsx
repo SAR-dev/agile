@@ -10,13 +10,12 @@ import { can, isProjectLead } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listAccessRequests } from "@/lib/projects/access-requests";
 import { listComponents } from "@/lib/projects/components";
-import { listProjectSpaces } from "@/lib/projects/docs";
+import { listLinkableSpaces, listProjectSpaces } from "@/lib/projects/docs";
 import { listAllFields } from "@/lib/projects/fields";
 import { listMemberChanges, listProjectMembers } from "@/lib/projects/members";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import { listTicketTemplates } from "@/lib/tickets/templates";
-import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listTypes } from "@/lib/workspaces/ticket-types";
 import { ChatNameSection } from "./chat-name-section";
@@ -57,11 +56,10 @@ export default async function ProjectSettingsPage({ params }: Props) {
       listTypes(ctx, workspace.id).catch(() => []),
     ]);
   const workspaceProjects = await projectService.listForWorkspace(ctx, workspace.id).catch(() => []);
-  const [linkedSpaces, allSpaces] = await Promise.all([listProjectSpaces(ctx, workspace.id, project.id), listSpaces(ctx, workspace.id)]);
-  const linkedIds = new Set(linkedSpaces.map((space) => space.id));
-  const unlinkedSpaces = allSpaces
-    .filter((space) => space.access !== "none" && !linkedIds.has(space.id))
-    .map((space) => ({ id: space.id, key: space.key, name: space.name }));
+  const [linkedSpaces, unlinkedSpaces] = await Promise.all([
+    listProjectSpaces(ctx, workspace.id, project.id),
+    listLinkableSpaces(ctx, workspace.id),
+  ]);
   const recurringRules = workspace.role === "owner" ? await listRecurringRules(ctx, workspace.id, key).catch(() => []) : [];
 
   const view = {

@@ -28,6 +28,7 @@ const SECTIONS: FrameSection[] = [
   "meetings",
   "todos",
   "baselines",
+  "project-reports",
   "project-settings",
   "ticket",
   "wiki",
@@ -120,15 +121,15 @@ describe("railItems", () => {
     expect(railItems(t, empty, "account", false, true).map((item) => item.id)).toEqual(["workspaces"]);
   });
 
-  it("pins Docs and Settings to the bottom group and leaves switching to the workspace menu", () => {
+  it("pins Notes, Docs and Settings to the bottom group and leaves switching to the workspace menu", () => {
     for (const section of SECTIONS.filter((s) => s !== "admin")) {
       const items = railItems(t, workspace, section, false);
       const bottom = items.filter((item) => item.bottom);
       expect(
         bottom.map((item) => item.id),
         section,
-      ).toEqual(["docs", "settings"]);
-      expect(items.slice(-2), section).toEqual(bottom);
+      ).toEqual(["notes", "docs", "settings"]);
+      expect(items.slice(-3), section).toEqual(bottom);
       expect(
         items.map((item) => item.id),
         section,
@@ -149,6 +150,7 @@ describe("railItems", () => {
       "reports",
       "wiki",
       "projects",
+      "notes",
       "docs",
       "settings",
     ]);
@@ -318,9 +320,16 @@ describe("sidebarFor", () => {
     expect(empty.find((item) => item.id === "triage")?.badge).toBeUndefined();
   });
 
-  it("links Reports with the project filter", () => {
+  it("links Reports to the project page and marks it active there", () => {
     const reports = sidebar("board").items.find((item) => item.id === "reports");
-    expect(reports?.href).toBe("/w/acme/reports?project=ENG");
+    expect(reports).toMatchObject({ href: "/w/acme/p/ENG/reports", active: false });
+    const open = sidebar("project-reports").items;
+    expect(open.filter((item) => item.active).map((item) => item.id)).toEqual(["reports"]);
+    expect(
+      railItems(t, workspace, "project-reports", false)
+        .filter((item) => item.active)
+        .map((item) => item.id),
+    ).toEqual(["projects"]);
   });
 
   it("lists Home views and grouped Reports with one active item each", () => {

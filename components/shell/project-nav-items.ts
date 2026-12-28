@@ -97,12 +97,12 @@ export function projectSidebarItems({
     ...((docs && docs.length > 0) || section === "docs"
       ? [{ id: "docs", label: t("docs"), href: `${project}/docs`, icon: FileText, active: section === "docs", group: "team" as const }]
       : []),
-    // Workspace Reports already filters by ?project=; it keeps the project context on that page.
     {
       id: "reports",
       label: t("reports"),
-      href: `${base}/reports?project=${projectKey ?? ""}`,
+      href: `${project}/reports`,
       icon: BarChart3,
+      active: section === "project-reports",
       group: "insights",
     },
     {

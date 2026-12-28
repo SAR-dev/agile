@@ -92,6 +92,7 @@
     "create": "+ 作成",
     "createTicket": "チケットを作成",
     "dashboard": "ダッシュボード",
+    "documentation": "ヘルプドキュメント",
     "docs": "ドキュメント",
     "epics": "エピック",
     "features": "機能要望",
@@ -607,6 +608,9 @@
     "announcementPosition": "{current} / {total}"
   },
   "errors": {
+    "projects": {
+      "spaceLinkedElsewhere": "このスペースは別のプロジェクトにリンクされています。先にそのプロジェクトでリンクを解除してください。"
+    },
     "tickets": {
       "assigneeDeactivated": "このユーザーのアカウントは無効化されています。別のユーザーを選択してください。"
     },
@@ -1309,6 +1313,8 @@
   "reports": {
     "title": "レポート",
     "meta": "ワークスペース全体のフロー、サイクルタイム、作業負荷",
+    "workspaceReports": "ワークスペースのレポート",
+    "viewsLabel": "レポートの表示",
     "filters": "レポートフィルター",
     "anyOption": "すべて",
     "project": "プロジェクト",

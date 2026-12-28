@@ -139,13 +139,13 @@ export const CHAPTERS = [
     steps: {
       en: [
         "The workspace picker (/w) lists every workspace you belong to; /w/demo opens its overview, and /w/demo/projects lists its projects.",
-        "Open a project (/w/demo/p/DEMO) for its overview, board, backlog, tickets, triage, epics, sprints, roadmap, releases, project docs, calendar, and baselines.",
+        "Open a project (/w/demo/p/DEMO) for its overview, board, backlog, tickets, triage, epics, sprints, roadmap, releases, project docs, calendar, reports, and baselines.",
         "The top bar lets you switch language or theme, open notifications, and reach your account menu.",
         "Workspace reports and the dashboard live at /w/demo/reports and /w/demo/dashboard; a teammate's profile is at /w/demo/people/<userId>.",
       ],
       ja: [
         "ワークスペース選択 (/w) に所属一覧が並び、/w/demo で概要、/w/demo/projects でプロジェクト一覧が開けます。",
-        "プロジェクト (/w/demo/p/DEMO) では概要・ボード・バックログ・チケット・トリアージ・エピック・スプリント・ロードマップ・リリース・プロジェクトドキュメント・カレンダー・ベースラインを扱えます。",
+        "プロジェクト (/w/demo/p/DEMO) では概要・ボード・バックログ・チケット・トリアージ・エピック・スプリント・ロードマップ・リリース・プロジェクトドキュメント・カレンダー・レポート・ベースラインを扱えます。",
         "上部のバーで言語・テーマ切替、通知、アカウントメニューにアクセスできます。",
         "レポートとダッシュボードは /w/demo/reports と /w/demo/dashboard、メンバーのプロフィールは /w/demo/people/<userId> です。",
       ],
@@ -157,6 +157,7 @@ export const CHAPTERS = [
       "/w/demo/p/DEMO",
       "/w/demo/dashboard",
       "/w/demo/reports",
+      "/w/demo/p/DEMO/reports",
       "/w/demo/people/00000000-0000-4000-8000-000000000002",
     ],
   },

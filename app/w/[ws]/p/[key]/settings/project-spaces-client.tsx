@@ -7,6 +7,7 @@ import { setProjectSpaceAction } from "@/app/actions/project-nav";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useActionFeedback } from "@/lib/client/use-action-feedback";
+import { PROJECT_NAV_CHANGED } from "@/lib/projects/icons";
 
 type SpaceRow = { id: string; key: string; name: string };
 
@@ -45,6 +46,8 @@ export function ProjectSpacesClient({
       success: linkedNow ? t("spaceLinked") : t("spaceUnlinked"),
     });
     if (!result.ok) return;
+    // The shell caches the project sidebar; its Docs entry depends on what is linked.
+    window.dispatchEvent(new Event(PROJECT_NAV_CHANGED));
     const byKey = (a: SpaceRow, b: SpaceRow) => a.key.localeCompare(b.key);
     setLinked((prev) => (linkedNow ? [...prev, space].sort(byKey) : prev.filter((row) => row.id !== space.id)));
     setOptions((prev) => (linkedNow ? prev.filter((row) => row.id !== space.id) : [...prev, space].sort(byKey)));

@@ -121,6 +121,7 @@ export const PROJECT_SECTIONS: readonly FrameSection[] = [
   "docs",
   "calendar",
   "baselines",
+  "project-reports",
   "project-settings",
   "ticket",
 ];
@@ -183,7 +184,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
     },
     // Personal notes, help and settings sit at the foot, so their place does not depend on how many projects are listed.
     { id: "notes", label: t("notes"), href: "/notes", icon: NotebookPen, active: section === "notes", bottom: true },
-    { id: "docs", label: t("docs"), href: "/docs", icon: BookOpen, active: false, bottom: true },
+    { id: "docs", label: t("documentation"), href: "/docs", icon: BookOpen, active: false, bottom: true },
     { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings", bottom: true },
   ];
 }

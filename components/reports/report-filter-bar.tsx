@@ -11,9 +11,10 @@ const ALL = "__all__";
 type Option = { value: string; label: string };
 type Values = { project: string; type: string; assignee: string; from: string; to: string };
 
-/** Shared report filters (project, type, assignee, date range) behind one sheet, kept as URL params so views are shareable. */
+/** Shared report filters (project unless scoped, type, assignee, date range) behind one sheet, kept as URL params so views are shareable. */
 function ReportFilterBar({
   workspaceSlug,
+  projectKey,
   projects,
   types,
   people,
@@ -22,6 +23,8 @@ function ReportFilterBar({
   onApply,
 }: {
   workspaceSlug: string;
+  /** Set on a project's Reports page: no project selector, and filters stay on that page. */
+  projectKey?: string;
   projects: Option[];
   types: Option[];
   people: Option[];
@@ -37,7 +40,9 @@ function ReportFilterBar({
   const optionName = (entries: Option[], value: string) => entries.find((entry) => entry.value === value)?.label ?? value;
 
   const active = [
-    ...(initial.project ? [{ key: "project", label: tf("chipProject", { name: optionName(projects, initial.project) }) }] : []),
+    ...(!projectKey && initial.project
+      ? [{ key: "project", label: tf("chipProject", { name: optionName(projects, initial.project) }) }]
+      : []),
     ...(initial.type ? [{ key: "type", label: tf("chipType", { name: optionName(types, initial.type) }) }] : []),
     ...(initial.assignee ? [{ key: "assignee", label: tf("chipAssignee", { name: optionName(people, initial.assignee) }) }] : []),
     ...(initial.from ? [{ key: "from", label: tf("chipFrom", { date: initial.from }) }] : []),
@@ -52,12 +57,13 @@ function ReportFilterBar({
     const params = new URLSearchParams();
     // Keep the selected report: applying filters should not bounce back to the default view.
     if (view) params.set("view", view);
-    if (next.project) params.set("project", next.project);
+    if (!projectKey && next.project) params.set("project", next.project);
     if (next.type) params.set("type", next.type);
     if (next.assignee) params.set("assignee", next.assignee);
     if (next.from) params.set("from", next.from);
     if (next.to) params.set("to", next.to);
-    router.push(`/w/${workspaceSlug}/reports${params.size ? `?${params}` : ""}`);
+    const path = projectKey ? `/w/${workspaceSlug}/p/${projectKey}/reports` : `/w/${workspaceSlug}/reports`;
+    router.push(`${path}${params.size ? `?${params}` : ""}`);
   };
   const remove = (key: string) => push({ ...initial, [key]: "" });
 
@@ -78,21 +84,23 @@ function ReportFilterBar({
       >
         {(draft, set) => (
           <>
-            <FilterField id="report-project" label={t("project")}>
-              <Select value={draft.project || ALL} onValueChange={(value) => set("project", value === ALL ? "" : value)}>
-                <SelectTrigger id="report-project" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>{t("anyOption")}</SelectItem>
-                  {projects.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FilterField>
+            {projectKey ? null : (
+              <FilterField id="report-project" label={t("project")}>
+                <Select value={draft.project || ALL} onValueChange={(value) => set("project", value === ALL ? "" : value)}>
+                  <SelectTrigger id="report-project" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL}>{t("anyOption")}</SelectItem>
+                    {projects.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FilterField>
+            )}
             <FilterField id="report-type" label={t("type")}>
               <Select value={draft.type || ALL} onValueChange={(value) => set("type", value === ALL ? "" : value)}>
                 <SelectTrigger id="report-type" className="w-full">

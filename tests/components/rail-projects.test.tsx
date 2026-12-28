@@ -65,7 +65,7 @@ describe("rail project list", () => {
     expect(screen.getByRole("link", { name: "projects" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("keeps Docs and Settings together at the foot", () => {
-    expect(items.filter((item) => item.bottom).map((item) => item.id)).toEqual(["docs", "settings"]);
+  it("keeps Notes, Docs and Settings together at the foot", () => {
+    expect(items.filter((item) => item.bottom).map((item) => item.id)).toEqual(["notes", "docs", "settings"]);
   });
 });

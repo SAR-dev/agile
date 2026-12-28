@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Folder, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Folder, LayoutGrid, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -14,7 +14,7 @@ import { ProjectIcon } from "@/components/projects/project-icon";
 import { AppShell, Sidebar, Topbar } from "@/components/shell/app-shell";
 import { CommandCenter } from "@/components/shell/command-center";
 import { MobileNav } from "@/components/shell/mobile-nav";
-import { railItems, type ShellWorkspace, sidebarFor } from "@/components/shell/nav-items";
+import { isProjectSection, railItems, type ShellWorkspace, sidebarFor } from "@/components/shell/nav-items";
 import { Rail } from "@/components/shell/rail";
 import {
   accountPageFromPath,
@@ -148,19 +148,25 @@ export function WorkspaceShell({
   user,
   children,
   signedIn = Boolean(workspace.slug),
+  spaceProjects,
 }: {
   workspace: ShellWorkspace;
   user: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
   children: React.ReactNode;
   /** Slug-less shells (admin, account) pass this explicitly; signed-out guests hide sign-out. */
   signedIn?: boolean;
+  /** Wiki space key → linked project key, for the spaces and projects the viewer can see. */
+  spaceProjects?: Record<string, string>;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const t = useTranslations("nav");
-  const section = sectionFromPath(pathname);
-  const projectKey = projectKeyFromPath(pathname);
+  const pathSection = sectionFromPath(pathname);
   const spaceKey = spaceKeyFromPath(pathname);
+  // A linked space is its project's Docs: the rail, sidebar and mobile menu follow the project.
+  const docsProjectKey = pathSection === "wiki-space" && spaceKey ? spaceProjects?.[spaceKey] : undefined;
+  const section = docsProjectKey ? "docs" : pathSection;
+  const projectKey = docsProjectKey ?? projectKeyFromPath(pathname);
   const accountPage = accountPageFromPath(pathname);
   const settingsItem = settingsNavFromPath(pathname);
   const adminPage = adminPageFromPath(pathname);
@@ -301,7 +307,9 @@ export function WorkspaceShell({
   const unread = (bell?.unreadCount ?? 0) > 0;
   const currentProject = icons.find((icon) => icon.projectKey === projectKey);
   // Starred entries follow the URL like every other item, and spaces get a folder icon (they used to show a letter).
-  const starredItems = starred.map((item) => ({
+  // A project sidebar offers no other wiki spaces to switch to.
+  const listedStars = isProjectSection(section) ? starred.filter((item) => item.project) : starred;
+  const starredItems = listedStars.map((item) => ({
     ...item,
     icon: item.project ? undefined : Folder,
     active: item.project
@@ -311,7 +319,7 @@ export function WorkspaceShell({
 
   // The wiki page tree shows on every route of a space. Until that space's layout has registered it
   // (it does after hydration) a skeleton holds the place, so the sidebar does not jump.
-  const onSpaceRoute = section === "wiki-space" && Boolean(spaceKey);
+  const onSpaceRoute = pathSection === "wiki-space" && Boolean(spaceKey);
   const treeSlot = onSpaceRoute ? (
     pageTree && pageTree.spaceKey.toLowerCase() === spaceKey?.toLowerCase() ? (
       pageTree.node
@@ -442,6 +450,14 @@ export function WorkspaceShell({
                 </div>
               ) : (
                 <>
+                  {docsProjectKey ? (
+                    <Button asChild variant="secondary" size="sm" className="max-sm:size-8 max-sm:px-0">
+                      <Link href={`/w/${workspace.slug}/wiki`}>
+                        <LayoutGrid aria-hidden="true" className="size-4" />
+                        <span className="max-sm:sr-only">{t("allSpaces")}</span>
+                      </Link>
+                    </Button>
+                  ) : null}
                   <div ref={setTopbarSlot} className="contents" />
                   <NotificationBell
                     data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
