@@ -230,6 +230,8 @@ node cli.js import --source confluence --base-url https://site.atlassian.net --s
 node cli.js import --source jira --base-url https://site.atlassian.net --project ENG --workspace <slug> --user <owner-email> --create-users
 ```
 
+From a source checkout, `pnpm run import <options>` builds the importer and runs it (plain `pnpm import` is a different, built-in pnpm command). REST imports take `--base-url` instead of `--input`; dry runs need `--input`. A Jira CSV import does not bring ticket links or attachments, so use REST when you need them.
+
 ### Rehearsal checklist
 
 1. Restore a production-shaped backup into a scratch DB.

@@ -17,7 +17,7 @@ import { importConfluence } from "./import-confluence";
 import { importJiraTickets, verifyJiraImport } from "./import-jira";
 import type { JiraReadResult } from "./jira-model";
 import type { NormalizedPage, NormalizedSpace } from "./normalized";
-import { planSource } from "./plan";
+import { planJiraCsv, planSource } from "./plan";
 import { formatPlan, writeReport } from "./report";
 import { createAtlassianClient } from "./sources/atlassian";
 import { htmlExportToNormalized, readConfluenceHtmlExport } from "./sources/confluence-html";
@@ -39,7 +39,7 @@ const USAGE = [
   "  --report-dir <dir>        Where to write import-report-<timestamp>.json (default: cwd)",
   "  --space-key <key>         Confluence space key for HTML exports (default: DOCS)",
   "  --user <email>            Run as this user (the CLI has no session); must be a workspace owner",
-  "  --base-url <url>          Atlassian REST base URL (default: read the export in --input)",
+  "  --base-url <url>          Atlassian REST base URL (replaces --input)",
   "  --project <KEY>           Jira project key (required with --base-url for Jira)",
 ].join("\n");
 
@@ -105,7 +105,7 @@ async function csvInput(inputDir: string): Promise<string | null> {
 }
 
 async function manifestAt(inputDir: string): Promise<{ jira?: Record<string, number> } | null> {
-  if (inputDir.toLowerCase().endsWith(".csv")) return null;
+  if (!inputDir || inputDir.toLowerCase().endsWith(".csv")) return null;
   return readFile(path.join(inputDir, "manifest.json"), "utf8")
     .then((raw) => JSON.parse(raw) as { jira?: Record<string, number> })
     .catch(() => null);
@@ -130,12 +130,17 @@ export async function runImport(argv: string[]): Promise<number> {
     console.log(USAGE);
     return 0;
   }
-  if (!args.source || !args.inputDir || !args.workspace) {
-    console.error("--source, --input and --workspace are required.");
+  if (!args.source || !args.workspace || (!args.inputDir && !args.baseUrl)) {
+    console.error("--source, --workspace and either --input or --base-url are required.");
     console.error(USAGE);
     return 2;
   }
-  const inputDir = args.inputDir;
+  if (args.dryRun && !args.inputDir) {
+    console.error("--dry-run reads an export, so it needs --input.");
+    return 2;
+  }
+  // Empty for a REST import, which never reads from disk.
+  const inputDir = args.inputDir ?? "";
 
   const startedAt = new Date();
   if (args.dryRun) {
@@ -143,16 +148,22 @@ export async function runImport(argv: string[]): Promise<number> {
     try {
       plan = await planSource(args.source, inputDir);
     } catch (error) {
-      // A raw HTML export has no pages.json: plan from the export directory.
-      if (args.source !== "confluence") throw error;
-      const exported = await readConfluenceHtmlExport(path.join(inputDir, "confluence/html")).catch(() =>
-        readConfluenceHtmlExport(inputDir),
-      );
-      plan = {
-        counts: { pages: exported.pages.length, attachments: exported.pages.reduce((sum, page) => sum + page.attachments.length, 0) },
-        warnings: exported.warnings,
-        users: [],
-      };
+      if (args.source === "jira") {
+        // A Jira CSV export has no staged JSON: plan from the CSV itself.
+        const csvText = await csvInput(inputDir);
+        if (!csvText) throw error;
+        plan = planJiraCsv(readJiraCsv(csvText));
+      } else {
+        // A raw HTML export has no pages.json: plan from the export directory.
+        const exported = await readConfluenceHtmlExport(path.join(inputDir, "confluence/html")).catch(() =>
+          readConfluenceHtmlExport(inputDir),
+        );
+        plan = {
+          counts: { pages: exported.pages.length, attachments: exported.pages.reduce((sum, page) => sum + page.attachments.length, 0) },
+          warnings: exported.warnings,
+          users: [],
+        };
+      }
     }
     const existing = await db.select({ id: users.id, email: users.email }).from(users);
     const matches = matchUsers(plan.users, existing);

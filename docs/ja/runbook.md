@@ -1,6 +1,6 @@
 ---
 source: runbook.md
-source_hash: 465597080b151ddf83f1047dbd9e032f1a5b9674d13b01c5385357580eb5d3cd
+source_hash: 9e674ed53e26bef638fcb3f4ee768504d0a5c393da431daef289eafdbf11ad4d
 ---
 
 # ランブック（運用ガイド）
@@ -242,6 +242,8 @@ node cli.js import --source confluence --input <dir> --space-key DOCS --workspac
 node cli.js import --source confluence --base-url https://site.atlassian.net --space-key DOCS --workspace <slug> --user <owner-email>
 node cli.js import --source jira --base-url https://site.atlassian.net --project ENG --workspace <slug> --user <owner-email> --create-users
 ```
+
+ソースのチェックアウトからは、`pnpm run import <オプション>` でインポーターをビルドして実行できます（`run` のない `pnpm import` は pnpm の別の組み込みコマンドです）。REST インポートでは `--input` の代わりに `--base-url` を指定します。ドライランには `--input` が必要です。Jira の CSV インポートではチケットのリンクと添付ファイルは取り込まれないため、必要な場合は REST を使ってください。
 
 ### リハーサルのチェックリスト
 

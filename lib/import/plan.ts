@@ -4,6 +4,7 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import type { JiraReadResult } from "./jira-model";
 import type { ImportCounts, ImportSource, ImportWarning } from "./types";
 import type { SourceUser } from "./users";
 
@@ -116,6 +117,23 @@ export async function planJira(inputDir: string): Promise<SourcePlan> {
     }
   }
   return { counts, warnings, users };
+}
+
+/** The same plan for a CSV export. The CSV reader reads no links or attachments, so neither is counted. */
+export function planJiraCsv({ tickets, warnings }: JiraReadResult): SourcePlan {
+  const names = tickets
+    .flatMap((ticket) => [ticket.assignee?.displayName, ticket.reporter?.displayName])
+    .filter((name) => name !== undefined);
+  return {
+    counts: {
+      tickets: tickets.length,
+      comments: tickets.reduce((sum, ticket) => sum + ticket.comments.length, 0),
+      labels: tickets.reduce((sum, ticket) => sum + ticket.labels.length, 0),
+      sprints: new Set(tickets.flatMap((ticket) => ticket.sprintName ?? [])).size,
+    },
+    warnings,
+    users: [...new Set(names)].map((name) => ({ externalId: name, displayName: name })),
+  };
 }
 
 const ATTACHMENT_MACRO = /<ri:attachment[^>]*ri:filename="([^"]+)"/g;
