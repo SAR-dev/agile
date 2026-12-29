@@ -173,6 +173,7 @@ docs in the same commit.
 - `docs/architecture.md` — how the app works (source of truth for the current design)
 - `docs/user-guide.md` — end-user workflows, including admin surfaces and installing the app
 - `docs/glossary.md` — plain-language definitions of terms
+- `docs/behavior-reference.md` — app rules for users and the AI assistant; update it when behavior changes
 - `docs/features.md` — what the app does, by area
 - `docs/mock-api.md` — read-only mock fixture API
 - `docs/i18n.md` — English and Japanese strings and translations

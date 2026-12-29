@@ -123,6 +123,7 @@ To regenerate screenshots locally, run `pnpm exec playwright install chromium` o
 | Guide | Covers |
 | --- | --- |
 | [`docs/user-guide.md`](docs/user-guide.md) | Day-to-day use for members, owners and system admins |
+| [Behavior reference](docs/behavior-reference.md) | What happens in particular situations, and why an action is refused |
 | [`docs/features.md`](docs/features.md) | What the app does, by area, and what is deliberately excluded |
 | [`docs/glossary.md`](docs/glossary.md) | Plain-language definitions |
 | [`docs/docker.md`](docs/docker.md) | Docker Compose setup, local and server |

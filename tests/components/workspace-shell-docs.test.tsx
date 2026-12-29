@@ -57,6 +57,7 @@ describe("WorkspaceShell on wiki spaces", () => {
     expect(sidebar().getByRole("link", { name: "Docs" }).getAttribute("aria-current")).toBe("page");
     expect(sidebar().getByRole("link", { name: "Board" }).getAttribute("href")).toBe("/w/acme/p/ENG/board");
     expect(sidebar().queryByRole("link", { name: "Starred space" })).toBeNull();
+    expect(sidebar().queryByText("Starred")).toBeNull();
     expect(container.querySelector('a[href="/w/acme/p/ENG/board"][aria-current="true"]')).not.toBeNull();
     expect(screen.getByRole("link", { name: "Wiki" }).getAttribute("aria-current")).toBeNull();
     expect(allSpacesButton()).not.toBeNull();

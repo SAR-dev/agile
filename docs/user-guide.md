@@ -54,7 +54,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 1. **Signed-out visitor:** the landing page (/), docs (/docs, /docs/docker), component showcase (/showcase), and the sign-in pages are public; everything inside a workspace needs an invite and sign-in.
 2. **Workspace member:** create and edit tickets, join wiki spaces, run sprints, manage your Day plan, to-dos, notifications, and personal settings.
-3. **Project lead:** a member with extra rights on one project — its settings, statuses, members, releases, and components.
+3. **Project lead:** a member with extra rights on one project — its settings, members, releases, and components.
 4. **Workspace owner:** everything a member can do, plus workspace settings, members and invites, integrations, storage, and creating wiki spaces.
 5. **System admin:** runs the whole installation from /admin (users, workspaces, health, audit logs, announcements, and instance settings), with no access to workspace content unless they also have a separate member account.
 6. **Viewer (project role):** listed on a restricted project with read-only access; people with no project listing cannot see a restricted project at all.
@@ -402,7 +402,7 @@ Agile has two workspace roles and a separate system-admin role.
 | --- | --- |
 | Workspace member | Creates and edits tickets, joins wiki spaces, runs sprints, and uses personal planning tools. |
 | Workspace owner | Everything a member can do, plus workspace settings, members and invites, integrations, storage and AI configuration, and creating wiki spaces. |
-| Project lead | A member with extra rights on one restricted project: its settings, statuses, members, releases and components. |
+| Project lead | A member with extra rights on one restricted project: its settings, members, releases and components. |
 | Project viewer / member | Listed on a restricted project with read-only or member access. People not listed cannot see a restricted project. |
 | System admin | Manages the installation from `/admin` (users, workspaces, health, audit, announcements). Admins hold no workspace memberships. |
 
@@ -417,7 +417,7 @@ Agile has two workspace roles and a separate system-admin role.
 ## Finding your way around
 
 - `/w` lists the workspaces you belong to; `/w/<ws>` opens a workspace overview and `/w/<ws>/projects` its projects.
-- The left rail keeps Workspaces, Home, Projects, Meetings, Reports, Wiki, Settings, AI chat, to-dos and your account one click away. The sidebar shows the section's pages and your starred entries.
+- The left rail keeps Workspaces, Home, Projects, Meetings, Reports, Wiki, Settings, AI chat, to-dos and your account one click away. The sidebar shows the section's pages and your starred entries (project sidebars leave these to the rail).
 - Below **Projects**, the rail lists only the projects you have starred (from the Projects list) and the project you are currently in. The list shows on screens 768px and wider. The middle of the rail scrolls; the workspace menu at the top and the items at the bottom stay in place.
 - The top bar holds the breadcrumb, search, `+ Create`, notifications and sign out.
 - `⌘K` opens the command palette for tickets, pages and actions. Press `C` to create work, `/` to focus search, `M` to write a comment, and `?` for shortcut help.
@@ -442,14 +442,14 @@ Agile has two workspace roles and a separate system-admin role.
 ## Workspace configuration (owners)
 
 - **Members and invites:** add or remove members, resend setup emails and manage pending invites.
-- **Statuses and types:** define workspace statuses and ticket types.
+- **Statuses and types:** define workspace statuses and ticket types. To add a status, open **Settings → Statuses** (`/w/<ws>/settings/statuses`), enter a name, choose a category (To do, In progress or Done) and a color, and add it. Use the up and down arrows to set the board column order. Statuses apply to every project in the workspace.
 - **API tokens:** mint workspace-scoped bearer tokens with read or write scopes; the secret is shown once.
 - **Webhooks and automations:** configure signed outbound webhooks, chat notifications, inbound Git integrations and trigger/condition/action rules. Project leads can also manage automation rules for the projects they lead; workspace-wide rules stay with owners.
 - **Storage and AI:** review attachment usage and configure one OpenAI-compatible AI provider with an encrypted API key.
 
 ## Project configuration (leads)
 
-Project settings cover the project name and key, icon, restricted-access switch and member roles, statuses, custom fields, labels, components, releases and templates.
+Project settings cover the project name and key, icon, restricted-access switch and member roles, custom fields, labels, components, releases and templates.
 
 ## Reports and meetings
 
