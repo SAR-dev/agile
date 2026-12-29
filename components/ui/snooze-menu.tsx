@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip } from "@/components/ui/tooltip";
 
 export type SnoozePreset = "later-today" | "tomorrow" | "next-week";
 export type SnoozeChoice = { preset: SnoozePreset } | { preset: "custom"; until: string };
@@ -38,19 +39,29 @@ function SnoozeMenu({ onSnooze, disabled, triggerLabel, iconOnly, className }: S
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size={iconOnly ? "icon-sm" : "sm"}
-          disabled={disabled}
-          aria-label={iconOnly ? t("trigger") : undefined}
-          className={className}
-        >
-          <Clock className="size-4" />
-          {iconOnly ? null : (triggerLabel ?? t("trigger"))}
-        </Button>
-      </PopoverTrigger>
+      {iconOnly ? (
+        <Tooltip label={triggerLabel ?? t("trigger")} side="top">
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={disabled}
+              aria-label={triggerLabel ?? t("trigger")}
+              className={className}
+            >
+              <Clock className="size-4" />
+            </Button>
+          </PopoverTrigger>
+        </Tooltip>
+      ) : (
+        <PopoverTrigger asChild>
+          <Button type="button" variant="ghost" size="sm" disabled={disabled} className={className}>
+            <Clock className="size-4" />
+            {triggerLabel ?? t("trigger")}
+          </Button>
+        </PopoverTrigger>
+      )}
       <PopoverContent align="end" className="w-56">
         <p className="px-1 pb-1.5 text-[11px] font-semibold text-muted-foreground">{t("title")}</p>
         <div className="flex flex-col gap-0.5">

@@ -1321,7 +1321,9 @@
     "groupOther": "Everything else",
     "archiveAction": "Archive",
     "unarchiveAction": "Unarchive",
-    "snoozedUntilLabel": "Snoozed until {when}"
+    "snoozedUntilLabel": "Snoozed until {when}",
+    "markReadAction": "Mark read",
+    "snoozeAction": "Snooze"
   },
   "reports": {
     "title": "Reports",

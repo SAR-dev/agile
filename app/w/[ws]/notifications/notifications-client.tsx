@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Lozenge } from "@/components/ui/lozenge";
 import { SnoozeMenu } from "@/components/ui/snooze-menu";
+import { Tooltip } from "@/components/ui/tooltip";
 import { announceNotificationsChanged } from "@/lib/notifications/client-events";
 import { computeSnoozeUntil, type SnoozeChoice } from "@/lib/notifications/snooze";
 import { cn } from "@/lib/utils";
@@ -104,27 +105,31 @@ function RowActionBar({
   const t = useTranslations("notifications");
   const tc = useTranslations("common");
   return (
-    <div className="absolute right-2 bottom-2 z-10 flex items-center gap-1">
-      {!archived ? <SnoozeMenu iconOnly onSnooze={(choice) => onSnooze(item, choice)} /> : null}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={archived ? t("unarchiveAction") : t("archiveAction")}
-        onClick={() => onToggleArchive(item)}
-      >
-        {archived ? <RotateCcw className="size-4" /> : <Archive className="size-4" />}
-      </Button>
-      {unread ? (
+    <div className="pointer-events-none absolute right-2 bottom-2 z-10 flex items-center gap-1 opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+      {!archived ? <SnoozeMenu iconOnly triggerLabel={t("snoozeAction")} onSnooze={(choice) => onSnooze(item, choice)} /> : null}
+      <Tooltip label={archived ? t("unarchiveAction") : t("archiveAction")} side="top">
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label={t("markReadAria", { name: item.actor.name || tc("someone") })}
-          onClick={() => onMarkRead(item.id)}
+          aria-label={archived ? t("unarchiveAction") : t("archiveAction")}
+          onClick={() => onToggleArchive(item)}
         >
-          <Check className="size-4" aria-hidden="true" />
+          {archived ? <RotateCcw className="size-4" /> : <Archive className="size-4" />}
         </Button>
+      </Tooltip>
+      {unread ? (
+        <Tooltip label={t("markReadAction")} side="top">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("markReadAria", { name: item.actor.name || tc("someone") })}
+            onClick={() => onMarkRead(item.id)}
+          >
+            <Check className="size-4" aria-hidden="true" />
+          </Button>
+        </Tooltip>
       ) : null}
     </div>
   );
@@ -154,7 +159,7 @@ function PageRow({
   return (
     <div
       className={cn(
-        "relative flex gap-3 rounded-lg border border-transparent px-2 py-2 hover:bg-accent/60",
+        "group relative flex gap-3 rounded-lg border border-transparent px-2 py-2 hover:bg-accent/60",
         unread && "bg-primary-subtle/40",
       )}
     >
@@ -221,7 +226,7 @@ function TicketRow({
     );
   const verb = VERB_KEYS[item.type];
   return (
-    <div className="relative">
+    <div className="group relative">
       <NotificationItem
         id={item.id}
         actor={item.actor}

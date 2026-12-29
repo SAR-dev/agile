@@ -1321,7 +1321,9 @@
     "groupOther": "その他の更新",
     "archiveAction": "アーカイブ",
     "unarchiveAction": "アーカイブ解除",
-    "snoozedUntilLabel": "{when}までスヌーズ中"
+    "snoozedUntilLabel": "{when}までスヌーズ中",
+    "markReadAction": "既読にする",
+    "snoozeAction": "後で通知"
   },
   "reports": {
     "title": "レポート",
