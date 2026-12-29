@@ -71,6 +71,7 @@ export type Action =
   | "project:update"
   | "project:archive"
   | "project:restore"
+  | "automation:manage"
   | "label:manage"
   | "space:create"
   | "space:access"
@@ -246,7 +247,7 @@ export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
     }
     // Enforced blocking: only a project lead (workspace owners are implicit
     // leads) may hand-confirm a move to Done past open blockers.
-    if (action === "ticket:overrideBlocked") {
+    if (action === "ticket:overrideBlocked" || action === "automation:manage") {
       return eff === "lead";
     }
     if (action === "ticket:delete" || action === "comment:delete" || action === "attachment:delete") {
@@ -261,6 +262,8 @@ export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
     }
   }
 
+  // Workspace-wide rules remain owner-only; project leads get scoped access above.
+  if (action === "automation:manage") return role === "owner";
   if (OWNER_ONLY.has(action)) return role === "owner";
   if (MEMBER_ALLOWED.has(action)) return true;
 

@@ -4,7 +4,7 @@ import { adminAudit } from "@/db/schema/admin";
 import { automationRules } from "@/db/schema/api";
 import { projects as P, ticketTemplates as T } from "@/db/schema/projects";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, can } from "@/lib/permissions/can";
 import type { ScheduleValue } from "@/lib/schedule";
 import { projectByKey } from "@/lib/tickets/lookup";
 import { now } from "@/lib/time";
@@ -13,6 +13,7 @@ import { ACTOR_PROBLEMS, actorProblem } from "./actor";
 import { isMisplacedField } from "./evaluate";
 import { AUTOMATION_ACTION_TYPES, normalizeActions, normalizeConditions } from "./normalize";
 import { firstRunOnOrAfter, parseSchedule, SCHEDULE_CONDITION_FIELD, scheduleFromConditions } from "./schedule";
+import { managedProjectIds } from "./scope";
 import { blockConditions, type ConditionEntry, conditionLeaves, flattenActions, isGroup } from "./tree";
 
 export { AUTOMATION_TRIGGERS, type AutomationTrigger } from "./evaluate";
@@ -173,12 +174,22 @@ async function scopedRule(workspaceId: string, ruleId: string): Promise<RuleRow>
   return row;
 }
 
-export async function listRules(ctx: Ctx, workspaceId: string): Promise<RuleView[]> {
-  assertCan(ctx, "workspace:manage", { workspaceId });
+/** Asserts the caller may manage rules for `projectId` (null = workspace-wide, owners only). */
+export function assertAutomationManager(ctx: Ctx, workspaceId: string, projectId: string | null) {
+  assertCan(ctx, "automation:manage", { workspaceId, ...(projectId ? { projectId } : {}) });
+}
+
+/** Rules visible to the caller: workspace owners see all, project leads only their projects. */
+export async function listRules(ctx: Ctx, workspaceId: string, projectId?: string | null): Promise<RuleView[]> {
+  assertCan(ctx, "workspace:view", { workspaceId });
+  const allowed = projectId
+    ? (assertAutomationManager(ctx, workspaceId, projectId), [projectId])
+    : await managedProjectIds(ctx, workspaceId);
+  if (allowed !== null && allowed.length === 0) return [];
   const rows = await db
     .select()
     .from(automationRules)
-    .where(eq(automationRules.workspaceId, workspaceId))
+    .where(and(eq(automationRules.workspaceId, workspaceId), allowed === null ? undefined : inArray(automationRules.projectId, allowed)))
     .orderBy(asc(automationRules.createdAt));
   return rows.map(toView);
 }
@@ -196,16 +207,16 @@ export async function createRule(
     actorId?: string | null | undefined;
   },
 ): Promise<RuleView> {
-  assertCan(ctx, "workspace:manage", { workspaceId });
+  const projectId = input.projectId ?? null;
+  assertAutomationManager(ctx, workspaceId, projectId);
   const trigger = normalizeTrigger(input.trigger);
   const conditions = normalizeConditions(input.conditions ?? []);
   const actions = normalizeActions(input.actions);
   validateEventFields(trigger, conditions, actions);
-  const projectId = input.projectId ?? null;
   const actorId = input.actorId && input.actorId !== ctx.userId ? input.actorId : null;
   await assertProject(workspaceId, projectId);
   await validateScheduleShape(workspaceId, trigger, conditions, actions, projectId);
-  await validateActionRefs(workspaceId, actions);
+  await validateActionRefs(workspaceId, actions, can(ctx, "workspace:manage", { workspaceId }));
   await assertActorCanRun(workspaceId, actorId ?? ctx.userId, projectId);
   return db.transaction(async (tx) => {
     const [row] = await tx
@@ -243,8 +254,8 @@ export async function updateRule(
     actorId?: string | null | undefined;
   },
 ): Promise<RuleView> {
-  assertCan(ctx, "workspace:manage", { workspaceId });
   const row = await scopedRule(workspaceId, ruleId);
+  assertAutomationManager(ctx, workspaceId, row.projectId);
   const nextTrigger = input.trigger !== undefined ? normalizeTrigger(input.trigger) : (row.trigger as AutomationTrigger);
   const nextConditions = input.conditions !== undefined ? normalizeConditions(input.conditions) : (row.conditions as ConditionEntry[]);
   const nextActions = input.actions !== undefined ? normalizeActions(input.actions) : (row.actions as AutomationAction[]);
@@ -254,10 +265,13 @@ export async function updateRule(
   const actorId = chosen === row.createdBy ? null : chosen;
   const scopeChanged = projectId !== row.projectId;
   const actorChanged = actorId !== row.actorId;
-  if (scopeChanged) await assertProject(workspaceId, projectId);
+  if (scopeChanged) {
+    assertAutomationManager(ctx, workspaceId, projectId);
+    await assertProject(workspaceId, projectId);
+  }
   await validateScheduleShape(workspaceId, nextTrigger, nextConditions, nextActions, projectId);
   // Only when actions are sent: a rule whose chat channel was deleted can still be paused or renamed.
-  if (input.actions !== undefined) await validateActionRefs(workspaceId, nextActions);
+  if (input.actions !== undefined) await validateActionRefs(workspaceId, nextActions, can(ctx, "workspace:manage", { workspaceId }));
   // Editing the schedule, switching to/from it, or resuming a paused rule
   // recomputes the next run from now (a resumed rule must not back-fill the
   // days it was paused); a plain name edit leaves the claimed cadence alone.
@@ -297,8 +311,8 @@ export async function updateRule(
 }
 
 export async function deleteRule(ctx: Ctx, workspaceId: string, ruleId: string): Promise<{ id: string }> {
-  assertCan(ctx, "workspace:manage", { workspaceId });
   const row = await scopedRule(workspaceId, ruleId);
+  assertAutomationManager(ctx, workspaceId, row.projectId);
   await db.delete(automationRules).where(eq(automationRules.id, row.id));
   return { id: row.id };
 }
@@ -315,8 +329,8 @@ export async function createRecurringRule(
   templateId: string,
   schedule: unknown,
 ): Promise<RecurringRuleView> {
-  assertCan(ctx, "workspace:manage", { workspaceId });
   const project = await projectByKey(ctx, workspaceId, projectKey, "ticket:view");
+  assertAutomationManager(ctx, workspaceId, project.id);
   const [template] = await db
     .select({ id: T.id, name: T.name })
     .from(T)
@@ -330,14 +344,15 @@ export async function createRecurringRule(
     conditions: [{ field: SCHEDULE_CONDITION_FIELD, op: "eq", value: parsed }],
     actions: [{ type: "create_from_template", templateId }],
     enabled: true,
+    projectId: project.id,
   });
   return { ...rule, templateId, templateName: template.name, projectKey };
 }
 
 /** Recurring rules whose template lives in this project (for the templates settings section). */
 export async function listRecurringRules(ctx: Ctx, workspaceId: string, projectKey: string): Promise<RecurringRuleView[]> {
-  assertCan(ctx, "workspace:manage", { workspaceId });
   const project = await projectByKey(ctx, workspaceId, projectKey, "ticket:view");
+  assertAutomationManager(ctx, workspaceId, project.id);
   const templates = await db.select({ id: T.id, name: T.name }).from(T).where(eq(T.projectId, project.id));
   const byId = new Map(templates.map((row) => [row.id, row.name]));
   const rows = await db

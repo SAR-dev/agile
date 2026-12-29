@@ -76,7 +76,8 @@
     "readOnlyReasonStatuses": "Only owners can change workspace settings. You are a workspace member, so you cannot add, rename or archive statuses.",
     "readOnlyReasonWebhooks": "Only owners can change workspace settings. You are a workspace member, so you cannot manage webhooks or integration endpoints.",
     "readOnlyReasonAi": "Only owners can change workspace settings. You are a workspace member, so you cannot change the AI server connection.",
-    "readOnlyReasonComments": "You have view-only access to this project, so you can read comments but cannot post, reply or edit them."
+    "readOnlyReasonComments": "You have view-only access to this project, so you can read comments but cannot post, reply or edit them.",
+    "readOnlyReasonAutomationLead": "Only project leads and workspace owners can create or edit automation rules. You are a project lead, so you can manage rules scoped to the projects you lead; workspace-wide rules remain owner-only."
   },
   "nav": {
     "aiChat": "AI chat",

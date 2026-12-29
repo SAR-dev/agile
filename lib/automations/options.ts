@@ -1,11 +1,11 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/index";
 import { webhookSubscriptions } from "@/db/schema/api";
 import { users } from "@/db/schema/identity";
 import { labels, projectComponents, projectFields, projectReleases, projects, ticketTemplates } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
 import { memberships } from "@/db/schema/workspaces";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, can } from "@/lib/permissions/can";
 import { chatTargetFor } from "@/lib/webhooks/chat-format";
 
 export type PickerOption = { value: string; label: string };
@@ -28,7 +28,7 @@ export type RuleFormOptions = {
 
 const CHAT_NAMES = { slack: "Slack", discord: "Discord", teams: "Teams" } as const;
 
-/** `KEY · name`, since rules are workspace-wide and names repeat across projects. */
+/** `KEY · name`, since rule targets can span projects and names repeat across projects. */
 const scoped = (rows: { id: string; name: string; project: string }[]): PickerOption[] =>
   rows.map((row) => ({ value: row.id, label: `${row.project} · ${row.name}` }));
 
@@ -37,9 +37,10 @@ const scoped = (rows: { id: string; name: string; project: string }[]): PickerOp
  * workspace. Finished sprints and releases are included because stored rules
  * may still point at them. Owners only, like all rule management.
  */
-export async function listRuleFormOptions(ctx: Ctx, workspaceId: string): Promise<RuleFormOptions> {
-  assertCan(ctx, "workspace:manage", { workspaceId });
-  const inWorkspace = eq(projects.workspaceId, workspaceId);
+export async function listRuleFormOptions(ctx: Ctx, workspaceId: string, managed: string[] | null = null): Promise<RuleFormOptions> {
+  assertCan(ctx, "workspace:view", { workspaceId });
+  const inWorkspace = and(eq(projects.workspaceId, workspaceId), managed ? inArray(projects.id, managed) : undefined);
+  const emptyManaged = managed !== null && managed.length === 0;
   const [projectRows, members, sprintRows, releaseRows, componentRows, templateRows, fieldRows, labelRows, webhookRows] = await Promise.all(
     [
       db.select({ id: projects.id, key: projects.key, name: projects.name }).from(projects).where(inWorkspace).orderBy(asc(projects.key)),
@@ -101,6 +102,19 @@ export async function listRuleFormOptions(ctx: Ctx, workspaceId: string): Promis
     customFields.set(row.key, { key: row.key, label: known?.label ?? row.label, kind: known?.kind ?? row.kind, options });
   }
 
+  if (emptyManaged) {
+    return {
+      projects: [],
+      members: [],
+      sprints: [],
+      releases: [],
+      components: [],
+      templates: [],
+      labels: [],
+      chatChannels: [],
+      customFields: [],
+    };
+  }
   return {
     projects: projectRows.map((row) => ({ value: row.id, label: `${row.key} · ${row.name}` })),
     members: members.map(({ deactivatedAt, ...member }) => (deactivatedAt ? { ...member, deactivated: true } : member)),

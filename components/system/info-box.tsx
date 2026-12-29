@@ -27,6 +27,7 @@ export type ReadOnlyReasonKey =
   | "readOnlyReasonMembers"
   | "readOnlyReasonInvites"
   | "readOnlyReasonAutomations"
+  | "readOnlyReasonAutomationLead"
   | "readOnlyReasonTokens"
   | "readOnlyReasonStorage"
   | "readOnlyReasonTypes"

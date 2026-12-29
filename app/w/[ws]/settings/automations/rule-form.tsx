@@ -57,6 +57,7 @@ const isSchedule = (row: ConditionRow) => row.field === "schedule";
 export function RuleForm({
   slug,
   data,
+  allowAllProjects = true,
   start,
   editing,
   cancellable,
@@ -66,6 +67,7 @@ export function RuleForm({
 }: {
   slug: string;
   data: RuleFormData;
+  allowAllProjects?: boolean;
   start: RuleFormStart;
   editing: boolean;
   cancellable: boolean;
@@ -79,7 +81,9 @@ export function RuleForm({
   const { customKinds, fieldOptions, eventFieldOptions, ...options } = useRuleOptions(data);
   const [name, setName] = React.useState(start.name);
   const [trigger, setTrigger] = React.useState(start.trigger);
-  const [projectId, setProjectId] = React.useState(start.projectId ?? null);
+  const [projectId, setProjectId] = React.useState(
+    start.projectId ?? (allowAllProjects ? null : (data.options.projects[0]?.value ?? null)),
+  );
   const [actorId, setActorId] = React.useState(start.actorId ?? null);
   const [conditions, setConditions] = React.useState(start.conditions);
   const [actions, setActions] = React.useState(start.actions);
@@ -185,7 +189,7 @@ export function RuleForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NONE}>{t("ruleAllProjects")}</SelectItem>
+                {allowAllProjects ? <SelectItem value={NONE}>{t("ruleAllProjects")}</SelectItem> : null}
                 {data.options.projects.map((project) => (
                   <SelectItem key={project.value} value={project.value}>
                     {project.label}
