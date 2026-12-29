@@ -1,0 +1,179 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type * as React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DayPlanItemRow } from "@/components/day-plan/day-plan-item-row";
+import type { PlanItemView, SessionView } from "@/lib/day-plan/types";
+import en from "@/messages/en.json";
+
+vi.mock("@/components/day-plan/duration", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/day-plan/duration")>();
+  return { ...actual, useTick: () => Date.parse("2026-12-29T10:30:00.000Z") };
+});
+
+const wrap = (node: React.ReactNode) => (
+  <NextIntlClientProvider locale="en" messages={en}>
+    {node}
+  </NextIntlClientProvider>
+);
+
+function actions(overrides: Partial<ReturnType<typeof makeActions>> = {}) {
+  return makeActions(overrides);
+}
+function makeActions(
+  overrides: Partial<{
+    onStart: () => void;
+    onEnd: (id: string) => void;
+    onHide: (hidden: boolean) => void;
+    onRemove: () => void;
+    onMoveUp: () => void;
+    onMoveDown: () => void;
+    onDone: (done: boolean) => void;
+    onNote: (note: string | null) => void;
+    onEditSession: (id: string, startedAt: Date, endedAt: Date | null) => void;
+    onDeleteSession: (id: string) => void;
+    first: boolean;
+    last: boolean;
+    busy: boolean;
+    canStart: boolean;
+  }> = {},
+) {
+  return {
+    onStart: vi.fn(),
+    onEnd: vi.fn(),
+    onHide: vi.fn(),
+    onRemove: vi.fn(),
+    onMoveUp: vi.fn(),
+    onMoveDown: vi.fn(),
+    onDone: vi.fn(),
+    onNote: vi.fn(),
+    onEditSession: vi.fn(),
+    onDeleteSession: vi.fn(),
+    first: false,
+    last: false,
+    busy: false,
+    canStart: true,
+    ...overrides,
+  };
+}
+
+function item(overrides: Partial<PlanItemView> = {}): PlanItemView {
+  return {
+    id: "item-1",
+    day: "2026-12-29",
+    sourceType: "ticket",
+    sourceId: "ticket-1",
+    source: { id: "ticket-1", target: "ENG-1 · Fix login", href: "/w/demo/tickets/ENG-1" },
+    status: "todo",
+    note: null,
+    hidden: false,
+    rank: "a0",
+    sessions: [],
+    seconds: 0,
+    carried: false,
+    rolledOver: false,
+    ...overrides,
+  };
+}
+
+const session = (overrides: Partial<SessionView> = {}): SessionView => ({
+  id: "s-1",
+  startedAt: "2026-12-29T10:00:00.000Z",
+  endedAt: "2026-12-29T10:20:00.000Z",
+  seconds: 1200,
+  flagged: false,
+  ...overrides,
+});
+
+afterEach(() => cleanup());
+
+describe("DayPlanItemRow", () => {
+  it("marks an item done, disables controls while busy, and shows its source link", () => {
+    const acts = actions({ busy: true });
+    render(wrap(<DayPlanItemRow item={item()} timeZone="UTC" actions={acts} />));
+    expect(screen.getByRole("link", { name: "ENG-1 · Fix login" }).getAttribute("href")).toBe("/w/demo/tickets/ENG-1");
+    fireEvent.click(screen.getByRole("checkbox", { name: en.dayPlan.markDone }));
+    expect(acts.onDone).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: en.dayPlan.start }).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.start }));
+    expect(acts.onStart).not.toHaveBeenCalled();
+  });
+
+  it("starts and ends a work session", () => {
+    const acts = actions();
+    const { rerender } = render(wrap(<DayPlanItemRow item={item()} timeZone="UTC" actions={acts} />));
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.start }));
+    expect(acts.onStart).toHaveBeenCalledTimes(1);
+    rerender(wrap(<DayPlanItemRow item={item({ sessions: [session({ endedAt: null })] })} timeZone="UTC" actions={acts} />));
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.end }));
+    expect(acts.onEnd).toHaveBeenCalledWith("s-1");
+  });
+
+  it("always shows flagged over-long sessions and lets the user reveal normal ones", () => {
+    const flagged = item({ sessions: [session({ flagged: true, seconds: 43200 })] });
+    const { rerender } = render(wrap(<DayPlanItemRow item={flagged} timeZone="UTC" actions={actions()} />));
+    expect(screen.getAllByText(en.dayPlan.flagged).length).toBeGreaterThan(0);
+    expect(screen.getByText(/10:00/)).toBeTruthy();
+    const normal = item({ sessions: [session()] });
+    rerender(wrap(<DayPlanItemRow item={normal} timeZone="UTC" actions={actions()} />));
+    expect(screen.queryByText(/10:00/)).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: en.dayPlan.moreActions }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: en.dayPlan.showSessions.replace("{count}", "1") }));
+    expect(screen.getByText(/10:00/)).toBeTruthy();
+  });
+
+  it("edits and clears a note from the row", async () => {
+    const acts = actions();
+    const acts2 = actions();
+    const { rerender } = render(wrap(<DayPlanItemRow item={item({ note: "Earlier note" })} timeZone="UTC" actions={acts} />));
+    fireEvent.click(screen.getByRole("button", { name: "Earlier note" }));
+    const input = await screen.findByRole("textbox", { name: en.dayPlan.notePlaceholder });
+    fireEvent.change(input, { target: { value: "  Check BOM  " } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(acts.onNote).toHaveBeenCalledWith("Check BOM");
+    rerender(wrap(<DayPlanItemRow item={item({ note: "Earlier note" })} timeZone="UTC" actions={acts2} />));
+    fireEvent.click(screen.getByRole("button", { name: "Earlier note" }));
+    const clear = await screen.findByRole("textbox", { name: en.dayPlan.notePlaceholder });
+    fireEvent.change(clear, { target: { value: "" } });
+    fireEvent.blur(clear);
+    expect(acts2.onNote).toHaveBeenCalledWith(null);
+  });
+
+  it("hides, reorders and removes an item from the menu", async () => {
+    const acts = actions({ first: true });
+    render(wrap(<DayPlanItemRow item={item()} timeZone="UTC" actions={acts} />));
+    fireEvent.keyDown(screen.getByRole("button", { name: en.dayPlan.moreActions }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: en.dayPlan.hide }));
+    expect(acts.onHide).toHaveBeenCalledWith(true);
+    fireEvent.keyDown(screen.getByRole("button", { name: en.dayPlan.moreActions }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: en.dayPlan.moveDown }));
+    expect(acts.onMoveDown).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(screen.getByRole("button", { name: en.dayPlan.moreActions }), { key: "Enter" });
+    const up = await screen.findByRole("menuitem", { name: en.dayPlan.moveUp });
+    expect(up.getAttribute("data-disabled")).toBe("");
+    fireEvent.click(screen.getByRole("menuitem", { name: en.dayPlan.remove }));
+    expect(acts.onRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for confirmation before removing an item with logged time", async () => {
+    const acts = actions();
+    render(wrap(<DayPlanItemRow item={item({ sessions: [session()] })} timeZone="UTC" actions={acts} />));
+    fireEvent.keyDown(screen.getByRole("button", { name: en.dayPlan.moreActions }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: en.dayPlan.remove }));
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.removeDialog.cancel }));
+    expect(acts.onRemove).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole("button", { name: en.dayPlan.moreActions }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: en.dayPlan.remove }));
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.remove }));
+    expect(acts.onRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it("never offers removal for a carried-over item and handles a missing source", () => {
+    render(wrap(<DayPlanItemRow item={item({ carried: true, source: null })} timeZone="UTC" actions={actions()} />));
+    expect(screen.getByText(en.dayPlan.unavailable)).toBeTruthy();
+    expect(screen.getByText(en.dayPlan.fromDay.replace("{day}", "2026-12-29"))).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("button", { name: en.dayPlan.moreActions }), { key: "Enter" });
+    expect(screen.queryByRole("menuitem", { name: en.dayPlan.remove })).toBeNull();
+  });
+});
