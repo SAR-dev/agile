@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "playwright/test";
-import { createTicketWithKeyboard, gotoReady, signIn } from "./helpers";
+import { createTicketWithKeyboard, gotoReady, signIn } from "../helpers";
 
 const TYPES_URL = "/w/demo/settings/types";
 

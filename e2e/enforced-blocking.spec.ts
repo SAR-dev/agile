@@ -5,7 +5,7 @@ test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
 });
 
-/** Reopen-and-retry status choice (same pattern as status-transitions.spec.ts). */
+/** Reopen-and-retry status choice (same pattern as lifecycle/ticket-status.spec.ts). */
 async function chooseStatusDone(page: Page): Promise<void> {
   for (let attempt = 0; attempt < 4; attempt++) {
     try {

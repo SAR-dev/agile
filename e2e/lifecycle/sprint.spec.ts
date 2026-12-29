@@ -1,5 +1,5 @@
 import { expect, test } from "playwright/test";
-import { clearActiveSprints, signIn } from "./helpers";
+import { clearActiveSprints, signIn } from "../helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await clearActiveSprints();

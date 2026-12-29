@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "playwright/test";
-import { addMember, ticketDescriptionText } from "./fixtures";
-import { createTicketWithKeyboard, gotoReady, signIn } from "./helpers";
+import { addMember, ticketDescriptionText } from "../fixtures";
+import { createTicketWithKeyboard, gotoReady, signIn } from "../helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");

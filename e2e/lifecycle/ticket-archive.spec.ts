@@ -1,7 +1,7 @@
 import { Client } from "pg";
 import { expect, type Page, test } from "playwright/test";
-import { TEST_DATABASE_URL } from "./db-guard";
-import { gotoReady, signIn } from "./helpers";
+import { TEST_DATABASE_URL } from "../db-guard";
+import { gotoReady, signIn } from "../helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");

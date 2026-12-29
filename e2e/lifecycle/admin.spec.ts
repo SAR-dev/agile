@@ -8,8 +8,8 @@ import {
   insertLoginCode,
   insertMagicToken,
   setAnnouncementEndsAt,
-} from "./fixtures";
-import { createSystemAdmin, createWorkspaceWithoutMembership, gotoReady, signIn, signInAs, signInAsAdmin } from "./helpers";
+} from "../fixtures";
+import { createSystemAdmin, createWorkspaceWithoutMembership, gotoReady, signIn, signInAs, signInAsAdmin } from "../helpers";
 
 const ADMIN_PATHS = ["/admin", "/admin/users", "/admin/workspaces", "/admin/activity", "/admin/health", "/admin/announcements"];
 

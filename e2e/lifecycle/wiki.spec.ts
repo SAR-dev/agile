@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "playwright/test";
-import { SEED_IDS } from "../db/seed-ids";
-import { addMember } from "./fixtures";
-import { setWikiAccess, signIn, signInAs } from "./helpers";
+import { SEED_IDS } from "../../db/seed-ids";
+import { addMember } from "../fixtures";
+import { setWikiAccess, signIn, signInAs } from "../helpers";
 
 const PAGE_ID = SEED_IDS.page;
 const PAGE_URL = `/w/demo/wiki/DOCS/${PAGE_ID}`;
