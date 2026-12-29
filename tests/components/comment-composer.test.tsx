@@ -76,29 +76,14 @@ describe("CommentComposer resting state", () => {
     expect(cancelButton()).toBeTruthy();
   });
 
-  it("keeps the row open while the formatting row is on", async () => {
+  it("keeps its action row open while focused and closes it on Cancel", async () => {
     render(ui());
     const editor = await field();
     act(() => {
       fireEvent.focus(editor);
     });
-    fireEvent.click(screen.getByRole("button", { name: en.tickets.formatting }));
-    act(() => {
-      fireEvent.blur(editor, { relatedTarget: document.body });
-    });
-    expect(screen.getByRole("toolbar", { name: en.tickets.formatting })).toBeTruthy();
     expect(cancelButton()).toBeTruthy();
-  });
-
-  it("Cancel closes the formatting row and returns to the quiet line", async () => {
-    render(ui());
-    const editor = await field();
-    act(() => {
-      fireEvent.focus(editor);
-    });
-    fireEvent.click(screen.getByRole("button", { name: en.tickets.formatting }));
     fireEvent.click(screen.getByRole("button", { name: en.tickets.cancel }));
-    expect(screen.queryByRole("toolbar", { name: en.tickets.formatting })).toBeNull();
     expect(cancelButton()).toBeNull();
   });
 

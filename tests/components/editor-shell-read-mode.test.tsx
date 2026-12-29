@@ -28,16 +28,16 @@ describe("EditorShell read-only view", () => {
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
-  it("writes on a borderless canvas with a toolbar", async () => {
+  it("writes on a borderless canvas without a fixed toolbar", async () => {
     const { container } = render(withIntl(<EditorShell content={doc} />));
-    await screen.findByRole("toolbar");
+    await screen.findByText("Extract payment step");
+    expect(screen.queryByRole("toolbar")).toBeNull();
     const shell = container.querySelector('[data-slot="editor-shell"]');
     expect(shell?.hasAttribute("data-editable")).toBe(true);
     expect(shell?.className).not.toMatch(/\bborder\b|\bbg-card\b/);
-    expect(screen.getByRole("toolbar").className).not.toMatch(/\bborder/);
   });
 
-  it("keeps the toolbar and does not follow links when a form locks its editor (variant=canvas)", async () => {
+  it("does not follow links when a form locks its editor (variant=canvas)", async () => {
     const linked = {
       type: "doc",
       content: [
@@ -49,7 +49,7 @@ describe("EditorShell read-only view", () => {
     };
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     render(withIntl(<EditorShell editable={false} variant="canvas" content={linked} />));
-    await screen.findByRole("toolbar");
+    await screen.findByText("Spec");
     fireEvent.click(screen.getByText("Spec"));
     expect(open).not.toHaveBeenCalled();
     open.mockRestore();
@@ -66,7 +66,7 @@ describe("EditorShell read-only view", () => {
     expect(screen.queryByText("Add a description…")).toBeNull();
 
     rerender(withIntl(<EditorShell editable content={empty} emptyFallback={prompt} />));
-    await screen.findByRole("toolbar");
+    await screen.findByRole("textbox", { name: "Page content" });
     expect(screen.queryByText("Add a description…")).toBeNull();
   });
 });

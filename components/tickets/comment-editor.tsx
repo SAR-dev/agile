@@ -11,7 +11,6 @@ import { createTicketSuggestion, type SearchTickets } from "@/components/wiki/ed
 import { plainEditorJson } from "@/lib/editor/plain-json";
 import type { EditorJson } from "@/lib/editor/validate-content";
 import { cn } from "@/lib/utils";
-import { CommentToolbar } from "./comment-toolbar";
 
 export type MentionRange = { from: number; to: number };
 
@@ -29,8 +28,6 @@ type CommentEditorProps = {
   onReady?: (editor: Editor | null) => void;
   /** Enter (compact replies) or Cmd/Ctrl+Enter submits. */
   onSubmitShortcut: () => void;
-  /** Show the formatting row above the text (the composer's Aa toggle drives it). */
-  showToolbar?: boolean;
   /** Escape outside the link form (compact composers use it to cancel). */
   onEscape?: () => void;
   /** Upload a pasted/dropped image file; return its download URL to insert inline. */
@@ -62,7 +59,6 @@ export function CommentEditor({
   onUploadImage,
   onImageRedacted,
   onSearchTickets,
-  showToolbar = true,
   onEscape,
 }: CommentEditorProps) {
   const t = useTranslations("tickets");
@@ -157,18 +153,6 @@ export function CommentEditor({
     if (editor && editor.isEditable === disabled) editor.setEditable(!disabled);
   }, [editor, disabled]);
 
-  // Opening the formatting row must not take the caret away from the writing surface.
-  const wasToolbarOpen = React.useRef(showToolbar);
-  React.useEffect(() => {
-    // On a back/forward restore this effect re-runs while the ref may hold the
-    // destroyed wrapper; `commands` throws on a destroyed editor.
-    if (!wasToolbarOpen.current && showToolbar) {
-      const editor = editorRef.current;
-      if (editor && !editor.isDestroyed) editor.commands.focus();
-    }
-    wasToolbarOpen.current = showToolbar;
-  }, [showToolbar]);
-
   function takeImages(ed: Editor | null, files: FileList | null | undefined, event: ClipboardEvent | DragEvent): boolean {
     const editorInstance = ed;
     const images = Array.from(files ?? []).filter((file) => file.type.startsWith("image/"));
@@ -201,13 +185,6 @@ export function CommentEditor({
 
   return (
     <div className={cn("flex flex-col gap-1", disabled && "opacity-60")}>
-      {showToolbar ? (
-        <CommentToolbar
-          editor={editor}
-          disabled={disabled}
-          onLinkToggle={() => (editor.isActive("link") ? editor.chain().focus().unsetLink().run() : setLinkOpen(true))}
-        />
-      ) : null}
       {linkOpen ? (
         <form
           className="flex items-center gap-1 px-1"
@@ -254,6 +231,10 @@ export function CommentEditor({
           strike: t("formatStrike"),
           code: t("formatCode"),
           link: t("addLink"),
+          bulletList: t("formatBulletList"),
+          orderedList: t("formatOrderedList"),
+          blockquote: t("formatQuote"),
+          codeBlock: t("formatCodeBlock"),
         }}
         onLink={() => setLinkOpen(true)}
       />

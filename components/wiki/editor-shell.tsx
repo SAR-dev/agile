@@ -1,17 +1,20 @@
 "use client";
 
-import { type Editor, EditorContent, useEditorState } from "@tiptap/react";
+import { type Editor, EditorContent } from "@tiptap/react";
+import { Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
+import { BlockPlusMenu } from "@/components/wiki/editor/block-plus-menu";
 import { EditorBubbleMenu } from "@/components/wiki/editor/bubble-menu";
-import { can, type EditorCapabilities, resolveCapabilities } from "@/components/wiki/editor/capabilities";
+import { can, type EditorCapabilities, featureEnabled, resolveCapabilities } from "@/components/wiki/editor/capabilities";
 import { insertCommandsFor } from "@/components/wiki/editor/insert-commands";
+import { EditorLinkForm } from "@/components/wiki/editor/link-form";
 import { createMentionSuggestion, type SearchMembers } from "@/components/wiki/editor/mention-suggest";
-import { createSlashSuggestion } from "@/components/wiki/editor/slash-menu";
+import { createSlashSuggestion, diagramInsertCommand, sketchInsertCommand } from "@/components/wiki/editor/slash-menu";
 import type { TicketChipData } from "@/components/wiki/editor/ticket-node";
 import { createTicketSuggestion, type SearchTickets } from "@/components/wiki/editor/ticket-suggest";
-import { EditorToolbar } from "@/components/wiki/editor/toolbar";
+import { ToolButton } from "@/components/wiki/editor/tool-button";
 import { useWikiEditor } from "@/components/wiki/editor/use-wiki-editor";
 import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import type { EditorJson } from "@/lib/tickets/description";
@@ -26,9 +29,9 @@ export type EditorShellProps = {
   /** `false` renders the read-only view: no typing, links still clickable. Neither view has a box. */
   editable?: boolean;
   /**
-   * `plain` is content on the page; `canvas` adds a borderless toolbar for writing.
+   * `plain` is content on the page; `canvas` adds the floating writing menus (selection bubble and `+`).
    * Defaults to `canvas` while editable and `plain` while read-only. A form that locks its editor while
-   * it submits passes `canvas`, so the toolbar does not disappear for the moment it is disabled.
+   * it submits passes `canvas`, so the menus do not disappear for the moment it is disabled.
    */
   variant?: "plain" | "canvas";
   onChange?: (html: string) => void;
@@ -47,11 +50,11 @@ export type EditorShellProps = {
   onSearchMembers?: SearchMembers;
   /** Ticket search behind the `#` shortcut; the caller scopes it to the workspace. */
   onSearchTickets?: SearchTickets;
-  /** Opens the caller's ticket picker for the toolbar's ticket-chip control. */
+  /** Opens the caller's ticket picker for the insert menu's ticket-chip control. */
   onPickTicket?: () => Promise<TicketChipData | null>;
   /** Fetches link-embed metadata for pasted bare URLs; null passes the URL through as text. */
   onFetchLinkEmbed?: (url: string) => Promise<LinkEmbedData | null>;
-  /** Shows an AI draft button in the toolbar and hands the editor text to the caller. */
+  /** Shows an AI draft button above the editor and hands the editor text to the caller. */
   ai?: { enabled: boolean; label?: string; onGenerate: (currentText: string) => void };
   className?: string;
   /**
@@ -62,7 +65,7 @@ export type EditorShellProps = {
   /**
    * What this surface can do (see `capabilities.ts`). Omitted entries are
    * derived from the callbacks above, so existing call sites keep their
-   * behaviour while the toolbar and menus read one shared answer.
+   * behaviour while the floating menus read one shared answer.
    */
   capabilities?: Partial<EditorCapabilities>;
 };
@@ -138,8 +141,19 @@ export function EditorShell({
     ],
     capabilities: resolved,
   });
-  // Re-render on every transaction so toolbar `isActive` states stay current.
-  useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber });
+  // Keep the read-only empty prompt in sync without a second useEditorState
+  // subscription (the bubble menu owns that one).
+  const [isEmpty, setIsEmpty] = React.useState(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: content changes must resync the fallback prompt
+  React.useEffect(() => {
+    if (!editor) return;
+    const sync = () => setIsEmpty(editor.isEmpty);
+    sync();
+    editor.on("update", sync);
+    return () => {
+      editor.off("update", sync);
+    };
+  }, [editor, content]);
   const [showLink, setShowLink] = React.useState(false);
 
   if (!editor) {
@@ -150,8 +164,12 @@ export function EditorShell({
     );
   }
 
-  // Reading and writing are both plain content on the page; writing only adds the toolbar.
-  const showFallback = !editable && emptyFallback !== undefined && editor.isEmpty;
+  // Reading and writing are both plain content on the page; writing adds the floating menus.
+  const showFallback = !editable && emptyFallback !== undefined && isEmpty;
+  const plusCommands = [
+    ...insertCommands,
+    ...(featureEnabled(resolved, "diagram") && onUploadImage ? [diagramInsertCommand, sketchInsertCommand] : []),
+  ];
   return (
     <div
       data-slot="editor-shell"
@@ -159,21 +177,14 @@ export function EditorShell({
       data-canvas={writing || undefined}
       className={cn("flex flex-col", className)}
     >
-      {writing ? (
-        <EditorToolbar
-          // Pulls the first button's padding out, so its icon lines up with the text.
-          className="-mx-2"
-          editor={editor}
-          capabilities={resolved}
-          insertCommands={insertCommands}
-          onUploadImage={onUploadImage}
-          onPickTicket={onPickTicket}
-          onAiAssist={ai?.enabled ? ai.onGenerate : undefined}
-          aiLabel={ai?.label ?? t("draft.button")}
-          linkOpen={showLink}
-          onLinkOpenChange={setShowLink}
-        />
+      {writing && ai?.enabled ? (
+        <div className="flex justify-end px-2 py-1">
+          <ToolButton label={ai.label ?? t("draft.button")} onClick={() => ai.onGenerate(editor.getText())}>
+            <Sparkles className="size-4" />
+          </ToolButton>
+        </div>
       ) : null}
+      {writing && showLink ? <EditorLinkForm editor={editor} onClose={() => setShowLink(false)} /> : null}
       {showFallback ? emptyFallback : null}
       <EditorContent
         editor={editor}
@@ -193,13 +204,28 @@ export function EditorShell({
       />
       {/* Selecting text to copy it in the read view must not offer formatting. */}
       {editable ? (
-        <EditorBubbleMenu
-          editor={editor}
-          onUploadImage={onUploadImage}
-          onImageRedacted={onImageRedacted}
-          labels={{ bold: te("boldSelection"), italic: te("italicSelection"), link: te("linkSelection") }}
-          onLink={() => setShowLink(true)}
-        />
+        <>
+          {writing ? <BlockPlusMenu editor={editor} commands={plusCommands} label={te("insert")} /> : null}
+          <EditorBubbleMenu
+            editor={editor}
+            onUploadImage={onUploadImage}
+            onImageRedacted={onImageRedacted}
+            labels={{
+              bold: te("boldSelection"),
+              italic: te("italicSelection"),
+              link: te("linkSelection"),
+              bulletList: te("bulletList"),
+              orderedList: te("numberedList"),
+              blockquote: te("quote"),
+              codeBlock: te("codeBlock"),
+              align: featureEnabled(resolved, "alignment")
+                ? { left: te("alignLeft"), center: te("alignCenter"), right: te("alignRight"), justify: te("alignJustify") }
+                : undefined,
+              highlight: featureEnabled(resolved, "highlight"),
+            }}
+            onLink={() => setShowLink(true)}
+          />
+        </>
       ) : null}
     </div>
   );

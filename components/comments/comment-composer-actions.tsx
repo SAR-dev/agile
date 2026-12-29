@@ -22,7 +22,7 @@ function keepEditorFocus(event: React.MouseEvent<HTMLElement>) {
 export function CommentComposerActions({
   mention,
   onAttach,
-  toolbarOpen,
+  toolbarOpen = false,
   onToggleToolbar,
   compact = false,
   sending,
@@ -38,8 +38,8 @@ export function CommentComposerActions({
   mention: React.ReactNode;
   /** Omit to hide the paperclip (the composer cannot take files). */
   onAttach?: () => void;
-  toolbarOpen: boolean;
-  onToggleToolbar: () => void;
+  toolbarOpen?: boolean;
+  onToggleToolbar?: () => void;
   compact?: boolean;
   sending: boolean;
   /** Current body length; the counter appears from `counterFrom` and turns red past `counterMax`. */
@@ -57,7 +57,9 @@ export function CommentComposerActions({
     <div data-slot="comment-composer-actions" className="flex items-center gap-1" onMouseDown={keepEditorFocus}>
       {mention}
       {onAttach ? <ToolButton label={t("attachFile")} icon={Paperclip} disabled={sending} onClick={onAttach} /> : null}
-      <ToolButton label={t("formatting")} icon={Type} active={toolbarOpen} disabled={sending} onClick={onToggleToolbar} />
+      {onToggleToolbar ? (
+        <ToolButton label={t("formatting")} icon={Type} active={toolbarOpen} disabled={sending} onClick={onToggleToolbar} />
+      ) : null}
       {!compact ? (
         <span className="ml-1 hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
           {t.rich("submitHint", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}

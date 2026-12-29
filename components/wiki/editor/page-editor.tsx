@@ -1,6 +1,7 @@
 "use client";
 
 import { type Editor, EditorContent, Extension } from "@tiptap/react";
+import { Maximize2, Minimize2, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
@@ -9,16 +10,18 @@ import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import { cn } from "@/lib/utils";
 import { pageLinkIdsFromJson } from "@/lib/wiki/content";
 import type { LinkablePage, PageLinkTarget } from "@/lib/wiki/page-links";
+import { BlockPlusMenu } from "./block-plus-menu";
 import { EditorBubbleMenu } from "./bubble-menu";
 import { can, type EditorCapabilities, featureEnabled, resolveCapabilities } from "./capabilities";
 import { insertCommandsFor } from "./insert-commands";
+import { EditorLinkForm } from "./link-form";
 import { createMentionSuggestion, type SearchMembers } from "./mention-suggest";
 import { insertPageLink, PageLinkTargetsContext } from "./page-link-node";
 import { createPageLinkSuggestion } from "./page-link-suggest";
-import { createSlashSuggestion } from "./slash-menu";
+import { createSlashSuggestion, diagramInsertCommand, sketchInsertCommand } from "./slash-menu";
 import type { TicketChipData } from "./ticket-node";
 import { createTicketSuggestion, type SearchTickets } from "./ticket-suggest";
-import { EditorToolbar } from "./toolbar";
+import { ToolButton } from "./tool-button";
 import type { SearchPages } from "./use-page-search";
 import { type UseWikiEditorOptions, useWikiEditor } from "./use-wiki-editor";
 
@@ -65,9 +68,9 @@ export type PageEditorProps = {
 };
 
 /**
- * The wiki page editor: one sticky single-row toolbar, the title and body in the
- * same page frame (760px column) as the published view, block insertion through
- * "+ Insert" or the `+` on empty lines. The page tree lives in the shell sidebar.
+ * The wiki page editor: formatting lives in the selection bubble menu, block
+ * insertion in the `+` menu on empty lines (and `/`), and page actions in a
+ * slim row above the title. Title and body share the published view's frame.
  */
 export function PageEditor({
   editable = true,
@@ -257,22 +260,24 @@ export function PageEditor({
     );
   }
 
+  const plusCommands = [
+    ...insertCommands,
+    ...(featureEnabled(resolved, "diagram") && onUploadImage ? [diagramInsertCommand, sketchInsertCommand] : []),
+  ];
   return (
     <div data-slot="page-editor" className={cn("flex min-w-0 flex-col", className)}>
-      <EditorToolbar
-        editor={editor}
-        capabilities={resolved}
-        insertCommands={insertCommands}
-        onUploadImage={onUploadImage}
-        onPickTicket={onPickTicket}
-        onAiAssist={onAiAssist}
-        aiLabel={aiLabel}
-        fullWidth={fullWidth}
-        onToggleFullWidth={() => setFullWidth((open) => !open)}
-        linkOpen={linkOpen}
-        onLinkOpenChange={setLinkOpen}
-        rightSlot={toolbarRight}
-      />
+      <div className="flex flex-wrap items-center justify-end gap-2 px-2 py-1.5">
+        {onAiAssist ? (
+          <ToolButton label={aiLabel ?? te("toolbar")} onClick={() => onAiAssist(editor.getText())}>
+            <Sparkles className="size-4" />
+          </ToolButton>
+        ) : null}
+        <ToolButton label={te("fullWidth")} active={fullWidth} aria-pressed={fullWidth} onClick={() => setFullWidth((open) => !open)}>
+          {fullWidth ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+        </ToolButton>
+        {toolbarRight}
+      </div>
+      {linkOpen ? <EditorLinkForm editor={editor} onClose={() => setLinkOpen(false)} /> : null}
 
       {/* Same frame as the published view, so the title and text start at the same x-position. */}
       <PageLinkTargetsContext.Provider value={pageTargets}>
@@ -282,11 +287,25 @@ export function PageEditor({
         </WikiPageFrame>
       </PageLinkTargetsContext.Provider>
 
+      {editable ? <BlockPlusMenu editor={editor} commands={plusCommands} label={te("insert")} /> : null}
       <EditorBubbleMenu
         editor={editor}
         onUploadImage={onUploadImage}
         onImageRedacted={onImageRedacted}
-        labels={{ bold: te("bold"), italic: te("italic"), underline: te("underline"), link: te("addLink") }}
+        labels={{
+          bold: te("bold"),
+          italic: te("italic"),
+          underline: te("underline"),
+          link: te("addLink"),
+          bulletList: te("bulletList"),
+          orderedList: te("numberedList"),
+          blockquote: te("quote"),
+          codeBlock: te("codeBlock"),
+          align: featureEnabled(resolved, "alignment")
+            ? { left: te("alignLeft"), center: te("alignCenter"), right: te("alignRight"), justify: te("alignJustify") }
+            : undefined,
+          highlight: featureEnabled(resolved, "highlight"),
+        }}
         onLink={() => setLinkOpen(true)}
       />
     </div>

@@ -80,7 +80,6 @@ function CommentComposer({
   const [error, setError] = React.useState<string | null>(null);
   const [sending, setSending] = React.useState(false);
   const [files, setFiles] = React.useState<PendingFile[]>([]);
-  const [toolbarOpen, setToolbarOpen] = React.useState(false);
   const { focused, focusProps, clearFocus } = useFocusWithin();
   // A retry after a partial failure must not upload the files that already succeeded.
   const uploadedRef = React.useRef(new Map<number, string>());
@@ -165,7 +164,6 @@ function CommentComposer({
     createdNodeRef.current = null;
     setError(null);
     setMentionOpen(false);
-    setToolbarOpen(false);
     clearFocus();
     onCancel?.();
   };
@@ -264,7 +262,7 @@ function CommentComposer({
   const bodyLength = plainTextFromCommentJson(doc).trim().length;
   const pristine = !hasCommentContent(doc) && files.length === 0;
   // A resting composer is one quiet line. Replies and edits (they have onCancel) are opened on purpose, so they keep their buttons.
-  const showActions = Boolean(onCancel) || focused || !pristine || toolbarOpen || mentionOpen || sending || Boolean(error);
+  const showActions = Boolean(onCancel) || focused || !pristine || mentionOpen || sending || Boolean(error);
   // Escape leaves an untouched main composer; with a draft it does nothing, so a draft is never lost by accident.
   const leaveComposer = () => editorRef.current?.commands.blur();
   const onEscape = compact ? onCancel : pristine ? leaveComposer : undefined;
@@ -278,7 +276,6 @@ function CommentComposer({
         compact={compact}
         disabled={sending}
         autoFocus={autoFocus}
-        showToolbar={toolbarOpen}
         onEscape={onEscape}
         onDocChange={handleDocChange}
         onMentionChange={(query, range) => {
@@ -343,8 +340,6 @@ function CommentComposer({
             </MentionPopover>
           }
           onAttach={() => fileInputRef.current?.click()}
-          toolbarOpen={toolbarOpen}
-          onToggleToolbar={() => setToolbarOpen((open) => !open)}
           compact={compact}
           sending={sending}
           length={bodyLength}

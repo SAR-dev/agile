@@ -5,7 +5,7 @@ test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
 });
 
-test("TOC and child-pages macros insert from the toolbar and render on publish", async ({ page }) => {
+test("TOC and child-pages macros insert from the + menu and render on publish", async ({ page }) => {
   const title = `Macros ${Date.now()}`;
   await gotoReady(page, "/w/demo/wiki/DOCS");
   await page.getByRole("button", { name: "Create page" }).first().click();
@@ -21,15 +21,14 @@ test("TOC and child-pages macros insert from the toolbar and render on publish",
   await expect(page.locator(".ProseMirror h2")).toHaveText("Macro heading");
   await page.keyboard.press("Enter");
 
-  const toolbar = page.locator('[data-slot="wiki-toolbar"]');
   const insertMacro = async (name: string) => {
-    await toolbar.getByRole("button", { name: "Insert", exact: true }).click();
-    await page.getByRole("menuitem", { name }).click();
-    // The menu returns focus to its trigger: click back into the document before
-    // pressing keys, or Enter would re-open the menu.
     await page.locator(".ProseMirror").click();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
+    const plus = page.getByRole("button", { name: "Insert", exact: true });
+    await expect(plus).toBeVisible();
+    await plus.click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
   };
   await insertMacro("Table of contents");
   await insertMacro("Child pages");

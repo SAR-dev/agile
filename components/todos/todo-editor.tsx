@@ -1,7 +1,6 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import { Type } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { CommentComposerFrame, useFocusWithin } from "@/components/comments/comment-composer-frame";
@@ -41,7 +40,6 @@ export function TodoEditor({
   const ti = useTranslations("tickets");
   const [doc, setDoc] = React.useState<EditorJson>(initialDoc ?? EMPTY_DOC);
   const [resetNonce, setResetNonce] = React.useState(0);
-  const [toolbarOpen, setToolbarOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const editorRef = React.useRef<Editor | null>(null);
@@ -50,7 +48,7 @@ export function TodoEditor({
   const canSave = hasCommentContent(doc) && length <= TODO_MAX_TEXT;
   const { focused, focusProps, clearFocus } = useFocusWithin();
   // Like the comment composer: the new to-do box is one quiet line until it is in use.
-  const showActions = Boolean(onCancel) || focused || hasCommentContent(doc) || toolbarOpen || saving || Boolean(error);
+  const showActions = Boolean(onCancel) || focused || hasCommentContent(doc) || saving || Boolean(error);
 
   const save = async () => {
     // The keyboard shortcut reaches here too, so check what the button checks.
@@ -83,7 +81,6 @@ export function TodoEditor({
         ariaLabel={ariaLabel}
         disabled={saving}
         autoFocus={Boolean(onCancel)}
-        showToolbar={toolbarOpen}
         onEscape={onCancel}
         onDocChange={setDoc}
         onReady={(editor) => {
@@ -96,9 +93,6 @@ export function TodoEditor({
       {showActions ? (
         // biome-ignore lint/a11y/noStaticElementInteractions: only keeps the editor focused while a button is pressed
         <div className="flex items-center gap-1 px-1" onMouseDown={(event) => event.preventDefault()}>
-          <ToolButton label={ti("formatting")} active={toolbarOpen} disabled={saving} onClick={() => setToolbarOpen((open) => !open)}>
-            <Type className="size-4" />
-          </ToolButton>
           <div className="flex-1" />
           {length > TODO_MAX_TEXT - 500 ? (
             <span

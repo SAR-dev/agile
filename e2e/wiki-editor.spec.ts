@@ -77,10 +77,10 @@ test("selection bubble menu bolds, the slash menu inserts a divider, and + Inser
   await page.keyboard.type("Bold me");
   await page.keyboard.press("Control+A");
 
-  // The selection bubble menu adds a second Bold button next to the toolbar's.
-  const boldButtons = page.getByRole("button", { name: "Bold" });
-  await expect(boldButtons).toHaveCount(2);
-  await boldButtons.last().click();
+  // Formatting lives in the selection bubble menu (no fixed toolbar).
+  const bold = page.getByRole("button", { name: "Bold", exact: true });
+  await expect(bold).toBeVisible();
+  await bold.click();
   await expect(page.locator(".ProseMirror strong")).toHaveText("Bold me");
 
   // Slash menu: a narrow query keeps Divider the only match, so Enter picks it.
@@ -91,9 +91,12 @@ test("selection bubble menu bolds, the slash menu inserts a divider, and + Inser
   await page.keyboard.press("Enter");
   await expect(page.locator(".ProseMirror hr")).toBeVisible();
 
-  // "+ Insert" in the toolbar inserts a table.
-  await page.locator('[data-slot="wiki-toolbar"]').getByRole("button", { name: "Insert", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Table", exact: true }).click();
+  // "/" slash menu inserts a table (no fixed toolbar).
+  await page.locator(".ProseMirror").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/table");
+  await page.getByRole("option", { name: "Table", exact: true }).click();
   await expect(page.locator(".ProseMirror table")).toBeVisible();
 
   // Everything above also survives publish + sanitize on the view page.
