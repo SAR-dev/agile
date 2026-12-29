@@ -190,3 +190,12 @@ export async function createTicketWithKeyboard(page: import("playwright/test").P
   if (!key) throw new Error(`No ticket key in "${toast}"`);
   return key;
 }
+
+/**
+ * A valid 4-character project key (^[A-Z][A-Z0-9]{1,3}$) that is unique per
+ * run: project keys are limited to 4 characters, so scratch-project specs
+ * build them from a one-letter prefix plus a base-36 timestamp tail.
+ */
+export function newProjectKey(prefix: string): string {
+  return `${prefix}${Date.now().toString(36).slice(-3).toUpperCase()}`;
+}

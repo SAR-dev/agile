@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 import { TEST_DATABASE_URL } from "./db-guard";
-import { signIn, signInAs } from "./helpers";
+import { newProjectKey, signIn, signInAs } from "./helpers";
 
 /** Parks a second listed lead directly in the DB (see access-requests.spec.ts). */
 async function addDbSecondLead(key: string): Promise<void> {
@@ -35,7 +35,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 test("D17: restricting a project to listed viewers hides it from unlisted members", async ({ page, context, baseURL }) => {
   const stamp = Date.now();
-  const key = `R${stamp.toString().slice(-3)}`;
+  const key = newProjectKey("R");
 
   // Create a scratch project as the owner.
   await page.goto("/w/demo/projects");
@@ -81,7 +81,7 @@ test("D17: restricting a project to listed viewers hides it from unlisted member
 
 test("starring a project persists across reload (projects list)", async ({ page }) => {
   const stamp = Date.now();
-  const key = `S${stamp.toString().slice(-3)}`;
+  const key = newProjectKey("S");
   const name = `Star me ${stamp}`;
   await page.goto("/w/demo/projects");
   await page.getByRole("button", { name: "Create project" }).click();

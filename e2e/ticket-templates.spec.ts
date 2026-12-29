@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "playwright/test";
-import { gotoReady, signIn } from "./helpers";
+import { gotoReady, newProjectKey, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
@@ -68,7 +68,7 @@ async function openCreateDialog(page: Page, projectKey: string): Promise<import(
 test("B3: a per-type default template prefills the create dialog and merges checklist/subtasks on create", async ({ page }) => {
   test.setTimeout(150_000);
   const stamp = Date.now();
-  const key = `T${stamp.toString().slice(-3)}`;
+  const key = newProjectKey("T");
   await createScratchProject(page, `Template project ${stamp}`, key);
   const templateTitle = `Template title ${stamp}`;
   await createTemplate(page, key, {
@@ -109,7 +109,7 @@ test("B3: a per-type default template prefills the create dialog and merges chec
 test("B3/B4: a manually picked template prefills type and title; repeats can be created, paused, resumed and deleted", async ({ page }) => {
   test.setTimeout(150_000);
   const stamp = Date.now();
-  const key = `R${stamp.toString().slice(-3)}`;
+  const key = newProjectKey("R");
   await createScratchProject(page, `Recurring project ${stamp}`, key);
   await createTemplate(page, key, {
     name: `Bug report ${stamp}`,
