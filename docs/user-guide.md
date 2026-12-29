@@ -2,32 +2,24 @@
 
 Welcome! This guide is for anyone using Agile day to day. You don't need a technical background — just an invite to a workspace.
 
-> **New here?** Start with [Getting access](#getting-access) and [Finding your way around](#finding-your-way-around). If you bump into an unfamiliar word, the [glossary](glossary.md) has plain-language definitions.
+> **New here?** Start with [Getting access](#getting-access-and-signing-in) and [Finding your way around](#finding-your-way-around). If you bump into an unfamiliar word, the [glossary](glossary.md) has plain-language definitions.
 
 ## In this guide
 
-- [Illustrated quick-start tutorial](#illustrated-quick-start-tutorial)
-- [Who can do what](#who-can-do-what)
-- [Getting access](#getting-access)
-- [Signing in and staying secure](#signing-in-and-staying-secure)
+- [Illustrated quick-start tutorial (by role)](#illustrated-quick-start-tutorial-by-role)
+- [Roles and permissions](#roles-and-permissions)
+- [Getting access and signing in](#getting-access-and-signing-in)
 - [Finding your way around](#finding-your-way-around)
-- [Managing members (owners)](#managing-members-owners)
-- [System administration](#system-administration)
 - [Working with tickets](#working-with-tickets)
-- [AI help (optional)](#ai-help-optional)
-- [Language](#language)
-- [Theme](#theme)
-- [Boards, backlog, and sprints](#boards-backlog-and-sprints)
-- [Statuses, types, and custom fields](#statuses-types-and-custom-fields)
-- [Releases, components, roadmap, and reports](#releases-components-roadmap-and-reports)
-- [API, webhooks, and automations](#api-webhooks-and-automations)
+- [Boards, backlog and sprints](#boards-backlog-and-sprints)
+- [Workspace configuration (owners)](#workspace-configuration-owners)
+- [Project configuration (leads)](#project-configuration-leads)
+- [Reports and meetings](#reports-and-meetings)
 - [Wiki](#wiki)
-- [Your to-do list](#your-to-do-list)
-- [Day plan and the team view](#day-plan-and-the-team-view)
-- [Feedback](#feedback)
-- [Search and shortcuts](#search-and-shortcuts)
-- [Notifications and settings](#notifications-and-settings)
-- [Install the app on your device](#install-the-app-on-your-device)
+- [AI help (optional)](#ai-help-optional)
+- [Personal planning](#personal-planning)
+- [Private notes](#private-notes)
+- [Feedback, language and installation](#feedback-language-and-installation)
 - [Common questions](#common-questions)
 
 <!-- TUTORIAL:START -->
@@ -35,26 +27,26 @@ Welcome! This guide is for anyone using Agile day to day. You don't need a techn
 
 Step through every area of Agile, from your first sign-in to system administration, with screenshots from the real sample workspace. A complete page map follows the chapters.
 
-  - [0. Choose your path](#tutorial-welcome)
-  - [1. Sign in with an email code](#tutorial-sign-in)
-  - [2. Accept an invitation (newcomers)](#tutorial-invite)
-  - [3. Find your way around the workspace](#tutorial-workspace)
-  - [4. Create and find tickets](#tutorial-tickets)
-  - [5. Collaborate on a ticket](#tutorial-ticket-detail)
-  - [6. Plan work on the board and in sprints](#tutorial-board-sprints)
-  - [7. Organize your day, to-dos, and notifications](#tutorial-day-plan)
-  - [8. Run meetings and action items](#tutorial-meetings)
-  - [9. Write and publish wiki pages](#tutorial-wiki)
-  - [10. Personal settings, feedback, and installation](#tutorial-account)
-  - [11. Workspace settings (owners)](#tutorial-owner-settings)
-  - [12. Integrations, storage, and AI (owners)](#tutorial-owner-integrations)
-  - [13. Project settings (leads)](#tutorial-project-lead)
-  - [14. System admin overview and health](#tutorial-admin-overview)
-  - [15. Users and workspaces (system admin)](#tutorial-admin-users)
-  - [16. Audit, activity, and announcements (system admin)](#tutorial-admin-audit)
-  - [17. Instance settings (system admin)](#tutorial-admin-settings)
-  - [18. Workspace AI chat](#tutorial-project-chat)
-  - [19. Private notes](#tutorial-notes)
+  - [0. Choose your path](#0-choose-your-path)
+  - [1. Sign in with an email code](#1-sign-in-with-an-email-code)
+  - [2. Accept an invitation (newcomers)](#2-accept-an-invitation-newcomers)
+  - [3. Find your way around the workspace](#3-find-your-way-around-the-workspace)
+  - [4. Create and find tickets](#4-create-and-find-tickets)
+  - [5. Collaborate on a ticket](#5-collaborate-on-a-ticket)
+  - [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints)
+  - [7. Organize your day, to-dos, and notifications](#7-organize-your-day-to-dos-and-notifications)
+  - [8. Run meetings and action items](#8-run-meetings-and-action-items)
+  - [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages)
+  - [10. Personal settings, feedback, and installation](#10-personal-settings-feedback-and-installation)
+  - [11. Workspace settings (owners)](#11-workspace-settings-owners)
+  - [12. Integrations, storage, and AI (owners)](#12-integrations-storage-and-ai-owners)
+  - [13. Project settings (leads)](#13-project-settings-leads)
+  - [14. System admin overview and health](#14-system-admin-overview-and-health)
+  - [15. Users and workspaces (system admin)](#15-users-and-workspaces-system-admin)
+  - [16. Audit, activity, and announcements (system admin)](#16-audit-activity-and-announcements-system-admin)
+  - [17. Instance settings (system admin)](#17-instance-settings-system-admin)
+  - [18. Workspace AI chat](#18-workspace-ai-chat)
+  - [19. Private notes](#19-private-notes)
 
 ### 0. Choose your path
 
@@ -217,7 +209,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 2. **Webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.
    - **Inbound endpoints** (same page) connect a git host. Open **Setup and recent deliveries** on an endpoint to see which events to enable and what happened to the last 20 deliveries. A delivery with a wrong secret is not listed; check your git host's own log for it.
    - Linked branches, commits and pull requests show in a ticket's **Development** panel. CI results are read from GitHub and GitLab. If something is linked to the wrong ticket, anyone who can edit the ticket can remove the link; later events will not add it back.
-3. **Automations** (/w/demo/settings/automations): configure triggers, conditions, actions, and actor; review run history.
+3. **Automations** (/w/demo/settings/automations): configure triggers, conditions, actions, and actor; review run history. Project leads can also use this page for rules on the projects they lead.
 4. **Storage** (/w/demo/settings/storage) sets attachment quotas; **AI** (/w/demo/settings/ai) connects an optional AI server for drafting, summaries, and project chat.
 
 ![API token management page showing prefixes and scopes](screenshots/13-api-tokens.png)
@@ -314,91 +306,91 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 | Page | Primary role | Explained in |
 | --- | --- | --- |
-| `/` | Everyone (including signed-out visitors) | [0. Choose your path](#tutorial-welcome) |
-| `/docs` | Everyone (including signed-out visitors) | [0. Choose your path](#tutorial-welcome) |
-| `/docs/docker` | Everyone (including signed-out visitors) | [0. Choose your path](#tutorial-welcome) |
-| `/showcase` | Everyone (including signed-out visitors) | [0. Choose your path](#tutorial-welcome) |
-| `/no-access` | Everyone (including signed-out visitors) | [0. Choose your path](#tutorial-welcome) |
-| `/maintenance` | Everyone (including signed-out visitors) | [0. Choose your path](#tutorial-welcome) |
-| `/500` | Everyone (including signed-out visitors) | [0. Choose your path](#tutorial-welcome) |
-| `/login` | Everyone (including signed-out visitors) | [1. Sign in with an email code](#tutorial-sign-in) |
-| `/login/code?email=owner%40example.test` | Everyone (including signed-out visitors) | [1. Sign in with an email code](#tutorial-sign-in) |
-| `/login/2fa` | Everyone (including signed-out visitors) | [1. Sign in with an email code](#tutorial-sign-in) |
-| `/auth/magic/magic-demo-token` | Everyone (including signed-out visitors) | [1. Sign in with an email code](#tutorial-sign-in) |
-| `/auth/magic/expired` | Everyone (including signed-out visitors) | [1. Sign in with an email code](#tutorial-sign-in) |
-| `/invite/screenshot-invite-token` | Workspace owner | [2. Accept an invitation (newcomers)](#tutorial-invite) |
-| `/account/workspaces` | Workspace owner | [2. Accept an invitation (newcomers)](#tutorial-invite) |
-| `/w` | Workspace member | [3. Find your way around the workspace](#tutorial-workspace) |
-| `/w/demo` | Workspace member | [3. Find your way around the workspace](#tutorial-workspace) |
-| `/w/demo/projects` | Workspace member | [3. Find your way around the workspace](#tutorial-workspace) |
-| `/w/demo/p/DEMO` | Workspace member | [3. Find your way around the workspace](#tutorial-workspace) |
-| `/w/demo/dashboard` | Workspace member | [3. Find your way around the workspace](#tutorial-workspace) |
-| `/w/demo/reports` | Workspace member | [3. Find your way around the workspace](#tutorial-workspace) |
-| `/w/demo/p/DEMO/reports` | Workspace member | [3. Find your way around the workspace](#tutorial-workspace) |
-| `/w/demo/people/00000000-0000-4000-8000-000000000002` | Workspace member | [3. Find your way around the workspace](#tutorial-workspace) |
-| `/w/demo/p/DEMO/tickets` | Workspace member | [4. Create and find tickets](#tutorial-tickets) |
-| `/w/demo/p/DEMO/triage` | Workspace member | [4. Create and find tickets](#tutorial-tickets) |
-| `/w/demo/p/DEMO/epics` | Workspace member | [4. Create and find tickets](#tutorial-tickets) |
-| `/w/demo/search?q=DEMO-1` | Workspace member | [4. Create and find tickets](#tutorial-tickets) |
-| `/w/demo/tickets/DEMO-1` | Workspace member | [5. Collaborate on a ticket](#tutorial-ticket-detail) |
-| `/w/demo/p/DEMO/board` | Workspace member | [6. Plan work on the board and in sprints](#tutorial-board-sprints) |
-| `/w/demo/p/DEMO/backlog` | Workspace member | [6. Plan work on the board and in sprints](#tutorial-board-sprints) |
-| `/w/demo/p/DEMO/sprints` | Workspace member | [6. Plan work on the board and in sprints](#tutorial-board-sprints) |
-| `/w/demo/p/DEMO/sprints/00000000-0000-4000-8000-000000000050` | Workspace member | [6. Plan work on the board and in sprints](#tutorial-board-sprints) |
-| `/w/demo/p/DEMO/roadmap` | Workspace member | [6. Plan work on the board and in sprints](#tutorial-board-sprints) |
-| `/w/demo/p/DEMO/releases` | Workspace member | [6. Plan work on the board and in sprints](#tutorial-board-sprints) |
-| `/w/demo/p/DEMO/docs` | Workspace member | [6. Plan work on the board and in sprints](#tutorial-board-sprints) |
-| `/w/demo/p/DEMO/calendar` | Workspace member | [6. Plan work on the board and in sprints](#tutorial-board-sprints) |
-| `/w/demo/p/DEMO/baselines` | Workspace member | [6. Plan work on the board and in sprints](#tutorial-board-sprints) |
-| `/w/demo/day-plan` | Workspace member | [7. Organize your day, to-dos, and notifications](#tutorial-day-plan) |
-| `/w/demo/team-now` | Workspace member | [7. Organize your day, to-dos, and notifications](#tutorial-day-plan) |
-| `/w/demo/todos` | Workspace member | [7. Organize your day, to-dos, and notifications](#tutorial-day-plan) |
-| `/w/demo/notifications` | Workspace member | [7. Organize your day, to-dos, and notifications](#tutorial-day-plan) |
-| `/w/demo/meetings` | Workspace member | [8. Run meetings and action items](#tutorial-meetings) |
-| `/w/demo/meetings/calendar` | Workspace member | [8. Run meetings and action items](#tutorial-meetings) |
-| `/w/demo/meetings/new` | Workspace member | [8. Run meetings and action items](#tutorial-meetings) |
-| `/w/demo/meetings/00000000-0000-4000-8000-000000000074` | Workspace member | [8. Run meetings and action items](#tutorial-meetings) |
-| `/w/demo/meetings/00000000-0000-4000-8000-000000000074/edit` | Workspace member | [8. Run meetings and action items](#tutorial-meetings) |
-| `/w/demo/wiki` | Workspace member | [9. Write and publish wiki pages](#tutorial-wiki) |
-| `/w/demo/wiki/pages` | Workspace member | [9. Write and publish wiki pages](#tutorial-wiki) |
-| `/w/demo/wiki/DOCS` | Workspace member | [9. Write and publish wiki pages](#tutorial-wiki) |
-| `/w/demo/wiki/DOCS/pages` | Workspace member | [9. Write and publish wiki pages](#tutorial-wiki) |
-| `/w/demo/wiki/DOCS/review` | Workspace member | [9. Write and publish wiki pages](#tutorial-wiki) |
-| `/w/demo/wiki/DOCS/labels` | Workspace member | [9. Write and publish wiki pages](#tutorial-wiki) |
-| `/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071` | Workspace member | [9. Write and publish wiki pages](#tutorial-wiki) |
-| `/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/edit` | Workspace member | [9. Write and publish wiki pages](#tutorial-wiki) |
-| `/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/history` | Workspace member | [9. Write and publish wiki pages](#tutorial-wiki) |
-| `/w/demo/wiki/DOCS/settings` | Workspace member | [9. Write and publish wiki pages](#tutorial-wiki) |
-| `/w/demo/wiki/DOCS/settings/templates/00000000-0000-4000-8000-000000000090/edit` | Workspace member | [9. Write and publish wiki pages](#tutorial-wiki) |
-| `/account/profile` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#tutorial-account) |
-| `/account/security` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#tutorial-account) |
-| `/account/notifications` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#tutorial-account) |
-| `/account/workspaces` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#tutorial-account) |
-| `/feedback` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#tutorial-account) |
-| `/w/demo/settings` | Workspace owner | [11. Workspace settings (owners)](#tutorial-owner-settings) |
-| `/w/demo/settings/members` | Workspace owner | [11. Workspace settings (owners)](#tutorial-owner-settings) |
-| `/w/demo/settings/invites` | Workspace owner | [11. Workspace settings (owners)](#tutorial-owner-settings) |
-| `/w/demo/settings/statuses` | Workspace owner | [11. Workspace settings (owners)](#tutorial-owner-settings) |
-| `/w/demo/settings/types` | Workspace owner | [11. Workspace settings (owners)](#tutorial-owner-settings) |
-| `/w/demo/settings/tokens` | Workspace owner | [12. Integrations, storage, and AI (owners)](#tutorial-owner-integrations) |
-| `/w/demo/settings/webhooks` | Workspace owner | [12. Integrations, storage, and AI (owners)](#tutorial-owner-integrations) |
-| `/w/demo/settings/automations` | Workspace owner | [12. Integrations, storage, and AI (owners)](#tutorial-owner-integrations) |
-| `/w/demo/settings/storage` | Workspace owner | [12. Integrations, storage, and AI (owners)](#tutorial-owner-integrations) |
-| `/w/demo/settings/ai` | Workspace owner | [12. Integrations, storage, and AI (owners)](#tutorial-owner-integrations) |
-| `/w/demo/p/DEMO/settings` | Project lead | [13. Project settings (leads)](#tutorial-project-lead) |
-| `/admin` | System admin | [14. System admin overview and health](#tutorial-admin-overview) |
-| `/admin/health` | System admin | [14. System admin overview and health](#tutorial-admin-overview) |
-| `/admin/users` | System admin | [15. Users and workspaces (system admin)](#tutorial-admin-users) |
-| `/admin/workspaces` | System admin | [15. Users and workspaces (system admin)](#tutorial-admin-users) |
-| `/admin/audit` | System admin | [16. Audit, activity, and announcements (system admin)](#tutorial-admin-audit) |
-| `/admin/activity` | System admin | [16. Audit, activity, and announcements (system admin)](#tutorial-admin-audit) |
-| `/admin/announcements` | System admin | [16. Audit, activity, and announcements (system admin)](#tutorial-admin-audit) |
-| `/admin/settings/images` | System admin | [17. Instance settings (system admin)](#tutorial-admin-settings) |
-| `/admin/settings/video` | System admin | [17. Instance settings (system admin)](#tutorial-admin-settings) |
-| `/admin/settings/virus-scan` | System admin | [17. Instance settings (system admin)](#tutorial-admin-settings) |
-| `/admin/settings/reactions` | System admin | [17. Instance settings (system admin)](#tutorial-admin-settings) |
-| `/w/demo/chat` | Workspace member | [18. Workspace AI chat](#tutorial-project-chat) |
-| `/notes` | Workspace member | [19. Private notes](#tutorial-notes) |
+| `/` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/docs` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/docs/docker` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/showcase` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/no-access` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/maintenance` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/500` | Everyone (including signed-out visitors) | [0. Choose your path](#0-choose-your-path) |
+| `/login` | Everyone (including signed-out visitors) | [1. Sign in with an email code](#1-sign-in-with-an-email-code) |
+| `/login/code?email=owner%40example.test` | Everyone (including signed-out visitors) | [1. Sign in with an email code](#1-sign-in-with-an-email-code) |
+| `/login/2fa` | Everyone (including signed-out visitors) | [1. Sign in with an email code](#1-sign-in-with-an-email-code) |
+| `/auth/magic/magic-demo-token` | Everyone (including signed-out visitors) | [1. Sign in with an email code](#1-sign-in-with-an-email-code) |
+| `/auth/magic/expired` | Everyone (including signed-out visitors) | [1. Sign in with an email code](#1-sign-in-with-an-email-code) |
+| `/invite/screenshot-invite-token` | Workspace owner | [2. Accept an invitation (newcomers)](#2-accept-an-invitation-newcomers) |
+| `/account/workspaces` | Workspace owner | [2. Accept an invitation (newcomers)](#2-accept-an-invitation-newcomers) |
+| `/w` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/projects` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/p/DEMO` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/dashboard` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/reports` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/p/DEMO/reports` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/people/00000000-0000-4000-8000-000000000002` | Workspace member | [3. Find your way around the workspace](#3-find-your-way-around-the-workspace) |
+| `/w/demo/p/DEMO/tickets` | Workspace member | [4. Create and find tickets](#4-create-and-find-tickets) |
+| `/w/demo/p/DEMO/triage` | Workspace member | [4. Create and find tickets](#4-create-and-find-tickets) |
+| `/w/demo/p/DEMO/epics` | Workspace member | [4. Create and find tickets](#4-create-and-find-tickets) |
+| `/w/demo/search?q=DEMO-1` | Workspace member | [4. Create and find tickets](#4-create-and-find-tickets) |
+| `/w/demo/tickets/DEMO-1` | Workspace member | [5. Collaborate on a ticket](#5-collaborate-on-a-ticket) |
+| `/w/demo/p/DEMO/board` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
+| `/w/demo/p/DEMO/backlog` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
+| `/w/demo/p/DEMO/sprints` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
+| `/w/demo/p/DEMO/sprints/00000000-0000-4000-8000-000000000050` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
+| `/w/demo/p/DEMO/roadmap` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
+| `/w/demo/p/DEMO/releases` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
+| `/w/demo/p/DEMO/docs` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
+| `/w/demo/p/DEMO/calendar` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
+| `/w/demo/p/DEMO/baselines` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
+| `/w/demo/day-plan` | Workspace member | [7. Organize your day, to-dos, and notifications](#7-organize-your-day-to-dos-and-notifications) |
+| `/w/demo/team-now` | Workspace member | [7. Organize your day, to-dos, and notifications](#7-organize-your-day-to-dos-and-notifications) |
+| `/w/demo/todos` | Workspace member | [7. Organize your day, to-dos, and notifications](#7-organize-your-day-to-dos-and-notifications) |
+| `/w/demo/notifications` | Workspace member | [7. Organize your day, to-dos, and notifications](#7-organize-your-day-to-dos-and-notifications) |
+| `/w/demo/meetings` | Workspace member | [8. Run meetings and action items](#8-run-meetings-and-action-items) |
+| `/w/demo/meetings/calendar` | Workspace member | [8. Run meetings and action items](#8-run-meetings-and-action-items) |
+| `/w/demo/meetings/new` | Workspace member | [8. Run meetings and action items](#8-run-meetings-and-action-items) |
+| `/w/demo/meetings/00000000-0000-4000-8000-000000000074` | Workspace member | [8. Run meetings and action items](#8-run-meetings-and-action-items) |
+| `/w/demo/meetings/00000000-0000-4000-8000-000000000074/edit` | Workspace member | [8. Run meetings and action items](#8-run-meetings-and-action-items) |
+| `/w/demo/wiki` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
+| `/w/demo/wiki/pages` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
+| `/w/demo/wiki/DOCS` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
+| `/w/demo/wiki/DOCS/pages` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
+| `/w/demo/wiki/DOCS/review` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
+| `/w/demo/wiki/DOCS/labels` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
+| `/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
+| `/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/edit` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
+| `/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/history` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
+| `/w/demo/wiki/DOCS/settings` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
+| `/w/demo/wiki/DOCS/settings/templates/00000000-0000-4000-8000-000000000090/edit` | Workspace member | [9. Write and publish wiki pages](#9-write-and-publish-wiki-pages) |
+| `/account/profile` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#10-personal-settings-feedback-and-installation) |
+| `/account/security` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#10-personal-settings-feedback-and-installation) |
+| `/account/notifications` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#10-personal-settings-feedback-and-installation) |
+| `/account/workspaces` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#10-personal-settings-feedback-and-installation) |
+| `/feedback` | Everyone (including signed-out visitors) | [10. Personal settings, feedback, and installation](#10-personal-settings-feedback-and-installation) |
+| `/w/demo/settings` | Workspace owner | [11. Workspace settings (owners)](#11-workspace-settings-owners) |
+| `/w/demo/settings/members` | Workspace owner | [11. Workspace settings (owners)](#11-workspace-settings-owners) |
+| `/w/demo/settings/invites` | Workspace owner | [11. Workspace settings (owners)](#11-workspace-settings-owners) |
+| `/w/demo/settings/statuses` | Workspace owner | [11. Workspace settings (owners)](#11-workspace-settings-owners) |
+| `/w/demo/settings/types` | Workspace owner | [11. Workspace settings (owners)](#11-workspace-settings-owners) |
+| `/w/demo/settings/tokens` | Workspace owner | [12. Integrations, storage, and AI (owners)](#12-integrations-storage-and-ai-owners) |
+| `/w/demo/settings/webhooks` | Workspace owner | [12. Integrations, storage, and AI (owners)](#12-integrations-storage-and-ai-owners) |
+| `/w/demo/settings/automations` | Workspace owner | [12. Integrations, storage, and AI (owners)](#12-integrations-storage-and-ai-owners) |
+| `/w/demo/settings/storage` | Workspace owner | [12. Integrations, storage, and AI (owners)](#12-integrations-storage-and-ai-owners) |
+| `/w/demo/settings/ai` | Workspace owner | [12. Integrations, storage, and AI (owners)](#12-integrations-storage-and-ai-owners) |
+| `/w/demo/p/DEMO/settings` | Project lead | [13. Project settings (leads)](#13-project-settings-leads) |
+| `/admin` | System admin | [14. System admin overview and health](#14-system-admin-overview-and-health) |
+| `/admin/health` | System admin | [14. System admin overview and health](#14-system-admin-overview-and-health) |
+| `/admin/users` | System admin | [15. Users and workspaces (system admin)](#15-users-and-workspaces-system-admin) |
+| `/admin/workspaces` | System admin | [15. Users and workspaces (system admin)](#15-users-and-workspaces-system-admin) |
+| `/admin/audit` | System admin | [16. Audit, activity, and announcements (system admin)](#16-audit-activity-and-announcements-system-admin) |
+| `/admin/activity` | System admin | [16. Audit, activity, and announcements (system admin)](#16-audit-activity-and-announcements-system-admin) |
+| `/admin/announcements` | System admin | [16. Audit, activity, and announcements (system admin)](#16-audit-activity-and-announcements-system-admin) |
+| `/admin/settings/images` | System admin | [17. Instance settings (system admin)](#17-instance-settings-system-admin) |
+| `/admin/settings/video` | System admin | [17. Instance settings (system admin)](#17-instance-settings-system-admin) |
+| `/admin/settings/virus-scan` | System admin | [17. Instance settings (system admin)](#17-instance-settings-system-admin) |
+| `/admin/settings/reactions` | System admin | [17. Instance settings (system admin)](#17-instance-settings-system-admin) |
+| `/w/demo/chat` | Workspace member | [18. Workspace AI chat](#18-workspace-ai-chat) |
+| `/notes` | Workspace member | [19. Private notes](#19-private-notes) |
 
 <!-- TUTORIAL:END -->
 
@@ -451,7 +443,7 @@ Agile has two workspace roles and a separate system-admin role.
 - **Members and invites:** add or remove members, resend setup emails and manage pending invites.
 - **Statuses and types:** define workspace statuses and ticket types.
 - **API tokens:** mint workspace-scoped bearer tokens with read or write scopes; the secret is shown once.
-- **Webhooks and automations:** configure signed outbound webhooks, chat notifications, inbound Git integrations and trigger/condition/action rules.
+- **Webhooks and automations:** configure signed outbound webhooks, chat notifications, inbound Git integrations and trigger/condition/action rules. Project leads can also manage automation rules for the projects they lead; workspace-wide rules stay with owners.
 - **Storage and AI:** review attachment usage and configure one OpenAI-compatible AI provider with an encrypted API key.
 
 ## Project configuration (leads)

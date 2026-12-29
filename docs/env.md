@@ -68,7 +68,7 @@ The app refuses to start in production with the development defaults below. Gene
 | `APP_NAME` | translated names | Display name, 1–40 characters. |
 | `APP_TAGLINE` | shipped strings | Tab title and manifest description, up to 120 characters. |
 | `APP_LOGO_URL` | `/logo.svg` | Same-origin path (Docker: a file in `./branding/`) or a URL on the `APP_URL` / files origin. |
-| `APP_PRIMARY_COLOR` | `#0f766e` | `#rrggbb` only; see [Branding](docker.md#branding-make-it-your-own). |
+| `APP_PRIMARY_COLOR` | `#0f766e` | `#rrggbb` only; see [Branding](docker.md#branding-make-it-yours). |
 
 ## Operational variables
 

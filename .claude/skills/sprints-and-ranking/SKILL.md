@@ -12,8 +12,8 @@ Source of truth: `docs/architecture.md` (Sprints and backlog) and `docs/decision
 
 - **Real:** `sprints` and `sprint_ticket_history` tables, `tickets.sprint_id` + `tickets.rank`,
   `sprints_one_active_per_project_idx` (partial unique index, `state = 'active'`),
-  `lib/rank.ts` (`rankBetween`), `lib/sprints/service.ts` (create, update, delete, start,
-  complete, rollover and burndown), `app/actions/sprints.ts`, and the board, backlog, sprints
+  `lib/rank.ts` (`rankBetween`), `lib/sprints/` (`lifecycle.ts` for create, update, delete,
+  start, complete and rollover; `burndown.ts`), `app/actions/sprints.ts`, and the board, backlog, sprints
   list and sprint report pages reading Postgres.
 - No sprint UI mocks remain; `SprintActions` replaces the earlier toast-only placeholders.
 

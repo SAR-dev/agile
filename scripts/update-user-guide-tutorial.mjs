@@ -436,13 +436,13 @@ export const CHAPTERS = [
       en: [
         "**API tokens** (/w/demo/settings/tokens): mint a read/write scoped token (shown once, expires after 90 days) and revoke it immediately when no longer needed.",
         "**Webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.\n   - **Inbound endpoints** (same page) connect a git host. Open **Setup and recent deliveries** on an endpoint to see which events to enable and what happened to the last 20 deliveries. A delivery with a wrong secret is not listed; check your git host's own log for it.\n   - Linked branches, commits and pull requests show in a ticket's **Development** panel. CI results are read from GitHub and GitLab. If something is linked to the wrong ticket, anyone who can edit the ticket can remove the link; later events will not add it back.",
-        "**Automations** (/w/demo/settings/automations): configure triggers, conditions, actions, and actor; review run history.",
+        "**Automations** (/w/demo/settings/automations): configure triggers, conditions, actions, and actor; review run history. Project leads can also use this page for rules on the projects they lead.",
         "**Storage** (/w/demo/settings/storage) sets attachment quotas; **AI** (/w/demo/settings/ai) connects an optional AI server for drafting, summaries, and project chat.",
       ],
       ja: [
         "**API トークン** (/w/demo/settings/tokens): 読み取り・書き込みスコープ付きトークンを発行（一度だけ表示、90日で失効）し、必要なくなったら即座に失効させます。",
         "**Webhook** (/w/demo/settings/webhooks): イベント購読、署名シークレットのローテーション、ping、配信履歴の確認を行います。\n   - **受信エンドポイント**（同じページ）で Git ホストを接続します。エンドポイントの **Setup and recent deliveries** を開くと有効化すべきイベントと直近 20 件の配信結果が確認できます。シークレットが間違っていた配信は一覧に表示されません。その場合は Git ホスト側のログを確認してください。\n   - リンクされたブランチ、コミット、プルリクエストはチケットの **Development** パネルに表示されます。CI の結果は GitHub と GitLab から読み取られます。誤ったチケットにリンクされている場合は、チケットを編集できる人なら誰でもリンクを削除できます。以降のイベントで再びリンクされることはありません。",
-        "**自動化** (/w/demo/settings/automations): トリガー・条件・アクション・実行者を設定し、実行履歴を確認します。",
+        "**自動化** (/w/demo/settings/automations): トリガー・条件・アクション・実行者を設定し、実行履歴を確認します。プロジェクトリードもこの画面で、担当するプロジェクトのルールを管理できます。",
         "**ストレージ** (/w/demo/settings/storage) で添付容量を、**AI** (/w/demo/settings/ai) で下書き・要約・プロジェクトチャット用の任意の AI サーバーを設定します。",
       ],
     },
@@ -651,13 +651,22 @@ function t(value, locale) {
   return typeof value === "string" ? value : value[locale];
 }
 
+// Same rule as headingSlug in lib/docs/render.ts, so links work on GitHub and in /docs.
+function headingSlug(text) {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}_ -]/gu, "")
+    .replace(/ /g, "-");
+}
+
 function renderTutorial(locale) {
   const ja = locale === "ja";
   const heading = ja ? "## 図解クイックスタート（役割別ガイド）" : "## Illustrated quick-start tutorial (by role)";
   const intro = ja
     ? "未ログインからシステム管理者まで、すべての画面と役割を順に案内します。写真はサンプルワークスペースの実際のアプリです。末尾に全ページの一覧があります。"
     : "Step through every area of Agile, from your first sign-in to system administration, with screenshots from the real sample workspace. A complete page map follows the chapters.";
-  const toc = CHAPTERS.map((c) => `  - [${t(c.title, locale)}](#${c.id})`).join("\n");
+  const toc = CHAPTERS.map((c) => `  - [${t(c.title, locale)}](#${headingSlug(t(c.title, locale))})`).join("\n");
   const chapters = CHAPTERS.map((c) =>
     [
       `### ${t(c.title, locale)}`,
@@ -666,7 +675,7 @@ function renderTutorial(locale) {
       "",
       ...t(c.steps, locale).map((step, index) => `${index + 1}. ${step}`),
       "",
-      `![${t(c.alt, locale)}](screenshots/${c.image})`,
+      `![${t(c.alt, locale)}](${ja ? "../" : ""}screenshots/${c.image})`,
       "",
       `*${t(c.caption, locale)}*`,
       "",
@@ -674,7 +683,9 @@ function renderTutorial(locale) {
   ).join("\n");
   const mapHeader = ja ? "### 全ページ早見表（役割別）" : "### Complete page map (who can open each page)";
   const mapRows = CHAPTERS.flatMap((c) =>
-    c.pages.map((page) => `| \`${page}\` | ${ROLE_LABELS[c.role][locale]} | [${t(c.title, locale)}](#${c.id}) |`),
+    c.pages.map(
+      (page) => `| \`${page}\` | ${ROLE_LABELS[c.role][locale]} | [${t(c.title, locale)}](#${headingSlug(t(c.title, locale))}) |`,
+    ),
   );
   const map = [
     mapHeader,

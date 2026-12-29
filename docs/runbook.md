@@ -126,7 +126,7 @@ For local development, use `scripts/stack.sh dev up` (see [Run Agile with Docker
 
 ### CI (what must be green)
 
-CI runs on pushes/PRs and validates lint/typecheck, tests, Docker build/smoke, Playwright checks (as configured), and a final `CI passed` gate.
+CI runs on pull requests to `develop` and `main`, pushes to `main`, published releases and manual dispatch. It validates lint and typecheck, tests, the Docker image, screenshots and the Compose stack, behind a final `CI passed` gate. It does not run Playwright, so run `pnpm e2e` yourself.
 
 Use `CI passed` as the required status check on protected branches.
 

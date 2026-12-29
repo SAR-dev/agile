@@ -25,9 +25,9 @@ The app is self-hosted in Docker Compose. Published ports bind to loopback: the 
 | `components/wiki/editor/*`, `components/wiki/editor-shell.tsx` | Shared TipTap editor, capability presets, toolbar, slash/bubble menus, custom nodes |
 | `components/ui/*` | Hand-maintained shadcn-style primitives, including `ResizeHandle` and `useResizableWidth` |
 | `lib/*` | Domain services (auth, permissions, tickets, wiki, sprints, AI, search, notifications, storage, email, feedback, notes) |
-| `db/schema/*.ts`, `db/migrations/*` | 91 Drizzle tables across 23 schema files; 58 SQL migrations including hand-written triggers and constraints |
+| `db/schema/*.ts`, `db/migrations/*` | 91 Drizzle tables across 21 schema files; 58 SQL migrations including hand-written triggers and constraints |
 | `worker.js`, `migrate.js`, `cli.js` | pg-boss worker, migration runner, operator bootstrap CLI |
-| `proxy.ts` | Next middleware: security headers, auth guard, central mobile route policy |
+| `proxy.ts` | Next middleware: security headers, auth guard |
 | `messages/en.json`, `messages/ja.json` | `next-intl` catalogs |
 | `tests/`, `e2e/`, `scripts/screenshots.ts` | Vitest (real Postgres), Playwright, screenshot capture |
 
@@ -35,7 +35,7 @@ Three Compose stacks share one machine via `scripts/stack.sh <dev|local|prod>`: 
 
 ## Request lifecycle
 
-1. **Middleware** (`proxy.ts`): sets CSP and other security headers, sends signed-out visitors on guarded paths to `/login?next=…`, and applies the [mobile route policy](#mobile-route-policy).
+1. **Middleware** (`proxy.ts`): sets CSP and other security headers, sends signed-out visitors on guarded paths to `/login?next=…`.
 2. **Locale** (`i18n/request.ts`): resolved from the user's setting, `NEXT_LOCALE` cookie, `Accept-Language`, then English. URLs have no locale prefix.
 3. **Session** (`lib/auth/session.ts`): reads `__Host-session` (`HttpOnly; Secure; SameSite=Lax`), hashes it, loads the user and checks deactivation and `mfaPending`.
 4. **Context** (`lib/permissions/ctx.ts`, `getCtx()`): builds a `Ctx` with `userId`, workspace memberships, project roles, restricted project set and system role. API bearer tokens produce a confined context limited to one workspace and `read`/`write` scopes.
@@ -66,7 +66,7 @@ Two disjoint planes:
 | **System plane** | `/admin`, `lib/admin/*` | `users.system_role = 'admin'` only; CLI-granted, audit-logged (`admin_audit`) |
 | **Tenant plane** | Workspaces, projects, tickets, wiki | Membership-based; system admins hold no memberships and are outsiders here |
 
-`Ctx` carries `memberships` (`owner`/`member`), `projectRoles` (`lead`/`member`/`viewer`), `restrictedProjects`, `systemRole`, and optional API token scope (`apiWorkspaceId`, `apiScopes`). `can()` exposes 35 actions such as `workspace:view`, `workspace:manage`, `project:view`, `ticket:create`, `ticket:move`, `comment:edit`, `page:view`, `page:edit`, `space:access`, `sprint:start`, `attachment:upload`, `ai:use` and `member:role`.
+`Ctx` carries `memberships` (`owner`/`member`), `projectRoles` (`lead`/`member`/`viewer`), `restrictedProjects`, `systemRole`, and optional API token scope (`apiWorkspaceId`, `apiScopes`). `can()` exposes 37 actions such as `workspace:view`, `workspace:manage`, `project:view`, `ticket:create`, `ticket:move`, `comment:edit`, `page:view`, `page:edit`, `space:access`, `sprint:start`, `attachment:upload`, `ai:use` and `member:role`.
 
 Key rules:
 - Projects are open to all workspace members unless `projects.restricted` is on; then only listed users (plus workspace owners as implicit leads) keep access.
@@ -78,7 +78,7 @@ The full decision tree is in [permission-tree.md](permission-tree.md).
 
 ## Data model
 
-PostgreSQL 16 with `citext` (case-insensitive emails) and `pg_trgm` (trigram indexes). There are 91 tables across 23 schema files and 58 migrations. Drizzle generates schema SQL; hand-written migrations add extensions, generated `tsvector` columns, GIN indexes, partial unique indexes, CHECK constraints and triggers.
+PostgreSQL 16 with `citext` (case-insensitive emails) and `pg_trgm` (trigram indexes). There are 91 tables across 21 schema files and 58 migrations. Drizzle generates schema SQL; hand-written migrations add extensions, generated `tsvector` columns, GIN indexes, partial unique indexes, CHECK constraints and triggers.
 
 ### Conventions
 
@@ -97,7 +97,8 @@ PostgreSQL 16 with `citext` (case-insensitive emails) and `pg_trgm` (trigram ind
 | Identity | `identity.ts` | `users`, `user_settings`, `sessions`, `login_codes`, `recovery_codes`, `invites`, `rate_limits` |
 | Workspaces | `workspaces.ts`, `announcements.ts` | `workspaces`, `memberships`, `stars`, `announcements` |
 | Projects | `projects.ts` | `projects`, `project_members`, `statuses`, `ticket_types`, `labels`, `project_fields`, `project_components`, `project_releases`, `project_templates`, `ticket_templates`, `saved_filters`, `api_tokens`, `integration_endpoints` |
-| Tickets | `tickets.ts` | `tickets`, `ticket_events`, `comments`, `attachments`, `ticket_links`, `ticket_watchers`, `ticket_labels`, `checklists`, `worklogs`, `baselines`, `ticket_dev_links` |
+| Tickets | `tickets.ts` | `tickets`, `ticket_events`, `ticket_links`, `ticket_watchers`, `ticket_labels`, `checklists`, `worklogs`, `baselines`, `ticket_dev_links` |
+| Comments and attachments | `comments.ts`, `attachments.ts` | `comments`, `comment_reactions`, `attachments` |
 | Sprints | `sprints.ts` | `sprints`, `sprint_ticket_history` |
 | Wiki | `wiki.ts` | `spaces`, `space_members`, `pages`, `page_versions`, `page_drafts`, `page_comments`, `page_reactions`, `page_permissions`, `page_backlinks`, `page_labels`, `page_templates` |
 | Meetings | `meetings.ts` | `meetings`, `meeting_attendees`, `meeting_action_items`, `meeting_reminders` |
@@ -150,13 +151,13 @@ Spaces hold nested pages with ACLs, drafts, publish, immutable version history, 
 
 ### Notifications and jobs
 
-Notifications are written to Postgres, pushed best-effort over SSE at `/api/notifications/stream`, and can trigger email or daily digest jobs. `worker.js` starts 10 pg-boss job handlers: `email.send`, `email.catchup`, `notification.digest`, `cleanup.expired`, `cleanup.attachments`, `video.process`, `webhook.deliver`, `meeting.reminders`, `sprint.cycles` and `automation.schedule`. Self-hosted deployments use `JOB_DISPATCH=boss`; serverless deployments set `sweep` and trigger `/api/jobs/*` cron endpoints with `JOB_SECRET` or `CRON_SECRET`. Email delivery is best-effort: failures are logged without codes or tokens and never fail the request.
+Notifications are written to Postgres, pushed best-effort over SSE at `/api/notifications/stream`, and can trigger email or daily digest jobs. `worker.js` starts 11 pg-boss job handlers: `email.send`, `email.catchup`, `notification.digest`, `cleanup.expired`, `cleanup.attachments`, `video.process`, `webhook.deliver`, `meeting.reminders`, `sprint.cycles`, `automation.due_scan` and `automation.schedule`. Self-hosted deployments use `JOB_DISPATCH=boss`; serverless deployments set `sweep` and trigger `/api/jobs/*` cron endpoints with `JOB_SECRET` or `CRON_SECRET`. Email delivery is best-effort: failures are logged without codes or tokens and never fail the request.
 
 ### AI and chat
 
 Workspaces configure one OpenAI-compatible provider; the API key is encrypted with `AI_ENC_KEY` and write-only in the UI. AI drafts are previews the user inserts manually, never saved automatically.
 
-Workspace chat lives at `/w/[ws]/chat` with a full-screen conversation beside its history and a slide-over panel on project pages. A chat can belong to a project, a ticket, a wiki page, or no project. `lib/ai/*` assembles context per question from the chat's subject (ticket, comments, relatives and mentioning wiki pages; or page, comments, child/linked pages and mentioned tickets) plus up to five `@` references, each checked against the reader's access and bounded by `token-limit.ts`. Questions and replies are private to their author, saved as plain text, capped at 50 chats per user (plus up to 10 pinned chats), and removed 90 days after the last message or when membership ends. Chat files (text always; PDF and images only when a workspace owner enables each switch) are private, quota-counted and scanned.
+Workspace chat lives at `/w/[ws]/chat` with a full-screen conversation beside its history and a slide-over panel on project pages. A chat can belong to a project, a ticket, a wiki page, or no project. `lib/ai/*` assembles context per question from the chat's subject (ticket, comments, relatives and mentioning wiki pages; or page, comments, child/linked pages and mentioned tickets) plus up to five `@` references, each checked against the reader's access and bounded by `token-limit.ts`. Questions and replies are private to their author, saved as plain text, capped at 50 unpinned chats per user in each workspace and project (plus up to 10 pinned chats), and removed 90 days after the last message or when membership ends. Chat files (text always; PDF and images only when a workspace owner enables each switch) are private, quota-counted and scanned.
 
 ### Inbound git events and automations
 
@@ -187,7 +188,7 @@ Todos, day plan, team view and private notes are per-user and never shared. Todo
 ## Tests and CI
 
 - **Vitest** (`pnpm test`) runs against a real dedicated `app_test` Postgres database and RustFS bucket — no database mocks. `tests/global-setup.ts` applies pending migrations; `tests/factories/*` provides `createUser`, `createWorkspace`, `createProject`, `createTicket`, `createSprint`, and `resetTestDb`. Authorization tests assert unauthenticated rejection, cross-workspace 404, member/owner behavior and invalid input. Coverage uses V8 with path-specific ratchets and JSON reporters that feed the README test-stats table.
-- **Playwright** (`pnpm e2e`) runs locally against a production build, seeded `app_e2e` database, Mailpit and the worker. CI runs Biome, typecheck, Vitest, a Docker image smoke test and the screenshot job; the Playwright suite is local-only.
+- **Playwright** (`pnpm e2e`) runs locally against a production build, seeded `app_e2e` database, Mailpit and the worker. CI runs a dependency audit, Biome, typecheck, migration, schema and code health checks, Vitest, a Docker image smoke test, the screenshot job and a Compose boot with a backup and restore round trip; the Playwright suite is local-only.
 - **Screenshots** (`pnpm screenshots`) captures every route in `scripts/screenshots.ts` at 1280×900; `scripts/update-user-guide-tutorial.mjs --from-screenshots` refreshes the illustrated tutorial in both languages.
 
 ## Operations

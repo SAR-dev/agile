@@ -1,6 +1,6 @@
 ---
 source: architecture.md
-source_hash: ac0a129afa9960def53caea0519b3a7dfde1f14c71d55cc331d91550005354ef
+source_hash: 9d200d62aa4a30c2810f97cefcac99e9bab9b9e9a46b9a4a7d90d4b5c0feb1c0
 ---
 
 # アーキテクチャ
@@ -30,9 +30,9 @@ Browser ──HTTPS/proxy──> Next.js app (Server Components, Server Actions,
 | `components/wiki/editor/*`, `components/wiki/editor-shell.tsx` | 共通 TipTap エディター、ケイパビリティプリセット、ツールバー、スラッシュ／バブルメニュー、カスタムノード |
 | `components/ui/*` | 手保守の shadcn スタイルプリミティブ（`ResizeHandle` と `useResizableWidth` を含む） |
 | `lib/*` | ドメインサービス（認証、権限、チケット、Wiki、スプリント、AI、検索、通知、ストレージ、メール、フィードバック、メモ） |
-| `db/schema/*.ts`, `db/migrations/*` | 23 のスキーマファイルにわたる 91 の Drizzle テーブル。手書きのトリガーと制約を含む 58 の SQL マイグレーション |
+| `db/schema/*.ts`, `db/migrations/*` | 21 のスキーマファイルにわたる 91 の Drizzle テーブル。手書きのトリガーと制約を含む 58 の SQL マイグレーション |
 | `worker.js`, `migrate.js`, `cli.js` | pg-boss ワーカー、マイグレーションランナー、運用者向けブートストラップ CLI |
-| `proxy.ts` | Next ミドルウェア: セキュリティヘッダー、認証ガード、モバイル向けルート制限の集中管理 |
+| `proxy.ts` | Next ミドルウェア: セキュリティヘッダー、認証ガード |
 | `messages/en.json`, `messages/ja.json` | `next-intl` のカタログ |
 | `tests/`, `e2e/`, `scripts/screenshots.ts` | Vitest（実 Postgres）、Playwright、スクリーンショット撮影 |
 
@@ -40,7 +40,7 @@ Browser ──HTTPS/proxy──> Next.js app (Server Components, Server Actions,
 
 ## リクエストのライフサイクル
 
-1. **ミドルウェア**（`proxy.ts`）: CSP などのセキュリティヘッダーを設定し、保護対象のパスにアクセスした未サインインの訪問者を `/login?next=…` へ送り、[モバイル向けルート制限](#mobile-route-policy)を適用します。
+1. **ミドルウェア**（`proxy.ts`）: CSP などのセキュリティヘッダーを設定し、保護対象のパスにアクセスした未サインインの訪問者を `/login?next=…` へ送ります。
 2. **ロケール**（`i18n/request.ts`）: ユーザーの設定、`NEXT_LOCALE` Cookie、`Accept-Language`、英語の順に解決します。URL にロケールのプレフィックスは付きません。
 3. **セッション**（`lib/auth/session.ts`）: `__Host-session`（`HttpOnly; Secure; SameSite=Lax`）を読み取ってハッシュ化し、ユーザーを読み込んで無効化と `mfaPending` を確認します。
 4. **コンテキスト**（`lib/permissions/ctx.ts`、`getCtx()`）: `userId`、ワークスペースの所属、プロジェクトの役割、制限対象プロジェクトの集合、システム上の役割を持つ `Ctx` を組み立てます。API ベアラートークンは、1 つのワークスペースと `read`／`write` スコープに限定された閉じたコンテキストを生成します。
@@ -71,7 +71,7 @@ Browser ──HTTPS/proxy──> Next.js app (Server Components, Server Actions,
 | **システム平面** | `/admin`、`lib/admin/*` | `users.system_role = 'admin'` のみ。CLI で付与し、`admin_audit` に監査記録を残します |
 | **テナント平面** | ワークスペース、プロジェクト、チケット、Wiki | 所属に基づきます。システム管理者は所属を持たず、この平面では外部者です |
 
-`Ctx` は `memberships`（`owner`／`member`）、`projectRoles`（`lead`／`member`／`viewer`）、`restrictedProjects`、`systemRole`、および任意の API トークンスコープ（`apiWorkspaceId`、`apiScopes`）を保持します。`can()` は `workspace:view`、`workspace:manage`、`project:view`、`ticket:create`、`ticket:move`、`comment:edit`、`page:view`、`page:edit`、`space:access`、`sprint:start`、`attachment:upload`、`ai:use`、`member:role` など 35 のアクションを公開します。
+`Ctx` は `memberships`（`owner`／`member`）、`projectRoles`（`lead`／`member`／`viewer`）、`restrictedProjects`、`systemRole`、および任意の API トークンスコープ（`apiWorkspaceId`、`apiScopes`）を保持します。`can()` は `workspace:view`、`workspace:manage`、`project:view`、`ticket:create`、`ticket:move`、`comment:edit`、`page:view`、`page:edit`、`space:access`、`sprint:start`、`attachment:upload`、`ai:use`、`member:role` など 37 のアクションを公開します。
 
 主なルール:
 
@@ -84,7 +84,7 @@ Browser ──HTTPS/proxy──> Next.js app (Server Components, Server Actions,
 
 ## データモデル
 
-PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメールアドレス）と `pg_trgm`（trigram インデックス）を利用します。23 のスキーマファイルに 91 テーブル、58 のマイグレーションがあります。Drizzle がスキーマ SQL を生成し、手書きのマイグレーションで拡張機能、生成 `tsvector` 列、GIN インデックス、部分ユニークインデックス、CHECK 制約、トリガーを追加します。
+PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメールアドレス）と `pg_trgm`（trigram インデックス）を利用します。21 のスキーマファイルに 91 テーブル、58 のマイグレーションがあります。Drizzle がスキーマ SQL を生成し、手書きのマイグレーションで拡張機能、生成 `tsvector` 列、GIN インデックス、部分ユニークインデックス、CHECK 制約、トリガーを追加します。
 
 ### 規約
 
@@ -103,7 +103,8 @@ PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメ�
 | 識別情報 | `identity.ts` | `users`, `user_settings`, `sessions`, `login_codes`, `recovery_codes`, `invites`, `rate_limits` |
 | ワークスペース | `workspaces.ts` | `workspaces`, `memberships`, `stars`, `announcements`?（`announcements.ts` 内） |
 | プロジェクト | `projects.ts` | `projects`, `project_members`, `statuses`, `ticket_types`, `labels`, `project_fields`, `project_components`, `project_releases`, `project_templates`, `ticket_templates`, `saved_filters`, `api_tokens`, `integration_endpoints` |
-| チケット | `tickets.ts` | `tickets`, `ticket_events`, `comments`, `attachments`, `ticket_links`, `ticket_watchers`, `ticket_labels`, `checklists`, `worklogs`, `baselines`, `ticket_dev_links` |
+| チケット | `tickets.ts` | `tickets`, `ticket_events`, `ticket_links`, `ticket_watchers`, `ticket_labels`, `checklists`, `worklogs`, `baselines`, `ticket_dev_links` |
+| コメントと添付ファイル | `comments.ts`, `attachments.ts` | `comments`, `comment_reactions`, `attachments` |
 | スプリント | `sprints.ts` | `sprints`, `sprint_ticket_history` |
 | Wiki | `wiki.ts` | `spaces`, `space_members`, `pages`, `page_versions`, `page_drafts`, `page_comments`, `page_reactions`, `page_permissions`, `page_backlinks`, `page_labels`, `page_templates` |
 | 会議 | `meetings.ts` | `meetings`, `meeting_attendees`, `meeting_action_items`, `meeting_reminders` |
@@ -158,13 +159,13 @@ PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメ�
 
 ### 通知とジョブ
 
-通知は Postgres に書き込み、`/api/notifications/stream` の SSE でベストエフォート配信し、メールや日次ダイジェストのジョブを起動できます。`worker.js` は 10 種類の pg-boss ジョブハンドラーを起動します: `email.send`、`email.catchup`、`notification.digest`、`cleanup.expired`、`cleanup.attachments`、`video.process`、`webhook.deliver`、`meeting.reminders`、`sprint.cycles`、`automation.schedule`。セルフホスト環境では `JOB_DISPATCH=boss` を使い、サーバーレス環境では `sweep` を設定して `JOB_SECRET` または `CRON_SECRET` で `/api/jobs/*` の cron エンドポイントを呼び出します。メール配信はベストエフォートで、失敗時はコードやトークンを含めずにログへ記録し、リクエスト自体は失敗させません。
+通知は Postgres に書き込み、`/api/notifications/stream` の SSE でベストエフォート配信し、メールや日次ダイジェストのジョブを起動できます。`worker.js` は 11 種類の pg-boss ジョブハンドラーを起動します: `email.send`、`email.catchup`、`notification.digest`、`cleanup.expired`、`cleanup.attachments`、`video.process`、`webhook.deliver`、`meeting.reminders`、`sprint.cycles`、`automation.due_scan`、`automation.schedule`。セルフホスト環境では `JOB_DISPATCH=boss` を使い、サーバーレス環境では `sweep` を設定して `JOB_SECRET` または `CRON_SECRET` で `/api/jobs/*` の cron エンドポイントを呼び出します。メール配信はベストエフォートで、失敗時はコードやトークンを含めずにログへ記録し、リクエスト自体は失敗させません。
 
 ### AI とチャット
 
 ワークスペースは OpenAI 互換のプロバイダーを 1 つ設定できます。API キーは `AI_ENC_KEY` で暗号化され、UI では書き込み専用です。AI の下書きはユーザーが手動で挿入するプレビューであり、自動保存されません。
 
-ワークスペースのチャットは `/w/[ws]/chat` にあり、履歴の横に全画面の会話、プロジェクト画面にはスライドオーバーのパネルを表示します。チャットはプロジェクト、チケット、Wiki ページ、またはプロジェクトなしに紐づけられます。`lib/ai/*` は質問ごとに、チャットの対象（チケット、コメント、関連項目、言及している Wiki ページ、またはページ、コメント、子・リンク先ページ、言及しているチケット）と最大 5 件の `@` 参照からコンテキストを組み立て、それぞれ閲覧者のアクセス権を確認し、`token-limit.ts` で上限を設けます。質問と回答は作成者に限られ、プレーンテキストで保存され、ユーザーごとに最大 50 件（固定したチャットは別に最大 10 件）まで保持され、最終メッセージから 90 日後または所属の終了時に削除されます。チャットファイル（テキストは常に可、PDF と画像はワークスペースオーナーが各スイッチを有効にした場合のみ）は非公開で、容量制限の対象となり、スキャンされます。
+ワークスペースのチャットは `/w/[ws]/chat` にあり、履歴の横に全画面の会話、プロジェクト画面にはスライドオーバーのパネルを表示します。チャットはプロジェクト、チケット、Wiki ページ、またはプロジェクトなしに紐づけられます。`lib/ai/*` は質問ごとに、チャットの対象（チケット、コメント、関連項目、言及している Wiki ページ、またはページ、コメント、子・リンク先ページ、言及しているチケット）と最大 5 件の `@` 参照からコンテキストを組み立て、それぞれ閲覧者のアクセス権を確認し、`token-limit.ts` で上限を設けます。質問と回答は作成者に限られ、プレーンテキストで保存され、固定していないチャットはユーザー、ワークスペース、プロジェクトごとに最大 50 件（固定したチャットは別に最大 10 件）まで保持され、最終メッセージから 90 日後または所属の終了時に削除されます。チャットファイル（テキストは常に可、PDF と画像はワークスペースオーナーが各スイッチを有効にした場合のみ）は非公開で、容量制限の対象となり、スキャンされます。
 
 ### 受信 Git イベントと自動化
 
@@ -195,7 +196,7 @@ To-do、一日の計画、チームビュー、プライベートメモはユー
 ## テストと CI
 
 - **Vitest**（`pnpm test`）は専用の実 Postgres データベース `app_test` と RustFS バケットに対して実行します。データベースのモックは使いません。`tests/global-setup.ts` が未適用のマイグレーションを適用し、`tests/factories/*` が `createUser`、`createWorkspace`、`createProject`、`createTicket`、`createSprint`、`resetTestDb` を提供します。認可テストでは未認証の拒否、別ワークスペースへの 404、メンバー／オーナーの挙動、不正な入力を検証します。カバレッジは V8 で、パスごとのラチェットと README のテスト統計表に連動する JSON レポーターを使います。
-- **Playwright**（`pnpm e2e`）はローカルで本番ビルド、シード済みの `app_e2e` データベース、Mailpit、ワーカーに対して実行します。CI では Biome、typecheck、Vitest、Docker イメージのスモークテスト、スクリーンショットジョブを実行します。Playwright スイートはローカルのみです。
+- **Playwright**（`pnpm e2e`）はローカルで本番ビルド、シード済みの `app_e2e` データベース、Mailpit、ワーカーに対して実行します。CI では依存関係の監査、Biome、typecheck、マイグレーション・スキーマ・コード健全性のチェック、Vitest、Docker イメージのスモークテスト、スクリーンショットジョブ、バックアップと復元の往復確認を含む Compose の起動テストを実行します。Playwright スイートはローカルのみです。
 - **スクリーンショット**（`pnpm screenshots`）は `scripts/screenshots.ts` の全ルートを 1280×900 で撮影します。`scripts/update-user-guide-tutorial.mjs --from-screenshots` が両言語の図解チュートリアルを更新します。
 
 ## 運用

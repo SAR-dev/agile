@@ -21,7 +21,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 There is no separate mock-server process: the mock server is the read-only
 fixture API at `/api/mock/[...path]` (`app/api/mock/[...path]/route.ts`) backed
 by `lib/mock/api.ts` + `lib/mock/data/*` + `lib/mock/types.ts`, documented in
-README.md ("Data and mock fixtures"). It exists so demos, the screenshot smoke
+README.md ("Demo data and local services"). It exists so demos, the screenshot smoke
 job and tests can rely on stable shapes without Postgres; the mock AI provider
 lives at `/api/mock/ai/v1/chat/completions`.
 

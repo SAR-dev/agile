@@ -1,6 +1,6 @@
 ---
 source: runbook.md
-source_hash: b931a4bbca891fe253e6cbc58787c45d33f155121fc932d62db3cc61f3372153
+source_hash: 465597080b151ddf83f1047dbd9e032f1a5b9674d13b01c5385357580eb5d3cd
 ---
 
 # ランブック（運用ガイド）
@@ -137,7 +137,7 @@ $COMPOSE up -d app worker
 
 ### CI（すべて緑であるべきもの）
 
-CI は push / PR で実行され、lint/typecheck、テスト、Docker ビルド／スモーク、Playwright チェック（設定に応じて）、および最終の `CI passed` ゲートを検証します。
+CI は `develop` と `main` へのプルリクエスト、`main` への push、リリース公開、手動実行で動きます。lint/typecheck、テスト、Docker イメージ、スクリーンショット、Compose スタックを検証し、最後に `CI passed` ゲートがあります。Playwright は実行されないため、`pnpm e2e` は手元で実行してください。
 
 保護されたブランチでは、必須ステータスチェックに `CI passed` を指定してください。
 

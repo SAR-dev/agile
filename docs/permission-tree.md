@@ -48,7 +48,7 @@ flowchart TD
     VIEWACT -- Yes --> ALLOW["Allowed"]
     VIEWACT -- No --> FORBID403
 
-    VIEWERCHK -- lead --> LEADRULES["Lead extras: project:members,<br/>project:update, project:archive,<br/>ticket:overrideBlocked,<br/>delete any ticket/comment/attachment"]
+    VIEWERCHK -- lead --> LEADRULES["Lead extras: project:members,<br/>project:update, project:archive,<br/>ticket:overrideBlocked,<br/>automation:manage,<br/>delete any ticket/comment/attachment"]
     VIEWERCHK -- member --> MEMBERRULES["MEMBER_ALLOWED actions;<br/>deletes only own rows"]
     LEADRULES --> WSACTION
     MEMBERRULES --> WSACTION
@@ -113,6 +113,7 @@ flowchart TD
 | `workspace:view`, `project:view`, `ticket:view`, `ticket:create`, `ticket:edit`, `ticket:move`, `ticket:comment`, `comment:create`, `comment:edit`, `sprint:create`, `sprint:manage`, `sprint:start`, `sprint:complete`, `attachment:upload`, `attachment:download`, `meeting:view`, `meeting:edit`, `ai:use` | yes | yes | `MEMBER_ALLOWED:108-130` |
 | `workspace:manage`, `member:invite`, `member:remove`, `member:role`, `project:create`, `project:update`, `project:archive`, `space:create` | yes | no | `OWNER_ONLY:97-106` |
 | `ticket:overrideBlocked` (confirm Done past blockers) | yes (or project lead) | no | `:245-247,264-265` |
+| `automation:manage` | yes (all rules) | project `lead` only, for that project's rules | `:250-251,266` |
 | `ticket:delete`, `comment:delete`, `attachment:delete` | yes (any) | own only (or project lead on project-scoped resources) | `:248-250,266-269` |
 | `label:manage` | yes | yes (workspace-level) | `MEMBER_ALLOWED:111` |
 | `space:access` (space settings) | yes (space admin) | only space `admin` | `:270-271` |
@@ -124,7 +125,7 @@ flowchart TD
 
 | Effective role | How you get it | Permitted beyond base member rights | Denied |
 |---|---|---|---|
-| `lead` | Workspace owner, or listed with `role = "lead"` in `project_members` | `project:members`, `project:update`, `project:archive`, `ticket:overrideBlocked`, delete others' tickets/comments/attachments | Owner-only workspace actions (unless also workspace owner) |
+| `lead` | Workspace owner, or listed with `role = "lead"` in `project_members` | `project:members`, `project:update`, `project:archive`, `ticket:overrideBlocked`, `automation:manage`, delete others' tickets/comments/attachments | Owner-only workspace actions (unless also workspace owner) |
 | `member` | Listed `member` on a restricted project, or any member of an unrestricted project | `MEMBER_ALLOWED`, own-only deletes | Lead-only actions |
 | `viewer` | Listed `viewer` in `project_members` | `PROJECT_VIEW_ACTIONS`: `project:view`, `ticket:view`, `page:view`, `attachment:download` | Every mutation (`can.ts:239`) |
 | `null` (invisible) | Not listed on a restricted project | Nothing — `assertCan` throws **404** | Everything |
@@ -160,4 +161,3 @@ Resolution order: workspace owner → `admin`; else `pageAccess` when the page h
 - **Deactivated accounts** have empty contexts across all paths: web sessions, API tokens, automation actors, feeds and integrations (`lib/permissions/ctx.ts:26-34`).
 - **Automations** run as their creator/actor and are disabled with `actor_left` / `actor_deactivated` / `actor_no_access` when that actor loses access (`lib/automations/actor.ts`).
 - **Notifications** carry workspace content; system admins receive none (`lib/notifications/bus.ts`).
-- For known implementation gaps and audit findings, see [`security-audit.md`](reports/security-audit.md).

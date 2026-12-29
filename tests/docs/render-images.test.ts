@@ -12,4 +12,9 @@ describe("docs image rendering", () => {
     const html = renderDocMarkdown("![Logo](https://example.test/logo.png)");
     expect(html).toContain('src="https://example.test/logo.png"');
   });
+
+  it("rewrites the parent-relative paths used by docs/ja", () => {
+    const html = renderDocMarkdown("![Sign in](../screenshots/02-sign-in.png)");
+    expect(html).toContain('src="/docs/screenshots/02-sign-in.png"');
+  });
 });
