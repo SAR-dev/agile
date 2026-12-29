@@ -31,10 +31,9 @@ test("wiki page editor: collapsed tree, title, heading style, slash panel, publi
   await page.keyboard.type("Intro paragraph");
   await page.keyboard.press("Enter");
 
-  // Text-style dropdown turns the line into a Heading 2.
-  await page.getByRole("button", { name: "Normal text" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Heading 2" }).click();
-  await page.locator(".ProseMirror h2").click();
+  // The slash menu turns the new line into a Heading 2 (no fixed toolbar).
+  await page.keyboard.type("/heading");
+  await page.getByRole("option", { name: "Heading 2", exact: true }).click();
   await page.keyboard.type("Section heading");
   await expect(page.locator(".ProseMirror h2")).toHaveText("Section heading");
 

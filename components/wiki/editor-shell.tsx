@@ -1,6 +1,6 @@
 "use client";
 
-import { type Editor, EditorContent, useEditorState } from "@tiptap/react";
+import { type Editor, EditorContent } from "@tiptap/react";
 import { Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -141,8 +141,19 @@ export function EditorShell({
     ],
     capabilities: resolved,
   });
-  // Re-render when the document turns empty or not, for the read-only prompt below.
-  const isEmpty = useEditorState({ editor, selector: ({ editor: current }) => current?.isEmpty ?? true });
+  // Keep the read-only empty prompt in sync without a second useEditorState
+  // subscription (the bubble menu owns that one).
+  const [isEmpty, setIsEmpty] = React.useState(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: content changes must resync the fallback prompt
+  React.useEffect(() => {
+    if (!editor) return;
+    const sync = () => setIsEmpty(editor.isEmpty);
+    sync();
+    editor.on("update", sync);
+    return () => {
+      editor.off("update", sync);
+    };
+  }, [editor, content]);
   if (!editor) {
     return (
       <div data-slot="editor-shell" className={cn("flex items-center gap-2 py-2 text-sm text-muted-foreground", className)}>
