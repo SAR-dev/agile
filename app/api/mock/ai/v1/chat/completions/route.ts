@@ -30,8 +30,14 @@ export async function POST(request: Request): Promise<Response> {
       (message): message is { role: string; content?: unknown } =>
         typeof message === "object" && message !== null && (message as { role?: unknown }).role === "user",
     );
-  // Project chat puts its data ahead of the question; answer the question only.
-  const lastUser = extractText(lastUserMessage?.content).replace(/^<project_data>[\s\S]*?<\/project_data>\s*Question:\s*/, "");
+  // Project chat puts its data and matched app docs ahead of the question; answer the question only.
+  let lastUser = extractText(lastUserMessage?.content);
+  let fenced = /^<(project_data|app_docs)>[\s\S]*?<\/\1>\s*/.exec(lastUser);
+  while (fenced) {
+    lastUser = lastUser.slice(fenced[0].length);
+    fenced = /^<(project_data|app_docs)>[\s\S]*?<\/\1>\s*/.exec(lastUser);
+  }
+  lastUser = lastUser.replace(/^Question:\s*/, "");
   const content = /reply with ok/i.test(lastUser) ? "OK" : `Mock draft for: ${lastUser.slice(0, 120)}`;
   if (body?.stream) {
     const encoder = new TextEncoder();
