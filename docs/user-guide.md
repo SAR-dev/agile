@@ -434,7 +434,7 @@ Agile has two workspace roles and a separate system-admin role.
 
 ## Boards, backlog and sprints
 
-- **Board:** drag cards between status columns, or change grouping and quick filters.
+- **Board:** drag cards between status columns, or change grouping and quick filters. Each column is at most as tall as the window and scrolls on its own; hold a dragged card near its top or bottom edge to scroll it.
 - **Backlog:** order upcoming work and move tickets into the active sprint.
 - **Sprints:** create, start and complete sprints. Completion preserves history and rolls unfinished work over to the chosen target. Sprint detail pages show burndown and scope changes.
 - **Other planning views:** Epics hierarchy, Roadmap timeline, Releases, Components, Project calendar, Triage queue and Baselines for comparing snapshots.

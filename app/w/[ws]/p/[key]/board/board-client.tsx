@@ -1,6 +1,6 @@
 "use client";
 
-import { DndContext, type DragEndEvent, type DragOverEvent, DragOverlay } from "@dnd-kit/core";
+import { DndContext, type DragEndEvent, type DragOverEvent, DragOverlay, TraversalOrder } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -38,7 +38,7 @@ import { toSearchParams } from "@/lib/search-params";
 import { matchesClientFilters } from "@/lib/tickets/filter-model";
 import { applySaved, dropIndex, type Placement, placementAt, projectCards } from "@/lib/tickets/pending-moves";
 import { type BoardViewState, boardViewParams, parseBoardViewParams } from "@/lib/tickets/saved-view-params";
-import { formatTicketKey } from "@/lib/utils";
+import { cn, formatTicketKey } from "@/lib/utils";
 import { BoardOverlays } from "./board-overlays-client";
 import { type BoardFilters, BoardToolbar } from "./board-toolbar-client";
 import type { BoardContentProps, TicketView } from "./board-types";
@@ -346,7 +346,12 @@ export function BoardContent({
     <DndContext
       id="board-dnd"
       // Up and down only: sideways scrolling belongs to BoardScroller's edge strips.
-      autoScroll={{ threshold: { x: 0, y: 0.15 }, canScroll: (element) => !element.hasAttribute("data-board-viewport") }}
+      // Innermost first, so a column scrolls before the page does.
+      autoScroll={{
+        order: TraversalOrder.ReversedTreeOrder,
+        threshold: { x: 0, y: 0.15 },
+        canScroll: (element) => !element.hasAttribute("data-board-viewport"),
+      }}
       sensors={sensors}
       collisionDetection={collisionDetection}
       accessibility={{ announcements: dragAnnouncements(td as (key: string, values: Record<string, string>) => string) }}
@@ -355,7 +360,8 @@ export function BoardContent({
       onDragCancel={clearDrag}
       onDragEnd={endDrag}
     >
-      <div className="flex flex-col gap-3">
+      {/* The unsaved-moves bar sticks to the bottom, so columns leave room for it above their Create button. */}
+      <div className={cn("flex flex-col gap-3", pending.moves.size > 0 && "[--board-reserve:7rem]")}>
         <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup
             type="single"

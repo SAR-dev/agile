@@ -8,7 +8,7 @@ Checked against `develop` at `d0131ce6`, 29 December 2026. Findings come from re
 | 2 | Loading placeholder keeps the shell on desktop | Skeleton exists, problem still reported | Investigate first |
 | 3 | Switch between announcements with arrows | Arrows built; choice now kept across pages | Done, check by eye |
 | 4 | No "Starred" menu in the project sidebar | Removed on desktop, kept on phones | Done |
-| 5 | Scrollable board columns | No height limit | Medium |
+| 5 | Scrollable board columns | Done; tested in Chromium | Check by eye |
 | 6 | How to add statuses | Built; user guide corrected | Done |
 | 7 | AI answers questions about project operation | Behavior reference complete (all topics); AI not connected | Large |
 
@@ -50,7 +50,7 @@ Checked against `develop` at `d0131ce6`, 29 December 2026. Findings come from re
 
 Page: `/w/demo/p/BK4Y/board`
 
-**Today:** `components/board/board-column.tsx` has no maximum height, so a long list stretches the page.
+**Done:** each column is at most the window height and its ticket list scrolls. A dragged card scrolls the column before the page, and cards scrolled out of view are not drop targets.
 
 **Requirement**
 - Limit each column to the visible window height and scroll its ticket list vertically.
@@ -62,7 +62,7 @@ Page: `/w/demo/p/BK4Y/board`
 - Dragging a ticket scrolls the column near its top and bottom edges.
 - It works when grouped by assignee or epic, with the announcement banner shown, and on a phone.
 
-**Risk:** drag and drop inside nested scroll areas needs browser testing.
+**Check by eye:** drag with a finger on a real phone, and try Safari and Firefox. Only Chromium was tested.
 
 ## 6. Adding statuses
 
@@ -136,6 +136,5 @@ Start with keyword or full-text matching. Add semantic search only if test quest
 
 ## Remaining, in suggested order
 
-1. Item 5.
-2. Item 2, once reproduced.
-3. Item 7: connect both documents to the chat (the behavior reference is complete).
+1. Item 2, once reproduced.
+2. Item 7: connect both documents to the chat (the behavior reference is complete).
