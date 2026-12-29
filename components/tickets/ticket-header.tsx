@@ -1,16 +1,17 @@
 "use client";
 
-import { Copy, Link2, ListTodo, MoreHorizontal, Zap } from "lucide-react";
+import { Copy, GitBranch, Link2, ListTodo, MoreHorizontal, Zap } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { archiveTicketAction, cloneTicketAction } from "@/app/actions/tickets";
 import { DayPlanMenuItems } from "@/components/day-plan/day-plan-menu-items";
 import { BlockedBadge } from "@/components/tickets/blocked-badge";
 import { InlineTitle } from "@/components/tickets/inline-title";
 import { MoveTicketDialog } from "@/components/tickets/move-ticket-dialog";
-import { WatchButton } from "@/components/tickets/watch-button";
 import { useAddToTodo } from "@/components/todos/use-add-to-todo";
 import {
   AlertDialog,
@@ -40,9 +41,9 @@ export function TicketHeader({
   workspaceId,
   ticket,
   ticketKey,
-  watching,
-  watchDisabled,
-  onToggleWatch,
+  watchControl,
+  panel = false,
+  actionsSlot,
   customActions = [],
   onRunCustomAction,
   onSaveTitle,
@@ -53,9 +54,10 @@ export function TicketHeader({
   workspaceId: string;
   ticket: TicketDetail;
   ticketKey: string;
-  watching: boolean;
-  watchDisabled?: boolean;
-  onToggleWatch: () => void;
+  watchControl: React.ReactNode;
+  /** Side panel: icon-only actions, rendered into the panel's own header row. */
+  panel?: boolean;
+  actionsSlot?: HTMLElement | null;
   /** Manual custom actions matching this ticket (D3); the menu hides when empty. */
   customActions?: { id: string; name: string }[];
   onRunCustomAction?: (ruleId: string) => void;
@@ -116,71 +118,110 @@ export function TicketHeader({
     }
   };
 
-  return (
+  const actions = (
     <>
-      <header className={cn("flex flex-wrap items-center gap-2 border-b border-border pb-3", className)}>
-        <TypeDot type={ticket.type} color={ticket.typeColor} label={ticket.typeName} />
-        <TicketKey projectKey={ticket.projectKey} number={ticket.number} />
-        <BlockedBadge count={ticket.blocked ? 1 : 0} />
-        <InlineTitle value={ticket.title} onSave={onSaveTitle} className="min-w-56 flex-1" heading />
-        {branchCommand ? <CopyButton value={branchCommand} label={t("createBranch")} /> : null}
-        <WatchButton watching={watching} count={ticket.watchers.length} disabled={watchDisabled} onToggle={onToggleWatch} />
-        {customActions.length > 0 ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="secondary" size="sm">
-                <Zap className="size-4" /> {t("customActions")}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {customActions.map((action) => (
-                <DropdownMenuItem key={action.id} onSelect={() => onRunCustomAction?.(action.id)}>
-                  {action.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon-sm"
-          aria-label={t("copyTicketLink")}
-          onClick={() => void copy(window.location.href, t("linkCopied"))}
-        >
-          <Link2 className="size-4" />
-        </Button>
+      {branchCommand ? (
+        <CopyButton
+          value={branchCommand}
+          label={t("createBranch")}
+          icon={GitBranch}
+          iconOnly={panel}
+          variant={panel ? "ghost" : "secondary"}
+        />
+      ) : null}
+      {watchControl}
+      {customActions.length > 0 ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant={panel ? "ghost" : "secondary"}
+              size={panel ? "icon-sm" : "sm"}
+              aria-label={t("customActions")}
+              title={t("customActions")}
+            >
+              <Zap className="size-4" /> {panel ? null : t("customActions")}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {customActions.map((action) => (
+              <DropdownMenuItem key={action.id} onSelect={() => onRunCustomAction?.(action.id)}>
+                {action.name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      <Button
+        type="button"
+        variant={panel ? "ghost" : "secondary"}
+        size="icon-sm"
+        aria-label={t("copyTicketLink")}
+        title={t("copyTicketLink")}
+        onClick={() => void copy(window.location.href, t("linkCopied"))}
+      >
+        <Link2 className="size-4" />
+      </Button>
+      {panel ? null : (
         <Button
           type="button"
           variant="secondary"
           size="icon-sm"
           aria-label={t("copyTicketKey")}
+          title={t("copyTicketKey")}
           onClick={() => void copy(ticketKey, t("ticketKeyCopied"))}
         >
           <Copy className="size-4" />
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={t("moreTicketActions")}>
-              <MoreHorizontal className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem disabled={adding} onSelect={() => void addToTodo("ticket", ticket.id)}>
-              <ListTodo className="size-4" /> {tt("addToTodo")}
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("moreTicketActions")}>
+            <MoreHorizontal className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {panel ? (
+            <DropdownMenuItem onSelect={() => void copy(ticketKey, t("ticketKeyCopied"))}>
+              <Copy className="size-4" /> {t("copyTicketKey")}
             </DropdownMenuItem>
-            <DayPlanMenuItems workspaceId={workspaceId} sourceType="ticket" sourceId={ticket.id} />
-            <DropdownMenuSeparator />
-            {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
-            <DropdownMenuItem disabled={busy} onSelect={() => void cloneTicket()}>
-              {t("cloneTicket")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setMoveOpen(true)}>{t("moveToProject")}</DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" onSelect={() => setArchiveOpen(true)}>
-              {t("archiveTicket")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          ) : null}
+          <DropdownMenuItem disabled={adding} onSelect={() => void addToTodo("ticket", ticket.id)}>
+            <ListTodo className="size-4" /> {tt("addToTodo")}
+          </DropdownMenuItem>
+          <DayPlanMenuItems workspaceId={workspaceId} sourceType="ticket" sourceId={ticket.id} />
+          <DropdownMenuSeparator />
+          {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
+          <DropdownMenuItem disabled={busy} onSelect={() => void cloneTicket()}>
+            {t("cloneTicket")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setMoveOpen(true)}>{t("moveToProject")}</DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onSelect={() => setArchiveOpen(true)}>
+            {t("archiveTicket")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  );
+
+  return (
+    <>
+      <header className={cn("flex flex-wrap items-center gap-2 border-b border-border pb-3", className)}>
+        {/* The side panel shows this trail in its own header row. */}
+        {!panel && ticket.parentKey ? (
+          <nav aria-label={t("parent")} className="flex basis-full items-center gap-1.5 font-mono text-xs text-muted-foreground">
+            <Link href={`/w/${ws}/tickets/${ticket.parentKey}`} className="hover:text-foreground hover:underline">
+              {ticket.parentKey}
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span>{ticketKey}</span>
+          </nav>
+        ) : null}
+        <TypeDot type={ticket.type} color={ticket.typeColor} label={ticket.typeName} />
+        {panel || ticket.parentKey ? null : <TicketKey projectKey={ticket.projectKey} number={ticket.number} />}
+        <BlockedBadge count={ticket.blocked ? 1 : 0} />
+        <InlineTitle value={ticket.title} onSave={onSaveTitle} className="min-w-56 flex-1" heading />
+        {panel && actionsSlot ? createPortal(actions, actionsSlot) : actions}
       </header>
       <MoveTicketDialog
         open={moveOpen}

@@ -123,6 +123,7 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
   const chat = data?.chat;
   const about: ChatSubject | null = chat && data && ticketKey ? { kind: "ticket", id: data.ticket.id, label: ticketKey } : null;
   const showChat = chatOpen && about !== null;
+  const [actionsSlot, setActionsSlot] = React.useState<HTMLDivElement | null>(null);
 
   const content = (
     <>
@@ -130,6 +131,20 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
         className="flex shrink-0 items-center justify-between gap-1 border-b border-border px-5 py-3 pr-14 data-docked:pr-3"
         data-docked={docked || undefined}
       >
+        {data?.ticket.parentKey ? (
+          <>
+            <Link
+              href={`/w/${data.ws}/tickets/${data.ticket.parentKey}`}
+              aria-label={`${t("parent")}: ${data.ticket.parentKey}`}
+              className="font-mono text-sm text-muted-foreground hover:text-foreground hover:underline"
+            >
+              {data.ticket.parentKey}
+            </Link>
+            <span aria-hidden="true" className="text-sm text-muted-foreground">
+              /
+            </span>
+          </>
+        ) : null}
         {docked ? (
           <h2 className="font-mono text-sm font-semibold">{ticketKey}</h2>
         ) : (
@@ -148,9 +163,10 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
             <ExternalLink className="size-4" aria-hidden="true" />
           </Link>
         ) : null}
+        <div ref={setActionsSlot} className="ml-auto flex items-center gap-0.5" />
         {about ? <TicketSheetAskAi ticket={about} open={showChat} onOpenChange={setChatOpen} /> : null}
         {docked ? (
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("close")} className={cn(!about && "ml-auto")} onClick={close}>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("close")} onClick={close}>
             <X className="size-4" aria-hidden="true" />
           </Button>
         ) : (
@@ -179,9 +195,9 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
               </Button>
             </div>
           ) : data ? (
-            <div className={cn("@container px-5 pt-4 pb-8", !docked && "pr-14")}>
+            <div className="@container px-5 pt-4 pb-8">
               <TicketRefreshContext.Provider value={reload}>
-                <TicketView {...data} />
+                <TicketView {...data} actionsSlot={actionsSlot} />
               </TicketRefreshContext.Provider>
             </div>
           ) : (

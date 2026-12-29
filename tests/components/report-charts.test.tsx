@@ -152,7 +152,7 @@ describe("report tables and CSV", () => {
   });
 
   it("shows estimate vs logged time and separates missing values", () => {
-    const row = { key: "ENG-1", projectKey: "ENG", number: 1, title: "Work", href: "#", estimate: 3, loggedHours: 2 };
+    const row = { key: "ENG-1", projectKey: "ENG", number: 1, title: "Work", href: "#", typeName: "Task", estimate: 3, loggedHours: 2 };
     render(
       wrap(
         <EstimateVarianceTable

@@ -53,7 +53,7 @@ async function setup() {
 }
 
 const makeMeeting = (ctx: Ctx, workspaceId: string, projectKey: string | null) =>
-  createMeeting(ctx, workspaceId, { spaceKey: "DOCS", projectKey, title: "Weekly sync", meetingDate: "2026-12-29" });
+  createMeeting(ctx, workspaceId, { spaceKey: "DOCS", projectKey, title: "Weekly sync", meetingDate: "2026-12-29", attendeeIds: [] });
 
 beforeEach(async () => {
   await resetTestDb();
@@ -75,9 +75,9 @@ describe("meeting write gaps", () => {
     const s = await setup();
     await restrictProject(s.ops.id);
     const meeting = await makeMeeting(s.ownerCtx, s.workspace.id, "ENG");
-    await expect(updateMeeting(await loadCtxForUser(s.member.id), s.workspace.id, { meetingId: meeting.id, projectKey: "OPS" })).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(
+      updateMeeting(await loadCtxForUser(s.member.id), s.workspace.id, { meetingId: meeting.id, projectKey: "OPS" }),
+    ).rejects.toBeInstanceOf(NotFoundError);
     expect((await updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, projectKey: "OPS" })).projectKey).toBe("OPS");
   });
 

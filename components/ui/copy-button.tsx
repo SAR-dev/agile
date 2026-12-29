@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 type CopyButtonProps = {
+  /** Resting icon; defaults to the copy glyph. */
+  icon?: React.ComponentType;
   value: string;
   label?: string;
   copiedLabel?: string;
@@ -18,7 +20,7 @@ type CopyButtonProps = {
 };
 
 /** Copies `value` to the clipboard and flips to a check for 2 seconds. Never logs the value. */
-function CopyButton({ value, label, copiedLabel, iconOnly, variant = "secondary", className, disabled }: CopyButtonProps) {
+function CopyButton({ value, label, copiedLabel, iconOnly, variant = "secondary", className, disabled, icon }: CopyButtonProps) {
   const t = useTranslations("common");
   const [copied, setCopied] = React.useState(false);
   const timer = React.useRef<number | undefined>(undefined);
@@ -38,7 +40,7 @@ function CopyButton({ value, label, copiedLabel, iconOnly, variant = "secondary"
     }
   };
 
-  const Icon = copied ? Check : Copy;
+  const Icon = copied ? Check : (icon ?? Copy);
   return (
     <>
       <Button

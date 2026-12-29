@@ -2552,7 +2552,14 @@
     "devLinkRemove": "Remove link",
     "devLinkRemoveTitle": "Remove this link from {key}?",
     "devLinkRemoveBody": "“{label}” will no longer show on this ticket, and later events will not add it back.",
-    "devLinkRemoved": "Link removed"
+    "devLinkRemoved": "Link removed",
+    "showAllFields": "Show all fields",
+    "showFewerFields": "Show fewer fields",
+    "showEmptyFields": "Show empty fields ({count})",
+    "hideEmptyFields": "Hide empty fields",
+    "planning": "Planning",
+    "context": "Context",
+    "leaveCommentShortcut": "Leave a comment… (M)"
   },
   "workspaces": {
     "pickerMetaAdmin": "System admin: your workspaces",

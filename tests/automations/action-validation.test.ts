@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkActionValues, validateActionRefs } from "@/lib/automations/action-validation";
 import { AUTOMATION_ACTION_TYPES } from "@/lib/automations/normalize";
+import type { AutomationAction } from "@/lib/automations/service";
 import { ValidationError } from "@/lib/errors";
 import { ensureDefaultTypes } from "@/lib/workspaces/ticket-types";
 import { resetTestDb } from "../factories/test-db";
@@ -11,8 +12,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
 const UUID = "123e4567-e89b-42d3-a456-426614174000";
 const bad = (action: Record<string, unknown>, field: string) =>
-  expect(() => checkActionValues(action, 0)).toThrow(`Action 1 (${action.type}) has a missing or invalid ${field}`);
-const ok = (action: Record<string, unknown>) => expect(() => checkActionValues(action, 0)).not.toThrow();
+  expect(() => checkActionValues(action as AutomationAction, 0)).toThrow(`Action 1 (${action.type}) has a missing or invalid ${field}`);
+const ok = (action: Record<string, unknown>) => expect(() => checkActionValues(action as AutomationAction, 0)).not.toThrow();
 
 beforeEach(async () => {
   await resetTestDb();

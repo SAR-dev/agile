@@ -62,11 +62,12 @@ export function ReactionEmojiPicker({
           variant="ghost"
           size="sm"
           aria-label={label ?? t("reactToComment")}
+          title={t("react")}
           disabled={disabled}
           className={ACTION_BUTTON}
         >
           <SmilePlus className="size-3.5" />
-          {children} {t("react")}
+          {children}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-1.5">

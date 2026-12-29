@@ -1,4 +1,4 @@
-import { createSign, generateKeyPairSync, type KeyObject } from "node:crypto";
+import { createPrivateKey, createPublicKey, createSign, generateKeyPairSync, type KeyObject } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const issuer = "https://idp.example.test";
@@ -15,9 +15,10 @@ async function load(): Promise<Loaded> {
   return import("@/lib/auth/oidc");
 }
 
-function token(header: object, claims: object, key: KeyObject, algorithm: "RSA-SHA256" | "SHA256") {
+function token(header: object, claims: object, key: KeyObject | string, algorithm: "RSA-SHA256" | "SHA256") {
+  const privateKey = typeof key === "string" ? createPrivateKey(key) : key;
   const input = `${b64(header)}.${b64(claims)}`;
-  const sig = createSign(algorithm).update(input).sign(key).toString("base64url");
+  const sig = createSign(algorithm).update(input).sign(privateKey).toString("base64url");
   return `${input}.${sig}`;
 }
 
@@ -32,10 +33,10 @@ function response(body: unknown, status = 200) {
   });
 }
 
-let rsa: ReturnType<typeof generateKeyPairSync<"rsa">>;
-let ec: ReturnType<typeof generateKeyPairSync<"ec">>;
+let rsa: { privateKey: string; publicKey: KeyObject };
+let ec: { privateKey: string; publicKey: KeyObject };
 let discovery: Record<string, unknown>;
-let jwks: { keys: unknown[] };
+let jwks: Record<string, unknown>;
 let tokenBody: Record<string, unknown>;
 let userinfoBody: Record<string, unknown>;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -45,8 +46,18 @@ beforeEach(async () => {
   vi.stubEnv("OIDC_CLIENT_ID", clientId);
   vi.stubEnv("OIDC_CLIENT_SECRET", clientSecret);
   vi.stubEnv("APP_URL", "https://agile.example.test/");
-  rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
-  ec = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const rsaPair = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: "spki", format: "pem" },
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  });
+  const ecPair = generateKeyPairSync("ec", {
+    namedCurve: "prime256v1",
+    publicKeyEncoding: { type: "spki", format: "pem" },
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  });
+  rsa = { privateKey: rsaPair.privateKey, publicKey: createPublicKey(rsaPair.publicKey) };
+  ec = { privateKey: ecPair.privateKey, publicKey: createPublicKey(ecPair.publicKey) };
   discovery = {
     issuer: `${issuer}/`,
     authorization_endpoint: `${issuer}/authorize`,

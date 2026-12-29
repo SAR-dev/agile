@@ -93,7 +93,7 @@ describe("Topbar", () => {
 describe("Sidebar", () => {
   const items: SidebarItem[] = [
     { id: "a", label: "Overview", href: "/w/acme", icon: CircleDot, group: "work" },
-    { id: "b", label: "Reports", href: "/w/acme/reports", icon: Layers, badge: "3", separated: true },
+    { id: "b", label: "Reports", href: "/w/acme/reports", icon: Layers, badge: 3, separated: true },
     { id: "c", label: "Alerts", href: "/w/acme/alerts", icon: Bell, dot: true, active: true },
   ];
 

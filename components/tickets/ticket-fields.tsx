@@ -4,9 +4,8 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { createLabelAction } from "@/app/actions/projects";
-import { setTicketStatusAction, setTicketWatcherAction, updateTicketAction } from "@/app/actions/tickets";
+import { setTicketStatusAction, updateTicketAction } from "@/app/actions/tickets";
 import { formatCommentTime } from "@/components/comments/comment-time";
-import { CountPopover } from "@/components/disclosure/count-popover";
 import { PersonLink } from "@/components/people/person-link";
 import { type BlockedTransitionBlocker, BlockedTransitionDialog } from "@/components/tickets/blocked-transition-dialog";
 import { CustomFieldInput } from "@/components/tickets/custom-field-input";
@@ -26,8 +25,8 @@ import {
   toPriority,
 } from "@/components/tickets/pickers/types";
 import { useTicketRefresh } from "@/components/tickets/ticket-refresh";
-import { type Watcher, WatcherList } from "@/components/tickets/watcher-list";
 import { UserAvatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
 import { formatDate } from "@/lib/format/date";
 import type { LabelColor } from "@/lib/projects/constants";
@@ -53,6 +52,8 @@ type Props = {
   canOverrideBlocked: boolean;
   /** Full page: flush column borders and a resizable details column. The side sheet leaves this off. */
   fullPage?: boolean;
+  /** Side panel: the key fields in a grid above the content. */
+  panel?: boolean;
 };
 
 /**
@@ -79,8 +80,9 @@ export function TicketFieldsClient({
   canOverrideBlocked,
   children,
   fullPage = false,
+  panel: sidePanel = false,
 }: Props) {
-  const panel = useResizableWidth("layout:ticket-details-width", { defaultWidth: 260, min: 240, max: 480 });
+  const panel = useResizableWidth("layout:ticket-details-width", { defaultWidth: 300, min: 240, max: 480 });
   const refresh = useTicketRefresh();
   const t = useTranslations("tickets");
   const terr = useTranslations("errors");
@@ -108,44 +110,7 @@ export function TicketFieldsClient({
     if (serverUpdatedAt) setOverrides({});
   }, [serverUpdatedAt]);
 
-  // Watchers (F2): local mirror for optimistic add/remove while a write is in flight.
-  const [localWatchers, setLocalWatchers] = React.useState<Watcher[]>(ticket.watchers);
-  // A ref, so a second click in the same tick as the first is ignored too.
-  const watcherSaving = React.useRef(false);
-  React.useEffect(() => {
-    setLocalWatchers(ticket.watchers);
-  }, [ticket.watchers]);
-
-  const setWatcher = async (userId: string, watching: boolean) => {
-    if (watcherSaving.current) return;
-    watcherSaving.current = true;
-    const previous = localWatchers;
-    const person = people.find((entry) => entry.id === userId);
-    setLocalWatchers(
-      watching
-        ? person
-          ? [...previous, { id: person.id, name: person.name, avatarUrl: person.avatarUrl ?? null, reason: "manual" }]
-          : previous
-        : previous.filter((watcher) => watcher.id !== userId),
-    );
-    markPending("watchers");
-    try {
-      const result = await setTicketWatcherAction({ workspaceId, key, userId, watching });
-      if (!result.ok) {
-        setLocalWatchers(previous);
-        toast.error(result.error.message);
-        return;
-      }
-      setLocalWatchers(result.data.watchers);
-      refresh();
-    } catch {
-      setLocalWatchers(previous);
-      toast.error(terr("unexpected"));
-    } finally {
-      watcherSaving.current = false;
-      clearPending("watchers");
-    }
-  };
+  const [showAll, setShowAll] = React.useState(false);
 
   const pick = <T,>(field: string, fallback: T): T => (field in overrides ? (overrides[field] as T) : fallback);
 
@@ -288,8 +253,8 @@ export function TicketFieldsClient({
       <StatusPicker statuses={statuses} value={pick("status", ticket.status)} onValueChange={(value) => void changeStatus(value)} />
     </FieldRow>
   );
-  const assigneeRow = (
-    <FieldRow label={t("assignee")} busy={pendingFields.has("assigneeId")} disabled={pendingFields.has("assigneeId")}>
+  const assigneeControl = (
+    <div className="flex min-w-0 items-center">
       <AssigneePicker
         users={people}
         currentUserId={currentUserId}
@@ -297,10 +262,15 @@ export function TicketFieldsClient({
         onValueChange={(value) => change("assigneeId", value || null)}
       />
       {ticket.assignee ? (
-        <PersonLink id={ticket.assignee.id} className="ml-1 text-xs text-primary">
+        <PersonLink id={ticket.assignee.id} className="ml-1 shrink-0 text-xs text-primary">
           {t("viewProfile")}
         </PersonLink>
       ) : null}
+    </div>
+  );
+  const assigneeRow = (
+    <FieldRow label={t("assignee")} busy={pendingFields.has("assigneeId")} disabled={pendingFields.has("assigneeId")}>
+      {assigneeControl}
     </FieldRow>
   );
   const priorityRow = (
@@ -308,6 +278,147 @@ export function TicketFieldsClient({
       <PriorityPicker value={pick("priority", toPriority(ticket.priority))} onValueChange={(value) => change("priority", value)} />
     </FieldRow>
   );
+  const reporterRow = (
+    <FieldRow label={t("reporter")} inset>
+      <span className="flex min-w-0 items-center gap-1.5 text-sm">
+        <PersonLink id={ticket.reporter.id} className="flex min-w-0 items-center gap-2">
+          <UserAvatar id={ticket.reporter.id} name={ticket.reporter.name} src={ticket.reporter.avatarUrl} className="size-5" />
+          <span className="truncate">{ticket.reporter.name}</span>
+        </PersonLink>
+      </span>
+    </FieldRow>
+  );
+  const typeRow = (
+    <FieldRow label={t("type")} busy={pendingFields.has("type")} disabled={pendingFields.has("type")}>
+      <TypePicker types={types} value={pick("type", ticket.type)} onValueChange={(value) => change("type", value)} />
+    </FieldRow>
+  );
+  const sprintRow = (
+    <FieldRow label={t("sprint")} busy={pendingFields.has("sprintId")} disabled={pendingFields.has("sprintId")}>
+      <SprintPicker sprints={sprints} value={pick("sprintId", sprintId)} onValueChange={(value) => change("sprintId", value || null)} />
+    </FieldRow>
+  );
+  const releaseRow = (
+    <FieldRow label={t("release")} busy={pendingFields.has("releaseId")} disabled={pendingFields.has("releaseId")}>
+      <ReleasePicker
+        releases={releases}
+        value={pick("releaseId", ticket.releaseId ?? "")}
+        onValueChange={(value) => change("releaseId", value || null)}
+      />
+    </FieldRow>
+  );
+  const componentRow = (
+    <FieldRow label={t("component")} busy={pendingFields.has("componentId")} disabled={pendingFields.has("componentId")}>
+      <ComponentPicker
+        components={components}
+        value={pick("componentId", ticket.componentId ?? "")}
+        onValueChange={(value) => change("componentId", value || null)}
+      />
+    </FieldRow>
+  );
+  const estimateRow = (
+    <FieldRow label={t("estimate")} busy={pendingFields.has("estimate")} disabled={pendingFields.has("estimate")}>
+      <EstimatePicker value={pick("estimate", ticket.points)} onValueChange={(value) => change("estimate", value)} />
+    </FieldRow>
+  );
+  const labelsRow = (
+    <FieldRow label={t("labelsField")} busy={pendingFields.has("labelIds")} disabled={pendingFields.has("labelIds")}>
+      <LabelsPicker labels={labels} value={pick("labelIds", labelIds)} onValueChange={changeLabels} onCreate={createLabel} />
+    </FieldRow>
+  );
+  const startRow = (
+    <FieldRow label={t("startDate")} busy={pendingFields.has("startDate")} disabled={pendingFields.has("startDate")}>
+      <StartDatePicker value={pick("startDate", ticket.startDate ?? "")} onValueChange={(value) => change("startDate", value || null)} />
+    </FieldRow>
+  );
+  const dueRow = (
+    <FieldRow label={t("dueDate")} busy={pendingFields.has("dueDate")} disabled={pendingFields.has("dueDate")}>
+      <DueDatePicker value={pick("dueDate", ticket.dueDate ?? "")} onValueChange={(value) => change("dueDate", value || null)} />
+    </FieldRow>
+  );
+  const parentRow = (
+    <FieldRow label={t("parent")} busy={pendingFields.has("parentId")} disabled={pendingFields.has("parentId")}>
+      <ParentPicker parents={parents} value={pick("parentId", parentId)} onValueChange={(value) => change("parentId", value || null)} />
+    </FieldRow>
+  );
+  const customRows = (list: NonNullable<typeof fields>) =>
+    list.map((field) => (
+      <FieldRow
+        key={field.id}
+        label={field.required ? `${field.label} *` : field.label}
+        busy={pendingFields.has(`custom:${field.id}`)}
+        disabled={pendingFields.has(`custom:${field.id}`)}
+      >
+        <CustomFieldInput
+          field={field}
+          value={pick(`custom:${field.id}`, ticket.customFields?.[field.id] ?? null)}
+          people={people}
+          disabled={pendingFields.has(`custom:${field.id}`)}
+          onChange={(value) => changeCustom(field.id, value)}
+        />
+      </FieldRow>
+    ));
+  const datesLine = (
+    <p data-slot="ticket-dates" className="pt-2 text-xs text-muted-foreground">
+      {[
+        t("datesLine", {
+          created: createdAt ? formatDate(createdAt, locale) : "—",
+          updated: formatCommentTime(ticket.updatedAt, locale),
+        }),
+        ticket.resolvedAt ? t("resolvedOn", { date: formatDate(ticket.resolvedAt, locale) }) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </p>
+  );
+
+  // Rarely filled fields stay out of the way until asked for.
+  const emptyOptional = [!pick("componentId", ticket.componentId), !pick("startDate", ticket.startDate), !pick("dueDate", ticket.dueDate)];
+  const hiddenCount = showAll ? 0 : emptyOptional.filter(Boolean).length;
+  const [noComponent, noStart, noDue] = emptyOptional.map((empty) => empty && !showAll);
+  const groupHeading = "border-t border-border pt-3 pb-1 text-xs font-medium text-muted-foreground";
+  const toggle = (label: string) => (
+    <Button type="button" variant="ghost" size="sm" className="w-fit text-muted-foreground" onClick={() => setShowAll((value) => !value)}>
+      {label}
+    </Button>
+  );
+  if (sidePanel) {
+    const required = (fields ?? []).filter((field) => field.required);
+    const optional = (fields ?? []).filter((field) => !field.required);
+    return (
+      <div data-slot="ticket-fields-layout" className="flex flex-col gap-4">
+        <aside data-slot="ticket-fields" className="flex flex-col gap-1 border-b border-border pb-2">
+          <div className="grid gap-x-4 @md:grid-cols-2">
+            <div data-slot="ticket-fields-primary" className="contents">
+              {statusRow}
+              {assigneeRow}
+              {priorityRow}
+              {estimateRow}
+            </div>
+            {sprintRow}
+            {releaseRow}
+            {typeRow}
+            {labelsRow}
+            {customRows(required)}
+            {showAll ? (
+              <>
+                {reporterRow}
+                {componentRow}
+                {startRow}
+                {dueRow}
+                {customRows(optional)}
+              </>
+            ) : null}
+          </div>
+          {showAll ? datesLine : null}
+          {toggle(showAll ? t("showFewerFields") : t("showAllFields"))}
+        </aside>
+        <div className="min-w-0">{children}</div>
+        {blockedDialog}
+      </div>
+    );
+  }
+
   return (
     <div
       data-slot="ticket-fields-layout"
@@ -355,94 +466,21 @@ export function TicketFieldsClient({
         <h2 className={cn("pb-2 text-[11px] font-semibold uppercase text-muted-foreground", fullPage ? "lg:hidden" : "@2xl:hidden")}>
           {t("details")}
         </h2>
-        <FieldRow label={t("reporter")} inset>
-          <span className="flex min-w-0 items-center gap-1.5 text-sm">
-            <PersonLink id={ticket.reporter.id} className="flex min-w-0 items-center gap-2">
-              <UserAvatar id={ticket.reporter.id} name={ticket.reporter.name} src={ticket.reporter.avatarUrl} className="size-5" />
-              <span className="truncate">{ticket.reporter.name}</span>
-            </PersonLink>
-          </span>
-        </FieldRow>
-        <FieldRow label={t("type")} busy={pendingFields.has("type")} disabled={pendingFields.has("type")}>
-          <TypePicker types={types} value={pick("type", ticket.type)} onValueChange={(value) => change("type", value)} />
-        </FieldRow>
-        <FieldRow label={t("sprint")} busy={pendingFields.has("sprintId")} disabled={pendingFields.has("sprintId")}>
-          <SprintPicker sprints={sprints} value={pick("sprintId", sprintId)} onValueChange={(value) => change("sprintId", value || null)} />
-        </FieldRow>
-        <FieldRow label={t("release")} busy={pendingFields.has("releaseId")} disabled={pendingFields.has("releaseId")}>
-          <ReleasePicker
-            releases={releases}
-            value={pick("releaseId", ticket.releaseId ?? "")}
-            onValueChange={(value) => change("releaseId", value || null)}
-          />
-        </FieldRow>
-        <FieldRow label={t("component")} busy={pendingFields.has("componentId")} disabled={pendingFields.has("componentId")}>
-          <ComponentPicker
-            components={components}
-            value={pick("componentId", ticket.componentId ?? "")}
-            onValueChange={(value) => change("componentId", value || null)}
-          />
-        </FieldRow>
-        <FieldRow label={t("estimate")} busy={pendingFields.has("estimate")} disabled={pendingFields.has("estimate")}>
-          <EstimatePicker value={pick("estimate", ticket.points)} onValueChange={(value) => change("estimate", value)} />
-        </FieldRow>
-        <FieldRow label={t("labelsField")} busy={pendingFields.has("labelIds")} disabled={pendingFields.has("labelIds")}>
-          <LabelsPicker labels={labels} value={pick("labelIds", labelIds)} onValueChange={changeLabels} onCreate={createLabel} />
-        </FieldRow>
-        <FieldRow label={t("startDate")} busy={pendingFields.has("startDate")} disabled={pendingFields.has("startDate")}>
-          <StartDatePicker
-            value={pick("startDate", ticket.startDate ?? "")}
-            onValueChange={(value) => change("startDate", value || null)}
-          />
-        </FieldRow>
-        <FieldRow label={t("dueDate")} busy={pendingFields.has("dueDate")} disabled={pendingFields.has("dueDate")}>
-          <DueDatePicker value={pick("dueDate", ticket.dueDate ?? "")} onValueChange={(value) => change("dueDate", value || null)} />
-        </FieldRow>
-        <FieldRow label={t("parent")} busy={pendingFields.has("parentId")} disabled={pendingFields.has("parentId")}>
-          <ParentPicker parents={parents} value={pick("parentId", parentId)} onValueChange={(value) => change("parentId", value || null)} />
-        </FieldRow>
-        {(fields ?? []).map((field) => (
-          <FieldRow
-            key={field.id}
-            label={field.required ? `${field.label} *` : field.label}
-            busy={pendingFields.has(`custom:${field.id}`)}
-            disabled={pendingFields.has(`custom:${field.id}`)}
-          >
-            <CustomFieldInput
-              field={field}
-              value={pick(`custom:${field.id}`, ticket.customFields?.[field.id] ?? null)}
-              people={people}
-              disabled={pendingFields.has(`custom:${field.id}`)}
-              onChange={(value) => changeCustom(field.id, value)}
-            />
-          </FieldRow>
-        ))}
-        <FieldRow label={t("watchers")} busy={pendingFields.has("watchers")} disabled={pendingFields.has("watchers")}>
-          <CountPopover
-            label={t("watchingCount", { count: localWatchers.length })}
-            ariaLabel={t("watchers")}
-            disabled={pendingFields.has("watchers")}
-            contentClassName="p-0"
-          >
-            <WatcherList
-              people={people}
-              watchers={localWatchers}
-              busy={pendingFields.has("watchers")}
-              onToggle={(userId, watching) => void setWatcher(userId, watching)}
-            />
-          </CountPopover>
-        </FieldRow>
-        <p data-slot="ticket-dates" className="pt-2 text-xs text-muted-foreground">
-          {[
-            t("datesLine", {
-              created: createdAt ? formatDate(createdAt, locale) : "—",
-              updated: formatCommentTime(ticket.updatedAt, locale),
-            }),
-            ticket.resolvedAt ? t("resolvedOn", { date: formatDate(ticket.resolvedAt, locale) }) : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
+        <h3 className={groupHeading}>{t("planning")}</h3>
+        {sprintRow}
+        {releaseRow}
+        {estimateRow}
+        {noStart ? null : startRow}
+        {noDue ? null : dueRow}
+        <h3 className={cn(groupHeading, "mt-2")}>{t("context")}</h3>
+        {typeRow}
+        {noComponent ? null : componentRow}
+        {labelsRow}
+        {parentRow}
+        {customRows(fields ?? [])}
+        {reporterRow}
+        {hiddenCount > 0 || showAll ? toggle(showAll ? t("hideEmptyFields") : t("showEmptyFields", { count: hiddenCount })) : null}
+        {datesLine}
       </aside>
       {fullPage ? (
         <ResizeHandle

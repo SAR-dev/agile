@@ -10,7 +10,6 @@ import { createCommentAction } from "@/app/actions/comments";
 import { CommentComposerActions } from "@/components/comments/comment-composer-actions";
 import { CommentComposerFrame, useFocusWithin } from "@/components/comments/comment-composer-frame";
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import { useRedactedOriginals } from "@/components/wiki/editor/use-redacted-originals";
 import { useTicketChipSearch } from "@/components/wiki/editor/use-ticket-chip-search";
@@ -75,7 +74,7 @@ function CommentComposer({
   const t = useTranslations("tickets");
   const validateFile = useValidateFile();
   const redacted = useRedactedOriginals();
-  const placeholderText = placeholder ?? t("leaveComment");
+  const placeholderText = placeholder ?? (compact ? t("leaveComment") : t("leaveCommentShortcut"));
   const [doc, setDoc] = React.useState<EditorJson>({ type: "doc", content: [{ type: "paragraph" }] });
   const [resetNonce, setResetNonce] = React.useState(0);
   const [error, setError] = React.useState<string | null>(null);
@@ -294,15 +293,6 @@ function CommentComposer({
         onUploadImage={uploadCommentImage}
         onImageRedacted={redacted.add}
       />
-      {!compact && !showActions ? (
-        // Visible only where the page listens for M (the hook marks its scope) and there is room for it.
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-3 hidden items-center gap-1 text-xs text-muted-foreground sm:[[data-composer-shortcut]_&]:flex"
-        >
-          {t.rich("commentShortcutHint", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}
-        </span>
-      ) : null}
       <InlineError message={error} />
       {files.length > 0 ? (
         <ul aria-label={t("filesToAttach")} className="flex flex-wrap gap-1">

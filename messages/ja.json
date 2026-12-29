@@ -2552,7 +2552,14 @@
     "devLinkRemove": "リンクを削除",
     "devLinkRemoveTitle": "{key} からこのリンクを削除しますか？",
     "devLinkRemoveBody": "「{label}」はこのチケットに表示されなくなり、以降のイベントでも再追加されません。",
-    "devLinkRemoved": "リンクを削除しました"
+    "devLinkRemoved": "リンクを削除しました",
+    "showAllFields": "すべての項目を表示",
+    "showFewerFields": "項目を減らす",
+    "showEmptyFields": "空の項目を表示（{count}）",
+    "hideEmptyFields": "空の項目を隠す",
+    "planning": "計画",
+    "context": "関連情報",
+    "leaveCommentShortcut": "コメントを入力…（M）"
   },
   "workspaces": {
     "pickerMetaAdmin": "システム管理者: 参加中のワークスペース",

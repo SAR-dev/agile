@@ -108,18 +108,14 @@ describe("CommentComposer resting state", () => {
     expect(cancelButton()).toBeTruthy();
   });
 
-  it("carries the M hint only while resting, and never on replies", async () => {
-    // The hint is CSS-gated on a `data-composer-shortcut` ancestor (set by useComposerShortcut).
-    const hint = () => document.querySelector("[class*='data-composer-shortcut']");
-    const { rerender } = render(ui());
+  it("names the M shortcut in the main composer's placeholder, and never on replies", async () => {
+    const hinted = () => document.body.innerHTML.includes(en.tickets.leaveCommentShortcut);
+    render(ui());
     await field();
-    expect(hint()).toBeTruthy();
-    expect(hint()?.getAttribute("aria-hidden")).toBe("true");
-    act(() => {
-      fireEvent.focus(screen.getByLabelText(en.tickets.writeCommentAria));
-    });
-    expect(hint()).toBeNull();
-    rerender(ui({ compact: true, onCancel: vi.fn() }));
-    expect(hint()).toBeNull();
+    expect(hinted()).toBe(true);
+    cleanup();
+    render(ui({ compact: true, onCancel: vi.fn() }));
+    await field();
+    expect(hinted()).toBe(false);
   });
 });

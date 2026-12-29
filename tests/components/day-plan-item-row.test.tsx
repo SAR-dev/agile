@@ -65,7 +65,7 @@ function item(overrides: Partial<PlanItemView> = {}): PlanItemView {
     sourceType: "ticket",
     sourceId: "ticket-1",
     source: { id: "ticket-1", target: "ENG-1 · Fix login", href: "/w/demo/tickets/ENG-1" },
-    status: "todo",
+    status: "planned",
     note: null,
     hidden: false,
     rank: "a0",

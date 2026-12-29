@@ -120,7 +120,7 @@ describe("page comment reads", () => {
     const page = await listPageComments(s.ownerCtx, s.workspace.id, s.space.key, s.page.id);
     expect(page.closedCount).toBe(4);
     expect(page.closedAnchors).toHaveLength(2);
-    expect(page.closedAnchors.map((entry) => entry.anchor)).toEqual([
+    expect(page.closedAnchors.map((entry) => entry.anchor).sort((a, b) => a.from - b.from)).toEqual([
       { from: 0, to: 3, quote: "" },
       { from: 10, to: 20, quote: "Doc" },
     ]);

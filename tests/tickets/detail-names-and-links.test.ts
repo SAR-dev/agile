@@ -99,7 +99,7 @@ describe("ticket detail names, events and links", () => {
         ticketId: ticket.id,
         actorId: s.owner.id,
         type: "field_changed" as const,
-        payload: { field: "estimate", from: i, to: i + 1 },
+        payload: { field: "estimate", from: String(i), to: String(i + 1) },
       })),
     );
     const all = await db.select().from(ticketEvents).where(eq(ticketEvents.ticketId, ticket.id));
@@ -143,7 +143,7 @@ describe("ticket detail names, events and links", () => {
     const parent = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Parent", type: "story" });
     const child = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Child", type: "subtask", parentId: parent.id });
     await db.insert(ticketWatchers).values({ ticketId: child.id, userId: s.member.id, reason: "manual" });
-    await db.insert(ticketChecklistItems).values({ ticketId: child.id, label: "Verify", done: true, rank: 1 });
+    await db.insert(ticketChecklistItems).values({ ticketId: child.id, label: "Verify", done: true, rank: "a0" });
     const detail = await getByKey(s.memberCtx, s.workspace.id, "ENG-2");
     expect(detail.parentKey).toBe("ENG-1");
     expect(detail.watchers.map((w) => w.name)).toContain("Member");
