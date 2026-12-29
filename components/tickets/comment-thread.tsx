@@ -102,6 +102,7 @@ export function CommentThread({
   className,
 }: CommentThreadProps) {
   const t = useTranslations("tickets");
+  const tc = useTranslations("common");
   const terr = useTranslations("errors");
   const [roots, setRoots] = React.useState(comments);
   const [cursor, setCursor] = React.useState<string | null>(initialCursor);
@@ -390,7 +391,7 @@ export function CommentThread({
       {canComment ? (
         <CommentComposer {...context} ticketId={ticketId} maxFiles={maxFiles} onCreated={handleCreatedTop} onSuccess={handleCreatedTop} />
       ) : (
-        <InfoBox data-slot="read-only-comments">{t("readOnlyReasonComments")}</InfoBox>
+        <InfoBox data-slot="read-only-comments">{tc("readOnlyReasonComments")}</InfoBox>
       )}
       {!pinned && listed.length === 0 && closedCount === 0 ? <CommentEmpty title={t("noComments")} /> : null}
       <CommentMutationContext.Provider value={mutationApi}>

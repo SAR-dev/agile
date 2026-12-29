@@ -62,3 +62,4 @@ video-job.js
 # Operator branding files, mounted at runtime
 /branding/
 /public/branding/
+data/
