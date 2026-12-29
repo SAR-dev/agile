@@ -17,6 +17,7 @@ const ATTACHMENT_SRC = /^\/api\/attachments\/[0-9a-fA-F-]{36}\/download$/;
 function isSafeHref(value: unknown): boolean {
   if (typeof value !== "string") return false;
   const trimmed = value.trim();
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control chars are exactly what this rejects
   if (/[\u0000-\u001f\u007f\\]/.test(trimmed) || trimmed.startsWith("//")) return false;
   return SAFE_HREF.test(trimmed);
 }
