@@ -1,0 +1,127 @@
+ticket key,summary,ticket type,status,priority,assignee,reporter,created,updated,labels,sprint,description,story points
+VEGA-1,Initialize monorepo and frontend scaffolding,Task,Done,High,Marcus Vance,Elena Rostova,2026-11-30T09:15:00Z,2026-12-18T14:40:00Z,frontend; infra,Vega Sprint 1,"### Objective
+Set up the **Project Vega** repository under the `Kikuya` workspace.
+
+### Acceptance Criteria
+- Initialize **Next.js** (App Router, TypeScript) with **Tailwind CSS**.
+- Configure `ESLint` and `Prettier` formatting rules.
+- Include a `README.md` documenting local setup steps.",3
+VEGA-2,Configure CI/CD pipeline and staging environment,Task,Done,High,Daniel Okafor,Elena Rostova,2026-12-01T10:05:00Z,2026-12-19T11:20:00Z,infra,Vega Sprint 1,"### Objective
+Automate code quality checks and staging deployments via GitHub Actions.
+
+### Acceptance Criteria
+- Run linting, TypeScript type-checking, and production build checks on every PR.
+- Auto-deploy merges to `main` to the **Vega** staging URL.",3
+VEGA-3,Set up PostgreSQL database and ORM schema,Task,Done,High,Kenji Takahashi,Elena Rostova,2026-12-01T13:30:00Z,2026-12-21T16:05:00Z,backend; database,Vega Sprint 1,"### Objective
+Provision the staging PostgreSQL database and configure **Prisma ORM**.
+
+### Acceptance Criteria
+- Define initial schema migrations for `User`, `Category`, `Product`, `Cart`, and `Order` tables.
+- Add a seed script (`pnpm prisma db seed`) with sample catalog data.",5
+VEGA-4,Configure environment variables and secrets management,Task,In Progress,Medium,Daniel Okafor,Elena Rostova,2026-12-08T09:45:00Z,2026-12-28T10:30:00Z,infra,Vega Sprint 2,"### Objective
+Standardize environment configuration across local, staging, and production.
+
+### Acceptance Criteria
+- Commit a documented `.env.example` template for local development.
+- Store `DATABASE_URL`, `AUTH_SECRET`, and API keys securely in the hosting dashboard.",2
+VEGA-5,Add structured logging and error monitoring,Task,To Do,Medium,Chloe Dubois,Elena Rostova,2026-12-08T11:10:00Z,2026-12-15T15:25:00Z,backend; observability,Vega Sprint 3,"### Objective
+Improve observability across API routes and frontend error boundaries.
+
+### Acceptance Criteria
+- Integrate **Sentry** (or equivalent) for runtime exception tracking.
+- Use structured JSON logging for server-side requests and errors.",3
+VEGA-6,Implement user registration and login API,Story,In Progress,High,Hannah Lindqvist,Elena Rostova,2026-12-08T14:20:00Z,2026-12-28T15:45:00Z,auth; backend,Vega Sprint 2,"### Objective
+Build backend authentication endpoints for **Project Vega**.
+
+### Acceptance Criteria
+- Implement `POST /api/auth/register` and `POST /api/auth/login`.
+- Hash passwords with `bcrypt` (cost factor 12).
+- Issue signed session tokens stored in `HttpOnly`, `Secure`, `SameSite=Lax` cookies.",5
+VEGA-7,Build Sign Up and Sign In UI pages,Story,In Progress,High,Priya Nair,Elena Rostova,2026-12-09T09:30:00Z,2026-12-27T17:10:00Z,auth; frontend,Vega Sprint 2,"### Objective
+Create responsive `/login` and `/signup` pages for storefront users.
+
+### Acceptance Criteria
+- Include inline form validation and clear error feedback for invalid credentials.
+- Redirect authenticated users back to their previous page upon login.",5
+VEGA-8,Add Google OAuth social login,Story,To Do,Medium,Hannah Lindqvist,Elena Rostova,2026-12-09T13:00:00Z,2026-12-16T10:00:00Z,auth,Vega Sprint 3,"### Objective
+Enable one-click sign-in via **Google OAuth 2.0**.
+
+### Acceptance Criteria
+- Configure OAuth callback routes and environment credentials.
+- Add a **Continue with Google** button on `/login` and `/signup`.
+- Link accounts automatically when a verified email already exists.",3
+VEGA-9,Implement password reset flow via email,Story,To Do,Medium,Hannah Lindqvist,Elena Rostova,2026-12-10T09:00:00Z,2026-12-16T11:45:00Z,auth; backend,Vega Sprint 3,"### Objective
+Allow users to securely recover forgotten passwords.
+
+### Acceptance Criteria
+- Build `POST /api/auth/forgot-password` and `/reset-password` UI.
+- Generate single-use tokens stored as SHA-256 hashes with a **1-hour TTL**.
+- Send reset links via transactional email and invalidate tokens after use.",5
+VEGA-10,"Set up role-based access control (RBAC) middleware",Story,To Do,High,Marcus Vance,Elena Rostova,2026-12-10T14:35:00Z,2026-12-17T09:50:00Z,auth; backend,Vega Sprint 3,"### Objective
+Restrict protected routes based on user authentication and role.
+
+### Acceptance Criteria
+- Protect `/api/admin/*` for `ADMIN` users and `/account/*` for authenticated `CUSTOMER` users.
+- Return `401 Unauthorized` when unauthenticated and `403 Forbidden` for insufficient roles.",5
+VEGA-11,"Build global header, navigation bar, and footer",Story,Done,Medium,Liam Gallagher,Elena Rostova,2026-12-02T10:15:00Z,2026-12-22T13:30:00Z,frontend,Vega Sprint 1,"### Objective
+Create the shared layout shell across the **Vega** storefront.
+
+### Acceptance Criteria
+- Header includes the Vega logo, category links, search trigger, account menu, and live cart badge.
+- Footer displays support links, privacy/terms policies, and social handles.",3
+VEGA-12,Create landing page hero section,Story,In Progress,Medium,Priya Nair,Sofia Morales,2026-12-14T09:20:00Z,2026-12-28T11:05:00Z,frontend,Vega Sprint 2,"### Objective
+Build the above-the-fold promotional hero banner on `/`.
+
+### Acceptance Criteria
+- Include headline, supporting subcopy, and primary **Shop Now** CTA button.
+- Use responsive imagery with Next.js `priority` loading enabled.",2
+VEGA-13,Build featured products grid on landing page,Story,To Do,Medium,Liam Gallagher,Sofia Morales,2026-12-14T13:45:00Z,2026-12-18T14:15:00Z,frontend; database,Vega Sprint 2,"### Objective
+Showcase curated products directly on the Vega landing page.
+
+### Acceptance Criteria
+- Fetch and display **8 featured products** from PostgreSQL.
+- Each card shows image, title, formatted price, rating, and a quick **Add to Cart** button.",3
+VEGA-14,Add category showcase cards section,Story,To Do,Low,Liam Gallagher,Sofia Morales,2026-12-15T09:10:00Z,2026-12-15T09:10:00Z,frontend,,"### Objective
+Provide quick navigation into key product categories.
+
+### Acceptance Criteria
+- Display visual tiles for **Electronics**, **Apparel**, **Home**, and **Accessories**.
+- Link each tile to its filtered catalog route (`/catalog?category=<slug>`).",2
+VEGA-15,Implement newsletter signup section in landing page,Story,To Do,Low,Chloe Dubois,Sofia Morales,2026-12-15T11:25:00Z,2026-12-15T11:25:00Z,frontend; backend,,"### Objective
+Capture customer email subscriptions near the bottom of `/`.
+
+### Acceptance Criteria
+- Validate email format and handle duplicate submissions gracefully.
+- Display a confirmation toast notification upon successful signup.",2
+VEGA-16,Optimize landing page SEO and Core Web Vitals,Story,To Do,Low,Owen Mercer,Sofia Morales,2026-12-16T10:00:00Z,2026-12-16T10:00:00Z,seo; frontend,,"### Objective
+Ensure fast load times and strong search visibility for the storefront.
+
+### Acceptance Criteria
+- Add Open Graph, Twitter Card meta tags, and JSON-LD structured data.
+- Lazy-load below-the-fold images and optimize fonts via `next/font`.
+- Achieve a **Lighthouse score > 90** across all categories.",3
+VEGA-17,Build product detail page (PDP),Story,To Do,High,Priya Nair,Sofia Morales,2026-12-16T14:40:00Z,2026-12-20T09:35:00Z,frontend,Vega Sprint 3,"### Objective
+Create the dedicated product view at `/products/[slug]`.
+
+### Acceptance Criteria
+- Display image gallery, variant selectors (size/color), stock status, and description.
+- Wire the **Add to Cart** button to update cart state immediately.",5
+VEGA-18,Implement shopping cart drawer and persistence,Story,To Do,High,Liam Gallagher,Sofia Morales,2026-12-17T09:50:00Z,2026-12-20T15:20:00Z,frontend; backend,Vega Sprint 3,"### Objective
+Allow shoppers to review and edit cart items from any page.
+
+### Acceptance Criteria
+- Support quantity updates and item removal inside a slide-out drawer.
+- Persist guest carts in `localStorage` and sync/merge to PostgreSQL for logged-in users.",5
+VEGA-19,Integrate Stripe Checkout for order payments,Story,To Do,High,Sofia Morales,Elena Rostova,2026-12-17T13:15:00Z,2026-12-21T10:40:00Z,payments; backend,Vega Sprint 3,"### Objective
+Enable secure test-mode payment processing with **Stripe Checkout**.
+
+### Acceptance Criteria
+- Create `POST /api/checkout` that validates stock and fetches authoritative prices server-side.
+- Handle `/checkout/success` and `/checkout/cancel` redirects.
+- Process `checkout.session.completed` webhooks idempotently to mark orders `PAID`.",8
+VEGA-20,Build customer order history page,Story,To Do,Medium,Kenji Takahashi,Sofia Morales,2026-12-18T10:25:00Z,2026-12-18T10:25:00Z,frontend; payments,,"### Objective
+Let authenticated customers track past purchases at `/account/orders`.
+
+### Acceptance Criteria
+- Display order number, date, fulfillment/payment status, line items, and total amount.
+- Sort orders newest-first with clean empty-state handling.",3

@@ -1,0 +1,93 @@
+id,title,description
+1,Project Vega — Setup & Local Development Guide,"## Purpose
+Onboarding reference for running **Project Vega** (`Kikuya` Workspace) locally and understanding the repository structure.
+
+## Tech Stack
+- **Frontend & API:** Next.js (App Router, TypeScript), Tailwind CSS
+- **Database & ORM:** PostgreSQL 16 with Prisma ORM
+- **Tooling:** ESLint, Prettier, Husky pre-commit hooks, `pnpm`
+
+## Local Setup Steps
+1. Clone the repository and run `pnpm install` at the root.
+2. Copy `.env.example` to `.env.local` and populate `DATABASE_URL`, `AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `STRIPE_SECRET_KEY`.
+3. Start local PostgreSQL via Docker Compose:
+   ```bash
+   docker compose up -d db
+   ```
+4. Apply database schema and seed sample data:
+   ```bash
+   pnpm prisma migrate dev && pnpm prisma db seed
+   ```
+5. Launch the dev server with `pnpm dev` and open `http://localhost:3000`.
+
+## Branching & CI/CD
+- Feature branches follow `feat/<ticket-id>-short-desc` or `fix/<ticket-id>-short-desc`.
+- Every PR runs lint, TypeScript type-check, and production build checks via GitHub Actions.
+- Merges to `main` automatically deploy to the **Vega** staging environment."
+2,"Authentication, Session & RBAC Architecture","## Purpose
+Technical specification for user authentication, session handling, password resets, and role-based access control in **Project Vega**.
+
+## Supported Login Flows
+- **Email & Password:** Passwords hashed with `bcrypt` (cost factor 12). Login issues a signed session token stored in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie.
+- **Google OAuth 2.0:** Callback route links Google accounts to existing users if the email is verified; otherwise provisions a new `CUSTOMER` record.
+- **Password Reset:** `POST /api/auth/forgot-password` generates a cryptographically random token stored as a SHA-256 hash with a **1-hour TTL**. Tokens are single-use and invalidated upon password update.
+
+## Role-Based Access Control (RBAC)
+| Role | Allowed Routes |
+| :--- | :--- |
+| `CUSTOMER` | `/account/*`, saved addresses, cart sync, order history |
+| `ADMIN` | `/api/admin/*`, inventory & order management views |
+
+- Unauthenticated requests return `401 Unauthorized`; insufficient role returns `403 Forbidden`.
+
+## Security Rules
+- Rate-limit `/api/auth/login` and `/api/auth/forgot-password` to prevent brute-force attacks.
+- Never expose password hashes, reset tokens, or raw OAuth secrets in API responses or logs."
+3,Landing Page & Storefront Design Guidelines,"## Purpose
+Layout, UX, performance, and SEO standards for the **Vega** e-commerce landing page and storefront UI.
+
+## Page Sections (Top to Bottom)
+1. **Global Header:** Vega logo, primary category links, search bar trigger, account menu, and live cart badge counter.
+2. **Hero Banner:** Above-the-fold promotional headline, concise subcopy, primary **Shop Now** CTA button, and optimized responsive hero imagery (`priority` loading enabled).
+3. **Shop by Category:** Visual tiles for *Electronics*, *Apparel*, *Home*, and *Accessories* linking to `/catalog?category=<slug>`.
+4. **Featured Products Grid:** 8 products fetched from PostgreSQL displaying image, title, price, rating, and quick **Add to Cart** action.
+5. **Newsletter Signup:** Email input with inline validation, duplicate-email handling, and toast confirmation feedback.
+6. **Footer:** Support links, privacy/terms policies, and social handles.
+
+## Performance & Accessibility
+- Target **Lighthouse score > 90** across Performance, Accessibility, Best Practices, and SEO.
+- Maintain **WCAG AA** color contrast, keyboard navigation focus states, and semantic HTML landmarks.
+- Include Open Graph, Twitter Card meta tags, and JSON-LD product/store structured data."
+4,Database Schema & Core E-Commerce Data Model,"## Purpose
+Reference for the PostgreSQL / Prisma data model supporting **Vega's** catalog, cart, and order lifecycle.
+
+## Core Entities
+- **`User`:** `id` (UUID), `email` (unique), `name`, `passwordHash` (nullable for OAuth), `role` (`CUSTOMER` | `ADMIN`), `createdAt`.
+- **`Category`:** `id`, `name`, `slug` (unique), `imageUrl`, `description`.
+- **`Product`:** `id`, `categoryId` (FK), `name`, `slug` (unique), `description`, `basePriceCents` (int), `rating`, `isFeatured` (bool), `stockQty` (int), `imageUrls`.
+- **`Cart` & `CartItem`:** Linked to `userId` for authenticated users; guest carts persist in `localStorage` and merge on login.
+- **`Order` & `OrderItem`:** Stores immutable price snapshots (`unitPriceCents`), shipping details, Stripe session ID, and status (`PENDING`, `PAID`, `FULFILLED`, `CANCELLED`).
+
+## Migration Conventions
+- Store all monetary values as **integer cents** (e.g., `$19.99` -> `1999`) to avoid floating-point rounding bugs.
+- Never edit an already-applied migration file; always create a new migration via:
+  ```bash
+  pnpm prisma migrate dev --name <desc>
+  ```
+- Run staging migrations automatically before switching traffic to a new release."
+5,"Stripe Checkout, Webhooks & Order Fulfillment Runbook","## Purpose
+Operational guide for processing payments safely via **Stripe Checkout** and handling order confirmation webhooks.
+
+## Checkout Flow
+1. Client submits cart items to `POST /api/checkout`.
+2. Server validates item stock and fetches authoritative prices from PostgreSQL (**never trusting client-submitted prices**).
+3. Server creates a `PENDING` Order record and initializes a Stripe Checkout Session with `orderId` in session metadata.
+4. User completes payment on Stripe-hosted Checkout and is redirected to `/checkout/success` or `/checkout/cancel`.
+
+## Webhook Handling (`POST /api/webhooks/stripe`)
+- Verify the `Stripe-Signature` header against the raw request body using `STRIPE_WEBHOOK_SECRET`.
+- Handle `checkout.session.completed` **idempotently**: mark Order as `PAID`, decrement product `stockQty` inside a DB transaction, and clear the user's cart.
+- Local testing command:
+  ```bash
+  stripe listen --forward-to localhost:3000/api/webhooks/stripe
+  ```"

@@ -1,0 +1,4 @@
+name,state,start date,end date,goal
+Vega Sprint 1,completed,2026-12-14,2026-12-27,"Foundation: repository, CI/CD, database, and shared layout"
+Vega Sprint 2,active,2026-12-28,2027-01-10,"Authentication flows and the core landing page"
+Vega Sprint 3,planned,2027-01-11,2027-01-24,"Storefront pages, cart, and Stripe payments"
