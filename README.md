@@ -1,59 +1,62 @@
 # Agile
 
-A self-hosted, invitation-only workspace that combines ticket tracking and a wiki. Runs on your own server so your team's data stays with you.
+**A self-hosted, invitation-only workspace that combines ticket tracking and a wiki.** It runs on your own server, so your team's data stays with you.
+
+[![CI](https://github.com/SAR-dev/agile/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SAR-dev/agile/actions/workflows/ci.yml)
+<!-- TEST-BADGES:START -->
+![unit and integration: 3,166 passed](https://img.shields.io/badge/unit%20and%20integration-3%2C166%20passed-brightgreen)
+![e2e: 301 passed](https://img.shields.io/badge/e2e-301%20passed-brightgreen)
+![line coverage: 75.63%](https://img.shields.io/badge/line%20coverage-75.63%25-blue)
+<!-- TEST-BADGES:END -->
+
+[Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [Testing](#test-status) · [Documentation](#documentation)
 
 ## Features
 
-- **Tickets and projects.** Tasks, bugs, stories, epics and subtasks with assignees, comments, attachments, labels, custom fields and links between work.
-- **Boards, backlog and sprints.** Drag-and-drop status changes, ranked backlog, sprint planning, completion with rollover, and burndown reports.
-- **Wiki.** Spaces with access controls, nested pages, drafts, conflict-aware publishing, version history, comments and links to tickets.
-- **Search and notifications.** Full-text search and a `⌘K` command palette, plus in-app and email notifications for mentions, assignments and replies.
-- **Dev-tool integrations.** Link pull requests and branches from GitHub, GitLab, Gitea and Forgejo; send notifications to Slack, Discord and Teams; receive signed webhooks.
-- **AI assistance (bring your own server).** Connect an OpenAI-compatible provider per workspace for drafting and chat, with encrypted API keys. No provider key ships with the app.
-- **Personal planning.** Private to-dos, a daily plan, team timeline, due-date alerts and a personal `.ics` calendar feed.
-- **English and Japanese.** The interface and emails are translated; content people write is never translated automatically.
-- **Controlled access.** No public sign-up: people join by invitation and sign in with an emailed code or magic link. Optional TOTP 2FA with recovery codes, plus a separate system-admin area for operators.
-- **Installable.** Can be installed as a PWA on desktop or mobile; workspace data stays online-only.
-
-Signed-out visitors see the public overview at `/`. Signed-in users go to `/w`. The UI follows the Warm Paper design system; `/showcase` is the component catalogue.
-
-## Find the right guide
-
-| Audience | Start with |
+| Area | Highlights |
 | --- | --- |
-| Team members and workspace owners | [`docs/user-guide.md`](docs/user-guide.md), then [`docs/glossary.md`](docs/glossary.md) |
-| Operators deploying or maintaining a server | [`docs/docker.md`](docs/docker.md), [`docs/cloudflare.md`](docs/cloudflare.md), [`docs/runbook.md`](docs/runbook.md), [`docs/env.md`](docs/env.md) |
-| Developers | [`CONTRIBUTING.md`](CONTRIBUTING.md), [`docs/architecture.md`](docs/architecture.md), [`docs/decisions.md`](docs/decisions.md) |
-| Evaluating the product | Features above and [`docs/decisions.md`](docs/decisions.md#non-goals) |
+| **Tickets and projects** | Tasks, bugs, stories, epics and subtasks with custom fields, labels, links, comments and attachments |
+| **Boards and sprints** | Drag-and-drop board, ranked backlog, sprint planning with rollover, burndown reports |
+| **Wiki** | Access-controlled spaces, nested pages, drafts, conflict-aware publishing, version history |
+| **Search and notifications** | Full-text search, `⌘K` command palette, in-app and email notifications |
+| **Integrations and API** | REST API, signed webhooks, GitHub / GitLab / Gitea / Forgejo links, Slack / Discord / Teams messages |
+| **AI assistance** | Bring your own OpenAI-compatible provider per workspace. API keys are encrypted and none ships with the app |
+| **Personal planning** | Private to-dos and notes, daily plan, team timeline, `.ics` calendar feed |
+| **Security** | No public sign-up, email code or magic link sign-in, optional OIDC SSO and TOTP 2FA |
+| **Platform** | English and Japanese UI, installable as a PWA (workspace data stays online-only) |
+
+See [`docs/features.md`](docs/features.md) for the full list.
+
+## Screenshots
+
+| Board | Ticket |
+| --- | --- |
+| ![Sprint board](docs/screenshots/07-board.png) | ![Ticket detail](docs/screenshots/06-ticket-detail.png) |
+| **Wiki** | **Workspace AI chat** |
+| ![Wiki page](docs/screenshots/10-wiki-page.png) | ![Workspace chat](docs/screenshots/19-workspace-chat.png) |
+
+## Tech stack
+
+Next.js 16, React 19, TypeScript, PostgreSQL 16 with Drizzle ORM, pg-boss for jobs, S3-compatible storage (RustFS), Tailwind CSS 4, TipTap, Vitest and Playwright.
 
 ## Quick start
 
-Requirements: Node 22+, pnpm 10 (`corepack enable`) and Docker.
+**Requirements:** Node.js 22, pnpm 10 (`corepack enable`) and Docker.
 
 ```bash
-bash scripts/stack.sh dev up      # Postgres, RustFS and Mailpit
-pnpm install                      # host-side tooling
-pnpm migrate && pnpm seed         # apply migrations and load demo data
-pnpm dev                          # app on http://localhost:4000
+git clone https://github.com/SAR-dev/agile.git
+cd agile
+bash scripts/stack.sh dev up      # Postgres, RustFS and Mailpit; creates .env
+pnpm install
+pnpm migrate && pnpm seed         # apply migrations, load demo data
+pnpm dev                          # http://localhost:4000
 ```
 
-Sign in as `owner@example.test`; the six-digit code arrives in Mailpit at `http://localhost:11125`. The component showcase is at `/showcase`.
+Sign in as `owner@example.test`. The six-digit code arrives in Mailpit at `http://localhost:11125`.
 
-Common checks:
+For server deployment, see [`docs/docker.md`](docs/docker.md).
 
-```bash
-pnpm tsc --noEmit   # type check
-pnpm test           # Vitest (needs local Postgres and an app_test database)
-pnpm build          # production build
-pnpm start          # serve the production build
-pnpm e2e            # Playwright (needs a running production build; local only)
-```
-
-`pnpm test` uses the dedicated `app_test` database on the local Postgres container. See [`docs/docker.md`](docs/docker.md) for the three local stacks and [`docs/testing`](CONTRIBUTING.md) for the test workflow.
-
-## Services and demo data
-
-Postgres 16 (data and search), RustFS (S3-compatible attachment storage) and Mailpit (local email catcher) run through Docker Compose. `scripts/stack.sh` manages three separate stacks: `dev` (services only, app on the host), `local` (source build) and `prod` (published image).
+## Demo data and local services
 
 The `pnpm seed` fixture creates workspace `demo`, project `DEMO`, wiki space `DOCS`, a sample sprint and meeting, and four users:
 
@@ -64,26 +67,59 @@ The `pnpm seed` fixture creates workspace `demo`, project `DEMO`, wiki space `DO
 | `viewer@example.test` | Workspace member (the name is not a role) |
 | `admin@example.test` | System admin (no workspace membership) |
 
+`scripts/stack.sh` manages three stacks: `dev` (services only, app on the host), `local` (source build) and `prod` (published image).
+
 There is no separate mock-server process. Product screens use Postgres; the read-only fixture API at `/api/mock/[...path]` serves stable shapes for demos, the screenshot job and tests. See [Mock fixture API](docs/mock-api.md) for endpoint examples, scoping rules and what is intentionally not covered.
 
 ## Test status
 
 <!-- TEST-STATS:START -->
-Updated: 2026-12-29 (generated by `pnpm test` and `pnpm e2e`; coverage is statements / branches / functions / lines across `lib/**` and `components/**`).
+Last recorded run: 2026-12-29. Generated by `scripts/test-stats.mjs`; do not edit by hand.
 
-| Suite | Tests | Passed | Failed | Coverage |
-| --- | ---: | ---: | ---: | --- |
-| Vitest (unit + integration) | 3,166 | 3,166 | 0 | 72.63% / 66.30% / 67.67% / 75.63% |
-| Playwright (e2e) | 302 | 301 | 0 | — |
+| Suite | Status | Tests | Passed | Failed | Skipped / other |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Vitest (unit + integration) | ✅ Passing | 3,166 | 3,166 | 0 | 0 |
+| Playwright (end-to-end) | ✅ Passing | 302 | 301 | 0 | 1 |
+| **Total** | ✅ Passing | 3,468 | 3,467 | 0 | 1 |
+
+| Coverage (`lib/**`, `components/**`) | Statements | Branches | Functions | Lines |
+| --- | ---: | ---: | ---: | ---: |
+| Vitest | 72.63% | 66.30% | 67.67% | 75.63% |
 <!-- TEST-STATS:END -->
 
-## Screenshots, CI and releases
+The Playwright suite runs locally only and is not part of CI.
 
-`pnpm screenshots` captures the documented member, account, auth, sprint and wiki routes at 1280×900 using the seeded fixture. It starts a temporary dev server on port 3100, signs in with a generated one-time code and writes PNGs plus `report.json` to the gitignored `screenshots/` directory. Install Chromium once with `pnpm exec playwright install chromium`; override the port with `SCREENSHOT_PORT=3200`.
+### Running the checks
 
-`.github/workflows/ci.yml` runs Biome, typecheck, Vitest, a Docker image smoke test, the screenshot job and the Playwright suite on pushes and pull requests to `main` and `develop`. Publishing a GitHub release runs `scripts/release.sh` to build and push `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases). The image includes a deployment bundle at `/deploy`, so servers can install from the image alone.
+```bash
+pnpm biome ci .          # formatting and lint
+pnpm tsc --noEmit        # type check
+pnpm test --coverage     # Vitest with coverage
+pnpm build               # production build
+pnpm e2e                 # Playwright
+```
+
+- **Vitest** needs the dev stack running and an `app_test` database. Create it once with `bash scripts/stack.sh dev exec postgres createdb -U postgres app_test`.
+- **Playwright** needs a production build running on port 4000, Mailpit, and a fresh database seeded with `pnpm seed:base`. See [`playwright.config.ts`](playwright.config.ts).
+- **Results** in this README are refreshed after `pnpm test` and `pnpm e2e`. A suite with no local results file shows as "No results", so check the diff before committing.
+
+## CI and releases
+
+[`ci.yml`](.github/workflows/ci.yml) runs on pull requests to `develop` and `main`, pushes to `main`, published releases and manual dispatch. It covers:
+
+- Dependency audit, Biome, type check, migration, schema and code health checks
+- Vitest with enforced coverage thresholds
+- Docker image smoke test
+- Screenshot capture of the main routes
+- Compose stack boot with a backup and restore round trip
+
+Publishing a GitHub release builds and pushes `ghcr.io/<owner>/<repo>:<tag>`, plus `:latest` for stable releases.
+
+To regenerate screenshots locally, run `pnpm exec playwright install chromium` once, then `pnpm screenshots`. Output goes to the gitignored `screenshots/` directory.
 
 ## Documentation
+
+**New here?** Users should start with the [User guide](docs/user-guide.md), operators with [Docker setup](docs/docker.md), and developers with [Contributing](CONTRIBUTING.md).
 
 | Guide | Covers |
 | --- | --- |

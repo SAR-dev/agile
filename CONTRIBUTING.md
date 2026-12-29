@@ -1,23 +1,128 @@
-# Contributing
+# Contributing to Agile
 
-Thanks for helping. This page covers getting the app running, the checks we
-expect before a pull request, and how we name branches, commits and docs.
+Thanks for helping. This guide takes you from a fresh clone to a merged pull
+request.
+
+[Setup](#setup) · [Workflow](#workflow) · [Standards](#coding-standards) · [Testing](#testing) · [Pull requests](#pull-requests) · [Documentation](#writing-and-updating-documentation)
 
 ## Setup
 
-This project uses pnpm (`pnpm@10.28.0`, pinned in `package.json`) and Node 22
-with Corepack enabled.
+You need Node 22, pnpm 10.28.0 (pinned in `package.json`, enabled with
+`corepack enable`) and Docker.
 
 ```bash
+git clone https://github.com/SAR-dev/agile.git
+cd agile
+git checkout develop
+bash scripts/stack.sh dev up      # Postgres, RustFS and Mailpit; creates .env
 pnpm install
-bash scripts/stack.sh dev up
-pnpm migrate
-pnpm seed
-pnpm dev
+pnpm migrate && pnpm seed
+pnpm dev                          # http://localhost:4000
 ```
 
-The app runs at http://localhost:4000. The component review page is
-`/showcase`.
+Sign in as `owner@example.test` and read the code in Mailpit at
+http://localhost:11125. The component review page is `/showcase`.
+
+Background jobs such as digest emails need the worker. Run `pnpm worker` in a
+second terminal when you work on them.
+
+## Workflow
+
+1. Branch from `develop` with a short, task-scoped name, for example
+   `feat/admin-controls` or `fix/admin-2fa`.
+2. Make the change, with its tests and documentation.
+3. Run the [checks](#testing).
+4. Open a pull request into `develop`.
+
+Use [Conventional Commits](https://www.conventionalcommits.org/), one task per
+commit:
+
+```
+feat(tickets): add create ticket dialog
+fix(auth): reject expired invite
+chore(deps): pin TipTap extensions
+test(sprints): cover completion rollover
+```
+
+Never commit secrets, `.env*` files or generated build output.
+
+## Coding standards
+
+The full rules are in [`.claude/skills/`](.claude/skills/). They apply to
+people as well as agents.
+
+| When you are changing | Read |
+| --- | --- |
+| Anything | [`project-conventions`](.claude/skills/project-conventions/SKILL.md) |
+| UI | [`design-system`](.claude/skills/design-system/SKILL.md) |
+| Sign-in or sessions | [`auth-and-sessions`](.claude/skills/auth-and-sessions/SKILL.md) |
+| Access rules or admin controls | [`permissions`](.claude/skills/permissions/SKILL.md) |
+| Database schema | [`db-schema-drizzle`](.claude/skills/db-schema-drizzle/SKILL.md) |
+| Tests | [`testing`](.claude/skills/testing/SKILL.md) |
+
+The rules that matter most:
+
+- **Layering.** Dependencies point one way: `app` → `components` → `lib` → `db`.
+  Business logic goes in `lib/`; actions and route handlers stay thin.
+- **Security.** Validate input with Zod, authorize with `can()`, and scope every
+  tenant query by workspace.
+- **Translations.** Visible strings go through `next-intl`. Change
+  `messages/en.json` and `messages/ja.json` together.
+- **Design tokens.** No raw hex colours and no `dark:` classes.
+- **Migrations.** Generate them with `pnpm drizzle-kit generate`, do not edit
+  generated files, and have a person review them.
+- **Mock API.** When a route, shape or enum changes, check whether the mock
+  fixtures need the same change. See [`AGENTS.md`](AGENTS.md).
+
+## Testing
+
+Behaviour changes need tests. Vitest runs against a real Postgres database, so
+do not mock it. Create that database once:
+
+```bash
+bash scripts/stack.sh dev exec postgres createdb -U postgres app_test
+```
+
+Then, before opening a pull request:
+
+```bash
+pnpm biome check --write .
+pnpm exec next typegen
+pnpm tsc --noEmit
+node scripts/check-migrations.mjs
+node scripts/check-health.mjs
+pnpm test --coverage
+pnpm build
+```
+
+`check-health.mjs` fails when code-health debt grows: files over 500 lines,
+`console.log` or `console.debug` calls, raw hex colours and `any` types. CI
+also enforces the coverage thresholds in `vitest.config.mts`.
+
+`pnpm test` and `pnpm e2e` refresh the test results in `README.md`. Check that
+diff before committing: a suite with no local results shows as "No results".
+
+### End-to-end tests
+
+CI does not run Playwright, so run `pnpm e2e` yourself when a user flow or
+visible UI changes, and update the affected specs in the same change.
+
+The suite needs a production build on `localhost:4000` (not `next dev`), the
+worker, Mailpit and a separate `app_e2e` database seeded with
+`pnpm seed:base`. The server, worker and tests must share the same environment
+values. Follow the recipe in the
+[testing skill](.claude/skills/testing/SKILL.md#local-e2e-environment-recreate-it-do-not-guess).
+
+## Pull requests
+
+Fill in the [pull request template](.github/pull_request_template.md). Before
+requesting review, make sure that:
+
+- the checks above pass
+- the description says what changed and why
+- documentation matches the code
+- UI changes were reviewed on `/showcase`
+- auth, permission or admin changes are flagged for manual security review
 
 ## Adding a component to the showcase
 
@@ -39,48 +144,6 @@ controls, just every variant, size and state side by side.
 5. Mount a new section in `app/showcase/showcase-client.tsx`, then run
    `pnpm biome check --write .`, `pnpm tsc --noEmit` and the tests.
 
-## Before you open a PR
-
-Run the same checks CI runs:
-
-```bash
-pnpm biome check --write .
-pnpm exec next typegen
-pnpm tsc --noEmit
-node scripts/check-health.mjs
-pnpm test
-pnpm build
-pnpm e2e   # production build + worker + seeded app_e2e database
-```
-
-`pnpm test` needs the local `app_test` database. `pnpm e2e` runs the full
-Playwright suite against the production build on `localhost:4000` (never
-`next dev`), a seeded `app_e2e` database, Mailpit and the worker, with the same
-`AUTH_SECRET`/`TOTP_ENC_KEY` in the server and the helpers. The testing skill
-has the exact environment recipe; CI does not run the e2e suite.
-
-Follow the repository skills in `.claude/skills/`. Use
-`project-conventions` for structure, validation, errors and commits,
-`design-system` for every UI change, and `permissions`, `auth-and-sessions`
-and `testing` when touching auth, authorization, admin controls or tests.
-Auth and admin changes need manual security review. UI changes should be
-reviewed on `/showcase`.
-
-## Branches and commits
-
-Use short, task-scoped branches (for example `feat/admin-controls` or
-`fix/admin-2fa`) and conventional commit messages:
-
-```
-feat(tickets): add create ticket dialog
-fix(auth): reject expired invite
-chore(deps): pin TipTap extensions
-test(sprints): cover completion rollover
-```
-
-Keep one task per commit. Do not commit secrets, `.env*` files or generated
-build output.
-
 ## Writing and updating documentation
 
 Documentation is part of the change. If code and docs disagree, update the
@@ -99,6 +162,9 @@ docs in the same commit.
   its content. New terms go in `docs/glossary.md`.
 - **Mark what is out of date.** Snapshots (such as the deployment state in
   `docs/env.md`) should say they are snapshots and when to re-check them.
+- **Keep translations current.** Japanese copies live in `docs/ja/`. When you
+  change an English source that has one, update the translation and run
+  `pnpm docs:stamp`. The test suite fails on stale translations.
 
 ## Documentation map
 
@@ -107,6 +173,9 @@ docs in the same commit.
 - `docs/architecture.md` — how the app works (source of truth for the current design)
 - `docs/user-guide.md` — end-user workflows, including admin surfaces and installing the app
 - `docs/glossary.md` — plain-language definitions of terms
+- `docs/features.md` — what the app does, by area
+- `docs/mock-api.md` — read-only mock fixture API
+- `docs/i18n.md` — English and Japanese strings and translations
 - `docs/decisions.md` — why the app is built this way
 - `docs/runbook.md` — deployment, backup, restore, rollback, admin bootstrap
 - `docs/env.md` — app and operational environment variables
