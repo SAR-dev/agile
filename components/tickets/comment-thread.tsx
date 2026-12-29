@@ -8,6 +8,7 @@ import { ClosedThreadsSummary } from "@/components/comments/closed-threads-summa
 import { CommentEmpty } from "@/components/comments/comment-empty";
 import { PinnedComment } from "@/components/comments/pinned-comment";
 import { newestFirst, useClosedThreads } from "@/components/comments/use-closed-threads";
+import { InfoBox } from "@/components/system/info-box";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CommentNode } from "@/lib/comments/read-model";
@@ -388,7 +389,9 @@ export function CommentThread({
     <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
       {canComment ? (
         <CommentComposer {...context} ticketId={ticketId} maxFiles={maxFiles} onCreated={handleCreatedTop} onSuccess={handleCreatedTop} />
-      ) : null}
+      ) : (
+        <InfoBox data-slot="read-only-comments">{t("readOnlyReasonComments")}</InfoBox>
+      )}
       {!pinned && listed.length === 0 && closedCount === 0 ? <CommentEmpty title={t("noComments")} /> : null}
       <CommentMutationContext.Provider value={mutationApi}>
         {pinned?.pinnedAt ? (

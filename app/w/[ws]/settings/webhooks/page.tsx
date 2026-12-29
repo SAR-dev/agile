@@ -34,7 +34,7 @@ export default async function WebhooksSettingsPage({ params }: { params: Promise
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("webhooks")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("webhooks")} meta={t("webhooksHint")} />
-        {workspace.role === "member" ? <ReadOnlyNotice /> : null}
+        {workspace.role === "member" ? <ReadOnlyNotice reasonKey="readOnlyReasonWebhooks" /> : null}
         <WebhooksClient slug={workspace.slug} initial={subscriptions} deliveries={deliveries} canManage={canManage} />
         {canManage ? <IntegrationEndpointsClient slug={workspace.slug} initial={endpoints} deliveries={inbound} /> : null}
       </div>

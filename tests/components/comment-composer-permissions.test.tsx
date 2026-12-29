@@ -78,6 +78,7 @@ describe("comment composer permission gating", () => {
     render(thread({ canComment: false }));
     expect(screen.queryByTestId("root-composer")).toBeNull();
     expect(screen.queryByRole("button", { name: en.tickets.replyToComment })).toBeNull();
+    expect(screen.getByText(en.common.readOnlyReasonComments)).toBeTruthy();
     expect(screen.getByText("Root comment")).toBeTruthy();
   });
 });

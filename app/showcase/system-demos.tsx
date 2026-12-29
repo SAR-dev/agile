@@ -27,6 +27,8 @@ export default function SystemShowcase() {
         <div className="grid gap-4 lg:grid-cols-2">
           <InfoBox>{t("infoBox")}</InfoBox>
           <ReadOnlyNotice />
+          <ReadOnlyNotice reasonKey="readOnlyReasonAutomations" />
+          <ReadOnlyNotice reasonKey="readOnlyReasonComments" />
         </div>
       </Section>
 

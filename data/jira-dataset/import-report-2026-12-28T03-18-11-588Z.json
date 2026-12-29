@@ -1,0 +1,21 @@
+{
+  "source": "jira",
+  "workspace": "demo",
+  "dryRun": false,
+  "startedAt": "2026-12-28T03:18:11.588Z",
+  "finishedAt": "2026-12-28T03:18:32.354Z",
+  "counts": {
+    "tickets": 1000,
+    "comments": 0,
+    "labels": 31,
+    "links": 0,
+    "sprints": 0
+  },
+  "warnings": [
+    {
+      "code": "project.large",
+      "message": "Project SRCTREEWIN has 689 active tickets; views are limited to 50 without pagination. Split the project or archive old work (decision D5)."
+    }
+  ],
+  "errors": []
+}

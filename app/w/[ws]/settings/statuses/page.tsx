@@ -23,7 +23,7 @@ export default async function StatusesSettingsPage({ params }: { params: Promise
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("statuses")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("statuses")} meta={t("statusesHint")} />
-        {workspace.role === "member" ? <ReadOnlyNotice /> : null}
+        {workspace.role === "member" ? <ReadOnlyNotice reasonKey="readOnlyReasonStatuses" /> : null}
         <StatusesClient slug={workspace.slug} initial={statuses} canManage={workspace.role === "owner"} />
       </div>
     </>
