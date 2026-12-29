@@ -10,7 +10,7 @@ Checked against `develop` at `d0131ce6`, 29 December 2026. Findings come from re
 | 4 | No "Starred" menu in the project sidebar | Removed on desktop, kept on phones | Done |
 | 5 | Scrollable board columns | No height limit | Medium |
 | 6 | How to add statuses | Built; user guide corrected | Done |
-| 7 | AI answers questions about project operation | Behavior reference drafted (tickets, sprints); AI not connected | Large |
+| 7 | AI answers questions about project operation | Behavior reference complete (all topics); AI not connected | Large |
 
 ## 1. Notification tooltips
 
@@ -110,12 +110,12 @@ Statuses apply to **every project in the workspace**. They can be renamed, archi
 
 | Topic | State |
 | --- | --- |
-| Tickets: status, blockers, assignment, archive, restore, hierarchy | Drafted, needs review |
-| Sprints: permissions, start, completion, deletion, cycles | Drafted, needs review |
-| Tickets: moving between projects, bulk edits, cloning, links | To write |
-| Roles and permissions outside tickets and sprints | To write |
-| Wiki: access, publishing conflicts, versions | To write |
-| Notifications: who gets what, and when | To write |
+| Tickets: status, blockers, assignment, archive, restore, hierarchy | Done |
+| Sprints: permissions, start, completion, deletion, cycles | Done |
+| Tickets: moving between projects, bulk edits, cloning, links | Done |
+| Roles and permissions outside tickets and sprints | Done |
+| Wiki: access, publishing conflicts, versions | Done |
+| Notifications: who gets what, and when | Done |
 
 **Upkeep:** a change in behavior updates its entry in the same pull request.
 
@@ -138,4 +138,4 @@ Start with keyword or full-text matching. Add semantic search only if test quest
 
 1. Item 5.
 2. Item 2, once reproduced.
-3. Item 7: finish the behavior reference (permissions, wiki, notifications), then connect both documents to the chat.
+3. Item 7: connect both documents to the chat (the behavior reference is complete).

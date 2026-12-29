@@ -77,6 +77,16 @@ Never throw raw errors to the client. Map expected failures (validation, forbidd
 
 Do not add a package without saying why in the commit message or to the user. Prefer what is already in the repo. Pin versions.
 
+## Behavior reference upkeep
+
+`docs/behavior-reference.md` is the source the AI assistant (and users) rely on for *why* something happens or is refused. Whenever a change alters user-visible behavior — permissions or roles, ticket/sprint/wiki/notification rules, visibility, error or conflict handling, automation effects — update the matching entry in the same change:
+
+- Add or revise a `###` question entry that stands alone: condition, result, who is allowed or can override, and what to do next, where each applies.
+- End the entry with an `**Also called:**` line, and name the implementing file(s) in a `<!-- source: … -->` comment.
+- Verify every named source file exists and the rule matches the code (or a test) before finishing.
+
+New behavior with no entry is incomplete work: add the section (Tickets, Sprints, Roles and permissions, Wiki, Notifications) rather than leaving the doc stale.
+
 ## Commits
 
 Conventional commits, one task per commit: `feat(tickets): add create ticket action`, `fix(auth): reject expired invite`, `test(sprints): cover completion rollover`, `chore(deps): ...`.
