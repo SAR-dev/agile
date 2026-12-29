@@ -232,6 +232,24 @@ node cli.js import --source jira --base-url https://site.atlassian.net --project
 
 From a source checkout, `pnpm run import <options>` builds the importer and runs it (plain `pnpm import` is a different, built-in pnpm command). REST imports take `--base-url` instead of `--input`; dry runs need `--input`. A Jira CSV import does not bring ticket links or attachments, so use REST when you need them.
 
+### Try it with demo data
+
+A synthetic Jira project and Confluence space are committed in `tests/import/fixtures/demo/small/`. To import them into a local database from a source checkout (Postgres and object storage running, `.env` filled in):
+
+```bash
+pnpm migrate && pnpm seed          # creates the "demo" workspace and owner@example.test
+pnpm storage:ensure                # attachments need the bucket
+pnpm import:build
+
+node cli.js import --source jira --input tests/import/fixtures/demo/small --workspace demo --dry-run
+node cli.js import --source jira --input tests/import/fixtures/demo/small --workspace demo --user owner@example.test --verify
+node cli.js import --source confluence --input tests/import/fixtures/demo/small --workspace demo --user owner@example.test
+```
+
+To exercise the REST path, start the mock Atlassian server in another terminal with `pnpm import:mock --port 4010`, then replace `--input <dir>` with `--base-url http://localhost:4010`, adding `--project ENG` (Jira) or `--space-key DOCS` (Confluence). Use a fresh workspace, so the result is not mixed with an earlier CSV import.
+
+For larger sets, run `pnpm import:fixtures --size medium --seed 42` (or `large`).
+
 ### Rehearsal checklist
 
 1. Restore a production-shaped backup into a scratch DB.

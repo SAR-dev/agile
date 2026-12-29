@@ -1,6 +1,6 @@
 ---
 source: runbook.md
-source_hash: 9e674ed53e26bef638fcb3f4ee768504d0a5c393da431daef289eafdbf11ad4d
+source_hash: df9e2a3db96ddf5516e4a1f48ea4709e4ba35912ed26a8cba5d745eec7af9332
 ---
 
 # ランブック（運用ガイド）
@@ -244,6 +244,24 @@ node cli.js import --source jira --base-url https://site.atlassian.net --project
 ```
 
 ソースのチェックアウトからは、`pnpm run import <オプション>` でインポーターをビルドして実行できます（`run` のない `pnpm import` は pnpm の別の組み込みコマンドです）。REST インポートでは `--input` の代わりに `--base-url` を指定します。ドライランには `--input` が必要です。Jira の CSV インポートではチケットのリンクと添付ファイルは取り込まれないため、必要な場合は REST を使ってください。
+
+### デモデータで試す
+
+合成の Jira プロジェクトと Confluence スペースが `tests/import/fixtures/demo/small/` にコミットされています。ソースのチェックアウトからローカルのデータベースに取り込むには、Postgres とオブジェクトストレージを起動し、`.env` を設定した状態で次を実行します。
+
+```bash
+pnpm migrate && pnpm seed          # "demo" ワークスペースと owner@example.test を作成
+pnpm storage:ensure                # 添付ファイルにはバケットが必要
+pnpm import:build
+
+node cli.js import --source jira --input tests/import/fixtures/demo/small --workspace demo --dry-run
+node cli.js import --source jira --input tests/import/fixtures/demo/small --workspace demo --user owner@example.test --verify
+node cli.js import --source confluence --input tests/import/fixtures/demo/small --workspace demo --user owner@example.test
+```
+
+REST 経由を試すには、別のターミナルで `pnpm import:mock --port 4010` を実行してモックの Atlassian サーバーを起動し、`--input <dir>` を `--base-url http://localhost:4010` に置き換えて、`--project ENG`（Jira）または `--space-key DOCS`（Confluence）を追加します。以前の CSV インポートと混ざらないように、空のワークスペースを使ってください。
+
+より大きなデータが必要な場合は、`pnpm import:fixtures --size medium --seed 42`（または `large`）を実行します。
 
 ### リハーサルのチェックリスト
 

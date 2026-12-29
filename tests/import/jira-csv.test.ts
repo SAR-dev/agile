@@ -212,4 +212,21 @@ describe("Jira CSV import", () => {
     expect(statusRow?.key).toBe("done");
     expect(row?.priority).toBe("high");
   });
+
+  it("reads the column names, repeated columns and dates of a real Jira export", () => {
+    const csv = readJiraCsv(
+      [
+        "Summary,Issue key,Issue id,Issue Type,Created,Labels,Labels,Sprint,Sprint,Parent,Parent key",
+        "Real row,OPS-2,10002,Bug,29/Dec/26 3:04 PM,api,ui,Sprint 1,Sprint 2,10001,OPS-1",
+      ].join("\n"),
+    );
+    expect(csv.tickets[0]).toMatchObject({
+      key: "OPS-2",
+      typeName: "Bug",
+      labels: ["api", "ui"],
+      sprintName: "Sprint 2",
+      parentKey: "OPS-1",
+      created: new Date(2026, 11, 29, 15, 4).toISOString(),
+    });
+  });
 });
