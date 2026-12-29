@@ -1,7 +1,7 @@
 # E2E lifecycle tests: reorganization and missing scenarios
 
-Branch: `feat/experimental`. Status: final plan. Scope: this document only; no tests moved or added yet.
-Based on reading the code and specs. No tests have been run.
+Branch: `feat/experimental`. Status: implemented (specs moved, seven scenarios added).
+Scenario gaps were identified by reading the code and specs.
 
 ## 1. Layout
 
