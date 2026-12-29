@@ -14,11 +14,11 @@ import { BlockPlusMenu } from "./block-plus-menu";
 import { EditorBubbleMenu } from "./bubble-menu";
 import { can, type EditorCapabilities, featureEnabled, resolveCapabilities } from "./capabilities";
 import { insertCommandsFor } from "./insert-commands";
-import { EditorLinkForm } from "./link-form";
 import { createMentionSuggestion, type SearchMembers } from "./mention-suggest";
 import { insertPageLink, PageLinkTargetsContext } from "./page-link-node";
 import { createPageLinkSuggestion } from "./page-link-suggest";
-import { createSlashSuggestion, diagramInsertCommand, sketchInsertCommand } from "./slash-menu";
+import { RecordButtons } from "./record-buttons";
+import { createSlashSuggestion } from "./slash-menu";
 import type { TicketChipData } from "./ticket-node";
 import { createTicketSuggestion, type SearchTickets } from "./ticket-suggest";
 import { ToolButton } from "./tool-button";
@@ -107,7 +107,6 @@ export function PageEditor({
     ai: capabilities?.ai ?? Boolean(onAiAssist),
   });
   const [fullWidth, setFullWidth] = React.useState(false);
-  const [linkOpen, setLinkOpen] = React.useState(false);
   // Resolved page links: the server sends the saved ones, inserts resolve through onResolvePages.
   const [pageTargets, setPageTargets] = React.useState<ReadonlyMap<string, PageLinkTarget>>(
     () => new Map(Object.entries(initialPageLinks ?? {})),
@@ -260,13 +259,14 @@ export function PageEditor({
     );
   }
 
-  const plusCommands = [
-    ...insertCommands,
-    ...(featureEnabled(resolved, "diagram") && onUploadImage ? [diagramInsertCommand, sketchInsertCommand] : []),
-  ];
   return (
     <div data-slot="page-editor" className={cn("flex min-w-0 flex-col", className)}>
-      <div className="flex flex-wrap items-center justify-end gap-2 px-2 py-1.5">
+      {/* Sticky so that Publish and the save state stay in reach on long pages. */}
+      <div
+        data-slot="page-editor-actions"
+        className="sticky top-0 z-20 flex flex-wrap items-center justify-end gap-2 bg-background px-2 py-1.5"
+      >
+        {editable && onUploadImage && featureEnabled(resolved, "video") ? <RecordButtons editor={editor} upload={onUploadImage} /> : null}
         {onAiAssist ? (
           <ToolButton label={aiLabel ?? te("toolbar")} onClick={() => onAiAssist(editor.getText())}>
             <Sparkles className="size-4" />
@@ -277,7 +277,6 @@ export function PageEditor({
         </ToolButton>
         {toolbarRight}
       </div>
-      {linkOpen ? <EditorLinkForm editor={editor} onClose={() => setLinkOpen(false)} /> : null}
 
       {/* Same frame as the published view, so the title and text start at the same x-position. */}
       <PageLinkTargetsContext.Provider value={pageTargets}>
@@ -287,27 +286,28 @@ export function PageEditor({
         </WikiPageFrame>
       </PageLinkTargetsContext.Provider>
 
-      {editable ? <BlockPlusMenu editor={editor} commands={plusCommands} label={te("insert")} /> : null}
-      <EditorBubbleMenu
-        editor={editor}
-        onUploadImage={onUploadImage}
-        onImageRedacted={onImageRedacted}
-        labels={{
-          bold: te("bold"),
-          italic: te("italic"),
-          underline: te("underline"),
-          link: te("addLink"),
-          bulletList: te("bulletList"),
-          orderedList: te("numberedList"),
-          blockquote: te("quote"),
-          codeBlock: te("codeBlock"),
-          align: featureEnabled(resolved, "alignment")
-            ? { left: te("alignLeft"), center: te("alignCenter"), right: te("alignRight"), justify: te("alignJustify") }
-            : undefined,
-          highlight: featureEnabled(resolved, "highlight"),
-        }}
-        onLink={() => setLinkOpen(true)}
-      />
+      {editable ? <BlockPlusMenu editor={editor} label={te("insert")} /> : null}
+      {editable ? (
+        <EditorBubbleMenu
+          editor={editor}
+          onUploadImage={onUploadImage}
+          onImageRedacted={onImageRedacted}
+          labels={{
+            bold: te("bold"),
+            italic: te("italic"),
+            underline: te("underline"),
+            link: te("addLink"),
+            bulletList: te("bulletList"),
+            orderedList: te("numberedList"),
+            blockquote: te("quote"),
+            codeBlock: te("codeBlock"),
+            align: featureEnabled(resolved, "alignment")
+              ? { left: te("alignLeft"), center: te("alignCenter"), right: te("alignRight"), justify: te("alignJustify") }
+              : undefined,
+            highlight: featureEnabled(resolved, "highlight"),
+          }}
+        />
+      ) : null}
     </div>
   );
 }

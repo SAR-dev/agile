@@ -40,7 +40,7 @@ Check from a production build: `pnpm build`, then `pnpm exec next start -p 4000`
 - [ ] Person profile shows two columns from `md` and one at 390px; empty, deactivated and long-link cases read well.
 - [ ] Description read view has no box or border; pencil Edit on hover/focus (always on touch); empty shows one muted "Add a description" line.
 - [ ] Ticket title, description and notes editors have no border, fill or focus ring; text does not move between read and edit.
-- [ ] Description editor: formatting, paste/drop images, draft warning, explicit Save, conflict banner, shared prose styles.
+- [ ] Description editor: selection menu, `+` on empty lines and `/`, formatting, paste/drop images, draft warning, explicit Save, conflict banner, shared prose styles.
 - [ ] Attachments: grid, preview, delete, progress/cancel/retry on uploads.
 - [ ] Ticket fields are one copy at every width, retain picker and draft state across the `lg` breakpoint, and follow the documented tab order.
 - [ ] Comments: no card or border around a comment (the composer has no box either), one-line untouched composer, action row on focus, single-line scrolling format row, draft survives blur, `M` focuses the composer, one-level flat replies, 40px+ controls on touch.
@@ -54,7 +54,7 @@ Check from a production build: `pnpm build`, then `pnpm exec next start -p 4000`
 ## Wiki
 
 - [ ] Wiki page header fits one row at 1280px and two rows at 390px with no sideways scroll; `Edit` is the only primary action; a `Draft` chip appears only when a draft exists.
-- [ ] Tree is collapsed by default in edit mode; title is borderless; toolbar is sticky with `Publish` on the right; `+`/slash block menu includes panels.
+- [ ] Tree is collapsed by default in edit mode; title is borderless; page actions row is sticky with `Publish` on the right; selection menu formats and edits links, and is reachable with `Alt+F10` (arrows move, `Escape` returns); `+`/slash block menu includes panels and images.
 - [ ] Edit view matches published view; autosaves a draft; publish, history and restore work; details rows are folded sections with inline forms.
 - [ ] Anchored inline comments resolve; `KEY-N` chips show live status and backlinks.
 

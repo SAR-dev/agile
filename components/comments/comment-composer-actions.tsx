@@ -1,6 +1,6 @@
 "use client";
 
-import { Paperclip, Type } from "lucide-react";
+import { Paperclip } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { ToolButton } from "@/components/tickets/comment-primitives";
@@ -15,15 +15,13 @@ function keepEditorFocus(event: React.MouseEvent<HTMLElement>) {
 
 /**
  * The composer's action row, shared by the ticket and wiki composers: tools on the left
- * (mention, attach, formatting toggle, submit hint), the character counter, then Cancel and
+ * (mention, attach, submit hint), the character counter, then Cancel and
  * the submit button on the right. Cancel is always here, so an expanded empty composer has a
  * visible way out. The caller decides when the row is shown (see `useFocusWithin`).
  */
 export function CommentComposerActions({
   mention,
   onAttach,
-  toolbarOpen = false,
-  onToggleToolbar,
   compact = false,
   sending,
   length,
@@ -38,8 +36,6 @@ export function CommentComposerActions({
   mention: React.ReactNode;
   /** Omit to hide the paperclip (the composer cannot take files). */
   onAttach?: () => void;
-  toolbarOpen?: boolean;
-  onToggleToolbar?: () => void;
   compact?: boolean;
   sending: boolean;
   /** Current body length; the counter appears from `counterFrom` and turns red past `counterMax`. */
@@ -57,9 +53,6 @@ export function CommentComposerActions({
     <div data-slot="comment-composer-actions" className="flex items-center gap-1" onMouseDown={keepEditorFocus}>
       {mention}
       {onAttach ? <ToolButton label={t("attachFile")} icon={Paperclip} disabled={sending} onClick={onAttach} /> : null}
-      {onToggleToolbar ? (
-        <ToolButton label={t("formatting")} icon={Type} active={toolbarOpen} disabled={sending} onClick={onToggleToolbar} />
-      ) : null}
       {!compact ? (
         <span className="ml-1 hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
           {t.rich("submitHint", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}

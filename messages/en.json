@@ -613,7 +613,8 @@
         "closeDialog": "Close dialog or palette",
         "pickUpCard": "Pick up or drop a card",
         "moveCard": "Move the picked-up card",
-        "cancelDrag": "Cancel dragging"
+        "cancelDrag": "Cancel dragging",
+        "focusFormatting": "Focus the formatting menu (editor selection)"
       }
     },
     "previousAnnouncement": "Previous announcement",

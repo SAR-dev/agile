@@ -2,7 +2,6 @@
 
 import type { Editor } from "@tiptap/react";
 import type { LucideIcon } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 /** Highlight palette; the stored mark keeps the hex color. Shared by the bubble menu. */
 export const HIGHLIGHT_COLORS = [
@@ -20,21 +19,3 @@ export type InsertCommand = {
   icon: LucideIcon;
   run: (editor: Editor) => void;
 };
-
-export function InsertDropdown({ editor, commands, children }: { editor: Editor; commands: InsertCommand[]; children: React.ReactNode }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        {commands.map((command) => {
-          const Icon = command.icon;
-          return (
-            <DropdownMenuItem key={command.id} onSelect={() => command.run(editor)}>
-              <Icon className="size-4" /> {command.title}
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}

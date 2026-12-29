@@ -3,8 +3,6 @@
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { EditorBubbleMenu } from "@/components/wiki/editor/bubble-menu";
 import { commentExtensions } from "@/components/wiki/editor/extensions";
 import { createTicketSuggestion, type SearchTickets } from "@/components/wiki/editor/ticket-suggest";
@@ -28,7 +26,7 @@ type CommentEditorProps = {
   onReady?: (editor: Editor | null) => void;
   /** Enter (compact replies) or Cmd/Ctrl+Enter submits. */
   onSubmitShortcut: () => void;
-  /** Escape outside the link form (compact composers use it to cancel). */
+  /** Escape in the text (compact composers use it to cancel). */
   onEscape?: () => void;
   /** Upload a pasted/dropped image file; return its download URL to insert inline. */
   onUploadImage?: (file: File) => Promise<string | null>;
@@ -62,8 +60,6 @@ export function CommentEditor({
   onEscape,
 }: CommentEditorProps) {
   const t = useTranslations("tickets");
-  const [linkOpen, setLinkOpen] = React.useState(false);
-  const [linkUrl, setLinkUrl] = React.useState("");
   const docChangeRef = React.useRef(onDocChange);
   docChangeRef.current = onDocChange;
   const mentionRef = React.useRef(onMentionChange);
@@ -74,8 +70,6 @@ export function CommentEditor({
   uploadRef.current = onUploadImage;
   const lastMentionRef = React.useRef<string | null>(null);
   const editorRef = React.useRef<Editor | null>(null);
-  const linkOpenRef = React.useRef(linkOpen);
-  linkOpenRef.current = linkOpen;
   const onEscapeRef = React.useRef(onEscape);
   onEscapeRef.current = onEscape;
   const searchTicketsRef = React.useRef(onSearchTickets);
@@ -120,7 +114,7 @@ export function CommentEditor({
         handlePaste: (_view, event) => takeImages(editorRef.current, event.clipboardData?.files, event),
         handleDrop: (_view, event) => takeImages(editorRef.current, event.dataTransfer?.files, event),
         handleKeyDown: (_view, event) => {
-          if (event.key === "Escape" && !linkOpenRef.current && onEscapeRef.current) {
+          if (event.key === "Escape" && onEscapeRef.current) {
             event.preventDefault();
             onEscapeRef.current();
             return true;
@@ -172,54 +166,10 @@ export function CommentEditor({
     return true;
   }
 
-  const applyLink = () => {
-    const current = editorRef.current;
-    const href = linkUrl.trim();
-    if (!current || !href || !/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(href) || href.startsWith("//")) return;
-    current.chain().focus().setLink({ href }).run();
-    setLinkOpen(false);
-    setLinkUrl("");
-  };
-
   if (!editor) return <div aria-hidden="true" className={compact ? "min-h-8" : "min-h-9"} />;
 
   return (
     <div className={cn("flex flex-col gap-1", disabled && "opacity-60")}>
-      {linkOpen ? (
-        <form
-          className="flex items-center gap-1 px-1"
-          onSubmit={(event) => {
-            event.preventDefault();
-            applyLink();
-          }}
-        >
-          <Input
-            aria-label={t("linkUrl")}
-            placeholder={t("linkUrlPlaceholder")}
-            value={linkUrl}
-            autoFocus
-            onChange={(event) => setLinkUrl(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setLinkOpen(false);
-            }}
-            className="h-7 text-xs"
-          />
-          <Button type="submit" size="sm" variant="secondary" disabled={!linkUrl.trim()}>
-            {t("applyLink")}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setLinkOpen(false);
-              setLinkUrl("");
-            }}
-          >
-            {t("cancel")}
-          </Button>
-        </form>
-      ) : null}
       <EditorContent editor={editor} />
       <EditorBubbleMenu
         editor={editor}
@@ -236,7 +186,6 @@ export function CommentEditor({
           blockquote: t("formatQuote"),
           codeBlock: t("formatCodeBlock"),
         }}
-        onLink={() => setLinkOpen(true)}
       />
     </div>
   );

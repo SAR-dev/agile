@@ -613,7 +613,8 @@
         "closeDialog": "ダイアログまたはパレットを閉じる",
         "pickUpCard": "カードを持ち上げる／下ろす",
         "moveCard": "持ち上げたカードを移動",
-        "cancelDrag": "ドラッグをキャンセル"
+        "cancelDrag": "ドラッグをキャンセル",
+        "focusFormatting": "書式メニューに移動（エディターで選択中）"
       }
     },
     "previousAnnouncement": "前のお知らせ",

@@ -6,6 +6,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  Image as ImageIcon,
   Info,
   List,
   ListCollapse,
@@ -19,6 +20,7 @@ import {
   Table2,
   Video,
 } from "lucide-react";
+import { toast } from "sonner";
 import { pickAndInsertAudio } from "./audio-node";
 import { type EditorCapabilities, type EditorFeature, featureEnabled } from "./capabilities";
 import { insertCollapsible } from "./collapsible-node";
@@ -26,6 +28,25 @@ import { insertPageLink } from "./page-link-node";
 import type { TicketChipData } from "./ticket-node";
 import type { InsertCommand } from "./toolbar";
 import { pickAndInsertVideos } from "./video-node";
+
+/** Opens the system file picker for images and inserts what was chosen. */
+function pickAndInsertImages(editor: Editor, upload: (file: File) => Promise<string | null>, failureMessage: string): void {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.multiple = true;
+  input.onchange = async () => {
+    for (const file of Array.from(input.files ?? [])) {
+      try {
+        const url = await upload(file);
+        if (url) editor.chain().focus().setImage({ src: url }).run();
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : failureMessage);
+      }
+    }
+  };
+  input.click();
+}
 
 /**
  * The insertable blocks every full editor offers, built once so the ticket
@@ -80,6 +101,12 @@ export function insertCommandsFor({
   }
   if (upload) {
     commands.push(
+      {
+        id: "image",
+        title: t("insertImage"),
+        icon: ImageIcon,
+        run: (current) => pickAndInsertImages(current, upload, t("imageUploadFailed")),
+      },
       {
         id: "video",
         title: t("insertVideo"),

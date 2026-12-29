@@ -28,7 +28,7 @@ test("TOC and child-pages macros insert from the + menu and render on publish", 
     const plus = page.getByRole("button", { name: "Insert", exact: true });
     await expect(plus).toBeVisible();
     await plus.click();
-    await page.getByRole("menuitem", { name, exact: true }).click();
+    await page.getByRole("option", { name, exact: true }).click();
   };
   await insertMacro("Table of contents");
   await insertMacro("Child pages");

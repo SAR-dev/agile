@@ -27,6 +27,7 @@ function ShortcutsDialog({ className, hideTrigger = false }: { className?: strin
         { label: t("shortcuts.items.editPage"), keys: ["E"] },
         { label: t("shortcuts.items.comment"), keys: ["M"] },
         { label: t("shortcuts.items.closeDialog"), keys: ["Esc"] },
+        { label: t("shortcuts.items.focusFormatting"), keys: ["Alt", "F10"] },
       ],
     },
     {

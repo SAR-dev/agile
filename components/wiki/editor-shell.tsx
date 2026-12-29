@@ -1,6 +1,6 @@
 "use client";
 
-import { type Editor, EditorContent } from "@tiptap/react";
+import { type Editor, EditorContent, useEditorState } from "@tiptap/react";
 import { Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -9,9 +9,9 @@ import { BlockPlusMenu } from "@/components/wiki/editor/block-plus-menu";
 import { EditorBubbleMenu } from "@/components/wiki/editor/bubble-menu";
 import { can, type EditorCapabilities, featureEnabled, resolveCapabilities } from "@/components/wiki/editor/capabilities";
 import { insertCommandsFor } from "@/components/wiki/editor/insert-commands";
-import { EditorLinkForm } from "@/components/wiki/editor/link-form";
 import { createMentionSuggestion, type SearchMembers } from "@/components/wiki/editor/mention-suggest";
-import { createSlashSuggestion, diagramInsertCommand, sketchInsertCommand } from "@/components/wiki/editor/slash-menu";
+import { RecordButtons } from "@/components/wiki/editor/record-buttons";
+import { createSlashSuggestion } from "@/components/wiki/editor/slash-menu";
 import type { TicketChipData } from "@/components/wiki/editor/ticket-node";
 import { createTicketSuggestion, type SearchTickets } from "@/components/wiki/editor/ticket-suggest";
 import { ToolButton } from "@/components/wiki/editor/tool-button";
@@ -141,21 +141,8 @@ export function EditorShell({
     ],
     capabilities: resolved,
   });
-  // Keep the read-only empty prompt in sync without a second useEditorState
-  // subscription (the bubble menu owns that one).
-  const [isEmpty, setIsEmpty] = React.useState(true);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: content changes must resync the fallback prompt
-  React.useEffect(() => {
-    if (!editor) return;
-    const sync = () => setIsEmpty(editor.isEmpty);
-    sync();
-    editor.on("update", sync);
-    return () => {
-      editor.off("update", sync);
-    };
-  }, [editor, content]);
-  const [showLink, setShowLink] = React.useState(false);
-
+  // Re-render when the document turns empty or not, for the read-only prompt below.
+  const isEmpty = useEditorState({ editor, selector: ({ editor: current }) => current?.isEmpty ?? true });
   if (!editor) {
     return (
       <div data-slot="editor-shell" className={cn("flex items-center gap-2 py-2 text-sm text-muted-foreground", className)}>
@@ -165,11 +152,7 @@ export function EditorShell({
   }
 
   // Reading and writing are both plain content on the page; writing adds the floating menus.
-  const showFallback = !editable && emptyFallback !== undefined && isEmpty;
-  const plusCommands = [
-    ...insertCommands,
-    ...(featureEnabled(resolved, "diagram") && onUploadImage ? [diagramInsertCommand, sketchInsertCommand] : []),
-  ];
+  const showFallback = !editable && emptyFallback !== undefined && Boolean(isEmpty);
   return (
     <div
       data-slot="editor-shell"
@@ -177,14 +160,16 @@ export function EditorShell({
       data-canvas={writing || undefined}
       className={cn("flex flex-col", className)}
     >
-      {writing && ai?.enabled ? (
-        <div className="flex justify-end px-2 py-1">
-          <ToolButton label={ai.label ?? t("draft.button")} onClick={() => ai.onGenerate(editor.getText())}>
-            <Sparkles className="size-4" />
-          </ToolButton>
+      {writing && (ai?.enabled || featureEnabled(resolved, "video")) ? (
+        <div className="flex flex-wrap items-center justify-end gap-1 px-2 py-1">
+          {onUploadImage && featureEnabled(resolved, "video") ? <RecordButtons editor={editor} upload={onUploadImage} /> : null}
+          {ai?.enabled ? (
+            <ToolButton label={ai.label ?? t("draft.button")} onClick={() => ai.onGenerate(editor.getText())}>
+              <Sparkles className="size-4" />
+            </ToolButton>
+          ) : null}
         </div>
       ) : null}
-      {writing && showLink ? <EditorLinkForm editor={editor} onClose={() => setShowLink(false)} /> : null}
       {showFallback ? emptyFallback : null}
       <EditorContent
         editor={editor}
@@ -205,7 +190,7 @@ export function EditorShell({
       {/* Selecting text to copy it in the read view must not offer formatting. */}
       {editable ? (
         <>
-          {writing ? <BlockPlusMenu editor={editor} commands={plusCommands} label={te("insert")} /> : null}
+          {writing ? <BlockPlusMenu editor={editor} label={te("insert")} /> : null}
           <EditorBubbleMenu
             editor={editor}
             onUploadImage={onUploadImage}
@@ -214,6 +199,7 @@ export function EditorShell({
               bold: te("boldSelection"),
               italic: te("italicSelection"),
               link: te("linkSelection"),
+              underline: featureEnabled(resolved, "underline") ? te("underline") : undefined,
               bulletList: te("bulletList"),
               orderedList: te("numberedList"),
               blockquote: te("quote"),
@@ -223,7 +209,6 @@ export function EditorShell({
                 : undefined,
               highlight: featureEnabled(resolved, "highlight"),
             }}
-            onLink={() => setShowLink(true)}
           />
         </>
       ) : null}

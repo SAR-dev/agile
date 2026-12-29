@@ -24,9 +24,11 @@ export function EditorLinkForm({ editor, onClose }: { editor: Editor; onClose: (
   };
   return (
     <form
-      className="flex items-center gap-1 px-1 py-1"
+      className="flex items-center gap-1"
       onSubmit={(event) => {
         event.preventDefault();
+        // React bubbles submit through the portal; an editor inside a form must not submit it.
+        event.stopPropagation();
         apply();
       }}
     >
@@ -37,7 +39,11 @@ export function EditorLinkForm({ editor, onClose }: { editor: Editor; onClose: (
         autoFocus
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
+          if (event.key !== "Escape") return;
+          // Close only this form, not a dialog or composer around the editor.
+          event.preventDefault();
+          event.stopPropagation();
+          onClose();
         }}
         className="h-7 min-w-0 flex-1 text-xs"
       />
