@@ -54,9 +54,6 @@ next-env.d.ts
 # graphify knowledge graph (regenerable local artifact: graphify . --code-only)
 /graphify-out/
 
-# raw datasets and import reports (e.g. the Kaggle jira-dataset-public CSV);
-# the prepared/normalized CSV is committed under scripts/jira-dataset/
-/data/
 tests/import/fixtures/demo/medium/
 tests/import/fixtures/demo/large/
 import.js
@@ -65,4 +62,3 @@ video-job.js
 # Operator branding files, mounted at runtime
 /branding/
 /public/branding/
-.scenarios-tmp/

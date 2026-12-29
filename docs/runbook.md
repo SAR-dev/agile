@@ -375,52 +375,6 @@ Run a single test file with:
 pnpm vitest run tests/<path>
 ```
 
-### Resetting and seeding the dev database (Kaggle dataset)
-
-`scripts/reset-and-seed.sh` rebuilds the dev database from scratch and fills
-it with the public [jira-dataset-public](https://www.kaggle.com/datasets/cesaranasco/jira-dataset-public)
-dataset (1,000 real tickets from Atlassian's Sourcetree-for-Windows tracker,
-imported as project `SRCTREEWIN` with key `SRCN`):
-
-```bash
-pnpm dev   # stop this first if it is running
-scripts/reset-and-seed.sh
-# type 'reset' to confirm
-```
-
-What happens, in order:
-
-1. Prepared dataset check — uses the committed `scripts/jira-dataset/import.csv`
-   (the 1,000 pre-normalized tickets, ~800 KB), so no download or Python is
-   needed. If the file is ever missing, the script regenerates it: downloads
-   the raw Kaggle CSV into `data/jira-dataset/` (gitignored) via
-   `scripts/jira-dataset/download-dataset.py` (`pip install kagglehub` once; no
-   Kaggle account or token needed) and runs `normalize.ts`. Commit the
-   regenerated file.
-2. Confirmation, then `DROP DATABASE` / `CREATE DATABASE` on the dev `app`
-   database (Postgres must be up; the script starts it with
-   `scripts/stack.sh dev up` if not).
-3. `node migrate.js` (all migrations), `pnpm seed` (base demo data: workspace
-   `demo`, users `owner@example.test` / `member@` / `viewer@` /
-   `admin@example.test`, demo project `DEMO`).
-4. `scripts/jira-dataset/seed-people.ts` creates the 12 fictional people in
-   `scripts/jira-dataset/people.ts` as active members of `demo`.
-5. Imports through the bundled Jira importer — `pnpm import:build` then
-   `node import.js --source jira --input scripts/jira-dataset/import.csv
-   --workspace demo --user owner@example.test --create-users`. The bundle is the
-   same `import.js` the production image ships; the importer must not be run
-   through tsx with `--conditions=react-server` (its module graph loads
-   next-intl's React hooks, which crash under the react-server condition) or
-   via `pnpm import` (pnpm's built-in `import` subcommand shadows the package
-   script). It creates the `SRCTREEWIN` project with 1,000 tickets (356 Task,
-   346 Story, 288 Bug, 10 Epic), labels and priorities. Reporters and assignees
-   resolve to the 12 seeded people; about a third of the tickets are unassigned.
-   The dataset has no comments, sprints or epic links, so those stay empty.
-6. Writes an import report to `data/jira-dataset/import-report-*.json`.
-
-To reuse: stop `pnpm dev`, re-run the script, confirm. The dataset is committed
-in the repo, so re-runs need no network access.
-
 ### Running the built app in a local Docker stack
 
 `scripts/stack.sh local up` builds the app and worker images from this
