@@ -1,7 +1,7 @@
 import { expect, test } from "playwright/test";
 
 /**
- * P2/P3 showcase sections (docs/roadmap.md): calendar, git activity,
+ * P2/P3 showcase sections: calendar, git activity,
  * chat presets, meetings and AI search. Sections load lazily, so each test
  * scrolls its section into view before asserting.
  */

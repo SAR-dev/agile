@@ -1,7 +1,7 @@
 import { expect, test } from "playwright/test";
 
 /**
- * P1 showcase sections (docs/roadmap.md): the Gantt roadmap and the draw.io diagram demos.
+ * P1 showcase sections: the Gantt roadmap and the draw.io diagram demos.
  * Sections load lazily, so each test scrolls its section into view before asserting.
  */
 async function openSection(page: import("playwright/test").Page, nav: string) {

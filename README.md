@@ -132,7 +132,6 @@ To regenerate screenshots locally, run `pnpm exec playwright install chromium` o
 | [`docs/env.md`](docs/env.md) | Environment variables and secret handling |
 | [`docs/architecture.md`](docs/architecture.md) | Runtime shape, request lifecycle, data model, core flows |
 | [`docs/decisions.md`](docs/decisions.md) | Design choices and their rationale |
-| [`docs/roadmap.md`](docs/roadmap.md) | Remaining work |
 | [`docs/notifications.md`](docs/notifications.md) | Notifications and digests |
 | [`docs/i18n.md`](docs/i18n.md) | English/Japanese strings and translations |
 | [`docs/permission-tree.md`](docs/permission-tree.md) | Authorization decision tree |
