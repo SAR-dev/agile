@@ -105,7 +105,7 @@ function RowActionBar({
   const t = useTranslations("notifications");
   const tc = useTranslations("common");
   return (
-    <div className="pointer-events-none absolute right-2 bottom-2 z-10 flex items-center gap-1 opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+    <div className="absolute right-2 bottom-2 z-10 flex items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
       {!archived ? <SnoozeMenu iconOnly triggerLabel={t("snoozeAction")} onSnooze={(choice) => onSnooze(item, choice)} /> : null}
       <Tooltip label={archived ? t("unarchiveAction") : t("archiveAction")} side="top">
         <Button
