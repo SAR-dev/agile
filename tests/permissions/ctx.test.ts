@@ -129,6 +129,22 @@ describe("loadCtxForUser", () => {
     expect(missing.archivedProjectIds?.size).toBe(0);
   });
 
+  it("loads no tenant access for an explicit workspaceId outside the caller's memberships", async () => {
+    const owner = await createUser();
+    const member = await createUser();
+    const first = await createWorkspace({ ownerId: owner.id });
+    const second = await createWorkspace({ ownerId: owner.id });
+    await createMembership({ workspaceId: first.id, userId: member.id, role: "member" });
+
+    const firstProject = await createProject({ workspaceId: first.id, key: "AAA" });
+    await db.insert(projectMembers).values({ projectId: firstProject.id, userId: member.id, role: "lead" });
+    const ctx = await loadCtxForUser(member.id, second.id);
+    // Memberships are loaded for all workspaces, but project roles are scoped to the requested one.
+    expect(ctx.memberships.get(first.id)).toBe("member");
+    expect(ctx.projectRoles.size).toBe(0);
+    expect(ctx.archivedProjectIds?.size).toBe(0);
+  });
+
   it("loads archived project ids for both unscoped and workspace-scoped contexts", async () => {
     const owner = await createUser();
     const member = await createUser();
