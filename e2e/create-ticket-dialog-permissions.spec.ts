@@ -9,7 +9,7 @@ import { signIn, signInAs } from "./helpers";
 
 test("create ticket dialog follows project roles", async ({ page, context, baseURL }) => {
   const base = baseURL ?? "http://localhost:4000";
-  const key = `R${Date.now().toString().slice(-9)}`;
+  const key = `R${Date.now().toString().slice(-3)}`;
   await signIn(context, base);
 
   // Create a scratch project as the workspace owner.

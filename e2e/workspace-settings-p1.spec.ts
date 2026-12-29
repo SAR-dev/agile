@@ -35,7 +35,7 @@ test("D4: an owner renames a workspace and the shell reflects it", async ({ page
 });
 
 test("D5: project key rules are enforced, and a project can be edited and archived", async ({ page }) => {
-  const key = `P${Date.now().toString().slice(-5)}`;
+  const key = `P${Date.now().toString().slice(-3)}`;
   const name = `Project ${Date.now()}`;
   await createProject(page, name, key);
 

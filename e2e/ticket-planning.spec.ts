@@ -128,7 +128,7 @@ test("A12a: clone resets status, skips comments and links back; archived tickets
 test("A12b: moving an ticket to another project renumbers it and clears its sprint", async ({ page }) => {
   test.setTimeout(120_000);
   const stamp = Date.now();
-  const targetKey = `M${stamp.toString().slice(-9)}`;
+  const targetKey = `M${stamp.toString().slice(-3)}`;
   const targetName = `Move target ${stamp}`;
 
   await gotoReady(page, "/w/demo/projects");

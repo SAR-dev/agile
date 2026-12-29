@@ -40,7 +40,7 @@ test("K2: a restrictive CSP is served on app, auth and API routes", async ({ req
 
 test("F9/K9: a 500-ticket project stays usable on board, list, backlog and search", async ({ context, page, baseURL }) => {
   test.setTimeout(120_000);
-  const key = `S${Date.now().toString().slice(-6)}`;
+  const key = `S${Date.now().toString().slice(-3)}`;
   await seedScaleProject(key);
   try {
     await signIn(context, baseURL ?? "http://localhost:4000");

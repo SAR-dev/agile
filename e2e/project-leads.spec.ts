@@ -30,7 +30,7 @@ test("E1/E2/E3: primary lead grants the lead role only on restricted projects, t
 }) => {
   test.setTimeout(150_000);
   const stamp = Date.now();
-  const key = `L${stamp.toString().slice(-9)}`;
+  const key = `L${stamp.toString().slice(-3)}`;
   await createOpenProject(page, `Lead project ${stamp}`, key);
 
   await gotoReady(page, `/w/demo/p/${key}/settings`);
