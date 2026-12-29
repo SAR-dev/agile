@@ -29,7 +29,7 @@ export type ProjectSettingsInput = {
 };
 export type LabelInput = { name: string; color: string };
 
-const KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/;
+const KEY_PATTERN = /^[A-Z][A-Z0-9]{1,3}$/;
 
 function validKey(key: string): boolean {
   return KEY_PATTERN.test(key);

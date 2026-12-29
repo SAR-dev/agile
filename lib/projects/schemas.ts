@@ -3,7 +3,10 @@ import { MAX_CHAT_NAME } from "@/lib/ai/chat-name";
 import { LABEL_COLORS } from "./constants";
 import { MAX_PROJECT_ICON_UPLOAD_BYTES, PROJECT_ICON_PRESETS } from "./icons";
 
-export const projectKeySchema = z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/);
+/** Project key: 2-4 characters, uppercase letters and digits, starting with a letter (e.g. VEGA). */
+export const projectKeySchema = z.string().refine((value) => /^[A-Z][A-Z0-9]{1,3}$/.test(value), {
+  message: "Project key must be 2-4 characters of uppercase letters and digits, starting with a letter",
+});
 
 const projectScope = z.object({
   workspaceId: z.uuid(),

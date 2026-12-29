@@ -250,7 +250,7 @@ export function ProjectsClient({
                           id="project-key"
                           value={key}
                           onChange={(event) => setKey(event.target.value)}
-                          maxLength={10}
+                          maxLength={4}
                           required
                           aria-invalid={createErrors.key ? true : undefined}
                           aria-describedby={createErrors.key ? "project-key-error" : undefined}

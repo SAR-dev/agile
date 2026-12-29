@@ -236,7 +236,11 @@ describe("projects and labels", () => {
     await expect(projectService.create(memberCtx, workspace.id, { key: "OPS", name: "Ops" })).rejects.toThrow(ForbiddenError);
     await expect(projectService.create(outsiderCtx, workspace.id, { key: "OPS", name: "Ops" })).rejects.toThrow(NotFoundError);
     await expect(projectService.create(ownerCtx, workspace.id, { key: "bad", name: "Bad" })).rejects.toThrow(ValidationError);
+    await expect(projectService.create(ownerCtx, workspace.id, { key: "VEGAS", name: "Too Long" })).rejects.toThrow(ValidationError);
     expect(() => createProjectSchema.parse({ workspaceId: workspace.id, key: "bad", name: "Bad" })).toThrow();
+    expect(() => createProjectSchema.parse({ workspaceId: workspace.id, key: "VEGAS", name: "Too Long" })).toThrow();
+    expect(() => createProjectSchema.parse({ workspaceId: workspace.id, key: "1VEGA", name: "No Digit First" })).toThrow();
+    expect(() => createProjectSchema.parse({ workspaceId: workspace.id, key: "VEGA", name: "Vega" })).not.toThrow();
   });
 
   it("scopes project reads and settings by workspace", async () => {

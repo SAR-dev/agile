@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { slugSchema } from "@/lib/api/schemas";
+import { projectKeySchema } from "@/lib/projects/schemas";
 
 export const ruleInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -20,7 +21,7 @@ export const scheduleSchema = z.object({
 
 export const createRecurringRuleSchema = z.object({
   workspaceId: z.uuid(),
-  projectKey: z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/),
+  projectKey: projectKeySchema,
   templateId: z.uuid(),
   schedule: scheduleSchema,
 });
