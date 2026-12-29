@@ -23,7 +23,7 @@ vi.mock("@/app/actions/project-nav", () => ({
     ok: true,
     data: {
       items: [{ id: "space:other", label: "Starred space", href: "/w/acme/wiki/OTHER", kind: "space" }],
-      projects: [{ projectId: "p1", projectKey: "ENG", iconKey: null, name: "Engineering" }],
+      projects: [{ projectId: "p1", projectKey: "ENG", iconKey: null, name: "Engineering", starred: true }],
       icons: [],
       names: { ENG: "Engineering" },
     },
