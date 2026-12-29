@@ -19,6 +19,7 @@
     "cli": "node cli.js",
     "seed": "node --conditions=react-server --import tsx db/seed.ts",
     "seed:base": "node --conditions=react-server --import tsx db/seed.ts",
+    "seed:vega": "node --conditions=react-server --import tsx db/seed-vega.ts",
     "storage:ensure": "node --conditions=react-server --import tsx scripts/ensure-bucket.ts",
     "email:test": "node cli.js test-email --to \"${EMAIL_TEST_TO:-}\"",
     "import:fixtures": "node --conditions=react-server --import tsx scripts/import-fixtures/generate.ts",
