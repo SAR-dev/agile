@@ -1,5 +1,6 @@
 import { expect, test } from "playwright/test";
 import { createSessions, deleteScaleProject, seedScaleProject } from "./fixtures";
+import { newProjectKey } from "./helpers";
 
 const P95_MS = Number(process.env.K9_P95_MS ?? 5000);
 
@@ -14,7 +15,7 @@ test("K9: 50 concurrent users on board, list and search stay healthy", async ({ 
   // CI runs this against `pnpm start`; local `pnpm dev` is much slower.
   test.skip(process.env.E2E_LOAD !== "1", "set E2E_LOAD=1 against a production build to run the load probe");
   test.setTimeout(240_000);
-  const key = `L${Date.now().toString().slice(-5)}`;
+  const key = newProjectKey("L");
   await seedScaleProject(key);
   const tokens = await createSessions("owner@example.test", 50);
   const routes = [`/w/demo/p/${key}/board`, `/w/demo/p/${key}/tickets`, "/w/demo/search?q=Scale%20ticket%20499"];

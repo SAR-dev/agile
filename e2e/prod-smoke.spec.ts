@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 import { deleteScaleProject, seedScaleProject } from "./fixtures";
-import { signIn } from "./helpers";
+import { newProjectKey, signIn } from "./helpers";
 
 test("J3: /api/health reports ok", async ({ request }) => {
   const response = await request.get("/api/health");
@@ -40,7 +40,7 @@ test("K2: a restrictive CSP is served on app, auth and API routes", async ({ req
 
 test("F9/K9: a 500-ticket project stays usable on board, list, backlog and search", async ({ context, page, baseURL }) => {
   test.setTimeout(120_000);
-  const key = `S${Date.now().toString().slice(-6)}`;
+  const key = newProjectKey("S");
   await seedScaleProject(key);
   try {
     await signIn(context, baseURL ?? "http://localhost:4000");

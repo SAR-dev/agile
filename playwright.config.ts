@@ -31,7 +31,7 @@ export default defineConfig({
   timeout: 60_000,
   retries: process.env.CI ? 1 : 0,
   workers: 1,
-  reporter: [["list"]],
+  reporter: [["list"], ["json", { outputFile: "test-results/playwright.json" }]],
   globalSetup: "./e2e/global-setup.ts",
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
@@ -40,7 +40,7 @@ export default defineConfig({
           {
             name: "webkit",
             use: { browserName: "webkit" as const },
-            testMatch: ["e2e/login.spec.ts", "e2e/ticket-flow-p0.spec.ts", "e2e/sprint-cycle.spec.ts"],
+            testMatch: ["e2e/login.spec.ts", "e2e/lifecycle/ticket.spec.ts", "e2e/lifecycle/sprint.spec.ts"],
           },
         ]
       : []),

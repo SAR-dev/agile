@@ -1,4 +1,4 @@
-import { Folder } from "lucide-react";
+import { Folder, LayoutGrid } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -8,6 +8,7 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatDate } from "@/lib/format/date";
+import { isProjectLead } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listProjectSpaceDetails, recentProjectDocs } from "@/lib/projects/docs";
 import * as projectService from "@/lib/projects/service";
@@ -25,6 +26,7 @@ export default async function ProjectDocsPage({ params }: Props) {
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
   const base = `/w/${workspace.slug}/p/${project.key}`;
+  const canManage = isProjectLead(ctx, workspace.id, project.id);
 
   const [spaces, recent, t, nav, locale] = await Promise.all([
     listProjectSpaceDetails(ctx, workspace.id, project.id),
@@ -34,17 +36,31 @@ export default async function ProjectDocsPage({ params }: Props) {
     getLocale(),
   ]);
 
-  const manage = (
+  const manage = canManage ? (
     <Button asChild variant="secondary" size="sm">
       <Link href={`${base}/settings`}>{t("manage")}</Link>
     </Button>
-  );
+  ) : undefined;
 
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("docs")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={t("title")} meta={t("meta", { count: spaces.length })} actions={manage} />
+        <PageHeader
+          title={t("title")}
+          meta={t("meta", { count: spaces.length })}
+          actions={
+            <>
+              <Button asChild variant="secondary" size="sm">
+                <Link href={`/w/${workspace.slug}/wiki`}>
+                  <LayoutGrid aria-hidden="true" className="size-4" />
+                  {nav("allSpaces")}
+                </Link>
+              </Button>
+              {manage}
+            </>
+          }
+        />
         {spaces.length === 0 ? (
           <EmptyState title={t("empty")} action={manage} />
         ) : (

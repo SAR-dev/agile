@@ -36,7 +36,7 @@ export default async function MembersSettingsPage({ params }: { params: Promise<
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("members")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("members")} meta={t("peopleCount", { count: members.length })} />
-        {!isOwner ? <ReadOnlyNotice /> : null}
+        {!isOwner ? <ReadOnlyNotice reasonKey="readOnlyReasonMembers" /> : null}
 
         {isOwner ? (
           <MembersClient members={rows} lastOwnerId={lastOwnerId} invitesHref={`${base}/settings/invites`} slug={ws} />

@@ -1,9 +1,12 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-/** The one composer look: a light field with a resting border, no card, no shadow. The only bordered element near comments, because it is an input. */
+/** The bordered input look, used by the project chat. */
 export const COMPOSER_FRAME =
   "flex flex-col gap-2 rounded-lg border border-border bg-muted/30 transition-colors focus-within:border-border-strong focus-within:bg-muted/50 focus-within:ring-2 focus-within:ring-ring/15";
+
+/** Comment and to-do composers: text on the page, no box. The negative margin cancels the editor's own padding. */
+const COMPOSER_CANVAS = "-mx-2 flex flex-col gap-2";
 
 /** Borderless textarea/input for use inside the frame. */
 export const COMPOSER_PLAIN_FIELD = "border-0 bg-transparent px-1 py-0.5 shadow-none focus-visible:border-0 focus-visible:ring-0";
@@ -42,7 +45,7 @@ export function CommentComposerFrame({
     <div
       ref={ref}
       data-slot="comment-composer"
-      className={cn(COMPOSER_FRAME, compact ? "p-1.5" : "p-2", className)}
+      className={cn(COMPOSER_CANVAS, compact ? "py-0.5" : "py-1", className)}
       onClick={(event) => {
         onClick?.(event);
         if (event.defaultPrevented) return;

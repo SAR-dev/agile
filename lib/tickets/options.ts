@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { labels as L, projects as P } from "@/db/schema/projects";
@@ -24,7 +24,7 @@ export async function createTicketOptions(ctx: Ctx, workspaceId: string, project
       .select({ id: U.id, name: U.name, avatarKey: U.avatarKey })
       .from(U)
       .innerJoin(M, eq(M.userId, U.id))
-      .where(eq(M.workspaceId, workspaceId))
+      .where(and(eq(M.workspaceId, workspaceId), isNull(U.deactivatedAt)))
       .orderBy(U.name),
     scoped
       ? db
@@ -47,6 +47,7 @@ export async function createTicketOptions(ctx: Ctx, workspaceId: string, project
   const typeByKey = await typesByKey(workspaceId);
   const templates = scoped && projectKey ? await listTicketTemplates(ctx, workspaceId, projectKey).catch(() => []) : [];
   return {
+    currentUserId: ctx.userId,
     // Restricted projects (Phase 11) are not offered to unlisted members.
     projects: projects
       .filter((project) => can(ctx, "project:view", { workspaceId, projectId: project.id }))

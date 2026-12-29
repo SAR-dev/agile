@@ -87,7 +87,7 @@ test("core pages load without uncaught client errors", async ({ page }) => {
     }
   });
   // Admin routes are deliberately checked as 404 for this non-admin session;
-  // the admin-lifecycle spec covers the signed-in admin view.
+  // the lifecycle/admin spec covers the signed-in admin view.
   for (const [route, status] of [
     ["/w/demo", 200],
     ["/w/demo/p/DEMO/board", 200],

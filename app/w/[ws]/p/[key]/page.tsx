@@ -110,7 +110,7 @@ export default async function ProjectOverviewPage({ params, searchParams }: Prop
                 <Link href={`${base}/board`}>{nav("board")}</Link>
               </Button>
               <Button asChild variant="secondary" size="sm">
-                <Link href={`/w/${workspace.slug}/reports?project=${project.key}`}>{nav("reports")}</Link>
+                <Link href={`${base}/reports`}>{nav("reports")}</Link>
               </Button>
             </>
           }

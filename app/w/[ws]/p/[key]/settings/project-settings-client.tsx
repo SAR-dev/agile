@@ -29,7 +29,7 @@ import { PROJECT_NAV_CHANGED } from "@/lib/projects/icons";
 import { ArchiveProjectSection } from "./archive-project-section";
 
 /** Plain view types for this screen — the settings form never needs the mock models. */
-type PersonOption = { id: string; name: string; email: string };
+type PersonOption = { id: string; name: string; email: string; deactivated?: boolean };
 type ProjectLabelView = { id: string; name: string; color?: string };
 type ProjectView = {
   key: string;
@@ -310,7 +310,7 @@ export function ProjectSettingsContent({ project, people, canArchive, canManage,
                       </SelectTrigger>
                       <SelectContent>
                         {people
-                          .filter((person) => !triageAssignees.includes(person.id))
+                          .filter((person) => !person.deactivated && !triageAssignees.includes(person.id))
                           .map((person) => (
                             <SelectItem key={person.id} value={person.id}>
                               {person.name}

@@ -43,7 +43,7 @@ test("C6: an existing user accepts an invite to a second workspace", async ({ co
   if (await nameField.isVisible().catch(() => false)) await nameField.fill("Demo Member");
   await page.getByRole("button", { name: "Join workspace" }).click();
   await page.waitForURL(/\/w$/);
-  await expect(page.getByRole("link", { name: /Demo Workspace/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Demo Engineering/ }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /Single Owner Workspace/ }).first()).toBeVisible();
 });
 

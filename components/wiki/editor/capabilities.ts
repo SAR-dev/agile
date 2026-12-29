@@ -3,13 +3,14 @@
  * toolbars, menus and extensions read them through `featureEnabled` instead of
  * inferring availability from whichever callback happens to be wired.
  *
- * Two presets exist: `full` (wiki pages and templates, ticket descriptions, the
- * create-ticket dialog) and `comment` (the deliberately light comment editor).
+ * Three presets exist: `full` (wiki pages and templates, ticket descriptions,
+ * the create-ticket dialog), `notes` (private notes: text and formatting only,
+ * no uploads or embeds) and `comment` (the deliberately light comment editor).
  * A preset decides which content features a surface has at all; the
  * capabilities decide which of those the host can actually support.
  */
 
-export type EditorPreset = "full" | "comment";
+export type EditorPreset = "full" | "notes" | "comment";
 
 /** Host-provided actions. A missing capability hides the control, it never blocks the schema. */
 export type EditorCapability = "upload" | "searchTickets" | "searchMembers" | "searchPages" | "fetchLinkEmbed" | "ai";
@@ -86,6 +87,29 @@ const FEATURES_BY_PRESET: Record<EditorPreset, readonly EditorFeature[]> = {
     "bubbleMenu",
     "linkEmbed",
     "aiDraft",
+  ],
+  // Private notes: the wiki formatting set, without media, uploads, embeds or shared references.
+  notes: [
+    "bold",
+    "italic",
+    "underline",
+    "strike",
+    "code",
+    "headings",
+    "bulletList",
+    "orderedList",
+    "taskList",
+    "quote",
+    "codeBlock",
+    "divider",
+    "link",
+    "table",
+    "panel",
+    "collapsible",
+    "highlight",
+    "alignment",
+    "slashMenu",
+    "bubbleMenu",
   ],
   // Comments stay scannable: no headings, tables, panels, task lists or media blocks.
   comment: [

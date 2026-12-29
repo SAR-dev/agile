@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from "playwright/test";
 import { TEST_DATABASE_URL } from "./db-guard";
-import { gotoReady, signIn, signInAs } from "./helpers";
+import { gotoReady, newProjectKey, signIn, signInAs } from "./helpers";
 
 const VIEWER = "viewer@example.test";
 const MEMBER = "member@example.test";
@@ -96,7 +96,7 @@ test("E10: an unlisted member requests access, a lead approves in settings, and 
   test.setTimeout(150_000);
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
-  const key = `A${stamp.toString().slice(-9)}`;
+  const key = newProjectKey("A");
   const name = `Access project ${stamp}`;
   await createProject(page, name, key);
   await restrictToMember(page, key);
@@ -135,7 +135,7 @@ test("E10: denying a request reopens the gate for a fresh request; listed non-le
   test.setTimeout(150_000);
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
-  const key = `D${stamp.toString().slice(-9)}`;
+  const key = newProjectKey("D");
   await createProject(page, `Deny project ${stamp}`, key);
   await restrictToMember(page, key);
 
@@ -146,7 +146,7 @@ test("E10: denying a request reopens the gate for a fresh request; listed non-le
     await gotoReady(page2, `/w/demo/p/${key}/board`);
     await submitRequest(page2, `first ask ${stamp}`);
 
-    // Listed as Viewer only: no inbox, no decision buttons.
+    // A non-lead cannot open project settings at all: no inbox, no decision buttons.
     const memberPage = await member.newPage();
     await gotoReady(memberPage, `/w/demo/p/${key}/settings`);
     await expect(memberPage.getByRole("heading", { name: "Access requests" })).toHaveCount(0);
@@ -177,7 +177,7 @@ test("E10: denying a request reopens the gate for a fresh request; listed non-le
 test("E4: presets in settings rewrite member rows (Stakeholders → Core team → Open)", async ({ page }) => {
   test.setTimeout(150_000);
   const stamp = Date.now();
-  const key = `S${stamp.toString().slice(-9)}`;
+  const key = newProjectKey("S");
   await createProject(page, `Preset project ${stamp}`, key);
 
   await gotoReady(page, `/w/demo/p/${key}/settings`);
@@ -211,7 +211,7 @@ test("E4: presets in settings rewrite member rows (Stakeholders → Core team �
 
 test("E9: bulk add reports applied, unknown, duplicate and invalid rows without inviting anyone", async ({ page }) => {
   const stamp = Date.now();
-  const key = `B${stamp.toString().slice(-9)}`;
+  const key = newProjectKey("B");
   await createProject(page, `Bulk project ${stamp}`, key);
 
   await gotoReady(page, `/w/demo/p/${key}/settings`);
@@ -235,7 +235,7 @@ test("E4: creating a project with the Core team preset restricts it immediately"
   test.setTimeout(150_000);
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
-  const key = `C${stamp.toString().slice(-9)}`;
+  const key = newProjectKey("C");
   await createProject(page, `Core project ${stamp}`, key, "Core team");
 
   await gotoReady(page, `/w/demo/p/${key}/settings`);

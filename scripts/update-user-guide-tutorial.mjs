@@ -139,13 +139,13 @@ export const CHAPTERS = [
     steps: {
       en: [
         "The workspace picker (/w) lists every workspace you belong to; /w/demo opens its overview, and /w/demo/projects lists its projects.",
-        "Open a project (/w/demo/p/DEMO) for its overview, board, backlog, tickets, triage, epics, sprints, roadmap, releases, project docs, calendar, and baselines.",
+        "Open a project (/w/demo/p/DEMO) for its overview, board, backlog, tickets, triage, epics, sprints, roadmap, releases, project docs, calendar, reports, and baselines.",
         "The top bar lets you switch language or theme, open notifications, and reach your account menu.",
         "Workspace reports and the dashboard live at /w/demo/reports and /w/demo/dashboard; a teammate's profile is at /w/demo/people/<userId>.",
       ],
       ja: [
         "ワークスペース選択 (/w) に所属一覧が並び、/w/demo で概要、/w/demo/projects でプロジェクト一覧が開けます。",
-        "プロジェクト (/w/demo/p/DEMO) では概要・ボード・バックログ・チケット・トリアージ・エピック・スプリント・ロードマップ・リリース・プロジェクトドキュメント・カレンダー・ベースラインを扱えます。",
+        "プロジェクト (/w/demo/p/DEMO) では概要・ボード・バックログ・チケット・トリアージ・エピック・スプリント・ロードマップ・リリース・プロジェクトドキュメント・カレンダー・レポート・ベースラインを扱えます。",
         "上部のバーで言語・テーマ切替、通知、アカウントメニューにアクセスできます。",
         "レポートとダッシュボードは /w/demo/reports と /w/demo/dashboard、メンバーのプロフィールは /w/demo/people/<userId> です。",
       ],
@@ -157,6 +157,7 @@ export const CHAPTERS = [
       "/w/demo/p/DEMO",
       "/w/demo/dashboard",
       "/w/demo/reports",
+      "/w/demo/p/DEMO/reports",
       "/w/demo/people/00000000-0000-4000-8000-000000000002",
     ],
   },
@@ -435,13 +436,13 @@ export const CHAPTERS = [
       en: [
         "**API tokens** (/w/demo/settings/tokens): mint a read/write scoped token (shown once, expires after 90 days) and revoke it immediately when no longer needed.",
         "**Webhooks** (/w/demo/settings/webhooks): subscribe to events, rotate the signing secret, ping, and inspect deliveries.\n   - **Inbound endpoints** (same page) connect a git host. Open **Setup and recent deliveries** on an endpoint to see which events to enable and what happened to the last 20 deliveries. A delivery with a wrong secret is not listed; check your git host's own log for it.\n   - Linked branches, commits and pull requests show in a ticket's **Development** panel. CI results are read from GitHub and GitLab. If something is linked to the wrong ticket, anyone who can edit the ticket can remove the link; later events will not add it back.",
-        "**Automations** (/w/demo/settings/automations): configure triggers, conditions, actions, and actor; review run history.",
+        "**Automations** (/w/demo/settings/automations): configure triggers, conditions, actions, and actor; review run history. Project leads can also use this page for rules on the projects they lead.",
         "**Storage** (/w/demo/settings/storage) sets attachment quotas; **AI** (/w/demo/settings/ai) connects an optional AI server for drafting, summaries, and project chat.",
       ],
       ja: [
         "**API トークン** (/w/demo/settings/tokens): 読み取り・書き込みスコープ付きトークンを発行（一度だけ表示、90日で失効）し、必要なくなったら即座に失効させます。",
         "**Webhook** (/w/demo/settings/webhooks): イベント購読、署名シークレットのローテーション、ping、配信履歴の確認を行います。\n   - **受信エンドポイント**（同じページ）で Git ホストを接続します。エンドポイントの **Setup and recent deliveries** を開くと有効化すべきイベントと直近 20 件の配信結果が確認できます。シークレットが間違っていた配信は一覧に表示されません。その場合は Git ホスト側のログを確認してください。\n   - リンクされたブランチ、コミット、プルリクエストはチケットの **Development** パネルに表示されます。CI の結果は GitHub と GitLab から読み取られます。誤ったチケットにリンクされている場合は、チケットを編集できる人なら誰でもリンクを削除できます。以降のイベントで再びリンクされることはありません。",
-        "**自動化** (/w/demo/settings/automations): トリガー・条件・アクション・実行者を設定し、実行履歴を確認します。",
+        "**自動化** (/w/demo/settings/automations): トリガー・条件・アクション・実行者を設定し、実行履歴を確認します。プロジェクトリードもこの画面で、担当するプロジェクトのルールを管理できます。",
         "**ストレージ** (/w/demo/settings/storage) で添付容量を、**AI** (/w/demo/settings/ai) で下書き・要約・プロジェクトチャット用の任意の AI サーバーを設定します。",
       ],
     },
@@ -587,39 +588,76 @@ export const CHAPTERS = [
   {
     id: "tutorial-project-chat",
     role: "member",
-    title: { en: "18. Project AI chat", ja: "18. プロジェクト AI チャット" },
-    route: "/w/demo/p/DEMO/chat",
-    image: "19-project-chat.png",
+    title: { en: "18. Workspace AI chat", ja: "18. ワークスペース AI チャット" },
+    route: "/w/demo/chat",
+    image: "19-workspace-chat.png",
     alt: {
-      en: "Project AI chat page with suggested prompts and a message composer",
-      ja: "提案プロンプトと質問入力欄が表示されたプロジェクト AI チャット画面",
+      en: "Workspace AI chat with history beside the conversation and a project picker",
+      ja: "会話の横に履歴とプロジェクト選択肢が表示されたワークスペース AI チャット画面",
     },
     caption: {
-      en: "When the workspace enables an AI server, members can ask read-only questions about a project from the top bar's Ask AI panel or the full-page chat.",
-      ja: "ワークスペースで AI サーバーが有効な場合、メンバーは上部バーの「AI に質問」パネルまたは全画面チャットから、プロジェクトについて読み取り専用で質問できます。",
+      en: "When the workspace enables an AI server, members can chat from the full-screen workspace view or from an Ask AI panel on project, ticket and wiki pages.",
+      ja: "ワークスペースで AI サーバーが有効な場合、メンバーは全画面のチャット画面、またはプロジェクト・チケット・Wiki ページの「AI に質問」パネルから対話できます。",
     },
     steps: {
       en: [
-        "**Ask AI** (the cat icon) in the top bar of any project page opens the chat in a right sidebar (a slide-over panel on screens under 1024px); while it is open the left navigation shows icons only, with names on hover. The **⋯** menu at the top of the chat holds New chat, History, Copy chat, Download as Markdown and Open full page. **Open full page** switches to /w/demo/p/DEMO/chat without losing the conversation.\n   To ask about a specific ticket or wiki page, type `@` in the message box (or press **Add reference**) and pick it. It stays attached to the chat until you remove it; removal is saved at once. With something attached to an empty chat, the suggested questions are about the attachment.",
-        "Ask about blocked work, assignee load, or a specific ticket key (for example DEMO-1); replies stream and can be stopped. Each message shows who wrote it and when, with small buttons below it to copy, edit or regenerate. **Regenerate** on the last answer asks the same question again and replaces the answer. The pencil on your latest question lets you reword it: the new question and its answer replace the old pair, and the chat keeps its title. Answers can include tables, italics and web links (hover a link to see its address). An empty chat greets you with a line that follows your local time of day, the day of the week, or what you have attached.",
-        "Answers use only project tickets, the active sprint, mentioned ticket details and comments, and accessible recent wiki pages; partial context is flagged in the panel.",
-        "**New chat** starts a fresh conversation. **History** lists your past chats in this project, newest first: select one to reopen and continue it, or delete it. The trash button under the message box deletes the chat you are reading.",
-        "Chats are saved on the server, so they follow you to other devices; opening the panel shows your most recent one. Only you can see them in the app. Each project keeps your 50 latest, and a chat is deleted 90 days after its last message.",
+        "**AI chat** in the left rail opens `/w/demo/chat` with your chat history beside the conversation. The **project picker** lets you choose a project or **No project**; changing the choice starts a new chat. On project pages, the top bar's **Ask AI** (the cat icon) opens the same chat in a slide-over panel.",
+        "On a ticket page or the ticket side panel, **Ask AI** continues your last chat about that ticket and reads the ticket, its comments, parent, children, linked tickets and mentioning wiki pages that you can open. A context chip above the message box lists what is read and lets you remove items. A published wiki page works the same way with its page, open comments, child pages, linked pages and mentioned tickets.",
+        "Type `@` in the message box to attach up to five readable tickets or published wiki pages. Ask about blocked work, assignee load or a specific ticket key (for example DEMO-1); replies stream and can be stopped, copied, edited or regenerated.",
+        "**New chat** starts a fresh conversation. **History** lists your chats across the workspace, labelled by project, ticket or page; folders are shared across the workspace. Chats are private to their author and are deleted 90 days after the last message; up to 10 pinned chats stay regardless of age.",
       ],
       ja: [
-        "プロジェクトの各ページの上部バーにある **AI に質問**（猫のアイコン）で右側サイドバーにチャットが開きます（1024px 未満ではスライドオーバーパネル）。開いている間は左のナビゲーションがアイコンのみの表示になり、ホバーで名前が表示されます。チャット上部の **⋯** メニューから、新しいチャット、履歴、コピー、ダウンロード、全画面表示を選べます。**全画面で開く** で /w/demo/p/DEMO/chat へ会話を保ったまま切り替えられます。\n   特定のチケットや Wiki ページについて聞くには、入力欄で `@` と入力する（または **参照を追加** を押す）と選択できます。削除するまでチャットに添付されたままになります。削除はすぐに保存されます。空のチャットに何か添付すると、質問の例は添付した項目についてのものになります。",
-        "ブロッカー、担当者の負荷、特定のチケットキー（例: DEMO-1）について質問できます。回答はストリーミングされ、停止できます。各メッセージには送信者と時刻が表示され、下の小さなボタンでコピー、編集、再生成ができます。最後の回答の **回答を再生成** を押すと、同じ質問をもう一度送り、回答を置き換えます。最新の質問の鉛筆ボタンを押すと、質問を書き直せます。新しい質問と回答が以前の組を置き換え、チャット名は変わりません。回答には表、斜体、Web リンクが表示されます（リンクにカーソルを合わせるとアドレスを確認できます）。空のチャットでは、現地の時間帯、曜日、添付した項目に合わせた挨拶文が表示されます。",
-        "回答はプロジェクトのチケット、アクティブスプリント、言及チケットの詳細とコメント、アクセス可能な最近の Wiki ページのみを根拠とし、一部のみの場合はパネルに表示されます。",
-        "**新しいチャット** で会話を始め直せます。**履歴** にはこのプロジェクトでの過去のチャットが新しい順に並び、選んで開き直して続けるか、削除できます。入力欄の下のゴミ箱ボタンは、表示中のチャットを削除します。",
-        "チャットはサーバーに保存されるため、別の端末からも参照できます。パネルを開くと直近のチャットが表示されます。アプリ上で参照できるのは本人だけです。プロジェクトごとに最新の 50 件が保存され、最後のメッセージから 90 日後に削除されます。",
+        "左のレールの **AI チャット** で `/w/demo/chat` を開くと、会話の横に履歴が表示されます。**プロジェクト選択** で対象のプロジェクト、または **プロジェクトなし** を選べます。選択を変えると新しいチャットが始まります。プロジェクトページの上部バーにある **AI に質問**（猫のアイコン）でも、同じチャットをサイドパネルで開けます。",
+        "チケットの詳細ページまたはサイドパネルの **AI に質問** は、そのチケットについての直近のチャットを引き継ぎ、閲覧権限のあるチケット本体・コメント・親子・関連チケット・言及している Wiki ページを読みます。入力欄の上のコンテキストチップで読み込んだ項目を確認・削除できます。公開済みの Wiki ページでも、ページ本体・未解決コメント・子ページ・リンク先ページ・言及チケットが対象になります。",
+        "入力欄で `@` と入力すると、閲覧できるチケットまたは公開済み Wiki ページを最大 5 件添付できます。ブロッカー、担当者の負荷、特定のチケットキー（例: DEMO-1）などについて質問できます。回答はストリーミングされ、停止・コピー・編集・再生成ができます。",
+        "**新しいチャット** で会話を始め直せます。**履歴** にはワークスペース全体のチャットがプロジェクト・チケット・ページ名付きで並び、フォルダーはワークスペースで共有されます。チャットは本人だけが参照でき、最後のメッセージから 90 日後に削除されます。ピン留めした最大 10 件は期限を気にせず残せます。",
       ],
     },
-    pages: ["/w/demo/p/DEMO/chat"],
+    pages: ["/w/demo/chat"],
+  },
+  {
+    id: "tutorial-notes",
+    role: "member",
+    title: { en: "19. Private notes", ja: "19. プライベートメモ" },
+    route: "/notes",
+    image: "20-notes.png",
+    alt: {
+      en: "Private notes with a drag-sorted list beside the editor",
+      ja: "ドラッグで並べ替えられる一覧とエディターが並んだプライベートメモ画面",
+    },
+    caption: {
+      en: "Keep personal notes outside workspaces, with wiki formatting but no uploads or sharing.",
+      ja: "ワークスペースの外に自分だけのメモを、アップロードや共有なしで Wiki の書式で残せます。",
+    },
+    steps: {
+      en: [
+        "**Notes** at the bottom of the rail opens `/notes`, your private notebook outside every workspace. Nobody else can see your notes.",
+        "The left column lists your notes in your own order with the title, the first few lines and the last updated date. Drag the grip on a row to reorder; the list saves the new order.",
+        "Create a note with **+**, type a title and write with the wiki formatting tools (headings, lists, tables, quotes, code blocks, links and panels). Uploads, diagrams, embeds and shared references are not available.",
+        "Press **Save** (or `⌘/Ctrl+Enter`) to store the note; an unsaved draft stays in this browser. Delete asks for confirmation and cannot be undone.",
+      ],
+      ja: [
+        "レール下部の **メモ** で `/notes` を開くと、ワークスペースの外にある自分専用のノートブックが表示されます。他の人はメモを見られません。",
+        "左の一覧にはタイトル、冒頭数行、最終更新日が自分の並び順で表示されます。行のグリップをドラッグすると並び替えられ、順序が保存されます。",
+        "**＋** でメモを作成し、タイトルと本文を Wiki の書式ツール（見出し、リスト、表、引用、コードブロック、リンク、パネル）で書きます。アップロード、図、埋め込み、共有参照は利用できません。",
+        "**保存**（または `⌘/Ctrl+Enter`）で保存されます。未保存の下書きはこのブラウザーに残ります。削除には確認があり、元に戻せません。",
+      ],
+    },
+    pages: ["/notes"],
   },
 ];
 
 function t(value, locale) {
   return typeof value === "string" ? value : value[locale];
+}
+
+// Same rule as headingSlug in lib/docs/render.ts, so links work on GitHub and in /docs.
+function headingSlug(text) {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}_ -]/gu, "")
+    .replace(/ /g, "-");
 }
 
 function renderTutorial(locale) {
@@ -628,7 +666,7 @@ function renderTutorial(locale) {
   const intro = ja
     ? "未ログインからシステム管理者まで、すべての画面と役割を順に案内します。写真はサンプルワークスペースの実際のアプリです。末尾に全ページの一覧があります。"
     : "Step through every area of Agile, from your first sign-in to system administration, with screenshots from the real sample workspace. A complete page map follows the chapters.";
-  const toc = CHAPTERS.map((c) => `  - [${t(c.title, locale)}](#${c.id})`).join("\n");
+  const toc = CHAPTERS.map((c) => `  - [${t(c.title, locale)}](#${headingSlug(t(c.title, locale))})`).join("\n");
   const chapters = CHAPTERS.map((c) =>
     [
       `### ${t(c.title, locale)}`,
@@ -637,7 +675,7 @@ function renderTutorial(locale) {
       "",
       ...t(c.steps, locale).map((step, index) => `${index + 1}. ${step}`),
       "",
-      `![${t(c.alt, locale)}](screenshots/${c.image})`,
+      `![${t(c.alt, locale)}](${ja ? "../" : ""}screenshots/${c.image})`,
       "",
       `*${t(c.caption, locale)}*`,
       "",
@@ -645,7 +683,9 @@ function renderTutorial(locale) {
   ).join("\n");
   const mapHeader = ja ? "### 全ページ早見表（役割別）" : "### Complete page map (who can open each page)";
   const mapRows = CHAPTERS.flatMap((c) =>
-    c.pages.map((page) => `| \`${page}\` | ${ROLE_LABELS[c.role][locale]} | [${t(c.title, locale)}](#${c.id}) |`),
+    c.pages.map(
+      (page) => `| \`${page}\` | ${ROLE_LABELS[c.role][locale]} | [${t(c.title, locale)}](#${headingSlug(t(c.title, locale))}) |`,
+    ),
   );
   const map = [
     mapHeader,

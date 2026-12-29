@@ -27,7 +27,7 @@ import {
   MAX_IMAGES_PER_REQUEST,
   MAX_PDF_PAGES,
 } from "./chat-file-limits";
-import { assertEnabled, assertMayUse, type ChatScope } from "./chat-history";
+import { assertEnabled, assertMayUse, type ChatScope, inProject } from "./chat-history";
 import { prepareChatImage } from "./chat-image";
 import { extractPdfText, type PdfProblem } from "./chat-pdf";
 import { type AiSettingsView, getSettings } from "./settings-service";
@@ -38,7 +38,7 @@ const HOUR_MS = 3_600_000;
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 function ownedBy({ ctx, workspaceId, projectId }: ChatScope) {
-  return and(eq(F.userId, ctx.userId), eq(F.workspaceId, workspaceId), eq(F.projectId, projectId));
+  return and(eq(F.userId, ctx.userId), eq(F.workspaceId, workspaceId), inProject(F.projectId, projectId));
 }
 
 const view = (row: { id: string; filename: string; sizeBytes: number }): ChatFileView => ({

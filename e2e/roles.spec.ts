@@ -41,7 +41,7 @@ test("a member can work on tickets but cannot change workspace settings", async 
   await expect(page.getByText(/member comment \d+/).last()).toBeVisible();
 
   await page.goto("/w/demo/settings/members");
-  await expect(page.getByText(/Only owners can change workspace settings/)).toBeVisible();
+  await expect(page.getByText(/Only owners can change workspace settings/).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Invite people" })).toHaveCount(0);
 });
 
@@ -104,7 +104,7 @@ test("two-plane: a system admin cannot be made a workspace member", async ({ con
 
   // No membership exists: the workspace stays closed while the admin plane opens.
   await page.goto("/w");
-  await expect(page.getByRole("link", { name: /Demo Workspace/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Demo Engineering/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /System admin overview/ })).toBeVisible();
 
   await page.goto("/w/demo");
@@ -133,5 +133,5 @@ test("an outsider from another workspace cannot see the demo workspace", async (
 
   await page.goto("/w");
   await page.waitForLoadState("networkidle");
-  await expect(page.getByText("Demo Workspace")).toHaveCount(0);
+  await expect(page.getByText("Demo Engineering")).toHaveCount(0);
 });

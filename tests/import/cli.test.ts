@@ -2,6 +2,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseImportArgs, runImport } from "@/lib/import/cli";
 import { resetTestDb } from "../factories/test-db";
+import { createUser, createWorkspace } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
 vi.mock("@/db/index", async () => {
@@ -38,6 +39,25 @@ describe("import CLI", () => {
     const { importRefs } = await import("@/db/schema/import");
     const { db } = await import("@/db/index");
     expect(await db.select().from(importRefs)).toHaveLength(0);
+  });
+
+  it("plans a dry run from a CSV file", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const csv = path.join(FIXTURES, "jira/csv/export.csv");
+    expect(await runImport(["--source", "jira", "--input", csv, "--workspace", "demo", "--dry-run"])).toBe(0);
+    expect(log.mock.calls.map((call) => call.join(" ")).join("\n")).toContain("tickets: 25");
+  });
+
+  it("needs --input for a dry run, but not for a REST import", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const rest = ["--source", "jira", "--workspace", "demo", "--base-url", "http://127.0.0.1:1"];
+    expect(await runImport([...rest, "--dry-run"])).toBe(2);
+    expect(error).toHaveBeenLastCalledWith("--dry-run reads an export, so it needs --input.");
+    const owner = await createUser({ email: "cli-owner@example.test" });
+    await createWorkspace({ ownerId: owner.id, slug: "demo" });
+    // Gets past the input check and stops at the next requirement.
+    expect(await runImport([...rest, "--user", owner.email])).toBe(2);
+    expect(error).toHaveBeenLastCalledWith("--project <KEY> is required when importing Jira over REST.");
   });
 
   it("refuses to write until the write stage exists", async () => {

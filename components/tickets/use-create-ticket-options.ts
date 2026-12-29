@@ -9,6 +9,8 @@ import type { ParentRule } from "@/lib/workspaces/ticket-types";
 import type { LabelOption, ParentOption, SprintOption, TicketPerson } from "./pickers/types";
 
 export type CreateTicketOptionsData = {
+  /** Unknown until the options have loaded. */
+  currentUserId?: string;
   projects: { key: string; name: string }[];
   statuses: { key: string; name: string }[];
   releases: { id: string; name: string }[];

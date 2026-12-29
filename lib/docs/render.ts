@@ -16,7 +16,7 @@ export function renderDocMarkdown(markdown: string): string {
 
 /** Markdown image paths are relative to docs/*.md for GitHub; serve them from /public/docs/screenshots in the app. */
 function rewriteDocImages(html: string): string {
-  return html.replace(/src="(?:screenshots\/|\.\/screenshots\/)([^"]+)"/g, 'src="/docs/screenshots/$1"');
+  return html.replace(/src="(?:\.{1,2}\/)?screenshots\/([^"]+)"/g, 'src="/docs/screenshots/$1"');
 }
 
 /** Removes script/style/iframe/object/embed elements (and stray opening tags) from rendered HTML. */

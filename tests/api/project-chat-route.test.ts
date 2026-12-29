@@ -132,6 +132,14 @@ describe("POST /api/projects/chat", () => {
     expect((await POST(makeRequest({ ...question("hi"), fileIds: ["a", "b", "c", "d"] }))).status).toBe(400);
   });
 
+  it("loads no project for a chat without one", async () => {
+    mocks.chatProject.mockResolvedValueOnce(replyOf([]));
+    await (await POST(makeRequest({ ...question("hi"), projectId: null }))).text();
+    expect(mocks.getProjectScoped).not.toHaveBeenCalled();
+    expect(mocks.saveQuestion.mock.calls[0]?.[0]).toMatchObject({ projectId: null });
+    expect(mocks.chatProject.mock.calls[0]?.[0]).toMatchObject({ projectKey: null });
+  });
+
   it("rejects bad origins", async () => {
     mocks.originGuard.mockReturnValue(Response.json({ ok: false }, { status: 403 }));
     const res = await POST(makeRequest({}));

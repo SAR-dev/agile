@@ -2,7 +2,7 @@
 
 import { Check, ChevronsUpDown, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,8 @@ interface MultiSelectProps {
   className?: string;
   /** Names the trigger after its field label. */
   ariaLabel?: string;
+  /** Draws a selected value in place of its label. It must carry the label as its accessible name. */
+  renderSelected?: ((option: MultiSelectOption) => ReactNode) | undefined;
 }
 
 /** Searchable multi-select. Chips sit beside the trigger so every control is a real button. */
@@ -34,6 +36,7 @@ function MultiSelect({
   emptyMessage,
   className,
   ariaLabel,
+  renderSelected,
 }: MultiSelectProps) {
   const t = useTranslations("common");
   const [open, setOpen] = useState(false);
@@ -53,7 +56,7 @@ function MultiSelect({
     >
       {selected.map((option) => (
         <span key={option.value} className="flex h-7 items-center gap-1 rounded-md bg-secondary pl-1.5 pr-0.5 text-xs">
-          {option.label}
+          {renderSelected ? renderSelected(option) : option.label}
           <button
             type="button"
             aria-label={t("removeNamed", { name: option.label })}

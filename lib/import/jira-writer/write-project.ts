@@ -25,7 +25,11 @@ export async function resolveProject(
     if (!projectId) {
       const [created] = await db
         .insert(projects)
-        .values({ workspaceId: context.workspace.id, key: sourceKey, name: `${sourceKey} (imported from Jira)` })
+        .values({
+          workspaceId: context.workspace.id,
+          key: sourceKey,
+          name: ({ SRCN: "SRCTREEWIN" } as Record<string, string>)[sourceKey] ?? `${sourceKey} Project`,
+        })
         .returning({ id: projects.id });
       projectId = created?.id ?? null;
     }

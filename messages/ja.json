@@ -24,7 +24,7 @@
       "sat": "土"
     },
     "loading": "読み込み中…",
-    "readOnlyNotice": "ワークスペース設定を変更できるのはオーナーだけです。閲覧はできますが、保存はできません。",
+    "readOnlyNotice": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、すべて閲覧できますが保存はできません。",
     "untitled": "無題",
     "unknown": "不明",
     "untitledPage": "無題のページ",
@@ -64,9 +64,23 @@
     },
     "back": "戻る",
     "someone": "誰か",
-    "update": "更新"
+    "update": "更新",
+    "readOnlyTitle": "この画面は閲覧専用です",
+    "readOnlyReasonGeneral": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、ワークスペース名やアイコンは変更できません。",
+    "readOnlyReasonMembers": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、ロール変更やメンバー削除はできません。",
+    "readOnlyReasonInvites": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、招待の送信・再送・取り消しはできません。",
+    "readOnlyReasonAutomations": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、自動化ルールの作成・編集・実行はできません。",
+    "readOnlyReasonTokens": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、APIトークンの作成・失効はできません。",
+    "readOnlyReasonStorage": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、添付ファイルの上限やアップロード設定は変更できません。",
+    "readOnlyReasonTypes": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、チケット種別や遷移ルールは変更できません。",
+    "readOnlyReasonStatuses": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、ステータスの追加・変更・アーカイブはできません。",
+    "readOnlyReasonWebhooks": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、Webhookや連携エンドポイントは管理できません。",
+    "readOnlyReasonAi": "ワークスペース設定を変更できるのはオーナーだけです。あなたはメンバーなので、AIサーバーの接続設定は変更できません。",
+    "readOnlyReasonComments": "このプロジェクトは閲覧専用の権限のため、コメントは読めますが投稿・返信・編集はできません。",
+    "readOnlyReasonAutomationLead": "自動化ルールを作成・編集できるのはプロジェクトリードとワークスペースオーナーだけです。プロジェクトリードのあなたは、自分がリードするプロジェクトに限定してルールを管理できます。ワークスペース全体のルールはオーナー専用です。"
   },
   "nav": {
+    "aiChat": "AIチャット",
     "account": "アカウント",
     "accountNamed": "アカウント: {name}",
     "activity": "アクティビティ",
@@ -91,6 +105,7 @@
     "create": "+ 作成",
     "createTicket": "チケットを作成",
     "dashboard": "ダッシュボード",
+    "documentation": "ヘルプドキュメント",
     "docs": "ドキュメント",
     "epics": "エピック",
     "features": "機能要望",
@@ -140,6 +155,8 @@
     "reportViewTimeInStatus": "ステータス滞在時間",
     "reportViewWorkload": "ワークロード",
     "reports": "レポート",
+    "collapseRail": "ナビゲーションを折りたたむ",
+    "expandRail": "ナビゲーションを展開",
     "resizeSidebar": "サイドバーの幅を変更",
     "roadmap": "ロードマップ",
     "search": "検索",
@@ -171,7 +188,8 @@
     "workspaceMenuNamed": "ワークスペースメニュー：{name}",
     "workspaces": "ワークスペース",
     "yourWorkspaces": "あなたのワークスペース",
-    "noProjects": "プロジェクトはまだありません"
+    "noProjects": "プロジェクトはまだありません",
+    "notes": "メモ"
   },
   "shell": {
     "newTicket": "新しいチケット",
@@ -603,6 +621,12 @@
     "announcementPosition": "{current} / {total}"
   },
   "errors": {
+    "projects": {
+      "spaceLinkedElsewhere": "このスペースは別のプロジェクトにリンクされています。先にそのプロジェクトでリンクを解除してください。"
+    },
+    "tickets": {
+      "assigneeDeactivated": "このユーザーのアカウントは無効化されています。別のユーザーを選択してください。"
+    },
     "feedback": {
       "uploadsOff": "写真のアップロードは無効になっています",
       "photoType": "写真は JPEG、PNG、WebP、GIF のみ使用できます",
@@ -730,6 +754,13 @@
       "futureTime": "未来の時刻は指定できません。",
       "tooLong": "セッションは最長12時間です。",
       "noticeRequired": "先に一日の計画の公開範囲の説明を確認してください。"
+    },
+    "notes": {
+      "notFound": "メモが見つかりません。",
+      "titleTooLong": "タイトルが長すぎます。",
+      "invalidContent": "メモにサポートされていない内容が含まれています。",
+      "tooLong": "メモが長すぎます。",
+      "changed": "このメモは別の場所で更新されました。再読み込みしてください。"
     }
   },
   "filters": {
@@ -756,6 +787,7 @@
     "chipTo": "終了: {date}",
     "any": "指定なし",
     "me": "自分",
+    "unassigned": "担当者なし",
     "formerMember": "以前のメンバー",
     "chipStatus": "ステータス: {name}",
     "chipRelease": "リリース: {name}",
@@ -1294,6 +1326,8 @@
   "reports": {
     "title": "レポート",
     "meta": "ワークスペース全体のフロー、サイクルタイム、作業負荷",
+    "workspaceReports": "ワークスペースのレポート",
+    "viewsLabel": "レポートの表示",
     "filters": "レポートフィルター",
     "anyOption": "すべて",
     "project": "プロジェクト",
@@ -1803,7 +1837,10 @@
     "feedbackMaxPhotoMb": "写真1枚の最大サイズ（MB）",
     "feedbackMaxPhotos": "投稿・返信ごとの最大写真数",
     "hintZeroNoUploads": "0 でアップロードを無効化",
-    "feedbackUserStorageMb": "ユーザーごとの写真容量（MB）"
+    "feedbackUserStorageMb": "ユーザーごとの写真容量（MB）",
+    "showFrom": "表示開始",
+    "startNow": "今すぐ",
+    "startLater": "日時を指定"
   },
   "wiki": {
     "pagesHeading": "ページ",
@@ -1918,7 +1955,7 @@
     "codeSource": "コード",
     "mermaidInvalid": "Mermaid図に構文エラーがあります。",
     "plantumlInvalid": "PlantUML図を描画できませんでした。",
-    "placeholder": "書き始めましょう…",
+    "placeholder": "入力を始めるか、/ でブロックを挿入",
     "bold": "太字",
     "italic": "斜体",
     "strikethrough": "取り消し線",
@@ -1938,7 +1975,6 @@
     "remove": "解除",
     "loading": "エディターを読み込み中…",
     "contentAria": "ページの内容",
-    "footerHint": "テキストを選択すると簡単に装飾できます · 画像は貼り付けまたはドラッグで添付できます",
     "selectionFormatting": "選択範囲の書式",
     "boldSelection": "選択範囲を太字",
     "italicSelection": "選択範囲を斜体",
@@ -2073,6 +2109,7 @@
     "collapsibleCollapse": "セクションを折りたたむ"
   },
   "tickets": {
+    "assignToMe": "自分に割り当てる",
     "resizeDetails": "詳細パネルの幅を変更",
     "fromMeeting": "会議から作成: {title}",
     "fromMeetingArchived": "会議から作成: {title}（アーカイブ済み）",
@@ -2116,6 +2153,7 @@
     "addChild": "子チケットを追加",
     "childProgressAria": "子チケット {done}/{total}件完了",
     "ticketFallback": "チケット",
+    "resizeTicket": "チケットパネルの幅を変更",
     "ticketDetails": "チケットの詳細",
     "ticketUnavailable": "このチケットは利用できません。削除されたか、アクセス権がない可能性があります。",
     "ticketLoadFailed": "そのチケットを読み込めませんでした。",
@@ -2774,7 +2812,14 @@
       "heart": "ハート",
       "leaf": "葉",
       "compass": "コンパス"
-    }
+    },
+    "chatName": "アシスタント名",
+    "chatNameHint": "このプロジェクトでの AI チャットの呼び名です（{max}文字まで）。空欄の場合は「AI チャット」になります。",
+    "chatNameDefault": "AI チャット",
+    "chatNameSave": "名前を保存",
+    "chatNameSaved": "アシスタント名を保存しました。",
+    "projectRestored": "プロジェクトを復元しました",
+    "restoreProject": "プロジェクトを復元"
   },
   "projects": {
     "activeCount": "{count}件アクティブ",
@@ -3208,10 +3253,7 @@
     "actEvent": "を更新しました"
   },
   "ticketsPage": {
-    "searchPlaceholder": "チケットを検索、または status:todo と入力",
-    "pressEnter": "Enter キーで検索",
-    "searchHelp": "検索のヘルプ",
-    "searchHelpText": "単語と次のようなフィルターを組み合わせて、Enter キーを押します。",
+    "searchPlaceholder": "チケットを検索",
     "meta": "{key}のチケット {count}件",
     "columnKey": "キー",
     "columnTitle": "タイトル",
@@ -3539,7 +3581,10 @@
     "deleteLabel": "ラベルを削除",
     "deleteLabelTitle": "「{label}」を削除しますか？",
     "deleteLabelBody": "このスペースのすべてのページから削除されます。元に戻せません。",
-    "react": "リアクション"
+    "react": "リアクション",
+    "reviewDueDate": "次回のレビュー期限（任意）",
+    "reviewDueHint": "次にこのページを見直す日付を設定します。空欄にすると期限を設けません。",
+    "setReviewDueDate": "レビュー期限を設定…"
   },
   "spaceSettings": {
     "title": "スペース設定",
@@ -4759,12 +4804,12 @@
       "docs": "ドキュメント"
     },
     "hero": {
-      "badge": "セルフホスト · 招待制",
-      "title": "スプリント管理もドキュメントも、自分のサーバーのひとつのアプリで",
-      "description": "チーム向けのセルフホスト型ツールです。チケット、スプリント、Wiki、日報。",
+      "badge": "ソースコード・セルフホスト",
+      "title": "自社仕様にできるチケット管理とWiki",
+      "description": "スプリント、チケット、Wiki、日報のソースコードを入手できます。自社ブランドで、自社サーバーに。",
       "secondaryCta": "機能を見る",
-      "inviteNote": "ワークスペースを作ってチームを招待。データはすべて手元に残ります。",
-      "primaryCta": "自分のマシンで動かす"
+      "inviteNote": "Next.js、TypeScript、PostgreSQL で構築。",
+      "primaryCta": "含まれるものを見る"
     },
     "preview": {
       "pause": "アニメーションを停止",
@@ -4868,15 +4913,7 @@
       "extras": "REST API、Webhook、自動化ルール、チャットやGitとの連携も。名前・ロゴ・色も自由に設定できます。"
     },
     "runLocally": {
-      "eyebrow": "ローカルで動かす",
-      "title": "手元のマシンで、動くところを確かめる。",
-      "description": "リポジトリを取得し、1つのスクリプトでローカルのスタックを起動します。<mark>ホスティングもアカウントも不要</mark>です。",
-      "commandLabel": "ターミナル",
-      "copy": "コマンドをコピー",
-      "copied": "コピーしました",
-      "next": "起動したら http://localhost:4000/login を開き、owner@example.test でサインインします。6桁のコードは http://localhost:11125 の Mailpit に届きます。",
-      "docsCta": "セットアップをカスタマイズ",
-      "requirements": "Docker（Compose v2）、Node 22以上、pnpm 10（Corepack）が必要です。"
+      "copied": "コピーしました"
     },
     "footer": {
       "note": "{appName} · あなたの仕事を、あなたのサーバーで",
@@ -5274,7 +5311,7 @@
         }
       },
       "day-plan": {
-        "title": "作業時間を計るだけで、日報ができあがる",
+        "title": "日報は自動でできあがる",
         "description": "マイデイは、今日やることをまとめたリストです。",
         "cards": {
           "one": {
@@ -5319,7 +5356,7 @@
         }
       },
       "wiki": {
-        "title": "互いの変更を上書きせずに、一緒に編集",
+        "title": "互いの変更を上書きせずに公開",
         "description": "仕様書や手順書をチケットのそばに置けます。",
         "cards": {
           "one": {
@@ -5406,6 +5443,69 @@
           "rejected": "拒否",
           "problem": "感染したファイルがアップロードされます",
           "result": "感染は遮断、ほかは軽量化"
+        }
+      }
+    },
+    "source": {
+      "title": "製品一式をソースコードで",
+      "description": "読んで、変更して、自社サーバーで動かせます。",
+      "items": {
+        "app": "Webアプリとバックグラウンドワーカー",
+        "docs": "利用者・運用者・開発者向けガイド",
+        "tests": "単体・結合・E2Eテスト",
+        "deploy": "セルフホスト用の Docker Compose 構成",
+        "brand": "独自の名前、ロゴ、カラー",
+        "languages": "英語と日本語のUI"
+      }
+    },
+    "aiDemo": {
+      "title": "仕事の文脈がわかるアシスタント",
+      "description": "チケット、Wiki、ワークスペースのチャットに組み込み済み。選んだAIサーバーで動きます。",
+      "assistant": "Demo アシスタント",
+      "footnote": "表示はサンプルの回答です。OpenAI互換サーバーに接続できます。",
+      "modes": {
+        "context": {
+          "title": "チケットについて質問",
+          "body": "閲覧できるチケット、コメント、関連する作業を読み取ります。",
+          "question": "このチケットはなぜブロックされていますか？",
+          "chips": {
+            "one": "DEMO-9",
+            "two": "コメント",
+            "three": "関連チケット"
+          },
+          "reply": "接続が切れるとアップロードが失敗します。\n再試行の対応は、未着手の DEMO-12 待ちです。\n次は DEMO-12 から進めましょう。",
+          "action": "コピー"
+        },
+        "reference": {
+          "title": "ページやチケットを参照",
+          "body": "@ でチケットやWikiページを5件まで添付できます。",
+          "question": "@手順書 は @DEMO-9 に必要な内容を含んでいますか？",
+          "chips": {
+            "one": "手順書",
+            "two": "DEMO-9"
+          },
+          "reply": "一部だけです。バックアップと状態確認は書かれています。\nアップロード失敗時の手順がないので、再試行の節を追加しましょう。",
+          "action": "コピー"
+        },
+        "files": {
+          "title": "ファイルを共有",
+          "body": "テキストは常に利用可能。PDFと画像はオーナーが許可できます。",
+          "question": "このログでは何が失敗していますか？",
+          "chips": {
+            "one": "console.log"
+          },
+          "reply": "アップロードのリクエストがタイムアウトし、再試行されていません。\nまず再試行の処理を確認してください。",
+          "action": "コピー"
+        },
+        "draft": {
+          "title": "わかりやすいチケットを下書き",
+          "body": "一行から説明文を作成。保存前に確認できます。",
+          "question": "アップロードが壊れている",
+          "chips": {
+            "one": "AI下書き"
+          },
+          "reply": "手順：大きなファイルを添付し、接続を切る。\n期待：アップロードが再試行される。\n実際：ファイルが通知なく失われる。",
+          "action": "挿入"
         }
       }
     }
@@ -5638,6 +5738,8 @@
     "tooMany": "写真は {max} 枚まで追加できます"
   },
   "projectChat": {
+    "noProject": "プロジェクトなし",
+    "projectPicker": "プロジェクト",
     "emoji": "絵文字",
     "noEmoji": "絵文字なし",
     "setEmoji": "絵文字を設定",
@@ -5676,8 +5778,10 @@
     "closePanel": "チャットを閉じる",
     "resizePanel": "チャットの幅を変更",
     "askAi": "AI に質問",
-    "title": "プロジェクトチャット",
+    "generalTitle": "AI チャット",
     "placeholder": "このプロジェクトについて質問…",
+    "placeholderPage": "このページについて質問…",
+    "placeholderGeneral": "質問を入力…",
     "send": "送信",
     "stop": "停止",
     "copy": "コピー",
@@ -5692,14 +5796,20 @@
       "summarizeTicket": "{key} を要約して。",
       "summarizeThis": "これを要約して。",
       "blocking": "何がブロックになっていますか？",
-      "actionItems": "アクションアイテムを一覧にして。"
+      "openQuestions": "まだ決まっていないことは何ですか？",
+      "actionItems": "アクションアイテムを一覧にして。",
+      "breakDown": "大きなタスクを小さな手順に分けるのを手伝ってください。",
+      "bugReport": "分かりやすいバグ報告の書き方を教えてください。",
+      "statusUpdate": "短い進捗報告の下書きを手伝ってください。"
     },
     "incomplete": "この回答は不完全な可能性があります。",
     "error": "問題が発生しました。もう一度お試しください。",
     "empty": "このプロジェクトについて質問すると、回答が表示されます。",
+    "emptyPage": "このページについて質問して始めましょう。",
+    "emptyGeneral": "何でも聞いてください。@ で Wiki ページを添付できます。",
+    "welcomeGeneral": "今日は何に取り組みますか？",
     "announced": "アシスタントの回答が完了しました。",
     "you": "あなた",
-    "assistant": "アシスタント",
     "openFullPage": "全画面で開く",
     "backToBoard": "ボードに戻る",
     "omittedNote": "一部のチケットのみ表示しています（未解決 {count} 件を省略）。",
@@ -5713,7 +5823,7 @@
     "deleteChat": "チャットを削除",
     "deleteConfirm": "このチャットを削除しますか？",
     "deleteError": "チャットを削除できませんでした。もう一度お試しください。",
-    "historyEmpty": "保存されたチャットはまだありません。",
+    "historyEmpty": "チャットはここに表示されます。",
     "historyError": "チャット一覧を読み込めませんでした。",
     "loading": "チャットを読み込んでいます…",
     "loadError": "チャットを読み込めませんでした。",
@@ -5767,6 +5877,51 @@
     "filesShortened": "次のファイルは一部のみ読み込みました: {names}",
     "filePrivacy": "添付したファイルはワークスペースの AI サーバーに送信されます。",
     "downloadCode": "コードをダウンロード",
-    "downloadCsv": "表を CSV でダウンロード"
+    "downloadCsv": "表を CSV でダウンロード",
+    "context": {
+      "newChat": "このチケットについて新しいチャット",
+      "newPageChat": "このページについて新しいチャット",
+      "tickets": "チケット{count}件",
+      "pages": "ページ{count}件",
+      "separator": "、",
+      "list": "AIが読み込む内容",
+      "remove": "チケットのコンテキストを外す",
+      "removePage": "ページのコンテキストを外す",
+      "removeError": "コンテキストを外せませんでした。もう一度お試しください。",
+      "unavailable": "コンテキストの一覧を読み込めませんでした。",
+      "cut": "上限に収めるため省略または短縮しました: {names}。",
+      "commentsCut": "一部のコメントは省略または短縮しました。"
+    },
+    "back": "戻る",
+    "askNamed": "{name}に質問",
+    "placeholderNamed": "{name}に質問…"
+  },
+  "notes": {
+    "title": "メモ",
+    "newNote": "新しいメモ",
+    "untitled": "無題",
+    "save": "保存",
+    "saved": "メモを保存しました",
+    "delete": "メモを削除",
+    "deleteConfirm": "このメモを削除しますか？元に戻せません。",
+    "empty": "メモはまだありません。新しく作成してください。",
+    "noSelection": "メモを選ぶか、新しく作成してください。",
+    "privateNotice": "メモはあなただけが閲覧できます。",
+    "titleLabel": "タイトル",
+    "searchNotes": "メモを検索",
+    "loadMore": "さらに読み込む",
+    "resizeList": "メモ一覧の幅を変更",
+    "dragNote": "「{title}」をドラッグして並べ替え",
+    "unsaved": "未保存の変更があります",
+    "useSaved": "保存済みの版を使う",
+    "keepDraft": "下書きを残す",
+    "noResults": "検索に一致するノートはありません。",
+    "draftKept": "未保存の内容は、このノートの古い版をもとにしています。",
+    "conflict": "このノートは別の場所で変更されました。",
+    "edit": "編集",
+    "done": "完了",
+    "discard": "変更を破棄",
+    "discardConfirm": "このノートの未保存の変更を破棄しますか？元に戻せません。",
+    "emptyBody": "このノートは空です。"
   }
 }

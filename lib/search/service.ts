@@ -104,7 +104,7 @@ export type MeetingHit = {
 export type PaletteData = {
   workspaceId: string;
   projects: { id: string; key: string; name: string; iconKey: string | null }[];
-  people: { id: string; name: string }[];
+  people: { id: string; name: string; deactivated?: boolean }[];
   firstProjectKey: string | null;
   tickets: { id: string; key: string; title: string; status: string }[];
   pages: { id: string; title: string; spaceKey: string }[];
@@ -213,7 +213,12 @@ export async function globalSearch(
   const owner = isOwnerIn(ctx, workspaceId);
   const canViewMeetings = can(ctx, "meeting:view", { workspaceId });
 
-  const ticketConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt), eq(I.inTriage, false)];
+  const ticketConditions: (SQL | undefined)[] = [
+    eq(P.workspaceId, workspaceId),
+    isNull(P.archivedAt),
+    isNull(I.deletedAt),
+    eq(I.inTriage, false),
+  ];
   // Restricted projects (Phase 11) stay invisible to unlisted members.
   if (!owner) {
     ticketConditions.push(projectVisibleSql(I.projectId, ctx.userId));
@@ -255,7 +260,12 @@ export async function globalSearch(
       );
   }
 
-  const pageConditions: (SQL | undefined)[] = [eq(SP.workspaceId, workspaceId), isNull(SP.archivedAt), isNull(PG.deletedAt)];
+  const pageConditions: (SQL | undefined)[] = [
+    eq(SP.workspaceId, workspaceId),
+    isNull(SP.archivedAt),
+    isNull(PG.deletedAt),
+    isNull(PG.archivedAt),
+  ];
   if (!owner) {
     // Inherited pages follow space access; restricted pages need a grant row.
     pageConditions.push(

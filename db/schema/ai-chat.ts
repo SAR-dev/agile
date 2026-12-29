@@ -17,13 +17,16 @@ import { users } from "./identity";
 import { projects } from "./projects";
 import { workspaces } from "./workspaces";
 
-/** A person's own folder for their chats in one project. */
+/** A person's own folder for their chats, shared by the whole workspace. Older rows may still name a project. */
 export const aiChatFolders = pgTable(
   "ai_chat_folders",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    workspaceId: uuid("workspace_id").notNull(),
-    projectId: uuid("project_id").notNull(),
+    // Its own foreign key: the project one below is not checked when `projectId` is null.
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id"),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
@@ -47,8 +50,12 @@ export const aiChats = pgTable(
   {
     /** Chosen by the browser, so the first question can create the chat. */
     id: uuid("id").primaryKey(),
-    workspaceId: uuid("workspace_id").notNull(),
-    projectId: uuid("project_id").notNull(),
+    // Its own foreign key: the project one below is not checked when `projectId` is null.
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    /** Null for a chat that belongs to no project. */
+    projectId: uuid("project_id"),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
@@ -60,6 +67,9 @@ export const aiChats = pgTable(
     /** Deleting a folder keeps its chats. The service checks that the folder is the chat owner's. */
     folderId: uuid("folder_id").references(() => aiChatFolders.id, { onDelete: "set null" }),
     emoji: text("emoji"),
+    /** The ticket or wiki page the chat is about. Both null for any other chat. No foreign key: readers check access. */
+    subjectKind: text("subject_kind").$type<"ticket" | "page">(),
+    subjectId: uuid("subject_id"),
   },
   (t) => [
     // The project must belong to the workspace.
@@ -71,6 +81,10 @@ export const aiChats = pgTable(
     index("ai_chats_user_project_updated_idx").on(t.userId, t.projectId, t.updatedAt.desc()),
     index("ai_chats_updated_idx").on(t.updatedAt),
     index("ai_chats_folder_idx").on(t.folderId),
+    // "Continue my last chat about this item."
+    index("ai_chats_user_subject_idx").on(t.userId, t.subjectKind, t.subjectId, t.updatedAt.desc()).where(sql`${t.subjectId} is not null`),
+    check("ai_chats_subject_pair_check", sql`(${t.subjectKind} is null) = (${t.subjectId} is null)`),
+    check("ai_chats_subject_kind_check", sql`${t.subjectKind} in ('ticket', 'page')`),
   ],
 );
 

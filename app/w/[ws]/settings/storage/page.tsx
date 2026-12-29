@@ -65,7 +65,7 @@ export default async function StorageSettingsPage({ params }: { params: Promise<
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("storage")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("storage")} meta={t("attachmentCount", { count: files.length })} />
-        {workspace.role === "member" ? <ReadOnlyNotice /> : null}
+        {workspace.role === "member" ? <ReadOnlyNotice reasonKey="readOnlyReasonStorage" /> : null}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <StatTile label={t("totalStorageUsed")} value={formatBytes(used)} hint={t("acrossAttachments")} />

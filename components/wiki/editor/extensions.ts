@@ -6,6 +6,7 @@ import { TaskList } from "@tiptap/extension-task-list";
 import { TextAlign } from "@tiptap/extension-text-align";
 import type { Extensions } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { NOTE_DENIED_NODES } from "@/lib/notes/content";
 import { AudioNode } from "./audio-node";
 import { CodeBlockNode } from "./code-block-node";
 import { CollapsibleNode } from "./collapsible-node";
@@ -18,6 +19,7 @@ import { MarkdownPaste } from "./markdown-paste";
 import { MentionNodeBase } from "./mention-node-base";
 import { PageLinkNode } from "./page-link-node";
 import { Panel } from "./panel";
+import { SafePaste } from "./safe-paste";
 import { SafeTableCell, SafeTableHeader, TablePasteGuard } from "./safe-table";
 import { SketchNode } from "./sketch-node";
 import { TicketNode } from "./ticket-node";
@@ -41,6 +43,7 @@ export const contentExtensions: Extensions = [
   SafeTableCell,
   SafeTableHeader,
   TablePasteGuard,
+  SafePaste,
   MarkdownPaste,
   Image,
   SafeHighlight,
@@ -107,3 +110,10 @@ export function commentExtensions(placeholder: string): Extensions {
     Placeholder.configure({ placeholder }),
   ];
 }
+
+/**
+ * The notes preset: the shared list without the nodes a private note refuses
+ * (`lib/notes/content.ts`), so pasted or typed content cannot create one.
+ */
+export const noteExtensions = (placeholder: string): Extensions =>
+  editorExtensions(placeholder).filter((extension) => !NOTE_DENIED_NODES.includes(extension.name));

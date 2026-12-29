@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coerceFieldValue, isStructuredQuery, parseSearchQuery, waitsForEnter } from "@/lib/search/query";
+import { coerceFieldValue, isStructuredQuery, parseSearchQuery } from "@/lib/search/query";
 import { activeChipsFromParams, chipParams, matchesClientFilters } from "@/lib/tickets/filter-model";
 
 describe("parseSearchQuery", () => {
@@ -67,8 +67,6 @@ describe("priority and structured queries", () => {
   it("tells filters from plain text", () => {
     expect(isStructuredQuery(parseSearchQuery('"two words" foo:bar'))).toBe(false);
     expect(isStructuredQuery(parseSearchQuery("label:api"))).toBe(true);
-    expect(waitsForEnter("status:")).toBe(true);
-    expect(waitsForEnter("foo:bar")).toBe(false);
   });
 });
 

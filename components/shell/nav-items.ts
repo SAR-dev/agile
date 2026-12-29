@@ -7,6 +7,7 @@ import {
   Bug,
   Building2,
   CalendarClock,
+  Cat,
   FileText,
   Folder,
   FolderKanban,
@@ -21,6 +22,7 @@ import {
   Megaphone,
   MessageSquare,
   MonitorPlay,
+  NotebookPen,
   Presentation,
   ScanSearch,
   ScrollText,
@@ -55,6 +57,8 @@ export type ShellWorkspace = {
   initials: string;
   iconKey?: string | null;
   role?: "owner" | "member";
+  /** AI is on for the workspace and the person may use it. */
+  aiChat?: boolean;
 };
 
 export type RailItem = {
@@ -116,8 +120,8 @@ export const PROJECT_SECTIONS: readonly FrameSection[] = [
   "releases",
   "docs",
   "calendar",
-  "chat",
   "baselines",
+  "project-reports",
   "project-settings",
   "ticket",
 ];
@@ -158,6 +162,7 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
     { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" || section === "dashboard" },
     { id: "day-plan", label: t("dayPlan"), href: `${base}/day-plan`, icon: CalendarClock, active: section === "day-plan" },
     { id: "todos", label: t("todos"), href: `${base}/todos`, icon: ListTodo, active: section === "todos" },
+    ...(workspace.aiChat ? [{ id: "ai-chat", label: t("aiChat"), href: `${base}/chat`, icon: Cat, active: section === "chat" }] : []),
     // Meetings are workspace-level: their own rail item, no sidebar. The rail opens the calendar by default.
     {
       id: "meetings",
@@ -177,8 +182,9 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
       icon: FolderKanban,
       active: isProjectSection(section) || section === "projects",
     },
-    // Help and settings sit at the foot, so their place does not depend on how many projects are listed.
-    { id: "docs", label: t("docs"), href: "/docs", icon: BookOpen, active: false, bottom: true },
+    // Personal notes, help and settings sit at the foot, so their place does not depend on how many projects are listed.
+    { id: "notes", label: t("notes"), href: "/notes", icon: NotebookPen, active: section === "notes", bottom: true },
+    { id: "docs", label: t("documentation"), href: "/docs", icon: BookOpen, active: false, bottom: true },
     { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings", bottom: true },
   ];
 }
@@ -192,6 +198,8 @@ export type SidebarInput = {
   triage?: { enabled: boolean; count: number };
   /** Wiki spaces linked to the current project (D1); shown as the Docs group. */
   docs?: { key: string; name: string }[];
+  /** The viewer leads the current project or owns the workspace; shows its Settings item. */
+  canManageProject?: boolean;
   spaceKey?: string;
   accountPage?: string;
   settingsItem: string;
@@ -223,6 +231,7 @@ export function sidebarFor({
   projectKey,
   triage,
   docs,
+  canManageProject,
   spaceKey,
   accountPage,
   settingsItem,
@@ -269,7 +278,7 @@ export function sidebarFor({
     return {
       title: t("project"),
       titleKey: projectKey,
-      items: projectSidebarItems({ t, workspaceSlug: workspace.slug, section, projectKey, triage, docs }),
+      items: projectSidebarItems({ t, workspaceSlug: workspace.slug, section, projectKey, triage, docs, canManageProject }),
     };
   }
   if (section === "wiki" || section === "wiki-space") {

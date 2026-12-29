@@ -35,6 +35,7 @@ import {
   reorderFieldsSchema,
   requestIconUploadSchema,
   requestProjectAccessSchema,
+  setProjectChatNameSchema,
   setProjectIconSchema,
   setProjectMemberSchema,
   setProjectRestrictedSchema,
@@ -58,6 +59,16 @@ export async function createProjectAction(input: unknown): Promise<ActionResult<
     const project = await service.create(ctx, data.workspaceId, data);
     refreshWorkspacePages();
     return project;
+  });
+}
+
+export async function setProjectChatNameAction(input: unknown): Promise<ActionResult<{ name: string | null }>> {
+  return runAction(async () => {
+    const data = setProjectChatNameSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await service.setChatName(ctx, data.workspaceId, data.key, data.name);
+    refreshWorkspacePages();
+    return result;
   });
 }
 
@@ -178,6 +189,18 @@ export async function archiveProjectAction(input: unknown): Promise<ActionResult
     const archived = await service.archive(ctx, project.workspaceId, project.key);
     refreshWorkspacePages();
     return archived;
+  });
+}
+
+export async function restoreProjectAction(input: unknown): Promise<ActionResult<service.ProjectRow>> {
+  return runAction(async () => {
+    const data = archiveProjectSchema.parse(input);
+    const ctx = await requireCtx();
+    const project = await service.getScopedIncludingArchived(ctx, data.workspaceId, data.key);
+    assertCan(ctx, "project:restore", { workspaceId: project.workspaceId, projectId: project.id });
+    const restored = await service.restore(ctx, project.workspaceId, project.key);
+    refreshWorkspacePages();
+    return restored;
   });
 }
 

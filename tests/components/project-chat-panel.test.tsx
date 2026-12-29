@@ -26,7 +26,9 @@ vi.mock("@/app/actions/notifications", () => ({
 }));
 vi.mock("@/app/actions/project-nav", () => ({
   homeNavAction: vi.fn().mockResolvedValue({ ok: true, data: {} }),
-  projectNavAction: vi.fn().mockResolvedValue({ ok: true, data: { triageEnabled: false, triageCount: 0, spaces: [] } }),
+  projectNavAction: vi
+    .fn()
+    .mockResolvedValue({ ok: true, data: { canManageProject: false, triageEnabled: false, triageCount: 0, spaces: [] } }),
   starredNavAction: vi.fn().mockResolvedValue({ ok: true, data: { items: [], projects: [], icons: [], names: {} } }),
 }));
 vi.mock("@/app/actions/project-chat", () => ({
@@ -35,6 +37,30 @@ vi.mock("@/app/actions/project-chat", () => ({
   getChatAction: vi.fn().mockResolvedValue({ ok: true, data: null }),
   deleteChatAction: vi.fn().mockResolvedValue({ ok: true, data: null }),
   chatSampleTicketAction: (input: unknown) => sampleSpy(input),
+  chatWorkspaceAction: vi.fn().mockResolvedValue({
+    ok: true,
+    data: {
+      workspaceId: "w1",
+      projects: [{ id: "p1", key: "ENG", name: "Engineering", archived: false }],
+      pdfUploads: false,
+      imageUploads: false,
+    },
+  }),
+  listWorkspaceChatsAction: vi.fn().mockResolvedValue({
+    ok: true,
+    data: [
+      {
+        id: "c9",
+        title: "Old question",
+        updatedAt: new Date("2026-01-01T00:00:00Z"),
+        pinnedAt: null,
+        folderId: null,
+        emoji: null,
+        projectKey: null,
+        label: null,
+      },
+    ],
+  }),
 }));
 vi.mock("@ai-sdk/react", () => {
   class MockChat {
@@ -88,7 +114,7 @@ afterEach(() => {
 });
 
 describe("ProjectChatPanel in the shell top bar", () => {
-  it("opens the panel, fetches the sample ticket prompt, and links to the full page", async () => {
+  it("opens the panel, fetches the sample ticket prompt, and offers the full screen view", async () => {
     renderShell();
     fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
 
@@ -96,14 +122,32 @@ describe("ProjectChatPanel in the shell top bar", () => {
     expect(sampleSpy).toHaveBeenCalledWith({ ws: "demo", projectKey: "ENG" });
     expect(await screen.findByRole("button", { name: "Summarize ENG-12." })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("button", { name: "More options" }), { key: "Enter" });
-    expect((await screen.findByRole("menuitem", { name: "Open full page" })).getAttribute("href")).toBe("/w/demo/p/ENG/chat");
+    expect(await screen.findByRole("menuitem", { name: "Open full page" })).toBeTruthy();
   });
 
   it("does not render the trigger on the full chat page itself", async () => {
-    pathState.pathname = "/w/demo/p/ENG/chat";
+    pathState.pathname = "/w/demo/chat";
     renderShell();
     expect(await screen.findByText("page body")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ask AI" })).toBeNull();
+  });
+});
+
+describe("a project's own assistant name", () => {
+  it("is written on the top bar button and titles the chat", async () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <WorkspaceShell workspace={workspace} user={user}>
+          <ProjectChatLayout workspaceId="w1" workspaceSlug="demo" projectKey="ENG" projectId="p1" locale="en" assistantName="Nekochat">
+            <ProjectChatPanel workspaceSlug="demo" projectKey="ENG" />
+          </ProjectChatLayout>
+        </WorkspaceShell>
+      </NextIntlClientProvider>,
+    );
+    const button = await screen.findByRole("button", { name: "Ask Nekochat" });
+    expect(button.textContent).toBe("Ask Nekochat");
+    fireEvent.click(button);
+    expect(await screen.findByRole("heading", { name: "Nekochat" })).toBeTruthy();
   });
 });
 
@@ -120,13 +164,37 @@ describe("ProjectChatPanel docked on a wide screen", () => {
     const askAi = await screen.findByRole("button", { name: "Ask AI" });
     fireEvent.click(askAi);
 
-    expect(await screen.findByRole("complementary", { name: "Project chat" })).toBeTruthy();
+    expect(await screen.findByRole("complementary", { name: "AI chat" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(view.container.querySelector("[data-collapsed]")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Close chat" }));
-    expect(screen.queryByRole("complementary", { name: "Project chat" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "AI chat" })).toBeNull();
     expect(view.container.querySelector("[data-collapsed]")).toBeNull();
+  });
+
+  it("opens full screen with history beside it, and returns to the docked chat", async () => {
+    renderShell();
+    fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More options" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Open full page" }));
+
+    expect(await screen.findByRole("region", { name: "AI chat" })).toBeTruthy();
+    expect(screen.queryByRole("complementary", { name: "AI chat" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "History" })).toBeTruthy();
+    // The project on screen is picked, and history covers the whole workspace.
+    expect(screen.getByRole("combobox", { name: "Project" }).textContent).toContain("ENG Engineering");
+    expect(await screen.findByText("No project")).toBeTruthy();
+    // Opening a chat of no project moves the picker there.
+    fireEvent.click(screen.getByRole("button", { name: /^Old question/ }));
+    expect(await screen.findByRole("region", { name: "AI chat" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Project" }).textContent).toContain("No project");
+    // The page is hidden, not removed.
+    expect(screen.getByText("page body").closest("main")?.classList.contains("hidden")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.queryByRole("region", { name: "AI chat" })).toBeNull();
+    expect(screen.getByRole("complementary", { name: "AI chat" })).toBeTruthy();
   });
 });
 

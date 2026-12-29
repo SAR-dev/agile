@@ -126,7 +126,7 @@ For local development, use `scripts/stack.sh dev up` (see [Run Agile with Docker
 
 ### CI (what must be green)
 
-CI runs on pushes/PRs and validates lint/typecheck, tests, Docker build/smoke, Playwright checks (as configured), and a final `CI passed` gate.
+CI runs on pull requests to `develop` and `main`, pushes to `main`, published releases and manual dispatch. It validates lint and typecheck, tests, the Docker image, screenshots and the Compose stack, behind a final `CI passed` gate. It does not run Playwright, so run `pnpm e2e` yourself.
 
 Use `CI passed` as the required status check on protected branches.
 
@@ -229,6 +229,26 @@ node cli.js import --source confluence --input <dir> --space-key DOCS --workspac
 node cli.js import --source confluence --base-url https://site.atlassian.net --space-key DOCS --workspace <slug> --user <owner-email>
 node cli.js import --source jira --base-url https://site.atlassian.net --project ENG --workspace <slug> --user <owner-email> --create-users
 ```
+
+From a source checkout, `pnpm run import <options>` builds the importer and runs it (plain `pnpm import` is a different, built-in pnpm command). REST imports take `--base-url` instead of `--input`; dry runs need `--input`. A Jira CSV import does not bring ticket links or attachments, so use REST when you need them.
+
+### Try it with demo data
+
+A synthetic Jira project and Confluence space are committed in `tests/import/fixtures/demo/small/`. To import them into a local database from a source checkout (Postgres and object storage running, `.env` filled in):
+
+```bash
+pnpm migrate && pnpm seed          # creates the "demo" workspace and owner@example.test
+pnpm storage:ensure                # attachments need the bucket
+pnpm import:build
+
+node cli.js import --source jira --input tests/import/fixtures/demo/small --workspace demo --dry-run
+node cli.js import --source jira --input tests/import/fixtures/demo/small --workspace demo --user owner@example.test --verify
+node cli.js import --source confluence --input tests/import/fixtures/demo/small --workspace demo --user owner@example.test
+```
+
+To exercise the REST path, start the mock Atlassian server in another terminal with `pnpm import:mock --port 4010`, then replace `--input <dir>` with `--base-url http://localhost:4010`, adding `--project ENG` (Jira) or `--space-key DOCS` (Confluence). Use a fresh workspace, so the result is not mixed with an earlier CSV import.
+
+For larger sets, run `pnpm import:fixtures --size medium --seed 42` (or `large`).
 
 ### Rehearsal checklist
 
@@ -373,6 +393,36 @@ Run a single test file with:
 
 ```bash
 pnpm vitest run tests/<path>
+```
+
+### Running the built app in a local Docker stack
+
+`scripts/stack.sh local up` builds the app and worker images from this
+checkout (`jira-wiki:local`) and runs the full production stack beside the dev
+stack on its own ports (app `:4800`, RustFS `:9100`, Mailpit `:11126`).
+Stop it with `scripts/stack.sh local down`. Two caveats:
+
+- The default `APP_PORT=4100` may sit inside a Windows Hyper-V port exclusion
+  range (`netsh interface ipv4 show excludedportrange protocol=tcp`). If the
+  app container cannot bind, change `APP_PORT` / `APP_URL` in
+  `.env.docker-local` (e.g. to `4800`) before `up`.
+- Production refuses to start with the dev-default `RUSTFS_ACCESS_KEY` /
+  `RUSTFS_SECRET_KEY`. Put random values in `.env.docker-local`; the RustFS
+  service reads the same two variables, so one edit configures both sides.
+
+To run the stack with the seeded data, copy it from the dev database (custom
+format dump; stop the containers first so the drop can succeed):
+
+```bash
+DEV="docker compose -p jira-wiki-dev --env-file .env -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev"
+LOC="docker compose -p jira-wiki-local --env-file .env.docker-local -f docker/docker-compose.yml -f docker/docker-compose.build.yml --profile dev"
+
+$DEV exec -T postgres pg_dump -U postgres -Fc app > /tmp/app.dump
+$LOC stop app worker
+$LOC exec -T postgres psql -U postgres -d postgres -c 'DROP DATABASE IF EXISTS app' -c 'CREATE DATABASE app'
+$LOC exec -T postgres pg_restore -U postgres -d app < /tmp/app.dump
+$LOC start app worker
+curl -s http://127.0.0.1:4800/api/health   # expect {"status":"ok", ...}
 ```
 
 ---

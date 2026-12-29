@@ -5,6 +5,7 @@ import { db } from "@/db/index";
 import { projectMembers, projects, stars } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
 import { tickets } from "@/db/schema/tickets";
+import { pages } from "@/db/schema/wiki";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import type { Ctx } from "@/lib/permissions/can";
 import { globalSearch } from "@/lib/search/service";
@@ -252,6 +253,21 @@ describe("globalSearch: page visibility", () => {
     await setSpaceMember(ownerCtx, workspace.id, secret.key, memberCtx.userId, "view");
     const granted = await globalSearch(memberCtx, workspace.id, { q: "confidential" });
     expect(granted.pages.map((hit) => hit.id)).toEqual([secretPage.id]);
+  });
+
+  it("never returns archived pages", async () => {
+    const { ownerCtx, workspace } = await setup();
+    const space = await createSpace(ownerCtx, workspace.id, { key: "ARH", name: "Archive test" });
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Retired guide", parentId: null });
+    await publish(ownerCtx, workspace.id, space.key, page.id, {
+      title: "Retired guide",
+      contentJson: doc("retiredcontent"),
+      baseVersionId: null,
+    });
+    expect((await globalSearch(ownerCtx, workspace.id, { q: "retiredcontent" })).pages).toHaveLength(1);
+
+    await db.update(pages).set({ archivedAt: new Date() }).where(eq(pages.id, page.id));
+    expect((await globalSearch(ownerCtx, workspace.id, { q: "retiredcontent" })).pages).toHaveLength(0);
   });
 
   it("never returns archived spaces or deleted pages", async () => {

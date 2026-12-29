@@ -28,6 +28,7 @@ const SECTIONS: FrameSection[] = [
   "meetings",
   "todos",
   "baselines",
+  "project-reports",
   "project-settings",
   "ticket",
   "wiki",
@@ -38,7 +39,7 @@ const SECTIONS: FrameSection[] = [
 ];
 
 /** Areas with no sidebar of their own: the page gets the full width (sections 4 and 7 of sidenav-rework.md). */
-const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search", "meetings", "todos", "people"];
+const NO_SIDEBAR: FrameSection[] = ["dashboard", "projects", "search", "meetings", "todos", "people", "chat"];
 const WITH_SIDEBAR = SECTIONS.filter((section) => !NO_SIDEBAR.includes(section));
 
 /** Throws on a missing key, so a typo or a catalog gap fails the test instead of rendering the key. */
@@ -49,7 +50,7 @@ const tFor = (messages: { nav: Record<string, string> }) => (key: string) => {
 };
 const t = tFor(en);
 
-const workspace = { slug: "acme", name: "Acme", initials: "AC" };
+const workspace = { slug: "acme", name: "Acme", initials: "AC", aiChat: true };
 
 function sidebarOrNull(section: FrameSection, extra: Partial<SidebarInput> = {}) {
   return sidebarFor({
@@ -57,6 +58,7 @@ function sidebarOrNull(section: FrameSection, extra: Partial<SidebarInput> = {})
     workspace,
     section,
     projectKey: "ENG",
+    canManageProject: true,
     triage: { enabled: true, count: 0 },
     spaceKey: "DOCS",
     accountPage: "profile",
@@ -80,6 +82,12 @@ describe("railItems", () => {
       const active = railItems(t, workspace, section, false).filter((item) => item.active);
       expect(active, section).toHaveLength(1);
     }
+  });
+
+  it("offers AI chat only where it can be used", () => {
+    const ids = (aiChat: boolean) => railItems(t, { ...workspace, aiChat }, "chat", false).map((item) => item.id);
+    expect(ids(true)).toContain("ai-chat");
+    expect(ids(false)).not.toContain("ai-chat");
   });
 
   it("marks nothing active on a person's profile", () => {
@@ -113,15 +121,15 @@ describe("railItems", () => {
     expect(railItems(t, empty, "account", false, true).map((item) => item.id)).toEqual(["workspaces"]);
   });
 
-  it("pins Docs and Settings to the bottom group and leaves switching to the workspace menu", () => {
+  it("pins Notes, Docs and Settings to the bottom group and leaves switching to the workspace menu", () => {
     for (const section of SECTIONS.filter((s) => s !== "admin")) {
       const items = railItems(t, workspace, section, false);
       const bottom = items.filter((item) => item.bottom);
       expect(
         bottom.map((item) => item.id),
         section,
-      ).toEqual(["docs", "settings"]);
-      expect(items.slice(-2), section).toEqual(bottom);
+      ).toEqual(["notes", "docs", "settings"]);
+      expect(items.slice(-3), section).toEqual(bottom);
       expect(
         items.map((item) => item.id),
         section,
@@ -136,11 +144,13 @@ describe("railItems", () => {
       "home",
       "day-plan",
       "todos",
+      "ai-chat",
       "meetings",
       "team",
       "reports",
       "wiki",
       "projects",
+      "notes",
       "docs",
       "settings",
     ]);
@@ -236,6 +246,13 @@ describe("sidebarFor", () => {
     ]);
   });
 
+  it("offers project settings only to people who can manage the project", () => {
+    for (const canManageProject of [false, undefined]) {
+      const ids = sidebar("board", { canManageProject }).items.map((item) => item.id);
+      expect(ids).not.toContain("project-settings");
+    }
+  });
+
   it("groups project navigation as Overview, Work, Plan, Team, Insights, then Settings", () => {
     const items = sidebar("board").items;
     expect(items.map((item) => item.group ?? "none")).toEqual([
@@ -291,7 +308,7 @@ describe("sidebarFor", () => {
 
   it("has no Chat entry: the top bar's Ask AI button is the way in", () => {
     expect(sidebar("board").items.map((item) => item.id)).not.toContain("chat");
-    expect(isProjectSection("chat")).toBe(true);
+    expect(isProjectSection("chat")).toBe(false);
   });
 
   it("hides Triage when the project disables it and badges it with the open count", () => {
@@ -303,9 +320,16 @@ describe("sidebarFor", () => {
     expect(empty.find((item) => item.id === "triage")?.badge).toBeUndefined();
   });
 
-  it("links Reports with the project filter", () => {
+  it("links Reports to the project page and marks it active there", () => {
     const reports = sidebar("board").items.find((item) => item.id === "reports");
-    expect(reports?.href).toBe("/w/acme/reports?project=ENG");
+    expect(reports).toMatchObject({ href: "/w/acme/p/ENG/reports", active: false });
+    const open = sidebar("project-reports").items;
+    expect(open.filter((item) => item.active).map((item) => item.id)).toEqual(["reports"]);
+    expect(
+      railItems(t, workspace, "project-reports", false)
+        .filter((item) => item.active)
+        .map((item) => item.id),
+    ).toEqual(["projects"]);
   });
 
   it("lists Home views and grouped Reports with one active item each", () => {
@@ -370,7 +394,7 @@ describe("sidebarFor", () => {
 
   it("has an active item for each project, settings and admin page", () => {
     // Chat has no sidebar entry, so its page highlights nothing.
-    for (const section of SECTIONS.filter(isProjectSection).filter((section) => section !== "chat")) {
+    for (const section of SECTIONS.filter(isProjectSection)) {
       const active = sidebar(section).items.filter((item) => item.active);
       expect(active, section).toHaveLength(1);
     }

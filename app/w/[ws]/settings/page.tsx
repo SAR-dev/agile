@@ -22,7 +22,7 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("general")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("general")} meta={workspace.name} />
-        {workspace.role === "member" ? <ReadOnlyNotice /> : null}
+        {workspace.role === "member" ? <ReadOnlyNotice reasonKey="readOnlyReasonGeneral" /> : null}
 
         <section className="rounded-lg border border-border bg-card p-4">
           <WorkspaceSettingsForm

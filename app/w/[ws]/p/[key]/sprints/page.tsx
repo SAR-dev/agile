@@ -101,6 +101,11 @@ export default async function SprintsPage({ params }: Props) {
                         <Button asChild variant="link" size="sm">
                           <Link href={href}>{label}</Link>
                         </Button>
+                        {!isReport ? (
+                          <Button asChild variant="link" size="sm">
+                            <Link href={`/w/${ws}/p/${project.key}/sprints/${sprint.id}`}>{t("report")}</Link>
+                          </Button>
+                        ) : null}
                         <SprintRowActions
                           workspaceId={workspace.id}
                           projectKey={project.key}

@@ -11,6 +11,7 @@ import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { getByKey } from "@/lib/tickets/read-model";
 import type { TicketDetail, TicketSummary } from "@/lib/tickets/types";
 import { update as updateTicket } from "@/lib/tickets/update";
+import { assigneeStatus } from "@/lib/tickets/validate";
 import { formatTicketKey } from "@/lib/utils";
 import { emitWebhookEvent } from "@/lib/webhooks/emit";
 import { listStatuses } from "@/lib/workspaces/statuses";
@@ -85,6 +86,8 @@ async function applyAction(
       return;
     case "assign": {
       const assigneeId = action.assigneeId === ASSIGN_REPORTER ? detail.reporter.id : String(action.assigneeId);
+      // Skip only this step: the current assignee stays and later actions still run.
+      if ((await assigneeStatus(db, workspaceId, assigneeId)) === "deactivated") return;
       await updateTicket(ownerCtx, workspaceId, detail.key, { assigneeId });
       return;
     }

@@ -8,6 +8,7 @@ import { ClosedThreadsSummary } from "@/components/comments/closed-threads-summa
 import { CommentEmpty } from "@/components/comments/comment-empty";
 import { PinnedComment } from "@/components/comments/pinned-comment";
 import { newestFirst, useClosedThreads } from "@/components/comments/use-closed-threads";
+import { InfoBox } from "@/components/system/info-box";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CommentNode } from "@/lib/comments/read-model";
@@ -46,6 +47,8 @@ type CommentThreadProps = {
   pinned?: CommentData | null;
   /** The viewer may pin and unpin. */
   canPin?: boolean;
+  /** The viewer may write comments and replies (defaults to true for showcase/component use). */
+  canComment?: boolean;
   className?: string;
 };
 
@@ -95,9 +98,11 @@ export function CommentThread({
   canCloseOthers = false,
   pinned: initialPinned = null,
   canPin = false,
+  canComment = true,
   className,
 }: CommentThreadProps) {
   const t = useTranslations("tickets");
+  const tc = useTranslations("common");
   const terr = useTranslations("errors");
   const [roots, setRoots] = React.useState(comments);
   const [cursor, setCursor] = React.useState<string | null>(initialCursor);
@@ -361,6 +366,7 @@ export function CommentThread({
         {...context}
         viewerId={viewerId}
         canModerate={canModerate}
+        canComment={canComment}
         canEdit={mine}
         canDelete={mine || canModerate}
         repliesExpanded={expandedRoots.has(comment.id)}
@@ -382,7 +388,11 @@ export function CommentThread({
 
   return (
     <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
-      <CommentComposer {...context} ticketId={ticketId} maxFiles={maxFiles} onCreated={handleCreatedTop} onSuccess={handleCreatedTop} />
+      {canComment ? (
+        <CommentComposer {...context} ticketId={ticketId} maxFiles={maxFiles} onCreated={handleCreatedTop} onSuccess={handleCreatedTop} />
+      ) : (
+        <InfoBox data-slot="read-only-comments">{tc("readOnlyReasonComments")}</InfoBox>
+      )}
       {!pinned && listed.length === 0 && closedCount === 0 ? <CommentEmpty title={t("noComments")} /> : null}
       <CommentMutationContext.Provider value={mutationApi}>
         {pinned?.pinnedAt ? (

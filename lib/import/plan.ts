@@ -4,6 +4,7 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import type { JiraReadResult } from "./jira-model";
 import type { ImportCounts, ImportSource, ImportWarning } from "./types";
 import type { SourceUser } from "./users";
 
@@ -13,13 +14,13 @@ type JiraTicket = {
   key: string;
   fields: {
     summary: string;
-    tickettype: { name: string };
+    issuetype: { name: string };
     priority: { name: string };
     assignee?: { accountId: string; displayName: string; emailAddress?: string } | null;
     reporter: { accountId: string; displayName: string; emailAddress?: string };
     labels: string[];
     parent?: { key: string };
-    ticketlinks?: { id: string; type: { name: string }; inwardTicket?: { key: string }; outwardTicket?: { key: string } }[];
+    issuelinks?: { id: string; type: { name: string }; inwardIssue?: { key: string }; outwardIssue?: { key: string } }[];
     attachment?: { id: string; filename: string }[];
     comment?: { comments: { id: string; author: { accountId: string; displayName: string; emailAddress?: string } }[] };
   };
@@ -78,14 +79,14 @@ export async function planJira(inputDir: string): Promise<SourcePlan> {
     activeSprints: sprints.filter((sprint) => sprint.state === "active").length,
   };
 
-  const types = new Map(tickets.map((ticket) => [ticket.key, ticket.fields.tickettype.name]));
+  const types = new Map(tickets.map((ticket) => [ticket.key, ticket.fields.issuetype.name]));
   const seenLinks = new Set<string>();
   for (const ticket of tickets) {
     const { fields } = ticket;
     users.push(...jiraUser(fields.assignee), ...jiraUser(fields.reporter));
     counts.comments += fields.comment?.comments.length ?? 0;
     counts.attachments += fields.attachment?.length ?? 0;
-    counts.links += fields.ticketlinks?.length ?? 0;
+    counts.links += fields.issuelinks?.length ?? 0;
     counts.labels += fields.labels.length;
     for (const comment of fields.comment?.comments ?? []) users.push(...jiraUser(comment.author));
 
@@ -101,8 +102,8 @@ export async function planJira(inputDir: string): Promise<SourcePlan> {
     if (fields.parent && types.get(fields.parent.key) === "Sub-task") {
       warnings.push({ code: "parent.invalid", message: "Sub-task parent is itself a sub-task; importing as top-level", item: ticket.key });
     }
-    for (const link of fields.ticketlinks ?? []) {
-      const other = link.inwardTicket?.key ?? link.outwardTicket?.key;
+    for (const link of fields.issuelinks ?? []) {
+      const other = link.inwardIssue?.key ?? link.outwardIssue?.key;
       if (!other) continue;
       if (other === ticket.key) {
         warnings.push({ code: "link.self", message: "Self link dropped", item: ticket.key });
@@ -116,6 +117,23 @@ export async function planJira(inputDir: string): Promise<SourcePlan> {
     }
   }
   return { counts, warnings, users };
+}
+
+/** The same plan for a CSV export. The CSV reader reads no links or attachments, so neither is counted. */
+export function planJiraCsv({ tickets, warnings }: JiraReadResult): SourcePlan {
+  const names = tickets
+    .flatMap((ticket) => [ticket.assignee?.displayName, ticket.reporter?.displayName])
+    .filter((name) => name !== undefined);
+  return {
+    counts: {
+      tickets: tickets.length,
+      comments: tickets.reduce((sum, ticket) => sum + ticket.comments.length, 0),
+      labels: tickets.reduce((sum, ticket) => sum + ticket.labels.length, 0),
+      sprints: new Set(tickets.flatMap((ticket) => ticket.sprintName ?? [])).size,
+    },
+    warnings,
+    users: [...new Set(names)].map((name) => ({ externalId: name, displayName: name })),
+  };
 }
 
 const ATTACHMENT_MACRO = /<ri:attachment[^>]*ri:filename="([^"]+)"/g;

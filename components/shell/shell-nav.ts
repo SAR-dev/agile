@@ -30,12 +30,14 @@ export type FrameSection =
   | "day-plan"
   | "team"
   | "baselines"
+  | "project-reports"
   | "project-settings"
   | "ticket"
   | "wiki"
   | "wiki-space"
   | "settings"
   | "account"
+  | "notes"
   | "feedback"
   | "admin";
 
@@ -47,6 +49,7 @@ function segments(pathname: string): string[] {
 export function sectionFromPath(pathname: string): FrameSection {
   const parts = segments(pathname);
   if (parts[0] === "account") return "account";
+  if (parts[0] === "notes") return "notes";
   if (parts[0] === "admin") return "admin";
   if (parts[0] === "feedback") return "feedback";
   if (parts[0] !== "w" || !parts[1]) return "home";
@@ -57,6 +60,7 @@ export function sectionFromPath(pathname: string): FrameSection {
   if (area === "reports") return "reports";
   if (area === "projects") return "projects";
   if (area === "meetings") return "meetings";
+  if (area === "chat") return "chat";
   if (area === "todos") return "todos";
   if (area === "day-plan") return "day-plan";
   if (area === "team-now") return "team";
@@ -78,8 +82,8 @@ export function sectionFromPath(pathname: string): FrameSection {
     if (third === "releases") return "releases";
     if (third === "docs") return "docs";
     if (third === "calendar") return "calendar";
-    if (third === "chat") return "chat";
     if (third === "baselines") return "baselines";
+    if (third === "reports") return "project-reports";
     if (third === "settings") return "project-settings";
     return "board";
   }

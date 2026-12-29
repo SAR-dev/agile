@@ -18,6 +18,9 @@ export type PickerProps<T extends string | number | null | string[]> = {
   ariaDescribedBy?: string;
 };
 
+const OPTION =
+  "flex min-h-9 items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent";
+
 /** Shared popover shell for every single-select field picker. Calls back with the real id. */
 export function OptionPicker<T extends string | number | null>({
   label,
@@ -29,7 +32,13 @@ export function OptionPicker<T extends string | number | null>({
   id,
   ariaInvalid,
   ariaDescribedBy,
-}: PickerProps<T> & { label: string; options: Option<T>[] }) {
+  shortcut,
+}: PickerProps<T> & {
+  label: string;
+  options: Option<T>[];
+  /** A one-click choice above the list. Search never hides it; it is left out when its value is already picked. */
+  shortcut?: Option<T> | undefined;
+}) {
   const t = useTranslations("tickets");
   const [internal, setInternal] = React.useState<T | undefined>(defaultValue);
   const [open, setOpen] = React.useState(false);
@@ -43,6 +52,11 @@ export function OptionPicker<T extends string | number | null>({
   const searchable = options.length > 6;
   const needle = query.trim().toLowerCase();
   const visible = searchable && needle ? options.filter((option) => option.label.toLowerCase().includes(needle)) : options;
+  const choose = (next: T) => {
+    if (value === undefined) setInternal(next);
+    onValueChange?.(next);
+    setOpen(false);
+  };
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -86,8 +100,14 @@ export function OptionPicker<T extends string | number | null>({
           data-slot="picker-options"
           role="menu"
           aria-label={label}
-          className="flex max-h-64 flex-col overflow-y-auto overscroll-contain"
+          className="flex max-h-64 flex-col gap-1 overflow-y-auto overscroll-contain"
         >
+          {shortcut && shortcut.value !== current ? (
+            <button type="button" role="menuitem" onClick={() => choose(shortcut.value)} className={OPTION}>
+              {shortcut.icon ?? <span className="size-4" />}
+              <span className="min-w-0 flex-1 truncate">{shortcut.label}</span>
+            </button>
+          ) : null}
           {visible.length === 0 ? <p className="px-1.5 py-2 text-xs text-muted-foreground">{t("noMatches")}</p> : null}
           {visible.map((option) => {
             const active = option.value === current;
@@ -97,12 +117,8 @@ export function OptionPicker<T extends string | number | null>({
                 type="button"
                 role="menuitemradio"
                 aria-checked={active}
-                onClick={() => {
-                  if (value === undefined) setInternal(option.value);
-                  onValueChange?.(option.value);
-                  setOpen(false);
-                }}
-                className="flex h-8 items-center gap-2 rounded-md px-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent"
+                onClick={() => choose(option.value)}
+                className={OPTION}
               >
                 {option.icon ?? <span className="size-4" />}
                 <span className="min-w-0 flex-1 truncate">{option.label}</span>

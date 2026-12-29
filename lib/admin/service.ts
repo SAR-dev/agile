@@ -172,7 +172,7 @@ export async function setWorkspaceQuota(ctx: Ctx, slug: string, quotaBytes: numb
 
 export async function createAnnouncement(
   ctx: Ctx,
-  input: { message: string; kind: "info" | "warning" | "maintenance"; endsAt?: string | null },
+  input: { message: string; kind: "info" | "warning" | "maintenance"; startsAt?: string | null; endsAt?: string | null },
 ) {
   requireAdmin(ctx);
   const [row] = await db
@@ -180,6 +180,7 @@ export async function createAnnouncement(
     .values({
       message: input.message,
       kind: input.kind,
+      startsAt: input.startsAt ? new Date(input.startsAt) : undefined,
       endsAt: input.endsAt ? new Date(input.endsAt) : null,
       createdBy: ctx.userId,
     })

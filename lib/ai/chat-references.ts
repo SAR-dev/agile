@@ -20,13 +20,13 @@ const SEARCH_LIMIT = 6;
 // The page ACL runs after the query, so scan more rows than are returned.
 const PAGE_SCAN_LIMIT = 200;
 
-/** The caller must already have loaded the project through `getScoped`. */
-export type ReferenceScope = { ctx: Ctx; workspaceId: string; projectId: string; projectKey: string };
+/** The caller must already have loaded a project through `getScoped`. Without one, only pages can be referenced. */
+export type ReferenceScope = { ctx: Ctx; workspaceId: string; projectId: string | null; projectKey: string | null };
 
 const keyOf = (ref: ReferenceId) => `${ref.kind}:${ref.id}`;
 
 /** Published, live pages this person may read. Drafts, archived and deleted pages are never offered. */
-async function readablePages(ctx: Ctx, workspaceId: string, filter: { ids?: string[]; query?: string }) {
+export async function readablePages(ctx: Ctx, workspaceId: string, filter: { ids?: string[]; query?: string }) {
   const { spaceMembersJoin, pagePermissionsJoin } = accessJoins(ctx);
   const rows = await db
     .select({
@@ -79,13 +79,13 @@ function ticketReference(key: string, id: string, title: string): ChatReference 
   return { kind: "ticket", id, label: key, detail: title, path: `tickets/${key}` };
 }
 
-/** Tickets of this project and pages of this workspace, for the `@` picker. */
+/** Tickets of this project (when there is one) and pages of this workspace, for the `@` picker. */
 export async function searchReferences(scope: ReferenceScope, query: string): Promise<ChatReference[]> {
   const { ctx, workspaceId, projectKey } = scope;
-  assertCan(ctx, "ai:use", { workspaceId, projectId: scope.projectId });
+  assertCan(ctx, "ai:use", { workspaceId, projectId: scope.projectId ?? undefined });
   const term = query.trim().slice(0, 100);
   const [ticketRows, pageRows] = await Promise.all([
-    listTickets(ctx, workspaceId, projectKey, { ...(term ? { search: term } : {}), limit: SEARCH_LIMIT }),
+    projectKey ? listTickets(ctx, workspaceId, projectKey, { ...(term ? { search: term } : {}), limit: SEARCH_LIMIT }) : [],
     readablePages(ctx, workspaceId, { query: term }),
   ]);
   return [
@@ -103,11 +103,11 @@ export type LookedUpReference = ChatReference & { pageText?: string };
 export async function lookupReferences(scope: ReferenceScope, refs: readonly ReferenceId[]): Promise<LookedUpReference[]> {
   const { ctx, workspaceId, projectId, projectKey } = scope;
   if (refs.length === 0) return [];
-  assertCan(ctx, "ticket:view", { workspaceId, projectId });
+  assertCan(ctx, "ticket:view", { workspaceId, projectId: projectId ?? undefined });
   const ticketIds = refs.filter((ref) => ref.kind === "ticket").map((ref) => ref.id);
   const pageIds = refs.filter((ref) => ref.kind === "page").map((ref) => ref.id);
   const [ticketRows, pageRows] = await Promise.all([
-    ticketIds.length > 0
+    projectId && ticketIds.length > 0
       ? db
           .select({ id: tickets.id, number: tickets.number, title: tickets.title })
           .from(tickets)
@@ -115,7 +115,9 @@ export async function lookupReferences(scope: ReferenceScope, refs: readonly Ref
       : [],
     pageIds.length > 0 ? readablePages(ctx, workspaceId, { ids: pageIds }) : [],
   ]);
-  const found: LookedUpReference[] = ticketRows.map((row) => ticketReference(formatTicketKey(projectKey, row.number), row.id, row.title));
+  const found: LookedUpReference[] = ticketRows.map((row) =>
+    ticketReference(formatTicketKey(projectKey ?? "", row.number), row.id, row.title),
+  );
   const text = new Map(pageRows.map((row) => [row.id, row.contentText ?? ""]));
   for (const page of await pageReferences(ctx, workspaceId, pageRows)) found.push({ ...page, pageText: text.get(page.id) ?? "" });
   const byKey = new Map(found.map((ref) => [keyOf(ref), ref]));
@@ -124,10 +126,10 @@ export async function lookupReferences(scope: ReferenceScope, refs: readonly Ref
 
 /** Ticket keys of this project and wiki page links typed or pasted into a question. */
 export async function detectReferences(scope: ReferenceScope, question: string): Promise<ReferenceId[]> {
-  const keys = extractMentionedKeys(question, scope.projectKey, MAX_REFERENCES);
+  const keys = scope.projectKey ? extractMentionedKeys(question, scope.projectKey, MAX_REFERENCES) : [];
   const numbers = keys.map((key) => Number(key.slice(key.lastIndexOf("-") + 1))).filter((n) => n <= 2_147_483_647);
   const rows =
-    numbers.length > 0
+    scope.projectId && numbers.length > 0
       ? await db
           .select({ id: tickets.id })
           .from(tickets)

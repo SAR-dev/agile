@@ -1,7 +1,9 @@
 "use client";
 
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import * as React from "react";
 import { Fragment } from "react";
 import { ProjectIcon } from "@/components/projects/project-icon";
 import type { RailItem } from "@/components/shell/nav-items";
@@ -17,8 +19,9 @@ export type RailProject = ProjectIconData & { name: string; href: string; active
 
 /**
  * Light rail: workspace menu, personal entries, workspace areas, the caller's projects, then
- * Settings and the account menu pinned at the bottom. 52px and icon-only on phones; from 768px a 180px column of full-width rows, icon left and name right.
- * With `compact` (a sidebar sits beside it) it goes back to icon-only from 1024px.
+ * Settings and the account menu pinned at the bottom. 52px and icon-only on phones; from 768px
+ * the user can expand it to a 180px column of full-width rows, icon left and name right.
+ * The choice is remembered in this browser and toggled from the bottom of the rail.
  */
 export function Rail({
   workspaceId,
@@ -32,9 +35,11 @@ export function Rail({
   signedIn = true,
   workspaceHref = "/",
   switchable = false,
-  compact = false,
   tooltips = false,
+  forceCompact = false,
 }: {
+  /** Icon-only for now, whatever the user chose; the saved choice is untouched. */
+  forceCompact?: boolean;
   /** Styled hover labels in place of the native `title`, for the icon-only rail. */
   tooltips?: boolean;
   workspaceId?: string;
@@ -54,25 +59,50 @@ export function Rail({
   workspaceHref?: string;
   /** The tile opens the workspace menu; otherwise it is a plain link to `workspaceHref`. */
   switchable?: boolean;
-  /** Icon-only from 1024px, leaving the width to the sidebar beside it. */
-  compact?: boolean;
 }) {
   const t = useTranslations("nav");
+  const [expanded, setExpanded] = React.useState(false);
+  React.useEffect(() => {
+    try {
+      setExpanded(window.localStorage.getItem("layout:rail-expanded") === "1");
+    } catch {
+      // Storage can be blocked; the collapsed default still works.
+    }
+  }, []);
+  const toggle = React.useCallback(() => {
+    setExpanded((previous) => {
+      const next = !previous;
+      try {
+        window.localStorage.setItem("layout:rail-expanded", next ? "1" : "0");
+      } catch {
+        // Keep the change for this visit only.
+      }
+      return next;
+    });
+  }, []);
+  const isExpanded = expanded && !forceCompact;
+  const showTips = tooltips || !isExpanded;
   const tip = (key: string, label: string, child: React.ReactNode) => (
-    <Tooltip key={key} label={label} side="right" enabled={tooltips}>
+    <Tooltip key={key} label={label} side="right" enabled={showTips}>
       {child}
     </Tooltip>
   );
-  const nativeTitle = (label: string) => (tooltips ? undefined : label);
+  const nativeTitle = (label: string) => (showTips ? undefined : label);
+  const inListedProject = projects.some((project) => project.active);
+  // Inside a listed project its own row is the marked one. That list only shows from 768px,
+  // so on phones Projects keeps the highlight.
+  const activeOnPhonesOnly = (item: RailItem) => item.id === "projects" && inListedProject;
   const anchor = (item: RailItem) => (
     <Link
       href={item.href}
       aria-label={item.label}
       title={nativeTitle(item.label)}
-      aria-current={item.active ? "page" : undefined}
+      aria-current={item.active && !activeOnPhonesOnly(item) ? "page" : undefined}
       className={cn(
         "relative flex size-[34px] shrink-0 flex-col items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 rail-wide:h-[30px] rail-wide:w-full rail-wide:shrink-0 rail-wide:flex-row rail-wide:justify-start rail-wide:gap-2 rail-wide:rounded-md rail-wide:px-2.5 rail-wide:text-sm rail-wide:text-foreground rail-wide:hover:bg-accent [&_svg]:size-4 rail-wide:[&_svg]:stroke-2",
+        item.active && activeOnPhonesOnly(item) && "max-md:bg-card max-md:text-primary max-md:shadow-sm",
         item.active &&
+          !activeOnPhonesOnly(item) &&
           "bg-card text-primary shadow-sm rail-wide:bg-primary-subtle rail-wide:font-semibold rail-wide:text-primary-strong rail-wide:hover:bg-primary-subtle rail-wide:shadow-none",
         // From 768px the "Projects" heading link stands in for this item.
         item.id === "projects" && "rail-wide:hidden",
@@ -89,7 +119,7 @@ export function Rail({
   const railLink = (item: RailItem) => tip(item.id, item.label, anchor(item));
   const projectSection = (all: RailItem) => {
     // On the all-projects page itself; inside a project its own row is the marked one.
-    const onAll = all.active && !projects.some((project) => project.active);
+    const onAll = all.active && !inListedProject;
     return (
       <div key="rail-projects" className="hidden min-h-24 w-full shrink flex-col items-center gap-0.5 md:flex rail-wide:items-stretch">
         <Link
@@ -107,7 +137,7 @@ export function Rail({
         <ul aria-label={t("projects")} className="flex min-h-0 w-full flex-col gap-0.5 overflow-y-auto">
           {projects.map((project) => (
             <li key={project.projectId} className="flex w-full shrink-0 justify-center">
-              <Tooltip label={project.name} side="right" enabled={tooltips}>
+              <Tooltip label={project.name} side="right" enabled={showTips}>
                 <Link
                   href={project.href}
                   title={nativeTitle(project.name)}
@@ -138,8 +168,9 @@ export function Rail({
   };
   return (
     <nav
+      id="rail-primary-nav"
       aria-label={t("areas")}
-      data-rail={compact ? "compact" : "full"}
+      data-rail={isExpanded ? "full" : "compact"}
       className="flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-r border-border bg-rail py-2.5 rail-wide:w-[180px] rail-wide:items-stretch rail-wide:gap-0.5 rail-wide:bg-sidebar rail-wide:px-2.5 rail-wide:py-3.5"
     >
       {switchable ? (
@@ -149,7 +180,7 @@ export function Rail({
           iconKey={workspaceIconKey}
           name={workspaceName}
           href={workspaceHref}
-          tooltip={tooltips}
+          tooltip={showTips}
         />
       ) : (
         <Link
@@ -176,7 +207,23 @@ export function Rail({
       <div className="flex-1" />
       <div className="flex w-full shrink-0 flex-col items-center gap-1.5 border-t border-border pt-1.5 rail-wide:items-stretch rail-wide:gap-0.5">
         {items.filter((item) => item.bottom).map(railLink)}
-        {signedIn && user ? <UserMenu user={user} tooltip={tooltips} /> : null}
+        {signedIn && user ? <UserMenu user={user} tooltip={showTips} /> : null}
+        {forceCompact ? null : (
+          <Tooltip label={expanded ? t("collapseRail") : t("expandRail")} side="right" enabled={showTips}>
+            <button
+              type="button"
+              onClick={toggle}
+              aria-expanded={expanded}
+              aria-controls="rail-primary-nav"
+              aria-label={expanded ? t("collapseRail") : t("expandRail")}
+              title={showTips ? undefined : expanded ? t("collapseRail") : t("expandRail")}
+              className="hidden size-[34px] shrink-0 items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 rail-wide:h-[30px] rail-wide:w-full rail-wide:justify-start rail-wide:gap-2 rail-wide:rounded-md rail-wide:px-2.5 rail-wide:text-sm rail-wide:text-foreground rail-wide:hover:bg-accent md:flex [&_svg]:size-4"
+            >
+              {expanded ? <PanelLeftClose aria-hidden="true" strokeWidth={1.5} /> : <PanelLeftOpen aria-hidden="true" strokeWidth={1.5} />}
+              <span className="hidden min-w-0 truncate rail-wide:block">{expanded ? t("collapseRail") : t("expandRail")}</span>
+            </button>
+          </Tooltip>
+        )}
       </div>
     </nav>
   );

@@ -49,6 +49,8 @@ const STATUS = {
 
 const MAX_LENGTH = 500;
 const NO_END: DateTimeValue = { date: undefined, time: "" };
+const START_MODES = ["now", "custom"] as const;
+type StartMode = (typeof START_MODES)[number];
 const KIND_TONE: Record<AnnouncementKind, "progress" | "danger" | "neutral"> = {
   info: "progress",
   warning: "danger",
@@ -63,6 +65,8 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
   const { run, pending } = useAdminAction();
   const trimmed = message.trim();
   const [duration, setDuration] = useState<Duration>("none");
+  const [startMode, setStartMode] = useState<StartMode>("now");
+  const [starts, setStarts] = useState<DateTimeValue>(NO_END);
   const [ends, setEnds] = useState<DateTimeValue>(NO_END);
   const [endsError, setEndsError] = useState<"incomplete" | "past" | null>(null);
   const live = announcements.filter((row) => row.status === "live");
@@ -105,6 +109,15 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
           if (!trimmed) return;
           const ms = DURATIONS.find((option) => option.value === duration)?.ms;
           const end = duration === "custom" ? combineDateTime(ends.date, ends.time) : ms ? new Date(Date.now() + ms) : null;
+          const start = startMode === "custom" ? combineDateTime(starts.date, starts.time) : null;
+          if (startMode === "custom" && !start) {
+            setEndsError("incomplete");
+            return;
+          }
+          if (start && start.getTime() <= Date.now()) {
+            setEndsError("past");
+            return;
+          }
           if (duration === "custom" && !end) {
             setEndsError("incomplete");
             return;
@@ -113,11 +126,23 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
             setEndsError("past");
             return;
           }
+          if (start && end && end <= start) {
+            setEndsError("past");
+            return;
+          }
           run(
-            () => adminCreateAnnouncementAction({ message: trimmed, kind, endsAt: end?.toISOString() ?? null }),
+            () =>
+              adminCreateAnnouncementAction({
+                message: trimmed,
+                kind,
+                startsAt: start?.toISOString() ?? null,
+                endsAt: end?.toISOString() ?? null,
+              }),
             t("announcementPublished"),
             () => {
               setMessage("");
+              setStartMode("now");
+              setStarts(NO_END);
               setDuration("none");
               setEnds(NO_END);
               setEndsError(null);
@@ -174,6 +199,46 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
               {message.length}/{MAX_LENGTH}
             </p>
           </div>
+
+          <fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">
+            <legend className="mb-1.5 text-xs font-medium">{t("showFrom")}</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {START_MODES.map((option) => (
+                <label key={option} className={cn("rounded-full px-3 py-1 text-xs", CHOICE)}>
+                  <input
+                    type="radio"
+                    name="announcement-start"
+                    className="sr-only"
+                    checked={startMode === option}
+                    onChange={() => {
+                      setStartMode(option);
+                      setEndsError(null);
+                    }}
+                  />
+                  {t(option === "now" ? "startNow" : "startLater")}
+                </label>
+              ))}
+            </div>
+            {startMode === "custom" ? (
+              <div className="mt-2 flex max-w-64 flex-col gap-1.5">
+                <DateTimePicker
+                  value={starts}
+                  min={new Date()}
+                  disabled={pending}
+                  dateInvalid={endsError === "past" || (endsError === "incomplete" && !starts.date)}
+                  timeInvalid={endsError === "past" || (endsError === "incomplete" && !parseTime(starts.time))}
+                  describedBy="announcement-starts-hint"
+                  onChange={(value) => {
+                    setStarts(value);
+                    setEndsError(null);
+                  }}
+                />
+                <p id="announcement-starts-hint" className="text-xs text-muted-foreground">
+                  {t("endsHint")}
+                </p>
+              </div>
+            ) : null}
+          </fieldset>
 
           <fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">
             <legend className="mb-1.5 text-xs font-medium">{t("showUntil")}</legend>

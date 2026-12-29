@@ -1,0 +1,9 @@
+name,color
+frontend,blue
+backend,green
+auth,purple
+payments,amber
+infra,neutral
+database,teal
+observability,red
+seo,neutral

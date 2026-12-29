@@ -44,10 +44,21 @@ export const TICKET_SHEET_TOGGLES = [
 ] as const;
 
 /** Params with their own field in the sheet (in sheet order), so the sheet owns every value of them. */
-const TICKET_SHEET_FIELDS = ["assignee", "status", "type", "sprint", "label", "release", "component", "dueFrom", "dueTo"] as const;
+const TICKET_SHEET_FIELDS = [
+  "assignee",
+  "status",
+  "type",
+  "priorities",
+  "sprint",
+  "label",
+  "release",
+  "component",
+  "dueFrom",
+  "dueTo",
+] as const;
 
 /** Filters with no field: reachable by URL or saved view only, but still chips. Custom fields (`cf_<id>`) join them. */
-const TICKET_URL_PARAMS = ["category", "priorities", "parent", "dueBefore", "due"];
+const TICKET_URL_PARAMS = ["category", "parent", "dueBefore", "due"];
 
 const TICKET_SHEET_PARAMS: string[] = [...new Set([...TICKET_SHEET_TOGGLES.map((toggle) => toggle.param), ...TICKET_SHEET_FIELDS])];
 

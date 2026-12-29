@@ -86,7 +86,7 @@ test("G9: a wiki draft autosaves, survives reload and can be discarded", async (
 });
 
 async function createSpace(page: import("playwright/test").Page): Promise<string> {
-  const key = `W${Date.now().toString().slice(-5)}`;
+  const key = `W${Date.now().toString().slice(-3)}`;
   await gotoReady(page, "/w/demo/wiki");
   await page.getByRole("button", { name: "Create space" }).click();
   const dialog = page.getByRole("dialog", { name: "Create space" });

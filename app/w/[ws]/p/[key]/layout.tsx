@@ -44,6 +44,7 @@ export default async function ProjectLayout({
         workspaceId={workspace.id}
         workspaceSlug={workspace.slug}
         projectKey={project.key}
+        assistantName={project.chatName}
         projectId={project.id}
         locale={locale}
         pdfUploads={Boolean(aiConfig?.allowPdfUploads)}

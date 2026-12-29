@@ -4,7 +4,7 @@ import type { Editor } from "@tiptap/react";
 import { Type } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { CommentComposerFrame } from "@/components/comments/comment-composer-frame";
+import { CommentComposerFrame, useFocusWithin } from "@/components/comments/comment-composer-frame";
 import { CommentEditor } from "@/components/tickets/comment-editor";
 import { InlineError } from "@/components/tickets/comment-primitives";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,9 @@ export function TodoEditor({
   const searchTickets = useTicketChipSearch(workspaceId);
   const length = plainTextFromCommentJson(doc).trim().length;
   const canSave = hasCommentContent(doc) && length <= TODO_MAX_TEXT;
+  const { focused, focusProps, clearFocus } = useFocusWithin();
+  // Like the comment composer: the new to-do box is one quiet line until it is in use.
+  const showActions = Boolean(onCancel) || focused || hasCommentContent(doc) || toolbarOpen || saving || Boolean(error);
 
   const save = async () => {
     // The keyboard shortcut reaches here too, so check what the button checks.
@@ -61,6 +64,8 @@ export function TodoEditor({
       } else if (!onCancel) {
         setDoc(EMPTY_DOC);
         setResetNonce((count) => count + 1);
+        // The remounted editor sends no blur event.
+        clearFocus();
       }
     } catch {
       setError(t("saveFailed"));
@@ -70,7 +75,7 @@ export function TodoEditor({
   };
 
   return (
-    <CommentComposerFrame>
+    <CommentComposerFrame {...focusProps}>
       <CommentEditor
         key={resetNonce}
         initialDoc={resetNonce === 0 ? initialDoc : null}
@@ -88,26 +93,31 @@ export function TodoEditor({
         onSearchTickets={searchTickets}
       />
       <InlineError message={error} />
-      <div className="flex items-center gap-1">
-        <ToolButton label={ti("formatting")} active={toolbarOpen} disabled={saving} onClick={() => setToolbarOpen((open) => !open)}>
-          <Type className="size-4" />
-        </ToolButton>
-        <div className="flex-1" />
-        {length > TODO_MAX_TEXT - 500 ? (
-          <span className={length > TODO_MAX_TEXT ? "text-xs tabular-nums text-destructive" : "text-xs tabular-nums text-muted-foreground"}>
-            {length}/{TODO_MAX_TEXT}
-          </span>
-        ) : null}
-        {onCancel ? (
-          <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={onCancel}>
-            {ti("cancel")}
+      {showActions ? (
+        // biome-ignore lint/a11y/noStaticElementInteractions: only keeps the editor focused while a button is pressed
+        <div className="flex items-center gap-1 px-1" onMouseDown={(event) => event.preventDefault()}>
+          <ToolButton label={ti("formatting")} active={toolbarOpen} disabled={saving} onClick={() => setToolbarOpen((open) => !open)}>
+            <Type className="size-4" />
+          </ToolButton>
+          <div className="flex-1" />
+          {length > TODO_MAX_TEXT - 500 ? (
+            <span
+              className={length > TODO_MAX_TEXT ? "text-xs tabular-nums text-destructive" : "text-xs tabular-nums text-muted-foreground"}
+            >
+              {length}/{TODO_MAX_TEXT}
+            </span>
+          ) : null}
+          {onCancel ? (
+            <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={onCancel}>
+              {ti("cancel")}
+            </Button>
+          ) : null}
+          <Button type="button" size="sm" disabled={!canSave || saving} aria-busy={saving || undefined} onClick={() => void save()}>
+            {saving ? <Spinner className="size-3.5" /> : null}
+            {submitLabel}
           </Button>
-        ) : null}
-        <Button type="button" size="sm" disabled={!canSave || saving} aria-busy={saving || undefined} onClick={() => void save()}>
-          {saving ? <Spinner className="size-3.5" /> : null}
-          {submitLabel}
-        </Button>
-      </div>
+        </div>
+      ) : null}
     </CommentComposerFrame>
   );
 }

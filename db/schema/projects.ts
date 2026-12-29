@@ -48,6 +48,8 @@ export const projects = pgTable(
     reactionEmojis: jsonb("reaction_emojis").$type<string[]>().notNull().default(sql`'["👍","🎉","❤️","👀","🚀"]'::jsonb`),
     /** Explicit access switch: when on, only listed `project_members` (plus workspace owners) keep access. */
     restricted: boolean("restricted").notNull().default(false),
+    /** What the AI chat is called inside this project. Null means the default name. */
+    chatName: text("chat_name"),
     nextTicketNumber: integer("next_ticket_number").notNull().default(1),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -56,6 +58,7 @@ export const projects = pgTable(
   (t) => [
     unique("projects_workspace_key_uq").on(t.workspaceId, t.key),
     index("projects_workspace_idx").on(t.workspaceId),
+    check("projects_chat_name_length", sql`char_length(${t.chatName}) between 1 and 30`),
     check("projects_cycle_weeks_range", sql`${t.cycleWeeks} between 1 and 12`),
     check("projects_next_ticket_number_positive", sql`${t.nextTicketNumber} >= 1`),
   ],

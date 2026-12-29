@@ -54,10 +54,10 @@ describe("clearTicketFilterParams", () => {
 });
 
 describe("priorities the high toggle does not own", () => {
-  it("survives apply and turning the high chip off", () => {
+  it("is owned by the Priority field, and survives turning the high chip off", () => {
     const params = { priorities: "low" };
     expect(applyTicketSheetParams(params, ticketSheetDraft(params))).toEqual(params);
-    expect(applyTicketSheetParams(params, {})).toEqual(params);
+    expect(applyTicketSheetParams(params, {})).toEqual({});
     expect(clearTicketFilterParams(params)).toEqual({});
     expect(chipParams(params, "high", false)).toEqual(params);
   });

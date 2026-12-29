@@ -7,10 +7,15 @@ import * as chatFiles from "@/lib/ai/chat-files";
 import * as folders from "@/lib/ai/chat-folders";
 import * as history from "@/lib/ai/chat-history";
 import * as references from "@/lib/ai/chat-references";
+import { chatProjects } from "@/lib/ai/chat-workspace";
 import { AI_RATE_LIMITS } from "@/lib/ai/constants";
 import { referenceFileLookup } from "@/lib/ai/reference-files";
-import type { ChatReference, ReferenceFile } from "@/lib/ai/reference-types";
+import type { ChatReference, ChatSubject, ReferenceFile, TicketContextView } from "@/lib/ai/reference-types";
+import { buildSubjectContext } from "@/lib/ai/subject-context";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
+import { findUserById } from "@/lib/auth/user";
+import { assertCan } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { REACTION_EMOJI_PALETTE } from "@/lib/projects/reaction-emojis";
 import { getScoped } from "@/lib/projects/service";
 import { listTickets } from "@/lib/tickets/read-model";
@@ -39,7 +44,8 @@ export async function chatSampleTicketAction(input: unknown): Promise<ActionResu
   });
 }
 
-const chatListSchema = sampleTicketSchema;
+/** A null project key means the chats of no project. */
+const chatListSchema = sampleTicketSchema.extend({ projectKey: sampleTicketSchema.shape.projectKey.nullable() });
 const chatSchema = chatListSchema.extend({ chatId: z.string().uuid() });
 
 /** `getScoped` hides restricted and foreign projects before any chat is read. */
@@ -51,16 +57,63 @@ async function chatScope(
   const { limit, windowMs } = AI_RATE_LIMITS[kind];
   await checkRateLimit(`ai:${kind}:user:${ctx.userId}`, limit, windowMs);
   const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
-  const project = await getScoped(ctx, workspace.id, data.projectKey);
-  return { ctx, workspaceId: workspace.id, projectId: project.id, projectKey: project.key };
+  const project = data.projectKey === null ? null : await getScoped(ctx, workspace.id, data.projectKey);
+  if (!project) assertCan(ctx, "ai:use", { workspaceId: workspace.id });
+  return { ctx, workspaceId: workspace.id, projectId: project?.id ?? null, projectKey: project?.key ?? null };
 }
 
 export async function listChatsAction(input: unknown): Promise<ActionResult<Awaited<ReturnType<typeof history.listChats>>>> {
   return runAction(async () => history.listChats(await chatScope(chatListSchema.parse(input))));
 }
 
+const workspaceSchema = z.object({ ws: sampleTicketSchema.shape.ws });
+
+async function workspaceScope(input: unknown) {
+  const { ws } = workspaceSchema.parse(input);
+  const ctx = await requireCtx();
+  const { limit, windowMs } = AI_RATE_LIMITS.chatData;
+  await checkRateLimit(`ai:chatData:user:${ctx.userId}`, limit, windowMs);
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws);
+  assertCan(ctx, "ai:use", { workspaceId: workspace.id });
+  return { ctx, workspaceId: workspace.id };
+}
+
+/** What the full screen chat needs before it can show a conversation. */
+export type ChatWorkspace = {
+  workspaceId: string;
+  projects: Awaited<ReturnType<typeof chatProjects>>;
+  pdfUploads: boolean;
+  imageUploads: boolean;
+  user?: { id: string; name: string; avatarUrl: string | null };
+};
+
+export async function chatWorkspaceAction(input: unknown): Promise<ActionResult<ChatWorkspace>> {
+  return runAction(async () => {
+    const { ctx, workspaceId } = await workspaceScope(input);
+    const settings = await history.assertEnabled({ ctx, workspaceId, projectId: null });
+    const [projects, user] = await Promise.all([chatProjects(ctx, workspaceId), findUserById(ctx.userId)]);
+    return {
+      workspaceId,
+      projects,
+      pdfUploads: Boolean(settings.allowPdfUploads),
+      imageUploads: Boolean(settings.supportsImages),
+      user: user ? { id: ctx.userId, name: user.name, avatarUrl: avatarSrc(ctx.userId, user.avatarKey) ?? null } : undefined,
+    };
+  });
+}
+
+export async function listWorkspaceChatsAction(
+  input: unknown,
+): Promise<ActionResult<Awaited<ReturnType<typeof history.listWorkspaceChats>>>> {
+  return runAction(async () => {
+    const { ctx, workspaceId } = await workspaceScope(input);
+    return history.listWorkspaceChats(ctx, workspaceId);
+  });
+}
+
 type SavedChat = Awaited<ReturnType<typeof history.getChat>>;
-export type LoadedChat = Omit<SavedChat, "messages"> & {
+export type LoadedChat = Omit<SavedChat, "messages" | "subjectKind" | "subjectId"> & {
+  subject: ChatSubject | null;
   messages: (Omit<SavedChat["messages"][number], "references"> & { references: ChatReference[]; referenceFiles: ReferenceFile[] })[];
   references: ChatReference[];
 };
@@ -70,7 +123,8 @@ export async function getChatAction(input: unknown): Promise<ActionResult<Loaded
   return runAction(async () => {
     const data = chatSchema.parse(input);
     const scope = await chatScope(data);
-    const chat = await history.getChat(scope, data.chatId);
+    const { subjectKind, subjectId, ...chat } = await history.getChat(scope, data.chatId);
+    const [about] = subjectKind && subjectId ? await references.lookupReferences(scope, [{ kind: subjectKind, id: subjectId }]) : [];
     const attached = await references.storedReferences(chat.id);
     const all = [...attached, ...chat.messages.flatMap((message) => message.references ?? [])];
     const unique = [...new Map(all.map((ref) => [`${ref.kind}:${ref.id}`, ref])).values()];
@@ -82,12 +136,42 @@ export async function getChatAction(input: unknown): Promise<ActionResult<Loaded
     const filesFor = await referenceFileLookup([...found.values()]);
     return {
       ...chat,
+      subject: about ? { kind: about.kind, id: about.id, label: about.label } : null,
       messages: chat.messages.map((message) => {
         const visible = named(message.references ?? []);
         return { ...message, references: visible, referenceFiles: filesFor(visible) };
       }),
       references: named(attached),
     };
+  });
+}
+
+const subjectSchema = chatListSchema.extend({ subject: z.object({ kind: z.enum(["ticket", "page"]), id: z.string().uuid() }) });
+
+/** The chat to continue when the chat is opened on a ticket or page. */
+export async function latestSubjectChatAction(input: unknown): Promise<ActionResult<string | null>> {
+  return runAction(async () => {
+    const data = subjectSchema.parse(input);
+    return history.latestChatAbout(await chatScope(data), data.subject);
+  });
+}
+
+/** What the AI would read about a ticket or page, without the text itself. */
+export async function subjectContextAction(input: unknown): Promise<ActionResult<TicketContextView>> {
+  return runAction(async () => {
+    const data = subjectSchema.parse(input);
+    const scope = await chatScope(data);
+    await history.assertEnabled(scope);
+    const { items, cut, commentsCut } = await buildSubjectContext(scope, data.subject);
+    return { items, cut, commentsCut };
+  });
+}
+
+export async function removeChatSubjectAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = chatSchema.parse(input);
+    await history.removeSubject(await chatScope(data), data.chatId);
+    return null;
   });
 }
 

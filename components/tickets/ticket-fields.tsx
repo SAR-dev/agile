@@ -38,6 +38,7 @@ type Props = {
   workspaceId: string;
   ticket: TicketDetail;
   people: TicketPerson[];
+  currentUserId?: string;
   statuses?: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   types?: { key: string; name: string; color: string }[];
   fields?: import("@/lib/projects/fields").ProjectFieldView[];
@@ -66,6 +67,7 @@ export function TicketFieldsClient({
   workspaceId,
   ticket,
   people,
+  currentUserId,
   statuses,
   types,
   fields,
@@ -290,6 +292,7 @@ export function TicketFieldsClient({
     <FieldRow label={t("assignee")} busy={pendingFields.has("assigneeId")} disabled={pendingFields.has("assigneeId")}>
       <AssigneePicker
         users={people}
+        currentUserId={currentUserId}
         value={pick("assigneeId", ticket.assignee?.id ?? "")}
         onValueChange={(value) => change("assigneeId", value || null)}
       />
@@ -310,33 +313,48 @@ export function TicketFieldsClient({
       data-slot="ticket-fields-layout"
       style={fullPage ? ({ "--details-width": `${panel.width}px` } as React.CSSProperties) : undefined}
       className={cn(
-        "grid gap-y-4 lg:grid-rows-[auto_1fr] lg:gap-y-0",
+        "grid gap-y-4",
         fullPage
-          ? "flex-1 content-start px-5 pb-8 lg:grid-cols-[minmax(0,1fr)_min(var(--details-width),50%)] lg:content-stretch lg:px-0 lg:pb-0"
-          : "gap-x-6 lg:grid-cols-[minmax(0,1fr)_260px]",
+          ? "flex-1 content-start px-5 pb-8 lg:grid-cols-[minmax(0,1fr)_min(var(--details-width),50%)] lg:grid-rows-[auto_1fr] lg:content-stretch lg:gap-y-0 lg:px-0 lg:pb-0"
+          : "gap-x-6 @2xl:grid-cols-[minmax(0,1fr)_260px] @2xl:grid-rows-[auto_1fr] @2xl:gap-y-0",
       )}
     >
       <div
         data-slot="ticket-fields-primary"
         className={cn(
-          "flex flex-wrap items-center gap-x-4 lg:col-start-2 lg:row-start-1 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-x-0 lg:gap-y-0.5 lg:border-l lg:border-border lg:pl-4",
-          fullPage ? "pt-4 lg:pr-4" : null,
+          "flex flex-wrap items-center gap-x-4",
+          fullPage
+            ? "pt-4 lg:col-start-2 lg:row-start-1 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-x-0 lg:gap-y-0.5 lg:border-l lg:border-border lg:px-4"
+            : "@2xl:col-start-2 @2xl:row-start-1 @2xl:flex-col @2xl:flex-nowrap @2xl:items-stretch @2xl:gap-x-0 @2xl:gap-y-0.5 @2xl:border-l @2xl:border-border @2xl:pl-4",
         )}
       >
-        <h2 className="hidden pb-2 text-[11px] font-semibold uppercase text-muted-foreground lg:block">{t("details")}</h2>
+        <h2 className={cn("hidden pb-2 text-[11px] font-semibold uppercase text-muted-foreground", fullPage ? "lg:block" : "@2xl:block")}>
+          {t("details")}
+        </h2>
         {statusRow}
         {assigneeRow}
         {priorityRow}
       </div>
-      <div className={cn("min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1", fullPage && "lg:p-5 lg:pb-8")}>{children}</div>
+      <div
+        className={cn(
+          "min-w-0",
+          fullPage ? "lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:p-5 lg:pb-8" : "@2xl:col-start-1 @2xl:row-span-2 @2xl:row-start-1",
+        )}
+      >
+        {children}
+      </div>
       <aside
         data-slot="ticket-fields"
         className={cn(
-          "flex flex-col gap-0.5 lg:col-start-2 lg:row-start-2",
-          fullPage ? "lg:border-l lg:border-border lg:px-4 lg:pb-8" : "md:border-l md:border-border md:pl-4",
+          "flex flex-col gap-0.5",
+          fullPage
+            ? "lg:col-start-2 lg:row-start-2 lg:border-l lg:border-border lg:px-4 lg:pb-8"
+            : "@2xl:col-start-2 @2xl:row-start-2 @2xl:border-l @2xl:border-border @2xl:pl-4",
         )}
       >
-        <h2 className="pb-2 text-[11px] font-semibold uppercase text-muted-foreground lg:hidden">{t("details")}</h2>
+        <h2 className={cn("pb-2 text-[11px] font-semibold uppercase text-muted-foreground", fullPage ? "lg:hidden" : "@2xl:hidden")}>
+          {t("details")}
+        </h2>
         <FieldRow label={t("reporter")} inset>
           <span className="flex min-w-0 items-center gap-1.5 text-sm">
             <PersonLink id={ticket.reporter.id} className="flex min-w-0 items-center gap-2">

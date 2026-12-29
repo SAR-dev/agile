@@ -51,6 +51,11 @@ describe("sectionFromPath (project pages)", () => {
     expect(sectionFromPath("/w/acme/p/ENG/releases")).toBe("releases");
   });
 
+  it("keeps project Reports apart from workspace Reports", () => {
+    expect(sectionFromPath("/w/acme/p/ENG/reports")).toBe("project-reports");
+    expect(sectionFromPath("/w/acme/reports")).toBe("reports");
+  });
+
   it("maps the project Docs page to its own section", () => {
     expect(sectionFromPath("/w/acme/p/ENG/docs")).toBe("docs");
   });

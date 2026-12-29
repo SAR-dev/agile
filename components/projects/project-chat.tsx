@@ -11,25 +11,32 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { chatFileAccept, MAX_FILES_PER_QUESTION } from "@/lib/ai/chat-file-limits";
 import { type ChatReference, MAX_REFERENCES } from "@/lib/ai/reference-types";
-import { welcomeKey } from "@/lib/ai/welcome";
 import { formatDateTime, formatTimeOfDay } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
+import { CHAT_COLUMN } from "./chat-column";
 import { ProjectChatEdit } from "./project-chat-edit";
+import { ProjectChatEmpty } from "./project-chat-empty";
 import { FileLinks, PendingFileChips } from "./project-chat-files";
 import { ProjectChatHistory } from "./project-chat-history";
+import { ReplyNotes } from "./project-chat-notes";
 import { type ProjectChatMessage, useProjectChat } from "./project-chat-provider";
 import { mentionAt, ReferenceChips, ReferencePicker, UsedReferences, useReferenceSearch } from "./project-chat-references";
+import { NewSubjectChat, SubjectContextChip } from "./project-chat-subject";
 import { ProjectChatText } from "./project-chat-text";
 import { ProjectChatTitle } from "./project-chat-title";
 
 /** Replies whose chip changes were applied. Outlives the view, so a removed chip is not added back on return. */
 const appliedReplies = new WeakMap<object, Set<string>>();
 
+/** `historyInView`: history is already listed beside the chat, so it never replaces the conversation. */
 type ProjectChatProps = {
   sampleTicketKey?: string | null;
+  historyInView?: boolean;
+  /** The full page: an empty chat puts the greeting and message box in the middle. */
+  roomy?: boolean;
 };
 
-export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
+export function ProjectChat({ sampleTicketKey = null, historyInView = false, roomy = false }: ProjectChatProps) {
   const { chat, view, ensureLoaded, showChat } = useProjectChat();
 
   React.useEffect(() => {
@@ -39,18 +46,19 @@ export function ProjectChat({ sampleTicketKey = null }: ProjectChatProps) {
   // Closing the panel or leaving the page returns to the conversation.
   React.useEffect(() => showChat, [showChat]);
 
-  if (view === "history") return <ProjectChatHistory />;
+  if (view === "history" && !historyInView) return <ProjectChatHistory />;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ProjectChatTitle />
+      <NewSubjectChat />
       <div className="min-h-0 flex-1">
-        <Conversation key={chat.id} sampleTicketKey={sampleTicketKey} />
+        <Conversation key={chat.id} sampleTicketKey={sampleTicketKey} roomy={roomy} />
       </div>
     </div>
   );
 }
 
-function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
+function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | null; roomy: boolean }) {
   const t = useTranslations("projectChat");
   const tc = useTranslations("common");
   const {
@@ -61,8 +69,10 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     workspaceSlug,
     locale,
     user,
+    assistantName,
     retryLoad,
     deleteChat,
+    subject,
     references,
     addReferences,
     removeReferences,
@@ -272,16 +282,13 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
     return raw || t("error");
   };
 
-  // With something attached, the questions are about that rather than the whole project.
-  const suggestionTexts =
-    references.length > 0
-      ? [t("suggestions.summarizeThis"), t("suggestions.blocking"), t("suggestions.actionItems")]
-      : [
-          sampleTicketKey ? t("suggestions.summarizeTicket", { key: sampleTicketKey }) : t("suggestions.summarize"),
-          t("suggestions.atRisk"),
-          t("suggestions.overloaded"),
-          t("suggestions.status"),
-        ];
+  const attached = references.length + (subject ? 1 : 0);
+  // What the empty chat and the message box invite questions about.
+  const hint = subject?.kind === "page" ? "page" : projectKey ? "project" : "general";
+  const composerLabel = assistantName
+    ? t("placeholderNamed", { name: assistantName })
+    : t(({ page: "placeholderPage", project: "placeholder", general: "placeholderGeneral" } as const)[hint]);
+  const centered = roomy && loadStatus === "ready" && messages.length === 0;
 
   const onDeleteConfirmed = async () => {
     setConfirmDelete(false);
@@ -291,7 +298,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className={cn("flex h-full min-h-0 flex-col", centered && "justify-center")}>
       <div aria-live="polite" className="sr-only">
         {announced}
       </div>
@@ -299,49 +306,33 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
         ref={scrollRef}
         data-slot="project-chat-scroll"
         onScroll={onScroll}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        className={cn("min-h-0 overflow-y-auto overscroll-contain", !centered && "flex-1")}
       >
         {loadStatus === "loading" ? (
-          <div aria-busy="true" className="flex flex-col gap-3 px-4 py-4 sm:px-5">
+          <div aria-busy="true" className={cn(CHAT_COLUMN, "flex flex-col gap-3 px-4 py-4 sm:px-5")}>
             <Skeleton className="ml-auto h-9 w-2/3" />
             <Skeleton className="h-24 w-full" />
             <span className="sr-only">{t("loading")}</span>
           </div>
         ) : loadStatus === "error" ? (
-          <div role="alert" className="flex flex-col items-start gap-2 px-4 py-6 sm:px-5">
+          <div role="alert" className={cn(CHAT_COLUMN, "flex flex-col items-start gap-2 px-4 py-6 sm:px-5")}>
             <p className="text-sm">{t("loadError")}</p>
             <Button type="button" variant="secondary" size="sm" onClick={retryLoad}>
               {t("retry")}
             </Button>
           </div>
         ) : messages.length === 0 ? (
-          <div className="px-4 py-6 sm:px-5">
-            <p className="text-base font-medium">
-              {t(`welcome.${welcomeKey({ now: new Date(), seed: chat.id, attached: references.length })}`, {
-                project: projectKey,
-                name: references[0]?.label ?? "",
-                count: references.length,
-              })}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">{t("empty")}</p>
-            <p className="mt-5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("suggestionsLabel")}</p>
-            <div className="mt-2 flex flex-col gap-2">
-              {suggestionTexts.map((suggestion) => (
-                <Button
-                  key={suggestion}
-                  type="button"
-                  variant="secondary"
-                  className="h-auto justify-start px-3 py-2 whitespace-normal"
-                  onClick={() => submitText(suggestion)}
-                  disabled={busy || filesWaiting}
-                >
-                  {suggestion}
-                </Button>
-              ))}
-            </div>
-          </div>
+          <ProjectChatEmpty
+            centered={centered}
+            hint={hint}
+            name={subject?.label ?? references[0]?.label ?? ""}
+            attached={attached}
+            sampleTicketKey={sampleTicketKey}
+            disabled={busy || filesWaiting}
+            onAsk={submitText}
+          />
         ) : (
-          <div className="space-y-6 px-4 py-4 sm:px-5">
+          <div className={cn(CHAT_COLUMN, "space-y-6 px-4 py-4 sm:px-5")}>
             {messages.map((message) => {
               const text = textOf(message);
               const reason = message.metadata?.finishReason;
@@ -366,7 +357,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
                   )}
                   <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
                     <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
-                      <span className="font-semibold">{mine ? t("you") : t("assistant")}</span>
+                      <span className="font-semibold">{mine ? t("you") : (assistantName ?? t("generalTitle"))}</span>
                       {createdAt ? (
                         <time dateTime={createdAt} title={formatDateTime(createdAt, locale, timeZone)} className="text-muted-foreground">
                           {new Date(createdAt).toDateString() === new Date().toDateString()
@@ -403,23 +394,19 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
                     {message.metadata?.referenceFiles?.length ? (
                       <FileLinks label={t("referenceFiles")} files={message.metadata.referenceFiles} base="attachments" />
                     ) : null}
-                    {message.metadata?.shortenedFiles?.length ? (
-                      <p className="text-xs text-muted-foreground">
-                        {t("filesShortened", { names: message.metadata.shortenedFiles.join(", ") })}
-                      </p>
-                    ) : null}
                     {message.role === "assistant" && message.metadata?.references?.length ? (
                       <UsedReferences references={message.metadata.references} workspaceSlug={workspaceSlug} />
                     ) : null}
-                    {message.metadata?.missing?.length ? (
-                      <p className="text-xs text-muted-foreground">{t("referencesMissing", { count: message.metadata.missing.length })}</p>
-                    ) : null}
-                    {message.metadata?.shortened?.length ? (
+                    <ReplyNotes metadata={message.metadata} />
+                    {incomplete ? <p className="text-xs text-muted-foreground">{t("incomplete")}</p> : null}
+                    {message.metadata?.contextShortened?.length ? (
                       <p className="text-xs text-muted-foreground">
-                        {t("referencesShortened", { names: message.metadata.shortened.join(", ") })}
+                        {t("context.cut", { names: message.metadata.contextShortened.join(", ") })}
                       </p>
                     ) : null}
-                    {incomplete ? <p className="text-xs text-muted-foreground">{t("incomplete")}</p> : null}
+                    {message.metadata?.contextCommentsCut ? (
+                      <p className="text-xs text-muted-foreground">{t("context.commentsCut")}</p>
+                    ) : null}
                     {message.role === "assistant" && typeof omitted === "number" && omitted > 0 ? (
                       <p className="text-xs text-muted-foreground">{t("omittedNote", { count: omitted })}</p>
                     ) : null}
@@ -478,7 +465,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
           </div>
         )}
       </div>
-      <div className="relative shrink-0 border-t border-border px-3 py-3 sm:px-4">
+      <div className={cn(CHAT_COLUMN, "relative shrink-0 px-3 py-3 sm:px-4", !centered && !roomy && "border-t border-border")}>
         {showScrollDown ? (
           <Button
             type="button"
@@ -518,6 +505,7 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
             if (event.target === event.currentTarget) textareaRef.current?.focus();
           }}
         >
+          <SubjectContextChip disabled={busy} />
           <ReferenceChips
             references={references}
             // The server writes the chips just before the reply starts, which would undo a removal made now.
@@ -558,8 +546,8 @@ function Conversation({ sampleTicketKey }: { sampleTicketKey: string | null }) {
             ref={textareaRef}
             rows={1}
             className={cn(COMPOSER_PLAIN_FIELD, "max-h-36 min-h-6 w-full resize-none px-1 py-0.5 focus-visible:outline-none")}
-            aria-label={t("placeholder")}
-            placeholder={t("placeholder")}
+            aria-label={composerLabel}
+            placeholder={composerLabel}
             value={input}
             onChange={(event) => {
               setInput(event.target.value);

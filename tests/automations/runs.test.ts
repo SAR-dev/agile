@@ -60,7 +60,7 @@ describe("automation runs + dry run (A11b)", () => {
     const failedDetail = byName.get("Broken status")?.detail.actions as { ok: boolean }[] | undefined;
     expect(failedDetail?.[0]?.ok).toBe(false);
 
-    await expect(listAutomationRuns(s.memberCtx, s.workspace.id)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(listAutomationRuns(s.memberCtx, s.workspace.id)).resolves.toHaveLength(0);
   });
 
   it("dry-runs conditions against current tickets without executing", async () => {

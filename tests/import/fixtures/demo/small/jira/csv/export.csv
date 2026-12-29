@@ -1,4 +1,4 @@
-Ticket key,Summary,Ticket Type,Status,Priority,Assignee,Reporter,Created,Updated,Labels,Comment,Comment,Comment
+Issue key,Summary,Issue Type,Status,Priority,Assignee,Reporter,Created,Updated,Labels,Comment,Comment,Comment
 ENG-1,Epic 1: migrate demo data,Epic,In Progress,High,Demo Dev,Demo Admin,2026-11-07T10:00:00.000Z,2026-11-08T12:00:00.000Z,demo,,,
 ENG-2,Task 2: migrate demo data,Task,Done,Blocker,Demo Dev,Demo Admin,2026-11-08T11:00:00.000Z,2026-11-09T12:00:00.000Z,demo,,,
 ENG-3,"Trap: trap-ticket with an emoji 🚀, RTL שלום, CJK 漢字 and a very long title xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",Bug,To Do,Low,Demo Admin,Demo Admin,2026-11-09T12:00:00.000Z,2026-11-10T12:00:00.000Z,demo,Comment 3,,

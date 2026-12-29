@@ -23,7 +23,7 @@ export default async function AiSettingsPage({ params }: { params: Promise<{ ws:
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("ai")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("ai")} meta={t("subtitle")} />
-        {!isOwner ? <ReadOnlyNotice /> : null}
+        {!isOwner ? <ReadOnlyNotice reasonKey="readOnlyReasonAi" /> : null}
         <section className="rounded-lg border border-border bg-card p-4">
           <AiSettingsForm slug={workspace.slug} initial={settings} canManage={isOwner} />
         </section>

@@ -150,12 +150,13 @@ function TitleField({ title, label, placeholder, onChange, titleAreaRef, growTit
           growTitle(event.currentTarget);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter") {
+          // Enter also confirms an IME conversion (Japanese input); leave that one alone.
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
             event.preventDefault();
             editorRef.current?.chain().focus().run();
           }
         }}
-        className="w-full resize-none rounded-md bg-transparent text-2xl font-semibold outline-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="w-full resize-none bg-transparent text-2xl font-semibold outline-none placeholder:text-muted-foreground/60 focus-visible:outline-none"
       />
     </>
   );

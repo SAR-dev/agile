@@ -124,7 +124,7 @@ export async function createMockAtlassianServer(options: MockOptions): Promise<S
         const slice = fixtures.tickets.slice(startAt, startAt + maxResults).map(serveTicket);
         return send(
           json(200, {
-            tickets: slice,
+            issues: slice,
             startAt,
             maxResults,
             total: fixtures.tickets.length,
@@ -132,9 +132,9 @@ export async function createMockAtlassianServer(options: MockOptions): Promise<S
           }),
         );
       }
-      if (parts[3] === "ticket" && parts[4]) {
+      if (parts[3] === "issue" && parts[4]) {
         const ticket = fixtures.tickets.find((item) => item.key === parts[4] || item.id === parts[4]);
-        return ticket ? send(json(200, serveTicket(ticket))) : send(json(404, errorBody("Ticket does not exist")));
+        return ticket ? send(json(200, serveTicket(ticket))) : send(json(404, errorBody("Issue does not exist")));
       }
       if (parts[3] === "attachment" && parts[4] === "content" && parts[5]) {
         const attachment = fixtures.tickets
@@ -158,7 +158,7 @@ export async function createMockAtlassianServer(options: MockOptions): Promise<S
       if (parts[3] === "board" && parts[5] === "sprint") {
         return send(json(200, { values: fixtures.sprints, isLast: true }));
       }
-      if (parts[3] === "sprint" && parts[4] && parts[5] === "ticket") {
+      if (parts[3] === "sprint" && parts[4] && parts[5] === "issue") {
         const sprintId = Number(parts[4]);
         // Deterministic membership: first sprint gets the first half, the second the rest.
         const half = Math.ceil(fixtures.tickets.length / 2);
@@ -167,7 +167,7 @@ export async function createMockAtlassianServer(options: MockOptions): Promise<S
             key: ticket.key,
           }),
         );
-        return send(json(200, { tickets: keys }));
+        return send(json(200, { issues: keys }));
       }
       return send(json(404, errorBody(`Unknown Agile path ${url.pathname}`)));
     }

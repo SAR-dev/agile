@@ -9,6 +9,7 @@ import { create } from "./create";
 import { linkTicket } from "./links";
 import { getByKey } from "./read-model";
 import type { TicketDetail } from "./types";
+import { assigneeStatus } from "./validate";
 
 /**
  * Clone an ticket (A12a): copies fields, labels, custom values, description and
@@ -40,6 +41,11 @@ export async function cloneTicket(ctx: Ctx, workspaceId: string, key: string): P
     sprintId = sprint && sprint.state !== "completed" ? source.sprintId : undefined;
   }
 
+  // Cloning does not pick the assignee by hand, so someone who can no longer
+  // be assigned leaves the copy unassigned instead of failing it.
+  let assigneeId = source.assignee?.id ?? null;
+  if (assigneeId && (await assigneeStatus(db, workspaceId, assigneeId)) !== "active") assigneeId = null;
+
   const created = await create(ctx, workspaceId, {
     projectKey: source.projectKey,
     title: source.title,
@@ -47,7 +53,7 @@ export async function cloneTicket(ctx: Ctx, workspaceId: string, key: string): P
     priority: source.priority,
     description: source.description,
     descriptionJson: source.descriptionJson,
-    assigneeId: source.assignee?.id ?? null,
+    assigneeId,
     ...(sprintId !== undefined ? { sprintId } : {}),
     parentId,
     releaseId: source.releaseId,

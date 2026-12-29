@@ -1,7 +1,19 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ForbiddenError, NotFoundError } from "@/lib/errors";
+import { db } from "@/db/index";
+import { projects } from "@/db/schema/projects";
+import { pagePermissions } from "@/db/schema/wiki";
+import { ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
-import { listProjectSpaceDetails, listProjectSpaces, recentProjectDocs, setSpaceProject } from "@/lib/projects/docs";
+import { loadCtxForUser } from "@/lib/permissions/ctx";
+import {
+  listLinkableSpaces,
+  listProjectSpaceDetails,
+  listProjectSpaces,
+  listSpaceProjects,
+  recentProjectDocs,
+  setSpaceProject,
+} from "@/lib/projects/docs";
 import { createPage } from "@/lib/wiki/pages";
 import { archiveSpace, createSpace, updateSpace } from "@/lib/wiki/spaces";
 import { resetTestDb } from "../factories/test-db";
@@ -103,5 +115,64 @@ describe("project docs", () => {
     await setSpaceProject(s.ownerCtx, s.workspace.id, "ENG", space.id, true);
     expect(await listProjectSpaceDetails(s.ownerCtx, s.workspace.id, s.project.id)).toHaveLength(1);
     expect(await listProjectSpaceDetails(s.memberCtx, s.workspace.id, s.project.id)).toEqual([]);
+  });
+});
+
+describe("linking a space that another project holds", () => {
+  it("is refused until that project unlinks it, and another project cannot unlink it", async () => {
+    const s = await setup();
+    await createProject({ workspaceId: s.workspace.id, key: "OPS" });
+    const space = await createSpace(s.ownerCtx, s.workspace.id, { key: "DOCS", name: "Docs" });
+    await setSpaceProject(s.ownerCtx, s.workspace.id, "ENG", space.id, true);
+
+    await expect(setSpaceProject(s.ownerCtx, s.workspace.id, "OPS", space.id, true)).rejects.toBeInstanceOf(ConflictError);
+    await expect(setSpaceProject(s.ownerCtx, s.workspace.id, "OPS", space.id, false)).rejects.toBeInstanceOf(ConflictError);
+    expect(await listProjectSpaces(s.ownerCtx, s.workspace.id, s.project.id)).toHaveLength(1);
+
+    await setSpaceProject(s.ownerCtx, s.workspace.id, "ENG", space.id, false);
+    await expect(setSpaceProject(s.ownerCtx, s.workspace.id, "OPS", space.id, true)).resolves.toMatchObject({ key: "DOCS" });
+  });
+
+  it("is not offered in project settings", async () => {
+    const s = await setup();
+    const linked = await createSpace(s.ownerCtx, s.workspace.id, { key: "DOCS", name: "Docs" });
+    await createSpace(s.ownerCtx, s.workspace.id, { key: "FREE", name: "Free" });
+    await setSpaceProject(s.ownerCtx, s.workspace.id, "ENG", linked.id, true);
+    expect((await listLinkableSpaces(s.ownerCtx, s.workspace.id)).map((space) => space.key)).toEqual(["FREE"]);
+  });
+});
+
+describe("space → project map for the shell", () => {
+  it("lists linked spaces only, and drops archived ones", async () => {
+    const s = await setup();
+    const space = await createSpace(s.ownerCtx, s.workspace.id, { key: "DOCS", name: "Docs" });
+    await createSpace(s.ownerCtx, s.workspace.id, { key: "FREE", name: "Free" });
+    await setSpaceProject(s.ownerCtx, s.workspace.id, "ENG", space.id, true);
+    expect(await listSpaceProjects(s.memberCtx, s.workspace.id)).toEqual({ DOCS: "ENG" });
+
+    await archiveSpace(s.ownerCtx, s.workspace.id, "DOCS");
+    expect(await listSpaceProjects(s.ownerCtx, s.workspace.id)).toEqual({});
+  });
+
+  it("leaves out projects the viewer cannot view", async () => {
+    const s = await setup();
+    const space = await createSpace(s.ownerCtx, s.workspace.id, { key: "DOCS", name: "Docs" });
+    await setSpaceProject(s.ownerCtx, s.workspace.id, "ENG", space.id, true);
+    await db.update(projects).set({ restricted: true }).where(eq(projects.id, s.project.id));
+
+    expect(await listSpaceProjects(await loadCtxForUser(s.memberCtx.userId), s.workspace.id)).toEqual({});
+    expect(await listSpaceProjects(await loadCtxForUser(s.ownerCtx.userId), s.workspace.id)).toEqual({ DOCS: "ENG" });
+  });
+
+  it("names a closed space only to someone granted one of its pages", async () => {
+    const s = await setup();
+    const space = await createSpace(s.ownerCtx, s.workspace.id, { key: "PRIVATE", name: "Private" });
+    const page = await createPage(s.ownerCtx, s.workspace.id, "PRIVATE", { title: "Shared", parentId: null });
+    await updateSpace(s.ownerCtx, s.workspace.id, "PRIVATE", { defaultAccess: "none" });
+    await setSpaceProject(s.ownerCtx, s.workspace.id, "ENG", space.id, true);
+    expect(await listSpaceProjects(s.memberCtx, s.workspace.id)).toEqual({});
+
+    await db.insert(pagePermissions).values({ pageId: page.id, userId: s.memberCtx.userId, access: "view" });
+    expect(await listSpaceProjects(s.memberCtx, s.workspace.id)).toEqual({ PRIVATE: "ENG" });
   });
 });

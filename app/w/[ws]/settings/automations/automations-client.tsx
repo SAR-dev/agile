@@ -65,12 +65,14 @@ export function AutomationsClient({
   slug,
   initial,
   canManage,
+  allowAllProjects = true,
   formData,
   runs = [],
 }: {
   slug: string;
   initial: RuleView[];
   canManage: boolean;
+  allowAllProjects?: boolean;
   formData: RuleFormData;
   runs?: AutomationRunView[];
 }) {
@@ -214,6 +216,7 @@ export function AutomationsClient({
               key={form.version}
               slug={slug}
               data={formData}
+              allowAllProjects={allowAllProjects}
               start={form.start}
               editing={form.editing !== null}
               cancellable={form.editing !== null || form.duplicated}

@@ -44,7 +44,7 @@ export function ActionParamsFields({
 
   const select = (key: string, label: string, settings: { fallback?: string; optional?: boolean } = {}) => {
     const current = text(key) || settings.fallback || "";
-    const list = options[key] ?? [];
+    const list = (options[key] ?? []).filter((option) => !option.hidden || option.value === current);
     // A stored value that is no longer offered stays visible.
     const shown = !current || list.some((option) => option.value === current) ? list : [...list, { value: current, label: current }];
     return (

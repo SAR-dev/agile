@@ -72,7 +72,7 @@ test("B2: 2FA login rejects a bad TOTP and accepts a current one", async ({ brow
       // No remembered workspace for a fresh user, so a good code lands on the picker.
       await page.waitForURL(/\/w$/);
       await page
-        .getByRole("link", { name: /Demo Workspace/ })
+        .getByRole("link", { name: /Demo Engineering/ })
         .first()
         .click();
       await page.waitForURL(/\/w\/demo$/);

@@ -44,6 +44,7 @@ export const setOwnerSchema = z.object({
 export const announcementSchema = z.object({
   message: z.string().trim().min(1).max(500).refine(isSingleLine, "Must be a single line"),
   kind: z.enum(["info", "warning", "maintenance"]),
+  startsAt: z.iso.datetime().nullable().optional(),
   endsAt: z.iso
     .datetime()
     .refine((value) => Date.parse(value) > Date.now(), "Must be in the future")

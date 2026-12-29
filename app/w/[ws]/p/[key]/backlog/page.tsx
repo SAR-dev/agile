@@ -195,7 +195,7 @@ export default async function BacklogPage({ params, searchParams }: Props) {
             mine: view.mine,
             blocked: view.blocked,
           }}
-          people={members.map((member) => ({ id: member.id, name: member.name }))}
+          people={members.map((member) => ({ id: member.id, name: member.name, deactivated: member.deactivatedAt !== null }))}
           labelOptions={boardLabels.map((label) => ({ id: label.id, name: label.name }))}
           epicOptions={epicChoices.map(({ value, label }) => ({ value, label }))}
           savedViews={savedViews.map((saved) => ({

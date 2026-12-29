@@ -81,7 +81,10 @@ export function homeSidebar(t: NavT, workspaceSlug: string, view?: HomeView, cou
 
 /** Reports' sidebar: the grouped report list, keeping the current filters. */
 export function reportsSidebar(t: NavT, workspaceSlug: string, view?: ReportView, query?: string) {
-  return { title: t("reports"), items: reportViewNavItems({ t, workspaceSlug, view: view ?? DEFAULT_REPORT_VIEW, query }) };
+  return {
+    title: t("reports"),
+    items: reportViewNavItems({ t, basePath: `/w/${workspaceSlug}/reports`, view: view ?? DEFAULT_REPORT_VIEW, query }),
+  };
 }
 
 const REPORT_LABEL_KEYS: Record<ReportView, string> = {
@@ -106,15 +109,16 @@ const REPORT_ICONS: Record<ReportView, SidebarItem["icon"]> = {
   "estimate-accuracy": Scale,
 };
 
-/** Reports' view list, grouped Flow / Team / Plan, keeping the current filter query. */
+/** The report view list, grouped Flow / Team / Plan, keeping the current filter query. */
 export function reportViewNavItems({
   t,
-  workspaceSlug,
+  basePath,
   view,
   query,
 }: {
   t: NavT;
-  workspaceSlug: string;
+  /** The Reports page the entries link to (workspace or project). */
+  basePath: string;
   view: ReportView;
   query?: string;
 }): SidebarItem[] {
@@ -122,7 +126,7 @@ export function reportViewNavItems({
   return REPORT_VIEWS.map(({ id, group }) => ({
     id: `report:${id}`,
     label: t(REPORT_LABEL_KEYS[id]),
-    href: `/w/${workspaceSlug}/reports?view=${id}${suffix}`,
+    href: `${basePath}?view=${id}${suffix}`,
     icon: REPORT_ICONS[id],
     active: view === id,
     group,

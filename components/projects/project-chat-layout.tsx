@@ -6,10 +6,12 @@ import { ProjectChatProvider, type ProjectChatUser } from "./project-chat-provid
 type Props = {
   workspaceId: string;
   workspaceSlug: string;
-  projectKey: string;
-  projectId: string;
+  projectKey: string | null;
+  projectId: string | null;
   locale: "en" | "ja";
   user?: ProjectChatUser;
+  /** The name the project gave its chat; null for the default. */
+  assistantName?: string | null;
   pdfUploads?: boolean;
   imageUploads?: boolean;
   children: React.ReactNode;
@@ -22,19 +24,21 @@ export function ProjectChatLayout({
   projectId,
   locale,
   user,
+  assistantName,
   pdfUploads,
   imageUploads,
   children,
 }: Props) {
   return (
     <ProjectChatProvider
-      key={projectId}
+      key={projectId ?? "none"}
       workspaceId={workspaceId}
       workspaceSlug={workspaceSlug}
       projectKey={projectKey}
       projectId={projectId}
       locale={locale}
       user={user}
+      assistantName={assistantName}
       pdfUploads={pdfUploads}
       imageUploads={imageUploads}
     >

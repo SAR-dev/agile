@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { db } from "@/db/index";
-import { pages, spaceMembers, spaces } from "@/db/schema/wiki";
-import { NotFoundError } from "@/lib/errors";
-import { assertCan, type Ctx, effectiveSpaceAccess, isOwnerIn } from "@/lib/permissions/can";
+import { projects } from "@/db/schema/projects";
+import { pagePermissions, pages, spaceMembers, spaces } from "@/db/schema/wiki";
+import { ConflictError, NotFoundError } from "@/lib/errors";
+import { assertCan, type Ctx, can, effectiveSpaceAccess, isOwnerIn } from "@/lib/permissions/can";
 import { pageVisibleSql } from "@/lib/permissions/page-sql";
 import { now } from "@/lib/time";
 import { spaceResource } from "@/lib/wiki/shared";
@@ -32,6 +33,61 @@ export async function listProjectSpaces(ctx: Ctx, workspaceId: string, projectId
 }
 
 /**
+ * Space key → project key, for the shell: a page of a linked space shows that project's
+ * sidebar. Only projects the caller can view, and only spaces the caller can open (through
+ * the space or a grant on one of its pages), so the map never names a private space.
+ */
+export async function listSpaceProjects(ctx: Ctx, workspaceId: string): Promise<Record<string, string>> {
+  const rows = await db
+    .select({ space: spaces, memberAccess: spaceMembers.access, projectId: projects.id, projectKey: projects.key })
+    .from(spaces)
+    .innerJoin(projects, and(eq(projects.id, spaces.projectId), eq(projects.workspaceId, workspaceId)))
+    .leftJoin(spaceMembers, and(eq(spaceMembers.spaceId, spaces.id), eq(spaceMembers.userId, ctx.userId)))
+    .where(and(eq(spaces.workspaceId, workspaceId), isNotNull(spaces.projectId), isNull(spaces.archivedAt)));
+  const visible = rows.filter((row) => can(ctx, "project:view", { workspaceId, projectId: row.projectId }));
+  const closed = visible.filter(
+    (row) => effectiveSpaceAccess(ctx, { workspaceId, space: spaceResource(row.space, row.memberAccess) }) === "none",
+  );
+  const granted = new Set(
+    closed.length === 0
+      ? []
+      : (
+          await db
+            .selectDistinct({ spaceId: pages.spaceId })
+            .from(pagePermissions)
+            .innerJoin(pages, eq(pages.id, pagePermissions.pageId))
+            .where(
+              and(
+                eq(pagePermissions.userId, ctx.userId),
+                inArray(
+                  pages.spaceId,
+                  closed.map((row) => row.space.id),
+                ),
+                isNull(pages.deletedAt),
+              ),
+            )
+        ).map((row) => row.spaceId),
+  );
+  const closedIds = new Set(closed.map((row) => row.space.id));
+  return Object.fromEntries(
+    visible.filter((row) => !closedIds.has(row.space.id) || granted.has(row.space.id)).map((row) => [row.space.key, row.projectKey]),
+  );
+}
+
+/** Spaces the caller can open that no project has linked yet: the choices in project settings. */
+export async function listLinkableSpaces(ctx: Ctx, workspaceId: string): Promise<ProjectSpace[]> {
+  const rows = await db
+    .select({ space: spaces, memberAccess: spaceMembers.access })
+    .from(spaces)
+    .leftJoin(spaceMembers, and(eq(spaceMembers.spaceId, spaces.id), eq(spaceMembers.userId, ctx.userId)))
+    .where(and(eq(spaces.workspaceId, workspaceId), isNull(spaces.projectId), isNull(spaces.archivedAt)))
+    .orderBy(asc(spaces.key));
+  return rows
+    .filter((row) => effectiveSpaceAccess(ctx, { workspaceId, space: spaceResource(row.space, row.memberAccess) }) !== "none")
+    .map((row) => ({ id: row.space.id, key: row.space.key, name: row.space.name }));
+}
+
+/**
  * Linked spaces with the details the project Docs page shows (description, page count, last update).
  * Narrowed twice on purpose: `listProjectSpaces` decides which spaces are linked and open to the
  * caller, `listSpaces` supplies the counts, so a private space never appears just because it is linked.
@@ -46,6 +102,7 @@ export async function listProjectSpaceDetails(ctx: Ctx, workspaceId: string, pro
 /**
  * Link or unlink one space. Requires project management rights AND access to the space itself;
  * both ids are resolved inside the workspace, so a space from another workspace is not found.
+ * A space linked to another project is refused either way: that project has to unlink it first.
  */
 export async function setSpaceProject(
   ctx: Ctx,
@@ -70,10 +127,13 @@ export async function setSpaceProject(
   if (effectiveSpaceAccess(ctx, { workspaceId, space: spaceResource(space, member?.access ?? null) }) === "none") {
     throw new NotFoundError("Space not found");
   }
-  await db
+  // The ownership check is part of the write, so two projects cannot claim a space at once.
+  const updated = await db
     .update(spaces)
     .set({ projectId: linked ? project.id : null, updatedAt: now() })
-    .where(eq(spaces.id, space.id));
+    .where(and(eq(spaces.id, space.id), or(isNull(spaces.projectId), eq(spaces.projectId, project.id))))
+    .returning({ id: spaces.id });
+  if (updated.length === 0) throw new ConflictError({ key: "projects.spaceLinkedElsewhere" });
   return { id: space.id, key: space.key, name: space.name };
 }
 

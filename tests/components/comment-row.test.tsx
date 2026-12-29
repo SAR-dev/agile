@@ -130,7 +130,7 @@ describe("CommentReplyList", () => {
 });
 
 describe("CommentComposerFrame", () => {
-  it("frames the composer and focuses the editor when its empty space is clicked", () => {
+  it("draws no box and focuses the editor when its empty space is clicked", () => {
     const { container } = render(
       <CommentComposerFrame>
         <div contentEditable suppressContentEditableWarning>
@@ -139,7 +139,7 @@ describe("CommentComposerFrame", () => {
       </CommentComposerFrame>,
     );
     const frame = container.querySelector('[data-slot="comment-composer"]') as HTMLElement;
-    expect(frame.className).toContain("border");
+    expect(frame.className).not.toMatch(/\bborder\b|\bbg-/);
     fireEvent.click(frame);
     expect(document.activeElement).toBe(container.querySelector('[contenteditable="true"]'));
   });

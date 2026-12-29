@@ -62,6 +62,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ClearVerificationDialog } from "@/components/wiki/clear-verification-dialog";
 import { RenamePageDialog } from "@/components/wiki/rename-page-dialog";
@@ -138,6 +140,8 @@ export function PageActionsClient({
   const [archiveOpen, setArchiveOpen] = React.useState(false);
   const [ownerOpen, setOwnerOpen] = React.useState(false);
   const [ownerDraft, setOwnerDraft] = React.useState("none");
+  const [verifyOpen, setVerifyOpen] = React.useState(false);
+  const [reviewDueOn, setReviewDueOn] = React.useState("");
   const [savingOwner, setSavingOwner] = React.useState(false);
   const [actionBusy, setActionBusy] = React.useState(false);
   const [clearOpen, setClearOpen] = React.useState(false);
@@ -275,16 +279,17 @@ export function PageActionsClient({
     router.refresh();
   };
 
-  const markVerified = async () => {
+  const markVerified = async (due?: string | null) => {
     if (actionBusy) return;
     setActionBusy(true);
     try {
-      const result = await verifyPageAction({ workspaceId, spaceKey, pageId });
+      const result = await verifyPageAction({ workspaceId, spaceKey, pageId, reviewDueOn: due });
       if (!result.ok) {
         toast.error(result.error?.message ?? terr("internal"));
         return;
       }
       toast.success(t("pageVerified"));
+      setVerifyOpen(false);
       router.refresh();
     } finally {
       setActionBusy(false);
@@ -460,6 +465,17 @@ export function PageActionsClient({
               <BadgeCheck className="size-4" /> {t("markVerified")}
             </DropdownMenuItem>
           ) : null}
+          {canEdit && !archived ? (
+            <DropdownMenuItem
+              disabled={actionBusy}
+              onSelect={() => {
+                setReviewDueOn("");
+                setVerifyOpen(true);
+              }}
+            >
+              <BadgeCheck className="size-4" /> {t("setReviewDueDate")}
+            </DropdownMenuItem>
+          ) : null}
           {isVerified && canClearVerification ? (
             <DropdownMenuItem disabled={actionBusy} onSelect={() => setClearOpen(true)}>
               <ShieldOff className="size-4" /> {t("clearVerification")}
@@ -474,6 +490,27 @@ export function PageActionsClient({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <Dialog open={verifyOpen} onOpenChange={setVerifyOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("markVerified")}</DialogTitle>
+            <DialogDescription>{t("reviewDueHint")}</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-1.5">
+            <Label htmlFor="review-due-date">{t("reviewDueDate")}</Label>
+            <Input id="review-due-date" type="date" value={reviewDueOn} onChange={(event) => setReviewDueOn(event.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setVerifyOpen(false)}>
+              {tc("cancel")}
+            </Button>
+            <Button disabled={actionBusy} onClick={() => void markVerified(reviewDueOn || null)}>
+              {t("markVerified")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={moveOpen}

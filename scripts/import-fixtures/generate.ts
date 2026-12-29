@@ -70,7 +70,7 @@ export type JiraTicket = {
   key: string;
   fields: {
     summary: string;
-    tickettype: { name: string };
+    issuetype: { name: string };
     status: { name: string; statusCategory: { key: "new" | "indeterminate" | "done" } };
     priority: { name: string };
     assignee: JiraUser | null;
@@ -82,11 +82,11 @@ export type JiraTicket = {
     parent?: { key: string };
     customfield_10016?: number | null;
     duedate?: string | null;
-    ticketlinks?: {
+    issuelinks?: {
       id: string;
       type: { name: string; inward: string; outward: string };
-      inwardTicket?: { key: string };
-      outwardTicket?: { key: string };
+      inwardIssue?: { key: string };
+      outwardIssue?: { key: string };
     }[];
     attachment?: { id: string; filename: string; mimeType: string; size: number; author: JiraUser; created: string }[];
     comment?: { comments: { id: string; author: JiraUser; body: AdfDoc; created: string }[] };
@@ -230,7 +230,7 @@ export function buildModel(size: Size, seed: number): FixtureModel {
       key: `ENG-${i}`,
       fields: {
         summary,
-        tickettype: { name: type },
+        issuetype: { name: type },
         status: statuses[i % statuses.length] as JiraTicket["fields"]["status"],
         priority: { name: priority },
         assignee: i % 7 === 0 ? null : assignee,
@@ -242,20 +242,20 @@ export function buildModel(size: Size, seed: number): FixtureModel {
         ...(parentKey ? { parent: { key: parentKey } } : {}),
         customfield_10016: i % 6,
         duedate: i % 9 === 0 ? "2026-12-24" : null,
-        ticketlinks:
+        issuelinks:
           i === 5
             ? [
-                { id: "l-1", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, outwardTicket: { key: "ENG-1" } },
-                { id: "l-2", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, inwardTicket: { key: "ENG-1" } },
-                { id: "l-3", type: { name: "Relates", inward: "relates to", outward: "relates to" }, outwardTicket: { key: "ENG-5" } },
-                { id: "l-4", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, outwardTicket: { key: "ENG-5" } },
+                { id: "l-1", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, outwardIssue: { key: "ENG-1" } },
+                { id: "l-2", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, inwardIssue: { key: "ENG-1" } },
+                { id: "l-3", type: { name: "Relates", inward: "relates to", outward: "relates to" }, outwardIssue: { key: "ENG-5" } },
+                { id: "l-4", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, outwardIssue: { key: "ENG-5" } },
               ]
             : i === 6
               ? [
                   {
                     id: "l-self",
                     type: { name: "Relates", inward: "relates to", outward: "relates to" },
-                    outwardTicket: { key: `ENG-${i}` },
+                    outwardIssue: { key: `ENG-${i}` },
                   },
                 ]
               : undefined,
@@ -345,13 +345,13 @@ function csvCell(value: string): string {
 export function renderFixtures(model: FixtureModel): Record<string, string | Buffer> {
   const { jira, confluence } = model;
   const maxComments = Math.max(...jira.tickets.map((ticket) => ticket.fields.comment?.comments.length ?? 0), 0);
-  const csvHeader = ["Ticket key", "Summary", "Ticket Type", "Status", "Priority", "Assignee", "Reporter", "Created", "Updated", "Labels"];
+  const csvHeader = ["Issue key", "Summary", "Issue Type", "Status", "Priority", "Assignee", "Reporter", "Created", "Updated", "Labels"];
   for (let i = 0; i < maxComments; i += 1) csvHeader.push("Comment");
   const csvRows = jira.tickets.map((ticket) => {
     const cells = [
       ticket.key,
       ticket.fields.summary,
-      ticket.fields.tickettype.name,
+      ticket.fields.issuetype.name,
       ticket.fields.status.name,
       ticket.fields.priority.name,
       ticket.fields.assignee?.displayName ?? "",

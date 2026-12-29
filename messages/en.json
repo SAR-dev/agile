@@ -24,7 +24,7 @@
       "sat": "Sa"
     },
     "loading": "Loading…",
-    "readOnlyNotice": "Only owners can change workspace settings. You can read everything here, but nothing can be saved.",
+    "readOnlyNotice": "Only owners can change workspace settings. You are a workspace member, so you can read everything here but nothing can be saved.",
     "untitled": "Untitled",
     "unknown": "Unknown",
     "untitledPage": "Untitled page",
@@ -64,9 +64,23 @@
     },
     "back": "Back",
     "someone": "Someone",
-    "update": "update"
+    "update": "update",
+    "readOnlyTitle": "Read-only for you",
+    "readOnlyReasonGeneral": "Only owners can change workspace settings. You are a workspace member, so you cannot rename this workspace or change its icon.",
+    "readOnlyReasonMembers": "Only owners can change workspace settings. You are a workspace member, so you cannot change roles or remove members.",
+    "readOnlyReasonInvites": "Only owners can change workspace settings. You are a workspace member, so you cannot send, resend or revoke invitations.",
+    "readOnlyReasonAutomations": "Only owners can change workspace settings. You are a workspace member, so you cannot create, edit or run automation rules.",
+    "readOnlyReasonTokens": "Only owners can change workspace settings. You are a workspace member, so you cannot mint or revoke API tokens.",
+    "readOnlyReasonStorage": "Only owners can change workspace settings. You are a workspace member, so you cannot change the attachment quota or upload limits.",
+    "readOnlyReasonTypes": "Only owners can change workspace settings. You are a workspace member, so you cannot change ticket types or their transitions.",
+    "readOnlyReasonStatuses": "Only owners can change workspace settings. You are a workspace member, so you cannot add, rename or archive statuses.",
+    "readOnlyReasonWebhooks": "Only owners can change workspace settings. You are a workspace member, so you cannot manage webhooks or integration endpoints.",
+    "readOnlyReasonAi": "Only owners can change workspace settings. You are a workspace member, so you cannot change the AI server connection.",
+    "readOnlyReasonComments": "You have view-only access to this project, so you can read comments but cannot post, reply or edit them.",
+    "readOnlyReasonAutomationLead": "Only project leads and workspace owners can create or edit automation rules. You are a project lead, so you can manage rules scoped to the projects you lead; workspace-wide rules remain owner-only."
   },
   "nav": {
+    "aiChat": "AI chat",
     "account": "Account",
     "accountNamed": "Account: {name}",
     "activity": "Activity",
@@ -91,6 +105,7 @@
     "create": "+ Create",
     "createTicket": "Create Ticket",
     "dashboard": "Dashboard",
+    "documentation": "Documentation",
     "docs": "Docs",
     "epics": "Epics",
     "features": "Features",
@@ -140,6 +155,8 @@
     "reportViewTimeInStatus": "Time in status",
     "reportViewWorkload": "Workload",
     "reports": "Reports",
+    "collapseRail": "Collapse navigation",
+    "expandRail": "Expand navigation",
     "resizeSidebar": "Resize sidebar",
     "roadmap": "Roadmap",
     "search": "Search",
@@ -171,7 +188,8 @@
     "workspaceMenuNamed": "Workspace menu: {name}",
     "workspaces": "Workspaces",
     "yourWorkspaces": "Your workspaces",
-    "noProjects": "No projects yet"
+    "noProjects": "No projects yet",
+    "notes": "Notes"
   },
   "shell": {
     "newTicket": "New ticket",
@@ -603,6 +621,12 @@
     "announcementPosition": "{current} / {total}"
   },
   "errors": {
+    "projects": {
+      "spaceLinkedElsewhere": "This space is linked to another project. Unlink it there first."
+    },
+    "tickets": {
+      "assigneeDeactivated": "This person's account is deactivated. Choose someone else."
+    },
     "feedback": {
       "uploadsOff": "Photo uploads are turned off",
       "photoType": "Only JPEG, PNG, WebP and GIF photos are allowed",
@@ -730,6 +754,13 @@
       "futureTime": "That time is in the future.",
       "tooLong": "A session can be at most 12 hours.",
       "noticeRequired": "Confirm the Day plan visibility notice first."
+    },
+    "notes": {
+      "notFound": "Note not found.",
+      "titleTooLong": "The title is too long.",
+      "invalidContent": "The note contains unsupported content.",
+      "tooLong": "The note is too long.",
+      "changed": "This note changed elsewhere. Reload to see the latest version."
     }
   },
   "filters": {
@@ -756,6 +787,7 @@
     "chipTo": "To: {date}",
     "any": "Any",
     "me": "Me",
+    "unassigned": "Unassigned",
     "formerMember": "Former member",
     "chipStatus": "Status: {name}",
     "chipRelease": "Release: {name}",
@@ -1294,6 +1326,8 @@
   "reports": {
     "title": "Reports",
     "meta": "Flow, cycle time and workload across the workspace",
+    "workspaceReports": "Workspace reports",
+    "viewsLabel": "Report views",
     "filters": "Report filters",
     "anyOption": "Any",
     "project": "Project",
@@ -1803,7 +1837,10 @@
     "feedbackMaxPhotoMb": "Max size per photo (MB)",
     "feedbackMaxPhotos": "Max photos per post or reply",
     "hintZeroNoUploads": "0 turns uploads off",
-    "feedbackUserStorageMb": "Photo storage per user (MB)"
+    "feedbackUserStorageMb": "Photo storage per user (MB)",
+    "showFrom": "Show from",
+    "startNow": "Now",
+    "startLater": "Pick a time"
   },
   "wiki": {
     "pagesHeading": "Pages",
@@ -1918,7 +1955,7 @@
     "codeSource": "Code",
     "mermaidInvalid": "This Mermaid diagram has a syntax error.",
     "plantumlInvalid": "This PlantUML diagram could not be drawn.",
-    "placeholder": "Start writing…",
+    "placeholder": "Start writing, or type / for blocks",
     "bold": "Bold",
     "italic": "Italic",
     "strikethrough": "Strikethrough",
@@ -1938,7 +1975,6 @@
     "remove": "Remove",
     "loading": "Loading editor…",
     "contentAria": "Page content",
-    "footerHint": "Select text for quick formatting · paste or drop images to attach them",
     "selectionFormatting": "Selection formatting",
     "boldSelection": "Bold selection",
     "italicSelection": "Italic selection",
@@ -2073,6 +2109,7 @@
     "collapsibleCollapse": "Collapse section"
   },
   "tickets": {
+    "assignToMe": "Assign to me",
     "resizeDetails": "Resize details panel",
     "fromMeeting": "From meeting: {title}",
     "fromMeetingArchived": "From meeting: {title} (archived)",
@@ -2116,6 +2153,7 @@
     "addChild": "Add child",
     "childProgressAria": "{done} of {total} child tickets done",
     "ticketFallback": "Ticket",
+    "resizeTicket": "Resize ticket panel",
     "ticketDetails": "Ticket details",
     "ticketUnavailable": "This ticket is not available. It may have been deleted, or you may not have access to it.",
     "ticketLoadFailed": "That ticket could not be loaded.",
@@ -2774,7 +2812,14 @@
       "heart": "Heart",
       "leaf": "Leaf",
       "compass": "Compass"
-    }
+    },
+    "chatName": "Assistant name",
+    "chatNameHint": "What the AI chat is called in this project, up to {max} characters. Leave empty to use “AI chat”.",
+    "chatNameDefault": "AI chat",
+    "chatNameSave": "Save name",
+    "chatNameSaved": "Assistant name saved.",
+    "projectRestored": "Project restored",
+    "restoreProject": "Restore project"
   },
   "projects": {
     "activeCount": "{count, plural, one {# active} other {# active}}",
@@ -3208,10 +3253,7 @@
     "actEvent": "updated"
   },
   "ticketsPage": {
-    "searchPlaceholder": "Search tickets or type status:todo",
-    "pressEnter": "Press Enter to search",
-    "searchHelp": "Search help",
-    "searchHelpText": "Mix words with filters like these, then press Enter.",
+    "searchPlaceholder": "Search tickets",
     "meta": "{count, plural, one {# ticket} other {# tickets}} in {key}",
     "columnKey": "Key",
     "columnTitle": "Title",
@@ -3539,7 +3581,10 @@
     "deleteLabel": "Delete label",
     "deleteLabelTitle": "Delete “{label}”?",
     "deleteLabelBody": "It is removed from every page in this space. This cannot be undone.",
-    "react": "React"
+    "react": "React",
+    "reviewDueDate": "Review due date (optional)",
+    "reviewDueHint": "Set when this page should next be reviewed. Leave empty for no due date.",
+    "setReviewDueDate": "Set review date…"
   },
   "spaceSettings": {
     "title": "Space settings",
@@ -4759,12 +4804,12 @@
       "docs": "Docs"
     },
     "hero": {
-      "badge": "Self-hosted · Invitation only",
-      "title": "Manage sprints and write docs in one app, on your own server",
-      "description": "A self-hosted tool for teams: tickets, sprints, a wiki and daily reports.",
+      "badge": "Source code · Self-hosted",
+      "title": "A ticket tracker and wiki you can make your own",
+      "description": "Get the source for sprints, tickets, a wiki and daily reports. Put your brand on it and host it yourself.",
       "secondaryCta": "Explore the features",
-      "inviteNote": "Create your workspace, invite your team and keep every bit of the data.",
-      "primaryCta": "Run it on your machine"
+      "inviteNote": "Built with Next.js, TypeScript and PostgreSQL.",
+      "primaryCta": "See what's included"
     },
     "preview": {
       "pause": "Pause animations",
@@ -4868,15 +4913,7 @@
       "extras": "Also: a REST API, webhooks, automation rules and chat or Git integrations. Set your own name, logo and colour."
     },
     "runLocally": {
-      "eyebrow": "Run it locally",
-      "title": "See it running on your machine.",
-      "description": "Clone the repository and start the local stack with one script. <mark>No hosted service, no account.</mark>",
-      "commandLabel": "Terminal",
-      "copy": "Copy command",
-      "copied": "Copied",
-      "next": "Then open http://localhost:4000/login, sign in as owner@example.test and read the six-digit code in Mailpit at http://localhost:11125.",
-      "docsCta": "Customize your setup",
-      "requirements": "Needs Docker with Compose v2, Node 22+ and pnpm 10 (Corepack)."
+      "copied": "Copied"
     },
     "footer": {
       "note": "{appName} · Your work, on your server",
@@ -5274,7 +5311,7 @@
         }
       },
       "day-plan": {
-        "title": "Time your work and get your daily report without writing it",
+        "title": "Your daily report writes itself",
         "description": "Day plan is one list of what you are doing today.",
         "cards": {
           "one": {
@@ -5319,7 +5356,7 @@
         }
       },
       "wiki": {
-        "title": "Edit documents together without overwriting each other",
+        "title": "Publish changes without overwriting each other",
         "description": "Specs and guides live next to your tickets.",
         "cards": {
           "one": {
@@ -5406,6 +5443,69 @@
           "rejected": "Rejected",
           "problem": "Someone uploads an infected file",
           "result": "Blocked, and the rest is smaller"
+        }
+      }
+    },
+    "source": {
+      "title": "The whole product, as source code",
+      "description": "Read it, change it and run it on your own servers.",
+      "items": {
+        "app": "Web app and background worker",
+        "docs": "Guides for users, operators and developers",
+        "tests": "Unit, integration and end-to-end tests",
+        "deploy": "Docker Compose setup for self-hosting",
+        "brand": "Your own name, logo and color",
+        "languages": "English and Japanese interface"
+      }
+    },
+    "aiDemo": {
+      "title": "An assistant that knows your work",
+      "description": "Built into tickets, the wiki and a workspace chat. It runs on the AI server you choose.",
+      "assistant": "Demo assistant",
+      "footnote": "Sample replies. Connect any OpenAI-compatible server.",
+      "modes": {
+        "context": {
+          "title": "Ask about any ticket",
+          "body": "It reads the ticket, comments and linked work you have access to.",
+          "question": "Why is this ticket blocked?",
+          "chips": {
+            "one": "DEMO-9",
+            "two": "Comments",
+            "three": "Linked tickets"
+          },
+          "reply": "Uploads fail when the connection drops.\nThe retry is waiting on DEMO-12, which is still in To do.\nNext step: pick up DEMO-12 first.",
+          "action": "Copy"
+        },
+        "reference": {
+          "title": "Point it at pages and tickets",
+          "body": "Type @ to attach up to five tickets or wiki pages.",
+          "question": "Does @Runbook cover what @DEMO-9 needs?",
+          "chips": {
+            "one": "Runbook",
+            "two": "DEMO-9"
+          },
+          "reply": "Partly. The runbook covers backups and health checks.\nIt has no steps for a failed upload. Add a short section on retrying.",
+          "action": "Copy"
+        },
+        "files": {
+          "title": "Share a file",
+          "body": "Text files always work. Owners can also allow PDFs and images.",
+          "question": "What failed in this log?",
+          "chips": {
+            "one": "console.log"
+          },
+          "reply": "The upload request timed out, and nothing retried it.\nStart by checking the retry handling.",
+          "action": "Copy"
+        },
+        "draft": {
+          "title": "Draft a clear ticket",
+          "body": "Turn one line into a description. You review it before saving.",
+          "question": "upload broken",
+          "chips": {
+            "one": "AI draft"
+          },
+          "reply": "Steps: attach a large file, then lose the connection.\nExpected: the upload is retried.\nActual: the file is silently lost.",
+          "action": "Insert"
         }
       }
     }
@@ -5638,6 +5738,8 @@
     "tooMany": "You can add up to {max} photos"
   },
   "projectChat": {
+    "noProject": "No project",
+    "projectPicker": "Project",
     "emoji": "Emoji",
     "noEmoji": "No emoji",
     "setEmoji": "Set emoji",
@@ -5676,8 +5778,10 @@
     "closePanel": "Close chat",
     "resizePanel": "Resize chat",
     "askAi": "Ask AI",
-    "title": "Project chat",
+    "generalTitle": "AI chat",
     "placeholder": "Ask about this project…",
+    "placeholderPage": "Ask about this page…",
+    "placeholderGeneral": "Type your question…",
     "send": "Send",
     "stop": "Stop",
     "copy": "Copy",
@@ -5692,14 +5796,20 @@
       "summarizeTicket": "Summarize {key}.",
       "summarizeThis": "Summarize this",
       "blocking": "What's blocking it?",
-      "actionItems": "List the action items"
+      "openQuestions": "What is still undecided?",
+      "actionItems": "List the action items",
+      "breakDown": "Help me break a big task into smaller steps.",
+      "bugReport": "How do I write a clear bug report?",
+      "statusUpdate": "Help me draft a short status update."
     },
     "incomplete": "This answer may be incomplete.",
     "error": "Something went wrong. Please try again.",
     "empty": "Ask a question about this project to get started.",
+    "emptyPage": "Ask a question about this page to get started.",
+    "emptyGeneral": "Ask anything, or type @ to attach a wiki page.",
+    "welcomeGeneral": "What are you working on?",
     "announced": "Assistant reply ready.",
     "you": "You",
-    "assistant": "Assistant",
     "openFullPage": "Open full page",
     "backToBoard": "Back to board",
     "omittedNote": "Showing a partial list ({count} open tickets omitted).",
@@ -5713,7 +5823,7 @@
     "deleteChat": "Delete chat",
     "deleteConfirm": "Delete this chat?",
     "deleteError": "Couldn't delete the chat. Please try again.",
-    "historyEmpty": "No saved chats yet.",
+    "historyEmpty": "Your chats will show up here.",
     "historyError": "Couldn't load your chats.",
     "loading": "Loading chat…",
     "loadError": "Couldn't load the chat.",
@@ -5767,6 +5877,51 @@
     "filesShortened": "Only part of these files was read: {names}",
     "filePrivacy": "Attached files are sent to the workspace’s AI server.",
     "downloadCode": "Download code",
-    "downloadCsv": "Download table as CSV"
+    "downloadCsv": "Download table as CSV",
+    "context": {
+      "newChat": "New chat about this ticket",
+      "newPageChat": "New chat about this page",
+      "tickets": "{count, plural, one {# ticket} other {# tickets}}",
+      "pages": "{count, plural, one {# page} other {# pages}}",
+      "separator": ", ",
+      "list": "What the AI reads",
+      "remove": "Remove ticket context",
+      "removePage": "Remove page context",
+      "removeError": "Could not remove the context. Try again.",
+      "unavailable": "Could not load the context list.",
+      "cut": "Shortened or left out to fit: {names}.",
+      "commentsCut": "Some comments were shortened or left out."
+    },
+    "back": "Back",
+    "askNamed": "Ask {name}",
+    "placeholderNamed": "Ask {name}…"
+  },
+  "notes": {
+    "title": "Notes",
+    "newNote": "New note",
+    "untitled": "Untitled",
+    "save": "Save",
+    "saved": "Note saved",
+    "delete": "Delete note",
+    "deleteConfirm": "Delete this note? This cannot be undone.",
+    "empty": "No notes yet. Create one to get started.",
+    "noSelection": "Select a note or create a new one.",
+    "privateNotice": "Only you can see your notes.",
+    "titleLabel": "Title",
+    "searchNotes": "Search your notes",
+    "loadMore": "Load more notes",
+    "resizeList": "Resize notes list",
+    "dragNote": "Drag to reorder {title}",
+    "unsaved": "Unsaved changes",
+    "useSaved": "Use saved version",
+    "keepDraft": "Keep my draft",
+    "noResults": "No notes match your search.",
+    "draftKept": "Your unsaved text is from an older version of this note.",
+    "conflict": "This note changed elsewhere.",
+    "edit": "Edit",
+    "done": "Done",
+    "discard": "Discard changes",
+    "discardConfirm": "Discard your unsaved changes to this note? This cannot be undone.",
+    "emptyBody": "This note is empty."
   }
 }

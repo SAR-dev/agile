@@ -153,10 +153,16 @@ describe("rule form round trip for multi-setting actions", () => {
 });
 
 describe("rule form options", () => {
-  it("is limited to workspace owners", async () => {
+  it("offers form options to owners and refuses rule writes from plain members", async () => {
     const { workspace, ownerCtx, memberCtx, owner, member } = await setup();
     const options = await listRuleFormOptions(ownerCtx, workspace.id);
     expect(options.members.map((entry) => entry.value).sort()).toEqual([owner.id, member.id].sort());
-    await expect(listRuleFormOptions(memberCtx, workspace.id)).rejects.toThrow(ForbiddenError);
+    await expect(
+      createRule(memberCtx, workspace.id, {
+        name: "Member rule",
+        trigger: "ticket.created",
+        actions: [{ type: "set_field", field: "priority", value: "high" }],
+      }),
+    ).rejects.toThrow(ForbiddenError);
   });
 });

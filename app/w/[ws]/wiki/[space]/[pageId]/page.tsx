@@ -1,8 +1,11 @@
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { formatCommentTime } from "@/components/comments/comment-time";
+import { ProjectChatLayout } from "@/components/projects/project-chat-layout";
+import { ProjectChatPanel } from "@/components/projects/project-chat-panel";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { PageViewClient } from "@/components/wiki/page-view";
+import { pageChatConfig } from "@/lib/ai/page-chat";
 import { listForPage } from "@/lib/attachments/list";
 import type { AttachmentView } from "@/lib/attachments/types";
 import { formatDate, formatDateTime } from "@/lib/format/date";
@@ -76,6 +79,9 @@ export default async function WikiPageView({
     },
   });
 
+  // Only what the AI can read: a published page that is still in use.
+  const chat = page.currentVersionId && !page.archived && !space.archived ? await pageChatConfig(ctx, workspace.id, space.id) : null;
+
   const base = `/w/${ws}/wiki/${space.key}`;
   const breadcrumb = [
     { label: space.name, href: base },
@@ -83,7 +89,7 @@ export default async function WikiPageView({
     { label: page.title },
   ];
 
-  return (
+  const view = (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("wiki"), space.name]} />
       <PageViewClient
@@ -138,5 +144,20 @@ export default async function WikiPageView({
         currentUserId={ctx.userId}
       />
     </>
+  );
+
+  if (!chat) return view;
+
+  return (
+    <ProjectChatLayout
+      key={chat.projectId ?? "none"}
+      workspaceId={workspace.id}
+      workspaceSlug={ws}
+      locale={locale === "ja" ? "ja" : "en"}
+      {...chat}
+    >
+      <ProjectChatPanel workspaceSlug={ws} projectKey={chat.projectKey} subject={{ kind: "page", id: page.id, label: page.title }} />
+      {view}
+    </ProjectChatLayout>
   );
 }

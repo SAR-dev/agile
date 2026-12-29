@@ -45,7 +45,7 @@ Partial unique index for one active sprint per project; CHECK constraints for ep
 
 ## Query rules
 
-- **Workspace scope on every query.** Join tenant tables through `projects.workspace_id` and call `assertCan()` from `lib/permissions/can.ts` (see `lib/wiki/service.ts` for the pattern). There is no `lib/db/scope.ts` helper; never fetch by id alone.
+- **Workspace scope on every query.** Join tenant tables through `projects.workspace_id` and call `assertCan()` from `lib/permissions/can.ts` (see `lib/wiki/pages.ts` for the pattern). There is no `lib/db/scope.ts` helper; never fetch by id alone.
 - Use a transaction for any operation that writes more than one row or must read-then-write.
 - Avoid N+1 queries: use joins or Drizzle relational queries with `with`. List endpoints are always paginated (cursor on `created_at, id` or on `rank`).
 - Select only needed columns for lists (no `description_json` in list queries).

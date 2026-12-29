@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { users } from "@/db/schema/identity";
 import { labels as L, projectComponents as PC, projectReleases as PR } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { tickets as I } from "@/db/schema/tickets";
@@ -130,6 +131,24 @@ export async function validateChildren(tx: Tx, type: { name: string; parentRule:
   }
 }
 
+/** A person's standing as an assignee: "active" is the only one a ticket can newly be given to. */
+export async function assigneeStatus(
+  tx: Pick<Tx, "select">,
+  workspaceId: string,
+  userId: string,
+): Promise<"active" | "deactivated" | "not_member"> {
+  const member = await one(
+    tx
+      .select({ deactivatedAt: users.deactivatedAt })
+      .from(M)
+      .innerJoin(users, eq(users.id, M.userId))
+      .where(and(eq(M.workspaceId, workspaceId), eq(M.userId, userId)))
+      .limit(1),
+  );
+  if (!member) return "not_member";
+  return member.deactivatedAt ? "deactivated" : "active";
+}
+
 export async function validateRefs(
   tx: Tx,
   input: {
@@ -143,14 +162,11 @@ export async function validateRefs(
   workspaceId: string,
 ) {
   if (input.assigneeId) {
-    const member = await one(
-      tx
-        .select({ userId: M.userId })
-        .from(M)
-        .where(and(eq(M.workspaceId, workspaceId), eq(M.userId, input.assigneeId)))
-        .limit(1),
-    );
-    if (!member) throw new ValidationError("Assignee must be a workspace member", { assigneeId: "invalid" });
+    const status = await assigneeStatus(tx, workspaceId, input.assigneeId);
+    if (status === "not_member") throw new ValidationError("Assignee must be a workspace member", { assigneeId: "invalid" });
+    if (status === "deactivated") {
+      throw new ValidationError({ key: "tickets.assigneeDeactivated" }, { assigneeId: "deactivated" });
+    }
   }
   if (input.sprintId) {
     const sprint = await one(

@@ -1,4 +1,7 @@
 import type { ModelMessage } from "ai";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db/index";
+import { projects } from "@/db/schema/projects";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -7,7 +10,7 @@ import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { getScoped } from "@/lib/projects/service";
 import type { ChatImage } from "./chat-files";
 import { chatCompletion } from "./client";
-import { AI_RATE_LIMITS, DRAFT_MAX_TOKENS } from "./constants";
+import { AI_RATE_LIMITS, CHAT_MAX_TOKENS, DRAFT_MAX_TOKENS } from "./constants";
 import { buildProjectContext, CONTEXT_CAP } from "./project-context";
 import { getInternalSettings } from "./settings-service";
 import { streamFetch } from "./stream-fetch";
@@ -106,7 +109,8 @@ function findErrorMeta(input: unknown): { errorName: string; errorKey?: string; 
 /** Streams a project-scoped chat answer. Metadata-only logging. */
 export async function chatProject(input: {
   workspaceId: string;
-  projectKey: string;
+  /** Null for a chat of no project, which reads no project data. */
+  projectKey: string | null;
   userId: string;
   messages: { role: "user" | "assistant"; content: string }[];
   locale: "en" | "ja";
@@ -114,10 +118,12 @@ export async function chatProject(input: {
   references?: { block: string; ticketKeys: string[] };
   /** Text of the files uploaded to this chat. Has its own cap, so it does not shrink the project context. */
   files?: string;
+  /** A ticket or page chat's context. Sent instead of the project data. */
+  subjectContext?: string;
   /** Uploaded images, one list per user message in `messages`, oldest first. */
   images?: ChatImage[][];
   /** Pre-verified request context & project from the route handler to avoid duplicate checks and rate limiting. */
-  verified?: { ctx: Awaited<ReturnType<typeof loadCtxForUser>>; projectId: string };
+  verified?: { ctx: Awaited<ReturnType<typeof loadCtxForUser>>; projectId: string | null };
 }): Promise<{ result: Awaited<ReturnType<typeof import("ai").streamText>>; omitted: number }> {
   const settings = await getInternalSettings(input.workspaceId);
   if (!settings?.enabled) throw new ValidationError({ key: "ai.notEnabled" });
@@ -127,22 +133,25 @@ export async function chatProject(input: {
     ctx = input.verified.ctx;
   } else {
     ctx = await loadCtxForUser(input.userId, input.workspaceId);
-    const project = await getScoped(ctx, input.workspaceId, input.projectKey);
-    assertCan(ctx, "ai:use", { workspaceId: input.workspaceId, projectId: project.id });
+    const project = input.projectKey === null ? null : await getScoped(ctx, input.workspaceId, input.projectKey);
+    assertCan(ctx, "ai:use", { workspaceId: input.workspaceId, projectId: project?.id });
     await checkRateLimit(`ai:use:user:${input.userId}`, AI_RATE_LIMITS.useUser.limit, AI_RATE_LIMITS.useUser.windowMs);
     await checkRateLimit(`ai:use:workspace:${input.workspaceId}`, AI_RATE_LIMITS.useWorkspace.limit, AI_RATE_LIMITS.useWorkspace.windowMs);
   }
 
   const lastUser = [...input.messages].reverse().find((message) => message.role === "user")?.content ?? "";
-  const { context, omitted } = await buildProjectContext({
-    ctx,
-    workspaceId: input.workspaceId,
-    projectKey: input.projectKey,
-    question: lastUser,
-    locale: input.locale,
-    cap: CONTEXT_CAP - (input.references?.block.length ?? 0),
-    skipKeys: input.references?.ticketKeys,
-  });
+  const { context, omitted } =
+    input.subjectContext === undefined && input.projectKey !== null
+      ? await buildProjectContext({
+          ctx,
+          workspaceId: input.workspaceId,
+          projectKey: input.projectKey,
+          question: lastUser,
+          locale: input.locale,
+          cap: CONTEXT_CAP - (input.references?.block.length ?? 0),
+          skipKeys: input.references?.ticketKeys,
+        })
+      : { context: input.subjectContext ?? "", omitted: 0 };
 
   const data = [input.files, input.references?.block, context].filter(Boolean).join("\n\n");
   // Ticket and page text is written by other people, so it travels with the question, never as a system instruction.
@@ -159,6 +168,14 @@ export async function chatProject(input: {
     return { role, content: [{ type: "text", text }, ...parts] };
   });
 
+  const [named] =
+    input.projectKey === null
+      ? []
+      : await db
+          .select({ chatName: projects.chatName })
+          .from(projects)
+          .where(and(eq(projects.workspaceId, input.workspaceId), eq(projects.key, input.projectKey)));
+
   const { streamText } = await import("ai");
   const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
 
@@ -173,10 +190,10 @@ export async function chatProject(input: {
 
   const result = streamText({
     model: provider(settings.model),
-    system: buildProjectChatPrompt({ locale: input.locale }),
+    system: buildProjectChatPrompt({ locale: input.locale, name: named?.chatName }),
     messages,
     maxRetries: 0,
-    maxOutputTokens: DRAFT_MAX_TOKENS[input.locale],
+    maxOutputTokens: CHAT_MAX_TOKENS[input.locale],
     abortSignal: input.abortSignal,
     experimental_telemetry: { isEnabled: false },
     onError: (event) => {

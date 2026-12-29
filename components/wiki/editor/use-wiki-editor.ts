@@ -11,7 +11,7 @@ import type { EditorJson } from "@/lib/tickets/description";
 import { isAudioFile, uploadAndInsertAudio } from "./audio-node";
 import { can, type EditorCapabilities, resolveCapabilities } from "./capabilities";
 import { type DiagramStorage, DiagramStorageExtension } from "./diagram-node";
-import { editorExtensions } from "./extensions";
+import { editorExtensions, noteExtensions } from "./extensions";
 import { isVideoFile, uploadAndInsertVideos } from "./video-node";
 
 export type UseWikiEditorOptions = {
@@ -97,7 +97,11 @@ export function useWikiEditor({
       // The editor only ever renders in the browser (the shell hydrates first);
       // rendering it on the server makes TipTap warn about hydration mismatches.
       immediatelyRender: false,
-      extensions: [...editorExtensions(placeholder ?? te("placeholder")), DiagramStorageExtension, ...(extraExtensionsRef.current ?? [])],
+      extensions: [
+        ...(capabilitiesRef.current.preset === "notes" ? noteExtensions : editorExtensions)(placeholder ?? te("placeholder")),
+        DiagramStorageExtension,
+        ...(extraExtensionsRef.current ?? []),
+      ],
       content: content ?? "",
       editorProps: {
         // Name the contenteditable itself: its wrapper's aria-label is not used
@@ -207,8 +211,14 @@ export function useWikiEditor({
   const takeMedia = (files: FileList | null | undefined, event: ClipboardEvent | DragEvent): boolean => {
     const media = Array.from(files ?? []).filter((file) => file.type.startsWith("image/") || isVideoFile(file) || isAudioFile(file));
     if (media.length === 0) return false;
-    // Claim the event so the browser never also opens or inserts the file itself.
+    // Office apps put a picture of the selection beside its text. Notes take no files, so let the text paste.
+    if (capabilitiesRef.current.preset === "notes" && "clipboardData" in event) {
+      if (event.clipboardData?.getData("text/plain")) return false;
+    }
+    // Claim the event so the browser never also opens or inserts the file itself,
+    // even on surfaces where uploads are disabled.
     event.preventDefault();
+    if (!can(capabilitiesRef.current, "upload")) return true;
     void (async () => {
       for (const file of media) {
         if (isVideoFile(file)) {

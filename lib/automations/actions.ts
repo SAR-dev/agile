@@ -11,6 +11,7 @@ import { create as createTicket } from "@/lib/tickets/create";
 import { linkTicket } from "@/lib/tickets/links";
 import type { LinkRelation, TicketDetail } from "@/lib/tickets/types";
 import { addLabel, removeLabel } from "@/lib/tickets/update";
+import { assigneeStatus } from "@/lib/tickets/validate";
 import { chatTargetFor } from "@/lib/webhooks/chat-format";
 import { queueDelivery } from "@/lib/webhooks/emit";
 import { DEFAULT_LINK } from "./action-params";
@@ -52,7 +53,9 @@ export async function createTicketAction(scope: ActionScope, action: AutomationA
   const { ownerCtx: ctx, workspaceId, detail, run } = scope;
   const ticket = await currentTicket(workspaceId, detail.id);
   const wanted = typeof action.assigneeId === "string" ? action.assigneeId : null;
-  const assigneeId = wanted === "reporter" ? ticket.reporterId : wanted === "assignee" ? ticket.assigneeId : wanted;
+  let assigneeId = wanted === "reporter" ? ticket.reporterId : wanted === "assignee" ? ticket.assigneeId : wanted;
+  // Nobody picked this person just now: create the ticket unassigned.
+  if (assigneeId && (await assigneeStatus(db, workspaceId, assigneeId)) === "deactivated") assigneeId = null;
   const created = await createTicket(ctx, workspaceId, {
     projectKey: detail.projectKey,
     type: String(action.ticketType),

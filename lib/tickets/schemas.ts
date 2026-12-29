@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { projectKeySchema } from "@/lib/projects/schemas";
 import { isValidRank } from "@/lib/rank";
 import { descriptionJsonSchema } from "./description";
 import { MAX_FILTER_VALUES } from "./saved-view-params";
 
-export const projectKeySchema = z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/);
+export { projectKeySchema };
 export const ticketKeySchema = z.string().regex(/^[A-Z][A-Z0-9]*-\d+$/);
 
 const scope = z.object({ workspaceId: z.uuid() });

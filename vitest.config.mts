@@ -12,6 +12,7 @@ export default defineConfig({
     // the default summary does not attribute time per file).
     reporters: [
       "default",
+      ["json", { outputFile: "test-results/vitest.json" }],
       {
         onTestRunEnd(testModules: readonly { relativeModuleId: string; diagnostic: () => { duration: number } }[]) {
           const rows = testModules
@@ -40,7 +41,7 @@ export default defineConfig({
       provider: "v8",
       include: ["lib/**/*.ts", "components/**/*.{ts,tsx}"],
       exclude: ["lib/mock/**"],
-      reporter: ["text-summary"],
+      reporter: ["text-summary", "json-summary"],
       // Ratchets calibrated 2026-12-26 (measured lib lines 91.67, statements
       // 87.85, functions 90.30, branches 78.18; components lines 57.30,
       // statements 54.71, functions 50.35, branches 52.42), set about two

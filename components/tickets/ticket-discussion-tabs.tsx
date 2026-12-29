@@ -26,6 +26,7 @@ export function TicketDiscussionTabs({
   canCloseOthers,
   pinned,
   canPin,
+  canComment = true,
   events,
   hasMoreEvents,
   loadOlderEvents,
@@ -48,6 +49,7 @@ export function TicketDiscussionTabs({
   /** The pinned summary thread, which is not in `comments`. */
   pinned?: CommentData | null;
   canPin?: boolean;
+  canComment?: boolean;
   events: ActivityEvent[];
   /** Older history exists past `events`. */
   hasMoreEvents?: boolean;
@@ -85,6 +87,7 @@ export function TicketDiscussionTabs({
           canCloseOthers={canCloseOthers}
           pinned={pinned}
           canPin={canPin}
+          canComment={canComment}
         />
       </TabsContent>
       <TabsContent value="activity" className="pt-3">

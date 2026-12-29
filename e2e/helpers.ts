@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { Client } from "pg";
-import type { BrowserContext } from "playwright/test";
+import { type BrowserContext, expect } from "playwright/test";
 import { SEED_IDS } from "../db/seed-ids";
 import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
 import { generateTotpCode } from "../lib/auth/totp";
@@ -188,5 +188,27 @@ export async function createTicketWithKeyboard(page: import("playwright/test").P
   const toast = (await page.getByText(/DEMO-\d+ created/).textContent()) ?? "";
   const key = toast.match(/DEMO-\d+/)?.[0];
   if (!key) throw new Error(`No ticket key in "${toast}"`);
+  return key;
+}
+
+/**
+ * A valid 4-character project key (^[A-Z][A-Z0-9]{1,3}$) that is unique per
+ * run: project keys are limited to 4 characters, so scratch-project specs
+ * build them from a one-letter prefix plus a base-36 timestamp tail.
+ */
+export function newProjectKey(prefix: string): string {
+  return `${prefix}${Date.now().toString(36).slice(-3).toUpperCase()}`;
+}
+
+/** Create a throwaway project in the demo workspace; returns its 4-character key. */
+export async function createProject(page: import("playwright/test").Page): Promise<string> {
+  const key = newProjectKey("L");
+  await gotoReady(page, "/w/demo/projects");
+  await page.getByRole("button", { name: "Create project" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create project" });
+  await dialog.getByLabel("Name").fill(`Lifecycle ${key}`);
+  await dialog.getByLabel("Key").fill(key);
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByText("Project created")).toBeVisible();
   return key;
 }

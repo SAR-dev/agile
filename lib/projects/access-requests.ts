@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { projectAccessRequests as AR, projects as P, projectMembers as PM } from "@/db/schema/projects";
@@ -34,7 +34,7 @@ export async function projectForAccessRequest(ctx: Ctx, workspaceId: string, pro
     db
       .select()
       .from(P)
-      .where(and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey)))
+      .where(and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey), isNull(P.archivedAt)))
       .limit(1),
   );
   if (!project) throw new NotFoundError("Project not found");

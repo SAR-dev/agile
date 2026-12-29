@@ -5,6 +5,7 @@ import { sprints } from "@/db/schema/sprints";
 import * as aiSettings from "@/lib/ai/settings-service";
 import { listForTicket as listAttachmentsForTicket } from "@/lib/attachments/list";
 import type { AttachmentView } from "@/lib/attachments/types";
+import { findUserById } from "@/lib/auth/user";
 import { listCustomActions } from "@/lib/automations/custom-actions";
 import { listForTicketPage } from "@/lib/comments/read-model";
 import { commentDataFrom } from "@/lib/comments/to-data";
@@ -13,6 +14,7 @@ import { type DevLinkView, listDevLinks } from "@/lib/devlinks/service";
 import { getUploadLimitsSafe } from "@/lib/images/policy";
 import { logger } from "@/lib/logger";
 import { type Ctx, can } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { type ComponentView, listComponents } from "@/lib/projects/components";
 import { listFields, type ProjectFieldView } from "@/lib/projects/fields";
 import { normalizeReactionEmojis } from "@/lib/projects/reaction-emojis";
@@ -44,10 +46,19 @@ export type TicketViewData = {
   canOverrideBlocked: boolean;
   /** The workspace AI server is enabled and the viewer may use it. */
   aiEnabled: boolean;
+  /** For the Ask AI chat about this ticket; null when AI is off or not allowed in its project. */
+  chat?: {
+    projectId: string;
+    projectKey: string;
+    assistantName: string | null;
+    pdfUploads: boolean;
+    imageUploads: boolean;
+    user?: { id: string; name: string; avatarUrl?: string | null };
+  } | null;
   ticket: TicketDetail;
   descriptionContent: string | EditorJson;
   attachments: AttachmentView[];
-  people: { id: string; name: string }[];
+  people: { id: string; name: string; deactivated?: boolean }[];
   sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
   labels: { id: string; name: string; color: string }[];
   parents: { id: string; projectKey: string; number: number; title: string }[];
@@ -156,6 +167,9 @@ export async function getTicketViewData(
     soft("devLinks", listDevLinks(ctx, workspace.id, key), [] as DevLinkView[]),
   ]);
 
+  const mayChat = aiConfig.enabled && can(ctx, "ai:use", { workspaceId: workspace.id, projectId: project.id });
+  const user = mayChat ? await findUserById(ctx.userId) : null;
+
   const threadComments = comments.roots.map((node) => commentDataFrom(node, ctx.userId));
 
   // The real parent, even when it falls outside the candidate list the picker gets.
@@ -179,10 +193,20 @@ export async function getTicketViewData(
     canEditChecklist: can(ctx, "ticket:edit", { workspaceId: workspace.id, projectId: project.id, ownerId: ticket.reporter.id }),
     canOverrideBlocked: can(ctx, "ticket:overrideBlocked", { workspaceId: workspace.id, projectId: project.id }),
     aiEnabled: aiConfig.enabled && can(ctx, "ai:use", { workspaceId: workspace.id }),
+    chat: mayChat
+      ? {
+          projectId: project.id,
+          projectKey: project.key,
+          assistantName: project.chatName,
+          pdfUploads: aiConfig.allowPdfUploads,
+          imageUploads: aiConfig.supportsImages,
+          user: user ? { id: ctx.userId, name: user.name, avatarUrl: avatarSrc(ctx.userId, user.avatarKey) } : undefined,
+        }
+      : null,
     ticket,
     descriptionContent: descriptionContent(ticket),
     attachments: attachmentViews,
-    people: members.map((member) => ({ id: member.id, name: member.name })),
+    people: members.map((member) => ({ id: member.id, name: member.name, deactivated: member.deactivatedAt !== null })),
     sprints: sprintRows.map((sprint) => ({ id: sprint.id, name: sprint.name, state: sprint.state })),
     labels: labels.map(({ id, name, color }) => ({ id, name, color })),
     parents,

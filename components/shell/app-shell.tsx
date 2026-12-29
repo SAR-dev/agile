@@ -1,9 +1,9 @@
 "use client";
 
-import { Plus, Search } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type * as React from "react";
+import * as React from "react";
 import { Fragment } from "react";
 import { ProjectIcon } from "@/components/projects/project-icon";
 import { PROJECT_GROUP_LABEL_KEYS, type SidebarItem } from "@/components/shell/nav-items";
@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 export type { RailItem, SidebarItem } from "@/components/shell/nav-items";
 
-/** Context sidebar: resizable (220px by default) from 1024px up, a 52px icon strip from 768px. Content changes by area (tickets, wiki, settings). */
+/** Context sidebar: resizable (220px by default) from 768px up, a 52px icon strip while something is docked. Content changes by area (tickets, wiki, settings). */
 export function Sidebar({
   title,
   titleKey,
@@ -27,9 +27,12 @@ export function Sidebar({
   footer,
   header,
   collapsed = false,
+  collapsible = false,
 }: {
   /** Icon strip with tooltips, whatever the screen width. */
   collapsed?: boolean;
+  /** Adds a collapse/expand toggle at the foot, for the admin's single navigation column; the choice is remembered. */
+  collapsible?: boolean;
   /** Heading of the area; for a project it is the project name. */
   title: string;
   /** Set in project areas: switches the heading to the static project row (the key itself is not shown). */
@@ -37,7 +40,7 @@ export function Sidebar({
   titleIcon?: React.ReactNode;
   items: SidebarItem[];
   starred?: SidebarItem[];
-  /** Wiki spaces: the page tree. Drawn only in the 220px sidebar; below `lg` the content area opens it as a drawer. */
+  /** Wiki spaces: the page tree. Drawn only in the 220px sidebar; below `md` the content area opens it as a drawer. */
   tree?: React.ReactNode;
   /** Pinned to the bottom; used where the sidebar is the only navigation column (admin). */
   footer?: React.ReactNode;
@@ -47,12 +50,34 @@ export function Sidebar({
   const t = useTranslations("nav");
   const tw = useTranslations("wiki");
   const panel = useResizableWidth("layout:sidebar-width", { defaultWidth: 220, min: 180, max: 400 });
+  // The docked state collapses for its parent; the toggle collapses on the user's own choice.
+  const [userCollapsed, setUserCollapsed] = React.useState(false);
+  React.useEffect(() => {
+    if (!collapsible) return;
+    try {
+      setUserCollapsed(window.localStorage.getItem("layout:admin-sidebar-collapsed") === "1");
+    } catch {
+      // Storage can be blocked; the expanded default still works.
+    }
+  }, [collapsible]);
+  const toggleCollapse = React.useCallback(() => {
+    setUserCollapsed((previous) => {
+      const next = !previous;
+      try {
+        window.localStorage.setItem("layout:admin-sidebar-collapsed", next ? "1" : "0");
+      } catch {
+        // Keep the change for this visit only.
+      }
+      return next;
+    });
+  }, []);
+  const isCollapsed = collapsed || userCollapsed;
   const link = (item: SidebarItem) => {
     const Icon = item.icon;
     const anchor = (
       <Link
         href={item.href}
-        title={collapsed ? undefined : item.label}
+        title={isCollapsed ? undefined : item.label}
         aria-current={item.active ? "page" : undefined}
         className={cn(
           "flex h-[30px] items-center gap-2 rounded-md px-2.5 text-sm transition-colors hover:bg-accent side-narrow:size-8 side-narrow:justify-center side-narrow:gap-0 side-narrow:px-0",
@@ -77,14 +102,15 @@ export function Sidebar({
       </Link>
     );
     return (
-      <Tooltip key={item.id} label={item.label} side="right" enabled={collapsed}>
+      <Tooltip key={item.id} label={item.label} side="right" enabled={isCollapsed}>
         {anchor}
       </Tooltip>
     );
   };
   return (
-    <div className="relative flex h-full shrink-0" data-collapsed={collapsed || undefined}>
+    <div className="relative flex h-full shrink-0" data-collapsed={isCollapsed || undefined}>
       <aside
+        id="sidebar-primary-nav"
         aria-label={title}
         style={{ "--sidebar-width": `${panel.width}px` } as React.CSSProperties}
         className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 side-wide:w-[var(--sidebar-width)] side-wide:items-stretch side-wide:px-2.5"
@@ -133,9 +159,29 @@ export function Sidebar({
             {starred.map(link)}
           </>
         ) : null}
-        {footer ? (
+        {footer || collapsible ? (
           <div className="mt-auto flex w-full shrink-0 flex-col gap-0.5 border-t border-border pt-1.5 side-narrow:items-center">
             {footer}
+            {collapsible ? (
+              <Tooltip label={isCollapsed ? t("expandRail") : t("collapseRail")} side="right" enabled={isCollapsed}>
+                <button
+                  type="button"
+                  onClick={toggleCollapse}
+                  aria-expanded={!isCollapsed}
+                  aria-controls="sidebar-primary-nav"
+                  aria-label={isCollapsed ? t("expandRail") : t("collapseRail")}
+                  title={isCollapsed ? undefined : t(isCollapsed ? "expandRail" : "collapseRail")}
+                  className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground side-wide:h-[30px] side-wide:w-full side-wide:justify-start side-wide:gap-2 side-wide:px-2.5 side-wide:text-sm side-wide:text-foreground [&_svg]:size-4"
+                >
+                  {isCollapsed ? (
+                    <PanelLeftOpen aria-hidden="true" strokeWidth={1.5} />
+                  ) : (
+                    <PanelLeftClose aria-hidden="true" strokeWidth={1.5} />
+                  )}
+                  <span className="min-w-0 truncate side-narrow:sr-only">{t(isCollapsed ? "expandRail" : "collapseRail")}</span>
+                </button>
+              </Tooltip>
+            ) : null}
           </div>
         ) : null}
       </aside>
@@ -218,9 +264,14 @@ export function Topbar({
         </button>
       ) : null}
       {onCreate ? (
-        <Button size="default" onClick={onCreate} aria-label={t("createTicket")} className="max-sm:size-8 max-sm:px-0">
+        <Button
+          size="default"
+          onClick={onCreate}
+          aria-label={t("createTicket")}
+          className={cn("max-sm:size-8 max-sm:px-0", compact && "max-lg:size-8 max-lg:px-0")}
+        >
           <Plus className="size-4" aria-hidden="true" />
-          <span className="max-sm:sr-only">{t("createTicket")}</span>
+          <span className={cn("max-sm:sr-only", compact && "max-lg:sr-only")}>{t("createTicket")}</span>
         </Button>
       ) : null}
       {actions}
@@ -235,10 +286,15 @@ export function AppShell({
   topbar,
   mobileNav,
   dock,
+  fullScreen = false,
+  fullScreenSlot,
   children,
 }: {
   /** Right-hand column beside the page, such as the AI chat. */
   dock?: React.ReactNode;
+  /** Hides the sidebar, section tabs, page and dock, leaving `fullScreenSlot` under the top bar. */
+  fullScreen?: boolean;
+  fullScreenSlot?: React.ReactNode;
   /** Omitted where the sidebar carries everything (admin). */
   rail?: React.ReactNode;
   sidebar?: React.ReactNode;
@@ -260,16 +316,24 @@ export function AppShell({
         <div className="sticky top-[var(--banner-height)] h-[calc(100dvh-var(--banner-height))] shrink-0 self-start">{rail}</div>
       ) : null}
       {sidebar ? (
-        <div className="sticky top-[var(--banner-height)] hidden h-[calc(100dvh-var(--banner-height))] self-start md:flex">{sidebar}</div>
+        <div
+          className={cn(
+            "sticky top-[var(--banner-height)] hidden h-[calc(100dvh-var(--banner-height))] self-start",
+            !fullScreen && "md:flex",
+          )}
+        >
+          {sidebar}
+        </div>
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
         {topbar}
-        {mobileNav}
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        <div className={fullScreen ? "hidden" : "contents"}>{mobileNav}</div>
+        {fullScreenSlot}
+        <main id="main" tabIndex={-1} className={cn("min-w-0 flex-1 outline-none", fullScreen && "hidden")}>
           {children}
         </main>
       </div>
-      {dock}
+      <div className={fullScreen ? "hidden" : "contents"}>{dock}</div>
     </div>
   );
 }

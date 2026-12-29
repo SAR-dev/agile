@@ -29,7 +29,7 @@ export type ProjectSettingsInput = {
 };
 export type LabelInput = { name: string; color: string };
 
-const KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/;
+const KEY_PATTERN = /^[A-Z][A-Z0-9]{1,3}$/;
 
 function validKey(key: string): boolean {
   return KEY_PATTERN.test(key);
@@ -51,6 +51,7 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string) {
       triageRequirePriority: projects.triageRequirePriority,
       triageAssigneeIds: projects.triageAssigneeIds,
       triageRotationIndex: projects.triageRotationIndex,
+      chatName: projects.chatName,
       archivedAt: projects.archivedAt,
       createdAt: projects.createdAt,
     })
@@ -205,6 +206,22 @@ export async function create(
   return row;
 }
 
+/** Resolve a project even when archived, for its settings/restore page only. */
+export async function getScopedIncludingArchived(ctx: Ctx, workspaceId: string, key: string): Promise<ProjectRow> {
+  const [project] = await db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.key, key)))
+    .limit(1);
+  if (!project) throw new NotFoundError("Project not found");
+  if (project.archivedAt) {
+    if (!can(ctx, "project:restore", { workspaceId, projectId: project.id })) throw new NotFoundError("Project not found");
+  } else {
+    assertCan(ctx, "project:view", { workspaceId, projectId: project.id });
+  }
+  return project;
+}
+
 /** Resolve a project by its workspace and key; never by key alone. Asserts project-scoped view access. */
 export async function getScoped(ctx: Ctx, workspaceId: string, key: string): Promise<ProjectRow> {
   const [project] = await db
@@ -272,12 +289,37 @@ export async function updateSettings(ctx: Ctx, workspaceId: string, key: string,
   return updated;
 }
 
+/** Names the AI chat inside one project. An empty name puts the default back. */
+export async function setChatName(ctx: Ctx, workspaceId: string, key: string, name: string): Promise<{ name: string | null }> {
+  const project = await getScoped(ctx, workspaceId, key);
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
+  const chatName = name.trim() || null;
+  await db
+    .update(projects)
+    .set({ chatName, updatedAt: now() })
+    .where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)));
+  return { name: chatName };
+}
+
 export async function archive(ctx: Ctx, workspaceId: string, key: string) {
   const project = await getScoped(ctx, workspaceId, key);
   assertCan(ctx, "project:archive", { workspaceId, projectId: project.id });
   const [updated] = await db
     .update(projects)
     .set({ archivedAt: now(), updatedAt: now() })
+    .where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)))
+    .returning();
+  if (!updated) throw new NotFoundError("Project not found");
+  return updated;
+}
+
+/** Restore an archived project. Only its lead (or workspace owner) may do so. */
+export async function restore(ctx: Ctx, workspaceId: string, key: string) {
+  const project = await getScopedIncludingArchived(ctx, workspaceId, key);
+  assertCan(ctx, "project:restore", { workspaceId, projectId: project.id });
+  const [updated] = await db
+    .update(projects)
+    .set({ archivedAt: null, updatedAt: now() })
     .where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)))
     .returning();
   if (!updated) throw new NotFoundError("Project not found");

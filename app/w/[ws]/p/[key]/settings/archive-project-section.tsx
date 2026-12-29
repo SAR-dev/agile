@@ -1,10 +1,10 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { archiveProjectAction } from "@/app/actions/projects";
+import { archiveProjectAction, restoreProjectAction } from "@/app/actions/projects";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,14 +28,31 @@ export function ArchiveProjectSection({
   projectKey,
   projectName,
   canArchive,
+  archived = false,
 }: {
   workspaceId: string;
   projectKey: string;
   projectName: string;
   canArchive: boolean;
+  archived?: boolean;
 }) {
   const t = useTranslations("projectSettings");
   const [pending, setPending] = React.useState(false);
+
+  const restore = async () => {
+    if (pending) return;
+    setPending(true);
+    try {
+      const result = await restoreProjectAction({ workspaceId, key: projectKey });
+      if (!result.ok) toast.error(result.error.message);
+      else {
+        toast.success(t("projectRestored"));
+        window.dispatchEvent(new Event(PROJECT_ICONS_CHANGED));
+      }
+    } finally {
+      setPending(false);
+    }
+  };
 
   const archive = async () => {
     if (pending) return;
@@ -58,7 +75,11 @@ export function ArchiveProjectSection({
         <AlertTriangle className="size-4 text-destructive" /> {t("dangerZone")}
       </h2>
       <p className="text-xs text-muted-foreground">{t("archiveDescription")}</p>
-      {canArchive ? (
+      {archived && canArchive ? (
+        <Button type="button" disabled={pending} className="w-fit" onClick={() => void restore()}>
+          <RotateCcw className="mr-2 size-4" /> {t("restoreProject")}
+        </Button>
+      ) : !archived && canArchive ? (
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button type="button" variant="destructive" className="w-fit">

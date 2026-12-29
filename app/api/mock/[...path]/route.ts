@@ -19,7 +19,7 @@ function maybe(data: unknown): Response {
 
 /**
  * Read-only fixture API used by demos and the screenshot smoke job.
- * Paths mirror the documented list in README.md:
+ * Paths mirror the documented list in docs/mock-api.md:
  *   /workspaces, /workspaces/:slug[/projects[/:key[/fields|/releases|/components|/labels|/sprints|/members|/roadmap|/ticket-templates|/baselines|/meetings|/access-requests]]|
  *     /meetings[?project=KEY]|/tickets|/ticket/:key[/worklogs|/attachments|/watchers|/checklists|/devlinks|/comments[/closed|/:rootId/replies]]|/spaces[/:key]|/pages[/:space[/:page[/versions]]]|
  *     /templates|/project-templates|/integrations|/automation-runs|/notifications|/members|/invites|/sessions|/storage|/people|/statuses|/types|

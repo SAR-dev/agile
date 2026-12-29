@@ -1,25 +1,36 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { aiChatFolders, aiChatMessages, aiChatReferences, aiChats } from "@/db/schema/ai-chat";
+import { tickets } from "@/db/schema/tickets";
+import { pages } from "@/db/schema/wiki";
 import * as aiSettings from "@/lib/ai/settings-service";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { formatTicketKey } from "@/lib/utils";
 import { attachFiles, filesByMessage, uploadsOf } from "./chat-files";
 import { cleanChatTitle, MAX_PINNED_CHATS } from "./chat-limits";
+import { isSubject, subjectVisible } from "./chat-subject";
+import { chatProjects } from "./chat-workspace";
 import type { ReferenceId } from "./reference-types";
 
 export const MAX_CHATS_PER_PROJECT = 50;
 const CONTEXT_MESSAGES = 10;
 
-/** The caller must already have loaded the project through `getScoped`. */
-export type ChatScope = { ctx: Ctx; workspaceId: string; projectId: string };
+/** The caller must already have loaded a project through `getScoped`. Null is the chats of no project. */
+export type ChatScope = { ctx: Ctx; workspaceId: string; projectId: string | null };
 export type ChatFinishReason = "stop" | "length" | "aborted" | "error";
 
 export function assertMayUse({ ctx, workspaceId, projectId }: ChatScope): void {
-  assertCan(ctx, "ai:use", { workspaceId, projectId });
+  assertCan(ctx, "ai:use", { workspaceId, projectId: projectId ?? undefined });
+}
+
+/** Matches one project's rows, or the rows without a project. */
+export function inProject(column: AnyPgColumn, projectId: string | null) {
+  return projectId ? eq(column, projectId) : isNull(column);
 }
 
 export async function assertEnabled(scope: ChatScope): Promise<aiSettings.AiSettingsView> {
@@ -30,7 +41,7 @@ export async function assertEnabled(scope: ChatScope): Promise<aiSettings.AiSett
 }
 
 function ownedBy({ ctx, workspaceId, projectId }: ChatScope) {
-  return and(eq(aiChats.userId, ctx.userId), eq(aiChats.workspaceId, workspaceId), eq(aiChats.projectId, projectId));
+  return and(eq(aiChats.userId, ctx.userId), eq(aiChats.workspaceId, workspaceId), inProject(aiChats.projectId, projectId));
 }
 
 export async function listChats(scope: ChatScope) {
@@ -48,24 +59,83 @@ export async function listChats(scope: ChatScope) {
     db
       .select(columns)
       .from(aiChats)
-      .where(and(ownedBy(scope), isNotNull(aiChats.pinnedAt)))
+      .where(and(ownedBy(scope), subjectVisible(scope), isNotNull(aiChats.pinnedAt)))
       .orderBy(desc(aiChats.pinnedAt)),
     db
       .select(columns)
       .from(aiChats)
-      .where(and(ownedBy(scope), isNull(aiChats.pinnedAt)))
+      .where(and(ownedBy(scope), subjectVisible(scope), isNull(aiChats.pinnedAt)))
       .orderBy(desc(aiChats.updatedAt))
       .limit(MAX_CHATS_PER_PROJECT),
   ]);
   return [...pinned, ...recent];
 }
 
+/**
+ * Every chat of the person in the workspace that they may still open, each with its
+ * project and what to call it: the ticket, the page, or else the project. A chat of no
+ * project has neither. No limit of its own: the caps are applied when chats are saved.
+ */
+export async function listWorkspaceChats(ctx: Ctx, workspaceId: string) {
+  await assertEnabled({ ctx, workspaceId, projectId: null });
+  const projects = new Map((await chatProjects(ctx, workspaceId)).map((project) => [project.id, project.key]));
+  const rows = await db
+    .select({
+      id: aiChats.id,
+      title: aiChats.title,
+      updatedAt: aiChats.updatedAt,
+      pinnedAt: aiChats.pinnedAt,
+      folderId: aiChats.folderId,
+      emoji: aiChats.emoji,
+      projectId: aiChats.projectId,
+      subjectKind: aiChats.subjectKind,
+      subjectId: aiChats.subjectId,
+    })
+    .from(aiChats)
+    .where(
+      and(
+        eq(aiChats.userId, ctx.userId),
+        eq(aiChats.workspaceId, workspaceId),
+        or(isNull(aiChats.projectId), projects.size > 0 ? inArray(aiChats.projectId, [...projects.keys()]) : undefined),
+        subjectVisible({ ctx, workspaceId, projectId: null }),
+      ),
+    )
+    .orderBy(desc(aiChats.updatedAt));
+
+  // `subjectVisible` has already checked access, so the names can be read by id.
+  const idsOf = (kind: "ticket" | "page") => rows.flatMap((row) => (row.subjectKind === kind && row.subjectId ? [row.subjectId] : []));
+  const ticketIds = idsOf("ticket");
+  const pageIds = idsOf("page");
+  const [ticketRows, pageRows] = await Promise.all([
+    ticketIds.length > 0 ? db.select({ id: tickets.id, number: tickets.number }).from(tickets).where(inArray(tickets.id, ticketIds)) : [],
+    pageIds.length > 0 ? db.select({ id: pages.id, title: pages.title }).from(pages).where(inArray(pages.id, pageIds)) : [],
+  ]);
+  const numbers = new Map(ticketRows.map((row) => [row.id, row.number]));
+  const titles = new Map(pageRows.map((row) => [row.id, row.title]));
+
+  const chats = rows.map(({ projectId, subjectKind, subjectId, ...chat }) => {
+    const projectKey = projectId ? (projects.get(projectId) ?? null) : null;
+    const number = subjectKind === "ticket" && subjectId ? numbers.get(subjectId) : undefined;
+    const page = subjectKind === "page" && subjectId ? titles.get(subjectId) : undefined;
+    const label = projectKey && number !== undefined ? formatTicketKey(projectKey, number) : (page ?? projectKey);
+    return { ...chat, projectKey, label };
+  });
+  const pinnedFirst = chats.filter((chat) => chat.pinnedAt).sort((a, b) => Number(b.pinnedAt) - Number(a.pinnedAt));
+  return [...pinnedFirst, ...chats.filter((chat) => !chat.pinnedAt)];
+}
+
 export async function getChat(scope: ChatScope, chatId: string) {
   await assertEnabled(scope);
   const [chat] = await db
-    .select({ id: aiChats.id, title: aiChats.title, updatedAt: aiChats.updatedAt })
+    .select({
+      id: aiChats.id,
+      title: aiChats.title,
+      updatedAt: aiChats.updatedAt,
+      subjectKind: aiChats.subjectKind,
+      subjectId: aiChats.subjectId,
+    })
     .from(aiChats)
-    .where(and(eq(aiChats.id, chatId), ownedBy(scope)));
+    .where(and(eq(aiChats.id, chatId), ownedBy(scope), subjectVisible(scope)));
   if (!chat) throw new NotFoundError("Chat not found");
   const messages = await db
     .select({
@@ -90,6 +160,27 @@ export async function getChat(scope: ChatScope, chatId: string) {
       files: files.get(message.id) ?? [],
     })),
   };
+}
+
+/** The person's most recently used chat about a ticket or page, or null. */
+export async function latestChatAbout(scope: ChatScope, subject: ReferenceId): Promise<string | null> {
+  await assertEnabled(scope);
+  const [chat] = await db
+    .select({ id: aiChats.id })
+    .from(aiChats)
+    .where(and(ownedBy(scope), subjectVisible(scope), eq(aiChats.subjectKind, subject.kind), eq(aiChats.subjectId, subject.id)))
+    .orderBy(desc(aiChats.updatedAt))
+    .limit(1);
+  return chat?.id ?? null;
+}
+
+/** Turns a ticket or page chat into a plain chat. Does nothing for a chat that is not the caller's. */
+export async function removeSubject(scope: ChatScope, chatId: string): Promise<void> {
+  assertMayUse(scope);
+  await db
+    .update(aiChats)
+    .set({ subjectKind: null, subjectId: null })
+    .where(and(eq(aiChats.id, chatId), ownedBy(scope)));
 }
 
 /** Allowed while AI is switched off, so people can still remove what they wrote. */
@@ -146,7 +237,7 @@ export async function setPinned(scope: ChatScope, chatId: string, pinned: boolea
   });
 }
 
-/** Moves a chat into a folder, or out with null. Does not touch `updatedAt`. */
+/** Moves a chat into one of the person's folders in this workspace, or out with null. Does not touch `updatedAt`. */
 export async function moveChat(scope: ChatScope, chatId: string, folderId: string | null): Promise<void> {
   assertMayUse(scope);
   await db.transaction(async (tx) => {
@@ -156,12 +247,7 @@ export async function moveChat(scope: ChatScope, chatId: string, folderId: strin
         .select({ id: aiChatFolders.id })
         .from(aiChatFolders)
         .where(
-          and(
-            eq(aiChatFolders.id, folderId),
-            eq(aiChatFolders.userId, scope.ctx.userId),
-            eq(aiChatFolders.workspaceId, scope.workspaceId),
-            eq(aiChatFolders.projectId, scope.projectId),
-          ),
+          and(eq(aiChatFolders.id, folderId), eq(aiChatFolders.userId, scope.ctx.userId), eq(aiChatFolders.workspaceId, scope.workspaceId)),
         )
         .for("share");
       if (!folder) throw new NotFoundError("Folder not found");
@@ -205,12 +291,19 @@ export async function detachReference(scope: ChatScope, chatId: string, ref: Ref
  * With different text (edit), the question is rewritten and the old reply,
  * which answered something else, is removed. The title stays. `fileIds` apply to a
  * new question only: a saved one keeps the files it was first sent with.
+ * `subject` likewise applies only when this question creates the chat.
  */
 export async function saveQuestion(
   scope: ChatScope,
-  input: { chatId: string; messageId: string; content: string; fileIds?: string[] },
-): Promise<{ questionIds: string[]; replySeq: number; messages: { role: "user" | "assistant"; content: string }[] }> {
+  input: { chatId: string; messageId: string; content: string; fileIds?: string[]; subject?: ReferenceId },
+): Promise<{
+  subject: ReferenceId | null;
+  questionIds: string[];
+  replySeq: number;
+  messages: { role: "user" | "assistant"; content: string }[];
+}> {
   const settings = await assertEnabled(scope);
+  const subject = input.subject && (await isSubject(scope, input.subject)) ? input.subject : null;
   const at = now();
   return db.transaction(async (tx) => {
     const created = await tx
@@ -221,17 +314,23 @@ export async function saveQuestion(
         projectId: scope.projectId,
         userId: scope.ctx.userId,
         title: cleanChatTitle(input.content),
+        ...(subject ? { subjectKind: subject.kind, subjectId: subject.id } : {}),
         createdAt: at,
         updatedAt: at,
       })
       .onConflictDoNothing()
       .returning({ id: aiChats.id });
 
+    // Asked for a ticket or page that cannot be opened: roll the new chat back.
+    if (created.length > 0 && input.subject && !subject) {
+      throw new NotFoundError(input.subject.kind === "page" ? "Page not found" : "Ticket not found");
+    }
+
     // The row lock keeps two tabs from taking the same number. Someone else's id is "not found".
     const [chat] = await tx
-      .select({ id: aiChats.id })
+      .select({ id: aiChats.id, subjectKind: aiChats.subjectKind, subjectId: aiChats.subjectId })
       .from(aiChats)
-      .where(and(eq(aiChats.id, input.chatId), ownedBy(scope)))
+      .where(and(eq(aiChats.id, input.chatId), ownedBy(scope), subjectVisible(scope)))
       .for("update");
     if (!chat) throw new NotFoundError("Chat not found");
 
@@ -288,6 +387,7 @@ export async function saveQuestion(
       .limit(CONTEXT_MESSAGES);
     recent.reverse();
     return {
+      subject: chat.subjectKind && chat.subjectId ? { kind: chat.subjectKind, id: chat.subjectId } : null,
       replySeq: seq + 1,
       questionIds: recent.filter((message) => message.role === "user").map((message) => message.id),
       messages: recent.map(({ role, content }) => ({ role, content })),

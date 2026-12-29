@@ -24,7 +24,7 @@ test("C1: an owner invites by email and the link from Mailpit opens the accept p
   const token = inviteTokenFrom(message);
   expect(token).toBeTruthy();
   await page.goto(`/invite/${token}`);
-  await expect(page.getByRole("heading", { name: "Join Demo Workspace" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Join Demo Engineering" })).toBeVisible();
   await expect(page.getByLabel("Email")).toHaveValue(email);
 });
 
@@ -33,7 +33,7 @@ test("C2: accepting requires a name and lands the new user in the workspace", as
   const token = await insertInvite("demo", { email });
 
   await page.goto(`/invite/${token}`);
-  await expect(page.getByRole("heading", { name: "Join Demo Workspace" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Join Demo Engineering" })).toBeVisible();
   const emailField = page.getByLabel("Email");
   await expect(emailField).toHaveValue(email);
   await expect(emailField).toHaveAttribute("readonly", "");
@@ -42,7 +42,7 @@ test("C2: accepting requires a name and lands the new user in the workspace", as
   await page.getByLabel("Your name").fill("New Invited Person");
   await page.getByRole("button", { name: "Join workspace" }).click();
   await page.waitForURL(/\/w$/);
-  await expect(page.getByRole("link", { name: /Demo Workspace/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Demo Engineering/ }).first()).toBeVisible();
   expect((await context.cookies()).find((item) => item.name === "__Host-session")).toBeTruthy();
 });
 
@@ -89,7 +89,7 @@ test("C4: revoking or resending invalidates the earlier link", async ({ page, ba
     const fresh = inviteTokenFrom(message);
     expect(fresh).toBeTruthy();
     await page.goto(`/invite/${fresh}`);
-    await expect(page.getByRole("heading", { name: "Join Demo Workspace" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Join Demo Engineering" })).toBeVisible();
   } finally {
     await context.close();
   }

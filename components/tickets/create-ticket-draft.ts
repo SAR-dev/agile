@@ -10,6 +10,7 @@ export type NewTicketDraft = {
   sprintId?: string | null;
   parentId?: string | null;
   dueDate?: string | null;
+  estimate?: number | null;
   customFields?: Record<string, unknown>;
 };
 
@@ -23,6 +24,7 @@ export type StoredDraft = {
   sprintId: string;
   parentId: string;
   dueDate: string;
+  estimate: number | null;
   customFields: Record<string, unknown>;
 };
 
@@ -35,6 +37,7 @@ export const EMPTY_DRAFT: StoredDraft = {
   sprintId: "",
   parentId: "",
   dueDate: "",
+  estimate: null,
   customFields: {},
 };
 

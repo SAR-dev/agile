@@ -26,19 +26,19 @@ describe("mock Atlassian server", () => {
     expect(project.key).toBe("ENG");
 
     const page = await (await fetch(`${base}/rest/api/3/search/jql?startAt=0&maxResults=10`)).json();
-    expect(page.tickets).toHaveLength(10);
+    expect(page.issues).toHaveLength(10);
     expect(page.total).toBe(25);
     expect(page.isLast).toBeUndefined();
     const last = await (await fetch(`${base}/rest/api/3/search/jql?startAt=20&maxResults=10`)).json();
-    expect(last.tickets).toHaveLength(5);
+    expect(last.issues).toHaveLength(5);
     expect(last.isLast).toBe(true);
   });
 
   it("serves a single ticket and 404s unknown ids", async () => {
     const { base } = await start();
-    const ticket = await (await fetch(`${base}/rest/api/3/ticket/ENG-1`)).json();
+    const ticket = await (await fetch(`${base}/rest/api/3/issue/ENG-1`)).json();
     expect(ticket.key).toBe("ENG-1");
-    expect((await fetch(`${base}/rest/api/3/ticket/ENG-9999`)).status).toBe(404);
+    expect((await fetch(`${base}/rest/api/3/issue/ENG-9999`)).status).toBe(404);
   });
 
   it("serves Confluence spaces and content", async () => {

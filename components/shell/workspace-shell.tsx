@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Folder, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Folder, LayoutGrid, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -14,7 +14,7 @@ import { ProjectIcon } from "@/components/projects/project-icon";
 import { AppShell, Sidebar, Topbar } from "@/components/shell/app-shell";
 import { CommandCenter } from "@/components/shell/command-center";
 import { MobileNav } from "@/components/shell/mobile-nav";
-import { railItems, type ShellWorkspace, sidebarFor } from "@/components/shell/nav-items";
+import { isProjectSection, railItems, type ShellWorkspace, sidebarFor } from "@/components/shell/nav-items";
 import { Rail } from "@/components/shell/rail";
 import {
   accountPageFromPath,
@@ -41,6 +41,9 @@ export type { ShellWorkspace } from "@/components/shell/nav-items";
 /** What a wiki space layout registers for the sidebar: the page tree, tagged with the space it belongs to. */
 export type ShellPageTree = { spaceKey: string; node: React.ReactNode };
 
+/** A `ticket` dock also collapses the rail and takes the place of any other dock. */
+type DockKind = "panel" | "ticket";
+
 type ShellStore = {
   breadcrumb: string[];
   setBreadcrumb: (items: string[]) => void;
@@ -48,13 +51,17 @@ type ShellStore = {
   setPageTree: (tree: ShellPageTree | null) => void;
   topbarSlot: HTMLElement | null;
   dockSlot: HTMLElement | null;
-  setDocked: (docked: boolean) => void;
+  /** Registers a mounted dock; returns its removal. */
+  addDock: (kind: DockKind) => () => void;
+  ticketDocked: boolean;
+  fullSlot: HTMLElement | null;
+  setFullScreen: (fullScreen: boolean) => void;
 };
 
 const ShellContext = React.createContext<ShellStore | null>(null);
 
 /** Per-project shell data, kept across client navigations so the sidebar does not re-fetch or flicker. */
-type ProjectNavData = { triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[] };
+type ProjectNavData = { canManageProject: boolean; triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[] };
 const projectNavCache = new Map<string, ProjectNavData>();
 
 // `useLayoutEffect` warns during SSR; the browser-only pick keeps the breadcrumb in
@@ -106,14 +113,37 @@ export function ShellTopbarSlot({ children }: { children: React.ReactNode }) {
  * Draws its children as a right-hand column. While one is mounted the left
  * navigation is icon-only, so the page keeps its room.
  */
-export function ShellDock({ children }: { children: React.ReactNode }) {
+export function ShellDock({ kind = "panel", children }: { kind?: DockKind; children: React.ReactNode }) {
   const store = React.useContext(ShellContext);
-  const setDocked = store?.setDocked;
-  useIsoLayoutEffect(() => {
-    setDocked?.(true);
-    return () => setDocked?.(false);
-  }, [setDocked]);
+  const addDock = store?.addDock;
+  useIsoLayoutEffect(() => addDock?.(kind), [addDock, kind]);
   return store?.dockSlot ? createPortal(children, store.dockSlot) : null;
+}
+
+/** Whether there is a shell to dock into, and whether a ticket holds the dock. */
+export function useShellDock() {
+  const store = React.useContext(ShellContext);
+  return { available: Boolean(store), ticketDocked: store?.ticketDocked ?? false };
+}
+
+/**
+ * Draws its children over the content area. While one is mounted the sidebar and
+ * page are hidden, not removed, so unsaved work on the page survives.
+ */
+export function ShellFullScreen({ children }: { children: React.ReactNode }) {
+  const store = React.useContext(ShellContext);
+  const setFullScreen = store?.setFullScreen;
+  useIsoLayoutEffect(() => {
+    const { href } = window.location;
+    const top = window.scrollY;
+    setFullScreen?.(true);
+    return () => {
+      setFullScreen?.(false);
+      // Back on the same page, at the same place, once it is shown again.
+      if (top > 0) window.requestAnimationFrame(() => window.location.href === href && window.scrollTo(0, top));
+    };
+  }, [setFullScreen]);
+  return store?.fullSlot ? createPortal(children, store.fullSlot) : null;
 }
 
 /**
@@ -126,19 +156,25 @@ export function WorkspaceShell({
   user,
   children,
   signedIn = Boolean(workspace.slug),
+  spaceProjects,
 }: {
   workspace: ShellWorkspace;
   user: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
   children: React.ReactNode;
   /** Slug-less shells (admin, account) pass this explicitly; signed-out guests hide sign-out. */
   signedIn?: boolean;
+  /** Wiki space key → linked project key, for the spaces and projects the viewer can see. */
+  spaceProjects?: Record<string, string>;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const t = useTranslations("nav");
-  const section = sectionFromPath(pathname);
-  const projectKey = projectKeyFromPath(pathname);
+  const pathSection = sectionFromPath(pathname);
   const spaceKey = spaceKeyFromPath(pathname);
+  // A linked space is its project's Docs: the rail, sidebar and mobile menu follow the project.
+  const docsProjectKey = pathSection === "wiki-space" && spaceKey ? spaceProjects?.[spaceKey] : undefined;
+  const section = docsProjectKey ? "docs" : pathSection;
+  const projectKey = docsProjectKey ?? projectKeyFromPath(pathname);
   const accountPage = accountPageFromPath(pathname);
   const settingsItem = settingsNavFromPath(pathname);
   const adminPage = adminPageFromPath(pathname);
@@ -162,10 +198,18 @@ export function WorkspaceShell({
   const [pageTree, setPageTree] = React.useState<ShellPageTree | null>(null);
   const [topbarSlot, setTopbarSlot] = React.useState<HTMLElement | null>(null);
   const [dockSlot, setDockSlot] = React.useState<HTMLElement | null>(null);
-  const [docked, setDocked] = React.useState(false);
+  const [docks, setDocks] = React.useState<Record<DockKind, number>>({ panel: 0, ticket: 0 });
+  const addDock = React.useCallback((kind: DockKind) => {
+    setDocks((previous) => ({ ...previous, [kind]: previous[kind] + 1 }));
+    return () => setDocks((previous) => ({ ...previous, [kind]: previous[kind] - 1 }));
+  }, []);
+  const ticketDocked = docks.ticket > 0;
+  const docked = ticketDocked || docks.panel > 0;
+  const [fullSlot, setFullSlot] = React.useState<HTMLElement | null>(null);
+  const [fullScreen, setFullScreen] = React.useState(false);
   const store = React.useMemo(
-    () => ({ breadcrumb, setBreadcrumb, pageTree, setPageTree, topbarSlot, dockSlot, setDocked }),
-    [breadcrumb, setBreadcrumb, pageTree, topbarSlot, dockSlot],
+    () => ({ breadcrumb, setBreadcrumb, pageTree, setPageTree, topbarSlot, dockSlot, addDock, ticketDocked, fullSlot, setFullScreen }),
+    [breadcrumb, setBreadcrumb, pageTree, topbarSlot, dockSlot, addDock, ticketDocked, fullSlot],
   );
 
   const loadBell = React.useCallback(() => {
@@ -260,6 +304,7 @@ export function WorkspaceShell({
     projectKey,
     triage: projectNav ? { enabled: projectNav.triageEnabled, count: projectNav.triageCount } : undefined,
     docs: projectNav?.spaces,
+    canManageProject: projectNav?.canManageProject,
     spaceKey,
     accountPage,
     settingsItem,
@@ -276,7 +321,9 @@ export function WorkspaceShell({
   const unread = (bell?.unreadCount ?? 0) > 0;
   const currentProject = icons.find((icon) => icon.projectKey === projectKey);
   // Starred entries follow the URL like every other item, and spaces get a folder icon (they used to show a letter).
-  const starredItems = starred.map((item) => ({
+  // A project sidebar offers no other wiki spaces to switch to.
+  const listedStars = isProjectSection(section) ? starred.filter((item) => item.project) : starred;
+  const starredItems = listedStars.map((item) => ({
     ...item,
     icon: item.project ? undefined : Folder,
     active: item.project
@@ -286,7 +333,7 @@ export function WorkspaceShell({
 
   // The wiki page tree shows on every route of a space. Until that space's layout has registered it
   // (it does after hydration) a skeleton holds the place, so the sidebar does not jump.
-  const onSpaceRoute = section === "wiki-space" && Boolean(spaceKey);
+  const onSpaceRoute = pathSection === "wiki-space" && Boolean(spaceKey);
   const treeSlot = onSpaceRoute ? (
     pageTree && pageTree.spaceKey.toLowerCase() === spaceKey?.toLowerCase() ? (
       pageTree.node
@@ -308,31 +355,31 @@ export function WorkspaceShell({
         title={workspace.name}
         className={
           variant === "sidebar"
-            ? "mb-2.5 flex h-9 w-full shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2 max-lg:size-8 max-lg:justify-center max-lg:px-0"
+            ? "mb-2.5 flex h-9 w-full shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2 side-narrow:size-8 side-narrow:justify-center side-narrow:px-0"
             : "flex h-10 shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2.5"
         }
       >
         <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />
-        <span className={variant === "sidebar" ? "truncate text-sm font-semibold max-lg:sr-only" : "truncate text-sm font-semibold"}>
+        <span className={variant === "sidebar" ? "truncate text-sm font-semibold side-narrow:sr-only" : "truncate text-sm font-semibold"}>
           {workspace.name}
         </span>
       </div>
     ) : undefined;
   // The board belongs to no workspace, so its sidebar leads back to the app. `/` picks the right place per user.
   const feedbackHeader = (variant: "sidebar" | "panel") => (
-    <div className="mb-2.5 flex w-full shrink-0 flex-col gap-2.5 max-lg:items-center">
+    <div className="mb-2.5 flex w-full shrink-0 flex-col gap-2.5 side-narrow:items-center">
       <Link
         href="/"
         title={t("backToApp")}
         className={cn(
           "flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none",
-          variant === "sidebar" ? "h-9 max-lg:size-8 max-lg:justify-center max-lg:px-0" : "h-10",
+          variant === "sidebar" ? "h-9 side-narrow:size-8 side-narrow:justify-center side-narrow:px-0" : "h-10",
         )}
       >
         <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
-        <span className={variant === "sidebar" ? "truncate max-lg:sr-only" : "truncate"}>{t("backToApp")}</span>
+        <span className={variant === "sidebar" ? "truncate side-narrow:sr-only" : "truncate"}>{t("backToApp")}</span>
       </Link>
-      {variant === "sidebar" ? <div className="px-2 text-base font-semibold max-lg:hidden">{t("feedback")}</div> : null}
+      {variant === "sidebar" ? <div className="px-2 text-base font-semibold side-narrow:hidden">{t("feedback")}</div> : null}
     </div>
   );
   const header = feedback ? feedbackHeader : adminHeader;
@@ -358,8 +405,8 @@ export function WorkspaceShell({
               user={user}
               signedIn={signedIn}
               switchable={Boolean(workspace.slug)}
-              compact={Boolean(sidebar)}
-              tooltips={docked}
+              tooltips={docked || fullScreen || section === "chat"}
+              forceCompact={ticketDocked}
               workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
             />
           )
@@ -376,6 +423,8 @@ export function WorkspaceShell({
               footer={footer("sidebar")}
               header={header("sidebar")}
               collapsed={docked}
+              // Admin's single column can collapse to the 52px icon strip, like the rail.
+              collapsible={section === "admin"}
             />
           ) : null
         }
@@ -391,6 +440,10 @@ export function WorkspaceShell({
           ) : null
         }
         dock={<div ref={setDockSlot} className="contents" />}
+        fullScreen={fullScreen}
+        fullScreenSlot={
+          <div ref={setFullSlot} className={fullScreen ? "flex h-[calc(100dvh-44px-var(--banner-height))] min-h-0" : "hidden"} />
+        }
         topbar={
           <Topbar
             compact={docked}
@@ -412,6 +465,14 @@ export function WorkspaceShell({
                 </div>
               ) : (
                 <>
+                  {docsProjectKey ? (
+                    <Button asChild variant="secondary" size="sm" className="max-sm:size-8 max-sm:px-0">
+                      <Link href={`/w/${workspace.slug}/wiki`}>
+                        <LayoutGrid aria-hidden="true" className="size-4" />
+                        <span className="max-sm:sr-only">{t("allSpaces")}</span>
+                      </Link>
+                    </Button>
+                  ) : null}
                   <div ref={setTopbarSlot} className="contents" />
                   <NotificationBell
                     data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}

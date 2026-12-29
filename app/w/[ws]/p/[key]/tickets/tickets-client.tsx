@@ -9,7 +9,6 @@ import { InlineCreateRow } from "@/components/board/inline-create-row";
 import { BulkSelectionBar } from "@/components/tickets/bulk-selection-bar";
 import { CreateTicketDialog } from "@/components/tickets/create-ticket-dialog";
 import { FilterBar, type FilterChip } from "@/components/tickets/filter-bar";
-import type { ParentOption } from "@/components/tickets/pickers/types";
 import { TicketSheet } from "@/components/tickets/ticket-sheet";
 import { useSelectedTicket } from "@/components/tickets/use-selected-ticket";
 import { useTicketCreatedToast } from "@/components/tickets/use-ticket-created-toast";
@@ -18,12 +17,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ResultCount } from "@/components/ui/result-count";
 import { RowToneLegend } from "@/components/ui/row-tone";
 import { todayISO } from "@/lib/format/date";
-import { waitsForEnter } from "@/lib/search/query";
 import { chipParams } from "@/lib/tickets/filter-model";
 import { tonesPresent } from "@/lib/tickets/row-tone";
 import { formatTicketKey } from "@/lib/utils";
 import { exportTicketsCsv } from "./export-tickets-csv";
-import { SearchHelp } from "./search-help";
 import { SnapshotBaselineDialog } from "./snapshot-baseline-dialog";
 import { useTicketFilterChips } from "./ticket-filter-chips";
 import { groupTicketRows, useTicketListLabels } from "./ticket-list-labels";
@@ -56,7 +53,6 @@ export function TicketsContent({
   fields = [],
   filterParams,
   queryText,
-  parentOptions,
 }: TicketsContentProps) {
   const router = useRouter();
   const t = useTranslations("ticketsPage");
@@ -146,8 +142,6 @@ export function TicketsContent({
     setCreateTitle(title);
     setCreateOpen(true);
   };
-  const parents: ParentOption[] = parentOptions;
-
   const exportCsv = () =>
     exportTicketsCsv(sorted, projectKey, totalTickets, (shown, total) => toast.warning(t("exportTruncated", { shown, total })));
   const today = todayISO();
@@ -171,8 +165,6 @@ export function TicketsContent({
         onQueryChange={onQueryChange}
         onQuerySubmit={applyQuery}
         searchPlaceholder={t("searchPlaceholder")}
-        searchHint={waitsForEnter(query) && query.trim() !== queryText ? t("pressEnter") : undefined}
-        searchHelp={<SearchHelp />}
         filters={chips}
         onToggleFilter={(chip) => replaceParams(chipParams(filterParams, chip, false))}
         onClearFilters={clearFilters}
@@ -278,7 +270,6 @@ export function TicketsContent({
         people={people}
         sprints={sprints}
         labels={labels}
-        parents={parents}
       />
       <TicketSheet
         workspaceId={workspaceId}

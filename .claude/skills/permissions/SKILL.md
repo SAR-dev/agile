@@ -69,7 +69,7 @@ A system admin holds no membership anywhere, so in the tenant plane they always 
 
 ## Scoping queries
 
-- Join tenant tables through `projects.workspace_id` and call `assertCan()` before returning data (see `lib/wiki/service.ts`); do not write a bare `where id = ?` on tenant tables. There are no `ticketsInWorkspace()`/`pagesVisibleTo()` helpers.
+- Join tenant tables through `projects.workspace_id` and call `assertCan()` before returning data (see `lib/wiki/pages.ts`); do not write a bare `where id = ?` on tenant tables. There are no `ticketsInWorkspace()`/`pagesVisibleTo()` helpers.
 - Lists, search, notifications, mentions autocomplete, activity feeds, the command palette must all be filtered by workspace and, for the wiki, by space access.
 - Pre-signed file URLs are issued only after an access check on the parent ticket or page, and expire in minutes.
 - Background jobs carry the ids they need and re-check access (or use a scope stored when the job was created) rather than trusting stale payloads.

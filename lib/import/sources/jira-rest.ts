@@ -17,19 +17,19 @@ const Fields = z
   .object({
     summary: z.string().default("(no summary)"),
     description: Adf.nullish(),
-    tickettype: z.object({ name: z.string().default("Task") }),
+    issuetype: z.object({ name: z.string().default("Task") }),
     status: z.object({ name: z.string().default("To Do"), statusCategory: z.object({ key: z.string() }).optional() }).optional(),
     priority: z.object({ name: z.string().default("Medium") }).optional(),
     assignee: User.nullish(),
     reporter: User.nullish(),
     labels: z.array(z.string()).default([]),
     parent: z.object({ key: z.string() }).nullish(),
-    ticketlinks: z
+    issuelinks: z
       .array(
         z.object({
           type: z.object({ name: z.string(), inward: z.string().optional(), outward: z.string().optional() }),
-          inwardTicket: z.object({ key: z.string() }).optional(),
-          outwardTicket: z.object({ key: z.string() }).optional(),
+          inwardIssue: z.object({ key: z.string() }).optional(),
+          outwardIssue: z.object({ key: z.string() }).optional(),
         }),
       )
       .default([]),
@@ -63,7 +63,7 @@ const Fields = z
   .loose();
 const Ticket = z.object({ id: z.string(), key: z.string(), fields: Fields });
 const Search = z.object({
-  tickets: z.array(Ticket).default([]),
+  issues: z.array(Ticket).default([]),
   nextPageToken: z.string().optional(),
   isLast: z.boolean().optional(),
 });
@@ -84,14 +84,14 @@ export async function readJiraRest(client: AtlassianClient, projectKey: string, 
   const fields = [
     "summary",
     "description",
-    "tickettype",
+    "issuetype",
     "status",
     "priority",
     "assignee",
     "reporter",
     "labels",
     "parent",
-    "ticketlinks",
+    "issuelinks",
     "attachment",
     "comment",
     "created",
@@ -111,13 +111,13 @@ export async function readJiraRest(client: AtlassianClient, projectKey: string, 
         ...(nextPageToken ? { nextPageToken } : { startAt }),
       }),
     );
-    raw.push(...search.tickets);
+    raw.push(...search.issues);
     if (search.nextPageToken) {
       nextPageToken = search.nextPageToken;
       continue;
     }
-    if (search.isLast || search.tickets.length === 0) break;
-    startAt += search.tickets.length;
+    if (search.isLast || search.issues.length === 0) break;
+    startAt += search.issues.length;
   }
 
   const tickets: JiraSourceTicket[] = [];
@@ -145,10 +145,10 @@ export async function readJiraRest(client: AtlassianClient, projectKey: string, 
     }
 
     const links: JiraSourceLink[] = [];
-    for (const link of options.includeLinks === false ? [] : f.ticketlinks) {
-      const other = link.outwardTicket?.key ?? link.inwardTicket?.key;
+    for (const link of options.includeLinks === false ? [] : f.issuelinks) {
+      const other = link.outwardIssue?.key ?? link.inwardIssue?.key;
       if (!other) continue;
-      const outward = Boolean(link.outwardTicket);
+      const outward = Boolean(link.outwardIssue);
       const name = link.type.name.toLowerCase();
       if (outward && name === "blocks") links.push({ type: "blocks", targetKey: other });
       else if (!outward && name === "blocks") links.push({ type: "blocks", targetKey: other, reverse: true });
@@ -185,7 +185,7 @@ export async function readJiraRest(client: AtlassianClient, projectKey: string, 
       projectKey: project.key,
       number,
       summary: f.summary,
-      typeName: f.tickettype.name,
+      typeName: f.issuetype.name,
       statusName:
         f.status?.statusCategory?.key === "done"
           ? "Done"
@@ -245,7 +245,7 @@ const Sprints = z.object({
     )
     .default([]),
 });
-const SprintTickets = z.object({ tickets: z.array(z.object({ key: z.string() })).default([]) });
+const SprintTickets = z.object({ issues: z.array(z.object({ key: z.string() })).default([]) });
 
 /** Boards → sprints → membership through the Agile API (Jira Software). */
 async function readSprints(
@@ -276,9 +276,9 @@ async function readSprints(
             goal: sprint.goal,
           });
           const sprintTickets = SprintTickets.parse(
-            await client.getJson(`/rest/agile/1.0/sprint/${sprint.id}/ticket`, { maxResults: 1000 }),
+            await client.getJson(`/rest/agile/1.0/sprint/${sprint.id}/issue`, { maxResults: 1000 }),
           );
-          for (const ticket of sprintTickets.tickets) membership.set(ticket.key, externalId);
+          for (const ticket of sprintTickets.issues) membership.set(ticket.key, externalId);
         }
         if (page.isLast || page.values.length === 0) break;
         startAt += page.values.length;

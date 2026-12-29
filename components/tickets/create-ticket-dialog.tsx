@@ -107,6 +107,7 @@ function CreateTicketDialog({
     sprintId,
     parentId,
     dueDate,
+    estimate,
     customFields,
     setErrors,
     setFormError,
@@ -181,6 +182,7 @@ function CreateTicketDialog({
       sprintId: sprintId || null,
       parentId: parentId || null,
       dueDate: dueDate || null,
+      estimate: estimate ?? null,
       // Only required fields are on the form, so a value kept from an older draft is not sent unseen.
       customFields: Object.fromEntries(
         Object.entries(customFields).filter(([fieldId]) => options.fields.some((field) => field.id === fieldId && field.required)),
@@ -211,6 +213,8 @@ function CreateTicketDialog({
         // parent's sprint; sending null explicitly would clear it.
         ...(draft.parentId && !draft.sprintId ? {} : { sprintId: draft.sprintId }),
         parentId: draft.parentId,
+        // Left out when unset so a template's estimate can apply.
+        ...(draft.estimate != null ? { estimate: draft.estimate } : {}),
         ...(draft.customFields && Object.keys(draft.customFields).length > 0 ? { customFields: draft.customFields } : {}),
         ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
       });
@@ -331,6 +335,8 @@ function CreateTicketDialog({
               onSprintChange={form.setSprintId}
               dueDate={dueDate}
               onDueDateChange={form.setDueDate}
+              estimate={estimate}
+              onEstimateChange={form.setEstimate}
               parentId={parentId}
               onParentChange={form.setParentId}
               disabled={busy}

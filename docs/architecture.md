@@ -1,227 +1,213 @@
 # Architecture
 
-This page explains how Agile is built and how a request moves through the app.
-
-It's written for developers (and curious operators). If you're looking for setup steps, see [Run Docker](docker.md) and [Runbook](runbook.md). If you're using the product day to day, the [User guide](user-guide.md) is a better starting point.
-
-> **Tip:** If a term is unfamiliar, the [Glossary](glossary.md) can help.
-
-## Big picture
-
-Agile is a web app built with **Next.js + TypeScript**.
-
-- **PostgreSQL** stores app data (workspaces, tickets, wiki pages, sessions, jobs, etc.)
-- **S3-compatible object storage** (RustFS in Docker) stores attachments
-- A **worker process** handles background jobs (email, cleanup, video processing)
-- An **operator-provided HTTPS proxy** (for example a [Cloudflare Tunnel](cloudflare.md)) sits in front as the public entry point
-
-In Docker, this usually looks like:
+Agile is a Next.js 16 + TypeScript application backed by PostgreSQL 16 and S3-compatible object storage. Server Components read, Server Actions write, route handlers cover auth, files, integrations and APIs, and a standalone worker processes background jobs. Operators put an HTTPS proxy in front of the stack.
 
 ```text
-Browser ──HTTPS/proxy──> Next.js app (pages + server actions + API routes)
-                          ├── PostgreSQL (data, sessions, search, job queue)
-                          ├── RustFS (private attachment storage)
-                          └── Worker (pg-boss jobs: email, cleanup, video)
+Browser ──HTTPS/proxy──> Next.js app (Server Components, Server Actions, route handlers)
+                          ├── PostgreSQL 16 (data, sessions, full-text search, pg-boss queue)
+                          ├── RustFS (private S3-compatible attachment storage)
+                          └── Worker (pg-boss: email, digests, cleanup, video, webhooks)
 ```
 
-## Runtime shape (what runs where)
+The app is self-hosted in Docker Compose. Published ports bind to loopback: the app on `127.0.0.1:4000`, RustFS on `9000`, draw.io on `8081`. The operator's proxy terminates TLS and forwards the app host, `files.<DOMAIN>` (path and `Host` unchanged so S3 signatures stay valid), and `diagrams.<DOMAIN>` to those ports. `TRUST_PROXY=1` is set only when the sole ingress overwrites `X-Forwarded-For`. See [Docker](docker.md) and the [Runbook](runbook.md).
 
-- All published Compose ports bind to loopback. The HTTPS proxy terminates TLS and forwards:
-  - the app host to `127.0.0.1:4000`
-  - `files.` to RustFS on `127.0.0.1:9000` (presigned URLs must keep their exact path and `Host`)
-  - `diagrams.` to the draw.io sidecar on `127.0.0.1:8081`
-- **Next.js App Router** handles rendering and mutations:
-  - Server Components read data
-  - Server Actions (`app/actions/*`) handle most mutations
-  - Route handlers (`app/api/*`) handle API endpoints and webhooks/jobs/auth callbacks
-- **Worker** runs background jobs from the same image (email, digests/sweeps, cleanup, video processing)
+## Repository map
 
-> Note: Mailpit is for local development only. Production uses SMTP settings (when configured).
-
-## Repo map (where to look)
-
-| Path | What you'll find |
+| Path | Contents |
 | --- | --- |
+| `app/w/[ws]/...` | Workspace routes: home, projects, board, backlog, tickets, sprints, roadmap, reports, meetings, wiki, chat, settings |
+| `app/account/...`, `app/admin/...`, `app/notes`, `app/feedback` | Account settings, system admin, private notes, feedback board |
 | `app/login`, `app/invite/[token]`, `app/auth/magic/[token]` | Sign-in and invite flows |
-| `app/w/[ws]/...` | Main workspace/product pages (tickets, board, backlog, wiki, reports, meetings, settings, etc.) |
-| `app/account/...`, `app/admin/...` | Account settings and system-admin pages |
-| `app/actions/*`, `app/api/*` | Server actions and route handlers |
-| `components/*` | UI and feature components |
-| `lib/*` | Domain logic (auth, permissions, tickets, wiki, notifications, search, etc.) |
-| `db/schema/*`, `db/migrations/*` | Drizzle schema and SQL migrations |
-| `worker.js`, `migrate.js`, `cli.js` | Worker entry, migration runner, admin/bootstrap CLI |
-| `scripts/*` | Dev/deploy/backup/release helper scripts |
-| `tests/`, `e2e/` | Vitest and Playwright tests |
-| `docs/` | Project documentation (including this page) |
+| `app/actions/*` | Server Actions (one `defineAction` wrapper with Zod + `requireCtx` + `authorize`) |
+| `app/api/*` | Route handlers: auth, attachments, icons, notifications/SSE, integrations, jobs, `/api/v1`, `/api/mock` |
+| `app/showcase`, `app/docs` | Component catalogue and public documentation viewer |
+| `components/shell/*` | App shell: `AppShell`, `Rail`, `Sidebar`, `Topbar`, `MobileNav`, `WorkspaceShell`, `nav-items.ts` |
+| `components/wiki/editor/*`, `components/wiki/editor-shell.tsx` | Shared TipTap editor, capability presets, toolbar, slash/bubble menus, custom nodes |
+| `components/ui/*` | Hand-maintained shadcn-style primitives, including `ResizeHandle` and `useResizableWidth` |
+| `lib/*` | Domain services (auth, permissions, tickets, wiki, sprints, AI, search, notifications, storage, email, feedback, notes) |
+| `db/schema/*.ts`, `db/migrations/*` | 91 Drizzle tables across 21 schema files; 58 SQL migrations including hand-written triggers and constraints |
+| `worker.js`, `migrate.js`, `cli.js` | pg-boss worker, migration runner, operator bootstrap CLI |
+| `proxy.ts` | Next middleware: security headers, auth guard |
+| `messages/en.json`, `messages/ja.json` | `next-intl` catalogs |
+| `tests/`, `e2e/`, `scripts/screenshots.ts` | Vitest (real Postgres), Playwright, screenshot capture |
 
-## What happens during a request
+Three Compose stacks share one machine via `scripts/stack.sh <dev|local|prod>`: `dev` (services on host ports, app with `pnpm dev`), `local` (source build) and `prod` (published image). Each has its own env file, secret file, ports and volumes.
 
-Here's the typical flow when someone opens a page or performs an action.
+## Request lifecycle
 
-### 1) Locale (language) is resolved
-The app resolves the locale (user setting, cookie, `Accept-Language`, fallback to English) and loads the right message catalog.
+1. **Middleware** (`proxy.ts`): sets CSP and other security headers, sends signed-out visitors on guarded paths to `/login?next=…`.
+2. **Locale** (`i18n/request.ts`): resolved from the user's setting, `NEXT_LOCALE` cookie, `Accept-Language`, then English. URLs have no locale prefix.
+3. **Session** (`lib/auth/session.ts`): reads `__Host-session` (`HttpOnly; Secure; SameSite=Lax`), hashes it, loads the user and checks deactivation and `mfaPending`.
+4. **Context** (`lib/permissions/ctx.ts`, `getCtx()`): builds a `Ctx` with `userId`, workspace memberships, project roles, restricted project set and system role. API bearer tokens produce a confined context limited to one workspace and `read`/`write` scopes.
+5. **Authorization** (`lib/permissions/can.ts`): `assertCan()` is the single gate. Every tenant query is scoped through the context and joins to the workspace from the resource rather than from client input.
+6. **Validation**: Zod schemas at action, route and service boundaries; TipTap JSON gets structural validation (`lib/editor/validate-content.ts`).
+7. **Mutations**: multi-row operations run in transactions; activity and notification side effects follow the main write; pages are revalidated as needed.
+8. **Logging**: `lib/log-safe.ts` allowlists log properties so query values, prompts and secrets stay out of server logs.
 
-### 2) Session is loaded
-`lib/auth/session.ts` reads the session cookie (`__Host-session`), hashes it, and loads the user.
+### Configuration
 
-- Sessions are HttpOnly/Secure/SameSite=Lax.
-- Sessions with `mfa_pending=true` are limited to the 2FA flow.
+`lib/env.ts` parses runtime config once with Zod. Production refuses to boot with development defaults for `AUTH_SECRET`, `TOTP_ENC_KEY`, `AI_ENC_KEY`, `JOB_SECRET` or the published RustFS credentials. Scripts, migrations, the worker and test tooling read operational variables directly from `process.env`. See [Environment variables](env.md) for the full reference.
 
-### 3) Request context is built
-`getCtx()` (`lib/permissions/ctx.ts`) builds the request context (user, memberships, system role).
+## Authentication and identity
 
-### 4) Permission checks happen in one place
-`can()` / `assertCan()` (`lib/permissions/can.ts`) is the main authorization gate.
+- **Invitation only:** no public sign-up. Accounts are created by accepting a workspace invite or by `cli.js create-workspace` / `promote-admin`.
+- **Passwordless sign-in:** `/login` sends a six-digit email code or a magic link. Codes and links are HMAC-hashed, single-use, short-lived and rate-limited in Postgres (`login_codes`, `rate_limits`). `lib/auth/crypto.ts` provides `codeHash`, `recoveryHash`, `sha256Hex`, `newToken` and AES-256-GCM secret encryption.
+- **Optional 2FA:** TOTP secrets encrypted with `TOTP_ENC_KEY`, plus single-use recovery codes. Enrolling creates an `mfa_pending` session restricted to 2FA endpoints. System-admin 2FA is optional and can be pre-enrolled with `cli.js setup-admin-2fa`.
+- **Sessions:** stored hashed in `sessions` with device metadata and revocation; `/account/security` lists and revokes them.
+- **Optional OIDC SSO:** when `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set, `lib/auth/oidc.ts` runs the authorization-code flow with JWKS-verified ID tokens and DNS-pinned fetches. First SSO sign-in creates a membership-less user; workspace access still requires an invite.
+- **Deactivation:** users are deactivated, never deleted. Deactivation revokes sessions and API tokens immediately.
 
-Important design rule:
-- **Workspace/project/wiki access is membership-based.**
-- **System admin is not a shortcut into workspace content.** It only applies to installation admin features (`/admin`); system admins hold no workspace memberships at all, so in the tenant plane they see exactly what an outsider sees.
+## Authorization model
 
-### 5) Data is queried with workspace scoping
-Services scope reads/writes to the correct workspace/project and apply permission checks.
-Wiki reads also apply space/page access rules.
+Two disjoint planes:
 
-Soft-deleted rows are filtered out on normal read paths.
+| Plane | Scope | Access |
+| --- | --- | --- |
+| **System plane** | `/admin`, `lib/admin/*` | `users.system_role = 'admin'` only; CLI-granted, audit-logged (`admin_audit`) |
+| **Tenant plane** | Workspaces, projects, tickets, wiki | Membership-based; system admins hold no memberships and are outsiders here |
 
-### 6) Input is validated
-Zod schemas validate input at boundaries (actions/routes/services/env).
+`Ctx` carries `memberships` (`owner`/`member`), `projectRoles` (`lead`/`member`/`viewer`), `restrictedProjects`, `systemRole`, and optional API token scope (`apiWorkspaceId`, `apiScopes`). `can()` exposes 37 actions such as `workspace:view`, `workspace:manage`, `project:view`, `ticket:create`, `ticket:move`, `comment:edit`, `page:view`, `page:edit`, `space:access`, `sprint:start`, `attachment:upload`, `ai:use` and `member:role`.
 
-### 7) Mutations run safely
-Multi-row writes run in transactions. Activity/notification side effects are written after the main write, and pages are revalidated as needed.
+Key rules:
+- Projects are open to all workspace members unless `projects.restricted` is on; then only listed users (plus workspace owners as implicit leads) keep access.
+- Wiki spaces use `none` / `view` / `edit` / `admin` from space defaults plus explicit grants, with optional page-level permissions.
+- Invisible resources return **404**, not 403, so existence is never revealed. API tokens are 256-bit random values stored as SHA-256 hashes, confined inside `can()`, re-validated against current membership on every request, and rate-limited (300/min).
+- Database triggers `memberships_no_system_admin` and `users_no_member_promotion` backstop the plane separation; `memberships_revoke_access` and `page_permissions_revoke_watch` clean up grants and watches when membership changes.
 
-### 8) CSRF and rate limits
-State-changing routes check origin, server actions use Next.js same-origin protections, and sensitive auth endpoints use rate limiting. AI calls and the saved-chat actions are rate limited per user. Errors are logged from a fixed list of properties (`lib/log-safe.ts`), so query values and prompts stay out of the server logs.
+The full decision tree is in [permission-tree.md](permission-tree.md).
 
-## Authentication model (high level)
+## Data model
 
-- **Invitation-only**: no public sign-up route.
-- **Passwordless sign-in**: email code or magic link.
-- Codes/links are hashed, single-use, time-limited, and rate-limited.
-- Optional **TOTP 2FA** + recovery codes.
-- System-admin 2FA is optional (can be pre-enrolled via CLI or enabled by the admin).
+PostgreSQL 16 with `citext` (case-insensitive emails) and `pg_trgm` (trigram indexes). There are 91 tables across 21 schema files and 58 migrations. Drizzle generates schema SQL; hand-written migrations add extensions, generated `tsvector` columns, GIN indexes, partial unique indexes, CHECK constraints and triggers.
 
-For implementation details, see the code in `lib/auth/*` and the `auth-and-sessions` skill.
+### Conventions
 
-## Permissions model (high level)
+- **Keys:** `uuid("id").primaryKey().defaultRandom()`; join tables use composite primary keys. Never serial or integer ids for public resources.
+- **Timestamps:** `timestamp(..., { withTimezone: true })` with `defaultNow()`; mutable tables have an `updated_at` maintained by `set_updated_at()` triggers.
+- **Emails:** `citext` custom type, always lowercase.
+- **Rich text:** `jsonb` plus a plain-text twin (`description_text`, `body_text`, `content_text`) written in the same transaction.
+- **Ordering:** `rank text COLLATE "C"` via the `rankText` custom type and `rankBetween()` in `lib/rank.ts` (fractional indexing). Moves update one row, never renumber a list.
+- **Soft delete:** tickets, comments, pages, page comments, attachments and worklogs use `deleted_at`; normal reads filter with `isNull(deletedAt)`, and app code never hard-deletes these rows.
+- **Foreign keys:** author and actor references are `ON DELETE RESTRICT`; workspace and project children cascade. Users are deactivated, not deleted.
 
-| Scope | How access works |
-| --- | --- |
-| Workspace | `owner` / `member` membership |
-| Project | Open to workspace members unless the `restricted` switch is on; listed users have a `lead` / `member` / `viewer` role |
-| Wiki space | `none` / `view` / `edit` / `admin` (with space defaults + explicit grants) |
-| System admin | Installation-wide admin only (`/admin`); admins hold no workspace membership |
-| Attachments | Access is checked against the parent object before upload/download |
+### Table groups
 
-The key rule to remember: **always check permissions on the server**.
+| Domain | Schema file | Representative tables |
+| --- | --- | --- |
+| Identity | `identity.ts` | `users`, `user_settings`, `sessions`, `login_codes`, `recovery_codes`, `invites`, `rate_limits` |
+| Workspaces | `workspaces.ts`, `announcements.ts` | `workspaces`, `memberships`, `stars`, `announcements` |
+| Projects | `projects.ts` | `projects`, `project_members`, `statuses`, `ticket_types`, `labels`, `project_fields`, `project_components`, `project_releases`, `project_templates`, `ticket_templates`, `saved_filters`, `api_tokens`, `integration_endpoints` |
+| Tickets | `tickets.ts` | `tickets`, `ticket_events`, `ticket_links`, `ticket_watchers`, `ticket_labels`, `checklists`, `worklogs`, `baselines`, `ticket_dev_links` |
+| Comments and attachments | `comments.ts`, `attachments.ts` | `comments`, `comment_reactions`, `attachments` |
+| Sprints | `sprints.ts` | `sprints`, `sprint_ticket_history` |
+| Wiki | `wiki.ts` | `spaces`, `space_members`, `pages`, `page_versions`, `page_drafts`, `page_comments`, `page_reactions`, `page_permissions`, `page_backlinks`, `page_labels`, `page_templates` |
+| Meetings | `meetings.ts` | `meetings`, `meeting_attendees`, `meeting_action_items`, `meeting_reminders` |
+| Notifications | `notifications.ts` | `notifications`, `notification_prefs` |
+| AI | `ai.ts`, `ai-chat.ts` | `workspace_ai_settings`, `ai_chats`, `ai_chat_messages`, `ai_chat_folders`, `ai_chat_files`, `ai_chat_references` |
+| Personal | `todos.ts`, `day-plan.ts`, `notes.ts` | `todos`, `work_plan_items`, `work_sessions`, `notes` |
+| Feedback | `feedback.ts` | `feedback_posts`, `feedback_replies`, `feedback_votes`, `feedback_photos` |
+| Admin/ops | `admin.ts`, `settings.ts`, `api.ts`, `import.ts` | `admin_audit`, `instance_settings`, `webhook_subscriptions`, `webhook_deliveries`, `automation_rules`, `integration_deliveries` |
 
-## Data model (quick tour)
+### Rules enforced by the database
 
-The database is PostgreSQL 16 (with `citext`, `pg_trgm`, etc.). The schema lives in `db/schema/*` and SQL migrations in `db/migrations/*`.
+- One active sprint per project (partial unique index).
+- `tickets_validate_parent`, `ticket_types_validate_children`, `tickets_validate_workspace` for hierarchy integrity; `tickets_resolved_at` sets resolution timestamps; `statuses_sync_resolved_at` syncs status transitions.
+- `comments_validate_reply` and `page_comments_validate_reply` limit reply depth to one level.
+- `pages_validate_parent` keeps a page in its space's tree; `sprint_ticket_history_live_ticket` protects history rows.
+- `ticket_labels_validate_project`, attachment single-parent CHECK, canonical ordering CHECK for `relates` links, `notes_title_length_check`.
+- `memberships_no_system_admin`, `users_no_member_promotion`, `memberships_revoke_access`, `page_permissions_revoke_watch`.
+- `notes_set_updated_at` fires only on title or content changes, so drag-reordering does not change the displayed date or invalidate a pending save's `expectedUpdatedAt`.
 
-Main areas:
+### Query rules
 
-- **Identity/auth**: users, sessions, login codes, invites, recovery codes, rate limits
-- **Workspaces/projects/tickets**: workspaces, memberships, projects, tickets, sprints, labels, links, watchers, custom fields, saved filters
-- **Wiki**: spaces, pages, versions, drafts, comments, reactions, permissions, backlinks
-- **Meetings**: meetings, attendees, action items, reminders
-- **Collaboration**: comments, mentions, notifications, preferences
-- **Attachments/storage**: attachment records + object storage keys
-- **Todos / Day plan**: personal planning data
-- **Admin/audit/jobs**: admin audit records, instance settings, pg-boss job tables
+- Every tenant query is scoped to the workspace via a join from the resource, not client input; no `lib/db/scope.ts` shortcut exists.
+- Multi-row writes and read-then-write operations run in transactions.
+- Lists are paginated (cursor on `(created_at, id)` or on `rank`), select only needed columns, and avoid N+1 with joins or Drizzle relational queries. Boards, backlog, tickets, epics and search use bounded windows (50 tickets per view; 500 active tickets supported per project).
+- Full-text search uses generated `tsvector` columns (`simple` configuration) with GIN and `pg_trgm` indexes. Japanese body matching falls back to `ILIKE` with trigram indexes. Ticket keys such as `ENG-42` are resolved by direct lookup on project key and number, not full-text search.
 
-## A few important domain flows
+## Domain flows
 
-### Closing comment threads
-Root comments on tickets and wiki pages can be closed (`resolved_at`, `resolved_by`); replying reopens the thread. The default list returns open threads plus `closedCount`; closed threads are a separate paged read, filtered in the database. The UI reads them only when the disclosure opens; wiki pages also receive the closed threads' text anchors, so inline markers stay and open their thread. Each ticket close, reopen, pin or unpin writes an ticket event (moving the pin or closing a pinned thread writes one), which the home and project activity feeds leave out.
+### Comment threads
 
-### Pinned summaries
-One root comment per ticket or page can be pinned (`pinned_at`, `pinned_by`): anyone with `ticket:edit` on tickets, space admins on wiki pages. The pinned thread is in neither the open nor the closed list; the first page returns it as `pinned`, and a `?comment=` link into it is flagged `focus.pinned`. Pinning locks the ticket or page row, so simultaneous pins cannot collide on the unique index. A closed thread cannot be pinned; closing or deleting a pinned comment unpins it. In the UI it renders once, above the list, in the shared `PinnedComment` block; the client filters its id out of the lists it already holds, and on the wiki keeps an unpinned or displaced thread on screen by fetching it by id. The plan and later phases are in `docs/reports/comment-threads-plan.md`.
+Root comments on tickets and wiki pages can be closed (`resolved_at`) and reopened by a reply. The default list returns open threads plus `closedCount`; closed threads are a separate paged read fetched when the disclosure opens. One root comment per object can be pinned as a summary; pinning locks the parent row so concurrent pins cannot collide, and closing or deleting a pinned comment unpins it. Ticket close/reopen/pin/unpin events are excluded from home and project activity feeds.
 
 ### Attachments
-Uploads use a two-phase flow:
-1. request a presigned upload
-2. upload directly to object storage
-3. confirm the upload (size/type checks, mark ready)
 
-Downloads are permission-checked and use short-lived signed URLs.
+Two-phase upload: request a presigned PUT, upload bytes directly to RustFS, then confirm (size, MIME sniffing, blocked executables, quota, ClamAV virus scan, mark ready). `attachments` enforces a single parent (ticket, comment, page, meeting). Description images reference `/api/attachments/<id>/download`, never a signed URL or external host, so saved documents stay valid. Downloads are permission-checked and redirect to short-lived signed URLs. System admins configure per-context image policies and virus scanning (fail-closed by default) in `/admin/settings/images`; video compression runs in the worker.
 
-### Sprints and board/backlog
-Sprints support create/start/complete/rollover. Completion preserves history and moves unfinished work based on the chosen target.
+### Tickets and sprints
 
-Board and backlog ordering uses fractional ranks for smooth moves.
+Ticket numbers are allocated inside the create transaction by incrementing `projects.next_ticket_number` and returning the previous value, so concurrent creates produce unique, gap-free keys. Parent rules distinguish `epic`, `epic_child` and `subtask`; workflow rules can enforce transitions, required fields and blockers. Archiving a parent detaches live children (except subtasks, which must be detached first) and records a `parentId` event.
+
+Sprints can be created, started, completed and rolled over. `sprint_ticket_history` closes a stint whenever a ticket leaves a sprint, so burndown, scope changes, commitment and rollover are computed from history plus status events rather than guesses.
 
 ### Wiki
-Wiki supports spaces, nested pages, drafts, publish, version history, restore, comments, reactions, labels, and page-level permissions.
 
-Publishing uses merge/conflict-aware logic so unrelated edits can combine safely.
+Spaces hold nested pages with ACLs, drafts, publish, immutable version history, restore, templates, labels, backlinks and reactions. Publishing is a three-way block-level merge of base, current and incoming draft (`lib/wiki/merge.ts`): unrelated edits combine, identical changes collapse, and conflicting blocks become conflict panels for manual resolution. `page_backlinks` is rewritten inside the version commit transaction. Page links store only the target id, so renames and moves never break them and stored content never carries an unauthorized title. The sidebar page tree uses a slim payload and lazy children above 300 pages.
 
 ### Search and navigation
-Search uses Postgres full-text search plus fallback matching (useful for Japanese text). The command palette (`⌘K`) provides quick navigation and search.
 
-### Notifications and background jobs
-Notifications are stored in the DB, pushed live via SSE (best effort), and can also trigger email/digest jobs.
+`lib/search/*` combines `tsvector` full-text matching, trigram `ILIKE` fallback for Japanese, and filter conditions. `⌘K` opens the command palette across tickets, pages and actions; navigation state (filters, tabs, views) lives in the URL.
 
-The worker processes queued jobs (email, cleanup, digests/sweeps depending on mode, video processing).
+### Notifications and jobs
 
-### Project AI chat
-`POST /api/projects/chat` accepts only the new question and a browser-chosen chat id. The server saves the question (`lib/ai/chat-history.ts`), loads the last 10 messages from `ai_chats` / `ai_chat_messages` as context, streams the reply and saves it when the stream ends, including the partial text of a stopped or failed reply. Retrying reuses the saved question. Sending the latest question's id with different text is an edit: in one transaction the question is rewritten and its old reply removed. The empty chat's greeting is picked in the browser from fixed lines (`lib/ai/welcome.ts`), with no model call. A question may carry up to three uploaded files (`ai_chat_files`). The browser uploads with a presigned PUT, then confirms: the server checks size, type and virus scan, keeps the text of text files and PDFs (`lib/ai/chat-pdf.ts`), or re-encodes an image (`lib/ai/chat-image.ts`). PDFs are only accepted and sent when `workspace_ai_settings.allow_pdf_uploads` is on, and images when `supports_images` is.
+Notifications are written to Postgres, pushed best-effort over SSE at `/api/notifications/stream`, and can trigger email or daily digest jobs. `worker.js` starts 11 pg-boss job handlers: `email.send`, `email.catchup`, `notification.digest`, `cleanup.expired`, `cleanup.attachments`, `video.process`, `webhook.deliver`, `meeting.reminders`, `sprint.cycles`, `automation.due_scan` and `automation.schedule`. Self-hosted deployments use `JOB_DISPATCH=boss`; serverless deployments set `sweep` and trigger `/api/jobs/*` cron endpoints with `JOB_SECRET` or `CRON_SECRET`. Email delivery is best-effort: failures are logged without codes or tokens and never fail the request.
 
-Every history call is filtered by user, workspace and project and needs `ai:use` plus current project access; another person's chat is "not found". A person keeps 50 chats per project. Chats are deleted 90 days after the last message (`lib/jobs/cleanup-sql.mjs`), or in the same transaction that ends the author's workspace membership. Up to 10 pinned chats (`ai_chats.pinned_at`) are exempt from the 50 and the 90 days, not from removal with the membership. Chats can be filed in the author's own folders (`ai_chat_folders`; deleting one unfiles its chats) and carry an emoji. Renaming, pinning, moving and emoji leave `updated_at` alone. Which folders are closed is remembered in the browser; no chat content is stored there. The chat provider in the project layout holds the current chat, so the top bar panel and the full page show the same one.
+### AI and chat
 
-## Inbound git events
+Workspaces configure one OpenAI-compatible provider; the API key is encrypted with `AI_ENC_KEY` and write-only in the UI. AI drafts are previews the user inserts manually, never saved automatically.
 
-`app/api/integrations/[provider]` verifies the signature, parses the payload (`lib/integrations/normalize.ts`), saves it (`lib/integrations/process.ts`), then runs automations.
+Workspace chat lives at `/w/[ws]/chat` with a full-screen conversation beside its history and a slide-over panel on project pages. A chat can belong to a project, a ticket, a wiki page, or no project. `lib/ai/*` assembles context per question from the chat's subject (ticket, comments, relatives and mentioning wiki pages; or page, comments, child/linked pages and mentioned tickets) plus up to five `@` references, each checked against the reader's access and bounded by `token-limit.ts`. Questions and replies are private to their author, saved as plain text, capped at 50 unpinned chats per user in each workspace and project (plus up to 10 pinned chats), and removed 90 days after the last message or when membership ends. Chat files (text always; PDF and images only when a workspace owner enables each switch) are private, quota-counted and scanned.
 
-- A failed save answers with an error and releases the delivery receipt, so the same delivery can be sent again. Writes are idempotent.
-- Only the delivery that performs a merge triggers `pr.merged`.
-- CI results (GitHub check runs and statuses, GitLab pipelines) are matched to links by commit sha. Each check is stored separately in `detail.checkRuns`: any failure shows "Checks failed" until that check passes or new commits arrive. Results are only recorded on links that already exist (or PRs/MRs the event names), so a result that arrives before the PR is opened is not copied onto it.
-- Unlinking sets `ticket_dev_links.removed_at`. The row stays so later events neither restore the link nor run automations for it.
-- `integration_deliveries` keeps the last 20 verified deliveries per endpoint.
+### Inbound git events and automations
 
-## Frontend structure (high level)
+`app/api/integrations/[provider]` verifies signatures, normalizes payloads (`lib/integrations/normalize.ts`), saves them idempotently (`lib/integrations/process.ts`), then fires automations. Only the delivery that performs a merge triggers `pr.merged`. CI results are matched by commit SHA and stored per check. Unlinking sets `ticket_dev_links.removed_at` so later events neither restore the link nor run automations. `integration_deliveries` retains the last 20 verified deliveries per endpoint. Outbound webhooks are HMAC-signed with retries, and chat notifications target Slack, Discord or Teams-compatible destinations.
 
-- App shell/layout is shared across workspace/account/admin areas.
-- Navigation state is URL-driven in many places (filters, tabs, views), which makes pages linkable.
-- Client state is used for drafts/local UI state; server state is refreshed after mutations.
-- The UI follows the Warm Paper design system.
+### Personal data and the feedback board
 
-## Installable app (PWA)
+Todos, day plan, team view and private notes are per-user and never shared. Todos and day plan are workspace-scoped; notes at `/notes` are one global notebook per user with `rank` ordering and a text-and-formatting editor (`notes` capability preset, no uploads or embeds). `/feedback` is instance-wide, outside every workspace: signed-in users read, post and vote, authors delete their own content, and system admins delete posts or set status (audit-logged). Feedback photos use their own table because attachments require a workspace.
 
-Agile is installable as a PWA.
+## API surfaces
 
-Important choices:
-- **Online-only for workspace data** (no offline caching of private pages/data)
-- Service worker caches only safe/static assets and the offline page
-- Manifest/icons/service worker are shipped with the app
+| Surface | Purpose |
+| --- | --- |
+| Server Actions (`app/actions/*`) | Most mutations; `defineAction` parses with Zod, requires a session, applies an `authorize` callback and returns `ActionResult` |
+| Auth & file route handlers | Login codes, magic links, 2FA, OIDC, logout, session management, attachment and icon uploads/downloads, avatar, calendar `.ics` feed |
+| `/api/v1/*` | Workspace-scoped REST API documented by `/api/v1/openapi.json`: projects, tickets and status transitions, sprints, search, wiki read, API token admin |
+| `/api/jobs/*` | Cron-triggered sweep endpoints authorized by `JOB_SECRET` / `CRON_SECRET` |
+| `/api/health` | Checks database, migrations and storage; external uptime target |
+| `/api/mock/[...path]` | Read-only fixture API for demos, screenshots and tests; disabled in production unless `ALLOW_MOCK_API=1`. Documented in [Mock fixture API](mock-api.md) |
 
-This keeps installs convenient without storing private workspace content on devices.
+## Frontend architecture
 
-## Configuration and secrets
+- **Shell:** `app/w/[ws]/layout.tsx`, `app/account/layout.tsx`, `app/admin/layout.tsx` and `app/notes/layout.tsx` render `WorkspaceShell` once so the rail, sidebar, top bar, bell and command palette survive navigation. `components/shell/nav-items.ts` owns every rail and sidebar entry (label key, icon, active rule); never build a string-keyed icon map or first-letter fallback.
+- **Warm Paper:** tokens for light, dark and system themes live in `app/globals.css`; components use token classes only, with 32px controls, 8px radius, IBM Plex Sans/Mono and a CJK system stack. Color is reserved for status, priority and type. See `.claude/skills/design-system/SKILL.md`.
+- **Editor:** every rich-text surface shares the TipTap extension list and `.wiki-prose` styles. `capabilities.ts` defines three presets (`full`, `notes`, `comment`) plus host capabilities (`upload`, `searchTickets`, `searchMembers`, `searchPages`, `fetchLinkEmbed`, `ai`); toolbars and menus read `featureEnabled` so a missing capability hides the control instead of creating a dead button.
+- **Pages:** content only, starting with `ShellBreadcrumb`; streaming segments have `loading.tsx` skeletons and layouts wrap lookups in `Suspense` with `ShellSkeleton`. New UI components start on `/showcase` with static variants before any route uses them.
 
-- Runtime env is parsed/validated in `lib/env.ts`.
-- See the repository's `docs/env.md` for the full environment variable reference (kept in the repo, not in the public `/docs` list).
-- Never commit real secrets (`.env*`, `secrets/`, credentials).
+## Tests and CI
 
-## Testing and CI (developer notes)
+- **Vitest** (`pnpm test`) runs against a real dedicated `app_test` Postgres database and RustFS bucket — no database mocks. `tests/global-setup.ts` applies pending migrations; `tests/factories/*` provides `createUser`, `createWorkspace`, `createProject`, `createTicket`, `createSprint`, and `resetTestDb`. Authorization tests assert unauthenticated rejection, cross-workspace 404, member/owner behavior and invalid input. Coverage uses V8 with path-specific ratchets and JSON reporters that feed the README test-stats table.
+- **Playwright** (`pnpm e2e`) runs locally against a production build, seeded `app_e2e` database, Mailpit and the worker. CI runs a dependency audit, Biome, typecheck, migration, schema and code health checks, Vitest, a Docker image smoke test, the screenshot job and a Compose boot with a backup and restore round trip; the Playwright suite is local-only.
+- **Screenshots** (`pnpm screenshots`) captures every route in `scripts/screenshots.ts` at 1280×900; `scripts/update-user-guide-tutorial.mjs --from-screenshots` refreshes the illustrated tutorial in both languages.
 
-- `pnpm test` runs Vitest (real Postgres, no DB mocks)
-- `pnpm e2e` runs Playwright specs (local-only in this workflow)
-- CI covers lint/typecheck/tests/build/image checks (see repo workflows)
+## Operations
 
-## Where to start when changing something
+Releases publish `ghcr.io/<owner>/<repo>:<tag>` with a deployment bundle at `/deploy`. Migrations are applied manually as a one-off container before restarting `app` and `worker`; never rely on app startup to migrate. Blue/green deploys are available via `scripts/deploy-blue-green.sh`, with destructive migrations forbidden during cutover. Nightly Postgres dumps and RustFS syncs are scheduled on the host and verified by monthly restore tests. See the [Runbook](runbook.md) for deployment, backup, restore and rollback steps.
+
+## Non-goals
+
+Public sign-up, offline editing of workspace data, real-time co-editing, native mobile apps, per-workspace branding, a built-in AI provider, plugin marketplace and per-user behavior tracking are deliberately out of scope.
+
+## Where to start
 
 | Change | Start here |
 | --- | --- |
-| New page/route | `app/w/[ws]/...` and shell nav files |
+| New page or route | `app/w/[ws]/...`, `components/shell/nav-items.ts`, `scripts/screenshots.ts` |
 | Ticket behavior | `lib/tickets/*`, `components/tickets/*` |
 | Permissions | `lib/permissions/can.ts` (+ tests) |
-| DB/schema | `db/schema/*` + migrations |
-| Auth/session | `lib/auth/*`, `app/api/auth/*` |
-| Admin features | `app/admin/*`, `lib/admin/*` |
-| UI styling | `components/ui/*` and design-system skill |
-| AI features | `lib/ai/*`, `app/actions/ai.ts`, `components/ai/*` |
-| Deploy/ops | [Run Docker](docker.md), [Runbook](runbook.md) |
-
-## Non-goals (by design)
-
-Some things are intentionally out of scope right now, including public signup, offline editing, real-time co-editing, and native mobile apps. A project-scoped AI chat assistant (board slide-over panel and full-page `/w/[ws]/p/[key]/chat` view) is available when a workspace configures an OpenAI-compatible provider.
+| Database schema | `db/schema/*`, new migration in `db/migrations/*` |
+| Auth and sessions | `lib/auth/*`, `app/api/auth/*` |
+| AI features | `lib/ai/*`, `app/actions/ai.ts`, `components/projects/*` |
+| UI styling | `components/ui/*`, `.claude/skills/design-system/SKILL.md` |
+| Deployment | [Docker](docker.md), [Runbook](runbook.md) |

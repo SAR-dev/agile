@@ -133,7 +133,7 @@ export const mockApi = {
   workspace: async (slug: string): Promise<Workspace | undefined> => {
     const base = WORKSPACES.find((item) => item.slug === (SLUG_ALIASES[slug] ?? slug));
     if (!base || base.slug === slug) return base;
-    return { ...base, slug, name: slug === "demo" ? "Demo Workspace" : base.name, initials: slug.slice(0, 2).toUpperCase() };
+    return { ...base, slug, name: slug === "demo" ? "Demo Engineering" : base.name, initials: slug.slice(0, 2).toUpperCase() };
   },
 
   people: async (): Promise<Person[]> => PEOPLE,

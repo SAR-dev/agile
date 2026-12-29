@@ -94,7 +94,7 @@ export function checkActionValues(action: AutomationAction, index: number): void
 const invalid = (message: string) => new ValidationError(message, { actions: "invalid" });
 
 /** Checks that need the database: the ticket type, the chosen people and the chat channel. */
-export async function validateActionRefs(workspaceId: string, actions: AutomationAction[]): Promise<void> {
+export async function validateActionRefs(workspaceId: string, actions: AutomationAction[], allowChat = true): Promise<void> {
   const people: string[] = [];
   for (const action of flattenActions(actions)) {
     if (action.type === "notify" && isUuid(action.to)) people.push(String(action.to));
@@ -111,6 +111,7 @@ export async function validateActionRefs(workspaceId: string, actions: Automatio
       }
     }
     if (action.type === "send_chat_message") {
+      if (!allowChat) throw invalid("Only workspace owners can send chat messages from an automation");
       const [channel] = await db
         .select({ url: webhookSubscriptions.url })
         .from(webhookSubscriptions)

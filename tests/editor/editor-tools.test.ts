@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { Editor, generateHTML, generateJSON, type JSONContent } from "@tiptap/core";
+import { Image } from "@tiptap/extension-image";
+import { DOMParser } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 import { contentExtensions } from "@/components/wiki/editor/content-extensions";
 import { createEmojiSuggestion, EMOJIS } from "@/components/wiki/editor/emoji";
+import { SafePaste } from "@/components/wiki/editor/safe-paste";
 import { TablePasteGuard } from "@/components/wiki/editor/safe-table";
 import { checkContentJson } from "@/lib/editor/validate-content";
 import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
@@ -203,6 +206,27 @@ describe("task lists", () => {
     expect(out).toMatch(/<input[^>]*type="checkbox"[^>]*checked/);
     expect(out).toMatch(/<input[^>]*disabled/);
     expect(out).toContain("done");
+  });
+});
+
+describe("safe paste", () => {
+  it("turns remote HTML images into plain text and drops unsafe link marks", () => {
+    const editor = new Editor({ extensions: [StarterKit, Image, SafePaste], content: "<p>x</p>" });
+    const div = document.createElement("div");
+    div.innerHTML =
+      '<p><img src="https://evil.test/track.png" alt="remote"> <a href="javascript:alert(1)">bad</a> <a href="https://example.com">good</a></p>';
+    const slice = DOMParser.fromSchema(editor.schema).parseSlice(div);
+    const clean = editor.view.someProp("transformPasted", (fn) => fn(slice, editor.view, false)) ?? slice;
+    editor.view.dispatch(editor.state.tr.replaceSelection(clean));
+    const json = JSON.stringify(editor.getJSON());
+    expect(json).not.toContain("evil.test/track.png");
+    expect(json).not.toContain('"type":"image"');
+    expect(json).toContain("remote");
+    expect(json).toContain("bad");
+    expect(json).not.toContain("javascript:");
+    expect(json).toContain("https://example.com");
+    expect(checkContentJson(editor.getJSON(), { label: "Page" })).toBeNull();
+    editor.destroy();
   });
 });
 

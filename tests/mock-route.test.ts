@@ -17,7 +17,7 @@ async function data(path: string[], search = ""): Promise<unknown> {
 }
 
 describe("GET /api/mock/[...path]", () => {
-  it("serves every endpoint documented in README.md", async () => {
+  it("serves every endpoint documented in docs/mock-api.md", async () => {
     expect(await data(["workspaces"])).toBeInstanceOf(Array);
     expect(await data(["workspaces", "demo"])).toMatchObject({ slug: "demo" });
     expect(await data(["me"])).toBeDefined();

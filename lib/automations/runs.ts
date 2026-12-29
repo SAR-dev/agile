@@ -1,6 +1,6 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/index";
-import { automationRuns } from "@/db/schema/api";
+import { automationRules, automationRuns } from "@/db/schema/api";
 import { projects } from "@/db/schema/projects";
 import { ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
@@ -8,7 +8,8 @@ import { listTickets } from "@/lib/tickets/read-model";
 import { evaluableFromSummary } from "./engine";
 import { EVENT_CONDITION_FIELDS, matchesConditions } from "./evaluate";
 import { SCHEDULE_CONDITION_FIELD } from "./schedule";
-import { normalizeConditions } from "./service";
+import { managedProjectIds } from "./scope";
+import { assertAutomationManager, normalizeConditions } from "./service";
 import { conditionLeaves, isGroup } from "./tree";
 
 /**
@@ -27,11 +28,21 @@ export type AutomationRunView = {
 };
 
 export async function listAutomationRuns(ctx: Ctx, workspaceId: string, limit = 50): Promise<AutomationRunView[]> {
-  assertCan(ctx, "workspace:manage", { workspaceId });
+  assertCan(ctx, "workspace:view", { workspaceId });
+  const managed = await managedProjectIds(ctx, workspaceId);
+  const visibleRules =
+    managed === null
+      ? undefined
+      : db
+          .select({ id: automationRules.id })
+          .from(automationRules)
+          .where(
+            and(eq(automationRules.workspaceId, workspaceId), managed.length ? inArray(automationRules.projectId, managed) : sql`false`),
+          );
   const rows = await db
     .select()
     .from(automationRuns)
-    .where(eq(automationRuns.workspaceId, workspaceId))
+    .where(and(eq(automationRuns.workspaceId, workspaceId), visibleRules ? inArray(automationRuns.ruleId, visibleRules) : undefined))
     .orderBy(desc(automationRuns.createdAt))
     .limit(Math.min(Math.max(limit, 1), 100));
   return rows.map((row) => ({
@@ -65,7 +76,7 @@ export async function dryRunConditions(
   conditionsRaw: unknown,
   projectId: string | null = null,
 ): Promise<DryRunResult> {
-  assertCan(ctx, "workspace:manage", { workspaceId });
+  assertAutomationManager(ctx, workspaceId, projectId);
   const all = normalizeConditions(conditionsRaw);
   // There is no event to test against, so judge the ticket conditions alone.
   // A group with an event condition is left out whole: dropping one alternative would narrow it.

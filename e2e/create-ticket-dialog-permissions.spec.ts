@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 import { addMember, addProjectMember } from "./fixtures";
-import { signIn, signInAs } from "./helpers";
+import { newProjectKey, signIn, signInAs } from "./helpers";
 
 /**
  * The create-ticket dialog is gated by `ticket:create`: workspace owners and
@@ -9,7 +9,7 @@ import { signIn, signInAs } from "./helpers";
 
 test("create ticket dialog follows project roles", async ({ page, context, baseURL }) => {
   const base = baseURL ?? "http://localhost:4000";
-  const key = `R${Date.now().toString().slice(-9)}`;
+  const key = newProjectKey("R");
   await signIn(context, base);
 
   // Create a scratch project as the workspace owner.

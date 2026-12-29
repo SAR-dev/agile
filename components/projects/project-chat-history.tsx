@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, FolderPlus } from "lucide-react";
+import { ArrowLeft, FolderPlus, History, SquarePen } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,8 @@ import { ProjectChatFolderForm, ProjectChatFolderSection } from "./project-chat-
 import { ProjectChatHistoryRow } from "./project-chat-history-row";
 import { type ProjectChatSummary, useProjectChat } from "./project-chat-provider";
 
-/** Not under `project-chat:`, which the provider clears. */
-const closedKey = (workspaceSlug: string, projectKey: string) => `ai-chat-folders:closed:${workspaceSlug}:${projectKey}`;
+/** Not under `project-chat:`, which the provider clears. Folders are workspace-wide, so this is too. */
+const closedKey = (workspaceSlug: string) => `ai-chat-folders:closed:${workspaceSlug}`;
 
 /** Which folders this viewer has closed, remembered in the browser. */
 function useClosedFolders(key: string) {
@@ -36,14 +36,14 @@ function useClosedFolders(key: string) {
   return { closed, toggle };
 }
 
-/** The person's saved chats in this project: pinned, then folders, then by date. Only rendered in the browser. */
-export function ProjectChatHistory() {
+/** The person's saved chats (this project's, or all of the workspace's in full screen): pinned, then folders, then by date. */
+export function ProjectChatHistory({ aside = false }: { /** A column beside the conversation, with no way "back". */ aside?: boolean }) {
   const t = useTranslations("projectChat");
-  const { history, workspaceSlug, projectKey, showHistory, showChat } = useProjectChat();
+  const { history, workspaceSlug, refreshHistory, showChat, newChat } = useProjectChat();
   const [query, setQuery] = React.useState("");
   const [creating, setCreating] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const { closed, toggle } = useClosedFolders(closedKey(workspaceSlug, projectKey));
+  const { closed, toggle } = useClosedFolders(closedKey(workspaceSlug));
   const backRef = React.useRef<HTMLButtonElement>(null);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -81,31 +81,13 @@ export function ProjectChatHistory() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2 sm:px-4">
-        <Button
-          ref={backRef}
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("backToChat")}
-          title={t("backToChat")}
-          onClick={showChat}
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-        </Button>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{t("history")}</h2>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("newFolder")}
-          title={t("newFolder")}
-          disabled={history.status !== "ready"}
-          onClick={() => setCreating(true)}
-        >
-          <FolderPlus className="size-4" aria-hidden="true" />
-        </Button>
-      </div>
+      {aside ? (
+        <div className="shrink-0 px-3 pt-3 sm:px-4">
+          <Button ref={backRef} type="button" variant="secondary" className="w-full justify-start" onClick={newChat}>
+            <SquarePen className="size-4" aria-hidden="true" /> {t("newChat")}
+          </Button>
+        </div>
+      ) : null}
       {history.status !== "error" && history.chats.length > 0 ? (
         <div className="shrink-0 px-3 pt-2 sm:px-4">
           <Input
@@ -122,6 +104,35 @@ export function ProjectChatHistory() {
           />
         </div>
       ) : null}
+      <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2 sm:px-4">
+        {aside ? (
+          <History className="size-4 text-muted-foreground" aria-hidden="true" />
+        ) : (
+          <Button
+            ref={backRef}
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("backToChat")}
+            title={t("backToChat")}
+            onClick={showChat}
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </Button>
+        )}
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{t("history")}</h2>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("newFolder")}
+          title={t("newFolder")}
+          disabled={history.status !== "ready"}
+          onClick={() => setCreating(true)}
+        >
+          <FolderPlus className="size-4" aria-hidden="true" />
+        </Button>
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2 sm:px-4">
         {error ? (
           <p role="alert" className="py-2 text-xs text-destructive">
@@ -136,7 +147,7 @@ export function ProjectChatHistory() {
         {history.status === "error" ? (
           <div role="alert" className="flex flex-col items-start gap-2 py-3">
             <p className="text-sm">{t("historyError")}</p>
-            <Button type="button" variant="secondary" size="sm" onClick={showHistory}>
+            <Button type="button" variant="secondary" size="sm" onClick={refreshHistory}>
               {t("retry")}
             </Button>
           </div>

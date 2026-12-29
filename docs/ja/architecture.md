@@ -1,232 +1,221 @@
 ---
 source: architecture.md
-source_hash: 3da9514ce681d03392099cb8c6659b5efc8fea765cb59cd0fd38d1c3362f8fad
+source_hash: 9d200d62aa4a30c2810f97cefcac99e9bab9b9e9a46b9a4a7d90d4b5c0feb1c0
 ---
 
 # アーキテクチャ
 
-このページでは、Agile がどのように構築されており、リクエストがアプリ内をどのように流れるかを説明します。
-
-開発者（および関心のある運用担当者）向けに書かれています。セットアップ手順を探している場合は、[Docker で動かす](docker.md)と[ランブック](runbook.md)を参照してください。日々プロダクトを使う場合は、[ユーザーガイド](user-guide.md)がより良い出発点です。
-
-> **ヒント:** 見慣れない用語があれば、[用語集](glossary.md)が役に立ちます。
-
-## 全体像
-
-Agile は **Next.js + TypeScript** で構築された Web アプリです。
-
-- **PostgreSQL** はアプリのデータ（ワークスペース、チケット、Wiki ページ、セッション、ジョブなど）を保存します
-- **S3 互換のオブジェクトストレージ**（Docker では RustFS）は添付ファイルを保存します
-- **ワーカープロセス** はバックグラウンドジョブ（メール、クリーンアップ、動画処理）を処理します
-- 運用者が用意した **HTTPS プロキシ**（例: [Cloudflare Tunnel](cloudflare.md)）が公開の入口として前面に配置されます
-
-Docker では、通常次のようになります:
+Agile は PostgreSQL 16 と S3 互換のオブジェクトストレージをバックエンドとする Next.js 16 + TypeScript アプリケーションです。Server Components が読み取り、Server Actions が書き込みを行い、Route Handlers が認証・ファイル・連携・API を担います。バックグラウンドジョブは独立したワーカーが処理します。運用者はスタックの前面に HTTPS プロキシを配置します。
 
 ```text
-Browser ──HTTPS/proxy──> Next.js app (pages + server actions + API routes)
-                          ├── PostgreSQL (data, sessions, search, job queue)
-                          ├── RustFS (private attachment storage)
-                          └── Worker (pg-boss jobs: email, cleanup, video)
+Browser ──HTTPS/proxy──> Next.js app (Server Components, Server Actions, route handlers)
+                          ├── PostgreSQL 16 (data, sessions, full-text search, pg-boss queue)
+                          ├── RustFS (private S3-compatible attachment storage)
+                          └── Worker (pg-boss: email, digests, cleanup, video, webhooks)
 ```
 
-## 実行構成（何がどこで動くか）
+アプリは Docker Compose でセルフホストします。公開ポートはループバックアドレスにバインドされ、アプリは `127.0.0.1:4000`、RustFS は `9000`、draw.io は `8081` です。運用者のプロキシが TLS を終端し、アプリのホスト、`files.<DOMAIN>`（S3 署名が有効なままとなるようパスと `Host` は変更しません）、`diagrams.<DOMAIN>` をこれらのポートへ転送します。`TRUST_PROXY=1` は、唯一のイングレスが `X-Forwarded-For` を上書きする場合にのみ設定します。[Docker](docker.md) および [ランブック](runbook.md) を参照してください。
 
-- Compose が公開するポートはすべてループバックにバインドされます。HTTPS プロキシが TLS を終端し、次のように転送します:
-  - アプリのホストを `127.0.0.1:4000` へ
-  - `files.` を `127.0.0.1:9000` の RustFS へ（署名付き URL は正確なパスと `Host` を保持する必要があります）
-  - `diagrams.` を `127.0.0.1:8081` の draw.io サイドカーへ
-- **Next.js App Router** がレンダリングと変更処理を担います:
-  - Server Components がデータを読み取ります
-  - Server Actions（`app/actions/*`）が大半の変更処理を扱います
-  - Route Handlers（`app/api/*`）が API エンドポイントや webhook／ジョブ／認証コールバックを扱います
-- **Worker** は同じイメージから起動し、バックグラウンドジョブ（メール、ダイジェスト／スイープ、クリーンアップ、動画処理）を処理します
+## リポジトリの構成
 
-> 補足: Mailpit はローカル開発専用です。本番では（設定されていれば）SMTP 設定が使われます。
-
-## リポジトリの構成（どこを見ればよいか）
-
-| パス | そこにあるもの |
+| パス | 内容 |
 | --- | --- |
+| `app/w/[ws]/...` | ワークスペースのルート: ホーム、プロジェクト、ボード、バックログ、チケット、スプリント、ロードマップ、レポート、会議、Wiki、チャット、設定 |
+| `app/account/...`, `app/admin/...`, `app/notes`, `app/feedback` | アカウント設定、システム管理、プライベートメモ、フィードバックボード |
 | `app/login`, `app/invite/[token]`, `app/auth/magic/[token]` | サインインと招待のフロー |
-| `app/w/[ws]/...` | メインのワークスペース／プロダクトページ（チケット、ボード、バックログ、Wiki、レポート、会議、設定など） |
-| `app/account/...`, `app/admin/...` | アカウント設定とシステム管理者向けページ |
-| `app/actions/*`, `app/api/*` | Server Actions と Route Handlers |
-| `components/*` | UI および機能コンポーネント |
-| `lib/*` | ドメインロジック（認証、権限、チケット、Wiki、通知、検索など） |
-| `db/schema/*`, `db/migrations/*` | Drizzle スキーマと SQL マイグレーション |
-| `worker.js`, `migrate.js`, `cli.js` | ワーカー起動、マイグレーション実行、管理／ブートストラップ CLI |
-| `scripts/*` | 開発／配備／バックアップ／リリース用の補助スクリプト |
-| `tests/`, `e2e/` | Vitest と Playwright のテスト |
-| `docs/` | プロジェクトドキュメント（このページを含む） |
+| `app/actions/*` | Server Actions（Zod + `requireCtx` + `authorize` を 1 つの `defineAction` ラッパーで実行） |
+| `app/api/*` | Route Handlers: 認証、添付ファイル、アイコン、通知／SSE、連携、ジョブ、`/api/v1`、`/api/mock` |
+| `app/showcase`, `app/docs` | コンポーネントカタログと公開ドキュメントビューア |
+| `components/shell/*` | アプリシェル: `AppShell`、`Rail`、`Sidebar`、`Topbar`、`MobileNav`、`WorkspaceShell`、`nav-items.ts` |
+| `components/wiki/editor/*`, `components/wiki/editor-shell.tsx` | 共通 TipTap エディター、ケイパビリティプリセット、ツールバー、スラッシュ／バブルメニュー、カスタムノード |
+| `components/ui/*` | 手保守の shadcn スタイルプリミティブ（`ResizeHandle` と `useResizableWidth` を含む） |
+| `lib/*` | ドメインサービス（認証、権限、チケット、Wiki、スプリント、AI、検索、通知、ストレージ、メール、フィードバック、メモ） |
+| `db/schema/*.ts`, `db/migrations/*` | 21 のスキーマファイルにわたる 91 の Drizzle テーブル。手書きのトリガーと制約を含む 58 の SQL マイグレーション |
+| `worker.js`, `migrate.js`, `cli.js` | pg-boss ワーカー、マイグレーションランナー、運用者向けブートストラップ CLI |
+| `proxy.ts` | Next ミドルウェア: セキュリティヘッダー、認証ガード |
+| `messages/en.json`, `messages/ja.json` | `next-intl` のカタログ |
+| `tests/`, `e2e/`, `scripts/screenshots.ts` | Vitest（実 Postgres）、Playwright、スクリーンショット撮影 |
 
-## リクエスト中に何が起きるか
+3 つの Compose スタックが `scripts/stack.sh <dev|local|prod>` で 1 台のマシンを共有します: `dev`（サービスはホストのポートで動作し、アプリは `pnpm dev` で起動）、`local`（ソースからビルド）、`prod`（公開済みイメージ）。それぞれ専用の env ファイル、シークレットファイル、ポート、ボリュームを持ちます。
 
-誰かがページを開いたり操作を行ったりしたときの、典型的な流れです。
+## リクエストのライフサイクル
 
-### 1) ロケール（言語）が解決される
-アプリはロケール（ユーザー設定、Cookie、`Accept-Language`、フォールバックとして英語）を解決し、対応するメッセージカタログを読み込みます。
+1. **ミドルウェア**（`proxy.ts`）: CSP などのセキュリティヘッダーを設定し、保護対象のパスにアクセスした未サインインの訪問者を `/login?next=…` へ送ります。
+2. **ロケール**（`i18n/request.ts`）: ユーザーの設定、`NEXT_LOCALE` Cookie、`Accept-Language`、英語の順に解決します。URL にロケールのプレフィックスは付きません。
+3. **セッション**（`lib/auth/session.ts`）: `__Host-session`（`HttpOnly; Secure; SameSite=Lax`）を読み取ってハッシュ化し、ユーザーを読み込んで無効化と `mfaPending` を確認します。
+4. **コンテキスト**（`lib/permissions/ctx.ts`、`getCtx()`）: `userId`、ワークスペースの所属、プロジェクトの役割、制限対象プロジェクトの集合、システム上の役割を持つ `Ctx` を組み立てます。API ベアラートークンは、1 つのワークスペースと `read`／`write` スコープに限定された閉じたコンテキストを生成します。
+5. **認可**（`lib/permissions/can.ts`）: `assertCan()` が唯一のゲートです。すべてのテナント対象クエリはコンテキストでスコープされ、ワークスペースはクライアントの入力ではなくリソース側から結合されます。
+6. **バリデーション**: アクション、ルート、サービスの各境界で Zod スキーマを適用します。TipTap JSON には構造的な検証（`lib/editor/validate-content.ts`）を行います。
+7. **変更処理**: 複数行にまたがる操作はトランザクション内で実行します。アクティビティや通知の副作用は本体の書き込みに続けて行い、必要に応じてページを再検証します。
+8. **ログ出力**: `lib/log-safe.ts` がログのプロパティを許可リストで絞り、クエリ値・プロンプト・シークレットがサーバーログに残らないようにします。
 
-### 2) セッションが読み込まれる
-`lib/auth/session.ts` がセッション Cookie（`__Host-session`）を読み取り、ハッシュ化してユーザーを読み込みます。
+### 設定
 
-- セッションは HttpOnly／Secure／SameSite=Lax です。
-- `mfa_pending=true` のセッションは 2FA のフローのみに制限されます。
+`lib/env.ts` が実行時設定を Zod で一度だけ解析します。本番環境では、`AUTH_SECRET`、`TOTP_ENC_KEY`、`AI_ENC_KEY`、`JOB_SECRET`、または公開済み RustFS 認証情報に開発用の既定値が設定されていると起動を拒否します。スクリプト、マイグレーション、ワーカー、テストツールは運用変数を `process.env` から直接読み取ります。全項目の一覧は [環境変数](env.md) を参照してください。
 
-### 3) リクエストコンテキストが構築される
-`getCtx()`（`lib/permissions/ctx.ts`）がリクエストコンテキスト（ユーザー、メンバーシップ、システムロール）を構築します。
+## 認証と ID
 
-### 4) 権限チェックは一か所で行われる
-`can()` / `assertCan()`（`lib/permissions/can.ts`）が主要な認可のゲートです。
+- **招待制:** 公開サインアップはありません。アカウントはワークスペース招待の受け入れ、または `cli.js create-workspace` / `promote-admin` によって作成されます。
+- **パスワードレスサインイン:** `/login` が 6 桁のメールコードまたはマジックリンクを送信します。コードとリンクは HMAC ハッシュ化され、使い捨て・短期有効で、Postgres（`login_codes`、`rate_limits`）でレート制限されます。`lib/auth/crypto.ts` は `codeHash`、`recoveryHash`、`sha256Hex`、`newToken` および AES-256-GCM によるシークレット暗号化を提供します。
+- **任意の 2FA:** TOTP シークレットは `TOTP_ENC_KEY` で暗号化し、使い捨てのリカバリーコードを併用します。登録時には 2FA のエンドポイントのみに制限された `mfa_pending` セッションが作られます。システム管理者の 2FA は任意で、`cli.js setup-admin-2fa` により事前登録できます。
+- **セッション:** ハッシュ化して `sessions` に保存し、デバイス情報と失効状態を保持します。`/account/security` で一覧表示と失効を行えます。
+- **任意の OIDC SSO:** `OIDC_ISSUER_URL`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET` が設定されると、`lib/auth/oidc.ts` が認証コードフローを実行し、JWKS で検証した ID トークンと DNS 固定のフェッチを使います。SSO 初回サインインでは所属を持たないユーザーが作成され、ワークスペースへのアクセスには引き続き招待が必要です。
+- **無効化:** ユーザーは削除せず無効化します。無効化によりセッションと API トークンは即座に失効します。
 
-重要な設計ルール:
-- **ワークスペース／プロジェクト／Wiki へのアクセスはメンバーシップに基づきます。**
-- **システム管理者はワークスペースのコンテンツへの近道ではありません。** インストール全体の管理機能（`/admin`）にのみ適用されます。システム管理者はワークスペースのメンバーシップをまったく持たないため、テナント側ではメンバーシップのないユーザーと同じに見えます。
+## 認可モデル
 
-### 5) データはワークスペースのスコープ付きで問い合わせられる
-サービスは読み書きを正しいワークスペース／プロジェクトにスコープし、権限チェックを適用します。
-Wiki の読み取りには、スペース／ページのアクセスルールも適用されます。
+2 つの独立した平面があります:
 
-論理削除された行は、通常の読み取りパスでは除外されます。
+| 平面 | 範囲 | アクセス |
+| --- | --- | --- |
+| **システム平面** | `/admin`、`lib/admin/*` | `users.system_role = 'admin'` のみ。CLI で付与し、`admin_audit` に監査記録を残します |
+| **テナント平面** | ワークスペース、プロジェクト、チケット、Wiki | 所属に基づきます。システム管理者は所属を持たず、この平面では外部者です |
 
-### 6) 入力が検証される
-Zod スキーマが境界（アクション／ルート／サービス／env）で入力を検証します。
+`Ctx` は `memberships`（`owner`／`member`）、`projectRoles`（`lead`／`member`／`viewer`）、`restrictedProjects`、`systemRole`、および任意の API トークンスコープ（`apiWorkspaceId`、`apiScopes`）を保持します。`can()` は `workspace:view`、`workspace:manage`、`project:view`、`ticket:create`、`ticket:move`、`comment:edit`、`page:view`、`page:edit`、`space:access`、`sprint:start`、`attachment:upload`、`ai:use`、`member:role` など 37 のアクションを公開します。
 
-### 7) 変更が安全に実行される
-複数行にまたがる書き込みはトランザクション内で実行されます。アクティビティ／通知といった副作用はメインの書き込みの後に書き込まれ、必要に応じてページが再検証されます。
+主なルール:
 
-### 8) CSRF とレート制限
-状態を変更するルートはオリジンを確認し、Server Actions は Next.js の同一オリジン保護を利用し、機密性の高い認証エンドポイントにはレート制限が適用されます。AI の呼び出しと保存済みチャットの操作は、ユーザーごとにレート制限されます。エラーは決められたプロパティだけをログに記録する（`lib/log-safe.ts`）ため、クエリの値やプロンプトはサーバーログに残りません。
+- プロジェクトは、ワークスペースの全メンバーに公開されます。ただし `projects.restricted` が有効な場合は、登録されたユーザー（および暗黙のリードとしてのワークスペースオーナー）のみがアクセスできます。
+- Wiki スペースでは、スペースの既定値と明示的な付与を組み合わせて `none`／`view`／`edit`／`admin` を定め、ページ単位の権限を追加できます。
+- 閲覧できないリソースには **403 ではなく 404** を返し、存在を漏らしません。API トークンは 256 ビットの乱数値で、SHA-256 ハッシュとして保存され、`can()` の内部に閉じ込められ、リクエストごとに現在の所属で再検証され、レート制限（300/分）されます。
+- データベーストリガー `memberships_no_system_admin` と `users_no_member_promotion` が平面の分離を保証し、`memberships_revoke_access` と `page_permissions_revoke_watch` が所属変更時に付与とウォッチを削除します。
 
-## 認証モデル（概要）
+判定ツリーの詳細は [permission-tree.md](permission-tree.md) にあります。
 
-- **招待制**: 公開のサインアップルートはありません。
-- **パスワードレスサインイン**: メールコードまたはマジックリンク。
-- コード／リンクはハッシュ化され、一度きり、有効期限付き、かつレート制限されています。
-- 任意の **TOTP 2FA** ＋リカバリーコード。
-- システム管理者の 2FA は任意です（CLI で事前登録するか、管理者自身が有効にできます）。
+## データモデル
 
-実装の詳細は `lib/auth/*` のコードと `auth-and-sessions` スキルを参照してください。
+PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメールアドレス）と `pg_trgm`（trigram インデックス）を利用します。21 のスキーマファイルに 91 テーブル、58 のマイグレーションがあります。Drizzle がスキーマ SQL を生成し、手書きのマイグレーションで拡張機能、生成 `tsvector` 列、GIN インデックス、部分ユニークインデックス、CHECK 制約、トリガーを追加します。
 
-## 権限モデル（概要）
+### 規約
 
-| スコープ | アクセスの仕組み |
-| --- | --- |
-| ワークスペース | `owner` / `member` のメンバーシップ |
-| プロジェクト | 「制限付きプロジェクト」スイッチがオフならワークスペースメンバーに公開。オンなら一覧に登録された人だけが `lead` / `member` / `viewer` の役割でアクセス |
-| Wiki スペース | `none` / `view` / `edit` / `admin`（スペースの既定値 ＋明示的な付与） |
-| システム管理者 | インストール全体の管理のみ（`/admin`）、ワークスペースのメンバーシップはもたない |
-| 添付ファイル | アップロード／ダウンロード前に親オブジェクトに対する権限を確認 |
+- **キー:** `uuid("id").primaryKey().defaultRandom()`。結合テーブルは複合主キーを使います。公開リソースに serial や整数 ID は使いません。
+- **タイムスタンプ:** `timestamp(..., { withTimezone: true })` と `defaultNow()`。更新可能なテーブルには `set_updated_at()` トリガーが管理する `updated_at` があります。
+- **メールアドレス:** `citext` カスタム型を使い、常に小文字で保存します。
+- **リッチテキスト:** `jsonb` と、同一トランザクション内で書き込むプレーンテキストの双子カラム（`description_text`、`body_text`、`content_text`）を併用します。
+- **順序付け:** `rankText` カスタム型と `lib/rank.ts` の `rankBetween()` による `rank text COLLATE "C"`（分数インデックス）。移動は 1 行の更新だけで済み、一覧全体の番号を振り直しません。
+- **論理削除:** チケット、コメント、ページ、ページコメント、添付ファイル、作業ログは `deleted_at` を使います。通常の読み取りは `isNull(deletedAt)` で絞り込み、アプリ側でこれらの行を物理削除することはありません。
+- **外部キー:** 作成者・操作者への参照は `ON DELETE RESTRICT`、ワークスペースおよびプロジェクトの子レコードはカスケード削除です。ユーザーは削除せず無効化します。
 
-覚えておくべき重要なルール: **権限は必ずサーバー側で確認します**。
+### テーブルグループ
 
-## データモデル（概要）
+| ドメイン | スキーマファイル | 主なテーブル |
+| --- | --- | --- |
+| 識別情報 | `identity.ts` | `users`, `user_settings`, `sessions`, `login_codes`, `recovery_codes`, `invites`, `rate_limits` |
+| ワークスペース | `workspaces.ts` | `workspaces`, `memberships`, `stars`, `announcements`?（`announcements.ts` 内） |
+| プロジェクト | `projects.ts` | `projects`, `project_members`, `statuses`, `ticket_types`, `labels`, `project_fields`, `project_components`, `project_releases`, `project_templates`, `ticket_templates`, `saved_filters`, `api_tokens`, `integration_endpoints` |
+| チケット | `tickets.ts` | `tickets`, `ticket_events`, `ticket_links`, `ticket_watchers`, `ticket_labels`, `checklists`, `worklogs`, `baselines`, `ticket_dev_links` |
+| コメントと添付ファイル | `comments.ts`, `attachments.ts` | `comments`, `comment_reactions`, `attachments` |
+| スプリント | `sprints.ts` | `sprints`, `sprint_ticket_history` |
+| Wiki | `wiki.ts` | `spaces`, `space_members`, `pages`, `page_versions`, `page_drafts`, `page_comments`, `page_reactions`, `page_permissions`, `page_backlinks`, `page_labels`, `page_templates` |
+| 会議 | `meetings.ts` | `meetings`, `meeting_attendees`, `meeting_action_items`, `meeting_reminders` |
+| 通知 | `notifications.ts` | `notifications`, `notification_prefs` |
+| AI | `ai.ts`, `ai-chat.ts` | `workspace_ai_settings`, `ai_chats`, `ai_chat_messages`, `ai_chat_folders`, `ai_chat_files`, `ai_chat_references` |
+| 個人用 | `todos.ts`, `day-plan.ts`, `notes.ts` | `todos`, `work_plan_items`, `work_sessions`, `notes` |
+| フィードバック | `feedback.ts` | `feedback_posts`, `feedback_replies`, `feedback_votes`, `feedback_photos` |
+| 管理／運用 | `admin.ts`, `settings.ts`, `api.ts`, `import.ts` | `admin_audit`, `instance_settings`, `webhook_subscriptions`, `webhook_deliveries`, `automation_rules`, `integration_deliveries` |
 
-データベースは PostgreSQL 16（`citext`、`pg_trgm` などを使用）です。スキーマは `db/schema/*`、SQL マイグレーションは `db/migrations/*` にあります。
+### データベースが強制するルール
 
-主な領域:
+- プロジェクトごとのアクティブスプリントは 1 つまで（部分ユニークインデックス）。
+- 階層の整合性は `tickets_validate_parent`、`ticket_types_validate_children`、`tickets_validate_workspace`。`tickets_resolved_at` が解決日時を設定し、`statuses_sync_resolved_at` がステータス遷移と同期します。
+- `comments_validate_reply` と `page_comments_validate_reply` は返信の深さを 1 段に制限します。
+- `pages_validate_parent` はページを所属スペースのツリー内に保ち、`sprint_ticket_history_live_ticket` は履歴行を保護します。
+- `ticket_labels_validate_project`、添付ファイルの単一親 CHECK 制約、`relates` リンクの正規順序 CHECK 制約、`notes_title_length_check`。
+- `memberships_no_system_admin`、`users_no_member_promotion`、`memberships_revoke_access`、`page_permissions_revoke_watch`。
+- `notes_set_updated_at` はタイトルまたは本文が変更されたときだけ発火するため、ドラッグによる並び替えでは表示日時が変わらず、保留中の保存の `expectedUpdatedAt` も無効になりません。
 
-- **ID／認証**: ユーザー、セッション、ログインコード、招待、リカバリーコード、レート制限
-- **ワークスペース／プロジェクト／チケット**: ワークスペース、メンバーシップ、プロジェクト、チケット、スプリント、ラベル、リンク、ウォッチャー、カスタムフィールド、保存済みフィルター
-- **Wiki**: スペース、ページ、版、下書き、コメント、リアクション、権限、バックリンク
-- **会議**: 会議、出席者、アクションアイテム、リマインダー
-- **コラボレーション**: コメント、メンション、通知、設定
-- **添付ファイル／ストレージ**: 添付ファイルのレコード ＋オブジェクトストレージのキー
-- **To-do／一日の計画**: 個人の計画データ
-- **管理／監査／ジョブ**: 管理監査レコード、インスタンス設定、pg-boss のジョブテーブル
+### クエリのルール
 
-## 重要なドメインの流れ
+- すべてのテナント対象クエリは、クライアント入力ではなくリソースからの結合によってワークスペースにスコープされます。`lib/db/scope.ts` のような近道は存在しません。
+- 複数行の書き込みと「読み取ってから書き込む」操作はトランザクション内で実行します。
+- 一覧はページングし（`(created_at, id)` または `rank` のカーソル）、必要な列だけを選択し、結合または Drizzle のリレーショナルクエリで N+1 を回避します。ボード、バックログ、チケット、エピック、検索は有界なウィンドウを使います（1 画面あたり 50 チケット、1 プロジェクトあたり最大 500 件のアクティブチケットに対応）。
+- 全文検索は生成 `tsvector` 列（`simple` 設定）と GIN・`pg_trgm` インデックスを使用します。日本語本文のマッチングは trigram インデックス付きの `ILIKE` にフォールバックします。`ENG-42` のようなチケットキーは全文検索ではなく、プロジェクトキーと番号への直接検索で解決します。
 
-### コメントスレッドを閉じる
-チケットや Wiki ページのルートコメントは閉じることができ（`resolved_at`、`resolved_by`）、返信するとスレッドが再開します。既定のリストは開いているスレッドと `closedCount` を返します。閉じられたスレッドはデータベース側で絞り込まれた別のページング付き読み取りで取得されます。UI は開閉表示が開いたときにのみそれらを読み込みます。Wiki ページでは閉じられたスレッドのテキストアンカーも受け取るため、インラインのマーカーが残り、そのスレッドを開けます。チケットのクローズ、再オープン、ピン留め、ピン解除のたびにチケットイベントが書き込まれ（ピンの移動やピン留めされたスレッドを閉じた場合も書き込まれます）、ホームおよびプロジェクトのアクティビティフィードではこれらが除外されます。
+## ドメインのフロー
 
-### ピン留めされたサマリー
-チケットまたはページごとに 1 件のルートコメントをピン留めできます（`pinned_at`、`pinned_by`）。チケットでは `ticket:edit` 権限を持つ人、Wiki ページではスペース管理者が行えます。ピン留めされたスレッドは開いているリストにも閉じられたリストにも含まれません。最初のページで `pinned` として返され、そこへの `?comment=` リンクには `focus.pinned` フラグが付きます。ピン留め時はチケットまたはページの行をロックするため、同時にピン留めしても一意インデックスで衝突しません。閉じられたスレッドはピン留めできません。ピン留めされたコメントを閉じたり削除したりすると、ピンが解除されます。UI では、リストの上に共通の `PinnedComment` ブロックとして 1 回だけ表示されます。クライアントは保持済みのリストからその id を除外し、Wiki ではピン留めが解除されたり差し替えられたりしたスレッドを id で取得して画面上に維持します。計画と後続フェーズは `docs/reports/comment-threads-plan.md` にあります。
+### コメントスレッド
+
+チケットと Wiki ページのルートコメントは、`resolved_at` で閉じ、返信で再開できます。既定の一覧は未解決のスレッドと `closedCount` を返し、閉じたスレッドは開示を開いたときに別のページング付き読み取りで取得します。
+
+オブジェクトごとに 1 件のルートコメントを要約として固定できます。固定時は親行をロックして同時固定の衝突を防ぎ、固定済みコメントを閉じたり削除したりすると固定が解除されます。チケットのクローズ・再オープン・固定・固定解除のイベントは、ホームとプロジェクトのアクティビティフィードから除外されます。
 
 ### 添付ファイル
-アップロードは 2 段階のフローを使います:
-1. 署名付きアップロードをリクエストする
-2. オブジェクトストレージへ直接アップロードする
-3. アップロードを確定する（サイズ／種類のチェック、ready 状態にする）
 
-ダウンロード時には権限チェックが行われ、有効期限の短い署名付き URL が使われます。
+アップロードは 2 段階です。署名付き PUT を要求して RustFS へバイト列を直接アップロードし、その後に確認（サイズ、MIME スニッフィング、実行ファイルのブロック、容量制限、ClamAV によるウイルススキャン、ready 状態への変更）を行います。`attachments` は単一の親（チケット、コメント、ページ、会議）を強制します。説明文の画像は署名付き URL や外部ホストではなく `/api/attachments/<id>/download` を参照するため、保存済みドキュメントが無効になることはありません。ダウンロード時は権限を確認し、有効期限の短い署名付き URL へリダイレクトします。システム管理者は `/admin/settings/images` でコンテキストごとの画像ポリシーとウイルススキャン（既定では fail-closed）を設定します。動画の圧縮はワーカーで実行します。
 
-### スプリントとボード／バックログ
-スプリントは作成／開始／完了／ロールオーバーに対応します。完了時には履歴を保持しつつ、未完了の作業を選択した対象へ移動させます。
+### チケットとスプリント
 
-ボードとバックログの並び順には、滑らかな移動を実現するために分数ランク（fractional ranks）が使われます。
+チケット番号は作成トランザクション内で `projects.next_ticket_number` をインクリメントして前の値を返すことで割り当てられ、同時作成でも重複なく連番のキーが生成されます。親ルールは `epic`、`epic_child`、`subtask` を区別し、ワークフロールールで遷移・必須項目・ブロッカーを強制できます。親をアーカイブすると、生存している子が切り離され（サブタスクは先に切り離す必要があります）、`parentId` のイベントが記録されます。
+
+スプリントは作成・開始・完了・繰り越しに対応します。`sprint_ticket_history` はチケットがスプリントから出るたびに区間を閉じるため、バーンダウン、スコープ変更、コミットメント、繰り越しは推測ではなく履歴とステータスイベントから算出されます。
 
 ### Wiki
-Wiki はスペース、入れ子になったページ、下書き、公開、版履歴、復元、コメント、リアクション、ラベル、ページ単位の権限に対応します。
 
-公開時には、無関係な編集どうしを安全に統合できるよう、マージ／競合を考慮した処理が使われます。
+スペースにはネストしたページを置き、ACL、下書き、公開、不変の版履歴、復元、テンプレート、ラベル、バックリンク、リアクションを備えます。公開はベース・現在・受信下書きの 3 方向ブロック単位マージ（`lib/wiki/merge.ts`）です: 無関係な編集は統合され、同一の変更はまとめられ、競合したブロックは手動解決のための競合パネルになります。`page_backlinks` は版のコミットと同じトランザクション内で書き換えられます。ページリンクは対象 ID のみを保存するため、名前変更や移動でリンクが壊れず、保存本文に権限のないタイトルが残ることもありません。サイドバーのページツリーは軽量なペイロードを使い、300 ページを超えると子要素を遅延読み込みします。
 
 ### 検索とナビゲーション
-検索には Postgres の全文検索とフォールバック一致（日本語テキストに有用）を組み合わせて使います。コマンドパレット（`⌘K`）で素早いナビゲーションと検索ができます。
 
-### 通知とバックグラウンドジョブ
-通知は DB に保存され、SSE でライブ配信（ベストエフォート）され、メール／ダイジェストジョブをトリガーすることもできます。
+`lib/search/*` は `tsvector` 全文一致、日本語向け trigram `ILIKE` フォールバック、絞り込み条件を組み合わせます。`⌘K` でチケット・ページ・アクションを横断するコマンドパレットを開きます。ナビゲーションの状態（フィルター、タブ、ビュー）は URL に保持されます。
 
-ワーカーはキューに積まれたジョブ（メール、クリーンアップ、モードに応じたダイジェスト／スイープ、動画処理）を処理します。
+### 通知とジョブ
 
-### プロジェクト AI チャット
-`POST /api/projects/chat` は、新しい質問とブラウザが決めたチャット ID だけを受け取ります。サーバーは質問を保存し（`lib/ai/chat-history.ts`）、`ai_chats` / `ai_chat_messages` から直近 10 件のメッセージを文脈として読み込み、回答をストリーミングして、ストリーム終了時に保存します。停止または失敗した回答は、途中までの本文が保存されます。再試行では保存済みの質問を再利用します。最新の質問の ID を別の本文で送ると編集になり、1 つのトランザクションで質問を書き換え、以前の回答を削除します。空のチャットの挨拶文は、決まった文の中からブラウザが選びます（`lib/ai/welcome.ts`）。モデルは呼び出しません。
+通知は Postgres に書き込み、`/api/notifications/stream` の SSE でベストエフォート配信し、メールや日次ダイジェストのジョブを起動できます。`worker.js` は 11 種類の pg-boss ジョブハンドラーを起動します: `email.send`、`email.catchup`、`notification.digest`、`cleanup.expired`、`cleanup.attachments`、`video.process`、`webhook.deliver`、`meeting.reminders`、`sprint.cycles`、`automation.due_scan`、`automation.schedule`。セルフホスト環境では `JOB_DISPATCH=boss` を使い、サーバーレス環境では `sweep` を設定して `JOB_SECRET` または `CRON_SECRET` で `/api/jobs/*` の cron エンドポイントを呼び出します。メール配信はベストエフォートで、失敗時はコードやトークンを含めずにログへ記録し、リクエスト自体は失敗させません。
 
-履歴へのすべての操作はユーザー・ワークスペース・プロジェクトで絞り込まれ、`ai:use` と現時点のプロジェクトアクセス権が必要です。他人のチャットは「見つかりません」になります。保存できるのは 1 人あたりプロジェクトごとに 50 件です。チャットは最後のメッセージから 90 日後（`lib/jobs/cleanup-sql.mjs`）、または作成者のワークスペースメンバーシップを終了するのと同じトランザクションで削除されます。ピン留めしたチャット（`ai_chats.pinned_at`、最大 10 件）は 50 件の上限と 90 日の削除の対象外ですが、メンバーシップ終了時の削除は対象です。チャットは本人のフォルダ（`ai_chat_folders`。フォルダを削除してもチャットは残り、未分類になります）に整理でき、絵文字を付けられます。名前の変更、ピン留め、移動、絵文字の設定では `updated_at` は変わりません。現在のチャットはプロジェクトレイアウトのチャットプロバイダーが保持するため、上部バーのパネルと全画面ページには同じチャットが表示されます。ブラウザに記憶するのは閉じているフォルダだけで、チャットの内容は保存しません。
+### AI とチャット
 
-## 受信 Git イベント
+ワークスペースは OpenAI 互換のプロバイダーを 1 つ設定できます。API キーは `AI_ENC_KEY` で暗号化され、UI では書き込み専用です。AI の下書きはユーザーが手動で挿入するプレビューであり、自動保存されません。
 
-`app/api/integrations/[provider]` は署名を検証し、ペイロードを解析（`lib/integrations/normalize.ts`）して保存（`lib/integrations/process.ts`）した後、自動化を実行します。
+ワークスペースのチャットは `/w/[ws]/chat` にあり、履歴の横に全画面の会話、プロジェクト画面にはスライドオーバーのパネルを表示します。チャットはプロジェクト、チケット、Wiki ページ、またはプロジェクトなしに紐づけられます。`lib/ai/*` は質問ごとに、チャットの対象（チケット、コメント、関連項目、言及している Wiki ページ、またはページ、コメント、子・リンク先ページ、言及しているチケット）と最大 5 件の `@` 参照からコンテキストを組み立て、それぞれ閲覧者のアクセス権を確認し、`token-limit.ts` で上限を設けます。質問と回答は作成者に限られ、プレーンテキストで保存され、固定していないチャットはユーザー、ワークスペース、プロジェクトごとに最大 50 件（固定したチャットは別に最大 10 件）まで保持され、最終メッセージから 90 日後または所属の終了時に削除されます。チャットファイル（テキストは常に可、PDF と画像はワークスペースオーナーが各スイッチを有効にした場合のみ）は非公開で、容量制限の対象となり、スキャンされます。
 
-- 保存に失敗した配信はエラーで応答し、配信レシートを解放するため、同じ配信を再送できます。書き込みは冪等です。
-- `pr.merged` をトリガーするのはマージを実行した配信だけです。
-- CI の結果（GitHub のチェックランとステータス、GitLab のパイプライン）はコミット SHA でリンクに照合されます。各チェックは `detail.checkRuns` に個別に保存されます。失敗したチェックがある間は「Checks failed」と表示され、そのチェックが成功するか新しいコミットが届くまで続きます。結果は既存のリンク（またはイベントが名指しする PR/MR）にのみ記録されるため、PR が開かれる前に届いた結果があとからコピーされることはありません。
-- リンク解除は `ticket_dev_links.removed_at` を設定します。行は残るため、後続のイベントがリンクを復活させたり自動化を実行したりすることはありません。
-- `integration_deliveries` はエンドポイントごとに直近 20 件の検証済み配信を保持します。
+### 受信 Git イベントと自動化
 
-## フロントエンドの構成（概要）
+`app/api/integrations/[provider]` が署名を検証し、ペイロードを正規化（`lib/integrations/normalize.ts`）して冪等に保存（`lib/integrations/process.ts`）したうえで、自動化を実行します。`pr.merged` をトリガーするのはマージを行った配信のみです。CI 結果はコミット SHA で照合してチェックごとに保存されます。リンク解除時は `ticket_dev_links.removed_at` が設定され、後続のイベントでもリンクを復元せず自動化も実行しません。`integration_deliveries` はエンドポイントごとに検証済みの直近 20 件の配信を保持します。送信 Webhook は HMAC 署名付きで再試行を行い、チャット通知は Slack、Discord、Teams 互換の宛先を対象とします。
 
-- アプリのシェル／レイアウトは、ワークスペース／アカウント／管理の各領域で共有されています。
-- ナビゲーションの状態は多くの場合 URL で管理されているため（フィルター、タブ、ビュー）、ページをリンクとして共有できます。
-- クライアントの状態は下書きやローカルな UI 状態に使われ、サーバーの状態は変更後に更新されます。
-- UI は Warm Paper デザインシステムに従っています。
+### 個人データとフィードバックボード
 
-## インストール可能なアプリ（PWA）
+To-do、一日の計画、チームビュー、プライベートメモはユーザーごとのデータで、共有されません。To-do と一日の計画はワークスペース単位でスコープされ、`/notes` のメモはユーザーごとに 1 つのグローバルなノートブックで、`rank` による順序付けとテキスト・書式エディター（`notes` ケイパビリティプリセット、アップロードや埋め込みは不可）を備えます。`/feedback` はすべてのワークスペースの外にあるインスタンス全体のボードで、サインイン済みユーザーが閲覧・投稿・投票でき、投稿者は自分の内容を削除でき、システム管理者は投稿の削除やステータス変更（監査記録付き）を行えます。フィードバック画像は、添付ファイルがワークスペースを必要とするため専用のテーブルを使います。
 
-Agile は PWA としてインストールできます。
+## API の種類
 
-主な方針:
-- **ワークスペースのデータはオンライン専用**（非公開のページ／データをオフラインでキャッシュしません）
-- Service Worker は安全な静的アセットとオフラインページのみをキャッシュします
-- マニフェスト／アイコン／Service Worker はアプリに同梱されています
-
-これにより、デバイスに非公開のワークスペースの内容を保存することなく、インストールの利便性を保っています。
-
-## 設定とシークレット
-
-- 実行時の環境変数は `lib/env.ts` で解析／検証されます。
-- 環境変数の完全なリファレンスはリポジトリの `docs/env.md` を参照してください（リポジトリ内に保管されており、公開の `/docs` 一覧には含まれません）。
-- 実際のシークレット（`.env*`、`secrets/`、認証情報）は絶対にコミットしないでください。
-
-## テストと CI（開発者向けメモ）
-
-- `pnpm test` は Vitest を実行します（実際の Postgres を使い、DB のモックはなし）
-- `pnpm e2e` は Playwright のスペックを実行します（このワークフローではローカル専用）
-- CI は lint／typecheck／tests／build／image チェックをカバーします（リポジトリの workflows を参照）
-
-## 何かを変更するときの最初の着手場所
-
-| 変更内容 | まず見る場所 |
+| 種類 | 目的 |
 | --- | --- |
-| 新しいページ／ルート | `app/w/[ws]/...` とシェルのナビゲーション関連ファイル |
-| チケットの挙動 | `lib/tickets/*`, `components/tickets/*` |
-| 権限 | `lib/permissions/can.ts`（＋テスト） |
-| DB／スキーマ | `db/schema/*` ＋マイグレーション |
-| 認証／セッション | `lib/auth/*`, `app/api/auth/*` |
-| 管理機能 | `app/admin/*`, `lib/admin/*` |
-| UI のスタイル | `components/ui/*` と design-system スキル |
-| AI 機能 | `lib/ai/*`, `app/actions/ai.ts`, `components/ai/*` |
-| 配備／運用 | [Docker で動かす](docker.md), [ランブック](runbook.md) |
+| Server Actions（`app/actions/*`） | ほとんどの書き込み処理。`defineAction` が Zod で解析し、セッションを必須とし、`authorize` コールバックを適用して `ActionResult` を返します |
+| 認証・ファイルの Route Handlers | ログインコード、マジックリンク、2FA、OIDC、ログアウト、セッション管理、添付ファイルとアイコンのアップロード／ダウンロード、アバター、カレンダー `.ics` フィード |
+| `/api/v1/*` | `/api/v1/openapi.json` で文書化されたワークスペース単位の REST API: プロジェクト、チケットとステータス遷移、スプリント、検索、Wiki の読み取り、API トークン管理 |
+| `/api/jobs/*` | `JOB_SECRET` / `CRON_SECRET` で認可される cron 起動のスイープ用エンドポイント |
+| `/api/health` | データベース、マイグレーション、ストレージを検査します。外部の稼働監視対象 |
+| `/api/mock/[...path]` | デモ・スクリーンショット・テスト向けの読み取り専用フィクスチャ API。`ALLOW_MOCK_API=1` でない限り本番では無効。[モックフィクスチャ API](mock-api.md) に記載 |
 
-## 非目標（意図的な対象外）
+## フロントエンドのアーキテクチャ
 
-現在、意図的に対象外としているものには、公開サインアップ、オフライン編集、リアルタイム共同編集、ネイティブモバイルアプリなどがあります。ワークスペースが OpenAI 互換プロバイダーを設定している場合、プロジェクト単位の AI チャットアシスタント（ボードのスライドオーバーパネルおよび全画面ビュー `/w/[ws]/p/[key]/chat`）を利用できます。
+- **シェル:** `app/w/[ws]/layout.tsx`、`app/account/layout.tsx`、`app/admin/layout.tsx`、`app/notes/layout.tsx` が `WorkspaceShell` を 1 回だけ描画し、画面遷移をまたいでレール、サイドバー、トップバー、ベル、コマンドパレットを維持します。`components/shell/nav-items.ts` がレールとサイドバーのすべての項目（ラベルキー、アイコン、アクティブ判定ルール）を管理します。文字列キーのアイコンマップや先頭文字のフォールバックを作らないでください。
+- **Warm Paper:** ライト・ダーク・システム各テーマのトークンは `app/globals.css` にあり、コンポーネントはトークンクラスのみを使います。コントロールは 32px、角丸は 8px、フォントは IBM Plex Sans/Mono と CJK システムスタックです。色はステータス、優先度、タイプの表現に限って使用します。`.claude/skills/design-system/SKILL.md` を参照してください。
+- **エディター:** すべてのリッチテキスト画面が TipTap の拡張機能一覧と `.wiki-prose` スタイルを共有します。`capabilities.ts` は 3 つのプリセット（`full`、`notes`、`comment`）とホスト側のケイパビリティ（`upload`、`searchTickets`、`searchMembers`、`searchPages`、`fetchLinkEmbed`、`ai`）を定義します。ツールバーとメニューは `featureEnabled` を参照し、ケイパビリティが無い場合は無効なボタンを置かずに操作を隠します。
+- **ページ:** コンテンツのみを記述し、`ShellBreadcrumb` から始めます。ストリーミング対象のセグメントには `loading.tsx` のスケルトンを置き、レイアウトでは参照を `Suspense` と `ShellSkeleton` で包みます。新しい UI コンポーネントは、どのルートでも使う前に `/showcase` で静的なバリエーションから始めます。
+
+## テストと CI
+
+- **Vitest**（`pnpm test`）は専用の実 Postgres データベース `app_test` と RustFS バケットに対して実行します。データベースのモックは使いません。`tests/global-setup.ts` が未適用のマイグレーションを適用し、`tests/factories/*` が `createUser`、`createWorkspace`、`createProject`、`createTicket`、`createSprint`、`resetTestDb` を提供します。認可テストでは未認証の拒否、別ワークスペースへの 404、メンバー／オーナーの挙動、不正な入力を検証します。カバレッジは V8 で、パスごとのラチェットと README のテスト統計表に連動する JSON レポーターを使います。
+- **Playwright**（`pnpm e2e`）はローカルで本番ビルド、シード済みの `app_e2e` データベース、Mailpit、ワーカーに対して実行します。CI では依存関係の監査、Biome、typecheck、マイグレーション・スキーマ・コード健全性のチェック、Vitest、Docker イメージのスモークテスト、スクリーンショットジョブ、バックアップと復元の往復確認を含む Compose の起動テストを実行します。Playwright スイートはローカルのみです。
+- **スクリーンショット**（`pnpm screenshots`）は `scripts/screenshots.ts` の全ルートを 1280×900 で撮影します。`scripts/update-user-guide-tutorial.mjs --from-screenshots` が両言語の図解チュートリアルを更新します。
+
+## 運用
+
+リリースでは `ghcr.io/<owner>/<repo>:<tag>` を公開し、配備バンドルを `/deploy` に置きます。マイグレーションは `app` と `worker` を再起動する前に、1 回限りのコンテナで手動適用します。アプリ起動時の自動マイグレーションに依存しないでください。ブルー／グリーン配備は `scripts/deploy-blue-green.sh` から利用でき、切り替え時の破壊的なマイグレーションは禁止されています。夜間の Postgres ダンプと RustFS 同期はホスト側でスケジュールし、毎月のリストアテストで検証します。配備、バックアップ、リストア、ロールバックの手順は [ランブック](runbook.md) を参照してください。
+
+## 対象外とするもの
+
+公開サインアップ、ワークスペースデータのオフライン編集、リアルタイム共同編集、ネイティブモバイルアプリ、ワークスペースごとのブランディング、組み込み AI プロバイダー、プラグインマーケットプレイス、ユーザーごとの行動追跡は、意図的にスコープ外としています。
+
+## どこから手を付けるか
+
+| 変更内容 | 開始場所 |
+| --- | --- |
+| 新しいページやルート | `app/w/[ws]/...`、`components/shell/nav-items.ts`、`scripts/screenshots.ts` |
+| チケットの挙動 | `lib/tickets/*`、`components/tickets/*` |
+| 権限 | `lib/permissions/can.ts`（およびテスト） |
+| データベーススキーマ | `db/schema/*`、`db/migrations/*` に新しいマイグレーション |
+| 認証とセッション | `lib/auth/*`、`app/api/auth/*` |
+| AI 機能 | `lib/ai/*`、`app/actions/ai.ts`、`components/projects/*` |
+| UI のスタイル | `components/ui/*`、`.claude/skills/design-system/SKILL.md` |
+| デプロイ | [Docker](docker.md)、[ランブック](runbook.md) |

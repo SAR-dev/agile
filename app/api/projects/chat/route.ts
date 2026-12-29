@@ -16,9 +16,11 @@ import {
   storedReferences,
 } from "@/lib/ai/chat-references";
 import { AI_RATE_LIMITS } from "@/lib/ai/constants";
+import { CONTEXT_CAP } from "@/lib/ai/project-context";
 import { referenceFiles } from "@/lib/ai/reference-files";
 import { type ChatReference, MAX_REFERENCES, type ReferenceFile, type ReferenceId } from "@/lib/ai/reference-types";
 import { chatProject } from "@/lib/ai/service";
+import { buildSubjectContext } from "@/lib/ai/subject-context";
 import { authError, jsonFail, originGuard, parseBody, rateLimitGuard } from "@/lib/auth/http";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -85,7 +87,8 @@ function findAiErrorKey(error: unknown): string {
 
 // Only the new question is accepted: earlier turns come from the database, so they cannot be forged.
 const schema = z.object({
-  projectId: z.string().uuid(),
+  // Null for a chat of no project.
+  projectId: z.string().uuid().nullable(),
   workspaceId: z.string().uuid(),
   locale: z.enum(["en", "ja"]).default("en"),
   chatId: z.string().uuid(),
@@ -94,6 +97,8 @@ const schema = z.object({
     .array(z.object({ kind: z.enum(["ticket", "page"]), id: z.string().uuid() }))
     .max(MAX_REFERENCES)
     .optional(),
+  // The ticket or page a new chat is about. A saved chat keeps its own.
+  subject: z.object({ kind: z.enum(["ticket", "page"]), id: z.string().uuid() }).optional(),
   // Files uploaded for this question.
   fileIds: z.array(z.string().uuid()).max(MAX_FILES_PER_QUESTION).optional(),
   message: z.object({
@@ -127,20 +132,23 @@ export async function POST(request: Request) {
   }
 
   // 4. Load the project through getScoped so restricted projects stay hidden.
-  const [project] = await db
-    .select({ id: projects.id, key: projects.key })
-    .from(projects)
-    .where(and(eq(projects.id, body.data.projectId), eq(projects.workspaceId, body.data.workspaceId)))
-    .limit(1);
-  if (!project) return jsonFail("not_found", "Project not found", 404);
-
-  let scoped: Awaited<ReturnType<typeof getProjectScoped>>;
-  try {
-    scoped = await getProjectScoped(ctx, body.data.workspaceId, project.key);
-    assertCan(ctx, "ai:use", { workspaceId: body.data.workspaceId, projectId: scoped.id });
-  } catch (error) {
-    return accessError(error);
+  let scoped: Awaited<ReturnType<typeof getProjectScoped>> | null = null;
+  if (body.data.projectId) {
+    const [project] = await db
+      .select({ key: projects.key })
+      .from(projects)
+      .where(and(eq(projects.id, body.data.projectId), eq(projects.workspaceId, body.data.workspaceId)))
+      .limit(1);
+    if (!project) return jsonFail("not_found", "Project not found", 404);
+    try {
+      scoped = await getProjectScoped(ctx, body.data.workspaceId, project.key);
+      assertCan(ctx, "ai:use", { workspaceId: body.data.workspaceId, projectId: scoped.id });
+    } catch (error) {
+      return accessError(error);
+    }
   }
+  const projectId = scoped?.id ?? null;
+  const projectKey = scoped?.key ?? null;
 
   // 5. Apply user and workspace rate limits once using shared constants.
   const userLimited = await rateLimitGuard(`ai:use:user:${ctx.userId}`, AI_RATE_LIMITS.useUser.limit, AI_RATE_LIMITS.useUser.windowMs);
@@ -163,35 +171,57 @@ export async function POST(request: Request) {
   let shortenedFiles: string[] = [];
   let files: ReferenceFile[] = [];
   let sentImages = false;
+  let contextShortened: string[] = [];
+  let contextCommentsCut = false;
   try {
     const saved = await saveQuestion(
-      { ctx, workspaceId: body.data.workspaceId, projectId: scoped.id },
-      { chatId, messageId: body.data.message.id, content: body.data.message.content, fileIds: body.data.fileIds },
+      { ctx, workspaceId: body.data.workspaceId, projectId },
+      {
+        chatId,
+        messageId: body.data.message.id,
+        content: body.data.message.content,
+        fileIds: body.data.fileIds,
+        subject: body.data.subject,
+      },
     );
     replySeq = saved.replySeq;
 
     // Access is checked on every question, not only when a reference is picked.
-    const scope = { ctx, workspaceId: body.data.workspaceId, projectId: scoped.id, projectKey: scoped.key };
+    const scope = { ctx, workspaceId: body.data.workspaceId, projectId, projectKey };
     const chosen = body.data.references ?? (await storedReferences(chatId));
     const keyOf = (ref: ReferenceId) => `${ref.kind}:${ref.id}`;
     const chosenKeys = new Set(chosen.map(keyOf));
-    const typed = (await detectReferences(scope, body.data.message.content)).filter((ref) => !chosenKeys.has(keyOf(ref)));
+    const typed = (await detectReferences(scope, body.data.message.content)).filter(
+      // The chat's own ticket or page is already in its context.
+      (ref) => !chosenKeys.has(keyOf(ref)) && ref.id !== saved.subject?.id,
+    );
     const found = (await lookupReferences(scope, [...chosen, ...typed])).slice(0, MAX_REFERENCES);
     const foundKeys = new Set(found.map(keyOf));
     missing = chosen.filter((ref) => !foundKeys.has(keyOf(ref)));
     used = found.map(publicReference);
     added = used.filter((ref) => !chosenKeys.has(keyOf(ref)));
     await replaceReferences(chatId, used);
-    const references = await loadReferenceContext(scope, found);
+    const references = await loadReferenceContext(
+      scope,
+      found.filter((ref) => ref.id !== saved.subject?.id),
+    );
     shortened = references.shortened;
     const uploaded = await loadFileContext(body.data.workspaceId, saved.questionIds);
     shortenedFiles = uploaded.shortened;
     files = await referenceFiles(used);
     const images = await loadChatImages(body.data.workspaceId, saved.questionIds);
     sentImages = images.some((list) => list.length > 0);
+    let subjectContext: string | undefined;
+    if (saved.subject) {
+      const context = await buildSubjectContext(scope, saved.subject, CONTEXT_CAP - references.block.length);
+      subjectContext = context.block;
+      contextShortened = context.cut;
+      contextCommentsCut = context.commentsCut;
+    }
     chat = await chatProject({
+      subjectContext,
       workspaceId: body.data.workspaceId,
-      projectKey: scoped.key,
+      projectKey,
       userId: ctx.userId,
       messages: saved.messages,
       references: { block: references.block, ticketKeys: used.filter((ref) => ref.kind === "ticket").map((ref) => ref.label) },
@@ -199,7 +229,7 @@ export async function POST(request: Request) {
       images,
       locale: body.data.locale,
       abortSignal: request.signal,
-      verified: { ctx, projectId: scoped.id },
+      verified: { ctx, projectId },
     });
   } catch (error) {
     if (error instanceof ValidationError) return jsonFail("validation", error.message);
@@ -226,6 +256,8 @@ export async function POST(request: Request) {
               added,
               missing,
               shortened,
+              contextShortened,
+              contextCommentsCut,
               shortenedFiles,
               referenceFiles: files,
             };
