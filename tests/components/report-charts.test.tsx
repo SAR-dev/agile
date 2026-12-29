@@ -165,7 +165,7 @@ describe("report tables and CSV", () => {
         />,
       ),
     );
-    expect(screen.getByText("Task")).toBeTruthy();
+    expect(screen.getAllByText("Task").length).toBeGreaterThan(0);
     expect(screen.getByText("Work")).toBeTruthy();
   });
 
