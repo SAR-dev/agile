@@ -167,6 +167,8 @@ Workspace chat lives at `/w/[ws]/chat` with a full-screen conversation beside it
 
 Todos, day plan, team view and private notes are per-user and never shared. Todos and day plan are workspace-scoped; notes at `/notes` are one global notebook per user with `rank` ordering and a text-and-formatting editor (`notes` capability preset, no uploads or embeds). `/feedback` is instance-wide, outside every workspace: signed-in users read, post and vote, authors delete their own content, and system admins delete posts or set status (audit-logged). Feedback photos use their own table because attachments require a workspace.
 
+**App help.** Every chat (project, no project, ticket and page) can answer questions about the app itself. `lib/ai/app-docs.ts` splits the user guide (the viewer’s language) and `behavior-reference.md` into sections, one per heading and one per labelled bullet in the guide, and matches them to the question by keyword. A Japanese term list lets Japanese questions reach the English-only reference. Matches are sent in `<app_docs>` tags beside the question, within 4,000 of the 16,000 context characters, each with an absolute link to its guide section (built from `APP_URL`); the project or subject context gets what is left. The system prompt states the asker’s workspace and project role. `next.config.ts` traces the three files into the standalone build.
+
 ## API surfaces
 
 | Surface | Purpose |

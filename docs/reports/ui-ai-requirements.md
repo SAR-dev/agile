@@ -10,7 +10,7 @@ Checked against `develop` at `d0131ce6`, 29 December 2026. Findings come from re
 | 4 | No "Starred" menu in the project sidebar | Removed on desktop, kept on phones | Done |
 | 5 | Scrollable board columns | Done; tested in Chromium | Check by eye |
 | 6 | How to add statuses | Built; user guide corrected | Done |
-| 7 | AI answers questions about project operation | Behavior reference complete (all topics); AI not connected | Large |
+| 7 | AI answers questions about project operation | Connected to the chat; answers not yet tried with a real model | Check by eye |
 
 ## 1. Notification tooltips
 
@@ -82,7 +82,14 @@ Statuses apply to **every project in the workspace**. They can be renamed, archi
 
 **Goal:** people can ask how to do something, such as "How do I add a status?", and get a correct answer.
 
-**Today:** project chat sends tickets, the active sprint and excerpts (140 characters) of the 5 most recently updated wiki pages in the **workspace**. Users can also attach pages by hand. The app's own documentation is not included.
+**Done:** every chat sends the user guide and behavior reference sections that match the question, within 4,000 of the 16,000 context characters, with the asker's role and a link to the guide section. See `docs/architecture.md`, "AI and chat". Project chat still sends tickets, the active sprint and excerpts of recent wiki pages as before.
+
+**Check by eye:** ask sample questions in English and Japanese with a real model, as an owner and as a member, and open the links.
+
+**Limits**
+- Matching is by keyword, so a question worded unlike the documentation can miss.
+- Japanese questions reach the English behavior reference through a short term list.
+- The product owner still has to confirm the reference's rules are intended.
 
 **Decision:** "project docs" means the app's own documentation (option A). Option B is kept for reference.
 
@@ -138,4 +145,4 @@ Start with keyword or full-text matching. Add semantic search only if test quest
 
 ## Remaining, in suggested order
 
-1. Item 7: connect both documents to the chat (the behavior reference is complete).
+1. Item 7: try the answers with a real model, and add semantic search only if test questions show it is needed.

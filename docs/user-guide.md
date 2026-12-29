@@ -474,6 +474,7 @@ For conversation, open **AI chat** in the left rail (`/w/<ws>/chat`) or the slid
 
 - **On a ticket** (full page or side panel), **Ask AI** continues the last chat about that ticket and reads the ticket, comments, parent, children, linked tickets and mentioning wiki pages that you may access. A context chip lists what is read and lets you remove items.
 - **On a published wiki page**, **Ask AI** reads the page, open comments, child pages, linked pages and mentioned tickets.
+- **App help:** ask how to do something, such as “How do I add a status?”, or why something was refused. The answer comes from this guide and the app’s rules, says which role you need and links to the guide section.
 - **References:** type `@` to attach up to five readable tickets or published wiki pages.
 - **Files:** text uploads are always allowed; PDFs and images are sent only when a workspace owner enables each switch.
 

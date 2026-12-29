@@ -5,7 +5,7 @@ import { projects } from "@/db/schema/projects";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
-import { assertCan } from "@/lib/permissions/can";
+import { assertCan, type Ctx, effectiveProjectRole, roleIn } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { getScoped } from "@/lib/projects/service";
 import type { ChatImage } from "./chat-files";
@@ -106,6 +106,14 @@ function findErrorMeta(input: unknown): { errorName: string; errorKey?: string; 
   };
 }
 
+/** The asker's roles in words, so the assistant does not offer actions they cannot take. */
+function askerRole(ctx: Ctx, workspaceId: string, project: { id: string; key: string } | null): string {
+  const workspace = `workspace ${roleIn(ctx, workspaceId) ?? "member"}`;
+  if (!project) return workspace;
+  const role = effectiveProjectRole(ctx, { workspaceId, projectId: project.id });
+  return role ? `${workspace}; ${role} of project ${project.key}` : workspace;
+}
+
 /** Streams a project-scoped chat answer. Metadata-only logging. */
 export async function chatProject(input: {
   workspaceId: string;
@@ -120,6 +128,8 @@ export async function chatProject(input: {
   files?: string;
   /** A ticket or page chat's context. Sent instead of the project data. */
   subjectContext?: string;
+  /** Sections of the app's documentation that match the question, already within their share of the cap. */
+  appDocs?: string;
   /** Uploaded images, one list per user message in `messages`, oldest first. */
   images?: ChatImage[][];
   /** Pre-verified request context & project from the route handler to avoid duplicate checks and rate limiting. */
@@ -129,11 +139,13 @@ export async function chatProject(input: {
   if (!settings?.enabled) throw new ValidationError({ key: "ai.notEnabled" });
 
   let ctx: Awaited<ReturnType<typeof loadCtxForUser>>;
+  let projectId: string | null;
   if (input.verified) {
-    ctx = input.verified.ctx;
+    ({ ctx, projectId } = input.verified);
   } else {
     ctx = await loadCtxForUser(input.userId, input.workspaceId);
     const project = input.projectKey === null ? null : await getScoped(ctx, input.workspaceId, input.projectKey);
+    projectId = project?.id ?? null;
     assertCan(ctx, "ai:use", { workspaceId: input.workspaceId, projectId: project?.id });
     await checkRateLimit(`ai:use:user:${input.userId}`, AI_RATE_LIMITS.useUser.limit, AI_RATE_LIMITS.useUser.windowMs);
     await checkRateLimit(`ai:use:workspace:${input.workspaceId}`, AI_RATE_LIMITS.useWorkspace.limit, AI_RATE_LIMITS.useWorkspace.windowMs);
@@ -148,15 +160,16 @@ export async function chatProject(input: {
           projectKey: input.projectKey,
           question: lastUser,
           locale: input.locale,
-          cap: CONTEXT_CAP - (input.references?.block.length ?? 0),
+          cap: CONTEXT_CAP - (input.references?.block.length ?? 0) - (input.appDocs?.length ?? 0),
           skipKeys: input.references?.ticketKeys,
         })
       : { context: input.subjectContext ?? "", omitted: 0 };
 
   const data = [input.files, input.references?.block, context].filter(Boolean).join("\n\n");
   // Ticket and page text is written by other people, so it travels with the question, never as a system instruction.
-  // The tag is broken up inside the data, so the data cannot close the block early.
-  const fenced = `<project_data>\n${data.replace(/<(\/?)project_data/gi, "<$1 project_data")}\n</project_data>`;
+  // The tags are broken up inside the blocks, so their text cannot close one early or forge the other.
+  const fence = (tag: string, text: string) => `<${tag}>\n${text.replace(/<(\/?)(project_data|app_docs)/gi, "<$1 $2")}\n</${tag}>`;
+  const fenced = [fence("project_data", data), input.appDocs && fence("app_docs", input.appDocs)].filter(Boolean).join("\n\n");
   let asked = 0;
   const messages = input.messages.map(({ role, content }, index): ModelMessage => {
     const text = index === input.messages.length - 1 ? `${fenced}\n\nQuestion:\n${content}` : content;
@@ -190,7 +203,15 @@ export async function chatProject(input: {
 
   const result = streamText({
     model: provider(settings.model),
-    system: buildProjectChatPrompt({ locale: input.locale, name: named?.chatName }),
+    system: buildProjectChatPrompt({
+      locale: input.locale,
+      name: named?.chatName,
+      role: askerRole(
+        ctx,
+        input.workspaceId,
+        projectId !== null && input.projectKey !== null ? { id: projectId, key: input.projectKey } : null,
+      ),
+    }),
     messages,
     maxRetries: 0,
     maxOutputTokens: CHAT_MAX_TOKENS[input.locale],
