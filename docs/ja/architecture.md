@@ -1,6 +1,6 @@
 ---
 source: architecture.md
-source_hash: 9d200d62aa4a30c2810f97cefcac99e9bab9b9e9a46b9a4a7d90d4b5c0feb1c0
+source_hash: a81e8e3388eabc77cc37b609899faed0e985a57673e6804ac71e25c74f09487d
 ---
 
 # アーキテクチャ
@@ -191,7 +191,7 @@ To-do、一日の計画、チームビュー、プライベートメモはユー
 - **シェル:** `app/w/[ws]/layout.tsx`、`app/account/layout.tsx`、`app/admin/layout.tsx`、`app/notes/layout.tsx` が `WorkspaceShell` を 1 回だけ描画し、画面遷移をまたいでレール、サイドバー、トップバー、ベル、コマンドパレットを維持します。`components/shell/nav-items.ts` がレールとサイドバーのすべての項目（ラベルキー、アイコン、アクティブ判定ルール）を管理します。文字列キーのアイコンマップや先頭文字のフォールバックを作らないでください。
 - **Warm Paper:** ライト・ダーク・システム各テーマのトークンは `app/globals.css` にあり、コンポーネントはトークンクラスのみを使います。コントロールは 32px、角丸は 8px、フォントは IBM Plex Sans/Mono と CJK システムスタックです。色はステータス、優先度、タイプの表現に限って使用します。`.claude/skills/design-system/SKILL.md` を参照してください。
 - **エディター:** すべてのリッチテキスト画面が TipTap の拡張機能一覧と `.wiki-prose` スタイルを共有します。`capabilities.ts` は 3 つのプリセット（`full`、`notes`、`comment`）とホスト側のケイパビリティ（`upload`、`searchTickets`、`searchMembers`、`searchPages`、`fetchLinkEmbed`、`ai`）を定義します。ツールバーとメニューは `featureEnabled` を参照し、ケイパビリティが無い場合は無効なボタンを置かずに操作を隠します。
-- **ページ:** コンテンツのみを記述し、`ShellBreadcrumb` から始めます。ストリーミング対象のセグメントには `loading.tsx` のスケルトンを置き、レイアウトでは参照を `Suspense` と `ShellSkeleton` で包みます。新しい UI コンポーネントは、どのルートでも使う前に `/showcase` で静的なバリエーションから始めます。
+- **ページ:** コンテンツのみを記述し、`ShellBreadcrumb` から始めます。ストリーミング対象のセグメントには `loading.tsx` のスケルトンを置き、レイアウトでは参照を `Suspense` と `ShellSkeleton` で包みます。`app/loading.tsx` と `app/w/loading.tsx` はエリア間の移動中にも表示されるため、`AreaLoading` を経由し、サインイン後の画面が移動先の場合は `ShellSkeleton` を描画します。シェルを使うエリアを追加するときは、そのパス一覧にも追加してください。新しい UI コンポーネントは、どのルートでも使う前に `/showcase` で静的なバリエーションから始めます。
 
 ## テストと CI
 

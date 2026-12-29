@@ -5,7 +5,7 @@ Checked against `develop` at `d0131ce6`, 29 December 2026. Findings come from re
 | # | Requirement | State today | Work |
 | --- | --- | --- | --- |
 | 1 | Notification icon button tooltip | Fixed in this change | Done |
-| 2 | Loading placeholder keeps the shell on desktop | Skeleton exists, problem still reported | Investigate first |
+| 2 | Loading placeholder keeps the shell on desktop | Fixed; saved widths still jump on hard reload | Check by eye |
 | 3 | Switch between announcements with arrows | Arrows built; choice now kept across pages | Done, check by eye |
 | 4 | No "Starred" menu in the project sidebar | Removed on desktop, kept on phones | Done |
 | 5 | Scrollable board columns | Done; tested in Chromium | Check by eye |
@@ -22,17 +22,19 @@ Checked against `develop` at `d0131ce6`, 29 December 2026. Findings come from re
 
 **Reported:** the rail, sidebar and top bar disappear while loading.
 
-**Today:** `components/shell/shell-skeleton.tsx` draws all three and is the fallback in the workspace, account, admin, notes and feedback layouts. `app/loading.tsx` and `app/w/loading.tsx` draw a public-page loader without them.
+**Cause:** moving between workspace, account, notes, feedback and admin showed the public loader from `app/loading.tsx` or `app/w/loading.tsx`.
 
-**Likely cause (not reproduced):** one of the public loaders shows during first load or when moving between those areas.
+**Done:** those loaders now draw the shell skeleton for signed-in destinations. The skeleton matches the destination's rail and sidebar, including saved widths, and no longer adds a sidebar to notes or a rail to feedback.
+
+**Still open**
+- While changing area, the rail, sidebar and top bar are placeholders in the same positions. Keeping the live ones needs one shell layout shared by all areas.
+- On hard reload, a resized sidebar, expanded rail or collapsed admin sidebar starts at the default size and then adjusts.
 
 **Requirement**
 - While a signed-in page loads, the rail, sidebar and top bar stay visible. Only the content area shows placeholders.
 - Admin keeps its layout without a rail.
 
 **Done when:** on a slow connection at 1280px, hard reload and navigation between workspace, account, notes, feedback and admin never remove the shell or shift it.
-
-**Needed from reporter:** which page or click shows the problem.
 
 ## 3. Multiple announcements
 
@@ -136,5 +138,4 @@ Start with keyword or full-text matching. Add semantic search only if test quest
 
 ## Remaining, in suggested order
 
-1. Item 2, once reproduced.
-2. Item 7: connect both documents to the chat (the behavior reference is complete).
+1. Item 7: connect both documents to the chat (the behavior reference is complete).
