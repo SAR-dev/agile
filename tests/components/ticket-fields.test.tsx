@@ -70,7 +70,8 @@ const ui = (props: Partial<React.ComponentProps<typeof TicketFieldsClient>> = {}
     </NextIntlClientProvider>,
   );
 
-const openPicker = (label: string) => fireEvent.click(screen.getByRole("button", { name: new RegExp(label) }));
+const openPicker = (label: string) =>
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${label}`) }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -91,7 +92,7 @@ describe("TicketFieldsClient", () => {
 
   it("changes status through the picker and refreshes", async () => {
     ui();
-    openPicker(en.tickets.status);
+    openPicker(`${en.tickets.status}:`);
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /In progress/ }));
     await waitFor(() => expect(mocks.setStatus).toHaveBeenCalledTimes(1));
     expect(mocks.setStatus).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", key: "ENG-1", status: "in_progress" }));
@@ -101,7 +102,7 @@ describe("TicketFieldsClient", () => {
   it("rolls back and toasts when a status change fails", async () => {
     mocks.setStatus.mockResolvedValueOnce({ ok: false, error: { message: "Locked" } });
     ui();
-    openPicker(en.tickets.status);
+    openPicker(`${en.tickets.status}:`);
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /In progress/ }));
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("Locked"));
     expect(screen.getAllByText("Todo").length).toBeGreaterThan(0);
@@ -110,7 +111,9 @@ describe("TicketFieldsClient", () => {
   it("changes priority through the picker", async () => {
     ui();
     openPicker(`${en.tickets.priority}:`);
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: en.enums.priority.high }));
+    fireEvent.click(
+      (await screen.findAllByRole("menuitemradio")).find((item) => item.textContent === en.enums.priority.high) as HTMLElement,
+    );
     await waitFor(() =>
       expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", key: "ENG-1", priority: "high" })),
     );
@@ -118,7 +121,7 @@ describe("TicketFieldsClient", () => {
 
   it("changes the estimate through the picker", async () => {
     ui();
-    openPicker("Estimate");
+    openPicker("Estimate \\(points\\):");
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /5 points/ }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ estimate: 5 })));
   });
@@ -127,7 +130,9 @@ describe("TicketFieldsClient", () => {
     mocks.update.mockResolvedValueOnce({ ok: false, error: { message: "Nope" } });
     ui();
     openPicker(`${en.tickets.priority}:`);
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: en.enums.priority.low }));
+    fireEvent.click(
+      (await screen.findAllByRole("menuitemradio")).find((item) => item.textContent === en.enums.priority.low) as HTMLElement,
+    );
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("Nope"));
   });
 });
