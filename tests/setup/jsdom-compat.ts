@@ -22,6 +22,13 @@ if (typeof window !== "undefined") {
     // Radix menus listen for pointerdown; a MouseEvent carrying the same fields is enough.
     window.PointerEvent = window.MouseEvent as unknown as typeof PointerEvent;
   }
+  if (!Element.prototype.hasPointerCapture) {
+    // Radix Select checks pointer capture before opening its options list.
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.setPointerCapture = () => undefined;
+    Element.prototype.releasePointerCapture = () => undefined;
+    Element.prototype.scrollIntoView = () => undefined;
+  }
   if (typeof window.ResizeObserver === "undefined") {
     // cmdk (slash/emoji/mention pickers) observes its list container.
     window.ResizeObserver = class {
