@@ -95,7 +95,7 @@ describe("DayPlanClient", () => {
     expect(window.location.search).toContain("day=2026-01-04");
     await waitFor(() => expect((screen.getByLabelText(en.dayPlan.pickDay) as HTMLInputElement).value).toBe("2026-01-04"));
     fireEvent.click(screen.getByRole("button", { name: en.dayPlan.nextDay }));
-    await waitFor(() => expect(mocks.report).toHaveBeenCalledWith({ workspaceId: "w1", day: "2026-01-06" }));
+    await waitFor(() => expect(mocks.report).toHaveBeenCalledWith({ workspaceId: "w1", day: "2026-01-05" }));
   });
 
   it("returns to today from the Today button when viewing another day", async () => {
