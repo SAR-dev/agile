@@ -8,7 +8,7 @@ import en from "@/messages/en.json";
 
 afterEach(() => cleanup());
 
-const page = (id: string, title: string, spaceKey = "DOCS"): LinkablePage => ({ id, title, spaceKey, archived: false });
+const page = (id: string, title: string, spaceKey = "DOCS"): LinkablePage => ({ id, title, spaceKey });
 
 const ui = (props: Partial<React.ComponentProps<typeof PagePicker>> = {}) =>
   render(

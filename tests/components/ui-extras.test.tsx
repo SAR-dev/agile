@@ -62,7 +62,11 @@ describe("Calendar", () => {
 
 describe("marketing sections and hero", () => {
   it("renders SectionHeading", () => {
-    wrap(<SectionHeading id="x" eyebrow="Eyebrow" title="Title" description="Description" />);
+    wrap(
+      <SectionHeading id="x" eyebrow="Eyebrow" title="Title">
+        <p>Description</p>
+      </SectionHeading>,
+    );
     expect(screen.getByText("Eyebrow")).toBeTruthy();
     expect(screen.getByText("Title")).toBeTruthy();
   });

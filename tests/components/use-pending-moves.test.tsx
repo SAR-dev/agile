@@ -40,7 +40,7 @@ const mount = () =>
   renderHook(() =>
     usePendingMoves({
       workspaceId: "w1",
-      toPatch: (move) => ({ status: move.to.status, rank: move.to.rank }),
+      toPatch: (move) => ({ status: move.to.status, rank: move.to.rank ?? undefined }),
       onSaved: vi.fn(),
       messages: { conflict: "Changed by someone else", unexpected: "Save failed" },
     }),
@@ -71,7 +71,7 @@ describe("usePendingMoves", () => {
     const { result } = renderHook(() =>
       usePendingMoves({
         workspaceId: "w1",
-        toPatch: (move) => ({ status: move.to.status, rank: move.to.rank }),
+        toPatch: (move) => ({ status: move.to.status, rank: move.to.rank ?? undefined }),
         onSaved,
         messages: { conflict: "Changed by someone else", unexpected: "Save failed" },
       }),
@@ -140,7 +140,7 @@ describe("usePendingMoves", () => {
     act(() => result.current.move(cards, "t2", "ENG-2", "done", 0));
     act(() => result.current.undo("t1"));
     act(() => result.current.discard());
-    release?.({ ok: true, data: { updatedAt: "2026-01-02T00:00:00Z" } });
+    (release as ((value: unknown) => void) | null)?.({ ok: true, data: { updatedAt: "2026-01-02T00:00:00Z" } });
     await act(async () => {
       await first;
     });

@@ -122,7 +122,7 @@ describe("startUpload", () => {
 
   it("aborts an in-flight PUT and cancels the pending row", async () => {
     class HangingXhr extends FakeXhr {
-      send() {
+      override send() {
         // Never resolves on its own; abort drives the failure path.
       }
     }
@@ -136,7 +136,7 @@ describe("startUpload", () => {
 
   it("cancels and reports HTTP errors", async () => {
     class FailingXhr extends FakeXhr {
-      send() {
+      override send() {
         queueMicrotask(() => this.respond(500));
       }
     }
@@ -147,7 +147,7 @@ describe("startUpload", () => {
 
   it("cancels and reports network errors", async () => {
     class ErrorXhr extends FakeXhr {
-      send() {
+      override send() {
         queueMicrotask(() => this.fail());
       }
     }

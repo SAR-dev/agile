@@ -69,7 +69,7 @@ const ui = (props: Partial<React.ComponentProps<typeof GanttTimeline>> = {}) =>
         todayIso="2026-01-03"
         tickets={[ticket("t1")]}
         statuses={[{ key: "todo", name: "Todo" }]}
-        types={[{ key: "task", name: "Task", color: "#2563eb" }]}
+        types={[{ key: "task", name: "Task" } as never]}
         initialFilters={{ q: "", epic: [], type: [], status: [], assignee: [] }}
         initialSelectedKey={null}
         releases={[]}

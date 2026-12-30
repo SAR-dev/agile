@@ -45,7 +45,7 @@ const report = (day = "2026-01-05"): DailyReport => ({
   timeZone: "UTC",
   items: [],
   meetings: [],
-  totals: { plannedSeconds: 0, focusedSeconds: 0, meetingSeconds: 0 } as DailyReport["totals"],
+  totals: { plannedSeconds: 0, focusedSeconds: 0, meetingSeconds: 0 } as unknown as DailyReport["totals"],
   carryover: [],
 });
 
@@ -102,7 +102,7 @@ describe("useDayPlan", () => {
     });
     await act(async () => result.current.reload("2026-01-07"));
     expect(result.current.report.day).toBe("2026-01-07");
-    release?.({ ok: true, data: report("2026-01-06") });
+    (release as ((value: unknown) => void) | null)?.({ ok: true, data: report("2026-01-06") });
     await act(async () => {
       await first;
     });
@@ -176,7 +176,7 @@ describe("useDayPlan", () => {
       await result.current.actions.status("i1", "done");
       await result.current.actions.editSession("s1", started, ended);
       await result.current.actions.deleteSession("s1");
-      await result.current.actions.carry("2026-01-04");
+      await result.current.actions.carry("2026-01-04", "2026-01-04" as never);
       await result.current.actions.hideMeeting("m1", true);
       await result.current.actions.add("ticket", "t1", false);
     });
@@ -185,7 +185,7 @@ describe("useDayPlan", () => {
     expect(mocks.update).toHaveBeenCalledWith({ workspaceId: "w1", itemId: "i1", status: "done" });
     expect(mocks.editSession).toHaveBeenCalledWith({ workspaceId: "w1", sessionId: "s1", startedAt: started, endedAt: ended });
     expect(mocks.deleteSession).toHaveBeenCalledWith({ workspaceId: "w1", sessionId: "s1" });
-    expect(mocks.carry).toHaveBeenCalledWith({ workspaceId: "w1", fromDay: "2026-01-04" });
+    expect(mocks.carry).toHaveBeenCalledWith({ workspaceId: "w1", fromDay: "2026-01-04", toDay: "2026-01-04" });
     expect(mocks.hideMeeting).toHaveBeenCalledWith({ workspaceId: "w1", meetingId: "m1", day: "2026-01-05", hidden: true });
     expect(mocks.add).toHaveBeenCalledWith({ workspaceId: "w1", day: "2026-01-05", sourceType: "ticket", sourceId: "t1", hidden: false });
     await waitFor(() => expect(result.current.busy).toBeNull());
@@ -193,7 +193,7 @@ describe("useDayPlan", () => {
 
   it("exposes setReport for optimistic updates", async () => {
     const { result } = mount();
-    act(() => result.current.setReport(report("2026-01-09")));
+    act(() => result.current.setReport(report("2026-01-09") as never));
     expect(result.current.report.day).toBe("2026-01-09");
   });
 });

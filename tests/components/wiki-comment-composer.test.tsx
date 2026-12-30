@@ -74,7 +74,7 @@ describe("WikiCommentComposer", () => {
     ui({ onSubmit, onCancel: vi.fn(), initialDoc: docWith("Hello wiki") });
     await clickPost();
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    const [bodyText, doc, attachmentIds] = onSubmit.mock.calls[0] as [string, { content?: unknown[] }, string[]];
+    const [bodyText, doc, attachmentIds] = (onSubmit.mock.calls as unknown as [string, { content?: unknown[] }, string[]][])[0];
     expect(bodyText).toBe("Hello wiki");
     expect(doc.content).toBeTruthy();
     expect(attachmentIds).toEqual([]);
@@ -144,7 +144,7 @@ describe("WikiCommentComposer", () => {
 
     await clickPost();
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit.mock.calls[0]?.[2]).toEqual(["att-1"]);
+    expect((onSubmit.mock.calls as unknown as [unknown, unknown, string[]][])[0]?.[2]).toEqual(["att-1"]);
     expect(mocks.uploadFile).toHaveBeenCalledWith({ pageId: "page-1" }, file);
   });
 

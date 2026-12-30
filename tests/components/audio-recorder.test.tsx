@@ -73,7 +73,7 @@ describe("AudioRecordButton", () => {
   });
 
   it("uses the m4a extension for an mp4 recording", async () => {
-    FakeRecorder.isTypeSupported.mockImplementation((type: string) => type === "audio/mp4");
+    (FakeRecorder.isTypeSupported as unknown as ReturnType<typeof vi.fn>).mockImplementation((type: string) => type === "audio/mp4");
     const onRecorded = vi.fn();
     ui(onRecorded);
     fireEvent.click(await screen.findByRole("button", { name: en.editor.recordAudio }));

@@ -45,7 +45,7 @@ const ticket = (overrides: Record<string, unknown> = {}): TicketDetail =>
     createdAt: "2026-01-01T00:00:00Z",
     updatedAt: "2026-01-02T00:00:00Z",
     ...overrides,
-  }) as TicketDetail;
+  }) as unknown as TicketDetail;
 
 const ui = (props: Partial<React.ComponentProps<typeof TicketFieldsClient>> = {}) =>
   render(
@@ -70,8 +70,7 @@ const ui = (props: Partial<React.ComponentProps<typeof TicketFieldsClient>> = {}
     </NextIntlClientProvider>,
   );
 
-const openPicker = (label: string) =>
-  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${label}`) }));
+const openPicker = (label: string) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${label}`) }));
 
 beforeEach(() => {
   vi.clearAllMocks();

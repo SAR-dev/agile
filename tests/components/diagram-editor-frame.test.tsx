@@ -61,7 +61,7 @@ describe("DiagramEditorFrame", () => {
   });
 
   it("ignores messages from another origin and enables Save after init", async () => {
-    const {} = ui();
+    ui();
     const { win } = editorWindow();
     expect((saveButton() as HTMLButtonElement).disabled).toBe(true);
     send(win, { event: "init" }, "https://evil.test");
@@ -75,7 +75,7 @@ describe("DiagramEditorFrame", () => {
     const onSave = vi.fn(async () => undefined);
     const onOpenChange = vi.fn();
     const onCancel = vi.fn();
-    { onSave, onOpenChange, onCancel }const {} = ui({ onSave, onOpenChange, onCancel });
+    ui({ onSave, onOpenChange, onCancel });
     const { win, post } = editorWindow();
     send(win, { event: "init" });
     await act(async () => {
@@ -90,7 +90,7 @@ describe("DiagramEditorFrame", () => {
     send(win, { event: "export", data: "<svg xmlns='http://www.w3.org/2000/svg'><rect/></svg>" });
     await act(async () => {});
     expect(onSave).toHaveBeenCalledTimes(1);
-    const file = onSave.mock.calls[0]?.[0] as File;
+    const file = (onSave.mock.calls as unknown as [File][])[0]?.[0] as File;
     expect(file.name).toBe("diagram.svg");
     expect(file.type).toBe("image/svg+xml");
     vi.useRealTimers();
@@ -102,7 +102,7 @@ describe("DiagramEditorFrame", () => {
   it("exports immediately when the editor answers save with autosave xml", async () => {
     vi.useFakeTimers();
     const onSave = vi.fn(async () => undefined);
-    { onSave }const {} = ui({ onSave });
+    ui({ onSave });
     const { win, post } = editorWindow();
     send(win, { event: "init" });
     await act(async () => {
@@ -119,7 +119,7 @@ describe("DiagramEditorFrame", () => {
       throw new Error("upload failed");
     });
     const onOpenChange = vi.fn();
-    { onSave, onOpenChange }const {} = ui({ onSave, onOpenChange });
+    ui({ onSave, onOpenChange });
     const { win } = editorWindow();
     send(win, { event: "init" });
     await act(async () => {
@@ -137,7 +137,7 @@ describe("DiagramEditorFrame", () => {
 
   it("fails when the export never answers", async () => {
     vi.useFakeTimers();
-    const {} = ui();
+    ui();
     const { win } = editorWindow();
     send(win, { event: "init" });
     await act(async () => {
@@ -152,7 +152,7 @@ describe("DiagramEditorFrame", () => {
   it("closes through onCancel when the editor exits", () => {
     const onCancel = vi.fn();
     const onOpenChange = vi.fn();
-    { onCancel, onOpenChange }const {} = ui({ onCancel, onOpenChange });
+    ui({ onCancel, onOpenChange });
     const { win } = editorWindow();
     send(win, { event: "init" });
     send(win, { event: "exit" });

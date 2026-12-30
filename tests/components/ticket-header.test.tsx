@@ -40,7 +40,7 @@ const ticket = (overrides: Record<string, unknown> = {}): TicketDetail =>
     parentKey: null,
     children: [],
     ...overrides,
-  }) as TicketDetail;
+  }) as unknown as TicketDetail;
 
 const writeText = vi.fn(async () => undefined);
 

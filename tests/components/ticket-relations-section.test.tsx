@@ -127,7 +127,7 @@ const ticket = (overrides: Record<string, unknown> = {}): TicketDetail =>
     children: [],
     linked: [],
     ...overrides,
-  }) as TicketDetail;
+  }) as unknown as TicketDetail;
 
 const ui = (props: Partial<React.ComponentProps<typeof TicketRelationsSection>> = {}) =>
   render(

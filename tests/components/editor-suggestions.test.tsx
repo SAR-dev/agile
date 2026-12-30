@@ -129,7 +129,7 @@ describe("emoji suggestion", () => {
 
 describe("mention and ticket suggestions", () => {
   it("renders member mentions with their name", async () => {
-    const extension = createMentionSuggestion(async () => [{ id: "u1", name: "Ana", email: "ana@example.test" }]);
+    const extension = createMentionSuggestion(async () => [] as never);
     const renderer = await mountExtension(extension, suggestionProps([{ id: "u1", name: "Ana", email: "ana@example.test" }], "an"));
     expect(screen.getByText(/Ana/)).toBeTruthy();
     act(() => renderer.onExit());
