@@ -93,6 +93,7 @@ describe("DayPlanClient", () => {
     fireEvent.click(screen.getByRole("button", { name: en.dayPlan.previousDay }));
     await waitFor(() => expect(mocks.report).toHaveBeenCalledWith({ workspaceId: "w1", day: "2026-01-04" }));
     expect(window.location.search).toContain("day=2026-01-04");
+    await waitFor(() => expect((screen.getByLabelText(en.dayPlan.pickDay) as HTMLInputElement).value).toBe("2026-01-04"));
     fireEvent.click(screen.getByRole("button", { name: en.dayPlan.nextDay }));
     await waitFor(() => expect(mocks.report).toHaveBeenCalledWith({ workspaceId: "w1", day: "2026-01-06" }));
   });
