@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DayPlanClient } from "@/components/day-plan/day-plan-client";
+import type { DailyReport, RangeReport } from "@/lib/day-plan/types";
+import en from "@/messages/en.json";
+
+const mocks = vi.hoisted(() => ({ report: vi.fn(), push: vi.fn(), refresh: vi.fn() }));
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
+vi.mock("@/app/actions/day-plan", () => ({
+  dayPlanReportAction: (input: unknown) => mocks.report(input),
+  addDayPlanItemAction: vi.fn(),
+  carryOverDayPlanAction: vi.fn(),
+  deleteDayPlanSessionAction: vi.fn(),
+  editDayPlanSessionAction: vi.fn(),
+  endDayPlanSessionAction: vi.fn(),
+  hideDayPlanItemAction: vi.fn(),
+  hideDayPlanMeetingAction: vi.fn(),
+  moveDayPlanItemAction: vi.fn(),
+  removeDayPlanItemAction: vi.fn(),
+  startDayPlanSessionAction: vi.fn(),
+  updateDayPlanItemAction: vi.fn(),
+}));
+vi.mock("@/components/shell/nav-progress", () => ({ NavProgress: () => null }));
+vi.mock("@/components/day-plan/day-plan-range", () => ({ DayPlanRange: () => <div>Range tab</div> }));
+vi.mock("@/components/day-plan/day-plan-report", () => ({ DayPlanReport: () => <div>Day report</div> }));
+vi.mock("@/components/day-plan/day-plan-add", () => ({ DayPlanAdd: () => <div>Add box</div> }));
+vi.mock("@/components/day-plan/day-plan-item-row", () => ({ DayPlanItemRow: () => <li>Plan item</li> }));
+vi.mock("@/components/day-plan/day-plan-running", () => ({ DayPlanRunning: () => <div>Running timer</div> }));
+vi.mock("@/components/day-plan/day-plan-notice-dialog", () => ({
+  DayPlanNoticeDialog: ({ open }: { open: boolean }) => (open ? <div data-testid="notice" /> : null),
+}));
+
+const initial: DailyReport = {
+  day: "2026-01-05",
+  userId: "u1",
+  timeZone: "UTC",
+  items: [],
+  meetings: [],
+  totals: { plannedSeconds: 0, focusedSeconds: 0, meetingSeconds: 0 } as DailyReport["totals"],
+  carryover: [],
+};
+const range: RangeReport = {} as RangeReport;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.history.replaceState(null, "", "/w/demo/day-plan");
+  mocks.report.mockImplementation(async (input: { day?: string }) => ({ ok: true, data: { ...initial, day: input.day ?? initial.day } }));
+});
+afterEach(() => cleanup());
+
+const ui = (props: Partial<React.ComponentProps<typeof DayPlanClient>> = {}) =>
+  render(
+    <NextIntlClientProvider locale="en" messages={{ dayPlan: en.dayPlan, common: en.common }}>
+      <DayPlanClient
+        workspaceId="w1"
+        workspaceSlug="demo"
+        initial={initial}
+        today="2026-01-05"
+        noticeSeen
+        people={[]}
+        initialRange={range}
+        {...props}
+      />
+    </NextIntlClientProvider>,
+  );
+
+describe("DayPlanClient", () => {
+  it("shows the first-use notice when unseen", () => {
+    ui({ noticeSeen: false });
+    expect(screen.getByTestId("notice")).toBeTruthy();
+  });
+
+  it("renders day tabs, team link and visibility popover", () => {
+    ui();
+    expect(screen.getByRole("tab", { name: en.dayPlan.tabs.day })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: en.dayPlan.tabs.reports })).toBeTruthy();
+    expect(screen.getByRole("link", { name: new RegExp(en.dayPlan.teamLink) }).getAttribute("href")).toBe("/w/demo/team-now");
+    fireEvent.click(screen.getByText(en.dayPlan.visibility.short));
+    expect(screen.getByText(en.dayPlan.visibility.title)).toBeTruthy();
+  });
+
+  it("switches to the reports tab", () => {
+    ui();
+    fireEvent.click(screen.getByRole("tab", { name: en.dayPlan.tabs.reports }));
+    expect(screen.getByText("Range tab")).toBeTruthy();
+  });
+
+  it("steps to the previous/next day and keeps the URL shareable", async () => {
+    ui();
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.previousDay }));
+    await waitFor(() => expect(mocks.report).toHaveBeenCalledWith({ workspaceId: "w1", day: "2026-01-04" }));
+    expect(window.location.search).toContain("day=2026-01-04");
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.nextDay }));
+    await waitFor(() => expect(mocks.report).toHaveBeenCalledWith({ workspaceId: "w1", day: "2026-01-06" }));
+  });
+
+  it("returns to today from the Today button when viewing another day", async () => {
+    ui({ initial: { ...initial, day: "2026-01-01" } });
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.today }));
+    await waitFor(() => expect(mocks.report).toHaveBeenCalledWith({ workspaceId: "w1", day: "2026-01-05" }));
+  });
+});
