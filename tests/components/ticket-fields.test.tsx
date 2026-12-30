@@ -109,8 +109,8 @@ describe("TicketFieldsClient", () => {
 
   it("changes priority through the picker", async () => {
     ui();
-    openPicker(en.tickets.priority);
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: new RegExp(`^${en.enums.priority.high}$`) }));
+    openPicker(`${en.tickets.priority}:`);
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: en.enums.priority.high }));
     await waitFor(() =>
       expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", key: "ENG-1", priority: "high" })),
     );
@@ -120,14 +120,14 @@ describe("TicketFieldsClient", () => {
     ui();
     openPicker("Estimate");
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /5 points/ }));
-    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ points: 5 })));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ estimate: 5 })));
   });
 
   it("reports a failed priority change", async () => {
     mocks.update.mockResolvedValueOnce({ ok: false, error: { message: "Nope" } });
     ui();
-    openPicker(en.tickets.priority);
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: new RegExp(`^${en.enums.priority.low}$`) }));
+    openPicker(`${en.tickets.priority}:`);
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: en.enums.priority.low }));
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("Nope"));
   });
 });
