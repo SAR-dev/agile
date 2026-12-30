@@ -93,6 +93,7 @@ describe("DiagramEditorFrame", () => {
     const file = onSave.mock.calls[0]?.[0] as File;
     expect(file.name).toBe("diagram.svg");
     expect(file.type).toBe("image/svg+xml");
+    vi.useRealTimers();
     expect(await file.text()).toContain("<svg");
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(onCancel).not.toHaveBeenCalled();
