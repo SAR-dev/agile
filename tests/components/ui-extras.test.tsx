@@ -87,8 +87,13 @@ describe("marketing sections and hero", () => {
     expect(scroller).not.toBeNull();
     const target = scroller as HTMLElement;
     Object.defineProperty(target, "scrollLeft", { configurable: true, writable: true, value: 100 });
-    fireEvent.pointerDown(target, { pointerType: "mouse", button: 0, clientX: 200, pointerId: 1 });
-    fireEvent.pointerMove(target, { pointerType: "mouse", clientX: 150, pointerId: 1 });
+    const pointer = (type: string, clientX: number) => {
+      const event = new MouseEvent(type, { bubbles: true, button: 0, clientX });
+      Object.defineProperties(event, { pointerType: { value: "mouse" }, pointerId: { value: 1 } });
+      return event;
+    };
+    target.dispatchEvent(pointer("pointerdown", 200));
+    target.dispatchEvent(pointer("pointermove", 150));
     expect(target.scrollLeft).toBe(150);
     fireEvent.pointerUp(target, { pointerId: 1 });
   });
