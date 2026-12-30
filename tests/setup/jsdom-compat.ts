@@ -22,6 +22,12 @@ if (typeof window !== "undefined") {
     // Radix menus listen for pointerdown; a MouseEvent carrying the same fields is enough.
     window.PointerEvent = window.MouseEvent as unknown as typeof PointerEvent;
   }
+  if (typeof Range !== "undefined" && typeof Range.prototype.getClientRects !== "function") {
+    // ProseMirror positions floating menus and restores selections through Range rects.
+    const rect = () => ({ x: 10, y: 10, top: 10, left: 10, bottom: 20, right: 100, width: 90, height: 10, toJSON: () => ({}) });
+    Range.prototype.getClientRects = () => [rect()] as unknown as DOMRectList;
+    Range.prototype.getBoundingClientRect = rect as unknown as () => DOMRect;
+  }
 }
 
 if (typeof Blob !== "undefined" && typeof Blob.prototype.text !== "function") {
