@@ -304,6 +304,7 @@ async function main() {
     const failures: { route: string; error: string }[] = [];
 
     for (const [index, route] of selectedRoutes.entries()) {
+      console.log(`[${index + 1}/${selectedRoutes.length}] ${route}`);
       const capturePage = route.startsWith("/admin") ? adminPage : route.split("?")[0] === "/" ? landingPage : page;
       try {
         const response = await capturePage.goto(`${baseUrl}${route}`, { waitUntil: "networkidle", timeout: 120_000 });
