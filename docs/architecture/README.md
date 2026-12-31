@@ -44,25 +44,25 @@ Every feature listed in [`docs/features.md`](../features.md) has a home here:
 
 | Feature | Part |
 | --- | --- |
-| Workspaces, projects, members, invites, roles, access requests | [02](02-identity.md), [03](03-authorization.md) |
-| Passwordless sign-in, OIDC SSO, TOTP 2FA, recovery codes, session revocation | [02](02-identity.md) |
+| Workspaces, projects, members, invites, roles, access requests, role presets | [02](02-identity.md), [03](03-authorization.md) |
+| Passwordless sign-in, OIDC SSO/linking, TOTP 2FA, recovery codes, rate limits, session revocation | [02](02-identity.md) |
 | Tickets, types, statuses, custom fields, labels, estimates, templates, CSV export | [05](05-tickets-and-collaboration.md) |
 | Comments, threads, reactions, pinned summaries, checklists, worklogs, ticket links | [05](05-tickets-and-collaboration.md) |
-| Workflow rules, blockers, triage, baselines, epics | [05](05-tickets-and-collaboration.md), [06](06-boards-backlog-sprints.md) |
-| Board, backlog, fractional ranking, sprints, burndown, roadmap, calendar, reports | [06](06-boards-backlog-sprints.md) |
-| Meetings, agenda pages, attendees, reminders, action items | [06](06-boards-backlog-sprints.md), [10](10-notifications-and-jobs.md) |
-| Wiki spaces, nested pages, ACL, drafts, three-way merge, versions, restore, backlinks, labels, review | [07](07-wiki-and-editor.md) |
-| Shared TipTap editor, capability presets, mentions, `#KEY` chips, draw.io/Mermaid/PlantUML | [07](07-wiki-and-editor.md), [09](09-search-navigation-ui.md) |
-| Attachments, virus scanning, image policies, video compression, avatars & icons | [08](08-attachments-and-media.md) |
-| Full-text & Japanese search, `⌘K` command palette, saved filters | [09](09-search-navigation-ui.md) |
-| App shell, Warm Paper, English/Japanese, PWA, `/showcase` | [09](09-search-navigation-ui.md) |
-| In-app inbox, SSE bell, email, daily digest, due reminders, preferences | [10](10-notifications-and-jobs.md) |
+| Workflow rules, blockers, triage, bulk edit, clone/move/reschedule, saved filters & views, activity feed, watchers | [05](05-tickets-and-collaboration.md), [09](09-search-navigation-ui.md) |
+| Board, backlog, fractional ranking, sprints, burndown, velocity, auto cycles, roadmap, calendar, analytics reports, baselines | [06](06-boards-backlog-sprints.md) |
+| Meetings, agenda pages, attendees, reminders, action items, meeting calendar | [06](06-boards-backlog-sprints.md), [10](10-notifications-and-jobs.md) |
+| Wiki spaces, nested pages, ACL, drafts, three-way merge, versions/diff/restore, templates, backlinks, labels, review | [07](07-wiki-and-editor.md) |
+| Shared TipTap editor, capability presets, mentions, `#KEY` chips, sketch/annotation/recording, draw.io/Mermaid/PlantUML | [07](07-wiki-and-editor.md), [09](09-search-navigation-ui.md) |
+| Attachments, virus scanning, image policies, video compression, avatars, icons, storage browser | [08](08-attachments-and-media.md) |
+| App shell, Home views, Dashboard, Project Overview, stars, full-text & Japanese search, `⌘K` palette, shortcuts | [09](09-search-navigation-ui.md) |
+| Warm Paper, English/Japanese, PWA, `/showcase`, docs site, public pages, runtime branding | [09](09-search-navigation-ui.md) |
+| In-app inbox, SSE bell, email, daily digest, due/stale reminders, preferences, `.ics` feed | [10](10-notifications-and-jobs.md) |
 | Worker jobs, cleanup, reminders, sprint cycles, sweep endpoints | [10](10-notifications-and-jobs.md) |
-| AI drafting, workspace chat, subject context, `@` references, chat files, app help | [11](11-ai-and-chat.md) |
+| AI drafting & page summary, workspace chat, subject context, `@` references, chat files, app help, retention | [11](11-ai-and-chat.md) |
 | REST API v1, API tokens, OpenAPI, mock fixture API | [12](12-integrations-and-automations.md), [14](14-testing-operations.md) |
-| Inbound git/CI webhooks, dev links, outbound webhooks, chat notifications, automations, Jira/Confluence importer | [12](12-integrations-and-automations.md), [14](14-testing-operations.md) |
-| To-dos, day plan, team view, private notes, `.ics` feed | [13](13-personal-feedback-admin.md) |
-| Feedback board, system admin, announcements, instance settings, health, audit | [13](13-personal-feedback-admin.md) |
+| Inbound git/CI webhooks, dev links, outbound webhooks, chat notifications, automations, recipes, recurring tickets, Jira/Confluence importer | [12](12-integrations-and-automations.md), [14](14-testing-operations.md) |
+| To-dos, day plan, team view, private notes | [13](13-personal-feedback-admin.md) |
+| Feedback board, people profiles, system admin, announcements, instance settings, health, audit, CLI | [13](13-personal-feedback-admin.md) |
 | Compose stacks, backups, migrations, tests and CI | [01](01-overview.md), [14](14-testing-operations.md) |
 
 ## Diagram conventions
@@ -78,6 +78,7 @@ Every feature listed in [`docs/features.md`](../features.md) has a home here:
 | Document | Use it for |
 | --- | --- |
 | [`docs/architecture.md`](../architecture.md) | The concise architecture reference this guide expands |
+| [`docs/features.md`](../features.md) | Complete, code-verified feature list by user-facing area |
 | [`docs/permission-tree.md`](../permission-tree.md) | Complete, code-derived authorization decision tree and capability tables |
 | [`docs/decisions.md`](../decisions.md) | Why the architecture made specific trade-offs |
 | [`docs/behavior-reference.md`](../behavior-reference.md) | Exact behavior in edge cases, also used by AI app-help answers |

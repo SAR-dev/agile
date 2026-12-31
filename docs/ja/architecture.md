@@ -1,11 +1,13 @@
 ---
 source: architecture.md
-source_hash: 610929d02cedb0665830866af1dcc067dc30a142bf6c45c95486f388da67295f
+source_hash: e5486ad1c9da3d49ffab25488b6048972c367f34f12b61bf4155f2f82b32fead
 ---
 
 # アーキテクチャ
 
 > **図解で機能ごとに理解したい場合は、[アーキテクチャガイド](architecture/README.md) を参照してください。** 14 のパートに分けて、図・シーケンス図・状態遷移図・スクリーンショットで各機能の仕組みを解説しています。
+>
+> **コードで検証した完全な製品機能一覧は、[機能一覧](features.md) を参照してください。** ユーザーが実際に利用する領域ごとに整理しています。
 
 Agile は PostgreSQL 16 と S3 互換のオブジェクトストレージをバックエンドとする Next.js 16 + TypeScript アプリケーションです。Server Components が読み取り、Server Actions が書き込みを行い、Route Handlers が認証・ファイル・連携・API を担います。バックグラウンドジョブは独立したワーカーが処理します。運用者はスタックの前面に HTTPS プロキシを配置します。
 
@@ -53,7 +55,7 @@ Browser ──HTTPS/proxy──> Next.js app (Server Components, Server Actions,
 
 ### 設定
 
-`lib/env.ts` が実行時設定を Zod で一度だけ解析します。本番環境では、`AUTH_SECRET`、`TOTP_ENC_KEY`、`AI_ENC_KEY`、`JOB_SECRET`、または公開済み RustFS 認証情報に開発用の既定値が設定されていると起動を拒否します。スクリプト、マイグレーション、ワーカー、テストツールは運用変数を `process.env` から直接読み取ります。全項目の一覧は [環境変数](env.md) を参照してください。
+`lib/env.ts` が実行時設定を Zod で一度だけ解析します。本番環境では、`AUTH_SECRET`、`TOTP_ENC_KEY`、`AI_ENC_KEY`、`JOB_SECRET`、または公開済み RustFS 認証情報に開発用の既定値が設定されていると起動を拒否します。スクリプト、マイグレーション、ワーカー、テストツールは運用変数を `process.env` から直接読み取ります。全項目の一覧は [環境変数](../env.md) を参照してください。
 
 ## 認証と ID
 
@@ -61,7 +63,7 @@ Browser ──HTTPS/proxy──> Next.js app (Server Components, Server Actions,
 - **パスワードレスサインイン:** `/login` が 6 桁のメールコードまたはマジックリンクを送信します。コードとリンクは HMAC ハッシュ化され、使い捨て・短期有効で、Postgres（`login_codes`、`rate_limits`）でレート制限されます。`lib/auth/crypto.ts` は `codeHash`、`recoveryHash`、`sha256Hex`、`newToken` および AES-256-GCM によるシークレット暗号化を提供します。
 - **任意の 2FA:** TOTP シークレットは `TOTP_ENC_KEY` で暗号化し、使い捨てのリカバリーコードを併用します。登録時には 2FA のエンドポイントのみに制限された `mfa_pending` セッションが作られます。システム管理者の 2FA は任意で、`cli.js setup-admin-2fa` により事前登録できます。
 - **セッション:** ハッシュ化して `sessions` に保存し、デバイス情報と失効状態を保持します。`/account/security` で一覧表示と失効を行えます。
-- **任意の OIDC SSO:** `OIDC_ISSUER_URL`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET` が設定されると、`lib/auth/oidc.ts` が認証コードフローを実行し、JWKS で検証した ID トークンと DNS 固定のフェッチを使います。SSO 初回サインインでは所属を持たないユーザーが作成され、ワークスペースへのアクセスには引き続き招待が必要です。
+- **任意の OIDC SSO:** `OIDC_ISSUER_URL`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET` が設定されると、`lib/auth/oidc.ts` が認証コードフローを実行し、JWKS で検証した ID トークンとタイムアウト付きのフェッチを使います。SSO 初回サインインでは所属を持たないユーザーが作成され、ワークスペースへのアクセスには引き続き招待が必要です。
 - **無効化:** ユーザーは削除せず無効化します。無効化によりセッションと API トークンは即座に失効します。
 
 ## 認可モデル
@@ -82,7 +84,7 @@ Browser ──HTTPS/proxy──> Next.js app (Server Components, Server Actions,
 - 閲覧できないリソースには **403 ではなく 404** を返し、存在を漏らしません。API トークンは 256 ビットの乱数値で、SHA-256 ハッシュとして保存され、`can()` の内部に閉じ込められ、リクエストごとに現在の所属で再検証され、レート制限（300/分）されます。
 - データベーストリガー `memberships_no_system_admin` と `users_no_member_promotion` が平面の分離を保証し、`memberships_revoke_access` と `page_permissions_revoke_watch` が所属変更時に付与とウォッチを削除します。
 
-判定ツリーの詳細は [permission-tree.md](permission-tree.md) にあります。
+判定ツリーの詳細は [permission-tree.md](../permission-tree.md) にあります。
 
 ## データモデル
 
@@ -188,7 +190,7 @@ To-do、一日の計画、チームビュー、プライベートメモはユー
 | `/api/v1/*` | `/api/v1/openapi.json` で文書化されたワークスペース単位の REST API: プロジェクト、チケットとステータス遷移、スプリント、検索、Wiki の読み取り、API トークン管理 |
 | `/api/jobs/*` | `JOB_SECRET` / `CRON_SECRET` で認可される cron 起動のスイープ用エンドポイント |
 | `/api/health` | データベース、マイグレーション、ストレージを検査します。外部の稼働監視対象 |
-| `/api/mock/[...path]` | デモ・スクリーンショット・テスト向けの読み取り専用フィクスチャ API。`ALLOW_MOCK_API=1` でない限り本番では無効。[モックフィクスチャ API](mock-api.md) に記載 |
+| `/api/mock/[...path]` | デモ・スクリーンショット・テスト向けの読み取り専用フィクスチャ API。`ALLOW_MOCK_API=1` でない限り本番では無効。[モックフィクスチャ API](../mock-api.md) に記載 |
 
 ## フロントエンドのアーキテクチャ
 

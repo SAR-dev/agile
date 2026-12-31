@@ -13,7 +13,7 @@ source_hash: efa75aac00c9658a4d308aed87d57a361bd2e1d4224316d7b8a3085f415dc5a1
 | `files.<DOMAIN>` | `127.0.0.1:9000` | RustFS の添付ファイルのアップロード／ダウンロード |
 | `diagrams.<DOMAIN>` | `127.0.0.1:8081` | セルフホストの draw.io エディター |
 
-Cloudflare が HTTPS を終端して証明書を配信します。Compose スタックには Caddy やその他のリバースプロキシはありません。まず [`docker.md`](docker.md) のパート B／[本番スタック](#1-prerequisites) から始めてください。このガイドではトンネルと、アプリが公開ホストを使うための環境値のみを扱います。デイ 2 のアプリ運用、バックアップ、リリースについては [`runbook.md`](runbook.md) を、すべての変数については [`env.md`](env.md) を参照してください。
+Cloudflare が HTTPS を終端して証明書を配信します。Compose スタックには Caddy やその他のリバースプロキシはありません。まず [`docker.md`](docker.md) のパート B／[本番スタック](#1-prerequisites) から始めてください。このガイドではトンネルと、アプリが公開ホストを使うための環境値のみを扱います。デイ 2 のアプリ運用、バックアップ、リリースについては [`runbook.md`](runbook.md) を、すべての変数については [`env.md`](../env.md) を参照してください。
 
 **このガイドの内容:** 前提条件、トンネルの設定、アプリの設定、検証、デイ 2 の運用、トラブルシューティング、および現在のサーバー構成のスナップショット。
 
@@ -93,7 +93,7 @@ cloudflared tunnel info agile
 
 ## 5. アプリを公開ホストに向ける
 
-`.env.production` に次を設定します（[`env.md`](env.md) を参照）:
+`.env.production` に次を設定します（[`env.md`](../env.md) を参照）:
 
 ```dotenv
 APP_URL=https://agile.<DOMAIN>
@@ -159,10 +159,10 @@ Docker スタック（起動／停止、ログ、マイグレーション、バ�
 
 - `jhor.express` 上のトンネル `agile`: `agile.jhor.express`、`files.jhor.express`、`diagrams.jhor.express` が `cloudflared.service` として実行中。
 - `.env.production` には `APP_URL=https://agile.jhor.express`、`RUSTFS_PUBLIC_ENDPOINT=https://files.jhor.express`、`DIAGRAMS_URL=https://diagrams.jhor.express`、`TRUST_PROXY=1` が設定されている。
-- Mailpit は引き続きループバック（`127.0.0.1:11125`）でサインインコードを受信しています。実際のユーザーを招待する前に `SMTP_*` を実際のプロバイダーに置き換えてください（[`env.md`](env.md) を参照）。
+- Mailpit は引き続きループバック（`127.0.0.1:11125`）でサインインコードを受信しています。実際のユーザーを招待する前に `SMTP_*` を実際のプロバイダーに置き換えてください（[`env.md`](../env.md) を参照）。
 
 ## 関連項目
 
 - [`docker.md`](docker.md) — Docker スタックと本番インストールの手順
 - [`runbook.md`](runbook.md) — リリース、ロールバック、バックアップ、リストア
-- [`env.md`](env.md) — 環境変数の完全なリファレンス
+- [`env.md`](../env.md) — 環境変数の完全なリファレンス

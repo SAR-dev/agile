@@ -30,8 +30,8 @@ flowchart TB
 | --- | --- | --- |
 | `userId` | Verified session or API token creator | Actor id |
 | `memberships` | `memberships` joined to **non-archived** `workspaces` | `owner` or `member` per workspace |
-| `projectRoles` | `project_members` rows for this user | `lead` / `member` / `viewer` per restricted project |
-| `restrictedProjects` | Projects in the caller's workspaces with any `project_members` row | Distinguishes "unlisted on a restricted project" from "unrestricted project" |
+| `projectRoles` | `project_members` rows for this user | `lead` / `member` / `viewer` per listed project (honored on open projects too) |
+| `restrictedProjects` | Projects in the caller's workspaces with `projects.restricted = true` | Distinguishes "unlisted on a restricted project" from "unrestricted project" |
 | `archivedProjectIds` | Archived projects | Hidden and read-only except `project:restore` |
 | `systemRole` | `users.system_role` | `user` or `admin` (system plane only) |
 | `apiTokenId`, `apiWorkspaceId`, `apiScopes` | `lib/api/auth.ts` | Present only for Bearer token requests |
@@ -87,7 +87,7 @@ flowchart TD
 2. Not a member of the resource's workspace → `null`.
 3. Workspace `owner` → implicit `lead`.
 4. Caller has a `project_members` row → that listed role (`lead`, `member`, `viewer`).
-5. Project is in `ctx.restrictedProjects` (has any `project_members` rows) → `null` (invisible).
+5. Project is in `ctx.restrictedProjects` (`projects.restricted = true`) and caller is unlisted → `null` (invisible).
 6. Otherwise → `member` (all workspace members have access to an unrestricted project).
 
 > **Operational detail:** removing the last listed person from a restricted project does **not** reopen it; the workspace owner must turn the restriction switch off explicitly. Hand-built test contexts with empty `projectRoles`/`restrictedProjects` fall back to unrestricted semantics.

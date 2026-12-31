@@ -1,6 +1,6 @@
 ---
 source: architecture/07-wiki-and-editor.md
-source_hash: fa67f301fad5fb210e36d77e44c620c27133c903475cd6b95c551475b41f76f3
+source_hash: 42d39ea63257058280c1c4efd3b709a5f1658391e5aea06ac1979aa168a4e551
 ---
 
 # 07 — Wiki と共通エディター
@@ -32,6 +32,8 @@ flowchart LR
 `setPagePermissions()` は `pg_advisory_xact_lock(hashtext('page-acl:' || pageId))` を取得し、付与をワークスペースメンバーのみで置き換えます。付与の削除時には `page_permissions_revoke_watch` によってウォッチも削除されます。
 
 ページは分数 `rank` を持つネストしたツリーを形成し、`pages_validate_parent` がページを所属スペース内に保ちます。ページの移動ではスペースに対するアドバイザリロックを取り、`isAncestorOf()` で循環を拒否します。**300 ページを超える**と（`TREE_NAV_LAZY_THRESHOLD`）、サイドバーは軽量な 2 階層のツリーを送り、展開時に子要素を取得します（1 ノードあたり 250 バイトの予算）。`getPage()` は閲覧数を日単位で記録し、先祖のパンくずを先祖ごとの ACL チェックで解決し、関連チケット（プロジェクトの閲覧権限で絞り込み）、下書きの状態、検証状態を解決します。
+
+**テンプレート**（`lib/wiki/templates.ts`）: 変更不可のグローバル組み込み 6 種類（`workspace_id = NULL`、`is_builtin = true`：会議メモ、スプリント振り返り、仕様書、決定記録、ハウツーガイド、リリースノート）に加え、**ワークスペース全体**で共有されるカスタムテンプレートがあります（スペース単位ではありません）。作成・編集・削除、およびページからのテンプレート保存には `workspace:manage` が必要で、スペース設定にはそのワークスペースのテンプレート一覧が表示されます。
 
 ## 1 つのエディター、3 つのケイパビリティプリセット
 

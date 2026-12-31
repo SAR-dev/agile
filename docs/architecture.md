@@ -1,6 +1,8 @@
 # Architecture
 
 > **Looking for an illustrated, feature-by-feature walkthrough?** See the [Architecture guide](architecture/README.md): 14 parts with diagrams, sequence flows, state machines and screenshots covering how every feature works.
+>
+> **Looking for the complete, code-verified product feature list?** See [Features](features.md), organized by the areas users actually work in.
 
 Agile is a Next.js 16 + TypeScript application backed by PostgreSQL 16 and S3-compatible object storage. Server Components read, Server Actions write, route handlers cover auth, files, integrations and APIs, and a standalone worker processes background jobs. Operators put an HTTPS proxy in front of the stack.
 
@@ -56,7 +58,7 @@ Three Compose stacks share one machine via `scripts/stack.sh <dev|local|prod>`: 
 - **Passwordless sign-in:** `/login` sends a six-digit email code or a magic link. Codes and links are HMAC-hashed, single-use, short-lived and rate-limited in Postgres (`login_codes`, `rate_limits`). `lib/auth/crypto.ts` provides `codeHash`, `recoveryHash`, `sha256Hex`, `newToken` and AES-256-GCM secret encryption.
 - **Optional 2FA:** TOTP secrets encrypted with `TOTP_ENC_KEY`, plus single-use recovery codes. Enrolling creates an `mfa_pending` session restricted to 2FA endpoints. System-admin 2FA is optional and can be pre-enrolled with `cli.js setup-admin-2fa`.
 - **Sessions:** stored hashed in `sessions` with device metadata and revocation; `/account/security` lists and revokes them.
-- **Optional OIDC SSO:** when `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set, `lib/auth/oidc.ts` runs the authorization-code flow with JWKS-verified ID tokens and DNS-pinned fetches. First SSO sign-in creates a membership-less user; workspace access still requires an invite.
+- **Optional OIDC SSO:** when `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set, `lib/auth/oidc.ts` runs the authorization-code flow with JWKS-verified ID tokens and bounded `fetch` calls. First SSO sign-in creates a membership-less user; workspace access still requires an invite.
 - **Deactivation:** users are deactivated, never deleted. Deactivation revokes sessions and API tokens immediately.
 
 ## Authorization model

@@ -1,6 +1,6 @@
 ---
 source: architecture/03-authorization.md
-source_hash: 2f355328622840a0431fb3f6b126289beb2345f368fe24bafac729bd3c8ad5d8
+source_hash: cee6297b9fce02e2410caaebaab54730f59b2577bccb0f35a0c04992ef445d74
 ---
 
 # 03 — 認可とテナンシー
@@ -35,8 +35,8 @@ flowchart TB
 | --- | --- | --- |
 | `userId` | 検証済みセッション、または API トークンの作成者 | 操作主体の ID |
 | `memberships` | **アーカイブされていない** `workspaces` に結合した `memberships` | ワークスペースごとの `owner` または `member` |
-| `projectRoles` | このユーザーの `project_members` 行 | 制限対象プロジェクトごとの `lead` / `member` / `viewer` |
-| `restrictedProjects` | 呼び出し元のワークスペース内で `project_members` 行を 1 件以上持つプロジェクト | 「制限対象プロジェクトに未登録」と「非制限プロジェクト」を区別するため |
+| `projectRoles` | このユーザーの `project_members` 行 | 登録済みプロジェクトごとの `lead` / `member` / `viewer`（公開プロジェクトでも有効） |
+| `restrictedProjects` | 呼び出し元のワークスペース内で `projects.restricted = true` のプロジェクト | 「制限対象プロジェクトに未登録」と「非制限プロジェクト」を区別するため |
 | `archivedProjectIds` | アーカイブ済みプロジェクト | `project:restore` を除き非表示かつ読み取り専用 |
 | `systemRole` | `users.system_role` | `user` または `admin`（システム平面のみ） |
 | `apiTokenId`, `apiWorkspaceId`, `apiScopes` | `lib/api/auth.ts` | Bearer トークンによるリクエストのみ存在 |
@@ -92,7 +92,7 @@ flowchart TD
 2. リソースのワークスペースのメンバーでない → `null`。
 3. ワークスペースの `owner` → 暗黙の `lead`。
 4. 呼び出し元に `project_members` 行がある → その登録済みの役割（`lead`、`member`、`viewer`）。
-5. プロジェクトが `ctx.restrictedProjects` に含まれる（`project_members` 行を 1 件以上持つ）→ `null`（不可視）。
+5. プロジェクトが `ctx.restrictedProjects` に含まれ（`projects.restricted = true`）、かつ呼び出し元が未登録 → `null`（不可視）。
 6. それ以外 → `member`（ワークスペースの全メンバーが非制限プロジェクトへアクセスできます）。
 
 > **運用上の詳細:** 制限対象プロジェクトから登録済みの最後の 1 人を削除しても、プロジェクトは自動的に再公開され**ません**。ワークスペースのオーナーが制限スイッチを明示的にオフにする必要があります。`projectRoles` / `restrictedProjects` が空の手書きテストコンテキストは、非制限の扱いへフォールバックします。

@@ -28,6 +28,8 @@ flowchart LR
 
 Pages form a nested tree with fractional `rank`; `pages_validate_parent` keeps a page inside its space. Moving a page takes an advisory lock on the space and uses `isAncestorOf()` to reject cycles. **Above 300 pages** (`TREE_NAV_LAZY_THRESHOLD`), the sidebar ships a slim two-level tree and fetches children on expand (250-byte-per-node budget). `getPage()` records a daily view, resolves ancestor breadcrumbs with per-ancestor ACL checks, related tickets (filtered by project visibility), draft status and verification state.
 
+**Templates** (`lib/wiki/templates.ts`): six immutable global built-ins (`workspace_id = NULL`, `is_builtin = true`: Meeting notes, Sprint retro, Spec, Decision record, How-to guide, Release notes) plus custom templates shared across a **workspace**, not scoped per space. Creating, editing, deleting or saving a page as a template requires `workspace:manage`; space settings simply display the workspace's template list.
+
 ## One editor, three capability presets
 
 `components/wiki/editor/capabilities.ts` defines presets and host capabilities:

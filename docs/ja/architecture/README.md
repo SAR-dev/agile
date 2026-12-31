@@ -1,6 +1,6 @@
 ---
 source: architecture/README.md
-source_hash: 5f1645af9e1a3ce85477ef394d13eee33df65f579396ce5dff54c4bbe3c75e52
+source_hash: 3e225190f0983789915c2acba87cd6ebb456ab3e1783ee481ee4a576dc78f35f
 ---
 
 # Agile アーキテクチャ — 図解ガイド
@@ -49,25 +49,25 @@ flowchart LR
 
 | 機能 | パート |
 | --- | --- |
-| ワークスペース、プロジェクト、メンバー、招待、役割、アクセス申請 | [02](02-identity.md), [03](03-authorization.md) |
-| パスワードレスサインイン、OIDC SSO、TOTP 二要素認証、リカバリーコード、セッション失効 | [02](02-identity.md) |
+| ワークスペース、プロジェクト、メンバー、招待、役割、アクセス申請、役割プリセット | [02](02-identity.md), [03](03-authorization.md) |
+| パスワードレスサインイン、OIDC SSO／連携、TOTP 二要素認証、リカバリーコード、レート制限、セッション失効 | [02](02-identity.md) |
 | チケット、チケットタイプ、ステータス、カスタムフィールド、ラベル、見積もり、テンプレート、CSV エクスポート | [05](05-tickets-and-collaboration.md) |
 | コメント、スレッド、リアクション、固定要約、チェックリスト、作業ログ、チケットリンク | [05](05-tickets-and-collaboration.md) |
-| ワークフロールール、ブロッカー、トリアージ、ベースライン、エピック | [05](05-tickets-and-collaboration.md), [06](06-boards-backlog-sprints.md) |
-| ボード、バックログ、分数ランキング、スプリント、バーンダウン、ロードマップ、カレンダー、レポート | [06](06-boards-backlog-sprints.md) |
-| 会議、議題ページ、出席者、リマインダー、アクションアイテム | [06](06-boards-backlog-sprints.md), [10](10-notifications-and-jobs.md) |
-| Wiki スペース、ネストしたページ、ACL、下書き、3 方向マージ、版、復元、バックリンク、ラベル、レビュー | [07](07-wiki-and-editor.md) |
-| 共通 TipTap エディター、ケイパビリティプリセット、メンション、`#KEY` チップ、draw.io／Mermaid／PlantUML | [07](07-wiki-and-editor.md), [09](09-search-navigation-ui.md) |
-| 添付ファイル、ウイルススキャン、画像ポリシー、動画圧縮、アバターとアイコン | [08](08-attachments-and-media.md) |
-| 全文検索・日本語検索、`⌘K` コマンドパレット、保存済みフィルター | [09](09-search-navigation-ui.md) |
-| アプリシェル、Warm Paper、英語／日本語、PWA、`/showcase` | [09](09-search-navigation-ui.md) |
-| アプリ内受信箱、SSE のベル、メール、日次ダイジェスト、期限リマインダー、設定 | [10](10-notifications-and-jobs.md) |
+| ワークフロールール、ブロッカー、トリアージ、一括編集、複製／移動／再スケジュール、保存済みフィルターとビュー、アクティビティ、ウォッチャー | [05](05-tickets-and-collaboration.md), [09](09-search-navigation-ui.md) |
+| ボード、バックログ、分数ランキング、スプリント、バーンダウン、ベロシティ、自動周期、ロードマップ、カレンダー、分析レポート、ベースライン | [06](06-boards-backlog-sprints.md) |
+| 会議、議題ページ、出席者、リマインダー、アクションアイテム、会議カレンダー | [06](06-boards-backlog-sprints.md), [10](10-notifications-and-jobs.md) |
+| Wiki スペース、ネストしたページ、ACL、下書き、3 方向マージ、版／差分／復元、テンプレート、バックリンク、ラベル、レビュー | [07](07-wiki-and-editor.md) |
+| 共通 TipTap エディター、ケイパビリティプリセット、メンション、`#KEY` チップ、スケッチ／注釈／録画、draw.io／Mermaid／PlantUML | [07](07-wiki-and-editor.md), [09](09-search-navigation-ui.md) |
+| 添付ファイル、ウイルススキャン、画像ポリシー、動画圧縮、アバター、アイコン、ストレージブラウザー | [08](08-attachments-and-media.md) |
+| アプリシェル、ホームビュー、ダッシュボード、プロジェクト概要、お気に入り、全文／日本語検索、`⌘K` パレット、ショートカット | [09](09-search-navigation-ui.md) |
+| Warm Paper、英語／日本語、PWA、`/showcase`、ドキュメントサイト、公開ページ、実行時ブランディング | [09](09-search-navigation-ui.md) |
+| アプリ内受信箱、SSE のベル、メール、日次ダイジェスト、期限／古いページのリマインダー、設定、`.ics` フィード | [10](10-notifications-and-jobs.md) |
 | ワーカーによるジョブ、クリーンアップ、リマインダー、スプリント周期、スイープ用エンドポイント | [10](10-notifications-and-jobs.md) |
-| AI による下書き、ワークスペースチャット、対象のコンテキスト、`@` 参照、チャットファイル、アプリのヘルプ | [11](11-ai-and-chat.md) |
+| AI による下書き・ページ要約、ワークスペースチャット、対象のコンテキスト、`@` 参照、チャットファイル、アプリのヘルプ、保持期間 | [11](11-ai-and-chat.md) |
 | REST API v1、API トークン、OpenAPI、モックフィクスチャ API | [12](12-integrations-and-automations.md), [14](14-testing-operations.md) |
-| 受信 Git／CI Webhook、開発リンク、送信 Webhook、チャット通知、自動化、Jira／Confluence インポーター | [12](12-integrations-and-automations.md), [14](14-testing-operations.md) |
-| To-do、一日の計画、チームビュー、プライベートメモ、`.ics` フィード | [13](13-personal-feedback-admin.md) |
-| フィードバックボード、システム管理、お知らせ、インスタンス設定、ヘルス、監査 | [13](13-personal-feedback-admin.md) |
+| 受信 Git／CI Webhook、開発リンク、送信 Webhook、チャット通知、自動化、レシピ、定期チケット、Jira／Confluence インポーター | [12](12-integrations-and-automations.md), [14](14-testing-operations.md) |
+| To-do、一日の計画、チームビュー、プライベートメモ | [13](13-personal-feedback-admin.md) |
+| フィードバックボード、メンバープロフィール、システム管理、お知らせ、インスタンス設定、ヘルス、監査、CLI | [13](13-personal-feedback-admin.md) |
 | Compose スタック、バックアップ、マイグレーション、テストと CI | [01](01-overview.md), [14](14-testing-operations.md) |
 
 ## 図の表記規約
@@ -83,6 +83,7 @@ flowchart LR
 | ドキュメント | 用途 |
 | --- | --- |
 | [`docs/architecture.md`](../architecture.md) | このガイドが拡張している、簡潔なアーキテクチャリファレンス |
+| [`docs/features.md`](../features.md) | ユーザー向け領域ごとに整理した、コードで検証した完全な機能一覧 |
 | [`docs/permission-tree.md`](../../permission-tree.md) | コードから導出した完全な認可の判定ツリーとケイパビリティ一覧 |
 | [`docs/decisions.md`](../../decisions.md) | アーキテクチャが特定のトレードオフを選んだ理由 |
 | [`docs/behavior-reference.md`](../../behavior-reference.md) | エッジケースにおける正確な挙動。AI のアプリヘルプの回答にも使用 |
