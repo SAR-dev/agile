@@ -8,7 +8,7 @@ export default function WorkspacePickerLoading() {
   return (
     <AreaLoading>
       <PublicLoading>
-        <div className="mx-auto flex w-full max-w-xl flex-col gap-4 p-5">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 p-5">
           <div className="flex flex-col gap-2">
             <Skeleton className="h-7 w-52" />
             <Skeleton className="h-3 w-72 max-w-full" />
