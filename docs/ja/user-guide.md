@@ -1,6 +1,6 @@
 ---
 source: user-guide.md
-source_hash: ed029ce2e7600000b805843cb1bdba138001bc658efb32bfc4e5692ff351a2e7
+source_hash: 620ba313dfdd5a896182b079434f75d64097a6b5102d83138fc862b3592dae47
 ---
 
 # ユーザーガイド
@@ -148,7 +148,7 @@ source_hash: ed029ce2e7600000b805843cb1bdba138001bc658efb32bfc4e5692ff351a2e7
 
 **対象:** ワークスペースメンバー
 
-1. **Day plan** (/w/demo/day-plan): 個人項目の追加・並べ替え・タイマー・完了ができ、**チームビュー** (/w/demo/team-now) で仲間の作業も見えます。
+1. **Day plan** (/w/demo/day-plan): 個人項目やテキスト項目の追加、任意の予定時刻、並べ替え、タイマー、完了、チームに見えるブロックの設定ができ、**チームビュー** (/w/demo/team-now) で仲間の現在／次／完了リストとタイムラインも見えます。
 2. **ToDo** (/w/demo/todos): 自分だけが見られる買い物リストやメモを管理できます。
 3. **通知** (/w/demo/notifications): メンション・割り当て・期限リマインダーを既読・延期・アーカイブできます。
 

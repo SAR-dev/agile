@@ -36,21 +36,21 @@ flowchart TB
 
 ## Day plan, timers and team view
 
-`work_plan_items` carry `day`, `sourceType`/`sourceId`, `status`, fractional `rank`, a personal `note`, and `hidden_from_others`; `work_sessions` carry `started_at` / `ended_at` with a unique running session per item (12-hour cap).
+`work_plan_items` carry `day`, `sourceType`/`sourceId` (`text` for plain-text items with `plain_text`), `status`, fractional `rank`, a personal `note`, `hidden_from_others`, optional `planned_start_at` / `planned_end_at` (half-hour instants), and a team-visible `blocked` / `blocked_reason` pair; `work_sessions` carry exact `started_at` / `ended_at` with a unique running session per item (12-hour cap). Display rounds session and meeting times outward to half hours on the viewer's clock (`lib/day-plan/time.ts`); stored times stay exact. No hour totals, durations or CSV exports exist.
 
 ```mermaid
 flowchart LR
     Sources["Assigned/reported tickets,<br/>planned items, meetings,<br/>wiki pages & comments"] --> Owner["loadDays(): owner's can() access<br/>resolves sources; viewer's access<br/>filters titles & links"]
-    Owner --> Plan["/w/[ws]/day-plan<br/>ranked items · notes · timers<br/>carryover from previous days"]
-    Owner --> Team["/w/[ws]/team-now<br/>24-hour minute blocks from sessions<br/>+ meetings; coveredSeconds dedupes overlaps;<br/>hidden items excluded for everyone"]
-    Plan --> Reports["dailyReport / rangeReport"]
+    Owner --> Plan["/w/[ws]/day-plan<br/>ranked items · notes · timers · planned times<br/>suggestions · blockers<br/>carryover from last planned day"]
+    Owner --> Team["/w/[ws]/team-now<br/>list (now/next/done, viewer first)<br/>+ 24-hour half-hour blocks<br/>sessions · meetings · planned times;<br/>hidden items excluded for everyone"]
+    Plan --> Reports["dailyReport / own rangeReport<br/>(items grouped by day, no durations)"]
     Note["user_settings.dayPlanNoticeSeen"] -. "gates add/start until acknowledged" .-> Plan
 ```
 
-Team view shows **when** teammates are busy, not what they are working on: hidden items are excluded for everyone, and titles/links are never exposed.
+Team view shows **what teammates coordinate on** (their visible labels, planned times and blocker reasons), never their private notes, hidden items or exact session times (`TeamDay` has its own note-free response type). Session instants and planned times are shown in the viewer's timezone; untimed items stay on the date their owner picked. Titles the viewer cannot access are masked to "Unavailable".
 
-![Personal day plan with planned work and notes](../screenshots/08-day-plan.png)
-![Team view showing non-hidden busy blocks on a 24-hour timeline](../screenshots/21-team-view.png)
+![Personal day plan with planned items, timers and notes](../screenshots/08-day-plan.png)
+![Team view now/next/done list](../screenshots/21-team-view.png)
 
 ## Private notes
 

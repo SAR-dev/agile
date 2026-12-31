@@ -143,7 +143,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 **For:** Workspace member
 
-1. **Day plan** (/w/demo/day-plan): add personal items, reorder, start a timer, and mark work done; switch to **Team view** (/w/demo/team-now) to see teammates' focus.
+1. **Day plan** (/w/demo/day-plan): add personal items (or plain text), set an optional planned time, reorder, start a timer, mark work done, and flag a blocker for the team; switch to **Team view** (/w/demo/team-now) to see teammates' now/next/done list and timeline.
 2. **To-dos** (/w/demo/todos): keep private checkout lists, checklist items, and quick notes that only you can see.
 3. **Notifications** (/w/demo/notifications): mark read, snooze, or archive mentions, assignments, and due reminders.
 

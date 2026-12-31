@@ -1,6 +1,6 @@
 ---
 source: architecture/13-personal-feedback-admin.md
-source_hash: 65b9548b45749242931b6f67af5d97fc885f8d1fef71f7bc6bbf5fb39a737344
+source_hash: ab90c43bf91ac4bd542a525b72abffc6d2c1f6393619d62a60346614bfebe980
 ---
 
 # 13 — 個人データ、フィードバック、システム管理
@@ -41,21 +41,21 @@ flowchart TB
 
 ## 一日の計画、タイマー、チームビュー
 
-`work_plan_items` は `day`、`sourceType`/`sourceId`、`status`、分数 `rank`、個人用 `note`、`hidden_from_others` を保持します。`work_sessions` は `started_at` / `ended_at` を保持し、項目ごとに実行中のセッションは 1 つまで（上限 12 時間）です。
+`work_plan_items` は `day`、`sourceType`/`sourceId`（プレーンテキスト項目は `text` と `plain_text`）、`status`、分数 `rank`、個人用 `note`、`hidden_from_others`、任意の `planned_start_at` / `planned_end_at`（30 分刻みの実時刻）、チームに見える `blocked` / `blocked_reason` を保持します。`work_sessions` は正確な `started_at` / `ended_at` を保持し、項目ごとに実行中のセッションは 1 つまで（上限 12 時間）です。表示時は `lib/day-plan/time.ts` で閲覧者のタイムゾーンの 30 分刻みに外側へ丸めます。合計時間、所要時間、CSV エクスポートはありません。
 
 ```mermaid
 flowchart LR
     Sources["担当／報告されたチケット、<br/>計画項目、会議、<br/>Wiki ページとコメント"] --> Owner["loadDays(): 所有者の can() アクセスで<br/>元データを解決し、閲覧者のアクセスで<br/>タイトルとリンクを絞り込み"]
-    Owner --> Plan["/w/[ws]/day-plan<br/>rank 順の項目 · メモ · タイマー<br/>前日からの繰り越し"]
-    Owner --> Team["/w/[ws]/team-now<br/>セッション + 会議から 24 時間の 1 分単位ブロックを生成<br/>coveredSeconds で重複を排除;<br/>非表示項目は全員から除外"]
-    Plan --> Reports["dailyReport / rangeReport"]
+    Owner --> Plan["/w/[ws]/day-plan<br/>rank 順の項目 · メモ · タイマー · 予定時刻<br/>提案 · ブロック · 最後に計画した日からの繰り越し"]
+    Owner --> Team["/w/[ws]/team-now<br/>現在／次／完了リスト（自分が先頭）<br/>+ 24 時間の 30 分単位ブロック<br/>セッション · 会議 · 予定時刻;<br/>非表示項目は全員から除外"]
+    Plan --> Reports["dailyReport / 自分専用 rangeReport<br/>（日ごとの項目一覧、所要時間なし）"]
     Note["user_settings.dayPlanNoticeSeen"] -. "確認されるまで追加／開始を制限" .-> Plan
 ```
 
-チームビューはチームメンバーが**いつ**忙しいかだけを示し、何に取り組んでいるかは示しません。非表示項目は全員から除外され、タイトルやリンクが公開されることはありません。
+チームビューは調整に必要な項目（見えるラベル、予定時刻、ブロック理由）だけを示し、非公開メモ・非表示項目・正確なセッション時刻は一切送りません（`TeamDay` はメモを持たない専用型です）。予定時刻は閲覧者のタイムゾーンで表示され、ない項目は所有者が選んだ日に残ります。アクセスできないタイトルは「閲覧できません」とマスクされます。
 
-![計画作業とメモを含む個人の一日の計画](../../screenshots/08-day-plan.png)
-![24 時間タイムライン上の非表示でないビジー時間帯を示すチームビュー](../../screenshots/21-team-view.png)
+![予定項目・タイマー・メモを含む個人の一日の計画](../../screenshots/08-day-plan.png)
+![現在／次／完了のチームリスト](../../screenshots/21-team-view.png)
 
 ## プライベートメモ
 
