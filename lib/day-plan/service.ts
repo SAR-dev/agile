@@ -59,6 +59,17 @@ export async function ownedItem(ctx: Ctx, workspaceId: string, itemId: string) {
   return row;
 }
 
+/** The rank that puts a new item last on the caller's day. */
+async function nextRank(ctx: Ctx, workspaceId: string, day: string): Promise<string> {
+  const [last] = await db
+    .select({ rank: workPlanItems.rank })
+    .from(workPlanItems)
+    .where(and(eq(workPlanItems.userId, ctx.userId), eq(workPlanItems.workspaceId, workspaceId), eq(workPlanItems.day, day)))
+    .orderBy(desc(workPlanItems.rank))
+    .limit(1);
+  return rankBetween(last?.rank ?? null, null);
+}
+
 /** Adds a source to the caller's plan for a day; adding the same source twice returns the existing item. */
 export async function addItem(ctx: Ctx, workspaceId: string, input: unknown): Promise<PlanItemView> {
   scope(ctx, workspaceId);
@@ -68,13 +79,6 @@ export async function addItem(ctx: Ctx, workspaceId: string, input: unknown): Pr
   const source = sources.get(sourceKey(parsed.sourceType, parsed.sourceId));
   if (!source) throw new NotFoundError({ key: "dayPlan.sourceNotFound" });
 
-  const [last] = await db
-    .select({ rank: workPlanItems.rank })
-    .from(workPlanItems)
-    .where(and(eq(workPlanItems.userId, ctx.userId), eq(workPlanItems.workspaceId, workspaceId), eq(workPlanItems.day, parsed.day)))
-    .orderBy(desc(workPlanItems.rank))
-    .limit(1);
-
   const [inserted] = await db
     .insert(workPlanItems)
     .values({
@@ -83,7 +87,7 @@ export async function addItem(ctx: Ctx, workspaceId: string, input: unknown): Pr
       day: parsed.day,
       sourceType: parsed.sourceType,
       sourceId: parsed.sourceId,
-      rank: rankBetween(last?.rank ?? null, null),
+      rank: await nextRank(ctx, workspaceId, parsed.day),
       note: parsed.note ?? null,
       hiddenFromOthers: parsed.hidden ?? false,
     })
@@ -144,12 +148,6 @@ export async function addTextItem(
   const plainText = input.text.trim();
   if (plainText.length < 1 || plainText.length > 200) throw new ValidationError({ key: "invalidInput" }, { text: "invalidText" });
 
-  const [last] = await db
-    .select({ rank: workPlanItems.rank })
-    .from(workPlanItems)
-    .where(and(eq(workPlanItems.userId, ctx.userId), eq(workPlanItems.workspaceId, workspaceId), eq(workPlanItems.day, day)))
-    .orderBy(desc(workPlanItems.rank))
-    .limit(1);
   const sourceId = randomUUID();
   const [row] = await db
     .insert(workPlanItems)
@@ -159,7 +157,7 @@ export async function addTextItem(
       day,
       sourceType: "text",
       sourceId,
-      rank: rankBetween(last?.rank ?? null, null),
+      rank: await nextRank(ctx, workspaceId, day),
       planText: plainText,
       hiddenFromOthers: input.hidden ?? false,
     })
@@ -481,6 +479,9 @@ export async function carryOver(
       sourceId: workPlanItems.sourceId,
       note: workPlanItems.note,
       hidden: workPlanItems.hiddenFromOthers,
+      plainText: workPlanItems.planText,
+      blocked: workPlanItems.blocked,
+      blockedReason: workPlanItems.blockedReason,
     })
     .from(workPlanItems)
     .where(
@@ -492,25 +493,69 @@ export async function carryOver(
       ),
     )
     .orderBy(asc(workPlanItems.rank));
+  // What the target day already holds is left as it is, so a blocker cleared there never comes back.
+  const existing = await db
+    .select({ sourceType: workPlanItems.sourceType, sourceId: workPlanItems.sourceId })
+    .from(workPlanItems)
+    .where(and(eq(workPlanItems.workspaceId, workspaceId), eq(workPlanItems.userId, ctx.userId), eq(workPlanItems.day, toDay)));
+  const present = new Set(existing.map((row) => sourceKey(row.sourceType, row.sourceId)));
   let moved = 0;
   let skipped = 0;
   for (const row of rows) {
     // Meetings come from the invite, not from yesterday's plan.
     if (row.sourceType === "meeting") continue;
+    if (present.has(sourceKey(row.sourceType, row.sourceId))) {
+      moved += 1;
+      continue;
+    }
     try {
-      await addItem(ctx, workspaceId, {
-        day: toDay,
-        sourceType: row.sourceType,
-        sourceId: row.sourceId,
-        note: row.note ?? undefined,
-        hidden: row.hidden,
-      });
+      if (row.sourceType === "text") {
+        // A text item is its own source: copy the words, keeping the id so it is offered only once.
+        await db
+          .insert(workPlanItems)
+          .values({
+            workspaceId,
+            userId: ctx.userId,
+            day: toDay,
+            sourceType: "text",
+            sourceId: row.sourceId,
+            planText: row.plainText,
+            rank: await nextRank(ctx, workspaceId, toDay),
+            note: row.note,
+            hiddenFromOthers: row.hidden,
+          })
+          .onConflictDoNothing();
+      } else {
+        await addItem(ctx, workspaceId, {
+          day: toDay,
+          sourceType: row.sourceType,
+          sourceId: row.sourceId,
+          note: row.note ?? undefined,
+          hidden: row.hidden,
+        });
+      }
       moved += 1;
     } catch (error) {
       if (!(error instanceof NotFoundError)) throw error;
       // The source was deleted or is no longer readable: leave it behind.
       skipped += 1;
     }
+  }
+  // Unfinished work is usually still blocked: the flag and its reason travel with it.
+  for (const row of rows) {
+    if (!row.blocked || row.sourceType === "meeting" || present.has(sourceKey(row.sourceType, row.sourceId))) continue;
+    await db
+      .update(workPlanItems)
+      .set({ blocked: true, blockedReason: row.blockedReason })
+      .where(
+        and(
+          eq(workPlanItems.workspaceId, workspaceId),
+          eq(workPlanItems.userId, ctx.userId),
+          eq(workPlanItems.day, toDay),
+          eq(workPlanItems.sourceType, row.sourceType),
+          eq(workPlanItems.sourceId, row.sourceId),
+        ),
+      );
   }
   return { moved, skipped };
 }
