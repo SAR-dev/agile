@@ -83,7 +83,9 @@ describe("SketchCanvas", () => {
     const file = await handle!.exportFile();
     expect(file.name).toMatch(/\.svg$/);
     expect(file.type).toBe("image/svg+xml");
-    expect(mocks.exportToSvg).toHaveBeenCalledWith(expect.objectContaining({ exportEmbedScene: true, exportWithDarkMode: false }));
+    expect(mocks.exportToSvg).toHaveBeenCalledWith(
+      expect.objectContaining({ appState: expect.objectContaining({ exportEmbedScene: true, exportWithDarkMode: false }) }),
+    );
   });
 
   it("loads a stored sketch and clears the loading state", async () => {
