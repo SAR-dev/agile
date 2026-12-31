@@ -37,7 +37,15 @@ export async function dailyReport(ctx: Ctx, workspaceId: string, input: { day?: 
   const [lastPlanned] = await db
     .select({ day: max(workPlanItems.day) })
     .from(workPlanItems)
-    .where(and(eq(workPlanItems.workspaceId, workspaceId), eq(workPlanItems.userId, ctx.userId), lt(workPlanItems.day, day)));
+    .where(
+      and(
+        eq(workPlanItems.workspaceId, workspaceId),
+        eq(workPlanItems.userId, ctx.userId),
+        lt(workPlanItems.day, day),
+        // A meeting row only marks a hidden meeting; it is not a plan.
+        ne(workPlanItems.sourceType, "meeting"),
+      ),
+    );
   const carryoverFrom = lastPlanned?.day ?? null;
   const previous = carryoverFrom
     ? await db
