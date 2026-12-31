@@ -143,7 +143,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 **For:** Workspace member
 
-1. **Day plan** (/w/demo/day-plan): add personal items (or plain text), set an optional planned time, reorder, start a timer, mark work done, and flag a blocker for the team; switch to **Team view** (/w/demo/team-now) to see teammates' now/next/done list and timeline.
+1. **Day plan** (/w/demo/day-plan): add personal items (or plain text), set an optional planned time, reorder, start a timer, mark work done, and flag a blocker for the team; open the **Team** tab (/w/demo/day-plan?view=team) to see teammates' now/next/done list and timeline.
 2. **To-dos** (/w/demo/todos): keep private checkout lists, checklist items, and quick notes that only you can see.
 3. **Notifications** (/w/demo/notifications): mark read, snooze, or archive mentions, assignments, and due reminders.
 
@@ -153,7 +153,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 ![Team view list showing teammates' now, next and done work](screenshots/21-team-view.png)
 
-*Team view opens on who is doing what now, next and done — without exposing hidden items or notes. The timeline is its second tab.*
+*Team view opens on who is doing what now, next and done — without exposing hidden items or notes. Switch between List and Timeline with the toggle.*
 
 ### 8. Run meetings and action items
 
@@ -347,7 +347,6 @@ Step through every area of Agile, from your first sign-in to system administrati
 | `/w/demo/p/DEMO/calendar` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
 | `/w/demo/p/DEMO/baselines` | Workspace member | [6. Plan work on the board and in sprints](#6-plan-work-on-the-board-and-in-sprints) |
 | `/w/demo/day-plan` | Workspace member | [7. Organize your day, to-dos, and notifications](#7-organize-your-day-to-dos-and-notifications) |
-| `/w/demo/team-now` | Workspace member | [7. Organize your day, to-dos, and notifications](#7-organize-your-day-to-dos-and-notifications) |
 | `/w/demo/todos` | Workspace member | [7. Organize your day, to-dos, and notifications](#7-organize-your-day-to-dos-and-notifications) |
 | `/w/demo/notifications` | Workspace member | [7. Organize your day, to-dos, and notifications](#7-organize-your-day-to-dos-and-notifications) |
 | `/w/demo/meetings` | Workspace member | [8. Run meetings and action items](#8-run-meetings-and-action-items) |
@@ -488,7 +487,8 @@ Chats are private to their author and are deleted 90 days after the last message
 
 - **To-do list** (`/w/<ws>/todos`): private items with links back to source tickets or pages.
 - **Day plan** (`/w/<ws>/day-plan`): daily plan with timers, notes, optional planned times, plain-text items (such as "support rotation"), team-visible blockers with a short reason, suggestions, carryover from the last planned day (blockers carry with it), hidden items and your own range history. Times show in half hours; there are no hour totals or CSV export.
-- **Team view** (`/w/<ws>/team-now`): shared day view opening on a per-person list (you first) of Now, Next, Done and, on past days, Not finished, including invited meetings, with the 24-hour timeline as the second tab. Planned times appear in your timezone; items without one stay on the day their owner picked. Hidden items and notes stay private.
+- **Team tab** (`/w/<ws>/day-plan?view=team`): shared day view opening on a per-person list (you first) of Now, Next, Done and, on past days, Not finished, including invited meetings. A toggle switches to the 24-hour timeline. The selected day is shared with My day. Planned times appear in your timezone; items without one stay on the day their owner picked. Hidden items and notes stay private, and looking at this tab does not require the first-use notice.
+- **Timeline** (on the Team tab): a line marks the current time on today. Stretch the hours by pinching (touch screen or trackpad), dragging the hour header with a mouse, Ctrl/⌘ + scroll, or the −, + and Fit buttons. The zoom level is remembered in this browser.
 - **Notifications:** in-app inbox with read, snooze and archive, optional email notifications and a daily digest, per-type preferences, due-date alerts and a personal `.ics` feed.
 
 ## Private notes

@@ -1,6 +1,6 @@
 ---
 source: architecture/13-personal-feedback-admin.md
-source_hash: ab90c43bf91ac4bd542a525b72abffc6d2c1f6393619d62a60346614bfebe980
+source_hash: 09f32100db62980e48b052f8ca59b2b1fdb186ff8701df29b20d0b12e422ba41
 ---
 
 # 13 — 個人データ、フィードバック、システム管理
@@ -26,7 +26,7 @@ flowchart TB
         Admin["/admin<br/>システム平面のみ"]
     end
     Private -- "元のタイトルとリンクは所有者の can() アクセスで絞り込み" --> WS
-    Plan -. "team-now: 非表示でないビジー時間帯のみ、タイトルは絶対に公開しない" .-> Team["/w/[ws]/team-now"]
+    Plan -. "team-now: 非表示でないビジー時間帯のみ、タイトルは絶対に公開しない" .-> Team["/w/[ws]/day-plan?view=team"]
     Admin -. "ワークスペース所属なし" .-> Shared
 ```
 
@@ -47,7 +47,7 @@ flowchart TB
 flowchart LR
     Sources["担当／報告されたチケット、<br/>計画項目、会議、<br/>Wiki ページとコメント"] --> Owner["loadDays(): 所有者の can() アクセスで<br/>元データを解決し、閲覧者のアクセスで<br/>タイトルとリンクを絞り込み"]
     Owner --> Plan["/w/[ws]/day-plan<br/>rank 順の項目 · メモ · タイマー · 予定時刻<br/>提案 · ブロック · 最後に計画した日からの繰り越し"]
-    Owner --> Team["/w/[ws]/team-now<br/>現在／次／完了リスト（自分が先頭）<br/>+ 24 時間の 30 分単位ブロック<br/>セッション · 会議 · 予定時刻;<br/>非表示項目は全員から除外"]
+    Owner --> Team["/w/[ws]/day-plan?view=team<br/>現在／次／完了リスト（自分が先頭）<br/>+ 24 時間の 30 分単位ブロック<br/>セッション · 会議 · 予定時刻;<br/>非表示項目は全員から除外"]
     Plan --> Reports["dailyReport / 自分専用 rangeReport<br/>（日ごとの項目一覧、所要時間なし）"]
     Note["user_settings.dayPlanNoticeSeen"] -. "確認されるまで追加／開始を制限" .-> Plan
 ```

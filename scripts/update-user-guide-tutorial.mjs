@@ -272,17 +272,17 @@ export const CHAPTERS = [
     },
     steps: {
       en: [
-        "**Day plan** (/w/demo/day-plan): add personal items, reorder, start a timer, and mark work done; switch to **Team view** (/w/demo/team-now) to see teammates' focus.",
+        "**Day plan** (/w/demo/day-plan): add personal items, reorder, start a timer, and mark work done; open the **Team** tab (/w/demo/day-plan?view=team) to see teammates' focus.",
         "**To-dos** (/w/demo/todos): keep private checkout lists, checklist items, and quick notes that only you can see.",
         "**Notifications** (/w/demo/notifications): mark read, snooze, or archive mentions, assignments, and due reminders.",
       ],
       ja: [
-        "**Day plan** (/w/demo/day-plan): 個人項目の追加・並べ替え・タイマー・完了ができ、**チームビュー** (/w/demo/team-now) で仲間の作業も見えます。",
+        "**Day plan** (/w/demo/day-plan): 個人項目の追加・並べ替え・タイマー・完了ができ、**チーム**タブ (/w/demo/day-plan?view=team) で仲間の作業も見えます。",
         "**ToDo** (/w/demo/todos): 自分だけが見られる買い物リストやメモを管理できます。",
         "**通知** (/w/demo/notifications): メンション・割り当て・期限リマインダーを既読・延期・アーカイブできます。",
       ],
     },
-    pages: ["/w/demo/day-plan", "/w/demo/team-now", "/w/demo/todos", "/w/demo/notifications"],
+    pages: ["/w/demo/day-plan", "/w/demo/day-plan?view=team", "/w/demo/todos", "/w/demo/notifications"],
   },
   {
     id: "tutorial-meetings",

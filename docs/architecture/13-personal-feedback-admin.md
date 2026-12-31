@@ -21,7 +21,7 @@ flowchart TB
         Admin["/admin<br/>system plane only"]
     end
     Private -- "source titles & links filtered<br/>by the owner's can() access" --> WS
-    Plan -. "team-now: only non-hidden<br/>busy blocks, never titles" .-> Team["/w/[ws]/team-now"]
+    Plan -. "team-now: only non-hidden<br/>busy blocks, never titles" .-> Team["/w/[ws]/day-plan?view=team"]
     Admin -. "no workspace memberships" .-> Shared
 ```
 
@@ -42,7 +42,7 @@ flowchart TB
 flowchart LR
     Sources["Assigned/reported tickets,<br/>planned items, meetings,<br/>wiki pages & comments"] --> Owner["loadDays(): owner's can() access<br/>resolves sources; viewer's access<br/>filters titles & links"]
     Owner --> Plan["/w/[ws]/day-plan<br/>ranked items · notes · timers · planned times<br/>suggestions · blockers<br/>carryover from last planned day"]
-    Owner --> Team["/w/[ws]/team-now<br/>list (now/next/done, viewer first)<br/>+ 24-hour half-hour blocks<br/>sessions · meetings · planned times;<br/>hidden items excluded for everyone"]
+    Owner --> Team["/w/[ws]/day-plan?view=team<br/>list (now/next/done, viewer first)<br/>+ 24-hour half-hour blocks<br/>sessions · meetings · planned times;<br/>hidden items excluded for everyone"]
     Plan --> Reports["dailyReport / own rangeReport<br/>(items grouped by day, no durations)"]
     Note["user_settings.dayPlanNoticeSeen"] -. "gates add/start until acknowledged" .-> Plan
 ```
