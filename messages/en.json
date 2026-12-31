@@ -5617,7 +5617,7 @@
       "short": "Visible to your workspace"
     },
     "carryover": {
-      "title": "{count, plural, one {# item was} other {# items were}} left unfinished yesterday",
+      "title": "{count, plural, one {# item was} other {# items were}} left unfinished",
       "move": "Move to today"
     },
     "empty": {
@@ -5649,6 +5649,18 @@
       "invalid": "The end must be after the start.",
       "save": "Save",
       "delete": "Delete"
+    },
+    "plannedTime": "Planned time",
+    "plannedDialog": {
+      "title": "Planned time",
+      "description": "Optional. Your team sees this in their own timezone; items without a planned time stay on the day you picked.",
+      "startsAt": "Starts",
+      "endsAt": "Ends",
+      "stepHint": "Times change in 30-minute steps.",
+      "invalid": "Set both times, with the end after the start.",
+      "clear": "Clear planned time",
+      "cancel": "Cancel",
+      "save": "Save"
     },
     "report": {
       "meetingsTitle": "Meetings",
@@ -5710,8 +5722,20 @@
       "ticket": "Tickets",
       "page": "Pages",
       "meeting": "Meetings",
+      "planned": "Planned",
       "now": "Now"
     },
+    "teamTabs": {
+      "list": "List",
+      "timeline": "Timeline"
+    },
+    "teamPhase": {
+      "now": "Now",
+      "next": "Next",
+      "done": "Done"
+    },
+    "teamYou": "You",
+    "teamUnscheduledNote": "Items without a planned time stay on the day their owner picked them.",
     "teamPersonColumn": "Person",
     "teamListAria": "What everyone is working on",
     "teamNoPlan": "Nothing planned for this day.",

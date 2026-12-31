@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, date, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { workPlanSource, workPlanStatus } from "./enums";
 import { users } from "./identity";
 import { rankText } from "./rank";
@@ -31,6 +31,14 @@ export const workPlanItems = pgTable(
     rank: rankText("rank").notNull(),
     note: text("note"),
     hiddenFromOthers: boolean("hidden_from_others").notNull().default(false),
+    /**
+     * Optional planned time as real instants (set in half hours on the owner's
+     * clock): both set or both null, and the end is after the start. Unlike
+     * `day` — a date the owner picked — these meet every viewer in their own
+     * timezone. Shared with the team on purpose; sessions stay private.
+     */
+    plannedStartAt: timestamp("planned_start_at", { withTimezone: true }),
+    plannedEndAt: timestamp("planned_end_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -38,6 +46,11 @@ export const workPlanItems = pgTable(
     uniqueIndex("work_plan_items_one_per_source_idx").on(t.userId, t.workspaceId, t.day, t.sourceType, t.sourceId),
     index("work_plan_items_day_idx").on(t.workspaceId, t.userId, t.day, t.rank),
     index("work_plan_items_source_idx").on(t.sourceType, t.sourceId),
+    index("work_plan_items_planned_idx").on(t.workspaceId, t.userId, t.plannedStartAt).where(sql`${t.plannedStartAt} is not null`),
+    check(
+      "work_plan_items_planned_range",
+      sql`(${t.plannedStartAt} is null) = (${t.plannedEndAt} is null) and (${t.plannedEndAt} is null or ${t.plannedEndAt} > ${t.plannedStartAt})`,
+    ),
   ],
 );
 

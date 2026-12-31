@@ -21,6 +21,9 @@ function planItem(overrides: Partial<TeamPlanItem> = {}): TeamPlanItem {
     label: "ENG-42 · Fix login redirect",
     href: "/w/acme/tickets/ENG-42",
     running: false,
+    plannedStartsAt: null,
+    plannedEndedAt: null,
+    phase: "next",
     ...overrides,
   };
 }
@@ -35,6 +38,7 @@ function block(overrides: Partial<TeamBlock> = {}): TeamBlock {
     endMinute: 600,
     running: false,
     upcoming: false,
+    planned: false,
     ...overrides,
   };
 }
@@ -58,12 +62,17 @@ function teamDay(overrides: Partial<TeamDay> = {}): TeamDay {
 function renderTeam(initial = teamDay(), today = DAY, locale: "en" | "ja" = "en") {
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === "ja" ? ja : en}>
-      <TeamView workspaceId="ws-1" initial={initial} today={today} />
+      <TeamView workspaceId="ws-1" initial={initial} today={today} currentUserId="u-ada" />
     </NextIntlClientProvider>,
   );
 }
 
 const details = () => document.querySelector('[aria-live="polite"]') as HTMLElement;
+
+/** The view opens on the list tab; the timeline is the second tab. */
+function openTimeline(locale: "en" | "ja" = "en") {
+  fireEvent.click(screen.getByRole("tab", { name: locale === "ja" ? ja.dayPlan.teamTabs.timeline : en.dayPlan.teamTabs.timeline }));
+}
 
 beforeEach(() => {
   teamDayAction.mockReset();
@@ -164,16 +173,10 @@ describe("member sections and task items", () => {
       }),
     );
 
-    for (const key of ["ticket", "page", "meeting", "now"] as const) {
-      expect(screen.getByText(en.dayPlan.teamLegend[key])).toBeTruthy();
-    }
-    expect(screen.getByText(en.dayPlan.teamPersonColumn)).toBeTruthy();
-    for (const hour of ["00", "03", "06", "09", "12", "15", "18", "21", "24"]) {
-      expect(screen.getByText(hour)).toBeTruthy();
-    }
-
+    // The list tab is open first: the member's plan, with no durations anywhere.
     const list = screen.getByRole("list", { name: en.dayPlan.teamListAria });
-    expect(within(list).getAllByText("Ada Lovelace")).toHaveLength(1);
+    expect(within(list).getByText(/Ada Lovelace/)).toBeTruthy();
+    expect(within(list).getByText(new RegExp(en.dayPlan.teamYou))).toBeTruthy();
     expect(within(list).getAllByText("Engineer")).toHaveLength(1);
     expect(within(list).getByRole("link", { name: "ENG-42 · Fix login redirect" }).getAttribute("href")).toBe("/w/acme/tickets/ENG-42");
     expect(screen.queryByText("1h 05m")).toBeNull();
@@ -181,6 +184,16 @@ describe("member sections and task items", () => {
     expect(within(list).getByText("Mo Tanaka")).toBeTruthy();
     expect(within(list).getByText(en.dayPlan.teamNoTitle)).toBeTruthy();
     expect(within(list).getByText(en.dayPlan.teamNoPlan)).toBeTruthy();
+
+    // The timeline is the second tab.
+    openTimeline();
+    for (const key of ["ticket", "page", "meeting", "planned", "now"] as const) {
+      expect(screen.getByText(en.dayPlan.teamLegend[key])).toBeTruthy();
+    }
+    expect(screen.getByText(en.dayPlan.teamPersonColumn)).toBeTruthy();
+    for (const hour of ["00", "03", "06", "09", "12", "15", "18", "21", "24"]) {
+      expect(screen.getByText(hour)).toBeTruthy();
+    }
   });
 
   it("marks running plan items and replaces missing sources with Unavailable", () => {
@@ -190,7 +203,7 @@ describe("member sections and task items", () => {
           row({
             blocks: [block({ label: "", href: null, running: true })],
             plan: [
-              planItem({ id: "i-running", label: "ENG-43 · Ship release", href: "/w/acme/tickets/ENG-43", running: true }),
+              planItem({ id: "i-running", label: "ENG-43 · Ship release", href: "/w/acme/tickets/ENG-43", running: true, phase: "now" }),
               planItem({ id: "i-gone", label: "", href: null }),
             ],
           }),
@@ -202,6 +215,7 @@ describe("member sections and task items", () => {
     expect(within(list).getByText(en.dayPlan.running)).toBeTruthy();
     expect(within(list).getByRole("link", { name: "ENG-43 · Ship release" })).toBeTruthy();
     expect(within(list).getByText(en.dayPlan.unavailable)).toBeTruthy();
+    openTimeline();
     expect(screen.getByRole("button", { name: new RegExp(`^${en.dayPlan.running}, ${en.dayPlan.unavailable},`) })).toBeTruthy();
   });
 
@@ -226,6 +240,7 @@ describe("member sections and task items", () => {
       }),
     );
     expect(details().textContent).toBe(en.dayPlan.teamHint);
+    openTimeline();
 
     const timelineBlock = screen.getByRole("button", { name: "ENG-42 · Fix login redirect, 09:00 to 10:00" });
     fireEvent.focus(timelineBlock);
@@ -254,6 +269,7 @@ describe("member sections and task items", () => {
       }),
     );
 
+    openTimeline();
     const short = screen.getByRole("button", { name: "Quick check, 10:00 to 10:20" });
     expect(short.textContent).toBe("");
     expect(screen.getByRole("button", { name: `${en.dayPlan.running}, Live incident, 12:00 to 13:00` })).toBeTruthy();
@@ -269,6 +285,7 @@ describe("member sections and task items", () => {
       }),
     );
     renderTeam(teamDay({ rows: [row({ blocks: overlapping })] }));
+    openTimeline();
 
     expect(screen.queryByRole("button", { name: "Overlapping task 4, 09:00 to 10:00" })).toBeNull();
     const more = screen.getByRole("button", { name: en.dayPlan.teamMore.replace("{count}", "1") });
@@ -309,6 +326,77 @@ describe("empty states", () => {
   });
 });
 
+describe("list tab and planned work", () => {
+  it("opens on the list tab grouped now/next/done, with planned times and the unscheduled note", () => {
+    renderTeam(
+      teamDay({
+        rows: [
+          row({
+            plan: [
+              planItem({
+                id: "i-now",
+                label: "ENG-1 · Doing now",
+                phase: "now",
+                plannedStartsAt: `${DAY}T09:00:00Z`,
+                plannedEndedAt: `${DAY}T10:00:00Z`,
+              }),
+              planItem({ id: "i-next", label: "ENG-2 · Up next", phase: "next" }),
+              planItem({ id: "i-done", label: "ENG-3 · Finished", phase: "done" }),
+            ],
+          }),
+        ],
+      }),
+    );
+
+    expect(screen.getByRole("tab", { name: en.dayPlan.teamTabs.list })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: en.dayPlan.teamTabs.timeline })).toBeTruthy();
+    // The list tab is the selected one; the timeline opens only when picked.
+    expect(screen.getByRole("tab", { name: en.dayPlan.teamTabs.list }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: en.dayPlan.teamTabs.timeline }).getAttribute("aria-selected")).toBe("false");
+    expect(screen.getByText(en.dayPlan.teamUnscheduledNote)).toBeTruthy();
+
+    const list = screen.getByRole("list", { name: en.dayPlan.teamListAria });
+    for (const phase of ["now", "next", "done"] as const) {
+      expect(within(list).getByText(en.dayPlan.teamPhase[phase])).toBeTruthy();
+    }
+    expect(within(list).getByRole("link", { name: "ENG-1 · Doing now" })).toBeTruthy();
+    expect(within(list).getByText("09:00–10:00")).toBeTruthy();
+    const headings = [en.dayPlan.teamPhase.now, en.dayPlan.teamPhase.next, en.dayPlan.teamPhase.done].map((text) =>
+      within(list).getByText(text),
+    );
+    expect(list.textContent?.indexOf(headings[0]?.textContent ?? "")).toBeLessThan(
+      list.textContent?.indexOf(headings[1]?.textContent ?? ""),
+    );
+    expect(list.textContent?.indexOf(headings[1]?.textContent ?? "")).toBeLessThan(
+      list.textContent?.indexOf(headings[2]?.textContent ?? ""),
+    );
+  });
+
+  it("draws planned blocks dashed and labelled unlike started work", () => {
+    renderTeam(
+      teamDay({
+        rows: [
+          row({
+            blocks: [
+              block({ id: "actual", label: "Actual work", startMinute: 480, endMinute: 540 }),
+              block({ id: "planned", label: "Planned work", startMinute: 660, endMinute: 720, planned: true, upcoming: true }),
+            ],
+            plan: [],
+          }),
+        ],
+      }),
+    );
+    openTimeline();
+
+    const planned = screen.getByRole("button", { name: `${en.dayPlan.teamLegend.planned}, Planned work, 11:00 to 12:00` });
+    expect(planned.className).toContain("border-dashed");
+    expect(screen.getByRole("button", { name: "Actual work, 08:00 to 09:00" }).className).not.toContain("border-dashed");
+    fireEvent.click(planned);
+    expect(details().textContent).toContain(en.dayPlan.teamLegend.planned);
+    expect(details().textContent).toContain("11:00–12:00");
+  });
+});
+
 describe("localization and long names", () => {
   it("localizes controls, legend, hint and empty state in Japanese", () => {
     renderTeam(teamDay({ rows: [] }), DAY, "ja");
@@ -322,11 +410,14 @@ describe("localization and long names", () => {
 
     cleanup();
     renderTeam(teamDay(), DAY, "ja");
-    expect(screen.getByText(ja.dayPlan.teamLegend.ticket)).toBeTruthy();
-    expect(screen.getByText(ja.dayPlan.teamLegend.now)).toBeTruthy();
+    expect(screen.getByRole("tab", { name: ja.dayPlan.teamTabs.list })).toBeTruthy();
     expect(screen.getByRole("list", { name: ja.dayPlan.teamListAria })).toBeTruthy();
-    expect(screen.getByText(ja.dayPlan.teamHint)).toBeTruthy();
     expect(screen.getByRole("link", { name: "ENG-42 · Fix login redirect" })).toBeTruthy();
+    openTimeline("ja");
+    expect(screen.getByText(ja.dayPlan.teamLegend.ticket)).toBeTruthy();
+    expect(screen.getByText(ja.dayPlan.teamLegend.planned)).toBeTruthy();
+    expect(screen.getByText(ja.dayPlan.teamLegend.now)).toBeTruthy();
+    expect(screen.getByText(ja.dayPlan.teamHint)).toBeTruthy();
   });
 
   it("keeps long member names and task titles intact while truncating them visually", () => {
@@ -347,9 +438,10 @@ describe("localization and long names", () => {
     );
 
     expect(screen.getAllByText(name).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(name)[0]?.className).toContain("truncate");
     expect(screen.getAllByText(jobTitle)[0]?.className).toContain("truncate");
     expect(screen.getByRole("link", { name: label }).textContent).toBe(label);
+    openTimeline();
+    expect(screen.getAllByText(name)[0]?.className).toContain("truncate");
     expect(screen.getByRole("button", { name: `${label}, 09:00 to 10:00` })).toBeTruthy();
   });
 });

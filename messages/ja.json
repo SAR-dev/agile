@@ -5617,7 +5617,7 @@
       "short": "ワークスペースに公開"
     },
     "carryover": {
-      "title": "昨日やり残した項目が {count} 件あります",
+      "title": "やり残した項目が {count} 件あります",
       "move": "今日に移す"
     },
     "empty": {
@@ -5649,6 +5649,18 @@
       "invalid": "終了は開始より後にしてください。",
       "save": "保存",
       "delete": "削除"
+    },
+    "plannedTime": "予定時刻",
+    "plannedDialog": {
+      "title": "予定時刻",
+      "description": "任意です。チームにはそれぞれのタイムゾーンで表示されます。予定時刻のない項目は、選んだ日に表示されます。",
+      "startsAt": "開始",
+      "endsAt": "終了",
+      "stepHint": "時刻は 30 分刻みで変更します。",
+      "invalid": "開始と終了の両方を設定し、終了を開始より後にしてください。",
+      "clear": "予定時刻を削除",
+      "cancel": "キャンセル",
+      "save": "保存"
     },
     "report": {
       "meetingsTitle": "会議",
@@ -5710,8 +5722,20 @@
       "ticket": "チケット",
       "page": "ページ",
       "meeting": "会議",
+      "planned": "予定",
       "now": "現在"
     },
+    "teamTabs": {
+      "list": "リスト",
+      "timeline": "タイムライン"
+    },
+    "teamPhase": {
+      "now": "現在",
+      "next": "次",
+      "done": "完了"
+    },
+    "teamYou": "あなた",
+    "teamUnscheduledNote": "予定時刻のない項目は、担当者が選んだ日に表示されます。",
     "teamPersonColumn": "メンバー",
     "teamListAria": "各自の作業内容",
     "teamNoPlan": "この日の予定はありません。",

@@ -27,6 +27,12 @@ export type SessionView = {
   flagged: boolean;
 };
 
+/** A planned-time change: only the fields present are saved. Both null clears the planned time. */
+export type PlannedPatch = {
+  plannedStartsAt?: Date | null;
+  plannedEndedAt?: Date | null;
+};
+
 /** A session correction: only the fields present are saved; the other stored time stays exact. */
 export type SessionEditPatch = {
   startedAt?: Date;
@@ -42,6 +48,9 @@ export type PlanItemView = {
   source: PlanSourceRef | null;
   status: WorkPlanStatus;
   note: string | null;
+  /** Planned start as a real instant (ISO), or null when no planned time is set. */
+  plannedStartsAt: string | null;
+  plannedEndedAt: string | null;
   hidden: boolean;
   rank: string;
   sessions: SessionView[];
@@ -76,8 +85,10 @@ export type DayView = {
 };
 
 export type DailyReport = DayView & {
-  /** Yesterday's items that were never finished, ready to carry over. */
+  /** That day's unfinished items from the last day that had a plan, ready to carry over. */
   carryover: { id: string; sourceType: WorkPlanSourceType; sourceId: string; source: PlanSourceRef | null }[];
+  /** The last day before this one that had a plan (for example Friday before Monday), or null when there is none. */
+  carryoverFrom: string | null;
 };
 
 /** One worked-on source in a range day; carries no time and no note. */

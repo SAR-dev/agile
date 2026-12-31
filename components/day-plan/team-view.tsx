@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { zonedParts } from "@/lib/calendar/zoned";
 import { assignLanes, drawnSpan, VISIBLE_LANES } from "@/lib/day-plan/lanes";
-import type { TeamBlock, TeamDay, TeamRow } from "@/lib/day-plan/team";
+import type { TeamBlock, TeamDay, TeamPhase, TeamRow } from "@/lib/day-plan/team";
 
 const LANE_H = 20;
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21, 24];
@@ -31,6 +32,9 @@ const TONE = {
   meeting: "border border-border bg-muted text-foreground",
 } as const;
 
+/** Planned work: a dashed tint, unlike the solid fill of started work. */
+const PLANNED_TONE = "border border-dashed border-primary/70 bg-primary/10 text-foreground";
+
 function minuteLabel(minute: number): string {
   const hours = Math.floor(minute / 60);
   const minutes = Math.round(minute % 60);
@@ -40,12 +44,14 @@ function minuteLabel(minute: number): string {
 /** One person's 24-hour line: hour grid, blocks in lanes, the now line and the fold control. */
 function PersonRow({
   row,
+  isYou,
   nowMinute,
   expanded,
   onToggle,
   onSelect,
 }: {
   row: TeamRow;
+  isYou: boolean;
   nowMinute: number | null;
   expanded: boolean;
   onToggle: () => void;
@@ -59,7 +65,10 @@ function PersonRow({
   return (
     <div data-team-row className="flex border-b border-border last:border-0">
       <div className="sticky left-0 z-10 flex w-40 shrink-0 flex-col justify-center gap-0.5 border-r border-border bg-card px-3 py-2">
-        <span className="truncate text-sm font-medium">{row.name}</span>
+        <span className="truncate text-sm font-medium">
+          {row.name}
+          {isYou ? <span className="text-muted-foreground"> · {t("teamYou")}</span> : null}
+        </span>
         <span className="truncate text-xs text-muted-foreground">{row.title ?? t("teamNoTitle")}</span>
       </div>
       <div
@@ -93,13 +102,13 @@ function PersonRow({
               key={block.id}
               type="button"
               title={`${label} · ${minuteLabel(block.startMinute)}–${minuteLabel(block.endMinute)}`}
-              aria-label={`${block.running ? `${t("running")}, ` : ""}${label}, ${minuteLabel(block.startMinute)} to ${minuteLabel(block.endMinute)}`}
+              aria-label={`${block.running ? `${t("running")}, ` : ""}${block.planned ? `${t("teamLegend.planned")}, ` : ""}${label}, ${minuteLabel(block.startMinute)} to ${minuteLabel(block.endMinute)}`}
               onMouseEnter={() => onSelect(block)}
               onFocus={() => onSelect(block)}
               onClick={() => onSelect(block)}
-              className={`absolute overflow-hidden rounded-sm px-1 text-left text-[10px] leading-4 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${TONE[kindFamily(block.kind)]} ${
-                block.upcoming ? "border-dashed text-muted-foreground" : ""
-              } ${block.running ? "ring-1 ring-primary" : ""}`}
+              className={`absolute overflow-hidden rounded-sm px-1 text-left text-[10px] leading-4 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
+                block.planned ? PLANNED_TONE : TONE[kindFamily(block.kind)]
+              } ${block.upcoming && !block.planned ? "border-dashed text-muted-foreground" : ""} ${block.running ? "ring-1 ring-primary" : ""}`}
               style={{ left: `${left}%`, width: `${width}%`, top: lane * LANE_H + 6, height: LANE_H - 3 }}
             >
               {minutes >= LABEL_MINUTES ? label : null}
@@ -130,13 +139,77 @@ function PersonRow({
   );
 }
 
+const PHASES: TeamPhase[] = ["now", "next", "done"];
+
+/** One person's plan for the day as Now / Next / Done sections (the list tab's card). */
+function PersonPlanList({ row, isYou, timeZone }: { row: TeamRow; isYou: boolean; timeZone: string }) {
+  const t = useTranslations("dayPlan");
+  const plannedSpan = (item: TeamRow["plan"][number]) =>
+    item.plannedStartsAt && item.plannedEndedAt
+      ? `${minuteLabel(zonedParts(new Date(item.plannedStartsAt), timeZone).minute)}–${minuteLabel(zonedParts(new Date(item.plannedEndedAt), timeZone).minute)}`
+      : null;
+  return (
+    <li className="rounded-lg border border-border bg-card">
+      <div className="flex items-center gap-2 border-b border-border px-3 py-1.5">
+        <span className="text-sm font-medium">{row.name}</span>
+        {isYou ? <span className="text-xs text-muted-foreground">· {t("teamYou")}</span> : null}
+        <span className="text-xs text-muted-foreground">{row.title ?? t("teamNoTitle")}</span>
+      </div>
+      {row.plan.length === 0 ? (
+        <p className="px-3 py-2 text-sm text-muted-foreground">{t("teamNoPlan")}</p>
+      ) : (
+        PHASES.map((phase) => {
+          const items = row.plan.filter((item) => item.phase === phase);
+          if (items.length === 0) return null;
+          return (
+            <div key={phase} className="border-b border-border/60 px-3 py-2 last:border-0">
+              <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t(`teamPhase.${phase}`)}</p>
+              <ul className="mt-1 flex flex-col divide-y divide-border/60">
+                {items.map((item) => {
+                  const span = plannedSpan(item);
+                  return (
+                    <li key={item.id} className="flex items-center gap-2 py-1 text-sm">
+                      {item.running ? <span className="text-primary-strong">{t("running")}</span> : null}
+                      <span className="min-w-0 flex-1 truncate">
+                        {item.href && item.label ? (
+                          <a href={item.href} className="hover:underline">
+                            {item.label}
+                          </a>
+                        ) : (
+                          <span className="text-muted-foreground">{t("unavailable")}</span>
+                        )}
+                      </span>
+                      {span ? <span className="text-xs text-muted-foreground tabular-nums">{span}</span> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })
+      )}
+    </li>
+  );
+}
+
 /**
- * Team view: everyone who uses Day plan on a 24-hour line for one day,
- * plus their visible plan behind it. Hidden items are neither drawn nor
+ * Team view: the list tab first (per person: now, next, done, you first),
+ * the 24-hour timeline second. Hidden items and notes are neither drawn nor
  * listed, for every viewer including their owner; the 60 s refresh keeps
- * timers current. Blocks show half-hour slots, never exact times.
+ * timers current. Session blocks show half-hour slots, never exact times;
+ * planned blocks show the owner's shared plan.
  */
-export function TeamView({ workspaceId, initial, today }: { workspaceId: string; initial: TeamDay; today: string }) {
+export function TeamView({
+  workspaceId,
+  initial,
+  today,
+  currentUserId,
+}: {
+  workspaceId: string;
+  initial: TeamDay;
+  today: string;
+  currentUserId: string;
+}) {
   const t = useTranslations("dayPlan");
   const format = useFormatter();
   const [team, setTeam] = React.useState(initial);
@@ -255,109 +328,101 @@ export function TeamView({ workspaceId, initial, today }: { workspaceId: string;
       ) : team.rows.length === 0 ? (
         <EmptyState title={t("teamEmptyTitle")} action={<p className="text-sm text-muted-foreground">{t("teamEmptyBody")}</p>} />
       ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-            {(["ticket", "page", "meeting"] as const).map((kind) => (
-              <span key={kind} className="flex items-center gap-1.5">
-                <span aria-hidden="true" className={`size-2.5 rounded-sm ${TONE[kind]}`} />
-                {t(`teamLegend.${kind}`)}
-              </span>
-            ))}
-            <span className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-3 w-px bg-destructive" />
-              {t("teamLegend.now")}
-            </span>
-          </div>
+        <Tabs defaultValue="list" className="flex flex-col gap-4">
+          <TabsList aria-label={t("teamTitle")}>
+            <TabsTrigger value="list">{t("teamTabs.list")}</TabsTrigger>
+            <TabsTrigger value="timeline">{t("teamTabs.timeline")}</TabsTrigger>
+          </TabsList>
 
-          <div ref={scroller} className="overflow-x-auto rounded-lg border border-border bg-card">
-            <div className="min-w-[820px]">
-              <div className="flex border-b border-border">
-                <div className="sticky left-0 z-10 w-40 shrink-0 border-r border-border bg-card px-3 py-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  {t("teamPersonColumn")}
-                </div>
-                <div className="relative min-w-[620px] flex-1">
-                  {HOURS.map((hour) => (
-                    <span
-                      key={hour}
-                      className="absolute top-1 -translate-x-1/2 text-[10px] text-muted-foreground tabular-nums"
-                      style={{ left: `${(hour / 24) * 100}%` }}
-                    >
-                      {String(hour).padStart(2, "0")}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              {team.rows.map((row) => (
-                <PersonRow
-                  key={row.userId}
-                  row={row}
-                  nowMinute={nowMinute}
-                  expanded={expanded.has(row.userId)}
-                  onToggle={() =>
-                    setExpanded((current) => {
-                      const next = new Set(current);
-                      if (next.has(row.userId)) next.delete(row.userId);
-                      else next.add(row.userId);
-                      return next;
-                    })
-                  }
-                  onSelect={setSelected}
-                />
-              ))}
-            </div>
-          </div>
-
-          <p aria-live="polite" className="min-h-5 text-xs text-muted-foreground">
-            {selected ? (
-              <span className="flex flex-wrap items-center gap-2">
-                <strong className="text-foreground">{selected.label || t("unavailable")}</strong>
-                <span className="tabular-nums">
-                  {minuteLabel(selected.startMinute)}–{minuteLabel(selected.endMinute)}
+          {/* Stays mounted (hidden) so the timeline keeps its scroll position and selection. */}
+          <TabsContent value="timeline" forceMount className="data-[state=inactive]:hidden flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+              {(["ticket", "page", "meeting"] as const).map((kind) => (
+                <span key={kind} className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className={`size-2.5 rounded-sm ${TONE[kind]}`} />
+                  {t(`teamLegend.${kind}`)}
                 </span>
-                {selected.running ? <span className="text-primary-strong">{t("running")}</span> : null}
-                {selected.href ? (
-                  <a href={selected.href} className="font-medium text-primary underline-offset-2 hover:underline">
-                    {t("teamOpen")}
-                  </a>
-                ) : null}
+              ))}
+              <span className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="size-2.5 rounded-sm border border-dashed border-primary/70 bg-primary/10" />
+                {t("teamLegend.planned")}
               </span>
-            ) : (
-              t("teamHint")
-            )}
-          </p>
+              <span className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="h-3 w-px bg-destructive" />
+                {t("teamLegend.now")}
+              </span>
+            </div>
 
-          <ol aria-label={t("teamListAria")} className="flex flex-col gap-2">
-            {team.rows.map((row) => (
-              <li key={row.userId} className="rounded-lg border border-border bg-card">
-                <div className="flex items-center gap-2 border-b border-border px-3 py-1.5">
-                  <span className="text-sm font-medium">{row.name}</span>
-                  <span className="text-xs text-muted-foreground">{row.title ?? t("teamNoTitle")}</span>
-                </div>
-                {row.plan.length === 0 ? (
-                  <p className="px-3 py-2 text-sm text-muted-foreground">{t("teamNoPlan")}</p>
-                ) : (
-                  <ul className="flex flex-col divide-y divide-border/60">
-                    {row.plan.map((item) => (
-                      <li key={item.id} className="flex items-center gap-2 px-3 py-1 text-sm">
-                        {item.running ? <span className="text-primary-strong">{t("running")}</span> : null}
-                        <span className="min-w-0 flex-1 truncate">
-                          {item.href && item.label ? (
-                            <a href={item.href} className="hover:underline">
-                              {item.label}
-                            </a>
-                          ) : (
-                            <span className="text-muted-foreground">{t("unavailable")}</span>
-                          )}
-                        </span>
-                      </li>
+            <div ref={scroller} className="overflow-x-auto rounded-lg border border-border bg-card">
+              <div className="min-w-[820px]">
+                <div className="flex border-b border-border">
+                  <div className="sticky left-0 z-10 w-40 shrink-0 border-r border-border bg-card px-3 py-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    {t("teamPersonColumn")}
+                  </div>
+                  <div className="relative min-w-[620px] flex-1">
+                    {HOURS.map((hour) => (
+                      <span
+                        key={hour}
+                        className="absolute top-1 -translate-x-1/2 text-[10px] text-muted-foreground tabular-nums"
+                        style={{ left: `${(hour / 24) * 100}%` }}
+                      >
+                        {String(hour).padStart(2, "0")}
+                      </span>
                     ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ol>
-          <p className="text-xs text-muted-foreground">{format.dateTime(new Date(`${team.day}T12:00:00Z`), { dateStyle: "full" })}</p>
-        </>
+                  </div>
+                </div>
+                {team.rows.map((row) => (
+                  <PersonRow
+                    key={row.userId}
+                    row={row}
+                    isYou={row.userId === currentUserId}
+                    nowMinute={nowMinute}
+                    expanded={expanded.has(row.userId)}
+                    onToggle={() =>
+                      setExpanded((current) => {
+                        const next = new Set(current);
+                        if (next.has(row.userId)) next.delete(row.userId);
+                        else next.add(row.userId);
+                        return next;
+                      })
+                    }
+                    onSelect={setSelected}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <p aria-live="polite" className="min-h-5 text-xs text-muted-foreground">
+              {selected ? (
+                <span className="flex flex-wrap items-center gap-2">
+                  <strong className="text-foreground">{selected.label || t("unavailable")}</strong>
+                  <span className="tabular-nums">
+                    {minuteLabel(selected.startMinute)}–{minuteLabel(selected.endMinute)}
+                  </span>
+                  {selected.running ? <span className="text-primary-strong">{t("running")}</span> : null}
+                  {selected.planned ? <span className="text-primary-strong">{t("teamLegend.planned")}</span> : null}
+                  {selected.href ? (
+                    <a href={selected.href} className="font-medium text-primary underline-offset-2 hover:underline">
+                      {t("teamOpen")}
+                    </a>
+                  ) : null}
+                </span>
+              ) : (
+                t("teamHint")
+              )}
+            </p>
+          </TabsContent>
+
+          <TabsContent value="list" className="flex flex-col gap-3">
+            <p className="text-xs text-muted-foreground">{t("teamUnscheduledNote")}</p>
+            <ol aria-label={t("teamListAria")} className="flex flex-col gap-2">
+              {team.rows.map((row) => (
+                <PersonPlanList key={row.userId} row={row} isYou={row.userId === currentUserId} timeZone={team.timeZone} />
+              ))}
+            </ol>
+            <p className="text-xs text-muted-foreground">{format.dateTime(new Date(`${team.day}T12:00:00Z`), { dateStyle: "full" })}</p>
+          </TabsContent>
+        </Tabs>
       )}
     </div>
   );

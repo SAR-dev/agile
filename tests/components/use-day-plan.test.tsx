@@ -46,6 +46,7 @@ const report = (day = "2026-01-05"): DailyReport => ({
   items: [],
   meetings: [],
   carryover: [],
+  carryoverFrom: null,
 });
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -173,6 +174,7 @@ describe("useDayPlan", () => {
       await result.current.actions.note("i1", "hello");
       await result.current.actions.status("i1", "done");
       await result.current.actions.editSession("s1", { startedAt: started });
+      await result.current.actions.plan("i1", { plannedStartsAt: started, plannedEndedAt: new Date("2026-01-05T10:00:00Z") });
       await result.current.actions.deleteSession("s1");
       await result.current.actions.carry("2026-01-04", "2026-01-04" as never);
       await result.current.actions.hideMeeting("m1", true);
@@ -184,6 +186,12 @@ describe("useDayPlan", () => {
     // Only the changed field is sent: no endedAt key leaves the stored end exact.
     expect(mocks.editSession).toHaveBeenCalledWith({ workspaceId: "w1", sessionId: "s1", startedAt: started });
     expect(mocks.editSession.mock.calls[0]?.[0]).not.toHaveProperty("endedAt");
+    expect(mocks.update).toHaveBeenCalledWith({
+      workspaceId: "w1",
+      itemId: "i1",
+      plannedStartsAt: started,
+      plannedEndedAt: new Date("2026-01-05T10:00:00Z"),
+    });
     expect(mocks.deleteSession).toHaveBeenCalledWith({ workspaceId: "w1", sessionId: "s1" });
     expect(mocks.carry).toHaveBeenCalledWith({ workspaceId: "w1", fromDay: "2026-01-04", toDay: "2026-01-04" });
     expect(mocks.hideMeeting).toHaveBeenCalledWith({ workspaceId: "w1", meetingId: "m1", day: "2026-01-05", hidden: true });

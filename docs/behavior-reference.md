@@ -697,3 +697,11 @@ No, anywhere — not even in your own views. Day plan shows no totals and no per
 **Also called:** time tracking, hour totals, durations, exact times, CSV export, stop timer.
 
 <!-- source: lib/day-plan/time.ts, lib/day-plan/shared.ts, lib/day-plan/service.ts, components/day-plan/day-plan-running.tsx -->
+
+### What does an optional planned time do, and where does carryover come from?
+
+An item may carry a planned start and end in half hours, snapped outward to 30 minutes on your clock and stored as real instants (the database requires both or neither, with the end after the start). Planned items appear on the team timeline as dashed blocks, unlike started work, and in the team list's Now/Next/Done sections. A planned time is shown to every viewer in their own timezone and belongs to whichever day it falls on there; an item without a planned time stays on the calendar date you picked, and the Team view says so. Planned times are shared on purpose — hiding the item is the way to keep one out. Carryover comes from the last day that had a plan, not only yesterday (Friday's unfinished items are offered on Monday). The Team view opens on the list with you first; the timeline is its second tab.
+
+**Also called:** planned time, schedule, what am I doing next, carryover, team list.
+
+<!-- source: db/schema/day-plan.ts, lib/day-plan/service.ts, lib/day-plan/reports.ts, lib/day-plan/team.ts, components/day-plan/team-view.tsx -->

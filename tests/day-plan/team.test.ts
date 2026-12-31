@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { projectMembers } from "@/db/schema/projects";
 import { pagePermissions, pages, spaces } from "@/db/schema/wiki";
 import { memberships } from "@/db/schema/workspaces";
-import { addItem, editSession, setItemHidden, setMeetingHidden, startSession } from "@/lib/day-plan/service";
+import { addItem, editSession, setItemHidden, setMeetingHidden, startSession, updateItem } from "@/lib/day-plan/service";
 import { teamDay } from "@/lib/day-plan/team";
 import { createMeeting } from "@/lib/meetings/service";
 import type { Ctx } from "@/lib/permissions/can";
@@ -83,8 +83,9 @@ describe("teamDay", () => {
       expect(first.item.id).not.toBe(second.item.id);
 
       const team = await teamDay(s.memberCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
-      expect(team.rows.map((row) => row.name)).toEqual(["Ana Owner", "Ben Member"]);
-      const [ownerRow, memberRow] = team.rows;
+      // The viewer appears first.
+      expect(team.rows.map((row) => row.name)).toEqual(["Ben Member", "Ana Owner"]);
+      const [memberRow, ownerRow] = team.rows;
       expect(ownerRow).not.toHaveProperty("seconds");
       expect(memberRow?.blocks).toHaveLength(2);
       expect(memberRow?.blocks[0]?.startMinute).toBe(11 * 60);
@@ -150,6 +151,9 @@ describe("teamDay", () => {
           label: expect.stringContaining("Coordination work"),
           href: expect.any(String),
           running: false,
+          plannedStartsAt: null,
+          plannedEndedAt: null,
+          phase: "next",
         });
         expect(row?.plan[0]).not.toHaveProperty("note");
         expect(row?.plan[0]).not.toHaveProperty("sessions");
@@ -176,6 +180,89 @@ describe("teamDay", () => {
       expect(team.rows[0]?.blocks[0]?.running).toBe(true);
     } finally {
       setNow(null);
+    }
+  });
+});
+
+describe("planned times and phases", () => {
+  afterEach(() => setNow(null));
+  const NEXT = "2026-12-23";
+
+  async function plannedItem(s: Awaited<ReturnType<typeof setup>>, ctx: Ctx, title: string, start: string, end: string, day = DAY) {
+    const ticket = await createTicket({ projectId: s.project.id, title });
+    const item = await addItem(ctx, s.workspace.id, { day, sourceType: "ticket", sourceId: ticket.id });
+    await updateItem(ctx, s.workspace.id, item.id, { plannedStartsAt: new Date(start), plannedEndedAt: new Date(end) });
+    return item;
+  }
+  const ownerPlan = async (s: Awaited<ReturnType<typeof setup>>, day = DAY, timeZone = "UTC", ctx: Ctx = s.memberCtx) =>
+    (await teamDay(ctx, s.workspace.id, { day, timeZone })).rows.find((row) => row.userId === s.owner.id);
+
+  it("buckets the list as now/next/done, soonest first, with the viewer first", async () => {
+    const s = await setup();
+    setNow(new Date(`${DAY}T09:30:00Z`));
+    const runningTicket = await createTicket({ projectId: s.project.id, title: "Running work" });
+    const running = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: runningTicket.id });
+    await startSession(s.ownerCtx, s.workspace.id, running.id);
+    await plannedItem(s, s.ownerCtx, "Planned now", `${DAY}T09:00:00Z`, `${DAY}T10:00:00Z`);
+    await plannedItem(s, s.ownerCtx, "Planned next", `${DAY}T11:00:00Z`, `${DAY}T12:00:00Z`);
+    await plannedItem(s, s.ownerCtx, "Planned past", `${DAY}T07:00:00Z`, `${DAY}T08:00:00Z`);
+    const untimedTicket = await createTicket({ projectId: s.project.id, title: "Untimed work" });
+    await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: untimedTicket.id });
+    const doneTicket = await createTicket({ projectId: s.project.id, title: "Marked done" });
+    const done = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: doneTicket.id });
+    await updateItem(s.ownerCtx, s.workspace.id, done.id, { status: "done" });
+    // The member viewer has a plan of their own, so they appear first.
+    await plannedItem(s, s.memberCtx, "Member plan", `${DAY}T13:00:00Z`, `${DAY}T14:00:00Z`);
+
+    const team = await teamDay(s.memberCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    expect(team.rows.map((row) => row.userId)).toEqual([s.member.id, s.owner.id]);
+    const owner = team.rows[1];
+    expect(owner?.plan.map((item) => item.phase)).toEqual(["now", "now", "next", "next", "done", "done"]);
+    expect(owner?.plan.map((item) => item.label)).toEqual([
+      expect.stringContaining("Planned now"),
+      expect.stringContaining("Running work"),
+      expect.stringContaining("Planned next"),
+      expect.stringContaining("Untimed work"),
+      expect.stringContaining("Planned past"),
+      expect.stringContaining("Marked done"),
+    ]);
+    expect(owner?.plan[0]?.plannedStartsAt).toBe(`${DAY}T09:00:00.000Z`);
+    expect(owner?.plan[2]?.plannedEndedAt).toBe(`${DAY}T12:00:00.000Z`);
+  });
+
+  it("draws planned blocks in the viewer's timezone, while untimed items stay on the picked date", async () => {
+    const s = await setup();
+    setNow(new Date(`${DAY}T00:00:00Z`));
+    await plannedItem(s, s.ownerCtx, "Evening plan", `${DAY}T20:00:00Z`, `${DAY}T21:00:00Z`);
+    const untimedTicket = await createTicket({ projectId: s.project.id, title: "Untimed owner work" });
+    await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: untimedTicket.id });
+
+    const utc = await ownerPlan(s);
+    expect(utc?.blocks).toMatchObject([{ startMinute: 20 * 60, endMinute: 21 * 60, planned: true, upcoming: true }]);
+    expect(utc?.blocks[0]?.label).toContain("Evening plan");
+
+    // 20:00Z is 05:00 the next day in Tokyo: the planned block follows the instant.
+    const tokyoNext = await ownerPlan(s, NEXT, "Asia/Tokyo");
+    expect(tokyoNext?.blocks).toMatchObject([{ startMinute: 5 * 60, endMinute: 6 * 60, planned: true }]);
+    expect(tokyoNext?.plan.map((item) => item.label)).toEqual([expect.stringContaining("Evening plan")]);
+
+    // The untimed item stays on the owner's picked date, so Tokyo's DAY view has it and NEXT does not.
+    const tokyoDay = await ownerPlan(s, DAY, "Asia/Tokyo");
+    expect(tokyoDay?.plan.map((item) => item.label)).toEqual([expect.stringContaining("Untimed owner work")]);
+    expect(tokyoDay?.blocks).toEqual([]);
+  });
+
+  it("leaves hidden planned items out of the team view for every viewer", async () => {
+    const s = await setup();
+    setNow(new Date(`${DAY}T08:00:00Z`));
+    const ticket = await createTicket({ projectId: s.project.id, title: "Hidden plan" });
+    const item = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id, hidden: true });
+    await updateItem(s.ownerCtx, s.workspace.id, item.id, {
+      plannedStartsAt: new Date(`${DAY}T09:00:00Z`),
+      plannedEndedAt: new Date(`${DAY}T10:00:00Z`),
+    });
+    for (const viewer of [s.ownerCtx, s.memberCtx]) {
+      expect(await ownerPlan(s, DAY, "UTC", viewer)).toMatchObject({ blocks: [], plan: [] });
     }
   });
 });

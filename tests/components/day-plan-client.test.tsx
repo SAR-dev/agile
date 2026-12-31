@@ -40,6 +40,7 @@ const initial: DailyReport = {
   items: [],
   meetings: [],
   carryover: [],
+  carryoverFrom: null,
 };
 const range: RangeReport = {} as RangeReport;
 

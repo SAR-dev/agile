@@ -171,8 +171,8 @@ export function DayPlanClient({
                   type="button"
                   size="sm"
                   variant="secondary"
-                  disabled={Boolean(busy)}
-                  onClick={() => void actions.carry(shiftDay(report.day, -1), report.day)}
+                  disabled={Boolean(busy) || !report.carryoverFrom}
+                  onClick={() => report.carryoverFrom && void actions.carry(report.carryoverFrom, report.day)}
                 >
                   {t("carryover.move")}
                 </Button>
@@ -206,6 +206,7 @@ export function DayPlanClient({
                         onNote: (note) => void actions.note(item.id, note),
                         onEditSession: (sessionId, patch) => void actions.editSession(sessionId, patch),
                         onDeleteSession: (sessionId) => void actions.deleteSession(sessionId),
+                        onPlanned: (patch) => void actions.plan(item.id, patch),
                       }}
                     />
                   );

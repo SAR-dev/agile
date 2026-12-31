@@ -25,12 +25,18 @@ export type TeamBlock = {
   running: boolean;
   /** A meeting that has not started yet. */
   upcoming: boolean;
+  /** Drawn from the owner's planned time, styled unlike started work. */
+  planned: boolean;
 };
+
+/** Where an item sits in the team list for the viewed day. */
+export type TeamPhase = "now" | "next" | "done";
 
 /**
  * One visible plan item in the team view: only what coordination needs.
- * Deliberately carries no note, no sessions and no exact times, so another
- * member's private details never reach this browser.
+ * Deliberately carries no note and no sessions, so another member's private
+ * details never reach this browser. A planned time is the one exception: it
+ * exists to be shared, as a real instant in the viewer's timezone.
  */
 export type TeamPlanItem = {
   id: string;
@@ -38,6 +44,9 @@ export type TeamPlanItem = {
   label: string;
   href: string | null;
   running: boolean;
+  plannedStartsAt: string | null;
+  plannedEndedAt: string | null;
+  phase: TeamPhase;
 };
 
 export type TeamRow = {
@@ -46,7 +55,7 @@ export type TeamRow = {
   title: string | null;
   running: number;
   blocks: TeamBlock[];
-  /** The person's visible plan for the day, running items first. */
+  /** The person's visible plan for the day: now, then next (planned soonest first), then done. */
   plan: TeamPlanItem[];
 };
 
@@ -70,6 +79,8 @@ export type TeamDay = {
   rows: TeamRow[];
 };
 
+const PHASE_ORDER: Record<TeamPhase, number> = { now: 0, next: 1, done: 2 };
+
 function toRow(
   person: { userId: string; name: string; title: string | null },
   data: PersonDay,
@@ -78,6 +89,18 @@ function toRow(
   const dayStart = zonedDayStart(input.day, input.timeZone);
   const dayEnd = zonedDayEnd(input.day, input.timeZone);
   const current = now();
+  // The list's "now": the real now for today, the day's end for a past day, its start for a future one.
+  const today = todayIn(input.timeZone);
+  const reference = input.day === today ? current : input.day < today ? dayEnd : dayStart;
+  const phaseOf = (item: PersonDay["items"][number]): TeamPhase => {
+    if (item.sessions.some((session) => !session.endedAt)) return "now";
+    const start = item.plannedStartsAt ? new Date(item.plannedStartsAt) : null;
+    const end = item.plannedEndedAt ? new Date(item.plannedEndedAt) : null;
+    if (start && end && start <= reference && reference < end) return "now";
+    if (item.status === "done") return "done";
+    if (end && end <= reference) return "done";
+    return "next";
+  };
   // Wall clock, not elapsed time: a daylight-saving day still lines up with the hour axis.
   // Session and meeting instants arrive already rounded outward to half hours.
   const minuteOf = (instant: Date) => {
@@ -97,6 +120,7 @@ function toRow(
       endMinute: minuteOf(session.end),
       running: session.running,
       upcoming: false,
+      planned: false,
     };
   });
   const meetingBlocks = data.meetings.flatMap((meeting): TeamBlock[] => {
@@ -113,6 +137,26 @@ function toRow(
         endMinute: minuteOf(end),
         running: false,
         upcoming: start > current,
+        planned: false,
+      },
+    ];
+  });
+  const plannedBlocks = data.items.flatMap((item): TeamBlock[] => {
+    if (!item.plannedStartsAt || !item.plannedEndedAt) return [];
+    const start = new Date(item.plannedStartsAt);
+    const end = new Date(item.plannedEndedAt);
+    if (start >= dayEnd || end <= dayStart) return [];
+    return [
+      {
+        id: `planned:${item.id}`,
+        kind: item.sourceType,
+        label: item.source?.target ?? "",
+        href: item.source?.href ?? null,
+        startMinute: minuteOf(start),
+        endMinute: minuteOf(end),
+        running: false,
+        upcoming: start > current,
+        planned: true,
       },
     ];
   });
@@ -122,22 +166,31 @@ function toRow(
     label: item.source?.target ?? "",
     href: item.source?.href ?? null,
     running: item.sessions.some((session) => !session.endedAt),
+    plannedStartsAt: item.plannedStartsAt,
+    plannedEndedAt: item.plannedEndedAt,
+    phase: phaseOf(item),
   }));
   return {
     userId: person.userId,
     name: person.name,
     title: person.title,
     running: sessionBlocks.filter((block) => block.running).length,
-    blocks: [...sessionBlocks, ...meetingBlocks].sort((a, b) => a.startMinute - b.startMinute),
-    // Running items first, then the rest of the plan in rank order (the sort is stable).
-    plan: plan.sort((a, b) => Number(b.running) - Number(a.running)),
+    blocks: [...sessionBlocks, ...meetingBlocks, ...plannedBlocks].sort((a, b) => a.startMinute - b.startMinute),
+    // Now, then next (soonest planned first, untimed last), then done; the sort is stable within each group.
+    plan: plan.sort((a, b) => {
+      const byPhase = PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase];
+      if (byPhase !== 0) return byPhase;
+      if (a.plannedStartsAt === null || b.plannedStartsAt === null)
+        return a.plannedStartsAt === b.plannedStartsAt ? 0 : a.plannedStartsAt === null ? 1 : -1;
+      return a.plannedStartsAt.localeCompare(b.plannedStartsAt);
+    }),
   };
 }
 
 /**
  * The team view's day: every current member who uses Day plan (has ever planned an
- * item). Hidden items and meetings are left out for every viewer, their owner
- * included; everything else follows the day view (`day.ts`).
+ * item), the viewer first. Hidden items and meetings are left out for every
+ * viewer, their owner included; everything else follows the day view (`day.ts`).
  */
 export async function teamDay(ctx: Ctx, workspaceId: string, input: { day?: string; timeZone?: string } = {}): Promise<TeamDay> {
   assertCan(ctx, "workspace:view", { workspaceId });
@@ -147,9 +200,13 @@ export async function teamDay(ctx: Ctx, workspaceId: string, input: { day?: stri
   const people = await peopleUsingDayPlan(workspaceId);
 
   const days = await loadDays(ctx, workspaceId, { day, timeZone, userIds: people.map((person) => person.userId), ownHidden: false });
+  const rows = people.map((person) =>
+    toRow(person, days.get(person.userId) ?? { items: [], meetings: [], sessions: [] }, { day, timeZone }),
+  );
+  const mine = rows.find((row) => row.userId === ctx.userId);
   return {
     day,
     timeZone,
-    rows: people.map((person) => toRow(person, days.get(person.userId) ?? { items: [], meetings: [], sessions: [] }, { day, timeZone })),
+    rows: mine ? [mine, ...rows.filter((row) => row !== mine)] : rows,
   };
 }

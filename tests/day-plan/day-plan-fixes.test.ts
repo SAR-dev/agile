@@ -192,6 +192,23 @@ describe("order and carryover", () => {
     expect(await order()).toEqual([c.id, b.id, a.id]);
   });
 
+  it("carries over from the last day that had a plan, not only yesterday", async () => {
+    const s = await setup();
+    const FRI = "2026-12-18";
+    const MON = "2026-12-21";
+    const { ticket } = await planned(s, "Friday work", FRI);
+    // Nothing planned over the weekend.
+    const report = await dailyReport(s.ownerCtx, s.workspace.id, { day: MON, ...utc });
+    expect(report.carryoverFrom).toBe(FRI);
+    expect(report.carryover.map((entry) => entry.sourceId)).toEqual([ticket.id]);
+
+    // Moving uses that Friday, and the item then reads as rolled over instead of offered again.
+    await carryOver(s.ownerCtx, s.workspace.id, { fromDay: FRI, toDay: MON });
+    const after = await dailyReport(s.ownerCtx, s.workspace.id, { day: MON, ...utc });
+    expect(after.carryover).toEqual([]);
+    expect(after.items).toMatchObject([{ rolledOver: true }]);
+  });
+
   it("stops offering items once they are in the day", async () => {
     const s = await setup();
     await planned(s, "Unfinished");

@@ -152,6 +152,8 @@ export const updateDayPlanItemAction = defineAction({
     itemId: z.string().uuid(),
     note: z.string().max(2000).nullable().optional(),
     status: z.enum(["planned", "done", "dropped"]).optional(),
+    plannedStartsAt: z.coerce.date().nullable().optional(),
+    plannedEndedAt: z.coerce.date().nullable().optional(),
   }),
   authorize: member,
   workspaceId,

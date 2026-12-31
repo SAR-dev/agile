@@ -3,6 +3,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  CalendarClock,
   Clock,
   Eye,
   EyeOff,
@@ -31,8 +32,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Lozenge } from "@/components/ui/lozenge";
-import type { PlanItemView, SessionEditPatch, SessionView } from "@/lib/day-plan/types";
+import type { PlanItemView, PlannedPatch, SessionEditPatch, SessionView } from "@/lib/day-plan/types";
 import { cn } from "@/lib/utils";
+import { DayPlanPlannedDialog } from "./day-plan-planned-dialog";
 import { DayPlanSessionDialog } from "./day-plan-session-dialog";
 
 type Actions = {
@@ -46,6 +48,7 @@ type Actions = {
   onNote: (note: string | null) => void;
   onEditSession: (sessionId: string, patch: SessionEditPatch) => void;
   onDeleteSession: (sessionId: string) => void;
+  onPlanned: (patch: PlannedPatch) => void;
   first: boolean;
   last: boolean;
   busy: boolean;
@@ -58,6 +61,7 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
   const format = useFormatter();
   const running = item.sessions.find((session) => !session.endedAt);
   const [editing, setEditing] = React.useState<SessionView | null>(null);
+  const [plannedOpen, setPlannedOpen] = React.useState(false);
   const [confirmRemove, setConfirmRemove] = React.useState(false);
   const [note, setNote] = React.useState(item.note ?? "");
 
@@ -110,6 +114,14 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
             <span>{t(`source.${item.sourceType}`)}</span>
             {item.carried ? <Lozenge tone="neutral">{t("fromDay", { day: item.day })}</Lozenge> : null}
             {item.hidden ? <Lozenge tone="neutral">{t("hidden")}</Lozenge> : null}
+            {item.plannedStartsAt && item.plannedEndedAt ? (
+              <span className="flex items-center gap-1 tabular-nums">
+                <CalendarClock aria-hidden="true" className="size-3" />
+                {t("plannedTime")}
+                {": "}
+                {time(item.plannedStartsAt)} – {time(item.plannedEndedAt)}
+              </span>
+            ) : null}
             {item.note && !noteOpen ? (
               <button type="button" className="max-w-full truncate hover:underline" onClick={() => setNoteOpen(true)}>
                 {item.note}
@@ -154,6 +166,9 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
               }}
             >
               <StickyNote /> {item.note ? t("editNote") : t("addNote")}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={actions.busy} onSelect={() => setPlannedOpen(true)}>
+              <CalendarClock /> {t("plannedTime")}
             </DropdownMenuItem>
             {item.sessions.length > 0 && !flagged ? (
               <DropdownMenuItem onSelect={() => setSessionsOpen((open) => !open)}>
@@ -255,6 +270,18 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
         onDelete={() => {
           if (editing) actions.onDeleteSession(editing.id);
           setEditing(null);
+        }}
+      />
+
+      <DayPlanPlannedDialog
+        timeZone={timeZone}
+        item={plannedOpen ? item : null}
+        open={plannedOpen}
+        onOpenChange={setPlannedOpen}
+        busy={actions.busy}
+        onSave={(patch) => {
+          actions.onPlanned(patch);
+          setPlannedOpen(false);
         }}
       />
     </li>

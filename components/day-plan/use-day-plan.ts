@@ -17,7 +17,7 @@ import {
   startDayPlanSessionAction,
   updateDayPlanItemAction,
 } from "@/app/actions/day-plan";
-import type { DailyReport, SessionEditPatch } from "@/lib/day-plan/types";
+import type { DailyReport, PlannedPatch, SessionEditPatch } from "@/lib/day-plan/types";
 
 type Busy = { key: string; label: string } | null;
 
@@ -77,6 +77,8 @@ export function useDayPlan(workspaceId: string, initial: DailyReport) {
   // Only the fields in the patch are sent, so an unchanged stored time stays exact on the server.
   const editSession = (sessionId: string, patch: SessionEditPatch) =>
     run(`edit:${sessionId}`, "edit", () => editDayPlanSessionAction({ workspaceId, sessionId, ...patch }));
+  const plan = (itemId: string, patch: PlannedPatch) =>
+    run(`planned:${itemId}`, "planned", () => updateDayPlanItemAction({ workspaceId, itemId, ...patch }));
   const deleteSession = (sessionId: string) =>
     run(`delete:${sessionId}`, "delete", () => deleteDayPlanSessionAction({ workspaceId, sessionId }));
   const carry = (fromDay: string, toDay: string) => run("carry", "carry", () => carryOverDayPlanAction({ workspaceId, fromDay, toDay }));
@@ -94,6 +96,6 @@ export function useDayPlan(workspaceId: string, initial: DailyReport) {
     busy,
     reload,
     setReport,
-    actions: { start, end, hide, remove, move, note, editSession, deleteSession, carry, add, status, hideMeeting },
+    actions: { start, end, hide, remove, move, note, editSession, deleteSession, carry, add, status, hideMeeting, plan },
   };
 }

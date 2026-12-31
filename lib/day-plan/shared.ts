@@ -20,6 +20,8 @@ export const itemColumns = {
   sourceId: workPlanItems.sourceId,
   status: workPlanItems.status,
   note: workPlanItems.note,
+  plannedStartAt: workPlanItems.plannedStartAt,
+  plannedEndAt: workPlanItems.plannedEndAt,
   hidden: workPlanItems.hiddenFromOthers,
   rank: workPlanItems.rank,
   userId: workPlanItems.userId,

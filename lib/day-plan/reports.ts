@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNull, lt, ne, or } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lt, max, ne, or } from "drizzle-orm";
 import { db } from "@/db/index";
 import { workPlanItems, workSessions } from "@/db/schema/day-plan";
 import { ValidationError } from "@/lib/errors";
@@ -7,7 +7,7 @@ import { loadDays, sourcesFor } from "./day";
 import { calendarDaySchema } from "./schemas";
 import { effectiveEnd, itemColumns, scope, timeZoneFor, todayIn } from "./shared";
 import { sourceKey } from "./sources";
-import { addDays, splitByDay, zonedDayEnd, zonedDayStart } from "./time";
+import { splitByDay, zonedDayEnd, zonedDayStart } from "./time";
 import type { DailyReport, DayView, RangeReport } from "./types";
 
 /** Day views and reports: the caller's own day and history. There is no reading another person's day here. */
@@ -33,19 +33,27 @@ export async function dailyReport(ctx: Ctx, workspaceId: string, input: { day?: 
   const timeZone = await timeZoneFor(ctx, input.timeZone);
   const day = input.day ?? todayIn(timeZone);
   const view = await buildDay(ctx, workspaceId, { day, timeZone });
-  const previous = await db
-    .select(itemColumns)
+  // Carry over from the last day that had a plan, not only yesterday (Friday to Monday).
+  const [lastPlanned] = await db
+    .select({ day: max(workPlanItems.day) })
     .from(workPlanItems)
-    .where(
-      and(
-        eq(workPlanItems.workspaceId, workspaceId),
-        eq(workPlanItems.userId, ctx.userId),
-        eq(workPlanItems.day, addDays(day, -1)),
-        eq(workPlanItems.status, "planned"),
-        ne(workPlanItems.sourceType, "meeting"),
-      ),
-    )
-    .orderBy(asc(workPlanItems.rank));
+    .where(and(eq(workPlanItems.workspaceId, workspaceId), eq(workPlanItems.userId, ctx.userId), lt(workPlanItems.day, day)));
+  const carryoverFrom = lastPlanned?.day ?? null;
+  const previous = carryoverFrom
+    ? await db
+        .select(itemColumns)
+        .from(workPlanItems)
+        .where(
+          and(
+            eq(workPlanItems.workspaceId, workspaceId),
+            eq(workPlanItems.userId, ctx.userId),
+            eq(workPlanItems.day, carryoverFrom),
+            eq(workPlanItems.status, "planned"),
+            ne(workPlanItems.sourceType, "meeting"),
+          ),
+        )
+        .orderBy(asc(workPlanItems.rank))
+    : [];
   const unfinished = new Set(previous.map((item) => sourceKey(item.sourceType, item.sourceId)));
   const inPlan = new Set(view.items.filter((item) => !item.carried).map((item) => sourceKey(item.sourceType, item.sourceId)));
   // Only the owner can carry items over, and only those not already in the day.
@@ -63,6 +71,7 @@ export async function dailyReport(ctx: Ctx, workspaceId: string, input: { day?: 
       sourceId: item.sourceId,
       source: sources.get(sourceKey(item.sourceType, item.sourceId)) ?? null,
     })),
+    carryoverFrom,
   };
 }
 

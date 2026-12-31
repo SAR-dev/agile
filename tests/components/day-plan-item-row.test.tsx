@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DayPlanItemRow } from "@/components/day-plan/day-plan-item-row";
-import type { PlanItemView, SessionEditPatch, SessionView } from "@/lib/day-plan/types";
+import type { PlanItemView, PlannedPatch, SessionEditPatch, SessionView } from "@/lib/day-plan/types";
 import en from "@/messages/en.json";
 
 const wrap = (node: React.ReactNode) => (
@@ -28,6 +28,7 @@ function makeActions(
     onNote: (note: string | null) => void;
     onEditSession: (id: string, patch: SessionEditPatch) => void;
     onDeleteSession: (id: string) => void;
+    onPlanned: (patch: PlannedPatch) => void;
     first: boolean;
     last: boolean;
     busy: boolean;
@@ -45,6 +46,7 @@ function makeActions(
     onNote: vi.fn(),
     onEditSession: vi.fn(),
     onDeleteSession: vi.fn(),
+    onPlanned: vi.fn(),
     first: false,
     last: false,
     busy: false,
@@ -62,6 +64,8 @@ function item(overrides: Partial<PlanItemView> = {}): PlanItemView {
     source: { id: "ticket-1", target: "ENG-1 · Fix login", href: "/w/demo/tickets/ENG-1" },
     status: "planned",
     note: null,
+    plannedStartsAt: null,
+    plannedEndedAt: null,
     hidden: false,
     rank: "a0",
     sessions: [],
@@ -135,6 +139,32 @@ describe("DayPlanItemRow", () => {
     expect(acts.onEditSession).toHaveBeenCalledWith("s-1", { startedAt: new Date("2026-12-29T09:30:00.000Z") });
     const calls = (acts.onEditSession as unknown as { mock: { calls: [string, SessionEditPatch][] } }).mock.calls;
     expect(calls[0]?.[1]).not.toHaveProperty("endedAt");
+  });
+
+  it("shows the planned time, edits it in 30-minute steps, and clears it", async () => {
+    const acts = actions();
+    const planned = item({ plannedStartsAt: "2026-12-29T09:00:00.000Z", plannedEndedAt: "2026-12-29T10:00:00.000Z" });
+    render(wrap(<DayPlanItemRow item={planned} timeZone="UTC" actions={acts} />));
+    expect(screen.getByText(new RegExp(en.dayPlan.plannedTime))).toBeTruthy();
+
+    fireEvent.keyDown(screen.getByRole("button", { name: en.dayPlan.moreActions }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: en.dayPlan.plannedTime }));
+    const start = await screen.findByLabelText(en.dayPlan.plannedDialog.startsAt);
+    const end = screen.getByLabelText(en.dayPlan.plannedDialog.endsAt);
+    expect(start.getAttribute("step")).toBe("1800");
+    expect((start as HTMLInputElement).value).toBe("2026-12-29T09:00");
+    fireEvent.change(end, { target: { value: "2026-12-29T11:00" } });
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.plannedDialog.save }));
+    expect(acts.onPlanned).toHaveBeenCalledWith({
+      plannedStartsAt: new Date("2026-12-29T09:00:00.000Z"),
+      plannedEndedAt: new Date("2026-12-29T11:00:00.000Z"),
+    });
+
+    // Clearing sends both nulls.
+    fireEvent.keyDown(screen.getByRole("button", { name: en.dayPlan.moreActions }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: en.dayPlan.plannedTime }));
+    fireEvent.click(await screen.findByRole("button", { name: en.dayPlan.plannedDialog.clear }));
+    expect(acts.onPlanned).toHaveBeenLastCalledWith({ plannedStartsAt: null, plannedEndedAt: null });
   });
 
   it("edits and clears a note from the row", async () => {

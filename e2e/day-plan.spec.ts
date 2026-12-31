@@ -49,6 +49,14 @@ test("a planned ticket can be started, stopped and read in the range history", a
   await expect(row.getByRole("button", { name: "Start", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "CSV" })).toHaveCount(0);
 
+  // Set an optional planned time in 30-minute steps; the row then shows it.
+  const viewedDay = await page.getByLabel("Pick a day").inputValue();
+  await row.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Planned time" }).click();
+  await page.getByLabel("Ends").fill(`${viewedDay}T11:00`);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(row.getByText(/Planned time/)).toBeVisible();
+
   // The meetings list (with its hide toggle) stays on the day page; there is no totals card.
   await expect(page.locator("#day-plan-report")).toBeVisible();
 
@@ -121,16 +129,21 @@ test("the team view shows another member's running timer on the day line", async
     const end = row.getByRole("button", { name: /^Stop/ });
     await expect(end).toBeVisible();
 
-    // A member sees the owner's row, their block and their plan in the team view.
+    // A member opens the team view on the list tab and sees the owner's plan there.
     await signInAs(memberContext, url, "member@example.test");
     const memberPage = await memberContext.newPage();
     await gotoReady(memberPage, "/w/demo/team-now");
     await expect(memberPage.getByRole("heading", { level: 1 })).toContainText("Team");
     await expect(memberPage.getByText("Times in")).toBeVisible();
+    await expect(memberPage.getByRole("tab", { name: "List" })).toBeVisible();
+    await expect(memberPage.getByRole("list", { name: "What everyone is working on" })).toContainText(text);
+    await expect(memberPage.getByText("Items without a planned time stay on the day their owner picked them.")).toBeVisible();
+
+    // The timeline is the second tab: the owner's row and their running block are there.
+    await memberPage.getByRole("tab", { name: "Timeline" }).click();
     const ownerRow = memberPage.locator("[data-team-row]").filter({ hasText: "Demo Owner" }).first();
     await expect(ownerRow).toBeVisible();
     await expect(ownerRow.getByRole("button", { name: new RegExp(text.split(" · ")[0] ?? "") }).first()).toBeVisible();
-    await expect(memberPage.getByRole("list", { name: "What everyone is working on" })).toContainText(text);
 
     // Leave no timer running behind.
     await end.click();

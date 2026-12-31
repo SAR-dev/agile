@@ -1,0 +1,4 @@
+ALTER TABLE "work_plan_items" ADD COLUMN "planned_start_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "work_plan_items" ADD COLUMN "planned_end_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "work_plan_items_planned_idx" ON "work_plan_items" USING btree ("workspace_id","user_id","planned_start_at") WHERE "work_plan_items"."planned_start_at" is not null;--> statement-breakpoint
+ALTER TABLE "work_plan_items" ADD CONSTRAINT "work_plan_items_planned_range" CHECK (("work_plan_items"."planned_start_at" is null) = ("work_plan_items"."planned_end_at" is null) and ("work_plan_items"."planned_end_at" is null or "work_plan_items"."planned_end_at" > "work_plan_items"."planned_start_at"));

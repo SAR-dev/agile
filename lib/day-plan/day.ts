@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lt, or } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/db/index";
 import { workPlanItems, workSessions } from "@/db/schema/day-plan";
 import { meetingAttendees, meetings } from "@/db/schema/meetings";
@@ -109,7 +109,9 @@ async function meetingRows(workspaceId: string, userIds: string[], day: string, 
 /**
  * One day for several people, in a fixed number of queries (sources are read
  * per owner, with the owner's access). `ownHidden` keeps the viewer's own
- * hidden items; nobody ever gets another person's.
+ * hidden items; nobody ever gets another person's. An item belongs to the
+ * day by its picked date, or by its planned time falling on the day in the
+ * viewer's timezone.
  */
 export async function loadDays(
   ctx: Ctx,
@@ -124,10 +126,21 @@ export async function loadDays(
   const visible = ownHidden ? or(shown, eq(workPlanItems.userId, ctx.userId)) : shown;
   const scoped = and(eq(workPlanItems.workspaceId, workspaceId), inArray(workPlanItems.userId, userIds), visible);
 
+  // An item with a planned time belongs to the day that time falls on in the
+  // viewer's timezone (it is a real instant); an item without one stays on
+  // the date its owner picked.
   const planned = await db
     .select(itemColumns)
     .from(workPlanItems)
-    .where(and(scoped, eq(workPlanItems.day, day)))
+    .where(
+      and(
+        scoped,
+        or(
+          and(isNull(workPlanItems.plannedStartAt), eq(workPlanItems.day, day)),
+          and(isNotNull(workPlanItems.plannedStartAt), lt(workPlanItems.plannedStartAt, dayEnd), gt(workPlanItems.plannedEndAt, dayStart)),
+        ),
+      ),
+    )
     .orderBy(asc(workPlanItems.rank));
 
   // Sessions that reach into this day, whichever day their item was planned for
@@ -188,6 +201,8 @@ export async function loadDays(
         source: sources.get(sourceKey(item.sourceType, item.sourceId)) ?? null,
         status: item.status,
         note: item.note,
+        plannedStartsAt: item.plannedStartAt?.toISOString() ?? null,
+        plannedEndedAt: item.plannedEndAt?.toISOString() ?? null,
         hidden: item.hidden,
         rank: item.rank,
         sessions: listed.map((session) => toSessionView(session, timeZone)),

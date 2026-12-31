@@ -255,6 +255,57 @@ describe("sessions", () => {
   });
 });
 
+describe("planned times", () => {
+  it("sets a planned time snapped to half hours, patches one end, and clears it", async () => {
+    const s = await setup();
+    const item = await addItem(s.ownerCtx, s.workspace.id, {
+      day: DAY,
+      sourceType: "ticket",
+      sourceId: (await createTicket({ projectId: s.project.id })).id,
+    });
+    const set = await updateItem(s.ownerCtx, s.workspace.id, item.id, {
+      plannedStartsAt: new Date(`${DAY}T09:17:00Z`),
+      plannedEndedAt: new Date(`${DAY}T09:43:00Z`),
+    });
+    expect(set.plannedStartsAt).toBe(`${DAY}T09:00:00.000Z`);
+    expect(set.plannedEndedAt).toBe(`${DAY}T10:00:00.000Z`);
+
+    let day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    expect(day.items[0]).toMatchObject({ plannedStartsAt: `${DAY}T09:00:00.000Z`, plannedEndedAt: `${DAY}T10:00:00.000Z` });
+
+    // Patching only the end keeps the stored start.
+    const patched = await updateItem(s.ownerCtx, s.workspace.id, item.id, { plannedEndedAt: new Date(`${DAY}T11:00:00Z`) });
+    expect(patched.plannedStartsAt).toBe(`${DAY}T09:00:00.000Z`);
+    expect(patched.plannedEndedAt).toBe(`${DAY}T11:00:00.000Z`);
+
+    const cleared = await updateItem(s.ownerCtx, s.workspace.id, item.id, { plannedStartsAt: null, plannedEndedAt: null });
+    expect(cleared).toMatchObject({ plannedStartsAt: null, plannedEndedAt: null });
+    day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    expect(day.items[0]?.plannedStartsAt).toBeNull();
+  });
+
+  it("refuses a half-set or backwards planned time", async () => {
+    const s = await setup();
+    const item = await addItem(s.ownerCtx, s.workspace.id, {
+      day: DAY,
+      sourceType: "ticket",
+      sourceId: (await createTicket({ projectId: s.project.id })).id,
+    });
+    await expect(updateItem(s.ownerCtx, s.workspace.id, item.id, { plannedStartsAt: new Date(`${DAY}T09:00:00Z`) })).rejects.toThrow();
+    await expect(
+      updateItem(s.ownerCtx, s.workspace.id, item.id, {
+        plannedStartsAt: new Date(`${DAY}T10:00:00Z`),
+        plannedEndedAt: new Date(`${DAY}T09:00:00Z`),
+      }),
+    ).rejects.toThrow();
+    await updateItem(s.ownerCtx, s.workspace.id, item.id, {
+      plannedStartsAt: new Date(`${DAY}T09:00:00Z`),
+      plannedEndedAt: new Date(`${DAY}T10:00:00Z`),
+    });
+    await expect(updateItem(s.ownerCtx, s.workspace.id, item.id, { plannedStartsAt: new Date(`${DAY}T10:30:00Z`) })).rejects.toThrow();
+  });
+});
+
 describe("reports", () => {
   it("reports the day with carryover from yesterday", async () => {
     const s = await setup();
@@ -262,6 +313,7 @@ describe("reports", () => {
     await addItem(s.ownerCtx, s.workspace.id, { day: "2026-12-21", sourceType: "ticket", sourceId: ticket.id });
     const report = await dailyReport(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
     expect(report.carryover.map((entry) => entry.sourceId)).toEqual([ticket.id]);
+    expect(report.carryoverFrom).toBe("2026-12-21");
   });
 
   it("groups a range by day for its owner only, hidden items included in their own history", async () => {
@@ -320,6 +372,28 @@ describe("database rules", () => {
     const row = { workspaceId: s.workspace.id, userId: s.owner.id, planItemId: item.id, startedAt: now() };
     await db.insert(workSessions).values(row);
     await expect(db.insert(workSessions).values(row)).rejects.toThrow();
+  });
+
+  it("enforces the planned range in the database", async () => {
+    const s = await setup();
+    const ticket = await createTicket({ projectId: s.project.id });
+    const base = {
+      workspaceId: s.workspace.id,
+      userId: s.owner.id,
+      day: DAY,
+      sourceType: "ticket" as const,
+      sourceId: ticket.id,
+      rank: "a0",
+    };
+    await expect(db.insert(workPlanItems).values({ ...base, plannedStartAt: new Date(`${DAY}T09:00:00Z`) })).rejects.toThrow();
+    await expect(
+      db
+        .insert(workPlanItems)
+        .values({ ...base, plannedStartAt: new Date(`${DAY}T10:00:00Z`), plannedEndAt: new Date(`${DAY}T09:00:00Z`) }),
+    ).rejects.toThrow();
+    await db
+      .insert(workPlanItems)
+      .values({ ...base, plannedStartAt: new Date(`${DAY}T09:00:00Z`), plannedEndAt: new Date(`${DAY}T10:00:00Z`) });
   });
 
   it("allows one plan item per person, day and source", async () => {

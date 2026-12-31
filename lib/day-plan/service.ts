@@ -10,7 +10,8 @@ import { now } from "@/lib/time";
 import { addPlanItemSchema, calendarDaySchema, editSessionSchema, movePlanItemSchema, planSourceTypeSchema } from "./schemas";
 import { effectiveEnd, itemColumns, MAX_SESSION_SECONDS, scope, timeZoneFor, todayIn, toSessionView } from "./shared";
 import { loadPlanSources, sourceKey } from "./sources";
-import type { PlanItemView, SessionView, WorkPlanSourceType, WorkPlanStatus } from "./types";
+import { roundSpan } from "./time";
+import type { PlanItemView, PlannedPatch, SessionView, WorkPlanSourceType, WorkPlanStatus } from "./types";
 
 /** Clock skew allowed when a hand-edited time is compared with now. */
 const FUTURE_TOLERANCE_MS = 60_000;
@@ -118,6 +119,8 @@ export async function addItem(ctx: Ctx, workspaceId: string, input: unknown): Pr
     source,
     status: row.status,
     note: row.note,
+    plannedStartsAt: row.plannedStartAt?.toISOString() ?? null,
+    plannedEndedAt: row.plannedEndAt?.toISOString() ?? null,
     hidden: row.hidden,
     rank: row.rank,
     sessions: [],
@@ -186,20 +189,46 @@ export async function setItemHidden(
   return { id: item.id, hidden };
 }
 
-/** Sets an item's note, and its status (done/dropped are bookkeeping; a running session is "doing"). */
+/**
+ * Sets an item's note, its status (done/dropped are bookkeeping; a running
+ * session is "doing"), and/or its planned time. A planned patch sends only
+ * the fields it changes; the resulting pair must be both set or both clear,
+ * snapped outward to half hours on the owner's clock.
+ */
 export async function updateItem(
   ctx: Ctx,
   workspaceId: string,
   itemId: string,
-  input: { note?: string | null; status?: WorkPlanStatus },
-): Promise<{ id: string; note: string | null; status: WorkPlanStatus }> {
+  input: { note?: string | null; status?: WorkPlanStatus } & PlannedPatch,
+): Promise<{ id: string; note: string | null; status: WorkPlanStatus; plannedStartsAt: string | null; plannedEndedAt: string | null }> {
   const item = await ownedItem(ctx, workspaceId, itemId);
   if (input.status && !["planned", "done", "dropped"].includes(input.status))
     throw new ValidationError({ key: "invalidInput" }, { status: "invalid" });
   const note = input.note === undefined ? item.note : (input.note?.slice(0, 2000) ?? null);
   const status = input.status ?? item.status;
-  await db.update(workPlanItems).set({ note, status }).where(eq(workPlanItems.id, item.id));
-  return { id: item.id, note, status };
+  let plannedStartAt = item.plannedStartAt;
+  let plannedEndAt = item.plannedEndAt;
+  if (input.plannedStartsAt !== undefined || input.plannedEndedAt !== undefined) {
+    plannedStartAt = input.plannedStartsAt === undefined ? item.plannedStartAt : input.plannedStartsAt;
+    plannedEndAt = input.plannedEndedAt === undefined ? item.plannedEndAt : input.plannedEndedAt;
+    if ((plannedStartAt === null) !== (plannedEndAt === null))
+      throw new ValidationError({ key: "invalidInput" }, { plannedEndedAt: "plannedPair" });
+    if (plannedStartAt && plannedEndAt) {
+      if (Number.isNaN(plannedStartAt.getTime()) || Number.isNaN(plannedEndAt.getTime()) || plannedEndAt <= plannedStartAt)
+        throw new ValidationError({ key: "invalidInput" }, { plannedEndedAt: "beforeStart" });
+      const span = roundSpan(plannedStartAt, plannedEndAt, await timeZoneFor(ctx));
+      plannedStartAt = span.start;
+      plannedEndAt = span.end;
+    }
+  }
+  await db.update(workPlanItems).set({ note, status, plannedStartAt, plannedEndAt }).where(eq(workPlanItems.id, item.id));
+  return {
+    id: item.id,
+    note,
+    status,
+    plannedStartsAt: plannedStartAt?.toISOString() ?? null,
+    plannedEndedAt: plannedEndAt?.toISOString() ?? null,
+  };
 }
 
 /** Starts a timer on one of the caller's items. A running timer on that item is returned instead of a second one. */
