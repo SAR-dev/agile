@@ -51,10 +51,11 @@ export function toLocalInput(iso: string | null): string {
 }
 
 /**
- * A blank form for a new meeting: today, no start time, no attendees. A server-rendered
+ * A blank form for a new meeting: today, no start time, and the creator preselected
+ * as an attendee so the meeting shows up in their own Day plan. A server-rendered
  * page passes `today` (in the user's zone) so the first paint and hydration agree.
  */
-export function emptyMeetingFormValues(spaceKey: string, today: string = todayISO(), projectKey = ""): MeetingFormValues {
+export function emptyMeetingFormValues(spaceKey: string, today: string = todayISO(), projectKey = "", creatorId = ""): MeetingFormValues {
   return {
     title: "",
     date: today,
@@ -65,7 +66,7 @@ export function emptyMeetingFormValues(spaceKey: string, today: string = todayIS
     videoUrl: "",
     spaceKey,
     projectKey,
-    attendeeIds: [],
+    attendeeIds: creatorId ? [creatorId] : [],
   };
 }
 

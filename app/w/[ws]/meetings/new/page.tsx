@@ -63,6 +63,7 @@ export default async function NewMeetingPage({ params, searchParams }: Props) {
               today={todayISO(timeZone)}
               spaces={editableSpaces}
               members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}
+              creatorId={ctx.userId}
             />
           </>
         )}

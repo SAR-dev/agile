@@ -19,16 +19,18 @@ type Props = {
   /** Spaces the viewer can create pages in (for the agenda page); never empty on this page. */
   spaces: { key: string; name: string }[];
   members: { id: string; name: string }[];
+  /** The signed-in creator, preselected as an attendee. */
+  creatorId: string;
 };
 
 /** The new-meeting page body: the shared form, then on to the saved meeting (agenda page auto-created in the chosen space; project tag optional). */
-export function MeetingCreateClient({ ws, workspaceId, defaultProjectKey, projects, today, spaces, members }: Props) {
+export function MeetingCreateClient({ ws, workspaceId, defaultProjectKey, projects, today, spaces, members, creatorId }: Props) {
   const t = useTranslations("meetings");
   const router = useRouter();
   const [busy, setBusy] = React.useState(false);
   const initial = React.useMemo(
-    () => emptyMeetingFormValues(spaces[0]?.key ?? "", today, defaultProjectKey),
-    [spaces, today, defaultProjectKey],
+    () => emptyMeetingFormValues(spaces[0]?.key ?? "", today, defaultProjectKey, creatorId),
+    [spaces, today, defaultProjectKey, creatorId],
   );
 
   const submit = async (values: MeetingFormValues) => {

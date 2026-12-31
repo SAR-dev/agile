@@ -163,3 +163,26 @@ test("the team view shows another member's running timer on the day line", async
     await memberContext.close();
   }
 });
+
+test("a meeting I attend appears in my day plan", async ({ page }) => {
+  const stamp = Date.now();
+  const title = `Day plan sync ${stamp}`;
+  const now = new Date();
+  const today = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-${String(now.getUTCDate()).padStart(2, "0")}`;
+
+  await gotoReady(page, "/w/demo/meetings/new");
+  const form = page.locator('[data-slot="meeting-form"]');
+  await expect(form).toBeVisible();
+  await form.getByLabel("Title").fill(title);
+  await form.locator('input[type="date"]').fill(today);
+  await form.getByLabel("Agenda space").selectOption("DOCS");
+  // The creator is preselected as an attendee, so no extra picking is needed.
+  await expect(form.getByRole("region", { name: "Attendees" })).toContainText("Demo Owner");
+  await form.getByRole("button", { name: "Create meeting" }).click();
+  await expect(page).toHaveURL(/\/w\/demo\/meetings\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+
+  await gotoReady(page, `/w/demo/day-plan?day=${today}`);
+  const meetings = page.locator("#day-plan-report");
+  await expect(meetings).toContainText(title);
+  await expect(meetings.getByRole("button", { name: "Hide from others" }).first()).toBeVisible();
+});
