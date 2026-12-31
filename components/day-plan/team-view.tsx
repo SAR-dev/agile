@@ -41,18 +41,16 @@ function minuteLabel(minute: number): string {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
 
-/** One person's 24-hour line: hour grid, blocks in lanes, the now line and the fold control. */
+/** One person's 24-hour line: hour grid, blocks in lanes and the fold control. */
 function PersonRow({
   row,
   isYou,
-  nowMinute,
   expanded,
   onToggle,
   onSelect,
 }: {
   row: TeamRow;
   isYou: boolean;
-  nowMinute: number | null;
   expanded: boolean;
   onToggle: () => void;
   onSelect: (block: TeamBlock) => void;
@@ -83,13 +81,6 @@ function PersonRow({
             style={{ left: `${(hour / 24) * 100}%` }}
           />
         ))}
-        {nowMinute !== null ? (
-          <div
-            aria-hidden="true"
-            className="absolute top-0 bottom-0 w-px bg-destructive"
-            style={{ left: `${(nowMinute / 1440) * 100}%` }}
-          />
-        ) : null}
         {shown.map((block) => {
           const lane = lanes.get(block.id) ?? 0;
           const minutes = Math.max(block.endMinute - block.startMinute, 1);
@@ -307,15 +298,16 @@ export function TeamView({
     return () => window.clearInterval(timer);
   }, [teamDate, teamZone]);
 
-  // On a narrow screen the line scrolls: open each day at "now".
+  // On a narrow screen the line scrolls: open each day at "now", once it can be measured.
+  const visible = active && mode === "timeline" && Boolean(team && team.rows.length > 0);
   const opened = React.useRef<string | null>(null);
   React.useEffect(() => {
     const box = scroller.current;
-    if (!box || nowMinute === null || !teamDate || opened.current === teamDate) return;
+    if (!visible || !box || nowMinute === null || !teamDate || opened.current === teamDate) return;
     opened.current = teamDate;
     const line = box.scrollWidth - NAME_W;
     box.scrollLeft = Math.max(0, (nowMinute / 1440) * line - (box.clientWidth - NAME_W) / 2);
-  }, [nowMinute, teamDate]);
+  }, [visible, nowMinute, teamDate]);
 
   const shift = (days: number) => {
     const date = new Date(`${day}T00:00:00Z`);
@@ -400,7 +392,7 @@ export function TeamView({
             </div>
 
             <div ref={scroller} className="overflow-x-auto rounded-lg border border-border bg-card">
-              <div className="min-w-[820px]">
+              <div className="relative min-w-[820px]">
                 <div className="flex border-b border-border">
                   <div className="sticky left-0 z-10 w-40 shrink-0 border-r border-border bg-card px-3 py-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                     {t("teamPersonColumn")}
@@ -415,14 +407,28 @@ export function TeamView({
                         {String(hour).padStart(2, "0")}
                       </span>
                     ))}
+                    {nowMinute !== null ? (
+                      <span
+                        data-now-label
+                        className="pointer-events-none absolute top-0.5 z-[5] -translate-x-1/2 rounded-sm bg-destructive px-1 text-[10px] font-semibold text-background tabular-nums"
+                        style={{ left: `${(nowMinute / 1440) * 100}%` }}
+                      >
+                        {minuteLabel(nowMinute)}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
+                {/* Above the blocks, under the sticky name column, and never in the way of a click. */}
+                {nowMinute !== null ? (
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 left-40 z-[5]">
+                    <div data-now-line className="absolute inset-y-0 w-px bg-destructive" style={{ left: `${(nowMinute / 1440) * 100}%` }} />
+                  </div>
+                ) : null}
                 {team.rows.map((row) => (
                   <PersonRow
                     key={row.userId}
                     row={row}
                     isYou={row.userId === currentUserId}
-                    nowMinute={nowMinute}
                     expanded={expanded.has(row.userId)}
                     onToggle={() =>
                       setExpanded((current) => {
