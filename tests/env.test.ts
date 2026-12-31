@@ -29,7 +29,14 @@ afterEach(() => {
 describe("production secret guard", () => {
   it("refuses to start in production with development-default secrets", async () => {
     await expect(
-      importEnv({ NODE_ENV: "production", AUTH_SECRET: undefined, TOTP_ENC_KEY: undefined, AI_ENC_KEY: undefined }),
+      importEnv({
+        NODE_ENV: "production",
+        AUTH_SECRET: undefined,
+        TOTP_ENC_KEY: undefined,
+        AI_ENC_KEY: undefined,
+        RUSTFS_ACCESS_KEY: undefined,
+        RUSTFS_SECRET_KEY: undefined,
+      }),
     ).rejects.toThrow(/development-default secrets: AUTH_SECRET, TOTP_ENC_KEY, AI_ENC_KEY, RUSTFS_ACCESS_KEY, RUSTFS_SECRET_KEY/);
   });
 

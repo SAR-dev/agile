@@ -33,6 +33,7 @@ const TOPIC_ANCHORS: Record<string, Record<Locale, string>> = {
   "Roles and permissions": { en: "roles-and-permissions", ja: "役割と権限" },
   Wiki: { en: "wiki", ja: "wiki" },
   Notifications: { en: "personal-planning", ja: "個人向け計画" },
+  "Day plan": { en: "personal-planning", ja: "個人向け計画" },
 };
 
 // The reference is English only, so these let a Japanese question find its entries. Read the other way,
