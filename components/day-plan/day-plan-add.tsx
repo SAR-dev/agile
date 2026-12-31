@@ -144,6 +144,9 @@ export function DayPlanAdd({
                     <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => addHit(hit, false)}>
                       {t("add")}
                     </Button>
+                    <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => addHit(hit, true)}>
+                      {t("addHidden")}
+                    </Button>
                   </li>
                 ))}
               </ul>
