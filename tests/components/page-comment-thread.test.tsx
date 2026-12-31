@@ -193,7 +193,16 @@ describe("WikiPageCommentThread", () => {
 
   it("renders collapsed replies with a toggle", async () => {
     const reply = (id: string, text: string) =>
-      comment({ id, parentCommentId: "pc1", author: "Sam", bodyText: text, replies: [], replyCount: 0, resolved: false });
+      comment({
+        id,
+        parentCommentId: "pc1",
+        author: "Sam",
+        bodyText: text,
+        bodyJson: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] },
+        replies: [],
+        replyCount: 0,
+        resolved: false,
+      });
     const replies = [reply("pc2", "First reply"), reply("pc3", "Second reply"), reply("pc4", "Third reply")];
     ui({ comment: comment({ replies, replyCount: 3 }) });
     expect(screen.queryByText("First reply")).toBeNull();
