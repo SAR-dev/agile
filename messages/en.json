@@ -5762,6 +5762,10 @@
     "teamUnscheduledNote": "Items without a planned time stay on the day their owner picked them.",
     "teamPersonColumn": "Person",
     "teamViewLabel": "Team view layout",
+    "teamZoom": "Timeline zoom",
+    "teamZoomIn": "Zoom in",
+    "teamZoomOut": "Zoom out",
+    "teamZoomFit": "Fit",
     "teamListAria": "What everyone is working on",
     "teamNoPlan": "Nothing planned for this day.",
     "range": {
