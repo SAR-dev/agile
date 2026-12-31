@@ -173,7 +173,6 @@
     "switchWorkspaceShort": "Switch",
     "systemAdmin": "System admin",
     "systemAdminInitials": "SA",
-    "team": "Team",
     "todos": "To-do",
     "tokens": "API tokens",
     "triage": "Triage",
@@ -5728,8 +5727,6 @@
       "confirm": "I understand",
       "cancel": "Not now"
     },
-    "teamTitle": "Team",
-    "teamMeta": "Who is working on what, on a 24-hour line",
     "teamHint": "Hover or focus a block for its details.",
     "teamNoTitle": "No title",
     "teamEmptyTitle": "Nobody uses Day plan yet",
@@ -5783,9 +5780,8 @@
     "editNote": "Edit note",
     "showSessions": "Show sessions ({count})",
     "hideSessions": "Hide sessions",
-    "teamLink": "See team’s day",
     "tabs": {
-      "day": "Day",
+      "day": "My day",
       "team": "Team",
       "reports": "Reports"
     }

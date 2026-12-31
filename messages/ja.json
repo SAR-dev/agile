@@ -173,7 +173,6 @@
     "switchWorkspaceShort": "切り替え",
     "systemAdmin": "システム管理者",
     "systemAdminInitials": "管理",
-    "team": "チーム",
     "todos": "ToDo",
     "tokens": "APIトークン",
     "triage": "トリアージ",
@@ -5728,8 +5727,6 @@
       "confirm": "理解しました",
       "cancel": "今はしない"
     },
-    "teamTitle": "チーム",
-    "teamMeta": "誰が何をしているかを 24 時間のラインで",
     "teamHint": "ブロックにカーソルを合わせるかフォーカスすると詳細が出ます。",
     "teamNoTitle": "役職なし",
     "teamEmptyTitle": "まだ誰も一日の計画を使っていません",
@@ -5783,9 +5780,8 @@
     "editNote": "メモを編集",
     "showSessions": "セッションを表示（{count}）",
     "hideSessions": "セッションを隠す",
-    "teamLink": "チームの一日を見る",
     "tabs": {
-      "day": "日",
+      "day": "自分の一日",
       "team": "チーム",
       "reports": "レポート"
     }
