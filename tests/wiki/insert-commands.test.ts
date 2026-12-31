@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { Editor } from "@tiptap/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveCapabilities } from "@/components/wiki/editor/capabilities";
@@ -8,7 +9,10 @@ const helpers = vi.hoisted(() => ({
   pickAndInsertVideos: vi.fn(),
   pickAndInsertAudio: vi.fn(),
   insertPageLink: vi.fn(),
+  toastError: vi.fn(),
 }));
+
+vi.mock("sonner", () => ({ toast: { error: helpers.toastError } }));
 
 vi.mock("@/components/wiki/editor/collapsible-node", () => ({ insertCollapsible: helpers.insertCollapsible }));
 vi.mock("@/components/wiki/editor/video-node", () => ({ pickAndInsertVideos: helpers.pickAndInsertVideos }));
@@ -121,6 +125,50 @@ describe("insertCommandsFor", () => {
     byId.get("pageLink")?.run(emptyPage.editor);
     await vi.waitFor(() => expect(onPickPage).toHaveBeenCalledTimes(2));
     expect(helpers.insertPageLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the file picker for images and inserts each successful upload", async () => {
+    const inputs: (HTMLInputElement & { onchange: (() => Promise<void>) | null })[] = [];
+    const createElement = vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
+      if (tag !== "input") throw new Error(`Unexpected element ${tag}`);
+      const input = {
+        type: "",
+        accept: "",
+        multiple: false,
+        files: null as FileList | null,
+        onchange: null as (() => Promise<void>) | null,
+        click: vi.fn(),
+      };
+      inputs.push(input as unknown as HTMLInputElement & { onchange: (() => Promise<void>) | null });
+      return input as unknown as HTMLInputElement;
+    });
+    try {
+      const onUploadImage = vi
+        .fn()
+        .mockResolvedValueOnce("https://example.test/one.png")
+        .mockRejectedValueOnce(new Error("too big"))
+        .mockRejectedValueOnce("unknown failure");
+      const byId = new Map(insertCommandsFor({ capabilities: full(), t, onUploadImage }).map((command) => [command.id, command]));
+      const { editor, calls } = fakeEditor();
+      byId.get("image")?.run(editor);
+
+      const input = inputs[0];
+      expect(input?.type).toBe("file");
+      expect(input?.accept).toBe("image/*");
+      expect(input?.multiple).toBe(true);
+      expect(input?.click).toHaveBeenCalledTimes(1);
+
+      Object.defineProperty(input, "files", {
+        value: [new File(["a"], "a.png"), new File(["b"], "b.png"), new File(["c"], "c.png")],
+      });
+      await input?.onchange?.();
+      expect(onUploadImage).toHaveBeenCalledTimes(3);
+      expect(calls).toContainEqual({ name: "setImage", args: [{ src: "https://example.test/one.png" }] });
+      expect(helpers.toastError).toHaveBeenNthCalledWith(1, "too big");
+      expect(helpers.toastError).toHaveBeenNthCalledWith(2, "imageUploadFailed");
+    } finally {
+      createElement.mockRestore();
+    }
   });
 
   it("omits capability-gated commands when the host cannot support them", () => {

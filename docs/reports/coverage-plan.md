@@ -29,15 +29,15 @@ Playwright tests do not count towards this score, and they do not run in CI.
 
 **Done when:** the suite passes and the baseline is written down. ✅
 
-## Phase 1: pure logic and hooks in components — IN PROGRESS
+## Phase 1: pure logic and hooks in components — DONE (31 December 2026)
 
 - `shell/nav-items.ts` is covered by `tests/components/rail-projects.test.tsx` and `tests/shell/nav-items.test.ts`.
 - `wiki/editor/code-blocks.ts` is covered by `tests/wiki/code-blocks.test.ts`.
 - `use-create-ticket-form.ts` and `use-wiki-page-content` are exercised through the create-ticket dialog and page-view component tests.
 - Reached at least 80% lines by the 2026-12-26 run: `projects/gantt/gantt-model.ts` (100%), `shell/shell-nav.ts` (83%), `use-meeting-action-items` (90%, new tests in `tests/components/use-meeting-action-items.test.tsx`), `use-ticket-description-draft` (85%, new tests in `tests/components/use-ticket-description-draft.test.tsx`), `wiki/editor/capabilities.ts` (100%), `ui/otp-input.tsx` (100%, new tests in `tests/components/otp-input.test.tsx`).
-- Remaining: `shell/palette-actions.ts` (17%), `tickets/ticket-activity.ts` (76%), `use-wiki-editor` (49%), `use-pending-moves` component hook (0%; its logic is tested via `lib/tickets/pending-moves`), `wiki/editor/insert-commands.ts` (54%).
+- Closed the remaining five files on 31 December 2026: `shell/palette-actions.ts` (100% lines), `tickets/ticket-activity.ts` (98.66%), `wiki/editor/use-wiki-editor.ts` (94.44%), `board/use-pending-moves.ts` (97.4%), `wiki/editor/insert-commands.ts` (100%, image-picker test added in `tests/wiki/insert-commands.test.ts`).
 
-**Done when:** these files reach at least 80% lines.
+**Done when:** these files reach at least 80% lines. ✅
 
 ## Phase 2: tickets and wiki — DONE (25 December 2026)
 
