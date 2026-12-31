@@ -1,6 +1,6 @@
 ---
 source: architecture/README.md
-source_hash: 3e225190f0983789915c2acba87cd6ebb456ab3e1783ee481ee4a576dc78f35f
+source_hash: 1557026b6c0b7cba12ae227e3b2be949d8d107c8dff44de76c4097fe244cc9b6
 ---
 
 # Agile アーキテクチャ — 図解ガイド
@@ -87,7 +87,6 @@ flowchart LR
 | [`docs/permission-tree.md`](../../permission-tree.md) | コードから導出した完全な認可の判定ツリーとケイパビリティ一覧 |
 | [`docs/decisions.md`](../../decisions.md) | アーキテクチャが特定のトレードオフを選んだ理由 |
 | [`docs/behavior-reference.md`](../../behavior-reference.md) | エッジケースにおける正確な挙動。AI のアプリヘルプの回答にも使用 |
-| [`docs/features.md`](../features.md) | 製品機能のチェックリスト |
 | [`docs/user-guide.md`](../user-guide.md) | 図解チュートリアル付きのステップバイステップの使い方 |
 | [`docs/glossary.md`](../glossary.md) | ドメイン用語の平易な定義 |
 | [`docs/env.md`](../../env.md), [`docs/docker.md`](../docker.md), [`docs/runbook.md`](../runbook.md) | 運用者の設定、デプロイ、運用開始後の手順 |

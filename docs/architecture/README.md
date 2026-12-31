@@ -82,7 +82,6 @@ Every feature listed in [`docs/features.md`](../features.md) has a home here:
 | [`docs/permission-tree.md`](../permission-tree.md) | Complete, code-derived authorization decision tree and capability tables |
 | [`docs/decisions.md`](../decisions.md) | Why the architecture made specific trade-offs |
 | [`docs/behavior-reference.md`](../behavior-reference.md) | Exact behavior in edge cases, also used by AI app-help answers |
-| [`docs/features.md`](../features.md) | The product feature checklist |
 | [`docs/user-guide.md`](../user-guide.md) | Step-by-step usage with illustrated tutorial |
 | [`docs/glossary.md`](../glossary.md) | Plain-language definitions of domain terms |
 | [`docs/env.md`](../env.md), [`docs/docker.md`](../docker.md), [`docs/runbook.md`](../runbook.md) | Operator configuration, deployment and day-2 procedures |
