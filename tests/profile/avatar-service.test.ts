@@ -119,6 +119,7 @@ describe("confirmAvatarUpload", () => {
     const next = storedKey(user.id);
     await db.update(users).set({ avatarKey: previous }).where(eq(users.id, user.id));
     await setAvatarMeta({});
+    process.env.VIRUS_SCAN_ENABLED = "1";
     await confirmAvatarUpload(ctxFor(user.id), next);
     expect(store.deleteObject).toHaveBeenCalledWith(previous);
     expect(store.scan).toHaveBeenCalledTimes(1);
