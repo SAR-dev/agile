@@ -68,7 +68,7 @@ describe("MonthCalendar", () => {
   it("opens the overflow popover for extra entries", () => {
     const onSelectEntry = vi.fn();
     ui({ onSelectEntry });
-    fireEvent.click(screen.getByRole("button", { name: "2 more" }));
+    fireEvent.click(screen.getByRole("button", { name: "1 more" }));
     fireEvent.click(screen.getByRole("button", { name: /Overflow two/ }));
     expect(onSelectEntry).toHaveBeenCalledWith("e3");
   });
