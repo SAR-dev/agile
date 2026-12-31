@@ -56,7 +56,7 @@ describe("PageEditor", () => {
     ui({ onReady });
     await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
     const instance = onReady.mock.calls[0]?.[0] as {
-      commands: { setTextSelection: (range: { from: number; to: number }) => void };
+      commands: { focus: () => void; setTextSelection: (range: { from: number; to: number }) => void };
       isDestroyed?: boolean;
     };
     await act(async () => {
@@ -68,9 +68,7 @@ describe("PageEditor", () => {
 
   it("resolves page links in one batch after mount", async () => {
     const pageId = "00000000-0000-4000-a000-000000000001";
-    const onResolvePages = vi.fn(async () => [
-      { pageId, state: "ok" as const, title: "Linked page", spaceKey: "DOCS", archived: false },
-    ]);
+    const onResolvePages = vi.fn(async () => [{ pageId, state: "ok" as const, title: "Linked page", spaceKey: "DOCS", archived: false }]);
     ui({
       content: `<p><a data-page-link data-page-id="${pageId}">Linked page</a></p>`,
       onResolvePages,
