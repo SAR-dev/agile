@@ -226,6 +226,8 @@
     "name": "Name",
     "email": "Email",
     "emailReadOnly": "Your email address cannot be changed here.",
+    "timezoneSearch": "Search city, region or offset",
+    "timezoneEmpty": "No matching timezone.",
     "timezone": "Timezone",
     "language": "Language",
     "theme": "Theme",

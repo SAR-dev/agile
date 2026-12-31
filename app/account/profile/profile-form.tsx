@@ -23,11 +23,10 @@ import { Separator } from "@/components/ui/separator";
 import { type ProfileDetails, profileDetailsSchema } from "@/lib/profile/details";
 import { THEME_CHOICES, type Theme } from "@/lib/theme";
 import { fromDetailsValues, ProfileDetailsFields, toDetailsValues } from "./profile-details-fields";
+import { TimezoneSelect } from "./timezone-select";
 
 /** The account screen only needs these fields; no mock types here. */
 type ProfileUser = { id: string; name: string; email: string };
-
-const TIMEZONES = ["UTC", ...Intl.supportedValuesOf("timeZone").filter((zone) => zone !== "UTC")];
 
 function ProfileForm({
   user,
@@ -249,29 +248,17 @@ function ProfileForm({
           </div>
           <div className="grid max-w-xs gap-1.5">
             <Label htmlFor="profile-timezone">{t("timezone")}</Label>
-            <Select
+            <TimezoneSelect
+              id="profile-timezone"
               value={timezone}
               disabled={pending}
-              onValueChange={(value) => {
+              aria-invalid={timezoneError ? true : undefined}
+              aria-describedby={timezoneError ? "profile-timezone-error" : undefined}
+              onChange={(value) => {
                 setTimezone(value);
                 setTimezoneError(null);
               }}
-            >
-              <SelectTrigger
-                id="profile-timezone"
-                aria-invalid={timezoneError ? true : undefined}
-                aria-describedby={timezoneError ? "profile-timezone-error" : undefined}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TIMEZONES.map((zone) => (
-                  <SelectItem key={zone} value={zone}>
-                    {zone}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
             <p id="profile-timezone-error" role={timezoneError ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
               {timezoneError ?? ""}
             </p>

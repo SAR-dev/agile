@@ -15,6 +15,7 @@ import { editableProfileFields, profileDetailsSchema } from "@/lib/profile/detai
 import { confirmAvatarUploadSchema, requestAvatarUploadSchema } from "@/lib/profile/schemas";
 import { THEME_CHOICES } from "@/lib/theme";
 import { setThemeCookie } from "@/lib/theme/server";
+import { isTimeZone } from "@/lib/timezone";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 const preferenceSchema = z.object({
@@ -36,13 +37,10 @@ const digestSchema = z.object({ digest: z.enum(["off", "daily"]) });
 const localeSchema = z.object({ locale: z.enum(["en", "ja"]).nullable() });
 const projectLandingSchema = z.object({ landing: z.enum(["overview", "board"]) });
 const themeSchema = z.object({ theme: z.enum(THEME_CHOICES) });
+const timezoneSchema = z.string().max(64).refine(isTimeZone, "Invalid timezone");
 const profileSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  timezone: z
-    .string()
-    .min(1)
-    .max(64)
-    .regex(/^(UTC|[A-Za-z_]+\/[A-Za-z_+-]+)$/, "Invalid timezone"),
+  timezone: timezoneSchema,
 });
 
 export async function updateProfileAction(input: unknown): Promise<ActionResult<{ name: string; timezone: string }>> {

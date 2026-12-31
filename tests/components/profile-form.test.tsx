@@ -92,3 +92,32 @@ describe("ProfileForm", () => {
     for (const action of Object.values(actions)) expect(action).not.toHaveBeenCalled();
   });
 });
+
+describe("timezone picker", () => {
+  const trigger = () => screen.getByRole("button", { name: en.account.timezone });
+  const search = (value: string) => fireEvent.change(screen.getByPlaceholderText(en.account.timezoneSearch), { target: { value } });
+  const found = () => screen.queryAllByRole("option").filter((option) => option.hasAttribute("cmdk-item"));
+
+  it("searches by city with spaces, by offset and by newer spellings", () => {
+    renderForm();
+    fireEvent.click(trigger());
+    search("new york");
+    expect(found().map((item) => item.getAttribute("data-value"))).toEqual(["America/New_York"]);
+    search("+09");
+    expect(found().some((item) => item.textContent === "Asia/Tokyo (UTC+09:00)")).toBe(true);
+    search("kolkata");
+    expect(found()).toHaveLength(1);
+    search("nowhere");
+    expect(screen.getByText(en.account.timezoneEmpty)).toBeTruthy();
+  });
+
+  it("saves the chosen zone", async () => {
+    renderForm();
+    fireEvent.click(trigger());
+    search("tokyo");
+    fireEvent.click(screen.getByText("Asia/Tokyo (UTC+09:00)"));
+    expect(trigger().textContent).toContain("Asia/Tokyo");
+    save();
+    await waitFor(() => expect(actions.updateProfileAction).toHaveBeenCalledWith({ name: "Demo Owner", timezone: "Asia/Tokyo" }));
+  });
+});
