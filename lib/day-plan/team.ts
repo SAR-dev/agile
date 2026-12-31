@@ -32,7 +32,7 @@ export type TeamBlock = {
 };
 
 /** Where an item sits in the team list for the viewed day. */
-export type TeamPhase = "now" | "next" | "done";
+export type TeamPhase = "now" | "next" | "unfinished" | "done";
 
 /**
  * One visible plan item in the team view: only what coordination needs.
@@ -52,6 +52,9 @@ export type TeamPlanItem = {
   /** Team-visible blocker (the one item detail beyond the label that is shared on purpose). */
   blocked: boolean;
   blockerReason: string | null;
+  /** A meeting the person is invited to, not a plan item. */
+  meeting: boolean;
+  allDay: boolean;
 };
 
 export type TeamRow = {
@@ -84,7 +87,7 @@ export type TeamDay = {
   rows: TeamRow[];
 };
 
-const PHASE_ORDER: Record<TeamPhase, number> = { now: 0, next: 1, done: 2 };
+const PHASE_ORDER: Record<TeamPhase, number> = { now: 0, next: 1, unfinished: 2, done: 3 };
 
 function toRow(
   person: { userId: string; name: string; title: string | null },
@@ -94,16 +97,19 @@ function toRow(
   const dayStart = zonedDayStart(input.day, input.timeZone);
   const dayEnd = zonedDayEnd(input.day, input.timeZone);
   const current = now();
-  // The list's "now": the real now for today, the day's end for a past day, its start for a future one.
+  // Only today has a "now": a past day is finished or not, a future one is still ahead.
   const today = todayIn(input.timeZone);
-  const reference = input.day === today ? current : input.day < today ? dayEnd : dayStart;
   const phaseOf = (item: PersonDay["items"][number]): TeamPhase => {
+    if (input.day !== today) {
+      if (item.status === "done") return "done";
+      return input.day < today ? "unfinished" : "next";
+    }
     if (item.sessions.some((session) => !session.endedAt)) return "now";
     const start = item.plannedStartsAt ? new Date(item.plannedStartsAt) : null;
     const end = item.plannedEndedAt ? new Date(item.plannedEndedAt) : null;
-    if (start && end && start <= reference && reference < end) return "now";
+    if (start && end && start <= current && current < end) return "now";
     if (item.status === "done") return "done";
-    if (end && end <= reference) return "done";
+    if (end && end <= current) return "done";
     return "next";
   };
   // Wall clock, not elapsed time: a daylight-saving day still lines up with the hour axis.
@@ -179,7 +185,32 @@ function toRow(
     phase: phaseOf(item),
     blocked: item.blocked,
     blockerReason: item.blockerReason,
+    meeting: false,
+    allDay: false,
   }));
+  // Meetings make someone busy too. One with tracked time is already listed as an item.
+  const listed = new Set(data.items.filter((item) => item.sourceType === "meeting").map((item) => item.sourceId));
+  const meetingPhase = (meeting: PersonDay["meetings"][number]): TeamPhase => {
+    if (meeting.done) return "done";
+    if (input.day !== today) return input.day < today ? "done" : "next";
+    return meeting.allDay || new Date(meeting.startsAt) <= current ? "now" : "next";
+  };
+  for (const meeting of data.meetings) {
+    if (listed.has(meeting.id)) continue;
+    plan.push({
+      id: `meeting:${meeting.id}`,
+      label: meeting.title,
+      href: meeting.href,
+      running: false,
+      plannedStartsAt: meeting.allDay ? null : meeting.startsAt,
+      plannedEndedAt: meeting.endsAt,
+      phase: meetingPhase(meeting),
+      blocked: false,
+      blockerReason: null,
+      meeting: true,
+      allDay: meeting.allDay,
+    });
+  }
   return {
     userId: person.userId,
     name: person.name,

@@ -139,9 +139,9 @@ function PersonRow({
   );
 }
 
-const PHASES: TeamPhase[] = ["now", "next", "done"];
+const PHASES: TeamPhase[] = ["now", "next", "unfinished", "done"];
 
-/** One person's plan for the day as Now / Next / Done sections (the list tab's card). */
+/** One person's day as Now / Next / Not finished / Done sections (the list tab's card). */
 function PersonPlanList({ row, isYou, timeZone }: { row: TeamRow; isYou: boolean; timeZone: string }) {
   const t = useTranslations("dayPlan");
   const plannedSpan = (item: TeamRow["plan"][number]) =>
@@ -181,6 +181,8 @@ function PersonPlanList({ row, isYou, timeZone }: { row: TeamRow; isYou: boolean
                           <span className="text-muted-foreground">{t("unavailable")}</span>
                         )}
                       </span>
+                      {item.meeting ? <span className="text-xs text-muted-foreground">{t("source.meeting")}</span> : null}
+                      {item.allDay ? <span className="text-xs text-muted-foreground">{t("report.allDay")}</span> : null}
                       {item.blocked && item.blockerReason ? (
                         <span className="flex min-w-0 items-center gap-1 text-xs text-destructive" title={item.blockerReason}>
                           <TriangleAlert aria-hidden="true" className="size-3 shrink-0" />

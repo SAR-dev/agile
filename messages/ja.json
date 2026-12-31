@@ -5755,6 +5755,7 @@
     "teamPhase": {
       "now": "現在",
       "next": "次",
+      "unfinished": "未完了",
       "done": "完了"
     },
     "teamYou": "あなた",

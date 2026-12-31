@@ -5755,6 +5755,7 @@
     "teamPhase": {
       "now": "Now",
       "next": "Next",
+      "unfinished": "Not finished",
       "done": "Done"
     },
     "teamYou": "You",
