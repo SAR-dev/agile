@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { projectMembers } from "@/db/schema/projects";
 import { pagePermissions, pages, spaces } from "@/db/schema/wiki";
 import { memberships } from "@/db/schema/workspaces";
-import { addItem, editSession, setItemHidden, setMeetingHidden, startSession, updateItem } from "@/lib/day-plan/service";
+import { addItem, addTextItem, editSession, setItemHidden, setMeetingHidden, startSession, updateItem } from "@/lib/day-plan/service";
 import { teamDay } from "@/lib/day-plan/team";
 import { createMeeting } from "@/lib/meetings/service";
 import type { Ctx } from "@/lib/permissions/can";
@@ -154,6 +154,8 @@ describe("teamDay", () => {
           plannedStartsAt: null,
           plannedEndedAt: null,
           phase: "next",
+          blocked: false,
+          blockerReason: null,
         });
         expect(row?.plan[0]).not.toHaveProperty("note");
         expect(row?.plan[0]).not.toHaveProperty("sessions");
@@ -250,6 +252,25 @@ describe("planned times and phases", () => {
     const tokyoDay = await ownerPlan(s, DAY, "Asia/Tokyo");
     expect(tokyoDay?.plan.map((item) => item.label)).toEqual([expect.stringContaining("Untimed owner work")]);
     expect(tokyoDay?.blocks).toEqual([]);
+  });
+
+  it("shares the blocker reason and plain-text label, but never the note", async () => {
+    const s = await setup();
+    setNow(new Date(`${DAY}T08:00:00Z`));
+    const item = await addTextItem(s.ownerCtx, s.workspace.id, { day: DAY, text: "support rotation" });
+    await updateItem(s.ownerCtx, s.workspace.id, item.id, { note: "secret-note-xyz", blocked: true, blockerReason: "Waiting on access" });
+    await updateItem(s.ownerCtx, s.workspace.id, item.id, {
+      plannedStartsAt: new Date(`${DAY}T09:00:00Z`),
+      plannedEndedAt: new Date(`${DAY}T10:00:00Z`),
+    });
+
+    const team = await teamDay(s.memberCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    const payload = JSON.stringify(team);
+    expect(payload).toContain("Waiting on access");
+    expect(payload).not.toContain("secret-note-xyz");
+    const row = team.rows.find((entry) => entry.userId === s.owner.id);
+    expect(row?.plan[0]).toMatchObject({ label: "support rotation", href: null, blocked: true, blockerReason: "Waiting on access" });
+    expect(row?.blocks).toMatchObject([{ label: "support rotation", planned: true, blocked: true }]);
   });
 
   it("leaves hidden planned items out of the team view for every viewer", async () => {

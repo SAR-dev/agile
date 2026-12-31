@@ -13,7 +13,7 @@ export function DayPlanMenuItems({
   sourceId,
 }: {
   workspaceId: string;
-  sourceType: Exclude<PlanSourceTypeInput, "meeting">;
+  sourceType: Exclude<PlanSourceTypeInput, "meeting" | "text">;
   sourceId: string;
 }) {
   const t = useTranslations("dayPlan");

@@ -414,6 +414,20 @@
       "when": 1798733213896,
       "tag": "0058_day_plan_planned_times",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798734313614,
+      "tag": "0059_day_plan_text_and_blocker",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798734320028,
+      "tag": "0060_day_plan_text_pair_check",
+      "breakpoints": true
     }
   ]
 }

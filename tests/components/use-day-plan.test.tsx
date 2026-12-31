@@ -10,6 +10,7 @@ import en from "@/messages/en.json";
 const mocks = vi.hoisted(() => ({
   report: vi.fn(),
   add: vi.fn(),
+  addText: vi.fn(),
   carry: vi.fn(),
   remove: vi.fn(),
   move: vi.fn(),
@@ -26,6 +27,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/app/actions/day-plan", () => ({
   dayPlanReportAction: (input: unknown) => mocks.report(input),
   addDayPlanItemAction: (input: unknown) => mocks.add(input),
+  addDayPlanTextItemAction: (input: unknown) => mocks.addText(input),
   carryOverDayPlanAction: (input: unknown) => mocks.carry(input),
   deleteDayPlanSessionAction: (input: unknown) => mocks.deleteSession(input),
   editDayPlanSessionAction: (input: unknown) => mocks.editSession(input),
@@ -60,6 +62,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   for (const mock of [
     mocks.add,
+    mocks.addText,
     mocks.carry,
     mocks.remove,
     mocks.move,
@@ -175,6 +178,8 @@ describe("useDayPlan", () => {
       await result.current.actions.status("i1", "done");
       await result.current.actions.editSession("s1", { startedAt: started });
       await result.current.actions.plan("i1", { plannedStartsAt: started, plannedEndedAt: new Date("2026-01-05T10:00:00Z") });
+      await result.current.actions.block("i1", { blocked: true, blockerReason: "Waiting" });
+      await result.current.actions.addText("support rotation", true);
       await result.current.actions.deleteSession("s1");
       await result.current.actions.carry("2026-01-04", "2026-01-04" as never);
       await result.current.actions.hideMeeting("m1", true);
@@ -196,6 +201,8 @@ describe("useDayPlan", () => {
     expect(mocks.carry).toHaveBeenCalledWith({ workspaceId: "w1", fromDay: "2026-01-04", toDay: "2026-01-04" });
     expect(mocks.hideMeeting).toHaveBeenCalledWith({ workspaceId: "w1", meetingId: "m1", day: "2026-01-05", hidden: true });
     expect(mocks.add).toHaveBeenCalledWith({ workspaceId: "w1", day: "2026-01-05", sourceType: "ticket", sourceId: "t1", hidden: false });
+    expect(mocks.update).toHaveBeenCalledWith({ workspaceId: "w1", itemId: "i1", blocked: true, blockerReason: "Waiting" });
+    expect(mocks.addText).toHaveBeenCalledWith({ workspaceId: "w1", day: "2026-01-05", text: "support rotation", hidden: true });
     await waitFor(() => expect(result.current.busy).toBeNull());
   });
 

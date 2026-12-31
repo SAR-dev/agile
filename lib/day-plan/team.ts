@@ -27,6 +27,8 @@ export type TeamBlock = {
   upcoming: boolean;
   /** Drawn from the owner's planned time, styled unlike started work. */
   planned: boolean;
+  /** The item carried a team-visible blocker for this day. */
+  blocked: boolean;
 };
 
 /** Where an item sits in the team list for the viewed day. */
@@ -47,6 +49,9 @@ export type TeamPlanItem = {
   plannedStartsAt: string | null;
   plannedEndedAt: string | null;
   phase: TeamPhase;
+  /** Team-visible blocker (the one item detail beyond the label that is shared on purpose). */
+  blocked: boolean;
+  blockerReason: string | null;
 };
 
 export type TeamRow = {
@@ -115,12 +120,13 @@ function toRow(
       id: session.id,
       kind: item?.sourceType ?? "ticket",
       label: item?.source?.target ?? "",
-      href: item?.source?.href ?? null,
+      href: item?.source?.href || null,
       startMinute: minuteOf(session.start),
       endMinute: minuteOf(session.end),
       running: session.running,
       upcoming: false,
       planned: false,
+      blocked: item?.blocked ?? false,
     };
   });
   const meetingBlocks = data.meetings.flatMap((meeting): TeamBlock[] => {
@@ -138,6 +144,7 @@ function toRow(
         running: false,
         upcoming: start > current,
         planned: false,
+        blocked: false,
       },
     ];
   });
@@ -157,6 +164,7 @@ function toRow(
         running: false,
         upcoming: start > current,
         planned: true,
+        blocked: item.blocked,
       },
     ];
   });
@@ -164,11 +172,13 @@ function toRow(
   const plan: TeamPlanItem[] = data.items.map((item) => ({
     id: item.id,
     label: item.source?.target ?? "",
-    href: item.source?.href ?? null,
+    href: item.source?.href || null,
     running: item.sessions.some((session) => !session.endedAt),
     plannedStartsAt: item.plannedStartsAt,
     plannedEndedAt: item.plannedEndedAt,
     phase: phaseOf(item),
+    blocked: item.blocked,
+    blockerReason: item.blockerReason,
   }));
   return {
     userId: person.userId,

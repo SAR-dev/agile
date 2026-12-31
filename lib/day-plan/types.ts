@@ -27,6 +27,12 @@ export type SessionView = {
   flagged: boolean;
 };
 
+/** A blocker change: only the fields present are saved. `blocked: false` clears the reason. */
+export type BlockerPatch = {
+  blocked?: boolean;
+  blockerReason?: string | null;
+};
+
 /** A planned-time change: only the fields present are saved. Both null clears the planned time. */
 export type PlannedPatch = {
   plannedStartsAt?: Date | null;
@@ -51,6 +57,11 @@ export type PlanItemView = {
   /** Planned start as a real instant (ISO), or null when no planned time is set. */
   plannedStartsAt: string | null;
   plannedEndedAt: string | null;
+  /** The text itself for plain-text items; null for linked sources. */
+  plainText: string | null;
+  /** Team-visible blocker flag (unlike the private note). */
+  blocked: boolean;
+  blockerReason: string | null;
   hidden: boolean;
   rank: string;
   sessions: SessionView[];

@@ -5629,6 +5629,9 @@
     "hidden": "Hidden",
     "hide": "Hide from others",
     "show": "Show to others",
+    "blocked": "Blocked",
+    "markBlocked": "Mark blocked",
+    "clearBlocker": "Clear blocker",
     "start": "Start",
     "stop": "Stop",
     "since": "since {time}",
@@ -5662,6 +5665,16 @@
       "cancel": "Cancel",
       "save": "Save"
     },
+    "blockerDialog": {
+      "title": "Blocker",
+      "description": "A short reason your team can see, unlike your private note.",
+      "reasonLabel": "Reason",
+      "placeholder": "What is blocking this?",
+      "invalid": "Give a short reason (up to 200 characters).",
+      "clear": "Clear blocker",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
     "report": {
       "meetingsTitle": "Meetings",
       "noMeetings": "No meetings this day.",
@@ -5674,12 +5687,22 @@
     "addHidden": "Add hidden",
     "noMatches": "No matches.",
     "searching": "Searching…",
+    "addTextPlaceholder": "Add a text item, e.g. support rotation…",
+    "addTextHidden": "Add hidden text item",
+    "suggestions": {
+      "title": "Suggestions",
+      "inProgress": "In progress",
+      "sprint": "Active sprint",
+      "overdue": "Overdue",
+      "todos": "Your to-dos"
+    },
     "source": {
       "ticket": "Ticket",
       "page": "Page",
       "comment": "Comment",
       "page_comment": "Page comment",
-      "meeting": "Meeting"
+      "meeting": "Meeting",
+      "text": "Text"
     },
     "addToDayPlan": "Add to day plan",
     "startWorking": "Start working",

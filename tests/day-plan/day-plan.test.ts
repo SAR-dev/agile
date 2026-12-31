@@ -5,6 +5,7 @@ import { workPlanItems, workSessions } from "@/db/schema/day-plan";
 import { dailyReport, listDay, rangeReport } from "@/lib/day-plan/reports";
 import {
   addItem,
+  addTextItem,
   deleteSession,
   editSession,
   endSession,
@@ -306,6 +307,43 @@ describe("planned times", () => {
   });
 });
 
+describe("plain-text items and blockers", () => {
+  it("adds a plain-text item that lists, times and repeats as its own row", async () => {
+    const s = await setup();
+    const first = await addTextItem(s.ownerCtx, s.workspace.id, { day: DAY, text: "  support rotation  " });
+    expect(first.sourceType).toBe("text");
+    expect(first.source?.target).toBe("support rotation");
+    expect(first.plainText).toBe("support rotation");
+    const again = await addTextItem(s.ownerCtx, s.workspace.id, { day: DAY, text: "support rotation" });
+    expect(again.id).not.toBe(first.id);
+
+    const day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    expect(day.items.map((item) => item.id)).toEqual([first.id, again.id]);
+    expect(day.items[0]?.source?.href).toBe("");
+
+    await expect(addTextItem(s.ownerCtx, s.workspace.id, { day: DAY, text: "   " })).rejects.toThrow();
+    await expect(addTextItem(s.ownerCtx, s.workspace.id, { day: DAY, text: "x".repeat(201) })).rejects.toThrow();
+  });
+
+  it("sets and clears a team-visible blocker with a short reason", async () => {
+    const s = await setup();
+    const item = await addTextItem(s.ownerCtx, s.workspace.id, { day: DAY, text: "support rotation" });
+    const set = await updateItem(s.ownerCtx, s.workspace.id, item.id, { blocked: true, blockerReason: "  Waiting on access  " });
+    expect(set).toMatchObject({ blocked: true, blockerReason: "Waiting on access" });
+
+    let day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    expect(day.items[0]).toMatchObject({ blocked: true, blockerReason: "Waiting on access" });
+
+    await expect(updateItem(s.ownerCtx, s.workspace.id, item.id, { blocked: true, blockerReason: " " })).rejects.toThrow();
+    await expect(updateItem(s.ownerCtx, s.workspace.id, item.id, { blocked: true, blockerReason: "x".repeat(201) })).rejects.toThrow();
+
+    const cleared = await updateItem(s.ownerCtx, s.workspace.id, item.id, { blocked: false });
+    expect(cleared).toMatchObject({ blocked: false, blockerReason: null });
+    day = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
+    expect(day.items[0]).toMatchObject({ blocked: false, blockerReason: null });
+  });
+});
+
 describe("reports", () => {
   it("reports the day with carryover from yesterday", async () => {
     const s = await setup();
@@ -394,6 +432,25 @@ describe("database rules", () => {
     await db
       .insert(workPlanItems)
       .values({ ...base, plannedStartAt: new Date(`${DAY}T09:00:00Z`), plannedEndAt: new Date(`${DAY}T10:00:00Z`) });
+  });
+
+  it("enforces the plain-text pair and blocker reason in the database", async () => {
+    const s = await setup();
+    const ticket = await createTicket({ projectId: s.project.id });
+    const base = { workspaceId: s.workspace.id, userId: s.owner.id, day: DAY, rank: "a0" };
+    // A text item needs its text; a linked item must not carry one.
+    await expect(db.insert(workPlanItems).values({ ...base, sourceType: "text", sourceId: ticket.id })).rejects.toThrow();
+    await expect(
+      db.insert(workPlanItems).values({ ...base, sourceType: "ticket", sourceId: ticket.id, planText: "sneaky" }),
+    ).rejects.toThrow();
+    // A blocker needs its reason; an unblocked item must not keep one.
+    await expect(db.insert(workPlanItems).values({ ...base, sourceType: "ticket", sourceId: ticket.id, blocked: true })).rejects.toThrow();
+    await expect(
+      db.insert(workPlanItems).values({ ...base, sourceType: "ticket", sourceId: ticket.id, blockedReason: "waiting" }),
+    ).rejects.toThrow();
+    await db
+      .insert(workPlanItems)
+      .values({ ...base, sourceType: "text", sourceId: ticket.id, planText: "support rotation", blocked: true, blockedReason: "waiting" });
   });
 
   it("allows one plan item per person, day and source", async () => {

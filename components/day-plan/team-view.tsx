@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw, TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import * as React from "react";
 import { teamDayAction } from "@/app/actions/day-plan";
@@ -102,7 +102,7 @@ function PersonRow({
               key={block.id}
               type="button"
               title={`${label} · ${minuteLabel(block.startMinute)}–${minuteLabel(block.endMinute)}`}
-              aria-label={`${block.running ? `${t("running")}, ` : ""}${block.planned ? `${t("teamLegend.planned")}, ` : ""}${label}, ${minuteLabel(block.startMinute)} to ${minuteLabel(block.endMinute)}`}
+              aria-label={`${block.running ? `${t("running")}, ` : ""}${block.planned ? `${t("teamLegend.planned")}, ` : ""}${block.blocked ? `${t("blocked")}, ` : ""}${label}, ${minuteLabel(block.startMinute)} to ${minuteLabel(block.endMinute)}`}
               onMouseEnter={() => onSelect(block)}
               onFocus={() => onSelect(block)}
               onClick={() => onSelect(block)}
@@ -175,10 +175,20 @@ function PersonPlanList({ row, isYou, timeZone }: { row: TeamRow; isYou: boolean
                           <a href={item.href} className="hover:underline">
                             {item.label}
                           </a>
+                        ) : item.label ? (
+                          <span>{item.label}</span>
                         ) : (
                           <span className="text-muted-foreground">{t("unavailable")}</span>
                         )}
                       </span>
+                      {item.blocked && item.blockerReason ? (
+                        <span className="flex min-w-0 items-center gap-1 text-xs text-destructive" title={item.blockerReason}>
+                          <TriangleAlert aria-hidden="true" className="size-3 shrink-0" />
+                          <span className="truncate">
+                            {t("blocked")}: {item.blockerReason}
+                          </span>
+                        </span>
+                      ) : null}
                       {span ? <span className="text-xs text-muted-foreground tabular-nums">{span}</span> : null}
                     </li>
                   );
@@ -401,6 +411,7 @@ export function TeamView({
                   </span>
                   {selected.running ? <span className="text-primary-strong">{t("running")}</span> : null}
                   {selected.planned ? <span className="text-primary-strong">{t("teamLegend.planned")}</span> : null}
+                  {selected.blocked ? <span className="text-destructive">{t("blocked")}</span> : null}
                   {selected.href ? (
                     <a href={selected.href} className="font-medium text-primary underline-offset-2 hover:underline">
                       {t("teamOpen")}

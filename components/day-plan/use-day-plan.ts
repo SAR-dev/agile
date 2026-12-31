@@ -5,6 +5,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import {
   addDayPlanItemAction,
+  addDayPlanTextItemAction,
   carryOverDayPlanAction,
   dayPlanReportAction,
   deleteDayPlanSessionAction,
@@ -17,7 +18,7 @@ import {
   startDayPlanSessionAction,
   updateDayPlanItemAction,
 } from "@/app/actions/day-plan";
-import type { DailyReport, PlannedPatch, SessionEditPatch } from "@/lib/day-plan/types";
+import type { BlockerPatch, DailyReport, PlannedPatch, SessionEditPatch } from "@/lib/day-plan/types";
 
 type Busy = { key: string; label: string } | null;
 
@@ -79,6 +80,8 @@ export function useDayPlan(workspaceId: string, initial: DailyReport) {
     run(`edit:${sessionId}`, "edit", () => editDayPlanSessionAction({ workspaceId, sessionId, ...patch }));
   const plan = (itemId: string, patch: PlannedPatch) =>
     run(`planned:${itemId}`, "planned", () => updateDayPlanItemAction({ workspaceId, itemId, ...patch }));
+  const block = (itemId: string, patch: BlockerPatch) =>
+    run(`blocked:${itemId}`, "blocked", () => updateDayPlanItemAction({ workspaceId, itemId, ...patch }));
   const deleteSession = (sessionId: string) =>
     run(`delete:${sessionId}`, "delete", () => deleteDayPlanSessionAction({ workspaceId, sessionId }));
   const carry = (fromDay: string, toDay: string) => run("carry", "carry", () => carryOverDayPlanAction({ workspaceId, fromDay, toDay }));
@@ -90,12 +93,14 @@ export function useDayPlan(workspaceId: string, initial: DailyReport) {
     run(`add:${sourceId}`, "add", () =>
       addDayPlanItemAction({ workspaceId, day: day.current, sourceType: sourceType as never, sourceId, hidden }),
     );
+  const addText = (text: string, hidden: boolean) =>
+    run(`addText:${text}`, "addText", () => addDayPlanTextItemAction({ workspaceId, day: day.current, text, hidden }));
 
   return {
     report,
     busy,
     reload,
     setReport,
-    actions: { start, end, hide, remove, move, note, editSession, deleteSession, carry, add, status, hideMeeting, plan },
+    actions: { start, end, hide, remove, move, note, editSession, deleteSession, carry, add, status, hideMeeting, plan, block, addText },
   };
 }

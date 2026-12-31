@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { workPlanItems, workSessions } from "@/db/schema/day-plan";
@@ -11,7 +12,7 @@ import { addPlanItemSchema, calendarDaySchema, editSessionSchema, movePlanItemSc
 import { effectiveEnd, itemColumns, MAX_SESSION_SECONDS, scope, timeZoneFor, todayIn, toSessionView } from "./shared";
 import { loadPlanSources, sourceKey } from "./sources";
 import { roundSpan } from "./time";
-import type { PlanItemView, PlannedPatch, SessionView, WorkPlanSourceType, WorkPlanStatus } from "./types";
+import type { BlockerPatch, PlanItemView, PlannedPatch, SessionView, WorkPlanSourceType, WorkPlanStatus } from "./types";
 
 /** Clock skew allowed when a hand-edited time is compared with now. */
 const FUTURE_TOLERANCE_MS = 60_000;
@@ -121,6 +122,62 @@ export async function addItem(ctx: Ctx, workspaceId: string, input: unknown): Pr
     note: row.note,
     plannedStartsAt: row.plannedStartAt?.toISOString() ?? null,
     plannedEndedAt: row.plannedEndAt?.toISOString() ?? null,
+    plainText: row.plainText,
+    blocked: row.blocked,
+    blockerReason: row.blockedReason,
+    hidden: row.hidden,
+    rank: row.rank,
+    sessions: [],
+    carried: false,
+    rolledOver: false,
+  };
+}
+
+/** Adds a plain-text item ("support rotation") to the caller's day. Each text item is its own row, so adding the same words twice plans them twice. */
+export async function addTextItem(
+  ctx: Ctx,
+  workspaceId: string,
+  input: { day: string; text: string; hidden?: boolean },
+): Promise<PlanItemView> {
+  scope(ctx, workspaceId);
+  const day = calendarDaySchema.parse(input.day);
+  const plainText = input.text.trim();
+  if (plainText.length < 1 || plainText.length > 200) throw new ValidationError({ key: "invalidInput" }, { text: "invalidText" });
+
+  const [last] = await db
+    .select({ rank: workPlanItems.rank })
+    .from(workPlanItems)
+    .where(and(eq(workPlanItems.userId, ctx.userId), eq(workPlanItems.workspaceId, workspaceId), eq(workPlanItems.day, day)))
+    .orderBy(desc(workPlanItems.rank))
+    .limit(1);
+  const sourceId = randomUUID();
+  const [row] = await db
+    .insert(workPlanItems)
+    .values({
+      workspaceId,
+      userId: ctx.userId,
+      day,
+      sourceType: "text",
+      sourceId,
+      rank: rankBetween(last?.rank ?? null, null),
+      planText: plainText,
+      hiddenFromOthers: input.hidden ?? false,
+    })
+    .returning(itemColumns);
+  if (!row) throw new ValidationError({ key: "dayPlan.addFailed" });
+  return {
+    id: row.id,
+    day: row.day,
+    sourceType: row.sourceType,
+    sourceId: row.sourceId,
+    source: { id: sourceId, target: plainText, href: "" },
+    status: row.status,
+    note: row.note,
+    plannedStartsAt: null,
+    plannedEndedAt: null,
+    plainText,
+    blocked: row.blocked,
+    blockerReason: row.blockedReason,
     hidden: row.hidden,
     rank: row.rank,
     sessions: [],
@@ -199,8 +256,16 @@ export async function updateItem(
   ctx: Ctx,
   workspaceId: string,
   itemId: string,
-  input: { note?: string | null; status?: WorkPlanStatus } & PlannedPatch,
-): Promise<{ id: string; note: string | null; status: WorkPlanStatus; plannedStartsAt: string | null; plannedEndedAt: string | null }> {
+  input: { note?: string | null; status?: WorkPlanStatus } & PlannedPatch & BlockerPatch,
+): Promise<{
+  id: string;
+  note: string | null;
+  status: WorkPlanStatus;
+  plannedStartsAt: string | null;
+  plannedEndedAt: string | null;
+  blocked: boolean;
+  blockerReason: string | null;
+}> {
   const item = await ownedItem(ctx, workspaceId, itemId);
   if (input.status && !["planned", "done", "dropped"].includes(input.status))
     throw new ValidationError({ key: "invalidInput" }, { status: "invalid" });
@@ -221,13 +286,33 @@ export async function updateItem(
       plannedEndAt = span.end;
     }
   }
-  await db.update(workPlanItems).set({ note, status, plannedStartAt, plannedEndAt }).where(eq(workPlanItems.id, item.id));
+  // A blocker is team-visible coordination (unlike the private note): setting
+  // it needs a short reason, clearing it drops the reason.
+  let blocked = item.blocked;
+  let blockedReason = item.blockedReason;
+  if (input.blocked !== undefined || input.blockerReason !== undefined) {
+    blocked = input.blocked ?? item.blocked;
+    if (!blocked) {
+      blockedReason = null;
+    } else {
+      const raw = input.blockerReason === undefined ? item.blockedReason : input.blockerReason;
+      const reason = raw?.trim() ?? "";
+      if (reason.length < 1 || reason.length > 200) throw new ValidationError({ key: "invalidInput" }, { blockerReason: "blockerReason" });
+      blockedReason = reason;
+    }
+  }
+  await db
+    .update(workPlanItems)
+    .set({ note, status, plannedStartAt, plannedEndAt, blocked, blockedReason })
+    .where(eq(workPlanItems.id, item.id));
   return {
     id: item.id,
     note,
     status,
     plannedStartsAt: plannedStartAt?.toISOString() ?? null,
     plannedEndedAt: plannedEndAt?.toISOString() ?? null,
+    blocked,
+    blockerReason: blockedReason,
   };
 }
 

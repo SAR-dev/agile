@@ -39,6 +39,14 @@ export const workPlanItems = pgTable(
      */
     plannedStartAt: timestamp("planned_start_at", { withTimezone: true }),
     plannedEndAt: timestamp("planned_end_at", { withTimezone: true }),
+    /** The item itself for plain-text sources (`sourceType = 'text'`, for example "support rotation"); null for linked sources. */
+    planText: text("plain_text"),
+    /**
+     * Team-visible blocker: when set, `blockedReason` holds the short reason
+     * the team may see. Unlike `note`, this is coordination, not private.
+     */
+    blocked: boolean("blocked").notNull().default(false),
+    blockedReason: text("blocked_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -51,6 +59,14 @@ export const workPlanItems = pgTable(
       "work_plan_items_planned_range",
       sql`(${t.plannedStartAt} is null) = (${t.plannedEndAt} is null) and (${t.plannedEndAt} is null or ${t.plannedEndAt} > ${t.plannedStartAt})`,
     ),
+    check(
+      "work_plan_items_blocked_reason",
+      sql`(${t.blocked} = false and ${t.blockedReason} is null) or (${t.blocked} = true and ${t.blockedReason} is not null and char_length(btrim(${t.blockedReason})) between 1 and 200)`,
+    ),
+    check("work_plan_items_plain_text_length", sql`${t.planText} is null or char_length(btrim(${t.planText})) between 1 and 200`),
+    // Cast to text: the literal 'text' is new in migration 0059 and must not be
+    // used as an enum value in the same transaction that adds it (0060).
+    check("work_plan_items_plain_text_pair", sql`(${t.sourceType}::text = 'text') = (${t.planText} is not null)`),
   ],
 );
 

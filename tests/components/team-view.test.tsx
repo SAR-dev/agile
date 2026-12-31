@@ -24,6 +24,8 @@ function planItem(overrides: Partial<TeamPlanItem> = {}): TeamPlanItem {
     plannedStartsAt: null,
     plannedEndedAt: null,
     phase: "next",
+    blocked: false,
+    blockerReason: null,
     ...overrides,
   };
 }
@@ -39,6 +41,7 @@ function block(overrides: Partial<TeamBlock> = {}): TeamBlock {
     running: false,
     upcoming: false,
     planned: false,
+    blocked: false,
     ...overrides,
   };
 }
@@ -370,6 +373,33 @@ describe("list tab and planned work", () => {
     expect(list.textContent?.indexOf(headings[1]?.textContent ?? "")).toBeLessThan(
       list.textContent?.indexOf(headings[2]?.textContent ?? ""),
     );
+  });
+
+  it("shows a plain-text item as plain label and a blocker with its reason in the list", () => {
+    renderTeam(
+      teamDay({
+        rows: [
+          row({
+            plan: [
+              planItem({
+                id: "i-text",
+                label: "support rotation",
+                href: null,
+                phase: "now",
+                blocked: true,
+                blockerReason: "Waiting on access",
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+
+    const list = screen.getByRole("list", { name: en.dayPlan.teamListAria });
+    expect(within(list).getByText("support rotation")).toBeTruthy();
+    expect(within(list).queryByRole("link", { name: "support rotation" })).toBeNull();
+    expect(within(list).getByText(/Waiting on access/)).toBeTruthy();
+    expect(within(list).getByText(new RegExp(en.dayPlan.blocked))).toBeTruthy();
   });
 
   it("draws planned blocks dashed and labelled unlike started work", () => {

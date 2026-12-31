@@ -5629,6 +5629,9 @@
     "hidden": "非表示",
     "hide": "他の人から隠す",
     "show": "他の人に表示",
+    "blocked": "ブロック中",
+    "markBlocked": "ブロック中にする",
+    "clearBlocker": "ブロックを解除",
     "start": "開始",
     "stop": "停止",
     "since": "{time} から",
@@ -5662,6 +5665,16 @@
       "cancel": "キャンセル",
       "save": "保存"
     },
+    "blockerDialog": {
+      "title": "ブロック",
+      "description": "非公開メモとは違い、チームに見える短い理由です。",
+      "reasonLabel": "理由",
+      "placeholder": "何がブロックしていますか？",
+      "invalid": "短い理由を入力してください（200 文字まで）。",
+      "clear": "ブロックを解除",
+      "cancel": "キャンセル",
+      "save": "保存"
+    },
     "report": {
       "meetingsTitle": "会議",
       "noMeetings": "この日の会議はありません。",
@@ -5674,12 +5687,22 @@
     "addHidden": "非表示で追加",
     "noMatches": "一致する項目はありません。",
     "searching": "検索中…",
+    "addTextPlaceholder": "テキスト項目を追加（例: サポート当番）…",
+    "addTextHidden": "非表示でテキスト項目を追加",
+    "suggestions": {
+      "title": "提案",
+      "inProgress": "進行中",
+      "sprint": "アクティブなスプリント",
+      "overdue": "期限超過",
+      "todos": "あなたの To-do"
+    },
     "source": {
       "ticket": "チケット",
       "page": "ページ",
       "comment": "コメント",
       "page_comment": "ページコメント",
-      "meeting": "会議"
+      "meeting": "会議",
+      "text": "テキスト"
     },
     "addToDayPlan": "一日の計画に追加",
     "startWorking": "作業を開始",

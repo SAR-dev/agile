@@ -99,6 +99,7 @@ export async function rangeReport(
       endedAt: workSessions.endedAt,
       sourceType: workPlanItems.sourceType,
       sourceId: workPlanItems.sourceId,
+      plainText: workPlanItems.planText,
     })
     .from(workSessions)
     .innerJoin(workPlanItems, eq(workPlanItems.id, workSessions.planItemId))
@@ -113,14 +114,21 @@ export async function rangeReport(
     .orderBy(asc(workSessions.startedAt));
 
   // One entry per source per day, in the order the work was first touched that day.
-  const byDay = new Map<string, Map<string, { sourceType: (typeof sessions)[number]["sourceType"]; sourceId: string }>>();
+  const byDay = new Map<
+    string,
+    Map<string, { sourceType: (typeof sessions)[number]["sourceType"]; sourceId: string; plainText: string | null }>
+  >();
   for (const session of sessions) {
     const start = new Date(Math.max(session.startedAt.getTime(), rangeStart.getTime()));
     const stop = new Date(Math.min(effectiveEnd(session.startedAt, session.endedAt).getTime(), rangeEnd.getTime()));
     if (stop <= start) continue;
     for (const day of splitByDay(start, stop, timeZone).keys()) {
       const items = byDay.get(day) ?? new Map();
-      items.set(sourceKey(session.sourceType, session.sourceId), { sourceType: session.sourceType, sourceId: session.sourceId });
+      items.set(sourceKey(session.sourceType, session.sourceId), {
+        sourceType: session.sourceType,
+        sourceId: session.sourceId,
+        plainText: session.plainText,
+      });
       byDay.set(day, items);
     }
   }

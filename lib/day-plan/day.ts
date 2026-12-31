@@ -37,7 +37,7 @@ export async function sourcesFor(
   ctx: Ctx,
   workspaceId: string,
   ownerId: string,
-  refs: { sourceType: WorkPlanSourceType; sourceId: string }[],
+  refs: { sourceType: WorkPlanSourceType; sourceId: string; plainText?: string | null }[],
 ) {
   if (refs.length === 0) return new Map<string, PlanSourceRef>();
   const reader = ownerId === ctx.userId ? ctx : await loadCtxForUser(ownerId, workspaceId);
@@ -203,6 +203,9 @@ export async function loadDays(
         note: item.note,
         plannedStartsAt: item.plannedStartAt?.toISOString() ?? null,
         plannedEndedAt: item.plannedEndAt?.toISOString() ?? null,
+        plainText: item.plainText,
+        blocked: item.blocked,
+        blockerReason: item.blockedReason,
         hidden: item.hidden,
         rank: item.rank,
         sessions: listed.map((session) => toSessionView(session, timeZone)),

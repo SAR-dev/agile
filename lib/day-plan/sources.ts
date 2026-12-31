@@ -28,9 +28,14 @@ async function meetingSources(workspaceId: string, ids: string[]): Promise<PlanS
 export async function loadPlanSources(
   ctx: Ctx,
   workspaceId: string,
-  refs: { sourceType: WorkPlanSourceType; sourceId: string }[],
+  refs: { sourceType: WorkPlanSourceType; sourceId: string; plainText?: string | null }[],
 ): Promise<Map<string, PlanSourceRef>> {
   const out = new Map<string, PlanSourceRef>();
+  // Plain-text items resolve to themselves: no lookup, no link.
+  for (const ref of refs) {
+    if (ref.sourceType === "text" && ref.plainText)
+      out.set(sourceKey("text", ref.sourceId), { id: ref.sourceId, target: ref.plainText, href: "" });
+  }
   for (const type of ["ticket", "page", "comment", "page_comment"] as const) {
     const ids = refs.filter((ref) => ref.sourceType === type).map((ref) => ref.sourceId);
     if (ids.length === 0) continue;

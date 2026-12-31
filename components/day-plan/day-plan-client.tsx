@@ -160,8 +160,10 @@ export function DayPlanClient({
             <DayPlanAdd
               workspaceId={workspaceId}
               workspaceSlug={workspaceSlug}
+              day={report.day}
               busy={Boolean(busy)}
               onAdd={(type, id, hidden) => void actions.add(type, id, hidden)}
+              onAddText={(text, hidden) => void actions.addText(text, hidden)}
             />
             {isToday && report.carryover.length > 0 ? (
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -207,6 +209,7 @@ export function DayPlanClient({
                         onEditSession: (sessionId, patch) => void actions.editSession(sessionId, patch),
                         onDeleteSession: (sessionId) => void actions.deleteSession(sessionId),
                         onPlanned: (patch) => void actions.plan(item.id, patch),
+                        onBlock: (patch) => void actions.block(item.id, patch),
                       }}
                     />
                   );

@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DayPlanItemRow } from "@/components/day-plan/day-plan-item-row";
-import type { PlanItemView, PlannedPatch, SessionEditPatch, SessionView } from "@/lib/day-plan/types";
+import type { BlockerPatch, PlanItemView, PlannedPatch, SessionEditPatch, SessionView } from "@/lib/day-plan/types";
 import en from "@/messages/en.json";
 
 const wrap = (node: React.ReactNode) => (
@@ -29,6 +29,7 @@ function makeActions(
     onEditSession: (id: string, patch: SessionEditPatch) => void;
     onDeleteSession: (id: string) => void;
     onPlanned: (patch: PlannedPatch) => void;
+    onBlock: (patch: BlockerPatch) => void;
     first: boolean;
     last: boolean;
     busy: boolean;
@@ -47,6 +48,7 @@ function makeActions(
     onEditSession: vi.fn(),
     onDeleteSession: vi.fn(),
     onPlanned: vi.fn(),
+    onBlock: vi.fn(),
     first: false,
     last: false,
     busy: false,
@@ -66,6 +68,9 @@ function item(overrides: Partial<PlanItemView> = {}): PlanItemView {
     note: null,
     plannedStartsAt: null,
     plannedEndedAt: null,
+    plainText: null,
+    blocked: false,
+    blockerReason: null,
     hidden: false,
     rank: "a0",
     sessions: [],
@@ -165,6 +170,38 @@ describe("DayPlanItemRow", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: en.dayPlan.plannedTime }));
     fireEvent.click(await screen.findByRole("button", { name: en.dayPlan.plannedDialog.clear }));
     expect(acts.onPlanned).toHaveBeenLastCalledWith({ plannedStartsAt: null, plannedEndedAt: null });
+  });
+
+  it("renders a plain-text item as text, and sets and clears its blocker", async () => {
+    const acts = actions();
+    const textItem = item({
+      sourceType: "text",
+      sourceId: "text-1",
+      plainText: "support rotation",
+      source: { id: "text-1", target: "support rotation", href: "" },
+    });
+    const { rerender } = render(wrap(<DayPlanItemRow item={textItem} timeZone="UTC" actions={acts} />));
+    expect(screen.getByText("support rotation")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "support rotation" })).toBeNull();
+    expect(screen.queryByText(en.dayPlan.unavailable)).toBeNull();
+
+    // Mark blocked with a reason.
+    fireEvent.keyDown(screen.getByRole("button", { name: en.dayPlan.moreActions }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: en.dayPlan.markBlocked }));
+    const reason = await screen.findByLabelText(en.dayPlan.blockerDialog.reasonLabel);
+    fireEvent.change(reason, { target: { value: "  Waiting on access  " } });
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.blockerDialog.save }));
+    expect(acts.onBlock).toHaveBeenCalledWith({ blocked: true, blockerReason: "Waiting on access" });
+
+    // A blocked item shows its reason on the row, and clearing drops it.
+    rerender(
+      wrap(<DayPlanItemRow item={{ ...textItem, blocked: true, blockerReason: "Waiting on access" }} timeZone="UTC" actions={acts} />),
+    );
+    expect(screen.getByText(/Waiting on access/)).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("button", { name: en.dayPlan.moreActions }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: en.dayPlan.clearBlocker }));
+    fireEvent.click(await screen.findByRole("button", { name: en.dayPlan.blockerDialog.clear }));
+    expect(acts.onBlock).toHaveBeenLastCalledWith({ blocked: false, blockerReason: null });
   });
 
   it("edits and clears a note from the row", async () => {

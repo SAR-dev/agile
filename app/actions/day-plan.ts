@@ -7,6 +7,7 @@ import { calendarDaySchema, planSourceTypeSchema, timeZoneSchema } from "@/lib/d
 import { searchPlanSources } from "@/lib/day-plan/search";
 import {
   addItem,
+  addTextItem,
   carryOver,
   deleteSession,
   editSession,
@@ -21,6 +22,7 @@ import {
   todayFor,
   updateItem,
 } from "@/lib/day-plan/service";
+import { planSuggestions } from "@/lib/day-plan/suggestions";
 import { teamDay } from "@/lib/day-plan/team";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { defineAction, signedInOnly } from "./_define";
@@ -97,6 +99,32 @@ export const addDayPlanItemAction = defineAction({
   },
 });
 
+export const addDayPlanTextItemAction = defineAction({
+  name: "dayPlan.addTextItem",
+  schema: z.object({
+    ...base,
+    day: calendarDaySchema.optional(),
+    text: z.string().trim().min(1).max(200),
+    hidden: z.boolean().optional(),
+  }),
+  authorize: member,
+  workspaceId,
+  run: async (ctx, data) => {
+    await assertDayPlanNotice(ctx);
+    const item = await addTextItem(ctx, data.workspaceId, { ...data, day: data.day ?? (await todayFor(ctx)) });
+    refreshWorkspacePages();
+    return item;
+  },
+});
+
+export const planSuggestionsAction = defineAction({
+  name: "dayPlan.suggestions",
+  schema: z.object({ ...base, day: calendarDaySchema.optional(), timeZone: timeZoneSchema }),
+  authorize: member,
+  workspaceId,
+  run: (ctx, data) => planSuggestions(ctx, data.workspaceId, data),
+});
+
 export const removeDayPlanItemAction = defineAction({
   name: "dayPlan.removeItem",
   schema: z.object({ ...base, itemId: z.string().uuid() }),
@@ -154,6 +182,8 @@ export const updateDayPlanItemAction = defineAction({
     status: z.enum(["planned", "done", "dropped"]).optional(),
     plannedStartsAt: z.coerce.date().nullable().optional(),
     plannedEndedAt: z.coerce.date().nullable().optional(),
+    blocked: z.boolean().optional(),
+    blockerReason: z.string().max(200).nullable().optional(),
   }),
   authorize: member,
   workspaceId,

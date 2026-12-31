@@ -57,6 +57,17 @@ test("a planned ticket can be started, stopped and read in the range history", a
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(row.getByText(/Planned time/)).toBeVisible();
 
+  // Add a plain-text item and mark it blocked with a reason the team can see.
+  await page.getByLabel(/Add a text item/).fill("support rotation");
+  await page.locator("form").getByRole("button", { name: "Add", exact: true }).click();
+  const textRow = plan(page).locator("li", { hasText: "support rotation" }).first();
+  await expect(textRow).toBeVisible();
+  await textRow.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Mark blocked" }).click();
+  await page.getByLabel("Reason").fill("Waiting on access");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(textRow.getByText(/Waiting on access/)).toBeVisible();
+
   // The meetings list (with its hide toggle) stays on the day page; there is no totals card.
   await expect(page.locator("#day-plan-report")).toBeVisible();
 
