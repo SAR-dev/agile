@@ -45,10 +45,8 @@ describe("AiAssistDialog", () => {
     expect(screen.getByRole("button", { name: en.ai.draft.generate })).toBeTruthy();
   });
 
-  it("confirms before replacing and can discard the confirmation", async () => {
-    const onReplace = vi.fn();
-    const onOpenChange = vi.fn();
-    ui({ onReplace, onOpenChange });
+  it("can discard the replace confirmation", async () => {
+    ui();
     fireEvent.click(screen.getByRole("button", { name: en.ai.draft.generate }));
     await waitFor(() => expect(screen.getByText("Generated draft")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: en.ai.draft.replace }));
@@ -56,9 +54,17 @@ describe("AiAssistDialog", () => {
     const discardButtons = screen.getAllByRole("button", { name: en.ai.draft.discard });
     fireEvent.click(discardButtons[0] as HTMLElement);
     await waitFor(() => expect(screen.queryByText(en.ai.draft.replaceTitle)).toBeNull());
+  });
+
+  it("confirms before replacing the description", async () => {
+    const onReplace = vi.fn();
+    const onOpenChange = vi.fn();
+    ui({ onReplace, onOpenChange });
+    fireEvent.click(screen.getByRole("button", { name: en.ai.draft.generate }));
+    await waitFor(() => expect(screen.getByText("Generated draft")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: en.ai.draft.replace }));
     const replaceButtons = screen.getAllByRole("button", { name: en.ai.draft.replace });
-    fireEvent.click(replaceButtons[replaceButtons.length - 1] as HTMLElement);
+    fireEvent.click(replaceButtons[0] as HTMLElement);
     expect(onReplace).toHaveBeenCalledWith("Generated draft");
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
