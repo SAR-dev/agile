@@ -92,9 +92,14 @@ describe("Checklist", () => {
 
   it("supports cancel and embedded mode", () => {
     const onCancel = vi.fn();
-    ui({ onCancel });
-    expect(screen.queryByText(tc.title)).toBeNull();
+    const { rerender } = ui({ onCancel });
     fireEvent.click(screen.getByRole("button", { name: tc.cancel }));
     expect(onCancel).toHaveBeenCalledTimes(1);
+    rerender(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Checklist items={items} embedded onCancel={onCancel} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByText(tc.title)).toBeNull();
   });
 });
