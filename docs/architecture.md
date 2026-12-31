@@ -1,5 +1,7 @@
 # Architecture
 
+> **Looking for an illustrated, feature-by-feature walkthrough?** See the [Architecture guide](architecture/README.md): 14 parts with diagrams, sequence flows, state machines and screenshots covering how every feature works.
+
 Agile is a Next.js 16 + TypeScript application backed by PostgreSQL 16 and S3-compatible object storage. Server Components read, Server Actions write, route handlers cover auth, files, integrations and APIs, and a standalone worker processes background jobs. Operators put an HTTPS proxy in front of the stack.
 
 ```text

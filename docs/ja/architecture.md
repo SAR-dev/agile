@@ -1,9 +1,11 @@
 ---
 source: architecture.md
-source_hash: 55a2a882715850ac88e4632e4f998c623ac6c4c67015ec48c1fbde3cf8e0d9c4
+source_hash: 610929d02cedb0665830866af1dcc067dc30a142bf6c45c95486f388da67295f
 ---
 
 # アーキテクチャ
+
+> **図解で機能ごとに理解したい場合は、[アーキテクチャガイド](architecture/README.md) を参照してください。** 14 のパートに分けて、図・シーケンス図・状態遷移図・スクリーンショットで各機能の仕組みを解説しています。
 
 Agile は PostgreSQL 16 と S3 互換のオブジェクトストレージをバックエンドとする Next.js 16 + TypeScript アプリケーションです。Server Components が読み取り、Server Actions が書き込みを行い、Route Handlers が認証・ファイル・連携・API を担います。バックグラウンドジョブは独立したワーカーが処理します。運用者はスタックの前面に HTTPS プロキシを配置します。
 
