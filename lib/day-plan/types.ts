@@ -13,15 +13,24 @@ export type PlanSourceRef = {
   author?: string;
 };
 
+/**
+ * One work session as shown. `startedAt`/`endedAt` are rounded outward to
+ * half hours on the viewer's clock (start down, end up); the stored times
+ * stay exact. No duration is ever reported.
+ */
 export type SessionView = {
   id: string;
   startedAt: string;
   endedAt: string | null;
-  /** Whole seconds; a forgotten timer is stored capped (see MAX_SESSION_SECONDS). */
-  seconds: number;
-  /** The stored time hit the cap: probably forgotten, worth editing.
+  /** The stored time hit the 12-hour cap: probably forgotten, worth editing.
    *  Running sessions are flagged the same way once they pass it. */
   flagged: boolean;
+};
+
+/** A session correction: only the fields present are saved; the other stored time stays exact. */
+export type SessionEditPatch = {
+  startedAt?: Date;
+  endedAt?: Date | null;
 };
 
 export type PlanItemView = {
@@ -36,8 +45,6 @@ export type PlanItemView = {
   hidden: boolean;
   rank: string;
   sessions: SessionView[];
-  /** Seconds on this item within the viewed day (sessions are split at midnight). */
-  seconds: number;
   /** Planned for another day; listed here because it was worked on during this one. */
   carried: boolean;
   /** The same source was left unfinished on the day before. */
@@ -47,33 +54,25 @@ export type PlanItemView = {
 export type MeetingView = {
   id: string;
   title: string;
+  /** Rounded outward to half hours like session times; all-day meetings have none. */
   startsAt: string;
   endsAt: string | null;
   /** All-day or zero-length meetings count as no time. */
   allDay: boolean;
-  seconds: number;
-  /** True once the meeting's end time has passed. */
+  /** True once the meeting's (exact) end time has passed. */
   done: boolean;
   /** Hidden from others by the person (they never receive hidden meetings). */
   hidden: boolean;
   href: string;
 };
 
-export type DayTotals = {
-  /** Sum of item time in the day (overlaps counted per item). */
-  itemSeconds: number;
-  meetingSeconds: number;
-  /** Wall-clock time covered by all sessions: overlaps counted once. */
-  spanSeconds: number;
-};
-
+/** One person's own day. Reads are always the caller's own; there are no totals. */
 export type DayView = {
   day: string;
   userId: string;
   timeZone: string;
   items: PlanItemView[];
   meetings: MeetingView[];
-  totals: DayTotals;
 };
 
 export type DailyReport = DayView & {
@@ -81,26 +80,23 @@ export type DailyReport = DayView & {
   carryover: { id: string; sourceType: WorkPlanSourceType; sourceId: string; source: PlanSourceRef | null }[];
 };
 
-export type RangePersonReport = {
-  userId: string;
-  name: string;
-  itemSeconds: number;
-  meetingSeconds: number;
-  spanSeconds: number;
-};
-
+/** One worked-on source in a range day; carries no time and no note. */
 export type RangeItemReport = {
   sourceType: WorkPlanSourceType;
   sourceId: string;
   source: PlanSourceRef | null;
-  seconds: number;
 };
 
+export type RangeDayReport = {
+  day: string;
+  items: RangeItemReport[];
+};
+
+/** The caller's own history over a range: items worked on, grouped by day. Days without work are omitted. */
 export type RangeReport = {
   from: string;
   to: string;
   userId: string;
   timeZone: string;
-  person: RangePersonReport;
-  items: RangeItemReport[];
+  days: RangeDayReport[];
 };

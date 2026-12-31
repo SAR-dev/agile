@@ -45,7 +45,6 @@ const report = (day = "2026-01-05"): DailyReport => ({
   timeZone: "UTC",
   items: [],
   meetings: [],
-  totals: { plannedSeconds: 0, focusedSeconds: 0, meetingSeconds: 0 } as unknown as DailyReport["totals"],
   carryover: [],
 });
 
@@ -169,12 +168,11 @@ describe("useDayPlan", () => {
   it("wires every remaining action to its server call", async () => {
     const { result } = mount();
     const started = new Date("2026-01-05T09:00:00Z");
-    const ended = new Date("2026-01-05T10:00:00Z");
     await act(async () => {
       await result.current.actions.end("s1");
       await result.current.actions.note("i1", "hello");
       await result.current.actions.status("i1", "done");
-      await result.current.actions.editSession("s1", started, ended);
+      await result.current.actions.editSession("s1", { startedAt: started });
       await result.current.actions.deleteSession("s1");
       await result.current.actions.carry("2026-01-04", "2026-01-04" as never);
       await result.current.actions.hideMeeting("m1", true);
@@ -183,7 +181,9 @@ describe("useDayPlan", () => {
     expect(mocks.end).toHaveBeenCalledWith({ workspaceId: "w1", sessionId: "s1" });
     expect(mocks.update).toHaveBeenCalledWith({ workspaceId: "w1", itemId: "i1", note: "hello" });
     expect(mocks.update).toHaveBeenCalledWith({ workspaceId: "w1", itemId: "i1", status: "done" });
-    expect(mocks.editSession).toHaveBeenCalledWith({ workspaceId: "w1", sessionId: "s1", startedAt: started, endedAt: ended });
+    // Only the changed field is sent: no endedAt key leaves the stored end exact.
+    expect(mocks.editSession).toHaveBeenCalledWith({ workspaceId: "w1", sessionId: "s1", startedAt: started });
+    expect(mocks.editSession.mock.calls[0]?.[0]).not.toHaveProperty("endedAt");
     expect(mocks.deleteSession).toHaveBeenCalledWith({ workspaceId: "w1", sessionId: "s1" });
     expect(mocks.carry).toHaveBeenCalledWith({ workspaceId: "w1", fromDay: "2026-01-04", toDay: "2026-01-04" });
     expect(mocks.hideMeeting).toHaveBeenCalledWith({ workspaceId: "w1", meetingId: "m1", day: "2026-01-05", hidden: true });

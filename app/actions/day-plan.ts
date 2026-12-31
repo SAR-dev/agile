@@ -26,7 +26,7 @@ import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { defineAction, signedInOnly } from "./_define";
 import { refreshWorkspacePages } from "./_result";
 
-/** Day plan is per person: any workspace member may use it and read anyone who uses it (hidden items stay out). */
+/** Day plan is per person: any workspace member may use it; day and range reads are always the caller's own. */
 const member = (ctx: Ctx, data: { workspaceId: string }) => assertCan(ctx, "workspace:view", { workspaceId: data.workspaceId });
 const workspaceId = (data: { workspaceId: string }) => data.workspaceId;
 
@@ -37,7 +37,6 @@ export const listDayPlanAction = defineAction({
   schema: z.object({
     ...base,
     day: calendarDaySchema.optional(),
-    userId: z.string().uuid().optional(),
     timeZone: timeZoneSchema,
   }),
   authorize: member,
@@ -50,7 +49,6 @@ export const dayPlanReportAction = defineAction({
   schema: z.object({
     ...base,
     day: calendarDaySchema.optional(),
-    userId: z.string().uuid().optional(),
     timeZone: timeZoneSchema,
   }),
   authorize: member,
@@ -64,7 +62,6 @@ export const dayPlanRangeReportAction = defineAction({
     ...base,
     from: calendarDaySchema,
     to: calendarDaySchema,
-    userId: z.string().uuid().optional(),
     timeZone: timeZoneSchema,
   }),
   authorize: member,

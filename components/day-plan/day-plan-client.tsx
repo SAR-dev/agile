@@ -30,8 +30,8 @@ function shiftDay(day: string, days: number): string {
 
 /**
  * Day plan: the day's plan (with meetings and timers), the add box, carryover,
- * and the day's report with CSV. Every demo action round-trips through the
- * server and the page re-reads the day from the same service as the report.
+ * and your own range history. Every action round-trips through the server and
+ * the page re-reads the day from the same service the range view uses.
  */
 export function DayPlanClient({
   workspaceId,
@@ -39,7 +39,6 @@ export function DayPlanClient({
   initial,
   today,
   noticeSeen,
-  people,
   initialRange,
 }: {
   workspaceId: string;
@@ -47,7 +46,6 @@ export function DayPlanClient({
   initial: DailyReport;
   today: string;
   noticeSeen: boolean;
-  people: { userId: string; name: string; title: string | null }[];
   initialRange: RangeReport;
 }) {
   const t = useTranslations("dayPlan");
@@ -99,7 +97,7 @@ export function DayPlanClient({
 
       {/* Stays mounted so a range that was already run survives a tab switch. */}
       <TabsContent value="reports" forceMount className="data-[state=inactive]:hidden">
-        <DayPlanRange workspaceId={workspaceId} people={people} initial={initialRange} />
+        <DayPlanRange workspaceId={workspaceId} initial={initialRange} />
       </TabsContent>
 
       <TabsContent value="day" className="flex flex-col gap-4">
@@ -146,7 +144,14 @@ export function DayPlanClient({
         {report.items.map((item) => {
           const session = item.sessions.find((entry) => !entry.endedAt);
           return session ? (
-            <DayPlanRunning key={item.id} item={item} session={session} busy={Boolean(busy)} onEnd={() => void actions.end(session.id)} />
+            <DayPlanRunning
+              key={item.id}
+              item={item}
+              session={session}
+              timeZone={report.timeZone}
+              busy={Boolean(busy)}
+              onEnd={() => void actions.end(session.id)}
+            />
           ) : null;
         })}
 
@@ -199,7 +204,7 @@ export function DayPlanClient({
                         onMoveUp: () => void actions.move(item.id, id(index - 2), id(index - 1)),
                         onMoveDown: () => void actions.move(item.id, id(index + 1), id(index + 2)),
                         onNote: (note) => void actions.note(item.id, note),
-                        onEditSession: (sessionId, startedAt, endedAt) => void actions.editSession(sessionId, startedAt, endedAt),
+                        onEditSession: (sessionId, patch) => void actions.editSession(sessionId, patch),
                         onDeleteSession: (sessionId) => void actions.deleteSession(sessionId),
                       }}
                     />

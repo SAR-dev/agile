@@ -10,9 +10,8 @@ import {
   startForSource,
   startSession,
 } from "@/lib/day-plan/service";
-import { MAX_SESSION_SECONDS } from "@/lib/day-plan/shared";
 import { fromZonedInput, toZonedInput } from "@/lib/day-plan/time";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ValidationError } from "@/lib/errors";
 import { createMeeting } from "@/lib/meetings/service";
 import type { Ctx } from "@/lib/permissions/can";
 import { setNow } from "@/lib/time";
@@ -80,8 +79,9 @@ describe("a timer that runs past midnight", () => {
     at(`${NEXT}T01:00:00Z`);
 
     const day = await listDay(s.ownerCtx, s.workspace.id, { day: NEXT, ...utc });
-    expect(day.items).toMatchObject([{ id: item.id, carried: true, seconds: 3600 }]);
-    expect(day.totals.spanSeconds).toBe(3600);
+    expect(day.items).toMatchObject([
+      { id: item.id, carried: true, sessions: [{ startedAt: `${DAY}T23:00:00.000Z`, endedAt: null, flagged: false }] },
+    ]);
 
     const source = { sourceType: "ticket", sourceId: ticket.id };
     expect((await runningForSource(s.ownerCtx, s.workspace.id, source))?.session.id).toBe(session.id);
@@ -91,7 +91,7 @@ describe("a timer that runs past midnight", () => {
 });
 
 describe("the 12-hour cap", () => {
-  it("applies to a timer still running, in day and range totals", async () => {
+  it("applies to a timer still running, in the day and the range history", async () => {
     const s = await setup();
     const { item } = await planned(s, "Forgotten");
     at(`${DAY}T00:00:00Z`);
@@ -99,12 +99,12 @@ describe("the 12-hour cap", () => {
     at(`${NEXT}T06:00:00Z`);
 
     const first = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, ...utc });
-    expect(first.totals.itemSeconds).toBe(MAX_SESSION_SECONDS);
-    expect(first.totals.spanSeconds).toBe(MAX_SESSION_SECONDS);
+    expect(first.items[0]?.sessions[0]?.flagged).toBe(true);
     const second = await listDay(s.ownerCtx, s.workspace.id, { day: NEXT, ...utc });
     expect(second.items).toHaveLength(0);
+    // The capped 12 hours end at noon on DAY, so the history touches only that day.
     const range = await rangeReport(s.ownerCtx, s.workspace.id, { from: DAY, to: NEXT, ...utc });
-    expect(range.person.itemSeconds).toBe(MAX_SESSION_SECONDS);
+    expect(range.days.map((entry) => entry.day)).toEqual([DAY]);
   });
 
   it("refuses hand edits that are too long or in the future", async () => {
@@ -120,24 +120,27 @@ describe("the 12-hour cap", () => {
 });
 
 describe("what other members see", () => {
-  it("masks titles from restricted projects, and never hidden carryover", async () => {
+  it("never shows another person's day or carryover: reads are the caller's own", async () => {
     const s = await setup();
     await planned(s, "Restricted title");
     await planned(s, "Secret", DAY, true);
-    // The viewer has no access to the project; the owner does.
-    const viewer: Ctx = { ...s.memberCtx, restrictedProjects: new Set([s.project.id]) };
-    const seen = await dailyReport(viewer, s.workspace.id, { day: DAY, userId: s.owner.id, ...utc });
-    expect(seen.items.map((item) => item.source?.target)).toEqual([undefined]);
+    await planned(s, "Yesterday's unfinished", "2026-12-21");
 
-    const next = await dailyReport(viewer, s.workspace.id, { day: NEXT, userId: s.owner.id, ...utc });
-    expect(next.carryover).toEqual([]);
+    // The owner sees their own day, hidden item included, and yesterday's carryover.
+    const own = await dailyReport(s.ownerCtx, s.workspace.id, { day: DAY, ...utc });
+    expect(own.items).toHaveLength(2);
+    expect(own.carryover.map((entry) => entry.sourceId)).toHaveLength(1);
+
+    // Another member's report is about their own (empty) day; there is no way to ask for the owner's.
+    const seen = await dailyReport(s.memberCtx, s.workspace.id, { day: DAY, ...utc });
+    expect(seen.items).toEqual([]);
+    expect(seen.carryover).toEqual([]);
+    expect(JSON.stringify(seen)).not.toContain("Secret");
   });
 
-  it("refuses a person outside the workspace", async () => {
+  it("refuses a caller outside the workspace", async () => {
     const s = await setup();
-    await expect(rangeReport(s.ownerCtx, s.workspace.id, { from: DAY, to: DAY, userId: s.outsider.id, ...utc })).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(rangeReport(s.outsiderCtx, s.workspace.id, { from: DAY, to: DAY, ...utc })).rejects.toThrow();
   });
 
   it("hides an item that was already planned when asked to add it hidden", async () => {
@@ -147,7 +150,7 @@ describe("what other members see", () => {
     expect(again.hidden).toBe(true);
   });
 
-  it("leaves a hidden meeting out of their view and totals", async () => {
+  it("leaves a hidden meeting out of another member's view", async () => {
     const s = await setup();
     await createSpace(s.ownerCtx, s.workspace.id, { key: "DOCS", name: "Docs" });
     at(`${DAY}T00:00:00Z`);
@@ -161,17 +164,17 @@ describe("what other members see", () => {
     });
     // 20:00 UTC is already the next day in Tokyo.
     const tokyo = await listDay(s.ownerCtx, s.workspace.id, { day: NEXT, timeZone: "Asia/Tokyo" });
-    expect(tokyo.meetings).toMatchObject([{ seconds: 1800, hidden: false }]);
+    // 20:00Z is 05:00 the next day in Tokyo, already on a half hour there, so the instant is unchanged.
+    expect(tokyo.meetings).toMatchObject([{ startsAt: "2026-12-22T20:00:00.000Z", hidden: false }]);
 
     const meetingId = tokyo.meetings[0]?.id ?? "";
     await setMeetingHidden(s.ownerCtx, s.workspace.id, { meetingId, day: DAY, hidden: true });
     const own = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, ...utc });
     expect(own.items).toHaveLength(0);
     expect(own.meetings).toMatchObject([{ hidden: true }]);
-    const other = await listDay(s.memberCtx, s.workspace.id, { day: DAY, userId: s.owner.id, ...utc });
+    // Another member's own day has no such meeting (they were not invited, and day reads are own-only).
+    const other = await listDay(s.memberCtx, s.workspace.id, { day: DAY, ...utc });
     expect(other.meetings).toEqual([]);
-    const range = await rangeReport(s.memberCtx, s.workspace.id, { from: DAY, to: DAY, userId: s.owner.id, ...utc });
-    expect(range.person.meetingSeconds).toBe(0);
   });
 });
 

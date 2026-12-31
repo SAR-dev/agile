@@ -1,6 +1,6 @@
 ---
 source: architecture/13-personal-feedback-admin.md
-source_hash: 82c385482cba8696b1304768df425a74a2cefa522b0fb4d82c3635cd7cd35640
+source_hash: 65b9548b45749242931b6f67af5d97fc885f8d1fef71f7bc6bbf5fb39a737344
 ---
 
 # 13 — 個人データ、フィードバック、システム管理
@@ -55,6 +55,7 @@ flowchart LR
 チームビューはチームメンバーが**いつ**忙しいかだけを示し、何に取り組んでいるかは示しません。非表示項目は全員から除外され、タイトルやリンクが公開されることはありません。
 
 ![計画作業とメモを含む個人の一日の計画](../../screenshots/08-day-plan.png)
+![24 時間タイムライン上の非表示でないビジー時間帯を示すチームビュー](../../screenshots/21-team-view.png)
 
 ## プライベートメモ
 

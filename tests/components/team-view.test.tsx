@@ -9,28 +9,18 @@ const { teamDayAction } = vi.hoisted(() => ({ teamDayAction: vi.fn() }));
 vi.mock("@/app/actions/day-plan", () => ({ teamDayAction }));
 
 import { TeamView } from "@/components/day-plan/team-view";
-import type { TeamBlock, TeamDay, TeamRow } from "@/lib/day-plan/team";
-import type { PlanItemView } from "@/lib/day-plan/types";
+import type { TeamBlock, TeamDay, TeamPlanItem, TeamRow } from "@/lib/day-plan/team";
 
 const DAY = "2026-12-24";
 const NEXT = "2026-12-25";
 const PREV = "2026-12-23";
 
-function planItem(overrides: Partial<PlanItemView> = {}): PlanItemView {
+function planItem(overrides: Partial<TeamPlanItem> = {}): TeamPlanItem {
   return {
     id: "i-1",
-    day: DAY,
-    sourceType: "ticket",
-    sourceId: "t-1",
-    source: { id: "t-1", target: "ENG-42 · Fix login redirect", href: "/w/acme/tickets/ENG-42" },
-    status: "planned",
-    note: null,
-    hidden: false,
-    rank: "a0",
-    sessions: [{ id: "s-1", startedAt: `${DAY}T09:00:00Z`, endedAt: `${DAY}T10:00:00Z`, seconds: 3600, flagged: false }],
-    seconds: 3600,
-    carried: false,
-    rolledOver: false,
+    label: "ENG-42 · Fix login redirect",
+    href: "/w/acme/tickets/ENG-42",
+    running: false,
     ...overrides,
   };
 }
@@ -54,7 +44,6 @@ function row(overrides: Partial<TeamRow> = {}): TeamRow {
     userId: "u-ada",
     name: "Ada Lovelace",
     title: "Engineer",
-    seconds: 3900,
     running: 0,
     blocks: [block()],
     plan: [planItem()],
@@ -159,7 +148,7 @@ describe("date navigation", () => {
 });
 
 describe("member sections and task items", () => {
-  it("renders the legend, person column, hour axis and a member's plan with status and duration", () => {
+  it("renders the legend, person column, hour axis and a member's plan, with no durations anywhere", () => {
     renderTeam(
       teamDay({
         rows: [
@@ -168,7 +157,6 @@ describe("member sections and task items", () => {
             userId: "u-mo",
             name: "Mo Tanaka",
             title: null,
-            seconds: 1800,
             blocks: [],
             plan: [],
           }),
@@ -187,9 +175,9 @@ describe("member sections and task items", () => {
     const list = screen.getByRole("list", { name: en.dayPlan.teamListAria });
     expect(within(list).getAllByText("Ada Lovelace")).toHaveLength(1);
     expect(within(list).getAllByText("Engineer")).toHaveLength(1);
-    expect(within(list).getAllByText("1h 05m")).toHaveLength(1);
     expect(within(list).getByRole("link", { name: "ENG-42 · Fix login redirect" }).getAttribute("href")).toBe("/w/acme/tickets/ENG-42");
-    expect(within(list).getByText("1h 00m")).toBeTruthy();
+    expect(screen.queryByText("1h 05m")).toBeNull();
+    expect(screen.queryByText("1h 00m")).toBeNull();
     expect(within(list).getByText("Mo Tanaka")).toBeTruthy();
     expect(within(list).getByText(en.dayPlan.teamNoTitle)).toBeTruthy();
     expect(within(list).getByText(en.dayPlan.teamNoPlan)).toBeTruthy();
@@ -202,13 +190,8 @@ describe("member sections and task items", () => {
           row({
             blocks: [block({ label: "", href: null, running: true })],
             plan: [
-              planItem({
-                id: "i-running",
-                source: { id: "t-2", target: "ENG-43 · Ship release", href: "/w/acme/tickets/ENG-43" },
-                sessions: [{ id: "s-2", startedAt: `${DAY}T09:00:00Z`, endedAt: null, seconds: 600, flagged: false }],
-                seconds: 600,
-              }),
-              planItem({ id: "i-gone", source: null, sessions: [] }),
+              planItem({ id: "i-running", label: "ENG-43 · Ship release", href: "/w/acme/tickets/ENG-43", running: true }),
+              planItem({ id: "i-gone", label: "", href: null }),
             ],
           }),
         ],
@@ -222,7 +205,7 @@ describe("member sections and task items", () => {
     expect(screen.getByRole("button", { name: new RegExp(`^${en.dayPlan.running}, ${en.dayPlan.unavailable},`) })).toBeTruthy();
   });
 
-  it("shows block details on focus or click, including times, duration and an Open link", () => {
+  it("shows block details on focus or click, including times and an Open link, but no duration", () => {
     renderTeam(
       teamDay({
         rows: [
@@ -244,14 +227,14 @@ describe("member sections and task items", () => {
     );
     expect(details().textContent).toBe(en.dayPlan.teamHint);
 
-    const timelineBlock = screen.getByRole("button", { name: "ENG-42 · Fix login redirect, 09:00 to 10:00, 1h 00m" });
+    const timelineBlock = screen.getByRole("button", { name: "ENG-42 · Fix login redirect, 09:00 to 10:00" });
     fireEvent.focus(timelineBlock);
     expect(details().textContent).toContain("ENG-42 · Fix login redirect");
     expect(details().textContent).toContain("09:00–10:00");
-    expect(details().textContent).toContain("1h 00m");
+    expect(details().textContent).not.toContain("1h 00m");
     expect(within(details()).getByRole("link", { name: en.dayPlan.teamOpen }).getAttribute("href")).toBe("/w/acme/tickets/ENG-42");
 
-    fireEvent.click(screen.getByRole("button", { name: "Design sync, 14:00 to 14:20, 20m 00s" }));
+    fireEvent.click(screen.getByRole("button", { name: "Design sync, 14:00 to 14:20" }));
     expect(details().textContent).toContain("Design sync");
     expect(details().textContent).toContain("14:00–14:20");
     expect(within(details()).queryByRole("link", { name: en.dayPlan.teamOpen })).toBeNull();
@@ -271,9 +254,9 @@ describe("member sections and task items", () => {
       }),
     );
 
-    const short = screen.getByRole("button", { name: "Quick check, 10:00 to 10:20, 20m 00s" });
+    const short = screen.getByRole("button", { name: "Quick check, 10:00 to 10:20" });
     expect(short.textContent).toBe("");
-    expect(screen.getByRole("button", { name: `${en.dayPlan.running}, Live incident, 12:00 to 13:00, 1h 00m` })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `${en.dayPlan.running}, Live incident, 12:00 to 13:00` })).toBeTruthy();
   });
 
   it("folds blocks beyond three lanes and reveals them on Show less / +N more", () => {
@@ -287,7 +270,7 @@ describe("member sections and task items", () => {
     );
     renderTeam(teamDay({ rows: [row({ blocks: overlapping })] }));
 
-    expect(screen.queryByRole("button", { name: "Overlapping task 4, 09:00 to 10:00, 1h 00m" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Overlapping task 4, 09:00 to 10:00" })).toBeNull();
     const more = screen.getByRole("button", { name: en.dayPlan.teamMore.replace("{count}", "1") });
     fireEvent.click(more);
 
@@ -357,7 +340,7 @@ describe("localization and long names", () => {
             name,
             title: jobTitle,
             blocks: [block({ label })],
-            plan: [planItem({ source: { id: "t-long", target: label, href: "/w/acme/tickets/ENG-1234" } })],
+            plan: [planItem({ label, href: "/w/acme/tickets/ENG-1234" })],
           }),
         ],
       }),
@@ -367,6 +350,6 @@ describe("localization and long names", () => {
     expect(screen.getAllByText(name)[0]?.className).toContain("truncate");
     expect(screen.getAllByText(jobTitle)[0]?.className).toContain("truncate");
     expect(screen.getByRole("link", { name: label }).textContent).toBe(label);
-    expect(screen.getByRole("button", { name: `${label}, 09:00 to 10:00, 1h 00m` })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `${label}, 09:00 to 10:00` })).toBeTruthy();
   });
 });

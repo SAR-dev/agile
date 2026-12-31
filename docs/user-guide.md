@@ -151,6 +151,10 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 *Your Day plan collects assigned work so you can decide what to tackle first.*
 
+![Team view showing a 24-hour timeline of teammates' work](screenshots/21-team-view.png)
+
+*Team view shows when teammates are busy without exposing hidden items.*
+
 ### 8. Run meetings and action items
 
 **For:** Workspace member
@@ -483,8 +487,8 @@ Chats are private to their author and are deleted 90 days after the last message
 ## Personal planning
 
 - **To-do list** (`/w/<ws>/todos`): private items with links back to source tickets or pages.
-- **Day plan** (`/w/<ws>/day-plan`): daily plan with timers, notes, carryover and reports.
-- **Team view** (`/w/<ws>/team-now`): shared day timeline; hidden items stay private.
+- **Day plan** (`/w/<ws>/day-plan`): daily plan with timers, notes, carryover, hidden items and your own range history. Times show in half hours; there are no hour totals or CSV export.
+- **Team view** (`/w/<ws>/team-now`): shared day timeline; hidden items and notes stay private.
 - **Notifications:** in-app inbox with read, snooze and archive, optional email notifications and a daily digest, per-type preferences, due-date alerts and a personal `.ics` feed.
 
 ## Private notes

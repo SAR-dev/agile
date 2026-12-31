@@ -121,7 +121,6 @@ export async function addItem(ctx: Ctx, workspaceId: string, input: unknown): Pr
     hidden: row.hidden,
     rank: row.rank,
     sessions: [],
-    seconds: 0,
     carried: false,
     rolledOver: false,
   };
@@ -207,7 +206,7 @@ export async function updateItem(
 export async function startSession(ctx: Ctx, workspaceId: string, itemId: string): Promise<SessionView> {
   const item = await ownedItem(ctx, workspaceId, itemId);
   const running = await runningOnItem(item.id);
-  if (running) return toSessionView(running);
+  if (running) return toSessionView(running, await timeZoneFor(ctx));
   const [row] = await db
     .insert(workSessions)
     .values({ workspaceId, userId: ctx.userId, planItemId: item.id, startedAt: now() })
@@ -216,7 +215,7 @@ export async function startSession(ctx: Ctx, workspaceId: string, itemId: string
     .returning(sessionColumns);
   const session = row ?? (await runningOnItem(item.id));
   if (!session) throw new ValidationError({ key: "dayPlan.startFailed" });
-  return toSessionView(session);
+  return toSessionView(session, await timeZoneFor(ctx));
 }
 
 /** Starts work on a source: keeps a timer already running on it (from any day), else creates the day's item when needed. */
@@ -230,7 +229,7 @@ export async function startForSource(
   const running = await runningOnSource(ctx, workspaceId, sourceType, input.sourceId);
   if (running) {
     if (input.hidden) await setItemHidden(ctx, workspaceId, running.itemId, true);
-    return { itemId: running.itemId, session: toSessionView(running) };
+    return { itemId: running.itemId, session: toSessionView(running, await timeZoneFor(ctx)) };
   }
   const item = await addItem(ctx, workspaceId, {
     day: input.day,
@@ -250,14 +249,14 @@ export async function endSession(ctx: Ctx, workspaceId: string, sessionId: strin
     .where(and(eq(workSessions.workspaceId, workspaceId), eq(workSessions.userId, ctx.userId), eq(workSessions.id, sessionId)))
     .limit(1);
   if (!row) throw new NotFoundError({ key: "dayPlan.sessionNotFound" });
-  if (row.endedAt) return toSessionView(row);
+  if (row.endedAt) return toSessionView(row, await timeZoneFor(ctx));
   const [updated] = await db
     .update(workSessions)
     .set({ endedAt: effectiveEnd(row.startedAt, null) })
     .where(eq(workSessions.id, row.id))
     .returning(sessionColumns);
   if (!updated) throw new ValidationError({ key: "dayPlan.endFailed" });
-  return toSessionView(updated);
+  return toSessionView(updated, await timeZoneFor(ctx));
 }
 
 /** Corrects a session's times (a flagged forgotten timer, or a mistake). Reopening needs the item to have no other running timer. */
@@ -285,7 +284,7 @@ export async function editSession(ctx: Ctx, workspaceId: string, sessionId: stri
       .where(eq(workSessions.id, row.id))
       .returning(sessionColumns);
     if (!updated) throw new ValidationError({ key: "dayPlan.editFailed" });
-    return toSessionView(updated);
+    return toSessionView(updated, await timeZoneFor(ctx));
   } catch (error) {
     if (isUniqueViolation(error)) throw new ValidationError({ key: "dayPlan.alreadyRunning" });
     throw error;
@@ -317,7 +316,7 @@ export async function runningForSource(
 ): Promise<{ itemId: string; session: SessionView } | null> {
   scope(ctx, workspaceId);
   const running = await runningOnSource(ctx, workspaceId, planSourceTypeSchema.parse(input.sourceType), input.sourceId);
-  return running ? { itemId: running.itemId, session: toSessionView(running) } : null;
+  return running ? { itemId: running.itemId, session: toSessionView(running, await timeZoneFor(ctx)) } : null;
 }
 
 /**

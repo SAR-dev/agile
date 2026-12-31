@@ -4,6 +4,8 @@ import {
   acknowledgeDayPlanNoticeAction,
   addDayPlanItemAction,
   dayPlanNoticeAction,
+  dayPlanRangeReportAction,
+  dayPlanReportAction,
   endDayPlanSessionAction,
   listDayPlanAction,
   startDayPlanForSourceAction,
@@ -49,7 +51,7 @@ async function setup() {
   const otherWorkspace = await createWorkspace({ ownerId: outsider.id });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
   const ticket = await createTicket({ projectId: project.id, title: "Plan me" });
-  return { owner, member, outsider, workspace, otherWorkspace, ticket };
+  return { owner, member, outsider, workspace, otherWorkspace, project, ticket };
 }
 
 const itemCount = async () => (await db.select().from(workPlanItems)).length;
@@ -93,6 +95,39 @@ describe("day plan actions", () => {
 
     const day = await listDayPlanAction({ workspaceId: s.workspace.id, day: DAY, timeZone: "UTC" });
     expect(day.ok && day.data.items.length === 1).toBe(true);
+  });
+
+  it("day, report and range reads are always the caller's own, even when a userId is supplied", async () => {
+    const s = await setup();
+    const memberTicket = await createTicket({ projectId: s.project.id, title: "Member only" });
+
+    await signInAs(s.owner.id);
+    await acknowledgeDayPlanNoticeAction({});
+    const ownerItem = await addDayPlanItemAction({ workspaceId: s.workspace.id, day: DAY, sourceType: "ticket", sourceId: s.ticket.id });
+    if (!ownerItem.ok) throw new Error("owner add failed");
+
+    await signInAs(s.member.id);
+    await acknowledgeDayPlanNoticeAction({});
+    const memberItem = await addDayPlanItemAction({
+      workspaceId: s.workspace.id,
+      day: DAY,
+      sourceType: "ticket",
+      sourceId: memberTicket.id,
+    });
+    if (!memberItem.ok) throw new Error("member add failed");
+    const memberSession = await startDayPlanSessionAction({ workspaceId: s.workspace.id, itemId: memberItem.data.id });
+    if (!memberSession.ok) throw new Error("member start failed");
+
+    // The owner asks (with a stray userId) for the member's day: they get their own.
+    await signInAs(s.owner.id);
+    const withUserId = (input: object) => ({ ...input, userId: s.member.id }) as never;
+    const day = await listDayPlanAction(withUserId({ workspaceId: s.workspace.id, day: DAY, timeZone: "UTC" }));
+    expect(day.ok && day.data.items.map((item) => item.id)).toEqual([ownerItem.data.id]);
+    const report = await dayPlanReportAction(withUserId({ workspaceId: s.workspace.id, day: DAY, timeZone: "UTC" }));
+    expect(report.ok && report.data.items.map((item) => item.id)).toEqual([ownerItem.data.id]);
+    const range = await dayPlanRangeReportAction(withUserId({ workspaceId: s.workspace.id, from: DAY, to: DAY, timeZone: "UTC" }));
+    expect(range.ok && range.data.days).toEqual([]);
+    expect(range.ok && range.data.userId).toBe(s.owner.id);
   });
 
   it("refuses to add or start until the visibility notice is confirmed", async () => {

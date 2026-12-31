@@ -17,13 +17,13 @@ import {
   startDayPlanSessionAction,
   updateDayPlanItemAction,
 } from "@/app/actions/day-plan";
-import type { DailyReport } from "@/lib/day-plan/types";
+import type { DailyReport, SessionEditPatch } from "@/lib/day-plan/types";
 
 type Busy = { key: string; label: string } | null;
 
 /**
  * State and mutations for the Day plan page. Every mutation refreshes the day from
- * the server, so totals and reports always come from the same read as the list.
+ * the server, so the list and the meetings always come from the same read.
  */
 export function useDayPlan(workspaceId: string, initial: DailyReport) {
   const t = useTranslations("dayPlan");
@@ -74,8 +74,9 @@ export function useDayPlan(workspaceId: string, initial: DailyReport) {
     run(`move:${itemId}`, "move", () => moveDayPlanItemAction({ workspaceId, itemId, afterId, beforeId }));
   const note = (itemId: string, value: string | null) =>
     run(`note:${itemId}`, "note", () => updateDayPlanItemAction({ workspaceId, itemId, note: value }));
-  const editSession = (sessionId: string, startedAt: Date, endedAt: Date | null) =>
-    run(`edit:${sessionId}`, "edit", () => editDayPlanSessionAction({ workspaceId, sessionId, startedAt, endedAt }));
+  // Only the fields in the patch are sent, so an unchanged stored time stays exact on the server.
+  const editSession = (sessionId: string, patch: SessionEditPatch) =>
+    run(`edit:${sessionId}`, "edit", () => editDayPlanSessionAction({ workspaceId, sessionId, ...patch }));
   const deleteSession = (sessionId: string) =>
     run(`delete:${sessionId}`, "delete", () => deleteDayPlanSessionAction({ workspaceId, sessionId }));
   const carry = (fromDay: string, toDay: string) => run("carry", "carry", () => carryOverDayPlanAction({ workspaceId, fromDay, toDay }));

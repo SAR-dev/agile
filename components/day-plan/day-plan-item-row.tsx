@@ -31,10 +31,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Lozenge } from "@/components/ui/lozenge";
-import type { PlanItemView, SessionView } from "@/lib/day-plan/types";
+import type { PlanItemView, SessionEditPatch, SessionView } from "@/lib/day-plan/types";
 import { cn } from "@/lib/utils";
 import { DayPlanSessionDialog } from "./day-plan-session-dialog";
-import { formatDuration, useTick } from "./duration";
 
 type Actions = {
   onStart: () => void;
@@ -45,7 +44,7 @@ type Actions = {
   onMoveDown: () => void;
   onDone: (done: boolean) => void;
   onNote: (note: string | null) => void;
-  onEditSession: (sessionId: string, startedAt: Date, endedAt: Date | null) => void;
+  onEditSession: (sessionId: string, patch: SessionEditPatch) => void;
   onDeleteSession: (sessionId: string) => void;
   first: boolean;
   last: boolean;
@@ -58,7 +57,6 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
   const t = useTranslations("dayPlan");
   const format = useFormatter();
   const running = item.sessions.find((session) => !session.endedAt);
-  const now = useTick(Boolean(running));
   const [editing, setEditing] = React.useState<SessionView | null>(null);
   const [confirmRemove, setConfirmRemove] = React.useState(false);
   const [note, setNote] = React.useState(item.note ?? "");
@@ -77,7 +75,6 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
     if (noteOpen) noteRef.current?.focus();
   }, [noteOpen]);
 
-  const runningSeconds = running ? Math.min(Math.max(0, Math.round((now - Date.parse(running.startedAt)) / 1000)), 12 * 60 * 60) : 0;
   const saveNote = () => {
     const value = note.trim();
     if ((item.note ?? "") !== value) actions.onNote(value || null);
@@ -125,10 +122,9 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
             ) : null}
           </span>
         </div>
-        {item.seconds > 0 ? <span className="text-xs text-muted-foreground tabular-nums">{formatDuration(item.seconds)}</span> : null}
         {running ? (
           <Button type="button" size="sm" variant="secondary" disabled={actions.busy} onClick={() => actions.onEnd(running.id)}>
-            <Square className="size-3.5" /> {t("end")}
+            <Square className="size-3.5" /> {t("stop")}
           </Button>
         ) : actions.canStart ? (
           <Button type="button" size="sm" variant="secondary" disabled={actions.busy} onClick={actions.onStart}>
@@ -209,9 +205,6 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
               <span className="tabular-nums">
                 {time(session.startedAt)} – {session.endedAt ? time(session.endedAt) : t("running")}
               </span>
-              <span className="tabular-nums" suppressHydrationWarning>
-                {formatDuration(session.endedAt ? session.seconds : runningSeconds)}
-              </span>
               {session.flagged ? (
                 <span className="flex items-center gap-1 text-destructive">
                   <TriangleAlert className="size-3" /> {t("flagged")}
@@ -255,8 +248,8 @@ export function DayPlanItemRow({ item, timeZone, actions }: { item: PlanItemView
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
         busy={actions.busy}
-        onSave={(startedAt, endedAt) => {
-          if (editing) actions.onEditSession(editing.id, startedAt, endedAt);
+        onSave={(patch) => {
+          if (editing) actions.onEditSession(editing.id, patch);
           setEditing(null);
         }}
         onDelete={() => {

@@ -11,7 +11,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { zonedParts } from "@/lib/calendar/zoned";
 import { assignLanes, drawnSpan, VISIBLE_LANES } from "@/lib/day-plan/lanes";
 import type { TeamBlock, TeamDay, TeamRow } from "@/lib/day-plan/team";
-import { formatDuration } from "./duration";
 
 const LANE_H = 20;
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21, 24];
@@ -62,7 +61,6 @@ function PersonRow({
       <div className="sticky left-0 z-10 flex w-40 shrink-0 flex-col justify-center gap-0.5 border-r border-border bg-card px-3 py-2">
         <span className="truncate text-sm font-medium">{row.name}</span>
         <span className="truncate text-xs text-muted-foreground">{row.title ?? t("teamNoTitle")}</span>
-        <span className="text-xs text-muted-foreground tabular-nums">{formatDuration(row.seconds)}</span>
       </div>
       <div
         className="relative min-w-[620px] flex-1" // The fold control gets its own strip under the lanes, so it covers no block.
@@ -95,7 +93,7 @@ function PersonRow({
               key={block.id}
               type="button"
               title={`${label} · ${minuteLabel(block.startMinute)}–${minuteLabel(block.endMinute)}`}
-              aria-label={`${block.running ? `${t("running")}, ` : ""}${label}, ${minuteLabel(block.startMinute)} to ${minuteLabel(block.endMinute)}, ${formatDuration(minutes * 60)}`}
+              aria-label={`${block.running ? `${t("running")}, ` : ""}${label}, ${minuteLabel(block.startMinute)} to ${minuteLabel(block.endMinute)}`}
               onMouseEnter={() => onSelect(block)}
               onFocus={() => onSelect(block)}
               onClick={() => onSelect(block)}
@@ -133,9 +131,10 @@ function PersonRow({
 }
 
 /**
- * Team view (phase 3): everyone who uses Day plan on a 24-hour line for one day,
- * plus the running plan behind it. Hidden items are not drawn or counted, for
- * every viewer including their owner; the 60 s refresh keeps timers current.
+ * Team view: everyone who uses Day plan on a 24-hour line for one day,
+ * plus their visible plan behind it. Hidden items are neither drawn nor
+ * listed, for every viewer including their owner; the 60 s refresh keeps
+ * timers current. Blocks show half-hour slots, never exact times.
  */
 export function TeamView({ workspaceId, initial, today }: { workspaceId: string; initial: TeamDay; today: string }) {
   const t = useTranslations("dayPlan");
@@ -313,8 +312,7 @@ export function TeamView({ workspaceId, initial, today }: { workspaceId: string;
               <span className="flex flex-wrap items-center gap-2">
                 <strong className="text-foreground">{selected.label || t("unavailable")}</strong>
                 <span className="tabular-nums">
-                  {minuteLabel(selected.startMinute)}–{minuteLabel(selected.endMinute)} ·{" "}
-                  {formatDuration((selected.endMinute - selected.startMinute) * 60)}
+                  {minuteLabel(selected.startMinute)}–{minuteLabel(selected.endMinute)}
                 </span>
                 {selected.running ? <span className="text-primary-strong">{t("running")}</span> : null}
                 {selected.href ? (
@@ -334,30 +332,25 @@ export function TeamView({ workspaceId, initial, today }: { workspaceId: string;
                 <div className="flex items-center gap-2 border-b border-border px-3 py-1.5">
                   <span className="text-sm font-medium">{row.name}</span>
                   <span className="text-xs text-muted-foreground">{row.title ?? t("teamNoTitle")}</span>
-                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">{formatDuration(row.seconds)}</span>
                 </div>
                 {row.plan.length === 0 ? (
                   <p className="px-3 py-2 text-sm text-muted-foreground">{t("teamNoPlan")}</p>
                 ) : (
                   <ul className="flex flex-col divide-y divide-border/60">
-                    {row.plan.map((item) => {
-                      const running = item.sessions.find((session) => !session.endedAt);
-                      return (
-                        <li key={item.id} className="flex items-center gap-2 px-3 py-1 text-sm">
-                          {running ? <span className="text-primary-strong">{t("running")}</span> : null}
-                          <span className="min-w-0 flex-1 truncate">
-                            {item.source ? (
-                              <a href={item.source.href} className="hover:underline">
-                                {item.source.target}
-                              </a>
-                            ) : (
-                              <span className="text-muted-foreground">{t("unavailable")}</span>
-                            )}
-                          </span>
-                          <span className="text-xs text-muted-foreground tabular-nums">{formatDuration(item.seconds)}</span>
-                        </li>
-                      );
-                    })}
+                    {row.plan.map((item) => (
+                      <li key={item.id} className="flex items-center gap-2 px-3 py-1 text-sm">
+                        {item.running ? <span className="text-primary-strong">{t("running")}</span> : null}
+                        <span className="min-w-0 flex-1 truncate">
+                          {item.href && item.label ? (
+                            <a href={item.href} className="hover:underline">
+                              {item.label}
+                            </a>
+                          ) : (
+                            <span className="text-muted-foreground">{t("unavailable")}</span>
+                          )}
+                        </span>
+                      </li>
+                    ))}
                   </ul>
                 )}
               </li>

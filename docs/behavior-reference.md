@@ -679,3 +679,21 @@ Editing a ticket's title, priority, type, parent, sprint, release, component, es
 **Also called:** no notification, silent change, quiet edit.
 
 <!-- source: lib/tickets/update.ts, lib/comments/mutations.ts, lib/wiki/page-comments.ts, lib/wiki/drafts.ts, lib/meetings/write.ts -->
+
+## Day plan
+
+### Who can see my Day plan day, history and sessions?
+
+Your day view, daily report and range history are always your own: they take no person argument, so there is no way to ask for another member's day or history, and a stray `userId` is ignored. Other members see you only in the Team view, and only what coordination needs: your visible items' labels and links (masked to "Unavailable" when the viewer cannot access the source), whether something is running, and half-hour time slots. Your notes, hidden items and exact session times are never sent to another member's browser — the Team view has its own response type without them, for every viewer including you. To keep an item out of the Team view, hide it. A workspace owner has no override here; nobody can read another person's report.
+
+**Also called:** day plan privacy, who sees my plan, team view visibility, hidden items.
+
+<!-- source: lib/day-plan/reports.ts, lib/day-plan/team.ts, lib/day-plan/day.ts -->
+
+### Are hour totals, durations, exact times or a CSV export available?
+
+No, anywhere — not even in your own views. Day plan shows no totals and no per-item or per-session durations, and offers no CSV export. Times show in half hours: the server rounds a session's start down and its end up to the nearest 30 minutes on the viewer's clock (a short session still shows as one slot), while the stored times stay exact. Running work shows "since 11:00" and a Stop button. Editing a session uses 30-minute steps and saves only the field you changed, so the other stored time keeps its exact instant.
+
+**Also called:** time tracking, hour totals, durations, exact times, CSV export, stop timer.
+
+<!-- source: lib/day-plan/time.ts, lib/day-plan/shared.ts, lib/day-plan/service.ts, components/day-plan/day-plan-running.tsx -->

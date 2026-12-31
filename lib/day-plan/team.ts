@@ -9,8 +9,8 @@ import { now } from "@/lib/time";
 import { loadDays, type PersonDay } from "./day";
 import { calendarDaySchema, timeZoneSchema } from "./schemas";
 import { timeZoneFor, todayIn } from "./shared";
-import { coveredSeconds, zonedDayEnd, zonedDayStart } from "./time";
-import type { PlanItemView, WorkPlanSourceType } from "./types";
+import { zonedDayEnd, zonedDayStart } from "./time";
+import type { WorkPlanSourceType } from "./types";
 
 /** One drawn block on a person's 24-hour line. */
 export type TeamBlock = {
@@ -27,16 +27,27 @@ export type TeamBlock = {
   upcoming: boolean;
 };
 
+/**
+ * One visible plan item in the team view: only what coordination needs.
+ * Deliberately carries no note, no sessions and no exact times, so another
+ * member's private details never reach this browser.
+ */
+export type TeamPlanItem = {
+  id: string;
+  /** Empty when the source is gone or the viewer cannot access it. */
+  label: string;
+  href: string | null;
+  running: boolean;
+};
+
 export type TeamRow = {
   userId: string;
   name: string;
   title: string | null;
-  /** Clock time covered so far by the day's blocks (overlaps counted once, future meeting time left out). */
-  seconds: number;
   running: number;
   blocks: TeamBlock[];
   /** The person's visible plan for the day, running items first. */
-  plan: PlanItemView[];
+  plan: TeamPlanItem[];
 };
 
 /**
@@ -59,8 +70,6 @@ export type TeamDay = {
   rows: TeamRow[];
 };
 
-const isRunning = (item: PlanItemView) => item.sessions.some((session) => !session.endedAt);
-
 function toRow(
   person: { userId: string; name: string; title: string | null },
   data: PersonDay,
@@ -70,21 +79,15 @@ function toRow(
   const dayEnd = zonedDayEnd(input.day, input.timeZone);
   const current = now();
   // Wall clock, not elapsed time: a daylight-saving day still lines up with the hour axis.
+  // Session and meeting instants arrive already rounded outward to half hours.
   const minuteOf = (instant: Date) => {
     if (instant <= dayStart) return 0;
     if (instant >= dayEnd) return 1440;
     return zonedParts(instant, input.timeZone).minute;
   };
-  const counted: { start: Date; end: Date }[] = [];
-  const count = (start: Date, end: Date) =>
-    counted.push({
-      start: new Date(Math.max(start.getTime(), dayStart.getTime())),
-      end: new Date(Math.min(end.getTime(), dayEnd.getTime(), current.getTime())),
-    });
 
   const sessionBlocks = data.sessions.map((session): TeamBlock => {
     const item = data.items.find((entry) => entry.id === session.itemId);
-    count(session.start, session.end);
     return {
       id: session.id,
       kind: item?.sourceType ?? "ticket",
@@ -100,7 +103,6 @@ function toRow(
     if (meeting.allDay || !meeting.endsAt) return [];
     const start = new Date(meeting.startsAt);
     const end = new Date(meeting.endsAt);
-    count(start, end);
     return [
       {
         id: `meeting:${meeting.id}`,
@@ -115,15 +117,20 @@ function toRow(
     ];
   });
 
+  const plan: TeamPlanItem[] = data.items.map((item) => ({
+    id: item.id,
+    label: item.source?.target ?? "",
+    href: item.source?.href ?? null,
+    running: item.sessions.some((session) => !session.endedAt),
+  }));
   return {
     userId: person.userId,
     name: person.name,
     title: person.title,
-    seconds: coveredSeconds(counted),
     running: sessionBlocks.filter((block) => block.running).length,
     blocks: [...sessionBlocks, ...meetingBlocks].sort((a, b) => a.startMinute - b.startMinute),
-    // Running items first, then the rest of the plan in rank order.
-    plan: [...data.items].sort((a, b) => Number(isRunning(b)) - Number(isRunning(a))),
+    // Running items first, then the rest of the plan in rank order (the sort is stable).
+    plan: plan.sort((a, b) => Number(b.running) - Number(a.running)),
   };
 }
 

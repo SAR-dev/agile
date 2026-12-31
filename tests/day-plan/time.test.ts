@@ -4,6 +4,9 @@ import {
   coveredSeconds,
   daysBetween,
   fromZonedInput,
+  roundEndUp,
+  roundSpan,
+  roundStartDown,
   secondsWithinDay,
   splitByDay,
   toZonedInput,
@@ -74,6 +77,34 @@ describe("daysBetween", () => {
     const from = new Date("2026-12-23T23:00:00Z");
     const to = new Date("2026-12-25T01:00:00Z");
     expect(daysBetween(from, to, "UTC")).toEqual(["2026-12-23", "2026-12-24", "2026-12-25"]);
+  });
+});
+
+describe("half-hour rounding", () => {
+  it("rounds the start down and the end up to the nearest half hour", () => {
+    expect(roundStartDown(new Date("2026-12-23T09:17:00Z")).toISOString()).toBe("2026-12-23T09:00:00.000Z");
+    expect(roundEndUp(new Date("2026-12-23T09:43:00Z")).toISOString()).toBe("2026-12-23T10:00:00.000Z");
+    // Already on a boundary stays put.
+    expect(roundStartDown(new Date("2026-12-23T09:30:00Z")).toISOString()).toBe("2026-12-23T09:30:00.000Z");
+    expect(roundEndUp(new Date("2026-12-23T09:30:00Z")).toISOString()).toBe("2026-12-23T09:30:00.000Z");
+  });
+
+  it("keeps a short session to one displayed slot", () => {
+    const span = roundSpan(new Date("2026-12-23T09:44:00Z"), new Date("2026-12-23T09:46:00Z"));
+    expect(span.start.toISOString()).toBe("2026-12-23T09:30:00.000Z");
+    expect(span.end.toISOString()).toBe("2026-12-23T10:00:00.000Z");
+    const across = roundSpan(new Date("2026-12-23T09:29:00Z"), new Date("2026-12-23T09:31:00Z"));
+    expect(across.start.toISOString()).toBe("2026-12-23T09:00:00.000Z");
+    expect(across.end.toISOString()).toBe("2026-12-23T10:00:00.000Z");
+  });
+
+  it("rounds on the viewer's wall clock, not UTC", () => {
+    // 04:17Z is 10:02 in Kathmandu (+05:45): down is 10:00 local = 04:15Z.
+    expect(roundStartDown(new Date("2026-12-23T04:17:00Z"), "Asia/Kathmandu").toISOString()).toBe("2026-12-23T04:15:00.000Z");
+    // 04:43Z is 10:28 local: up is 10:30 local = 04:45Z.
+    expect(roundEndUp(new Date("2026-12-23T04:43:00Z"), "Asia/Kathmandu").toISOString()).toBe("2026-12-23T04:45:00.000Z");
+    // 15:17Z is next-day 00:17 in Tokyo: down is local midnight = 15:00Z.
+    expect(roundStartDown(new Date("2026-12-23T15:17:00Z"), "Asia/Tokyo").toISOString()).toBe("2026-12-23T15:00:00.000Z");
   });
 });
 

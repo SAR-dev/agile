@@ -8,7 +8,7 @@ import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { now } from "@/lib/time";
 import { effectiveEnd, itemColumns, todayIn, toSessionView } from "./shared";
 import { loadPlanSources, sourceKey } from "./sources";
-import { secondsWithinDay, zonedDayEnd, zonedDayStart } from "./time";
+import { roundSpan, roundStartDown, secondsWithinDay, zonedDayEnd, zonedDayStart } from "./time";
 import type { MeetingView, PlanItemView, PlanSourceRef, WorkPlanSourceType } from "./types";
 
 /**
@@ -17,7 +17,7 @@ import type { MeetingView, PlanItemView, PlanSourceRef, WorkPlanSourceType } fro
  * and how time is counted. Change the rules here, not in a caller.
  */
 
-/** A tracked interval, already cut at the 12-hour cap (but not at the day edges). */
+/** A tracked interval, already cut at the 12-hour cap (but not at the day edges) and rounded outward to half hours for display. */
 export type DaySession = { id: string; itemId: string; start: Date; end: Date; running: boolean };
 
 export type PersonDay = {
@@ -175,7 +175,8 @@ export async function loadDays(
       for (const session of all) {
         const end = effectiveEnd(session.startedAt, session.endedAt);
         if (session.startedAt < dayEnd && (end > dayStart || session.startedAt >= dayStart)) {
-          daySessions.push({ id: session.id, itemId: item.id, start: session.startedAt, end, running: !session.endedAt });
+          const span = roundSpan(session.startedAt, end, timeZone);
+          daySessions.push({ id: session.id, itemId: item.id, start: span.start, end: span.end, running: !session.endedAt });
         }
       }
       const listed = all.filter((session) => !isCarried || secondsToday(session) > 0 || !session.endedAt);
@@ -189,8 +190,7 @@ export async function loadDays(
         note: item.note,
         hidden: item.hidden,
         rank: item.rank,
-        sessions: listed.map(toSessionView),
-        seconds: listed.reduce((sum, session) => sum + secondsToday(session), 0),
+        sessions: listed.map((session) => toSessionView(session, timeZone)),
         carried: isCarried,
         rolledOver: false,
       };
@@ -200,13 +200,13 @@ export async function loadDays(
       if (row.userId !== userId || (isHidden && !(ownHidden && userId === ctx.userId))) return [];
       const { startsAt } = row;
       const endsAt = startsAt && row.durationMinutes ? new Date(startsAt.getTime() + row.durationMinutes * 60_000) : null;
+      const span = startsAt && endsAt ? roundSpan(startsAt, endsAt, timeZone) : null;
       return {
         id: row.id,
         title: row.title,
-        startsAt: startsAt?.toISOString() ?? `${day}T00:00:00.000Z`,
-        endsAt: endsAt?.toISOString() ?? null,
+        startsAt: span?.start.toISOString() ?? (startsAt ? roundStartDown(startsAt, timeZone).toISOString() : `${day}T00:00:00.000Z`),
+        endsAt: span?.end.toISOString() ?? null,
         allDay: !startsAt,
-        seconds: startsAt && endsAt ? secondsWithinDay(startsAt, endsAt, day, timeZone) : 0,
         done: endsAt ? endsAt <= now() : day < todayIn(timeZone),
         hidden: isHidden,
         href: `/w/${row.slug}/meetings/${row.id}`,

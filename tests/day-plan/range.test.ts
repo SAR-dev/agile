@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { rangeCsv } from "@/components/day-plan/day-plan-range";
-import { dailyReport, rangeReport } from "@/lib/day-plan/reports";
-import { addItem, endSession, startSession } from "@/lib/day-plan/service";
-import type { RangeReport } from "@/lib/day-plan/types";
-import { NotFoundError } from "@/lib/errors";
+import { rangeReport } from "@/lib/day-plan/reports";
+import { addItem, editSession, endSession, startSession } from "@/lib/day-plan/service";
 import { createMeeting } from "@/lib/meetings/service";
 import type { Ctx } from "@/lib/permissions/can";
 import { setNow } from "@/lib/time";
@@ -16,7 +13,6 @@ vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
   return { db: testDb };
 });
-vi.mock("@/app/actions/day-plan", () => ({ dayPlanRangeReportAction: vi.fn() }));
 
 const DAY = "2026-12-22";
 const NEXT = "2026-12-23";
@@ -45,6 +41,7 @@ async function work(s: Awaited<ReturnType<typeof setup>>, day: string, from: str
   const session = await startSession(s.ownerCtx, s.workspace.id, item.id);
   at(`${day}T${to}:00Z`);
   await endSession(s.ownerCtx, s.workspace.id, session.id);
+  return ticket;
 }
 
 beforeEach(async () => {
@@ -54,30 +51,57 @@ beforeEach(async () => {
 afterEach(() => setNow(null));
 
 describe("range report", () => {
-  it("matches the sum of the daily reports", async () => {
+  it("groups the items worked on by day, without durations", async () => {
     const s = await setup();
-    await work(s, DAY, "09:00", "10:00");
-    await work(s, NEXT, "09:00", "11:00");
+    const first = await work(s, DAY, "09:00", "10:00");
+    const second = await work(s, NEXT, "09:00", "11:00");
+    const again = await work(s, NEXT, "14:00", "15:00");
 
     const range = await rangeReport(s.ownerCtx, s.workspace.id, { from: DAY, to: NEXT, ...utc });
-    const days = await Promise.all([DAY, NEXT].map((day) => dailyReport(s.ownerCtx, s.workspace.id, { day, ...utc })));
-    for (const key of ["itemSeconds", "meetingSeconds", "spanSeconds"] as const) {
-      expect(range.person[key]).toBe(days.reduce((sum, day) => sum + day.totals[key], 0));
-    }
-    expect(range.items.map((item) => item.seconds)).toEqual([7200, 3600]);
+    expect(range.days.map((entry) => entry.day)).toEqual([DAY, NEXT]);
+    expect(range.days[0]?.items.map((item) => item.sourceId)).toEqual([first.id]);
+    expect(range.days[1]?.items.map((item) => item.sourceId)).toEqual([second.id, again.id]);
+    expect(range.days[0]?.items[0]?.source?.target).toContain(`Work ${DAY}`);
+    // No totals in any form.
+    expect(range).not.toHaveProperty("person");
+    expect(JSON.stringify(range)).not.toContain("Seconds");
+    expect(JSON.stringify(range.days[0]?.items[0])).not.toContain("seconds");
   });
 
-  it("leaves hidden work out of another member's report", async () => {
+  it("lists a session that crosses midnight on both days, once per day", async () => {
+    const s = await setup();
+    const ticket = await createTicket({ projectId: s.project.id, title: "Night work" });
+    const item = await addItem(s.ownerCtx, s.workspace.id, { day: DAY, sourceType: "ticket", sourceId: ticket.id });
+    at(`${DAY}T12:00:00Z`);
+    const session = await startSession(s.ownerCtx, s.workspace.id, item.id);
+    at(`${NEXT}T12:00:00Z`);
+    await editSession(s.ownerCtx, s.workspace.id, session.id, {
+      startedAt: new Date(`${DAY}T23:00:00Z`),
+      endedAt: new Date(`${NEXT}T01:00:00Z`),
+    });
+
+    const range = await rangeReport(s.ownerCtx, s.workspace.id, { from: DAY, to: NEXT, ...utc });
+    expect(range.days.map((entry) => [entry.day, entry.items.map((item) => item.sourceId)])).toEqual([
+      [DAY, [ticket.id]],
+      [NEXT, [ticket.id]],
+    ]);
+  });
+
+  it("is the caller's own history: hidden work stays in it, another member's work never appears", async () => {
     const s = await setup();
     await work(s, DAY, "09:00", "10:00");
     await work(s, DAY, "11:00", "12:00", true);
 
-    const seen = await rangeReport(s.memberCtx, s.workspace.id, { from: DAY, to: DAY, userId: s.owner.id, ...utc });
-    expect(seen.person.itemSeconds).toBe(3600);
-    expect(seen.items).toHaveLength(1);
+    const own = await rangeReport(s.ownerCtx, s.workspace.id, { from: DAY, to: DAY, ...utc });
+    expect(own.days).toHaveLength(1);
+    expect(own.days[0]?.items).toHaveLength(2);
+
+    const other = await rangeReport(s.memberCtx, s.workspace.id, { from: DAY, to: DAY, ...utc });
+    expect(other.days).toEqual([]);
+    expect(other.userId).toBe(s.member.id);
   });
 
-  it("is not readable for a member who never used Day plan, meetings included", async () => {
+  it("does not list meetings that were only scheduled, and omits days without work", async () => {
     const s = await setup();
     await createSpace(s.ownerCtx, s.workspace.id, { key: "DOCS", name: "Docs" });
     await createMeeting(s.ownerCtx, s.workspace.id, {
@@ -88,26 +112,8 @@ describe("range report", () => {
       durationMinutes: 30,
       attendeeIds: [s.owner.id],
     });
-    const input = { from: DAY, to: DAY, userId: s.owner.id, ...utc };
 
-    await expect(rangeReport(s.memberCtx, s.workspace.id, input)).rejects.toThrow(NotFoundError);
-    // Their own report still works.
-    expect((await rangeReport(s.ownerCtx, s.workspace.id, input)).person.meetingSeconds).toBe(1800);
-  });
-});
-
-describe("rangeCsv", () => {
-  it("neutralises formulas in names and titles", () => {
-    const report: RangeReport = {
-      from: DAY,
-      to: NEXT,
-      userId: "u1",
-      timeZone: "UTC",
-      person: { userId: "u1", name: "=cmd", itemSeconds: 60, meetingSeconds: 0, spanSeconds: 60 },
-      items: [{ sourceType: "page", sourceId: "p1", source: { id: "p1", target: "+SUM(A1), 会議", href: "/x" }, seconds: 60 }],
-    };
-    const csv = rangeCsv(report);
-    expect(csv).toContain("person,'=cmd");
-    expect(csv).toContain(`page,"'+SUM(A1), 会議",60`);
+    const range = await rangeReport(s.ownerCtx, s.workspace.id, { from: DAY, to: NEXT, ...utc });
+    expect(range.days).toEqual([]);
   });
 });

@@ -7,9 +7,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fromZonedInput, toZonedInput } from "@/lib/day-plan/time";
-import type { SessionView } from "@/lib/day-plan/types";
+import type { SessionEditPatch, SessionView } from "@/lib/day-plan/types";
 
-/** Edits (or deletes) one work session: the times are the person's own local clock. */
+/**
+ * Edits (or deletes) one work session: the times are the person's own local
+ * clock, in 30-minute steps. Only a field actually changed is saved, so the
+ * other stored time keeps its exact instant.
+ */
 export function DayPlanSessionDialog({
   session,
   open,
@@ -22,7 +26,7 @@ export function DayPlanSessionDialog({
   session: SessionView | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (startedAt: Date, endedAt: Date | null) => void;
+  onSave: (patch: SessionEditPatch) => void;
   onDelete: () => void;
   busy: boolean;
   /** The times are read and written on this zone's clock, like the rest of the page. */
@@ -33,6 +37,9 @@ export function DayPlanSessionDialog({
   const [end, setEnd] = React.useState("");
   const [invalid, setInvalid] = React.useState(false);
 
+  const originalStart = session ? toZonedInput(new Date(session.startedAt), timeZone) : "";
+  const originalEnd = session?.endedAt ? toZonedInput(new Date(session.endedAt), timeZone) : "";
+
   React.useEffect(() => {
     if (!session || !open) return;
     setStart(toZonedInput(new Date(session.startedAt), timeZone));
@@ -42,16 +49,23 @@ export function DayPlanSessionDialog({
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
-    // The inputs stop at minutes: an untouched field keeps its exact instant.
-    const read = (value: string, original: string | null | undefined) =>
-      original && value === toZonedInput(new Date(original), timeZone) ? new Date(original) : fromZonedInput(value, timeZone);
-    const startedAt = read(start, session?.startedAt);
-    const endedAt = end ? read(end, session?.endedAt) : null;
-    if (Number.isNaN(startedAt.getTime()) || (endedAt && (Number.isNaN(endedAt.getTime()) || endedAt <= startedAt))) {
+    if (!session) return;
+    const patch: SessionEditPatch = {};
+    if (start !== originalStart) patch.startedAt = fromZonedInput(start, timeZone);
+    if (end !== originalEnd) patch.endedAt = end ? fromZonedInput(end, timeZone) : null;
+    const startedAt = patch.startedAt ?? new Date(session.startedAt);
+    const changedEnd = "endedAt" in patch ? patch.endedAt : undefined;
+    const endedAt: Date | null = changedEnd === undefined ? (session.endedAt ? new Date(session.endedAt) : null) : changedEnd;
+    if (Number.isNaN(startedAt.getTime()) || (endedAt !== null && (Number.isNaN(endedAt.getTime()) || endedAt <= startedAt))) {
       setInvalid(true);
       return;
     }
-    onSave(startedAt, endedAt);
+    // Nothing changed: close without saving anything.
+    if (patch.startedAt === undefined && !("endedAt" in patch)) {
+      onOpenChange(false);
+      return;
+    }
+    onSave(patch);
   };
 
   return (
@@ -66,15 +80,16 @@ export function DayPlanSessionDialog({
             <Label htmlFor="session-start" className="text-xs font-medium">
               {t("sessionDialog.startedAt")}
             </Label>
-            <Input id="session-start" type="datetime-local" value={start} onChange={(event) => setStart(event.target.value)} />
+            <Input id="session-start" type="datetime-local" step={1800} value={start} onChange={(event) => setStart(event.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="session-end" className="text-xs font-medium">
               {t("sessionDialog.endedAt")}
             </Label>
-            <Input id="session-end" type="datetime-local" value={end} onChange={(event) => setEnd(event.target.value)} />
+            <Input id="session-end" type="datetime-local" step={1800} value={end} onChange={(event) => setEnd(event.target.value)} />
             <p className="text-xs text-muted-foreground">{t("sessionDialog.endedHint")}</p>
           </div>
+          <p className="text-xs text-muted-foreground">{t("sessionDialog.stepHint")}</p>
           {invalid ? (
             <p role="alert" className="text-xs text-destructive">
               {t("sessionDialog.invalid")}

@@ -39,7 +39,6 @@ const initial: DailyReport = {
   timeZone: "UTC",
   items: [],
   meetings: [],
-  totals: { plannedSeconds: 0, focusedSeconds: 0, meetingSeconds: 0 } as unknown as DailyReport["totals"],
   carryover: [],
 };
 const range: RangeReport = {} as RangeReport;
@@ -60,7 +59,6 @@ const ui = (props: Partial<React.ComponentProps<typeof DayPlanClient>> = {}) =>
         initial={initial}
         today="2026-01-05"
         noticeSeen
-        people={[]}
         initialRange={range}
         {...props}
       />

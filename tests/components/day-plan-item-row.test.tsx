@@ -4,13 +4,8 @@ import { NextIntlClientProvider } from "next-intl";
 import type * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DayPlanItemRow } from "@/components/day-plan/day-plan-item-row";
-import type { PlanItemView, SessionView } from "@/lib/day-plan/types";
+import type { PlanItemView, SessionEditPatch, SessionView } from "@/lib/day-plan/types";
 import en from "@/messages/en.json";
-
-vi.mock("@/components/day-plan/duration", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/components/day-plan/duration")>();
-  return { ...actual, useTick: () => Date.parse("2026-12-29T10:30:00.000Z") };
-});
 
 const wrap = (node: React.ReactNode) => (
   <NextIntlClientProvider locale="en" messages={en}>
@@ -31,7 +26,7 @@ function makeActions(
     onMoveDown: () => void;
     onDone: (done: boolean) => void;
     onNote: (note: string | null) => void;
-    onEditSession: (id: string, startedAt: Date, endedAt: Date | null) => void;
+    onEditSession: (id: string, patch: SessionEditPatch) => void;
     onDeleteSession: (id: string) => void;
     first: boolean;
     last: boolean;
@@ -70,7 +65,6 @@ function item(overrides: Partial<PlanItemView> = {}): PlanItemView {
     hidden: false,
     rank: "a0",
     sessions: [],
-    seconds: 0,
     carried: false,
     rolledOver: false,
     ...overrides,
@@ -80,8 +74,7 @@ function item(overrides: Partial<PlanItemView> = {}): PlanItemView {
 const session = (overrides: Partial<SessionView> = {}): SessionView => ({
   id: "s-1",
   startedAt: "2026-12-29T10:00:00.000Z",
-  endedAt: "2026-12-29T10:20:00.000Z",
-  seconds: 1200,
+  endedAt: "2026-12-29T10:30:00.000Z",
   flagged: false,
   ...overrides,
 });
@@ -106,12 +99,12 @@ describe("DayPlanItemRow", () => {
     fireEvent.click(screen.getByRole("button", { name: en.dayPlan.start }));
     expect(acts.onStart).toHaveBeenCalledTimes(1);
     rerender(wrap(<DayPlanItemRow item={item({ sessions: [session({ endedAt: null })] })} timeZone="UTC" actions={acts} />));
-    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.end }));
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.stop }));
     expect(acts.onEnd).toHaveBeenCalledWith("s-1");
   });
 
   it("always shows flagged over-long sessions and lets the user reveal normal ones", () => {
-    const flagged = item({ sessions: [session({ flagged: true, seconds: 43200 })] });
+    const flagged = item({ sessions: [session({ flagged: true })] });
     const { rerender } = render(wrap(<DayPlanItemRow item={flagged} timeZone="UTC" actions={actions()} />));
     expect(screen.getAllByText(en.dayPlan.flagged).length).toBeGreaterThan(0);
     expect(screen.getByText(/10:00/)).toBeTruthy();
@@ -121,6 +114,27 @@ describe("DayPlanItemRow", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: en.dayPlan.moreActions }), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitem", { name: en.dayPlan.showSessions.replace("{count}", "1") }));
     expect(screen.getByText(/10:00/)).toBeTruthy();
+  });
+
+  it("edits a session in 30-minute steps, sending only the changed field, and shows no durations", async () => {
+    const acts = actions();
+    render(wrap(<DayPlanItemRow item={item({ sessions: [session({ flagged: true })] })} timeZone="UTC" actions={acts} />));
+    // No duration labels anywhere: not on the row, not on the session line.
+    expect(screen.queryByText(/\d+h \d+m/)).toBeNull();
+    expect(screen.queryByText(/\d+m \d+s/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.editSession }));
+    const start = await screen.findByLabelText(en.dayPlan.sessionDialog.startedAt);
+    const end = screen.getByLabelText(en.dayPlan.sessionDialog.endedAt);
+    expect(start.getAttribute("step")).toBe("1800");
+    expect(end.getAttribute("step")).toBe("1800");
+    expect((start as HTMLInputElement).value).toBe("2026-12-29T10:00");
+
+    fireEvent.change(start, { target: { value: "2026-12-29T09:30" } });
+    fireEvent.click(screen.getByRole("button", { name: en.dayPlan.sessionDialog.save }));
+    expect(acts.onEditSession).toHaveBeenCalledWith("s-1", { startedAt: new Date("2026-12-29T09:30:00.000Z") });
+    const calls = (acts.onEditSession as unknown as { mock: { calls: [string, SessionEditPatch][] } }).mock.calls;
+    expect(calls[0]?.[1]).not.toHaveProperty("endedAt");
   });
 
   it("edits and clears a note from the row", async () => {

@@ -60,7 +60,7 @@ beforeEach(async () => {
 });
 
 describe("teamDay", () => {
-  it("lists everyone who uses Day plan by name, with titles and covered time", async () => {
+  it("lists everyone who uses Day plan by name, with titles and their blocks", async () => {
     const s = await setup();
     setNow(new Date(`${DAY}T20:00:00Z`));
     try {
@@ -85,12 +85,12 @@ describe("teamDay", () => {
       const team = await teamDay(s.memberCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
       expect(team.rows.map((row) => row.name)).toEqual(["Ana Owner", "Ben Member"]);
       const [ownerRow, memberRow] = team.rows;
-      expect(ownerRow?.seconds).toBe(3600);
-      // 11:00-12:30 wall clock = 90 minutes, though the sessions add up to 2 hours.
-      expect(memberRow?.seconds).toBe(90 * 60);
+      expect(ownerRow).not.toHaveProperty("seconds");
       expect(memberRow?.blocks).toHaveLength(2);
       expect(memberRow?.blocks[0]?.startMinute).toBe(11 * 60);
-      expect(memberRow?.plan[0]?.source?.target).toContain("Member");
+      expect(memberRow?.blocks[0]?.endMinute).toBe(12 * 60);
+      expect(memberRow?.blocks[1]?.endMinute).toBe(12 * 60 + 30);
+      expect(memberRow?.plan[0]?.label).toContain("Member");
     } finally {
       setNow(null);
     }
@@ -111,7 +111,48 @@ describe("teamDay", () => {
       for (const viewer of [s.ownerCtx, s.memberCtx]) {
         const team = await teamDay(viewer, s.workspace.id, { day: DAY, timeZone: "UTC" });
         expect(team.rows[0]?.blocks).toHaveLength(0);
-        expect(team.rows[0]?.seconds).toBe(0);
+        expect(team.rows[0]?.plan).toEqual([]);
+      }
+    } finally {
+      setNow(null);
+    }
+  });
+
+  it("never sends another member's note or exact session times to the browser", async () => {
+    const s = await setup();
+    setNow(new Date(`${DAY}T20:00:00Z`));
+    try {
+      const ticket = await createTicket({ projectId: s.project.id, title: "Coordination work" });
+      const item = await addItem(s.ownerCtx, s.workspace.id, {
+        day: DAY,
+        sourceType: "ticket",
+        sourceId: ticket.id,
+        note: "secret-note-xyz",
+      });
+      const session = await startSession(s.ownerCtx, s.workspace.id, item.id);
+      await editSession(s.ownerCtx, s.workspace.id, session.id, {
+        startedAt: new Date(`${DAY}T09:17:00Z`),
+        endedAt: new Date(`${DAY}T09:43:00Z`),
+      });
+
+      for (const viewer of [s.memberCtx, s.ownerCtx]) {
+        const team = await teamDay(viewer, s.workspace.id, { day: DAY, timeZone: "UTC" });
+        const payload = JSON.stringify(team);
+        expect(payload).not.toContain("secret-note-xyz");
+        expect(payload).not.toContain("09:17");
+        expect(payload).not.toContain("09:43");
+        expect(payload).not.toContain(`${DAY}T09:17`);
+        const row = team.rows.find((entry) => entry.userId === s.owner.id);
+        // The block shows the half-hour slot the exact session rounds out to.
+        expect(row?.blocks[0]).toMatchObject({ startMinute: 9 * 60, endMinute: 10 * 60 });
+        expect(row?.plan[0]).toEqual({
+          id: item.id,
+          label: expect.stringContaining("Coordination work"),
+          href: expect.any(String),
+          running: false,
+        });
+        expect(row?.plan[0]).not.toHaveProperty("note");
+        expect(row?.plan[0]).not.toHaveProperty("sessions");
       }
     } finally {
       setNow(null);
@@ -171,18 +212,24 @@ describe("teamDay follows the day view's rules", () => {
     const meetingId = (await ownerRow(s))?.blocks[0]?.id.replace("meeting:", "") ?? "";
     await setMeetingHidden(s.ownerCtx, s.workspace.id, { meetingId, day: DAY, hidden: true });
     for (const viewer of [s.ownerCtx, s.memberCtx]) {
-      expect(await ownerRow(s, DAY, "UTC", viewer)).toMatchObject({ blocks: [], seconds: 0 });
+      const hidden = await ownerRow(s, DAY, "UTC", viewer);
+      expect(hidden?.blocks).toEqual([]);
+      expect(hidden?.plan.map((item) => item.label)).toEqual([expect.stringContaining("Team work")]);
     }
     await setMeetingHidden(s.ownerCtx, s.workspace.id, { meetingId, day: DAY, hidden: false });
-    expect((await ownerRow(s))?.plan.map((item) => item.sourceType)).toEqual(["ticket"]);
+    // Unhiding a meeting brings back its block, but meetings never join the plan list.
+    const row = await ownerRow(s);
+    expect(row?.blocks).toHaveLength(1);
+    expect(row?.plan).toHaveLength(1);
+    expect(row?.plan[0]?.label).toContain("Team work");
   });
 
-  it("places a meeting on the viewer's day and does not count it before it happens", async () => {
+  it("places a meeting on the viewer's day, upcoming until it starts", async () => {
     const s = await setup();
     at(`${DAY}T00:00:00Z`);
     await ownerItem(s);
     await meeting(s, `${DAY}T20:00:00Z`);
-    expect((await ownerRow(s))?.seconds).toBe(0);
+    expect((await ownerRow(s))?.blocks).toMatchObject([{ startMinute: 20 * 60, endMinute: 21 * 60, upcoming: true }]);
     expect((await ownerRow(s, DAY, "Asia/Tokyo"))?.blocks).toEqual([]);
     expect((await ownerRow(s, NEXT, "Asia/Tokyo"))?.blocks).toMatchObject([{ startMinute: 300, endMinute: 360, upcoming: true }]);
   });
@@ -195,11 +242,12 @@ describe("teamDay follows the day view's rules", () => {
     at(`${NEXT}T01:00:00Z`);
     const viewer: Ctx = { ...s.memberCtx, restrictedProjects: new Set([s.project.id]) };
     const next = await ownerRow(s, NEXT, "UTC", viewer);
-    expect(next).toMatchObject({ seconds: 3600, running: 1, blocks: [{ startMinute: 0, endMinute: 60 }] });
+    expect(next).toMatchObject({ running: 1, blocks: [{ startMinute: 0, endMinute: 60 }] });
     expect(next?.blocks[0]?.label).toBe("");
 
+    // The 12-hour cap ends the block at 08:00 on NEXT even days later.
     at("2026-12-24T12:00:00Z");
-    expect((await ownerRow(s, NEXT))?.seconds).toBe(8 * 3600);
+    expect((await ownerRow(s, NEXT))?.blocks).toMatchObject([{ startMinute: 0, endMinute: 8 * 60 }]);
   });
 
   it("drops people who left the workspace", async () => {
@@ -239,7 +287,8 @@ describe("teamDay follows the day view's rules", () => {
     const memberRow = team.rows.find((row) => row.userId === s.member.id);
     expect(memberRow?.blocks[0]?.label).toBe("");
     expect(memberRow?.blocks[0]?.href).toBeNull();
-    expect(memberRow?.plan[0]?.source).toBeNull();
+    expect(memberRow?.plan[0]?.label).toBe("");
+    expect(memberRow?.plan[0]?.href).toBeNull();
     expect(JSON.stringify(team)).not.toContain(secretTitle);
   });
 
@@ -269,7 +318,8 @@ describe("teamDay follows the day view's rules", () => {
     const team = await teamDay(viewerCtx, s.workspace.id, { day: DAY, timeZone: "UTC" });
     const memberRow = team.rows.find((row) => row.userId === s.member.id);
     expect(memberRow?.blocks[0]?.label).toBe("");
-    expect(memberRow?.plan[0]?.source).toBeNull();
+    expect(memberRow?.plan[0]?.label).toBe("");
+    expect(memberRow?.plan[0]?.href).toBeNull();
     expect(JSON.stringify(team)).not.toContain("Private roadmap");
   });
 });

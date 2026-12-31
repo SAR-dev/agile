@@ -7,7 +7,6 @@ import { dayPlanNoticeSeen } from "@/lib/day-plan/notice";
 import { dailyReport, rangeReport } from "@/lib/day-plan/reports";
 import { calendarDaySchema } from "@/lib/day-plan/schemas";
 import { todayFor } from "@/lib/day-plan/service";
-import { peopleUsingDayPlan } from "@/lib/day-plan/team";
 import { addDays } from "@/lib/day-plan/time";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -32,19 +31,14 @@ export default async function DayPlanPage({
   const today = await todayFor(ctx);
   const requested = calendarDaySchema.safeParse(day);
   const selected = requested.success ? requested.data : today;
-  const [t, nav, report, noticeSeen, users, range] = await Promise.all([
+  const [t, nav, report, noticeSeen, range] = await Promise.all([
     getTranslations("dayPlan"),
     getTranslations("nav"),
     dailyReport(ctx, workspace.id, { day: selected }),
     dayPlanNoticeSeen(ctx),
-    peopleUsingDayPlan(workspace.id),
-    // The range report opens on the selected day and the six before it.
+    // Your own history opens on the selected day and the six before it.
     rangeReport(ctx, workspace.id, { from: addDays(selected, -6), to: selected }),
   ]);
-  // You can always report on yourself, also before your first item.
-  const people = users.some((person) => person.userId === ctx.userId)
-    ? users
-    : [{ userId: ctx.userId, name: range.person.name, title: null }, ...users];
 
   return (
     <>
@@ -58,7 +52,6 @@ export default async function DayPlanPage({
           initial={report}
           today={today}
           noticeSeen={noticeSeen}
-          people={people}
           initialRange={range}
         />
       </div>

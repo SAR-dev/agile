@@ -50,6 +50,7 @@ flowchart LR
 Team view shows **when** teammates are busy, not what they are working on: hidden items are excluded for everyone, and titles/links are never exposed.
 
 ![Personal day plan with planned work and notes](../screenshots/08-day-plan.png)
+![Team view showing non-hidden busy blocks on a 24-hour timeline](../screenshots/21-team-view.png)
 
 ## Private notes
 

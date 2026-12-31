@@ -5,6 +5,7 @@ import { userSettings } from "@/db/schema/identity";
 import { zonedParts } from "@/lib/calendar/zoned";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { roundSpan, roundStartDown } from "./time";
 import type { SessionView } from "./types";
 
 /** Helpers shared by the Day plan services (items and sessions in service.ts, reports in reports.ts). */
@@ -49,13 +50,18 @@ export function sessionSeconds(startedAt: Date, endedAt: Date | null): number {
   return Math.max(0, Math.round(((endedAt ?? now()).getTime() - startedAt.getTime()) / 1000));
 }
 
-export function toSessionView(row: { id: string; startedAt: Date; endedAt: Date | null }): SessionView {
+/**
+ * A session as shown: the exact stored times rounded outward to half hours
+ * on `timeZone`'s clock (start down, end up, at least one slot). The cap
+ * flag is judged on the exact length before rounding.
+ */
+export function toSessionView(row: { id: string; startedAt: Date; endedAt: Date | null }, timeZone = "UTC"): SessionView {
   const seconds = Math.min(sessionSeconds(row.startedAt, row.endedAt), MAX_SESSION_SECONDS);
+  const span = row.endedAt ? roundSpan(row.startedAt, row.endedAt, timeZone) : null;
   return {
     id: row.id,
-    startedAt: row.startedAt.toISOString(),
-    endedAt: row.endedAt?.toISOString() ?? null,
-    seconds,
+    startedAt: (span?.start ?? roundStartDown(row.startedAt, timeZone)).toISOString(),
+    endedAt: span?.end.toISOString() ?? null,
     flagged: seconds >= MAX_SESSION_SECONDS,
   };
 }

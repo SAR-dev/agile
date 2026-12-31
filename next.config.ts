@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   // The /docs pages read docs/*.md at request time; the standalone output only carries traced files.
   outputFileTracingIncludes: {
+    "/docs/screenshots/\\[name\\]": ["./docs/screenshots/*.png"],
     "/docs": ["./docs/**/*.md"],
     "/docs/\\[slug\\]": ["./docs/**/*.md"],
     // The AI chat answers app questions from these (lib/ai/app-docs.ts).

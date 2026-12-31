@@ -22,7 +22,7 @@ async function hitText(hit: import("playwright/test").Locator): Promise<string> 
   return ((await hit.locator("span.min-w-0").textContent()) ?? "").trim();
 }
 
-test("a planned ticket can be started, ended and read in the daily report", async ({ page }) => {
+test("a planned ticket can be started, stopped and read in the range history", async ({ page }) => {
   await gotoReady(page, "/w/demo/day-plan");
   await confirmNotice(page);
 
@@ -40,22 +40,24 @@ test("a planned ticket can be started, ended and read in the daily report", asyn
   const row = plan(page).locator("li", { hasText: text }).first();
   await expect(row).toBeVisible();
 
-  // Start the timer, end it, and the time is kept.
+  // Start the timer, stop it, and the work is kept. There are no hour totals and no CSV anywhere.
   await row.getByRole("button", { name: "Start", exact: true }).click();
-  const end = row.getByRole("button", { name: /^End/ });
-  await expect(end).toBeVisible();
+  const stop = row.getByRole("button", { name: /^Stop/ });
+  await expect(stop).toBeVisible();
   await page.waitForTimeout(1200);
-  await end.click();
+  await stop.click();
   await expect(row.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "CSV" })).toHaveCount(0);
 
-  // The daily report sits on the same page with its CSV export.
+  // The meetings list (with its hide toggle) stays on the day page; there is no totals card.
   await expect(page.locator("#day-plan-report")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Daily report" }).getByRole("button", { name: "CSV" })).toBeVisible();
 
-  // The range report re-reads the same work for a date range, on its own tab.
+  // The range history re-reads the same work for a date range, on its own tab, with no person picker.
   await page.getByRole("tab", { name: "Reports" }).click();
   const range = page.getByRole("region", { name: "Range report" });
   await expect(range).toBeVisible();
+  await expect(range.getByLabel("Person")).toHaveCount(0);
+  await expect(range.getByRole("button", { name: "CSV" })).toHaveCount(0);
   await range.getByRole("button", { name: "Run report" }).click();
   await expect(range).toContainText(text);
 });
@@ -116,7 +118,7 @@ test("the team view shows another member's running timer on the day line", async
     const row = plan(ownerPage).locator("li", { hasText: text }).first();
     await expect(row).toBeVisible();
     await row.getByRole("button", { name: "Start", exact: true }).click();
-    const end = row.getByRole("button", { name: /^End/ });
+    const end = row.getByRole("button", { name: /^Stop/ });
     await expect(end).toBeVisible();
 
     // A member sees the owner's row, their block and their plan in the team view.
