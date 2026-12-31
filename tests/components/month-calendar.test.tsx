@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MonthCalendar, type MonthCalendarEntry } from "@/components/ui/month-calendar";
@@ -69,7 +69,8 @@ describe("MonthCalendar", () => {
     const onSelectEntry = vi.fn();
     ui({ onSelectEntry });
     fireEvent.click(screen.getByRole("button", { name: "1 more" }));
-    fireEvent.click(screen.getByRole("button", { name: /Overflow two/ }));
+    const popover = document.querySelector('[data-slot="calendar-day-overflow-popover"]') as HTMLElement;
+    fireEvent.click(within(popover).getByRole("button", { name: /Overflow two/ }));
     expect(onSelectEntry).toHaveBeenCalledWith("e3");
   });
 
