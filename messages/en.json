@@ -5761,6 +5761,7 @@
     "teamYou": "You",
     "teamUnscheduledNote": "Items without a planned time stay on the day their owner picked them.",
     "teamPersonColumn": "Person",
+    "teamViewLabel": "Team view layout",
     "teamListAria": "What everyone is working on",
     "teamNoPlan": "Nothing planned for this day.",
     "range": {

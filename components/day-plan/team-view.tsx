@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { zonedParts } from "@/lib/calendar/zoned";
 import { assignLanes, drawnSpan, VISIBLE_LANES } from "@/lib/day-plan/lanes";
 import type { TeamBlock, TeamDay, TeamPhase, TeamRow } from "@/lib/day-plan/team";
@@ -205,8 +205,9 @@ function PersonPlanList({ row, isYou, timeZone }: { row: TeamRow; isYou: boolean
 }
 
 /**
- * Team view: the list tab first (per person: now, next, done, you first),
- * the 24-hour timeline second. Hidden items and notes are neither drawn nor
+ * Team view: the list first (per person: now, next, done, you first), the
+ * 24-hour timeline behind a toggle. The parent owns the selected day; nothing is
+ * loaded or refreshed while `active` is false. Hidden items and notes are neither drawn nor
  * listed, for every viewer including their owner; the 60 s refresh keeps
  * timers current. Session blocks show half-hour slots, never exact times;
  * planned blocks show the owner's shared plan.
@@ -214,23 +215,34 @@ function PersonPlanList({ row, isYou, timeZone }: { row: TeamRow; isYou: boolean
 export function TeamView({
   workspaceId,
   initial,
+  day,
   today,
   currentUserId,
+  active = true,
+  onDayChange,
 }: {
   workspaceId: string;
-  initial: TeamDay;
+  /** The server's read of `day`, when the page was opened on the team view. */
+  initial?: TeamDay;
+  day: string;
   today: string;
+  active?: boolean;
+  onDayChange: (day: string) => void;
   currentUserId: string;
 }) {
   const t = useTranslations("dayPlan");
   const format = useFormatter();
-  const [team, setTeam] = React.useState(initial);
+  const [team, setTeam] = React.useState<TeamDay | null>(initial ?? null);
+  const [mode, setMode] = React.useState<"list" | "timeline">("list");
   const [busy, setBusy] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = React.useState<TeamBlock | null>(null);
   // The day last asked for, and a sequence number so a slow answer never replaces a newer one.
-  const wanted = React.useRef(initial.day);
+  const wanted = React.useRef(day);
+  const loaded = React.useRef(initial?.day ?? null);
+  // The server's answer is current on first show: no second read for it.
+  const fresh = React.useRef(initial?.day === day);
   const latest = React.useRef(0);
   const scroller = React.useRef<HTMLDivElement>(null);
 
@@ -247,6 +259,7 @@ export function TeamView({
         const result = await teamDayAction({ workspaceId, day });
         if (request !== latest.current) return;
         if (result.ok) {
+          loaded.current = result.data.day;
           setTeam(result.data);
           setFailed(false);
         } else if (!quiet) setFailed(true);
@@ -259,46 +272,59 @@ export function TeamView({
     [workspaceId],
   );
 
+  // Opening the tab reads again so your latest edits show; so does a new day.
   React.useEffect(() => {
+    wanted.current = day;
+    if (!active) return;
+    if (fresh.current) {
+      fresh.current = false;
+      return;
+    }
+    void reload(day, loaded.current === day);
+  }, [active, day, reload]);
+
+  React.useEffect(() => {
+    if (!active) return;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void reload(wanted.current, true);
+      if (document.visibilityState === "visible") void reload(wanted.current, loaded.current === wanted.current);
     }, 60_000);
     return () => window.clearInterval(timer);
-  }, [reload]);
+  }, [active, reload]);
+
+  const teamDate = team?.day;
+  const teamZone = team?.timeZone;
 
   // Set after mount (the server's clock would not match on hydration), then every minute.
   const [nowMinute, setNowMinute] = React.useState<number | null>(null);
   React.useEffect(() => {
     const update = () => {
-      const parts = zonedParts(new Date(), team.timeZone);
-      setNowMinute(parts.date === team.day ? parts.minute : null);
+      if (!teamZone) return;
+      const parts = zonedParts(new Date(), teamZone);
+      setNowMinute(parts.date === teamDate ? parts.minute : null);
     };
     update();
     const timer = window.setInterval(update, 60_000);
     return () => window.clearInterval(timer);
-  }, [team.day, team.timeZone]);
+  }, [teamDate, teamZone]);
 
   // On a narrow screen the line scrolls: open each day at "now".
   const opened = React.useRef<string | null>(null);
   React.useEffect(() => {
     const box = scroller.current;
-    if (!box || nowMinute === null || opened.current === team.day) return;
-    opened.current = team.day;
+    if (!box || nowMinute === null || !teamDate || opened.current === teamDate) return;
+    opened.current = teamDate;
     const line = box.scrollWidth - NAME_W;
     box.scrollLeft = Math.max(0, (nowMinute / 1440) * line - (box.clientWidth - NAME_W) / 2);
-  }, [nowMinute, team.day]);
+  }, [nowMinute, teamDate]);
 
-  const changeDay = (day: string) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set("day", day);
-    window.history.replaceState(null, "", url);
-    void reload(day);
-  };
   const shift = (days: number) => {
-    const date = new Date(`${team.day}T00:00:00Z`);
+    const date = new Date(`${day}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() + days);
-    changeDay(date.toISOString().slice(0, 10));
+    onDayChange(date.toISOString().slice(0, 10));
   };
+  const hasRows = Boolean(team && team.rows.length > 0);
+  // After a failed read, another day's rows must not sit under the new date.
+  const stale = failed && team?.day !== day;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -308,22 +334,35 @@ export function TeamView({
         <Input
           type="date"
           aria-label={t("pickDay")}
-          value={team.day}
+          value={day}
           className="h-8 w-40"
-          onChange={(event) => event.target.value && changeDay(event.target.value)}
+          onChange={(event) => event.target.value && onDayChange(event.target.value)}
         />
         <Button type="button" size="icon" variant="secondary" aria-label={t("nextDay")} disabled={busy} onClick={() => shift(1)}>
           <ChevronRight className="size-4" />
         </Button>
-        {team.day !== today ? (
-          <Button type="button" size="sm" variant="ghost" onClick={() => changeDay(today)}>
+        {day !== today ? (
+          <Button type="button" size="sm" variant="ghost" onClick={() => onDayChange(today)}>
             {t("today")}
           </Button>
         ) : null}
-        <Button type="button" size="sm" variant="ghost" aria-label={t("teamRefresh")} disabled={busy} onClick={() => void reload(team.day)}>
+        <Button type="button" size="sm" variant="ghost" aria-label={t("teamRefresh")} disabled={busy} onClick={() => void reload(day)}>
           <RefreshCw className={busy ? "size-4 animate-spin" : "size-4"} />
         </Button>
-        <p className="text-xs text-muted-foreground">{t("teamTimeZone", { zone: team.timeZone })}</p>
+        {team ? <p className="text-xs text-muted-foreground">{t("teamTimeZone", { zone: team.timeZone })}</p> : null}
+        {hasRows ? (
+          <ToggleGroup
+            type="single"
+            value={mode}
+            // Pressing the chosen one again sends "": keep a view selected.
+            onValueChange={(value) => value && setMode(value as "list" | "timeline")}
+            aria-label={t("teamViewLabel")}
+            className="ml-auto"
+          >
+            <ToggleGroupItem value="list">{t("teamTabs.list")}</ToggleGroupItem>
+            <ToggleGroupItem value="timeline">{t("teamTabs.timeline")}</ToggleGroupItem>
+          </ToggleGroup>
+        ) : null}
       </div>
 
       {failed ? (
@@ -335,19 +374,14 @@ export function TeamView({
         </div>
       ) : null}
 
-      {busy && team.rows.length === 0 ? (
-        <Skeleton className="h-40 w-full" />
+      {stale ? null : !team || (busy && team.rows.length === 0) ? (
+        failed ? null : <Skeleton className="h-40 w-full" />
       ) : team.rows.length === 0 ? (
         <EmptyState title={t("teamEmptyTitle")} action={<p className="text-sm text-muted-foreground">{t("teamEmptyBody")}</p>} />
       ) : (
-        <Tabs defaultValue="list" className="flex flex-col gap-4">
-          <TabsList aria-label={t("teamTitle")}>
-            <TabsTrigger value="list">{t("teamTabs.list")}</TabsTrigger>
-            <TabsTrigger value="timeline">{t("teamTabs.timeline")}</TabsTrigger>
-          </TabsList>
-
+        <>
           {/* Stays mounted (hidden) so the timeline keeps its scroll position and selection. */}
-          <TabsContent value="timeline" forceMount className="data-[state=inactive]:hidden flex flex-col gap-4">
+          <div className={mode === "timeline" ? "flex flex-col gap-4" : "hidden"}>
             <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
               {(["ticket", "page", "meeting"] as const).map((kind) => (
                 <span key={kind} className="flex items-center gap-1.5">
@@ -424,9 +458,9 @@ export function TeamView({
                 t("teamHint")
               )}
             </p>
-          </TabsContent>
+          </div>
 
-          <TabsContent value="list" className="flex flex-col gap-3">
+          <div className={mode === "list" ? "flex flex-col gap-3" : "hidden"}>
             <p className="text-xs text-muted-foreground">{t("teamUnscheduledNote")}</p>
             <ol aria-label={t("teamListAria")} className="flex flex-col gap-2">
               {team.rows.map((row) => (
@@ -434,8 +468,8 @@ export function TeamView({
               ))}
             </ol>
             <p className="text-xs text-muted-foreground">{format.dateTime(new Date(`${team.day}T12:00:00Z`), { dateStyle: "full" })}</p>
-          </TabsContent>
-        </Tabs>
+          </div>
+        </>
       )}
     </div>
   );

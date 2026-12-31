@@ -5761,6 +5761,7 @@
     "teamYou": "あなた",
     "teamUnscheduledNote": "予定時刻のない項目は、担当者が選んだ日に表示されます。",
     "teamPersonColumn": "メンバー",
+    "teamViewLabel": "チーム表示の切り替え",
     "teamListAria": "各自の作業内容",
     "teamNoPlan": "この日の予定はありません。",
     "range": {
