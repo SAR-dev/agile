@@ -151,7 +151,14 @@ export async function loadDays(
     .innerJoin(workPlanItems, eq(workPlanItems.id, workSessions.planItemId))
     .where(and(scoped, lt(workSessions.startedAt, dayEnd), or(isNull(workSessions.endedAt), gte(workSessions.endedAt, dayStart))))
     .orderBy(asc(workSessions.startedAt));
-  const worked = overlapping.filter((row) => effectiveEnd(row.startedAt, row.endedAt) > dayStart || row.startedAt >= dayStart);
+  // A forgotten timer past the cap no longer reaches today, but its owner still needs to see it to stop it.
+  const stoppable = ownHidden && day === todayIn(timeZone);
+  const worked = overlapping.filter(
+    (row) =>
+      effectiveEnd(row.startedAt, row.endedAt) > dayStart ||
+      row.startedAt >= dayStart ||
+      (stoppable && !row.endedAt && row.userId === ctx.userId),
+  );
   const workedIds = new Set(worked.map((row) => row.id));
   const plannedIds = new Set(planned.map((item) => item.id));
   const carried = new Map(worked.filter((row) => !plannedIds.has(row.id)).map((row) => [row.id, row]));
@@ -183,7 +190,8 @@ export async function loadDays(
     const sources = await sourcesFor(ctx, workspaceId, userId, own);
     const daySessions: DaySession[] = [];
     const viewItems: PlanItemView[] = own.map((item) => {
-      const isCarried = item.day !== day;
+      // Planned onto this day (by date or planned time) is not carried, whatever date it was picked for.
+      const isCarried = !plannedIds.has(item.id);
       const all = sessions.filter((session) => session.planItemId === item.id);
       for (const session of all) {
         const end = effectiveEnd(session.startedAt, session.endedAt);

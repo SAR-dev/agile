@@ -63,7 +63,8 @@ export function DayPlanClient({
   };
 
   const isToday = report.day === today;
-  const planned = report.items.filter((item) => !item.carried);
+  // Order is per picked date, so an item here only by its planned time cannot be moved from this day.
+  const planned = report.items.filter((item) => !item.carried && item.day === report.day);
 
   return (
     <Tabs defaultValue="day" className="flex flex-col gap-4">
