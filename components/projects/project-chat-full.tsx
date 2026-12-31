@@ -7,8 +7,8 @@ import { type ChatWorkspace, chatSampleTicketAction, chatWorkspaceAction } from 
 import { ShellFullScreen } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { ChatFullSkeleton } from "./chat-full-skeleton";
 import { ProjectChat } from "./project-chat";
 import { ProjectChatActions } from "./project-chat-actions";
 import { ProjectChatHistory } from "./project-chat-history";
@@ -83,15 +83,7 @@ function WorkspaceChat({ workspaceSlug, initialProjectKey, onBack }: FullProps) 
   const allProjects = React.useMemo(() => ({ openElsewhere: switchTo }), [switchTo]);
   const done = React.useCallback(() => setRequest(null), []);
 
-  if (info === null) {
-    return (
-      <div aria-busy="true" className="flex min-w-0 flex-1 flex-col gap-3 bg-card p-5">
-        <Skeleton className="h-9 w-2/3" />
-        <Skeleton className="h-24 w-full" />
-        <span className="sr-only">{t("loading")}</span>
-      </div>
-    );
-  }
+  if (info === null) return <ChatFullSkeleton label={t("loading")} />;
   if (info === "error") {
     return (
       <div role="alert" className="flex min-w-0 flex-1 flex-col items-start gap-2 bg-card p-5">
