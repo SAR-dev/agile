@@ -23,6 +23,7 @@ async function hitText(hit: import("playwright/test").Locator): Promise<string> 
 }
 
 test("a planned ticket can be started, stopped and read in the range history", async ({ page }) => {
+  const stamp = Date.now();
   await gotoReady(page, "/w/demo/day-plan");
   await confirmNotice(page);
 
@@ -58,9 +59,10 @@ test("a planned ticket can be started, stopped and read in the range history", a
   await expect(row.getByText(/Planned time/)).toBeVisible();
 
   // Add a plain-text item and mark it blocked with a reason the team can see.
-  await page.getByLabel(/Add a text item/).fill("support rotation");
+  const textTitle = `support rotation ${stamp}`;
+  await page.getByLabel(/Add a text item/).fill(textTitle);
   await page.locator("form").getByRole("button", { name: "Add", exact: true }).click();
-  const textRow = plan(page).locator("li", { hasText: "support rotation" }).first();
+  const textRow = plan(page).locator("li", { hasText: textTitle }).first();
   await expect(textRow).toBeVisible();
   await textRow.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Mark blocked" }).click();
@@ -182,7 +184,7 @@ test("a meeting I attend appears in my day plan", async ({ page }) => {
   await expect(page).toHaveURL(/\/w\/demo\/meetings\/[0-9a-f-]{36}$/, { timeout: 30_000 });
 
   await gotoReady(page, `/w/demo/day-plan?day=${today}`);
-  const meetings = page.locator("#day-plan-report");
+  const meetings = page.getByRole("region", { name: "Meetings" });
   await expect(meetings).toContainText(title);
   await expect(meetings.getByRole("button", { name: "Hide from others" }).first()).toBeVisible();
 });
