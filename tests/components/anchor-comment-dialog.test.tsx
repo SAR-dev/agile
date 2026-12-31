@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }
 vi.mock("@/app/actions/wiki-comments", () => ({ addPageCommentAction: (input: unknown) => mocks.add(input) }));
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError, success: mocks.toastSuccess } }));
 
-const anchor = { from: 3, to: 8, quote: "selected text" };
+const anchor = { from: 3, to: 8, quote: "selected text", top: 0, left: 0 };
 
 beforeEach(() => {
   vi.clearAllMocks();

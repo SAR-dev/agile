@@ -16,7 +16,7 @@ const ui = (props: Partial<React.ComponentProps<typeof AiAssistDialog>> = {}) =>
         onOpenChange={vi.fn()}
         onInsert={vi.fn()}
         onReplace={vi.fn()}
-        request={vi.fn(async () => ({ ok: true, data: { text: "Generated draft" } }))}
+        request={vi.fn(async () => ({ ok: true, data: { text: "Generated draft" } }) as const)}
         {...props}
       />
     </NextIntlClientProvider>,
@@ -24,7 +24,7 @@ const ui = (props: Partial<React.ComponentProps<typeof AiAssistDialog>> = {}) =>
 
 describe("AiAssistDialog", () => {
   it("sends the trimmed instruction and current text, then inserts the draft", async () => {
-    const request = vi.fn(async () => ({ ok: true, data: { text: "Generated draft" } }));
+    const request = vi.fn(async () => ({ ok: true, data: { text: "Generated draft" } }) as const);
     const onInsert = vi.fn();
     const onOpenChange = vi.fn();
     ui({ request, onInsert, onOpenChange });
@@ -38,7 +38,7 @@ describe("AiAssistDialog", () => {
   });
 
   it("shows the server error and keeps Generate available", async () => {
-    const request = vi.fn(async () => ({ ok: false, error: { message: "Provider down" } }));
+    const request = vi.fn(async () => ({ ok: false, error: { code: "validation", message: "Provider down" } }) as const);
     ui({ request });
     fireEvent.click(screen.getByRole("button", { name: en.ai.draft.generate }));
     expect(await screen.findByText("Provider down")).toBeTruthy();

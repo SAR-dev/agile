@@ -55,7 +55,7 @@ describe("TodoEditor", () => {
     ui({ onSave, initialDoc: doc("Buy milk") });
     fireEvent.click(openSubmit());
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    expect(onSave.mock.calls[0]?.[0]).toMatchObject({ type: "doc" });
+    expect((onSave.mock.calls as unknown as [{ type: string }][])[0]?.[0]).toMatchObject({ type: "doc" });
   });
 
   it("shows the returned error and keeps the draft", async () => {
