@@ -13,6 +13,7 @@ import { applyParentsSprintsAndLinks } from "@/lib/import/jira-writer/write-pare
 import { resolveProject } from "@/lib/import/jira-writer/write-project";
 import { writeSourceSprints } from "@/lib/import/jira-writer/write-sprints";
 import { writeTicket } from "@/lib/import/jira-writer/write-ticket";
+import type { ImportWarning } from "@/lib/import/types";
 import type { Ctx } from "@/lib/permissions/can";
 import { resetTestDb, testDb } from "../factories/test-db";
 import { createMembership, createUser, createWorkspace } from "../factories/workspaces";
@@ -37,9 +38,9 @@ async function setup() {
     update: true,
     createUsers: true,
   };
-  const warnings: ReturnType<WarnFn>[] = [];
+  const warnings: ImportWarning[] = [];
   const warn: WarnFn = (warning) => warnings.push(warning);
-  const outcome: ImportOutcome = { created: 0, skipped: 0, failed: 0, warnings, counts: {} };
+  const outcome: ImportOutcome = { created: 0, skipped: 0, failed: 0, warnings: [], counts: {} };
   return { owner, workspace, ctx, context, outcome, warnings, warn };
 }
 
