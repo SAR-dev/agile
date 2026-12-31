@@ -82,10 +82,12 @@ export function DayPlanRange({ workspaceId, initial }: { workspaceId: string; in
               <ul className="flex flex-col divide-y divide-border/60 rounded-lg border border-border">
                 {dayReport.items.map((item) => (
                   <li key={`${item.sourceType}:${item.sourceId}`} className="truncate px-3 py-1.5 text-sm">
-                    {item.source ? (
+                    {item.source?.href ? (
                       <a href={item.source.href} className="hover:underline">
                         {item.source.target}
                       </a>
+                    ) : item.source ? (
+                      <span>{item.source.target}</span>
                     ) : (
                       <span className="text-muted-foreground">{t("unavailable")}</span>
                     )}
