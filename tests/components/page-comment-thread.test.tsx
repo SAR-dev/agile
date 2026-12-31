@@ -74,13 +74,12 @@ const comment = (overrides: Partial<PageCommentView> = {}): PageCommentView =>
     createdAt: "2026-01-02T00:00:00Z",
     editedAt: null,
     resolved: false,
-  resolvedAt: null,
+    resolvedAt: null,
     resolvedBy: null,
     pinnedAt: null,
     pinnedBy: null,
     reactions: [],
     replies: [],
-    replyCount: 0,
     ...overrides,
   }) as PageCommentView;
 
@@ -126,7 +125,6 @@ describe("WikiPageCommentThread", () => {
       }),
     );
     expect(mocks.toastSuccess).toHaveBeenCalledWith(en.wikiPage.replyAdded);
-
   });
 
   it("pins, closes, and deletes through the menu", async () => {
@@ -200,11 +198,10 @@ describe("WikiPageCommentThread", () => {
         bodyText: text,
         bodyJson: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] },
         replies: [],
-        replyCount: 0,
         resolved: false,
       });
     const replies = [reply("pc2", "First reply"), reply("pc3", "Second reply"), reply("pc4", "Third reply")];
-    ui({ comment: comment({ replies, replyCount: 3 }) });
+    ui({ comment: comment({ replies }) });
     expect(screen.queryByText("First reply")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: en.tickets.viewAllReplies.replace("{count}", "3") }));
     expect(screen.getByText("First reply")).toBeTruthy();
