@@ -156,6 +156,8 @@ describe("teamDay", () => {
           phase: "next",
           blocked: false,
           blockerReason: null,
+          meeting: false,
+          allDay: false,
         });
         expect(row?.plan[0]).not.toHaveProperty("note");
         expect(row?.plan[0]).not.toHaveProperty("sessions");
@@ -325,11 +327,11 @@ describe("teamDay follows the day view's rules", () => {
       expect(hidden?.plan.map((item) => item.label)).toEqual([expect.stringContaining("Team work")]);
     }
     await setMeetingHidden(s.ownerCtx, s.workspace.id, { meetingId, day: DAY, hidden: false });
-    // Unhiding a meeting brings back its block, but meetings never join the plan list.
+    // Unhiding a meeting brings back its block and its list entry, without creating a plan item.
     const row = await ownerRow(s);
     expect(row?.blocks).toHaveLength(1);
-    expect(row?.plan).toHaveLength(1);
-    expect(row?.plan[0]?.label).toContain("Team work");
+    expect(row?.plan.filter((item) => !item.meeting).map((item) => item.label)).toEqual([expect.stringContaining("Team work")]);
+    expect(row?.plan.filter((item) => item.meeting).map((item) => item.label)).toEqual(["1:1"]);
   });
 
   it("places a meeting on the viewer's day, upcoming until it starts", async () => {

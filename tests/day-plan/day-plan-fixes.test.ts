@@ -101,7 +101,9 @@ describe("the 12-hour cap", () => {
     const first = await listDay(s.ownerCtx, s.workspace.id, { day: DAY, ...utc });
     expect(first.items[0]?.sessions[0]?.flagged).toBe(true);
     const second = await listDay(s.ownerCtx, s.workspace.id, { day: NEXT, ...utc });
-    expect(second.items).toHaveLength(0);
+    // Still running, so it stays on today's page where it can be stopped.
+    expect(second.items).toHaveLength(1);
+    expect(second.items[0]).toMatchObject({ carried: true, sessions: [{ endedAt: null, flagged: true }] });
     // The capped 12 hours end at noon on DAY, so the history touches only that day.
     const range = await rangeReport(s.ownerCtx, s.workspace.id, { from: DAY, to: NEXT, ...utc });
     expect(range.days.map((entry) => entry.day)).toEqual([DAY]);

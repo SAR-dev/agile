@@ -26,6 +26,8 @@ function planItem(overrides: Partial<TeamPlanItem> = {}): TeamPlanItem {
     phase: "next",
     blocked: false,
     blockerReason: null,
+    meeting: false,
+    allDay: false,
     ...overrides,
   };
 }
