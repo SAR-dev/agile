@@ -92,7 +92,7 @@ describe("Checklist", () => {
 
   it("supports cancel and embedded mode", () => {
     const onCancel = vi.fn();
-    const { rerender } = ui({ onCancel });
+    const { rerender } = ui({ onCancel, onAdd: vi.fn() });
     fireEvent.click(screen.getByRole("button", { name: tc.cancel }));
     expect(onCancel).toHaveBeenCalledTimes(1);
     rerender(
