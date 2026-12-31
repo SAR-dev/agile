@@ -32,21 +32,23 @@ vi.mock("@/components/ui/select", () => ({
 
 import { ProfileForm } from "@/app/account/profile/profile-form";
 
-function renderForm() {
-  render(
+function form(initialTimezone = "UTC") {
+  return (
     <NextIntlClientProvider locale="en" messages={en}>
       <ProfileForm
         user={{ id: "u1", name: "Demo Owner", email: "owner@example.test" }}
-        initialTimezone="UTC"
+        initialTimezone={initialTimezone}
         initialLocale="en"
         initialTheme="light"
         initialProjectLanding="overview"
         initialAvatarSrc={null}
         initialDetails={{ jobTitle: "", bio: "", team: "", location: "", skills: [], links: [] }}
       />
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
   );
 }
+
+const renderForm = () => render(form());
 
 const save = () => fireEvent.click(screen.getByRole("button", { name: en.account.saveDetails }));
 const choose = (value: string) =>
@@ -117,6 +119,13 @@ describe("timezone picker", () => {
     search("tokyo");
     fireEvent.click(screen.getByText("Asia/Tokyo (UTC+09:00)"));
     expect(trigger().textContent).toContain("Asia/Tokyo");
+    save();
+    await waitFor(() => expect(actions.updateProfileAction).toHaveBeenCalledWith({ name: "Demo Owner", timezone: "Asia/Tokyo" }));
+  });
+
+  it("takes over a zone saved elsewhere while the form is open", async () => {
+    const view = renderForm();
+    view.rerender(form("Asia/Tokyo"));
     save();
     await waitFor(() => expect(actions.updateProfileAction).toHaveBeenCalledWith({ name: "Demo Owner", timezone: "Asia/Tokyo" }));
   });

@@ -6057,5 +6057,10 @@
     "discard": "変更を破棄",
     "discardConfirm": "このノートの未保存の変更を破棄しますか？元に戻せません。",
     "emptyBody": "このノートは空です。"
+  },
+  "timezoneAlert": {
+    "body": "お使いのコンピューターは <strong>{computer}</strong> ですが、設定は <strong>{settings}</strong> です。日時は設定に従って表示されます。",
+    "use": "{zone} を使う",
+    "dismiss": "閉じる"
   }
 }

@@ -52,7 +52,7 @@ export default async function DayPlanPage({
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={t("title")} meta={t("meta")} />
         <DayPlanClient
-          key={`${workspace.id}:${report.userId}`}
+          key={`${workspace.id}:${report.userId}:${report.timeZone}`}
           workspaceId={workspace.id}
           workspaceSlug={workspace.slug}
           initial={report}

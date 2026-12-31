@@ -46,6 +46,14 @@ export async function updateProfile(ctx: Ctx, input: { name: string; timezone: s
   });
 }
 
+/** The timezone alone, keyed by the session user. */
+export async function updateTimezone(ctx: Ctx, timezone: string): Promise<void> {
+  await db
+    .insert(userSettings)
+    .values({ userId: ctx.userId, timezone })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { timezone } });
+}
+
 /** Preferences are keyed by the session user, never by a client-supplied user id. */
 export async function listPreferences(ctx: Ctx): Promise<PreferencesView> {
   const [settings] = await db

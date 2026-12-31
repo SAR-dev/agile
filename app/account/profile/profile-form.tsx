@@ -55,6 +55,14 @@ function ProfileForm({
   const [timezoneError, setTimezoneError] = React.useState<string | null>(null);
   const [locale, setLocale] = React.useState<string>(initialLocale);
   const [theme, setTheme] = React.useState<Theme>(initialTheme);
+  // The timezone alert can save a new one while this form is open: take it over,
+  // so a later save here does not restore the old one.
+  const [serverTimezone, setServerTimezone] = React.useState(initialTimezone);
+  if (serverTimezone !== initialTimezone) {
+    setServerTimezone(initialTimezone);
+    setTimezone(initialTimezone);
+    setTimezoneError(null);
+  }
   const [pending, setPending] = React.useState(false);
   const [avatarSrc, setAvatarSrc] = React.useState<string | null>(initialAvatarSrc);
   const [savedLocale, setSavedLocale] = React.useState<string>(initialLocale);

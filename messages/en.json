@@ -6057,5 +6057,10 @@
     "discard": "Discard changes",
     "discardConfirm": "Discard your unsaved changes to this note? This cannot be undone.",
     "emptyBody": "This note is empty."
+  },
+  "timezoneAlert": {
+    "body": "Your computer is on <strong>{computer}</strong>, but your settings use <strong>{settings}</strong>. Dates and times follow your settings.",
+    "use": "Use {zone}",
+    "dismiss": "Dismiss"
   }
 }

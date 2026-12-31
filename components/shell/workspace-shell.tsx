@@ -35,6 +35,7 @@ import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
 import { PROJECT_NAV_CHANGED } from "@/lib/projects/icons";
 import { openCreate, openPalette } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
+import { TimezoneAlert } from "./timezone-alert";
 
 export type { ShellWorkspace } from "@/components/shell/nav-items";
 
@@ -157,6 +158,7 @@ export function WorkspaceShell({
   children,
   signedIn = Boolean(workspace.slug),
   spaceProjects,
+  timeZone,
 }: {
   workspace: ShellWorkspace;
   user: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
@@ -165,6 +167,8 @@ export function WorkspaceShell({
   signedIn?: boolean;
   /** Wiki space key → linked project key, for the spaces and projects the viewer can see. */
   spaceProjects?: Record<string, string>;
+  /** The timezone in the viewer's settings; signed-out shells leave it out. */
+  timeZone?: string;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -485,6 +489,7 @@ export function WorkspaceShell({
           />
         }
       >
+        {timeZone ? <TimezoneAlert timeZone={timeZone} /> : null}
         {children}
         <CommandCenter ws={workspace.slug} />
       </AppShell>
