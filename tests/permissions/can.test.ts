@@ -196,4 +196,52 @@ describe("assertCan() with memberships loaded from Postgres", () => {
     const legacy: Ctx = { ...ctxFor(OWNER), projectRoles: new Map([[projectId, "lead"]]) };
     expect(can(legacy, "ticket:view", scoped)).toBe(true);
   });
+
+  it("handles API tokens with no scopes array", () => {
+    const ctx: Ctx = {
+      ...ctxFor(OWNER),
+      apiTokenId: "token-1",
+      apiWorkspaceId: WORKSPACE,
+      apiScopes: undefined,
+    };
+    expect(can(ctx, "ticket:view", resource)).toBe(false);
+    expect(can(ctx, "ticket:edit", resource)).toBe(false);
+  });
+
+  it("applies project-scoped owner-only and own-content delete rules", () => {
+    const project = "55555555-5555-4555-8555-555555555555";
+    const ownerCtx: Ctx = { ...ctxFor(OWNER), projectRoles: new Map([[project, "lead"]]) };
+    const leadCtx: Ctx = {
+      ...ctxFor(MEMBER),
+      projectRoles: new Map([[project, "lead"]]),
+      restrictedProjects: new Set([project]),
+    };
+    const memberCtx: Ctx = {
+      ...ctxFor(MEMBER),
+      projectRoles: new Map([[project, "member"]]),
+      restrictedProjects: new Set([project]),
+    };
+    const scoped: Resource = { workspaceId: WORKSPACE, projectId: project, ownerId: OTHER };
+    expect(can(ownerCtx, "project:create", scoped)).toBe(true);
+    expect(can(ownerCtx, "space:create", scoped)).toBe(true);
+    expect(can(leadCtx, "project:create", scoped)).toBe(false);
+    expect(can(leadCtx, "space:create", scoped)).toBe(false);
+    expect(can(memberCtx, "project:create", scoped)).toBe(false);
+    expect(can(leadCtx, "ticket:delete", scoped)).toBe(true);
+    expect(can(leadCtx, "comment:delete", scoped)).toBe(true);
+    expect(can(leadCtx, "attachment:delete", scoped)).toBe(true);
+    expect(can(memberCtx, "ticket:delete", scoped)).toBe(false);
+    expect(can(memberCtx, "ticket:delete", { ...scoped, ownerId: MEMBER })).toBe(true);
+  });
+
+  it("uses pre-resolved spaceAccess and pageAccess on project-scoped space actions", () => {
+    const project = "55555555-5555-4555-8555-555555555555";
+    const ctx: Ctx = {
+      ...ctxFor(MEMBER),
+      projectRoles: new Map([[project, "member"]]),
+      restrictedProjects: new Set([project]),
+    };
+    expect(can(ctx, "space:access", { workspaceId: WORKSPACE, projectId: project, spaceAccess: "admin" })).toBe(true);
+    expect(can(ctx, "page:edit", { workspaceId: WORKSPACE, projectId: project, spaceAccess: "edit", pageAccess: "edit" })).toBe(true);
+  });
 });

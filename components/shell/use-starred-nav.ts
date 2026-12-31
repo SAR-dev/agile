@@ -8,7 +8,7 @@ import { PROJECT_ICONS_CHANGED, type ProjectIconData } from "@/lib/projects/icon
 type StarredNav = {
   starred: SidebarItem[];
   icons: ProjectIconData[];
-  projects: (ProjectIconData & { name: string })[];
+  projects: (ProjectIconData & { name: string; starred: boolean })[];
   names: Record<string, string>;
   /** False until the first answer, so an empty list is not announced while it is still loading. */
   loaded: boolean;

@@ -62,7 +62,16 @@ export function TableControls({ editor }: { editor: Editor }) {
         </Button>
       </DropdownMenuTrigger>
       {/* Keep the editor focused: Radix would otherwise return focus to the trigger after each action. */}
-      <DropdownMenuContent align="start" className="w-56" onCloseAutoFocus={(event) => event.preventDefault()}>
+      <DropdownMenuContent
+        // Inside the editor, so the menu holding the trigger stays open.
+        container={editor.view.dom.parentElement}
+        align="start"
+        className="w-56"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          editor.commands.focus();
+        }}
+      >
         <DropdownMenuItem disabled={!can().addRowBefore().run()} onSelect={run(() => editor.chain().focus().addRowBefore().run())}>
           <ArrowUp className="size-4" /> {te("tableAddRowBefore")}
         </DropdownMenuItem>

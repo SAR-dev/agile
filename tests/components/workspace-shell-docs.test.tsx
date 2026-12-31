@@ -23,7 +23,7 @@ vi.mock("@/app/actions/project-nav", () => ({
     ok: true,
     data: {
       items: [{ id: "space:other", label: "Starred space", href: "/w/acme/wiki/OTHER", kind: "space" }],
-      projects: [{ projectId: "p1", projectKey: "ENG", iconKey: null, name: "Engineering" }],
+      projects: [{ projectId: "p1", projectKey: "ENG", iconKey: null, name: "Engineering", starred: true }],
       icons: [],
       names: { ENG: "Engineering" },
     },
@@ -57,6 +57,7 @@ describe("WorkspaceShell on wiki spaces", () => {
     expect(sidebar().getByRole("link", { name: "Docs" }).getAttribute("aria-current")).toBe("page");
     expect(sidebar().getByRole("link", { name: "Board" }).getAttribute("href")).toBe("/w/acme/p/ENG/board");
     expect(sidebar().queryByRole("link", { name: "Starred space" })).toBeNull();
+    expect(sidebar().queryByText("Starred")).toBeNull();
     expect(container.querySelector('a[href="/w/acme/p/ENG/board"][aria-current="true"]')).not.toBeNull();
     expect(screen.getByRole("link", { name: "Wiki" }).getAttribute("aria-current")).toBeNull();
     expect(allSpacesButton()).not.toBeNull();

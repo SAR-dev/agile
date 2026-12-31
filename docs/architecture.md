@@ -1,5 +1,9 @@
 # Architecture
 
+> **Looking for an illustrated, feature-by-feature walkthrough?** See the [Architecture guide](architecture/README.md): 14 parts with diagrams, sequence flows, state machines and screenshots covering how every feature works.
+>
+> **Looking for the complete, code-verified product feature list?** See [Features](features.md), organized by the areas users actually work in.
+
 Agile is a Next.js 16 + TypeScript application backed by PostgreSQL 16 and S3-compatible object storage. Server Components read, Server Actions write, route handlers cover auth, files, integrations and APIs, and a standalone worker processes background jobs. Operators put an HTTPS proxy in front of the stack.
 
 ```text
@@ -54,7 +58,7 @@ Three Compose stacks share one machine via `scripts/stack.sh <dev|local|prod>`: 
 - **Passwordless sign-in:** `/login` sends a six-digit email code or a magic link. Codes and links are HMAC-hashed, single-use, short-lived and rate-limited in Postgres (`login_codes`, `rate_limits`). `lib/auth/crypto.ts` provides `codeHash`, `recoveryHash`, `sha256Hex`, `newToken` and AES-256-GCM secret encryption.
 - **Optional 2FA:** TOTP secrets encrypted with `TOTP_ENC_KEY`, plus single-use recovery codes. Enrolling creates an `mfa_pending` session restricted to 2FA endpoints. System-admin 2FA is optional and can be pre-enrolled with `cli.js setup-admin-2fa`.
 - **Sessions:** stored hashed in `sessions` with device metadata and revocation; `/account/security` lists and revokes them.
-- **Optional OIDC SSO:** when `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set, `lib/auth/oidc.ts` runs the authorization-code flow with JWKS-verified ID tokens and DNS-pinned fetches. First SSO sign-in creates a membership-less user; workspace access still requires an invite.
+- **Optional OIDC SSO:** when `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set, `lib/auth/oidc.ts` runs the authorization-code flow with JWKS-verified ID tokens and bounded `fetch` calls. First SSO sign-in creates a membership-less user; workspace access still requires an invite.
 - **Deactivation:** users are deactivated, never deleted. Deactivation revokes sessions and API tokens immediately.
 
 ## Authorization model
@@ -167,6 +171,8 @@ Workspace chat lives at `/w/[ws]/chat` with a full-screen conversation beside it
 
 Todos, day plan, team view and private notes are per-user and never shared. Todos and day plan are workspace-scoped; notes at `/notes` are one global notebook per user with `rank` ordering and a text-and-formatting editor (`notes` capability preset, no uploads or embeds). `/feedback` is instance-wide, outside every workspace: signed-in users read, post and vote, authors delete their own content, and system admins delete posts or set status (audit-logged). Feedback photos use their own table because attachments require a workspace.
 
+**App help.** Every chat (project, no project, ticket and page) can answer questions about the app itself. `lib/ai/app-docs.ts` splits the user guide (the viewer’s language) and `behavior-reference.md` into sections, one per heading and one per labelled bullet in the guide, and matches them to the question by keyword. A Japanese term list lets Japanese questions reach the English-only reference. Matches are sent in `<app_docs>` tags beside the question, within 4,000 of the 16,000 context characters, each with an absolute link to its guide section (built from `APP_URL`); the project or subject context gets what is left. The system prompt states the asker’s workspace and project role. `next.config.ts` traces the three files into the standalone build.
+
 ## API surfaces
 
 | Surface | Purpose |
@@ -183,7 +189,7 @@ Todos, day plan, team view and private notes are per-user and never shared. Todo
 - **Shell:** `app/w/[ws]/layout.tsx`, `app/account/layout.tsx`, `app/admin/layout.tsx` and `app/notes/layout.tsx` render `WorkspaceShell` once so the rail, sidebar, top bar, bell and command palette survive navigation. `components/shell/nav-items.ts` owns every rail and sidebar entry (label key, icon, active rule); never build a string-keyed icon map or first-letter fallback.
 - **Warm Paper:** tokens for light, dark and system themes live in `app/globals.css`; components use token classes only, with 32px controls, 8px radius, IBM Plex Sans/Mono and a CJK system stack. Color is reserved for status, priority and type. See `.claude/skills/design-system/SKILL.md`.
 - **Editor:** every rich-text surface shares the TipTap extension list and `.wiki-prose` styles. `capabilities.ts` defines three presets (`full`, `notes`, `comment`) plus host capabilities (`upload`, `searchTickets`, `searchMembers`, `searchPages`, `fetchLinkEmbed`, `ai`); toolbars and menus read `featureEnabled` so a missing capability hides the control instead of creating a dead button.
-- **Pages:** content only, starting with `ShellBreadcrumb`; streaming segments have `loading.tsx` skeletons and layouts wrap lookups in `Suspense` with `ShellSkeleton`. New UI components start on `/showcase` with static variants before any route uses them.
+- **Pages:** content only, starting with `ShellBreadcrumb`; streaming segments have `loading.tsx` skeletons and layouts wrap lookups in `Suspense` with `ShellSkeleton`. `app/loading.tsx` and `app/w/loading.tsx` also show while moving between areas, so they go through `AreaLoading`, which draws `ShellSkeleton` for signed-in destinations. A new shell area must be added to its path list. New UI components start on `/showcase` with static variants before any route uses them.
 
 ## Tests and CI
 

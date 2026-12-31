@@ -186,12 +186,17 @@ export async function completeOidcLogin(code: string, expectedNonce: string): Pr
   const { idToken, accessToken } = await exchangeCode(doc, config, code);
   const parts = idToken.split(".");
   if (parts.length !== 3) throw new OidcError("malformed id_token");
-  const header = JSON.parse(base64UrlDecode(parts[0] as string).toString("utf8")) as Record<string, unknown>;
+  let header: Record<string, unknown>;
+  try {
+    header = JSON.parse(base64UrlDecode(parts[0] as string).toString("utf8")) as Record<string, unknown>;
+  } catch {
+    throw new OidcError("malformed id_token");
+  }
   const key = await publicKeyFor(doc, typeof header.kid === "string" ? header.kid : undefined);
   verifySignature(idToken, header, key);
   const claims = parseClaims(idToken, expectedNonce, config);
 
-  let email = typeof claims.email === "string" ? claims.email.toLowerCase() : null;
+  let email = typeof claims.email === "string" ? claims.email.trim().toLowerCase() : null;
   let emailVerified = claims.email_verified === true;
   let name = typeof claims.name === "string" ? claims.name : null;
   if (accessToken && doc.userinfo_endpoint && (!email || !emailVerified || !name)) {
@@ -200,7 +205,7 @@ export async function completeOidcLogin(code: string, expectedNonce: string): Pr
       unknown
     >;
     if (typeof info.sub === "string" && info.sub !== claims.sub) throw new OidcError("userinfo subject mismatch");
-    email = email ?? (typeof info.email === "string" ? info.email.toLowerCase() : null);
+    email = email ?? (typeof info.email === "string" ? info.email.trim().toLowerCase() : null);
     emailVerified = emailVerified || info.email_verified === true;
     name = name ?? (typeof info.name === "string" ? info.name : null);
   }

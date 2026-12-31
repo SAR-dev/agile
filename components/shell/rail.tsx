@@ -15,11 +15,11 @@ import { WorkspaceIcon } from "@/components/workspaces/workspace-icon";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { cn } from "@/lib/utils";
 
-export type RailProject = ProjectIconData & { name: string; href: string; active: boolean };
+export type RailProject = ProjectIconData & { name: string; href: string; starred: boolean; active: boolean };
 
 /**
- * Light rail: workspace menu, personal entries, workspace areas, the caller's projects, then
- * Settings and the account menu pinned at the bottom. 52px and icon-only on phones; from 768px
+ * Light rail: workspace menu pinned at the top; personal entries, workspace areas and the caller's
+ * starred and current projects scrolling in the middle; Settings and the account menu pinned at the bottom. 52px and icon-only on phones; from 768px
  * the user can expand it to a 180px column of full-width rows, icon left and name right.
  * The choice is remembered in this browser and toggled from the bottom of the rail.
  */
@@ -49,7 +49,7 @@ export function Rail({
   /** Accessible name of the tile; Home is its own rail item, so the tile is named after the workspace. */
   workspaceName: string;
   items: RailItem[];
-  /** Listed from 768px up, where their heading link replaces the Projects item. */
+  /** Only starred and active ones are listed, from 768px up, where their heading link replaces the Projects item. */
   projects?: RailProject[];
   /** Set once the list has arrived; only then does an empty list say so. */
   projectsLoaded?: boolean;
@@ -88,7 +88,8 @@ export function Rail({
     </Tooltip>
   );
   const nativeTitle = (label: string) => (showTips ? undefined : label);
-  const inListedProject = projects.some((project) => project.active);
+  const listed = projects.filter((project) => project.starred || project.active);
+  const inListedProject = listed.some((project) => project.active);
   // Inside a listed project its own row is the marked one. That list only shows from 768px,
   // so on phones Projects keeps the highlight.
   const activeOnPhonesOnly = (item: RailItem) => item.id === "projects" && inListedProject;
@@ -121,7 +122,7 @@ export function Rail({
     // On the all-projects page itself; inside a project its own row is the marked one.
     const onAll = all.active && !inListedProject;
     return (
-      <div key="rail-projects" className="hidden min-h-24 w-full shrink flex-col items-center gap-0.5 md:flex rail-wide:items-stretch">
+      <div key="rail-projects" className="hidden w-full shrink-0 flex-col items-center gap-0.5 md:flex rail-wide:items-stretch">
         <Link
           href={all.href}
           title={t("allProjects")}
@@ -134,8 +135,8 @@ export function Rail({
           <NavProgress />
           {t("projects")}
         </Link>
-        <ul aria-label={t("projects")} className="flex min-h-0 w-full flex-col gap-0.5 overflow-y-auto">
-          {projects.map((project) => (
+        <ul aria-label={t("projects")} className="flex w-full flex-col gap-0.5">
+          {listed.map((project) => (
             <li key={project.projectId} className="flex w-full shrink-0 justify-center">
               <Tooltip label={project.name} side="right" enabled={showTips}>
                 <Link
@@ -171,7 +172,7 @@ export function Rail({
       id="rail-primary-nav"
       aria-label={t("areas")}
       data-rail={isExpanded ? "full" : "compact"}
-      className="flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-r border-border bg-rail py-2.5 rail-wide:w-[180px] rail-wide:items-stretch rail-wide:gap-0.5 rail-wide:bg-sidebar rail-wide:px-2.5 rail-wide:py-3.5"
+      className="flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 overflow-hidden border-r border-border bg-rail py-2.5 rail-wide:w-[180px] rail-wide:items-stretch rail-wide:gap-0.5 rail-wide:bg-sidebar rail-wide:px-2.5 rail-wide:py-3.5"
     >
       {switchable ? (
         <WorkspaceSwitcher
@@ -193,18 +194,22 @@ export function Rail({
           <span className="hidden min-w-0 truncate text-sm font-semibold rail-wide:block">{workspaceName}</span>
         </Link>
       )}
-      {items
-        .filter((item) => !item.bottom)
-        .map((item) => (
-          <Fragment key={item.id}>
-            {item.heading ? (
-              <span className="hidden shrink-0 px-2.5 pt-3 pb-1 text-xs text-muted-foreground rail-wide:block">{item.heading}</span>
-            ) : null}
-            {railLink(item)}
-            {item.id === "projects" ? projectSection(item) : null}
-          </Fragment>
-        ))}
-      <div className="flex-1" />
+      <div
+        data-slot="rail-scroll"
+        className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto [scrollbar-width:none] rail-wide:items-stretch rail-wide:gap-0.5 [&::-webkit-scrollbar]:hidden"
+      >
+        {items
+          .filter((item) => !item.bottom)
+          .map((item) => (
+            <Fragment key={item.id}>
+              {item.heading ? (
+                <span className="hidden shrink-0 px-2.5 pt-3 pb-1 text-xs text-muted-foreground rail-wide:block">{item.heading}</span>
+              ) : null}
+              {railLink(item)}
+              {item.id === "projects" ? projectSection(item) : null}
+            </Fragment>
+          ))}
+      </div>
       <div className="flex w-full shrink-0 flex-col items-center gap-1.5 border-t border-border pt-1.5 rail-wide:items-stretch rail-wide:gap-0.5">
         {items.filter((item) => item.bottom).map(railLink)}
         {signedIn && user ? <UserMenu user={user} tooltip={showTips} /> : null}

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { SnoozeMenu } from "@/components/ui/snooze-menu";
 import { type Priority, PriorityIcon, TicketKey } from "@/components/ui/ticket-meta";
+import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export type NotificationActor = {
@@ -92,21 +93,25 @@ function NotificationItem({
           <div className="mt-1.5 flex items-center gap-1">
             {onSnooze ? <SnoozeMenu iconOnly disabled={disabled} triggerLabel={ta("snooze")} onSnooze={() => onSnooze(id)} /> : null}
             {onArchive ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={disabled}
-                aria-label={ta("archive")}
-                onClick={() => onArchive(id)}
-              >
-                <Archive className="size-4" />
-              </Button>
+              <Tooltip label={ta("archive")} side="top">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={disabled}
+                  aria-label={ta("archive")}
+                  onClick={() => onArchive(id)}
+                >
+                  <Archive className="size-4" />
+                </Button>
+              </Tooltip>
             ) : null}
             {onDone ? (
-              <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} aria-label={ta("done")} onClick={() => onDone(id)}>
-                <CircleCheck className="size-4" />
-              </Button>
+              <Tooltip label={ta("done")} side="top">
+                <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} aria-label={ta("done")} onClick={() => onDone(id)}>
+                  <CircleCheck className="size-4" />
+                </Button>
+              </Tooltip>
             ) : null}
           </div>
         ) : null}
@@ -119,15 +124,17 @@ function NotificationItem({
           </>
         ) : null}
         {unread && onMarkRead ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("markReadAria", { name: actor.name || tc("someone") })}
-            onClick={() => onMarkRead(id)}
-          >
-            <Check className="size-4" aria-hidden="true" />
-          </Button>
+          <Tooltip label={t("markReadAria", { name: actor.name || tc("someone") })} side="top">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("markReadAria", { name: actor.name || tc("someone") })}
+              onClick={() => onMarkRead(id)}
+            >
+              <Check className="size-4" aria-hidden="true" />
+            </Button>
+          </Tooltip>
         ) : null}
       </div>
     </article>

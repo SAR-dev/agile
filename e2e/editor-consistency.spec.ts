@@ -171,18 +171,12 @@ test("template editor: hides upload and ticket inserts, embeds a pasted URL, sav
   await expect(page).toHaveURL(/\/settings\/templates\/[0-9a-f-]+\/edit$/, { timeout: 15_000 });
 
   const editor = page.locator('[data-slot="page-editor"] .ProseMirror');
-  const toolbar = page.locator('[data-slot="wiki-toolbar"]');
-  // No attachment parent and no ticket picker: those controls are not offered.
-  for (const label of ["Insert image", "Diagram", "Sketch", "Insert video", "Insert audio", "Ticket"]) {
-    await expect(toolbar.getByRole("button", { name: label, exact: true })).toHaveCount(0);
-  }
-
-  // The slash menu follows the same capabilities.
+  // No attachment parent and no ticket picker: the slash/insert menu follows the same capabilities.
   await editor.click();
   await page.keyboard.type("/");
   await expect(page.getByRole("option", { name: "Table", exact: true })).toBeVisible();
   await expect(page.getByRole("option", { name: "Panel" })).toBeVisible();
-  for (const label of ["Video", "Audio", "Ticket", "Diagram", "Sketch"]) {
+  for (const label of ["Insert image", "Insert video", "Insert audio", "Ticket", "Diagram", "Sketch"]) {
     await expect(page.getByRole("option", { name: label, exact: true })).toHaveCount(0);
   }
   await page.keyboard.press("Escape");
@@ -237,16 +231,20 @@ test("template editor: hides upload and ticket inserts, embeds a pasted URL, sav
   await expect(reloaded.locator("[data-link-embed]")).toBeVisible();
 });
 
-test("ticket description: a video inserts from the toolbar and survives save and reload", async ({ page }) => {
+test("ticket description: a video inserts from the slash menu and survives save and reload", async ({ page }) => {
   const key = await createTicketWithKeyboard(page, `Video description ${Date.now()}`);
   await gotoReady(page, `/w/demo/tickets/${key}`);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = page.locator(DESCRIPTION_EDITOR);
   await editor.click();
-  await page
-    .locator('[data-slot="editor-shell"] input[type="file"][accept="video/*"]')
-    .first()
-    .setInputFiles("public/showcase/sample-video.webm");
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/video");
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.getByRole("option", { name: "Insert video", exact: true }).click(),
+  ]);
+  await chooser.setFiles("public/showcase/sample-video.webm");
   await expect(editor.locator("[data-video-node]")).toBeVisible({ timeout: 20_000 });
 
   await page.getByRole("button", { name: "Save", exact: true }).click();

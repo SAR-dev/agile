@@ -13,7 +13,7 @@ import { isComposingKey } from "./suggestion-keys";
 import type { InsertCommand } from "./toolbar";
 
 /**
- * Localized slash label for the diagram insert, set by WikiToolbar on
+ * Localized slash label for the diagram insert, set by the floating menus on
  * render (the suggestion factory runs outside React, where useTranslations
  * is unavailable). Defaults to the proper noun until then.
  */
@@ -22,7 +22,7 @@ export function setDiagramInsertLabel(label: string): void {
   if (label) diagramInsertLabel = label;
 }
 
-const diagramInsertCommand: InsertCommand = {
+export const diagramInsertCommand: InsertCommand = {
   id: "diagram",
   get title() {
     return diagramInsertLabel;
@@ -37,7 +37,7 @@ export function setSketchInsertLabel(label: string): void {
   if (label) sketchInsertLabel = label;
 }
 
-const sketchInsertCommand: InsertCommand = {
+export const sketchInsertCommand: InsertCommand = {
   id: "sketch",
   get title() {
     return sketchInsertLabel;

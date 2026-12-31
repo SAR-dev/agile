@@ -1,9 +1,13 @@
 ---
 source: architecture.md
-source_hash: 9d200d62aa4a30c2810f97cefcac99e9bab9b9e9a46b9a4a7d90d4b5c0feb1c0
+source_hash: e5486ad1c9da3d49ffab25488b6048972c367f34f12b61bf4155f2f82b32fead
 ---
 
 # アーキテクチャ
+
+> **図解で機能ごとに理解したい場合は、[アーキテクチャガイド](architecture/README.md) を参照してください。** 14 のパートに分けて、図・シーケンス図・状態遷移図・スクリーンショットで各機能の仕組みを解説しています。
+>
+> **コードで検証した完全な製品機能一覧は、[機能一覧](features.md) を参照してください。** ユーザーが実際に利用する領域ごとに整理しています。
 
 Agile は PostgreSQL 16 と S3 互換のオブジェクトストレージをバックエンドとする Next.js 16 + TypeScript アプリケーションです。Server Components が読み取り、Server Actions が書き込みを行い、Route Handlers が認証・ファイル・連携・API を担います。バックグラウンドジョブは独立したワーカーが処理します。運用者はスタックの前面に HTTPS プロキシを配置します。
 
@@ -51,7 +55,7 @@ Browser ──HTTPS/proxy──> Next.js app (Server Components, Server Actions,
 
 ### 設定
 
-`lib/env.ts` が実行時設定を Zod で一度だけ解析します。本番環境では、`AUTH_SECRET`、`TOTP_ENC_KEY`、`AI_ENC_KEY`、`JOB_SECRET`、または公開済み RustFS 認証情報に開発用の既定値が設定されていると起動を拒否します。スクリプト、マイグレーション、ワーカー、テストツールは運用変数を `process.env` から直接読み取ります。全項目の一覧は [環境変数](env.md) を参照してください。
+`lib/env.ts` が実行時設定を Zod で一度だけ解析します。本番環境では、`AUTH_SECRET`、`TOTP_ENC_KEY`、`AI_ENC_KEY`、`JOB_SECRET`、または公開済み RustFS 認証情報に開発用の既定値が設定されていると起動を拒否します。スクリプト、マイグレーション、ワーカー、テストツールは運用変数を `process.env` から直接読み取ります。全項目の一覧は [環境変数](../env.md) を参照してください。
 
 ## 認証と ID
 
@@ -59,7 +63,7 @@ Browser ──HTTPS/proxy──> Next.js app (Server Components, Server Actions,
 - **パスワードレスサインイン:** `/login` が 6 桁のメールコードまたはマジックリンクを送信します。コードとリンクは HMAC ハッシュ化され、使い捨て・短期有効で、Postgres（`login_codes`、`rate_limits`）でレート制限されます。`lib/auth/crypto.ts` は `codeHash`、`recoveryHash`、`sha256Hex`、`newToken` および AES-256-GCM によるシークレット暗号化を提供します。
 - **任意の 2FA:** TOTP シークレットは `TOTP_ENC_KEY` で暗号化し、使い捨てのリカバリーコードを併用します。登録時には 2FA のエンドポイントのみに制限された `mfa_pending` セッションが作られます。システム管理者の 2FA は任意で、`cli.js setup-admin-2fa` により事前登録できます。
 - **セッション:** ハッシュ化して `sessions` に保存し、デバイス情報と失効状態を保持します。`/account/security` で一覧表示と失効を行えます。
-- **任意の OIDC SSO:** `OIDC_ISSUER_URL`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET` が設定されると、`lib/auth/oidc.ts` が認証コードフローを実行し、JWKS で検証した ID トークンと DNS 固定のフェッチを使います。SSO 初回サインインでは所属を持たないユーザーが作成され、ワークスペースへのアクセスには引き続き招待が必要です。
+- **任意の OIDC SSO:** `OIDC_ISSUER_URL`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET` が設定されると、`lib/auth/oidc.ts` が認証コードフローを実行し、JWKS で検証した ID トークンとタイムアウト付きのフェッチを使います。SSO 初回サインインでは所属を持たないユーザーが作成され、ワークスペースへのアクセスには引き続き招待が必要です。
 - **無効化:** ユーザーは削除せず無効化します。無効化によりセッションと API トークンは即座に失効します。
 
 ## 認可モデル
@@ -80,7 +84,7 @@ Browser ──HTTPS/proxy──> Next.js app (Server Components, Server Actions,
 - 閲覧できないリソースには **403 ではなく 404** を返し、存在を漏らしません。API トークンは 256 ビットの乱数値で、SHA-256 ハッシュとして保存され、`can()` の内部に閉じ込められ、リクエストごとに現在の所属で再検証され、レート制限（300/分）されます。
 - データベーストリガー `memberships_no_system_admin` と `users_no_member_promotion` が平面の分離を保証し、`memberships_revoke_access` と `page_permissions_revoke_watch` が所属変更時に付与とウォッチを削除します。
 
-判定ツリーの詳細は [permission-tree.md](permission-tree.md) にあります。
+判定ツリーの詳細は [permission-tree.md](../permission-tree.md) にあります。
 
 ## データモデル
 
@@ -167,6 +171,8 @@ PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメ�
 
 ワークスペースのチャットは `/w/[ws]/chat` にあり、履歴の横に全画面の会話、プロジェクト画面にはスライドオーバーのパネルを表示します。チャットはプロジェクト、チケット、Wiki ページ、またはプロジェクトなしに紐づけられます。`lib/ai/*` は質問ごとに、チャットの対象（チケット、コメント、関連項目、言及している Wiki ページ、またはページ、コメント、子・リンク先ページ、言及しているチケット）と最大 5 件の `@` 参照からコンテキストを組み立て、それぞれ閲覧者のアクセス権を確認し、`token-limit.ts` で上限を設けます。質問と回答は作成者に限られ、プレーンテキストで保存され、固定していないチャットはユーザー、ワークスペース、プロジェクトごとに最大 50 件（固定したチャットは別に最大 10 件）まで保持され、最終メッセージから 90 日後または所属の終了時に削除されます。チャットファイル（テキストは常に可、PDF と画像はワークスペースオーナーが各スイッチを有効にした場合のみ）は非公開で、容量制限の対象となり、スキャンされます。
 
+**アプリのヘルプ。** すべてのチャット（プロジェクト、プロジェクトなし、チケット、ページ）で、アプリ自体に関する質問に回答できます。`lib/ai/app-docs.ts` は、ユーザーガイド（閲覧者の言語）と `behavior-reference.md` を、見出しごと、およびガイドのラベル付き箇条書きごとのセクションに分割し、キーワードで質問と照合します。日本語の用語リストにより、日本語の質問でも英語のみのリファレンスを参照できます。一致したセクションは、16,000 文字のコンテキストのうち 4,000 文字以内で、`<app_docs>` タグに入れて質問と一緒に送信し、それぞれにガイドの該当セクションへの絶対リンク（`APP_URL` から生成）を付けます。残りの文字数はプロジェクトまたは対象のコンテキストに使います。システムプロンプトには、質問者のワークスペースとプロジェクトでの役割を記載します。`next.config.ts` は 3 つのファイルをスタンドアロンビルドに含めます。
+
 ### 受信 Git イベントと自動化
 
 `app/api/integrations/[provider]` が署名を検証し、ペイロードを正規化（`lib/integrations/normalize.ts`）して冪等に保存（`lib/integrations/process.ts`）したうえで、自動化を実行します。`pr.merged` をトリガーするのはマージを行った配信のみです。CI 結果はコミット SHA で照合してチェックごとに保存されます。リンク解除時は `ticket_dev_links.removed_at` が設定され、後続のイベントでもリンクを復元せず自動化も実行しません。`integration_deliveries` はエンドポイントごとに検証済みの直近 20 件の配信を保持します。送信 Webhook は HMAC 署名付きで再試行を行い、チャット通知は Slack、Discord、Teams 互換の宛先を対象とします。
@@ -184,14 +190,14 @@ To-do、一日の計画、チームビュー、プライベートメモはユー
 | `/api/v1/*` | `/api/v1/openapi.json` で文書化されたワークスペース単位の REST API: プロジェクト、チケットとステータス遷移、スプリント、検索、Wiki の読み取り、API トークン管理 |
 | `/api/jobs/*` | `JOB_SECRET` / `CRON_SECRET` で認可される cron 起動のスイープ用エンドポイント |
 | `/api/health` | データベース、マイグレーション、ストレージを検査します。外部の稼働監視対象 |
-| `/api/mock/[...path]` | デモ・スクリーンショット・テスト向けの読み取り専用フィクスチャ API。`ALLOW_MOCK_API=1` でない限り本番では無効。[モックフィクスチャ API](mock-api.md) に記載 |
+| `/api/mock/[...path]` | デモ・スクリーンショット・テスト向けの読み取り専用フィクスチャ API。`ALLOW_MOCK_API=1` でない限り本番では無効。[モックフィクスチャ API](../mock-api.md) に記載 |
 
 ## フロントエンドのアーキテクチャ
 
 - **シェル:** `app/w/[ws]/layout.tsx`、`app/account/layout.tsx`、`app/admin/layout.tsx`、`app/notes/layout.tsx` が `WorkspaceShell` を 1 回だけ描画し、画面遷移をまたいでレール、サイドバー、トップバー、ベル、コマンドパレットを維持します。`components/shell/nav-items.ts` がレールとサイドバーのすべての項目（ラベルキー、アイコン、アクティブ判定ルール）を管理します。文字列キーのアイコンマップや先頭文字のフォールバックを作らないでください。
 - **Warm Paper:** ライト・ダーク・システム各テーマのトークンは `app/globals.css` にあり、コンポーネントはトークンクラスのみを使います。コントロールは 32px、角丸は 8px、フォントは IBM Plex Sans/Mono と CJK システムスタックです。色はステータス、優先度、タイプの表現に限って使用します。`.claude/skills/design-system/SKILL.md` を参照してください。
 - **エディター:** すべてのリッチテキスト画面が TipTap の拡張機能一覧と `.wiki-prose` スタイルを共有します。`capabilities.ts` は 3 つのプリセット（`full`、`notes`、`comment`）とホスト側のケイパビリティ（`upload`、`searchTickets`、`searchMembers`、`searchPages`、`fetchLinkEmbed`、`ai`）を定義します。ツールバーとメニューは `featureEnabled` を参照し、ケイパビリティが無い場合は無効なボタンを置かずに操作を隠します。
-- **ページ:** コンテンツのみを記述し、`ShellBreadcrumb` から始めます。ストリーミング対象のセグメントには `loading.tsx` のスケルトンを置き、レイアウトでは参照を `Suspense` と `ShellSkeleton` で包みます。新しい UI コンポーネントは、どのルートでも使う前に `/showcase` で静的なバリエーションから始めます。
+- **ページ:** コンテンツのみを記述し、`ShellBreadcrumb` から始めます。ストリーミング対象のセグメントには `loading.tsx` のスケルトンを置き、レイアウトでは参照を `Suspense` と `ShellSkeleton` で包みます。`app/loading.tsx` と `app/w/loading.tsx` はエリア間の移動中にも表示されるため、`AreaLoading` を経由し、サインイン後の画面が移動先の場合は `ShellSkeleton` を描画します。シェルを使うエリアを追加するときは、そのパス一覧にも追加してください。新しい UI コンポーネントは、どのルートでも使う前に `/showcase` で静的なバリエーションから始めます。
 
 ## テストと CI
 

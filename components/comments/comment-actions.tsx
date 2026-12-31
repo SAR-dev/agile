@@ -61,8 +61,16 @@ export function CommentActions({
       )}
     >
       {onReply ? (
-        <Button type="button" variant="ghost" size="sm" aria-label={t("replyToComment")} className={ACTION_BUTTON} onClick={onReply}>
-          <CornerUpLeft className="size-3.5" /> {t("reply")}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={t("replyToComment")}
+          title={t("reply")}
+          className={ACTION_BUTTON}
+          onClick={onReply}
+        >
+          <CornerUpLeft className="size-3.5" />
         </Button>
       ) : null}
       {onReopen ? (
@@ -74,7 +82,14 @@ export function CommentActions({
       {menu.length > 0 ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" aria-label={t("moreActions")} className={ACTION_BUTTON}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={t("moreActions")}
+              title={t("moreActions")}
+              className={ACTION_BUTTON}
+            >
               <MoreHorizontal className="size-4" />
             </Button>
           </DropdownMenuTrigger>

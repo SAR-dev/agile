@@ -11,6 +11,7 @@ test("E10: watching and unwatching an ticket persists", async ({ page }) => {
   await page.goto(`/w/demo/tickets/${key}`);
   const before = await watcherCount(key);
   expect(before).toBeGreaterThan(0); // the reporter is a watcher
+  await page.getByRole("button", { name: /^Watchers:/ }).click();
   await page.getByRole("button", { name: /^Watching / }).click();
   await expect(page.getByText("Stopped watching")).toBeVisible();
   // Read the persisted state directly: PPR pages may briefly serve a cached render.

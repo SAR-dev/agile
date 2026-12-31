@@ -20,8 +20,13 @@ export function AnnouncementBanner() {
   const t = useTranslations("system");
   const pathname = usePathname();
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [index, setIndex] = useState(0);
+  // By id, so the choice survives the re-read on each navigation even when the list changes.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const count = announcements.length;
+  const index = Math.max(
+    0,
+    announcements.findIndex((item) => item.id === selectedId),
+  );
   const announcement = announcements[index];
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger, not read in the effect: re-read on every navigation because signing out is a client-side move and the root layout (with this strip) stays mounted, so a one-time fetch would keep the signed-in announcement visible on the sign-in pages.
@@ -32,7 +37,6 @@ export function AnnouncementBanner() {
       .then((data: { announcements?: Announcement[] }) => {
         if (!active) return;
         setAnnouncements(data.announcements ?? []);
-        setIndex(0);
       })
       .catch(() => undefined);
     return () => {
@@ -56,7 +60,7 @@ export function AnnouncementBanner() {
   }, [announcement]);
 
   if (!announcement) return null;
-  const step = (amount: number) => setIndex((current) => (current + amount + count) % count);
+  const step = (amount: number) => setSelectedId(announcements[(index + amount + count) % count]?.id ?? null);
   return (
     // The outer box is opaque so page content does not show through a tinted tone while scrolling.
     <div ref={ref} className="sticky top-0 z-40 bg-background">

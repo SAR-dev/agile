@@ -613,7 +613,8 @@
         "closeDialog": "Close dialog or palette",
         "pickUpCard": "Pick up or drop a card",
         "moveCard": "Move the picked-up card",
-        "cancelDrag": "Cancel dragging"
+        "cancelDrag": "Cancel dragging",
+        "focusFormatting": "Focus the formatting menu (editor selection)"
       }
     },
     "previousAnnouncement": "Previous announcement",
@@ -1321,7 +1322,9 @@
     "groupOther": "Everything else",
     "archiveAction": "Archive",
     "unarchiveAction": "Unarchive",
-    "snoozedUntilLabel": "Snoozed until {when}"
+    "snoozedUntilLabel": "Snoozed until {when}",
+    "markReadAction": "Mark read",
+    "snoozeAction": "Snooze"
   },
   "reports": {
     "title": "Reports",
@@ -2550,7 +2553,14 @@
     "devLinkRemove": "Remove link",
     "devLinkRemoveTitle": "Remove this link from {key}?",
     "devLinkRemoveBody": "“{label}” will no longer show on this ticket, and later events will not add it back.",
-    "devLinkRemoved": "Link removed"
+    "devLinkRemoved": "Link removed",
+    "showAllFields": "Show all fields",
+    "showFewerFields": "Show fewer fields",
+    "showEmptyFields": "Show empty fields ({count})",
+    "hideEmptyFields": "Hide empty fields",
+    "planning": "Planning",
+    "context": "Context",
+    "leaveCommentShortcut": "Leave a comment… (M)"
   },
   "workspaces": {
     "pickerMetaAdmin": "System admin: your workspaces",

@@ -13,9 +13,6 @@ import { type VideoAttrs, VideoNodeBase } from "./video-node-base";
 // @vidstack/react (inside both) reads window.requestAnimationFrame while evaluating; they
 // only render inside the browser-created editor, so keep them out of the server bundle.
 const VideoBlock = dynamic(() => import("@/components/tickets/video-block").then((mod) => mod.VideoBlock), { ssr: false });
-const ScreenRecordButton = dynamic(() => import("@/components/tickets/screen-recorder").then((mod) => mod.ScreenRecordButton), {
-  ssr: false,
-});
 
 export type { VideoAttrs };
 
@@ -63,37 +60,6 @@ export function pickAndInsertVideos(editor: Editor, upload: (file: File) => Prom
     if (files.length > 0) void uploadAndInsertVideos(editor, files, upload, failureMessage);
   };
   input.click();
-}
-
-/** Toolbar button with its hidden file input. */
-export function VideoInsertButton({ editor, upload }: { editor: Editor; upload: (file: File) => Promise<string | null> }) {
-  const te = useTranslations("editor");
-  const inputRef = React.useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <ToolButton label={te("insertVideo")} onClick={() => inputRef.current?.click()}>
-        <Video className="size-4" />
-      </ToolButton>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="video/*"
-        multiple
-        className="sr-only"
-        aria-label={te("insertVideo")}
-        tabIndex={-1}
-        onChange={(event) => {
-          const files = Array.from(event.target.files ?? []);
-          event.target.value = "";
-          if (files.length > 0) void uploadAndInsertVideos(editor, files, upload, te("videoUploadFailed"));
-        }}
-      />
-      <ScreenRecordButton
-        failedMessage={te("videoUploadFailed")}
-        onAttach={(file) => void uploadAndInsertVideos(editor, [file], upload, te("videoUploadFailed"))}
-      />
-    </>
-  );
 }
 
 function VideoView({ editor, node, deleteNode, selected }: NodeViewProps) {

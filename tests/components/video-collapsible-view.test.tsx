@@ -5,6 +5,8 @@ import type { Editor } from "@tiptap/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VideoBlock } from "@/components/tickets/video-block";
+import { resolveCapabilities } from "@/components/wiki/editor/capabilities";
+import { insertCommandsFor } from "@/components/wiki/editor/insert-commands";
 import { EditorShell } from "@/components/wiki/editor-shell";
 import { plainEditorJson } from "@/lib/editor/plain-json";
 import en from "@/messages/en.json";
@@ -143,12 +145,17 @@ describe("collapsible section in the editor", () => {
     await waitFor(() => expect((editor as Editor | null)?.getJSON().content?.[0]?.attrs).toEqual({ title: "Rollback plan" }));
   });
 
-  it("inserts an empty section from the toolbar", async () => {
+  it("inserts an empty section via the shared insert command", async () => {
     let editor: Editor | null = null;
     render(withIntl(<EditorShell content="<p>Intro</p>" onReady={(ready) => (editor = ready)} />));
-    fireEvent.click(await screen.findByRole("button", { name: "Collapsible section" }));
+    await waitFor(() => expect(editor).not.toBeNull());
+    const commands = insertCommandsFor({
+      capabilities: resolveCapabilities({ preset: "full" }),
+      t: (key: string) => (en.editor as unknown as Record<string, string>)[key] ?? key,
+    });
+    commands.find((command) => command.id === "collapsible")?.run(editor!);
     await waitFor(() => {
-      const types = ((editor as Editor | null)?.getJSON().content ?? []).map((node) => node.type);
+      const types = (editor!.getJSON().content ?? []).map((node) => node.type);
       expect(types).toContain("collapsible");
     });
   });

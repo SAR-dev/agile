@@ -418,7 +418,8 @@ export function WorkspaceShell({
               titleKey={sidebar.titleKey}
               titleIcon={sidebar.titleKey && currentProject ? <ProjectIcon {...currentProject} className="size-4 shrink-0" /> : null}
               items={sidebar.items}
-              starred={starredItems}
+              // The rail already lists starred projects. It is hidden on phones, so MobileNav keeps them.
+              starred={isProjectSection(section) ? [] : starredItems}
               tree={treeSlot}
               footer={footer("sidebar")}
               header={header("sidebar")}

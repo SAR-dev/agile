@@ -76,29 +76,14 @@ describe("CommentComposer resting state", () => {
     expect(cancelButton()).toBeTruthy();
   });
 
-  it("keeps the row open while the formatting row is on", async () => {
+  it("keeps its action row open while focused and closes it on Cancel", async () => {
     render(ui());
     const editor = await field();
     act(() => {
       fireEvent.focus(editor);
     });
-    fireEvent.click(screen.getByRole("button", { name: en.tickets.formatting }));
-    act(() => {
-      fireEvent.blur(editor, { relatedTarget: document.body });
-    });
-    expect(screen.getByRole("toolbar", { name: en.tickets.formatting })).toBeTruthy();
     expect(cancelButton()).toBeTruthy();
-  });
-
-  it("Cancel closes the formatting row and returns to the quiet line", async () => {
-    render(ui());
-    const editor = await field();
-    act(() => {
-      fireEvent.focus(editor);
-    });
-    fireEvent.click(screen.getByRole("button", { name: en.tickets.formatting }));
     fireEvent.click(screen.getByRole("button", { name: en.tickets.cancel }));
-    expect(screen.queryByRole("toolbar", { name: en.tickets.formatting })).toBeNull();
     expect(cancelButton()).toBeNull();
   });
 
@@ -108,18 +93,14 @@ describe("CommentComposer resting state", () => {
     expect(cancelButton()).toBeTruthy();
   });
 
-  it("carries the M hint only while resting, and never on replies", async () => {
-    // The hint is CSS-gated on a `data-composer-shortcut` ancestor (set by useComposerShortcut).
-    const hint = () => document.querySelector("[class*='data-composer-shortcut']");
-    const { rerender } = render(ui());
+  it("names the M shortcut in the main composer's placeholder, and never on replies", async () => {
+    const hinted = () => document.body.innerHTML.includes(en.tickets.leaveCommentShortcut);
+    render(ui());
     await field();
-    expect(hint()).toBeTruthy();
-    expect(hint()?.getAttribute("aria-hidden")).toBe("true");
-    act(() => {
-      fireEvent.focus(screen.getByLabelText(en.tickets.writeCommentAria));
-    });
-    expect(hint()).toBeNull();
-    rerender(ui({ compact: true, onCancel: vi.fn() }));
-    expect(hint()).toBeNull();
+    expect(hinted()).toBe(true);
+    cleanup();
+    render(ui({ compact: true, onCancel: vi.fn() }));
+    await field();
+    expect(hinted()).toBe(false);
   });
 });

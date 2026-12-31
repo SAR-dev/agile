@@ -1,6 +1,7 @@
 "use client";
 
-import { GitBranch, Link2 } from "lucide-react";
+import { CornerLeftUp, GitBranch, Link2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -21,7 +22,17 @@ import { formatTicketKey } from "@/lib/utils";
  * inline form (quick create, link search); the full create dialog stays one
  * "More options" click away.
  */
-export function TicketRelationsSection({ ws, workspaceId, ticket }: { ws: string; workspaceId: string; ticket: TicketDetail }) {
+export function TicketRelationsSection({
+  ws,
+  workspaceId,
+  ticket,
+  parent,
+}: {
+  ws: string;
+  workspaceId: string;
+  ticket: TicketDetail;
+  parent?: { title: string };
+}) {
   const t = useTranslations("tickets");
   const terr = useTranslations("errors");
   const router = useRouter();
@@ -94,6 +105,16 @@ export function TicketRelationsSection({ ws, workspaceId, ticket }: { ws: string
 
   return (
     <>
+      {ticket.parentKey && parent ? (
+        <div data-slot="parent-ticket" className="flex min-h-8 basis-full items-center gap-2 px-1 text-sm">
+          <CornerLeftUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="shrink-0 font-medium">{t("parent")}</span>
+          <Link href={`/w/${ws}/tickets/${ticket.parentKey}`} className="flex min-w-0 items-center gap-2 hover:underline">
+            <span className="shrink-0 font-mono text-xs text-muted-foreground">{ticket.parentKey}</span>
+            <span className="truncate">{parent.title}</span>
+          </Link>
+        </div>
+      ) : null}
       <CollapsibleSection
         icon={GitBranch}
         title={t("childTickets")}

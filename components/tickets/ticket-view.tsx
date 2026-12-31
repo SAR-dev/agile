@@ -7,7 +7,7 @@ import { type MouseEvent as ReactMouseEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { runCustomActionAction } from "@/app/actions/automations";
 import { listActivityPageAction } from "@/app/actions/ticket-activity";
-import { toggleWatcherAction, updateTicketAction } from "@/app/actions/tickets";
+import { updateTicketAction } from "@/app/actions/tickets";
 import { CollapsibleSection, CollapsibleSectionGroup } from "@/components/disclosure/collapsible-section";
 import type { LoadOlderActivity } from "@/components/tickets/activity-log";
 import type { CommentData } from "@/components/tickets/comment-item";
@@ -24,6 +24,7 @@ import { TicketHeader } from "@/components/tickets/ticket-header";
 import { TicketMentionedIn } from "@/components/tickets/ticket-mentioned-in";
 import { useTicketRefresh } from "@/components/tickets/ticket-refresh";
 import { TicketRelationsSection } from "@/components/tickets/ticket-relations-section";
+import { TicketWatchControl } from "@/components/tickets/ticket-watch-control";
 import { useTicketDescriptionDraft } from "@/components/tickets/use-ticket-description-draft";
 import { useTicketFileDrop } from "@/components/tickets/use-ticket-file-drop";
 import { formatMinutes, WorklogsSection } from "@/components/tickets/worklogs-section";
@@ -77,6 +78,8 @@ type Props = {
   };
   /** Set by the full page: edge-to-edge layout with a resizable details column. */
   fullPage?: boolean;
+  /** Side panel header node that receives the ticket actions. */
+  actionsSlot?: HTMLElement | null;
 };
 
 /**
@@ -115,6 +118,7 @@ export function TicketView({
   components,
   discussion,
   fullPage = false,
+  actionsSlot,
 }: Props) {
   const { comments, members, viewerId, canModerate, nextCursor, focus, closedCount, canCloseOwn, canCloseOthers, pinned, canPin } =
     discussion;
@@ -124,7 +128,6 @@ export function TicketView({
   const terr = useTranslations("errors");
   const locale = useLocale();
   const refresh = useTicketRefresh();
-  const [watching, setWatching] = useState(ticket.watching);
   const key = formatTicketKey(ticket.projectKey, ticket.number);
   const branchCommand = createBranchCommand(members.find((member) => member.id === viewerId) ?? null, key, ticket.title);
   const description = useTicketDescriptionDraft({ ticket, descriptionContent, workspaceId, ticketKey: key });
@@ -176,7 +179,6 @@ export function TicketView({
       customActionBusyRef.current = false;
     }
   };
-  const [watchBusy, setWatchBusy] = useState(false);
   const saveTitle = async (title: string): Promise<boolean> => {
     try {
       const result = await updateTicketAction({ workspaceId, key, title });
@@ -187,28 +189,6 @@ export function TicketView({
       return false;
     }
   };
-  const toggleWatch = () => {
-    if (watchBusy) return;
-    const next = !watching;
-    setWatchBusy(true);
-    setWatching(next);
-    void toggleWatcherAction({ workspaceId, key })
-      .then((result) => {
-        if (!result.ok) {
-          setWatching(!next);
-          toast.error(result.error.message);
-          return;
-        }
-        toast.success(next ? t("watchingTicket") : t("stoppedWatching"));
-        refresh();
-      })
-      .catch(() => {
-        setWatching(!next);
-        toast.error(terr("unexpected"));
-      })
-      .finally(() => setWatchBusy(false));
-  };
-
   return (
     <div className={cn("flex flex-col", fullPage ? "flex-1" : "gap-4")}>
       <TicketHeader
@@ -217,9 +197,18 @@ export function TicketView({
         workspaceId={workspaceId}
         ticket={ticket}
         ticketKey={key}
-        watching={watching}
-        watchDisabled={watchBusy}
-        onToggleWatch={toggleWatch}
+        panel={!fullPage}
+        actionsSlot={actionsSlot}
+        watchControl={
+          <TicketWatchControl
+            workspaceId={workspaceId}
+            ticketKey={key}
+            initialWatching={ticket.watching}
+            initialWatchers={ticket.watchers}
+            people={people}
+            viewerId={viewerId}
+          />
+        }
         customActions={customActions}
         onRunCustomAction={runCustomAction}
         onSaveTitle={saveTitle}
@@ -242,6 +231,7 @@ export function TicketView({
         parents={parents}
         canOverrideBlocked={canOverrideBlocked}
         fullPage={fullPage}
+        panel={!fullPage}
       >
         {/* biome-ignore lint/a11y/noStaticElementInteractions: a file drop target, not a control */}
         <div
@@ -279,7 +269,7 @@ export function TicketView({
               onReplaceAiDraft={description.replaceAiDraft}
             />
           </div>
-          <CollapsibleSectionGroup>
+          <CollapsibleSectionGroup compact={!fullPage}>
             <CollapsibleSection
               icon={CheckSquare}
               title={ts("title")}
@@ -305,7 +295,12 @@ export function TicketView({
                 />
               )}
             </CollapsibleSection>
-            <TicketRelationsSection ws={ws} workspaceId={workspaceId} ticket={ticket} />
+            <TicketRelationsSection
+              ws={ws}
+              workspaceId={workspaceId}
+              ticket={ticket}
+              parent={parents.find((entry) => formatTicketKey(entry.projectKey, entry.number) === ticket.parentKey)}
+            />
             <TicketAttachmentsCollapsible attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
             <CollapsibleSection
               icon={Clock}

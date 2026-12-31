@@ -27,13 +27,20 @@ type BoardColumnProps = {
   className?: string;
 };
 
-/** Column with a 3px status stripe, count/points, droppable card list and a dashed Create (shown when `onCreate` is given). Wave 0: optional WIP indicator. */
+/** Column no taller than the window, with a 3px status stripe, count/points, a scrolling droppable card list and a dashed Create (shown when `onCreate` is given). Wave 0: optional WIP indicator. */
 function BoardColumn({ id, name, category, count, points, wipLimit, children, onCreate, className }: BoardColumnProps) {
   const t = useTranslations("board");
   const { setNodeRef, isOver } = useDroppable({ id });
 
   return (
-    <section data-slot="board-column" className={cn("flex min-w-64 flex-1 flex-col gap-2.5", className)}>
+    <section
+      data-slot="board-column"
+      className={cn(
+        // Window minus the 44px top bar, the banner and whatever the board reserves below; 16rem keeps short screens usable.
+        "flex max-h-[max(16rem,calc(100dvh-44px-var(--banner-height,0px)-var(--board-reserve,2.5rem)))] min-w-64 flex-1 flex-col gap-2.5",
+        className,
+      )}
+    >
       <div className={cn("flex items-center gap-2 border-t-[3px] pt-2 text-xs", STATUS_BAR[category])}>
         <span className="font-semibold">{name}</span>
         {wipLimit != null ? (
@@ -44,12 +51,17 @@ function BoardColumn({ id, name, category, count, points, wipLimit, children, on
         <div className="flex-1" />
         <span className="text-muted-foreground">{t("points", { count: points ?? 0 })}</span>
       </div>
+      {/* The drop target sits inside the scroller: dnd-kit only auto-scrolls ancestors of what a card is over. */}
       <div
-        ref={setNodeRef}
         data-slot="board-column-dropzone"
-        className={cn("-m-1 flex flex-1 flex-col gap-2.5 rounded-lg p-1 transition-colors", isOver && "bg-accent/60")}
+        className={cn(
+          "-m-1 flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg transition-colors [scrollbar-width:thin]",
+          isOver && "bg-accent/60",
+        )}
       >
-        {children}
+        <div ref={setNodeRef} className="flex shrink-0 grow flex-col gap-2.5 p-1">
+          {children}
+        </div>
       </div>
       {onCreate ? (
         <Button

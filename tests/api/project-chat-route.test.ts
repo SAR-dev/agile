@@ -132,6 +132,17 @@ describe("POST /api/projects/chat", () => {
     expect((await POST(makeRequest({ ...question("hi"), fileIds: ["a", "b", "c", "d"] }))).status).toBe(400);
   });
 
+  it("sends the app documentation that matches the question", async () => {
+    mocks.saveQuestion.mockResolvedValueOnce({
+      questionIds: ["q1"],
+      replySeq: 2,
+      messages: [{ role: "user", content: "How do I add a status?" }],
+    });
+    mocks.chatProject.mockResolvedValueOnce(replyOf([]));
+    await (await POST(makeRequest(question("How do I add a status?")))).text();
+    expect(mocks.chatProject.mock.calls[0]?.[0].appDocs).toContain("/docs/user-guide#workspace-configuration-owners");
+  });
+
   it("loads no project for a chat without one", async () => {
     mocks.chatProject.mockResolvedValueOnce(replyOf([]));
     await (await POST(makeRequest({ ...question("hi"), projectId: null }))).text();

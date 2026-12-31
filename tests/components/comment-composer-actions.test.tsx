@@ -13,8 +13,6 @@ function ui(props: Partial<React.ComponentProps<typeof CommentComposerActions>> 
       <CommentComposerActions
         mention={<button type="button">Mention</button>}
         onAttach={vi.fn()}
-        toolbarOpen={false}
-        onToggleToolbar={vi.fn()}
         sending={false}
         length={0}
         counterFrom={4500}
@@ -52,15 +50,6 @@ describe("CommentComposerActions", () => {
     expect(screen.getByRole("button", { name: en.tickets.attachFile })).toBeTruthy();
   });
 
-  it("reflects the formatting toggle", () => {
-    const onToggleToolbar = vi.fn();
-    render(ui({ toolbarOpen: true, onToggleToolbar }));
-    const toggle = screen.getByRole("button", { name: en.tickets.formatting });
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(toggle);
-    expect(onToggleToolbar).toHaveBeenCalledTimes(1);
-  });
-
   it("shows the counter only near the limit and marks it over the limit", () => {
     const { rerender } = render(ui({ length: 100 }));
     expect(screen.queryByText(/\/5000/)).toBeNull();
@@ -79,7 +68,7 @@ describe("CommentComposerActions", () => {
 
   it("locks the tools while sending", () => {
     render(ui({ sending: true, canSubmit: true }));
-    for (const name of [en.tickets.attachFile, en.tickets.formatting, en.tickets.cancel]) {
+    for (const name of [en.tickets.attachFile, en.tickets.cancel]) {
       expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
     }
     // The spinner adds to the accessible name, so find the button by its label text.

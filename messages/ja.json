@@ -613,7 +613,8 @@
         "closeDialog": "ダイアログまたはパレットを閉じる",
         "pickUpCard": "カードを持ち上げる／下ろす",
         "moveCard": "持ち上げたカードを移動",
-        "cancelDrag": "ドラッグをキャンセル"
+        "cancelDrag": "ドラッグをキャンセル",
+        "focusFormatting": "書式メニューに移動（エディターで選択中）"
       }
     },
     "previousAnnouncement": "前のお知らせ",
@@ -1321,7 +1322,9 @@
     "groupOther": "その他の更新",
     "archiveAction": "アーカイブ",
     "unarchiveAction": "アーカイブ解除",
-    "snoozedUntilLabel": "{when}までスヌーズ中"
+    "snoozedUntilLabel": "{when}までスヌーズ中",
+    "markReadAction": "既読にする",
+    "snoozeAction": "後で通知"
   },
   "reports": {
     "title": "レポート",
@@ -2550,7 +2553,14 @@
     "devLinkRemove": "リンクを削除",
     "devLinkRemoveTitle": "{key} からこのリンクを削除しますか？",
     "devLinkRemoveBody": "「{label}」はこのチケットに表示されなくなり、以降のイベントでも再追加されません。",
-    "devLinkRemoved": "リンクを削除しました"
+    "devLinkRemoved": "リンクを削除しました",
+    "showAllFields": "すべての項目を表示",
+    "showFewerFields": "項目を減らす",
+    "showEmptyFields": "空の項目を表示（{count}）",
+    "hideEmptyFields": "空の項目を隠す",
+    "planning": "計画",
+    "context": "関連情報",
+    "leaveCommentShortcut": "コメントを入力…（M）"
   },
   "workspaces": {
     "pickerMetaAdmin": "システム管理者: 参加中のワークスペース",

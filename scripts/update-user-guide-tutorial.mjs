@@ -54,7 +54,7 @@ export const CHAPTERS = [
       en: [
         "**Signed-out visitor:** the landing page (/), docs (/docs, /docs/docker), component showcase (/showcase), and the sign-in pages are public; everything inside a workspace needs an invite and sign-in.",
         "**Workspace member:** create and edit tickets, join wiki spaces, run sprints, manage your Day plan, to-dos, notifications, and personal settings.",
-        "**Project lead:** a member with extra rights on one project — its settings, statuses, members, releases, and components.",
+        "**Project lead:** a member with extra rights on one project — its settings, members, releases, and components.",
         "**Workspace owner:** everything a member can do, plus workspace settings, members and invites, integrations, storage, and creating wiki spaces.",
         "**System admin:** runs the whole installation from /admin (users, workspaces, health, audit logs, announcements, and instance settings), with no access to workspace content unless they also have a separate member account.",
         "**Viewer (project role):** listed on a restricted project with read-only access; people with no project listing cannot see a restricted project at all.",
@@ -62,7 +62,7 @@ export const CHAPTERS = [
       ja: [
         "**未ログインの訪問者:** ランディングページ (/)、ドキュメント (/docs, /docs/docker)、コンポーネント一覧 (/showcase)、サインイン画面は公開です。ワークスペース内は招待とサインインが必要です。",
         "**ワークスペースメンバー:** チケットの作成・編集、Wiki の閲覧、スプリントの開始、Day plan・ToDo・通知・個人設定の管理ができます。",
-        "**プロジェクトリード:** 1つのプロジェクトの設定・ステータス・メンバー・リリース・コンポーネントを管理できるメンバーです。",
+        "**プロジェクトリード:** 1つのプロジェクトの設定・メンバー・リリース・コンポーネントを管理できるメンバーです。",
         "**ワークスペースオーナー:** メンバーの操作に加え、ワークスペース設定・メンバーと招待・連携・ストレージ・Wiki スペース作成ができます。",
         "**システム管理者:** /admin からインストール全体（ユーザー、ワークスペース、ヘルス、監査ログ、お知らせ、インスタンス設定）を管理します。ワークスペースの閲覧権限は別のメンバーアカウントが必要です。",
         "**閲覧者（プロジェクト権限）:** 制限付きプロジェクトに読み取り専用で登録された人です。登録されていない人は制限付きプロジェクトを一切見られません。",

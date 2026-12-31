@@ -32,7 +32,7 @@ export async function starredNavAction(input: unknown): Promise<
   ActionResult<{
     items: { id: string; label: string; href: string; kind: "project" | "space"; project?: ProjectIconData }[];
     /** Open (not archived) projects the caller can view, for the rail: starred first, then by key. */
-    projects: (ProjectIconData & { name: string })[];
+    projects: (ProjectIconData & { name: string; starred: boolean })[];
     /** Every visible project, for the sidebar title and breadcrumb icons. */
     icons: ProjectIconData[];
     /** Project name by key for every project the caller can view, for the project sidebar header. */
@@ -65,7 +65,13 @@ export async function starredNavAction(input: unknown): Promise<
     const railProjects = allProjects
       .filter((project) => !project.archivedAt)
       .sort((a, b) => Number(starredIds.has(b.id)) - Number(starredIds.has(a.id)))
-      .map((project) => ({ projectId: project.id, projectKey: project.key, iconKey: project.iconKey, name: project.name }));
+      .map((project) => ({
+        projectId: project.id,
+        projectKey: project.key,
+        iconKey: project.iconKey,
+        name: project.name,
+        starred: starredIds.has(project.id),
+      }));
     return {
       projects: railProjects,
       icons,

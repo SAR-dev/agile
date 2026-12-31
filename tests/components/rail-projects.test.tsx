@@ -34,24 +34,44 @@ describe("rail project list", () => {
   it("stays quiet when there is a project", () => {
     show({
       projectsLoaded: true,
-      projects: [{ projectId: "1", projectKey: "AL", iconKey: null, name: "Alpha", href: "/w/acme/p/AL", active: false }],
+      projects: [{ projectId: "1", projectKey: "AL", iconKey: null, name: "Alpha", href: "/w/acme/p/AL", starred: true, active: false }],
     });
     expect(screen.queryByText(en.nav.noProjects)).toBeNull();
   });
 
   it("starts compact by default, keeping project names accessible", () => {
     show({
-      projects: [{ projectId: "1", projectKey: "AL", iconKey: null, name: "Alpha", href: "/w/acme/p/AL", active: false }],
+      projects: [{ projectId: "1", projectKey: "AL", iconKey: null, name: "Alpha", href: "/w/acme/p/AL", starred: true, active: false }],
     });
     expect(screen.getByRole("navigation").getAttribute("data-rail")).toBe("compact");
     expect(screen.getByRole("link", { name: "Alpha" })).toBeTruthy();
+  });
+
+  it("lists only starred projects and the one in the URL", () => {
+    const project = (name: string, starred: boolean, active: boolean) => ({
+      projectId: name,
+      projectKey: name,
+      iconKey: null,
+      name,
+      href: `/w/acme/p/${name}`,
+      starred,
+      active,
+    });
+    show({
+      projectsLoaded: true,
+      projects: [project("Starred", true, false), project("Current", false, true), project("Other", false, false)],
+    });
+    expect(screen.getByRole("link", { name: "Starred" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Current" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Other" })).toBeNull();
+    expect(screen.queryByText(en.nav.noProjects)).toBeNull();
   });
 
   it("marks only the project, not Projects, from tablet width up", () => {
     const inProject = railItems((key) => key, { slug: "acme", name: "Acme", initials: "AC" }, "board", false);
     show({
       items: inProject,
-      projects: [{ projectId: "1", projectKey: "AL", iconKey: null, name: "Alpha", href: "/w/acme/p/AL", active: true }],
+      projects: [{ projectId: "1", projectKey: "AL", iconKey: null, name: "Alpha", href: "/w/acme/p/AL", starred: true, active: true }],
     });
     const all = screen.getByRole("link", { name: "projects" });
     expect(all.getAttribute("aria-current")).toBeNull();
