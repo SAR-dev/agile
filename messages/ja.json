@@ -5872,6 +5872,17 @@
     "tooMany": "写真は {max} 枚まで追加できます"
   },
   "projectChat": {
+    "copyCode": "コードをコピー",
+    "continue": "続きを生成",
+    "continuePrompt": "直前の回答を途切れたところから続けてください。",
+    "dropFiles": "ドロップして添付",
+    "charCount": "{count} / {max}",
+    "showAll": "すべて表示",
+    "folders": "フォルダー",
+    "projects": "プロジェクト",
+    "collapseSidebar": "サイドバーを閉じる",
+    "expandSidebar": "サイドバーを開く",
+    "recents": "最近",
     "noProject": "プロジェクトなし",
     "projectPicker": "プロジェクト",
     "emoji": "絵文字",

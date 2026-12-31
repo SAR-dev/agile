@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, PanelLeftOpen, SquarePen } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { type ChatWorkspace, chatSampleTicketAction, chatWorkspaceAction } from "@/app/actions/project-chat";
@@ -15,10 +15,12 @@ import { ProjectChatHistory } from "./project-chat-history";
 import { ProjectChatProvider, useProjectChat } from "./project-chat-provider";
 import { ProjectChatStoreContext } from "./project-chat-store";
 import { ChatPageSubjectContext } from "./project-chat-subject";
+import { ProjectChatTitle } from "./project-chat-title";
 import { useWideScreen } from "./use-wide-screen";
 
 /** The picker's value for "No project"; a project key cannot be lower case. */
 const NONE = "none";
+const COLLAPSED_KEY = "ai-chat-sidebar:collapsed";
 
 type FullProps = {
   workspaceSlug: string;
@@ -155,7 +157,24 @@ function FullChat({ projects, onItsProject, onPick, onBack }: ViewProps) {
   const t = useTranslations("projectChat");
   const wide = useWideScreen();
   const pageSubject = React.useContext(ChatPageSubjectContext);
-  const { finishedCount, refreshHistory, workspaceSlug, projectKey, assistantName } = useProjectChat();
+  const { finishedCount, refreshHistory, newChat, workspaceSlug, projectKey, assistantName } = useProjectChat();
+  const [collapsed, setCollapsed] = React.useState(() => {
+    try {
+      return window.localStorage.getItem(COLLAPSED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const collapse = (next: boolean) => {
+    setCollapsed(next);
+    try {
+      window.localStorage.setItem(COLLAPSED_KEY, next ? "1" : "0");
+    } catch {
+      // Storage blocked: the choice lasts until the chat closes.
+    }
+  };
+  const choices = projects.filter((item) => !item.archived || item.key === projectKey);
+  const project = choices.find((item) => item.key === projectKey);
   const title = assistantName ?? t("generalTitle");
   const root = React.useRef<HTMLElement>(null);
   const [sample, setSample] = React.useState<{ projectKey: string; ticket: string | null } | null>(null);
@@ -194,38 +213,49 @@ function FullChat({ projects, onItsProject, onPick, onBack }: ViewProps) {
       }}
       className="flex min-h-0 min-w-0 flex-1 bg-card outline-none"
     >
-      {wide ? (
-        <div className="w-[280px] shrink-0 border-r border-border bg-sidebar">
-          <ProjectChatHistory aside />
+      {!wide ? null : collapsed ? (
+        <div className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-border bg-sidebar pt-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("expandSidebar")}
+            title={t("expandSidebar")}
+            onClick={() => collapse(false)}
+          >
+            <PanelLeftOpen className="size-4" aria-hidden="true" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("newChat")} title={t("newChat")} onClick={newChat}>
+            <SquarePen className="size-4" aria-hidden="true" />
+          </Button>
         </div>
-      ) : null}
+      ) : (
+        <div className="w-[280px] shrink-0 border-r border-border bg-sidebar">
+          <ProjectChatHistory aside projects={choices} onPickProject={onPick} onCollapse={() => collapse(true)} />
+        </div>
+      )}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-          <div className="flex min-w-0 items-center gap-3">
-            {onBack ? (
-              <Button type="button" variant="ghost" size="sm" onClick={onBack}>
-                <ArrowLeft className="size-4" aria-hidden="true" /> {t("back")}
-              </Button>
-            ) : null}
-            {/* The page's top bar already says "AI chat", so only a project's own name is repeated here. */}
-            <h1 className={cn("truncate text-sm font-semibold max-sm:sr-only", !onBack && !assistantName && "sr-only")}>{title}</h1>
+          {onBack ? (
+            <Button type="button" variant="ghost" size="sm" onClick={onBack}>
+              <ArrowLeft className="size-4" aria-hidden="true" /> {t("back")}
+            </Button>
+          ) : null}
+          <ProjectChatTitle heading="h1" />
+          <div className="flex shrink-0 items-center gap-1">
             <Select value={projectKey ?? NONE} onValueChange={(value) => onPick(value === NONE ? null : value)}>
-              <SelectTrigger aria-label={t("projectPicker")} className="h-7 w-52 max-w-full">
-                <SelectValue />
+              <SelectTrigger aria-label={t("projectPicker")} title={project?.name} className="h-7 w-auto gap-1">
+                <SelectValue>{projectKey ?? t("noProject")}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NONE}>{t("noProject")}</SelectItem>
-                {projects
-                  .filter((item) => !item.archived || item.key === projectKey)
-                  .map((item) => (
-                    <SelectItem key={item.id} value={item.key}>
-                      {item.key} {item.name}
-                    </SelectItem>
-                  ))}
+                {choices.map((item) => (
+                  <SelectItem key={item.id} value={item.key}>
+                    {item.key} {item.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
             <ProjectChatActions historyInView={wide} />
           </div>
         </div>

@@ -61,7 +61,7 @@ test("streams an answer in the top bar panel, links to the full page, and delete
   await openPanel(page).click();
 
   const sheet = page.getByRole("complementary", { name: "AI chat" });
-  await expect(sheet.getByText("AI chat")).toBeVisible();
+  await expect(sheet.getByRole("heading", { level: 2 })).toBeVisible();
   // A real ticket key from the seeded DEMO project appears in the suggestions.
   await expect(sheet.getByRole("button", { name: /^Summarize DEMO-\d+\.$/ })).toBeVisible();
 
@@ -74,8 +74,9 @@ test("streams an answer in the top bar panel, links to the full page, and delete
   await expect(page.getByRole("menuitem", { name: "Open full page" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await sheet.getByRole("button", { name: "Delete chat", exact: true }).click();
-  await sheet.getByRole("button", { name: "Delete" }).click();
+  await sheet.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: "Delete chat" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(sheet.getByText("Mock draft for: What is blocked this sprint?")).toHaveCount(0);
 });
 
@@ -91,15 +92,13 @@ test("keeps past chats on the server: new chat, reopen, reload, delete", async (
   await sheet.getByRole("button", { name: "Send" }).click();
   await expect(firstAnswer).toBeVisible();
 
-  await sheet.getByRole("button", { name: "More options" }).click();
-  await page.getByRole("menuitem", { name: "New chat" }).click();
+  await sheet.getByRole("button", { name: "New chat", exact: true }).click();
   await expect(firstAnswer).toHaveCount(0);
   await box.fill("Second question");
   await sheet.getByRole("button", { name: "Send" }).click();
   await expect(secondAnswer).toBeVisible();
 
-  await sheet.getByRole("button", { name: "More options" }).click();
-  await page.getByRole("menuitem", { name: "History" }).click();
+  await sheet.getByRole("button", { name: "History", exact: true }).click();
   await sheet.getByRole("button", { name: /^First question/ }).click();
   await expect(firstAnswer).toBeVisible();
   await expect(secondAnswer).toHaveCount(0);
@@ -113,8 +112,7 @@ test("keeps past chats on the server: new chat, reopen, reload, delete", async (
   await expect(sheet.getByText("Mock draft for: A follow-up")).toBeVisible();
   await expect(firstAnswer).toBeVisible();
 
-  await sheet.getByRole("button", { name: "More options" }).click();
-  await page.getByRole("menuitem", { name: "History" }).click();
+  await sheet.getByRole("button", { name: "History", exact: true }).click();
   await sheet.getByRole("button", { name: "Options for chat: First question" }).click();
   // The menu is rendered outside the sheet.
   await page.getByRole("menuitem", { name: "Delete" }).click();
@@ -218,7 +216,7 @@ test("carries history from the panel to the full page and isolates other project
   await page.getByRole("menuitem", { name: "Open full page" }).click();
   const full = page.getByRole("region", { name: "AI chat" });
   await expect(full.getByText("Mock draft for: Hello from the board")).toBeVisible();
-  await expect(full.getByRole("heading", { name: "History" })).toBeVisible();
+  await expect(full.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
   await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/board$/);
 
   // Closing returns to the docked chat that was open underneath.

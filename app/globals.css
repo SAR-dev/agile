@@ -1240,14 +1240,14 @@ span.code-block-language {
     max-width: 100%;
   }
 }
-.wiki-prose :is(.hljs-comment, .hljs-quote) {
+:is(.wiki-prose, .chat-code) :is(.hljs-comment, .hljs-quote) {
   color: var(--muted-foreground);
   font-style: italic;
 }
-.wiki-prose :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type) {
+:is(.wiki-prose, .chat-code) :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type) {
   color: var(--primary);
 }
-.wiki-prose :is(.hljs-string, .hljs-number, .hljs-attr, .hljs-built_in, .hljs-title) {
+:is(.wiki-prose, .chat-code) :is(.hljs-string, .hljs-number, .hljs-attr, .hljs-built_in, .hljs-title) {
   font-weight: 600;
 }
 

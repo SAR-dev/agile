@@ -51,7 +51,7 @@ export default async function ProjectLayout({
         imageUploads={Boolean(aiConfig?.supportsImages)}
         user={user ? { id: ctx.userId, name: user.name, avatarUrl: avatarSrc(ctx.userId, user.avatarKey) } : undefined}
       >
-        {aiEnabled ? <ProjectChatPanel workspaceSlug={workspace.slug} projectKey={project.key} /> : null}
+        {aiEnabled ? <ProjectChatPanel workspaceSlug={workspace.slug} projectKey={project.key} projectName={project.name} /> : null}
         {children}
       </ProjectChatLayout>
     );

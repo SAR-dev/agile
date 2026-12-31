@@ -8,6 +8,7 @@ import { selectAppDocs } from "@/lib/ai/app-docs";
 import { MAX_FILES_PER_QUESTION } from "@/lib/ai/chat-file-limits";
 import { loadChatImages, loadFileContext } from "@/lib/ai/chat-files";
 import { type ChatFinishReason, saveQuestion, saveReply } from "@/lib/ai/chat-history";
+import { MAX_QUESTION_CHARS } from "@/lib/ai/chat-limits";
 import {
   detectReferences,
   loadReferenceContext,
@@ -106,7 +107,7 @@ const schema = z.object({
     id: z.string().min(1).max(64),
     content: z
       .string()
-      .max(4_000, "Message too long")
+      .max(MAX_QUESTION_CHARS, "Message too long")
       .refine((value) => value.trim().length > 0, "Message cannot be empty")
       // PostgreSQL cannot store it.
       .refine((value) => !value.includes("\u0000"), "Invalid character"),

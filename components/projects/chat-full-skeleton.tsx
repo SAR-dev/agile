@@ -20,7 +20,7 @@ export function ChatFullSkeleton({ label }: { label: string }) {
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-          <Skeleton className="h-7 w-52 max-w-full" />
+          <Skeleton className="h-7 w-48 max-w-full" />
           <div className="flex shrink-0 items-center gap-1">
             <Skeleton className="size-7 rounded-md" />
             <Skeleton className="size-7 rounded-md" />

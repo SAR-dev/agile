@@ -16,10 +16,10 @@ const render = (ui: React.ReactElement, options?: RenderOptions) => renderBare(u
 afterEach(() => cleanup());
 
 describe("ProjectChatText", () => {
-  it("renders headings and joins wrapped paragraph lines", () => {
+  it("renders headings and keeps single line breaks", () => {
     render(<ProjectChatText text={"## Summary\nFirst line\nsecond line\n\nNext paragraph."} />);
-    expect(screen.getByText("Summary").tagName).toBe("P");
-    expect(screen.getByText("First line second line")).toBeTruthy();
+    expect(screen.getByText("Summary").tagName).toBe("H4");
+    expect(screen.getByText(/First line/).querySelector("br")).not.toBeNull();
     expect(screen.getByText("Next paragraph.")).toBeTruthy();
   });
 
@@ -88,18 +88,14 @@ describe("ProjectChatText", () => {
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
-  it.each([
-    "[x](javascript:alert(1))",
-    "[x](data:text/html,hi)",
-    "[x](//example.com)",
-    "[x](/w/demo)",
-    "![x](https://example.com/a.png)",
-    "[x](https://example.com",
-  ])("keeps %s as plain text", (text) => {
-    const { container } = render(<ProjectChatText text={text} />);
-    expect(container.querySelector("a, img")).toBeNull();
-    expect(container.textContent).toBe(text);
-  });
+  it.each(["[x](javascript:alert(1))", "[x](data:text/html,hi)", "[x](//example.com)", "[x](/w/demo)", "![x](https://example.com/a.png)"])(
+    "keeps %s as plain text",
+    (text) => {
+      const { container } = render(<ProjectChatText text={text} />);
+      expect(container.querySelector("a, img")).toBeNull();
+      expect(container.textContent).toBe(text);
+    },
+  );
 
   it("renders single-asterisk italics, also inside Japanese text", () => {
     const { container } = render(<ProjectChatText text={"An *important* note。これは*重要*です。**bold**"} />);
@@ -114,4 +110,22 @@ describe("ProjectChatText", () => {
       expect(container.querySelector("em")).toBeNull();
     },
   );
+
+  it("keeps numbering across blank lines, code and continuation lines, and nests bullets", () => {
+    const { container } = render(
+      <ProjectChatText text={"1. One\n\n   ```sh\n   ls\n   ```\n2. Two\n   more\n\n3. Three\n\n- a\n  - child"} />,
+    );
+    expect(container.querySelectorAll("ol")).toHaveLength(1);
+    expect(container.querySelectorAll("ol > li")).toHaveLength(3);
+    expect(container.querySelector("ul ul li")?.textContent).toBe("child");
+  });
+
+  it("renders strikethrough, underscore bold and bare addresses, and skips keys inside words", () => {
+    const { container } = render(
+      <ProjectChatText text={"~~old~~ __new__ https://example.comです XENG-1 は**「重要」**です"} projectKey="ENG" workspaceSlug="demo" />,
+    );
+    expect(container.querySelector("del")?.textContent).toBe("old");
+    expect([...container.querySelectorAll("strong")].map((el) => el.textContent)).toEqual(["new", "「重要」"]);
+    expect(screen.getAllByRole("link").map((el) => el.getAttribute("href"))).toEqual(["https://example.com"]);
+  });
 });

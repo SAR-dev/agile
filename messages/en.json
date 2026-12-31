@@ -5872,6 +5872,17 @@
     "tooMany": "You can add up to {max} photos"
   },
   "projectChat": {
+    "copyCode": "Copy code",
+    "continue": "Continue",
+    "continuePrompt": "Continue your last answer from where it stopped.",
+    "dropFiles": "Drop to attach",
+    "charCount": "{count} / {max}",
+    "showAll": "Show all",
+    "folders": "Folders",
+    "projects": "Projects",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "recents": "Recents",
     "noProject": "No project",
     "projectPicker": "Project",
     "emoji": "Emoji",
