@@ -146,7 +146,6 @@ describe("railItems", () => {
       "todos",
       "ai-chat",
       "meetings",
-      "team",
       "reports",
       "wiki",
       "projects",

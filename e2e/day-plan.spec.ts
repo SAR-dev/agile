@@ -140,18 +140,18 @@ test("the team view shows another member's running timer on the day line", async
     const end = row.getByRole("button", { name: /^Stop/ });
     await expect(end).toBeVisible();
 
-    // A member opens the team view on the list tab and sees the owner's plan there.
+    // A member opens the team view on the list view and sees the owner's plan there.
     await signInAs(memberContext, url, "member@example.test");
     const memberPage = await memberContext.newPage();
-    await gotoReady(memberPage, "/w/demo/team-now");
-    await expect(memberPage.getByRole("heading", { level: 1 })).toContainText("Team");
+    await gotoReady(memberPage, "/w/demo/day-plan?view=team");
+    await expect(memberPage.getByRole("tab", { name: "Team" })).toHaveAttribute("aria-selected", "true");
     await expect(memberPage.getByText("Times in")).toBeVisible();
-    await expect(memberPage.getByRole("tab", { name: "List" })).toBeVisible();
+    await expect(memberPage.getByRole("radio", { name: "List" })).toBeVisible();
     await expect(memberPage.getByRole("list", { name: "What everyone is working on" })).toContainText(text);
     await expect(memberPage.getByText("Items without a planned time stay on the day their owner picked them.")).toBeVisible();
 
-    // The timeline is the second tab: the owner's row and their running block are there.
-    await memberPage.getByRole("tab", { name: "Timeline" }).click();
+    // The timeline is behind the toggle: the owner's row and their running block are there.
+    await memberPage.getByRole("radio", { name: "Timeline" }).click();
     const ownerRow = memberPage.locator("[data-team-row]").filter({ hasText: "Demo Owner" }).first();
     await expect(ownerRow).toBeVisible();
     await expect(ownerRow.getByRole("button", { name: new RegExp(text.split(" · ")[0] ?? "") }).first()).toBeVisible();

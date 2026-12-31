@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "@/messages/en.json";
 import ja from "@/messages/ja.json";
@@ -64,19 +65,38 @@ function teamDay(overrides: Partial<TeamDay> = {}): TeamDay {
   return { day: DAY, timeZone: "UTC", rows: [row()], ...overrides };
 }
 
+/** Stands in for the page: it owns the day and writes it to the URL. */
+function Harness({ initial, today, active = true }: { initial?: TeamDay; today: string; active?: boolean }) {
+  const [day, setDay] = React.useState(initial?.day ?? DAY);
+  return (
+    <TeamView
+      workspaceId="ws-1"
+      initial={initial}
+      day={day}
+      today={today}
+      currentUserId="u-ada"
+      active={active}
+      onDayChange={(next) => {
+        window.history.replaceState(null, "", `?day=${next}`);
+        setDay(next);
+      }}
+    />
+  );
+}
+
 function renderTeam(initial = teamDay(), today = DAY, locale: "en" | "ja" = "en") {
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === "ja" ? ja : en}>
-      <TeamView workspaceId="ws-1" initial={initial} today={today} currentUserId="u-ada" />
+      <Harness initial={initial} today={today} />
     </NextIntlClientProvider>,
   );
 }
 
 const details = () => document.querySelector('[aria-live="polite"]') as HTMLElement;
 
-/** The view opens on the list tab; the timeline is the second tab. */
+/** The view opens on the list; the timeline is the other toggle. */
 function openTimeline(locale: "en" | "ja" = "en") {
-  fireEvent.click(screen.getByRole("tab", { name: locale === "ja" ? ja.dayPlan.teamTabs.timeline : en.dayPlan.teamTabs.timeline }));
+  fireEvent.click(screen.getByRole("radio", { name: locale === "ja" ? ja.dayPlan.teamTabs.timeline : en.dayPlan.teamTabs.timeline }));
 }
 
 beforeEach(() => {
@@ -353,11 +373,11 @@ describe("list tab and planned work", () => {
       }),
     );
 
-    expect(screen.getByRole("tab", { name: en.dayPlan.teamTabs.list })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: en.dayPlan.teamTabs.timeline })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: en.dayPlan.teamTabs.list })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: en.dayPlan.teamTabs.timeline })).toBeTruthy();
     // The list tab is the selected one; the timeline opens only when picked.
-    expect(screen.getByRole("tab", { name: en.dayPlan.teamTabs.list }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("tab", { name: en.dayPlan.teamTabs.timeline }).getAttribute("aria-selected")).toBe("false");
+    expect(screen.getByRole("radio", { name: en.dayPlan.teamTabs.list }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radio", { name: en.dayPlan.teamTabs.timeline }).getAttribute("aria-checked")).toBe("false");
     expect(screen.getByText(en.dayPlan.teamUnscheduledNote)).toBeTruthy();
 
     const list = screen.getByRole("list", { name: en.dayPlan.teamListAria });
@@ -442,7 +462,7 @@ describe("localization and long names", () => {
 
     cleanup();
     renderTeam(teamDay(), DAY, "ja");
-    expect(screen.getByRole("tab", { name: ja.dayPlan.teamTabs.list })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: ja.dayPlan.teamTabs.list })).toBeTruthy();
     expect(screen.getByRole("list", { name: ja.dayPlan.teamListAria })).toBeTruthy();
     expect(screen.getByRole("link", { name: "ENG-42 · Fix login redirect" })).toBeTruthy();
     openTimeline("ja");
@@ -475,5 +495,101 @@ describe("localization and long names", () => {
     openTimeline();
     expect(screen.getAllByText(name)[0]?.className).toContain("truncate");
     expect(screen.getByRole("button", { name: `${label}, 09:00 to 10:00` })).toBeTruthy();
+  });
+});
+
+describe("when it loads", () => {
+  const mount = (node: React.ReactNode) =>
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        {node}
+      </NextIntlClientProvider>,
+    );
+
+  afterEach(() => vi.useRealTimers());
+
+  it("shows a skeleton and reads the day without initial data", async () => {
+    mount(<Harness today={DAY} />);
+    expect(document.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+    expect(await screen.findByRole("list", { name: en.dayPlan.teamListAria })).toBeTruthy();
+    expect(teamDayAction).toHaveBeenCalledWith({ workspaceId: "ws-1", day: DAY });
+  });
+
+  it("neither reads nor refreshes while inactive", () => {
+    vi.useFakeTimers();
+    mount(<Harness today={DAY} active={false} />);
+    act(() => void vi.advanceTimersByTime(180_000));
+    expect(teamDayAction).not.toHaveBeenCalled();
+  });
+});
+
+describe("current time line", () => {
+  beforeEach(() => vi.useFakeTimers({ now: new Date(`${DAY}T13:07:00Z`) }));
+  afterEach(() => vi.useRealTimers());
+
+  it("labels the line on today and moves it each minute", () => {
+    renderTeam();
+    openTimeline();
+    expect(document.querySelector("[data-now-label]")?.textContent).toBe("13:07");
+    expect(document.querySelector("[data-now-line]")).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(document.querySelector("[data-now-label]")?.textContent).toBe("13:08");
+  });
+
+  it("draws nothing on another day", () => {
+    renderTeam(teamDay({ day: PREV }));
+    openTimeline();
+    expect(document.querySelector("[data-now-line]")).toBeNull();
+    expect(document.querySelector("[data-now-label]")).toBeNull();
+  });
+});
+
+describe("timeline zoom", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+  const zoom = () => Number(document.querySelector("[data-zoom]")?.getAttribute("data-zoom"));
+
+  it("stays between Fit and 12 times, with finer hour labels", () => {
+    renderTeam();
+    openTimeline();
+    expect(button(en.dayPlan.teamZoomOut).disabled).toBe(true);
+    expect(screen.queryByText("01")).toBeNull();
+
+    fireEvent.click(button(en.dayPlan.teamZoomIn));
+    fireEvent.click(button(en.dayPlan.teamZoomIn));
+    expect(screen.getByText("01")).toBeTruthy();
+    expect(screen.queryByText("00:30")).toBeNull();
+
+    for (let i = 0; i < 6; i += 1) fireEvent.click(button(en.dayPlan.teamZoomIn));
+    expect(zoom()).toBe(12);
+    expect(button(en.dayPlan.teamZoomIn).disabled).toBe(true);
+    expect(screen.getByText("00:30")).toBeTruthy();
+
+    fireEvent.click(button(en.dayPlan.teamZoomFit));
+    expect(zoom()).toBe(1);
+  });
+
+  it("labels a short block once it is wide enough", () => {
+    renderTeam(teamDay({ rows: [row({ blocks: [block({ label: "Quick check", startMinute: 600, endMinute: 620 })] })] }));
+    openTimeline();
+    const short = screen.getByRole("button", { name: "Quick check, 10:00 to 10:20" });
+    expect(short.textContent).toBe("");
+    for (let i = 0; i < 3; i += 1) fireEvent.click(button(en.dayPlan.teamZoomIn));
+    expect(short.textContent).toBe("Quick check");
+  });
+
+  it("zooms on Ctrl + wheel only, and remembers the level", () => {
+    renderTeam();
+    openTimeline();
+    const box = document.querySelector("[data-zoom]") as HTMLElement;
+    fireEvent.wheel(box, { deltaY: -100 });
+    expect(zoom()).toBe(1);
+    fireEvent.wheel(box, { deltaY: -100, ctrlKey: true });
+    const level = zoom();
+    expect(level).toBeGreaterThan(1);
+    cleanup();
+    renderTeam();
+    expect(zoom()).toBe(level);
   });
 });
