@@ -51,6 +51,34 @@ export async function sourcesFor(
   return visible;
 }
 
+type OwnedRef = { userId: string; sourceType: WorkPlanSourceType; sourceId: string; plainText?: string | null };
+
+/**
+ * `sourcesFor` for several owners. The viewer's access is read once for
+ * everything, and an owner's only when there is a linked source the viewer can
+ * open, so people with nothing to resolve cost no queries.
+ */
+async function sourcesByOwner(ctx: Ctx, workspaceId: string, userIds: string[], refs: OwnedRef[]) {
+  const viewerSources = await loadPlanSources(ctx, workspaceId, refs);
+  const entries = await Promise.all(
+    userIds.map(async (userId) => {
+      if (userId === ctx.userId) return [userId, viewerSources] as const;
+      const own = refs.filter((ref) => ref.userId === userId && viewerSources.has(sourceKey(ref.sourceType, ref.sourceId)));
+      const linked = own.filter((ref) => ref.sourceType !== "text");
+      const found = linked.length
+        ? await loadPlanSources(await loadCtxForUser(userId, workspaceId), workspaceId, linked)
+        : new Map<string, PlanSourceRef>();
+      for (const ref of own) {
+        const key = sourceKey(ref.sourceType, ref.sourceId);
+        const text = ref.sourceType === "text" ? viewerSources.get(key) : undefined;
+        if (text) found.set(key, text);
+      }
+      return [userId, found] as const;
+    }),
+  );
+  return new Map(entries);
+}
+
 /** The meetings each person has hidden from others, as `userId:meetingId`. */
 export async function hiddenMeetingKeys(workspaceId: string, userIds: string[]): Promise<Set<string>> {
   if (userIds.length === 0) return new Set();
@@ -107,8 +135,8 @@ async function meetingRows(workspaceId: string, userIds: string[], day: string, 
 }
 
 /**
- * One day for several people, in a fixed number of queries (sources are read
- * per owner, with the owner's access). `ownHidden` keeps the viewer's own
+ * One day for several people. Rows are read in a fixed number of queries;
+ * sources also need each owner's access (see `sourcesByOwner`). `ownHidden` keeps the viewer's own
  * hidden items; nobody ever gets another person's. An item belongs to the
  * day by its picked date, or by its planned time falling on the day in the
  * viewer's timezone.
@@ -184,10 +212,12 @@ export async function loadDays(
   const secondsToday = (session: { startedAt: Date; endedAt: Date | null }) =>
     secondsWithinDay(session.startedAt, effectiveEnd(session.startedAt, session.endedAt), day, timeZone);
 
+  const resolved = await sourcesByOwner(ctx, workspaceId, userIds, items);
+
   const out = new Map<string, PersonDay>();
   for (const userId of userIds) {
     const own = items.filter((item) => item.userId === userId);
-    const sources = await sourcesFor(ctx, workspaceId, userId, own);
+    const sources = resolved.get(userId);
     const daySessions: DaySession[] = [];
     const viewItems: PlanItemView[] = own.map((item) => {
       // Planned onto this day (by date or planned time) is not carried, whatever date it was picked for.
@@ -206,7 +236,7 @@ export async function loadDays(
         day: item.day,
         sourceType: item.sourceType,
         sourceId: item.sourceId,
-        source: sources.get(sourceKey(item.sourceType, item.sourceId)) ?? null,
+        source: sources?.get(sourceKey(item.sourceType, item.sourceId)) ?? null,
         status: item.status,
         note: item.note,
         plannedStartsAt: item.plannedStartAt?.toISOString() ?? null,
