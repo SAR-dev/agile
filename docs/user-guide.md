@@ -487,8 +487,8 @@ Chats are private to their author and are deleted 90 days after the last message
 ## Personal planning
 
 - **To-do list** (`/w/<ws>/todos`): private items with links back to source tickets or pages.
-- **Day plan** (`/w/<ws>/day-plan`): daily plan with timers, notes, optional planned times, plain-text items (such as "support rotation"), team-visible blockers with a short reason, suggestions, carryover from the last planned day, hidden items and your own range history. Times show in half hours; there are no hour totals or CSV export.
-- **Team view** (`/w/<ws>/team-now`): shared day view opening on a now/next/done list per person (you first), with the 24-hour timeline as the second tab. Planned times appear in your timezone; items without one stay on the day their owner picked. Hidden items and notes stay private.
+- **Day plan** (`/w/<ws>/day-plan`): daily plan with timers, notes, optional planned times, plain-text items (such as "support rotation"), team-visible blockers with a short reason, suggestions, carryover from the last planned day (blockers carry with it), hidden items and your own range history. Times show in half hours; there are no hour totals or CSV export.
+- **Team view** (`/w/<ws>/team-now`): shared day view opening on a per-person list (you first) of Now, Next, Done and, on past days, Not finished, including invited meetings, with the 24-hour timeline as the second tab. Planned times appear in your timezone; items without one stay on the day their owner picked. Hidden items and notes stay private.
 - **Notifications:** in-app inbox with read, snooze and archive, optional email notifications and a daily digest, per-type preferences, due-date alerts and a personal `.ics` feed.
 
 ## Private notes
