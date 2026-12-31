@@ -5786,6 +5786,7 @@
     "teamLink": "See team’s day",
     "tabs": {
       "day": "Day",
+      "team": "Team",
       "reports": "Reports"
     }
   },
