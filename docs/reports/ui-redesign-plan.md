@@ -7,7 +7,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | # | Requirement | Problem today | Solution idea |
 |---|---|---|---|
 | 1 | Top bar Create without `+`, same size as Ask AI | `Create` is `h-8 px-3` with a `Plus` icon; Ask AI is `size="sm"` (`h-7 px-2.5`) | ✅ Done: removed `Plus`, use `size="sm"`, keep label |
-| 2 | Remove ticket modal | `TicketSheet` renders a Radix `Sheet` overlay below 768px | Always dock; delete modal branch |
+| 2 | Remove ticket modal | `TicketSheet` renders a Radix `Sheet` overlay below 768px | ✅ Done: always docks; modal branch deleted |
 | 3 | Starred project selected → both project and **Projects** active | Already true in `rail.tsx` + `nav-items.ts` | ✅ Done: added regression test in `workspace-shell.test.tsx` |
 | 4 | Project page headers (title/subtitle, selected sidebar menu + counts, vertically centered) | Board shows `PLT board` + `All tickets` | Project header shows active sidebar section + counts, vertically centered |
 | 5 | Parent breadcrumb: no edit button; parent key and own key same clickable design | Pencil picker in `ParentTrail`; own key is plain text | Remove Pencil; render both as `<TicketKey>`/link |
@@ -41,7 +41,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** `components/tickets/ticket-sheet.tsx:31-48,225-263` draws a docked `<ShellDock kind="ticket">` when `wide && available`, otherwise a modal `<Sheet><SheetContent>` (used below 768px). `useWideScreen` (`components/projects/use-wide-screen.ts:5-17`) is the only reason the modal path survives.
 
-**Solution idea:** always render the docked portal branch; delete the Radix `Sheet` fallback, `useWideScreen` usage here, and the modal-specific classes/widths (`w-full sm:max-w-full`). `TicketView` in side-panel mode (`panel={!fullPage}`) remains. Update `docs/reports/ticket-ui-redesign-handover.md` and any sheet tests that assert modal rendering.
+**Done:** `TicketSheet` always renders the `ShellDock kind="ticket"` branch; removed `useWideScreen`, Radix `Sheet`/`SheetTitle`/`SheetDescription`, `data-docked` and modal-specific classes. Updated `tests/components/ticket-sheet-errors.test.tsx` to supply the dock context.
 
 ## 3. Starred project active state
 
