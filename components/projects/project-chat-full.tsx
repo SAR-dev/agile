@@ -6,7 +6,6 @@ import * as React from "react";
 import { type ChatWorkspace, chatSampleTicketAction, chatWorkspaceAction } from "@/app/actions/project-chat";
 import { ShellFullScreen } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { ChatFullSkeleton } from "./chat-full-skeleton";
 import { ProjectChat } from "./project-chat";
@@ -17,9 +16,6 @@ import { ProjectChatStoreContext } from "./project-chat-store";
 import { ChatPageSubjectContext } from "./project-chat-subject";
 import { ProjectChatTitle } from "./project-chat-title";
 import { useWideScreen } from "./use-wide-screen";
-
-/** The picker's value for "No project"; a project key cannot be lower case. */
-const NONE = "none";
 
 type FullProps = {
   workspaceSlug: string;
@@ -211,19 +207,6 @@ function FullChat({ projects, onItsProject, onPick, onBack }: ViewProps) {
           ) : null}
           <ProjectChatTitle heading="h1" />
           <div className="flex shrink-0 items-center gap-1">
-            <Select value={projectKey ?? NONE} onValueChange={(value) => onPick(value === NONE ? null : value)}>
-              <SelectTrigger aria-label={t("projectPicker")} title={project?.name} className="h-7 w-auto gap-1">
-                <SelectValue>{projectKey ?? t("noProject")}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>{t("noProject")}</SelectItem>
-                {choices.map((item) => (
-                  <SelectItem key={item.id} value={item.key}>
-                    {item.key} {item.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
             <ProjectChatActions historyInView={wide} />
           </div>
         </div>

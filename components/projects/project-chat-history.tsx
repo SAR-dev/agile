@@ -14,7 +14,7 @@ import { type ProjectChatSummary, useProjectChat } from "./project-chat-provider
 
 /** How many recent chats are listed before "Show all". */
 const RECENT_LIMIT = 20;
-const SECTION_TITLE = "px-2 pb-1 text-xs font-medium text-muted-foreground";
+const SECTION_TITLE = "px-2 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase";
 
 /** Not under `project-chat:`, which the provider clears. Folders are workspace-wide, so this is too. */
 const closedKey = (workspaceSlug: string) => `ai-chat-folders:closed:${workspaceSlug}`;
@@ -98,7 +98,7 @@ export function ProjectChatHistory({ aside = false, projects, onPickProject }: P
           </Button>
         </div>
       ) : null}
-      {history.status !== "error" && history.chats.length > 0 ? (
+      {history.status !== "error" ? (
         <div className="shrink-0 px-3 pt-2 sm:px-4">
           <Input
             type="search"
@@ -185,25 +185,6 @@ export function ProjectChatHistory({ aside = false, projects, onPickProject }: P
                 ))}
               </div>
             </section>
-            {projects && onPickProject && !searching ? (
-              <section aria-label={t("projects")}>
-                <h3 className={SECTION_TITLE}>{t("projects")}</h3>
-                <ul className="flex flex-col gap-0.5">
-                  {[{ id: "none", key: null, name: t("noProject") }, ...projects].map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        aria-current={item.key === projectKey ? "true" : undefined}
-                        className="block w-full truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent aria-[current=true]:bg-primary-subtle"
-                        onClick={() => onPickProject(item.key)}
-                      >
-                        {item.name}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
             {history.chats.length === 0 ? <p className="px-2 text-sm text-muted-foreground">{t("historyEmpty")}</p> : null}
             {shown.length > 0 ? renderGroup("recents", shown) : null}
             {shown.length < recent.length ? (
