@@ -28,6 +28,9 @@ import { ProjectChatText } from "./project-chat-text";
 /** Replies whose chip changes were applied. Outlives the view, so a removed chip is not added back on return. */
 const appliedReplies = new WeakMap<object, Set<string>>();
 
+/** The very small text buttons under a message. */
+const ACTION = "h-6 gap-1 px-1.5 text-[11px] font-normal [&_svg]:size-3";
+
 /** `historyInView`: history is already listed beside the chat, so it never replaces the conversation. */
 type ProjectChatProps = {
   sampleTicketKey?: string | null;
@@ -355,7 +358,7 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
               const canRegenerate = !mine && message.id === lastMessage?.id && ready && !busy && !error;
               const showActions = !editing && !streamingReply && Boolean(text);
               return (
-                <div key={message.id} data-role={message.role} className="group flex gap-2.5">
+                <div key={message.id} data-role={message.role} className={cn("flex gap-2.5", mine ? "pr-9" : "flex-row-reverse pl-9")}>
                   <MessageAvatar name={senderName}>
                     {mine ? (
                       <UserAvatar id={user?.id} name={user?.name ?? t("you")} src={user?.avatarUrl} className="size-7" />
@@ -365,7 +368,7 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
                       </span>
                     )}
                   </MessageAvatar>
-                  <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                  <div className={cn("flex min-w-0 flex-1 flex-col gap-1", mine ? "items-start" : "items-end")}>
                     <span className="sr-only">{senderName}</span>
                     {editing ? (
                       <ProjectChatEdit
@@ -381,11 +384,11 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
                         {text}
                       </div>
                     ) : streamingReply && !text ? (
-                      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <p className="flex items-center gap-2 rounded-lg rounded-tr-sm bg-primary-subtle px-3 py-2 text-sm text-muted-foreground">
                         <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t("thinking")}
                       </p>
                     ) : (
-                      <div className="w-full min-w-0 text-sm leading-relaxed">
+                      <div className="max-w-full min-w-0 rounded-lg rounded-tr-sm bg-primary-subtle px-3 py-2 text-sm leading-relaxed">
                         <ProjectChatText text={text} projectKey={projectKey} workspaceSlug={workspaceSlug} />
                       </div>
                     )}
@@ -412,40 +415,28 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
                     {message.role === "assistant" && typeof omitted === "number" && omitted > 0 ? (
                       <p className="text-xs text-muted-foreground">{t("omittedNote", { count: omitted })}</p>
                     ) : null}
-                    {createdAt && !streamingReply ? <MessageTime value={createdAt} locale={locale} /> : null}
-                    {showActions ? (
-                      <div className="-ml-1.5 flex items-center text-muted-foreground">
-                        {editable ? (
+                    {!streamingReply && (createdAt || showActions) ? (
+                      <div className="flex flex-wrap items-center gap-x-1 text-muted-foreground">
+                        {createdAt ? <MessageTime value={createdAt} locale={locale} /> : null}
+                        {showActions && editable ? (
                           <Button
                             type="button"
                             variant="ghost"
-                            size="icon-sm"
+                            size="sm"
+                            className={ACTION}
                             aria-label={t("editQuestion")}
-                            title={t("editQuestion")}
                             onClick={() => setEditingId(message.id)}
                           >
-                            <Pencil className="size-3.5" aria-hidden="true" />
+                            <Pencil className="size-3" aria-hidden="true" /> {t("editQuestion")}
                           </Button>
                         ) : null}
-                        <CopyButton
-                          value={text}
-                          label={t("copy")}
-                          copiedLabel={t("copied")}
-                          iconOnly
-                          variant="ghost"
-                          className="[&_svg]:size-3.5"
-                        />
+                        {showActions ? (
+                          <CopyButton value={text} label={t("copy")} copiedLabel={t("copied")} variant="ghost" className={ACTION} />
+                        ) : null}
                         {/* With an error showing, its Retry does the same thing. */}
-                        {canRegenerate ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t("regenerate")}
-                            title={t("regenerate")}
-                            onClick={() => void regenerateLast()}
-                          >
-                            <RefreshCw className="size-3.5" aria-hidden="true" />
+                        {showActions && canRegenerate ? (
+                          <Button type="button" variant="ghost" size="sm" className={ACTION} onClick={() => void regenerateLast()}>
+                            <RefreshCw className="size-3" aria-hidden="true" /> {t("regenerate")}
                           </Button>
                         ) : null}
                       </div>
