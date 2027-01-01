@@ -104,7 +104,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** `components/tickets/ticket-fields.tsx:300-314` renders `<AssigneePicker>` followed by `<PersonLink id={ticket.assignee.id}>{t("viewProfile")}</PersonLink>`; used in panel grid (`:438`) and full-page primary fields (`:491`). The "View profile" key also exists in account/sidenav menus, which should stay.
 
-**Solution idea:** remove the `PersonLink` from the assignee row in `ticket-fields.tsx` (and any other assignee/reporter field that shows the same link); keep `nav.viewProfile` in `nav-items.ts` and `user-menu.tsx` for account navigation. Update `tests/components/ticket-fields.test.tsx`.
+**Done:** removed `PersonLink` (`viewProfile`) from `assigneeControl` in `components/tickets/ticket-fields.tsx`; kept `nav.viewProfile` in the account sidebar. Reporter name link is unchanged.
 
 ## 12. Parent edit in the accordion below description
 

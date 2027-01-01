@@ -305,11 +305,6 @@ export function TicketFieldsClient({
         value={pick("assigneeId", ticket.assignee?.id ?? "")}
         onValueChange={(value) => change("assigneeId", value || null)}
       />
-      {ticket.assignee ? (
-        <PersonLink id={ticket.assignee.id} className="ml-1 shrink-0 text-xs text-primary">
-          {t("viewProfile")}
-        </PersonLink>
-      ) : null}
     </div>
   );
   const assigneeRow = (
