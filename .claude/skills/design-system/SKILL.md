@@ -74,20 +74,54 @@ Rules:
 
 The top bar (44px, full width) and the rail are one warm edge (`bg-rail`); the page sits inside it with a bordered `rounded-tl-2xl` corner. Top bar: workspace name (link to its home), breadcrumb (last part 600), centred search opening the command palette, `+ Create`, bell. Sidenav (52px icon strip by default and while an AI chat panel is docked; 180px icon + label rows when opened): one row per global area (Home, Projects, Wiki, Reports, Day plan, AI chat, Meetings, Notes, Settings), starred projects under a **Starred** label with their full names, and the avatar at the foot linking to `/account/profile`. The active row is solid `bg-primary text-primary-foreground`. Clicking the avatar opens the account area, whose context sidebar groups Account, Switch workspace (current ticked) and Help (Feedback, Documentation), with Log out at the bottom. Admin has the same sidenav and a sidebar grouped Manage, Monitor, System. The feedback board has no rail.
 
-Sidebar (`bg-sidebar`, 220px, resizable 180 to 400px; narrows to a 52px icon strip only while an AI chat panel is docked, no collapse toggle): the active item is solid `bg-primary text-primary-foreground`. In a project it starts with `ProjectCard` (the active sprint as one dot per day, no project name); elsewhere with the area title. Entries are defined once in `components/shell/nav-items.ts` and `project-nav-items.ts` (groups Work, Plan, Team and insights): each carries its `icon`. Desktop only: no phone nav.
+Sidebar (`bg-sidebar`, 220px, resizable 180 to 400px; narrows to a 52px icon strip while a panel is docked): the header is `h-14` with a bottom border, level with the page header (see **Page structure** below) — in a project it is `ProjectCard` (the active sprint as one dot per day, no project name), elsewhere the area title. The active item is solid `bg-primary text-primary-foreground`. Entries are defined once in `components/shell/nav-items.ts` and `project-nav-items.ts` (groups Work, Plan, Team and insights): each carries its `icon`. Desktop only: no phone nav.
 
 The shell is rendered once by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx` and `app/admin/layout.tsx` through `WorkspaceShell`, so it survives navigation. Anything sticky below the top bar uses `top-[calc(44px+var(--banner-height))]`.
 
 ## Navigation and loading
 
-- **Pages are content only.** Never render a frame inside a page: start it with `<ShellBreadcrumb items={[workspace.name, project.key, "Board"]} />` and put the content in its own `p-5` wrapper. Section, project key, space key and settings item are derived from the URL in `components/shell/shell-nav.ts`; the breadcrumb carries what the URL cannot know (page, sprint and space titles).
+- **Pages are content only.** Never render a frame inside a page and never give a page its own `p-5` wrapper, max width or `mx-auto`: start it with `<ShellBreadcrumb items={[workspace.name, project.key, "Board"]} />`, then `PageHeader` and `PageBody` (see **Page structure** below; only Reading and Full height pages may skip them). Section, project key, space key and settings item are derived from the URL in `components/shell/shell-nav.ts`; the breadcrumb carries what the URL cannot know (page, sprint and space titles).
 - **Links, not loads.** Navigate with `<Link>` (the shell's nav items already are). Never a raw `<a href>` and never `router.push` for plain navigation — a full document load remounts the shell. Nav links mount `NavProgress`, the 2px top bar shown while that route is pending.
 - **`not-found.tsx` lives in the workspace and account segments** (shell-preserving). Login, auth, invite, docs and showcase intentionally have no local error/not-found boundary: failures there use the root navbar + 500 page by design.
 - **Every streaming segment has `loading.tsx`.** Build it from `components/system/skeleton-variants.tsx` inside the standard page wrapper, with `aria-busy` and an `sr-only` "Loading…". It sits inside the shell, so only the page area is replaced. The layouts that render the shell wrap their lookups in `Suspense` with `ShellSkeleton` as the fallback, because a `loading.tsx` never covers its own segment's layout: any new shell layout needs the same wrapper or a first load shows no nav.
 - **Overlay motion is CSS only.** Dialog, sheet, popover, dropdown and tooltip use `overlay-in` / `overlay-out` (120ms fade) and side sheets use `sheet-in` / `sheet-out`; the keyframes and `@utility` rules live in `app/globals.css`. No `animate-in` classes (the plugin is not installed) and nothing longer than 120ms.
 - **Lightbox stays dark in both themes.** The shared image `Lightbox` (attachments, comments, descriptions) is full-viewport on the `--lightbox` token backdrop with `--lightbox-foreground` chrome, fit/zoom controls, click-to-zoom drag-pan, side arrows and download-original. Always dark via tokens — never `dark:` classes or raw hex — because photos need a neutral surround.
 - **Reduced motion wins.** `app/globals.css` ends with a `prefers-reduced-motion` block that neutralises every animation and transition; keep new motion inside those utilities so it is covered.
-- **Page geometry.** Use `PageHeader` + `PageBody` from `components/shell/page-header.tsx`: the header divider spans the whole content area, while title/meta/actions and the body sit in a left-aligned box capped by `--page-max-width` (`1200px`, `max-w-page`, no `mx-auto`). Pass `wide` on full-width data pages (board, roadmap, backlog, tickets, sprints, epics, releases, calendar, baselines, reports). Narrower forms may stay narrower but stay left aligned. Card padding: `p-4` for a section card with a heading, `p-3` for compact tiles (stat tile, mini card), `p-2` for a dense list inside a card.
+### Page structure
+
+Every page is `ShellBreadcrumb` → `PageHeader` → optional tabs or toolbar → `PageBody`. Use `PageHeader` + `PageBody` from `components/shell/page-header.tsx`: the header divider spans the whole content area, while title/meta/actions and the body sit in a left-aligned box capped by `--page-max-width` (`1200px`, `max-w-page`, no `mx-auto`).
+
+```
+top bar 44px
+rail │ sidebar        │ page header   h-14  ─┐ same line
+     │ sidebar header │ tabs or toolbar      │
+     │   h-14        ─┘ page body           │
+     │ items          │
+```
+
+**Sidebar**
+
+1. Order: header, items (grouped), optional extra block (page tree), footer.
+2. The header is always `h-14` with a bottom border, level with the page header. It shows the area title; in a project, the sprint progress, or "Project" when no sprint is active.
+3. Items are 30px, each with an icon. The active item is solid primary.
+4. The sidebar holds places to go. Filters belong in the page toolbar. Facets of one page are tabs. Existing `?view=` lists (Home, Reports, Notifications) count as places.
+5. Some areas have no sidebar, and stay that way: Projects, Day plan, Meetings, Search and people profiles. A new area without a sidebar is added to that list.
+
+**Page body**
+
+| Page type | Width | Used for |
+|---|---|---|
+| Standard | `max-w-page` | Overview, lists, home, admin |
+| Data | `wide` | Board, backlog, tickets, roadmap, calendar, reports |
+| Settings and forms | `max-w-page`, section cards `max-w-2xl` | All settings, account, create and edit forms |
+| Reading | Own frame (`WikiPageFrame`, ticket detail) | Wiki page and editor, ticket |
+| Full height | Fills the viewport | Chat, notes |
+
+- Only Reading and Full height pages may skip `PageHeader` or `PageBody`.
+- No page sets its own max width or `mx-auto` outside these types.
+- Header actions sit on the right; one primary action at most.
+- A page with tabs keeps the title fixed and changes only the body.
+- Card padding: `p-4` for a section card with a heading, `p-3` for compact tiles (stat tile, mini card), `p-2` for a dense list inside a card.
 - **Empty, loading, error:** one `EmptyState` per empty section (a popover or palette result list may stay plain text), `Spinner` plus text for an inline wait, and a shared `InfoBox` for read-only and scope notices — do not hand-write the muted box.
 
 ## Patterns
