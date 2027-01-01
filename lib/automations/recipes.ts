@@ -115,6 +115,15 @@ export const AUTOMATION_RECIPES: AutomationRecipe[] = [
   },
 ];
 
+/**
+ * The workspace's key for a recipe status, or "" for the person to pick one.
+ * Built-in keys use `_` and keys made from a name use `-` ("In review" → `in-review`).
+ */
+export function matchStatusKey(wanted: string, keys: readonly string[]): string {
+  const plain = (key: string) => key.replaceAll("_", "-");
+  return keys.includes(wanted) ? wanted : (keys.find((key) => plain(key) === plain(wanted)) ?? "");
+}
+
 /** Presets offered while setting up a GitHub or GitLab connection. */
 export const GIT_RECIPE_IDS = AUTOMATION_RECIPES.filter((recipe) => recipe.trigger.startsWith("pr.")).map((recipe) => recipe.id);
 

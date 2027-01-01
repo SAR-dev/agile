@@ -3,6 +3,7 @@
  * Pure functions: the loaded tickets are never edited, moves are laid over them.
  */
 import { rankBetween } from "@/lib/rank";
+import type { TransitionRequiredField } from "@/lib/workspaces/transition-required-fields";
 
 export type BoardCard = { id: string; status: string; rank: string | null };
 
@@ -18,6 +19,8 @@ export type PendingMove = {
   updatedAt: string;
   /** Why the last submit failed for this card. */
   error?: string;
+  /** Fields the last submit was refused for lacking. */
+  missing?: TransitionRequiredField[];
 };
 
 export type PendingMoves = ReadonlyMap<string, PendingMove>;

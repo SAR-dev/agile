@@ -5,11 +5,13 @@ import { memberships } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
 import { isPlausibleIsoDate, linkRelation, ticketKeySchema } from "@/lib/tickets/schemas";
 import { chatTargetFor } from "@/lib/webhooks/chat-format";
+import { ensureDefaultStatuses, resolveStatus } from "@/lib/workspaces/statuses";
 import { ensureDefaultTypes, resolveType } from "@/lib/workspaces/ticket-types";
 import { LINK_SOURCES, NOTIFY_TARGETS } from "./action-params";
 import { unknownInAction } from "./placeholders";
 import type { AutomationAction } from "./service";
-import { flattenActions } from "./tree";
+import { statusRefs } from "./status-refs";
+import { type ConditionEntry, flattenActions } from "./tree";
 
 /**
  * Rule actions call the services directly, without the Zod schemas that guard
@@ -92,6 +94,25 @@ export function checkActionValues(action: AutomationAction, index: number): void
 }
 
 const invalid = (message: string) => new ValidationError(message, { actions: "invalid" });
+
+/** Refuses statuses that are unknown or archived. Pass only the parts being saved. */
+export async function validateStatusRefs(
+  workspaceId: string,
+  trigger: string,
+  conditions: ConditionEntry[],
+  actions: AutomationAction[],
+): Promise<void> {
+  const refs = statusRefs(trigger, conditions, actions);
+  if (refs.actions.length + refs.conditions.length === 0) return;
+  await ensureDefaultStatuses(workspaceId);
+  for (const part of ["actions", "conditions"] as const) {
+    for (const key of new Set(refs[part])) {
+      if (!(await resolveStatus(workspaceId, key))) {
+        throw new ValidationError(`Unknown or archived status: ${key}`, { [part]: "invalid" });
+      }
+    }
+  }
+}
 
 /** Checks that need the database: the ticket type, the chosen people and the chat channel. */
 export async function validateActionRefs(workspaceId: string, actions: AutomationAction[], allowChat = true): Promise<void> {

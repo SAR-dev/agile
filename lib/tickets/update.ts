@@ -17,13 +17,14 @@ import { now } from "@/lib/time";
 import { formatTicketKey } from "@/lib/utils";
 import { resolveStatus } from "@/lib/workspaces/statuses";
 import { ensureDefaultTypes, resolveType } from "@/lib/workspaces/ticket-types";
-import { transitionsForType } from "@/lib/workspaces/transitions";
+import type { TransitionConditions } from "@/lib/workspaces/workflow-conditions";
 import { archiveInTx } from "./archive";
 import { blockerKey, listOpenBlockers, visibleBlockers } from "./blockers";
 import { lockProjectHierarchy, lockProjectRanks, unusedRank } from "./locks";
 import { ticketByKey } from "./lookup";
 import { buildDetail, getByKey, writeEvent } from "./read-model";
 import type { UpdateTicketInput } from "./schemas";
+import { afterAssignee, assertMoveAllowed, postAfterComment } from "./transition-guard";
 import type { Change, DetailRow, TicketDetail, TicketEvent } from "./types";
 import { descriptionValues, validateChildren, validateLabels, validateParent, validateRefs } from "./validate";
 import { projectViewerIds } from "./viewers";
@@ -65,6 +66,8 @@ export async function update(
   // A holder object, because TypeScript does not track assignments made inside the transaction callback.
   const descriptionChange: { value: { oldContent: unknown; newContent: unknown } | null } = { value: null };
   const changedFields: string[] = [];
+  let after: TransitionConditions["after"];
+  let assigneeId: string | null | undefined;
   const updatedKey = await db.transaction(async (tx) => {
     const type = effectiveType.key;
     const parentId = input.parentId === undefined ? ticket.parentId : input.parentId;
@@ -111,52 +114,25 @@ export async function update(
       changes.priority = input.priority;
       field("priority", ticket.priority, input.priority);
     }
-    // Status transition rules (D2): a type with configured edges only moves
-    // along them, and the edge's required fields must hold values after this
-    // update applies. Types without edges stay unrestricted.
+    // Workflow transitions: the move must be one the ticket's workflow allows
+    // this caller, and its conditions must hold after this update applies.
+    // Automations and Git-driven moves arrive here as the rule's actor.
     if (targetStatus && targetStatus.id !== ticket.statusId) {
       // Keys of the open blockers an override was hand-confirmed past, for the
       // status_changed event; stays null when no override was needed or used.
       let blockedOverrideKeys: string[] | null = null;
       const typeRowId = (effectiveType as { id?: unknown }).id;
       if (typeof typeRowId === "string") {
-        const transitions = await transitionsForType(tx, typeRowId);
-        if (transitions.length > 0) {
-          const edge = transitions.find((row) => row.fromStatusId === ticket.statusId && row.toStatusId === targetStatus.id);
-          if (!edge) {
-            throw new ValidationError(
-              `"${currentStatus?.name ?? "Current"}" → "${targetStatus.name}" is not an allowed transition for ${type} tickets`,
-              { status: "transition_not_allowed" },
-            );
-          }
-          const required = edge.requiredFields ?? [];
-          if (required.length > 0) {
-            const description =
-              input.description !== undefined || input.descriptionJson !== undefined
-                ? descriptionValues(input).descriptionText
-                : ticket.descriptionText;
-            const labelCount =
-              input.labelIds !== undefined
-                ? new Set(input.labelIds).size
-                : (await tx.select({ labelId: IL.labelId }).from(IL).where(eq(IL.ticketId, ticket.id))).length;
-            const present: Record<string, boolean> = {
-              title: (input.title ?? ticket.title).trim().length > 0,
-              description: Boolean(description?.trim()),
-              assigneeId: (input.assigneeId !== undefined ? input.assigneeId : ticket.assigneeId) != null,
-              startDate: mergedStartDate != null,
-              dueDate: mergedDueDate != null,
-              estimate: (input.estimate !== undefined ? input.estimate : ticket.estimate === null ? null : Number(ticket.estimate)) != null,
-              labels: labelCount > 0,
-            };
-            const missing = required.filter((field) => !present[field]);
-            if (missing.length > 0) {
-              throw new ValidationError(
-                `This transition requires a value for: ${missing.join(", ")}`,
-                Object.fromEntries([...missing.map((field) => [field, "required"]), ["status", "transition_requires_fields"]]),
-              );
-            }
-          }
-        }
+        after = await assertMoveAllowed(tx, ctx, {
+          workspaceId,
+          project,
+          ticket,
+          typeId: typeRowId,
+          typeKey: type,
+          from: currentStatus,
+          to: targetStatus,
+          input,
+        });
       }
       // Enforced blocking: entering a Done-category status is refused while
       // blockers are open, unless a project lead (or workspace owner)
@@ -196,11 +172,12 @@ export async function update(
         },
       });
     }
-    if (input.assigneeId !== undefined && input.assigneeId !== ticket.assigneeId) {
-      changes.assigneeId = input.assigneeId;
-      field("assigneeId", ticket.assigneeId, input.assigneeId);
-      if (input.assigneeId)
-        await tx.insert(IW).values({ ticketId: ticket.id, userId: input.assigneeId, reason: "assignee" }).onConflictDoNothing();
+    // A transition may assign someone; a choice made in this same update wins.
+    assigneeId = input.assigneeId !== undefined ? input.assigneeId : ((await afterAssignee(tx, workspaceId, ticket, after)) ?? undefined);
+    if (assigneeId !== undefined && assigneeId !== ticket.assigneeId) {
+      changes.assigneeId = assigneeId;
+      field("assigneeId", ticket.assigneeId, assigneeId);
+      if (assigneeId) await tx.insert(IW).values({ ticketId: ticket.id, userId: assigneeId, reason: "assignee" }).onConflictDoNothing();
     }
     if (input.sprintId !== undefined && input.sprintId !== ticket.sprintId) {
       changes.sprintId = input.sprintId;
@@ -305,8 +282,8 @@ export async function update(
     return key;
   });
   const recipients: { userId: string; type: "assigned" | "status_changed" }[] = [];
-  if (input.assigneeId && input.assigneeId !== ticket.assigneeId && input.assigneeId !== ctx.userId) {
-    recipients.push({ userId: input.assigneeId, type: "assigned" });
+  if (assigneeId && assigneeId !== ticket.assigneeId && assigneeId !== ctx.userId) {
+    recipients.push({ userId: assigneeId, type: "assigned" });
   }
   if (targetStatus && targetStatus.id !== ticket.statusId) {
     const watchers = await db.select({ userId: IW.userId }).from(IW).where(eq(IW.ticketId, ticket.id));
@@ -340,15 +317,17 @@ export async function update(
   }
   const detail = await getByKey(ctx, workspaceId, updatedKey);
   const statusChanged = !!targetStatus && targetStatus.id !== ticket.statusId;
-  const assigned = input.assigneeId !== undefined && input.assigneeId !== ticket.assigneeId && !!input.assigneeId;
+  const assigned = !!assigneeId && assigneeId !== ticket.assigneeId;
   let rulesChanged = false;
   if (detail.updatedAt !== ticket.updatedAt.toISOString()) {
     rulesChanged = await fireTicketUpdated(workspaceId, detail, { statusChanged, assigned }, ctx.userId);
   }
   // Separate check: a label or custom-field edit leaves the ticket row untouched.
   rulesChanged = (await fireTicketFieldsChanged(workspaceId, detail, changedFields, ctx.userId)) || rulesChanged;
+  // Posted last, so comment rules see the ticket as the move left it.
+  const commented = await postAfterComment(ctx, workspaceId, { id: ticket.id, key: updatedKey }, after);
   // Rules may have adjusted the ticket further; only then refetch.
-  return rulesChanged ? getByKey(ctx, workspaceId, updatedKey) : detail;
+  return rulesChanged || commented ? getByKey(ctx, workspaceId, updatedKey) : detail;
 }
 
 export async function setStatus(

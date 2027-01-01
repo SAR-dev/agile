@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { OptionCard, OptionCardGrid } from "@/components/ui/option-card";
 import { changedRuleFields, type RuleDraft, toActionRows, toConditionRows } from "@/lib/automations/form";
-import { AUTOMATION_RECIPES, type AutomationRecipe, recipeNameKey } from "@/lib/automations/recipes";
+import { AUTOMATION_RECIPES, type AutomationRecipe, matchStatusKey, recipeNameKey } from "@/lib/automations/recipes";
 import type { AutomationRunView } from "@/lib/automations/runs";
 import type { RuleView } from "@/lib/automations/service";
 import { RuleForm, type RuleFormStart } from "./rule-form";
@@ -107,8 +107,9 @@ export function AutomationsClient({
 
   /** A status this workspace lacks is left blank for the person to pick. */
   const recipeStart = (recipe: AutomationRecipe) => {
+    const keys = formData.statuses.map((status) => status.key);
     const actions = toActionRows(recipe.actions).map((row) =>
-      row.action === "set_status" && !formData.statuses.some((status) => status.key === row.value) ? { ...row, value: "" } : row,
+      row.action === "set_status" ? { ...row, value: matchStatusKey(row.value, keys) } : row,
     );
     return {
       name: t(recipeNameKey(recipe.id) as never),
@@ -212,6 +213,7 @@ export function AutomationsClient({
         ) : null}
         <RuleList
           rows={rows}
+          statusKeys={formData.statuses.map((status) => status.key)}
           projects={formData.options.projects}
           members={formData.options.members}
           canManage={canManage}

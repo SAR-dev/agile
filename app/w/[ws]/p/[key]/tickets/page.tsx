@@ -23,6 +23,7 @@ import { formatTicketKey, parseTicketKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
 import { listTypes } from "@/lib/workspaces/ticket-types";
+import { listTransitionRules } from "@/lib/workspaces/transition-list";
 import { TicketsContent } from "./tickets-client";
 
 type Props = {
@@ -101,6 +102,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
     triageCount,
     types,
     parentKey,
+    transitions,
   ] = await Promise.all([
     listTicketsPage(ctx, workspace.id, project.key, { ...filters, limit: 50 }),
     workspaceService.listMembers(ctx, ws),
@@ -115,6 +117,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
     project.triageEnabled ? countTickets(ctx, workspace.id, project.key, { inTriage: true, triageSnoozed: "visible" }) : Promise.resolve(0),
     listTypes(ctx, workspace.id, { includeArchived: true }),
     filterParams.parent ? findParentKey(ctx, workspace.id, project.key, filterParams.parent) : null,
+    listTransitionRules(ctx, workspace.id, project.id),
   ]);
   const [t, nav, locale, ti] = await Promise.all([
     getTranslations("ticketsPage"),
@@ -157,6 +160,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
           // The list's filters are single-choice: a multi-value board view applies its first value.
           initialSavedFilters={savedFilters.map((saved) => ({ ...saved, params: firstValues(saved.params) }))}
           statuses={workspaceStatuses.filter((status) => !status.archived)}
+          transitions={transitions}
           filterSources={{
             statuses: workspaceStatuses.map(({ key, name, archived }) => ({ id: key, name, archived })),
             types: types.map(({ key, name, archived }) => ({ id: key, name, archived })),

@@ -175,6 +175,22 @@
     {
       "name": "forbid_member_promotion",
       "file": "0037_admin_no_memberships.sql"
+    },
+    {
+      "name": "ensure_default_workflow",
+      "file": "0067_workflow_defaults.sql"
+    },
+    {
+      "name": "workspaces_default_workflow",
+      "file": "0067_workflow_defaults.sql"
+    },
+    {
+      "name": "statuses_default_workflow",
+      "file": "0067_workflow_defaults.sql"
+    },
+    {
+      "name": "projects_legacy_workflows",
+      "file": "0067_workflow_defaults.sql"
     }
   ],
   "expression_indexes": [

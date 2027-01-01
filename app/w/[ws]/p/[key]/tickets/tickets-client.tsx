@@ -39,6 +39,7 @@ export function TicketsContent({
   projectKey,
   initialSavedFilters,
   statuses,
+  transitions,
   filterSources,
   rows,
   totalTickets,
@@ -211,6 +212,7 @@ export function TicketsContent({
         selected={sorted.filter((ticket) => selected.includes(ticket.id))}
         people={people}
         statuses={statuses}
+        transitions={transitions}
         sprints={sprints}
         releases={releases}
         components={components}

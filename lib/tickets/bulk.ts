@@ -23,6 +23,8 @@ export type BulkTicketResult = {
   status: "success" | "failed";
   /** Stable failure code/internal message for the client to localize or show. */
   message: string;
+  /** The refusal's field codes (as in the REST error), for a localized reason. */
+  fields?: Record<string, string>;
 };
 
 const CHANGE_KEYS = [
@@ -86,6 +88,7 @@ export async function bulkUpdateTickets(
         key,
         status: "failed",
         message: bulkFailureMessage(error),
+        ...(error instanceof ValidationError && Object.keys(error.fields).length > 0 ? { fields: error.fields } : {}),
       });
     }
   }

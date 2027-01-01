@@ -61,6 +61,7 @@ type Props = {
   gitBranchTargets?: { id: string; label: string }[];
   statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   types?: { key: string; name: string; color: string }[];
+  transitions?: import("@/lib/workspaces/transition-rules").TransitionRule[];
   fields?: import("@/lib/projects/fields").ProjectFieldView[];
   releases?: import("@/lib/projects/releases").ReleaseView[];
   components?: import("@/lib/projects/components").ComponentView[];
@@ -114,6 +115,7 @@ export function TicketView({
   devLinks = [],
   gitBranchTargets = [],
   statuses,
+  transitions,
   types,
   fields,
   releases,
@@ -228,6 +230,7 @@ export function TicketView({
         people={people}
         currentUserId={discussion.viewerId}
         statuses={statuses}
+        transitions={transitions}
         types={types}
         fields={fields}
         releases={(releases ?? []).filter((row) => row.state !== "archived" || row.id === ticket.releaseId)}

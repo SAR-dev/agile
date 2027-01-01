@@ -100,7 +100,7 @@ PostgreSQL 16 with `citext` (case-insensitive emails) and `pg_trgm` (trigram ind
 | --- | --- | --- |
 | Identity | `identity.ts` | `users`, `user_settings`, `sessions`, `login_codes`, `recovery_codes`, `invites`, `rate_limits` |
 | Workspaces | `workspaces.ts`, `announcements.ts` | `workspaces`, `memberships`, `stars`, `announcements` |
-| Projects | `projects.ts` | `projects`, `project_members`, `statuses`, `ticket_types`, `labels`, `project_fields`, `project_components`, `project_releases`, `project_templates`, `ticket_templates`, `saved_filters`, `api_tokens`, `integration_endpoints` |
+| Projects | `projects.ts` | `projects`, `project_members`, `statuses`, `ticket_types`, `workflows`, `workflow_statuses`, `workflow_transitions`, `workflow_assignments` (in `workflows.ts`), `labels`, `project_fields`, `project_components`, `project_releases`, `project_templates`, `ticket_templates`, `saved_filters`, `api_tokens`, `integration_endpoints` |
 | Tickets | `tickets.ts` | `tickets`, `ticket_events`, `ticket_links`, `ticket_watchers`, `ticket_labels`, `checklists`, `worklogs`, `baselines`, `ticket_dev_links` |
 | Comments and attachments | `comments.ts`, `attachments.ts` | `comments`, `comment_reactions`, `attachments` |
 | Sprints | `sprints.ts` | `sprints`, `sprint_ticket_history` |
@@ -142,6 +142,8 @@ Two-phase upload: request a presigned PUT, upload bytes directly to RustFS, then
 ### Tickets and sprints
 
 Ticket numbers are allocated inside the create transaction by incrementing `projects.next_ticket_number` and returning the previous value, so concurrent creates produce unique, gap-free keys. Parent rules distinguish `epic`, `epic_child` and `subtask`; workflow rules can enforce transitions, required fields and blockers. Archiving a parent detaches live children (except subtasks, which must be detached first) and records a `parentId` event.
+
+Status moves are checked in `update()` (`lib/tickets/transition-guard.ts`) against the ticket’s workflow: assignment for project and type, then project, then the workspace default. Triggers create the default workflow, add each new status to it, and give new projects the per-type workflows. `status_transitions` is kept for one release: the Ticket types grid still writes it and mirrors it into that type’s workflow (`lib/workspaces/workflow-legacy.ts`). Editing such a workflow directly does not write back to the grid.
 
 Sprints can be created, started, completed and rolled over. `sprint_ticket_history` closes a stint whenever a ticket leaves a sprint, so burndown, scope changes, commitment and rollover are computed from history plus status events rather than guesses.
 

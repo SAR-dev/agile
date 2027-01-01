@@ -108,6 +108,20 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("bulk selection toolbar", () => {
+  it("offers only statuses every selected ticket can move to", () => {
+    renderBar({
+      selected: [
+        { id: "t-1", projectKey: "ENG", number: 1, type: "bug", status: "todo" },
+        { id: "t-2", projectKey: "ENG", number: 2, type: "task", status: "todo" },
+      ],
+      transitions: [{ typeKey: "bug", fromKey: "todo", toKey: "done" }],
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.status }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("button", { name: "Done" })).toBeTruthy();
+    expect(dialog.queryByRole("button", { name: "In progress" })).toBeNull();
+  });
+
   it("appears only while tickets are selected and offers the wired actions without destructive delete", () => {
     const { rerender } = renderBar({ selected: [] });
     expect(screen.queryByRole("toolbar")).toBeNull();

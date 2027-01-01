@@ -8,7 +8,7 @@ import { assertCan, type Ctx, can } from "@/lib/permissions/can";
 import type { ScheduleValue } from "@/lib/schedule";
 import { projectByKey } from "@/lib/tickets/lookup";
 import { now } from "@/lib/time";
-import { validateActionRefs } from "./action-validation";
+import { validateActionRefs, validateStatusRefs } from "./action-validation";
 import { ACTOR_PROBLEMS, actorProblem } from "./actor";
 import { isMisplacedField } from "./evaluate";
 import { AUTOMATION_ACTION_TYPES, normalizeActions, normalizeConditions } from "./normalize";
@@ -217,6 +217,7 @@ export async function createRule(
   await assertProject(workspaceId, projectId);
   await validateScheduleShape(workspaceId, trigger, conditions, actions, projectId);
   await validateActionRefs(workspaceId, actions, can(ctx, "workspace:manage", { workspaceId }));
+  await validateStatusRefs(workspaceId, trigger, conditions, actions);
   await assertActorCanRun(workspaceId, actorId ?? ctx.userId, projectId);
   return db.transaction(async (tx) => {
     const [row] = await tx
@@ -272,6 +273,13 @@ export async function updateRule(
   await validateScheduleShape(workspaceId, nextTrigger, nextConditions, nextActions, projectId);
   // Only when actions are sent: a rule whose chat channel was deleted can still be paused or renamed.
   if (input.actions !== undefined) await validateActionRefs(workspaceId, nextActions, can(ctx, "workspace:manage", { workspaceId }));
+  // Same reason: only the parts being saved, so an already broken rule can still be paused.
+  await validateStatusRefs(
+    workspaceId,
+    nextTrigger,
+    input.conditions !== undefined ? nextConditions : [],
+    input.actions !== undefined ? nextActions : [],
+  );
   // Editing the schedule, switching to/from it, or resuming a paused rule
   // recomputes the next run from now (a resumed rule must not back-fill the
   // days it was paused); a plain name edit leaves the claimed cadence alone.

@@ -5,13 +5,14 @@ import { comments } from "@/db/schema/comments";
 import { tickets } from "@/db/schema/tickets";
 import { scanDueDateRules } from "@/lib/automations/due-scan";
 import { type EvaluableTicket, matchesConditions } from "@/lib/automations/evaluate";
-import { AUTOMATION_RECIPES } from "@/lib/automations/recipes";
+import { AUTOMATION_RECIPES, matchStatusKey } from "@/lib/automations/recipes";
 import { createRule, deleteRule, listRules, updateRule } from "@/lib/automations/service";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { create } from "@/lib/tickets/create";
 import { getByKey } from "@/lib/tickets/read-model";
 import { update } from "@/lib/tickets/update";
+import { createStatus } from "@/lib/workspaces/statuses";
 import { resetTestDb } from "../factories/test-db";
 import { createTicket } from "../factories/tickets";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -255,12 +256,16 @@ describe("automation rules", () => {
 describe("recipe gallery engines (B5)", () => {
   it("every catalogue recipe passes rule validation", async () => {
     const s = await setup();
+    const review = await createStatus(s.ownerCtx, s.workspace.id, { name: "In review", category: "doing" });
+    const keys = ["todo", "in_progress", "done", review.key];
     for (const recipe of AUTOMATION_RECIPES) {
       const created = await createRule(s.ownerCtx, s.workspace.id, {
         name: recipe.id,
         trigger: recipe.trigger,
         conditions: recipe.conditions,
-        actions: recipe.actions,
+        actions: recipe.actions.map((action) =>
+          action.type === "set_status" ? { ...action, status: matchStatusKey(String(action.status), keys) } : action,
+        ),
         enabled: true,
       });
       expect(created.name).toBe(recipe.id);

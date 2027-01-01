@@ -446,7 +446,7 @@ Agile has two workspace roles and a separate system-admin role.
 
 - **Create:** press `C` in a project, or use **Create → Ticket** in the top bar. Enter a summary, type and fields, then save.
 - **Find:** the ticket list’s search box matches plain text. **Filters** covers status, assignee (including **Unassigned**), priority and label, and you can save frequent views. Search (`/w/<ws>/search`) accepts keys such as `DEMO-1`, keywords and filters, and respects permissions.
-- **Edit:** open the full ticket page (`/w/<ws>/tickets/<KEY-N>`) or the side panel to change status, assignee, priority, due date, estimate, labels and custom fields inline.
+- **Edit:** open the full ticket page (`/w/<ws>/tickets/<KEY-N>`) or the side panel to change status, assignee, priority, due date, estimate, labels and custom fields inline. Only the statuses your ticket’s workflow lets you move to are offered (some moves are reserved for the assignee, reporter, project lead or owner), and a dialog asks for any values the move requires. A move can also wait for all subtasks to be done, or assign someone and add a comment afterwards.
 - **Side panel:** on screens 768px and wider it sits beside the board or list, which stays usable: pick another ticket to switch to it. The navigation shrinks to icons until you close the panel (Close button or `Esc` while in the panel). On narrower screens it covers the page.
 - **Describe and discuss:** write rich-text descriptions and comments, type `@` to mention a teammate, and use `#` to reference a ticket. Comments support one level of replies, reactions, closing and reopening threads, and one pinned summary thread per ticket.
 - **Attach and link:** upload files to a ticket or comment; link related tickets (blocks, relates, duplicates), watchers, subtasks and Git pull requests or branches. Every change appears in the Activity tab.
@@ -454,7 +454,7 @@ Agile has two workspace roles and a separate system-admin role.
 
 ## Boards, backlog and sprints
 
-- **Board:** drag cards between status columns, or change grouping and quick filters. Each column is at most as tall as the window and scrolls on its own; hold a dragged card near its top or bottom edge to scroll it.
+- **Board:** drag cards between status columns, or change grouping and quick filters. Each column is at most as tall as the window and scrolls on its own; hold a dragged card near its top or bottom edge to scroll it. Columns a card may not move to are dimmed while you drag it. If a submitted move lacks required values, a dialog asks for them.
 - **Backlog:** order upcoming work and move tickets into the active sprint.
 - **Sprints:** create, start and complete sprints. Completion preserves history and rolls unfinished work over to the chosen target. Sprint detail pages show burndown and scope changes.
 - **Other planning views:** Epics hierarchy, Roadmap timeline, Releases, Components, Project calendar, Triage queue and Baselines for comparing snapshots.
@@ -464,7 +464,7 @@ Agile has two workspace roles and a separate system-admin role.
 - **Members and invites:** add or remove members, resend setup emails and manage pending invites.
 - **Statuses and types:** define workspace statuses and ticket types. To add a status, open **Settings → Statuses** (`/w/<ws>/settings/statuses`), enter a name, choose a category (To do, In progress or Done) and a color, and add it. Use the up and down arrows to set the board column order. Statuses apply to every project in the workspace.
 - **API tokens:** mint workspace-scoped bearer tokens with read or write scopes; the secret is shown once.
-- **Webhooks and automations:** configure signed outbound webhooks, chat notifications, inbound Git integrations and trigger/condition/action rules. Project leads can also manage automation rules for the projects they lead; workspace-wide rules stay with owners.
+- **Webhooks and automations:** configure signed outbound webhooks, chat notifications, inbound Git integrations and trigger/condition/action rules. Project leads can also manage automation rules for the projects they lead; workspace-wide rules stay with owners. A rule must name existing, active statuses; rules that no longer do are marked in the list. A review recipe picks your “In review” status, or leaves the status blank for you to choose.
 - **Storage and AI:** review attachment usage and configure one OpenAI-compatible AI provider with an encrypted API key.
 
 ## Project configuration (leads)

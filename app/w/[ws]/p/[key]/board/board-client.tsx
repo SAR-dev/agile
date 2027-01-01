@@ -15,6 +15,7 @@ import { PendingMovesBar } from "@/components/board/pending-moves-bar";
 import { SortableBoardCard } from "@/components/board/sortable-board-card";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
 import { usePendingMoves } from "@/components/board/use-pending-moves";
+import { RequiredFieldsDialog } from "@/components/tickets/required-fields-dialog";
 import { SavedViewMenu } from "@/components/tickets/saved-view-menu";
 import { useSelectedTicket } from "@/components/tickets/use-selected-ticket";
 import {
@@ -39,6 +40,7 @@ import { matchesClientFilters } from "@/lib/tickets/filter-model";
 import { applySaved, dropIndex, type Placement, placementAt, projectCards } from "@/lib/tickets/pending-moves";
 import { type BoardViewState, boardViewParams, parseBoardViewParams } from "@/lib/tickets/saved-view-params";
 import { cn, formatTicketKey } from "@/lib/utils";
+import { canMove } from "@/lib/workspaces/transition-rules";
 import { BoardOverlays } from "./board-overlays-client";
 import { type BoardFilters, BoardToolbar } from "./board-toolbar-client";
 import type { BoardContentProps, TicketView } from "./board-types";
@@ -53,6 +55,7 @@ export function BoardContent({
   projectKey,
   tickets,
   statuses,
+  transitions = [],
   people,
   labels,
   ticketTypes,
@@ -93,11 +96,23 @@ export function BoardContent({
     workspaceId,
     toPatch: ({ to }) => ({ status: to.status, ...(to.rank ? { rank: to.rank } : {}) }),
     onSaved: ({ id, ...saved }) => setItems((prev) => applySaved(prev, id, saved)),
-    messages: { conflict: t("pendingConflict"), unexpected: terr("unexpected") },
+    messages: { conflict: t("pendingConflict"), unexpected: terr("unexpected"), subtasksOpen: ti("transitionSubtasksOpen") },
   });
   /** Column the dragged card is hovering, so a gap opens there before the drop. */
   const [preview, setPreview] = useState<(Placement & { id: string }) | null>(null);
   const shown = projectCards(items, pending.moves, preview);
+  /** A held move is saved as one step, so it is judged from the card's saved status. */
+  const mayDrop = (id: string | null, status: string) => {
+    const saved = items.find((ticket) => ticket.id === id);
+    return (
+      !saved || canMove(transitions, saved.type, saved.status, status, { assigneeId: saved.assignee?.id, reporterId: saved.reporterId })
+    );
+  };
+  /** Card whose required-fields dialog was closed; the next submit asks again. */
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const needsFields = pending.submitting
+    ? undefined
+    : [...pending.moves.values()].find((move) => move.missing && !dismissed.includes(move.id));
 
   const statusByKey = new Map(statuses.map((status) => [status.key, status]));
   const statusName = (key: string) => statusByKey.get(key)?.name ?? key;
@@ -215,7 +230,7 @@ export function BoardContent({
     const id = String(active.id);
     const overId = String(over.id);
     const status = statusByKey.has(overId) ? overId : shown.find((ticket) => ticket.id === overId)?.status;
-    if (!status) return null;
+    if (!status || !mayDrop(id, status)) return null;
     const columnIds = shown.filter((ticket) => ticket.status === status).map((ticket) => ticket.id);
     const rect = active.rect.current.translated;
     const below = rect !== null && rect.top + rect.height / 2 > over.rect.top + over.rect.height / 2;
@@ -226,7 +241,9 @@ export function BoardContent({
   // card has to join the target list first.
   const dragOver = (event: DragOverEvent) => {
     const target = dropTarget(event);
-    if (!target || shown.find((ticket) => ticket.id === target.id)?.status === target.status) return;
+    // Nowhere the card may go: take back the gap opened in an earlier column.
+    if (!target) return setPreview(null);
+    if (shown.find((ticket) => ticket.id === target.id)?.status === target.status) return;
     setPreview({ id: target.id, ...placementAt(items, pending.moves, target.id, target.status, target.index) });
   };
 
@@ -245,6 +262,7 @@ export function BoardContent({
   };
 
   const submitMoves = async () => {
+    setDismissed([]);
     const { saved, failed } = await pending.submit();
     if (saved > 0) toast.success(t("changesSaved", { count: saved }));
     if (failed > 0) toast.error(t("changesFailed", { count: failed }));
@@ -274,6 +292,7 @@ export function BoardContent({
         count={list.length}
         points={list.reduce((sum, ticket) => sum + ticket.points, 0)}
         onCreate={canCreate ? () => setCreateStatus(status) : undefined}
+        blocked={!mayDrop(activeId, status)}
       >
         <SortableContext items={list.map((ticket) => ticket.id)} strategy={verticalListSortingStrategy}>
           {groups.map((group) => (
@@ -447,6 +466,20 @@ export function BoardContent({
           />
         ) : null}
       </DragOverlay>
+      {needsFields?.missing ? (
+        <RequiredFieldsDialog
+          key={needsFields.id}
+          missing={needsFields.missing}
+          people={people}
+          labels={labels}
+          onCancel={() => setDismissed((prev) => [...prev, needsFields.id])}
+          onSubmit={(values) =>
+            void pending.resolve(needsFields.id, values).then(({ saved }) => {
+              if (saved > 0) toast.success(t("changesSaved", { count: saved }));
+            })
+          }
+        />
+      ) : null}
       <BoardOverlays
         workspaceId={workspaceId}
         projectKey={projectKey}

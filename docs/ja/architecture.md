@@ -1,6 +1,6 @@
 ---
 source: architecture.md
-source_hash: dd28277544f9f04eb99f45c69508b175620a4e773b5e4604b0189dba1cd6808c
+source_hash: fecbb6cc74e90f2c9e15fff77d0d81a6726ab3f2ce0b179ae2f300fa3bbae627
 ---
 
 # アーキテクチャ
@@ -106,7 +106,7 @@ PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメ�
 | --- | --- | --- |
 | 識別情報 | `identity.ts` | `users`, `user_settings`, `sessions`, `login_codes`, `recovery_codes`, `invites`, `rate_limits` |
 | ワークスペース | `workspaces.ts` | `workspaces`, `memberships`, `stars`, `announcements`?（`announcements.ts` 内） |
-| プロジェクト | `projects.ts` | `projects`, `project_members`, `statuses`, `ticket_types`, `labels`, `project_fields`, `project_components`, `project_releases`, `project_templates`, `ticket_templates`, `saved_filters`, `api_tokens`, `integration_endpoints` |
+| プロジェクト | `projects.ts` | `projects`, `project_members`, `statuses`, `ticket_types`, `workflows`, `workflow_statuses`, `workflow_transitions`, `workflow_assignments`（`workflows.ts`）, `labels`, `project_fields`, `project_components`, `project_releases`, `project_templates`, `ticket_templates`, `saved_filters`, `api_tokens`, `integration_endpoints` |
 | チケット | `tickets.ts` | `tickets`, `ticket_events`, `ticket_links`, `ticket_watchers`, `ticket_labels`, `checklists`, `worklogs`, `baselines`, `ticket_dev_links` |
 | コメントと添付ファイル | `comments.ts`, `attachments.ts` | `comments`, `comment_reactions`, `attachments` |
 | スプリント | `sprints.ts` | `sprints`, `sprint_ticket_history` |
@@ -150,6 +150,8 @@ PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメ�
 ### チケットとスプリント
 
 チケット番号は作成トランザクション内で `projects.next_ticket_number` をインクリメントして前の値を返すことで割り当てられ、同時作成でも重複なく連番のキーが生成されます。親ルールは `epic`、`epic_child`、`subtask` を区別し、ワークフロールールで遷移・必須項目・ブロッカーを強制できます。親をアーカイブすると、生存している子が切り離され（サブタスクは先に切り離す必要があります）、`parentId` のイベントが記録されます。
+
+ステータスの移動は、`update()`（`lib/tickets/transition-guard.ts`）でチケットのワークフローに照らして確認します。ワークフローは、プロジェクトとタイプへの割り当て、プロジェクトへの割り当て、ワークスペースの既定の順に決まります。既定のワークフローの作成、新しいステータスの追加、新しいプロジェクトへのタイプ別ワークフローの割り当ては、トリガーが行います。`status_transitions` は 1 リリースの間残します。チケットタイプ画面の表は引き続きここに書き込み、そのタイプのワークフローにも反映します（`lib/workspaces/workflow-legacy.ts`）。そのワークフローを直接編集しても、表には書き戻されません。
 
 スプリントは作成・開始・完了・繰り越しに対応します。`sprint_ticket_history` はチケットがスプリントから出るたびに区間を閉じるため、バーンダウン、スコープ変更、コミットメント、繰り越しは推測ではなく履歴とステータスイベントから算出されます。
 

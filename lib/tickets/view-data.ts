@@ -31,6 +31,8 @@ import type { PageBacklinkView } from "@/lib/wiki/types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses, type StatusView } from "@/lib/workspaces/statuses";
 import { listTypes, type TicketTypeView } from "@/lib/workspaces/ticket-types";
+import { listTransitionRules } from "@/lib/workspaces/transition-list";
+import type { TransitionRule } from "@/lib/workspaces/transition-rules";
 
 type ParentCandidate = {
   id: string;
@@ -90,6 +92,7 @@ export type TicketViewData = {
   /** Mapped repositories this project can create a branch in (Phase 5); empty hides the button. */
   gitBranchTargets: { id: string; label: string }[];
   statuses: StatusView[];
+  transitions: TransitionRule[];
   types: TicketTypeView[];
   fields: ProjectFieldView[];
   releases: ReleaseView[];
@@ -155,6 +158,7 @@ export async function getTicketViewData(
     customActionViews,
     devLinkViews,
     gitBranchTargetViews,
+    transitionRules,
   ] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
@@ -184,6 +188,7 @@ export async function getTicketViewData(
     soft("customActions", listCustomActions(ctx, workspace.id, key), [] as { id: string; name: string }[]),
     soft("devLinks", listDevLinks(ctx, workspace.id, key), [] as DevLinkView[]),
     soft("gitBranchTargets", listBranchTargets(ctx, workspace.id, project.id), [] as { id: string; label: string }[]),
+    soft("transitions", listTransitionRules(ctx, workspace.id, project.id), [] as TransitionRule[]),
   ]);
 
   const mayChat = aiConfig.enabled && can(ctx, "ai:use", { workspaceId: workspace.id, projectId: project.id });
@@ -236,6 +241,7 @@ export async function getTicketViewData(
     devLinks: devLinkViews,
     gitBranchTargets: gitBranchTargetViews,
     statuses: workspaceStatuses,
+    transitions: transitionRules,
     types: workspaceTypes,
     fields: projectFieldsList,
     releases: projectReleases,

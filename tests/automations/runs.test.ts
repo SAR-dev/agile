@@ -4,6 +4,7 @@ import { createRule } from "@/lib/automations/service";
 import { ForbiddenError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { create } from "@/lib/tickets/create";
+import { archiveStatus, createStatus } from "@/lib/workspaces/statuses";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -42,12 +43,14 @@ describe("automation runs + dry run (A11b)", () => {
       conditions: [{ field: "type", op: "eq", value: "bug" }],
       actions: [{ type: "set_field", field: "priority", value: "highest" }],
     });
+    const gone = await createStatus(s.ownerCtx, s.workspace.id, { name: "Gone", category: "doing" });
     await createRule(s.ownerCtx, s.workspace.id, {
       name: "Broken status",
       trigger: "ticket.created",
       conditions: [{ field: "type", op: "eq", value: "bug" }],
-      actions: [{ type: "set_status", status: "nope-status" }],
+      actions: [{ type: "set_status", status: gone.key }],
     });
+    await archiveStatus(s.ownerCtx, s.workspace.id, gone.id);
 
     const bug = await create(s.memberCtx, s.workspace.id, { projectKey: "ENG", title: "Buggy", type: "bug" });
     expect(bug.priority).toBe("highest");

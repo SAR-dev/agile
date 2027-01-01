@@ -12,6 +12,7 @@ export type TicketsContentProps = {
   projectKey: string;
   initialSavedFilters: StoredFilter[];
   statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
+  transitions?: import("@/lib/workspaces/transition-rules").TransitionRule[];
   rows: TicketRow[];
   /** Server-side total matching the active filters (A2a honest counts). */
   totalTickets?: number;

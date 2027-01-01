@@ -107,6 +107,30 @@ describe("TicketFieldsClient", () => {
     expect(screen.getAllByText("Todo").length).toBeGreaterThan(0);
   });
 
+  it("offers only the moves the transition rules allow", async () => {
+    ui({ transitions: [{ typeKey: "task", fromKey: "in_progress", toKey: "todo" }] });
+    openPicker(`${en.tickets.status}:`);
+    expect(await screen.findByRole("menuitemradio", { name: /Todo/ })).toBeTruthy();
+    expect(screen.queryByRole("menuitemradio", { name: /In progress/ })).toBeNull();
+  });
+
+  it("asks for missing required fields, then saves them with the move", async () => {
+    mocks.setStatus.mockResolvedValueOnce({
+      ok: false,
+      error: { message: "needs", fields: { status: "transition_requires_fields", dueDate: "required" } },
+    });
+    ui();
+    openPicker(`${en.tickets.status}:`);
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /In progress/ }));
+    fireEvent.change(await screen.findByLabelText(en.tickets.transitionField.dueDate, { selector: "#required-dueDate" }), {
+      target: { value: "2027-02-01" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.requiredSubmit }));
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ status: "in_progress", dueDate: "2027-02-01" })),
+    );
+  });
+
   it("changes priority through the picker", async () => {
     ui();
     openPicker(`${en.tickets.priority}:`);

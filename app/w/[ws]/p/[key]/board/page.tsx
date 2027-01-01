@@ -25,6 +25,7 @@ import { daysUntil } from "@/lib/time";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
 import { listTypes } from "@/lib/workspaces/ticket-types";
+import { listTransitionRules } from "@/lib/workspaces/transition-list";
 import { BoardContent, type TicketView } from "./board-client";
 
 type Props = {
@@ -80,6 +81,7 @@ function toView(
     epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     blocked: r.blocked === true || count(r.blockedBy ?? r.blockedByCount) > 0,
     gitStatus: gitStatus.get(ticket.id) ?? null,
+    reporterId: ticket.reporter.id,
     checklistDone: ticket.checklistDone,
     checklistTotal: ticket.checklistTotal,
     rank: str(r.rank) || null,
@@ -147,7 +149,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
   if (view.scope === "backlog") filters.sprintId = null;
   if (view.scope === "active") filters.sprintState = "active";
 
-  const [ticketRows, sprint, workspaceStatuses, totalTickets, savedViews, members, ticketTypes] = await Promise.all([
+  const [ticketRows, sprint, workspaceStatuses, totalTickets, savedViews, members, ticketTypes, transitions] = await Promise.all([
     listTickets(ctx, workspace.id, project.key, { ...filters, limit: 200 }),
     getActiveSprint(ctx, workspace.id, project.key),
     listStatuses(ctx, workspace.id),
@@ -155,6 +157,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
     listSavedFilters(ctx, workspace.id, project.id).catch(() => []),
     workspaceService.listMembers(ctx, ws).catch(() => []),
     listTypes(ctx, workspace.id),
+    listTransitionRules(ctx, workspace.id, project.id),
   ]);
   const openSprints = sprintRows.filter((row) => row.state !== "completed");
   const [t, nav, ti, tc, locale] = await Promise.all([
@@ -258,6 +261,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
           projectKey={project.key}
           tickets={tickets}
           statuses={workspaceStatuses}
+          transitions={transitions}
           people={people}
           labels={labels}
           ticketTypes={ticketTypes.map((type) => ({ key: type.key, name: type.name }))}

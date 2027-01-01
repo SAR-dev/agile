@@ -24,14 +24,18 @@ import {
   type TicketPerson,
   toPriority,
 } from "@/components/tickets/pickers/types";
+import { RequiredFieldsDialog, type RequiredValues } from "@/components/tickets/required-fields-dialog";
 import { useTicketRefresh } from "@/components/tickets/ticket-refresh";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
 import { formatDate } from "@/lib/format/date";
 import type { LabelColor } from "@/lib/projects/constants";
+import { appendParagraphs } from "@/lib/tickets/description";
 import type { TicketDetail } from "@/lib/tickets/types";
 import { cn, formatTicketKey } from "@/lib/utils";
+import type { TransitionRequiredField } from "@/lib/workspaces/transition-required-fields";
+import { canMove, missingTransitionFields, type TransitionRule } from "@/lib/workspaces/transition-rules";
 
 type Props = {
   workspaceId: string;
@@ -40,6 +44,8 @@ type Props = {
   currentUserId?: string;
   statuses?: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   types?: { key: string; name: string; color: string }[];
+  /** Status transition rules; the status picker offers only the moves they allow. */
+  transitions?: TransitionRule[];
   fields?: import("@/lib/projects/fields").ProjectFieldView[];
   releases?: ReleaseOption[];
   components?: ComponentOption[];
@@ -70,6 +76,7 @@ export function TicketFieldsClient({
   people,
   currentUserId,
   statuses,
+  transitions = [],
   types,
   fields,
   releases,
@@ -165,7 +172,10 @@ export function TicketFieldsClient({
   // Status writes go through setTicketStatusAction; a Done move refused for
   // open blockers (enforced blocking) opens the override dialog instead of
   // toasting, after rolling the optimistic pick back.
-  const [blockedTarget, setBlockedTarget] = React.useState<string | null>(null);
+  const [blockedTarget, setBlockedTarget] = React.useState<{ status: string; values?: RequiredValues } | null>(null);
+  const [required, setRequired] = React.useState<{ status: string; missing: TransitionRequiredField[]; confirmBlocked: boolean } | null>(
+    null,
+  );
   const [blockedBusy, setBlockedBusy] = React.useState(false);
   const openBlockers: BlockedTransitionBlocker[] = ticket.linked
     .filter((link) => link.type === "is blocked by" && link.ticket.category !== "done")
@@ -177,26 +187,40 @@ export function TicketFieldsClient({
       category: link.ticket.category,
     }));
 
-  const changeStatus = async (value: string, confirmBlocked = false): Promise<boolean> => {
+  const changeStatus = async (value: string, confirmBlocked = false, values?: RequiredValues): Promise<boolean> => {
     if (pendingFields.has("status")) return false;
     setOverrides((current) => ({ ...current, status: value }));
     markPending("status");
     try {
-      const result = await setTicketStatusAction({
-        workspaceId,
-        key,
-        status: value,
-        ...(confirmBlocked ? { confirmBlocked: true } : {}),
-      });
+      const input = { workspaceId, key, status: value, ...(confirmBlocked ? { confirmBlocked: true } : {}) };
+      // Values asked for by the dialog are written together with the move.
+      const result = values
+        ? await updateTicketAction({
+            ...input,
+            ...values,
+            ...(values.description ? { descriptionJson: appendParagraphs(ticket.descriptionJson, values.description) } : {}),
+          })
+        : await setTicketStatusAction(input);
       if (!result.ok) {
         rollback("status");
         if (!confirmBlocked && result.error.fields?.status === "blocked_by_open_tickets") {
-          setBlockedTarget(value);
+          setRequired(null);
+          setBlockedTarget({ status: value, values });
           return false;
         }
-        toast.error(result.error.message ?? terr("unexpected"));
+        const missing = missingTransitionFields(result.error.fields);
+        if (missing.length > 0) {
+          setRequired({ status: value, missing, confirmBlocked });
+          return false;
+        }
+        toast.error(
+          result.error.fields?.status === "transition_subtasks_open"
+            ? t("transitionSubtasksOpen")
+            : (result.error.message ?? terr("unexpected")),
+        );
         return false;
       }
+      setRequired(null);
       refresh();
       return true;
     } catch {
@@ -211,7 +235,7 @@ export function TicketFieldsClient({
   const confirmBlockedMove = async () => {
     if (!blockedTarget || blockedBusy) return;
     setBlockedBusy(true);
-    const ok = await changeStatus(blockedTarget, true);
+    const ok = await changeStatus(blockedTarget.status, true, blockedTarget.values);
     setBlockedBusy(false);
     setBlockedTarget(null);
     if (ok) toast.success(t("statusUpdated"));
@@ -229,6 +253,17 @@ export function TicketFieldsClient({
       onConfirm={() => void confirmBlockedMove()}
     />
   );
+
+  const requiredDialog = required ? (
+    <RequiredFieldsDialog
+      missing={required.missing}
+      people={people}
+      labels={labels}
+      busy={pendingFields.has("status")}
+      onCancel={() => setRequired(null)}
+      onSubmit={(values) => void changeStatus(required.status, required.confirmBlocked, values)}
+    />
+  ) : null;
 
   /** Create a label from the picker; `label:manage` is enforced by the action. Returns false to keep the picker's query. */
   const createLabel = async (name: string, color: LabelColor): Promise<boolean> => {
@@ -250,7 +285,16 @@ export function TicketFieldsClient({
 
   const statusRow = (
     <FieldRow label={t("status")} busy={pendingFields.has("status")} disabled={pendingFields.has("status")}>
-      <StatusPicker statuses={statuses} value={pick("status", ticket.status)} onValueChange={(value) => void changeStatus(value)} />
+      <StatusPicker
+        statuses={statuses?.filter((status) =>
+          canMove(transitions, pick("type", ticket.type), pick("status", ticket.status), status.key, {
+            assigneeId: ticket.assignee?.id,
+            reporterId: ticket.reporter.id,
+          }),
+        )}
+        value={pick("status", ticket.status)}
+        onValueChange={(value) => void changeStatus(value)}
+      />
     </FieldRow>
   );
   const assigneeControl = (
@@ -415,6 +459,7 @@ export function TicketFieldsClient({
         </aside>
         <div className="min-w-0">{children}</div>
         {blockedDialog}
+        {requiredDialog}
       </div>
     );
   }
@@ -491,6 +536,7 @@ export function TicketFieldsClient({
         />
       ) : null}
       {blockedDialog}
+      {requiredDialog}
     </div>
   );
 }

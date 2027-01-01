@@ -34,9 +34,15 @@ Moving between two Done statuses, or to a status that is not Done, is not affect
 
 ### Why is a status change not allowed?
 
-A ticket type can have set transitions. If it has any, a ticket of that type can only move along them. A transition can also require values first: title, description, assignee, start date, due date, estimate or labels. The message lists what is missing.
+Each ticket follows a workflow: the one chosen for its project and ticket type, else the one chosen for the project, else the workspace default. The default workflow allows any move, and new statuses are added to it.
 
-Types with no transitions can move to any active status.
+A workflow move can have conditions. **Who can move** (assignee, reporter, project lead, workspace owner; any one is enough): other people are not offered the move. **Must be true** (required fields, all subtasks done): the refusal says what is missing. **After the move**: assign someone or add a comment. The same checks apply to the status picker, board, bulk edit, REST API, automations and Git-driven moves. An automated move is judged against the person the rule runs as, and a refusal shows in the rule's run history. Moving to Done past open blockers is still refused.
+
+The transitions set on a ticket type apply as that type's workflow in every project, including new ones. A type with no transitions uses the project's or the default workflow. There is no settings screen yet for creating other workflows.
+
+When a required value is missing, the ticket page, side panel and board open a dialog and save the values together with the move. Bulk edit and the REST API report the reason instead.
+
+An automation rule cannot be saved with a status that is unknown or archived. A saved rule that names one is marked in the rule list.
 
 **Also called:** workflow, transition not allowed, required field.
 
@@ -159,7 +165,7 @@ You need editing rights in the project. Without them the whole bulk edit is refu
 
 ### Do bulk edits enforce workflow and blocking rules?
 
-Yes. Each ticket goes through the normal edit rules: configured transitions, required fields and the blocked-ticket guard all apply per ticket. Because you change one field at a time on screen, a status change that needs an assignee still fails until the assignee is set. There is no "move anyway" override in bulk: a blocked ticket fails its Done change while the rest of the selection still applies. A ticket that would not actually change still counts as applied.
+Yes. Each ticket goes through the normal edit rules: configured transitions, required fields and the blocked-ticket guard all apply per ticket. The status list offers only statuses that every selected ticket can move to. Because you change one field at a time on screen, a status change that needs an assignee still fails until the assignee is set, and the result says which fields are missing. There is no "move anyway" override in bulk: a blocked ticket fails its Done change while the rest of the selection still applies. A ticket that would not actually change still counts as applied.
 
 **Also called:** bulk blocked, bulk transition, required field bulk.
 

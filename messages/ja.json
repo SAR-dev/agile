@@ -1287,7 +1287,8 @@
       "invalid_payload": "エラー：本文が正しい JSON ではありません",
       "rate_limited": "エラー：リクエストが多すぎます",
       "failed": "エラー：保存できませんでした。プロバイダーから再送してください。"
-    }
+    },
+    "ruleMissingStatus": "存在しないかアーカイブされたステータスを使っています: {statuses}。ルールを編集して別のステータスを選んでください。"
   },
   "ai": {
     "title": "AI",
@@ -1603,7 +1604,8 @@
     "notSaved": "未保存",
     "wasStatus": "移動前: {status}",
     "undo": "元に戻す",
-    "undoNamed": "{label} の移動を元に戻す"
+    "undoNamed": "{label} の移動を元に戻す",
+    "moveNotAllowed": "移動できません"
   },
   "admin": {
     "publishAnnouncement": "お知らせを公開",
@@ -2669,6 +2671,24 @@
       "merged": "{kind} マージ済み",
       "checksFailed": "チェック失敗",
       "changesRequested": "変更をリクエスト"
+    },
+    "requiredTitle": "必須項目を入力",
+    "requiredBody": "このステータス変更には次の値が必要です。新しいステータスと一緒に保存されます。",
+    "requiredSubmit": "保存して移動",
+    "requiredNoLabels": "このプロジェクトにはまだラベルがありません。",
+    "transitionNotAllowed": "このチケットタイプでは、このステータス変更は許可されていません。",
+    "transitionNotPermitted": "このチケットのステータスをこのように変更する権限がありません。",
+    "transitionSubtasksOpen": "先にすべてのサブタスクを完了してください。",
+    "transitionRequires": "このステータス変更には次の入力が必要です: {fields}",
+    "noSharedStatus": "選択したすべてのチケットで使えるステータスがありません。選択を減らすか、同じステータスのチケットを選んでください。",
+    "transitionField": {
+      "title": "タイトル",
+      "description": "説明",
+      "assigneeId": "担当者",
+      "startDate": "開始日",
+      "dueDate": "期日",
+      "estimate": "見積もり",
+      "labels": "ラベル"
     }
   },
   "workspaces": {

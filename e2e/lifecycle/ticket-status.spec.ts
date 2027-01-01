@@ -76,10 +76,14 @@ test("D2: a type with configured edges blocks illegal moves and required-field m
     await choose(page, /^Type:/, typeName);
     await expect(page.getByRole("button", { name: /^Type:/ }).first()).toContainText(typeName);
 
-    // Illegal edge To do -> Done is refused with the service's exact message.
-    await choose(page, /^Status:/, "Done");
-    await expect(page.getByText(/is not an allowed transition for/)).toBeVisible();
-    await expect.poll(async () => (await statusButton(page).textContent()) ?? "").toContain("To do");
+    // Illegal edge To do -> Done is not offered.
+    await page
+      .getByRole("button", { name: /^Status:/ })
+      .first()
+      .click();
+    await expect(page.getByRole("menuitemradio", { name: /In progress/ })).toBeVisible();
+    await expect(page.getByRole("menuitemradio", { name: /\bDone\b/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
 
     // The one legal edge works.
     await choose(page, /^Status:/, "In progress");
@@ -97,24 +101,13 @@ test("D2: a type with configured edges blocks illegal moves and required-field m
     await gotoReady(page, `/w/demo/tickets/${key2}`);
     await choose(page, /^Type:/, typeName);
     await choose(page, /^Status:/, "In progress");
-    await expect(page.getByText(/This transition requires a value for/)).toBeVisible();
-    await expect.poll(async () => (await statusButton(page).textContent()) ?? "").toContain("To do");
+    const dialog = page.getByRole("dialog", { name: "Fill in required fields" });
+    await expect(dialog).toBeVisible();
 
-    // Assign (E2 picker pattern), then the same move succeeds.
-    await page
-      .getByRole("button", { name: /^Assignee:/ })
-      .locator("visible=true")
-      .first()
-      .click();
-    const menu = page.getByRole("menu", { name: "Assignee" });
-    await menu.waitFor();
-    const search = menu.getByLabel("Search Assignee");
-    if ((await search.count()) > 0) await search.fill("Demo Member");
-    const memberOption = menu.getByRole("menuitemradio", { name: /Demo Member/ });
-    await memberOption.waitFor();
-    await memberOption.scrollIntoViewIfNeeded();
-    await memberOption.click();
-    await choose(page, /^Status:/, "In progress");
+    // Filling the assignee in the dialog saves it and makes the move.
+    await dialog.getByRole("combobox", { name: "Assignee" }).click();
+    await page.getByRole("option", { name: /Demo Member/ }).click();
+    await dialog.getByRole("button", { name: "Save and move" }).click();
     await expect(statusButton(page)).toContainText("In progress");
   } finally {
     await clearTransitions(page, typeName);

@@ -78,6 +78,15 @@ export function isEmptyDescription(doc: unknown): boolean {
   return true;
 }
 
+/** Adds plain text after whatever a document already holds, so an image-only description is not replaced. */
+export function appendParagraphs(doc: Record<string, unknown> | null, text: string): Record<string, unknown> {
+  const existing = doc && Array.isArray(doc.content) && !isEmptyDescription(doc) ? doc.content : [];
+  const added = text
+    .split("\n")
+    .map((line) => (line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" }));
+  return { type: "doc", content: [...existing, ...added] };
+}
+
 const draftKey = (ticketId: string) => `agile:ticket-desc:${ticketId}`;
 
 /**

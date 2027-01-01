@@ -19,4 +19,5 @@ export * from "./settings";
 export * from "./sprints";
 export * from "./tickets";
 export * from "./wiki";
+export * from "./workflows";
 export * from "./workspaces";
