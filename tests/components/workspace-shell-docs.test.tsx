@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
@@ -43,8 +43,11 @@ async function renderAt(path: string) {
       </WorkspaceShell>
     </NextIntlClientProvider>,
   );
-  // The rail's project list arrives after first paint.
-  await waitFor(() => expect(view.container.querySelector('a[href="/w/acme/p/ENG/board"]')).not.toBeNull());
+  // The project list arrives after first paint; a project sidebar then shows its name on the card.
+  await waitFor(() => {
+    const aside = view.container.querySelector("#sidebar-primary-nav");
+    expect(aside?.textContent).toContain(path.includes("/DOCS") ? "Engineering" : "All spaces");
+  });
   return view;
 }
 
@@ -58,7 +61,7 @@ describe("WorkspaceShell on wiki spaces", () => {
     expect(sidebar().getByRole("link", { name: "Board" }).getAttribute("href")).toBe("/w/acme/p/ENG/board");
     expect(sidebar().queryByRole("link", { name: "Starred space" })).toBeNull();
     expect(sidebar().queryByText("Starred")).toBeNull();
-    expect(container.querySelector('a[href="/w/acme/p/ENG/board"][aria-current="true"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/w/acme/projects"]')?.getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "Wiki" }).getAttribute("aria-current")).toBeNull();
     expect(allSpacesButton()).not.toBeNull();
   });
@@ -73,6 +76,7 @@ describe("WorkspaceShell on wiki spaces", () => {
 
   it("calls the rail's help guides Documentation", async () => {
     await renderAt("/w/acme/wiki");
-    expect(screen.getByRole("link", { name: "Documentation" }).getAttribute("href")).toBe("/docs");
+    fireEvent.keyDown(screen.getByRole("button", { name: "More" }), { key: "Enter" });
+    expect((await screen.findByRole("menuitem", { name: "Documentation" })).getAttribute("href")).toBe("/docs");
   });
 });

@@ -86,6 +86,15 @@ describe("Topbar", () => {
     expect(onSearch).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: en.nav.searchOrJump }).getAttribute("data-compact")).toBe("true");
   });
+
+  it("shows the workspace brand link and keyboard hint on a wide top bar", () => {
+    render(
+      wrap(<Topbar breadcrumb={["Demo Engineering", "Board"]} brand={{ label: "Demo Engineering", href: "/w/demo" }} onSearch={vi.fn()} />),
+    );
+    expect(screen.getByRole("link", { name: "Demo Engineering" }).getAttribute("href")).toBe("/w/demo");
+    expect(screen.getByText(en.nav.commandKey)).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: en.nav.breadcrumb }).textContent).toContain("Board");
+  });
 });
 
 describe("Sidebar", () => {
@@ -109,19 +118,21 @@ describe("Sidebar", () => {
     );
     expect(screen.getByRole("complementary", { name: "Demo Engineering" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Overview" })).toBeTruthy();
+    expect(screen.getByText(en.nav.groupWork)).toBeTruthy();
     expect(screen.getByText("3")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Alerts" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Alerts" }).className).toContain("bg-primary");
     expect(screen.getByText("Tree")).toBeTruthy();
     expect(screen.getByText("Starred project")).toBeTruthy();
     expect(screen.getByTestId("footer")).toBeTruthy();
   });
 
-  it("toggles the admin sidebar collapse and remembers it", () => {
-    render(wrap(<Sidebar title="Admin" items={items} collapsible />));
+  it("toggles the sidebar collapse and remembers it", () => {
+    render(wrap(<Sidebar title="Admin" items={items} />));
     const toggle = screen.getByRole("button", { name: en.nav.collapseRail });
     fireEvent.click(toggle);
     expect(screen.getByRole("button", { name: en.nav.expandRail })).toBeTruthy();
-    expect(window.localStorage.getItem("layout:admin-sidebar-collapsed")).toBe("1");
+    expect(window.localStorage.getItem("layout:sidebar-collapsed")).toBe("1");
     expect(screen.getByRole("complementary", { name: "Admin" }).parentElement?.getAttribute("data-collapsed")).toBe("true");
   });
 });

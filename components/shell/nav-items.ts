@@ -68,14 +68,12 @@ export type RailItem = {
   icon: LucideIcon;
   active?: boolean;
   dot?: boolean;
-  /** Starts the labelled "Workspace" group in the rail. */
-  heading?: string;
-  /** Rendered in the bottom group of the rail, above the account avatar. */
-  bottom?: boolean;
+  /** Listed in the rail's "More" menu instead of having its own tile. */
+  more?: boolean;
 };
 
 /** Sidebar grouping: project areas plus the Flow group Reports uses. */
-export type ProjectNavGroup = "work" | "plan" | "team" | "insights" | "flow";
+export type ProjectNavGroup = "work" | "plan" | "team" | "insights" | "flow" | "manage" | "monitor" | "system";
 
 /** Message key for each group header, shared by the desktop sidebar and the mobile strip. */
 export const PROJECT_GROUP_LABEL_KEYS: Record<ProjectNavGroup, string> = {
@@ -84,6 +82,9 @@ export const PROJECT_GROUP_LABEL_KEYS: Record<ProjectNavGroup, string> = {
   team: "groupTeam",
   insights: "groupInsights",
   flow: "groupFlow",
+  manage: "groupManage",
+  monitor: "groupMonitor",
+  system: "groupSystem",
 };
 
 export type SidebarItem = {
@@ -139,7 +140,7 @@ function workspaceSwitcher(t: NavT): RailItem {
   return {
     id: "workspaces",
     label: t("switchWorkspace"),
-    shortLabel: t("switchWorkspaceShort"),
+    shortLabel: t("workspaces"),
     href: "/w",
     icon: ArrowLeftRight,
     active: false,
@@ -149,28 +150,18 @@ function workspaceSwitcher(t: NavT): RailItem {
 export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, _unread: boolean, signedIn = true): RailItem[] {
   // System admin pages are instance-wide: the rail points back to the workspace list, not one workspace.
   if (section === "admin") {
-    return [workspaceSwitcher(t), { id: "admin", label: t("systemAdmin"), href: "/admin", icon: ShieldCheck, active: true }];
+    return [
+      workspaceSwitcher(t),
+      { id: "admin", label: t("systemAdmin"), shortLabel: t("systemAdminShort"), href: "/admin", icon: ShieldCheck, active: true },
+    ];
   }
   if (!workspace.slug) {
     return signedIn ? [workspaceSwitcher(t)] : [];
   }
   const base = `/w/${workspace.slug}`;
-  // Personal entries, then the workspace's own areas, then Projects (its list follows it), then Settings.
+  // Four areas have a tile of their own, in this order; the rest sit in the "More" menu.
   return [
     { id: "home", label: t("home"), href: base, icon: Home, active: section === "home" || section === "dashboard" },
-    { id: "day-plan", label: t("dayPlan"), href: `${base}/day-plan`, icon: CalendarClock, active: section === "day-plan" },
-    ...(workspace.aiChat ? [{ id: "ai-chat", label: t("aiChat"), href: `${base}/chat`, icon: Cat, active: section === "chat" }] : []),
-    // Meetings are workspace-level: their own rail item, no sidebar. The rail opens the calendar by default.
-    {
-      id: "meetings",
-      label: t("meetings"),
-      href: `${base}/meetings/calendar`,
-      icon: Presentation,
-      active: section === "meetings",
-      heading: t("groupWorkspace"),
-    },
-    { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
-    { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
     {
       id: "projects",
       label: t("projects"),
@@ -178,10 +169,24 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
       icon: FolderKanban,
       active: isProjectSection(section) || section === "projects",
     },
-    // Personal notes, help and settings sit at the foot, so their place does not depend on how many projects are listed.
-    { id: "notes", label: t("notes"), href: "/notes", icon: NotebookPen, active: section === "notes", bottom: true },
-    { id: "docs", label: t("documentation"), href: "/docs", icon: BookOpen, active: false, bottom: true },
-    { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings", bottom: true },
+    { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: FileText, active: section === "wiki" || section === "wiki-space" },
+    { id: "reports", label: t("reports"), href: `${base}/reports`, icon: BarChart3, active: section === "reports" },
+    { id: "day-plan", label: t("dayPlan"), href: `${base}/day-plan`, icon: CalendarClock, active: section === "day-plan", more: true },
+    ...(workspace.aiChat
+      ? [{ id: "ai-chat", label: t("aiChat"), href: `${base}/chat`, icon: Cat, active: section === "chat", more: true }]
+      : []),
+    // Meetings are workspace-level, with no sidebar. The entry opens the calendar by default.
+    {
+      id: "meetings",
+      label: t("meetings"),
+      href: `${base}/meetings/calendar`,
+      icon: Presentation,
+      active: section === "meetings",
+      more: true,
+    },
+    { id: "notes", label: t("notes"), href: "/notes", icon: NotebookPen, active: section === "notes", more: true },
+    { id: "docs", label: t("documentation"), href: "/docs", icon: BookOpen, active: false, more: true },
+    { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings", more: true },
   ];
 }
 
@@ -246,7 +251,8 @@ export function sidebarFor({
 } | null {
   const base = `/w/${workspace.slug}`;
   if (section === "admin") {
-    const item = (id: AdminPage, label: string, href: string, icon: LucideIcon): SidebarItem => ({
+    const item = (id: AdminPage, label: string, href: string, icon: LucideIcon, group?: ProjectNavGroup): SidebarItem => ({
+      group,
       id,
       label,
       href,
@@ -257,16 +263,16 @@ export function sidebarFor({
       title: t("systemAdmin"),
       items: [
         item("overview", t("overview"), "/admin", Gauge),
-        item("users", t("users"), "/admin/users", UserCog),
-        item("workspaces", t("workspaces"), "/admin/workspaces", Building2),
-        item("activity", t("activity"), "/admin/activity", Activity),
-        item("health", t("health"), "/admin/health", HeartPulse),
-        item("audit", t("auditLog"), "/admin/audit", ScrollText),
-        item("announcements", t("announcements"), "/admin/announcements", Megaphone),
-        item("settings", t("imageSettings"), "/admin/settings/images", ImageIcon),
-        item("video-settings", t("videoSettings"), "/admin/settings/video", MonitorPlay),
-        item("virus-scan", t("virusScanning"), "/admin/settings/virus-scan", ScanSearch),
-        item("reactions", t("reactionSettings"), "/admin/settings/reactions", SmilePlus),
+        item("users", t("users"), "/admin/users", UserCog, "manage"),
+        item("workspaces", t("workspaces"), "/admin/workspaces", Building2, "manage"),
+        item("announcements", t("announcements"), "/admin/announcements", Megaphone, "manage"),
+        item("activity", t("activity"), "/admin/activity", Activity, "monitor"),
+        item("health", t("health"), "/admin/health", HeartPulse, "monitor"),
+        item("audit", t("auditLog"), "/admin/audit", ScrollText, "monitor"),
+        item("settings", t("imageSettings"), "/admin/settings/images", ImageIcon, "system"),
+        item("video-settings", t("videoSettings"), "/admin/settings/video", MonitorPlay, "system"),
+        item("virus-scan", t("virusScanning"), "/admin/settings/virus-scan", ScanSearch, "system"),
+        item("reactions", t("reactionSettings"), "/admin/settings/reactions", SmilePlus, "system"),
       ],
     };
   }

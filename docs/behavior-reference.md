@@ -4,7 +4,17 @@ What the app does in particular situations, and why an action may be refused. Fo
 
 Each entry stands on its own, so the AI assistant can use it without the rest of the file. It covers tickets, sprints, roles and permissions, the wiki, and notifications. The `source` comments name the code each rule comes from; they are not sent to the AI.
 
-[Tickets](#tickets) · [Sprints](#sprints) · [Roles and permissions](#roles-and-permissions) · [Wiki](#wiki) · [Notifications](#notifications)
+[Navigation](#navigation) · [Tickets](#tickets) · [Sprints](#sprints) · [Roles and permissions](#roles-and-permissions) · [Wiki](#wiki) · [Notifications](#notifications)
+
+## Navigation
+
+### Where do the workspace switcher, project switcher and secondary pages live?
+
+The rail keeps four labelled tiles — Home, Projects, Wiki, Reports — with the active tile highlighted. Everything else (Day plan, AI chat when enabled, Meetings, Notes, Documentation, Settings) sits under **More**; the More tile highlights when one of those sections is active. Your avatar at the foot of the rail opens the account menu, which also lists your workspaces and **All workspaces**. The top bar shows the workspace name (a link to its home), the breadcrumb, the search button, `+ Create` and notifications; sign out stays in the account menu. In a project area the sidebar starts with the project card, which switches projects and shows the active sprint's day as one dot per day (capped at 14 dots, with today highlighted). The sidebar's top toggle collapses it to an icon strip and remembers the choice.
+
+**Also called:** where is settings, where do I switch projects, where do I switch workspaces, More menu, sidebar collapse.
+
+<!-- source: components/shell/rail.tsx, components/shell/app-shell.tsx, components/shell/project-card.tsx, components/shell/user-menu.tsx, components/shell/nav-items.ts, lib/sprints/day.ts -->
 
 ## Tickets
 

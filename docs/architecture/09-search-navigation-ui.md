@@ -48,14 +48,14 @@ sequenceDiagram
 
 ## Shell, layout and design system
 
-`WorkspaceShell` (`components/shell/workspace-shell.tsx`) is rendered by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx`, `app/admin/layout.tsx` and `app/notes/layout.tsx` so the rail, sidebar, top bar, notification bell and command palette **survive navigation**. `components/shell/nav-items.ts` is the single owner of every rail and sidebar entry (label key, icon, active rule) — never a string-keyed icon map or first-letter fallback.
+`WorkspaceShell` (`components/shell/workspace-shell.tsx`) is rendered by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx`, `app/admin/layout.tsx` and `app/notes/layout.tsx` so the rail, sidebar, top bar, notification bell and command palette **survive navigation**. `components/shell/nav-items.ts` and `components/shell/project-nav-items.ts` are the single owners of every rail and sidebar entry (label key, icon, group, active rule) — never a string-keyed icon map or first-letter fallback. The top bar and rail share one `bg-rail` edge; the content sits inside a rounded corner. The rail shows four labelled tiles (Home, Projects, Wiki, Reports), a **More** menu for the remaining areas and the account menu (which also switches workspaces) at the foot. In a project the sidebar starts with `ProjectCard` (project switcher plus one dot per active-sprint day from `lib/sprints/day.ts`); its top toggle collapses the sidebar to a 52px icon strip (`layout:sidebar-collapsed`).
 
 ```mermaid
 flowchart LR
     subgraph Persistent["AppShell (layout)"]
-        Rail["Rail<br/>(projects, search, wiki,<br/>meetings, day plan)"]
-        Sidebar["Sidebar<br/>(project nav / page tree slot)"]
-        Topbar["Topbar<br/>(breadcrumb slot, language,<br/>theme, bell, account menu)"]
+        Rail["Rail<br/>(Home, Projects, Wiki, Reports,<br/>More menu, account/workspaces)"]
+        Sidebar["Sidebar<br/>(ProjectCard / area title,<br/>grouped nav / page tree)"]
+        Topbar["Topbar<br/>(workspace name, breadcrumb,<br/>search, Create, bell)"]
         Palette["CommandCenter (⌘K)"]
     end
     subgraph Area["Route content"]

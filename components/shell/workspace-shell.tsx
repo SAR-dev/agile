@@ -10,12 +10,12 @@ import { notificationBellAction, notificationCountsAction } from "@/app/actions/
 import { homeNavAction, projectNavAction } from "@/app/actions/project-nav";
 import { NotificationBell, type NotificationBellData } from "@/components/notifications/notification-bell";
 import { useNotificationStream } from "@/components/notifications/use-notification-stream";
-import { ProjectIcon } from "@/components/projects/project-icon";
 import { AppShell, Sidebar, Topbar } from "@/components/shell/app-shell";
 import { CommandCenter } from "@/components/shell/command-center";
 import { CreateMenu } from "@/components/shell/create-menu";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import { isProjectSection, railItems, type ShellWorkspace, sidebarFor } from "@/components/shell/nav-items";
+import { ProjectCard } from "@/components/shell/project-card";
 import { Rail } from "@/components/shell/rail";
 import {
   accountPageFromPath,
@@ -63,7 +63,13 @@ type ShellStore = {
 const ShellContext = React.createContext<ShellStore | null>(null);
 
 /** Per-project shell data, kept across client navigations so the sidebar does not re-fetch or flicker. */
-type ProjectNavData = { canManageProject: boolean; triageEnabled: boolean; triageCount: number; spaces: { key: string; name: string }[] };
+type ProjectNavData = {
+  canManageProject: boolean;
+  triageEnabled: boolean;
+  triageCount: number;
+  spaces: { key: string; name: string }[];
+  sprint: { name: string; startDate: string | null; endDate: string | null } | null;
+};
 const projectNavCache = new Map<string, ProjectNavData>();
 
 // `useLayoutEffect` warns during SSR; the browser-only pick keeps the breadcrumb in
@@ -174,6 +180,7 @@ export function WorkspaceShell({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const t = useTranslations("nav");
+  const common = useTranslations("common");
   const pathSection = sectionFromPath(pathname);
   const spaceKey = spaceKeyFromPath(pathname);
   // A linked space is its project's Docs: the rail, sidebar and mobile menu follow the project.
@@ -347,12 +354,12 @@ export function WorkspaceShell({
     )
   ) : undefined;
 
-  // The workspace is already named by the rail tile, so the top bar starts at the project (or page).
+  // The top bar names the workspace on its own, so the breadcrumb starts at the project (or page).
   const trail = workspace.slug && breadcrumb[0] === workspace.name ? breadcrumb.slice(1) : breadcrumb;
 
-  // Admin and the feedback board have one navigation column, with the account menu at the foot of the sidebar.
+  // The feedback board has one navigation column, with the account menu at the foot of the sidebar.
   const feedback = section === "feedback";
-  const merged = section === "admin" || feedback;
+  const merged = feedback;
   // System admins manage every workspace, so the title tile names the area and opens nothing.
   const adminHeader = (variant: "sidebar" | "panel") =>
     section === "admin" ? (
@@ -360,7 +367,7 @@ export function WorkspaceShell({
         title={workspace.name}
         className={
           variant === "sidebar"
-            ? "mb-2.5 flex h-9 w-full shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2 side-narrow:size-8 side-narrow:justify-center side-narrow:px-0"
+            ? "flex h-9 w-full shrink-0 items-center gap-2 rounded-xl bg-card px-2.5 shadow-sm side-narrow:size-8 side-narrow:justify-center side-narrow:px-0"
             : "flex h-10 shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2.5"
         }
       >
@@ -387,49 +394,35 @@ export function WorkspaceShell({
       {variant === "sidebar" ? <div className="px-2 text-base font-semibold side-narrow:hidden">{t("feedback")}</div> : null}
     </div>
   );
+  const projectName = projectKey ? (projectNames[projectKey] ?? projectKey) : "";
+  const projectHeader =
+    sidebar?.titleKey && workspace.slug ? (
+      <ProjectCard
+        name={projectName}
+        current={currentProject}
+        projects={railProjects}
+        workspaceSlug={workspace.slug}
+        sprint={projectNav?.sprint}
+      />
+    ) : undefined;
   const header = feedback ? feedbackHeader : adminHeader;
   const footer = (variant: "sidebar" | "panel") => (merged && signedIn ? <UserMenu user={user} variant={variant} /> : undefined);
 
   return (
     <ShellContext.Provider value={store}>
       <AppShell
-        rail={
-          merged ? null : (
-            <Rail
-              workspaceId={workspace.id}
-              workspaceInitials={workspace.initials}
-              workspaceIconKey={workspace.iconKey}
-              workspaceName={workspace.name}
-              items={railItems(t, workspace, section, unread, signedIn)}
-              projects={railProjects.map((project) => ({
-                ...project,
-                href: `/w/${workspace.slug}/p/${project.projectKey}/board`,
-                active: project.projectKey === projectKey,
-              }))}
-              projectsLoaded={projectsLoaded}
-              user={user}
-              signedIn={signedIn}
-              tooltips={docked || fullScreen || section === "chat"}
-              forceCompact={ticketDocked}
-              workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
-            />
-          )
-        }
+        rail={merged ? null : <Rail items={railItems(t, workspace, section, unread, signedIn)} user={user} signedIn={signedIn} />}
         sidebar={
           sidebar ? (
             <Sidebar
-              title={sidebar.titleKey ? (projectNames[sidebar.titleKey] ?? sidebar.titleKey) : sidebar.title}
-              titleKey={sidebar.titleKey}
-              titleIcon={sidebar.titleKey && currentProject ? <ProjectIcon {...currentProject} className="size-4 shrink-0" /> : null}
+              title={sidebar.titleKey ? projectName : sidebar.title}
               items={sidebar.items}
-              // The rail already lists starred projects. It is hidden on phones, so MobileNav keeps them.
+              // A project switches through its card.
               starred={isProjectSection(section) ? [] : starredItems}
               tree={treeSlot}
               footer={footer("sidebar")}
-              header={header("sidebar")}
+              header={projectHeader ?? header("sidebar")}
               collapsed={docked}
-              // Admin's single column can collapse to the 52px icon strip, like the rail.
-              collapsible={section === "admin"}
             />
           ) : null
         }
@@ -454,6 +447,13 @@ export function WorkspaceShell({
             compact={docked}
             breadcrumb={trail}
             breadcrumbProject={currentProject}
+            brand={
+              workspace.slug
+                ? { label: workspace.name, href: `/w/${workspace.slug}` }
+                : section === "admin"
+                  ? { label: common("appName"), href: "/admin" }
+                  : undefined
+            }
             homeHref={workspace.slug ? undefined : feedback ? "/feedback" : "/"}
             onSearch={workspace.slug ? openPalette : undefined}
             createMenu={

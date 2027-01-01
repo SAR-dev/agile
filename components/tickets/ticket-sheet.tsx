@@ -238,7 +238,7 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
             if (event.key === "Escape" && !event.defaultPrevented && !target.dataset.pickerOpen) close();
           }}
           // Never so wide that the page beside it (and both icon strips) drops under 320px.
-          className="sticky top-[var(--banner-height)] flex h-[calc(100dvh-var(--banner-height))] w-[min(var(--ticket-width),60vw,calc(100vw-424px))] shrink-0 flex-col self-start border-l border-border bg-card outline-none"
+          className="sticky top-[calc(44px+var(--banner-height))] flex h-[calc(100dvh-44px-var(--banner-height))] w-[min(var(--ticket-width),60vw,calc(100vw-424px))] shrink-0 flex-col self-start border-l border-border bg-card outline-none"
         >
           <ResizeHandle label={t("resizeTicket")} edge="left" panel={panel} className="absolute inset-y-0 -left-1 z-40 flex" />
           {body}

@@ -12,11 +12,11 @@ const items: SidebarItem[] = [
   { id: "users", label: "Users", href: "/admin/users" },
 ];
 
-function show(locale: "en" | "ja" = "en", collapsible = true) {
+function show(locale: "en" | "ja" = "en", collapsed = false) {
   const messages = locale === "en" ? en : ja;
   const { container } = render(
     <NextIntlClientProvider locale={locale} messages={messages}>
-      <Sidebar title="System admin" items={items} collapsible={collapsible} />
+      <Sidebar title="System admin" items={items} collapsed={collapsed} />
     </NextIntlClientProvider>,
   );
   // The root div carries data-collapsed; the aside (nav target) sits inside it.
@@ -33,7 +33,7 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
-describe("admin sidebar collapse toggle", () => {
+describe("sidebar collapse toggle", () => {
   it("starts expanded and toggles the icon-strip state", () => {
     const { wrapper } = show();
     expect(wrapper?.hasAttribute("data-collapsed")).toBe(false);
@@ -52,7 +52,7 @@ describe("admin sidebar collapse toggle", () => {
   it("remembers the collapsed choice across remounts", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: en.nav.collapseRail }));
-    expect(window.localStorage.getItem("layout:admin-sidebar-collapsed")).toBe("1");
+    expect(window.localStorage.getItem("layout:sidebar-collapsed")).toBe("1");
     cleanup();
 
     const second = show();
@@ -60,8 +60,8 @@ describe("admin sidebar collapse toggle", () => {
     expect(screen.getByRole("button", { name: en.nav.expandRail })).toBeTruthy();
   });
 
-  it("renders no toggle where the sidebar is not collapsible", () => {
-    show("en", false);
+  it("renders no toggle while a docked panel holds it collapsed", () => {
+    show("en", true);
     expect(screen.queryByRole("button", { name: en.nav.collapseRail })).toBeNull();
   });
 

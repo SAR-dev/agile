@@ -53,7 +53,7 @@ describe("ShellSkeleton", () => {
     ["/account/profile", true, true],
     ["/notes", true, false],
     ["/w/demo/meetings", true, false],
-    ["/admin/users", false, true],
+    ["/admin/users", true, true],
     ["/feedback", false, true],
   ])("draws the columns the real shell has at %s", (pathname, rail, sidebar) => {
     const container = show(pathname);
@@ -62,11 +62,9 @@ describe("ShellSkeleton", () => {
     expect(part(container, "topbar")).toBeTruthy();
   });
 
-  it("uses the rail and sidebar widths this browser remembers", () => {
-    window.localStorage.setItem("layout:rail-expanded", "1");
+  it("uses the sidebar width this browser remembers", () => {
     window.localStorage.setItem("layout:sidebar-width", "320");
     const container = show("/w/demo");
-    expect(part(container, "rail")?.dataset.rail).toBe("full");
     expect(part(container, "sidebar")?.style.getPropertyValue("--sidebar-width")).toBe("320px");
   });
 });

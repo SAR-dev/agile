@@ -120,38 +120,17 @@ describe("railItems", () => {
     expect(railItems(t, empty, "account", false, true).map((item) => item.id)).toEqual(["workspaces"]);
   });
 
-  it("pins Notes, Docs and Settings to the bottom group and leaves switching to the workspace menu", () => {
-    for (const section of SECTIONS.filter((s) => s !== "admin")) {
-      const items = railItems(t, workspace, section, false);
-      const bottom = items.filter((item) => item.bottom);
-      expect(
-        bottom.map((item) => item.id),
-        section,
-      ).toEqual(["notes", "docs", "settings"]);
-      expect(items.slice(-3), section).toEqual(bottom);
-      expect(
-        items.map((item) => item.id),
-        section,
-      ).not.toContain("workspaces");
-    }
-  });
-
-  it("orders personal entries, then the Workspace group, then Projects", () => {
+  it("gives four areas a tile and lists the rest under More", () => {
     const items = railItems(t, workspace, "home", false);
-    expect(items.map((item) => item.id)).toEqual([
-      "home",
+    expect(items.filter((item) => !item.more).map((item) => item.id)).toEqual(["home", "projects", "wiki", "reports"]);
+    expect(items.filter((item) => item.more).map((item) => item.id)).toEqual([
       "day-plan",
       "ai-chat",
       "meetings",
-      "reports",
-      "wiki",
-      "projects",
       "notes",
       "docs",
       "settings",
     ]);
-    expect(items.filter((item) => item.heading).map((item) => item.id)).toEqual(["meetings"]);
-    expect(railItems(t, workspace, "reports", false).find((item) => item.active)?.id).toBe("reports");
     expect(railItems(t, workspace, "meetings", false).find((item) => item.active)?.id).toBe("meetings");
     expect(items.find((item) => item.id === "meetings")?.href).toBe("/w/acme/meetings/calendar");
   });
@@ -251,7 +230,7 @@ describe("sidebarFor", () => {
     }
   });
 
-  it("groups project navigation as Overview, Work, Plan, Team, Insights, then Settings", () => {
+  it("groups project navigation as Overview, Work, Plan, Team and insights, then Settings", () => {
     const items = sidebar("board").items;
     expect(items.map((item) => item.group ?? "none")).toEqual([
       "none", // overview: above the groups, no header
@@ -264,8 +243,8 @@ describe("sidebarFor", () => {
       "plan", // roadmap
       "plan", // releases
       "plan", // calendar
-      "insights", // reports
-      "insights", // baselines
+      "team", // reports
+      "team", // baselines
       "none", // project settings
     ]);
     // Settings sits with the other entries: no divider, no pinned footer.
