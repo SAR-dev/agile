@@ -417,6 +417,7 @@ export function WorkspaceShell({
                 }))}
               user={user}
               signedIn={signedIn}
+              collapsed={docked}
             />
           )
         }
@@ -425,7 +426,8 @@ export function WorkspaceShell({
             <Sidebar
               title={sidebar.title}
               items={sidebar.items}
-              starred={isProjectSection(section) ? [] : starredItems}
+              // Starred projects live in the rail; only starred wiki spaces stay in the context sidebar.
+              starred={isProjectSection(section) ? [] : starredItems.filter((item) => !item.project)}
               tree={treeSlot}
               footer={footer("sidebar")}
               header={projectHeader ?? header("sidebar")}

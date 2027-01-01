@@ -9,41 +9,52 @@ import { UserMenu } from "@/components/shell/user-menu";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { cn } from "@/lib/utils";
 
-const TILE =
-  "relative flex h-9 w-9 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-rail-foreground transition-colors hover:bg-card/70 hover:text-foreground md:h-[54px] md:w-16 [&_svg]:size-5";
-const TILE_ACTIVE = "bg-card text-primary shadow-sm hover:bg-card hover:text-primary";
-const LABEL = "max-w-full truncate px-1 leading-none max-md:sr-only";
+const ROW =
+  "relative flex h-9 w-9 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-rail-foreground transition-colors hover:bg-card/70 hover:text-foreground md:h-[30px] md:w-full md:flex-row md:justify-start md:gap-2 md:rounded-md md:px-2.5 md:text-sm md:font-normal md:text-foreground md:hover:bg-accent [&_svg]:size-4 md:[&_svg]:size-4";
+const ROW_ACTIVE =
+  "bg-card text-primary shadow-sm md:bg-primary md:text-primary-foreground md:shadow-none hover:bg-card md:hover:bg-primary md:hover:text-primary-foreground";
+const LABEL = "max-w-full truncate px-1 leading-none max-md:sr-only md:px-0";
 
 export type RailProject = ProjectIconData & { name: string; href: string; active?: boolean };
 
 /**
- * The rail: one labelled tile per global area, tiles for starred projects (with their short
- * project key), and the account menu at the foot. 76px wide from 768px; 52px on phones.
- * The tile list scrolls when space is tight.
+ * Sidenav: icon + label rows for every global area, then starred projects with
+ * their full names, then the account menu at the foot. 180px from 768px up,
+ * a 52px icon strip on phones or while a panel is docked.
  */
 export function Rail({
   items,
   projects = [],
   user,
   signedIn = true,
+  collapsed = false,
 }: {
   items: RailItem[];
-  /** Starred projects, shown after a divider with their short key. */
+  /** Starred projects, shown under a "Starred" label with their full name. */
   projects?: RailProject[];
   user?: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
   signedIn?: boolean;
+  /** Collapse to icons only while a ticket panel or AI chat is docked. */
+  collapsed?: boolean;
 }) {
   const t = useTranslations("nav");
   return (
-    <nav aria-label={t("areas")} className="flex h-full w-[52px] shrink-0 flex-col items-center bg-rail py-2 md:w-[76px]">
-      <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav
+      aria-label={t("areas")}
+      className={cn(
+        "flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 bg-rail px-2 py-3 md:items-stretch",
+        collapsed ? "md:w-[52px]" : "md:w-[180px] md:px-2.5",
+      )}
+    >
+      <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto [scrollbar-width:none] md:items-stretch md:gap-0.5 [&::-webkit-scrollbar]:hidden">
         {items.map((item) => (
           <Link
             key={item.id}
             href={item.href}
-            title={item.label}
+            title={collapsed ? item.label : undefined}
+            aria-label={collapsed ? item.label : undefined}
             aria-current={item.active ? "page" : undefined}
-            className={cn(TILE, item.active && TILE_ACTIVE)}
+            className={cn(ROW, item.active && ROW_ACTIVE)}
           >
             <NavProgress />
             <item.icon aria-hidden="true" strokeWidth={1.5} />
@@ -52,29 +63,33 @@ export function Rail({
         ))}
         {projects.length > 0 ? (
           <>
-            <div aria-hidden="true" className="my-1 w-6 shrink-0 border-t border-border" />
+            <div className="hidden shrink-0 px-2.5 pt-3 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase md:block">
+              {t("starred")}
+            </div>
+            <div aria-hidden="true" className="my-1 w-6 border-t border-border md:hidden" />
             {projects.map((project) => (
               <Link
                 key={project.projectId}
                 href={project.href}
-                title={project.name}
+                title={collapsed ? project.name : undefined}
+                aria-label={collapsed ? project.name : undefined}
                 aria-current={project.active ? "page" : undefined}
-                className={cn(TILE, project.active && TILE_ACTIVE)}
+                className={cn(ROW, project.active && ROW_ACTIVE)}
               >
                 <NavProgress />
                 <ProjectIcon
                   projectId={project.projectId}
                   projectKey={project.projectKey}
                   iconKey={project.iconKey}
-                  className="size-5 shrink-0"
+                  className="size-4 shrink-0 rounded-full"
                 />
-                <span className={LABEL}>{project.projectKey}</span>
+                <span className={LABEL}>{project.name}</span>
               </Link>
             ))}
           </>
         ) : null}
       </div>
-      {signedIn && user ? <UserMenu user={user} /> : null}
+      {signedIn && user ? <UserMenu user={user} collapsed={collapsed} /> : null}
     </nav>
   );
 }

@@ -9,7 +9,7 @@ import { RowSkeleton } from "@/components/system/skeleton-variants";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-const RAIL_ITEMS = ["a", "b", "c", "d", "e"];
+const RAIL_ITEMS = ["a", "b", "c", "d", "e", "f", "g"];
 const SIDEBAR_ITEMS = ["a", "b", "c", "d", "e", "f"];
 
 /** Which columns the real shell draws at a path (see `WorkspaceShell`). */
@@ -28,20 +28,16 @@ function frameFor(pathname: string) {
 
 /** The sidebar width this browser remembers, so the placeholder matches the shell that follows. */
 function useSavedSidebar() {
-  const [saved, setSaved] = React.useState({ width: 220, collapsed: false });
+  const [width, setWidth] = React.useState(220);
   React.useLayoutEffect(() => {
     try {
-      const { localStorage } = window;
-      const width = Number(localStorage.getItem("layout:sidebar-width"));
-      setSaved({
-        width: width > 0 ? Math.min(400, Math.max(180, width)) : 220,
-        collapsed: localStorage.getItem("layout:sidebar-collapsed") === "1",
-      });
+      const saved = Number(window.localStorage.getItem("layout:sidebar-width"));
+      setWidth(saved > 0 ? Math.min(400, Math.max(180, saved)) : 220);
     } catch {
-      // Storage can be blocked; the shell then uses the defaults too.
+      // Storage can be blocked; the shell then uses the default too.
     }
   }, []);
-  return saved;
+  return width;
 }
 
 /**
@@ -56,7 +52,7 @@ export function ShellSkeleton() {
   const t = useTranslations("common");
   // Null outside the app router (component tests): draw the usual rail and sidebar.
   const frame = frameFor(usePathname() ?? "/w/-");
-  const saved = useSavedSidebar();
+  const sidebarWidth = useSavedSidebar();
   return (
     <div aria-busy="true" aria-live="polite" className="flex min-h-[calc(100dvh-var(--banner-height))] flex-col bg-rail">
       <span className="sr-only">{t("loading")}</span>
@@ -76,10 +72,10 @@ export function ShellSkeleton() {
           <div
             aria-hidden="true"
             data-slot="shell-skeleton-rail"
-            className="flex w-[52px] shrink-0 flex-col items-center gap-1 py-2 md:w-[76px]"
+            className="flex w-[52px] shrink-0 flex-col items-center gap-1 px-2 py-3 md:w-[180px] md:items-stretch md:gap-0.5 md:px-2.5"
           >
             {RAIL_ITEMS.map((id) => (
-              <div key={id} className="size-9 rounded-xl bg-card/70 md:h-[54px] md:w-16" />
+              <div key={id} className="size-9 rounded-xl bg-card/70 md:h-[30px] md:w-full md:rounded-md" />
             ))}
           </div>
         ) : null}
@@ -89,15 +85,12 @@ export function ShellSkeleton() {
               <div
                 aria-hidden="true"
                 data-slot="shell-skeleton-sidebar"
-                style={{ "--sidebar-width": `${saved.width}px` } as React.CSSProperties}
-                className={cn(
-                  "flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto rounded-tl-2xl border-r border-border bg-sidebar px-2 py-3",
-                  !saved.collapsed && "md:w-[var(--sidebar-width)] md:items-stretch md:px-2.5",
-                )}
+                style={{ "--sidebar-width": `${sidebarWidth}px` } as React.CSSProperties}
+                className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto rounded-tl-2xl border-r border-border bg-sidebar px-2 py-3 md:w-[var(--sidebar-width)] md:items-stretch md:px-2.5"
               >
-                <Skeleton className={cn("mb-2 size-8 rounded-xl", !saved.collapsed && "md:h-9 md:w-full")} />
+                <Skeleton className="mb-2 size-8 rounded-xl md:h-9 md:w-full" />
                 {SIDEBAR_ITEMS.map((id) => (
-                  <Skeleton key={id} className={cn("size-8", !saved.collapsed && "md:h-[30px] md:w-full")} />
+                  <Skeleton key={id} className="size-8 md:h-[30px] md:w-full" />
                 ))}
               </div>
             </div>
@@ -105,7 +98,7 @@ export function ShellSkeleton() {
           <div className="flex min-w-0 flex-1 flex-col">
             {frame.sidebar ? <div aria-hidden="true" className="h-10 shrink-0 border-b border-border bg-sidebar md:hidden" /> : null}
             <main className="min-w-0 flex-1">
-              <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+              <div className="flex w-full max-w-page flex-col gap-5 p-5">
                 <div className="flex flex-col gap-2 border-b border-border pb-3">
                   <Skeleton className="h-7 w-52" />
                   <Skeleton className="h-3 w-72 max-w-full" />

@@ -62,7 +62,7 @@ describe("rail", () => {
     expect(screen.getByRole("link", { name: "aiChat" }).getAttribute("href")).toBe("/w/acme/chat");
   });
 
-  it("shows starred projects with their short key and marks the active one", () => {
+  it("shows starred projects under Starred with their full names and marks the active one", () => {
     render(
       <NextIntlClientProvider locale="en" messages={en}>
         <Rail
@@ -74,10 +74,21 @@ describe("rail", () => {
         />
       </NextIntlClientProvider>,
     );
-    const eng = screen.getByRole("link", { name: "ENG" });
+    expect(screen.getByText(en.nav.starred)).toBeTruthy();
+    const eng = screen.getByRole("link", { name: "Engineering" });
     expect(eng.getAttribute("href")).toBe("/w/acme/p/ENG/board");
     expect(eng.getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("link", { name: "OPS" }).getAttribute("href")).toBe("/w/acme/p/OPS/board");
+    expect(screen.getByRole("link", { name: "Operations" }).getAttribute("href")).toBe("/w/acme/p/OPS/board");
+  });
+
+  it("collapses to an icon strip while a panel is docked", () => {
+    const { container } = render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Rail items={railItems((key) => key, { slug: "acme", name: "Acme", initials: "AC" }, "home", false)} collapsed />
+      </NextIntlClientProvider>,
+    );
+    expect(container.querySelector("nav")?.className).toContain("md:w-[52px]");
+    expect(screen.getByRole("link", { name: "home" }).className).toContain("max-md:sr-only");
   });
 
   it("shows the account avatar when signed in, and nothing at the foot when not", () => {

@@ -38,10 +38,13 @@ export function UserMenu({
   user,
   variant = "rail",
   tooltip = false,
+  collapsed = false,
 }: {
   tooltip?: boolean;
   user: { id: string; name: string; email?: string | null; avatarUrl?: string | null };
   variant?: keyof typeof TRIGGER;
+  /** Icon-only when the rail is collapsed. */
+  collapsed?: boolean;
 }) {
   const router = useRouter();
   const { ws } = useParams<{ ws?: string }>() ?? {};
@@ -87,11 +90,17 @@ export function UserMenu({
             aria-haspopup="menu"
             className={cn(
               "flex shrink-0 items-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none",
-              TRIGGER[variant],
+              variant === "rail"
+                ? collapsed
+                  ? TRIGGER.rail
+                  : "h-[30px] w-full gap-2 rounded-md px-2.5 hover:bg-accent"
+                : TRIGGER[variant],
             )}
           >
             <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} className={cn("size-[26px]", AVATAR[variant])} />
-            <span className={cn("min-w-0 truncate text-sm", NAME[variant])}>{user.name}</span>
+            <span className={cn("min-w-0 truncate text-sm", variant === "rail" ? (collapsed ? "sr-only" : "") : NAME[variant])}>
+              {user.name}
+            </span>
           </button>
         </DropdownMenuTrigger>
       </Tooltip>
