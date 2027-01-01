@@ -187,7 +187,7 @@ export function ProjectSettingsContent({ project, people, canArchive, canManage,
           <TabsTrigger value="danger">{t("dangerZone")}</TabsTrigger>
         </TabsList>
         <TabsContent value="general">
-          <fieldset disabled={pending || !canManage} className="m-0 min-w-0 border-0 p-0">
+          <fieldset disabled={pending || !canManage} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
             <Section
               className="max-w-2xl gap-3 rounded-lg border border-border bg-card p-4"
               titleClassName="text-base font-semibold"
@@ -234,6 +234,12 @@ export function ProjectSettingsContent({ project, people, canArchive, canManage,
                   </SelectContent>
                 </Select>
               </div>
+            </Section>
+            <Section
+              className="max-w-2xl gap-3 rounded-lg border border-border bg-card p-4"
+              titleClassName="text-base font-semibold"
+              title={t("cycleAutomation")}
+            >
               <div className="grid gap-1.5">
                 <div className="flex items-center gap-2">
                   <Checkbox
@@ -260,6 +266,12 @@ export function ProjectSettingsContent({ project, people, canArchive, canManage,
                   </SelectContent>
                 </Select>
               </div>
+            </Section>
+            <Section
+              className="max-w-2xl gap-3 rounded-lg border border-border bg-card p-4"
+              titleClassName="text-base font-semibold"
+              title={t("triageQueue")}
+            >
               <div className="grid gap-1.5">
                 <div className="flex items-center gap-2">
                   <Checkbox

@@ -86,7 +86,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** `app/w/[ws]/p/[key]/settings/project-settings-client.tsx:191-329` puts name, key, description, lead, cycle settings, triage settings, and Save in one `grid gap-1.5` stack inside one `Section`.
 
-**Solution idea:** split the General tab into labelled groups in separate bordered cards or sub-sections with headings: **Details** (name, key read-only, description, lead), **Cycle automation** (enable, weeks), **Triage queue** (enable, require priority, assignees), each with consistent 12/16px gap and its own explanatory text; one Save footer at the bottom. Keep `max-w-2xl` left aligned. Add a component test asserting the group headings.
+**Done:** General tab now has three separate `max-w-2xl` bordered `Section` cards — General (name/key/description/lead), Cycle automation (enable/weeks) and Triage queue (enable/require priority/assignees), with `gap-4` between cards and one Save button at the bottom.
 
 ## 9. Rename "Notifications and webhooks"
 
