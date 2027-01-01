@@ -2,9 +2,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isSubmitEnter } from "@/lib/client/enter-submit";
-import { InviteDialog } from "@/components/settings/invite-dialog";
 import { SaveViewDialog } from "@/app/w/[ws]/p/[key]/backlog/backlog-view-dialogs";
+import { InviteDialog } from "@/components/settings/invite-dialog";
+import { isSubmitEnter } from "@/lib/client/enter-submit";
 import en from "@/messages/en.json";
 
 const mocks = vi.hoisted(() => ({

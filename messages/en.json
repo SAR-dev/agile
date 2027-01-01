@@ -3874,6 +3874,12 @@
   "showcase": {
     "title": "Component showcase",
     "subtitle": "Warm Paper design system. Review here before building pages.",
+    "pageFrame": "Page frame",
+    "pageHeaderCapped": "PageHeader (1200px max)",
+    "pageHeaderWide": "PageHeader (wide)",
+    "pageHeaderHint": "Left-aligned box, full-width divider",
+    "pageBodyCapped": "PageBody, left aligned to 1200px",
+    "pageBodyWide": "PageBody, full width",
     "groupFoundations": "Foundations",
     "groupTickets": "Tickets",
     "groupBoard": "Board & planning",

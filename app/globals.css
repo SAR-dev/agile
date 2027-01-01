@@ -7,6 +7,7 @@
  */
 :root {
   --banner-height: 0px;
+  --page-max-width: 1200px;
   --radius: 0.5rem;
 
   --light-background: #fbfaf7;
@@ -405,6 +406,7 @@
 }
 
 @theme inline {
+  --container-page: var(--page-max-width);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

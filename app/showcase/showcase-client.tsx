@@ -35,6 +35,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TicketKey } from "@/components/ui/ticket-meta";
+import { PageFrameDemos } from "./page-frame-demos";
 import { Section } from "./section";
 import { ShowcaseLayout } from "./section-nav";
 import {
@@ -74,6 +75,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
         <h1 className="text-2xl font-semibold text-balance">{t("title")}</h1>
         <p className="text-muted-foreground">{t("subtitle")}</p>
         <VariantIndex />
+        <PageFrameDemos />
 
         <ButtonVariants />
         <FieldVariants />

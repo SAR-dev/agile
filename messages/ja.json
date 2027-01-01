@@ -3874,6 +3874,12 @@
   "showcase": {
     "title": "コンポーネントショーケース",
     "subtitle": "Warm Paperデザインシステム。ページを作る前にここで確認してください。",
+    "pageFrame": "ページの枠",
+    "pageHeaderCapped": "PageHeader（最大1200px）",
+    "pageHeaderWide": "PageHeader（全幅）",
+    "pageHeaderHint": "左寄せの本文枠、区切り線は全幅",
+    "pageBodyCapped": "PageBody、左寄せ・最大1200px",
+    "pageBodyWide": "PageBody、全幅",
     "groupFoundations": "基盤",
     "groupTickets": "チケット",
     "groupBoard": "ボードと計画",
