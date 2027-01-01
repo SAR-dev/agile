@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { RestoreTicketButton } from "@/components/tickets/restore-ticket-button";
 import { Button } from "@/components/ui/button";
@@ -143,8 +144,12 @@ export default async function TicketsPage({ params, searchParams }: Props) {
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("tickets")]} />
       <div className="flex flex-col gap-5 p-5">
-        <PageHeader
-          title={nav("tickets")}
+        <ProjectPageHeader
+          section="tickets"
+          nav={nav}
+          workspaceSlug={ws}
+          projectKey={project.key}
+          triage={{ enabled: project.triageEnabled, count: triageCount }}
           meta={t("meta", { count: rows.length, key: project.key })}
           actions={
             project.triageEnabled ? (

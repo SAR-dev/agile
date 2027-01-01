@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -22,15 +23,24 @@ export default async function TriagePage({ params }: { params: Promise<{ ws: str
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const [t, ti, locale] = await Promise.all([getTranslations("triage"), getTranslations("tickets"), getLocale()]);
+  const [t, ti, nav, locale] = await Promise.all([
+    getTranslations("triage"),
+    getTranslations("tickets"),
+    getTranslations("nav"),
+    getLocale(),
+  ]);
   const queue = await listTriageQueue(ctx, workspace.id, project.key).catch(() => notFound());
   const snoozedCount = await countTickets(ctx, workspace.id, project.key, { inTriage: true, triageSnoozed: "snoozed" });
 
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, t("title")]} />
-      <PageHeader
-        title={t("title")}
+      <ProjectPageHeader
+        section="triage"
+        nav={nav}
+        workspaceSlug={ws}
+        projectKey={project.key}
+        triage={{ enabled: project.triageEnabled, count: queue.length }}
         meta={t("meta", { count: queue.length })}
         actions={
           <Button asChild variant="secondary" size="sm">

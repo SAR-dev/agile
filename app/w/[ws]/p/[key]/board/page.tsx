@@ -3,8 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { SprintActions } from "@/components/board/sprint-actions";
 import { AccessRequestClient } from "@/components/projects/access-request-client";
-import { ProjectIcon } from "@/components/projects/project-icon";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Progress } from "@/components/ui/progress";
 import type { CardGitStatus } from "@/lib/devlinks/card-status";
@@ -210,10 +210,12 @@ export default async function BoardPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("board")]} />
-      <PageHeader
+      <ProjectPageHeader
+        section="board"
+        nav={nav}
+        workspaceSlug={ws}
+        projectKey={project.key}
         wide
-        icon={<ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} className="size-6" />}
-        title={scopedSprint?.name ?? t("keyBoard", { key: project.key })}
         meta={
           scopedSprint && meta ? (
             <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">

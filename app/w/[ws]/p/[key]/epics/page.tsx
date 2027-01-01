@@ -4,7 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { EpicRow } from "@/components/board/epic-row";
 import { PersonLink } from "@/components/people/person-link";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -112,9 +113,12 @@ export default async function EpicsPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("epics")]} />
-      <PageHeader
+      <ProjectPageHeader
+        section="epics"
+        nav={nav}
+        workspaceSlug={ws}
+        projectKey={project.key}
         wide
-        title={nav("epics")}
         meta={t("epicCount", { count: epics.length })}
         actions={<CreateEpicButton workspaceId={workspace.id} projectKey={project.key} />}
       />

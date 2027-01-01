@@ -9,7 +9,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 1 | Top bar Create without `+`, same size as Ask AI | `Create` is `h-8 px-3` with a `Plus` icon; Ask AI is `size="sm"` (`h-7 px-2.5`) | ✅ Done: removed `Plus`, use `size="sm"`, keep label |
 | 2 | Remove ticket modal | `TicketSheet` renders a Radix `Sheet` overlay below 768px | ✅ Done: always docks; modal branch deleted |
 | 3 | Starred project selected → both project and **Projects** active | Already true in `rail.tsx` + `nav-items.ts` | ✅ Done: added regression test in `workspace-shell.test.tsx` |
-| 4 | Project page headers (title/subtitle, selected sidebar menu + counts, vertically centered) | Board shows `PLT board` + `All tickets` | Project header shows active sidebar section + counts, vertically centered |
+| 4 | Project page headers (title/subtitle, selected sidebar menu + counts, vertically centered) | Board shows `PLT board` + `All tickets` | ✅ Done: `ProjectPageHeader` derives active sidebar label/icon/badge across project pages |
 | 5 | Parent breadcrumb: no edit button; parent key and own key same clickable design | Pencil picker in `ParentTrail`; own key is plain text | ✅ Done: removed Pencil, both keys identical clickable links |
 | 6 | Docked ticket details: trim fields + SQL; action cluster beside Ask AI | Full `getTicketViewData` shared with details page; watcher count and field inputs shown; actions and Ask AI both `ml-auto` | ✅ Done: `mode: "panel"` light loader, read-only details, icon-only Watch, actions clustered beside Ask AI |
 | 7 | Top-center search input never minimizes | `data-compact` shrinks it to `30px` when docked | ✅ Done: fixed `w-56`, no `compact` shrink |
@@ -51,10 +51,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 ## 4. Project page header
 
-**Problem:** `app/w/[ws]/p/[key]/board/page.tsx:212-244` passes `title={scopedSprint?.name ?? t("keyBoard", { key: project.key })}` (`"{key} board"`) and `meta` = `t("scopeAll")` ("All tickets") / sprint range+points. Other project pages similarly pass generic titles and subtitles. `PageHeader` (`components/shell/page-header.tsx`) is not vertically centered (see #19).
-
-**Solution idea:** for project pages, make `PageHeader` show the **selected sidebar menu** (active `SidebarItem.label`, icon, and its badge/count when present — e.g. `Board · 12 tickets`, `Tickets · 42`, `Sprints · 3`) instead of `{key} board` + `All tickets`; project key lives in the top-bar breadcrumb and sidebar `ProjectCard`, so it need not be repeated. Provide the active sidebar label/count from `sidebarFor` (or a small `useProjectHeader` helper) and pass it to `PageHeader` uniformly across project pages. Combine with #19 (fixed height, vertical centering).
-
+**Done:** added `components/shell/project-page-header.tsx`, which looks up the active item from `projectSidebarItems` for the page's `FrameSection` and passes its label, icon and badge/count to `PageHeader` plus page-specific counts/ranges. Replaced `{key} board` + `All tickets` and other generic/key-repeating headers across project pages (overview, board, backlog, tickets, triage, epics, sprints, roadmap, releases, calendar, docs, reports, baselines, settings). The project key remains in the breadcrumb and sidebar `ProjectCard`. `PageHeader` non-`singleRow` layout is now vertically centered (`items-center`), matching #19. Added `tests/components/project-page-header.test.tsx`.
 
 ## 5. Parent breadcrumb edit button and key styling
 

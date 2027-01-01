@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { canUseAiChat } from "@/lib/ai/availability";
 import { listRecurringRules } from "@/lib/automations/service";
@@ -50,7 +51,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
     return (
       <>
         <ShellBreadcrumb items={[workspace.name, project.key, nav("settings")]} />
-        <PageHeader title={project.name} meta={nav("settings")} />
+        <ProjectPageHeader section="project-settings" nav={nav} workspaceSlug={ws} projectKey={project.key} canManageProject />
         <PageBody>
           <ArchiveProjectSection
             workspaceId={workspace.id}
@@ -102,7 +103,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("settings")]} />
-      <PageHeader title={nav("projectSettings")} meta={project.key} />
+      <ProjectPageHeader section="project-settings" nav={nav} workspaceSlug={ws} projectKey={project.key} canManageProject />
       <PageBody>
         <ProjectSettingsContent
           project={view}

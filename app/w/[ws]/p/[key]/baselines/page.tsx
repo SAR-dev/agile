@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -34,7 +35,7 @@ export default async function BaselinesPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("baselines")]} />
-      <PageHeader wide title={nav("baselines")} meta={t("baselinesHint")} />
+      <ProjectPageHeader section="baselines" nav={nav} workspaceSlug={ws} projectKey={project.key} wide meta={t("baselinesHint")} />
       <PageBody wide>
         <BaselinesClient
           workspaceId={workspace.id}

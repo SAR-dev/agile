@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { HomeSectionCard } from "@/components/home/home-section-card";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -45,8 +46,11 @@ export default async function ProjectDocsPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("docs")]} />
-      <PageHeader
-        title={t("title")}
+      <ProjectPageHeader
+        section="docs"
+        nav={nav}
+        workspaceSlug={ws}
+        projectKey={project.key}
         meta={t("meta", { count: spaces.length })}
         actions={
           <>

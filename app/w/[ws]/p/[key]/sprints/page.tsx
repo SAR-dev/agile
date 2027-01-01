@@ -3,7 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { CapacityMeter } from "@/components/board/capacity-meter";
 import { CumulativeFlowChart, VelocityChart } from "@/components/board/lazy-charts";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { StatusCategory } from "@/components/ui/lozenge";
@@ -48,9 +49,12 @@ export default async function SprintsPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("sprints")]} />
-      <PageHeader
+      <ProjectPageHeader
+        section="sprints"
+        nav={nav}
+        workspaceSlug={ws}
+        projectKey={project.key}
         wide
-        title={nav("sprints")}
         meta={t("sprintCount", { count: sprints.length })}
         actions={<CreateSprintButton workspaceId={workspace.id} projectKey={project.key} />}
       />

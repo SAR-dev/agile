@@ -42,8 +42,8 @@ export function PageHeader({ title, icon, meta, actions, singleRow = false, wide
           ) : null}
         </div>
       ) : (
-        <div className={cn(inner, "flex-wrap items-start justify-between gap-3")}>
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <div className={cn(inner, "flex-wrap items-center justify-between gap-3")}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {icon ? <span className="self-center">{icon}</span> : null}
             <h1 className="text-2xl font-semibold">{title}</h1>
             {meta ? <div className="text-sm text-muted-foreground">{meta}</div> : null}

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -42,9 +43,12 @@ export default async function ReleasesPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("releases")]} />
-      <PageHeader
+      <ProjectPageHeader
+        section="releases"
+        nav={nav}
+        workspaceSlug={ws}
+        projectKey={project.key}
         wide
-        title={t("title")}
         meta={t("meta", { count: releases.length })}
         actions={
           canManage ? (

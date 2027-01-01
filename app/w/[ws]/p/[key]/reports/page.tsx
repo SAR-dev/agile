@@ -3,7 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ReportContent } from "@/components/reports/report-content";
 import { ReportViewTabs } from "@/components/reports/report-view-tabs";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { reportViewNavItems } from "@/components/shell/view-nav-items";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
@@ -44,10 +45,12 @@ export default async function ProjectReportsPage({ params, searchParams }: Props
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("reports")]} />
-      <PageHeader
+      <ProjectPageHeader
+        section="project-reports"
+        nav={nav}
+        workspaceSlug={ws}
+        projectKey={project.key}
         wide
-        title={t("title")}
-        meta={project.key}
         actions={
           <Button asChild variant="secondary" size="sm">
             <Link href={`/w/${workspace.slug}/reports?view=${query.view}`}>{t("workspaceReports")}</Link>

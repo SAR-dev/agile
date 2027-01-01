@@ -4,7 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { HomeSectionCard } from "@/components/home/home-section-card";
 import { PersonLink } from "@/components/people/person-link";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -100,9 +101,11 @@ export default async function ProjectOverviewPage({ params, searchParams }: Prop
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("overview")]} />
-      <PageHeader
-        title={project.name}
-        meta={project.key}
+      <ProjectPageHeader
+        section="overview"
+        nav={nav}
+        workspaceSlug={ws}
+        projectKey={project.key}
         actions={
           <>
             <Button asChild variant="secondary" size="sm">

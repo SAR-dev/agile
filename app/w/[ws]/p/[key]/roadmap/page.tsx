@@ -2,7 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { GanttTimeline } from "@/components/projects/gantt/gantt-timeline";
 import { parseRoadmapFilters } from "@/components/projects/gantt/roadmap-filters";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { PageBody } from "@/components/shell/page-header";
+import { ProjectPageHeader } from "@/components/shell/project-page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ResultCount } from "@/components/ui/result-count";
 import { getUserTimeZone } from "@/lib/auth/user";
@@ -57,7 +58,7 @@ export default async function RoadmapPage({ params, searchParams }: Props) {
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("roadmap")]} />
       <div className="flex h-[calc(100dvh-44px-var(--banner-height))] min-h-[480px] w-full flex-col">
-        <PageHeader wide title={nav("roadmap")} meta={project.key} />
+        <ProjectPageHeader section="roadmap" nav={nav} workspaceSlug={ws} projectKey={project.key} wide />
         <PageBody wide className="min-h-0 flex-1 gap-3">
           <GanttTimeline
             workspaceId={workspace.id}
