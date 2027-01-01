@@ -25,6 +25,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 17 | Remove mobile-only components/designs | `MobileNav`, `max-sm`/`max-md` rules, phone layouts across shell and components | Delete mobile-only paths and responsive branches; desktop-only CSS |
 | 18 | AI chat history polish | Small headings unclear, search hidden when empty, selected row subtle, project selector above Recents | Smaller headings, always-visible search, stronger selected bg, remove project selector |
 | 19 | `PageHeader` top/bottom padding | `px-5 pb-3` with no top padding, so divider/items are uneven | Fixed height + `items-center`, no asymmetric vertical padding |
+| 20 | "Save view" modal clips the form | Sticky `DialogHeader`/`DialogFooter` negative margins calibrated to `gap-4` clash with a nested `<form className="gap-3">` | Use `contents` on header/body/footer forms (or align gaps); audit all dialogs for the same clipping |
 
 ---
 
@@ -162,6 +163,22 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 **Solution idea:** give the outer `data-slot="page-header"` a fixed desktop height (e.g. `h-14` / 56px; or `min-h-14` for very long titles), `flex items-center border-b border-border`, and put the inner `max-w-page`/`w-full` box as `flex h-full items-center justify-between gap-3 px-5` with no vertical padding. For `singleRow`, keep the md-nowrap rule inside this fixed-height box. Update `tests/components/page-frame.test.tsx` and `tests/components/wiki-page-header.test.tsx` to assert the fixed height and `items-center`.
 
 ---
+
+## 20. "Save view" modal clips the form (and audit similar dialogs)
+
+**Problem:** `components/ui/dialog.tsx:25-31` makes `DialogContent` a `flex flex-col gap-4 overflow-y-auto` scroll container. `DialogHeader` (`:52-60`) uses `-mb-4` plus a 20px solid shadow, and `DialogFooter` (`:62-68`) uses `-mt-4` plus a 20px shadow — both calibrated to `gap-4` between direct children of `DialogContent`. In `app/w/[ws]/p/[key]/backlog/backlog-view-dialogs.tsx:34` and `app/w/[ws]/p/[key]/board/board-client.tsx:499`, the header, body and footer are wrapped in a nested `<form className="flex flex-col gap-3">`: `gap-3` (12px) plus the `-mb-4`/`-mt-4` negative margins and 20px shadows pull the header/footer over the "View name" label/input, so only part of the input is visible.
+
+**Similar cases to audit:** every dialog where `<form>` wraps `DialogHeader` + body + `DialogFooter` with a gap other than `gap-4`:
+- `app/w/[ws]/p/[key]/backlog/backlog-view-dialogs.tsx:34` (`gap-3`) — reported broken
+- `app/w/[ws]/p/[key]/board/board-client.tsx:499` (`gap-3`) — same Save view dialog
+- `components/settings/invite-dialog.tsx:82` (`grid gap-3`) — Enter-submit form added in Phase 1
+- `app/w/[ws]/p/[key]/settings/ticket-templates-client.tsx:369,529` (`grid gap-3`)
+- `app/w/[ws]/wiki/[space]/[pageId]/edit/editor-dialogs.tsx:102` (`flex flex-col gap-4`, aligned)
+- `components/shell/create-page-dialog.tsx:64` (`flex flex-col gap-4`, aligned)
+- `app/w/[ws]/wiki/[space]/space-overview-client.tsx:194` (`flex min-w-0 flex-col gap-4`, aligned)
+- `components/shell/create-page-dialog.tsx`, `components/board/start-sprint-dialog.tsx:128` (header outside form, aligned)
+
+**Solution idea:** make forms that wrap header + body + footer use `className="contents"` so header/body/footer become direct flex children of `DialogContent` with its `gap-4`, keeping native form Enter submission and sticky header/footer behaviour. Verify in a browser at desktop size that the full Save view form (title, label, input, footer button) is visible with no overlap, and audit the other dialogs in the list above with a screenshot/component check (assert no element overlap via bounding boxes). If `contents` breaks sticky positioning in any browser, the fallback is to remove the negative margins from `DialogHeader`/`DialogFooter` and give them their own vertical padding instead.
 
 ## Decisions (finalized)
 
