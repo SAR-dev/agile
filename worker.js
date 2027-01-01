@@ -477,7 +477,9 @@ async function handleWebhookDeliver(jobs) {
     const lockClient = await pool.connect();
     try {
       await lockClient.query("select pg_advisory_lock(hashtextextended($1, 0))", [`webhook-delivery:${deliveryId}`]);
-      const { rows } = await pool.query(
+      // Read and claim on the same connection that holds the advisory lock, so
+      // a racing duplicate cannot see the pre-claim row and send twice.
+      const { rows } = await lockClient.query(
         `SELECT d.attempts, d.status, d.event, d.payload, d.workspace_id, d.created_at, s.url, s.secret
        FROM webhook_deliveries d JOIN webhook_subscriptions s ON s.id = d.subscription_id WHERE d.id = $1`,
         [deliveryId],
@@ -485,7 +487,7 @@ async function handleWebhookDeliver(jobs) {
       const row = rows[0];
       if (!row || row.status === "delivered" || row.status === "failed") continue;
       // Claim-before-send under the advisory lock: bump attempts, then send.
-      const claim = await pool.query(
+      const claim = await lockClient.query(
         "UPDATE webhook_deliveries SET attempts = attempts + 1 WHERE id = $1 AND status = 'pending' RETURNING id",
         [deliveryId],
       );

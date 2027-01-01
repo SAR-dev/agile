@@ -7,8 +7,11 @@
  */
 :root {
   --banner-height: 0px;
-  --page-max-width: 1200px;
+  --page-max-width: var(--light-page-max-width);
   --radius: 0.5rem;
+
+  --light-page-max-width: 1200px;
+  --dark-page-max-width: 1200px;
 
   --light-background: #fbfaf7;
   --light-foreground: #2b2622;
@@ -229,6 +232,7 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --page-max-width: var(--dark-page-max-width);
   --background: var(--dark-background);
   --foreground: var(--dark-foreground);
   --card: var(--dark-card);
@@ -305,6 +309,7 @@
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     color-scheme: dark;
+    --page-max-width: var(--dark-page-max-width);
     --background: var(--dark-background);
     --foreground: var(--dark-foreground);
     --card: var(--dark-card);
