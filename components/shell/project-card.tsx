@@ -11,11 +11,11 @@ const MAX_DOTS = 14;
 
 /** The head of the project sidebar: the current project's key and icon, and how far its sprint is. */
 export function ProjectCard({
-  projectKey,
+  name,
   current,
   sprint,
 }: {
-  projectKey: string;
+  name: string;
   current?: ProjectIconData;
   sprint?: (SprintDates & { name: string }) | null;
 }) {
@@ -25,10 +25,10 @@ export function ProjectCard({
   const today = progress ? Math.ceil((progress.day / progress.total) * dots) - 1 : 0;
   return (
     <>
-      <div className="hidden w-full flex-col gap-2 rounded-xl bg-card p-3 shadow-sm side-wide:flex">
-        <div className="flex w-full items-center gap-2 font-mono text-base font-semibold">
+      <div className="hidden w-full flex-col gap-2 rounded-xl p-3 side-wide:flex">
+        <div className="flex w-full items-center gap-2 text-base font-semibold">
           {current ? <ProjectIcon {...current} className="size-5 shrink-0" /> : null}
-          <span className="min-w-0 flex-1 truncate">{projectKey}</span>
+          <span className="min-w-0 flex-1 truncate">{name}</span>
         </div>
         {sprint && progress ? (
           <>
@@ -46,7 +46,7 @@ export function ProjectCard({
         ) : null}
       </div>
       {/* Icon strip: the project mark alone. */}
-      <div title={projectKey} className="flex size-8 items-center justify-center side-wide:hidden">
+      <div title={name} className="flex size-8 items-center justify-center side-wide:hidden">
         {current ? <ProjectIcon {...current} className="size-5" /> : null}
       </div>
     </>

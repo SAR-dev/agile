@@ -63,7 +63,7 @@ export default async function StorageSettingsPage({ params }: { params: Promise<
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("storage")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("storage")} meta={t("attachmentCount", { count: files.length })} />
         {workspace.role === "member" ? <ReadOnlyNotice reasonKey="readOnlyReasonStorage" /> : null}
 

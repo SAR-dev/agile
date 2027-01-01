@@ -48,7 +48,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
     return (
       <>
         <ShellBreadcrumb items={[workspace.name, project.key, nav("tickets"), ti("trash")]} />
-        <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+        <div className="flex flex-col gap-5 p-5">
           <PageHeader
             title={ti("trash")}
             meta={deleted.length}
@@ -141,7 +141,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("tickets")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="flex flex-col gap-5 p-5">
         <PageHeader
           title={nav("tickets")}
           meta={t("meta", { count: rows.length, key: project.key })}

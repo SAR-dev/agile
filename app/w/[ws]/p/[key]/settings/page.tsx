@@ -50,7 +50,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
     return (
       <>
         <ShellBreadcrumb items={[workspace.name, project.key, nav("settings")]} />
-        <div className="flex flex-col gap-5 p-5">
+        <div className="flex w-full max-w-[1200px] flex-col gap-5 p-5">
           <PageHeader title={project.name} meta={nav("settings")} />
           <ArchiveProjectSection
             workspaceId={workspace.id}
@@ -102,7 +102,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("settings")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("projectSettings")} meta={project.key} />
         <ProjectSettingsContent
           project={view}

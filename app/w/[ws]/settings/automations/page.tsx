@@ -54,7 +54,7 @@ export default async function AutomationsSettingsPage({
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("automations")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("automations")} meta={t("automationsHint")} />
         {!canManage ? <ReadOnlyNotice reasonKey="readOnlyReasonAutomations" /> : null}
         {!isOwner && canManage ? <ReadOnlyNotice reasonKey="readOnlyReasonAutomationLead" /> : null}

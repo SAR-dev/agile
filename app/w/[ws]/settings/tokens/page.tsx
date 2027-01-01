@@ -21,7 +21,7 @@ export default async function TokensSettingsPage({ params }: { params: Promise<{
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("tokens")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("tokens")} meta={t("tokensHint")} />
         {workspace.role === "member" ? <ReadOnlyNotice reasonKey="readOnlyReasonTokens" /> : null}
         <TokensClient slug={workspace.slug} initial={tokens} canManage={workspace.role === "owner"} />

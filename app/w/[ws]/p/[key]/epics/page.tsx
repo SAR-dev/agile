@@ -112,7 +112,7 @@ export default async function EpicsPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("epics")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="flex flex-col gap-5 p-5">
         <PageHeader
           title={nav("epics")}
           meta={t("epicCount", { count: epics.length })}

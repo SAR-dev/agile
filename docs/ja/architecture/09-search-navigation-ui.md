@@ -1,6 +1,6 @@
 ---
 source: architecture/09-search-navigation-ui.md
-source_hash: 3b54796a05374881cb6a68e2feb940024f16153e8e66ee892fef382f7ed59076
+source_hash: 7f9e130661e27a1d7340a7c459786ca7e0e660f992bdd485bc6163bbff42a918
 ---
 
 # 09 — 検索、ナビゲーション、UI

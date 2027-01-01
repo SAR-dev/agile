@@ -48,7 +48,7 @@ export default async function SprintsPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("sprints")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="flex flex-col gap-5 p-5">
         <PageHeader
           title={nav("sprints")}
           meta={t("sprintCount", { count: sprints.length })}
@@ -127,7 +127,7 @@ export default async function SprintsPage({ params }: Props) {
           </TabsList>
           <TabsContent value="velocity" className="flex flex-col gap-3">
             {capacitySprint ? (
-              <div className="max-w-md">
+              <div className="mt-2">
                 <CapacityMeter committed={capacitySprint.pointsCommitted} velocity={velocityAverage} />
               </div>
             ) : null}

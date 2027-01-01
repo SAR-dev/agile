@@ -438,8 +438,8 @@ Agile has two workspace roles and a separate system-admin role.
 ## Finding your way around
 
 - `/w` lists the workspaces you belong to; `/w/<ws>` opens a workspace overview and `/w/<ws>/projects` its projects.
-- The left rail has one labelled tile per area — Home, Projects, Wiki, Reports, Day plan, AI chat (when enabled), Meetings, Notes, Documentation and Settings — with your account menu at the foot. That menu also lists your workspaces and **All workspaces**, alongside Profile, Account settings, Feedback and Sign out. The sidebar shows the section's pages.
-- Inside a project, the card at the top of the sidebar shows the project's key and icon, plus which day of the active sprint it is (one dot per day, up to 14). Starred (favourite) projects also appear at the foot of the rail below a divider, each as its icon and short project key.
+- The left rail has one labelled tile per area — Home, Projects, Wiki, Reports, Day plan, AI chat (when enabled), Meetings, Notes and Settings — with your account menu at the foot. That menu also lists your workspaces and **All workspaces**, alongside Profile, Account settings, Feedback, **Documentation** and Sign out. The sidebar shows the section's pages.
+- Inside a project, the card at the top of the sidebar shows the project's full name and icon (no white card background), plus which day of the active sprint it is (one dot per day, up to 14). Starred (favourite) projects also appear at the foot of the rail below a divider, each as its icon and short project key.
 - The top bar holds the workspace name (links to its home), the breadcrumb, the search button, `+ Create` and notifications.
 - `⌘K` opens the command palette for tickets, pages and actions. Press `C` to create work, `/` to focus search, `M` to write a comment, and `?` for shortcut help.
 
@@ -481,7 +481,7 @@ Project settings cover the project name and key, icon, restricted-access switch 
 
 ## Wiki
 
-- **Project docs:** a space linked to a project (**Project settings**, project lead or workspace owner) is that project’s Docs. Its pages show the project sidebar to people who can view the project, with **All spaces** leading back to the wiki. A space belongs to one project at a time: unlink it before linking it elsewhere. The rail’s **Documentation** item is the app’s own help guides, not your wiki.
+- **Project docs:** a space linked to a project (**Project settings**, project lead or workspace owner) is that project’s Docs. Its pages show the project sidebar to people who can view the project, with **All spaces** leading back to the wiki. A space belongs to one project at a time: unlink it before linking it elsewhere. The account menu’s **Documentation** item is the app’s own help guides, not your wiki.
 - **Spaces and pages:** spaces have their own access levels; pages form a hierarchy shown in the sidebar tree. Page-level permissions add finer control.
 - **Edit and publish:** editing autosaves a private draft. Publishing merges non-overlapping changes with the current version and shows conflict panels when the same block changed on both sides. Every publish creates a version you can inspect or restore.
 - **Collaboration:** inline comments, reactions, labels, backlinks, ticket references and page templates. Closed and pinned comment threads work as on tickets.

@@ -3,7 +3,6 @@ import {
   ArrowLeftRight,
   BarChart3,
   Bell,
-  BookOpen,
   Bug,
   Building2,
   CalendarClock,
@@ -174,7 +173,6 @@ export function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSect
     // Meetings are workspace-level, with no sidebar. The entry opens the calendar by default.
     { id: "meetings", label: t("meetings"), href: `${base}/meetings/calendar`, icon: Presentation, active: section === "meetings" },
     { id: "notes", label: t("notes"), href: "/notes", icon: NotebookPen, active: section === "notes" },
-    { id: "docs", label: t("documentation"), href: "/docs", icon: BookOpen, active: false },
     { id: "settings", label: t("settings"), href: `${base}/settings`, icon: Settings, active: section === "settings" },
   ];
 }

@@ -34,7 +34,7 @@ export default async function BaselinesPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("baselines")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="flex flex-col gap-5 p-5">
         <PageHeader title={nav("baselines")} meta={t("baselinesHint")} />
         <BaselinesClient
           workspaceId={workspace.id}

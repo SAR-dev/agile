@@ -131,7 +131,6 @@ describe("railItems", () => {
       "ai-chat",
       "meetings",
       "notes",
-      "docs",
       "settings",
     ]);
     expect(railItems(t, workspace, "meetings", false).find((item) => item.active)?.id).toBe("meetings");

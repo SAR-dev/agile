@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Feather, PanelLeftClose, Plus } from "lucide-react";
+import { ArrowLeft, Feather, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import type { ChatWorkspace } from "@/app/actions/project-chat";
@@ -46,11 +46,10 @@ type Props = {
   aside?: boolean;
   projects?: ChatWorkspace["projects"];
   onPickProject?: (projectKey: string | null) => void;
-  onCollapse?: () => void;
 };
 
 /** The person's saved chats (this project's, or all of the workspace's in full screen): pinned, folders, then recent. */
-export function ProjectChatHistory({ aside = false, projects, onPickProject, onCollapse }: Props) {
+export function ProjectChatHistory({ aside = false, projects, onPickProject }: Props) {
   const t = useTranslations("projectChat");
   const { history, workspaceSlug, projectKey, refreshHistory, showChat, newChat } = useProjectChat();
   const [showAll, setShowAll] = React.useState(false);
@@ -97,18 +96,6 @@ export function ProjectChatHistory({ aside = false, projects, onPickProject, onC
           <Button ref={backRef} type="button" variant="ghost" size="sm" className="flex-1 justify-start" onClick={newChat}>
             <Feather className="size-4" aria-hidden="true" /> {t("newChat")}
           </Button>
-          {onCollapse ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("collapseSidebar")}
-              title={t("collapseSidebar")}
-              onClick={onCollapse}
-            >
-              <PanelLeftClose className="size-4" aria-hidden="true" />
-            </Button>
-          ) : null}
         </div>
       ) : null}
       {history.status !== "error" && history.chats.length > 0 ? (

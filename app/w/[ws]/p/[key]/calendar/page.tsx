@@ -102,7 +102,7 @@ export default async function CalendarPage({ params, searchParams }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("calendar")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="flex flex-col gap-5 p-5">
         <PageHeader title={nav("calendar")} meta={project.key} />
         <div>
           <p className="max-w-2xl text-sm text-muted-foreground">{t("hint")}</p>

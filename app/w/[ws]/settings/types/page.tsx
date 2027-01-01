@@ -22,7 +22,7 @@ export default async function TypesSettingsPage({ params }: { params: Promise<{ 
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("types")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("types")} meta={t("typesHint")} />
         {workspace.role === "member" ? <ReadOnlyNotice reasonKey="readOnlyReasonTypes" /> : null}
         <TypesClient slug={workspace.slug} initial={types} canManage={workspace.role === "owner"} />

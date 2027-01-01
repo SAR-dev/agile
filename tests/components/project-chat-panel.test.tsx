@@ -181,7 +181,7 @@ describe("ProjectChatPanel docked on a wide screen", () => {
 
     expect(await screen.findByRole("region", { name: "AI chat" })).toBeTruthy();
     expect(screen.queryByRole("complementary", { name: "AI chat" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Collapse sidebar" })).toBeNull();
     // The project on screen is picked, and history covers the whole workspace.
     expect(screen.getByRole("combobox", { name: "Project" }).textContent).toContain("ENG");
     expect(await screen.findByText("No project")).toBeTruthy();

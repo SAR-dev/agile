@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Feather, PanelLeftOpen } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { type ChatWorkspace, chatSampleTicketAction, chatWorkspaceAction } from "@/app/actions/project-chat";
@@ -157,7 +157,6 @@ function FullChat({ projects, onItsProject, onPick, onBack }: ViewProps) {
   const wide = useWideScreen();
   const pageSubject = React.useContext(ChatPageSubjectContext);
   const { finishedCount, refreshHistory, newChat, workspaceSlug, projectKey, assistantName } = useProjectChat();
-  const [collapsed, setCollapsed] = React.useState(false);
   const choices = projects.filter((item) => !item.archived || item.key === projectKey);
   const project = choices.find((item) => item.key === projectKey);
   const title = assistantName ?? t("generalTitle");
@@ -198,25 +197,9 @@ function FullChat({ projects, onItsProject, onPick, onBack }: ViewProps) {
       }}
       className="flex min-h-0 min-w-0 flex-1 bg-card outline-none"
     >
-      {!wide ? null : collapsed ? (
-        <div className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-border bg-sidebar pt-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("expandSidebar")}
-            title={t("expandSidebar")}
-            onClick={() => setCollapsed(false)}
-          >
-            <PanelLeftOpen className="size-4" aria-hidden="true" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("newChat")} title={t("newChat")} onClick={newChat}>
-            <Feather className="size-4" aria-hidden="true" />
-          </Button>
-        </div>
-      ) : (
+      {!wide ? null : (
         <div className="w-[280px] shrink-0 border-r border-border bg-sidebar">
-          <ProjectChatHistory aside projects={choices} onPickProject={onPick} onCollapse={() => setCollapsed(true)} />
+          <ProjectChatHistory aside projects={choices} onPickProject={onPick} />
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, LogOut, MessageSquarePlus, ShieldCheck, User } from "lucide-react";
+import { BookOpen, Check, LogOut, MessageSquarePlus, ShieldCheck, User } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -147,6 +147,12 @@ export function UserMenu({
           <Link href="/feedback">
             <MessageSquarePlus aria-hidden="true" className="size-4" />
             {nav("feedback")}
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/docs">
+            <BookOpen aria-hidden="true" className="size-4" />
+            {nav("documentation")}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

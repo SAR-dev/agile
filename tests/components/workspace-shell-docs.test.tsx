@@ -17,6 +17,7 @@ vi.mock("@/app/actions/notifications", () => ({
   notificationCountsAction: vi.fn().mockResolvedValue({ ok: false }),
 }));
 vi.mock("@/app/actions/project-nav", () => ({
+  myWorkspacesAction: vi.fn().mockResolvedValue({ ok: false }),
   homeNavAction: vi.fn().mockResolvedValue({ ok: false }),
   projectNavAction: vi.fn().mockResolvedValue({ ok: false }),
   starredNavAction: vi.fn().mockResolvedValue({
@@ -46,7 +47,7 @@ async function renderAt(path: string) {
   // The project list arrives after first paint; a project sidebar then shows its key on the card.
   await waitFor(() => {
     const aside = view.container.querySelector("#sidebar-primary-nav");
-    expect(aside?.textContent).toContain(path.includes("/DOCS") ? "ENG" : "All spaces");
+    expect(aside?.textContent).toContain(path.includes("/DOCS") ? "Engineering" : "All spaces");
   });
   return view;
 }
@@ -74,8 +75,10 @@ describe("WorkspaceShell on wiki spaces", () => {
     expect(allSpacesButton()).toBeNull();
   });
 
-  it("links the rail's help guide to Documentation", async () => {
+  it("puts Documentation in the account menu, not the rail", async () => {
     await renderAt("/w/acme/wiki");
-    expect(screen.getByRole("link", { name: "Documentation" }).getAttribute("href")).toBe("/docs");
+    expect(screen.queryByRole("link", { name: "Docs" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Account: Alice" }), { key: "Enter" });
+    expect((await screen.findByRole("menuitem", { name: "Documentation" })).getAttribute("href")).toBe("/docs");
   });
 });

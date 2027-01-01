@@ -15,18 +15,20 @@ const sprint = { name: "Sprint 7", startDate: "2026-12-28", endDate: "2027-01-10
 function show(props: Partial<React.ComponentProps<typeof ProjectCard>> = {}) {
   return render(
     <NextIntlClientProvider locale="en" messages={en}>
-      <ProjectCard projectKey="ENG" current={current} {...props} />
+      <ProjectCard name="Engineering" current={current} {...props} />
     </NextIntlClientProvider>,
   );
 }
 
 describe("ProjectCard", () => {
-  it("displays the project key with its icon and no switcher", () => {
+  it("displays the project full name with its icon, no card background or switcher", () => {
     const { container } = show();
-    expect(screen.getByText("ENG")).toBeTruthy();
+    expect(screen.getByText("Engineering")).toBeTruthy();
     expect(container.querySelector("button")).toBeNull();
     expect(screen.queryByRole("menuitem")).toBeNull();
-    expect(container.querySelector(".side-wide\\:hidden")?.getAttribute("title")).toBe("ENG");
+    expect(container.querySelector(".rounded-xl")?.className).not.toContain("bg-card");
+    expect(container.querySelector(".rounded-xl")?.className).not.toContain("shadow-sm");
+    expect(container.querySelector(".side-wide\\:hidden")?.getAttribute("title")).toBe("Engineering");
   });
 
   it("shows the active sprint's day and one dot per day, highlighting today", () => {

@@ -42,7 +42,7 @@ export default async function ReleasesPage({ params }: Props) {
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("releases")]} />
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="flex flex-col gap-5 p-5">
         <PageHeader
           title={t("title")}
           meta={t("meta", { count: releases.length })}

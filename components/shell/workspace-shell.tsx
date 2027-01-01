@@ -243,7 +243,7 @@ export function WorkspaceShell({
       .catch(() => undefined);
   }, [workspace.slug, onNotifications]);
 
-  const { starred, icons, projects: railProjects, loaded: projectsLoaded } = useStarredNav(workspace.slug);
+  const { starred, icons, projects: railProjects, names: projectNames, loaded: projectsLoaded } = useStarredNav(workspace.slug);
 
   // The top-bar bell loads after the shell paints so a slow
   // action never delays first render. Empty slug = signed-out account page: no queries.
@@ -396,7 +396,7 @@ export function WorkspaceShell({
   );
   const projectHeader =
     sidebar?.titleKey && projectKey ? (
-      <ProjectCard projectKey={projectKey} current={currentProject} sprint={projectNav?.sprint} />
+      <ProjectCard name={projectNames[projectKey] ?? projectKey} current={currentProject} sprint={projectNav?.sprint} />
     ) : undefined;
   const header = feedback ? feedbackHeader : adminHeader;
   const footer = (variant: "sidebar" | "panel") => (merged && signedIn ? <UserMenu user={user} variant={variant} /> : undefined);
@@ -447,7 +447,10 @@ export function WorkspaceShell({
         dock={<div ref={setDockSlot} className="contents" />}
         fullScreen={fullScreen}
         fullScreenSlot={
-          <div ref={setFullSlot} className={fullScreen ? "flex h-[calc(100dvh-44px-var(--banner-height))] min-h-0" : "hidden"} />
+          <div
+            ref={setFullSlot}
+            className={fullScreen ? "flex h-[calc(100dvh-44px-var(--banner-height))] min-h-0 overflow-hidden rounded-tl-2xl" : "hidden"}
+          />
         }
         topbar={
           <Topbar

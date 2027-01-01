@@ -34,7 +34,6 @@ describe("rail", () => {
       "aiChat",
       "meetings",
       "notes",
-      "documentation",
       "settings",
     ]);
     expect(screen.queryByRole("button", { name: en.nav.more })).toBeNull();
