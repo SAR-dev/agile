@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   Bell,
+  BookOpen,
   Bug,
   Building2,
   CalendarClock,
@@ -19,6 +20,7 @@ import {
   type LucideIcon,
   Megaphone,
   MessageSquare,
+  MessageSquarePlus,
   MonitorPlay,
   NotebookPen,
   Presentation,
@@ -70,7 +72,18 @@ export type RailItem = {
 };
 
 /** Sidebar grouping: project areas plus the Flow group Reports uses. */
-export type ProjectNavGroup = "work" | "plan" | "team" | "insights" | "flow" | "manage" | "monitor" | "system";
+export type ProjectNavGroup =
+  | "work"
+  | "plan"
+  | "team"
+  | "insights"
+  | "flow"
+  | "manage"
+  | "monitor"
+  | "system"
+  | "account"
+  | "switchWorkspace"
+  | "help";
 
 /** Message key for each group header, shared by the desktop sidebar and the mobile strip. */
 export const PROJECT_GROUP_LABEL_KEYS: Record<ProjectNavGroup, string> = {
@@ -82,6 +95,9 @@ export const PROJECT_GROUP_LABEL_KEYS: Record<ProjectNavGroup, string> = {
   manage: "groupManage",
   monitor: "groupMonitor",
   system: "groupSystem",
+  account: "groupAccount",
+  switchWorkspace: "groupSwitchWorkspace",
+  help: "groupHelp",
 };
 
 export type SidebarItem = {
@@ -100,6 +116,8 @@ export type SidebarItem = {
   dot?: boolean;
   /** Draws a divider above this item, setting it apart from the group before. */
   separated?: boolean;
+  /** Marks the workspace currently open in the rail. */
+  current?: boolean;
 };
 
 /** Sections that live under one project (they share the project sidebar and the Projects rail item). */
@@ -206,6 +224,12 @@ export type SidebarInput = {
   reportQuery?: string;
   /** Feedback list only: keeps status and sort when switching type. */
   feedbackQuery?: ListQuery;
+  /** Data for the account sidebar's workspace switcher and profile link. */
+  account?: {
+    userId?: string;
+    workspaces: { id: string; slug: string; name: string }[];
+    currentWorkspaceId?: string;
+  };
 };
 
 /**
@@ -231,6 +255,7 @@ export function sidebarFor({
   reportView,
   reportQuery,
   feedbackQuery,
+  account,
 }: SidebarInput): {
   title: string;
   titleKey?: string;
@@ -305,21 +330,56 @@ export function sidebarFor({
   if (section === "home") return homeSidebar(t, workspace.slug, homeView, homeCounts);
   if (section === "reports") return reportsSidebar(t, workspace.slug, reportView, reportQuery);
   if (section === "account") {
-    return {
-      title: t("account"),
-      items: [
-        { id: "profile", label: t("profile"), href: "/account/profile", icon: User, active: accountPage === "profile" },
-        { id: "security", label: t("security"), href: "/account/security", icon: ShieldCheck, active: accountPage === "security" },
-        { id: "workspaces", label: t("workspaces"), href: "/account/workspaces", icon: Building2, active: accountPage === "workspaces" },
-        {
-          id: "notifications",
-          label: t("notifications"),
-          href: "/account/notifications",
-          icon: Bell,
-          active: accountPage === "notifications",
-        },
-      ],
-    };
+    const items: SidebarItem[] = [
+      ...(account?.userId && workspace.slug
+        ? [
+            {
+              id: "view-profile",
+              label: t("viewProfile"),
+              href: `/w/${workspace.slug}/people/${account.userId}`,
+              icon: User,
+              group: "account" as const,
+            },
+          ]
+        : []),
+      { id: "profile", label: t("profile"), href: "/account/profile", icon: User, group: "account", active: accountPage === "profile" },
+      {
+        id: "security",
+        label: t("security"),
+        href: "/account/security",
+        icon: ShieldCheck,
+        group: "account",
+        active: accountPage === "security",
+      },
+      {
+        id: "workspaces",
+        label: t("workspaces"),
+        href: "/account/workspaces",
+        icon: Building2,
+        group: "account",
+        active: accountPage === "workspaces",
+      },
+      {
+        id: "notifications",
+        label: t("notifications"),
+        href: "/account/notifications",
+        icon: Bell,
+        group: "account",
+        active: accountPage === "notifications",
+      },
+      ...(account?.workspaces ?? []).map((entry) => ({
+        id: `workspace:${entry.id}`,
+        label: entry.name,
+        href: `/w/${entry.slug}`,
+        icon: Building2,
+        group: "switchWorkspace" as const,
+        current: entry.id === account?.currentWorkspaceId,
+      })),
+      { id: "all-workspaces", label: t("allWorkspaces"), href: "/w", icon: LayoutGrid, group: "switchWorkspace" },
+      { id: "feedback", label: t("feedback"), href: "/feedback", icon: MessageSquarePlus, group: "help" },
+      { id: "docs", label: t("documentation"), href: "/docs", icon: BookOpen, group: "help" },
+    ];
+    return { title: t("account"), items };
   }
   if (section === "settings") {
     return { title: t("settings"), items: settingsSidebarItems({ t, workspaceSlug: workspace.slug, settingsItem }) };

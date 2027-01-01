@@ -6,6 +6,7 @@ import { ProjectIcon } from "@/components/projects/project-icon";
 import type { RailItem } from "@/components/shell/nav-items";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { UserMenu } from "@/components/shell/user-menu";
+import { UserAvatar } from "@/components/ui/avatar";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { cn } from "@/lib/utils";
 
@@ -13,8 +14,7 @@ const ROW =
   "relative flex h-9 w-9 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-rail-foreground transition-colors hover:bg-card/70 hover:text-foreground md:h-[30px] md:w-full md:flex-row md:justify-start md:gap-2 md:rounded-md md:px-2.5 md:text-sm md:font-normal md:text-foreground md:hover:bg-accent [&_svg]:size-4 md:[&_svg]:size-4";
 const ROW_ACTIVE =
   "bg-card text-primary shadow-sm md:bg-primary md:text-primary-foreground md:shadow-none hover:bg-card md:hover:bg-primary md:hover:text-primary-foreground";
-const labelClass = (collapsed: boolean) =>
-  cn("max-w-full truncate px-1 leading-none", collapsed ? "sr-only" : "max-md:sr-only md:px-0");
+const labelClass = (collapsed: boolean) => cn("max-w-full truncate px-1 leading-none", collapsed ? "sr-only" : "max-md:sr-only md:px-0");
 
 export type RailProject = ProjectIconData & { name: string; href: string; active?: boolean };
 
@@ -90,7 +90,25 @@ export function Rail({
           </>
         ) : null}
       </div>
-      {signedIn && user ? <UserMenu user={user} collapsed={collapsed} /> : null}
+      {signedIn && user ? (
+        <>
+          <Link
+            href="/account/profile"
+            title={user.name}
+            aria-label={collapsed ? user.name : undefined}
+            className={cn(
+              "hidden shrink-0 items-center rounded-lg text-rail-foreground transition-colors hover:bg-accent md:flex",
+              collapsed ? "size-9 justify-center rounded-full hover:bg-card/70" : "h-[30px] w-full gap-2 px-2.5 hover:bg-accent",
+            )}
+          >
+            <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} className="size-6 shrink-0" />
+            <span className={cn("min-w-0 truncate text-sm", collapsed ? "sr-only" : "")}>{user.name}</span>
+          </Link>
+          <div className="md:hidden">
+            <UserMenu user={user} />
+          </div>
+        </>
+      ) : null}
     </nav>
   );
 }

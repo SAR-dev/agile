@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Check, Search } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
@@ -65,6 +65,9 @@ export function Sidebar({
           <span className="ml-auto rounded-full bg-card px-1.5 text-[10px] font-semibold text-primary-strong side-narrow:hidden">
             {item.badge}
           </span>
+        ) : null}
+        {item.current ? (
+          <Check aria-label={t("current")} className="ml-auto size-4 shrink-0 text-primary-strong side-narrow:hidden" />
         ) : null}
         {item.dot ? <span className="ml-auto size-1.5 rounded-full bg-priority-high side-narrow:hidden" /> : null}
         <NavProgress />

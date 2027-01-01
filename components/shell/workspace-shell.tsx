@@ -7,9 +7,10 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { notificationBellAction, notificationCountsAction } from "@/app/actions/notifications";
-import { homeNavAction, projectNavAction } from "@/app/actions/project-nav";
+import { homeNavAction, myWorkspacesAction, projectNavAction } from "@/app/actions/project-nav";
 import { NotificationBell, type NotificationBellData } from "@/components/notifications/notification-bell";
 import { useNotificationStream } from "@/components/notifications/use-notification-stream";
+import { AccountLogoutButton } from "@/components/shell/account-logout-button";
 import { AppShell, Sidebar, Topbar } from "@/components/shell/app-shell";
 import { CommandCenter } from "@/components/shell/command-center";
 import { CreateMenu } from "@/components/shell/create-menu";
@@ -309,6 +310,20 @@ export function WorkspaceShell({
     };
   }, [workspace.slug, projectKey]);
 
+  const [myWorkspaces, setMyWorkspaces] = React.useState<{ id: string; slug: string; name: string }[]>([]);
+  React.useEffect(() => {
+    if (section !== "account" || !signedIn) return;
+    let cancelled = false;
+    void myWorkspacesAction()
+      .then((result) => {
+        if (!cancelled && result.ok) setMyWorkspaces(result.data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [section, signedIn]);
+
   const sidebar = sidebarFor({
     t,
     workspace,
@@ -329,6 +344,7 @@ export function WorkspaceShell({
     reportQuery,
     // Only the list has an active type; a single post highlights nothing.
     feedbackQuery: pathname === "/feedback" ? parseListQuery(Object.fromEntries(searchParams)) : undefined,
+    account: { userId: signedIn ? user?.id : undefined, workspaces: myWorkspaces, currentWorkspaceId: workspace.id },
   });
   const unread = (bell?.unreadCount ?? 0) > 0;
   const currentProject = icons.find((icon) => icon.projectKey === projectKey);
@@ -399,7 +415,9 @@ export function WorkspaceShell({
       <ProjectCard name={projectNames[projectKey] ?? projectKey} current={currentProject} sprint={projectNav?.sprint} />
     ) : undefined;
   const header = feedback ? feedbackHeader : adminHeader;
-  const footer = (variant: "sidebar" | "panel") => (merged && signedIn ? <UserMenu user={user} variant={variant} /> : undefined);
+  const accountFooter = section === "account" && signedIn ? <AccountLogoutButton /> : undefined;
+  const footer = (variant: "sidebar" | "panel") =>
+    accountFooter ?? (merged && signedIn ? <UserMenu user={user} variant={variant} /> : undefined);
 
   return (
     <ShellContext.Provider value={store}>
