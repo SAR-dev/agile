@@ -201,7 +201,8 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 1. **Settings → Members** (/w/demo/settings/members) and **Invites** (/w/demo/settings/invites): invite people, change roles, or remove members (removal revokes their grants and tokens).
 2. **Statuses** (/w/demo/settings/statuses) and **Types** (/w/demo/settings/types): define the workflow categories and ticket hierarchy rules.
-3. **Settings** (/w/demo/settings): workspace name, icon, and general options.
+3. **Workflows** (/w/demo/settings/workflows): create a workflow, choose where each status “can move to” or switch on “Allow from any status”, and use “Add condition” on a transition. Then open a project's settings and pick its workflow, for all ticket types or one type. If tickets are in a status the workflow lacks, you choose where they go.
+4. **Settings** (/w/demo/settings): workspace name, icon, and general options.
 
 ![Workspace members page with roles and invite controls](screenshots/12-workspace-members.png)
 

@@ -10,7 +10,6 @@ import {
   restoreStatusAction,
   restoreTypeAction,
   searchMembersAction,
-  setTransitionsAction,
   updateStatusAction,
   updateTypeAction,
   updateWorkspaceSettingsAction,
@@ -158,24 +157,5 @@ describe("status and ticket-type actions", () => {
     expect(reordered.ok).toBe(true);
     if (reordered.ok) expect(reordered.data.length).toBe(current.length);
     expect((await createTypeAction({ slug: s.workspace.slug, name: "Bad", parentRule: "nope" })).ok).toBe(false);
-  });
-
-  it("owner sets status transitions; members and outsiders are refused", async () => {
-    const s = await setup();
-    await signInAs(s.owner.id);
-    const type = await createTypeAction({ slug: s.workspace.slug, name: "Task", parentRule: "none" });
-    const from = await createStatusAction({ slug: s.workspace.slug, name: "Open", category: "todo" });
-    const to = await createStatusAction({ slug: s.workspace.slug, name: "Done", category: "done" });
-    if (!type.ok || !from.ok || !to.ok) throw new Error("setup failed");
-    const input = { slug: s.workspace.slug, typeId: type.data.id, transitions: [{ fromStatusId: from.data.id, toStatusId: to.data.id }] };
-
-    await signInAs(s.member.id);
-    expect((await setTransitionsAction(input)).ok).toBe(false);
-    await signInAs(s.outsider.id);
-    expect((await setTransitionsAction(input)).ok).toBe(false);
-
-    await signInAs(s.owner.id);
-    const set = await setTransitionsAction(input);
-    expect(set.ok && set.data.length).toBe(1);
   });
 });

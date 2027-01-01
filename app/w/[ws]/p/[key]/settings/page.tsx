@@ -17,7 +17,9 @@ import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import { listTicketTemplates } from "@/lib/tickets/templates";
 import * as workspaceService from "@/lib/workspaces/service";
+import { listStatuses } from "@/lib/workspaces/statuses";
 import { listTypes } from "@/lib/workspaces/ticket-types";
+import { listWorkflows } from "@/lib/workspaces/workflows";
 import { ArchiveProjectSection } from "./archive-project-section";
 import { ChatNameSection } from "./chat-name-section";
 import { ComponentsClient } from "./components-client";
@@ -26,6 +28,7 @@ import { ProjectIconSection } from "./icon-section-client";
 import { ProjectMembersClient } from "./members-client";
 import { ProjectSettingsContent } from "./project-settings-client";
 import { ProjectSpacesClient } from "./project-spaces-client";
+import { ProjectWorkflowSection } from "./project-workflow-section";
 import { ReleasesClient } from "./releases-client";
 import { TicketTemplatesClient } from "./ticket-templates-client";
 
@@ -80,6 +83,9 @@ export default async function ProjectSettingsPage({ params }: Props) {
   ]);
   const recurringRules = workspace.role === "owner" ? await listRecurringRules(ctx, workspace.id, key).catch(() => []) : [];
 
+  const statuses = await listStatuses(ctx, workspace.id);
+  const workflows = await listWorkflows(ctx, workspace.id);
+
   const view = {
     key: project.key,
     name: project.name,
@@ -110,6 +116,20 @@ export default async function ProjectSettingsPage({ params }: Props) {
           canManage={canManageProject}
           canManageLabels={can(ctx, "label:manage", { workspaceId: workspace.id, projectId: project.id })}
           workspaceId={workspace.id}
+        />
+        <ProjectWorkflowSection
+          workspaceId={workspace.id}
+          workspaceSlug={workspace.slug}
+          projectId={project.id}
+          workflows={workflows.map((workflow) => ({ id: workflow.id, name: workflow.name }))}
+          types={workspaceTypes.map((type) => ({ id: type.id, name: type.name }))}
+          statuses={statuses.map((status) => ({ id: status.id, name: status.name }))}
+          assignments={workflows.flatMap((workflow) =>
+            workflow.assignments
+              .filter((item) => item.projectId === project.id)
+              .map((item) => ({ typeId: item.typeId, workflowId: workflow.id })),
+          )}
+          canManage={workspace.role === "owner"}
         />
         <ProjectIconSection
           workspaceId={workspace.id}

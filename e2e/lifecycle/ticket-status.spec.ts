@@ -2,6 +2,8 @@ import { expect, type Page, test } from "playwright/test";
 import { createTicketWithKeyboard, gotoReady, signIn } from "../helpers";
 
 const TYPES_URL = "/w/demo/settings/types";
+const WORKFLOWS_URL = "/w/demo/settings/workflows";
+const PROJECT_SETTINGS_URL = "/w/demo/p/DEMO/settings";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
@@ -29,35 +31,48 @@ async function choose(page: Page, field: RegExp, option: string): Promise<void> 
   }
 }
 
-/** Select a type in the transitions matrix and click one cell checkbox by aria-label. */
-async function toggleCell(page: Page, typeName: string, cellLabel: string): Promise<void> {
-  await page.locator("#transition-type").click();
-  await page.getByRole("option", { name: typeName, exact: true }).click();
-  await page.getByRole("checkbox", { name: cellLabel }).click();
+async function pickOption(page: Page, selector: string, option: string): Promise<void> {
+  await page.locator(selector).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
 }
 
-async function saveTransitions(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Save transitions" }).click();
-  await expect(page.getByText("Transitions saved")).toBeVisible();
+/** A new workflow starts open; this leaves To do → In progress as its only move. */
+async function createGatedWorkflow(page: Page, name: string): Promise<void> {
+  await gotoReady(page, WORKFLOWS_URL);
+  await page.locator("#workflow-new").fill(name);
+  await page.getByRole("button", { name: "Create workflow" }).click();
+  await expect(page.locator("#workflow-name")).toHaveValue(name);
+  const open = page.getByRole("switch", { name: "Allow from any status", checked: true });
+  while ((await open.count()) > 0) await open.first().click();
+  const fromTodo = page.getByRole("group", { name: "Statuses that To do can move to" });
+  await fromTodo.getByRole("button", { name: "In progress" }).click();
+  await saveWorkflow(page);
 }
 
-/** Best-effort cleanup: clearing the edge set restores unrestricted movement for the type. */
-async function clearTransitions(page: Page, typeName: string): Promise<void> {
+async function saveWorkflow(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Save workflow" }).click();
+  await expect(page.getByText("Workflow saved")).toBeVisible();
+}
+
+async function assignToType(page: Page, typeName: string, workflowName: string): Promise<void> {
+  await gotoReady(page, PROJECT_SETTINGS_URL);
+  await page.getByLabel(typeName, { exact: true }).click();
+  await page.getByRole("option", { name: workflowName, exact: true }).click();
+  await expect(page.getByText("Workflow updated")).toBeVisible();
+}
+
+/** Best-effort cleanup: the type goes back to the project's choice. */
+async function unassign(page: Page, typeName: string): Promise<void> {
   try {
-    await gotoReady(page, TYPES_URL);
-    await page.locator("#transition-type").click();
-    await page.getByRole("option", { name: typeName, exact: true }).click();
-    const cell = page.getByRole("checkbox", { name: "Allow To do to In progress" });
-    if ((await cell.getAttribute("aria-checked")) === "true") await cell.click();
-    await saveTransitions(page);
+    await assignToType(page, typeName, "Same as all types");
   } catch {
-    // A unique gated type left configured harms no other spec; cleanup is best-effort.
+    // A unique gated type left configured harms no other spec.
   }
 }
 
 const statusButton = (page: Page) => page.getByRole("button", { name: /^Status:/ }).first();
 
-test("D2: a type with configured edges blocks illegal moves and required-field moves until satisfied", async ({ page }) => {
+test("D2: a workflow assigned to a type blocks illegal moves and required-field moves until satisfied", async ({ page }) => {
   test.setTimeout(240_000);
   const stamp = Date.now();
   const typeName = `Gated ${stamp}`;
@@ -68,8 +83,8 @@ test("D2: a type with configured edges blocks illegal moves and required-field m
     await page.getByRole("button", { name: "Add type" }).click();
     await expect(page.getByText("Ticket type created")).toBeVisible();
 
-    await toggleCell(page, typeName, "Allow To do to In progress");
-    await saveTransitions(page);
+    await createGatedWorkflow(page, typeName);
+    await assignToType(page, typeName, typeName);
 
     const key = await createTicketWithKeyboard(page, `Gated probe ${stamp}`);
     await gotoReady(page, `/w/demo/tickets/${key}`);
@@ -90,12 +105,13 @@ test("D2: a type with configured edges blocks illegal moves and required-field m
     await expect(statusButton(page)).toContainText("In progress");
 
     // Require an assignee on To do -> In progress, then prove the gate.
-    await gotoReady(page, TYPES_URL);
-    await page.locator("#transition-type").click();
-    await page.getByRole("option", { name: typeName, exact: true }).click();
-    const edgeRow = page.locator("div", { hasText: "To do → In progress" }).last();
-    await edgeRow.getByRole("checkbox", { name: "assignee", exact: true }).click();
-    await saveTransitions(page);
+    await gotoReady(page, WORKFLOWS_URL);
+    await pickOption(page, "#workflow-select", typeName);
+    await page.getByRole("button", { name: "Add condition to To do → In progress" }).click();
+    const conditions = page.getByRole("dialog", { name: "To do → In progress" });
+    await conditions.getByRole("checkbox", { name: "Assignee", exact: true }).last().click();
+    await conditions.getByRole("button", { name: "Apply" }).click();
+    await saveWorkflow(page);
 
     const key2 = await createTicketWithKeyboard(page, `Gated required ${stamp}`);
     await gotoReady(page, `/w/demo/tickets/${key2}`);
@@ -110,6 +126,6 @@ test("D2: a type with configured edges blocks illegal moves and required-field m
     await dialog.getByRole("button", { name: "Save and move" }).click();
     await expect(statusButton(page)).toContainText("In progress");
   } finally {
-    await clearTransitions(page, typeName);
+    await unassign(page, typeName);
   }
 });

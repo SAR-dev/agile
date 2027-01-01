@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Users,
+  Waypoints,
   Webhook,
   Workflow,
 } from "lucide-react";
@@ -38,6 +39,7 @@ export function settingsSidebarItems({
     item("invites", t("invites"), `${base}/settings/invites`, Mail),
     item("statuses", t("statuses"), `${base}/settings/statuses`, ListChecks),
     item("types", t("types"), `${base}/settings/types`, Shapes),
+    item("workflows", t("workflows"), `${base}/settings/workflows`, Waypoints),
     item("tokens", t("tokens"), `${base}/settings/tokens`, KeyRound),
     item("git", t("git"), `${base}/settings/git`, GitBranch),
     item("webhooks", t("webhooks"), `${base}/settings/webhooks`, Webhook),

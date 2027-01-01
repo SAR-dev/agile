@@ -1,6 +1,6 @@
 ---
 source: user-guide.md
-source_hash: 14bc4e831daa7bf16e8812009937f198fcd9e5efd88eb402ac3946b9ce4bc3f6
+source_hash: 5d7abace88ecb74a95e89ac5221ce4da4f6f460066454a591d2626767fc92a8f
 ---
 
 # ユーザーガイド
@@ -206,7 +206,8 @@ source_hash: 14bc4e831daa7bf16e8812009937f198fcd9e5efd88eb402ac3946b9ce4bc3f6
 
 1. **設定 → メンバー** (/w/demo/settings/members) と **招待** (/w/demo/settings/invites): 招待、役割変更、削除（権限とトークンも失効します）を行います。
 2. **ステータス** (/w/demo/settings/statuses) と **タイプ** (/w/demo/settings/types): ワークフローとチケット階層ルールを定義します。
-3. **設定** (/w/demo/settings): ワークスペース名・アイコン・全般オプションを変更します。
+3. **ワークフロー** (/w/demo/settings/workflows): ワークフローを作成し、ステータスごとに「移動先」を選ぶか「どのステータスからも許可」をオンにします。遷移の「条件を追加」で条件を設定できます。そのうえでプロジェクト設定を開き、すべてのチケット種別または種別ごとにワークフローを選びます。ワークフローにないステータスのチケットがある場合は、移動先を選びます。
+4. **設定** (/w/demo/settings): ワークスペース名・アイコン・全般オプションを変更します。
 
 ![役割と招待操作が並んだワークスペースメンバー画面](../screenshots/12-workspace-members.png)
 

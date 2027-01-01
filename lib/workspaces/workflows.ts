@@ -11,6 +11,7 @@ import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import type { Tx } from "@/lib/tickets/types";
 import { transitionConditionsSchema, type Workflow } from "./workflow-conditions";
+import { changeWithMapping, type StatusMapping, type WorkflowImpact } from "./workflow-mapping";
 import { loadWorkflows } from "./workflow-resolve";
 
 export const workflowInputSchema = z.object({
@@ -34,6 +35,8 @@ export type WorkflowView = {
   id: string;
   name: string;
   isDefault: boolean;
+  /** The default and per-type workflows are shown in the Statuses page order, not their own. */
+  followsStatusOrder: boolean;
   statusIds: string[];
   transitions: Workflow["edges"];
   assignments: { projectId: string; typeId: string | null }[];
@@ -44,7 +47,7 @@ const invalid = (message: string) => new ValidationError(message, { workflow: "i
 export async function listWorkflows(ctx: Ctx, workspaceId: string): Promise<WorkflowView[]> {
   assertCan(ctx, "workspace:view", { workspaceId });
   const rows = await db
-    .select({ id: W.id, name: W.name, isDefault: W.isDefault })
+    .select({ id: W.id, name: W.name, isDefault: W.isDefault, legacyTypeId: W.legacyTypeId })
     .from(W)
     .where(eq(W.workspaceId, workspaceId))
     .orderBy(desc(W.isDefault), asc(W.createdAt));
@@ -53,8 +56,9 @@ export async function listWorkflows(ctx: Ctx, workspaceId: string): Promise<Work
   const loaded = await loadWorkflows(db, ids);
   const members = await db.select().from(WS).where(inArray(WS.workflowId, ids)).orderBy(asc(WS.rank));
   const assigned = await db.select().from(WA).where(inArray(WA.workflowId, ids));
-  return rows.map((row) => ({
+  return rows.map(({ legacyTypeId, ...row }) => ({
     ...row,
+    followsStatusOrder: row.isDefault || legacyTypeId !== null,
     statusIds: members.filter((member) => member.workflowId === row.id).map((member) => member.statusId),
     transitions: loaded.get(row.id)?.edges ?? [],
     assignments: assigned.filter((item) => item.workflowId === row.id).map(({ projectId, typeId }) => ({ projectId, typeId })),
@@ -134,14 +138,51 @@ export async function createWorkflow(ctx: Ctx, workspaceId: string, input: Workf
   return view(ctx, workspaceId, id);
 }
 
-export async function updateWorkflow(ctx: Ctx, workspaceId: string, id: string, input: WorkflowInput): Promise<WorkflowView> {
+async function changeContents(
+  ctx: Ctx,
+  workspaceId: string,
+  id: string,
+  input: WorkflowInput,
+  options: { mapping?: StatusMapping; dryRun?: boolean },
+): Promise<WorkflowImpact> {
   assertCan(ctx, "workspace:manage", { workspaceId });
   const data = workflowInputSchema.parse(input);
-  await db.transaction(async (tx) => {
-    await scopedWorkflow(tx, workspaceId, id);
-    await tx.update(W).set({ name: data.name }).where(eq(W.id, id));
-    await writeContents(tx, workspaceId, id, data);
+  let isDefault = false;
+  return changeWithMapping({
+    workspaceId,
+    actorId: ctx.userId,
+    ...options,
+    projectIds: async (tx) => {
+      isDefault = (await scopedWorkflow(tx, workspaceId, id)).isDefault;
+      const owned = await tx.select({ id: projects.id }).from(projects).where(eq(projects.workspaceId, workspaceId));
+      return owned.map((project) => project.id);
+    },
+    change: async (tx) => {
+      // The default is the fallback for every new status and unassigned project.
+      if (isDefault) {
+        const all = await tx.select({ id: statuses.id }).from(statuses).where(eq(statuses.workspaceId, workspaceId));
+        const listed = new Set(data.statusIds);
+        if (all.some((status) => !listed.has(status.id))) throw invalid("The default workflow uses every status");
+      }
+      await tx.update(W).set({ name: data.name }).where(eq(W.id, id));
+      await writeContents(tx, workspaceId, id, data);
+    },
   });
+}
+
+/** Which tickets saving these contents would strand. Changes nothing. */
+export async function previewWorkflowUpdate(ctx: Ctx, workspaceId: string, id: string, input: WorkflowInput): Promise<WorkflowImpact> {
+  return changeContents(ctx, workspaceId, id, input, { dryRun: true });
+}
+
+export async function updateWorkflow(
+  ctx: Ctx,
+  workspaceId: string,
+  id: string,
+  input: WorkflowInput,
+  mapping?: StatusMapping,
+): Promise<WorkflowView> {
+  await changeContents(ctx, workspaceId, id, input, { mapping });
   return view(ctx, workspaceId, id);
 }
 
@@ -157,33 +198,53 @@ export async function deleteWorkflow(ctx: Ctx, workspaceId: string, id: string):
   });
 }
 
+export type AssignmentInput = { projectId: string; typeId: string | null; workflowId: string | null };
+
+async function changeAssignment(
+  ctx: Ctx,
+  workspaceId: string,
+  { projectId, typeId, workflowId }: AssignmentInput,
+  options: { mapping?: StatusMapping; dryRun?: boolean },
+): Promise<WorkflowImpact> {
+  assertCan(ctx, "workspace:manage", { workspaceId });
+  return changeWithMapping({
+    workspaceId,
+    actorId: ctx.userId,
+    ...options,
+    projectIds: async (tx) => {
+      const [project] = await tx
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)));
+      if (!project) throw new NotFoundError("Project not found");
+      if (typeId) {
+        const [type] = await tx
+          .select({ id: ticketTypes.id })
+          .from(ticketTypes)
+          .where(and(eq(ticketTypes.id, typeId), eq(ticketTypes.workspaceId, workspaceId)));
+        if (!type) throw new NotFoundError("Ticket type not found");
+      }
+      if (workflowId) await scopedWorkflow(tx, workspaceId, workflowId);
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`workflow-assignment:${projectId}`}))`);
+      return [projectId];
+    },
+    change: async (tx) => {
+      await tx.delete(WA).where(and(eq(WA.projectId, projectId), typeId ? eq(WA.typeId, typeId) : sql`${WA.typeId} is null`));
+      if (workflowId) await tx.insert(WA).values({ projectId, typeId, workflowId });
+    },
+  });
+}
+
+/** Which tickets this choice would strand. Changes nothing. */
+export async function previewAssignment(ctx: Ctx, workspaceId: string, input: AssignmentInput): Promise<WorkflowImpact> {
+  return changeAssignment(ctx, workspaceId, input, { dryRun: true });
+}
+
 /**
  * Chooses a project's workflow, for one ticket type or (`typeId` null) for the
  * types without their own choice. `workflowId` null removes the choice.
+ * `mapping` says where tickets in statuses the new workflow lacks should go.
  */
-export async function assignWorkflow(
-  ctx: Ctx,
-  workspaceId: string,
-  input: { projectId: string; typeId: string | null; workflowId: string | null },
-): Promise<void> {
-  assertCan(ctx, "workspace:manage", { workspaceId });
-  const { projectId, typeId, workflowId } = input;
-  await db.transaction(async (tx) => {
-    const [project] = await tx
-      .select({ id: projects.id })
-      .from(projects)
-      .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)));
-    if (!project) throw new NotFoundError("Project not found");
-    if (typeId) {
-      const [type] = await tx
-        .select({ id: ticketTypes.id })
-        .from(ticketTypes)
-        .where(and(eq(ticketTypes.id, typeId), eq(ticketTypes.workspaceId, workspaceId)));
-      if (!type) throw new NotFoundError("Ticket type not found");
-    }
-    if (workflowId) await scopedWorkflow(tx, workspaceId, workflowId);
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`workflow-assignment:${projectId}`}))`);
-    await tx.delete(WA).where(and(eq(WA.projectId, projectId), typeId ? eq(WA.typeId, typeId) : sql`${WA.typeId} is null`));
-    if (workflowId) await tx.insert(WA).values({ projectId, typeId, workflowId });
-  });
+export async function assignWorkflow(ctx: Ctx, workspaceId: string, input: AssignmentInput, mapping?: StatusMapping): Promise<void> {
+  await changeAssignment(ctx, workspaceId, input, { mapping });
 }
