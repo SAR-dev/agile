@@ -684,7 +684,7 @@ Editing a ticket's title, priority, type, parent, sprint, release, component, es
 
 ### Is search case sensitive?
 
-No. Free-text search, JQL-lite conditions, title/name autocomplete, comment snippets, mention lookups, client-side list filters and automation `contains` conditions all match case-insensitively. Email and display-name mentions, label/sprint/release/component names, custom field text values and ticket keys (`eng-1` finds `ENG-1`) are folded before comparison. PostgreSQL uses `ilike` with escaped patterns and the `simple` full-text configuration (which lowercases lexemes); CJK and partial-word matching go through the substring path.
+No. Free-text search, JQL-lite conditions, title/name autocomplete, comment snippets, mention lookups, client-side list filters and automation `contains` conditions all match case-insensitively. Email and display-name mentions, label/sprint/release/component names, custom field text values and ticket keys are folded before comparison. PostgreSQL uses `ilike` with escaped patterns and the `simple` full-text configuration (which lowercases lexemes); CJK and partial-word matching go through the substring path.
 
 **Also called:** case insensitive, uppercase search, lowercase search, ignoring case.
 
