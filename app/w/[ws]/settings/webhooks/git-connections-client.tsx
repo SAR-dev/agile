@@ -11,6 +11,7 @@ import {
   deleteGitConnectionAction,
   deleteRepositoryMappingAction,
   setGitConnectionEnabledAction,
+  setupRepositoryWebhookAction,
 } from "@/app/actions/integrations";
 import {
   AlertDialog,
@@ -146,6 +147,35 @@ export function GitConnectionsClient({
     }
   };
 
+  const reportWebhook = async (id: string) => {
+    const result = await setupRepositoryWebhookAction({ slug, id });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    const { status } = result.data;
+    const message = {
+      created: t("gitWebhookCreated"),
+      exists: t("gitWebhookExists"),
+      manual: t("gitWebhookManual"),
+      local: t("gitWebhookLocal"),
+      forbidden: t("gitWebhookForbidden"),
+      failed: t("gitWebhookFailed"),
+    }[status];
+    if (status === "created" || status === "exists") toast.success(message);
+    else toast.error(message);
+  };
+
+  const setupWebhook = async (id: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await reportWebhook(id);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const createMapping = async () => {
     if (busy || !projectKey || !connectionId || !repo.trim()) return;
     setBusy(true);
@@ -165,6 +195,7 @@ export function GitConnectionsClient({
       setRepo("");
       setDefaultBranch("");
       toast.success(t("repoMappingCreated"));
+      await reportWebhook(result.data.id);
     } finally {
       setBusy(false);
     }
@@ -308,10 +339,20 @@ export function GitConnectionsClient({
             </span>
             <Button
               type="button"
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              className="ml-auto"
+              onClick={() => void setupWebhook(row.id)}
+            >
+              {t("gitWebhookSetup")}
+            </Button>
+            <Button
+              type="button"
               variant="ghost"
               size="sm"
               disabled={busy}
-              className="ml-auto text-destructive"
+              className="text-destructive"
               onClick={() => void removeMapping(row)}
             >
               {t("deleteRepoMapping")}

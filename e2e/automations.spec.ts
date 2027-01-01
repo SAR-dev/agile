@@ -9,7 +9,7 @@ test("D16: webhook subscriptions and automation rules can be managed and fire", 
   const stamp = Date.now();
   const hookUrl = `https://example.com/hooks/e2e-${stamp}`;
 
-  await page.goto("/w/demo/settings/webhooks");
+  await page.goto("/w/demo/settings/git");
   await page.waitForLoadState("networkidle");
   await page.locator("#new-webhook-url").fill(hookUrl);
   await page.getByRole("button", { name: "Add subscription" }).click();

@@ -235,6 +235,7 @@ describe("sidebarFor", () => {
       "statuses",
       "types",
       "tokens",
+      "git",
       "webhooks",
       "automations",
       "storage",

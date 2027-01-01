@@ -38,6 +38,7 @@ import {
   setIntegrationEndpointEnabledSchema,
 } from "@/lib/integrations/schemas";
 import { type CreatedTicketBranch, createTicketBranch } from "@/lib/integrations/sync";
+import { setupRepositoryWebhook, type WebhookSetupStatus } from "@/lib/integrations/webhook-setup";
 import { assertCan } from "@/lib/permissions/can";
 import { getBySlugScoped } from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
@@ -157,6 +158,17 @@ export async function createRepositoryMappingAction(input: unknown): Promise<Act
     const created = await createRepositoryMapping(ctx, workspace.id, data);
     refreshWorkspacePages();
     return created;
+  });
+}
+
+export async function setupRepositoryWebhookAction(input: unknown): Promise<ActionResult<{ status: WebhookSetupStatus }>> {
+  return runAction(async () => {
+    const data = repositoryMappingTargetSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const result = await setupRepositoryWebhook(ctx, workspace.id, data.id);
+    refreshWorkspacePages();
+    return result;
   });
 }
 

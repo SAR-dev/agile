@@ -531,3 +531,7 @@ Changes are saved only when you press **Save** (or `⌘/Ctrl+S`, `⌘/Ctrl+Enter
 - **I can't find the install option.** Install is offered by the browser (often a menu item) and requires a supported browser and HTTPS.
 - **The installed app says I'm offline.** Workspace pages need a connection; reconnect and try again.
 - **A page, project or space is missing.** It may be archived, restricted, or deleted. Ask a workspace owner or system admin.
+
+## Connecting a Git repository
+
+Workspace owners open **Settings → Git**, add a connection, then map a repository to a project. Agile creates the repository webhook itself; **Set up webhook** retries it. GitHub needs the App's **Webhooks: read and write** permission; GitLab needs an `api`-scope token with the Maintainer role. `APP_URL` must be reachable from the Git host. Removing a mapping does not delete the webhook on the Git host.
