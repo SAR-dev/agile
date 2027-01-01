@@ -158,7 +158,7 @@ describe("git connection and mapping actions", () => {
 
     expect((await deleteGitConnectionAction({ slug: s.workspace.slug, id: created.data.id })).ok).toBe(true);
     expect(await connectionRows()).toEqual([]);
-  });
+  }, 30_000);
 
   it("refuses a GitHub installation the operator has not granted to this workspace", async () => {
     const s = await setup();

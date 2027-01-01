@@ -260,6 +260,8 @@ export const integrationDeliveries = pgTable(
     event: text("event"),
     outcome: text("outcome").notNull(),
     note: text("note"),
+    /** The mapped repository this delivery came from; null when it matches no mapping. */
+    repoFullName: text("repo_full_name"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("integration_deliveries_endpoint_created_idx").on(t.endpointId, t.createdAt.desc())],

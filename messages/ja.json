@@ -183,7 +183,7 @@
     "virusScanning": "ウイルススキャン",
     "reactionSettings": "絵文字リアクション",
     "git": "Git",
-    "webhooks": "Webhook",
+    "webhooks": "通知と Webhook",
     "wiki": "Wiki",
     "workspaceMenuNamed": "ワークスペースメニュー：{name}",
     "workspaces": "ワークスペース",
@@ -656,7 +656,8 @@
         "blocked": "このGitサーバーのアドレスはブロックされています",
         "privateNetwork": "このホストはプライベートネットワーク上にあります。サーバー管理者にGITLAB_PRIVATE_HOSTSへの追加を依頼してください。",
         "cleartextPublic": "公開Gitサーバーにはhttpsが必要です"
-      }
+      },
+      "statusNotInProject": "そのステータスはこのプロジェクトのワークフローで使われていません"
     },
     "projects": {
       "spaceLinkedElsewhere": "このスペースは別のプロジェクトにリンクされています。先にそのプロジェクトでリンクを解除してください。"
@@ -1127,7 +1128,7 @@
     "gitPresetsTitle": "ワークフローのプリセット",
     "gitPresetsHint": "プルリクエストの動きに合わせてチケットを自動で移動します。選んで内容を確認し、保存してください。",
     "gitSyncTitle": "双方向Git同期",
-    "gitSyncHint": "リポジトリを接続すると、Agileがチケット用ブランチを作成し、プルリクエストにチケットへのリンクを1回だけコメントし、既存のプルリクエストを取り込めます。上記の受信Webhookも単独で動作します。",
+    "gitSyncHint": "リポジトリを接続すると、Agile がイベントを受信してチケットを移動し、チケットのブランチ作成や PR へのチケットリンクのコメントを行います。",
     "githubAppNotConfigured": "サーバー全体用のGitHub Appが設定されていない（GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY）ため、GitHub接続ではまだブランチ作成やコメントができません。",
     "gitConnectionName": "接続名",
     "gitProvider": "プロバイダー",
@@ -1284,7 +1285,55 @@
       "failed": "エラー：保存できませんでした。プロバイダーから再送してください。"
     },
     "ruleMissingStatus": "存在しないかアーカイブされたステータスを使っています: {statuses}。ルールを編集して別のステータスを選んでください。",
-    "typesWorkflowsHint": "種別ごとのステータス遷移は次の画面で設定します:"
+    "typesWorkflowsHint": "種別ごとのステータス遷移は次の画面で設定します:",
+    "gitConnectRepository": "リポジトリを接続",
+    "gitStepConnection": "接続",
+    "gitStepRepository": "リポジトリ",
+    "gitStepStatuses": "ステータス",
+    "gitStepTest": "テスト",
+    "gitUseConnection": "この接続を使う",
+    "gitNewConnection": "または新しい接続を追加",
+    "gitConnectionsTitle": "接続",
+    "gitLoadingRepositories": "リポジトリを読み込み中…",
+    "gitSearchRepositories": "リポジトリを検索",
+    "gitNoRepositories": "リポジトリが見つかりません。接続がアクセスできる範囲を確認してください。",
+    "gitRepositoriesTruncated": "表示されるのは最初の500件です。それ以外は名前を入力してください。",
+    "gitTypeRepository": "名前を直接入力する",
+    "gitSelected": "選択中",
+    "gitStatusesHint": "プルリクエストの動きに合わせて {project} のチケットを移動します。プロジェクトの自動化ルールになるため、このプロジェクトの他のリポジトリにも適用されます。",
+    "gitStatusOpened": "PR が作成されたとき",
+    "gitStatusMerged": "PR がマージされたとき",
+    "gitStatusNoMove": "変更しない",
+    "gitWorkspaceRulesNote": "ワークスペース全体のプルリクエストルールも実行されます。想定外の移動があれば自動化を確認してください。",
+    "gitRuleOpened": "PR 作成時にチケットを移動",
+    "gitRuleReady": "PR レビュー準備完了時にチケットを移動",
+    "gitRuleMerged": "PR マージ時にチケットを移動",
+    "gitFlowBack": "戻る",
+    "gitFlowNext": "次へ",
+    "gitFlowDone": "完了",
+    "gitSendTest": "テスト送信",
+    "gitTestHint": "テストを送信してから「完了」を選びます。数秒でリポジトリの下に結果が表示されます。表示されない場合は再読み込みしてください。",
+    "gitTestSent": "テストを依頼しました。少し待って再読み込みすると届いたことを確認できます。",
+    "gitTestMissing": "このリポジトリには自動作成の Webhook がありません。先に「Webhook を設定」を選んでください。",
+    "gitTestFailed": "テストを送信できませんでした。GitLab ではプロジェクトに1件以上のコミットが必要です。",
+    "gitWebhookRemoved": "Git ホストから Webhook を削除しました",
+    "gitWebhookRemoveFailed": "Webhook を削除できませんでした。Git ホストで削除してください。",
+    "repoLastEvent": "最後のイベント: {event}（{date}）",
+    "repoHealth": {
+      "ok": "正常",
+      "warning": "チケットキーを確認",
+      "error": "失敗",
+      "waiting": "イベント未受信",
+      "off": "無効"
+    },
+    "repoHealthHint": {
+      "warning": "ブランチ名か PR タイトルに実在するチケットキーを入れてください。",
+      "error": "テストを送信してください。再び失敗する場合は Git ホストの配信ログとサーバーログを確認してください。",
+      "waiting": "「Webhook を設定」の後に「テスト送信」を選んでください。拒否されたリクエストは Git ホストの配信ログにのみ表示されます。",
+      "off": "同期を再開するには接続を有効にしてください。"
+    },
+    "gitAdvanced": "詳細設定",
+    "gitAdvancedHint": "手動で設定する受信エンドポイントです。接続したリポジトリには不要です。"
   },
   "ai": {
     "title": "AI",

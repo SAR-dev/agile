@@ -23,7 +23,7 @@ flowchart TD
     Generic -- No --> Norm["normalizeEvent()<br/>PRs, pushes, branch creation,<br/>GitHub check_run / commit status,<br/>GitLab pipeline → normalized events"]
     Norm --> Store["storeEvent(): upsertDevLink + applyCheckResult"]
     Store --> Trig["dispatchDevLinkTriggers()<br/>pr.opened · pr.ready · pr.merged · pr.closed<br/>pr.checks_failed<br/>pr.review_requested · pr.changes_requested · pr.approved<br/>→ runAutomations"]
-    Proc --> Log["recordDelivery() (last 20 per endpoint)<br/>on error: DELETE receipt so provider retry works"]
+    Proc --> Log["recordDelivery() (last 20 per endpoint, plus each repository's latest)<br/>on error: DELETE receipt so provider retry works"]
 ```
 
 Key invariants:
@@ -108,3 +108,5 @@ Tokens are `agt_` + 256 random bits, shown once, stored only hashed with a displ
 ## Next
 
 [13 — Personal, feedback and system admin](13-personal-feedback-admin.md) covers private data and the operator plane.
+
+**Repository connect and health.** Deliveries from a mapped repository record `integration_deliveries.repo_full_name`, which drives the per-repository status. The connect flow stores its status choices as project automation rules (`lib/integrations/status-rules.ts`). Removing a mapping or connection deletes only hooks carrying this workspace's `?source=<endpoint id>`.

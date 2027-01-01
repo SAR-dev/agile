@@ -225,3 +225,29 @@ export async function postRemotePullRequestComment(remote: GitRemote, repo: stri
   const response = await call(remote, "POST", `${gitlabProjectPath(repo)}/merge_requests/${number}/notes`, { body });
   requireOk(response, "GitLab comment");
 }
+
+export type RemoteRepository = { fullName: string; defaultBranch: string | null };
+
+const MAX_REPOSITORY_PAGES = 5;
+
+/** Repositories the connection can reach: the App installation's, or the token's projects. */
+export async function listRemoteRepositories(remote: GitRemote): Promise<{ repositories: RemoteRepository[]; truncated: boolean }> {
+  const github = remote.provider === "github";
+  const repositories: RemoteRepository[] = [];
+  let truncated = false;
+  for (let page = 1; page <= MAX_REPOSITORY_PAGES; page += 1) {
+    const path = github
+      ? `/installation/repositories?per_page=100&page=${page}`
+      : `/projects?membership=true&simple=true&order_by=path&sort=asc&per_page=100&page=${page}`;
+    const body = requireOk(await call(remote, "GET", path, undefined, LIST_MAX_BYTES), "Repository list");
+    const raw = github ? rec(body).repositories : body;
+    const items = Array.isArray(raw) ? raw.map((entry) => rec(entry)) : [];
+    for (const item of items) {
+      const fullName = str(github ? item.full_name : item.path_with_namespace);
+      if (fullName) repositories.push({ fullName, defaultBranch: str(item.default_branch) });
+    }
+    if (!nextPageHasItems(items)) break;
+    truncated = page === MAX_REPOSITORY_PAGES;
+  }
+  return { repositories: repositories.sort((a, b) => a.fullName.localeCompare(b.fullName)), truncated };
+}

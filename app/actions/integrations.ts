@@ -1,5 +1,6 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
 import type { ActionResult } from "@/lib/action-result";
 import { findUserById } from "@/lib/auth/user";
 import { removeDevLink } from "@/lib/devlinks/service";
@@ -9,8 +10,6 @@ import { enqueueBackfill } from "@/lib/integrations/backfill-queue";
 import {
   createGitConnection,
   createRepositoryMapping,
-  deleteGitConnection,
-  deleteRepositoryMapping,
   type GitConnectionView,
   type RepositoryMappingView,
   scopedConnection,
@@ -37,8 +36,18 @@ import {
   setGitConnectionEnabledSchema,
   setIntegrationEndpointEnabledSchema,
 } from "@/lib/integrations/schemas";
+import { preparePullRequestRules } from "@/lib/integrations/status-rules";
 import { type CreatedTicketBranch, createTicketBranch } from "@/lib/integrations/sync";
-import { setupRepositoryWebhook, type WebhookSetupStatus } from "@/lib/integrations/webhook-setup";
+import {
+  listConnectionRepositories,
+  removeGitConnection,
+  removeRepositoryMapping,
+  setupRepositoryWebhook,
+  testRepositoryWebhook,
+  type WebhookRemovalStatus,
+  type WebhookSetupStatus,
+  type WebhookTestStatus,
+} from "@/lib/integrations/webhook-setup";
 import { assertCan } from "@/lib/permissions/can";
 import { getBySlugScoped } from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
@@ -121,12 +130,12 @@ export async function setGitConnectionEnabledAction(input: unknown): Promise<Act
   });
 }
 
-export async function deleteGitConnectionAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+export async function deleteGitConnectionAction(input: unknown): Promise<ActionResult<{ id: string; webhook: WebhookRemovalStatus }>> {
   return runAction(async () => {
     const data = gitConnectionTargetSchema.parse(input);
     const ctx = await requireCtx();
     const workspace = await getBySlugScoped(ctx, data.slug);
-    const removed = await deleteGitConnection(ctx, workspace.id, data.id);
+    const removed = await removeGitConnection(ctx, workspace.id, data.id);
     refreshWorkspacePages();
     return removed;
   });
@@ -155,7 +164,16 @@ export async function createRepositoryMappingAction(input: unknown): Promise<Act
     const data = createRepositoryMappingSchema.parse(input);
     const ctx = await requireCtx();
     const workspace = await getBySlugScoped(ctx, data.slug);
+    const choice = { opened: data.openedStatus ?? null, merged: data.mergedStatus ?? null };
+    let writeRules = async () => {};
+    if (choice.opened || choice.merged) {
+      const t = await getTranslations("workspace");
+      const names = { "pr.opened": t("gitRuleOpened"), "pr.ready": t("gitRuleReady"), "pr.merged": t("gitRuleMerged") };
+      // Refuses a bad status before the repository is saved.
+      writeRules = await preparePullRequestRules(ctx, workspace.id, data.projectKey, choice, names);
+    }
     const created = await createRepositoryMapping(ctx, workspace.id, data);
+    await writeRules();
     refreshWorkspacePages();
     return created;
   });
@@ -172,12 +190,12 @@ export async function setupRepositoryWebhookAction(input: unknown): Promise<Acti
   });
 }
 
-export async function deleteRepositoryMappingAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+export async function deleteRepositoryMappingAction(input: unknown): Promise<ActionResult<{ id: string; webhook: WebhookRemovalStatus }>> {
   return runAction(async () => {
     const data = repositoryMappingTargetSchema.parse(input);
     const ctx = await requireCtx();
     const workspace = await getBySlugScoped(ctx, data.slug);
-    const removed = await deleteRepositoryMapping(ctx, workspace.id, data.id);
+    const removed = await removeRepositoryMapping(ctx, workspace.id, data.id);
     refreshWorkspacePages();
     return removed;
   });
@@ -203,5 +221,25 @@ export async function removeDevLinkAction(input: unknown): Promise<ActionResult<
     const removed = await removeDevLink(ctx, data.workspaceId, data.key, data.linkId);
     refreshWorkspacePages();
     return removed;
+  });
+}
+
+export async function listRepositoriesAction(
+  input: unknown,
+): Promise<ActionResult<Awaited<ReturnType<typeof listConnectionRepositories>>>> {
+  return runAction(async () => {
+    const data = gitConnectionTargetSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    return listConnectionRepositories(ctx, workspace.id, data.id);
+  });
+}
+
+export async function testRepositoryWebhookAction(input: unknown): Promise<ActionResult<{ status: WebhookTestStatus }>> {
+  return runAction(async () => {
+    const data = repositoryMappingTargetSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    return testRepositoryWebhook(ctx, workspace.id, data.id);
   });
 }

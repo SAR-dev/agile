@@ -7,11 +7,11 @@ import { env } from "@/lib/env";
 import { listGitConnections, listRepositoryMappings } from "@/lib/integrations/connections";
 import { listIntegrationDeliveries } from "@/lib/integrations/delivery-log";
 import { listIntegrationEndpoints } from "@/lib/integrations/endpoints";
+import { listConnectProjects } from "@/lib/integrations/status-rules";
 import { getCtx } from "@/lib/permissions/ctx";
-import * as projectService from "@/lib/projects/service";
 import * as workspaceService from "@/lib/workspaces/service";
 import { GitConnectionsClient } from "../webhooks/git-connections-client";
-import { IntegrationEndpointsClient } from "../webhooks/integration-endpoints-client";
+import { IntegrationEndpointsClient, WorkflowPresets } from "../webhooks/integration-endpoints-client";
 
 export const instant = false;
 
@@ -22,15 +22,15 @@ export default async function GitSettingsPage({ params }: { params: Promise<{ ws
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const [t, nav] = await Promise.all([getTranslations("workspace"), getTranslations("nav")]);
   const canManage = workspace.role === "owner";
-  const [endpoints, inbound, gitConnections, repoMappings, projects] = canManage
+  const [endpoints, inbound, gitConnections, repoMappings, connect] = canManage
     ? await Promise.all([
         listIntegrationEndpoints(ctx, workspace.id),
         listIntegrationDeliveries(ctx, workspace.id),
         listGitConnections(ctx, workspace.id),
         listRepositoryMappings(ctx, workspace.id),
-        projectService.listForWorkspace(ctx, workspace.id),
+        listConnectProjects(ctx, workspace.id),
       ])
-    : [[], [], [], [], []];
+    : [[], [], [], [], { projects: [], hasWorkspaceRules: false }];
 
   return (
     <>
@@ -43,11 +43,22 @@ export default async function GitSettingsPage({ params }: { params: Promise<{ ws
             slug={workspace.slug}
             initialConnections={gitConnections}
             initialMappings={repoMappings}
-            projects={projects.map((project) => ({ key: project.key, name: project.name }))}
+            projects={connect.projects}
+            hasWorkspaceRules={connect.hasWorkspaceRules}
+            deliveries={inbound}
             githubAppConfigured={Boolean(env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY)}
           />
         ) : null}
-        {canManage ? <IntegrationEndpointsClient slug={workspace.slug} initial={endpoints} deliveries={inbound} /> : null}
+        {canManage && (repoMappings.length > 0 || endpoints.some((row) => row.provider !== "generic")) ? (
+          <WorkflowPresets slug={workspace.slug} />
+        ) : null}
+        {canManage ? (
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold">{t("gitAdvanced")}</summary>
+            <p className="mt-1 mb-3 text-sm text-muted-foreground">{t("gitAdvancedHint")}</p>
+            <IntegrationEndpointsClient slug={workspace.slug} initial={endpoints} deliveries={inbound} />
+          </details>
+        ) : null}
       </div>
     </>
   );

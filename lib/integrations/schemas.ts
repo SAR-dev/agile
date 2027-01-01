@@ -37,6 +37,8 @@ export const createRepositoryMappingSchema = z.object({
   connectionId: z.uuid(),
   repoFullName: z.string().trim().min(3).max(300),
   defaultBranch: z.string().trim().max(255).optional(),
+  openedStatus: z.string().trim().min(1).max(80).nullable().optional(),
+  mergedStatus: z.string().trim().min(1).max(80).nullable().optional(),
 });
 
 export const repositoryMappingTargetSchema = z.object({ slug: slugSchema, id: z.uuid() });
