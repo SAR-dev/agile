@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { PanelLeft } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -21,7 +21,7 @@ export type RailProject = ProjectIconData & { name: string; href: string; starre
  * Light rail: workspace menu pinned at the top; personal entries, workspace areas and the caller's
  * starred and current projects scrolling in the middle; Settings and the account menu pinned at the bottom. 52px and icon-only on phones; from 768px
  * the user can expand it to a 180px column of full-width rows, icon left and name right.
- * The choice is remembered in this browser and toggled from the bottom of the rail.
+ * The choice is remembered in this browser and toggled from the top of the rail.
  */
 export function Rail({
   workspaceId,
@@ -174,26 +174,46 @@ export function Rail({
       data-rail={isExpanded ? "full" : "compact"}
       className="flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 overflow-hidden border-r border-border bg-rail py-2.5 rail-wide:w-[180px] rail-wide:items-stretch rail-wide:gap-0.5 rail-wide:bg-sidebar rail-wide:px-2.5 rail-wide:py-3.5"
     >
-      {switchable ? (
-        <WorkspaceSwitcher
-          workspaceId={workspaceId}
-          initials={workspaceInitials}
-          iconKey={workspaceIconKey}
-          name={workspaceName}
-          href={workspaceHref}
-          tooltip={showTips}
-        />
-      ) : (
-        <Link
-          href={workspaceHref}
-          aria-label={workspaceName}
-          title={workspaceName}
-          className="mb-2.5 flex shrink-0 items-center gap-2 rounded-lg rail-wide:h-[30px] rail-wide:rounded-md rail-wide:px-2.5 rail-wide:[&>*:first-child]:size-5 rail-wide:[&>*:first-child]:text-[9px]"
-        >
-          <WorkspaceIcon workspaceId={workspaceId} initials={workspaceInitials} iconKey={workspaceIconKey} />
-          <span className="hidden min-w-0 truncate text-sm font-semibold rail-wide:block">{workspaceName}</span>
-        </Link>
-      )}
+      {/* Reversed once expanded: the toggle sits above the tile in the narrow rail, and at its right in the wide one. */}
+      <div className="flex w-full shrink-0 flex-col items-center gap-1.5 rail-wide:flex-row-reverse rail-wide:items-start rail-wide:gap-1">
+        {forceCompact ? null : (
+          <Tooltip label={expanded ? t("collapseRail") : t("expandRail")} side="right" enabled={showTips}>
+            <button
+              type="button"
+              onClick={toggle}
+              aria-expanded={expanded}
+              aria-controls="rail-primary-nav"
+              aria-label={expanded ? t("collapseRail") : t("expandRail")}
+              title={showTips ? undefined : expanded ? t("collapseRail") : t("expandRail")}
+              className="hidden size-[34px] shrink-0 items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 rail-wide:h-9 rail-wide:w-8 rail-wide:rounded-md rail-wide:text-muted-foreground rail-wide:hover:bg-accent rail-wide:hover:text-foreground md:flex [&_svg]:size-4"
+            >
+              <PanelLeft aria-hidden="true" strokeWidth={1.5} />
+            </button>
+          </Tooltip>
+        )}
+        <div className="flex min-w-0 flex-col items-center rail-wide:flex-1 rail-wide:items-stretch">
+          {switchable ? (
+            <WorkspaceSwitcher
+              workspaceId={workspaceId}
+              initials={workspaceInitials}
+              iconKey={workspaceIconKey}
+              name={workspaceName}
+              href={workspaceHref}
+              tooltip={showTips}
+            />
+          ) : (
+            <Link
+              href={workspaceHref}
+              aria-label={workspaceName}
+              title={workspaceName}
+              className="mb-2.5 flex shrink-0 items-center gap-2 rounded-lg rail-wide:h-[30px] rail-wide:rounded-md rail-wide:px-2.5 rail-wide:[&>*:first-child]:size-5 rail-wide:[&>*:first-child]:text-[9px]"
+            >
+              <WorkspaceIcon workspaceId={workspaceId} initials={workspaceInitials} iconKey={workspaceIconKey} />
+              <span className="hidden min-w-0 truncate text-sm font-semibold rail-wide:block">{workspaceName}</span>
+            </Link>
+          )}
+        </div>
+      </div>
       <div
         data-slot="rail-scroll"
         className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto [scrollbar-width:none] rail-wide:items-stretch rail-wide:gap-0.5 [&::-webkit-scrollbar]:hidden"
@@ -213,22 +233,6 @@ export function Rail({
       <div className="flex w-full shrink-0 flex-col items-center gap-1.5 border-t border-border pt-1.5 rail-wide:items-stretch rail-wide:gap-0.5">
         {items.filter((item) => item.bottom).map(railLink)}
         {signedIn && user ? <UserMenu user={user} tooltip={showTips} /> : null}
-        {forceCompact ? null : (
-          <Tooltip label={expanded ? t("collapseRail") : t("expandRail")} side="right" enabled={showTips}>
-            <button
-              type="button"
-              onClick={toggle}
-              aria-expanded={expanded}
-              aria-controls="rail-primary-nav"
-              aria-label={expanded ? t("collapseRail") : t("expandRail")}
-              title={showTips ? undefined : expanded ? t("collapseRail") : t("expandRail")}
-              className="hidden size-[34px] shrink-0 items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 rail-wide:h-[30px] rail-wide:w-full rail-wide:justify-start rail-wide:gap-2 rail-wide:rounded-md rail-wide:px-2.5 rail-wide:text-sm rail-wide:text-foreground rail-wide:hover:bg-accent md:flex [&_svg]:size-4"
-            >
-              {expanded ? <PanelLeftClose aria-hidden="true" strokeWidth={1.5} /> : <PanelLeftOpen aria-hidden="true" strokeWidth={1.5} />}
-              <span className="hidden min-w-0 truncate rail-wide:block">{expanded ? t("collapseRail") : t("expandRail")}</span>
-            </button>
-          </Tooltip>
-        )}
       </div>
     </nav>
   );
