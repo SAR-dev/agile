@@ -1,7 +1,6 @@
 "use client";
 
 import { Copy, GitBranch, Link2, MoreHorizontal, Zap } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -12,6 +11,8 @@ import { DayPlanMenuItems } from "@/components/day-plan/day-plan-menu-items";
 import { BlockedBadge } from "@/components/tickets/blocked-badge";
 import { InlineTitle } from "@/components/tickets/inline-title";
 import { MoveTicketDialog } from "@/components/tickets/move-ticket-dialog";
+import { ParentTrail } from "@/components/tickets/parent-trail";
+import type { ParentOption } from "@/components/tickets/pickers/types";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,6 +48,8 @@ export function TicketHeader({
   onRunCustomAction,
   onSaveTitle,
   branchCommand,
+  parents = [],
+  canEdit = false,
   className,
 }: {
   ws: string;
@@ -63,6 +66,9 @@ export function TicketHeader({
   onSaveTitle: (title: string) => unknown;
   /** G5: full `git checkout -b …` command; the button renders only when supplied. */
   branchCommand?: string;
+  /** Candidates for the parent picker, including the current parent. */
+  parents?: ParentOption[];
+  canEdit?: boolean;
   className?: string;
 }) {
   const t = useTranslations("tickets");
@@ -118,13 +124,7 @@ export function TicketHeader({
   const actions = (
     <>
       {branchCommand ? (
-        <CopyButton
-          value={branchCommand}
-          label={t("createBranch")}
-          icon={GitBranch}
-          iconOnly={panel}
-          variant={panel ? "ghost" : "secondary"}
-        />
+        <CopyButton value={branchCommand} label={t("createBranch")} icon={GitBranch} iconOnly variant={panel ? "ghost" : "secondary"} />
       ) : null}
       {watchControl}
       {customActions.length > 0 ? (
@@ -204,10 +204,14 @@ export function TicketHeader({
         {/* The side panel shows this trail in its own header row. */}
         {!panel && ticket.parentKey ? (
           <nav aria-label={t("parent")} className="flex basis-full items-center gap-1.5 font-mono text-xs text-muted-foreground">
-            <Link href={`/w/${ws}/tickets/${ticket.parentKey}`} className="hover:text-foreground hover:underline">
-              {ticket.parentKey}
-            </Link>
-            <span aria-hidden="true">/</span>
+            <ParentTrail
+              ws={ws}
+              workspaceId={workspaceId}
+              ticketKey={ticketKey}
+              parentKey={ticket.parentKey}
+              parents={parents}
+              canEdit={canEdit}
+            />
             <span>{ticketKey}</span>
           </nav>
         ) : null}

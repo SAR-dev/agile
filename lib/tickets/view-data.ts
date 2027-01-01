@@ -31,6 +31,20 @@ import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses, type StatusView } from "@/lib/workspaces/statuses";
 import { listTypes, type TicketTypeView } from "@/lib/workspaces/ticket-types";
 
+type ParentCandidate = {
+  id: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  type: string;
+  typeColor: string;
+  typeName: string;
+};
+
+function toParentOption({ id, projectKey, number, title, type, typeColor, typeName }: ParentCandidate): ParentCandidate {
+  return { id, projectKey, number, title, type, typeColor, typeName };
+}
+
 /**
  * Everything the ticket view needs, for both the full page and the side sheet.
  * One loader keeps the two containers honest: whatever the page shows, the panel
@@ -61,7 +75,7 @@ export type TicketViewData = {
   people: { id: string; name: string; deactivated?: boolean }[];
   sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
   labels: { id: string; name: string; color: string }[];
-  parents: { id: string; projectKey: string; number: number; title: string }[];
+  parents: ParentCandidate[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
   /** Manual custom actions available on this ticket (D3). */
@@ -174,16 +188,15 @@ export async function getTicketViewData(
 
   // The real parent, even when it falls outside the candidate list the picker gets.
   const parents = candidates
-    .filter((candidate) => candidate.id !== ticket.id && (candidate.typeParentRule === "none" || ticket.typeParentRule === "subtask"))
-    .map((candidate) => ({
-      id: candidate.id,
-      projectKey: candidate.projectKey,
-      number: candidate.number,
-      title: candidate.title,
-    }));
+    // Only what the server accepts: a subtask sits under a standard ticket, everything else under an epic.
+    .filter(
+      (candidate) =>
+        candidate.id !== ticket.id && candidate.typeParentRule === (ticket.typeParentRule === "subtask" ? "epic_child" : "none"),
+    )
+    .map(toParentOption);
   if (ticket.parentKey && !parents.some((parent) => formatTicketKey(parent.projectKey, parent.number) === ticket.parentKey)) {
     const parent = await soft("parent", getByKey(ctx, workspace.id, ticket.parentKey), null);
-    if (parent) parents.unshift({ id: parent.id, projectKey: parent.projectKey, number: parent.number, title: parent.title });
+    if (parent) parents.unshift(toParentOption(parent));
   }
 
   return {

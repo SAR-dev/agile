@@ -8,6 +8,7 @@ import { getTicketViewAction } from "@/app/actions/tickets";
 import { ProjectChatLayout } from "@/components/projects/project-chat-layout";
 import { useWideScreen } from "@/components/projects/use-wide-screen";
 import { ShellDock, useShellDock } from "@/components/shell/workspace-shell";
+import { ParentTrail } from "@/components/tickets/parent-trail";
 import { Button } from "@/components/ui/button";
 import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -131,19 +132,17 @@ export function TicketSheet({ workspaceId, ticketKey, open, onOpenChange }: Tick
         className="flex shrink-0 items-center justify-between gap-1 border-b border-border px-5 py-3 pr-14 data-docked:pr-3"
         data-docked={docked || undefined}
       >
-        {data?.ticket.parentKey ? (
-          <>
-            <Link
-              href={`/w/${data.ws}/tickets/${data.ticket.parentKey}`}
-              aria-label={`${t("parent")}: ${data.ticket.parentKey}`}
-              className="font-mono text-sm text-muted-foreground hover:text-foreground hover:underline"
-            >
-              {data.ticket.parentKey}
-            </Link>
-            <span aria-hidden="true" className="text-sm text-muted-foreground">
-              /
-            </span>
-          </>
+        {data?.ticket.parentKey && ticketKey ? (
+          <TicketRefreshContext.Provider value={reload}>
+            <ParentTrail
+              ws={data.ws}
+              workspaceId={data.workspaceId}
+              ticketKey={ticketKey}
+              parentKey={data.ticket.parentKey}
+              parents={data.parents}
+              canEdit={data.canEditChecklist}
+            />
+          </TicketRefreshContext.Provider>
         ) : null}
         {docked ? (
           <h2 className="font-mono text-sm font-semibold">{ticketKey}</h2>

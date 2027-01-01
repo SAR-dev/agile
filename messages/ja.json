@@ -2558,7 +2558,8 @@
     "hideEmptyFields": "空の項目を隠す",
     "planning": "計画",
     "context": "関連情報",
-    "leaveCommentShortcut": "コメントを入力…（M）"
+    "leaveCommentShortcut": "コメントを入力…（M）",
+    "changeParent": "親を変更"
   },
   "workspaces": {
     "pickerMetaAdmin": "システム管理者: 参加中のワークスペース",

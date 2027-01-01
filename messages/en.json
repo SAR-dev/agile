@@ -2558,7 +2558,8 @@
     "hideEmptyFields": "Hide empty fields",
     "planning": "Planning",
     "context": "Context",
-    "leaveCommentShortcut": "Leave a comment… (M)"
+    "leaveCommentShortcut": "Leave a comment… (M)",
+    "changeParent": "Change parent"
   },
   "workspaces": {
     "pickerMetaAdmin": "System admin: your workspaces",

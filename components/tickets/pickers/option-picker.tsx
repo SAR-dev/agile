@@ -33,11 +33,14 @@ export function OptionPicker<T extends string | number | null>({
   ariaInvalid,
   ariaDescribedBy,
   shortcut,
+  trigger,
 }: PickerProps<T> & {
   label: string;
   options: Option<T>[];
   /** A one-click choice above the list. Search never hides it; it is left out when its value is already picked. */
   shortcut?: Option<T> | undefined;
+  /** Opens the list in place of the default value button. */
+  trigger?: React.ReactElement | undefined;
 }) {
   const t = useTranslations("tickets");
   const [internal, setInternal] = React.useState<T | undefined>(defaultValue);
@@ -60,25 +63,27 @@ export function OptionPicker<T extends string | number | null>({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          id={id}
-          aria-invalid={ariaInvalid || undefined}
-          aria-describedby={ariaDescribedBy}
-          data-slot="picker"
-          aria-label={t("pickerAria", { label, value: selected?.label ?? t("none") })}
-          className={cn(
-            "inline-flex h-8 max-w-full items-center justify-between gap-1 rounded-lg px-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
-            className,
-          )}
-        >
-          <span className="flex min-w-0 items-center gap-1.5 truncate">
-            {selected ? (selected.badge ?? selected.label) : <span className="text-muted-foreground">{t("none")}</span>}
-          </span>
-          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-        </button>
+        {trigger ?? (
+          <button
+            type="button"
+            id={id}
+            aria-invalid={ariaInvalid || undefined}
+            aria-describedby={ariaDescribedBy}
+            data-slot="picker"
+            aria-label={t("pickerAria", { label, value: selected?.label ?? t("none") })}
+            className={cn(
+              "inline-flex h-8 max-w-full items-center justify-between gap-1 rounded-lg px-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
+              className,
+            )}
+          >
+            <span className="flex min-w-0 items-center gap-1.5 truncate">
+              {selected ? (selected.badge ?? selected.label) : <span className="text-muted-foreground">{t("none")}</span>}
+            </span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        )}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-56 p-1.5">
+      <PopoverContent align="start" className={cn("p-1.5", trigger ? "w-72" : "w-56")}>
         <p className="px-1.5 pb-1 text-[11px] font-semibold uppercase text-muted-foreground">{label}</p>
         {searchable ? (
           <div className="relative mb-1">

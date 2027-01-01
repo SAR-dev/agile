@@ -49,6 +49,7 @@ function CopyButton({ value, label, copiedLabel, iconOnly, variant = "secondary"
         variant={variant}
         size={iconOnly ? "icon-sm" : "sm"}
         aria-label={iconOnly ? buttonLabel : undefined}
+        title={iconOnly ? buttonLabel : undefined}
         onClick={copy}
         disabled={disabled}
         className={className}

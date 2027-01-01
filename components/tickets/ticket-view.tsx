@@ -213,6 +213,9 @@ export function TicketView({
         onRunCustomAction={runCustomAction}
         onSaveTitle={saveTitle}
         branchCommand={branchCommand}
+        parents={parents}
+        // The same `ticket:edit` check that gates the checklist.
+        canEdit={canEditChecklist}
       />
 
       {/* One mount: the fields and the main column share a grid (see TicketFieldsClient). */}

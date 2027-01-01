@@ -9,6 +9,7 @@ import en from "@/messages/en.json";
 const mocks = vi.hoisted(() => ({
   clone: vi.fn(),
   archive: vi.fn(),
+  update: vi.fn(),
   push: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push, refres
 vi.mock("@/app/actions/tickets", () => ({
   cloneTicketAction: (input: unknown) => mocks.clone(input),
   archiveTicketAction: (input: unknown) => mocks.archive(input),
+  updateTicketAction: (input: unknown) => mocks.update(input),
 }));
 vi.mock("@/components/day-plan/day-plan-menu-items", () => ({ DayPlanMenuItems: () => null }));
 vi.mock("@/components/tickets/move-ticket-dialog", () => ({
@@ -74,6 +76,19 @@ describe("TicketHeader", () => {
     expect(screen.getByRole("link", { name: "ENG-1" }).getAttribute("href")).toBe("/w/demo/tickets/ENG-1");
     expect(screen.getByText(/ENG-7/)).toBeTruthy();
     expect(screen.getByText("Ship the thing")).toBeTruthy();
+  });
+
+  it("changes the parent from the trail, for editors only", async () => {
+    mocks.update.mockResolvedValue({ ok: true, data: {} });
+    const parents = [1, 2].map((number) => ({ id: `p${number}`, projectKey: "ENG", number, title: `Epic ${number}` }));
+    ui({ ticket: ticket({ parentKey: "ENG-1" }), parents });
+    expect(screen.queryByRole("button", { name: en.tickets.changeParent })).toBeNull();
+    cleanup();
+
+    ui({ ticket: ticket({ parentKey: "ENG-1" }), parents, canEdit: true });
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.changeParent }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /Epic 2/ }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith({ workspaceId: "w1", key: "ENG-7", parentId: "p2" }));
   });
 
   it("copies the ticket link and key", async () => {
