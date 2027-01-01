@@ -1,11 +1,12 @@
 "use client";
 
-import { LogOut, MessageSquarePlus, ShieldCheck, User } from "lucide-react";
+import { Check, LogOut, MessageSquarePlus, ShieldCheck, User } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { myWorkspacesAction } from "@/app/actions/project-nav";
 import { UserAvatar } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -16,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/tooltip";
+import { WorkspaceIcon } from "@/components/workspaces/workspace-icon";
 import { postJson } from "@/lib/client/api";
 import { cn } from "@/lib/utils";
 
@@ -45,7 +47,22 @@ export function UserMenu({
   const { ws } = useParams<{ ws?: string }>() ?? {};
   const t = useTranslations("auth");
   const nav = useTranslations("nav");
+  const common = useTranslations("common");
   const [pending, setPending] = React.useState(false);
+  const [workspaces, setWorkspaces] = React.useState<Awaited<ReturnType<typeof myWorkspacesAction>>>();
+  const [loadingWorkspaces, setLoadingWorkspaces] = React.useState(false);
+
+  // Loaded on open so renamed and newly joined workspaces are always current.
+  const loadWorkspaces = (open: boolean) => {
+    if (!open) return;
+    setLoadingWorkspaces(true);
+    void myWorkspacesAction()
+      .then((result) => {
+        if (result.ok) setWorkspaces(result);
+      })
+      .catch(() => undefined)
+      .finally(() => setLoadingWorkspaces(false));
+  };
 
   const signOut = async () => {
     if (pending) return;
@@ -61,7 +78,7 @@ export function UserMenu({
   };
 
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={loadWorkspaces}>
       <Tooltip label={user.name} side="right" enabled={tooltip}>
         <DropdownMenuTrigger asChild>
           <button
@@ -83,6 +100,28 @@ export function UserMenu({
           <span className="truncate text-sm font-medium text-foreground">{user.name}</span>
           {user.email ? <span className="truncate text-xs font-normal text-muted-foreground lowercase">{user.email}</span> : null}
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>{nav("yourWorkspaces")}</DropdownMenuLabel>
+        {workspaces?.ok
+          ? workspaces.data.map((workspace) => (
+              <DropdownMenuItem key={workspace.id} asChild>
+                <Link href={`/w/${workspace.slug}`} aria-current={workspace.slug === ws ? "true" : undefined}>
+                  <WorkspaceIcon
+                    workspaceId={workspace.id}
+                    initials={workspace.name.slice(0, 2).toUpperCase()}
+                    iconKey={workspace.iconKey}
+                    className="size-5 text-[9px]"
+                  />
+                  <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
+                  {workspace.slug === ws ? <Check aria-hidden="true" className="size-4" /> : null}
+                </Link>
+              </DropdownMenuItem>
+            ))
+          : null}
+        {loadingWorkspaces && !workspaces?.ok ? <DropdownMenuItem disabled>{common("loading")}</DropdownMenuItem> : null}
+        <DropdownMenuItem asChild>
+          <Link href="/w">{nav("allWorkspaces")}</Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         {ws ? (
           <DropdownMenuItem asChild>
