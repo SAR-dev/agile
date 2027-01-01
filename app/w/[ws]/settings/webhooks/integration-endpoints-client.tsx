@@ -82,10 +82,10 @@ function EndpointDetails({
 }
 
 /** Links that open a ready-made rule for pull request events. */
-function WorkflowPresets({ slug }: { slug: string }) {
+export function WorkflowPresets({ slug }: { slug: string }) {
   const t = useTranslations("workspace");
   return (
-    <div className="mt-3 rounded-md border border-border p-3 text-sm">
+    <div className="rounded-lg border border-border bg-card p-4 text-sm">
       <h3 className="font-semibold">{t("gitPresetsTitle")}</h3>
       <p className="text-muted-foreground">{t("gitPresetsHint")}</p>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
@@ -248,7 +248,7 @@ export function IntegrationEndpointsClient({
             <EndpointDetails
               provider={row.provider}
               url={endpointUrl(row.provider)}
-              deliveries={deliveries.filter((d) => d.endpointId === row.id)}
+              deliveries={deliveries.filter((d) => d.endpointId === row.id).slice(0, 20)}
               defaultOpen={revealed?.id === row.id}
             />
           </div>
@@ -344,7 +344,6 @@ export function IntegrationEndpointsClient({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      {rows.some((row) => row.provider !== "generic") ? <WorkflowPresets slug={slug} /> : null}
     </section>
   );
 }
