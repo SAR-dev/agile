@@ -5724,18 +5724,8 @@
     "addLabel": "Search to add",
     "addPlaceholder": "Search tickets, pages and comments…",
     "add": "Add",
-    "addHidden": "Add hidden",
-    "noMatches": "No matches.",
     "searching": "Searching…",
     "addTextPlaceholder": "Add a text item, e.g. support rotation…",
-    "addTextHidden": "Add hidden text item",
-    "suggestions": {
-      "title": "Suggestions",
-      "inProgress": "In progress",
-      "sprint": "Active sprint",
-      "overdue": "Overdue",
-      "todos": "Your to-dos"
-    },
     "source": {
       "ticket": "Ticket",
       "page": "Page",
@@ -5826,10 +5816,12 @@
       "team": "Team",
       "reports": "Reports"
     },
-    "modeText": "Text",
-    "modeSearch": "Search",
-    "switchToText": "Switch to text item",
-    "switchToSearch": "Switch to search"
+    "modeText": "Write text",
+    "modeSearch": "Search work",
+    "addModeAria": "What to add",
+    "visibleState": "Visible",
+    "visibilityHint": "Whether new items are visible to others",
+    "noMatchesHint": "No matches. Use Write text to add it as it is."
   },
   "docsSite": {
     "metadata": {

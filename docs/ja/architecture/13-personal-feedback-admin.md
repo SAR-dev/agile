@@ -1,6 +1,6 @@
 ---
 source: architecture/13-personal-feedback-admin.md
-source_hash: 09f32100db62980e48b052f8ca59b2b1fdb186ff8701df29b20d0b12e422ba41
+source_hash: 0764f328a2d31cc7b32942fdd2ca2b7a6d5e922f887ce84851d166229e3ff85b
 ---
 
 # 13 — 個人データ、フィードバック、システム管理
@@ -46,7 +46,7 @@ flowchart TB
 ```mermaid
 flowchart LR
     Sources["担当／報告されたチケット、<br/>計画項目、会議、<br/>Wiki ページとコメント"] --> Owner["loadDays(): 所有者の can() アクセスで<br/>元データを解決し、閲覧者のアクセスで<br/>タイトルとリンクを絞り込み"]
-    Owner --> Plan["/w/[ws]/day-plan<br/>rank 順の項目 · メモ · タイマー · 予定時刻<br/>提案 · ブロック · 最後に計画した日からの繰り越し"]
+    Owner --> Plan["/w/[ws]/day-plan<br/>rank 順の項目 · メモ · タイマー · 予定時刻<br/>ブロック · 最後に計画した日からの繰り越し"]
     Owner --> Team["/w/[ws]/day-plan?view=team<br/>現在／次／完了リスト（自分が先頭）<br/>+ 24 時間の 30 分単位ブロック<br/>セッション · 会議 · 予定時刻;<br/>非表示項目は全員から除外"]
     Plan --> Reports["dailyReport / 自分専用 rangeReport<br/>（日ごとの項目一覧、所要時間なし）"]
     Note["user_settings.dayPlanNoticeSeen"] -. "確認されるまで追加／開始を制限" .-> Plan

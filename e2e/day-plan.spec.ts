@@ -18,7 +18,7 @@ const results = (page: import("playwright/test").Page) => page.getByRole("list",
 
 /** The linked text of a search hit (`DEMO-12 · Title`), which is what the plan row shows too. */
 async function hitText(hit: import("playwright/test").Locator): Promise<string> {
-  // The hit's other text is the "Ticket" badge and the Add/Add hidden buttons.
+  // The row's other text is the "Ticket" badge and "Add".
   return ((await hit.locator("span.min-w-0").textContent()) ?? "").trim();
 }
 
@@ -29,14 +29,14 @@ test("a planned ticket can be started, stopped and read in the range history", a
 
   // Add the first ticket the search returns.
   await page.getByLabel("Search to add").fill("DEMO");
-  // Wait for a real hit (the list shows "No matches." while the search is pending).
+  // Wait for a real hit (the list is empty while the search is pending).
   const hit = results(page)
     .getByRole("listitem")
-    .filter({ has: page.getByRole("button", { name: "Add", exact: true }) })
+    .filter({ has: page.getByRole("button") })
     .first();
   await expect(hit).toBeVisible();
   const text = await hitText(hit);
-  await hit.getByRole("button", { name: "Add", exact: true }).click();
+  await hit.getByRole("button").click();
 
   const row = plan(page).locator("li", { hasText: text }).first();
   await expect(row).toBeVisible();
@@ -59,7 +59,7 @@ test("a planned ticket can be started, stopped and read in the range history", a
   await expect(row.getByText(/Planned time/)).toBeVisible();
 
   // Add a plain-text item and mark it blocked with a reason the team can see.
-  await page.getByRole("button", { name: "Switch to text item" }).click();
+  await page.getByRole("radio", { name: "Write text" }).click();
   const textTitle = `support rotation ${stamp}`;
   await page.getByLabel(/Add a text item/).fill(textTitle);
   await page.locator("form").getByRole("button", { name: "Add", exact: true }).click();
@@ -92,14 +92,15 @@ test("hiding an item keeps it for its owner and takes it out of another member's
     const page = await context.newPage();
     await gotoReady(page, "/w/demo/day-plan");
     await confirmNotice(page);
+    await page.getByRole("button", { name: "Visible", exact: true }).click();
     await page.getByLabel("Search to add").fill("DEMO");
     const hit = results(page)
       .getByRole("listitem")
-      .filter({ has: page.getByRole("button", { name: "Add hidden", exact: true }) })
+      .filter({ has: page.getByRole("button") })
       .nth(1);
     await expect(hit).toBeVisible();
     const text = await hitText(hit);
-    await hit.getByRole("button", { name: "Add hidden", exact: true }).click();
+    await hit.getByRole("button").click();
     const row = plan(page).locator("li", { hasText: text }).first();
     await expect(row).toBeVisible();
     await expect(row.getByText("Hidden")).toBeVisible();
@@ -132,11 +133,11 @@ test("the team view shows another member's running timer on the day line", async
     await ownerPage.getByLabel("Search to add").fill("DEMO");
     const hit = results(ownerPage)
       .getByRole("listitem")
-      .filter({ has: ownerPage.getByRole("button", { name: "Add", exact: true }) })
+      .filter({ has: ownerPage.getByRole("button") })
       .first();
     await expect(hit).toBeVisible();
     const text = await hitText(hit);
-    await hit.getByRole("button", { name: "Add", exact: true }).click();
+    await hit.getByRole("button").click();
     const row = plan(ownerPage).locator("li", { hasText: text }).first();
     await expect(row).toBeVisible();
     await row.getByRole("button", { name: "Start", exact: true }).click();

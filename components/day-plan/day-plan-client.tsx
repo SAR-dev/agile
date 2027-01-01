@@ -200,7 +200,6 @@ export function DayPlanClient({
             <DayPlanAdd
               workspaceId={workspaceId}
               workspaceSlug={workspaceSlug}
-              day={report.day}
               busy={Boolean(busy)}
               onAdd={(type, id, hidden) => void actions.add(type, id, hidden)}
               onAddText={(text, hidden) => void actions.addText(text, hidden)}

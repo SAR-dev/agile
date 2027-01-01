@@ -708,8 +708,8 @@ An item may carry a planned start and end in half hours, snapped outward to 30 m
 
 ### Can I add plain text, see suggestions, and mark a blocker?
 
-Yes. A plain-text item (such as "support rotation") is stored with its words on the item itself, needs no source, and can be timed, planned, hidden or blocked like any other item; adding the same words twice plans them twice. Suggestions fill the add box from your own work only: tickets assigned to you that are in progress, in an active sprint, or overdue, plus your open to-dos with a linked source — access-filtered like search and excluding anything already on that day's plan. A blocker is a flag with a short reason (up to 200 characters) that the team can see in the Team view, unlike your private note; hiding the item keeps the blocker out too. The database requires text exactly on plain-text items and a reason exactly while blocked.
+Yes. A plain-text item (such as "support rotation") is stored with its words on the item itself, needs no source, and can be timed, planned, hidden or blocked like any other item; adding the same words twice plans them twice. A blocker is a flag with a short reason (up to 200 characters) that the team can see in the Team view, unlike your private note; hiding the item keeps the blocker out too. The database requires text exactly on plain-text items and a reason exactly while blocked.
 
 **Also called:** text item, support rotation, suggestions, blocker, blocked reason.
 
-<!-- source: lib/day-plan/suggestions.ts, lib/day-plan/service.ts, lib/day-plan/team.ts, db/schema/day-plan.ts -->
+<!-- source: lib/day-plan/service.ts, lib/day-plan/team.ts, db/schema/day-plan.ts -->

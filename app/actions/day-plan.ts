@@ -22,7 +22,6 @@ import {
   todayFor,
   updateItem,
 } from "@/lib/day-plan/service";
-import { planSuggestions } from "@/lib/day-plan/suggestions";
 import { teamDay } from "@/lib/day-plan/team";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { defineAction, signedInOnly } from "./_define";
@@ -115,14 +114,6 @@ export const addDayPlanTextItemAction = defineAction({
     refreshWorkspacePages();
     return item;
   },
-});
-
-export const planSuggestionsAction = defineAction({
-  name: "dayPlan.suggestions",
-  schema: z.object({ ...base, day: calendarDaySchema.optional(), timeZone: timeZoneSchema }),
-  authorize: member,
-  workspaceId,
-  run: (ctx, data) => planSuggestions(ctx, data.workspaceId, data),
 });
 
 export const removeDayPlanItemAction = defineAction({

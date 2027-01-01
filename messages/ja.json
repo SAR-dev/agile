@@ -5724,18 +5724,8 @@
     "addLabel": "検索して追加",
     "addPlaceholder": "チケット・ページ・コメントを検索…",
     "add": "追加",
-    "addHidden": "非表示で追加",
-    "noMatches": "一致する項目はありません。",
     "searching": "検索中…",
     "addTextPlaceholder": "テキスト項目を追加（例: サポート当番）…",
-    "addTextHidden": "非表示でテキスト項目を追加",
-    "suggestions": {
-      "title": "提案",
-      "inProgress": "進行中",
-      "sprint": "アクティブなスプリント",
-      "overdue": "期限超過",
-      "todos": "あなたの To-do"
-    },
     "source": {
       "ticket": "チケット",
       "page": "ページ",
@@ -5826,10 +5816,12 @@
       "team": "チーム",
       "reports": "レポート"
     },
-    "modeText": "テキスト",
-    "modeSearch": "検索",
-    "switchToText": "テキスト入力に切り替え",
-    "switchToSearch": "検索に切り替え"
+    "modeText": "テキスト入力",
+    "modeSearch": "作業を検索",
+    "addModeAria": "追加する内容",
+    "visibleState": "公開",
+    "visibilityHint": "追加する項目を他の人に表示するかどうか",
+    "noMatchesHint": "一致する項目はありません。「テキスト入力」でそのまま追加できます。"
   },
   "docsSite": {
     "metadata": {
