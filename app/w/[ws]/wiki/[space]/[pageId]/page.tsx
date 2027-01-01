@@ -61,7 +61,11 @@ export default async function WikiPageView({
     getLocale(),
     pageWatchState(ctx, workspace.id, space.key, page.id).catch(() => ({ watching: false, count: 0 })),
     // Page links resolve in one batched, ACL-filtered query; backlinks are already filtered too.
-    resolvePageLinks(ctx, workspace.id, pageLinkIdsFromJson(page.contentJson)),
+    // Enrichment failures must never turn a readable page into a 500.
+    resolvePageLinks(ctx, workspace.id, pageLinkIdsFromJson(page.contentJson)).catch((error) => {
+      console.error("wiki page links failed", error);
+      return new Map();
+    }),
     listPageBacklinks(ctx, workspace.id, space.key, page.id).catch(() => []),
     listPageLabels(ctx, workspace.id, space.key, page.id).catch(() => [] as string[]),
     pageStarred(ctx, workspace.id, page.id).catch(() => false),
@@ -80,7 +84,13 @@ export default async function WikiPageView({
   });
 
   // Only what the AI can read: a published page that is still in use.
-  const chat = page.currentVersionId && !page.archived && !space.archived ? await pageChatConfig(ctx, workspace.id, space.id) : null;
+  const chat =
+    page.currentVersionId && !page.archived && !space.archived
+      ? await pageChatConfig(ctx, workspace.id, space.id).catch((error) => {
+          console.error("wiki page chat config failed", error);
+          return null;
+        })
+      : null;
 
   const base = `/w/${ws}/wiki/${space.key}`;
   const breadcrumb = [
@@ -88,6 +98,17 @@ export default async function WikiPageView({
     ...page.ancestors.map((ancestor) => ({ label: ancestor.title, href: `${base}/${ancestor.id}` })),
     { label: page.title },
   ];
+  let initialHtml = "";
+  try {
+    initialHtml = renderWikiHtml(page.contentJson, {
+      pageLinks,
+      tocLabel: t("tocLabel"),
+      childPagesLabel: t("childPagesLabel"),
+      childPages: childPages.map((child) => ({ ...child, href: `${base}/${child.id}` })),
+    });
+  } catch (error) {
+    console.error("wiki page render failed", error);
+  }
 
   const view = (
     <>
@@ -100,12 +121,7 @@ export default async function WikiPageView({
         pageId={page.id}
         breadcrumb={breadcrumb}
         title={page.title}
-        initialHtml={renderWikiHtml(page.contentJson, {
-          pageLinks,
-          tocLabel: t("tocLabel"),
-          childPagesLabel: t("childPagesLabel"),
-          childPages: childPages.map((child) => ({ ...child, href: `${base}/${child.id}` })),
-        })}
+        initialHtml={initialHtml}
         version={page.versionNumber ?? 0}
         editor={page.editor?.name || tc("unknown")}
         editorId={page.editor?.id}
