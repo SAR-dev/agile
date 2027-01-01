@@ -26,6 +26,8 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 18 | AI chat history polish | Small headings unclear, search hidden when empty, selected row subtle, project selector above Recents | Smaller headings, always-visible search, stronger selected bg, remove project selector |
 | 19 | `PageHeader` top/bottom padding | `px-5 pb-3` with no top padding, so divider/items are uneven | Fixed height + `items-center`, no asymmetric vertical padding |
 | 20 | "Save view" modal clips the form | Sticky `DialogHeader`/`DialogFooter` negative margins calibrated to `gap-4` clash with a nested `<form className="gap-3">` | Use `contents` on header/body/footer forms (or align gaps); audit all dialogs for the same clipping |
+| 21 | Project name max 15 characters | `createProjectSchema.name` allows 120; `updateProjectSchema` allows 120; DB column is unbounded `text`; longer seeded names (e.g. `Demo Project`, `Demo Engineering`) exceed 15 | Lower schema limits to 15, add `maxLength={15}` in create/edit inputs, add DB CHECK `char_length(name) <= 15` in a new migration, shorten seed names |
+| 22 | Clean Docker volumes before starting | Existing Compose volumes hold old DB/storage state | `docker compose -p jira-wiki --env-file .env.production ... down -v` (and verify no stale volumes) before starting the new stack; re-migrate/reseed |
 
 ---
 
@@ -179,6 +181,23 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 - `components/shell/create-page-dialog.tsx`, `components/board/start-sprint-dialog.tsx:128` (header outside form, aligned)
 
 **Solution idea:** make forms that wrap header + body + footer use `className="contents"` so header/body/footer become direct flex children of `DialogContent` with its `gap-4`, keeping native form Enter submission and sticky header/footer behaviour. Verify in a browser at desktop size that the full Save view form (title, label, input, footer button) is visible with no overlap, and audit the other dialogs in the list above with a screenshot/component check (assert no element overlap via bounding boxes). If `contents` breaks sticky positioning in any browser, the fallback is to remove the negative margins from `DialogHeader`/`DialogFooter` and give them their own vertical padding instead.
+
+## 21. Project name maximum of 15 characters
+
+**Problem:** `lib/projects/schemas.ts:17` `createProjectSchema.name` and `:139`/`:156` update/template name schemas allow up to 120 characters; `db/schema/projects.ts:31` is unbounded `text("name")`; create/edit form inputs have no `maxLength` matching a short limit. Existing seed rows such as `Demo Project` (`db/seed.ts:120`) and longer generated/demo names exceed 15 characters, so enforcing the limit without updating fixtures would break seeding and existing tests.
+
+**Solution idea:**
+- Set `name: z.string().trim().min(1).max(15)` in the project create/update schemas (and check the project-template schemas that also name projects).
+- Add `maxLength={15}` to project name inputs in `app/w/[ws]/p/[key]/settings/project-settings-client.tsx`, `components/shell/create-page-dialog.tsx` (project create dialog), `app/w/[ws]/projects/projects-client.tsx`, and any project-template form.
+- Add an additive custom migration with `CHECK (char_length(trim(name)) <= 15)` on `projects`, plus a constraint test that tries to insert a 16-char name with raw SQL (`tests/tickets/db-low-hardening.test.ts` pattern) and updates `db/migrations/meta/_journal.json` + snapshot via drizzle-kit. Do not edit historical migrations.
+- Shorten seeded project names in `db/seed.ts`, `db/seed-vega.ts`, `lib/mock/data/*`, and test factories/fixtures so every project name is ≤15 characters; update assertions that expect the old names (`README.md`, `docs/user-guide.md`, e2e specs, screenshot fixtures if needed).
+- Add schema/action tests for 15 vs 16 characters.
+
+## 22. Clean Docker volumes before starting
+
+**Problem:** the local Compose stack (`jira-wiki`) keeps named volumes for Postgres, RustFS and Mailpit; old data from previous builds (long project names, stale workspaces, attachments) can survive a redeploy and violate the new 15-character constraint or hide fresh-seed behaviour.
+
+**Solution idea:** before starting the new stack, remove all volumes for this project with `docker compose -p jira-wiki --env-file .env.production -f docker/docker-compose.yml ... down -v --remove-orphans` and confirm with `docker volume ls` that no `jira-wiki*` volumes remain (only remove volumes belonging to this project). Then start Postgres/RustFS/Mailpit fresh, run `pnpm migrate`, `pnpm seed` (or `pnpm seed:base`), and rebuild/redeploy the app. Note: this is destructive — confirm before running against a real deployment; never delete unrelated Docker volumes.
 
 ## Decisions (finalized)
 
