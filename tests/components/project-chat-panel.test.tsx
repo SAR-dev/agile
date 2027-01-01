@@ -186,7 +186,7 @@ describe("ProjectChatPanel docked on a wide screen", () => {
     expect(screen.queryByRole("combobox", { name: "Project" })).toBeNull();
     expect(screen.getByRole("searchbox", { name: "Search chats" })).toBeTruthy();
     // Opening a chat of no project keeps the history visible.
-    fireEvent.click(screen.getByRole("button", { name: /^Old question/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Old question/ }));
     expect(await screen.findByRole("region", { name: "AI chat" })).toBeTruthy();
     // The page is hidden, not removed.
     expect(screen.getByText("page body").closest("main")?.classList.contains("hidden")).toBe(true);

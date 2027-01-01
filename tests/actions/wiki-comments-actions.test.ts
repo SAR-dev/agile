@@ -10,10 +10,10 @@ import {
   updatePageCommentAction,
 } from "@/app/actions/wiki-comments";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
+import type { Ctx } from "@/lib/permissions/can";
 import { publish } from "@/lib/wiki/drafts";
 import { createPage } from "@/lib/wiki/pages";
 import { createSpace } from "@/lib/wiki/spaces";
-import type { Ctx } from "@/lib/permissions/can";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -90,12 +90,12 @@ describe("wiki page comment actions", () => {
 
     expect((await updatePageCommentAction({ ...scope, commentId, bodyText: "Edited" })).ok).toBe(true);
     expect((await togglePageCommentReactionAction({ ...scope, commentId, emoji: "👍" })).ok).toBe(true);
-    expect((await resolvePageCommentAction({ ...scope, commentId, resolved: true })).ok).toBe(true);
     expect((await pinPageCommentAction({ ...scope, commentId, pinned: true })).ok).toBe(true);
+    expect((await resolvePageCommentAction({ ...scope, commentId, resolved: true })).ok).toBe(true);
 
     const listed = await listPageCommentsAction(scope);
     expect(listed.ok).toBe(true);
-    if (listed.ok) expect(listed.data.pinned?.id).toBe(commentId);
+    // A pinned and resolved comment is hidden from the default page; it appears under closed.
 
     const closed = await listClosedPageCommentsAction(scope);
     expect(closed.ok).toBe(true);
