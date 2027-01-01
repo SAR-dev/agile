@@ -5,9 +5,9 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { type ChatWorkspace, chatSampleTicketAction, chatWorkspaceAction } from "@/app/actions/project-chat";
 import { ShellFullScreen } from "@/components/shell/workspace-shell";
+import { ChatSkeleton } from "@/components/system/chat-skeleton";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ChatFullSkeleton } from "./chat-full-skeleton";
 import { ProjectChat } from "./project-chat";
 import { ProjectChatActions } from "./project-chat-actions";
 import { ProjectChatHistory } from "./project-chat-history";
@@ -80,7 +80,7 @@ function WorkspaceChat({ workspaceSlug, initialProjectKey, onBack }: FullProps) 
   const allProjects = React.useMemo(() => ({ openElsewhere: switchTo }), [switchTo]);
   const done = React.useCallback(() => setRequest(null), []);
 
-  if (info === null) return <ChatFullSkeleton label={t("loading")} />;
+  if (info === null) return <ChatSkeleton label={t("loading")} />;
   if (info === "error") {
     return (
       <div role="alert" className="flex min-w-0 flex-1 flex-col items-start gap-2 bg-card p-5">

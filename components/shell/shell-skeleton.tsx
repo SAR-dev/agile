@@ -6,7 +6,9 @@ import * as React from "react";
 import { sidebarFor } from "@/components/shell/nav-items";
 import { projectKeyFromPath, sectionFromPath } from "@/components/shell/shell-nav";
 import { useRailCollapsed } from "@/components/shell/use-rail-collapsed";
-import { RowSkeleton } from "@/components/system/skeleton-variants";
+import { ChatSkeleton } from "@/components/system/chat-skeleton";
+import { NotesSkeleton } from "@/components/system/notes-skeleton";
+import { PageSkeletonBody } from "@/components/system/page-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +54,10 @@ function useSavedSidebar() {
 export function ShellSkeleton() {
   const t = useTranslations("common");
   // Null outside the app router (component tests): draw the usual rail and sidebar.
-  const frame = frameFor(usePathname() ?? "/w/-");
+  const pathname = usePathname() ?? "/w/-";
+  const frame = frameFor(pathname);
+  const isChat = pathname.includes("/chat");
+  const isNotes = pathname.startsWith("/notes");
   const sidebarWidth = useSavedSidebar();
   const [railCollapsed] = useRailCollapsed();
   return (
@@ -91,29 +96,28 @@ export function ShellSkeleton() {
                 aria-hidden="true"
                 data-slot="shell-skeleton-sidebar"
                 style={{ "--sidebar-width": `${sidebarWidth}px` } as React.CSSProperties}
-                className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3 md:w-[var(--sidebar-width)] md:items-stretch md:px-2.5"
+                className="flex h-full w-[52px] shrink-0 flex-col overflow-y-auto border-r border-border bg-sidebar md:w-[var(--sidebar-width)]"
               >
-                <Skeleton className="mb-2 size-8 rounded-xl md:h-9 md:w-full" />
-                {SIDEBAR_ITEMS.map((id) => (
-                  <Skeleton key={id} className="size-8 md:h-[30px] md:w-full" />
-                ))}
+                <div className="flex h-14 shrink-0 items-center border-b border-border px-2 md:px-2.5">
+                  <Skeleton className="size-8 rounded-xl md:h-9 md:w-full" />
+                </div>
+                <div className="flex flex-col items-center gap-0.5 px-2 py-3 md:items-stretch md:px-2.5">
+                  {SIDEBAR_ITEMS.map((id) => (
+                    <Skeleton key={id} className="size-8 md:h-[30px] md:w-full" />
+                  ))}
+                </div>
               </div>
             </div>
           ) : null}
           <div className="flex min-w-0 flex-1 flex-col">
-            <main className="min-w-0 flex-1">
-              <div className="flex w-full max-w-page flex-col gap-5 p-5">
-                <div className="flex flex-col gap-2 border-b border-border pb-3">
-                  <Skeleton className="h-7 w-52" />
-                  <Skeleton className="h-3 w-72 max-w-full" />
-                </div>
-                <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
-                  <RowSkeleton />
-                  <RowSkeleton />
-                  <RowSkeleton />
-                  <RowSkeleton />
-                </div>
-              </div>
+            <main className="flex min-w-0 flex-1 flex-col">
+              {isChat ? (
+                <ChatSkeleton label={t("loading")} />
+              ) : isNotes ? (
+                <NotesSkeleton label={t("loading")} />
+              ) : (
+                <PageSkeletonBody label={t("loading")} />
+              )}
             </main>
           </div>
         </div>

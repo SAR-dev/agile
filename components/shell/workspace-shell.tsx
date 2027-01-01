@@ -443,6 +443,7 @@ export function WorkspaceShell({
               tree={treeSlot}
               footer={footer()}
               header={projectHeader ?? header()}
+              placeholderRows={projectKey && !projectNav && isProjectSection(section) ? 3 : 0}
               collapsed={panelDocked}
             />
           ) : null

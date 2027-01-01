@@ -1,15 +1,6 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/system/page-skeleton";
 
-/** Fallback while the calendar streams in; the shell is already on screen from the layout. */
+/** Shell page fallback: the shared `PageSkeleton` geometry, nothing else. */
 export default function MeetingsCalendarLoading() {
-  return (
-    <div className="flex w-full max-w-page flex-col gap-5 p-5" aria-busy="true">
-      <Skeleton className="h-9 w-48" />
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-8 w-full max-w-md" />
-        <Skeleton className="h-8 w-full max-w-xl" />
-        <Skeleton className="h-96 w-full" />
-      </div>
-    </div>
-  );
+  return <PageSkeleton />;
 }

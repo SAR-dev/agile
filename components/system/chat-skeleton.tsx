@@ -1,12 +1,11 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
- * Loading state for the full-screen chat: the same history column, h-11 header
- * with project picker, message column and bordered composer as `FullChat`.
- * Shared by the route's `loading.tsx` and the client workspace loader so the
- * skeleton never jumps when the chat's workspace data arrives.
+ * Column-shaped placeholder for the full-screen chat (the Phase 2 exception to
+ * `PageSkeleton`): the same history column and `h-11` header as the real page.
+ * Shared by the route's `loading.tsx`, `ShellSkeleton` and the client loader.
  */
-export function ChatFullSkeleton({ label }: { label: string }) {
+export function ChatSkeleton({ label }: { label: string }) {
   return (
     <div aria-busy="true" aria-live="polite" className="flex min-h-0 min-w-0 flex-1 bg-card">
       <div className="hidden w-[280px] shrink-0 flex-col gap-3 border-r border-border bg-sidebar p-3 md:flex">

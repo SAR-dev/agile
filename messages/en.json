@@ -3893,6 +3893,7 @@
     "pageFrameFullHeight": "Full height (Chat, Notes)",
     "pageFrameFullHeightList": "List column",
     "pageFrameFullHeightBody": "Column layout fills the viewport",
+    "pageFrameSkeleton": "Loading skeleton (PageSkeleton)",
     "groupFoundations": "Foundations",
     "groupTickets": "Tickets",
     "groupBoard": "Board & planning",

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { PageSkeletonBody } from "@/components/system/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { WikiPageFrame } from "@/components/wiki/page-frame";
 import { Section } from "./section";
@@ -54,6 +55,10 @@ export function PageFrameDemos() {
             </div>
             <div className="min-w-0 flex-1 p-3 text-sm text-muted-foreground">{t("pageFrameFullHeightBody")}</div>
           </div>
+        </div>
+        <div className="overflow-hidden rounded-lg border border-border bg-background">
+          <p className="border-b border-border px-5 py-3 text-sm font-medium">{t("pageFrameSkeleton")}</p>
+          <PageSkeletonBody />
         </div>
       </div>
     </Section>

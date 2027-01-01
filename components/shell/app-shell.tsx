@@ -9,6 +9,7 @@ import { ProjectIcon } from "@/components/projects/project-icon";
 import { PROJECT_GROUP_LABEL_KEYS, type SidebarItem } from "@/components/shell/nav-items";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ export function Sidebar({
   tree,
   footer,
   header,
+  placeholderRows = 0,
   collapsed = false,
 }: {
   /** Icon strip with tooltips, whatever the screen width. */
@@ -37,6 +39,8 @@ export function Sidebar({
   footer?: React.ReactNode;
   /** Replaces the title heading (the project card, the admin tile). */
   header?: React.ReactNode;
+  /** Skeleton rows while conditional items (Triage, Docs, Settings) are still loading. */
+  placeholderRows?: number;
 }) {
   const t = useTranslations("nav");
   const tw = useTranslations("wiki");
@@ -86,47 +90,56 @@ export function Sidebar({
         id="sidebar-primary-nav"
         aria-label={title}
         style={{ "--sidebar-width": `${panel.width}px` } as React.CSSProperties}
-        className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3 side-wide:w-[var(--sidebar-width)] side-wide:items-stretch side-wide:px-2.5"
+        className="flex h-full w-[52px] shrink-0 flex-col overflow-y-auto border-r border-border bg-sidebar side-wide:w-[var(--sidebar-width)]"
       >
-        <div className="mb-2.5 flex w-full shrink-0 flex-col items-center side-wide:items-stretch">{heading}</div>
-        {items.map((item, index) => {
-          const group = item.group;
-          const startsGroup = group !== undefined && group !== items[index - 1]?.group;
-          return (
-            <Fragment key={item.id}>
-              {startsGroup && group ? (
-                <>
-                  <div className="hidden px-2.5 pt-3 pb-1 text-xs text-muted-foreground side-wide:block">
-                    {t(PROJECT_GROUP_LABEL_KEYS[group])}
-                  </div>
-                  <div aria-hidden="true" className="my-1 w-6 border-t border-border side-wide:hidden" />
-                </>
-              ) : null}
-              {item.separated ? <div aria-hidden="true" className="my-1.5 w-full border-t border-border side-narrow:w-6" /> : null}
-              {link(item)}
-            </Fragment>
-          );
-        })}
-        {tree ? (
-          <div className="mt-3 hidden min-h-0 flex-1 flex-col gap-1 overflow-y-auto border-t border-border pt-3 side-wide:flex">
-            <div className="px-2.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{tw("pagesHeading")}</div>
-            {tree}
-          </div>
-        ) : null}
-        {starred?.length ? (
-          <>
-            <div className="hidden px-2.5 pt-[18px] pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground side-wide:block">
-              {t("starred")}
+        <div className="flex h-14 shrink-0 items-center border-b border-border px-2 side-wide:px-2.5">{heading}</div>
+        <div className="flex min-h-0 flex-1 flex-col gap-0.5 px-2 py-3 side-wide:px-2.5">
+          {items.map((item, index) => {
+            const group = item.group;
+            const startsGroup = group !== undefined && group !== items[index - 1]?.group;
+            return (
+              <Fragment key={item.id}>
+                {startsGroup && group ? (
+                  <>
+                    <div className="hidden px-2.5 pt-3 pb-1 text-xs text-muted-foreground side-wide:block">
+                      {t(PROJECT_GROUP_LABEL_KEYS[group])}
+                    </div>
+                    <div aria-hidden="true" className="my-1 w-6 border-t border-border side-wide:hidden" />
+                  </>
+                ) : null}
+                {item.separated ? <div aria-hidden="true" className="my-1.5 w-full border-t border-border side-narrow:w-6" /> : null}
+                {link(item)}
+              </Fragment>
+            );
+          })}
+          {placeholderRows > 0 ? (
+            <div aria-hidden="true" className="flex flex-col gap-0.5">
+              {["a", "b", "c"].slice(0, placeholderRows).map((id) => (
+                <Skeleton key={id} className="h-[30px] w-full shrink-0 side-narrow:size-8" />
+              ))}
             </div>
-            <div aria-hidden="true" className="my-1.5 w-6 border-t border-border side-wide:hidden" />
-            {starred.map(link)}
-          </>
-        ) : null}
-        {footer ? (
-          <div className="mt-auto flex w-full shrink-0 flex-col gap-0.5 border-t border-border pt-1.5 side-narrow:items-center">
-            {footer}
-          </div>
-        ) : null}
+          ) : null}
+          {tree ? (
+            <div className="mt-3 hidden min-h-0 flex-1 flex-col gap-1 overflow-y-auto border-t border-border pt-3 side-wide:flex">
+              <div className="px-2.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{tw("pagesHeading")}</div>
+              {tree}
+            </div>
+          ) : null}
+          {starred?.length ? (
+            <>
+              <div className="hidden px-2.5 pt-[18px] pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground side-wide:block">
+                {t("starred")}
+              </div>
+              <div aria-hidden="true" className="my-1.5 w-6 border-t border-border side-wide:hidden" />
+              {starred.map(link)}
+            </>
+          ) : null}
+          {footer ? (
+            <div className="mt-auto flex w-full shrink-0 flex-col gap-0.5 border-t border-border pt-1.5 side-narrow:items-center">
+              {footer}
+            </div>
+          ) : null}
+        </div>
       </aside>
       <ResizeHandle
         label={t("resizeSidebar")}

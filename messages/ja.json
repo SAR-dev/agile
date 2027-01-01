@@ -3893,6 +3893,7 @@
     "pageFrameFullHeight": "全高（Chat、Notes）",
     "pageFrameFullHeightList": "リストカラム",
     "pageFrameFullHeightBody": "カラムレイアウトが画面全体を埋めます",
+    "pageFrameSkeleton": "読み込みスケルトン（PageSkeleton）",
     "groupFoundations": "基盤",
     "groupTickets": "チケット",
     "groupBoard": "ボードと計画",

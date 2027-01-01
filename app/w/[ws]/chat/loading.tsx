@@ -1,8 +1,8 @@
 import { getTranslations } from "next-intl/server";
-import { ChatFullSkeleton } from "@/components/projects/chat-full-skeleton";
+import { ChatSkeleton } from "@/components/system/chat-skeleton";
 
-/** Fallback for the full-screen chat page; the rail and top bar stay on screen from the layout. */
+/** Full-height exception: the chat keeps its column-shaped skeleton. */
 export default async function ChatLoading() {
   const t = await getTranslations("projectChat");
-  return <ChatFullSkeleton label={t("loading")} />;
+  return <ChatSkeleton label={t("loading")} />;
 }
