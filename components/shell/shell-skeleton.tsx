@@ -111,13 +111,7 @@ export function ShellSkeleton() {
           ) : null}
           <div className="flex min-w-0 flex-1 flex-col">
             <main className="flex min-w-0 flex-1 flex-col">
-              {isChat ? (
-                <ChatSkeleton label={t("loading")} />
-              ) : isNotes ? (
-                <NotesSkeleton label={t("loading")} />
-              ) : (
-                <PageSkeletonBody label={t("loading")} />
-              )}
+              {isChat ? <ChatSkeleton /> : isNotes ? <NotesSkeleton /> : <PageSkeletonBody />}
             </main>
           </div>
         </div>

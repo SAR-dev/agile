@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
  * `PageSkeleton`): the same history column and `h-11` header as the real page.
  * Shared by the route's `loading.tsx`, `ShellSkeleton` and the client loader.
  */
-export function ChatSkeleton({ label }: { label: string }) {
+export function ChatSkeleton({ label }: { label?: string }) {
   return (
     <div aria-busy="true" aria-live="polite" className="flex min-h-0 min-w-0 flex-1 bg-card">
       <div className="hidden w-[280px] shrink-0 flex-col gap-3 border-r border-border bg-sidebar p-3 md:flex">
@@ -34,7 +34,7 @@ export function ChatSkeleton({ label }: { label: string }) {
           <Skeleton className="h-16 w-full rounded-xl" />
         </div>
       </div>
-      <span className="sr-only">{label}</span>
+      {label ? <span className="sr-only">{label}</span> : null}
     </div>
   );
 }

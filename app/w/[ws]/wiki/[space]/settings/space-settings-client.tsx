@@ -17,7 +17,7 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
   return (
     <>
       <PageHeader title={t("title")} meta={spaceKey} />
-      <PageBody className="max-w-[880px] gap-6">
+      <PageBody className="gap-6">
         {!canManage ? (
           <Alert variant="info">
             <AlertTitle>{t("viewOnlyTitle")}</AlertTitle>

@@ -235,7 +235,7 @@ export function SpaceOverviewClient({
           </>
         }
       />
-      <PageBody className="max-w-[984px] p-5">
+      <PageBody>
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           <p className="max-w-[760px] text-sm text-muted-foreground">{description || tw("noDescription")}</p>
 

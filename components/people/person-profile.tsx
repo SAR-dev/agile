@@ -29,6 +29,11 @@ type PersonProfileProps = {
   timezone: string;
   /** Set on your own profile only. */
   editHref?: string;
+  /**
+   * Draws the centred 4xl frame with its own identity header (showcase).
+   * The people page passes `false` and supplies the standard PageHeader/PageBody.
+   */
+  framed?: boolean;
 };
 
 function Detail({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
@@ -46,28 +51,30 @@ function Detail({ icon, label, children }: { icon: React.ReactNode; label: strin
 }
 
 /** A colleague's profile: identity on top, then what they wrote about themselves beside how to reach them. */
-function PersonProfile({ person, localTime, timezone, editHref }: PersonProfileProps) {
+function PersonProfile({ person, localTime, timezone, editHref, framed = true }: PersonProfileProps) {
   const t = useTranslations("account");
   const links = person.links.filter(isWebLink);
   const card = "rounded-lg border border-border bg-card p-4";
 
   return (
-    <div data-slot="person-profile" className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-5">
-      <header className={`${card} flex flex-wrap items-center gap-4`}>
-        <UserAvatar id={person.id} name={person.name} src={person.avatarUrl} className="size-16 shrink-0 text-xl" />
-        <div className="min-w-0 flex-1 basis-40">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold break-words">{person.name}</h1>
-            {person.deactivated ? <Lozenge tone="danger">{t("deactivated")}</Lozenge> : null}
+    <div data-slot="person-profile" className={framed ? "mx-auto flex w-full max-w-4xl flex-col gap-4 p-5" : "flex flex-col gap-4"}>
+      {framed ? (
+        <header className={`${card} flex flex-wrap items-center gap-4`}>
+          <UserAvatar id={person.id} name={person.name} src={person.avatarUrl} className="size-16 shrink-0 text-xl" />
+          <div className="min-w-0 flex-1 basis-40">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-semibold break-words">{person.name}</h1>
+              {person.deactivated ? <Lozenge tone="danger">{t("deactivated")}</Lozenge> : null}
+            </div>
+            {person.jobTitle ? <p className="text-sm break-words text-muted-foreground">{person.jobTitle}</p> : null}
           </div>
-          {person.jobTitle ? <p className="text-sm break-words text-muted-foreground">{person.jobTitle}</p> : null}
-        </div>
-        {editHref ? (
-          <Button asChild variant="secondary">
-            <Link href={editHref}>{t("editProfile")}</Link>
-          </Button>
-        ) : null}
-      </header>
+          {editHref ? (
+            <Button asChild variant="secondary">
+              <Link href={editHref}>{t("editProfile")}</Link>
+            </Button>
+          ) : null}
+        </header>
+      ) : null}
 
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_280px]">
         <section className={`${card} flex min-w-0 flex-col gap-4`}>

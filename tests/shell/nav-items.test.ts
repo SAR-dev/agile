@@ -79,7 +79,8 @@ describe("railItems", () => {
     const noRail = new Set<FrameSection>(["account", "notifications", "people", "search"]);
     for (const section of SECTIONS.filter((s) => !noRail.has(s))) {
       const active = railItems(t, workspace, section, false).filter((item) => item.active);
-      expect(active, section).toHaveLength(1);
+      // Inside a project no rail area is active: the project's own rail entry (under "Projects") is.
+      expect(active, section).toHaveLength(isProjectSection(section) ? 0 : 1);
     }
   });
 
@@ -98,8 +99,8 @@ describe("railItems", () => {
     const activeId = (section: FrameSection) => railItems(t, workspace, section, false).find((item) => item.active)?.id;
     expect(activeId("dashboard")).toBe("home");
     expect(activeId("settings")).toBe("settings");
-    expect(activeId("board")).toBe("projects");
-    expect(activeId("ticket")).toBe("projects");
+    expect(activeId("board")).toBeUndefined();
+    expect(activeId("ticket")).toBeUndefined();
   });
 
   it("calls the projects destination Projects, not Tickets", () => {
@@ -308,7 +309,7 @@ describe("sidebarFor", () => {
       railItems(t, workspace, "project-reports", false)
         .filter((item) => item.active)
         .map((item) => item.id),
-    ).toEqual(["projects"]);
+    ).toEqual([]);
   });
 
   it("lists Home views and grouped Reports with one active item each", () => {
