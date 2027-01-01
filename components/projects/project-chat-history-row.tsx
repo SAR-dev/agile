@@ -117,10 +117,10 @@ export function ProjectChatHistoryRow({ item, onDeleted, onError }: Props) {
   }
 
   return (
-    <li className="group/row flex items-center gap-1">
+    <li className="group/row relative">
       <button
         type="button"
-        className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left hover:bg-accent aria-[current=true]:bg-primary-subtle"
+        className="w-full min-w-0 rounded-md py-1.5 pr-8 pl-2 text-left group-hover/row:bg-accent aria-[current=true]:bg-primary-subtle"
         aria-current={item.id === chat.id ? "true" : undefined}
         // The project and date are one hover away, so each row stays on one line.
         title={[
@@ -143,7 +143,7 @@ export function ProjectChatHistoryRow({ item, onDeleted, onError }: Props) {
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+            className="absolute top-1/2 right-1 size-6 -translate-y-1/2 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
             aria-label={t("chatOptions", { title: item.title })}
           >
             <MoreHorizontal className="size-4" aria-hidden="true" />

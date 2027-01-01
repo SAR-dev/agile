@@ -1,7 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { ArrowDown, ArrowUp, AtSign, Cat, Loader2, Paperclip, Pencil, RefreshCw, Square } from "lucide-react";
+import { ArrowDown, ArrowUp, AtSign, Cat, Loader2, Paperclip, Square } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { COMPOSER_FRAME, COMPOSER_PLAIN_FIELD } from "@/components/comments/comment-composer-frame";
@@ -18,7 +18,7 @@ import { ProjectChatEdit } from "./project-chat-edit";
 import { ProjectChatEmpty } from "./project-chat-empty";
 import { FileLinks, PendingFileChips } from "./project-chat-files";
 import { ProjectChatHistory } from "./project-chat-history";
-import { MessageAvatar, MessageTime } from "./project-chat-message-meta";
+import { MessageAvatar } from "./project-chat-message-meta";
 import { ReplyNotes } from "./project-chat-notes";
 import { type ProjectChatMessage, useProjectChat } from "./project-chat-provider";
 import { mentionAt, ReferenceChips, ReferencePicker, UsedReferences, useReferenceSearch } from "./project-chat-references";
@@ -29,7 +29,7 @@ import { ProjectChatText } from "./project-chat-text";
 const appliedReplies = new WeakMap<object, Set<string>>();
 
 /** The very small text buttons under a message. */
-const ACTION = "h-6 gap-1 px-1.5 text-[11px] font-normal [&_svg]:size-3";
+const ACTION = "h-6 px-1.5 text-[11px] font-normal hover:text-foreground [&_svg]:hidden";
 
 /** `historyInView`: history is already listed beside the chat, so it never replaces the conversation. */
 type ProjectChatProps = {
@@ -353,7 +353,6 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
               const editable = message.id === lastQuestionId && ready && !busy;
               const editing = editable && editingId === message.id;
               const mine = message.role === "user";
-              const createdAt = message.metadata?.createdAt;
               const senderName = mine ? (user?.name ?? t("you")) : (assistantName ?? t("generalTitle"));
               const canRegenerate = !mine && message.id === lastMessage?.id && ready && !busy && !error;
               const showActions = !editing && !streamingReply && Boolean(text);
@@ -415,10 +414,9 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
                     {message.role === "assistant" && typeof omitted === "number" && omitted > 0 ? (
                       <p className="text-xs text-muted-foreground">{t("omittedNote", { count: omitted })}</p>
                     ) : null}
-                    {!streamingReply && (createdAt || showActions) ? (
-                      <div className="flex flex-wrap items-center gap-x-1 text-muted-foreground">
-                        {createdAt ? <MessageTime value={createdAt} locale={locale} /> : null}
-                        {showActions && editable ? (
+                    {showActions ? (
+                      <div className="flex flex-wrap items-center text-muted-foreground/70">
+                        {editable ? (
                           <Button
                             type="button"
                             variant="ghost"
@@ -427,16 +425,16 @@ function Conversation({ sampleTicketKey, roomy }: { sampleTicketKey: string | nu
                             aria-label={t("editQuestion")}
                             onClick={() => setEditingId(message.id)}
                           >
-                            <Pencil className="size-3" aria-hidden="true" /> {t("editQuestion")}
+                            {t("editShort")}
                           </Button>
                         ) : null}
                         {showActions ? (
                           <CopyButton value={text} label={t("copy")} copiedLabel={t("copied")} variant="ghost" className={ACTION} />
                         ) : null}
                         {/* With an error showing, its Retry does the same thing. */}
-                        {showActions && canRegenerate ? (
+                        {canRegenerate ? (
                           <Button type="button" variant="ghost" size="sm" className={ACTION} onClick={() => void regenerateLast()}>
-                            <RefreshCw className="size-3" aria-hidden="true" /> {t("regenerate")}
+                            {t("regenerate")}
                           </Button>
                         ) : null}
                       </div>

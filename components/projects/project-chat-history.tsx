@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, FolderPlus, PanelLeftClose, SquarePen } from "lucide-react";
+import { ArrowLeft, Feather, PanelLeftClose, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import type { ChatWorkspace } from "@/app/actions/project-chat";
@@ -95,7 +95,7 @@ export function ProjectChatHistory({ aside = false, projects, onPickProject, onC
       {aside ? (
         <div className="flex shrink-0 items-center gap-1 px-3 pt-2">
           <Button ref={backRef} type="button" variant="ghost" size="sm" className="flex-1 justify-start" onClick={newChat}>
-            <SquarePen className="size-4" aria-hidden="true" /> {t("newChat")}
+            <Feather className="size-4" aria-hidden="true" /> {t("newChat")}
           </Button>
           {onCollapse ? (
             <Button
@@ -181,7 +181,7 @@ export function ProjectChatHistory({ aside = false, projects, onPickProject, onC
                   disabled={history.status !== "ready"}
                   onClick={() => setCreating(true)}
                 >
-                  <FolderPlus className="size-4" aria-hidden="true" />
+                  <Plus className="size-4" aria-hidden="true" />
                 </Button>
               </div>
               <div className="flex flex-col gap-1">

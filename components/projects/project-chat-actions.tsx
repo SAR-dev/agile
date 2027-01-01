@@ -1,7 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { History, Maximize2, MessageSquare, MoreHorizontal, SquarePen, Trash2 } from "lucide-react";
+import { Feather, History, Maximize2, MessageSquare, MoreHorizontal, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -49,7 +49,7 @@ export function ProjectChatActions({ onOpenFullPage, historyInView = false, quic
       {quick ? (
         <>
           <Button type="button" variant="ghost" size="icon-sm" aria-label={t("newChat")} title={t("newChat")} onClick={newChat}>
-            <SquarePen className="size-4" aria-hidden="true" />
+            <Feather className="size-4" aria-hidden="true" />
           </Button>
           <Button
             type="button"
@@ -72,7 +72,7 @@ export function ProjectChatActions({ onOpenFullPage, historyInView = false, quic
         <DropdownMenuContent align="end">
           {quick ? null : (
             <DropdownMenuItem onSelect={newChat}>
-              <SquarePen aria-hidden="true" /> {t("newChat")}
+              <Feather aria-hidden="true" /> {t("newChat")}
             </DropdownMenuItem>
           )}
           {quick || historyInView ? null : (

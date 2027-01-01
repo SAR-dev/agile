@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, PanelLeftOpen, SquarePen } from "lucide-react";
+import { ArrowLeft, Feather, PanelLeftOpen } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { type ChatWorkspace, chatSampleTicketAction, chatWorkspaceAction } from "@/app/actions/project-chat";
@@ -20,7 +20,6 @@ import { useWideScreen } from "./use-wide-screen";
 
 /** The picker's value for "No project"; a project key cannot be lower case. */
 const NONE = "none";
-const COLLAPSED_KEY = "ai-chat-sidebar:collapsed";
 
 type FullProps = {
   workspaceSlug: string;
@@ -158,21 +157,7 @@ function FullChat({ projects, onItsProject, onPick, onBack }: ViewProps) {
   const wide = useWideScreen();
   const pageSubject = React.useContext(ChatPageSubjectContext);
   const { finishedCount, refreshHistory, newChat, workspaceSlug, projectKey, assistantName } = useProjectChat();
-  const [collapsed, setCollapsed] = React.useState(() => {
-    try {
-      return window.localStorage.getItem(COLLAPSED_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
-  const collapse = (next: boolean) => {
-    setCollapsed(next);
-    try {
-      window.localStorage.setItem(COLLAPSED_KEY, next ? "1" : "0");
-    } catch {
-      // Storage blocked: the choice lasts until the chat closes.
-    }
-  };
+  const [collapsed, setCollapsed] = React.useState(false);
   const choices = projects.filter((item) => !item.archived || item.key === projectKey);
   const project = choices.find((item) => item.key === projectKey);
   const title = assistantName ?? t("generalTitle");
@@ -221,17 +206,17 @@ function FullChat({ projects, onItsProject, onPick, onBack }: ViewProps) {
             size="icon-sm"
             aria-label={t("expandSidebar")}
             title={t("expandSidebar")}
-            onClick={() => collapse(false)}
+            onClick={() => setCollapsed(false)}
           >
             <PanelLeftOpen className="size-4" aria-hidden="true" />
           </Button>
           <Button type="button" variant="ghost" size="icon-sm" aria-label={t("newChat")} title={t("newChat")} onClick={newChat}>
-            <SquarePen className="size-4" aria-hidden="true" />
+            <Feather className="size-4" aria-hidden="true" />
           </Button>
         </div>
       ) : (
         <div className="w-[280px] shrink-0 border-r border-border bg-sidebar">
-          <ProjectChatHistory aside projects={choices} onPickProject={onPick} onCollapse={() => collapse(true)} />
+          <ProjectChatHistory aside projects={choices} onPickProject={onPick} onCollapse={() => setCollapsed(true)} />
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">

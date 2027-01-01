@@ -5872,6 +5872,7 @@
     "tooMany": "You can add up to {max} photos"
   },
   "projectChat": {
+    "editShort": "Edit",
     "copyCode": "Copy code",
     "continue": "Continue",
     "continuePrompt": "Continue your last answer from where it stopped.",

@@ -5872,6 +5872,7 @@
     "tooMany": "写真は {max} 枚まで追加できます"
   },
   "projectChat": {
+    "editShort": "編集",
     "copyCode": "コードをコピー",
     "continue": "続きを生成",
     "continuePrompt": "直前の回答を途切れたところから続けてください。",
