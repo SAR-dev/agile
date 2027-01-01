@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { OptionCard, OptionCardGrid } from "@/components/ui/option-card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { changedRuleFields, type RuleDraft, toActionRows, toConditionRows } from "@/lib/automations/form";
 import { AUTOMATION_RECIPES, type AutomationRecipe, matchStatusKey, recipeNameKey } from "@/lib/automations/recipes";
 import type { AutomationRunView } from "@/lib/automations/runs";
@@ -84,6 +85,7 @@ export function AutomationsClient({
   initialRecipeId?: string | undefined;
 }) {
   const t = useTranslations("workspace");
+  const [tab, setTab] = React.useState(initialRecipeId || initial.length > 0 ? "rules" : "recipes");
   const [rows, setRows] = React.useState(initial);
   const [busy, setBusy] = React.useState(false);
   const [deletingRow, setDeletingRow] = React.useState<RuleView | null>(null);
@@ -102,6 +104,7 @@ export function AutomationsClient({
 
   const openRule = (next: Partial<Omit<FormState, "version">>) => {
     loadForm(next);
+    setTab("rules");
     formRef.current?.scrollIntoView?.({ block: "nearest" });
   };
 
@@ -133,7 +136,11 @@ export function AutomationsClient({
     if (initialRecipeId) formRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [initialRecipeId]);
 
-  const applyRecipe = (recipe: AutomationRecipe) => loadForm({ recipeId: recipe.id, start: recipeStart(recipe) });
+  const applyRecipe = (recipe: AutomationRecipe) => {
+    loadForm({ recipeId: recipe.id, start: recipeStart(recipe) });
+    setTab("rules");
+    formRef.current?.scrollIntoView?.({ block: "start" });
+  };
 
   const save = async (draft: RuleDraft): Promise<boolean> => {
     const editing = form.editing;
@@ -191,58 +198,80 @@ export function AutomationsClient({
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="rounded-lg border border-border bg-card p-4">
-        <h2 className="mb-3 text-base font-semibold">{t("automationsTitle")}</h2>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          {canManage ? <TabsTrigger value="recipes">{t("automationRecipesTitle")}</TabsTrigger> : null}
+          <TabsTrigger value="rules">{t("automationsTitle")}</TabsTrigger>
+          {canManage ? <TabsTrigger value="history">{t("tabHistory")}</TabsTrigger> : null}
+        </TabsList>
         {canManage ? (
-          <div className="mb-4 flex flex-col gap-2">
-            <p className="text-sm font-medium">{t("automationRecipesTitle")}</p>
-            <OptionCardGrid>
-              {AUTOMATION_RECIPES.map((recipe) => (
-                <OptionCard
-                  key={recipe.id}
-                  title={t(recipeNameKey(recipe.id) as never)}
-                  description={t(`${recipeNameKey(recipe.id)}Desc` as never)}
-                  icon={RECIPE_ICONS[recipe.id]}
-                  selected={form.recipeId === recipe.id}
-                  useLabel={t("automationRecipeUse")}
-                  onUse={() => applyRecipe(recipe)}
-                />
-              ))}
-            </OptionCardGrid>
-          </div>
+          <TabsContent value="recipes" className="mt-3">
+            <section className="rounded-lg border border-border bg-card p-4">
+              <h2 className="mb-3 text-base font-semibold">{t("automationRecipesTitle")}</h2>
+              <p className="mb-3 text-sm text-muted-foreground">{t("automationRecipeUse")}</p>
+              <OptionCardGrid>
+                {AUTOMATION_RECIPES.map((recipe) => (
+                  <OptionCard
+                    key={recipe.id}
+                    title={t(recipeNameKey(recipe.id) as never)}
+                    description={t(`${recipeNameKey(recipe.id)}Desc` as never)}
+                    icon={RECIPE_ICONS[recipe.id]}
+                    selected={form.recipeId === recipe.id}
+                    useLabel={t("automationRecipeUse")}
+                    onUse={() => applyRecipe(recipe)}
+                  />
+                ))}
+              </OptionCardGrid>
+            </section>
+          </TabsContent>
         ) : null}
-        <RuleList
-          rows={rows}
-          statusKeys={formData.statuses.map((status) => status.key)}
-          projects={formData.options.projects}
-          members={formData.options.members}
-          canManage={canManage}
-          busy={busy}
-          editingId={form.editing?.id ?? null}
-          onToggle={toggleEnabled}
-          onEdit={(row) => openRule({ editing: row, start: ruleStart(row, row.name) })}
-          onDuplicate={(row) => openRule({ duplicated: true, start: ruleStart(row, t("ruleCopyName", { name: row.name }).slice(0, 120)) })}
-          onDelete={setDeletingRow}
-        />
-        {canManage ? (
-          <div ref={formRef}>
-            <RuleForm
-              key={form.version}
-              slug={slug}
-              data={formData}
-              allowAllProjects={allowAllProjects}
-              start={form.start}
-              editing={form.editing !== null}
-              cancellable={form.editing !== null || form.duplicated}
+        <TabsContent value="rules" className="mt-3">
+          <section className="rounded-lg border border-border bg-card p-4">
+            <h2 className="mb-3 text-base font-semibold">{t("automationsTitle")}</h2>
+            {form.recipeId ? (
+              <p className="mb-3 rounded-md border border-primary/30 bg-primary-subtle px-3 py-2 text-sm text-primary-strong">
+                {t("automationRecipeSelected", { name: t(recipeNameKey(form.recipeId) as never) })}
+              </p>
+            ) : null}
+            <RuleList
+              rows={rows}
+              statusKeys={formData.statuses.map((status) => status.key)}
+              projects={formData.options.projects}
+              members={formData.options.members}
+              canManage={canManage}
               busy={busy}
-              onSubmit={save}
-              onCancel={() => loadForm()}
+              editingId={form.editing?.id ?? null}
+              onToggle={toggleEnabled}
+              onEdit={(row) => openRule({ editing: row, start: ruleStart(row, row.name) })}
+              onDuplicate={(row) =>
+                openRule({ duplicated: true, start: ruleStart(row, t("ruleCopyName", { name: row.name }).slice(0, 120)) })
+              }
+              onDelete={setDeletingRow}
             />
-          </div>
+            {canManage ? (
+              <div ref={formRef}>
+                <RuleForm
+                  key={form.version}
+                  slug={slug}
+                  data={formData}
+                  allowAllProjects={allowAllProjects}
+                  start={form.start}
+                  editing={form.editing !== null}
+                  cancellable={form.editing !== null || form.duplicated}
+                  busy={busy}
+                  onSubmit={save}
+                  onCancel={() => loadForm()}
+                />
+              </div>
+            ) : null}
+          </section>
+        </TabsContent>
+        {canManage ? (
+          <TabsContent value="history" className="mt-3">
+            <RunHistory slug={slug} runs={runs} />
+          </TabsContent>
         ) : null}
-      </section>
-
-      {canManage ? <RunHistory slug={slug} runs={runs} /> : null}
+      </Tabs>
 
       <AlertDialog
         open={deletingRow !== null}

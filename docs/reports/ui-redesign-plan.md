@@ -15,7 +15,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 7 | Top-center search input never minimizes | `data-compact` shrinks it to `30px` when docked | ✅ Done: fixed `w-56`, no `compact` shrink |
 | 8 | Project settings field grouping | One long ungrouped `grid gap-1.5` stack | Group by section with headings and spacing |
 | 9 | Rename "Notifications and webhooks" → "Webhooks" | `nav.webhooks` string | ✅ Done: en `Webhooks`, ja `Webhook`, docs updated |
-| 10 | Automations "Use" recipe flow | "Use" fills a form far below with no visual cue | Split into tabs (Recipes / Rules / Runs) or open a recipe dialog prefilled with a visible summary |
+| 10 | Automations "Use" recipe flow | "Use" fills a form far below with no visual cue | ✅ Done: Recipes / Rules / History tabs, "Use" switches to visible prefilled form with banner |
 | 11 | Remove "View profile" from assignee pickers | `PersonLink` next to `AssigneePicker` in `ticket-fields.tsx` | Delete that link from every assignee field |
 | 12 | Parent edit in accordion below description, not right-side form | `parentRow` in full-page right column | ✅ Done: `ParentPicker` in `TicketRelationsSection` parent row, `parentRow` removed |
 | 13 | Workflows: modal to create new workflow; same for similar inline-create rows | Select + new-workflow input side by side; similar rows in settings | ✅ Done: modals for Workflows, Statuses, Types, Labels |

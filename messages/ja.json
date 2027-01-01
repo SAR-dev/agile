@@ -1084,6 +1084,7 @@
     "automationRecipeHotBugComment": "緊急バグへのコメント",
     "automationRecipeHotBugCommentDesc": "優先度が最高の新しいバグにコメントしてトリアージを促します。",
     "automationRecipeUse": "使う",
+    "automationRecipeSelected": "レシピ「{name}」を使用中 — 入力内容を確認して保存してください。",
     "automationRecipeStartWork": "作業開始",
     "automationRecipeStartWorkDesc": "チケット上で1クリックすると「進行中」に移動します。",
     "automationRecipeTriageBug": "バグをトリアージ",

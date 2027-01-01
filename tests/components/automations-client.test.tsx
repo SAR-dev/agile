@@ -121,4 +121,18 @@ describe("AutomationsClient editing", () => {
     fireEvent.click(form().getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(updateRuleAction).toHaveBeenCalledWith({ slug: "acme", id: rule.id, name: "Nightly" }));
   });
+
+  it("opens recipes first when empty and switches to the visible prefilled rule form on Use", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <AutomationsClient slug="acme" initial={[]} canManage formData={formData} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole("tab", { name: "Start from a recipe" }).getAttribute("aria-selected")).toBe("true");
+    const cards = screen.getAllByRole("button", { name: "Use" });
+    fireEvent.click(cards[0] as HTMLElement);
+    expect(screen.getByRole("tab", { name: en.workspace.automationsTitle }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText(en.workspace.automationRecipeSelected.replace("{name}", en.workspace.automationRecipeAssignToCreator))).toBeTruthy();
+    expect(form().getByRole("button", { name: "Create rule" })).toBeTruthy();
+  });
 });

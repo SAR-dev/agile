@@ -6,16 +6,21 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { createTicketAction, createTicketLinkAction, removeTicketLinkAction, searchLinkableTicketsAction } from "@/app/actions/tickets";
-import { updateTicketAction } from "@/app/actions/tickets";
+import {
+  createTicketAction,
+  createTicketLinkAction,
+  removeTicketLinkAction,
+  searchLinkableTicketsAction,
+  updateTicketAction,
+} from "@/app/actions/tickets";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
 import { CollapsibleSection } from "@/components/disclosure/collapsible-section";
 import { type ChildTicket, ChildTickets } from "@/components/tickets/child-tickets";
 import { CreateTicketDialog } from "@/components/tickets/create-ticket-dialog";
 import { LinkTicketForm } from "@/components/tickets/link-ticket-form";
+import { LinkedTickets, type LinkGroup, type TicketRelation } from "@/components/tickets/linked-tickets";
 import { ParentPicker } from "@/components/tickets/pickers/entity-pickers";
 import type { ParentOption } from "@/components/tickets/pickers/types";
-import { LinkedTickets, type LinkGroup, type TicketRelation } from "@/components/tickets/linked-tickets";
 import { useTicketRefresh } from "@/components/tickets/ticket-refresh";
 import type { TicketDetail } from "@/lib/tickets/types";
 import { formatTicketKey } from "@/lib/utils";
@@ -132,11 +137,7 @@ export function TicketRelationsSection({
           <CornerLeftUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="shrink-0 font-medium">{t("parent")}</span>
           {canEdit ? (
-            <ParentPicker
-              parents={parents}
-              value={ticket.parentId ?? ""}
-              onValueChange={(value) => void changeParent(value)}
-            />
+            <ParentPicker parents={parents} value={ticket.parentId ?? ""} onValueChange={(value) => void changeParent(value)} />
           ) : (
             <Link href={`/w/${ws}/tickets/${ticket.parentKey}`} className="flex min-w-0 items-center gap-2 hover:underline">
               <span className="shrink-0 font-mono text-xs text-muted-foreground">{ticket.parentKey}</span>

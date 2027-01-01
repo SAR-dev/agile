@@ -25,7 +25,12 @@ vi.mock("@/app/actions/project-nav", () => ({
     .mockResolvedValue({ ok: true, data: { canManageProject: false, triageEnabled: false, triageCount: 0, spaces: [] } }),
   starredNavAction: vi.fn().mockResolvedValue({
     ok: true,
-    data: { items: [], icons: [], names: {}, projects: [{ projectId: "p1", projectKey: "ENG", iconKey: null, name: "Engineering", starred: true }] },
+    data: {
+      items: [],
+      icons: [],
+      names: {},
+      projects: [{ projectId: "p1", projectKey: "ENG", iconKey: null, name: "Engineering", starred: true }],
+    },
   }),
 }));
 

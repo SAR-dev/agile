@@ -1084,6 +1084,7 @@
     "automationRecipeHotBugComment": "Hot bug comment",
     "automationRecipeHotBugCommentDesc": "Comment on new highest-priority bugs so they get triaged.",
     "automationRecipeUse": "Use",
+    "automationRecipeSelected": "Using recipe “{name}” — review the filled form below and save.",
     "automationRecipeStartWork": "Start work",
     "automationRecipeStartWorkDesc": "One click on the ticket moves it to In progress.",
     "automationRecipeTriageBug": "Triage bug",
