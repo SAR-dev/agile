@@ -26,7 +26,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 18 | AI chat history polish | Small headings unclear, search hidden when empty, selected row subtle, project selector above Recents | Smaller headings, always-visible search, stronger selected bg, remove project selector |
 | 19 | `PageHeader` top/bottom padding | `px-5 pb-3` with no top padding, so divider/items are uneven | ✅ Done: `h-14 flex items-center`, no vertical padding |
 | 20 | "Save view" modal clips the form | Sticky `DialogHeader`/`DialogFooter` negative margins calibrated to `gap-4` clash with a nested `<form className="gap-3">` | ✅ Done: `contents` on 5 audited forms; regression test added |
-| 21 | Project name max 15 characters | `createProjectSchema.name` allows 120; `updateProjectSchema` allows 120; DB column is unbounded `text`; longer seeded names (e.g. `Demo Project`, `Demo Engineering`) exceed 15 | Lower schema limits to 15, add `maxLength={15}` in create/edit inputs, add DB CHECK `char_length(name) <= 15` in a new migration, shorten seed names |
+| 21 | Project name max 15 characters | `createProjectSchema.name` allows 120; `updateProjectSchema` allows 120; DB column is unbounded `text` | ✅ Done: schemas + inputs + DB CHECK migration 0069; seeds already ≤15 |
 | 22 | Clean Docker volumes before starting | Existing Compose volumes hold old DB/storage state | ✅ Done: `docker system prune -af --volumes`, `down -v`, all containers/volumes/images removed; fresh dev stack migrated + seeded |
 
 ---
@@ -186,12 +186,11 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** `lib/projects/schemas.ts:17` `createProjectSchema.name` and `:139`/`:156` update/template name schemas allow up to 120 characters; `db/schema/projects.ts:31` is unbounded `text("name")`; create/edit form inputs have no `maxLength` matching a short limit. Existing seed rows such as `Demo Project` (`db/seed.ts:120`) and longer generated/demo names exceed 15 characters, so enforcing the limit without updating fixtures would break seeding and existing tests.
 
-**Solution idea:**
-- Set `name: z.string().trim().min(1).max(15)` in the project create/update schemas (and check the project-template schemas that also name projects).
-- Add `maxLength={15}` to project name inputs in `app/w/[ws]/p/[key]/settings/project-settings-client.tsx`, `components/shell/create-page-dialog.tsx` (project create dialog), `app/w/[ws]/projects/projects-client.tsx`, and any project-template form.
-- Add an additive custom migration with `CHECK (char_length(trim(name)) <= 15)` on `projects`, plus a constraint test that tries to insert a 16-char name with raw SQL (`tests/tickets/db-low-hardening.test.ts` pattern) and updates `db/migrations/meta/_journal.json` + snapshot via drizzle-kit. Do not edit historical migrations.
-- Shorten seeded project names in `db/seed.ts`, `db/seed-vega.ts`, `lib/mock/data/*`, and test factories/fixtures so every project name is ≤15 characters; update assertions that expect the old names (`README.md`, `docs/user-guide.md`, e2e specs, screenshot fixtures if needed).
-- Add schema/action tests for 15 vs 16 characters.
+**Done:**
+- `createProjectSchema` and `updateProjectSchema` now allow 1–15 trimmed characters; `maxLength={15}` on project create (`projects-client.tsx`) and settings (`project-settings-client.tsx`) inputs.
+- Migration `0069_project_name_max15.sql` truncates any existing longer names then adds `projects_name_length_check` (`char_length(trim(name)) between 1 and 15`); snapshot/journal updated; applied to fresh `app` and `app_test`.
+- Checked `db/seed.ts`, `db/seed-vega.ts`, `dataset/project.csv`, `lib/mock/data/*`: all seeded project names are already ≤15 characters.
+- Added `tests/projects/name-limit.test.ts` (schema 15/16 + raw SQL constraint).
 
 ## 22. Clean Docker volumes before starting
 

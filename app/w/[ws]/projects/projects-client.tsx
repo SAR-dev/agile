@@ -232,6 +232,7 @@ export function ProjectsClient({
                         <Label htmlFor="project-name">{t("name")}</Label>
                         <Input
                           id="project-name"
+                          maxLength={15}
                           value={name}
                           onChange={(event) => setName(event.target.value)}
                           required

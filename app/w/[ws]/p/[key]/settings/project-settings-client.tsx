@@ -198,6 +198,7 @@ export function ProjectSettingsContent({ project, people, canArchive, canManage,
                 <Label htmlFor="project-name">{t("name")}</Label>
                 <Input
                   id="project-name"
+                  maxLength={15}
                   value={name}
                   aria-invalid={nameError ? true : undefined}
                   aria-describedby={nameError ? "project-name-error" : undefined}
