@@ -43,7 +43,16 @@ function headersFor(remote: GitRemote): Record<string, string> {
     : { "PRIVATE-TOKEN": remote.token };
 }
 
-async function call(remote: GitRemote, method: "GET" | "POST", path: string, body?: unknown): Promise<GitHttpResponse> {
+/** A page of 100 GitHub pull requests is well over the client's 1 MiB default. */
+const LIST_MAX_BYTES = 10 * 1_048_576;
+
+async function call(
+  remote: GitRemote,
+  method: "GET" | "POST",
+  path: string,
+  body?: unknown,
+  maxResponseBytes?: number,
+): Promise<GitHttpResponse> {
   return remote.http({
     method,
     url: `${remote.apiBase.replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}`,
@@ -51,12 +60,13 @@ async function call(remote: GitRemote, method: "GET" | "POST", path: string, bod
     body: body === undefined ? undefined : JSON.stringify(body),
     allowPrivateNetwork: remote.allowPrivateNetwork,
     caCert: remote.caCert,
+    maxResponseBytes,
   });
 }
 
 function githubRepoPath(repo: string): string {
   const parts = repo.split("/").filter(Boolean);
-  if (parts.length !== 2) throw new GitUpstreamError(`GitHub repository must be owner/repo, got "${repo}"`);
+  if (parts.length !== 2) throw new GitUpstreamError(`GitHub repository must be owner/repo, got "${repo}"`, "repoFormat");
   return `/repos/${encodeURIComponent(parts[0] as string)}/${encodeURIComponent(parts[1] as string)}`;
 }
 
@@ -64,59 +74,43 @@ function gitlabProjectPath(repo: string): string {
   return `/projects/${encodeURIComponent(repo)}`;
 }
 
-async function githubDefaultBranch(remote: GitRemote, repo: string, fallback: string | null): Promise<string> {
-  if (fallback) return fallback;
-  const response = await call(remote, "GET", githubRepoPath(repo));
-  const body = rec(requireOk(response, "GitHub repository lookup"));
-  return str(body.default_branch) ?? "main";
-}
-
-async function gitlabDefaultBranch(remote: GitRemote, repo: string, fallback: string | null): Promise<string> {
-  if (fallback) return fallback;
-  const response = await call(remote, "GET", gitlabProjectPath(repo));
-  const body = rec(requireOk(response, "GitLab project lookup"));
-  return str(body.default_branch) ?? "main";
-}
-
 /**
  * Creates a branch at the repository's default-branch head. An already
  * existing branch is a success (`existed: true`), so the ticket button is
- * safe to press twice.
+ * safe to press twice. `repo` is returned as the provider spells it.
  */
 export async function createRemoteBranch(
   remote: GitRemote,
   repo: string,
   branch: string,
   defaultBranch?: string | null,
-): Promise<{ existed: boolean; sha: string | null }> {
+): Promise<{ existed: boolean; sha: string | null; repo: string }> {
   if (remote.provider === "github") {
-    const base = await githubDefaultBranch(remote, repo, defaultBranch ?? null);
+    const info = rec(requireOk(await call(remote, "GET", githubRepoPath(repo)), "GitHub repository lookup"));
+    const name = str(info.full_name) ?? repo;
+    const base = defaultBranch ?? str(info.default_branch) ?? "main";
     const refResponse = await call(remote, "GET", `${githubRepoPath(repo)}/git/ref/heads/${encodeRefPath(base)}`);
     const ref = rec(requireOk(refResponse, "GitHub default branch lookup"));
     const sha = str(rec(ref.object).sha);
-    if (!sha) throw new GitUpstreamError("GitHub did not return the default branch head", refResponse.status);
+    if (!sha) throw new GitUpstreamError("GitHub did not return the default branch head", "badResponse", refResponse.status);
     const created = await call(remote, "POST", `${githubRepoPath(repo)}/git/refs`, { ref: `refs/heads/${branch}`, sha });
-    if (created.status === 422) return { existed: true, sha };
+    // 422 covers every validation failure, so check which one this is.
+    if (created.status === 422 && /already exists/i.test(created.text)) return { existed: true, sha, repo: name };
     requireOk(created, "GitHub branch creation");
-    return { existed: false, sha };
+    return { existed: false, sha, repo: name };
   }
-  const base = await gitlabDefaultBranch(remote, repo, defaultBranch ?? null);
+  const info = rec(requireOk(await call(remote, "GET", gitlabProjectPath(repo)), "GitLab project lookup"));
+  const name = str(info.path_with_namespace) ?? repo;
+  const base = defaultBranch ?? str(info.default_branch) ?? "main";
   const created = await call(remote, "POST", `${gitlabProjectPath(repo)}/repository/branches`, { branch, ref: base });
   if (created.status >= 400) {
-    const message = created.text.toLowerCase();
-    const head = await call(remote, "GET", `${gitlabProjectPath(repo)}/repository/branches/${encodeRefPath(branch)}`);
-    const sha = str(rec(rec(head.json).commit).id);
-    if (message.includes("already") || message.includes("exist")) return { existed: true, sha };
-    if (head.status >= 200 && head.status < 300 && created.status !== 200 && created.status !== 201) {
-      // The branch exists under a message we do not recognise: treat a
-      // readable branch as "already there" only when creation was refused
-      // as a conflict-class error.
-      if (created.status === 400 || created.status === 409) return { existed: true, sha };
-    }
-    requireOk(created, "GitLab branch creation");
+    // GitLab takes the branch as one encoded segment, slashes included. Only a
+    // branch that can be read back counts as existing; error wording varies.
+    const head = await call(remote, "GET", `${gitlabProjectPath(repo)}/repository/branches/${encodeURIComponent(branch)}`);
+    if (head.status === 200) return { existed: true, sha: str(rec(rec(head.json).commit).id), repo: name };
   }
-  const body = rec(created.json);
-  return { existed: false, sha: str(rec(body.commit).id) };
+  const body = rec(requireOk(created, "GitLab branch creation"));
+  return { existed: false, sha: str(rec(body.commit).id), repo: name };
 }
 
 const MAX_LIST_PAGES = 3;
@@ -132,6 +126,8 @@ async function githubPulls(remote: GitRemote, repo: string, state: "open" | "clo
       remote,
       "GET",
       `${githubRepoPath(repo)}/pulls?state=${state}&per_page=100&page=${page}&sort=updated&direction=desc`,
+      undefined,
+      LIST_MAX_BYTES,
     );
     const body = requireOk(response, "GitHub pull request list");
     const items = Array.isArray(body) ? body.map((entry) => rec(entry)) : [];
@@ -162,7 +158,13 @@ async function githubPulls(remote: GitRemote, repo: string, state: "open" | "clo
 async function gitlabMrs(remote: GitRemote, repo: string, query: string, pages: number): Promise<RemotePullRequest[]> {
   const out: RemotePullRequest[] = [];
   for (let page = 1; page <= pages; page += 1) {
-    const response = await call(remote, "GET", `${gitlabProjectPath(repo)}/merge_requests?${query}&per_page=100&page=${page}`);
+    const response = await call(
+      remote,
+      "GET",
+      `${gitlabProjectPath(repo)}/merge_requests?${query}&per_page=100&page=${page}`,
+      undefined,
+      LIST_MAX_BYTES,
+    );
     const body = requireOk(response, "GitLab merge request list");
     const items = Array.isArray(body) ? body.map((entry) => rec(entry)) : [];
     for (const mr of items) {
@@ -185,7 +187,7 @@ async function gitlabMrs(remote: GitRemote, repo: string, query: string, pages: 
         url: str(mr.web_url),
         state,
         branch: str(mr.source_branch),
-        headSha: str(rec(mr.sha ? { id: mr.sha } : mr.diff_refs).id) ?? str(mr.sha),
+        headSha: str(mr.sha),
         author: str(rec(mr.author).username),
         updatedAt: str(mr.updated_at),
         mergeSha: state === "merged" ? (str(mr.merge_commit_sha) ?? str(mr.squash_commit_sha)) : null,

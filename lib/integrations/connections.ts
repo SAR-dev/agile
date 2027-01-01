@@ -1,10 +1,11 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { gitConnections as GC, projectRepositories as PR } from "@/db/schema/api";
 import { projects as P } from "@/db/schema/projects";
+import { workspaces as W } from "@/db/schema/workspaces";
 import { decryptSecret, encryptSecret } from "@/lib/auth/crypto";
 import { one } from "@/lib/db/one";
-import { gitlabPrivateHosts } from "@/lib/env";
+import { githubApiUrl, githubInstallations, gitlabPrivateHosts } from "@/lib/env";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, can } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
@@ -31,7 +32,7 @@ export type GitConnectionView = {
 };
 
 export type CreateGitConnectionInput =
-  | { provider: "github"; name: string; baseUrl: string; installationId: string }
+  | { provider: "github"; name: string; installationId: string }
   | { provider: "gitlab"; name: string; baseUrl: string; token: string };
 
 export type RepositoryMappingView = {
@@ -64,48 +65,50 @@ function toView(row: ConnectionRow): GitConnectionView {
 
 function cleanName(name: string): string {
   const trimmed = name.trim();
-  if (!trimmed || trimmed.length > 80) throw new ValidationError("Connection name must be 1–80 characters", { name: "invalid" });
+  if (!trimmed || trimmed.length > 80) throw new ValidationError({ key: "git.connectionName" }, { name: "invalid" });
   return trimmed;
+}
+
+/**
+ * Every workspace shares one GitHub App, so an installation id alone proves
+ * nothing. Checked on save and again on every use, so revoking a grant works.
+ */
+export async function assertInstallationGranted(
+  workspaceId: string,
+  installationId: string,
+  grants: readonly string[] = githubInstallations,
+): Promise<void> {
+  const workspace = await one(db.select({ slug: W.slug }).from(W).where(eq(W.id, workspaceId)).limit(1));
+  if (!workspace || !grants.includes(`${workspace.slug}:${installationId}`)) {
+    throw new ValidationError({ key: "git.installationNotGranted" }, { installationId: "notGranted" });
+  }
 }
 
 export async function createGitConnection(
   ctx: Ctx,
   workspaceId: string,
   input: CreateGitConnectionInput,
-  options: { gitlabPrivateHosts?: readonly string[] } = {},
+  options: { gitlabPrivateHosts?: readonly string[]; githubInstallations?: readonly string[] } = {},
 ): Promise<GitConnectionView> {
   assertCan(ctx, "workspace:manage", { workspaceId });
-  const name = cleanName(input.name);
-  const baseUrl = await validateGitBaseUrl(input.baseUrl, {
-    provider: input.provider,
-    gitlabPrivateHosts: options.gitlabPrivateHosts ?? gitlabPrivateHosts,
-  });
-  const storedBaseUrl = input.provider === "gitlab" ? baseUrl.replace(/\/api\/v4\/?$/, "") : baseUrl;
-  const values =
-    input.provider === "github"
-      ? {
-          workspaceId,
-          provider: input.provider,
-          name,
-          baseUrl: storedBaseUrl,
-          installationId: input.installationId.trim(),
-          encryptedToken: null,
-          createdBy: ctx.userId,
-        }
-      : {
-          workspaceId,
-          provider: input.provider,
-          name,
-          baseUrl: storedBaseUrl,
-          installationId: null,
-          encryptedToken: encryptSecret(input.token.trim()),
-          createdBy: ctx.userId,
-        };
-  if (input.provider === "gitlab" && !input.token.trim()) throw new ValidationError("GitLab token is required", { token: "invalid" });
-  if (input.provider === "github" && !input.installationId.trim())
-    throw new ValidationError("GitHub installation id is required", { installationId: "invalid" });
+  const common = { workspaceId, provider: input.provider, name: cleanName(input.name), createdBy: ctx.userId };
+  let values: typeof GC.$inferInsert;
+  if (input.provider === "github") {
+    const installationId = input.installationId.trim();
+    if (!installationId) throw new ValidationError({ key: "git.installationRequired" }, { installationId: "invalid" });
+    await assertInstallationGranted(workspaceId, installationId, options.githubInstallations);
+    values = { ...common, baseUrl: githubApiUrl, installationId, encryptedToken: null };
+  } else {
+    const token = input.token.trim();
+    if (!token) throw new ValidationError({ key: "git.tokenRequired" }, { token: "invalid" });
+    const baseUrl = await validateGitBaseUrl(input.baseUrl, {
+      provider: "gitlab",
+      gitlabPrivateHosts: options.gitlabPrivateHosts ?? gitlabPrivateHosts,
+    });
+    values = { ...common, baseUrl: baseUrl.replace(/\/api\/v4$/, ""), installationId: null, encryptedToken: encryptSecret(token) };
+  }
   const [row] = await db.insert(GC).values(values).returning();
-  if (!row) throw new ValidationError("Connection could not be created");
+  if (!row) throw new ValidationError({ key: "git.saveFailed" });
   return toView(row);
 }
 
@@ -124,7 +127,7 @@ export async function setGitConnectionEnabled(
   assertCan(ctx, "workspace:manage", { workspaceId });
   await scopedConnection(workspaceId, connectionId);
   const [updated] = await db.update(GC).set({ enabled, updatedAt: now() }).where(eq(GC.id, connectionId)).returning();
-  if (!updated) throw new NotFoundError("Connection not found");
+  if (!updated) throw new NotFoundError({ key: "git.connectionNotFound" });
   return toView(updated);
 }
 
@@ -143,24 +146,22 @@ export async function scopedConnection(workspaceId: string, connectionId: string
       .where(and(eq(GC.id, connectionId), eq(GC.workspaceId, workspaceId)))
       .limit(1),
   );
-  if (!row) throw new NotFoundError("Connection not found");
+  if (!row) throw new NotFoundError({ key: "git.connectionNotFound" });
   return row;
 }
 
 /** Decrypted GitLab token for a connection row (server-side only; never serialised). */
 export function decryptedGitlabToken(row: ConnectionRow): string {
-  if (!row.encryptedToken) throw new ValidationError("Connection has no token");
+  if (!row.encryptedToken) throw new ValidationError({ key: "git.tokenRequired" });
   return decryptSecret(row.encryptedToken);
 }
 
 export function cleanRepoFullName(provider: GitProviderName, repo: string): string {
   const trimmed = repo.trim().replace(/^\/+|\/+$/g, "");
-  if (!trimmed || trimmed.length > 300 || /\s/.test(trimmed))
-    throw new ValidationError("Repository must be owner/repo (GitHub) or a full project path (GitLab)", { repo: "invalid" });
+  if (!trimmed || trimmed.length > 300 || /\s/.test(trimmed)) throw new ValidationError({ key: "git.repoFormat" }, { repo: "invalid" });
   if (provider === "github" && trimmed.split("/").filter(Boolean).length !== 2)
-    throw new ValidationError("GitHub repository must be owner/repo", { repo: "invalid" });
-  if (provider === "gitlab" && !trimmed.includes("/"))
-    throw new ValidationError("GitLab repository must be a full project path including its group", { repo: "invalid" });
+    throw new ValidationError({ key: "git.repoFormatGithub" }, { repo: "invalid" });
+  if (provider === "gitlab" && !trimmed.includes("/")) throw new ValidationError({ key: "git.repoFormatGitlab" }, { repo: "invalid" });
   return trimmed;
 }
 
@@ -178,7 +179,7 @@ export async function createRepositoryMapping(
       .where(and(eq(P.workspaceId, workspaceId), eq(P.key, input.projectKey.trim().toUpperCase())))
       .limit(1),
   );
-  if (!project) throw new NotFoundError("Project not found");
+  if (!project) throw new NotFoundError({ key: "git.projectNotFound" });
   const repoFullName = cleanRepoFullName(connection.provider as GitProviderName, input.repoFullName);
   const [row] = await db
     .insert(PR)
@@ -190,8 +191,9 @@ export async function createRepositoryMapping(
       defaultBranch: input.defaultBranch?.trim() ? input.defaultBranch.trim() : null,
       createdBy: ctx.userId,
     })
+    .onConflictDoNothing()
     .returning();
-  if (!row) throw new ValidationError("Mapping could not be created");
+  if (!row) throw new ValidationError({ key: "git.repoTaken" }, { repo: "taken" });
   return {
     id: row.id,
     projectId: row.projectId,
@@ -245,14 +247,13 @@ export async function enabledMappingsForProject(workspaceId: string, projectId: 
     .orderBy(asc(PR.createdAt));
 }
 
-export async function enabledMappingByRepo(workspaceId: string, provider: string, repoFullName: string) {
-  const rows = await db
+/** Every enabled mapping of a repository path: two GitLab instances can share one. */
+export async function enabledMappingsByRepo(workspaceId: string, provider: string, repoFullName: string) {
+  return db
     .select({ mapping: PR, connection: GC })
     .from(PR)
     .innerJoin(GC, and(eq(GC.id, PR.connectionId), eq(GC.workspaceId, workspaceId), eq(GC.enabled, true), eq(GC.provider, provider)))
-    .where(and(eq(PR.workspaceId, workspaceId), eq(PR.repoFullName, repoFullName), eq(PR.enabled, true)))
-    .limit(1);
-  return rows[0] ?? null;
+    .where(and(eq(PR.workspaceId, workspaceId), sql`lower(${PR.repoFullName}) = lower(${repoFullName})`, eq(PR.enabled, true)));
 }
 
 /** Branch-creation targets for a ticket's project (viewer must be able to edit tickets there). */

@@ -11,15 +11,21 @@ export const integrationEndpointTargetSchema = z.object({ slug: slugSchema, id: 
 export const removeDevLinkSchema = z.object({ workspaceId: z.uuid(), key: z.string().min(1).max(32), linkId: z.uuid() });
 export const setIntegrationEndpointEnabledSchema = integrationEndpointTargetSchema.extend({ enabled: z.boolean() });
 
-const gitConnectionBaseSchema = z.object({
-  slug: slugSchema,
-  name: z.string().trim().min(1).max(80),
-  baseUrl: z.string().trim().min(8).max(500),
-});
+const gitConnectionBaseSchema = z.object({ slug: slugSchema, name: z.string().trim().min(1).max(80) });
 
 export const createGitConnectionSchema = z.discriminatedUnion("provider", [
-  gitConnectionBaseSchema.extend({ provider: z.literal("github"), installationId: z.string().trim().min(1).max(64) }),
-  gitConnectionBaseSchema.extend({ provider: z.literal("gitlab"), token: z.string().trim().min(8).max(500) }),
+  gitConnectionBaseSchema.extend({
+    provider: z.literal("github"),
+    installationId: z
+      .string()
+      .trim()
+      .regex(/^\d{1,20}$/),
+  }),
+  gitConnectionBaseSchema.extend({
+    provider: z.literal("gitlab"),
+    baseUrl: z.string().trim().min(8).max(500),
+    token: z.string().trim().min(8).max(500),
+  }),
 ]);
 
 export const gitConnectionTargetSchema = z.object({ slug: slugSchema, id: z.uuid() });

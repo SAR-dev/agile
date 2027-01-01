@@ -4,6 +4,7 @@ import { webhookReceipts } from "@/db/schema/api";
 import { clientIp } from "@/lib/auth/http";
 import { checkIpRateLimit, checkRateLimit } from "@/lib/auth/rate-limit";
 import { RateLimitError } from "@/lib/errors";
+import { queueLinkComments } from "@/lib/integrations/comment-queue";
 import { recordDelivery } from "@/lib/integrations/delivery-log";
 import { dispatchDevLinkTriggers } from "@/lib/integrations/dispatch";
 import { decryptedEndpointSecret, enabledEndpointsForProvider, touchIntegrationEndpoint } from "@/lib/integrations/endpoints";
@@ -11,7 +12,6 @@ import { dispatchGenericWebhook, parseGenericPayload } from "@/lib/integrations/
 import { isGenericDeployment, normalizeEvent, normalizeGenericDeployment } from "@/lib/integrations/normalize";
 import { storeEvent } from "@/lib/integrations/process";
 import { type DeliveryOutcome, type IntegrationProvider, isIntegrationProvider } from "@/lib/integrations/providers";
-import { commentOnLinkedPullRequests } from "@/lib/integrations/sync";
 import { deliveryIdFor, signatureMatches } from "@/lib/integrations/verify";
 import { logger } from "@/lib/logger";
 
@@ -74,11 +74,8 @@ async function processDelivery(
     event: stored.event,
     reviewChanges: stored.reviewChanges,
   });
-  // Two-way sync: one ticket-link comment per mapped PR/MR, best-effort so a
-  // provider outage never fails (and retries) an otherwise processed delivery.
-  await commentOnLinkedPullRequests({ workspaceId: endpoint.workspaceId, provider, event: stored.event }).catch((error) =>
-    logger.error({ err: error, workspaceId: endpoint.workspaceId }, "pull request link comment failed"),
-  );
+  // Two-way sync: one ticket-link comment per mapped PR/MR, posted in the background.
+  await queueLinkComments({ workspaceId: endpoint.workspaceId, provider, event: stored.event });
   return {
     response: Response.json({ ok: true, action: event.action, linked, skipped }),
     outcome: stored.unknownKeys.length > 0 ? "no_ticket" : "processed",

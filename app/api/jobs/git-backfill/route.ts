@@ -12,7 +12,8 @@ async function run(request: Request, requestId: string) {
       return Response.json({ error: "connectionId required" }, { status: 400 });
     }
     const result = await backfillConnection(body.connectionId);
-    return Response.json(result);
+    // A non-2xx makes the worker fail the job, so pg-boss retries it (writes are idempotent).
+    return Response.json(result, { status: result.failures > 0 ? 502 : 200 });
   } catch (error) {
     logger.error({ err: error, requestId }, "git backfill failed");
     return Response.json({ error: "Job failed" }, { status: 500 });

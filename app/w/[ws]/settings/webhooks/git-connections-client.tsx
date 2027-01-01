@@ -50,7 +50,7 @@ export function GitConnectionsClient({
   const [mappings, setMappings] = React.useState(initialMappings);
   const [provider, setProvider] = React.useState<GitProviderName>("github");
   const [name, setName] = React.useState("");
-  const [baseUrl, setBaseUrl] = React.useState("https://api.github.com");
+  const [baseUrl, setBaseUrl] = React.useState("https://gitlab.com");
   const [installationId, setInstallationId] = React.useState("");
   const [token, setToken] = React.useState("");
   const [projectKey, setProjectKey] = React.useState(projects[0]?.key ?? "");
@@ -69,7 +69,7 @@ export function GitConnectionsClient({
   const changeProvider = (value: string) => {
     const next = value as GitProviderName;
     setProvider(next);
-    setBaseUrl(next === "github" ? "https://api.github.com" : "https://gitlab.com");
+    setBaseUrl("https://gitlab.com");
     setToken("");
     setInstallationId("");
   };
@@ -80,7 +80,7 @@ export function GitConnectionsClient({
     try {
       const input =
         provider === "github"
-          ? { slug, provider, name: name.trim(), baseUrl: baseUrl.trim(), installationId: installationId.trim() }
+          ? { slug, provider, name: name.trim(), installationId: installationId.trim() }
           : { slug, provider, name: name.trim(), baseUrl: baseUrl.trim(), token: token.trim() };
       const result = await createGitConnectionAction(input);
       if (!result.ok) {
@@ -254,15 +254,17 @@ export function GitConnectionsClient({
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="git-connection-base">{t("gitBaseUrl")}</Label>
-            <Input
-              id="git-connection-base"
-              value={baseUrl}
-              onChange={(event) => setBaseUrl(event.target.value)}
-              className="w-64 font-mono text-xs"
-            />
-          </div>
+          {provider === "gitlab" ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="git-connection-base">{t("gitBaseUrl")}</Label>
+              <Input
+                id="git-connection-base"
+                value={baseUrl}
+                onChange={(event) => setBaseUrl(event.target.value)}
+                className="w-64 font-mono text-xs"
+              />
+            </div>
+          ) : null}
           {provider === "github" ? (
             <div className="grid gap-1.5">
               <Label htmlFor="git-connection-installation">{t("gitInstallationId")}</Label>

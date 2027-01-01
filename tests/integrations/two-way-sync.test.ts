@@ -3,11 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { gitConnections, ticketDevLinks } from "@/db/schema/api";
 import { listDevLinks } from "@/lib/devlinks/service";
+import { githubInstallations } from "@/lib/env";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { backfillConnection } from "@/lib/integrations/backfill";
 import { createGitConnection, createRepositoryMapping, listGitConnections, listRepositoryMappings } from "@/lib/integrations/connections";
 import type { GitHttpClient, GitHttpResponse } from "@/lib/integrations/http";
-import { commentOnLinkedPullRequests, createTicketBranch } from "@/lib/integrations/sync";
+import { commentOnLinkedPullRequests, createTicketBranch, resolveRemote } from "@/lib/integrations/sync";
 import type { Ctx } from "@/lib/permissions/can";
 import { create } from "@/lib/tickets/create";
 import { resetTestDb } from "../factories/test-db";
@@ -20,6 +21,11 @@ vi.mock("@/db/index", async () => {
 vi.mock("@/lib/webhooks/url-guard", () => ({
   validateWebhookUrl: async (url: string) => ({ url, hostname: new URL(url).hostname, address: "93.184.216.34", family: 4 }),
 }));
+vi.mock("@/lib/env", async (original) => {
+  const actual = await original<typeof import("@/lib/env")>();
+  // Grants are `slug:id`; the factory slug is random, so tests push theirs in.
+  return { ...actual, githubInstallations: [] as string[] };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
 async function setup() {
@@ -109,7 +115,6 @@ describe("git connections and mappings", () => {
       createGitConnection(s.ownerCtx, s.workspace.id, {
         provider: "github",
         name: "GH",
-        baseUrl: "https://api.github.com",
         installationId: "",
       }),
     ).rejects.toBeInstanceOf(ValidationError);
@@ -128,6 +133,28 @@ describe("git connections and mappings", () => {
   });
 });
 
+describe("GitHub installation grants", () => {
+  it("refuses another workspace's installation, and stops using a revoked one", async () => {
+    const s = await setup();
+    const input = { provider: "github" as const, name: "GH", installationId: "4242" };
+    await expect(
+      createGitConnection(s.ownerCtx, s.workspace.id, input, { githubInstallations: ["someone-else:4242"] }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    const view = await createGitConnection(s.ownerCtx, s.workspace.id, input, {
+      githubInstallations: [`${s.workspace.slug}:4242`],
+    });
+    const [row] = await db.select().from(gitConnections).where(eq(gitConnections.id, view.id));
+    if (!row) throw new Error("no connection");
+    await expect(resolveRemote(row, { githubInstallations: [], tokens: { token: "t" } })).rejects.toBeInstanceOf(ValidationError);
+    // A base URL tampered with in the database is ignored.
+    const remote = await resolveRemote(
+      { ...row, baseUrl: "https://attacker.example" },
+      { githubInstallations: [`${s.workspace.slug}:4242`], tokens: { token: "t" } },
+    );
+    expect(remote.apiBase).toBe("https://api.github.com");
+  });
+});
+
 describe("create ticket branch", () => {
   it("creates the branch with the standard naming rule and links it; a second click finds it existing", async () => {
     const { s, ticket } = await gitlabFixture();
@@ -140,7 +167,7 @@ describe("create ticket branch", () => {
         created = true;
         return json(201, { commit: { id: "abc123" } });
       }
-      if (call.method === "GET" && call.url.includes("/repository/branches/")) return json(200, { commit: { id: "abc123" } });
+      if (call.method === "GET" && call.url.includes("/repository/branches/ana-dev%2F")) return json(200, { commit: { id: "abc123" } });
       return json(404, { message: "unexpected" });
     }, calls);
 
@@ -177,6 +204,18 @@ describe("create ticket branch", () => {
     expect(second.existed).toBe(true);
   });
 
+  it("does not report a branch that was never created, even if the error says 'exist'", async () => {
+    const { s, ticket } = await gitlabFixture();
+    const http: GitHttpClient = async (request) => {
+      if (request.method === "POST") return json(400, { message: "Target branch does not exist" });
+      if (request.url.includes("/repository/branches/")) return json(404, {});
+      return json(200, { default_branch: "main" });
+    };
+    const key = `ENG-${ticket.number}`;
+    await expect(createTicketBranch(s.ownerCtx, s.workspace.id, key, {}, { http })).rejects.toThrow(/HTTP 400/);
+    expect(await listDevLinks(s.ownerCtx, s.workspace.id, key)).toEqual([]);
+  });
+
   it("fails clearly without a mapping and hides other workspaces' tickets", async () => {
     const s = await setup();
     const ticket = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "No repo", type: "task" });
@@ -194,10 +233,10 @@ describe("pull request link comments and backfill", () => {
   it("comments once per mapped PR with key and link only — never the ticket title", async () => {
     const s = await setup();
     const ticket = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Secret title words", type: "task" });
+    githubInstallations.push(`${s.workspace.slug}:4242`);
     const connection = await createGitConnection(s.ownerCtx, s.workspace.id, {
       provider: "github",
       name: "Main",
-      baseUrl: "https://api.github.com",
       installationId: "4242",
     });
     await createRepositoryMapping(s.ownerCtx, s.workspace.id, { projectKey: "ENG", connectionId: connection.id, repoFullName: "x/y" });
@@ -233,9 +272,27 @@ describe("pull request link comments and backfill", () => {
         },
       ],
     };
+    // A failure before the POST (here: a revoked grant) must release the claim.
+    const revoked = { http, tokens: { token: "installation-token" }, githubInstallations: [] };
+    expect(await commentOnLinkedPullRequests({ workspaceId: s.workspace.id, provider: "github", event }, revoked)).toEqual({
+      commented: 0,
+      failed: 1,
+    });
     const deps = { http, tokens: { token: "installation-token" } };
-    expect(await commentOnLinkedPullRequests({ workspaceId: s.workspace.id, provider: "github", event }, deps)).toEqual({ commented: 1 });
-    expect(await commentOnLinkedPullRequests({ workspaceId: s.workspace.id, provider: "github", event }, deps)).toEqual({ commented: 0 });
+    // The same repository path and number on another host is a different PR.
+    const elsewhere = { ...event, devLinks: event.devLinks.map((link) => ({ ...link, url: "https://other.example/x/y/pull/9" })) };
+    expect(await commentOnLinkedPullRequests({ workspaceId: s.workspace.id, provider: "github", event: elsewhere }, deps)).toEqual({
+      commented: 0,
+      failed: 0,
+    });
+    expect(await commentOnLinkedPullRequests({ workspaceId: s.workspace.id, provider: "github", event }, deps)).toEqual({
+      commented: 1,
+      failed: 0,
+    });
+    expect(await commentOnLinkedPullRequests({ workspaceId: s.workspace.id, provider: "github", event }, deps)).toEqual({
+      commented: 0,
+      failed: 0,
+    });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.headers?.authorization).toBe("Bearer installation-token");
     const body = JSON.parse(calls[0]?.body ?? "{}") as { body?: string };

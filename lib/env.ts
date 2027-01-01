@@ -71,6 +71,12 @@ const schema = z.object({
   // per-installation ids live in the database.
   GITHUB_APP_ID: optionalText(z.string().trim().min(1).max(32)),
   GITHUB_APP_PRIVATE_KEY: optionalText(z.string().trim().min(1)),
+  // Where the App lives (GitHub Enterprise: `https://host/api/v3`). Operator-owned
+  // because the App JWT is sent here.
+  GITHUB_API_URL: optionalText(z.string().trim().url().startsWith("https://")),
+  // `workspace-slug:installation-id`, comma-separated. An installation id is
+  // guessable and the App is shared, so the operator says who may use which.
+  GITHUB_APP_INSTALLATIONS: z.string().default(""),
   // Exact self-hosted GitLab hosts the server may call on private networks.
   // Operator-owned allowlist: workspace owners cannot change it, and it does
   // not widen any other feature's network policy. Comma-separated.
@@ -184,6 +190,17 @@ export function parseGitlabPrivateHosts(raw: string | undefined): string[] {
 }
 
 export const gitlabPrivateHosts: string[] = parseGitlabPrivateHosts(parsed.data.GITLAB_PRIVATE_HOSTS);
+
+/** `slug:installationId` pairs; malformed entries grant nothing. */
+export function parseGithubInstallations(raw: string | undefined): string[] {
+  return (raw ?? "")
+    .split(",")
+    .map((entry) => entry.replace(/\s/g, "").toLowerCase())
+    .filter((entry) => /^[a-z0-9-]+:\d+$/.test(entry));
+}
+
+export const githubInstallations: string[] = parseGithubInstallations(parsed.data.GITHUB_APP_INSTALLATIONS);
+export const githubApiUrl: string = (parsed.data.GITHUB_API_URL ?? "https://api.github.com").replace(/\/+$/, "");
 
 /** PEM text from an env value: literal "\n" sequences become real newlines. */
 export function pemFromEnv(value: string | undefined): string | undefined {

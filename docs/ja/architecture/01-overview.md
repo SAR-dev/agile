@@ -1,6 +1,6 @@
 ---
 source: architecture/01-overview.md
-source_hash: 6d6bb4bd13c5eda5d474e1bc6ae71ca4f2f88911d6fe1f3d64f9229d2ea33c1b
+source_hash: 57c1bc4bc4954937b1d2f14712d301a5c440fd00fe7fc97fc787d0494c5cf02f
 ---
 
 # 01 — システム概要
@@ -139,7 +139,7 @@ flowchart LR
 | シェルと UI | `components/shell/*`, `components/ui/*`, `components/wiki/editor/*`, `components/tickets/*` | 固定のレール／サイドバー／トップバー、プリミティブ、共通エディター |
 | ドメインサービス | `lib/*`（`auth`, `permissions`, `tickets`, `wiki`, `sprints`, `ai`, `search`, `notifications`, `attachments`, `integrations`, `automations`, `feedback`, `notes`, `jobs`, `env`, `log-safe`） | ビジネスルール、トランザクション、副作用 |
 | データ | `db/schema/*.ts`（21 ファイル、91 テーブル）、`db/migrations/*`（58 の SQL マイグレーション） | Drizzle スキーマ、生成列、制約、トリガー、インデックス |
-| バックグラウンド | `worker.js`, `lib/jobs/cleanup-sql.mjs` | 11 種類の pg-boss ハンドラー、孤立 S3 ファイルの削除、SMTP |
+| バックグラウンド | `worker.js`, `lib/jobs/cleanup-sql.mjs` | 13 種類の pg-boss ハンドラー、孤立 S3 ファイルの削除、SMTP |
 | ツール | `migrate.js`, `cli.js`, `scripts/stack.sh`, `tests/`, `e2e/`, `scripts/screenshots.ts` | マイグレーション、運用者向けブートストラップ CLI、スタック、検証 |
 
 ![ワークスペースのホーム：固定レール、サイドバー、トップバー](../../screenshots/04-workspace-home.png)

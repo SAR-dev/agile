@@ -622,6 +622,38 @@
     "announcementPosition": "{current} / {total}"
   },
   "errors": {
+    "git": {
+      "connectionName": "接続名は1〜80文字で入力してください",
+      "installationRequired": "GitHubのインストールIDを入力してください",
+      "installationNotGranted": "このGitHubインストールはこのワークスペースに許可されていません。サーバー管理者にGITHUB_APP_INSTALLATIONSへの追加を依頼してください。",
+      "tokenRequired": "GitLabのアクセストークンが必要です",
+      "saveFailed": "保存できませんでした。もう一度お試しください。",
+      "connectionNotFound": "接続が見つかりません",
+      "projectNotFound": "プロジェクトが見つかりません",
+      "mappingNotFound": "リポジトリのマッピングが見つかりません",
+      "noRepository": "このプロジェクトにはリポジトリがマッピングされていません。ワークスペースの設定 → Webhookでマッピングしてください。",
+      "repoFormat": "owner/repo（GitHub）またはプロジェクトのフルパス（GitLab）を入力してください",
+      "repoFormatGithub": "GitHubのリポジトリはowner/repoの形式で入力してください",
+      "repoFormatGitlab": "GitLabのプロジェクトはグループを含むフルパスで入力してください",
+      "repoTaken": "このリポジトリはこの接続ですでにマッピングされています",
+      "urlRejected": "このGitサーバーのアドレスは使用できません",
+      "tooLarge": "Gitプロバイダーの応答が大きすぎます",
+      "timeout": "Gitプロバイダーが時間内に応答しませんでした",
+      "unreachable": "Gitプロバイダーに接続できませんでした",
+      "requestFailed": "Gitプロバイダーがリクエストを拒否しました（HTTP {status}）",
+      "badResponse": "Gitプロバイダーから想定外の応答がありました",
+      "appNotConfigured": "このサーバーではGitHub Appが設定されていません",
+      "appKeyInvalid": "このサーバーのGitHub Appの秘密鍵が正しくありません",
+      "backfillFailed": "{mappings}件中{failures}件のリポジトリで取り込みに失敗しました。サーバー管理者にログの確認を依頼してください。",
+      "url": {
+        "invalid": "GitサーバーのURLを正しく入力してください",
+        "query": "GitサーバーのURLにクエリやフラグメントは含められません",
+        "unresolved": "Gitサーバーのアドレスが見つかりません",
+        "blocked": "このGitサーバーのアドレスはブロックされています",
+        "privateNetwork": "このホストはプライベートネットワーク上にあります。サーバー管理者にGITLAB_PRIVATE_HOSTSへの追加を依頼してください。",
+        "cleartextPublic": "公開Gitサーバーにはhttpsが必要です"
+      }
+    },
     "projects": {
       "spaceLinkedElsewhere": "このスペースは別のプロジェクトにリンクされています。先にそのプロジェクトでリンクを解除してください。"
     },
@@ -1108,7 +1140,7 @@
     "gitBaseUrl": "APIベースURL",
     "gitInstallationId": "インストールID",
     "gitToken": "アクセストークン",
-    "gitGithubHint": "このワークスペースのリポジトリへのサーバー全体用GitHub AppインストールのインストールIDを使用してください。",
+    "gitGithubHint": "サーバーのGitHub AppのインストールIDを使用してください。事前にサーバー管理者がこのワークスペースに許可する必要があります。",
     "gitGitlabHint": "APIとリポジトリの読み書き権限を持つプロジェクトまたはグループのアクセストークンを使用してください。暗号化して保存され、再表示されることはありません。",
     "addGitConnection": "接続を追加",
     "gitConnectionCreated": "接続を追加しました",

@@ -1,6 +1,7 @@
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { ValidationError } from "@/lib/errors";
+import { rootCertificates } from "node:tls";
+import { UpstreamError, ValidationError } from "@/lib/errors";
 import { validateWebhookUrl } from "@/lib/webhooks/url-guard";
 
 export type GitHttpMethod = "GET" | "POST";
@@ -28,10 +29,12 @@ export type GitHttpResponse = {
 
 export type GitHttpClient = (request: GitHttpRequest) => Promise<GitHttpResponse>;
 
-export class GitUpstreamError extends Error {
+export class GitUpstreamError extends UpstreamError {
   readonly status: number | null;
-  constructor(message: string, status: number | null = null) {
-    super(message);
+  /** `message` is the English detail for logs; `key` (under `errors.git`) is what people see. */
+  constructor(message: string, key: string, status: number | null = null) {
+    super({ key: `git.${key}`, values: status === null ? undefined : { status } });
+    this.message = message;
     this.name = "GitUpstreamError";
     this.status = status;
   }
@@ -45,6 +48,8 @@ export function isAllowlistedPrivateHost(hostname: string, allowlist: readonly s
     .replace(/\.$/, "");
   return allowlist.some((entry) => entry.toLowerCase().replace(/\.$/, "") === host);
 }
+
+const GUARD_REASONS = ["unresolved", "blocked", "privateNetwork", "cleartextPublic"] as const;
 
 /**
  * Validates a Git API base URL at save time (scheme/credentials/host rules
@@ -60,13 +65,17 @@ export async function validateGitBaseUrl(
   try {
     parsed = new URL(raw.trim());
   } catch {
-    throw new ValidationError("Invalid Git base URL", { baseUrl: "invalid" });
+    throw new ValidationError({ key: "git.url.invalid" }, { baseUrl: "invalid" });
   }
-  if (parsed.search || parsed.hash) throw new ValidationError("Git base URL must not contain a query or fragment", { baseUrl: "invalid" });
+  if (parsed.search || parsed.hash) throw new ValidationError({ key: "git.url.query" }, { baseUrl: "invalid" });
   const hostname = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
   const allowPrivate = options.provider === "gitlab" && isAllowlistedPrivateHost(hostname, options.gitlabPrivateHosts ?? []);
   const target = await validateWebhookUrl(parsed.toString(), allowPrivate).catch((error: unknown) => {
-    if (error instanceof ValidationError) throw new ValidationError(error.message, { baseUrl: "invalid" });
+    if (error instanceof ValidationError) {
+      // The shared guard has untranslated text and names the AI setting.
+      const reason = GUARD_REASONS.find((entry) => entry === error.fields.url) ?? "invalid";
+      throw new ValidationError({ key: `git.url.${reason}` }, { baseUrl: "invalid" });
+    }
     throw error;
   });
   return target.url.replace(/\/+$/, "");
@@ -88,7 +97,7 @@ export const pinnedGitRequest: GitHttpClient = async (input) => {
   try {
     target = await validateWebhookUrl(input.url, input.allowPrivateNetwork ?? false);
   } catch (error) {
-    throw new GitUpstreamError(error instanceof Error ? error.message : "Invalid Git URL");
+    throw new GitUpstreamError(error instanceof Error ? error.message : "Invalid Git URL", "urlRejected");
   }
   const endpoint = new URL(target.url);
   const transport = endpoint.protocol === "https:" ? httpsRequest : httpRequest;
@@ -105,7 +114,7 @@ export const pinnedGitRequest: GitHttpClient = async (input) => {
           ...(body !== undefined ? { "content-type": "application/json", "content-length": Buffer.byteLength(body) } : {}),
           ...(input.headers ?? {}),
         },
-        ...(endpoint.protocol === "https:" && input.caCert ? { ca: input.caCert } : {}),
+        ...(endpoint.protocol === "https:" && input.caCert ? { ca: [...rootCertificates, input.caCert] } : {}),
         servername: target.hostname,
         lookup: (_hostname, options, callback) => {
           if (options.all) callback(null, [{ address: target.address, family: target.family }]);
@@ -118,7 +127,7 @@ export const pinnedGitRequest: GitHttpClient = async (input) => {
         let size = 0;
         response.on("data", (chunk: Buffer) => {
           size += chunk.length;
-          if (size > maxBytes) request.destroy(new GitUpstreamError("Git provider response too large"));
+          if (size > maxBytes) request.destroy(new GitUpstreamError("Git provider response too large", "tooLarge"));
           else chunks.push(chunk);
         });
         response.on("end", () => {
@@ -134,8 +143,14 @@ export const pinnedGitRequest: GitHttpClient = async (input) => {
         response.on("error", reject);
       },
     );
-    request.on("timeout", () => request.destroy(new GitUpstreamError("Git provider request timed out")));
-    request.on("error", reject);
+    request.on("timeout", () => request.destroy(new GitUpstreamError("Git provider request timed out", "timeout")));
+    request.on("error", (error: NodeJS.ErrnoException) =>
+      reject(
+        error instanceof GitUpstreamError
+          ? error
+          : new GitUpstreamError(`Git provider request failed: ${error.code ?? error.message}`, "unreachable"),
+      ),
+    );
     request.end(body);
   });
 };
@@ -143,5 +158,5 @@ export const pinnedGitRequest: GitHttpClient = async (input) => {
 /** Throws GitUpstreamError unless the reply is 2xx; returns the parsed body. */
 export function requireOk(response: GitHttpResponse, what: string): unknown {
   if (response.status >= 200 && response.status < 300) return response.json;
-  throw new GitUpstreamError(`${what} failed with HTTP ${response.status}`, response.status);
+  throw new GitUpstreamError(`${what} failed with HTTP ${response.status}`, "requestFailed", response.status);
 }

@@ -41,13 +41,13 @@ export async function githubInstallationToken(
   const appId = options.appId ?? env.GITHUB_APP_ID;
   const privateKeyPem = options.privateKeyPem ?? githubAppPrivateKey;
   if (!appId || !privateKeyPem) {
-    throw new GitUpstreamError("GitHub App is not configured on this server (GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY)");
+    throw new GitUpstreamError("GitHub App is not configured on this server (GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY)", "appNotConfigured");
   }
   let jwt: string;
   try {
     jwt = signGithubAppJwt(appId, privateKeyPem, Math.floor(now.getTime() / 1000));
   } catch {
-    throw new GitUpstreamError("GitHub App private key is invalid");
+    throw new GitUpstreamError("GitHub App private key is invalid", "appKeyInvalid");
   }
   const response = await http({
     method: "POST",
@@ -58,7 +58,7 @@ export async function githubInstallationToken(
   const body = requireOk(response, "GitHub installation token request");
   const record = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
   const token = typeof record.token === "string" ? record.token : null;
-  if (!token) throw new GitUpstreamError("GitHub did not return an installation token", response.status);
+  if (!token) throw new GitUpstreamError("GitHub did not return an installation token", "badResponse", response.status);
   const expires = typeof record.expires_at === "string" ? Date.parse(record.expires_at) : Number.NaN;
   tokenCache.set(input.connectionId, { token, expiresAtMs: Number.isNaN(expires) ? now.getTime() + 30 * 60_000 : expires });
   return token;

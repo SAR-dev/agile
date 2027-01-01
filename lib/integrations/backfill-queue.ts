@@ -11,8 +11,8 @@ import { logger } from "@/lib/logger";
 export async function enqueueBackfill(connectionId: string): Promise<boolean> {
   if (env.JOB_DISPATCH === "sweep") return false;
   try {
-    await sendJob("git.backfill", { connectionId }, { retryLimit: 2, retryDelay: 60, retryBackoff: true, expireInSeconds: 600 });
-    return true;
+    const options = { retryLimit: 2, retryDelay: 60, retryBackoff: true, expireInSeconds: 600 };
+    return (await sendJob("git.backfill", { connectionId }, options, "standard")) !== null;
   } catch (error) {
     logger.error({ err: error, connectionId }, "could not queue git backfill");
     return false;

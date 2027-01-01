@@ -585,6 +585,11 @@ async function handleGitBackfill(jobs) {
   await postJobRoute("/api/jobs/git-backfill", "git.backfill", "git backfill done", jobs);
 }
 
+/** PR/MR link comments are posted by the app (lib/integrations/sync.ts). */
+async function handleGitComment(jobs) {
+  await postJobRoute("/api/jobs/git-comment", "git.comment", "git link comment done", jobs);
+}
+
 /** Cycle automation runs in the app (lib/sprints/cycle.ts) via its internal route. */
 async function handleSprintCycles(jobs) {
   await postJobRoute("/api/jobs/sprint-cycles", "sprint.cycles", "sprint cycle automation done", jobs);
@@ -675,6 +680,7 @@ async function main() {
   await boss.createQueue("sprint.cycles");
   await boss.createQueue("meeting.reminders");
   await boss.createQueue("git.backfill");
+  await boss.createQueue("git.comment");
   await ensureBucket();
   // Poll fast and in batches: notification email is user-facing latency, and
   // the default fetch cadence let bursts of sign-in mails backlog for minutes.
@@ -689,6 +695,7 @@ async function main() {
   await boss.work("sprint.cycles", traced("sprint.cycles", handleSprintCycles));
   await boss.work("meeting.reminders", traced("meeting.reminders", handleMeetingReminders));
   await boss.work("git.backfill", traced("git.backfill", handleGitBackfill));
+  await boss.work("git.comment", traced("git.comment", handleGitComment));
   await startVideoWorkers();
   await boss.schedule("cleanup.expired", "17 3 * * *", {}, { tz: "UTC" });
   await boss.schedule("cleanup.attachments", "7 * * * *", {}, { tz: "UTC" });
@@ -716,6 +723,7 @@ module.exports = {
   handleAutomationDue,
   handleAutomationSchedule,
   handleGitBackfill,
+  handleGitComment,
   handleMeetingReminders,
   handleSprintCycles,
   // Exported for tests/worker/security-sync.test.ts, which pins this copy of

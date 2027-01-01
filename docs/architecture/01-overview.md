@@ -134,7 +134,7 @@ flowchart LR
 | Shell & UI | `components/shell/*`, `components/ui/*`, `components/wiki/editor/*`, `components/tickets/*` | Persistent rail/sidebar/topbar, primitives, shared editor |
 | Domain services | `lib/*` (`auth`, `permissions`, `tickets`, `wiki`, `sprints`, `ai`, `search`, `notifications`, `attachments`, `integrations`, `automations`, `feedback`, `notes`, `jobs`, `env`, `log-safe`) | Business rules, transactions, side effects |
 | Data | `db/schema/*.ts` (21 files, 91 tables), `db/migrations/*` (58 SQL migrations) | Drizzle schema, generated columns, constraints, triggers, indexes |
-| Background | `worker.js`, `lib/jobs/cleanup-sql.mjs` | 11 pg-boss handlers, orphan S3 cleanup,SMTP |
+| Background | `worker.js`, `lib/jobs/cleanup-sql.mjs` | 13 pg-boss handlers, orphan S3 cleanup,SMTP |
 | Tooling | `migrate.js`, `cli.js`, `scripts/stack.sh`, `tests/`, `e2e/`, `scripts/screenshots.ts` | Migrations, operator bootstrap CLI, stacks, verification |
 
 ![Workspace home: persistent rail, sidebar and top bar](../screenshots/04-workspace-home.png)

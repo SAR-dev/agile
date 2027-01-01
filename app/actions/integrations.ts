@@ -3,6 +3,7 @@
 import type { ActionResult } from "@/lib/action-result";
 import { findUserById } from "@/lib/auth/user";
 import { removeDevLink } from "@/lib/devlinks/service";
+import { UpstreamError } from "@/lib/errors";
 import { backfillConnection } from "@/lib/integrations/backfill";
 import { enqueueBackfill } from "@/lib/integrations/backfill-queue";
 import {
@@ -100,7 +101,6 @@ export async function createGitConnectionAction(input: unknown): Promise<ActionR
         ? await createGitConnection(ctx, workspace.id, {
             provider: "github",
             name: data.name,
-            baseUrl: data.baseUrl,
             installationId: data.installationId,
           })
         : await createGitConnection(ctx, workspace.id, { provider: "gitlab", name: data.name, baseUrl: data.baseUrl, token: data.token });
@@ -142,6 +142,9 @@ export async function backfillGitConnectionAction(input: unknown): Promise<Actio
     await scopedConnection(workspace.id, data.id);
     if (await enqueueBackfill(data.id)) return { queued: true };
     const result = await backfillConnection(data.id);
+    if (result.failures > 0) {
+      throw new UpstreamError({ key: "git.backfillFailed", values: { failures: result.failures, mappings: result.mappings } });
+    }
     return { queued: false, linked: result.linked };
   });
 }

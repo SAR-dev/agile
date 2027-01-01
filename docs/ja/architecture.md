@@ -1,6 +1,6 @@
 ---
 source: architecture.md
-source_hash: e5486ad1c9da3d49ffab25488b6048972c367f34f12b61bf4155f2f82b32fead
+source_hash: dd28277544f9f04eb99f45c69508b175620a4e773b5e4604b0189dba1cd6808c
 ---
 
 # アーキテクチャ
@@ -163,7 +163,7 @@ PostgreSQL 16 を使用し、`citext`（大文字小文字を区別しないメ�
 
 ### 通知とジョブ
 
-通知は Postgres に書き込み、`/api/notifications/stream` の SSE でベストエフォート配信し、メールや日次ダイジェストのジョブを起動できます。`worker.js` は 11 種類の pg-boss ジョブハンドラーを起動します: `email.send`、`email.catchup`、`notification.digest`、`cleanup.expired`、`cleanup.attachments`、`video.process`、`webhook.deliver`、`meeting.reminders`、`sprint.cycles`、`automation.due_scan`、`automation.schedule`。セルフホスト環境では `JOB_DISPATCH=boss` を使い、サーバーレス環境では `sweep` を設定して `JOB_SECRET` または `CRON_SECRET` で `/api/jobs/*` の cron エンドポイントを呼び出します。メール配信はベストエフォートで、失敗時はコードやトークンを含めずにログへ記録し、リクエスト自体は失敗させません。
+通知は Postgres に書き込み、`/api/notifications/stream` の SSE でベストエフォート配信し、メールや日次ダイジェストのジョブを起動できます。`worker.js` は 13 種類の pg-boss ジョブハンドラーを起動します: `email.send`、`email.catchup`、`notification.digest`、`cleanup.expired`、`cleanup.attachments`、`video.process`、`webhook.deliver`、`meeting.reminders`、`sprint.cycles`、`automation.due_scan`、`automation.schedule`、`git.backfill`、`git.comment`。セルフホスト環境では `JOB_DISPATCH=boss` を使い、サーバーレス環境では `sweep` を設定して `JOB_SECRET` または `CRON_SECRET` で `/api/jobs/*` の cron エンドポイントを呼び出します。メール配信はベストエフォートで、失敗時はコードやトークンを含めずにログへ記録し、リクエスト自体は失敗させません。
 
 ### AI とチャット
 

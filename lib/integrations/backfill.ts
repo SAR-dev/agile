@@ -67,7 +67,7 @@ export type BackfillResult = { connectionId: string; mappings: number; linked: n
 
 export async function backfillConnection(connectionId: string, deps: SyncDeps = {}): Promise<BackfillResult> {
   const connection = await one(db.select().from(GC).where(eq(GC.id, connectionId)).limit(1));
-  if (!connection) return { connectionId, mappings: 0, linked: 0, skipped: 0, failures: 0 };
+  if (!connection?.enabled) return { connectionId, mappings: 0, linked: 0, skipped: 0, failures: 0 };
   const mappings = await db
     .select()
     .from(PR)
@@ -86,6 +86,8 @@ export async function backfillConnection(connectionId: string, deps: SyncDeps = 
           skipped += 1;
           continue;
         }
+        // A PR list says nothing about CI; "pending" would never resolve.
+        for (const link of event.devLinks) delete link.detail.checks;
         const stored = await storeEvent({ workspaceId: connection.workspaceId, actorUserId: connection.createdBy, event });
         linked += stored.linked;
         skipped += stored.skipped;
@@ -95,6 +97,6 @@ export async function backfillConnection(connectionId: string, deps: SyncDeps = 
       logger.error({ err: error, connectionId, repo: mapping.repoFullName }, "git backfill mapping failed");
     }
   }
-  await db.update(GC).set({ lastBackfilledAt: now(), updatedAt: now() }).where(eq(GC.id, connectionId));
+  if (failures === 0) await db.update(GC).set({ lastBackfilledAt: now(), updatedAt: now() }).where(eq(GC.id, connectionId));
   return { connectionId, mappings: mappings.length, linked, skipped, failures };
 }

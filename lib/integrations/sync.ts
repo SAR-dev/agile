@@ -4,18 +4,24 @@ import { ticketDevLinks as DL, type gitConnections as GC } from "@/db/schema/api
 import { projects as P } from "@/db/schema/projects";
 import { tickets as I } from "@/db/schema/tickets";
 import { workspaces as W } from "@/db/schema/workspaces";
-import { env, gitlabCaCert, gitlabPrivateHosts } from "@/lib/env";
+import { env, githubApiUrl, gitlabCaCert, gitlabPrivateHosts } from "@/lib/env";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { branchNameFor } from "@/lib/tickets/branch-name";
 import { ticketByKey } from "@/lib/tickets/lookup";
 import { formatTicketKey, parseTicketKey } from "@/lib/utils";
-import { decryptedGitlabToken, enabledMappingByRepo, enabledMappingsForProject, type GitProviderName } from "./connections";
+import {
+  assertInstallationGranted,
+  decryptedGitlabToken,
+  enabledMappingsByRepo,
+  enabledMappingsForProject,
+  type GitProviderName,
+} from "./connections";
 import { createRemoteBranch, type GitRemote, postRemotePullRequestComment } from "./git-api";
 import { githubInstallationToken } from "./github-app";
 import { type GitHttpClient, isAllowlistedPrivateHost, pinnedGitRequest } from "./http";
-import type { NormalizedEvent } from "./normalize";
+import type { NormalizedDevLink } from "./normalize";
 
 export type SyncDeps = {
   http?: GitHttpClient;
@@ -23,6 +29,7 @@ export type SyncDeps = {
   gitlabCaCert?: string;
   githubAppId?: string;
   githubPrivateKeyPem?: string;
+  githubInstallations?: readonly string[];
   /** Injectable clock for token caching in tests. */
   now?: Date;
   tokens?: { token: string };
@@ -44,6 +51,8 @@ export function webBaseFor(provider: GitProviderName, baseUrl: string): string {
   try {
     const parsed = new URL(trimmed);
     if (parsed.hostname === "api.github.com") return "https://github.com";
+    // GitHub Enterprise Cloud with data residency: api.<name>.ghe.com.
+    if (parsed.hostname.startsWith("api.") && parsed.hostname.endsWith(".ghe.com")) return `https://${parsed.hostname.slice(4)}`;
     return parsed.origin;
   } catch {
     return "https://github.com";
@@ -55,15 +64,18 @@ export async function resolveRemote(connection: ConnectionRow, deps: SyncDeps = 
   const http = deps.http ?? pinnedGitRequest;
   const provider = connection.provider as GitProviderName;
   if (provider === "github") {
-    if (!connection.installationId) throw new ValidationError("GitHub connection has no installation id");
+    if (!connection.installationId) throw new ValidationError({ key: "git.installationRequired" });
+    await assertInstallationGranted(connection.workspaceId, connection.installationId, deps.githubInstallations);
+    // Never the stored base URL: the App JWT goes to the operator's GitHub only.
+    const apiBase = githubApiUrl;
     const token =
       deps.tokens?.token ??
-      (await githubInstallationToken(
-        { connectionId: connection.id, installationId: connection.installationId, baseUrl: apiBaseFor("github", connection.baseUrl) },
-        http,
-        { appId: deps.githubAppId, privateKeyPem: deps.githubPrivateKeyPem, now: deps.now },
-      ));
-    return { provider, apiBase: apiBaseFor("github", connection.baseUrl), token, allowPrivateNetwork: false, http };
+      (await githubInstallationToken({ connectionId: connection.id, installationId: connection.installationId, baseUrl: apiBase }, http, {
+        appId: deps.githubAppId,
+        privateKeyPem: deps.githubPrivateKeyPem,
+        now: deps.now,
+      }));
+    return { provider, apiBase, token, allowPrivateNetwork: false, http };
   }
   let hostname = "";
   try {
@@ -112,32 +124,37 @@ export async function createTicketBranch(
   const mappings = await enabledMappingsForProject(workspaceId, ticket.projectId);
   const chosen = input.mappingId ? mappings.find(({ mapping }) => mapping.id === input.mappingId) : mappings[0];
   if (!chosen) {
-    if (input.mappingId) throw new NotFoundError("Repository mapping not found");
-    throw new ValidationError("No repository is mapped to this project. Map one in workspace Settings → Webhooks.", {
-      mappingId: "unmapped",
-    });
+    if (input.mappingId) throw new NotFoundError({ key: "git.mappingNotFound" });
+    throw new ValidationError({ key: "git.noRepository" }, { mappingId: "unmapped" });
   }
   const { mapping, connection } = chosen;
   const provider = connection.provider as GitProviderName;
   const remote = await resolveRemote(connection, deps);
   const branch = branchNameFor(input.person ?? null, formatTicketKey(project.key, ticket.number), ticket.title);
   const result = await createRemoteBranch(remote, mapping.repoFullName, branch, mapping.defaultBranch);
-  const url = branchWebUrl(provider, connection.baseUrl, mapping.repoFullName, branch);
+  // The provider's own spelling, so the link matches the one its push webhook makes.
+  const { repo } = result;
+  const url = branchWebUrl(provider, provider === "github" ? githubApiUrl : connection.baseUrl, repo, branch);
   const { upsertDevLink } = await import("@/lib/devlinks/service");
   await upsertDevLink({
     workspaceId,
     provider,
     kind: "branch",
-    externalId: `${mapping.repoFullName}:${branch}`,
+    externalId: `${repo}:${branch}`,
     ticketKey: key,
     title: branch,
     url,
     state: "active",
-    detail: { branch, repository: mapping.repoFullName },
+    detail: { branch, repository: repo },
     actorId: ctx.userId,
   });
-  return { branch, repo: mapping.repoFullName, provider, existed: result.existed, url };
+  return { branch, repo, provider, existed: result.existed, url };
 }
+
+const hostOf = (url: string | null): string | null => (url && URL.canParse(url) ? new URL(url).host.toLowerCase() : null);
+
+/** What a link comment needs from a dev link; small enough to travel in a job. */
+export type CommentLink = Pick<NormalizedDevLink, "kind" | "externalId" | "ticketKey" | "state" | "url" | "detail">;
 
 /**
  * The one-time "Linked to <KEY>: <ticket URL>" comment on newly linked
@@ -147,13 +164,16 @@ export async function createTicketBranch(
  * claim for the next event.
  */
 export async function commentOnLinkedPullRequests(
-  input: { workspaceId: string; provider: string; event: NormalizedEvent },
+  input: { workspaceId: string; provider: string; event: { devLinks: CommentLink[] } },
   deps: SyncDeps = {},
-): Promise<{ commented: number }> {
+): Promise<{ commented: number; failed: number }> {
   let commented = 0;
+  let failed = 0;
   const seen = new Set<string>();
   for (const link of input.event.devLinks) {
     if (link.kind !== "pr" && link.kind !== "mr") continue;
+    // A backfilled PR that is already finished must not get a comment on its next edit.
+    if (link.state === "merged" || link.state === "closed") continue;
     const dedupe = `${link.externalId} ${link.ticketKey}`;
     if (seen.has(dedupe)) continue;
     seen.add(dedupe);
@@ -161,8 +181,18 @@ export async function commentOnLinkedPullRequests(
     const number = typeof link.detail.number === "number" ? link.detail.number : null;
     if (!repo || number === null) continue;
     try {
-      const found = await enabledMappingByRepo(input.workspaceId, input.provider, repo);
-      if (!found) continue;
+      const candidates = await enabledMappingsByRepo(input.workspaceId, input.provider, repo);
+      if (candidates.length === 0) continue;
+      // The PR must live on the connection's host, or the number means something else there.
+      const linkHost = hostOf(link.url);
+      const found = candidates.find(({ connection }) => {
+        const base = connection.provider === "github" ? githubApiUrl : connection.baseUrl;
+        return linkHost !== null && hostOf(webBaseFor(connection.provider as GitProviderName, base)) === linkHost;
+      });
+      if (!found) {
+        logger.warn({ workspaceId: input.workspaceId, repo, linkHost }, "pull request host matches no connection; not commenting");
+        continue;
+      }
       const { connection } = found;
       const rows = await db
         .select({ id: DL.id, slug: W.slug, projectKey: P.key, number: I.number })
@@ -189,18 +219,20 @@ export async function commentOnLinkedPullRequests(
         .where(and(eq(DL.id, row.id), isNull(DL.syncCommentedAt)))
         .returning({ id: DL.id });
       if (!claimed[0]) continue;
-      const remote = await resolveRemote(connection, deps);
       const ticketUrl = `${env.APP_URL.replace(/\/+$/, "")}/w/${row.slug}/tickets/${formatTicketKey(row.projectKey, row.number)}`;
       try {
+        const remote = await resolveRemote(connection, deps);
         await postRemotePullRequestComment(remote, repo, number, `Linked to ${link.ticketKey}: ${ticketUrl}`);
         commented += 1;
       } catch (error) {
+        failed += 1;
         await db.update(DL).set({ syncCommentedAt: null }).where(eq(DL.id, row.id));
         logger.error({ err: error, workspaceId: input.workspaceId, repo, number }, "pull request link comment failed; claim released");
       }
     } catch (error) {
+      failed += 1;
       logger.error({ err: error, workspaceId: input.workspaceId }, "pull request link comment skipped");
     }
   }
-  return { commented };
+  return { commented, failed };
 }

@@ -622,6 +622,38 @@
     "announcementPosition": "{current} / {total}"
   },
   "errors": {
+    "git": {
+      "connectionName": "Connection name must be 1–80 characters",
+      "installationRequired": "Enter the GitHub installation ID",
+      "installationNotGranted": "This GitHub installation is not granted to this workspace. Ask the server operator to add it to GITHUB_APP_INSTALLATIONS.",
+      "tokenRequired": "A GitLab access token is required",
+      "saveFailed": "It could not be saved. Try again.",
+      "connectionNotFound": "Connection not found",
+      "projectNotFound": "Project not found",
+      "mappingNotFound": "Repository mapping not found",
+      "noRepository": "No repository is mapped to this project. Map one in workspace Settings → Webhooks.",
+      "repoFormat": "Enter owner/repo (GitHub) or the full project path (GitLab)",
+      "repoFormatGithub": "Enter the GitHub repository as owner/repo",
+      "repoFormatGitlab": "Enter the full GitLab project path, including its group",
+      "repoTaken": "This repository is already mapped on this connection",
+      "urlRejected": "The Git server address is not allowed",
+      "tooLarge": "The Git provider’s response was too large",
+      "timeout": "The Git provider did not respond in time",
+      "unreachable": "Could not reach the Git provider",
+      "requestFailed": "The Git provider refused the request (HTTP {status})",
+      "badResponse": "The Git provider sent an unexpected response",
+      "appNotConfigured": "The GitHub App is not configured on this server",
+      "appKeyInvalid": "The GitHub App private key on this server is invalid",
+      "backfillFailed": "Backfill failed for {failures} of {mappings} repositories. Ask the server operator to check the logs.",
+      "url": {
+        "invalid": "Enter a valid Git server URL",
+        "query": "The Git server URL must not contain a query or fragment",
+        "unresolved": "The Git server address could not be found",
+        "blocked": "The Git server address is blocked",
+        "privateNetwork": "This host is on a private network. Ask the server operator to add it to GITLAB_PRIVATE_HOSTS.",
+        "cleartextPublic": "A public Git server must use https"
+      }
+    },
     "projects": {
       "spaceLinkedElsewhere": "This space is linked to another project. Unlink it there first."
     },
@@ -1108,7 +1140,7 @@
     "gitBaseUrl": "API base URL",
     "gitInstallationId": "Installation ID",
     "gitToken": "Access token",
-    "gitGithubHint": "Use the installation ID from the server-wide GitHub App installation on this workspace's repositories.",
+    "gitGithubHint": "Use the installation ID of the server's GitHub App. The server operator must first grant it to this workspace.",
     "gitGitlabHint": "Use a project or group access token with API and repository read/write scope. It is stored encrypted and never shown again.",
     "addGitConnection": "Add connection",
     "gitConnectionCreated": "Connection added",
