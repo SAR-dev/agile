@@ -168,6 +168,8 @@ export interface Ticket {
   /** Highlight parts for the search snippet, mirroring `TicketHit.snippetParts`. */
   snippetParts?: { text: string; highlight: boolean; offset: number }[];
   blocked?: boolean;
+  /** Board card PR/MR status, mirroring `TicketView.gitStatus`; set on ticket lists only. */
+  gitStatus?: import("@/lib/devlinks/card-status").CardGitStatus | null;
   childDone: number;
   childTotal: number;
   /** Checklist rollup (B11), mirroring `TicketSummary` in lib/tickets/types. */

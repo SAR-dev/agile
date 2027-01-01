@@ -409,7 +409,6 @@ export function WorkspaceShell({
               projectsLoaded={projectsLoaded}
               user={user}
               signedIn={signedIn}
-              switchable={Boolean(workspace.slug)}
               tooltips={docked || fullScreen || section === "chat"}
               forceCompact={ticketDocked}
               workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}

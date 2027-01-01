@@ -112,12 +112,15 @@ export const ticketDevLinks = pgTable(
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     /** Unlinked by a person; the row stays so later deliveries do not link it again. */
     removedAt: timestamp("removed_at", { withTimezone: true }),
+    /** Two-way sync: when the "linked to <ticket>" comment was posted on this PR/MR (once only). */
+    syncCommentedAt: timestamp("sync_commented_at", { withTimezone: true }),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     unique("ticket_dev_links_provider_external_ticket_uq").on(t.provider, t.externalId, t.ticketId),
+    // Gitea and Forgejo stay listed: links made before their support was removed are kept.
     check("ticket_dev_links_provider_check", sql`${t.provider} IN ('github', 'gitlab', 'gitea', 'forgejo', 'generic')`),
     check("ticket_dev_links_kind_check", sql`${t.kind} IN ('branch', 'pr', 'mr', 'commit', 'deployment')`),
     check(
@@ -157,7 +160,78 @@ export const integrationEndpoints = pgTable(
   },
   (t) => [
     index("integration_endpoints_workspace_provider_idx").on(t.workspaceId, t.provider),
-    check("integration_endpoints_provider_check", sql`${t.provider} IN ('github', 'gitlab', 'gitea', 'forgejo', 'generic')`),
+    check("integration_endpoints_provider_check", sql`${t.provider} IN ('github', 'gitlab', 'generic')`),
+  ],
+);
+
+/**
+ * Two-way Git sync connections (Phase 5). GitHub uses one server-wide App
+ * (credentials in the environment); the row only carries the installation id
+ * granted to this workspace. GitLab connections carry a project/group access
+ * token plus the instance base URL. Tokens are encrypted at rest.
+ */
+export const gitConnections = pgTable(
+  "git_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    name: text("name").notNull(),
+    /** API base: `https://api.github.com` (or Enterprise `/api/v3`) for GitHub; instance URL for GitLab. */
+    baseUrl: text("base_url").notNull(),
+    /** GitHub App installation id for this workspace; null for GitLab. */
+    installationId: text("installation_id"),
+    /** Project/group access token, encrypted at rest (AES-256-GCM); null for GitHub App connections. */
+    encryptedToken: text("encrypted_token"),
+    enabled: boolean("enabled").notNull().default(true),
+    lastBackfilledAt: timestamp("last_backfilled_at", { withTimezone: true }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("git_connections_workspace_provider_idx").on(t.workspaceId, t.provider),
+    check("git_connections_provider_check", sql`${t.provider} IN ('github', 'gitlab')`),
+    check(
+      "git_connections_credentials_check",
+      sql`(${t.provider} = 'github' AND ${t.installationId} IS NOT NULL AND ${t.encryptedToken} IS NULL) OR (${t.provider} = 'gitlab' AND ${t.installationId} IS NULL AND ${t.encryptedToken} IS NOT NULL)`,
+    ),
+  ],
+);
+
+/** Repository → project mapping for two-way sync (branch create, PR comments, backfill). */
+export const projectRepositories = pgTable(
+  "project_repositories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => gitConnections.id, { onDelete: "cascade" }),
+    /** `owner/repo` for GitHub, full project path for GitLab. */
+    repoFullName: text("repo_full_name").notNull(),
+    defaultBranch: text("default_branch"),
+    enabled: boolean("enabled").notNull().default(true),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("project_repositories_connection_repo_uq").on(t.connectionId, t.repoFullName),
+    index("project_repositories_project_idx").on(t.projectId),
+    index("project_repositories_workspace_idx").on(t.workspaceId),
+    check("project_repositories_repo_name_check", sql`char_length(trim(${t.repoFullName})) between 1 and 300`),
   ],
 );
 
@@ -224,7 +298,7 @@ export const automationRules = pgTable(
     index("automation_rules_trigger_workspace_idx").on(t.trigger, t.workspaceId).where(sql`${t.enabled} = true`),
     check(
       "automation_rules_trigger_check",
-      sql`${t.trigger} IN ('ticket.created', 'ticket.status_changed', 'ticket.assigned', 'ticket.field_changed', 'ticket.linked', 'comment.added', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')`,
+      sql`${t.trigger} IN ('ticket.created', 'ticket.status_changed', 'ticket.assigned', 'ticket.field_changed', 'ticket.linked', 'comment.added', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'pr.review_requested', 'pr.changes_requested', 'pr.approved', 'webhook.received')`,
     ),
     check("automation_rules_disabled_reason_check", sql`${t.disabledReason} IN ('actor_left', 'actor_deactivated', 'actor_no_access')`),
     check("automation_rules_conditions_array", sql`jsonb_typeof(${t.conditions}) = 'array'`),
@@ -266,7 +340,7 @@ export const automationRuns = pgTable(
     index("automation_runs_rule_created_idx").on(t.ruleId, t.createdAt.desc()),
     check(
       "automation_runs_trigger_check",
-      sql`${t.trigger} IN ('ticket.created', 'ticket.status_changed', 'ticket.assigned', 'ticket.field_changed', 'ticket.linked', 'comment.added', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')`,
+      sql`${t.trigger} IN ('ticket.created', 'ticket.status_changed', 'ticket.assigned', 'ticket.field_changed', 'ticket.linked', 'comment.added', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'pr.review_requested', 'pr.changes_requested', 'pr.approved', 'webhook.received')`,
     ),
     check("automation_runs_status_check", sql`${t.status} IN ('succeeded', 'failed', 'partial')`),
     check("automation_runs_detail_object_check", sql`jsonb_typeof(${t.detail}) = 'object'`),

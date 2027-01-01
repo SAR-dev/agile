@@ -1,3 +1,4 @@
+import { cardStatusByTicket } from "@/lib/devlinks/card-status";
 import { commentReads } from "@/lib/mock/comment-pages";
 import {
   ADMIN_ACTIVITY,
@@ -146,8 +147,21 @@ export const mockApi = {
     return byWorkspace(PROJECTS, workspaceId).find((item) => item.key === projectKey(key));
   },
 
-  tickets: async (workspaceId: string, key?: string): Promise<Ticket[]> =>
-    byWorkspace(TICKETS, workspaceId).filter((item) => !key || item.projectKey === projectKey(key)),
+  tickets: async (workspaceId: string, key?: string): Promise<Ticket[]> => {
+    const rows = byWorkspace(TICKETS, workspaceId).filter((item) => !key || item.projectKey === projectKey(key));
+    const status = cardStatusByTicket(
+      rows.flatMap((item) =>
+        (TICKET_DEV_LINKS[item.id] ?? []).map((link) => ({
+          ticketId: item.id,
+          kind: link.kind,
+          state: link.state,
+          checks: typeof link.detail?.checks === "string" ? link.detail.checks : null,
+          review: typeof link.detail?.review === "string" ? link.detail.review : null,
+        })),
+      ),
+    );
+    return rows.map((item) => ({ ...item, gitStatus: status.get(item.id) ?? null }));
+  },
 
   ticket: async (workspaceId: string, key: string): Promise<Ticket | undefined> => {
     const parsed = parseTicketKey(key);

@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { TicketCard } from "@/components/tickets/ticket-card";
 import type { Priority } from "@/components/ui/ticket-meta";
+import type { CardGitStatus } from "@/lib/devlinks/card-status";
 import { cn } from "@/lib/utils";
 
 type SortableBoardCardProps = {
@@ -22,6 +23,7 @@ type SortableBoardCardProps = {
   epic?: string | null;
   assignee?: { id: string; name: string; avatarUrl?: string | null } | null;
   blocked?: boolean;
+  gitStatus?: CardGitStatus | null;
   selected?: boolean;
   /** Checklist rollup chip (B11), rendered when total > 0. */
   checklist?: { done: number; total: number };
@@ -54,6 +56,7 @@ function BoardCardFace({
   epic,
   assignee,
   blocked,
+  gitStatus,
   selected,
   checklist,
   isOverlay,
@@ -74,6 +77,7 @@ function BoardCardFace({
       epic={epic}
       assignee={assignee}
       blocked={blocked}
+      gitStatus={gitStatus}
       selected={selected}
       checklist={checklist}
       href={href}

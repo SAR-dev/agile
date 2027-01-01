@@ -235,7 +235,7 @@ export function RuleForm({
           {...options}
           allowGroups
           fieldOptions={[
-            ...eventFieldOptions.filter((option) => EVENT_CONDITION_FIELDS[option.value] === trigger),
+            ...eventFieldOptions.filter((option) => (EVENT_CONDITION_FIELDS[option.value] as readonly string[]).includes(trigger)),
             // The due window belongs to the due date trigger, not to a schedule.
             ...fieldOptions.filter((option) => trigger !== "schedule" || option.value !== "dueWithinDays"),
             ...eventFieldOptions.filter(

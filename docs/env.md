@@ -57,6 +57,11 @@ The app refuses to start in production with the development defaults below. Gene
 | --- | --- | --- |
 | `DIAGRAMS_URL` | unset | Base URL of the draw.io embed editor. Must be HTTPS (HTTP only in development). Unset disables diagram editing. See [Docker](docker.md). |
 | `AI_ALLOW_PRIVATE_NETWORK` | `0` | Allow AI servers on loopback/private networks (for example self-hosted Ollama). Metadata and link-local addresses stay blocked. |
+| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | unset | Server-wide GitHub App for two-way sync (one App per server). The private key is PEM text (literal `\n` allowed). Unset disables GitHub branch creation/comments; workspaces store only their installation id. |
+| `GITHUB_APP_INSTALLATIONS` | unset | Comma-separated `workspace-slug:installation-id` pairs. A workspace can use only the installations listed for it; unset means no workspace can connect GitHub. |
+| `GITHUB_API_URL` | `https://api.github.com` | GitHub API base (`https://host/api/v3` for Enterprise). The App JWT is sent here, so workspaces cannot change it. |
+| `GITLAB_PRIVATE_HOSTS` | unset | Comma-separated exact self-hosted GitLab hosts Agile may call on private networks for two-way sync only. Operator-owned; workspace owners cannot change it. Link-local/metadata stay blocked. |
+| `GITLAB_CA_CERT` | unset | Custom CA bundle (PEM) trusted for self-hosted GitLab TLS, in addition to system CAs. Certificate verification is never disabled. |
 | `LINK_EMBED_ALLOW_PRIVATE_NETWORK` | `0` | Allow wiki link-embed fetches to private/loopback addresses. Separate because any signed-in user can paste a URL. |
 | `ALLOW_MOCK_API` | `0` | Serve the read-only `/api/mock/*` fixture API in production. Demos and screenshots only; never enable on a real deployment. |
 | `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | unset | Optional OIDC SSO. All three must be set; the callback URL is `<APP_URL>/api/auth/oidc/callback`. |

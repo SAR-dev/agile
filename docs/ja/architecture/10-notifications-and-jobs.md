@@ -1,6 +1,6 @@
 ---
 source: architecture/10-notifications-and-jobs.md
-source_hash: 3317e0f73788c3a2ba31ddcf1eeacceef81ed8d37cb3e5672962097aaa4d58a2
+source_hash: 023b9f3a45962cbfb578df43f6897afd1d4cd5b151c2058acd7c8364101bdcca
 ---
 
 # 10 — 通知とバックグラウンドジョブ
@@ -43,7 +43,7 @@ flowchart TB
 flowchart LR
     subgraph Boss["JOB_DISPATCH=boss（Docker / セルフホスト）"]
         App["app / services"] -->|"sendJob / enqueueDelivery"| PG[("pg-boss キュー<br/>PostgreSQL 内")]
-        PG --> W["worker.js<br/>11 種類のジョブハンドラー<br/>+ UTC スケジュール"]
+        PG --> W["worker.js<br/>13 種類のジョブハンドラー<br/>+ UTC スケジュール"]
         W -->|"POST /api/jobs/*<br/>Bearer JOB_SECRET"| Cron["app/api/jobs/*"]
         W --> SMTP["SMTP"]
         W --> S3["RustFS"]
@@ -57,7 +57,7 @@ flowchart LR
 
 すべての `/api/jobs/*` エンドポイントは `authorizedJob()`（`lib/jobs/authorize.ts`）を呼びます。`sha256Hex(Bearer)` と `JOB_SECRET`（フォールバック `CRON_SECRET`）を定数時間比較し、**`AUTH_SECRET` は決して使わず**、シークレット未設定時は fail-closed です。`withJobRequestId` が相関 ID を付与します。POST（ワーカー）と GET（Vercel Cron）の両方を受け付けます。
 
-## `worker.js` の 11 種類の pg-boss ハンドラー
+## `worker.js` の 13 種類の pg-boss ハンドラー
 
 起動時に `JOB_SECRET`、`TOTP_ENC_KEY`、ストレージ認証情報を検証し、`boss.start()` を呼んでキューを作成し、S3 バケットと CORS を準備し、ワーカーを登録し、UTC の cron スケジュールを設定し、30 秒ごとにハートビートファイルを書き出します。`traced()` は失敗したジョブをジョブ ID とともにログへ記録して再スローし、pg-boss に再試行させます。
 
@@ -74,6 +74,8 @@ flowchart LR
 | `sprint.cycles` | `15 5 * * *` | `/api/jobs/sprint-cycles` へ POST → `runCycleAutomation()` |
 | `automation.due_scan` | `30 7 * * *` | `/api/jobs/automation-due` へ POST → `scanDueDateRules()`、`scanDueAlerts()`、`scanStalePageAlerts()`（7 日間の重複排除） |
 | `automation.schedule` | `5 * * * *` | `/api/jobs/automation-schedule` へ POST → `scanScheduledRules()` |
+| `git.backfill` | 随時 | `/api/jobs/git-backfill` へ POST → `backfillConnection()` |
+| `git.comment` | 随時 | `/api/jobs/git-comment` へ POST → `commentOnLinkedPullRequests()`。`sweep` モードでは Webhook の応答後に実行 |
 
 サーバーレスのスイープ用エンドポイント（`vercel.json`）は `sprint-cycles`、`digest`（GET で `force=true`）、`email-catchup`、`webhook-deliveries`、`automation-due`、`automation-schedule`、`cleanup` をカバーします。
 

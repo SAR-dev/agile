@@ -1,5 +1,5 @@
 /** Inbound webhook providers (G2/G9); client-safe catalogue shared by the receiver and settings UI. */
-export const INTEGRATION_PROVIDERS = ["github", "gitlab", "gitea", "forgejo", "generic"] as const;
+export const INTEGRATION_PROVIDERS = ["github", "gitlab", "generic"] as const;
 export type IntegrationProvider = (typeof INTEGRATION_PROVIDERS)[number];
 
 export function isIntegrationProvider(value: string): value is IntegrationProvider {
@@ -12,9 +12,7 @@ export type DeliveryOutcome = (typeof DELIVERY_OUTCOMES)[number];
 
 /** Events to tick in each provider's webhook settings, using the provider's own labels. */
 export const PROVIDER_EVENTS: Record<IntegrationProvider, readonly string[]> = {
-  github: ["Pushes", "Pull requests", "Branch or tag creation", "Check runs", "Statuses"],
-  gitlab: ["Push events", "Merge request events", "Pipeline events"],
-  gitea: ["Push", "Create", "Pull Request", "Pull Request Synchronized"],
-  forgejo: ["Push", "Create", "Pull Request", "Pull Request Synchronized"],
+  github: ["Pushes", "Pull requests", "Pull request reviews", "Branch or tag creation", "Check runs", "Statuses", "Deployment statuses"],
+  gitlab: ["Push events", "Merge request events", "Pipeline events", "Deployment events"],
   generic: [],
 };

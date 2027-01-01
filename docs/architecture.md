@@ -155,7 +155,7 @@ Spaces hold nested pages with ACLs, drafts, publish, immutable version history, 
 
 ### Notifications and jobs
 
-Notifications are written to Postgres, pushed best-effort over SSE at `/api/notifications/stream`, and can trigger email or daily digest jobs. `worker.js` starts 11 pg-boss job handlers: `email.send`, `email.catchup`, `notification.digest`, `cleanup.expired`, `cleanup.attachments`, `video.process`, `webhook.deliver`, `meeting.reminders`, `sprint.cycles`, `automation.due_scan` and `automation.schedule`. Self-hosted deployments use `JOB_DISPATCH=boss`; serverless deployments set `sweep` and trigger `/api/jobs/*` cron endpoints with `JOB_SECRET` or `CRON_SECRET`. Email delivery is best-effort: failures are logged without codes or tokens and never fail the request.
+Notifications are written to Postgres, pushed best-effort over SSE at `/api/notifications/stream`, and can trigger email or daily digest jobs. `worker.js` starts 13 pg-boss job handlers: `email.send`, `email.catchup`, `notification.digest`, `cleanup.expired`, `cleanup.attachments`, `video.process`, `webhook.deliver`, `meeting.reminders`, `sprint.cycles`, `automation.due_scan`, `automation.schedule`, `git.backfill` and `git.comment`. Self-hosted deployments use `JOB_DISPATCH=boss`; serverless deployments set `sweep` and trigger `/api/jobs/*` cron endpoints with `JOB_SECRET` or `CRON_SECRET`. Email delivery is best-effort: failures are logged without codes or tokens and never fail the request.
 
 ### AI and chat
 

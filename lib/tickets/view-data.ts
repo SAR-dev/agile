@@ -12,6 +12,7 @@ import { commentDataFrom } from "@/lib/comments/to-data";
 import type { CommentData } from "@/lib/comments/types";
 import { type DevLinkView, listDevLinks } from "@/lib/devlinks/service";
 import { getUploadLimitsSafe } from "@/lib/images/policy";
+import { listBranchTargets } from "@/lib/integrations/connections";
 import { logger } from "@/lib/logger";
 import { type Ctx, can } from "@/lib/permissions/can";
 import { avatarSrc } from "@/lib/profile/avatar";
@@ -86,6 +87,8 @@ export type TicketViewData = {
   commentMaxFiles: number;
   /** Linked dev objects (G1), newest first. */
   devLinks: DevLinkView[];
+  /** Mapped repositories this project can create a branch in (Phase 5); empty hides the button. */
+  gitBranchTargets: { id: string; label: string }[];
   statuses: StatusView[];
   types: TicketTypeView[];
   fields: ProjectFieldView[];
@@ -151,6 +154,7 @@ export async function getTicketViewData(
     aiConfig,
     customActionViews,
     devLinkViews,
+    gitBranchTargetViews,
   ] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
@@ -179,6 +183,7 @@ export async function getTicketViewData(
     aiSettings.getSettings(workspace.id),
     soft("customActions", listCustomActions(ctx, workspace.id, key), [] as { id: string; name: string }[]),
     soft("devLinks", listDevLinks(ctx, workspace.id, key), [] as DevLinkView[]),
+    soft("gitBranchTargets", listBranchTargets(ctx, workspace.id, project.id), [] as { id: string; label: string }[]),
   ]);
 
   const mayChat = aiConfig.enabled && can(ctx, "ai:use", { workspaceId: workspace.id, projectId: project.id });
@@ -229,6 +234,7 @@ export async function getTicketViewData(
     reactionEmojis: normalizeReactionEmojis(project.reactionEmojis),
     commentMaxFiles: (await getUploadLimitsSafe("comment")).maxFiles,
     devLinks: devLinkViews,
+    gitBranchTargets: gitBranchTargetViews,
     statuses: workspaceStatuses,
     types: workspaceTypes,
     fields: projectFieldsList,

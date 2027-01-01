@@ -15,8 +15,15 @@ import { AutomationsClient } from "./automations-client";
 
 export const instant = false;
 
-export default async function AutomationsSettingsPage({ params }: { params: Promise<{ ws: string }> }) {
+export default async function AutomationsSettingsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ ws: string }>;
+  searchParams?: Promise<{ recipe?: string | string[] }>;
+}) {
   const { ws } = await params;
+  const { recipe } = (await searchParams) ?? {};
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
@@ -62,6 +69,7 @@ export default async function AutomationsSettingsPage({ params }: { params: Prom
             options,
           }}
           runs={runs}
+          initialRecipeId={typeof recipe === "string" ? recipe : undefined}
         />
       </div>
     </>

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   clone: vi.fn(),
   archive: vi.fn(),
   update: vi.fn(),
+  createBranch: vi.fn(),
   push: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -20,6 +21,9 @@ vi.mock("@/app/actions/tickets", () => ({
   cloneTicketAction: (input: unknown) => mocks.clone(input),
   archiveTicketAction: (input: unknown) => mocks.archive(input),
   updateTicketAction: (input: unknown) => mocks.update(input),
+}));
+vi.mock("@/app/actions/integrations", () => ({
+  createTicketBranchAction: (input: unknown) => mocks.createBranch(input),
 }));
 vi.mock("@/components/day-plan/day-plan-menu-items", () => ({ DayPlanMenuItems: () => null }));
 vi.mock("@/components/tickets/move-ticket-dialog", () => ({
@@ -48,6 +52,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.clone.mockResolvedValue({ ok: true, data: { projectKey: "ENG", number: 8 } });
   mocks.archive.mockResolvedValue({ ok: true, data: {} });
+  mocks.createBranch.mockResolvedValue({ ok: true, data: { branch: "ana/ENG-7-ship", existed: false } });
   Object.assign(navigator, { clipboard: { writeText } });
 });
 
@@ -55,7 +60,7 @@ afterEach(() => cleanup());
 
 const ui = (props: Partial<React.ComponentProps<typeof TicketHeader>> = {}) =>
   render(
-    <NextIntlClientProvider locale="en" messages={{ tickets: en.tickets, common: en.common }}>
+    <NextIntlClientProvider locale="en" messages={{ tickets: en.tickets, common: en.common, errors: en.errors }}>
       <TicketHeader
         ws="demo"
         workspaceId="w1"
@@ -155,6 +160,13 @@ describe("TicketHeader", () => {
     openMenu(en.tickets.moreTicketActions);
     fireEvent.click(await screen.findByRole("menuitem", { name: en.tickets.cloneTicket }));
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("Nope"));
+  });
+
+  it("creates a branch in Git when a repository is mapped, keeping the copy command", async () => {
+    ui({ branchCommand: "git checkout -b eng-7", gitBranchTargets: [{ id: "m1", label: "GitHub: x/y" }] });
+    fireEvent.click(screen.getByRole("button", { name: en.tickets.createBranchInGit }));
+    await waitFor(() => expect(mocks.createBranch).toHaveBeenCalledWith({ workspaceId: "w1", key: "ENG-7", mappingId: "m1" }));
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled());
   });
 
   it("renders panel mode: copy-key hides into the menu and branch command shows", async () => {

@@ -52,6 +52,8 @@ export function useRuleOptions({ statuses, types, options }: RuleFormData) {
     { value: "changedField", label: t("ruleFieldChangedField") },
     { value: "commentAuthor", label: t("ruleFieldCommentAuthor") },
     { value: "commentText", label: t("ruleFieldCommentText") },
+    { value: "prDraft", label: t("ruleFieldPrDraft") },
+    { value: "openPullRequests", label: t("ruleFieldOpenPullRequests") },
   ];
 
   // Actions that assign do not offer deactivated people; conditions and notifications still name them.
@@ -68,6 +70,10 @@ export function useRuleOptions({ statuses, types, options }: RuleFormData) {
     componentId: components,
     changedField: [...WATCHABLE_FIELDS.map((value) => ({ value, label: watchedLabels[value] })), ...customFieldOptions],
     commentAuthor: members,
+    prDraft: [
+      { value: "true", label: t("ruleValueYes") },
+      { value: "false", label: t("ruleValueNo") },
+    ],
   };
   for (const field of customFields) {
     const key = `custom:${field.key}`;

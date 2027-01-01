@@ -1,6 +1,6 @@
 ---
 source: architecture/12-integrations-and-automations.md
-source_hash: ca1c6165a8e1f2058b662fd1bd6a65a34618cf3e516615d1ce4ebf06162f3568
+source_hash: 32bf4588ad630d83036fd6bdd7b776678a5eacbc884de747ab58dde932e3c2b8
 ---
 
 # 12 — 連携、ウェブフック、自動化
@@ -13,9 +13,9 @@ Agile は、**署名付きの送信ウェブフック**で外部へ接続し、*
 
 ```mermaid
 flowchart TD
-    In["POST /api/integrations/[provider]<br/>github | gitlab | gitea | forgejo | generic"] --> Size["MAX_BODY_BYTES = 1 MB<br/>+ IP レート制限 300/min"]
+    In["POST /api/integrations/[provider]<br/>github | gitlab | generic"] --> Size["MAX_BODY_BYTES = 1 MB<br/>+ IP レート制限 300/min"]
     Size --> Endpoints["enabledEndpointsForProvider(provider)<br/>有効なワークスペース + 有効な作成者の所属"]
-    Endpoints --> Sig["signatureMatches(rawBody, secret)<br/>GitHub/Gitea/Forgejo HMAC-SHA256<br/>GitLab トークン · 汎用 HMAC またはトークン<br/>定数時間比較"]
+    Endpoints --> Sig["signatureMatches(rawBody, secret)<br/>GitHub HMAC-SHA256<br/>GitLab トークン · 汎用 HMAC またはトークン<br/>定数時間比較"]
     Sig --> One{"一致したシークレットは<br/>ちょうど 1 つか?"}
     One -- いいえ --> U401["401 Unauthorized"]
     One -- はい --> Payload["parsePayload (JSON または GitHub フォーム)<br/>ワークスペースは URL ではなくシークレットにより証明"]
@@ -27,7 +27,7 @@ flowchart TD
     Generic -- はい --> GW["dispatchGenericWebhook()<br/>webhook.received ルールに一致"]
     Generic -- いいえ --> Norm["normalizeEvent()<br/>PR、push、ブランチ作成、<br/>GitHub check_run / commit status、<br/>GitLab pipeline → 正規化イベント"]
     Norm --> Store["storeEvent(): upsertDevLink + applyCheckResult"]
-    Store --> Trig["dispatchDevLinkTriggers()<br/>pr.opened · pr.ready · pr.merged · pr.closed<br/>pr.checks_failed → runAutomations"]
+    Store --> Trig["dispatchDevLinkTriggers()<br/>pr.opened · pr.ready · pr.merged · pr.closed<br/>pr.checks_failed<br/>pr.review_requested · pr.changes_requested · pr.approved → runAutomations"]
     Proc --> Log["recordDelivery() (エンドポイントごとに直近 20 件)<br/>エラー時: プロバイダーの再試行が機能するよう receipt を DELETE"]
 ```
 
@@ -36,6 +36,11 @@ flowchart TD
 - **ワークスペースの特定は一致したシークレットに基づき**、URL パラメータからは行いません。一致が 0 件または曖昧な場合は 401 を返します。
 - **冪等性:** `webhook_receipts` の `(endpoint_id, external_id)` は一意です。重複は `deduplicated: true` 付きの 200 を返します。処理に失敗した場合は receipt を削除し、プロバイダーの再試行を飲み込まずに処理できるようにします。
 - **チケットキー**はブランチ名（`extractBranchKeys`）とテキスト（`extractTicketKeys`）から抽出します。不明なキーはメモに件数として記録するだけで、配信を失敗させません（2xx を返すことでプロバイダーによる無限の再試行を防ぎます）。
+- **レビュー状況**は PR/MR リンクにレビュアーごとに保存し、「修正依頼 > 承認済み > レビュー依頼中」の順で要約します。レビュー系トリガーは要約が変わったときだけ実行します。「承認済み」はレビュアー 1 人の承認を意味し、ブランチ保護の条件を満たしたことは意味しません。古い GitLab は「Request changes」の配信を送らない場合があります。
+- **ワークフローのプリセット**は通常のルールです。`prDraft`（`pr.opened`）と `openPullRequests`（すべての `pr.*`）はイベント条件です。「マージ → 完了」は未完了の PR がないことを条件とし、「開かれた」系のプリセットは未着手のチケットだけを移動します。保存済みのルールは変わりません。
+- **デプロイ**（`deployment_status`、GitLab のデプロイイベント、または `generic` エンドポイントの `type: "deployment"`。後者は配信 ID が必須）は、コミット SHA（コミットリンク、PR／MR の先頭コミットとマージコミット）、ブランチリンク、指定されたキーでチケットに照合します。リンクはデプロイごと（generic は環境とコミットごと）に更新され、古いタイムスタンプは無視され、自動化は起動しません。`generic` のデプロイは `webhook.received` も起動しません。
+- **ボードのカード**は、表示中の全チケットの PR／MR リンクを 1 回のクエリで読み込みます（`listCardGitStatus`）。
+- **削除されたブランチ**は既存のリンクを「クローズ」にし、新しいリンクは作りません。
 - **開発リンク**（`ticket_dev_links`）は `removed_at` を保持します。誤って紐づいたブランチ／PR のリンク解除には `ticket:edit` が必要で、後続のイベントでリンクが復活したり自動化が実行されたりするのを防ぎます。`upsertDevLink` は `(provider, external_id, ticket_id)` をロックし、実際の変更があった場合のみ `dev_link_added`／`dev_link_updated` アクティビティを発行します。
 - **CI 結果**はコミット SHA（PR の場合は `headSha` または名前付きの外部 ID）で照合し、チェック名ごとに保存します。集計の優先順位は `failed > passed > pending` です。`pr.merged` を発火するのは実際にマージを行った配信のみです。
 
@@ -73,7 +78,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    Trig["15 種類のトリガー<br/>ticket.created/updated/status/...,<br/>comment.added, page.published,<br/>sprint.completed, due_within_days,<br/>schedule, pr.*, webhook.received"] --> Ctx["rulesForTicket()<br/>ワークスペースまたはプロジェクト単位<br/>+ checkActor()"]
+    Trig["18 種類のトリガー<br/>ticket.created/updated/status/...,<br/>comment.added, page.published,<br/>sprint.completed, due_within_days,<br/>schedule, pr.*, webhook.received"] --> Ctx["rulesForTicket()<br/>ワークスペースまたはプロジェクト単位<br/>+ checkActor()"]
     Ctx --> Cond["matchesConditions()<br/>eq · neq · contains · before · after<br/>{any:[...]} OR グループ"]
     Cond --> Engine["runAutomations()<br/>AsyncLocalStorage による深さガード<br/>(ルールのアクションからルールを再起動しない)"]
     Engine --> Steps["16 種類のアクションを順に実行:<br/>set_status · set_field · assign · add_comment ·<br/>add/remove_label · create_ticket ·<br/>create_from_template · call_webhook ·<br/>notify (アプリ内のみ) · send_chat_message ·<br/>link_ticket · complete_children ·<br/>rollup_estimate · if · for_each"]

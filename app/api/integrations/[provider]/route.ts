@@ -4,11 +4,12 @@ import { webhookReceipts } from "@/db/schema/api";
 import { clientIp } from "@/lib/auth/http";
 import { checkIpRateLimit, checkRateLimit } from "@/lib/auth/rate-limit";
 import { RateLimitError } from "@/lib/errors";
+import { queueLinkComments } from "@/lib/integrations/comment-queue";
 import { recordDelivery } from "@/lib/integrations/delivery-log";
 import { dispatchDevLinkTriggers } from "@/lib/integrations/dispatch";
 import { decryptedEndpointSecret, enabledEndpointsForProvider, touchIntegrationEndpoint } from "@/lib/integrations/endpoints";
 import { dispatchGenericWebhook, parseGenericPayload } from "@/lib/integrations/generic";
-import { normalizeEvent } from "@/lib/integrations/normalize";
+import { isGenericDeployment, normalizeEvent, normalizeGenericDeployment } from "@/lib/integrations/normalize";
 import { storeEvent } from "@/lib/integrations/process";
 import { type DeliveryOutcome, type IntegrationProvider, isIntegrationProvider } from "@/lib/integrations/providers";
 import { deliveryIdFor, signatureMatches } from "@/lib/integrations/verify";
@@ -38,8 +39,13 @@ function parsePayload(contentType: string | null, rawBody: string): unknown {
 
 type Handled = { response: Response; outcome: DeliveryOutcome; note?: string };
 
-async function processDelivery(provider: IntegrationProvider, endpoint: Endpoint, payload: unknown): Promise<Handled> {
-  if (provider === "generic") {
+async function processDelivery(
+  provider: IntegrationProvider,
+  endpoint: Endpoint,
+  payload: unknown,
+  eventName: string | null,
+): Promise<Handled> {
+  if (provider === "generic" && !isGenericDeployment(payload)) {
     const generic = parseGenericPayload(payload);
     if (!generic) return { response: Response.json({ ok: true, ignored: true }), outcome: "ignored" };
     const { matched } = await dispatchGenericWebhook({
@@ -50,7 +56,7 @@ async function processDelivery(provider: IntegrationProvider, endpoint: Endpoint
     return { response: Response.json({ ok: true, matched }), outcome: "processed" };
   }
 
-  const event = normalizeEvent(provider, payload);
+  const event = provider === "generic" ? normalizeGenericDeployment(payload) : normalizeEvent(provider, payload, eventName);
   if (!event) {
     return { response: Response.json({ ok: true, ignored: true }), outcome: "ignored" };
   }
@@ -62,7 +68,14 @@ async function processDelivery(provider: IntegrationProvider, endpoint: Endpoint
   }
   // G6: fire PR automation triggers off the normalized stream; delivery
   // success never depends on rule outcomes.
-  await dispatchDevLinkTriggers({ workspaceId: endpoint.workspaceId, actorUserId: endpoint.createdBy, event: stored.event });
+  await dispatchDevLinkTriggers({
+    workspaceId: endpoint.workspaceId,
+    actorUserId: endpoint.createdBy,
+    event: stored.event,
+    reviewChanges: stored.reviewChanges,
+  });
+  // Two-way sync: one ticket-link comment per mapped PR/MR, posted in the background.
+  await queueLinkComments({ workspaceId: endpoint.workspaceId, provider, event: stored.event });
   return {
     response: Response.json({ ok: true, action: event.action, linked, skipped }),
     outcome: stored.unknownKeys.length > 0 ? "no_ticket" : "processed",
@@ -144,6 +157,18 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
 
   const deliveryId = deliveryIdFor(provider, request.headers, payload);
+  // Rejected before a receipt is kept, so the corrected request is not treated as a duplicate.
+  if (provider === "generic" && isGenericDeployment(payload)) {
+    const problem = !normalizeGenericDeployment(payload)
+      ? "A deployment needs environment, status and a full commit sha"
+      : !deliveryId
+        ? "A deployment needs a delivery ID (x-agile-delivery-id)"
+        : null;
+    if (problem) {
+      await log("invalid_payload");
+      return Response.json({ error: problem }, { status: 400 });
+    }
+  }
   let receiptId: string | null = null;
   if (deliveryId) {
     const [receipt] = await db
@@ -160,7 +185,7 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   try {
     await touchIntegrationEndpoint(endpoint.id);
-    const handled = await processDelivery(provider, endpoint, payload);
+    const handled = await processDelivery(provider, endpoint, payload, eventName);
     await log(handled.outcome, handled.note);
     return handled.response;
   } catch (error) {

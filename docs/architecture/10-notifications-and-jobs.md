@@ -38,7 +38,7 @@ Key invariants:
 flowchart LR
     subgraph Boss["JOB_DISPATCH=boss (Docker / self-hosted)"]
         App["app / services"] -->|"sendJob / enqueueDelivery"| PG[("pg-boss queues<br/>in PostgreSQL")]
-        PG --> W["worker.js<br/>11 job handlers<br/>+ UTC schedules"]
+        PG --> W["worker.js<br/>13 job handlers<br/>+ UTC schedules"]
         W -->|"POST /api/jobs/*<br/>Bearer JOB_SECRET"| Cron["app/api/jobs/*"]
         W --> SMTP["SMTP"]
         W --> S3["RustFS"]
@@ -52,7 +52,7 @@ flowchart LR
 
 All `/api/jobs/*` endpoints call `authorizedJob()` (`lib/jobs/authorize.ts`): constant-time comparison of `sha256Hex(Bearer)` against `JOB_SECRET` (fallback `CRON_SECRET`), **never `AUTH_SECRET`**, fail-closed when no secret is set. `withJobRequestId` adds correlation IDs. Both POST (worker) and GET (Vercel Cron) are accepted.
 
-## The 11 pg-boss handlers in `worker.js`
+## The 13 pg-boss handlers in `worker.js`
 
 Startup validates `JOB_SECRET`, `TOTP_ENC_KEY` and storage credentials, calls `boss.start()`, creates queues, ensures the S3 bucket and CORS, registers workers, installs UTC cron schedules and writes a heartbeat file every 30 s. `traced()` logs a failed job with its job id and rethrows so pg-boss retries.
 
@@ -69,6 +69,8 @@ Startup validates `JOB_SECRET`, `TOTP_ENC_KEY` and storage credentials, calls `b
 | `sprint.cycles` | `15 5 * * *` | POSTs `/api/jobs/sprint-cycles` → `runCycleAutomation()` |
 | `automation.due_scan` | `30 7 * * *` | POSTs `/api/jobs/automation-due` → `scanDueDateRules()`, `scanDueAlerts()`, `scanStalePageAlerts()` (7-day dedupe) |
 | `automation.schedule` | `5 * * * *` | POSTs `/api/jobs/automation-schedule` → `scanScheduledRules()` |
+| `git.backfill` | on demand | POSTs `/api/jobs/git-backfill` → `backfillConnection()` |
+| `git.comment` | on demand | POSTs `/api/jobs/git-comment` → `commentOnLinkedPullRequests()`; in `sweep` mode it runs after the webhook response |
 
 Serverless sweep endpoints (`vercel.json`) cover `sprint-cycles`, `digest` (`force=true` on GET), `email-catchup`, `webhook-deliveries`, `automation-due`, `automation-schedule` and `cleanup`.
 

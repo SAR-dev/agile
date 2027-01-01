@@ -38,8 +38,8 @@ A concise, code-verified map of what Agile provides today. For step-by-step usag
 - **Bring your own AI server:** one OpenAI-compatible provider per workspace with an encrypted, write-only API key (optional for keyless local servers); SSRF-guarded URL policy.
 - **AI assistance:** ticket description drafting and wiki page summaries (previews inserted manually), workspace chat with project picker and private per-user folders, context-aware chat from tickets/wiki pages, `@` references (up to five readable tickets or pages), role-aware app help linked to the user guide, chat file uploads, private history with 90-day retention and per-project assistant naming.
 - **REST API v1:** workspace-scoped `agt_` bearer tokens (90-day expiry, `read`/`write` scopes, 300 req/min), OpenAPI 3.1 at `/api/v1/openapi.json`, covering projects, tickets, status transitions, sprints, search, wiki read and token admin.
-- **Webhooks and Git/CI:** signed outbound webhooks with retries, delivery logs, SSRF guard and Slack/Discord/Teams formatting; inbound GitHub/GitLab/Gitea/Forgejo/generic receivers with HMAC or token verification, deduplication, development links and CI check results.
-- **Automations and importer:** 15 triggers, condition builder with `if`/`for_each`, 16 action types, 12 starter recipes, due/scheduled scans, recurring tickets from templates, manual custom action buttons, dry-runs and run history; CLI Jira/Confluence importer (CSV, REST, HTML; dry-run, field mapping, reports).
+- **Webhooks and Git/CI:** signed outbound webhooks with retries, delivery logs, SSRF guard and Slack/Discord/Teams formatting; inbound GitHub/GitLab/generic receivers with HMAC or token verification, deduplication, development links, CI check results and deployments (GitHub/GitLab events or a signed `generic` payload). Board cards show PR/MR status.
+- **Automations and importer:** 18 triggers, condition builder with `if`/`for_each`, 16 action types, 16 starter recipes, due/scheduled scans, recurring tickets from templates, manual custom action buttons, dry-runs and run history; CLI Jira/Confluence importer (CSV, REST, HTML; dry-run, field mapping, reports).
 
 ## 6. Administration & platform
 
@@ -47,7 +47,7 @@ A concise, code-verified map of what Agile provides today. For step-by-step usag
 - **System administration:** separate `/admin` plane (system admins hold no workspace memberships) with overview, users, workspaces, activity aggregates, health, audit log, announcements, image/video/virus-scan/reaction-emoji settings, plus the operator CLI for workspace bootstrap, admin roles, 2FA and imports.
 - **Localization and design:** English and Japanese UI via `next-intl` (user content untranslated), light/dark/system Warm Paper themes, installable PWA with online-only workspace data, interactive `/showcase`, runtime branding and dynamic social preview images.
 - **Public surfaces and deployment:** landing page, `/docs` site with Japanese fallback/staleness notices, status pages, self-hosted Docker Compose and a documented serverless option using cron sweeps (video compression requires the worker).
-- **Background jobs and mock API:** 11 pg-boss queues (email, digests, cleanup, video, webhooks, reminders, sprint cycles, automation scans) with `/api/jobs/*` sweep equivalents, plus a read-only mock fixture API and mock AI provider for demos and tests.
+- **Background jobs and mock API:** 13 pg-boss queues (email, digests, cleanup, video, webhooks, reminders, sprint cycles, automation scans) with `/api/jobs/*` sweep equivalents, plus a read-only mock fixture API and mock AI provider for demos and tests.
 
 ## Non-goals
 

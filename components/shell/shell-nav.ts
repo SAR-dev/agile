@@ -123,6 +123,7 @@ export function settingsNavFromPath(pathname: string): string {
     first === "statuses" ||
     first === "types" ||
     first === "tokens" ||
+    first === "git" ||
     first === "webhooks" ||
     first === "automations" ||
     first === "storage" ||

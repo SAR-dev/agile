@@ -181,12 +181,14 @@
     "viewProfile": "View profile",
     "virusScanning": "Virus scanning",
     "reactionSettings": "Reaction emojis",
+    "git": "Git",
     "webhooks": "Webhooks",
     "wiki": "Wiki",
     "workspaceMenuNamed": "Workspace menu: {name}",
     "workspaces": "Workspaces",
     "yourWorkspaces": "Your workspaces",
     "noProjects": "No projects yet",
+    "noStarredProjects": "No starred projects",
     "notes": "Notes"
   },
   "shell": {
@@ -622,6 +624,38 @@
     "announcementPosition": "{current} / {total}"
   },
   "errors": {
+    "git": {
+      "connectionName": "Connection name must be 1–80 characters",
+      "installationRequired": "Enter the GitHub installation ID",
+      "installationNotGranted": "This GitHub installation is not granted to this workspace. Ask the server operator to add it to GITHUB_APP_INSTALLATIONS.",
+      "tokenRequired": "A GitLab access token is required",
+      "saveFailed": "It could not be saved. Try again.",
+      "connectionNotFound": "Connection not found",
+      "projectNotFound": "Project not found",
+      "mappingNotFound": "Repository mapping not found",
+      "noRepository": "No repository is mapped to this project. Map one in workspace Settings → Webhooks.",
+      "repoFormat": "Enter owner/repo (GitHub) or the full project path (GitLab)",
+      "repoFormatGithub": "Enter the GitHub repository as owner/repo",
+      "repoFormatGitlab": "Enter the full GitLab project path, including its group",
+      "repoTaken": "This repository is already mapped on this connection",
+      "urlRejected": "The Git server address is not allowed",
+      "tooLarge": "The Git provider’s response was too large",
+      "timeout": "The Git provider did not respond in time",
+      "unreachable": "Could not reach the Git provider",
+      "requestFailed": "The Git provider refused the request (HTTP {status})",
+      "badResponse": "The Git provider sent an unexpected response",
+      "appNotConfigured": "The GitHub App is not configured on this server",
+      "appKeyInvalid": "The GitHub App private key on this server is invalid",
+      "backfillFailed": "Backfill failed for {failures} of {mappings} repositories. Ask the server operator to check the logs.",
+      "url": {
+        "invalid": "Enter a valid Git server URL",
+        "query": "The Git server URL must not contain a query or fragment",
+        "unresolved": "The Git server address could not be found",
+        "blocked": "The Git server address is blocked",
+        "privateNetwork": "This host is on a private network. Ask the server operator to add it to GITLAB_PRIVATE_HOSTS.",
+        "cleartextPublic": "A public Git server must use https"
+      }
+    },
     "projects": {
       "spaceLinkedElsewhere": "This space is linked to another project. Unlink it there first."
     },
@@ -1083,10 +1117,68 @@
     "endpointSecretTitle": "Secret for “{name}”",
     "endpointSecretDescription": "Point the provider at {url} and paste this secret into its webhook settings. It is shown once — copy it now.",
     "endpointSecretLabel": "Signing secret",
+    "automationRecipePrReadyProgress": "Draft ready → In progress",
+    "automationRecipePrReadyProgressDesc": "When a draft pull request is marked ready, move a ticket that has not been started to In progress.",
+    "automationRecipePrReviewRequested": "Review requested → status",
+    "automationRecipePrReviewRequestedDesc": "When a review is requested, move the ticket to your review status.",
+    "automationRecipePrChangesRequested": "Changes requested → In progress",
+    "automationRecipePrChangesRequestedDesc": "When a reviewer requests changes, move the ticket back to In progress.",
+    "automationRecipePrApproved": "Approved → status",
+    "automationRecipePrApprovedDesc": "When a pull request is approved, move the ticket to a status you choose.",
+    "ruleFieldPrDraft": "Pull request is a draft",
+    "ruleFieldOpenPullRequests": "Open pull requests",
+    "ruleValueYes": "Yes",
+    "ruleValueNo": "No",
+    "gitPresetsTitle": "Workflow presets",
+    "gitPresetsHint": "Move tickets automatically from pull request activity. Pick one, check it and save.",
+    "gitSyncTitle": "Two-way Git sync",
+    "gitSyncHint": "Connect a repository so Agile can create ticket branches, comment the ticket link on pull requests once, and backfill existing pull requests. Inbound webhook endpoints above still work on their own.",
+    "githubAppNotConfigured": "The server-wide GitHub App is not configured (GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY), so GitHub connections cannot create branches or comment yet.",
+    "gitConnectionName": "Connection name",
+    "gitProvider": "Provider",
+    "githubProviderName": "GitHub",
+    "gitlabProviderName": "GitLab",
+    "repoBranchPlaceholder": "main",
+    "gitBaseUrl": "API base URL",
+    "gitInstallationId": "Installation ID",
+    "gitToken": "Access token",
+    "gitGithubHint": "Use the installation ID of the server's GitHub App. The server operator must first grant it to this workspace.",
+    "gitGitlabHint": "Use a project or group access token with API and repository read/write scope. It is stored encrypted and never shown again.",
+    "addGitConnection": "Add connection",
+    "gitConnectionCreated": "Connection added",
+    "gitConnectionDeleted": "Connection deleted",
+    "deleteGitConnection": "Delete",
+    "deleteGitConnectionTitle": "Delete the {name} connection?",
+    "deleteGitConnectionBody": "Its repository mappings are deleted too. Existing ticket links stay; new branches and comments stop.",
+    "gitEnabled": "Enabled",
+    "backfillGit": "Backfill PRs",
+    "gitBackfillQueued": "Backfill queued",
+    "gitBackfillDone": "Backfill done ({count} linked)",
+    "gitLastBackfill": "Last backfill {date}",
+    "gitNeverBackfilled": "Never backfilled",
+    "gitNoConnections": "No Git connections yet.",
+    "gitPageHint": "Connect a repository and Agile sets up its webhook. Put a ticket key such as ENG-12 in a branch name or pull request title to link the work.",
+    "gitWebhookSetup": "Set up webhook",
+    "gitWebhookCreated": "Webhook created. Events from this repository will now arrive.",
+    "gitWebhookExists": "The webhook is already set up.",
+    "gitWebhookManual": "This repository already has a manual webhook to this server. Delete it on the Git host, then try again.",
+    "gitWebhookLocal": "This server’s address (APP_URL) is local, so the Git host cannot reach it.",
+    "gitWebhookForbidden": "Not allowed. GitHub: give the App the Webhooks read and write permission. GitLab: use a token with the api scope and Maintainer role.",
+    "gitWebhookFailed": "The webhook could not be created. Check the Git host and try again.",
+    "repoMappingsTitle": "Repository mappings",
+    "repoMappingsHint": "Link each repository to the project whose tickets it serves. Branch creation and PR comments use these mappings.",
+    "repoProject": "Project",
+    "repoFullName": "Repository",
+    "repoDefaultBranch": "Default branch",
+    "addRepoMapping": "Add mapping",
+    "repoMappingCreated": "Mapping added",
+    "repoMappingDeleted": "Mapping deleted",
+    "deleteRepoMapping": "Delete",
+    "gitNoMappings": "No repositories mapped yet.",
     "automationRecipePrMergedDone": "PR merged → Done",
-    "automationRecipePrMergedDoneDesc": "When a linked pull request merges, move the ticket to Done.",
+    "automationRecipePrMergedDoneDesc": "When a linked pull request merges and no other one is still open, move the ticket to Done.",
     "automationRecipePrOpenedProgress": "PR opened → In progress",
-    "automationRecipePrOpenedProgressDesc": "When a linked pull request opens, move the ticket to In progress.",
+    "automationRecipePrOpenedProgressDesc": "When a pull request that is not a draft opens, move a ticket that has not been started to In progress.",
     "automationRecipePrChecksFailedComment": "Checks failed → comment",
     "automationRecipePrChecksFailedCommentDesc": "Comment on the ticket when CI checks fail on its pull request.",
     "chatPresetsTitle": "Chat apps",
@@ -1137,6 +1229,9 @@
       "pr_merged": "Pull request merged",
       "pr_closed": "Pull request closed",
       "pr_checks_failed": "Pull request checks failed",
+      "pr_review_requested": "Review requested on a pull request",
+      "pr_changes_requested": "Changes requested on a pull request",
+      "pr_approved": "Pull request approved",
       "webhook_received": "Webhook received",
       "ticket_field_changed": "Field changed",
       "ticket_linked": "Ticket linked",
@@ -1178,9 +1273,7 @@
     "endpointSetup": {
       "github": "In the repository, open Settings → Webhooks, paste the URL and secret, choose “Let me select individual events” and tick the events above.",
       "gitlab": "In the project, open Settings → Webhooks, paste the URL, put the secret in “Secret token” and tick the triggers above.",
-      "gitea": "In the repository settings, add a webhook with the URL and secret and choose custom events. CI results are read from GitHub and GitLab only.",
-      "forgejo": "In the repository settings, add a webhook with the URL and secret and choose custom events. CI results are read from GitHub and GitLab only.",
-      "generic": "Send JSON with the secret in the x-agile-token header, or an HMAC-SHA256 of the body in x-agile-signature."
+      "generic": "Send JSON with the secret in the x-agile-token header, or an HMAC-SHA256 of the body in x-agile-signature. For deployments from other tools, send a signed JSON body with type \"deployment\" and an x-agile-delivery-id header."
     },
     "endpointDeliveries": "Recent deliveries",
     "endpointNoDeliveries": "Nothing recorded yet.",
@@ -2467,6 +2560,9 @@
     "filterColumnAssignee": "Assignee",
     "filterColumnPoints": "Points",
     "createBranch": "Create branch",
+    "createBranchInGit": "Create branch in Git",
+    "branchCreatedInGit": "Branch {branch} created",
+    "branchAlreadyExists": "Branch {branch} already exists",
     "cloneTicket": "Clone ticket",
     "ticketCloned": "Ticket cloned",
     "trash": "Trash",
@@ -2518,8 +2614,15 @@
       "active": "Active",
       "failed": "Failed",
       "checksFailed": "Checks failed",
+      "reviewRequested": "Review requested",
+      "changesRequested": "Changes requested",
+      "approved": "Approved",
       "success": "Succeeded",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "deploying": "In progress",
+      "deployed": "Deployed",
+      "deployFailed": "Deploy failed",
+      "deployCanceled": "Deploy canceled"
     },
     "activityDevLink": "a development link",
     "activityDevLinkAdded": "linked {label}",
@@ -2559,7 +2662,14 @@
     "planning": "Planning",
     "context": "Context",
     "leaveCommentShortcut": "Leave a comment… (M)",
-    "changeParent": "Change parent"
+    "changeParent": "Change parent",
+    "gitStatus": {
+      "open": "{kind} open",
+      "draft": "{kind} draft",
+      "merged": "{kind} merged",
+      "checksFailed": "checks failed",
+      "changesRequested": "changes requested"
+    }
   },
   "workspaces": {
     "pickerMetaAdmin": "System admin: your workspaces",
@@ -5126,7 +5236,7 @@
       "points": {
         "agenda": "Agenda, attendees and outcomes on one wiki page.",
         "actions": "Turn <mark>action items into tickets in one click</mark>.",
-        "devLinks": "See pull request status on the ticket, from GitHub, GitLab, Gitea or Forgejo."
+        "devLinks": "See pull request status on the ticket, from GitHub or GitLab."
       },
       "demo": {
         "meeting": "Sprint planning",
@@ -5304,7 +5414,7 @@
       },
       "git": {
         "title": "See every branch next to the ticket it belongs to",
-        "description": "Works with GitHub, GitLab, Gitea and Forgejo through a webhook.",
+        "description": "Works with GitHub and GitLab through a webhook.",
         "cards": {
           "one": {
             "title": "Copy the command"
@@ -5579,7 +5689,7 @@
         },
         "integrations": {
           "title": "Integrations",
-          "text": "REST API, signed webhooks, GitHub, GitLab, Gitea and Forgejo, plus Slack, Discord and Teams messages."
+          "text": "REST API, signed webhooks, GitHub and GitLab, plus Slack, Discord and Teams messages."
         },
         "ai": {
           "title": "Your own AI",

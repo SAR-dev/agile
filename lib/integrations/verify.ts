@@ -27,14 +27,6 @@ export function signatureMatches(provider: IntegrationProvider, secret: string, 
       const presented = headers.get("x-hub-signature-256")?.replace(/^sha256=/, "");
       return presented ? digestMatches(hmacHex(secret, rawBody), presented) : false;
     }
-    case "gitea": {
-      const presented = headers.get("x-gitea-signature");
-      return presented ? digestMatches(hmacHex(secret, rawBody), presented) : false;
-    }
-    case "forgejo": {
-      const presented = headers.get("x-forgejo-signature");
-      return presented ? digestMatches(hmacHex(secret, rawBody), presented) : false;
-    }
     case "gitlab":
       return tokenMatches(secret, headers.get("x-gitlab-token"));
     case "generic": {
@@ -55,10 +47,6 @@ export function deliveryIdFor(provider: IntegrationProvider, headers: Headers, p
       return headers.get("x-github-delivery");
     case "gitlab":
       return headers.get("x-gitlab-event-uuid");
-    case "gitea":
-      return headers.get("x-gitea-delivery");
-    case "forgejo":
-      return headers.get("x-forgejo-delivery");
     case "generic": {
       const fromHeader = headers.get("x-agile-delivery-id") ?? headers.get("idempotency-key");
       if (fromHeader) return fromHeader;

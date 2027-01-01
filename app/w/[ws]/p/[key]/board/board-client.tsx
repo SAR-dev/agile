@@ -323,6 +323,7 @@ export function BoardContent({
                         epic={ticket.epicTitle || null}
                         assignee={ticket.assignee}
                         blocked={ticket.blocked}
+                        gitStatus={ticket.gitStatus}
                         checklist={{ done: ticket.checklistDone, total: ticket.checklistTotal }}
                         selected={selected === formatTicketKey(ticket.projectKey, ticket.number)}
                         href={`/w/${workspaceSlug}/tickets/${formatTicketKey(ticket.projectKey, ticket.number)}`}
@@ -440,6 +441,7 @@ export function BoardContent({
             epic={activeTicket.epicTitle || null}
             assignee={activeTicket.assignee}
             blocked={activeTicket.blocked}
+            gitStatus={activeTicket.gitStatus}
             checklist={{ done: activeTicket.checklistDone, total: activeTicket.checklistTotal }}
             isOverlay
           />

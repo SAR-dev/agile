@@ -1,5 +1,17 @@
 import type { LucideIcon } from "lucide-react";
-import { HardDrive, KeyRound, ListChecks, Mail, Shapes, SlidersHorizontal, Sparkles, Users, Webhook, Workflow } from "lucide-react";
+import {
+  GitBranch,
+  HardDrive,
+  KeyRound,
+  ListChecks,
+  Mail,
+  Shapes,
+  SlidersHorizontal,
+  Sparkles,
+  Users,
+  Webhook,
+  Workflow,
+} from "lucide-react";
 import type { NavT, SidebarItem } from "@/components/shell/nav-items";
 
 /** Workspace Settings sidebar entries, split from nav-items.ts to keep it under the ratchet. */
@@ -27,6 +39,7 @@ export function settingsSidebarItems({
     item("statuses", t("statuses"), `${base}/settings/statuses`, ListChecks),
     item("types", t("types"), `${base}/settings/types`, Shapes),
     item("tokens", t("tokens"), `${base}/settings/tokens`, KeyRound),
+    item("git", t("git"), `${base}/settings/git`, GitBranch),
     item("webhooks", t("webhooks"), `${base}/settings/webhooks`, Webhook),
     item("automations", t("automations"), `${base}/settings/automations`, Workflow),
     item("storage", t("storage"), `${base}/settings/storage`, HardDrive),

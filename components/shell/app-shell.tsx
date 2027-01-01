@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { PanelLeft, Search } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -30,7 +30,7 @@ export function Sidebar({
 }: {
   /** Icon strip with tooltips, whatever the screen width. */
   collapsed?: boolean;
-  /** Adds a collapse/expand toggle at the foot, for the admin's single navigation column; the choice is remembered. */
+  /** Adds a collapse/expand toggle at the top, for the admin's single navigation column; the choice is remembered. */
   collapsible?: boolean;
   /** Heading of the area; for a project it is the project name. */
   title: string;
@@ -106,6 +106,17 @@ export function Sidebar({
       </Tooltip>
     );
   };
+  const heading = header ? (
+    header
+  ) : titleKey ? (
+    // Project header: static, same row metrics as the nav items below. Not a link, not a button.
+    <div className="hidden h-[30px] items-center gap-2 px-2.5 pb-0.5 text-sm font-semibold side-wide:flex">
+      {titleIcon ?? <span aria-hidden="true" className="size-4 shrink-0" />}
+      <span className="truncate">{title}</span>
+    </div>
+  ) : (
+    <div className="hidden px-2 pb-2.5 text-base font-semibold side-wide:block">{title}</div>
+  );
   return (
     <div className="relative flex h-full shrink-0" data-collapsed={isCollapsed || undefined}>
       <aside
@@ -114,16 +125,26 @@ export function Sidebar({
         style={{ "--sidebar-width": `${panel.width}px` } as React.CSSProperties}
         className="flex h-full w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-sidebar px-2 py-3.5 side-wide:w-[var(--sidebar-width)] side-wide:items-stretch side-wide:px-2.5"
       >
-        {header ? (
-          header
-        ) : titleKey ? (
-          // Project header: static, same row metrics as the nav items below. Not a link, not a button.
-          <div className="hidden h-[30px] items-center gap-2 px-2.5 pb-0.5 text-sm font-semibold side-wide:flex">
-            {titleIcon ?? <span aria-hidden="true" className="size-4 shrink-0" />}
-            <span className="truncate">{title}</span>
+        {collapsible ? (
+          // Reversed when wide: the toggle sits above the heading in the icon strip, and at its right otherwise.
+          <div className="flex w-full shrink-0 flex-col items-center gap-1.5 side-wide:flex-row-reverse side-wide:items-start side-wide:gap-1">
+            <Tooltip label={isCollapsed ? t("expandRail") : t("collapseRail")} side="right" enabled={isCollapsed}>
+              <button
+                type="button"
+                onClick={toggleCollapse}
+                aria-expanded={!isCollapsed}
+                aria-controls="sidebar-primary-nav"
+                aria-label={isCollapsed ? t("expandRail") : t("collapseRail")}
+                title={isCollapsed ? undefined : t("collapseRail")}
+                className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-4"
+              >
+                <PanelLeft aria-hidden="true" strokeWidth={1.5} />
+              </button>
+            </Tooltip>
+            <div className="flex w-full min-w-0 flex-col items-center side-wide:flex-1 side-wide:items-stretch">{heading}</div>
           </div>
         ) : (
-          <div className="hidden px-2 pb-2.5 text-base font-semibold side-wide:block">{title}</div>
+          heading
         )}
         {items.map((item, index) => {
           const group = item.group;
@@ -158,29 +179,9 @@ export function Sidebar({
             {starred.map(link)}
           </>
         ) : null}
-        {footer || collapsible ? (
+        {footer ? (
           <div className="mt-auto flex w-full shrink-0 flex-col gap-0.5 border-t border-border pt-1.5 side-narrow:items-center">
             {footer}
-            {collapsible ? (
-              <Tooltip label={isCollapsed ? t("expandRail") : t("collapseRail")} side="right" enabled={isCollapsed}>
-                <button
-                  type="button"
-                  onClick={toggleCollapse}
-                  aria-expanded={!isCollapsed}
-                  aria-controls="sidebar-primary-nav"
-                  aria-label={isCollapsed ? t("expandRail") : t("collapseRail")}
-                  title={isCollapsed ? undefined : t(isCollapsed ? "expandRail" : "collapseRail")}
-                  className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground side-wide:h-[30px] side-wide:w-full side-wide:justify-start side-wide:gap-2 side-wide:px-2.5 side-wide:text-sm side-wide:text-foreground [&_svg]:size-4"
-                >
-                  {isCollapsed ? (
-                    <PanelLeftOpen aria-hidden="true" strokeWidth={1.5} />
-                  ) : (
-                    <PanelLeftClose aria-hidden="true" strokeWidth={1.5} />
-                  )}
-                  <span className="min-w-0 truncate side-narrow:sr-only">{t(isCollapsed ? "expandRail" : "collapseRail")}</span>
-                </button>
-              </Tooltip>
-            ) : null}
           </div>
         ) : null}
       </aside>

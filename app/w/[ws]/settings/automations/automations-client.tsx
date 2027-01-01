@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { OptionCard, OptionCardGrid } from "@/components/ui/option-card";
 import { changedRuleFields, type RuleDraft, toActionRows, toConditionRows } from "@/lib/automations/form";
-import { AUTOMATION_RECIPES, type AutomationRecipe } from "@/lib/automations/recipes";
+import { AUTOMATION_RECIPES, type AutomationRecipe, recipeNameKey } from "@/lib/automations/recipes";
 import type { AutomationRunView } from "@/lib/automations/runs";
 import type { RuleView } from "@/lib/automations/service";
 import { RuleForm, type RuleFormStart } from "./rule-form";
@@ -36,6 +36,10 @@ const RECIPE_ICONS: Record<string, LucideIcon> = {
   "pr-merged-done": GitMerge,
   "pr-opened-progress": GitPullRequest,
   "pr-checks-failed-comment": Flame,
+  "pr-ready-progress": GitPullRequest,
+  "pr-review-requested": GitPullRequest,
+  "pr-changes-requested": GitPullRequest,
+  "pr-approved": GitPullRequest,
 };
 
 /** What the form is currently loaded with; `version` remounts it. */
@@ -68,6 +72,7 @@ export function AutomationsClient({
   allowAllProjects = true,
   formData,
   runs = [],
+  initialRecipeId,
 }: {
   slug: string;
   initial: RuleView[];
@@ -75,19 +80,13 @@ export function AutomationsClient({
   allowAllProjects?: boolean;
   formData: RuleFormData;
   runs?: AutomationRunView[];
+  /** Preset named by a link from the integration setup. */
+  initialRecipeId?: string | undefined;
 }) {
   const t = useTranslations("workspace");
   const [rows, setRows] = React.useState(initial);
   const [busy, setBusy] = React.useState(false);
   const [deletingRow, setDeletingRow] = React.useState<RuleView | null>(null);
-  const [form, setForm] = React.useState<FormState>(() => ({
-    version: 0,
-    start: blankStart(),
-    editing: null,
-    recipeId: null,
-    duplicated: false,
-  }));
-  const formRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => setRows(initial), [initial]);
 
@@ -106,21 +105,34 @@ export function AutomationsClient({
     formRef.current?.scrollIntoView?.({ block: "nearest" });
   };
 
-  const recipeNameKey = (id: string) =>
-    `automationRecipe${id
-      .split("-")
-      .map((part) => part[0]?.toUpperCase() + part.slice(1))
-      .join("")}` as never;
-  const applyRecipe = (recipe: AutomationRecipe) =>
-    loadForm({
-      recipeId: recipe.id,
-      start: {
-        name: t(recipeNameKey(recipe.id)),
-        trigger: recipe.trigger,
-        conditions: toConditionRows(recipe.conditions),
-        actions: toActionRows(recipe.actions),
-      },
-    });
+  /** A status this workspace lacks is left blank for the person to pick. */
+  const recipeStart = (recipe: AutomationRecipe) => {
+    const actions = toActionRows(recipe.actions).map((row) =>
+      row.action === "set_status" && !formData.statuses.some((status) => status.key === row.value) ? { ...row, value: "" } : row,
+    );
+    return {
+      name: t(recipeNameKey(recipe.id) as never),
+      trigger: recipe.trigger,
+      conditions: toConditionRows(recipe.conditions),
+      actions,
+    };
+  };
+  const [form, setForm] = React.useState<FormState>(() => {
+    const recipe = canManage ? AUTOMATION_RECIPES.find((item) => item.id === initialRecipeId) : undefined;
+    return {
+      version: 0,
+      start: recipe ? recipeStart(recipe) : blankStart(),
+      editing: null,
+      recipeId: recipe?.id ?? null,
+      duplicated: false,
+    };
+  });
+  const formRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (initialRecipeId) formRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [initialRecipeId]);
+
+  const applyRecipe = (recipe: AutomationRecipe) => loadForm({ recipeId: recipe.id, start: recipeStart(recipe) });
 
   const save = async (draft: RuleDraft): Promise<boolean> => {
     const editing = form.editing;
@@ -187,7 +199,7 @@ export function AutomationsClient({
               {AUTOMATION_RECIPES.map((recipe) => (
                 <OptionCard
                   key={recipe.id}
-                  title={t(recipeNameKey(recipe.id))}
+                  title={t(recipeNameKey(recipe.id) as never)}
                   description={t(`${recipeNameKey(recipe.id)}Desc` as never)}
                   icon={RECIPE_ICONS[recipe.id]}
                   selected={form.recipeId === recipe.id}
