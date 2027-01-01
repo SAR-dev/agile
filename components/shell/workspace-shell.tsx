@@ -474,7 +474,6 @@ export function WorkspaceShell({
         }
         topbar={
           <Topbar
-            compact={docked}
             breadcrumb={trail}
             breadcrumbProject={currentProject}
             brand={
@@ -488,7 +487,7 @@ export function WorkspaceShell({
             onSearch={workspace.slug ? openPalette : undefined}
             createMenu={
               workspace.slug && workspace.id ? (
-                <CreateMenu workspaceId={workspace.id} workspaceSlug={workspace.slug} projectKey={projectKey} compact={docked} />
+                <CreateMenu workspaceId={workspace.id} workspaceSlug={workspace.slug} projectKey={projectKey} />
               ) : null
             }
             actions={

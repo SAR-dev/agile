@@ -12,7 +12,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 4 | Project page headers (title/subtitle, selected sidebar menu + counts, vertically centered) | Board shows `PLT board` + `All tickets` | Project header shows active sidebar section + counts, vertically centered |
 | 5 | Parent breadcrumb: no edit button; parent key and own key same clickable design | Pencil picker in `ParentTrail`; own key is plain text | Remove Pencil; render both as `<TicketKey>`/link |
 | 6 | Docked ticket details: trim fields + SQL; action cluster beside Ask AI | Full `getTicketViewData` shared with details page; watcher count and field inputs shown; actions and Ask AI both `ml-auto` | Dedicated light loader for docked view; read-only detail rows; group actions next to Ask AI |
-| 7 | Top-center search input never minimizes | `data-compact` shrinks it to `30px` when docked | Keep fixed width; drop `data-compact` shrink |
+| 7 | Top-center search input never minimizes | `data-compact` shrinks it to `30px` when docked | ✅ Done: fixed `w-56`, no `compact` shrink |
 | 8 | Project settings field grouping | One long ungrouped `grid gap-1.5` stack | Group by section with headings and spacing |
 | 9 | Rename "Notifications and webhooks" → "Webhooks" | `nav.webhooks` string | Change `en`/`ja` messages |
 | 10 | Automations "Use" recipe flow | "Use" fills a form far below with no visual cue | Split into tabs (Recipes / Rules / Runs) or open a recipe dialog prefilled with a visible summary |
@@ -80,7 +80,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** `components/shell/app-shell.tsx:212-220`: search button is `size-[30px]` below `lg`, `lg:w-60` at `lg+`, and `data-compact:w-[30px]` shrinks it again when `compact={docked}` (`workspace-shell.tsx:477`).
 
-**Solution idea:** keep a fixed `w-60` (or `w-56`) at all desktop widths and remove `data-compact` shrink and the `size-[30px]` fallback; the button is `h-[30px]` so vertical height stays constant. Hide the label/kbd only when truly narrow, never the width. Update `tests/components/app-shell.test.tsx:81-88`.
+**Done:** `Topbar` search button is now always `h-[30px] w-56` with visible label and `⌘K` hint; removed `compact` from `Topbar` and `CreateMenu`, and updated `tests/components/app-shell.test.tsx`.
 
 ## 8. Project settings grouping
 

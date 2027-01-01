@@ -78,13 +78,15 @@ describe("Topbar", () => {
     expect(screen.getByTestId("extra")).toBeTruthy();
   });
 
-  it("wires search, shows the create menu slot and marks compact mode", () => {
+  it("wires search and shows the create menu slot without shrinking the search width", () => {
     const onSearch = vi.fn();
-    render(wrap(<Topbar breadcrumb={["Board"]} onSearch={onSearch} createMenu={<button type="button">New thing</button>} compact />));
-    fireEvent.click(screen.getByRole("button", { name: en.nav.searchOrJump }));
+    render(wrap(<Topbar breadcrumb={["Board"]} onSearch={onSearch} createMenu={<button type="button">New thing</button>} />));
+    const search = screen.getByRole("button", { name: en.nav.searchOrJump });
+    fireEvent.click(search);
     expect(screen.getByRole("button", { name: "New thing" })).toBeTruthy();
     expect(onSearch).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: en.nav.searchOrJump }).getAttribute("data-compact")).toBe("true");
+    expect(search.className).toContain("w-56");
+    expect(search.getAttribute("data-compact")).toBeNull();
   });
 
   it("shows the workspace brand link and keyboard hint on a wide top bar", () => {

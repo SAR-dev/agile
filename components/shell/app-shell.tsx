@@ -147,10 +147,7 @@ export function Topbar({
   onSearch,
   createMenu,
   actions,
-  compact = false,
 }: {
-  /** Search shrinks to its icon, when a docked panel narrows the bar. */
-  compact?: boolean;
   breadcrumb: string[];
   /** Its icon is drawn before the breadcrumb part that equals the project key. */
   breadcrumbProject?: ProjectIconData;
@@ -209,14 +206,13 @@ export function Topbar({
           type="button"
           onClick={onSearch}
           aria-label={t("searchOrJump")}
-          className="flex size-[30px] shrink-0 items-center justify-center rounded-lg border border-border bg-card text-sm text-muted-foreground hover:border-border-strong lg:w-60 lg:justify-between lg:px-2.5 data-compact:w-[30px] data-compact:justify-center data-compact:px-0"
-          data-compact={compact || undefined}
+          className="flex h-[30px] w-56 shrink-0 items-center justify-between rounded-lg border border-border bg-card px-2.5 text-sm text-muted-foreground hover:border-border-strong"
         >
-          <span className="flex items-center gap-2">
-            <Search className="size-4" />
-            <span className={cn("hidden", !compact && "lg:inline")}>{t("searchOrJump")}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <Search className="size-4 shrink-0" />
+            <span className="truncate">{t("searchOrJump")}</span>
           </span>
-          <kbd className={cn("hidden font-mono text-[11px]", !compact && "lg:inline")}>{t("commandKey")}</kbd>
+          <kbd className="shrink-0 font-mono text-[11px]">{t("commandKey")}</kbd>
         </button>
       ) : null}
       <div className="flex shrink-0 items-center justify-end gap-2 md:flex-1">
