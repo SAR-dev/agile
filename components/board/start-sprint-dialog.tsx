@@ -17,6 +17,7 @@ type SprintFormState = { name: string; startDate: string; endDate: string; goal:
 type StartSprintDialogProps = {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** `null` renders no trigger, for a parent that opens the dialog itself. */
   trigger?: ReactNode;
   defaultName?: string;
   defaultStartDate?: string;
@@ -62,11 +63,17 @@ function StartSprintDialog({
     if (!next && pending) return;
     if (open === undefined) setInternalOpen(next);
     onOpenChange?.(next);
-    if (next) {
+  };
+
+  // Reset on every open, whether the trigger or the parent opened it.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
       setForm(defaults());
       setFieldErrors({});
     }
-  };
+  }
 
   const setField = (field: keyof SprintFormState, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -109,7 +116,9 @@ function StartSprintDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{trigger ?? <Button variant="secondary">{t("startSprint")}</Button>}</DialogTrigger>
+      {trigger === null ? null : (
+        <DialogTrigger asChild>{trigger ?? <Button variant="secondary">{t("startSprint")}</Button>}</DialogTrigger>
+      )}
       <DialogContent>
         <div data-slot="start-sprint-dialog" className="grid gap-4">
           <DialogHeader>

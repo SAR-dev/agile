@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -8,7 +8,6 @@ import { Fragment } from "react";
 import { ProjectIcon } from "@/components/projects/project-icon";
 import { PROJECT_GROUP_LABEL_KEYS, type SidebarItem } from "@/components/shell/nav-items";
 import { NavProgress } from "@/components/shell/nav-progress";
-import { Button } from "@/components/ui/button";
 import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { ProjectIconData } from "@/lib/projects/icons";
@@ -201,7 +200,7 @@ export function Topbar({
   breadcrumbProject,
   homeHref,
   onSearch,
-  onCreate,
+  createMenu,
   actions,
   compact = false,
 }: {
@@ -213,7 +212,8 @@ export function Topbar({
   /** When set, the first crumb links here (account and admin shells). Workspace pages leave it out: the rail tile is the way home. */
   homeHref?: string;
   onSearch?: () => void;
-  onCreate?: () => void;
+  /** The `Create` menu; shells without a workspace leave it out. */
+  createMenu?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
   const t = useTranslations("nav");
@@ -263,17 +263,7 @@ export function Topbar({
           <kbd className={cn("hidden font-mono text-[11px]", !compact && "lg:inline")}>{t("commandKey")}</kbd>
         </button>
       ) : null}
-      {onCreate ? (
-        <Button
-          size="default"
-          onClick={onCreate}
-          aria-label={t("createTicket")}
-          className={cn("max-sm:size-8 max-sm:px-0", compact && "max-lg:size-8 max-lg:px-0")}
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          <span className={cn("max-sm:sr-only", compact && "max-lg:sr-only")}>{t("createTicket")}</span>
-        </Button>
-      ) : null}
+      {createMenu}
       {actions}
     </header>
   );

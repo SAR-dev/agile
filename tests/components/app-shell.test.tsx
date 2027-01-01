@@ -78,14 +78,12 @@ describe("Topbar", () => {
     expect(screen.getByTestId("extra")).toBeTruthy();
   });
 
-  it("wires search and create buttons and marks compact mode", () => {
+  it("wires search, shows the create menu slot and marks compact mode", () => {
     const onSearch = vi.fn();
-    const onCreate = vi.fn();
-    render(wrap(<Topbar breadcrumb={["Board"]} onSearch={onSearch} onCreate={onCreate} compact />));
+    render(wrap(<Topbar breadcrumb={["Board"]} onSearch={onSearch} createMenu={<button type="button">New thing</button>} compact />));
     fireEvent.click(screen.getByRole("button", { name: en.nav.searchOrJump }));
-    fireEvent.click(screen.getByRole("button", { name: en.nav.createTicket }));
+    expect(screen.getByRole("button", { name: "New thing" })).toBeTruthy();
     expect(onSearch).toHaveBeenCalledTimes(1);
-    expect(onCreate).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: en.nav.searchOrJump }).getAttribute("data-compact")).toBe("true");
   });
 });

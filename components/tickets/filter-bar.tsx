@@ -54,6 +54,8 @@ type FilterBarProps = {
   filterSheet?: React.ReactNode;
   /** Clears every filter (the chips' Clear all). */
   onClearFilters?: () => void;
+  /** Less-used list actions, shown last in the toolbar. */
+  menu?: React.ReactNode;
   className?: string;
 };
 
@@ -139,7 +141,7 @@ function FilterBar(props: FilterBarProps) {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="secondary" size="sm">
+              <Button type="button" variant="ghost" size="sm">
                 <ArrowDownUp className="size-4" /> {t("filterSort", { value: sortLabels[sort] ?? sort })}
               </Button>
             </DropdownMenuTrigger>
@@ -160,7 +162,7 @@ function FilterBar(props: FilterBarProps) {
           </DropdownMenu>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="secondary" size="sm">
+              <Button type="button" variant="ghost" size="sm">
                 <Rows3 className="size-4" /> {t("filterGroup", { value: groupLabels[groupBy] ?? groupBy })}
               </Button>
             </DropdownMenuTrigger>
@@ -181,7 +183,7 @@ function FilterBar(props: FilterBarProps) {
           </DropdownMenu>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="secondary" size="sm">
+              <Button type="button" variant="ghost" size="sm">
                 <Columns3 className="size-4" /> {t("filterColumns")}
               </Button>
             </DropdownMenuTrigger>
@@ -212,6 +214,7 @@ function FilterBar(props: FilterBarProps) {
             onToggleStoredShared={props.onToggleStoredShared}
             onDeleteStored={props.onDeleteStored}
           />
+          {props.menu}
         </div>
       </div>
       <ActiveFilterChips

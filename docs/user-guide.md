@@ -105,7 +105,7 @@ Step through every area of Agile, from your first sign-in to system administrati
 
 **For:** Workspace member
 
-1. Open **Tickets** (/w/demo/p/DEMO/tickets) and press **Create ticket** (or **C**); enter a summary, type, and other fields, then save.
+1. Open **Tickets** (/w/demo/p/DEMO/tickets) and press **Create** in the top bar and choose **Ticket** (or press **C**); enter a summary, type, and other fields, then save.
 2. Filter by status, assignee, label, or free text; save a frequent filter as a saved view.
 3. Open **Triage** (/w/demo/p/DEMO/triage) for incoming requests and **Epics** (/w/demo/p/DEMO/epics) for the hierarchy.
 4. Use **Search** (/w/demo/search) with a key such as `DEMO-1`, keywords, or filters; results respect project and page permissions.
@@ -430,7 +430,7 @@ Agile has two workspace roles and a separate system-admin role.
 
 ## Working with tickets
 
-- **Create:** press `C` in a project, or use **Create ticket**. Enter a summary, type and fields, then save.
+- **Create:** press `C` in a project, or use **Create → Ticket** in the top bar. Enter a summary, type and fields, then save.
 - **Find:** the ticket list’s search box matches plain text. **Filters** covers status, assignee (including **Unassigned**), priority and label, and you can save frequent views. Search (`/w/<ws>/search`) accepts keys such as `DEMO-1`, keywords and filters, and respects permissions.
 - **Edit:** open the full ticket page (`/w/<ws>/tickets/<KEY-N>`) or the side panel to change status, assignee, priority, due date, estimate, labels and custom fields inline.
 - **Side panel:** on screens 768px and wider it sits beside the board or list, which stays usable: pick another ticket to switch to it. The navigation shrinks to icons until you close the panel (Close button or `Esc` while in the panel). On narrower screens it covers the page.

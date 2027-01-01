@@ -2946,7 +2946,11 @@
     "copyLinkFailed": "Could not copy the link",
     "copyLink": "Copy link",
     "carriedOverHint": "rolled over at completion",
-    "exportCsv": "Export CSV"
+    "exportCsv": "Export CSV",
+    "columnPoints": "Points done",
+    "ticketSummary": "{total} total, {open} open",
+    "pointSummary": "{done} of {total}",
+    "actionsFor": "Actions for {name}"
   },
   "boardPage": {
     "sprintRange": "{start} – {end}",
@@ -3359,7 +3363,8 @@
     "baselineLeftScope": "left scope",
     "baselineTruncated": "The current filter matches more than 1,000 tickets; this diff only covers the first 1,000.",
     "baselinePickOne": "Pick a baseline above to see what changed since it was taken.",
-    "baselineDiffMeta": "“{name}”: {beforeCount} then · {now} now"
+    "baselineDiffMeta": "“{name}”: {beforeCount} then · {now} now",
+    "moreActions": "More actions"
   },
   "wikiHome": {
     "spaceCount": "{count, plural, one {# space} other {# spaces}}",
@@ -6109,5 +6114,22 @@
     "body": "Your computer is on <strong>{computer}</strong>, but your settings use <strong>{settings}</strong>. Dates and times follow your settings.",
     "use": "Use {zone}",
     "dismiss": "Dismiss"
+  },
+  "createMenu": {
+    "create": "Create",
+    "shortcut": "C",
+    "ticket": "Ticket",
+    "page": "Wiki page",
+    "sprint": "Sprint in {key}",
+    "meeting": "Meeting",
+    "pageTitle": "New wiki page",
+    "pageDescription": "Choose a space and name the page. It opens in the editor.",
+    "noSpaces": "You don’t have a space you can edit yet.",
+    "space": "Space",
+    "titleLabel": "Title",
+    "cancel": "Cancel",
+    "submit": "Create page",
+    "sprintTitle": "Create sprint",
+    "sprintCreated": "{name} planned"
   }
 }

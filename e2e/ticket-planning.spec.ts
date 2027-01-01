@@ -179,7 +179,13 @@ test("D10a: tickets list CSV export downloads the filtered rows with RFC4180 esc
   await gotoReady(page, `/w/demo/p/DEMO/tickets?q=${stamp}`);
   await expect(page.getByText(new RegExp(`Export plain ${stamp}`))).toBeVisible();
 
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export CSV" }).click()]);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page
+      .getByRole("button", { name: "More actions" })
+      .click()
+      .then(() => page.getByRole("menuitem", { name: "Export CSV" }).click()),
+  ]);
   expect(download.suggestedFilename()).toBe("demo-tickets.csv");
   const path = `/tmp/opencode/tickets-export-${stamp}.csv`;
   await download.saveAs(path);

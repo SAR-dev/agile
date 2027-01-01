@@ -33,7 +33,8 @@ test("plans, starts and completes a sprint", async ({ page }) => {
   await expect(row).toContainText("In progress");
 
   // Put an ticket in it through the create dialog's sprint picker.
-  await page.getByRole("button", { name: "Create Ticket", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Ticket/ }).click();
   const ticketDialog = page.getByRole("dialog", { name: /New ticket in/ });
   const summary = `Rolled over ${stamp}`;
   await ticketDialog.getByLabel("Summary").fill(summary);
@@ -85,7 +86,8 @@ test("completing a sprint moves unfinished tickets to the chosen next sprint and
 
   // Two tickets in the active sprint; the create dialog's sprint picker puts them there.
   async function createInCurrentSprint(summary: string): Promise<string> {
-    await page.getByRole("button", { name: "Create Ticket", exact: true }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("menuitem", { name: /^Ticket/ }).click();
     const dialog = page.getByRole("dialog", { name: /New ticket in/ });
     await dialog.getByLabel("Summary").fill(summary);
     await dialog.getByRole("button", { name: /Sprint: none/i }).click();
@@ -180,7 +182,8 @@ test("LS2: a planned sprint that holds a ticket is not deleted", async ({ page }
   const summary = `Held ticket ${stamp}`;
   const { key, row } = await planSprint(page, name);
 
-  await page.getByRole("button", { name: "Create Ticket", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Ticket/ }).click();
   const ticketDialog = page.getByRole("dialog", { name: /New ticket in/ });
   await ticketDialog.getByLabel("Summary").fill(summary);
   await ticketDialog.getByRole("button", { name: /Sprint: none/i }).click();

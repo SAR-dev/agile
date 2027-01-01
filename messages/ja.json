@@ -2946,7 +2946,11 @@
     "copyLinkFailed": "リンクをコピーできませんでした",
     "copyLink": "リンクをコピー",
     "carriedOverHint": "完了時に持ち越されたチケット",
-    "exportCsv": "CSVをエクスポート"
+    "exportCsv": "CSVをエクスポート",
+    "columnPoints": "完了ポイント",
+    "ticketSummary": "全 {total} 件、未完了 {open} 件",
+    "pointSummary": "{done} / {total}",
+    "actionsFor": "{name} の操作"
   },
   "boardPage": {
     "sprintRange": "{start} – {end}",
@@ -3359,7 +3363,8 @@
     "baselineLeftScope": "範囲外へ",
     "baselineTruncated": "現在のフィルターは1,000件を超えるため、この差分は最初の1,000件のみを対象とします。",
     "baselinePickOne": "ベースラインを選ぶと、保存時からの変更を確認できます。",
-    "baselineDiffMeta": "「{name}」: 保存時 {beforeCount}件 · 現在 {now}件"
+    "baselineDiffMeta": "「{name}」: 保存時 {beforeCount}件 · 現在 {now}件",
+    "moreActions": "その他の操作"
   },
   "wikiHome": {
     "spaceCount": "{count}件のスペース",
@@ -6109,5 +6114,22 @@
     "body": "お使いのコンピューターは <strong>{computer}</strong> ですが、設定は <strong>{settings}</strong> です。日時は設定に従って表示されます。",
     "use": "{zone} を使う",
     "dismiss": "閉じる"
+  },
+  "createMenu": {
+    "create": "作成",
+    "shortcut": "C",
+    "ticket": "チケット",
+    "page": "Wikiページ",
+    "sprint": "{key} のスプリント",
+    "meeting": "ミーティング",
+    "pageTitle": "新しいWikiページ",
+    "pageDescription": "スペースを選んでページ名を入力すると、エディターが開きます。",
+    "noSpaces": "編集できるスペースがまだありません。",
+    "space": "スペース",
+    "titleLabel": "タイトル",
+    "cancel": "キャンセル",
+    "submit": "ページを作成",
+    "sprintTitle": "スプリントを作成",
+    "sprintCreated": "{name} を計画しました"
   }
 }

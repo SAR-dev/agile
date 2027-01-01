@@ -20,7 +20,8 @@ test("LP1: an archived project can be restored with its tickets", async ({ page 
   const key = await createProject(page);
   const summary = `Survives archive ${Date.now()}`;
   await gotoReady(page, `/w/demo/p/${key}/board`);
-  await page.getByRole("button", { name: "Create Ticket", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Ticket/ }).click();
   const dialog = page.getByRole("dialog", { name: /New ticket in/ });
   await dialog.getByLabel("Summary").fill(summary);
   await dialog.getByRole("button", { name: "Create ticket" }).click();

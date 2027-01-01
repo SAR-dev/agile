@@ -10,7 +10,6 @@ import { toPriority } from "@/components/tickets/pickers/types";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
-import { rowToneClass } from "@/components/ui/row-tone";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PriorityIcon, TicketKey, TypeDot } from "@/components/ui/ticket-meta";
 import { resolveLabelColor } from "@/lib/projects/constants";
@@ -110,7 +109,7 @@ export function TicketsTable({
                 onOpen(ticket, event.currentTarget);
               }}
               data-tone={toneOf(ticket)}
-              className={cn("cursor-pointer", rowToneClass(toneOf(ticket)), selectedKey === ticket.key && "bg-primary-subtle")}
+              className={cn("cursor-pointer", selectedKey === ticket.key && "bg-primary-subtle")}
             >
               <TableCell onClick={(event) => event.stopPropagation()}>
                 <Checkbox
@@ -150,6 +149,9 @@ export function TicketsTable({
                       {ticket.title}
                     </Link>
                     <BlockedBadge count={ticket.blocked ? 1 : 0} />
+                    {/* Only dates get a marker: blocked has its badge, unassigned shows in its column. */}
+                    {toneOf(ticket) === "overdue" ? <span className="shrink-0 text-xs text-destructive">{tt("overdue")}</span> : null}
+                    {toneOf(ticket) === "due-soon" ? <span className="shrink-0 text-xs text-muted-foreground">{tt("dueSoon")}</span> : null}
                   </span>
                 </TableCell>
               ) : null}

@@ -13,6 +13,7 @@ import { useNotificationStream } from "@/components/notifications/use-notificati
 import { ProjectIcon } from "@/components/projects/project-icon";
 import { AppShell, Sidebar, Topbar } from "@/components/shell/app-shell";
 import { CommandCenter } from "@/components/shell/command-center";
+import { CreateMenu } from "@/components/shell/create-menu";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import { isProjectSection, railItems, type ShellWorkspace, sidebarFor } from "@/components/shell/nav-items";
 import { Rail } from "@/components/shell/rail";
@@ -33,7 +34,7 @@ import { parseListQuery } from "@/lib/feedback/query";
 import { type HomeViewCounts, homeViewFromParam, reportViewFromParam } from "@/lib/nav/views";
 import { NOTIFICATIONS_CHANGED } from "@/lib/notifications/client-events";
 import { PROJECT_NAV_CHANGED } from "@/lib/projects/icons";
-import { openCreate, openPalette } from "@/lib/shortcuts";
+import { openPalette } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { TimezoneAlert } from "./timezone-alert";
 
@@ -456,7 +457,11 @@ export function WorkspaceShell({
             breadcrumbProject={currentProject}
             homeHref={workspace.slug ? undefined : feedback ? "/feedback" : "/"}
             onSearch={workspace.slug ? openPalette : undefined}
-            onCreate={workspace.slug ? openCreate : undefined}
+            createMenu={
+              workspace.slug && workspace.id ? (
+                <CreateMenu workspaceId={workspace.id} workspaceSlug={workspace.slug} projectKey={projectKey} compact={docked} />
+              ) : null
+            }
             actions={
               feedback ? (
                 // Phones hide the sidebar, so the way back and the account menu sit in the top bar.

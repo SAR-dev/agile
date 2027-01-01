@@ -143,16 +143,11 @@ export default async function TicketsPage({ params, searchParams }: Props) {
           title={nav("tickets")}
           meta={t("meta", { count: rows.length, key: project.key })}
           actions={
-            <>
-              {project.triageEnabled ? (
-                <Button asChild variant="secondary" size="sm">
-                  <Link href={`/w/${ws}/p/${project.key}/triage`}>{ti("triageLink", { count: triageCount })}</Link>
-                </Button>
-              ) : null}
+            project.triageEnabled ? (
               <Button asChild variant="secondary" size="sm">
-                <Link href={`/w/${ws}/p/${project.key}/tickets?deleted=1`}>{ti("trash")}</Link>
+                <Link href={`/w/${ws}/p/${project.key}/triage`}>{ti("triageLink", { count: triageCount })}</Link>
               </Button>
-            </>
+            ) : null
           }
         />
         <TicketsContent
