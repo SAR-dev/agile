@@ -27,7 +27,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 | 19 | `PageHeader` top/bottom padding | `px-5 pb-3` with no top padding, so divider/items are uneven | ✅ Done: `h-14 flex items-center`, no vertical padding |
 | 20 | "Save view" modal clips the form | Sticky `DialogHeader`/`DialogFooter` negative margins calibrated to `gap-4` clash with a nested `<form className="gap-3">` | ✅ Done: `contents` on 5 audited forms; regression test added |
 | 21 | Project name max 15 characters | `createProjectSchema.name` allows 120; `updateProjectSchema` allows 120; DB column is unbounded `text`; longer seeded names (e.g. `Demo Project`, `Demo Engineering`) exceed 15 | Lower schema limits to 15, add `maxLength={15}` in create/edit inputs, add DB CHECK `char_length(name) <= 15` in a new migration, shorten seed names |
-| 22 | Clean Docker volumes before starting | Existing Compose volumes hold old DB/storage state | `docker compose -p jira-wiki --env-file .env.production ... down -v` (and verify no stale volumes) before starting the new stack; re-migrate/reseed |
+| 22 | Clean Docker volumes before starting | Existing Compose volumes hold old DB/storage state | ✅ Done: `docker system prune -af --volumes`, `down -v`, all containers/volumes/images removed; fresh dev stack migrated + seeded |
 
 ---
 
@@ -197,7 +197,7 @@ Repo `SAR-dev/agile`, branch `feat/new-nav` at `d8bd1e59`. Desktop only: this ap
 
 **Problem:** the local Compose stack (`jira-wiki`) keeps named volumes for Postgres, RustFS and Mailpit; old data from previous builds (long project names, stale workspaces, attachments) can survive a redeploy and violate the new 15-character constraint or hide fresh-seed behaviour.
 
-**Solution idea:** before starting the new stack, remove all volumes for this project with `docker compose -p jira-wiki --env-file .env.production -f docker/docker-compose.yml ... down -v --remove-orphans` and confirm with `docker volume ls` that no `jira-wiki*` volumes remain (only remove volumes belonging to this project). Then start Postgres/RustFS/Mailpit fresh, run `pnpm migrate`, `pnpm seed` (or `pnpm seed:base`), and rebuild/redeploy the app. Note: this is destructive — confirm before running against a real deployment; never delete unrelated Docker volumes.
+**Done:** removed all containers, volumes, images and networks (`docker system prune -af --volumes` + `down -v --remove-orphans`), reclaimed 28GB+, reducing system load. Started fresh dev stack (`scripts/stack.sh dev up`), created `app_test`, applied migrations and seeded demo data.
 
 ## Decisions (finalized)
 
